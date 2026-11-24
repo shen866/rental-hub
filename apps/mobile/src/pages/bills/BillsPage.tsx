@@ -1,3 +1,5 @@
+import ActionButton from '../../components/ActionButton';
+import { CloseOutline, UnorderedListOutline } from 'antd-mobile-icons';
 import FinanceSummaryAction from '../../components/FinanceSummaryAction';
 import BillingPeriods from './BillingPeriods';
 import { billName, billBillingMonth } from '@rental-hub/api-client';
@@ -6,7 +8,7 @@ import useCardList from '../../hooks/useCardList';
 import useListStatusCounts from '../../hooks/useListStatusCounts';
 import StatusFilter from '../../components/StatusFilter';
 import CardListLoader from '../../components/CardListLoader';
-import { Button, List } from 'antd-mobile';
+import { List } from 'antd-mobile';
 import { SearchBar } from '../../components/FieldControls';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -18,7 +20,7 @@ import {
 import type { BillsControllerListStatus } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import BillCard from './BillCard';
-import styles from './bills-page.module.css';
+import PickerField from '../../components/PickerField';
 import BillDetailPopup from './BillDetailPopup';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -138,28 +140,28 @@ export default function BillsPage() {
         </Section>
       ) : (
         <>
-          <div className={layoutStyles.filterPanel}>
-            <div className={styles.searchRow}>
-              <SearchBar
-                placeholder="搜索房间号或租客"
-                value={keyword}
-                onChange={setKeyword}
-              />
-              <select
-                className={styles.viewSelect}
-                aria-label="账单显示方式"
-                value={viewMode}
-                onChange={(event) =>
-                  setViewMode(event.target.value as typeof viewMode)
-                }
-              >
-                <option value="bill">按账单</option>
-                <option value="billingPeriod">按账期</option>
-                <option value="lease">按租约</option>
-              </select>
-            </div>
+          <div className={layoutStyles.listFilters}>
+            <SearchBar
+              className={layoutStyles.listSearch}
+              placeholder="搜索房间号或租客"
+              value={keyword}
+              onChange={setKeyword}
+            />
+            <PickerField<typeof viewMode>
+              title="账单显示方式"
+              triggerVariant="text"
+              options={[
+                { value: 'bill', label: '按账单' },
+                { value: 'billingPeriod', label: '按账期' },
+                { value: 'lease', label: '按租约' },
+              ]}
+              value={[viewMode]}
+              onChange={([next]) => setViewMode(next)}
+            />
             {leaseIdFilter && (
-              <Button
+              <ActionButton
+                icon={<CloseOutline />}
+                fill="none"
                 size="small"
                 onClick={() => {
                   const next = new URLSearchParams(params);
@@ -169,43 +171,50 @@ export default function BillsPage() {
                 }}
               >
                 清除租约筛选
-              </Button>
+              </ActionButton>
             )}
             {overdue && viewMode === 'lease' && (
-              <Button size="small" onClick={() => changeStatus(DEFAULT_STATUS)}>
+              <ActionButton
+                icon={<CloseOutline />}
+                fill="none"
+                size="small"
+                onClick={() => changeStatus(DEFAULT_STATUS)}
+              >
                 逾期租约 · 清除筛选
-              </Button>
+              </ActionButton>
             )}
             {canManage &&
               viewMode === 'bill' &&
               status === 'PENDING' &&
               pendingMeterBills.length > 0 && (
-                <Button size="small" onClick={() => setBatchMeterOpen(true)}>
+                <ActionButton
+                  icon={<UnorderedListOutline />}
+                  size="small"
+                  onClick={() => setBatchMeterOpen(true)}
+                >
                   批量补录已加载账单读数
-                </Button>
+                </ActionButton>
               )}
             {viewMode === 'bill' && (
-              <div role="group" aria-label="账单状态">
-                <StatusFilter
-                  options={[
-                    ...tabs.map(({ key, title }) => ({
-                      value: key,
-                      label: `${title} ${statusCounts.get(key) ?? ''}`.trim(),
-                    })),
-                    ...(overdue || (counts.data?.data.overdue ?? 0) > 0
-                      ? [
-                          {
-                            value: 'overdue',
-                            label:
-                              `逾期 ${counts.data?.data.overdue ?? ''}`.trim(),
-                          },
-                        ]
-                      : []),
-                  ]}
-                  value={overdue ? 'overdue' : status}
-                  onChange={changeStatus}
-                />
-              </div>
+              <StatusFilter
+                options={[
+                  ...tabs.map(({ key, title }) => ({
+                    value: key,
+                    label: `${title} ${statusCounts.get(key) ?? ''}`.trim(),
+                  })),
+                  ...(overdue || (counts.data?.data.overdue ?? 0) > 0
+                    ? [
+                        {
+                          value: 'overdue',
+                          label:
+                            `逾期 ${counts.data?.data.overdue ?? ''}`.trim(),
+                        },
+                      ]
+                    : []),
+                ]}
+                value={overdue ? 'overdue' : status}
+                onChange={changeStatus}
+              />
             )}
           </div>
           {viewMode === 'billingPeriod' ? (

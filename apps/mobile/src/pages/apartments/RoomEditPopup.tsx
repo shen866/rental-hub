@@ -1,5 +1,8 @@
-import { Button, Form, Popup, Toast } from 'antd-mobile';
-import { Input, Selector } from '../../components/FieldControls';
+import ActionButton from '../../components/ActionButton';
+import { CheckOutline } from 'antd-mobile-icons';
+import EntityPicker from '../../components/EntityPicker';
+import { Form, Popup, Toast } from 'antd-mobile';
+import { Input } from '../../components/FieldControls';
 import { useRoomsControllerUpdate, type Room } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../lib/format';
 import popupStyles from '../../styles/popup.module.css';
@@ -90,7 +93,8 @@ export default function RoomEditPopup({
             }}
             onFinish={submit}
             footer={
-              <Button
+              <ActionButton
+                icon={<CheckOutline />}
                 block
                 color="primary"
                 type="submit"
@@ -98,7 +102,7 @@ export default function RoomEditPopup({
                 disabled={mutation.isPending}
               >
                 保存
-              </Button>
+              </ActionButton>
             }
           >
             <Form.Item
@@ -118,7 +122,11 @@ export default function RoomEditPopup({
               {room.floor == null ? '未填写' : `${room.floor} 层`}
             </Form.Item>
             <Form.Item name="furnishings" label="家具家电">
-              <Selector multiple options={furnishingOptions} />
+              <EntityPicker
+                title="选择配套"
+                multiple
+                options={furnishingOptions}
+              />
             </Form.Item>
             {!hardwareOnly && (
               <Form.Item name="targetRent" label="目标租金（元/月）">

@@ -1,4 +1,11 @@
-import { Button, Popup } from 'antd-mobile';
+import {
+  CheckOutline,
+  CloseOutline,
+  FilterOutline,
+  UndoOutline,
+} from 'antd-mobile-icons';
+import ActionButton from '../../components/ActionButton';
+import { Popup } from 'antd-mobile';
 import {
   apartmentsControllerListOptions,
   getApartmentsControllerListOptionsQueryKey,
@@ -12,7 +19,7 @@ import useCardList from '../../hooks/useCardList';
 import { paymentMethodLabels } from '../../lib/labels';
 import { hasPermission } from '../../lib/permissions';
 import fieldStyles from '../../components/FieldControls.module.css';
-import flowFilterStyles from './flow-filter-panel.module.css';
+import popupStyles from '../../styles/popup.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
 export type FlowFilters = {
@@ -22,7 +29,7 @@ export type FlowFilters = {
   paidTo?: string;
 };
 
-/** 在侧边面板编辑筛选条件，应用后才刷新流水。 */
+/** 在筛选面板编辑筛选条件，应用后才刷新流水。 */
 export default function FlowFilterPanel({
   filters,
   onApply,
@@ -56,7 +63,8 @@ export default function FlowFilterPanel({
 
   return (
     <>
-      <Button
+      <ActionButton
+        icon={<FilterOutline />}
         size="small"
         color={count ? 'primary' : 'default'}
         fill="outline"
@@ -69,17 +77,16 @@ export default function FlowFilterPanel({
         }}
       >
         {count ? `筛选 (${count})` : '筛选'}
-      </Button>
+      </ActionButton>
       <Popup
-        position="right"
         visible={visible}
         onClose={close}
         onMaskClick={close}
-        bodyClassName={`${flowFilterStyles.flowFilterPanel}`}
+        bodyClassName={popupStyles.bottomSheetBody}
         destroyOnClose
       >
         <form
-          className={flowFilterStyles.flowFilterForm}
+          className={popupStyles.filterForm}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
@@ -89,13 +96,18 @@ export default function FlowFilterPanel({
             close();
           }}
         >
-          <div className={flowFilterStyles.flowFilterHeading}>
+          <div className={popupStyles.filterHeading}>
             <h2 id={titleId}>流水筛选</h2>
-            <Button size="small" fill="none" onClick={close}>
+            <ActionButton
+              icon={<CloseOutline />}
+              size="small"
+              fill="none"
+              onClick={close}
+            >
               关闭
-            </Button>
+            </ActionButton>
           </div>
-          <div className={flowFilterStyles.flowFilterFields}>
+          <div className={popupStyles.filterFields}>
             {canViewApartments && (
               <div className={layoutStyles.dateFilterField}>
                 <span className={layoutStyles.formFieldLabel}>公寓</span>
@@ -174,13 +186,17 @@ export default function FlowFilterPanel({
               />
             </label>
           </div>
-          <div className={flowFilterStyles.flowFilterActions}>
-            <Button fill="outline" onClick={() => setDraft({})}>
+          <div className={popupStyles.filterActions}>
+            <ActionButton
+              icon={<UndoOutline />}
+              fill="none"
+              onClick={() => setDraft({})}
+            >
               重置
-            </Button>
-            <Button color="primary" type="submit">
+            </ActionButton>
+            <ActionButton icon={<CheckOutline />} color="primary" type="submit">
               应用筛选
-            </Button>
+            </ActionButton>
           </div>
         </form>
       </Popup>

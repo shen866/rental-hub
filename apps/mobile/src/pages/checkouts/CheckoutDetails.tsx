@@ -1,5 +1,7 @@
+import ActionButton from '../../components/ActionButton';
+import { BillOutline, StopOutline } from 'antd-mobile-icons';
 import { leaseLiabilityEndDate } from '../../lib/lease';
-import { Button, Form, Popup, Toast } from 'antd-mobile';
+import { Form, Popup, Toast } from 'antd-mobile';
 import { Input } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -205,17 +207,19 @@ export default function CheckoutDetails({
             )}
             {canViewBills &&
               (checkout.settlementBillIds ?? []).map((id, index) => (
-                <Button
+                <ActionButton
+                  icon={<BillOutline />}
                   key={id}
                   block
                   fill="outline"
                   onClick={() => setSettlementBillId(id)}
                 >
                   查看结算费用 {index + 1}
-                </Button>
+                </ActionButton>
               ))}
             {canVoid && (
-              <Button
+              <ActionButton
+                icon={<StopOutline />}
                 block
                 color="danger"
                 fill="outline"
@@ -223,7 +227,7 @@ export default function CheckoutDetails({
                 onClick={() => setVoidVisible(true)}
               >
                 作废结算
-              </Button>
+              </ActionButton>
             )}
           </>
         )}
@@ -249,14 +253,15 @@ export default function CheckoutDetails({
               })
             }
             footer={
-              <Button
+              <ActionButton
+                icon={<StopOutline />}
                 block
                 color="danger"
                 type="submit"
                 loading={voidMutation.isPending}
               >
                 确认作废
-              </Button>
+              </ActionButton>
             }
           >
             <Form.Item

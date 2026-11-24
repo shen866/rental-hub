@@ -1,7 +1,9 @@
+import ActionButton from '../components/ActionButton';
+import { AddOutline, RightOutline } from 'antd-mobile-icons';
 import PersonFormPopup, { type PersonFields } from './PersonFormPopup';
 import useCardList from '../hooks/useCardList';
 import CardListLoader from '../components/CardListLoader';
-import { Button, Dialog, Switch, Toast } from 'antd-mobile';
+import { Dialog, Switch, Toast } from 'antd-mobile';
 import { SearchBar } from '../components/FieldControls';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -21,7 +23,6 @@ import {
 } from '@rental-hub/api-client';
 import ModuleHeader from '../components/ModuleHeader';
 import AsyncContent from '../components/AsyncContent';
-import { RightOutline } from 'antd-mobile-icons';
 import Section from '../components/Section';
 import { formatDate, getErrorMessage } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
@@ -38,9 +39,6 @@ export default function PeopleDirectoryPage({
 }) {
   const isLandlord = kind === 'landlords';
   const title = isLandlord ? '房东' : '租客';
-  const pageHeader = (
-    <ModuleHeader module={isLandlord ? 'property' : 'rental'} />
-  );
   const { user } = useAuth();
   const canView = hasPermission(
     user,
@@ -110,7 +108,7 @@ export default function PeopleDirectoryPage({
   if (!canView && !canManage) {
     return (
       <div className={layoutStyles.page}>
-        {pageHeader}
+        <ModuleHeader module={isLandlord ? 'property' : 'rental'} />
         <Section title={`${title}档案`}>
           <p className={layoutStyles.emptyHint}>
             当前账号没有查看{title}档案的权限。
@@ -165,31 +163,29 @@ export default function PeopleDirectoryPage({
 
   return (
     <div className={layoutStyles.page}>
-      {pageHeader}
+      <ModuleHeader
+        module={isLandlord ? 'property' : 'rental'}
+        right={
+          canManage && (
+            <ActionButton
+              icon={<AddOutline />}
+              size="small"
+              color="primary"
+              onClick={() => {
+                setEditing(null);
+                setVisible(true);
+              }}
+            >
+              新增{title}
+            </ActionButton>
+          )
+        }
+      />
       <div className={layoutStyles.listContent}>
-        <div className={layoutStyles.pageTitle}>
-          <strong>{`${title}档案`}</strong>
-          <div className={layoutStyles.inlineActions}>
-            {canView && (
-              <span className={metricStyles.metricLabel}>共 {total} 位</span>
-            )}
-            {canManage && (
-              <Button
-                size="small"
-                color="primary"
-                onClick={() => {
-                  setEditing(null);
-                  setVisible(true);
-                }}
-              >
-                新增{title}
-              </Button>
-            )}
-          </div>
-        </div>
         {canView && (
-          <div className={layoutStyles.filterPanel}>
+          <div className={layoutStyles.listFilters}>
             <SearchBar
+              className={layoutStyles.listSearch}
               placeholder={`搜索${title}姓名或手机号`}
               value={keyword}
               onChange={(value) => {
@@ -207,6 +203,7 @@ export default function PeopleDirectoryPage({
                 />
               </div>
             )}
+            <span className={metricStyles.metricLabel}>共 {total} 位</span>
           </div>
         )}
         {canView && (

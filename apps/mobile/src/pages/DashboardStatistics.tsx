@@ -1,4 +1,5 @@
-import { Button } from 'antd-mobile';
+import ActionButton from '../components/ActionButton';
+import { HistogramOutline } from 'antd-mobile-icons';
 import { useNavigate } from 'react-router-dom';
 import type { LedgerOverviewResponseDto } from '@rental-hub/api-client';
 import MonthField from '../components/MonthField';
@@ -122,7 +123,8 @@ export default function DashboardStatistics({
             </div>
           </div>
           <DashboardProgress overview={data} />
-          <Button
+          <ActionButton
+            icon={<HistogramOutline />}
             className={dashboardStatsStyles.dashboardOperationsEntry}
             block
             color="primary"
@@ -137,7 +139,7 @@ export default function DashboardStatistics({
             }
           >
             各公寓经营明细
-          </Button>
+          </ActionButton>
         </details>
       )}
     </section>

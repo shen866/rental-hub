@@ -13,6 +13,10 @@ import {
 import { forwardRef, type ComponentProps } from 'react';
 import fieldStyles from './FieldControls.module.css';
 
+export const wheelPickerStyle = {
+  height: 'min(300px, calc(75dvh - env(safe-area-inset-bottom, 0px)))',
+};
+
 export const Input = forwardRef<InputRef, InputProps>(function Input(
   { className = '', ...props },
   ref,

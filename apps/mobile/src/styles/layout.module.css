@@ -174,3 +174,19 @@
 .personPickerField > button:last-of-type {
   flex-shrink: 0;
 }
+
+.listFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.listFilters > button {
+  max-width: 100%;
+}
+
+.listSearch {
+  flex: 1 1 140px;
+}

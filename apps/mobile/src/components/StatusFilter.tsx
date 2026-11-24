@@ -1,5 +1,4 @@
-import { Selector } from './FieldControls';
-import styles from './StatusFilter.module.css';
+import PickerField from './PickerField';
 
 type StatusFilterProps<Value extends string> = {
   options: Array<{ label: string; value: Value }>;
@@ -7,22 +6,19 @@ type StatusFilterProps<Value extends string> = {
   onChange: (value: Value) => void;
 };
 
-/** 列表状态分段筛选，保持各列表的选择外观和交互一致。 */
+/** 列表状态使用同一个紧凑的单选入口，显示当前筛选状态。 */
 export default function StatusFilter<Value extends string>({
   options,
   value,
   onChange,
 }: StatusFilterProps<Value>) {
   return (
-    <Selector
-      className={styles.statusFilter}
-      columns={options.length}
-      showCheckMark={false}
+    <PickerField
+      title="筛选状态"
+      triggerVariant="text"
       options={options}
       value={[value]}
-      onChange={([next]) => {
-        if (next) onChange(next);
-      }}
+      onChange={([next]) => onChange(next)}
     />
   );
 }

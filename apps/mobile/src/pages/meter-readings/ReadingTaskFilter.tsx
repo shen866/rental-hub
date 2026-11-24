@@ -1,3 +1,5 @@
+import ActionButton from '../../components/ActionButton';
+import { CheckOutline } from 'antd-mobile-icons';
 import { Button, Form, Popup } from 'antd-mobile';
 import { useState } from 'react';
 import { Input } from '../../components/FieldControls';
@@ -74,9 +76,14 @@ export default function ReadingTaskFilter({
           initialValues={{ days: String(value) }}
           onFinish={submit}
           footer={
-            <Button block color="primary" type="submit">
+            <ActionButton
+              icon={<CheckOutline />}
+              block
+              color="primary"
+              type="submit"
+            >
               确定
-            </Button>
+            </ActionButton>
           }
         >
           <Form.Item

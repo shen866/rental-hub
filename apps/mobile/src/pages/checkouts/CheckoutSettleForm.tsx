@@ -1,4 +1,6 @@
-import { Button, Form, Toast } from 'antd-mobile';
+import { CheckOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
+import ActionButton from '../../components/ActionButton';
+import { Form, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
@@ -104,15 +106,17 @@ export default function CheckoutSettleForm({
       footer={
         <div className={workflowStyles.workflowFooter}>
           {step === 1 && (
-            <Button
+            <ActionButton
+              icon={<LeftOutline />}
               fill="outline"
               disabled={mutation.isPending}
               onClick={() => setStep(0)}
             >
               上一步
-            </Button>
+            </ActionButton>
           )}
-          <Button
+          <ActionButton
+            icon={step === 0 ? <RightOutline /> : <CheckOutline />}
             block
             color="primary"
             loading={mutation.isPending}
@@ -122,7 +126,7 @@ export default function CheckoutSettleForm({
             }
           >
             {step === 0 ? '下一步：结算方式' : '确认结算并完成退租'}
-          </Button>
+          </ActionButton>
         </div>
       }
     >

@@ -1,3 +1,4 @@
+import { wheelPickerStyle } from './FieldControls';
 import { DatePicker, type DatePickerProps } from 'antd-mobile';
 import dayjs from 'dayjs';
 import { useState } from 'react';
@@ -35,6 +36,7 @@ export default function DateField({
         {value || undefined}
       </FieldTrigger>
       <DatePicker
+        style={wheelPickerStyle}
         filter={filter}
         min={minDate ? dayjs(minDate).toDate() : undefined}
         max={maxDate ? dayjs(maxDate).toDate() : undefined}

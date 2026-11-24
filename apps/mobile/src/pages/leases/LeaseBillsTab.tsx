@@ -1,5 +1,7 @@
+import ActionButton from '../../components/ActionButton';
+import { UnorderedListOutline } from 'antd-mobile-icons';
 import LeaseReadingHistoryPopup from './LeaseReadingHistoryPopup';
-import { Button, List } from 'antd-mobile';
+import { List } from 'antd-mobile';
 import { useState } from 'react';
 import {
   billsControllerList,
@@ -31,9 +33,14 @@ export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
         <p className={layoutStyles.emptyHint}>
           查看该租约的历史水电读数与更正信息。
         </p>
-        <Button block fill="outline" onClick={() => setHistoryVisible(true)}>
+        <ActionButton
+          icon={<UnorderedListOutline />}
+          block
+          fill="outline"
+          onClick={() => setHistoryVisible(true)}
+        >
           查看该租约抄表记录
-        </Button>
+        </ActionButton>
       </Section>
       <DetailListSection
         title="租约账单"

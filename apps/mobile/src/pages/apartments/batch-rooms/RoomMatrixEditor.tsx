@@ -1,3 +1,5 @@
+import ActionButton from '../../../components/ActionButton';
+import { LoopOutline } from 'antd-mobile-icons';
 import MatrixRoomButton from './MatrixRoomButton';
 import { useState } from 'react';
 import { ActionSheet, Button } from 'antd-mobile';
@@ -129,7 +131,8 @@ export default function RoomMatrixEditor({
             已有 {existingCount} 间 · 新增 {newCount} 间
           </span>
         </h3>
-        <Button
+        <ActionButton
+          icon={<LoopOutline />}
           size="small"
           fill="none"
           color="primary"
@@ -138,8 +141,8 @@ export default function RoomMatrixEditor({
           aria-pressed={transposed}
           onClick={() => setTransposed((value) => !value)}
         >
-          ⇄ 交换行列
-        </Button>
+          交换行列
+        </ActionButton>
       </div>
       <div className={batchRoomsStyles.batchMatrixLegend}>
         <span className={batchRoomsStyles.isExisting}>已有房间</span>

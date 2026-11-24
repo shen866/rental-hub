@@ -1,4 +1,12 @@
-import { Button, Popup, Toast } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import {
+  DownlandOutline,
+  UploadOutline,
+  RedoOutline,
+  SearchOutline,
+  CheckOutline,
+} from 'antd-mobile-icons';
+import { Popup, Toast } from 'antd-mobile';
 import { TextArea } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -129,7 +137,7 @@ export default function BatchRoomReadingsPopup({
       visible
       onClose={close}
       onMaskClick={close}
-      bodyClassName={`${popupStyles.bottomSheetBody} ${popupStyles.bottomSheetBodyDetail}`}
+      bodyClassName={`${popupStyles.bottomSheetBody} ${popupStyles.bottomSheetBodyList}`}
       showCloseButton={!busy}
       destroyOnClose
     >
@@ -143,17 +151,22 @@ export default function BatchRoomReadingsPopup({
         <div
           className={`${layoutStyles.inlineActions} ${popupStyles.popupSection}`}
         >
-          <Button size="small" onClick={downloadReadingTemplate}>
+          <ActionButton
+            icon={<DownlandOutline />}
+            size="small"
+            onClick={downloadReadingTemplate}
+          >
             下载模板
-          </Button>
-          <Button
+          </ActionButton>
+          <ActionButton
+            icon={<UploadOutline />}
             size="small"
             disabled={busy}
             loading={readingFile}
             onClick={() => fileInput.current?.click()}
           >
             选择文件
-          </Button>
+          </ActionButton>
           <input
             ref={fileInput}
             type="file"
@@ -179,12 +192,17 @@ export default function BatchRoomReadingsPopup({
         {tasks.error && (
           <div className={popupStyles.popupSection}>
             <p role="alert">任务加载失败，请重试</p>
-            <Button size="small" onClick={() => void tasks.refetch()}>
+            <ActionButton
+              icon={<RedoOutline />}
+              size="small"
+              onClick={() => void tasks.refetch()}
+            >
               重新加载
-            </Button>
+            </ActionButton>
           </div>
         )}
-        <Button
+        <ActionButton
+          icon={<SearchOutline />}
           block
           className={popupStyles.popupSection}
           disabled={
@@ -193,7 +211,7 @@ export default function BatchRoomReadingsPopup({
           onClick={parse}
         >
           解析并匹配任务
-        </Button>
+        </ActionButton>
         {preview.length > 0 && (
           <>
             <p role="status">
@@ -228,7 +246,8 @@ export default function BatchRoomReadingsPopup({
             {errorCount > 0 && (
               <p role="alert">请修正异常记录后重新解析，再提交。</p>
             )}
-            <Button
+            <ActionButton
+              icon={<CheckOutline />}
               block
               color="primary"
               loading={mutation.isPending}
@@ -236,7 +255,7 @@ export default function BatchRoomReadingsPopup({
               onClick={submit}
             >
               确认导入 {pendingRows.length} 条读数
-            </Button>
+            </ActionButton>
           </>
         )}
       </div>

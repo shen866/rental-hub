@@ -1,4 +1,4 @@
-import { Button } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
 import { AddOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -100,20 +100,22 @@ export default function ApartmentsPage() {
         module="property"
         right={
           canManage && (
-            <Button
+            <ActionButton
+              icon={<AddOutline />}
               size="small"
               color="primary"
               onClick={() => setCreating(true)}
             >
-              <AddOutline /> 新建公寓
-            </Button>
+              新建公寓
+            </ActionButton>
           )
         }
       />
       {canView ? (
         <>
-          <div className={layoutStyles.filterPanel}>
+          <div className={layoutStyles.listFilters}>
             <SearchBar
+              className={layoutStyles.listSearch}
               placeholder="搜索公寓名称或地址"
               value={keyword}
               onChange={setKeyword}

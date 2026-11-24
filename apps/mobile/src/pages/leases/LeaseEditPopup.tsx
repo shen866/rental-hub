@@ -1,10 +1,12 @@
+import ActionButton from '../../components/ActionButton';
+import { CheckOutline } from 'antd-mobile-icons';
 import LeaseFeeFields from '../../components/LeaseFeeFields';
 import {
   toLeaseFeeInputs,
   toLeaseFeeFormValues,
   type LeaseFeeFormValue,
 } from '../../lib/lease-fees';
-import { Button, Form, Popup, Switch, Toast } from 'antd-mobile';
+import { Form, Popup, Switch, Toast } from 'antd-mobile';
 import { Input } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { leasesControllerUpdate } from '@rental-hub/api-client';
@@ -79,7 +81,8 @@ export default function LeaseEditPopup({
           initialValues={initialValues}
           onFinish={(values: EditForm) => void mutation.mutateAsync(values)}
           footer={
-            <Button
+            <ActionButton
+              icon={<CheckOutline />}
               block
               color="primary"
               type="submit"
@@ -87,7 +90,7 @@ export default function LeaseEditPopup({
               disabled={mutation.isPending}
             >
               保存变更
-            </Button>
+            </ActionButton>
           }
         >
           <Form.Item

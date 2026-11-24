@@ -1,3 +1,13 @@
+import ActionButton from '../components/ActionButton';
+import {
+  AddOutline,
+  DeleteOutline,
+  DownlandOutline,
+  RightOutline,
+  SendOutline,
+  UndoOutline,
+  UploadOutline,
+} from 'antd-mobile-icons';
 import useCardList from '../hooks/useCardList';
 import CardListLoader from '../components/CardListLoader';
 import { Button, Dialog, Form, Popup, SwipeAction, Toast } from 'antd-mobile';
@@ -27,7 +37,6 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../auth/AuthContext';
 import AsyncContent from '../components/AsyncContent';
-import { RightOutline } from 'antd-mobile-icons';
 import Section from '../components/Section';
 import PageHeader from '../components/PageHeader';
 import DetailPageLayout from '../components/DetailPageLayout';
@@ -297,14 +306,16 @@ export default function MigrationImportPage() {
       >
         <Section title={batch ? `迁入批次 · ${batch.fileName}` : '迁入批次'}>
           <div className={layoutStyles.inlineActions}>
-            <Button
+            <ActionButton
+              icon={<UndoOutline />}
               size="small"
               onClick={() => void navigate('/imports/migration')}
             >
               返回批次列表
-            </Button>
+            </ActionButton>
             {batch && editable && (
-              <Button
+              <ActionButton
+                icon={<UploadOutline />}
                 size="small"
                 onClick={() => {
                   setReplacing(true);
@@ -312,10 +323,11 @@ export default function MigrationImportPage() {
                 }}
               >
                 替换 Excel
-              </Button>
+              </ActionButton>
             )}
             {batch && (
-              <Button
+              <ActionButton
+                icon={<DownlandOutline />}
                 size="small"
                 loading={downloadPending}
                 onClick={() =>
@@ -326,7 +338,7 @@ export default function MigrationImportPage() {
                 }
               >
                 下载批次
-              </Button>
+              </ActionButton>
             )}
           </div>
           <AsyncContent
@@ -374,16 +386,23 @@ export default function MigrationImportPage() {
             title="台账记录"
             extra={
               <div className={layoutStyles.inlineActions}>
-                <Button onClick={() => setAdding(true)}>新增一行</Button>
-                <Button
+                <ActionButton
+                  icon={<AddOutline />}
+                  onClick={() => setAdding(true)}
+                >
+                  新增一行
+                </ActionButton>
+                <ActionButton
+                  icon={<SendOutline />}
                   color="primary"
                   disabled={batch.totalRows === 0 || batch.failedRows > 0}
                   loading={confirmBatch.isPending}
                   onClick={() => void confirm()}
                 >
                   确认迁入
-                </Button>
-                <Button
+                </ActionButton>
+                <ActionButton
+                  icon={<DeleteOutline />}
                   color="danger"
                   fill="outline"
                   loading={removeBatch.isPending}
@@ -397,7 +416,7 @@ export default function MigrationImportPage() {
                   }}
                 >
                   删除批次
-                </Button>
+                </ActionButton>
               </div>
             }
           >
@@ -568,7 +587,8 @@ export default function MigrationImportPage() {
           Excel。服务端校验通过后，确认迁入会创建或更新存量公寓和租约。
         </p>
         <div className={layoutStyles.inlineActions}>
-          <Button
+          <ActionButton
+            icon={<DownlandOutline />}
             loading={templatePending}
             onClick={async () => {
               setTemplatePending(true);
@@ -585,9 +605,10 @@ export default function MigrationImportPage() {
             }}
           >
             下载模板
-          </Button>
+          </ActionButton>
           {canExport && (
-            <Button
+            <ActionButton
+              icon={<DownlandOutline />}
               loading={exportPending}
               onClick={async () => {
                 setExportPending(true);
@@ -604,15 +625,16 @@ export default function MigrationImportPage() {
               }}
             >
               导出系统数据
-            </Button>
+            </ActionButton>
           )}
-          <Button
+          <ActionButton
+            icon={<UploadOutline />}
             color="primary"
             loading={createBatch.isPending}
             onClick={() => inputRef.current?.click()}
           >
             上传 Excel
-          </Button>
+          </ActionButton>
         </div>
         <input
           ref={inputRef}
