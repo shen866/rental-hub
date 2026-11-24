@@ -26,3 +26,14 @@
 .financeSummaryCard .stateContainer {
   padding: 4px 0;
 }
+
+.summaryButton {
+  padding: 4px 0 4px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--adm-color-primary);
+  cursor: pointer;
+}
+.summaryPanel {
+  padding: 44px var(--page-gutter) calc(16px + env(safe-area-inset-bottom, 0px));
+}

@@ -1,3 +1,6 @@
+import FinanceSummaryAction from '../components/FinanceSummaryAction';
+import { AddOutline } from 'antd-mobile-icons';
+import styles from './ExpensesPage.module.css';
 import ModuleHeader from '../components/ModuleHeader';
 import useCardList from '../hooks/useCardList';
 import CardListLoader from '../components/CardListLoader';
@@ -19,7 +22,7 @@ import {
   type ExpensesControllerListView,
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
-import EntityPicker from '../components/EntityPicker';
+import ExpenseApartmentFilter from './expenses/ExpenseApartmentFilter';
 import ExpenseCard from './expenses/ExpenseCard';
 import Section from '../components/Section';
 import StatusFilter from '../components/StatusFilter';
@@ -36,13 +39,12 @@ import popupStyles from '../styles/popup.module.css';
 
 type ExpenseAction = 'manual' | 'adjust' | 'pay' | 'recover' | 'utility' | null;
 const views: Array<{
-  key: ExpensesControllerListView | 'UNPAID';
+  key: ExpensesControllerListView;
   title: string;
 }> = [
-  { key: 'TODO', title: '待办' },
-  { key: 'UNPAID', title: '待付款' },
   { key: 'ALL', title: '全部' },
-  { key: 'PAID', title: '已付' },
+  { key: 'TODO', title: '待处理' },
+  { key: 'PAID', title: '已付款' },
   { key: 'VOID', title: '已作废' },
 ];
 /** 应付台账：查看、登记付款、登记经营支出及作废。 */
@@ -54,31 +56,43 @@ export default function ExpensesPage() {
   const canViewApartments = hasPermission(user, 'apartment:view');
   const queryClient = useQueryClient();
   const requestedView = searchParams.get('view');
-  const view =
-    views.find((item) => item.key === requestedView)?.key ??
-    (searchParams.has('apartmentId') ? 'ALL' : 'TODO');
+  const pendingStatus =
+    requestedView === 'UNPAID' || requestedView === 'PENDING'
+      ? requestedView
+      : undefined;
+  const activeView = pendingStatus
+    ? 'TODO'
+    : (views.find((item) => item.key === requestedView)?.key ?? 'ALL');
+  const view = pendingStatus ?? activeView;
+  const changeView = (nextView: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('view', nextView);
+    setSearchParams(next, { replace: true });
+  };
   const [action, setAction] = useState<ExpenseAction>(() =>
     searchParams.get('action') === 'manual' && canManage ? 'manual' : null,
   );
   const [selected, setSelected] = useState<Expense | null>(null);
   const deepLinkExpenseId = searchParams.get('expenseId');
-  const [apartmentId, setApartmentId] = useState<string[]>(() => {
-    const initialId = searchParams.get('apartmentId');
-    return initialId ? [initialId] : [];
-  });
-  const [masterLeaseId, setMasterLeaseId] = useState<string[]>(() => {
-    const initialId = searchParams.get('masterLeaseId');
-    return initialId ? [initialId] : [];
-  });
+  const apartmentId = searchParams.get('apartmentId') || undefined;
+  const masterLeaseId = searchParams.get('masterLeaseId') || undefined;
+  const changeApartment = (nextId?: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('view', view);
+    next.delete('masterLeaseId');
+    if (nextId) next.set('apartmentId', nextId);
+    else next.delete('apartmentId');
+    setSearchParams(next, { replace: true });
+  };
   const paymentRequestId = useRef(crypto.randomUUID());
   const query = useCardList(
     expensesControllerList,
     getExpensesControllerListQueryKey,
     {
-      ...(view === 'UNPAID' ? { status: 'UNPAID' as const } : { view }),
+      ...(pendingStatus ? { status: pendingStatus } : { view: activeView }),
       pageSize: 20,
-      apartmentId: apartmentId[0],
-      masterLeaseId: masterLeaseId[0],
+      apartmentId,
+      masterLeaseId,
     },
     { query: { enabled: canView } },
   );
@@ -135,9 +149,9 @@ export default function ExpensesPage() {
   const statusCounts = useListStatusCounts(
     views.map((item) => item.key),
     (value) => ({
-      ...(value === 'UNPAID' ? { status: 'UNPAID' as const } : { view: value }),
-      apartmentId: apartmentId[0],
-      masterLeaseId: masterLeaseId[0],
+      view: value,
+      apartmentId,
+      masterLeaseId,
     }),
     expensesControllerList,
     getExpensesControllerListQueryKey,
@@ -215,11 +229,24 @@ export default function ExpensesPage() {
   const manualExpensePopup = (
     <ManualExpensePopup
       visible={action === 'manual' || action === 'adjust'}
-      initialApartmentId={apartmentId[0]}
+      initialApartmentId={apartmentId}
       expense={action === 'adjust' ? (selected ?? undefined) : undefined}
       onClose={() => openAction(null)}
       onSaved={refresh}
     />
+  );
+
+  const canCreate = canManage && canViewApartments;
+  const createButton = canCreate && (
+    <div className={styles.floatingAction}>
+      <Button
+        color="primary"
+        shape="rounded"
+        onClick={() => openAction('manual')}
+      >
+        <AddOutline aria-hidden="true" /> 登记支出
+      </Button>
+    </div>
   );
 
   if (!canView) {
@@ -227,19 +254,13 @@ export default function ExpensesPage() {
       <div className={layoutStyles.page}>
         <ModuleHeader module="finance" />
         <Section>
-          {canManage && canViewApartments ? (
-            <>
-              <p className={layoutStyles.emptyHint}>
-                当前账号可登记支出，但没有查看已有应付记录的权限。
-              </p>
-              <Button onClick={() => openAction('manual')}>登记支出</Button>
-            </>
-          ) : (
-            <p className={layoutStyles.emptyHint}>
-              当前账号没有查看应付记录的权限。
-            </p>
-          )}
+          <p className={layoutStyles.emptyHint}>
+            {canCreate
+              ? '当前账号可登记支出，但没有查看已有应付记录的权限。'
+              : '当前账号没有查看应付记录的权限。'}
+          </p>
         </Section>
+        {createButton}
         {manualExpensePopup}
       </div>
     );
@@ -247,54 +268,59 @@ export default function ExpensesPage() {
 
   return (
     <div className={layoutStyles.page}>
-      <ModuleHeader module="finance" />
-      <ExpenseSummaryCard apartmentId={apartmentId[0]} />
-      <div className={layoutStyles.listContent}>
-        <div className={layoutStyles.pageActions}>
-          {canManage && canViewApartments && (
-            <Button size="small" onClick={() => openAction('manual')}>
-              登记支出
-            </Button>
-          )}
-        </div>
+      <ModuleHeader
+        module="finance"
+        right={
+          <FinanceSummaryAction label="应付汇总">
+            <ExpenseSummaryCard apartmentId={apartmentId} />
+          </FinanceSummaryAction>
+        }
+      />
+      <div
+        className={[
+          layoutStyles.listContent,
+          canCreate && styles.withFloatingAction,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
         <div className={layoutStyles.filterPanel}>
           <StatusFilter
             options={views.map((item) => ({
               value: item.key,
-              label: `${item.title} ${statusCounts.get(item.key) ?? 0}`,
+              label: [item.title, statusCounts.get(item.key) || undefined]
+                .filter(Boolean)
+                .join(' '),
             }))}
-            value={view}
-            onChange={(key) => {
-              const next = new URLSearchParams(searchParams);
-              next.set('view', key);
-              setSearchParams(next, { replace: true });
-            }}
+            value={activeView}
+            onChange={changeView}
           />
-          {(canViewApartments || masterLeaseId.length > 0) && (
-            <div className={layoutStyles.filterControls}>
+          {(activeView === 'TODO' || canViewApartments || masterLeaseId) && (
+            <div className={styles.apartmentFilters}>
+              {activeView === 'TODO' && (
+                <select
+                  aria-label="待处理类型"
+                  className={styles.pendingType}
+                  value={view}
+                  onChange={(event) => changeView(event.target.value)}
+                >
+                  <option value="TODO">全部待处理</option>
+                  <option value="UNPAID">待付款</option>
+                  <option value="PENDING">待补录账单</option>
+                </select>
+              )}
               {canViewApartments && (
-                <EntityPicker
-                  title="公寓"
-                  placeholder="全部公寓"
-                  clearable
+                <ExpenseApartmentFilter
                   options={apartmentOptions}
                   value={apartmentId}
-                  onChange={setApartmentId}
+                  onChange={changeApartment}
                   loading={apartments.isLoading}
                   error={apartments.error}
                   onRetry={() => void apartments.refetch()}
                 />
               )}
-              {(apartmentId.length > 0 || masterLeaseId.length > 0) && (
-                <Button
-                  size="small"
-                  onClick={() => {
-                    setApartmentId([]);
-                    setMasterLeaseId([]);
-
-                    setSearchParams({ view }, { replace: true });
-                  }}
-                >
+              {(apartmentId || masterLeaseId) && (
+                <Button size="small" onClick={() => changeApartment()}>
                   清除筛选
                 </Button>
               )}
@@ -320,6 +346,7 @@ export default function ExpensesPage() {
         <CardListLoader query={query} />
       </div>
 
+      {createButton}
       {manualExpensePopup}
       <Popup
         visible={

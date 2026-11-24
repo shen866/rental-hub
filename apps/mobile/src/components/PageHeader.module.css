@@ -22,10 +22,10 @@
 .pageHeader h1 {
   margin: 0;
   overflow: hidden;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 20px;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 680;
+  line-height: 28px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -49,12 +49,12 @@
 }
 
 .pageHeader.withModuleNav {
-  margin-bottom: calc(0px - var(--section-gap));
+  margin-bottom: -6px;
   padding-top: calc(
     var(--module-header-block-padding) + env(safe-area-inset-top, 0px)
   );
   padding-bottom: var(--module-header-block-padding);
-  background: var(--surface);
+  background: var(--page-bg);
 }
 
 .pageHeader.withModuleNav .pageHeaderHeading {

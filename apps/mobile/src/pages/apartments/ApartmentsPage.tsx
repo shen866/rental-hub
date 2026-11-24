@@ -14,7 +14,7 @@ import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import CardListLoader from '../../components/CardListLoader';
 import { SearchBar } from '../../components/FieldControls';
-import PageHeader from '../../components/PageHeader';
+import ModuleHeader from '../../components/ModuleHeader';
 import StatusFilter from '../../components/StatusFilter';
 import useCardList from '../../hooks/useCardList';
 import useListStatusCounts from '../../hooks/useListStatusCounts';
@@ -96,8 +96,8 @@ export default function ApartmentsPage() {
 
   return (
     <div className={`${layoutStyles.page} ${styles.propertyPage}`}>
-      <PageHeader
-        title="房源"
+      <ModuleHeader
+        module="property"
         right={
           canManage && (
             <Button

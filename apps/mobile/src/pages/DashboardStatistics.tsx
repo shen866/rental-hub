@@ -30,9 +30,13 @@ export default function DashboardStatistics({
     <section className={dashboardStatsStyles.dashboardFinance}>
       <div className={dashboardStatsStyles.dashboardFinanceHeading}>
         <div>
-          <div className={metricStyles.summaryHeroLabel}>经营毛利</div>
+          <div className={metricStyles.summaryHeroLabel}>
+            {canViewLedger ? '经营毛利' : '所选月已收'}
+          </div>
           <div className={metricStyles.summaryHeroValue}>
-            {canViewLedger ? formatMoney(data?.grossProfit) : '—'}
+            {canViewLedger
+              ? formatMoney(data?.grossProfit)
+              : formatMoney(monthCollected)}
           </div>
         </div>
         <MonthField
@@ -61,71 +65,80 @@ export default function DashboardStatistics({
       <div
         className={`${metricStyles.summaryHeroGrid} ${dashboardStatsStyles.dashboardFinancePrimary}`}
       >
-        <div className={metricStyles.metric}>
-          <span className={metricStyles.metricLabel}>所选月应收</span>
-          <strong className={metricStyles.metricValue}>
-            {canViewLedger ? formatMoney(data?.receivable) : '—'}
-          </strong>
-        </div>
-        <div className={metricStyles.metric}>
-          <span className={metricStyles.metricLabel}>所选月已收</span>
-          <strong className={metricStyles.metricValue}>
-            {canViewBills ? formatMoney(monthCollected) : '—'}
-          </strong>
-        </div>
-        <div className={metricStyles.metric}>
-          <span className={metricStyles.metricLabel}>当前待收</span>
-          <strong className={metricStyles.metricValue}>
-            {canViewBills ? formatMoney(pendingAmount) : '—'}
-          </strong>
-        </div>
+        {canViewLedger && (
+          <div className={metricStyles.metric}>
+            <span className={metricStyles.metricLabel}>所选月应收</span>
+            <strong className={metricStyles.metricValue}>
+              {formatMoney(data?.receivable)}
+            </strong>
+          </div>
+        )}
+        {canViewLedger && canViewBills && (
+          <div className={metricStyles.metric}>
+            <span className={metricStyles.metricLabel}>所选月已收</span>
+            <strong className={metricStyles.metricValue}>
+              {formatMoney(monthCollected)}
+            </strong>
+          </div>
+        )}
+        {canViewBills && (
+          <div className={metricStyles.metric}>
+            <span className={metricStyles.metricLabel}>当前待收</span>
+            <strong className={metricStyles.metricValue}>
+              {formatMoney(pendingAmount)}
+            </strong>
+          </div>
+        )}
       </div>
-      <div className={dashboardStatsStyles.dashboardMoreMetrics}>
-        <div className={metricStyles.summaryHeroGrid}>
-          <div className={metricStyles.metric}>
-            <span className={metricStyles.metricLabel}>所选月应付</span>
-            <strong className={metricStyles.metricValue}>
-              {canViewLedger ? formatMoney(data?.payable) : '—'}
-            </strong>
-          </div>
-          <div className={metricStyles.metric}>
-            <span className={metricStyles.metricLabel}>出租房间</span>
-            <strong className={metricStyles.metricValue}>
-              {canViewLedger
-                ? `${data?.occupiedRoomCount ?? 0}/${data?.totalRoomCount ?? 0}`
-                : '—'}
-            </strong>
-          </div>
-          <div className={metricStyles.metric}>
-            <span className={metricStyles.metricLabel}>空置成本</span>
-            <strong className={metricStyles.metricValue}>
-              {canViewLedger ? formatMoney(data?.vacancyCost) : '—'}
-            </strong>
-          </div>
-          <div className={metricStyles.metric}>
-            <span className={metricStyles.metricLabel}>水电差价</span>
-            <strong className={metricStyles.metricValue}>
-              {canViewLedger ? formatMoney(data?.utilityDiff) : '—'}
-            </strong>
-          </div>
-        </div>
-      </div>
-      {canViewLedger && <DashboardProgress overview={data} />}
       {canViewLedger && (
-        <Button
-          className={dashboardStatsStyles.dashboardOperationsEntry}
-          block
-          color="primary"
-          fill="outline"
-          style={{
-            '--text-color': '#fff',
-            '--border-color': 'rgba(255, 255, 255, 0.6)',
-            '--background-color': 'rgba(255, 255, 255, 0.12)',
-          }}
-          onClick={() => void navigate(`/apartment-operations?period=${month}`)}
-        >
-          各公寓经营明细
-        </Button>
+        <details className={dashboardStatsStyles.details}>
+          <summary>经营明细</summary>
+          <div className={dashboardStatsStyles.dashboardMoreMetrics}>
+            <div className={metricStyles.summaryHeroGrid}>
+              <div className={metricStyles.metric}>
+                <span className={metricStyles.metricLabel}>所选月应付</span>
+                <strong className={metricStyles.metricValue}>
+                  {formatMoney(data?.payable)}
+                </strong>
+              </div>
+              <div className={metricStyles.metric}>
+                <span className={metricStyles.metricLabel}>出租房间</span>
+                <strong className={metricStyles.metricValue}>
+                  {`${data?.occupiedRoomCount ?? 0}/${data?.totalRoomCount ?? 0}`}
+                </strong>
+              </div>
+              <div className={metricStyles.metric}>
+                <span className={metricStyles.metricLabel}>空置成本</span>
+                <strong className={metricStyles.metricValue}>
+                  {formatMoney(data?.vacancyCost)}
+                </strong>
+              </div>
+              <div className={metricStyles.metric}>
+                <span className={metricStyles.metricLabel}>水电差价</span>
+                <strong className={metricStyles.metricValue}>
+                  {formatMoney(data?.utilityDiff)}
+                </strong>
+              </div>
+            </div>
+          </div>
+          <DashboardProgress overview={data} />
+          <Button
+            className={dashboardStatsStyles.dashboardOperationsEntry}
+            block
+            color="primary"
+            fill="outline"
+            style={{
+              '--text-color': '#fff',
+              '--border-color': 'rgba(255, 255, 255, 0.6)',
+              '--background-color': 'rgba(255, 255, 255, 0.12)',
+            }}
+            onClick={() =>
+              void navigate(`/apartment-operations?period=${month}`)
+            }
+          >
+            各公寓经营明细
+          </Button>
+        </details>
       )}
     </section>
   );

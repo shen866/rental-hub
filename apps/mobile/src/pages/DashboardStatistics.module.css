@@ -11,8 +11,10 @@
   padding-left: calc(20px + env(safe-area-inset-left, 0px));
   padding-right: calc(20px + env(safe-area-inset-right, 0px));
   border: 0;
-  border-radius: 0;
-  background: transparent;
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 105% -30%, #34846b 0%, transparent 52%),
+    var(--brand-gradient);
   box-shadow: none;
 }
 
@@ -63,4 +65,16 @@
   margin: 0;
   font-size: 14px;
   color: var(--ink);
+}
+
+.details {
+  margin-top: 16px;
+  border-top: 1px solid #ffffff38;
+}
+.details summary {
+  cursor: pointer;
+  padding-top: 14px;
+  min-height: 44px;
+  color: #d7eee4;
+  font-size: 13px;
 }

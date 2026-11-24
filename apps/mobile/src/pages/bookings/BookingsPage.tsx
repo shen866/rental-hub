@@ -11,7 +11,7 @@ import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import CardListLoader from '../../components/CardListLoader';
 import BookingCard from './BookingCard';
-import PageHeader from '../../components/PageHeader';
+import ModuleHeader from '../../components/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
 import { getErrorMessage } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
@@ -56,9 +56,8 @@ export default function BookingsPage() {
 
   return (
     <div className={layoutStyles.page}>
-      <PageHeader
-        title="预订记录"
-        back="/"
+      <ModuleHeader
+        module="rental"
         right={
           canManage && (
             <Button

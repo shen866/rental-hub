@@ -21,7 +21,7 @@ export default function ExpenseSummaryCard({
 
   return (
     <Section
-      title="支出汇总"
+      title="应付汇总"
       className={financeSummaryStyles.financeSummaryCard}
       extra={
         <MonthField

@@ -13,6 +13,7 @@ import myPageStyles from './MyPage.module.css';
 export default function MyPage() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
+  const canImport = hasPermission(user, 'import:manage');
   const logout = async () => {
     if (await Dialog.confirm({ content: '确认退出当前账号？' })) {
       signOut();
@@ -20,10 +21,10 @@ export default function MyPage() {
     }
   };
   return (
-    <div className={`${layoutStyles.page} my-page`}>
+    <div className={layoutStyles.page}>
       <ProfileHeader />
       <ProfileSettings />
-      {hasPermission(user, 'import:manage') && (
+      {canImport && (
         <Section title="数据管理">
           <List>
             <List.Item

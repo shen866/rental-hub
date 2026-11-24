@@ -1,84 +1,22 @@
-import { useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useScrolledPastHeader } from '../hooks/useScrolledPastHeader';
-import { hasPermission } from '../lib/permissions';
+import {
+  availablePages,
+  moduleLabels,
+  type BusinessModule,
+} from '../lib/navigation';
 import PageHeader from './PageHeader';
 import moduleHeaderStyles from './ModuleHeader.module.css';
-
-const modules = {
-  rental: [
-    { path: '/leases', label: '租约' },
-    { path: '/meter-readings', label: '抄表任务' },
-    { path: '/work-orders', label: '工单' },
-  ],
-  finance: [
-    { path: '/bills', label: '账单' },
-    { path: '/expenses', label: '应付支出' },
-    { path: '/payments', label: '收支流水' },
-  ],
-};
-
-function canOpenModule(
-  permission: string,
-  user: Parameters<typeof hasPermission>[0],
-) {
-  if (permission === 'work_order:view') {
-    return (
-      hasPermission(user, 'work_order:view') ||
-      (hasPermission(user, 'work_order:manage') &&
-        hasPermission(user, 'room:view'))
-    );
-  }
-  if (permission === 'meter_readings:view') {
-    return (
-      hasPermission(user, 'bill:view') || hasPermission(user, 'expense:view')
-    );
-  }
-  if (permission === 'payments:view') {
-    return (
-      hasPermission(user, 'bill:view') || hasPermission(user, 'expense:view')
-    );
-  }
-  const [resource] = permission.split(':');
-  if (resource === 'lease') {
-    return (
-      hasPermission(user, 'lease:view') ||
-      (hasPermission(user, 'lease:manage') && hasPermission(user, 'room:view'))
-    );
-  }
-  return (
-    hasPermission(user, `${resource}:view`) ||
-    hasPermission(user, `${resource}:manage`)
-  );
-}
-
-const moduleLabels = {
-  rental: '租务',
-  finance: '账务',
-};
-
-const modulePermissions: Record<
-  keyof typeof modules,
-  Record<string, string>
-> = {
-  rental: {
-    '/leases': 'lease:view',
-    '/meter-readings': 'meter_readings:view',
-    '/work-orders': 'work_order:view',
-  },
-  finance: {
-    '/bills': 'bill:view',
-    '/expenses': 'expense:view',
-    '/payments': 'payments:view',
-  },
-};
 
 /** 业务页签随内容滚动，离开标题栏下方后在标题栏显示当前页签。 */
 export default function ModuleHeader({
   module,
+  right,
 }: {
-  module: keyof typeof modules;
+  module: BusinessModule;
+  right?: ReactNode;
 }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -86,9 +24,7 @@ export default function ModuleHeader({
   const headerRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const navAboveHeader = useScrolledPastHeader(headerRef, navRef);
-  const links = modules[module].filter((item) =>
-    canOpenModule(modulePermissions[module][item.path], user),
-  );
+  const links = availablePages(module, user);
   const active = links.find(
     ({ path }) =>
       location.pathname === path || location.pathname.startsWith(`${path}/`),
@@ -98,6 +34,7 @@ export default function ModuleHeader({
     <>
       <PageHeader
         ref={headerRef}
+        right={right}
         withModuleNav
         title={moduleLabels[module]}
         center={

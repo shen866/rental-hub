@@ -1,19 +1,10 @@
 .moduleNav {
   display: flex;
-  margin-right: calc(
-    0px - var(--page-gutter) - env(safe-area-inset-right, 0px)
-  );
-  margin-left: calc(0px - var(--page-gutter) - env(safe-area-inset-left, 0px));
-  padding-inline: calc(var(--page-gutter) + env(safe-area-inset-left, 0px))
-    calc(var(--page-gutter) + env(safe-area-inset-right, 0px));
+  gap: 4px;
+  border-radius: 12px;
+  padding: 4px;
+  background: #e5ece7;
   overflow-x: auto;
-  background: var(--surface);
-  border-bottom: 1px solid rgba(23, 37, 54, 0.06);
-  scrollbar-width: none;
-}
-
-.moduleNav::-webkit-scrollbar {
-  display: none;
 }
 
 .moduleNavItem {
@@ -33,19 +24,10 @@
 
 .moduleNavItem.active {
   color: var(--adm-color-primary);
+  background: white;
+  border-radius: 9px;
+  box-shadow: 0 1px 4px #103f3814;
   font-weight: 650;
-}
-
-.moduleNavItem.active::after {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  width: 24px;
-  height: 3px;
-  border-radius: 3px 3px 0 0;
-  background: currentColor;
-  content: '';
-  transform: translateX(-50%);
 }
 
 .moduleNavItem:focus-visible {

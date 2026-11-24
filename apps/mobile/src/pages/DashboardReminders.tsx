@@ -25,11 +25,12 @@ export default function DashboardReminders() {
 
   return (
     <Section
-      title="待办"
+      title="待办事项"
       extra={
         <Button
           size="small"
           color="primary"
+          fill="none"
           onClick={() => void navigate('/reminders')}
         >
           全部
@@ -39,10 +40,15 @@ export default function DashboardReminders() {
       <AsyncContent
         loading={query.isLoading}
         error={query.error}
-        empty={!reminders.length}
+
         onRetry={() => void query.refetch()}
       >
         <div className={recordStyles.recordList}>
+          {!reminders.length && (
+            <p className={recordStyles.recordRowDescription}>
+              当前没有待办事项
+            </p>
+          )}
           {reminders.slice(0, REMINDER_LIMIT).map((reminder) => {
             const conflicts = Array.isArray(reminder.metadata?.conflicts)
               ? reminder.metadata.conflicts.length

@@ -9,3 +9,16 @@
 .sectionHeading h2 {
   margin-top: 2px;
 }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 4px;
+}
+.toggle {
+  background: none;
+  color: var(--adm-color-primary);
+  border: 0;
+  padding-inline: 8px;
+  cursor: pointer;
+}

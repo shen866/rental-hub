@@ -53,7 +53,7 @@
   height: 32px;
   place-items: center;
   border-radius: 11px;
-  background: rgba(18, 104, 216, 0.08);
+  background: var(--adm-color-wathet);
   color: var(--adm-color-primary);
   font-size: 19px;
 }

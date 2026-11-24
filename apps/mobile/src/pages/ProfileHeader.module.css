@@ -1,34 +1,19 @@
 .profileHeader {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  min-width: 0;
-  margin-top: calc(
-    0px - var(--page-header-block-padding) - env(safe-area-inset-top, 0px)
-  );
-  margin-right: calc(
-    0px - var(--page-gutter) - env(safe-area-inset-right, 0px)
-  );
-  margin-left: calc(0px - var(--page-gutter) - env(safe-area-inset-left, 0px));
-  padding: calc(
-      var(--page-header-block-padding) + env(safe-area-inset-top, 0px)
-    )
-    calc(var(--page-gutter) + env(safe-area-inset-right, 0px))
-    var(--page-header-block-padding)
-    calc(var(--page-gutter) + env(safe-area-inset-left, 0px));
-  background: var(--page-bg);
+  padding: 20px;
+  border-radius: var(--radius-card);
+  background: var(--brand-gradient);
+  color: #fff;
 }
 
 .profileIdentity {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 12px;
 }
 
 .profileIdentity p {
   margin-top: 4px;
-  color: var(--muted);
+  color: #e1eee6;
   font-size: 13px;
 }
 
@@ -39,8 +24,8 @@
   place-items: center;
   border-radius: 16px;
   flex-shrink: 0;
-  color: #fff;
-  background: linear-gradient(145deg, #1268d8, #5a48d7);
+  color: var(--brand-dark);
+  background: #c9ead9;
   font-size: 22px;
   font-weight: 700;
 }
@@ -59,10 +44,10 @@
 
 .profileName h1 {
   margin: 0;
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .profileName span {
-  color: var(--adm-color-primary);
+  color: #c9ead9;
   font-size: 12px;
 }
