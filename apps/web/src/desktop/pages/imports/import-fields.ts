@@ -1,9 +1,6 @@
 import type { ImportFieldDef, MigrationSheetKey } from '@rental-hub/api-client';
 export type { ImportFieldDef, MigrationSheetKey } from '@rental-hub/api-client';
 
-/** 行数据：字段值统一为字符串 / 数字 */
-export type ImportRowValues = Record<string, string | number | undefined>;
-
 /** 批次行（生成类型是宽松的 Record 联合），统一视为带行号的键值行 */
 export type ImportBatchRowItem = Record<string, unknown>;
 

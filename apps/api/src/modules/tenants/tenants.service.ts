@@ -11,7 +11,6 @@ import { LeaseQueryService } from '../leases';
 import { TenantListItemDto } from './dto/tenant-list-item.dto';
 import { Lease } from '../leases/entities/lease.entity';
 import { Tenant } from './entities/tenant.entity';
-import { PLACEHOLDER_PHONE_PATTERN } from './placeholder-phone';
 
 /** 租客档案管理 */
 @Injectable()
@@ -135,7 +134,7 @@ export class TenantsService {
 
   /** 占位租客使用 1990000 + 4 位序列号，共 11 位 */
   private isPlaceholderPhone(phone: string): boolean {
-    return PLACEHOLDER_PHONE_PATTERN.test(phone);
+    return /^1990000\d{4}$/.test(phone);
   }
 
   /** 删除租客（软删） */
