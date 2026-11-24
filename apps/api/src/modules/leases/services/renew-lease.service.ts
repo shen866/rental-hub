@@ -11,7 +11,7 @@ import { LeaseFee } from '../entities/lease-fee.entity';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
 import { isImportedLeaseManaged } from '../entities/import-handover';
 import { RenewLeaseDto } from '../dto/renew-lease.dto';
-import { DepositType } from '../entities/deposit.entity';
+import { Deposit, DepositType } from '../entities/deposit.entity';
 import { DepositTransactionType } from '../entities/deposit-transaction.entity';
 import { DepositService } from './deposit.service';
 import { LeasesService, replaceLeaseFees } from './leases.service';
@@ -94,7 +94,7 @@ export class RenewLeaseService {
         fees: dto.fees,
         waterUnitPrice: dto.waterUnitPrice,
         powerUnitPrice: dto.powerUnitPrice,
-        autoRenew: dto.autoRenew ?? true,
+        autoRenew: dto.autoRenew,
       },
       operatorId,
       { renewal: true },
@@ -167,6 +167,17 @@ export class RenewLeaseService {
         )
       )
         throw new BadRequestException('原合同状态已变化，请刷新后重试');
+      const deposits = await this.depositService.findByLeaseId(
+        current.id,
+        manager,
+      );
+      const roomDeposit = deposits.find(
+        (deposit) => deposit.type === DepositType.ROOM,
+      );
+      const depositAmount = Math.max(
+        dto.roomDepositAmount ?? current.depositAmount,
+        roomDeposit ? depositAvailable(roomDeposit) : 0,
+      );
       const successor = await repo.save(
         repo.create({
           ref: await allocateLeaseRef(manager),
@@ -181,11 +192,11 @@ export class RenewLeaseService {
           rentAmount: terms.rentAmount,
           waterUnitPrice: terms.waterUnitPrice,
           powerUnitPrice: terms.powerUnitPrice,
-          depositAmount: dto.roomDepositAmount ?? oldLease.depositAmount,
+          depositAmount,
           keyDepositAmount: dto.keyDepositAmount ?? oldLease.keyDepositAmount,
           status: LeaseStatus.ACTIVE,
           reservedUntil: null,
-          autoRenew: dto.autoRenew ?? true,
+          autoRenew: dto.autoRenew ?? current.autoRenew,
         }),
       );
       const fees =
@@ -201,9 +212,9 @@ export class RenewLeaseService {
         endDate,
       );
       const carried = await this.carryOverDeposits(
-        oldLease.id,
+        deposits,
         successor,
-        dto,
+        dto.keyDepositAmount,
         operatorId,
         manager,
       );
@@ -224,25 +235,21 @@ export class RenewLeaseService {
       : this.dataSource.transaction(execute);
   }
 
-  /** 旧押金按可用余额转出，再逐笔转入新合同。 */
+  /** 旧押金按可用余额转出，新合同台账分别记录约定应收额和实际结转额。 */
   private async carryOverDeposits(
-    oldLeaseId: string,
+    oldDeposits: Deposit[],
     newLease: Lease,
-    dto: RenewLeaseDto,
+    requestedKeyAmount: number | undefined,
     operatorId: string,
     manager: EntityManager,
   ) {
-    const oldDeposits = await this.depositService.findByLeaseId(
-      oldLeaseId,
-      manager,
-    );
     const carried: Array<{ type: DepositType; amount: number }> = [];
-    for (const oldDeposit of oldDeposits) {
-      const available = depositAvailable(oldDeposit);
+    for (const deposit of oldDeposits) {
+      const available = depositAvailable(deposit);
       if (available <= 0) continue;
       await this.depositService.recordTransaction(
         {
-          depositId: oldDeposit.id,
+          depositId: deposit.id,
           type: DepositTransactionType.DEDUCT,
           amount: available,
           operatorId,
@@ -250,46 +257,26 @@ export class RenewLeaseService {
         },
         manager,
       );
-      carried.push({ type: oldDeposit.type, amount: available });
-    }
-    for (const item of carried)
-      await this.createCarriedDeposit(
-        oldLeaseId,
-        newLease,
-        item,
-        dto,
-        operatorId,
+      const amount =
+        deposit.type === DepositType.ROOM
+          ? newLease.depositAmount
+          : Math.max(available, requestedKeyAmount ?? available);
+      const target = await this.depositService.create(
+        { leaseId: newLease.id, type: deposit.type, amount },
         manager,
       );
+      await this.depositService.recordTransaction(
+        {
+          depositId: target.id,
+          type: DepositTransactionType.CHARGE,
+          amount: available,
+          operatorId,
+          note: `自旧合同 ${deposit.leaseId} 结转`,
+        },
+        manager,
+      );
+      carried.push({ type: deposit.type, amount: available });
+    }
     return carried;
-  }
-
-  private async createCarriedDeposit(
-    oldLeaseId: string,
-    newLease: Lease,
-    item: { type: DepositType; amount: number },
-    dto: RenewLeaseDto,
-    operatorId: string,
-    manager: EntityManager,
-  ): Promise<void> {
-    const requested =
-      item.type === DepositType.ROOM
-        ? dto.roomDepositAmount
-        : dto.keyDepositAmount;
-    const target = Math.max(item.amount, requested ?? item.amount);
-    const newDeposit = await this.depositService.create(
-      { leaseId: newLease.id, type: item.type, amount: target },
-      manager,
-    );
-    await this.depositService.recordTransaction(
-      {
-        depositId: newDeposit.id,
-        type: DepositTransactionType.CHARGE,
-        amount: item.amount,
-        operatorId,
-        note: `自旧合同 ${oldLeaseId} 结转`,
-      },
-      manager,
-    );
   }
 }

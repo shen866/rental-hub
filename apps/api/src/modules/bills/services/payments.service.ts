@@ -254,12 +254,17 @@ export class PaymentsService {
       throw new ConflictException('同一 requestId 不能用于不同收款请求');
   }
 
+  /** 新收付款请求须使用实际收付方式；历史流水的重放在占用请求键前完成。 */
   private claimRequest(
     requestId: string,
     input: RecordPaymentInput,
     scope: PaymentReplayScope,
     manager: EntityManager,
   ) {
+    if (input.method === PaymentMethod.DEPOSIT_DEDUCT)
+      throw new BadRequestException(
+        '押金抵扣不能登记为实际收付，请选择实际收付方式',
+      );
     const { kind, targetId } = this.requestDefinition(scope);
     return manager.query(
       `INSERT INTO "cash_request_ids" ("requestId", "kind", "targetId", "paidAt") VALUES ($1, $2, $3, $4)`,
@@ -711,8 +716,6 @@ export class PaymentsService {
         if (!payment) throw new NotFoundException('收款流水不存在');
         if (payment.amount <= 0 || payment.reversedAt)
           throw new BadRequestException('仅未冲正的正向收款可以退款');
-        if (request.method === PaymentMethod.DEPOSIT_DEDUCT)
-          throw new BadRequestException('退款方式不能为押金抵扣');
         const amount = roundMoney(request.amount);
         const [allocations, refunds] = await Promise.all([
           this.allocations(manager).find({
@@ -882,11 +885,8 @@ export class PaymentsService {
         .findOneBy({ billId });
 
       if (
-        !(
-          [BillSource.SETTLEMENT, BillSource.EXTRA].includes(bill.source) &&
-          bill.totalAmount < 0
-        ) ||
-        request.method === PaymentMethod.DEPOSIT_DEDUCT
+        ![BillSource.SETTLEMENT, BillSource.EXTRA].includes(bill.source) ||
+        bill.totalAmount >= 0
       ) {
         throw new BadRequestException(
           '仅结算或合同外费用的净退付账单可登记退付',
