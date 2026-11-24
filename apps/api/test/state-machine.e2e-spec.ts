@@ -395,7 +395,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
           operatorId,
           CHECKOUT_ALL_ACCESS,
         ),
-    ).rejects.toThrow('房间已被重新出租');
+    ).rejects.toThrow('房间已被重新使用');
 
     expect(
       await dataSource.getRepository(Lease).findOneByOrFail({ id: lease.id }),
