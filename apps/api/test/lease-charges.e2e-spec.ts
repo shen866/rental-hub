@@ -78,14 +78,20 @@ describe('合同外收费 (e2e)', () => {
   }
 
   it.each([
-    { extraFees: [], refundMethod: 'CASH' },
+    { extraFees: [], refundMethod: 'CASH', returnedKeyCount: 1 },
     {
       extraFees: [{ name: '维修费', amount: 1100 }],
       paymentMethod: 'CASH',
       paymentAmount: 100,
     },
   ])('强制清退登记退租计划，现场结清后自动继续 ($#)', async (settlement) => {
-    const { req, id } = await fixture(date);
+    const { req, id, path } = await fixture(date);
+    if (settlement.returnedKeyCount)
+      await req
+        .post(`${path}/keys`)
+        .set(headers)
+        .send({ requestId: randomUUID(), quantity: 1, amount: 0 })
+        .expect(201);
     const lease = await db.getRepository(Lease).findOneByOrFail({ id });
     const response = await req
       .post(

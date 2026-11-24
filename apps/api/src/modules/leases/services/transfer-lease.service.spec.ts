@@ -123,7 +123,7 @@ describe('TransferLeaseService', () => {
     await expect(dataSource.transaction.mock.results[0].value).resolves.toBe(
       unpaid,
     );
-    expect(renew.execute).not.toHaveBeenCalled();
+    expect(renew.signTransferLease).not.toHaveBeenCalled();
   });
 
   it('周期中途换房在任何结算前拒绝', async () => {
