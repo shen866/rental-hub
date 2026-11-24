@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { Button, Dialog, Form, Popup, Toast } from 'antd-mobile';
 import { Input, Selector } from '../../components/FieldControls';
 import { useEffect, useState } from 'react';
@@ -214,7 +215,11 @@ export default function MasterLeaseTerminationPopup({
             <div className={recordStyles.recordList}>
               <strong>任务状态：{taskResponse.status}</strong>
               {taskResponse.currentStep && (
-                <span>{taskResponse.currentStep}</span>
+                <span>
+                  {taskResponse.currentStep === 'WAITING_FOR_SETTLEMENT'
+                    ? '待人工结清'
+                    : taskResponse.currentStep}
+                </span>
               )}
               {taskResponse.error && (
                 <span className={recordStyles.recordRowDescription}>
@@ -226,6 +231,13 @@ export default function MasterLeaseTerminationPopup({
                   <span>
                     {step.roomNo ?? '房东合同'} · {step.status}
                   </span>
+                  {taskResponse.currentStep === 'WAITING_FOR_SETTLEMENT' &&
+                    step.status === 'RUNNING' &&
+                    step.checkoutId && (
+                      <Link to={`/checkouts/${step.checkoutId}`}>
+                        办理退租结算
+                      </Link>
+                    )}
                   {step.error && (
                     <span className={recordStyles.recordRowDescription}>
                       {step.error}
