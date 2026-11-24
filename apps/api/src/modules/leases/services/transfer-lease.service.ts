@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { businessToday, startOfDay } from '../../../common/utils/date.util';
-import { LeaseCheckoutService } from '../../checkouts';
+import { LeaseCheckoutService, TerminationReason } from '../../checkouts';
 import { TransferLeaseDto } from '../dto/transfer-lease.dto';
 import { RenewLeaseService } from './renew-lease.service';
 import { Room } from '../../apartments/entities/room.entity';
@@ -71,19 +71,22 @@ export class TransferLeaseService {
         );
       if (dto.rentSettlementMode === RentSettlementMode.DAILY)
         throw new BadRequestException('周期末换房按月结算，不支持转日租');
-      const checkout = await this.checkout.terminateLease(
-        leaseId,
-        { ...dto, deferDepositRefund: true },
-        operatorId,
-        manager,
-      );
-      const renewal = await this.renew.execute(
+      const checkout = await this.checkout.completeTermination(
         leaseId,
         {
           ...dto,
-          startDate: startOfDay(dto.terminateDate ?? businessToday())
-            .add(1, 'day')
-            .format('YYYY-MM-DD'),
+          terminationReason: TerminationReason.MUTUAL,
+          extraFees: transferSettlementFees(dto),
+          deferDepositRefund: true,
+        },
+        operatorId,
+        manager,
+      );
+      const renewal = await this.renew.signTransferLease(
+        leaseId,
+        {
+          ...dto,
+          startDate: transferDate.add(1, 'day').format('YYYY-MM-DD'),
           endDate: dto.newEndDate,
           targetRoomId: dto.targetRoomId,
         },
@@ -94,4 +97,13 @@ export class TransferLeaseService {
       return { checkout, renewal };
     });
   }
+}
+
+function transferSettlementFees({
+  transferFeeAmount,
+  extraFees = [],
+}: TransferLeaseDto) {
+  return transferFeeAmount
+    ? [...extraFees, { name: '换房费', amount: transferFeeAmount }]
+    : extraFees;
 }

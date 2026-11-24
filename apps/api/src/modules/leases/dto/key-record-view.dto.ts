@@ -1,6 +1,6 @@
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 
-/** 钥匙操作历史，包含保留的旧记录和新发放退还流水。 */
+/** 钥匙发放和退还的操作记录。 */
 export class KeyRecordViewDto {
   id: string;
   action: string;

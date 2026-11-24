@@ -519,7 +519,7 @@ describe('PaymentsService', () => {
       );
     });
 
-    it('非结算账单、正净额账单与 DEPOSIT_DEDUCT 方式均拒绝', async () => {
+    it('非结算账单与正净额账单均拒绝退付', async () => {
       billsRepo.findOne.mockResolvedValue({
         ...settlementBill,
         source: BillSource.PERIODIC,
@@ -534,13 +534,6 @@ describe('PaymentsService', () => {
       await expect(service.recordRefund('b1', 'u1', input)).rejects.toThrow(
         BadRequestException,
       );
-      billsRepo.findOne.mockResolvedValue(settlementBill);
-      await expect(
-        service.recordRefund('b1', 'u1', {
-          amount: 100,
-          method: PaymentMethod.DEPOSIT_DEDUCT,
-        }),
-      ).rejects.toThrow(BadRequestException);
     });
 
     it('已作废/已核销账单拒绝登记退付', async () => {

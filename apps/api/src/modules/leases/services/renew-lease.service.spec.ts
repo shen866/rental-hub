@@ -20,6 +20,7 @@ describe('RenewLeaseService', () => {
   let service: RenewLeaseService;
   let leaseRepo: {
     findOne: jest.Mock;
+    findOneBy: jest.Mock;
     find: jest.Mock;
     create: jest.Mock;
     save: jest.Mock;
@@ -62,6 +63,7 @@ describe('RenewLeaseService', () => {
     } as Lease;
     leaseRepo = {
       findOne: jest.fn().mockResolvedValue(oldLease),
+      findOneBy: jest.fn().mockResolvedValue(oldLease),
       find: jest.fn().mockResolvedValue([]),
       create: jest.fn((value) => value),
       save: jest.fn((value) => Promise.resolve({ id: 'lease-2', ...value })),
@@ -143,7 +145,7 @@ describe('RenewLeaseService', () => {
   });
 
   it('换租按实际退租次日签约，预定目标房并结转可用押金而不退付', async () => {
-    const result = await service.execute(
+    const result = await service.signTransferLease(
       'lease-1',
       {
         targetRoomId: 'room-2',
@@ -151,6 +153,7 @@ describe('RenewLeaseService', () => {
         endDate: '2026-03-15',
       },
       'operator-1',
+      manager,
     );
 
     expect(leaseRepo.save).toHaveBeenCalledWith(
@@ -186,14 +189,6 @@ describe('RenewLeaseService', () => {
       }),
       manager,
     );
-    expect(depositService.recordTransaction).toHaveBeenCalledWith(
-      expect.objectContaining({
-        depositId: 'new-key',
-        type: DepositTransactionType.CHARGE,
-        amount: 100,
-      }),
-      manager,
-    );
     expect(depositService.recordTransaction).not.toHaveBeenCalledWith(
       expect.objectContaining({ type: DepositTransactionType.REFUND }),
       expect.anything(),
@@ -201,15 +196,12 @@ describe('RenewLeaseService', () => {
     expect(billingEngine.billUpTo).toHaveBeenCalledWith('lease-2', { manager });
     expect(result).toEqual({
       leaseId: 'lease-2',
-      carried: [
-        { type: DepositType.ROOM, amount: 2500 },
-        { type: DepositType.KEY, amount: 100 },
-      ],
+      carried: [{ type: DepositType.ROOM, amount: 2500 }],
     });
   });
 
   it('未另约房租押金时，部分结转后新台账沿用合同应收额', async () => {
-    await service.execute(
+    await service.signTransferLease(
       'lease-1',
       {
         targetRoomId: 'room-2',
@@ -217,6 +209,7 @@ describe('RenewLeaseService', () => {
         endDate: '2026-03-15',
       },
       'operator-1',
+      manager,
     );
     expect(depositService.create).toHaveBeenCalledWith(
       { leaseId: 'lease-2', type: DepositType.ROOM, amount: 3000 },
@@ -256,7 +249,7 @@ describe('RenewLeaseService', () => {
     oldLease.status = LeaseStatus.ACTIVE;
 
     await expect(
-      service.execute(
+      service.signTransferLease(
         'lease-1',
         {
           targetRoomId: 'room-2',
@@ -264,6 +257,7 @@ describe('RenewLeaseService', () => {
           endDate: '2026-03-15',
         },
         'operator-1',
+        manager,
       ),
     ).rejects.toThrow('换租前必须先完成原单元现场结算');
     expect(leaseRepo.save).not.toHaveBeenCalled();

@@ -254,17 +254,13 @@ export class PaymentsService {
       throw new ConflictException('同一 requestId 不能用于不同收款请求');
   }
 
-  /** 新收付款请求须使用实际收付方式；历史流水的重放在占用请求键前完成。 */
+  /** 为新收付款登记请求键，重放请求沿用原流水。 */
   private claimRequest(
     requestId: string,
     input: RecordPaymentInput,
     scope: PaymentReplayScope,
     manager: EntityManager,
   ) {
-    if (input.method === PaymentMethod.DEPOSIT_DEDUCT)
-      throw new BadRequestException(
-        '押金抵扣不能登记为实际收付，请选择实际收付方式',
-      );
     const { kind, targetId } = this.requestDefinition(scope);
     return manager.query(
       `INSERT INTO "cash_request_ids" ("requestId", "kind", "targetId", "paidAt") VALUES ($1, $2, $3, $4)`,

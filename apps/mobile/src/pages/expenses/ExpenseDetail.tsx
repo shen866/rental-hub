@@ -3,7 +3,6 @@ import {
   EditSOutline,
   CollectMoneyOutline,
   UndoOutline,
-  UnorderedListOutline,
   StopOutline,
 } from 'antd-mobile-icons';
 import {
@@ -25,7 +24,6 @@ import recordStyles from '../../styles/record.module.css';
 
 const statusLabels: Record<string, string> = {
   UNPAID: '待付款',
-  PENDING: '待补录',
   REFUND_PENDING: '待追回',
   PAID: '已付清',
   VOID: '已作废',
@@ -41,29 +39,20 @@ export default function ExpenseDetail({
   expense: Expense;
   canManage?: boolean;
   onAdjust?: () => void;
-  onAction?: (action: 'pay' | 'recover' | 'utility') => void;
+  onAction?: (action: 'pay' | 'recover') => void;
   onVoid?: () => void;
 }) {
   const history = useExpensesControllerHistory(expense.id);
   const canPay = expense.status === 'UNPAID';
-  const canVoidStatus =
-    expense.status === 'UNPAID' || expense.status === 'PENDING';
   const canVoid =
-    (canVoidStatus ||
-      (expense.status === 'PAID' && expense.totalAmount === 0)) &&
+    (canPay || (expense.status === 'PAID' && expense.totalAmount === 0)) &&
     expense.paidAmount === 0;
-  const canRecordUtilityBill =
-    expense.status === 'PENDING' &&
-    Boolean(expense.masterLeaseId && expense.masterLease);
   const canAdjust = Boolean(
     onAdjust && expense.source === 'MANUAL' && expense.status !== 'VOID',
   );
   const hasActions =
     canAdjust ||
-    Boolean(
-      onAction &&
-      (canPay || expense.status === 'REFUND_PENDING' || canRecordUtilityBill),
-    ) ||
+    Boolean(onAction && (canPay || expense.status === 'REFUND_PENDING')) ||
     Boolean(onVoid && canVoid);
 
   return (
@@ -150,16 +139,6 @@ export default function ExpenseDetail({
               onClick={() => onAction('recover')}
             >
               登记追回
-            </ActionButton>
-          )}
-          {onAction && canRecordUtilityBill && (
-            <ActionButton
-              icon={<UnorderedListOutline />}
-              size="small"
-              color="primary"
-              onClick={() => onAction('utility')}
-            >
-              补录外部水电账单
             </ActionButton>
           )}
           {onVoid && canVoid && (

@@ -72,7 +72,7 @@ export function expenseItemName(item: ExpenseItem, source: Expense['source']) {
   return item.name;
 }
 
-/** 生成费用列表和详情共用的名称，兼容待补录及历史混合账单。 */
+/** 生成费用列表和详情共用的名称。 */
 export function expenseName(expense: Expense) {
   if (expense.source === 'MANUAL' && expense.expenseCategory) {
     return manualExpenseName(expense.expenseCategory);

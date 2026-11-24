@@ -1,6 +1,5 @@
-import type { CheckoutExtraFeeDto } from '../dto/checkout-extra-fee.dto';
+import type { SettleCheckoutDto } from '../dto/settle-checkout.dto';
 import type { ReceivableDraft } from '../../bills/entities/receivable.types';
-import type { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import type { Lease } from '../../leases/entities/lease.entity';
 import type { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 import type { Checkout } from '../entities/checkout.entity';
@@ -14,24 +13,7 @@ export type TerminationContext = {
   checkout: Checkout;
 };
 
-/**
- * 结算阶段输入：一次性退租 DTO（TerminateLeaseDto）与办理结算 DTO
- * （SettleCheckoutDto）的共有结算字段；terminationReason 由验收单落库值提供
- */
-export type LeaseSettlementInput = {
-  extraFees?: CheckoutExtraFeeDto[];
-  returnedKeyCount?: number;
-  keyRefundAmount?: number;
-  rentSettlementMode?: RentSettlementMode;
-  dailyRent?: number;
-  dailyRentStartDate?: string;
-  inspectionNote?: string;
-  damageDeduction?: number;
-  finalWaterReading?: number;
-  finalPowerReading?: number;
-  paymentAmount?: number;
-  paymentMethod?: PaymentMethod;
-  refundMethod?: PaymentMethod;
+export type LeaseSettlementInput = SettleCheckoutDto & {
   deferDepositRefund?: boolean;
   terminationReason?: TerminationReason | null;
 };

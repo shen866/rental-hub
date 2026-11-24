@@ -46,12 +46,8 @@ describe('assertExpensePaymentAllowed', () => {
     paidAmount: 400,
   };
 
-  it('已结清 / 作废 / 待读数的应付不可付款', () => {
-    for (const status of [
-      ExpenseStatus.PAID,
-      ExpenseStatus.VOID,
-      ExpenseStatus.PENDING,
-    ]) {
+  it('已结清或作废的应付不可付款', () => {
+    for (const status of [ExpenseStatus.PAID, ExpenseStatus.VOID]) {
       expect(() =>
         assertExpensePaymentAllowed({ ...base, status }, 100),
       ).toThrow(BadRequestException);

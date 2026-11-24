@@ -269,7 +269,6 @@ export class LeasesService {
         depositAmount:
           dto.roomDepositAmount ??
           mulMoney(dto.rentAmount, DEFAULT_DEPOSIT_MULTIPLIER),
-        keyDepositAmount: dto.keyDepositAmount ?? 0,
         waterUnitPrice: terms.waterUnitPrice,
         powerUnitPrice: terms.powerUnitPrice,
         note: dto.note ?? null,

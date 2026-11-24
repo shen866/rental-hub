@@ -1,8 +1,7 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { MasterLeaseLifecycleService } from '../../master-leases';
-import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
+import { ExpenseItem } from '../entities/expense-item.entity';
 import { ExpenseAudit } from '../entities/expense-audit.entity';
 import {
   Expense,
@@ -11,110 +10,7 @@ import {
   ExpenseStatus,
 } from '../entities/expense.entity';
 import { Disbursement } from '../entities/disbursement.entity';
-import { ExpensePaymentsService } from './expense-payments.service';
 import { ExpensesService } from './expenses.service';
-
-describe('ExpensesService.recordUtilityBill', () => {
-  let service: ExpensesService;
-  let expensesRepo: { findOne: jest.Mock; update: jest.Mock };
-  let expenseItemsRepo: { update: jest.Mock };
-  let expensePayments: { refreshExpenseTotals: jest.Mock };
-
-  const landlordBillExpense = (overrides: Record<string, unknown> = {}) => ({
-    id: 'e1',
-    masterLeaseId: 'ml1',
-    status: ExpenseStatus.PENDING,
-    masterLease: {},
-    items: [
-      { id: 'i1', category: ExpenseCategory.UTILITY, name: '水费', amount: 0 },
-      { id: 'i2', category: ExpenseCategory.UTILITY, name: '电费', amount: 0 },
-    ],
-    ...overrides,
-  });
-
-  beforeEach(async () => {
-    expensesRepo = { findOne: jest.fn(), update: jest.fn() };
-    expenseItemsRepo = { update: jest.fn() };
-    expensePayments = { refreshExpenseTotals: jest.fn() };
-    const repoMap = new Map<unknown, unknown>([
-      [Expense, expensesRepo],
-      [ExpenseItem, expenseItemsRepo],
-    ]);
-    const dataSource = {
-      getRepository: (entity: unknown) => repoMap.get(entity),
-      transaction: (cb: (manager: unknown) => unknown) =>
-        cb({ getRepository: (entity: unknown) => repoMap.get(entity) }),
-    };
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        ExpensesService,
-        { provide: DataSource, useValue: dataSource },
-        { provide: ExpensePaymentsService, useValue: expensePayments },
-        {
-          provide: MasterLeaseLifecycleService,
-          useValue: {
-            advanceBillingCursor: jest.fn(),
-            resetBillingCursorIfAfter: jest.fn(),
-          },
-        },
-      ],
-    }).compile();
-    service = module.get(ExpensesService);
-  });
-
-  it('PENDING 水电应付：按外部账单金额补录并置 UNPAID', async () => {
-    expensesRepo.findOne.mockResolvedValue(landlordBillExpense());
-    await service.recordUtilityBill('e1', {
-      waterAmount: 35.5,
-      powerAmount: 88,
-      note: '1 月账单',
-    });
-    expect(expenseItemsRepo.update).toHaveBeenCalledWith('i1', {
-      amount: 35.5,
-      note: '1 月账单',
-    });
-    expect(expenseItemsRepo.update).toHaveBeenCalledWith('i2', {
-      amount: 88,
-      note: '1 月账单',
-    });
-    expect(expensesRepo.update).toHaveBeenCalledWith('e1', {
-      status: ExpenseStatus.UNPAID,
-    });
-    expect(expensePayments.refreshExpenseTotals).toHaveBeenCalledWith(
-      'e1',
-      expect.anything(),
-    );
-  });
-
-  it('非 PENDING 状态不允许录入', async () => {
-    expensesRepo.findOne.mockResolvedValue(
-      landlordBillExpense({ status: ExpenseStatus.UNPAID }),
-    );
-    await expect(
-      service.recordUtilityBill('e1', {
-        waterAmount: 1,
-        powerAmount: 1,
-      }),
-    ).rejects.toThrow(BadRequestException);
-  });
-
-  it('补录外部账单不依赖拿房合同结算模式', async () => {
-    expensesRepo.findOne.mockResolvedValue(landlordBillExpense());
-    await service.recordUtilityBill('e1', { waterAmount: 1, powerAmount: 1 });
-    expect(expenseItemsRepo.update).toHaveBeenCalledTimes(2);
-  });
-
-  it('应付不存在时抛出 404', async () => {
-    expensesRepo.findOne.mockResolvedValue(null);
-    await expect(
-      service.recordUtilityBill('e1', {
-        waterAmount: 1,
-        powerAmount: 1,
-      }),
-    ).rejects.toThrow(NotFoundException);
-  });
-});
 
 describe('ExpensesService.void / remove', () => {
   let service: ExpensesService;
@@ -126,7 +22,6 @@ describe('ExpensesService.void / remove', () => {
   let expenseItemsRepo: { update: jest.Mock; findBy: jest.Mock };
   let disbursementsRepo: { existsBy: jest.Mock; delete: jest.Mock };
   let expenseAuditsRepo: { save: jest.Mock };
-  let expensePayments: { refreshExpenseTotals: jest.Mock };
 
   beforeEach(async () => {
     expensesRepo = { findOne: jest.fn(), update: jest.fn(), delete: jest.fn() };
@@ -136,7 +31,6 @@ describe('ExpensesService.void / remove', () => {
       delete: jest.fn(),
     };
     expenseAuditsRepo = { save: jest.fn() };
-    expensePayments = { refreshExpenseTotals: jest.fn() };
     const repoMap = new Map<unknown, unknown>([
       [Expense, expensesRepo],
       [ExpenseItem, expenseItemsRepo],
@@ -153,7 +47,6 @@ describe('ExpensesService.void / remove', () => {
       providers: [
         ExpensesService,
         { provide: DataSource, useValue: dataSource },
-        { provide: ExpensePaymentsService, useValue: expensePayments },
         {
           provide: MasterLeaseLifecycleService,
           useValue: {
@@ -243,7 +136,6 @@ describe('ExpensesService.summary', () => {
   let service: ExpensesService;
   let expensesRepo: { find: jest.Mock };
   let disbursementsRepo: { find: jest.Mock };
-  let expensePayments: { refreshExpenseTotals: jest.Mock };
 
   // 2026-08 账期：[2026-08-01, 2026-09-01)
   const MONTH_START = new Date('2026-08-01T00:00:00.000Z');
@@ -283,7 +175,6 @@ describe('ExpensesService.summary', () => {
   beforeEach(async () => {
     expensesRepo = { find: jest.fn().mockResolvedValue([]) };
     disbursementsRepo = { find: jest.fn().mockResolvedValue([]) };
-    expensePayments = { refreshExpenseTotals: jest.fn() };
     const repoMap = new Map<unknown, unknown>([
       [Expense, expensesRepo],
       [Disbursement, disbursementsRepo],
@@ -296,7 +187,6 @@ describe('ExpensesService.summary', () => {
       providers: [
         ExpensesService,
         { provide: DataSource, useValue: dataSource },
-        { provide: ExpensePaymentsService, useValue: expensePayments },
         {
           provide: MasterLeaseLifecycleService,
           useValue: {

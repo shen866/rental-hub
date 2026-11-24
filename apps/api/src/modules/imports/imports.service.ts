@@ -534,7 +534,7 @@ export class ImportsService {
 
   /** 批次行数据：为每张工作表提供可编辑的行数组 */
   private migrationRows(batch: ImportBatch): MigrationBatchRows {
-    const rows = batch.rows as MigrationBatchRows | null;
+    const rows = batch.rows;
     return {
       apartments: rows?.apartments ?? [],
       rooms: rows?.rooms ?? [],

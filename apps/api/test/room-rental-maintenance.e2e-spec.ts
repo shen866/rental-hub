@@ -71,7 +71,6 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       waterUnitPrice: 4,
       powerUnitPrice: 0.8,
       roomDepositAmount: 1000,
-      keyDepositAmount: 0,
       initialWaterReading: 0,
       initialPowerReading: 0,
     };
@@ -570,7 +569,6 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       .post(`/api/v1/staff/leases/${id}/terminate`)
       .set(headers)
       .send({
-        initiateOnly: true,
         terminateDate: key(0),
         terminationReason: 'LANDLORD',
       })

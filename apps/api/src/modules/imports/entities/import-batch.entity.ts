@@ -6,17 +6,11 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import type {
-  ApartmentImportOutcome,
-  ApartmentImportRow,
-} from '../types/apartment-row.type';
-import type {
   MigrationBatchResult,
   MigrationBatchRows,
 } from '../types/migration-batch.type';
 import type {
-  ImportBatchRow,
   ImportRowError,
-  ImportRowOutcome,
   ImportRowWarning,
 } from '../types/history-row.type';
 
@@ -29,7 +23,7 @@ export enum ImportBatchStatus {
 
 /**
  * 迁入类型。存量批次保留 TENANT_HISTORY / APARTMENT_MASTER_LEASE 记录，
- * 现行唯一入口为 MIGRATION（单 Excel 双工作表：公寓台账 + 租约台账）。
+ * 现行唯一入口为 MIGRATION（单 Excel 四张业务工作表）。
  */
 export enum ImportBatchKind {
   TENANT_HISTORY = 'TENANT_HISTORY',
@@ -37,7 +31,7 @@ export enum ImportBatchKind {
   MIGRATION = 'MIGRATION',
 }
 
-/** 迁入批次：一个 Excel 一个批次，提交前可在线编辑，提交即启用经营；行结构按 kind 解释 */
+/** 迁入批次：一个 Excel 一个批次，提交前可在线编辑，提交即启用经营；按工作表记录行数据 */
 @Entity('import_batches')
 export class ImportBatch {
   @PrimaryGeneratedColumn('uuid')
@@ -67,9 +61,9 @@ export class ImportBatch {
   })
   status: ImportBatchStatus;
 
-  /** 待提交批次的行数据；现行合并批次为双工作表结构，旧版单表批次为行数组 */
+  /** 待提交批次按工作表记录待迁入数据。 */
   @Column({ type: 'jsonb', nullable: true })
-  rows: ImportBatchRow[] | ApartmentImportRow[] | MigrationBatchRows | null;
+  rows: MigrationBatchRows | null;
 
   /** 最近一次校验的错误（定位到行与字段） */
   @Column({ type: 'jsonb', nullable: true })
@@ -79,10 +73,9 @@ export class ImportBatch {
   @Column({ type: 'jsonb', nullable: true })
   warnings: ImportRowWarning[] | null;
 
-  /** 提交迁入后的逐行结果；现行合并批次为双工作表结构，旧版单表批次为结果数组 */
+  /** 提交后按工作表记录迁入结果。 */
   @Column({ type: 'jsonb', nullable: true })
-  result:
-    ImportRowOutcome[] | ApartmentImportOutcome[] | MigrationBatchResult | null;
+  result: MigrationBatchResult | null;
 
   /** 总行数 */
   @Column({ type: 'int', default: 0 })
