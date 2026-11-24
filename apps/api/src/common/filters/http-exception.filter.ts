@@ -61,9 +61,16 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return { status: HttpStatus.NOT_FOUND, message: '数据不存在' };
     }
     if (exception instanceof QueryFailedError) {
-      const code = (exception as { code?: string }).code;
+      const { code, constraint } = exception as {
+        code?: string;
+        constraint?: string;
+      };
       if (code === '23505') {
-        return { status: HttpStatus.CONFLICT, message: '数据已存在' };
+        const message =
+          constraint === 'uq_leases_room_active'
+            ? '房间已有占用租约，仅可出租单元可以签约'
+            : '数据已存在';
+        return { status: HttpStatus.CONFLICT, message };
       }
       if (code === '23503') {
         return { status: HttpStatus.BAD_REQUEST, message: '数据仍被关联使用' };

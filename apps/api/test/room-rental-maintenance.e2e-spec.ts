@@ -16,8 +16,8 @@ import { Tenant } from '../src/modules/tenants/entities/tenant.entity';
 import {
   activateApartment,
   createTestApp,
-  createUserAndOrg,
-  randomPhone,
+  createUser,
+  nextPhone,
 } from './helpers';
 
 describe('出租、装修范围与原合同续约 (e2e)', () => {
@@ -31,7 +31,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   beforeAll(async () => {
     app = await createTestApp();
     dataSource = app.get(DataSource);
-    const user = await createUserAndOrg(app);
+    const user = await createUser(app, 'owner');
     headers = user.headers;
     userId = user.userId;
   });
@@ -60,7 +60,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       .find({ where: { apartmentId }, order: { roomNo: 'ASC' } });
     const tenant = await dataSource
       .getRepository(Tenant)
-      .save({ name: '租客', phone: randomPhone() });
+      .save({ name: '租客', phone: nextPhone() });
     const lease = {
       roomId: rooms[0].id,
       tenantId: tenant.id,
@@ -394,6 +394,88 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     for (const deposit of detail.body.data.deposits) {
       expect(deposit.transactions).toEqual([]);
     }
+  });
+
+  it.each(['initialWaterReading', 'initialPowerReading'])(
+    '签约表底 %s 为空时拒绝写入；补录零读数后可以签约',
+    async (meter) => {
+      const f = await fixture();
+      const sign = (readings: Record<string, number | null>) =>
+        f.req
+          .post('/api/v1/staff/leases')
+          .set(headers)
+          .send({ ...f.lease, ...readings });
+      await sign({ [meter]: null }).expect(400);
+      expect(
+        await dataSource
+          .getRepository(Lease)
+          .countBy({ roomId: f.lease.roomId }),
+      ).toBe(0);
+      expect(
+        await dataSource
+          .getRepository(Room)
+          .findOneByOrFail({ id: f.lease.roomId }),
+      ).toMatchObject({ status: RoomStatus.VACANT });
+      const signed = await sign({ [meter]: 0 }).expect(201);
+      expect(signed.body.data.status).toBe('ACTIVE');
+      expect(
+        await dataSource
+          .getRepository(Bill)
+          .countBy({ leaseId: signed.body.data.id }),
+      ).toBeGreaterThan(0);
+    },
+  );
+
+  it('两位租客同时签同一间房，仅胜方占房并出账，另一方获得房态冲突原因', async () => {
+    const f = await fixture();
+    const other = await dataSource
+      .getRepository(Tenant)
+      .save({ name: '第二位租客', phone: nextPhone() });
+    const sign = (tenantId: string) =>
+      f.req
+        .post('/api/v1/staff/leases')
+        .set(headers)
+        .send({ ...f.lease, tenantId });
+    const tenantIds = [f.lease.tenantId, other.id];
+    const responses = await Promise.all(tenantIds.map(sign));
+    const winners = responses.filter((response) => response.status === 201);
+    expect(winners).toHaveLength(1);
+    const refused = responses.find((response) => response.status !== 201)!;
+    expect([400, 409]).toContain(refused.status);
+    expect(refused.body.message).toContain('仅可出租单元可以签约');
+    const lease = winners[0].body.data;
+    expect(
+      await dataSource.getRepository(Lease).findBy({ roomId: f.lease.roomId }),
+    ).toEqual([
+      expect.objectContaining({
+        id: lease.id,
+        tenantId: tenantIds[responses.indexOf(winners[0])],
+        status: 'ACTIVE',
+      }),
+    ]);
+    expect(
+      await dataSource
+        .getRepository(Room)
+        .findOneByOrFail({ id: f.lease.roomId }),
+    ).toMatchObject({ status: RoomStatus.OCCUPIED });
+    const bills = await dataSource
+      .getRepository(Bill)
+      .findBy({ leaseId: lease.id });
+    expect(bills).toHaveLength(2);
+    expect(bills).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          category: 'RENT',
+          totalAmount: 1000,
+          paidAmount: 0,
+        }),
+        expect.objectContaining({
+          category: 'DEPOSIT',
+          totalAmount: 1000,
+          paidAmount: 0,
+        }),
+      ]),
+    );
   });
 
   it('原合同续约保留 id、编号、押金与账单，记录条款变更', async () => {

@@ -39,7 +39,9 @@
     "seed:demo": "node apps/api/scripts/seed-demo.mjs",
     "prepare": "husky",
     "dev:setup": "node scripts/dev.mjs setup",
-    "check": "pnpm codegen:check && pnpm lint:ci && pnpm format:check && pnpm typecheck && pnpm test:architecture && pnpm test"
+    "check": "pnpm codegen:check && pnpm lint:ci && pnpm format:check && pnpm typecheck && pnpm test:architecture && pnpm test",
+    "test:integration": "pnpm --filter @rental-hub/api test:integration",
+    "test:api": "pnpm test:architecture && pnpm --filter @rental-hub/api test && pnpm test:integration && pnpm test:e2e"
   },
   "lint-staged": {
     "*.{ts,tsx}": [

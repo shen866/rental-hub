@@ -8,7 +8,7 @@ import { DataSource } from 'typeorm';
  * - CLI：migration:generate / migration:run / migration:revert / migration:show / schema:log
  *   （CLI 独立进程运行，不经过 Nest 的 ConfigModule，需自行加载根目录 .env.local；
  *    部署场景无 .env.local 时依赖系统环境变量 DATABASE_URL）
- * - e2e 测试：test/global-setup.ts 复用 createDataSource(TEST_DATABASE_URL) 跑迁移建表，
+ * - 数据库测试：test/postgres.setup.ts 在每个文件的临时库上用 AppDataSource 执行迁移，
  *   替代旧的 synchronize 自动建表，让测试天然校验迁移文件正确性
  *
  * 路径为 TS 源码 glob（CLI / 测试经 typeorm-ts-node-commonjs / ts-jest 直接执行 TS）；

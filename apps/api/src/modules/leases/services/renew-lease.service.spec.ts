@@ -96,6 +96,7 @@ describe('RenewLeaseService', () => {
       findByLeaseId: jest.fn().mockResolvedValue([
         {
           id: 'deposit-room',
+          leaseId: oldLease.id,
           type: DepositType.ROOM,
           paidAmount: 3000,
           deductedAmount: 500,
@@ -103,6 +104,7 @@ describe('RenewLeaseService', () => {
         },
         {
           id: 'deposit-key',
+          leaseId: oldLease.id,
           type: DepositType.KEY,
           paidAmount: 100,
           deductedAmount: 0,
@@ -204,6 +206,30 @@ describe('RenewLeaseService', () => {
         { type: DepositType.KEY, amount: 100 },
       ],
     });
+  });
+
+  it('未另约房租押金时，部分结转后新台账沿用合同应收额', async () => {
+    await service.execute(
+      'lease-1',
+      {
+        targetRoomId: 'room-2',
+        startDate: '2025-03-16',
+        endDate: '2026-03-15',
+      },
+      'operator-1',
+    );
+    expect(depositService.create).toHaveBeenCalledWith(
+      { leaseId: 'lease-2', type: DepositType.ROOM, amount: 3000 },
+      manager,
+    );
+    expect(depositService.recordTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        depositId: 'new-room',
+        type: DepositTransactionType.CHARGE,
+        amount: 2500,
+      }),
+      manager,
+    );
   });
 
   it('原房续约保持合同 id，不创建新合同或结转押金', async () => {
