@@ -3,10 +3,6 @@
   --section-heading-margin-bottom: 6px;
 }
 
-.financeSummaryCard .monthField {
-  --field-font-size: 13px;
-}
-
 .financeSummaryCard .descriptionGrid {
   grid-template-columns: repeat(4, minmax(max-content, 1fr));
   column-gap: 8px;

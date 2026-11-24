@@ -16,7 +16,6 @@
 
 .pageActions {
   --field-trigger-text-margin-inline-end: auto;
-  --field-font-size: 13px;
   --metric-label-margin-inline-end: auto;
   display: flex;
   align-items: center;

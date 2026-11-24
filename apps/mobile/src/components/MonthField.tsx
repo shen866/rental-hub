@@ -10,13 +10,11 @@ export default function MonthField({
   value,
   onChange,
   help,
-  className = '',
   variant,
 }: {
   help?: ReactNode;
   value: string;
   onChange: (value: string) => void;
-  className?: string;
   variant?: 'inverse';
 }) {
   const [visible, setVisible] = useState(false);
@@ -25,7 +23,7 @@ export default function MonthField({
     <>
       <FieldTrigger
         calendar
-        className={`${monthFieldStyles.monthField}${variant === 'inverse' ? ` ${monthFieldStyles.inverse}` : ''} ${className}`}
+        className={`${monthFieldStyles.monthField}${variant === 'inverse' ? ` ${monthFieldStyles.inverse}` : ''}`}
         aria-expanded={visible}
         aria-label={`选择月份，当前 ${value}`}
         onClick={() => {
