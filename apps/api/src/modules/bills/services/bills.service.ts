@@ -1,3 +1,4 @@
+import { isHandedOver } from '../../leases/entities/lease.entity';
 import {
   BillingPeriodDto,
   BillingPeriodQueryDto,
@@ -178,7 +179,7 @@ export class BillsService {
       .leftJoinAndSelect('lease.tenant', 'tenant')
       .leftJoinAndSelect('bill.payments', 'payments')
       .where(
-        `(lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
+        `lease.status <> 'HANDED_OVER' AND (lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
       )
       .andWhere('bill.status != :unverifiedStatus', {
         unverifiedStatus: BillStatus.UNVERIFIED,
@@ -268,7 +269,7 @@ export class BillsService {
         .leftJoin('lease.room', 'room')
         .leftJoin('lease.tenant', 'tenant')
         .where(
-          `(lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
+          `lease.status <> 'HANDED_OVER' AND (lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
         )
         .andWhere('bill.status != :unverifiedStatus', {
           unverifiedStatus: BillStatus.UNVERIFIED,
@@ -320,7 +321,7 @@ export class BillsService {
         .leftJoin('lease.room', 'room')
         .leftJoin('lease.tenant', 'tenant')
         .where(
-          `(lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
+          `lease.status <> 'HANDED_OVER' AND (lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
         )
         .andWhere('bill.status != :unverifiedStatus', {
           unverifiedStatus: BillStatus.UNVERIFIED,
@@ -367,7 +368,7 @@ export class BillsService {
         .leftJoin('lease.room', 'room')
         .leftJoin('lease.tenant', 'tenant')
         .where(
-          `(lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
+          `lease.status <> 'HANDED_OVER' AND (lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
         )
         .andWhere('bill.status IN (:...openStatuses)', {
           openStatuses: OPEN_BILL_STATUSES,
@@ -512,7 +513,7 @@ export class BillsService {
       .createQueryBuilder('bill')
       .innerJoin('bill.lease', 'lease')
       .where(
-        `(lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
+        `lease.status <> 'HANDED_OVER' AND (lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
       )
       .andWhere('bill.status IN (:...openStatuses)', {
         openStatuses: OPEN_BILL_STATUSES,
@@ -556,7 +557,7 @@ export class BillsService {
       .createQueryBuilder('bill')
       .innerJoin('bill.lease', 'lease')
       .where(
-        `(lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
+        `lease.status <> 'HANDED_OVER' AND (lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
       )
       .andWhere('bill.status IN (:...openStatuses)', {
         openStatuses: OPEN_BILL_STATUSES,
@@ -684,7 +685,7 @@ export class BillsService {
       .addSelect('SUM(bill."confirmedAmount" - bill."paidAmount")', 'amount')
       .where(condition.sql, condition.params)
       .andWhere(
-        `(lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
+        `lease.status <> 'HANDED_OVER' AND (lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
       )
       .groupBy('lease.tenantId')
       .addGroupBy('tenant.name')
@@ -842,6 +843,8 @@ export class BillsService {
       relations: { lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
+    if (isHandedOver(bill.lease))
+      throw new BadRequestException('租约已交割，账单只供查阅');
     return bill;
   }
 

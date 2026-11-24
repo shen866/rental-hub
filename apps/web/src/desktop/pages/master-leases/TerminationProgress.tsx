@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { Alert, Button } from 'antd';
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -66,6 +67,10 @@ export default function TerminationProgress({
   const done = task.steps.filter(
     (step) => step.status === 'SUCCEEDED' || step.status === 'SKIPPED',
   ).length;
+  const waiting =
+    task.currentStep === 'WAITING_FOR_SETTLEMENT'
+      ? task.steps.find((step) => step.status === 'PENDING' && step.checkoutId)
+      : undefined;
   return (
     <Alert
       showIcon
@@ -76,8 +81,16 @@ export default function TerminationProgress({
             ? 'success'
             : 'info'
       }
-      title={`强制清退 · ${labels[task.status]}`}
-      description={task.error ?? `已完成 ${done} / ${task.steps.length} 个步骤`}
+      title={`强制清退 · ${waiting ? '待人工结算' : labels[task.status]}`}
+      description={
+        waiting ? (
+          <Link to={`/checkouts/${waiting.checkoutId}`}>
+            办理 {waiting.roomNo} 房退租结算
+          </Link>
+        ) : (
+          (task.error ?? `已完成 ${done} / ${task.steps.length} 个步骤`)
+        )
+      }
       action={
         task.status === 'FAILED' &&
         canManage && (

@@ -1,3 +1,10 @@
+import { ExpenseEngineService } from '../src/modules/expenses';
+import { Expense } from '../src/modules/expenses/entities/expense.entity';
+import { MasterLeaseTerminationTaskStatus } from '../src/modules/master-leases/entities/master-lease-termination-task.entity';
+import { LeaseCharge } from '../src/modules/bills/entities/lease-charge.entity';
+import { Checkout } from '../src/modules/checkouts/entities/checkout.entity';
+import { MasterLeaseTerminationTaskRunner } from '../src/modules/master-leases/services/master-lease-termination-task.runner';
+import { MasterLeaseTerminationTaskService } from '../src/modules/master-leases/services/master-lease-termination-task.service';
 import { BillCategory } from '../src/modules/bills/entities/receivable.types';
 import { LeaseFee } from '../src/modules/leases/entities/lease-fee.entity';
 import { INestApplication } from '@nestjs/common';
@@ -56,7 +63,7 @@ describe('合同外收费 (e2e)', () => {
       .send({ name: `费用-${randomUUID()}`, address: '测试' })
       .expect(201);
     const apartmentId = apartment.body.data.id as string;
-    await activateApartment(app, headers, apartmentId);
+    const masterLeaseId = await activateApartment(app, headers, apartmentId);
     await req
       .post(`/api/v1/staff/apartments/${apartmentId}/rooms/batch`)
       .set(headers)
@@ -100,7 +107,12 @@ describe('合同外收费 (e2e)', () => {
         method: 'CASH',
       })
       .expect(201);
-    return { req, id, path: `/api/v1/staff/leases/${id}/charges` };
+    return {
+      req,
+      id,
+      masterLeaseId,
+      path: `/api/v1/staff/leases/${id}/charges`,
+    };
   }
 
   it('单项收款直接核销费用，其他费用和账期同步保持正确', async () => {
@@ -1058,6 +1070,237 @@ describe('合同外收费 (e2e)', () => {
           reversed: true,
         }),
       ]),
+    );
+  });
+
+  it.each([0, 50])(
+    '作废退租恢复原押金账单和台账（实收 %i 元）',
+    async (paid) => {
+      const f = await fixture(date, 0, 1000 + paid);
+      const deposits = db.getRepository(Deposit);
+      const bills = db.getRepository(Bill);
+      const deposit = await deposits.findOneByOrFail({ leaseId: f.id });
+      const bill = await bills.findOneByOrFail({ id: deposit.billId! });
+      expect(bill.paidAmount).toBe(paid);
+      const result = await f.req
+        .post(`/api/v1/staff/leases/${f.id}/terminate`)
+        .set(headers)
+        .send({
+          terminationReason: 'MUTUAL',
+          extraFees: paid ? [{ name: '清洁', amount: paid }] : [],
+        })
+        .expect(201);
+      expect((await bills.findOneByOrFail({ id: bill.id })).totalAmount).toBe(
+        paid,
+      );
+      await f.req
+        .post(`/api/v1/staff/checkouts/${result.body.data.checkoutId}/void`)
+        .set(headers)
+        .send({ reason: '重新核对' })
+        .expect(201);
+      expect(await bills.findOneByOrFail({ id: bill.id })).toMatchObject({
+        totalAmount: bill.totalAmount,
+        paidAmount: paid,
+        status: bill.status,
+        amountLockedAt: bill.amountLockedAt,
+      });
+      expect(await deposits.findOneByOrFail({ id: deposit.id })).toMatchObject({
+        billId: bill.id,
+        status: deposit.status,
+        paidAmount: paid,
+        refundedAmount: 0,
+      });
+    },
+  );
+
+  it.each([true, false])(
+    '跨账期退租先补服务费且重试不重复（分步 %s）',
+    async (initiateOnly) => {
+      const start = now.subtract(1, 'month').format('YYYY-MM-DD');
+      const f = await fixture(start);
+      // 上一租赁月已出账，本月任务尚未运行。
+      await db.getRepository(LeaseCharge).save({
+        leaseId: f.id,
+        name: '周期网费',
+        startDate: start,
+        monthlyAmount: 30,
+        nextMonth: 1,
+      });
+      const path = `/api/v1/staff/leases/${f.id}/terminate`;
+      const input = {
+        terminateDate: date,
+        terminationReason: 'MUTUAL',
+        refundMethod: 'CASH',
+        initiateOnly,
+      };
+      const first = await f.req
+        .post(path)
+        .set(headers)
+        .send(input)
+        .expect(initiateOnly ? 201 : 400);
+      const bill = await db
+        .getRepository(Bill)
+        .findOneByOrFail({ leaseId: f.id, name: '周期网费' });
+      expect(bill.totalAmount).toBe(30);
+      if (!initiateOnly) {
+        expect(
+          await db.getRepository(Checkout).countBy({ leaseId: f.id }),
+        ).toBe(0);
+        await f.req.post(path).set(headers).send(input).expect(400);
+      }
+      await f.req
+        .post(`/api/v1/staff/bills/${bill.id}/payments`)
+        .set(headers)
+        .send({ requestId: randomUUID(), amount: 30, method: 'CASH' })
+        .expect(201);
+      await f.req
+        .post(
+          initiateOnly
+            ? `/api/v1/staff/checkouts/${first.body.data.checkoutId}/settle`
+            : path,
+        )
+        .set(headers)
+        .send(input)
+        .expect(201);
+      expect(
+        await db
+          .getRepository(Bill)
+          .countBy({ leaseId: f.id, name: '周期网费' }),
+      ).toBe(1);
+    },
+  );
+
+  it.each([true, false])(
+    '强制清退等待实物或退款确认并恢复同一任务（持有钥匙 %s）',
+    async (keys) => {
+      const f = await fixture();
+      if (keys)
+        await f.req
+          .post(`${f.path}/keys`)
+          .set(headers)
+          .send({ requestId: randomUUID(), quantity: 1, amount: 0 })
+          .expect(201);
+      const accepted = await f.req
+        .post(`/api/v1/staff/master-leases/${f.masterLeaseId}/force-terminate`)
+        .set(headers)
+        .send({})
+        .expect(202);
+      const taskId = accepted.body.data.taskId as string;
+      const tasks = app.get(MasterLeaseTerminationTaskService);
+      /** 轮询持久化进度，同时立即报告意外的终态。 */
+      async function waitForStep(currentStep: string) {
+        for (let attempt = 0; attempt < 100; attempt++) {
+          const task = await tasks.get(taskId);
+          if (task.currentStep === currentStep) return task;
+          if (task.status === MasterLeaseTerminationTaskStatus.FAILED)
+            throw new Error(task.error ?? '清退失败');
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        throw new Error(`未进入 ${currentStep}`);
+      }
+      const waiting = await waitForStep('WAITING_FOR_SETTLEMENT');
+      const checkoutId = waiting.steps.find(
+        (step) => step.leaseId === f.id,
+      )?.checkoutId;
+      expect(checkoutId).toBeTruthy();
+      expect(
+        (await db.getRepository(Lease).findOneByOrFail({ id: f.id })).status,
+      ).toBe('TERMINATING');
+      await f.req
+        .post(`/api/v1/staff/checkouts/${checkoutId}/settle`)
+        .set(headers)
+        .send({ refundMethod: 'CASH', returnedKeyCount: keys ? 1 : 0 })
+        .expect(201);
+      await app.get(MasterLeaseTerminationTaskRunner).resumeAfterSettlement();
+      const done = await waitForStep('DONE');
+      expect(done.steps.find((step) => step.leaseId === f.id)).toMatchObject({
+        status: 'SUCCEEDED',
+        checkoutId,
+      });
+      expect(await db.getRepository(Checkout).countBy({ leaseId: f.id })).toBe(
+        1,
+      );
+    },
+  );
+  it('交割退出管理：在住租约及房态留档，租客和房东两侧停止出账', async () => {
+    const f = await fixture(date, 0, 1050);
+    const url = `/api/v1/staff/master-leases/${f.masterLeaseId}/handover`;
+    const input = {
+      recipient: '接手房东',
+      note: '房租押金和预收款交由房东承接',
+    };
+    const before = await db.getRepository(Lease).findOneByOrFail({ id: f.id });
+    const room = await db
+      .getRepository(Room)
+      .findOneByOrFail({ id: before.roomId });
+    const archived = await f.req.post(url).set(headers).send(input).expect(201);
+    expect(archived.body.data).toMatchObject({
+      recipient: input.recipient,
+      leases: [
+        {
+          roomNo: room.roomNo,
+          leaseRef: before.ref,
+          roomDeposit: 50,
+          status: before.status,
+        },
+      ],
+    });
+    expect(archived.body.data.leases[0].bills.length).toBeGreaterThan(0);
+    expect(
+      await db.getRepository(Lease).findOneByOrFail({ id: f.id }),
+    ).toMatchObject({
+      status: 'HANDED_OVER',
+      endDate: before.endDate,
+      terminatedAt: null,
+    });
+    expect(
+      (await db.getRepository(Room).findOneByOrFail({ id: room.id })).status,
+    ).toBe(room.status);
+    expect(await db.getRepository(Checkout).countBy({ leaseId: f.id })).toBe(0);
+    expect(
+      (await f.req.post(url).set(headers).send(input).expect(201)).body.data,
+    ).toEqual(archived.body.data);
+    const horizon = now.add(2, 'month').toDate();
+    expect(
+      (await app.get(BillingEngineService).billUpTo(f.id, { horizon })).billIds,
+    ).toEqual([]);
+    const expenses = db.getRepository(Expense);
+    const expenseCount = await expenses.countBy({
+      masterLeaseId: f.masterLeaseId,
+    });
+    expect(
+      (
+        await app
+          .get(ExpenseEngineService)
+          .billExpensesUpTo(f.masterLeaseId, { horizon })
+      ).expenseIds,
+    ).toEqual([]);
+    expect(await expenses.countBy({ masterLeaseId: f.masterLeaseId })).toBe(
+      expenseCount,
+    );
+    await f.req
+      .post(`/api/v1/staff/leases/${f.id}/payments`)
+      .set(headers)
+      .send({ amount: 1, method: 'CASH', requestId: randomUUID() })
+      .expect(400);
+    await f.req
+      .post('/api/v1/staff/expenses/manual')
+      .set(headers)
+      .send({
+        apartmentId: room.apartmentId,
+        expenseCategory: '清洁',
+        amount: 30,
+        occurredDate: date,
+        paid: false,
+      })
+      .expect(400);
+    await f.req
+      .post(url)
+      .set(headers)
+      .send({ ...input, recipient: '另一位房东' })
+      .expect(409);
+    expect((await f.req.get(url).set(headers).expect(200)).body.data).toEqual(
+      archived.body.data,
     );
   });
 });

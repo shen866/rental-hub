@@ -1,3 +1,4 @@
+import { isHandedOver } from '../../leases/entities/lease.entity';
 import {
   BadRequestException,
   ConflictException,
@@ -35,6 +36,7 @@ export class BillAdjustmentsService {
         relations: { lease: true },
       });
       if (
+        isHandedOver(bill.lease) ||
         !isImportedLeaseManaged(bill.lease?.importHandover) ||
         [
           BillStatus.VOID,

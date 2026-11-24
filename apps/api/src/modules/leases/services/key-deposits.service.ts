@@ -1,3 +1,4 @@
+import { CheckoutInputRequired } from '../../../shared/checkout-input-required';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
 import {
@@ -151,7 +152,7 @@ export class KeyDepositsService {
       returnedCount === undefined ||
       (snapshot.balance > 0 && refundAmount === undefined)
     )
-      throw new BadRequestException(
+      throw new CheckoutInputRequired(
         '请填写实际退还钥匙数量和本次退还的钥匙押金，未退填 0',
       );
     const amount = refundAmount ?? 0;

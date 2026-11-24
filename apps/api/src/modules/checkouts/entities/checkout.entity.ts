@@ -1,3 +1,4 @@
+import { ApiHideProperty } from '@nestjs/swagger';
 import { CheckoutExtraFeeDto } from '../dto/checkout-extra-fee.dto';
 import {
   Column,
@@ -11,6 +12,12 @@ import {
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { Lease } from '../../leases/entities/lease.entity';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
+
+export type DepositBillSnapshot = {
+  billId: string;
+  totalAmount: number;
+  amountLockedAt: string | null;
+};
 
 /** 验收单状态（创建即已验收，不存在待验收态） */
 export enum CheckoutStatus {
@@ -89,6 +96,11 @@ export class Checkout {
   /** 退租发起方式（发起退租时落库，办理结算时计算违约金/赔偿用）；房东侧为空 */
   @Column({ type: 'varchar', nullable: true })
   terminationReason?: string | null;
+
+  /** 退租收敛押金应收前的原额及金额锁，作废时按最新核销事实恢复。 */
+  @ApiHideProperty()
+  @Column('jsonb', { default: () => "'[]'", select: false })
+  depositBillSnapshots: DepositBillSnapshot[];
 
   /** 本次退租逐项费用单，原子作废与结清。 */
   @Column('uuid', { array: true, default: () => "'{}'" })

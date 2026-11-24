@@ -36,6 +36,7 @@ function meta(label: string, color?: string): EnumMeta {
 export const LEASE_STATUS: Record<string, EnumMeta> = {
   ACTIVE: meta('已生效', 'success'),
   PENDING_CHECKOUT: meta('待退房', 'warning'),
+  HANDED_OVER: meta('已交割', 'default'),
   TERMINATED: meta('已解约', 'default'),
   RENEWING: meta('续约中', 'processing'),
 };

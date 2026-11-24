@@ -2,10 +2,11 @@ import dayjs from 'dayjs';
 import type { LeaseListItemResponseDto } from '@rental-hub/api-client';
 
 export type LeaseSegment =
-  'ACTIVE' | 'PENDING_CHECKOUT' | 'TERMINATED' | 'RENEWING';
+  'HANDED_OVER' | 'ACTIVE' | 'PENDING_CHECKOUT' | 'TERMINATED' | 'RENEWING';
 export const LEASE_SEGMENT_LABELS: Record<LeaseSegment, string> = {
   ACTIVE: '已生效',
   PENDING_CHECKOUT: '待退房',
+  HANDED_OVER: '已交割',
   TERMINATED: '已解约',
   RENEWING: '续约中',
 };

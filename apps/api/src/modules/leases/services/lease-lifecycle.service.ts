@@ -18,7 +18,11 @@ import { startOfDay } from '../../../common/utils/date.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { RoomLifecycleService } from '../../apartments';
-import { Lease, LeaseStatus } from '../entities/lease.entity';
+import {
+  Lease,
+  LeaseStatus,
+  OCCUPYING_LEASE_STATUSES,
+} from '../entities/lease.entity';
 
 type ExpirableLease = { status: LeaseStatus; endDate: Date | null };
 
@@ -40,6 +44,32 @@ export class LeaseLifecycleService {
     private readonly outbox: OutboxPublisher,
     private readonly roomLifecycle: RoomLifecycleService,
   ) {}
+
+  /** 锁定公寓内仍占用房间的租约并标记交割，保留合同、房态与租客资金流水。 */
+  async handOverApartment(manager: EntityManager, apartmentId: string) {
+    const repo = manager.getRepository(Lease);
+    const leases = await repo
+      .createQueryBuilder('lease')
+      .innerJoinAndSelect('lease.room', 'room')
+      .innerJoinAndSelect('lease.tenant', 'tenant')
+      .where('room.apartmentId = :apartmentId', { apartmentId })
+      .andWhere('lease.status IN (:...statuses)', {
+        statuses: OCCUPYING_LEASE_STATUSES,
+      })
+      .orderBy('lease.id', 'ASC')
+      .setLock('pessimistic_write', undefined, ['lease'])
+      .getMany();
+    if (leases.some((lease) => lease.status === LeaseStatus.TERMINATING))
+      throw new ConflictException(
+        '有租约正在办理退租，请先完成或作废该退租单再交割',
+      );
+    if (leases.length)
+      await repo.update(
+        { id: In(leases.map((lease) => lease.id)) },
+        { status: LeaseStatus.HANDED_OVER },
+      );
+    return leases;
+  }
 
   /** 首期账单全额核销后激活租约；部分收款、冲正及其他账单不会触发。 */
   async activateAfterInitialPayment(

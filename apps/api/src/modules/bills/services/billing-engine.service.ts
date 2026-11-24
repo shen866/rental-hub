@@ -201,6 +201,7 @@ export class BillingEngineService {
     lease: Lease,
     today: Date = businessDateStart(),
   ): Date[] {
+    if (lease.status === LeaseStatus.HANDED_OVER) return [];
     if (
       lease.importHandover &&
       lease.importHandover.managementStatus !== 'MANAGED'
@@ -419,6 +420,7 @@ export class BillingEngineService {
   private isBillable(lease: Lease, forTermination = false): boolean {
     if (
       [
+        LeaseStatus.HANDED_OVER,
         LeaseStatus.DRAFT,
         LeaseStatus.TERMINATED,
         LeaseStatus.TERMINATED_EARLY,
@@ -942,6 +944,8 @@ export class BillingEngineService {
       relations: { lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
+    if (bill.lease?.status === LeaseStatus.HANDED_OVER)
+      throw new BadRequestException('租约已交割，账单只供查阅');
     assertBillAmountEditable(bill);
     if (
       [BillStatus.VOID, BillStatus.WRITTEN_OFF, BillStatus.UNVERIFIED].includes(
@@ -1012,6 +1016,8 @@ export class BillingEngineService {
       relations: { lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
+    if (bill.lease?.status === LeaseStatus.HANDED_OVER)
+      throw new BadRequestException('租约已交割，账单只供查阅');
     // 与补录口径一致：本期 = 出账日所在月，上期 = 前推一个付款周期
     const months = CYCLE_MONTHS[bill.lease.rentCycle];
     const currentMonth = monthOf(bill.billingCycleStart);
@@ -1083,6 +1089,8 @@ export class BillingEngineService {
       relations: { lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
+    if (bill.lease?.status === LeaseStatus.HANDED_OVER)
+      throw new BadRequestException('租约已交割，账单只供查阅');
     assertBillAmountEditable(bill);
     if (
       [BillStatus.VOID, BillStatus.WRITTEN_OFF, BillStatus.UNVERIFIED].includes(

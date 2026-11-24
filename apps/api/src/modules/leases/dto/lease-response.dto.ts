@@ -9,6 +9,7 @@ import { RentCycle } from '../entities/lease.entity';
 import { LeaseAmendment } from '../entities/lease-amendment.entity';
 
 export enum LeaseContractStatus {
+  HANDED_OVER = 'HANDED_OVER',
   ACTIVE = 'ACTIVE',
   PENDING_CHECKOUT = 'PENDING_CHECKOUT',
   TERMINATED = 'TERMINATED',

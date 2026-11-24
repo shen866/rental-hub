@@ -41,17 +41,40 @@ import { MasterLeasesService } from './services/master-leases.service';
 import { SignMasterLeaseService } from './services/sign-master-lease.service';
 import { TerminateMasterLeaseService } from './services/terminate-master-lease.service';
 
+import { ManagementHandoverService } from './services/management-handover.service';
+import { ManagementHandoverDto } from './dto/management-handover.dto';
+import { ManagementHandover } from './entities/management-handover.entity';
+
 /** 拿房合同接口（查看需 master_lease:view，操作需 master_lease:manage） */
 @ApiTags('MasterLeases')
 @Controller('staff/master-leases')
 export class MasterLeasesController {
   constructor(
+    private readonly management: ManagementHandoverService,
     private readonly masterLeasesService: MasterLeasesService,
     private readonly signMasterLeaseService: SignMasterLeaseService,
     private readonly terminateMasterLeaseService: TerminateMasterLeaseService,
     private readonly terminationTaskService: MasterLeaseTerminationTaskService,
     private readonly landlordDepositService: LandlordDepositService,
   ) {}
+
+  @Get(':id/handover')
+  @RequirePermissions(PERMISSIONS.MASTER_LEASE_VIEW)
+  @ApiOkResponse({ type: ManagementHandover })
+  getHandover(@Param('id', ParseUUIDPipe) id: string) {
+    return this.management.get(id);
+  }
+
+  @Post(':id/handover')
+  @RequirePermissions(PERMISSIONS.MASTER_LEASE_MANAGE)
+  @ApiCreatedResponse({ type: ManagementHandover })
+  handover(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ManagementHandoverDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.management.execute(id, dto, user.id);
+  }
 
   @Get()
   @RequirePermissions(PERMISSIONS.MASTER_LEASE_VIEW)

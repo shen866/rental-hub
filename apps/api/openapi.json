@@ -3532,7 +3532,13 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["ACTIVE", "PENDING_CHECKOUT", "TERMINATED", "RENEWING"]
+              "enum": [
+                "HANDED_OVER",
+                "ACTIVE",
+                "PENDING_CHECKOUT",
+                "TERMINATED",
+                "RENEWING"
+              ]
             }
           },
           {
@@ -4401,6 +4407,70 @@
         },
         "summary": "删除房东",
         "tags": ["Landlords"]
+      }
+    },
+    "/api/v1/staff/master-leases/{id}/handover": {
+      "get": {
+        "operationId": "MasterLeasesController_getHandover",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagementHandover"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["MasterLeases"]
+      },
+      "post": {
+        "operationId": "MasterLeasesController_handover",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManagementHandoverDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagementHandover"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["MasterLeases"]
       }
     },
     "/api/v1/staff/master-leases": {
@@ -8877,6 +8947,7 @@
             "enum": [
               "DRAFT",
               "PENDING_PAYMENT",
+              "HANDED_OVER",
               "ACTIVE",
               "RENEWING",
               "TERMINATING",
@@ -11659,7 +11730,13 @@
           "status": {
             "type": "string",
             "description": "租约状态",
-            "enum": ["ACTIVE", "PENDING_CHECKOUT", "TERMINATED", "RENEWING"]
+            "enum": [
+              "HANDED_OVER",
+              "ACTIVE",
+              "PENDING_CHECKOUT",
+              "TERMINATED",
+              "RENEWING"
+            ]
           },
           "isTerminating": {
             "type": "boolean",
@@ -12020,7 +12097,13 @@
           },
           "status": {
             "description": "租约状态",
-            "enum": ["ACTIVE", "PENDING_CHECKOUT", "TERMINATED", "RENEWING"],
+            "enum": [
+              "HANDED_OVER",
+              "ACTIVE",
+              "PENDING_CHECKOUT",
+              "TERMINATED",
+              "RENEWING"
+            ],
             "type": "string"
           },
           "isTerminating": {
@@ -13394,6 +13477,135 @@
             "type": "string"
           }
         }
+      },
+      "HandoverBill": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "periodStart": {
+            "type": "string"
+          },
+          "periodEnd": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "paidAmount": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "name",
+          "periodStart",
+          "periodEnd",
+          "amount",
+          "paidAmount",
+          "status"
+        ]
+      },
+      "HandoverLease": {
+        "type": "object",
+        "properties": {
+          "leaseRef": {
+            "type": "string"
+          },
+          "roomNo": {
+            "type": "string"
+          },
+          "tenantName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "roomDeposit": {
+            "type": "number"
+          },
+          "keyDeposit": {
+            "type": "number"
+          },
+          "unallocatedAmount": {
+            "type": "number"
+          },
+          "bills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HandoverBill"
+            }
+          }
+        },
+        "required": [
+          "leaseRef",
+          "roomNo",
+          "tenantName",
+          "status",
+          "roomDeposit",
+          "keyDeposit",
+          "unallocatedAmount",
+          "bills"
+        ]
+      },
+      "ManagementHandover": {
+        "type": "object",
+        "properties": {
+          "masterLeaseId": {
+            "type": "string"
+          },
+          "recipient": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "operatorId": {
+            "type": "string"
+          },
+          "handedOverAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "leases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HandoverLease"
+            }
+          }
+        },
+        "required": [
+          "masterLeaseId",
+          "recipient",
+          "note",
+          "operatorId",
+          "handedOverAt",
+          "leases"
+        ]
+      },
+      "ManagementHandoverDto": {
+        "type": "object",
+        "properties": {
+          "recipient": {
+            "type": "string",
+            "description": "实际接手房东姓名。",
+            "maxLength": 100,
+            "pattern": "\\S"
+          },
+          "note": {
+            "type": "string",
+            "description": "欠租、预收及押金的交割约定。",
+            "maxLength": 2000
+          }
+        },
+        "required": ["recipient"]
       },
       "PaginatedMasterLease": {
         "type": "object",
