@@ -182,31 +182,6 @@ export class KeyDepositsService {
       });
   }
 
-  /** 作废退租时保留原记录并标记撤销，同时兼容旧批次数量的恢复。 */
-  async reverseCheckout(checkoutId: string, manager: EntityManager) {
-    await manager
-      .getRepository(KeyRecord)
-      .update({ checkoutId }, { reversedAt: new Date() });
-    const repo = manager.getRepository(KeyMovement);
-    const movements = await repo.findBy({ checkoutId });
-    for (const movement of movements) {
-      await manager
-        .getRepository(KeyIssue)
-        .decrement({ id: movement.issueId }, 'returned', movement.returned);
-      await manager
-        .getRepository(KeyIssue)
-        .decrement({ id: movement.issueId }, 'lost', movement.lost);
-      await repo.save({
-        issueId: movement.issueId,
-        returned: -movement.returned,
-        lost: -movement.lost,
-        checkoutId: null,
-        billId: null,
-        note: `退租作废 ${checkoutId}`,
-      });
-    }
-  }
-
   /** 同一操作重复提交只重放原结果，修改数量或金额必须发起新操作。 */
   private async replay(
     leaseId: string,

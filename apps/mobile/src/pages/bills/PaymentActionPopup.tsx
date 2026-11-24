@@ -9,6 +9,7 @@ import { useRef, useState } from 'react';
 import {
   billsControllerRecordPayment,
   billsControllerRecordRefund,
+  invalidateBillQueries,
   paymentsControllerRefund,
 } from '@rental-hub/api-client';
 import type {
@@ -32,13 +33,11 @@ export default function PaymentActionPopup({
   mode,
   visible,
   onClose,
-  onChanged,
 }: {
   bill: BillDetailResponseDto;
   mode: 'payment' | 'refund';
   visible: boolean;
   onClose: () => void;
-  onChanged: () => void;
 }) {
   const queryClient = useQueryClient();
   const requestId = useRef(crypto.randomUUID());
@@ -103,8 +102,7 @@ export default function PaymentActionPopup({
       });
       requestId.current = crypto.randomUUID();
       onClose();
-      onChanged();
-      await queryClient.invalidateQueries();
+      await invalidateBillQueries(queryClient, 'payment');
     },
     onError: (error) => {
       Toast.show({ icon: 'fail', content: getErrorMessage(error) });

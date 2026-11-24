@@ -41,8 +41,8 @@ const shortcuts = [
   { title: '抄水电', path: '/meter-readings', icon: <BillOutline /> },
   { title: '工单处理', path: '/work-orders', icon: <SetOutline /> },
   {
-    title: '待退房',
-    path: '/leases?status=PENDING_CHECKOUT',
+    title: '待退租结算',
+    path: '/reminders?type=CHECKOUT_PENDING',
     icon: <FileOutline />,
   },
   {
@@ -111,7 +111,8 @@ export default function DashboardActions({
     待收款: pendingCount ?? 0,
     待付款: unpaidExpenses.data ?? 0,
     抄水电: reminders.filter((item) => item.type === 'METER_READING').length,
-    待退房: reminders.filter((item) => item.type === 'CHECKOUT_PENDING').length,
+    待退租结算: reminders.filter((item) => item.type === 'CHECKOUT_PENDING')
+      .length,
     工单处理: workOrders.data ?? 0,
   };
   const visibleShortcuts = shortcuts.filter((item) => {
@@ -137,9 +138,11 @@ export default function DashboardActions({
         hasPermission(user, 'work_order:view') ||
         workOrderCreate.every((permission) => hasPermission(user, permission))
       );
-    if (item.title === '待退房')
+    if (item.title === '待退租结算')
       return (
-        hasPermission(user, 'lease:manage') && hasPermission(user, 'lease:view')
+        hasPermission(user, 'reminder:view') &&
+        hasPermission(user, 'lease:manage') &&
+        hasPermission(user, 'lease:view')
       );
     return true;
   });

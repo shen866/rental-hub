@@ -448,10 +448,15 @@ async function main() {
   await step('为周婷生成历史账单', () =>
     api('/bills/generate', 'POST', { leaseId: leaseZhou.id }),
   );
-  await step('周婷退租（含损坏扣款与终表读数）', () =>
-    api(`/leases/${leaseZhou.id}/terminate`, 'POST', {
+  const checkoutPlan = `/leases/${leaseZhou.id}/checkout-plan`;
+  await step('登记周婷退租意向', () =>
+    api(checkoutPlan, 'POST', {
       terminateDate: today,
       terminationReason: 'MUTUAL',
+    }),
+  );
+  await step('周婷退租（含损坏扣款与终表读数）', () =>
+    api(`${checkoutPlan}/settle`, 'POST', {
       inspectionNote: '租期满 6 个月提前退租，墙面轻微污损扣 300 元清理费',
       damageDeduction: 300,
       finalWaterReading: 135,

@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { CheckoutService, TerminationReason } from '../../checkouts';
+import { LeaseCheckoutService, TerminationReason } from '../../checkouts';
 import { Checkout } from '../../checkouts/entities/checkout.entity';
 import { Settlement } from '../../checkouts/entities/settlement.entity';
 import { LeaseQueryService } from '../../leases';
@@ -48,7 +48,7 @@ export class MasterLeaseTerminationTaskRunner
     private readonly dataSource: DataSource,
     private readonly masterLeasesService: MasterLeasesService,
     private readonly leaseQueries: LeaseQueryService,
-    private readonly checkoutService: CheckoutService,
+    private readonly leaseCheckout: LeaseCheckoutService,
     private readonly terminateMasterLeaseService: TerminateMasterLeaseService,
     @InjectRepository(MasterLeaseTerminationTask)
     private readonly tasks: Repository<MasterLeaseTerminationTask>,
@@ -250,8 +250,8 @@ export class MasterLeaseTerminationTaskRunner
         '存在待首款租约，请先处理待首款租约后再重试清退',
       );
     }
-    if (lease.status === LeaseStatus.TERMINATING) {
-      throw new BadRequestException('租约处于退租中，请先完成或作废其退房结算');
+    if (lease.checkoutPlan) {
+      throw new BadRequestException('租约已登记退租，请办理退租结算或取消退租');
     }
     if (
       lease.status !== LeaseStatus.ACTIVE &&
@@ -264,7 +264,7 @@ export class MasterLeaseTerminationTaskRunner
       });
       return null;
     }
-    const result = await this.checkoutService.terminateLease(
+    const result = await this.leaseCheckout.terminateLease(
       step.leaseId,
       {
         inspectionNote: dto.inspectionNote ?? '强制清退',
@@ -273,7 +273,7 @@ export class MasterLeaseTerminationTaskRunner
       },
       task.operatorId,
     );
-    return 'checkoutId' in result ? result.checkoutId : null;
+    return result.checkoutId;
   }
 
   /** 首次执行时保存当时需清退的租约列表 + 拿房终止步骤；重试复用既有步骤 */

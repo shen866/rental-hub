@@ -5,7 +5,7 @@ import { LeaseStatus } from '../../leases/entities/lease.entity';
 import { CheckoutStatus } from '../entities/checkout.entity';
 import { SettlementStatus } from '../entities/settlement.entity';
 import { LeaseCheckoutService } from './lease-checkout.service';
-import { TerminationReason } from '../termination-reason.enum';
+import { TerminationReason } from '../../../shared/termination-reason.enum';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import {
   CheckoutTestHarness,
@@ -19,30 +19,11 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
   let harness: CheckoutTestHarness;
   let service: LeaseCheckoutService;
 
-  /**
-   * 一次性退租（非 initiateOnly），收窄出完整结算结果类型；
-   * 两阶段流程（initiateOnly + settleCheckout）见 describe('两阶段流程')
-   */
-  async function terminateFully(
+  const terminateFully = (
     leaseId: string,
     dto: Parameters<LeaseCheckoutService['terminateLease']>[1],
-    userId = 'u1',
-  ) {
-    const result = await service.terminateLease(leaseId, dto, userId);
-    if (!('settlementId' in result)) throw new Error('预期一次性退租完成结算');
-    return result;
-  }
-
-  async function settleCheckout(
-    checkoutId: string,
-    dto: Parameters<LeaseCheckoutService['settleCheckout']>[2],
-    userId = 'u1',
-  ) {
-    const result = await service.settleCheckout(checkoutId, userId, dto);
-    if (!('settlementId' in result))
-      throw new Error('预期 settleCheckout 返回结算结果');
-    return result;
-  }
+    operatorId = 'u1',
+  ) => service.terminateLease(leaseId, dto, operatorId);
 
   beforeEach(async () => {
     harness = await createCheckoutTestHarness();
@@ -165,6 +146,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         {
           status: 'TERMINATED_EARLY',
           terminatedAt: expect.any(Date),
+          checkoutPlan: null,
         },
       );
       expect(result.unpaidPeriodicAmount).toBe(0);
@@ -330,172 +312,80 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
     });
   });
 
-  describe('两阶段流程（initiateOnly 发起退租 + settleCheckout 办理结算）', () => {
-    it('initiateOnly：租约进入退租中（停止自动出账），生成待结算验收单；不终止租约、不释放房间', async () => {
-      harness.repos.lease.findOne.mockResolvedValue(buildLease());
+  describe('退租意向与现场结算', () => {
+    const plan = {
+      terminateDate: '2025-06-15',
+      terminationReason: TerminationReason.MUTUAL,
+    };
 
-      const result = await service.terminateLease(
-        'l1',
-        {
-          initiateOnly: true,
-          terminationReason: TerminationReason.TENANT,
-          terminateDate: '2025-06-15',
-        },
-        'u1',
-      );
+    it('发起与取消只更新租约的退租计划', async () => {
+      harness.repos.lease.findOne
+        .mockResolvedValueOnce(buildLease())
+        .mockResolvedValueOnce(buildLease({ checkoutPlan: plan }));
+      await expect(service.scheduleCheckout('l1', plan)).resolves.toEqual(plan);
+      await service.cancelCheckout('l1');
 
-      expect(result).toEqual({
-        leaseId: 'l1',
-        checkoutId: expect.any(String),
-        isEarly: true,
-        signedEndDate: utc('2025-06-30'),
-        liabilityEndDate: utc('2025-06-30'),
-        terminationReason: TerminationReason.TENANT,
-      });
-      // 验收单：待结算，发起方式落库供结算时计算违约金
-      expect(harness.repos.checkout.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          leaseId: 'l1',
-          status: CheckoutStatus.INSPECTED,
-          terminationReason: TerminationReason.TENANT,
-          terminateDate: utc('2025-06-15'),
-        }),
-      );
-      // 租约进入退租中（由退租流程接管），房间保持占用；无结算账单/快照
-      expect(harness.repos.lease.update).toHaveBeenCalledWith(
-        { id: 'l1', status: expect.anything() },
-        {
-          status: LeaseStatus.TERMINATING,
-        },
-      );
-      expect(harness.repos.room.update).not.toHaveBeenCalled();
+      expect(harness.repos.lease.update.mock.calls).toEqual([
+        ['l1', { checkoutPlan: plan }],
+        ['l1', { checkoutPlan: null }],
+      ]);
+      expect(harness.repos.checkout.create).not.toHaveBeenCalled();
       expect(harness.repos.bill.save).not.toHaveBeenCalled();
-      expect(harness.repos.settlement.save).not.toHaveBeenCalled();
-      expect(harness.repos.checkout.update).not.toHaveBeenCalled();
+      expect(harness.repos.room.update).not.toHaveBeenCalled();
     });
 
-    it('已有待结算验收单时禁止重复发起退租', async () => {
-      harness.repos.lease.findOne.mockResolvedValue(buildLease());
-      harness.repos.checkout.findOne.mockResolvedValue({
-        id: 'c-pending',
-        leaseId: 'l1',
-        status: CheckoutStatus.INSPECTED,
-      });
-
-      await expect(
-        service.terminateLease(
-          'l1',
-          { initiateOnly: true, terminationReason: TerminationReason.MUTUAL },
-          'u1',
-        ),
-      ).rejects.toThrow(BadRequestException);
+    it('已有计划禁止重复发起，且不可提前结算', async () => {
+      const future = { ...plan, terminateDate: '2099-01-01' };
+      harness.repos.lease.findOne.mockResolvedValue(
+        buildLease({ checkoutPlan: future }),
+      );
+      await expect(service.scheduleCheckout('l1', plan)).rejects.toThrow(
+        '已登记退租',
+      );
+      await expect(service.settleCheckoutPlan('l1', {}, 'u1')).rejects.toThrow(
+        '尚未到约定退租日',
+      );
       expect(harness.repos.checkout.create).not.toHaveBeenCalled();
     });
 
-    it('settleCheckout：录入定损/终表读数，生成轧差账单与快照，验收单置 SETTLED', async () => {
-      harness.repos.checkout.findOne.mockResolvedValueOnce({
-        id: 'c9',
-        leaseId: 'l1',
-        status: CheckoutStatus.INSPECTED,
-        terminateDate: utc('2025-06-15'),
-        terminationReason: TerminationReason.MUTUAL,
-      });
-      harness.repos.lease.findOne.mockResolvedValue(buildLease());
-      harness.rentSettlement.buildSettlementItems.mockResolvedValue(
-        emptyRentResult({
-          rentItems: [
-            {
-              category: 'RENT',
-              name: '按完整月结算调整',
-              amount: -500,
-              periodStart: utc('2025-06-01'),
-              periodEnd: utc('2025-06-15'),
-            },
-          ],
-          utilityItems: [
-            {
-              category: 'UTILITY',
-              name: '水费（尾期实算）',
-              amount: 100,
-              periodStart: utc('2025-06-01'),
-              periodEnd: utc('2025-06-15'),
-            },
-          ],
-          rentAdjustmentAmount: -500,
-          utilityAmount: 100,
-        }),
+    it('结算时使用计划的日期和责任，提交验收单并清除计划', async () => {
+      harness.repos.lease.findOne.mockResolvedValue(
+        buildLease({ checkoutPlan: plan }),
       );
-      harness.depositService.findByLeaseId.mockResolvedValue([]);
-
-      const result = await settleCheckout('c9', {
-        inspectionNote: '墙面破损',
-        damageDeduction: 100,
-        finalWaterReading: 130,
-        refundMethod: PaymentMethod.BANK_TRANSFER,
-      });
-
-      // 结算时录入验收与终表事实
-      expect(harness.repos.checkout.update).toHaveBeenCalledWith(
-        'c9',
-        expect.objectContaining({
-          inspectionNote: '墙面破损',
-          damageDeduction: 100,
-          finalWaterReading: 130,
-        }),
+      const result = await service.settleCheckoutPlan(
+        'l1',
+        { inspectionNote: '验收完成' },
+        'u1',
       );
-      // 轧差账单与快照：发起方式取自验收单落库值
-      expect(harness.repos.bill.save).toHaveBeenCalled();
-      expect(harness.repos.settlement.save).toHaveBeenCalledWith(
+
+      expect(result.terminationReason).toBe(TerminationReason.MUTUAL);
+      expect(harness.repos.checkout.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          settlementNetAmount: -300,
-          damageAmount: 100,
-          terminationReason: TerminationReason.MUTUAL,
-          status: SettlementStatus.SETTLED,
+          terminateDate: utc(plan.terminateDate),
+          inspectionNote: '验收完成',
         }),
       );
       expect(harness.repos.checkout.update).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'c9', status: CheckoutStatus.INSPECTED }),
-        expect.objectContaining({
-          status: CheckoutStatus.SETTLED,
-          settlementBillIds: expect.any(Array),
-        }),
+        expect.objectContaining({ status: CheckoutStatus.INSPECTED }),
+        expect.objectContaining({ status: CheckoutStatus.SETTLED }),
       );
-      // 结算完成时才终止租约、释放房间
       expect(harness.repos.lease.update).toHaveBeenCalledWith(
         { id: 'l1', status: expect.anything() },
-        {
-          status: 'TERMINATED_EARLY',
-          terminatedAt: expect.any(Date),
-        },
+        expect.objectContaining({
+          status: LeaseStatus.TERMINATED_EARLY,
+          checkoutPlan: null,
+        }),
       );
-      expect(harness.repos.room.update).toHaveBeenCalledWith(
-        { id: 'r1', status: 'OCCUPIED' },
-        expect.objectContaining({ status: 'VACANT' }),
-      );
-      expect(result.settlementNetAmount).toBe(-300);
-      expect(result.terminationReason).toBe(TerminationReason.MUTUAL);
     });
 
-    it('settleCheckout：仅租客侧待结算验收单可办理', async () => {
-      // 已结算不可重复办理
-      harness.repos.checkout.findOne.mockResolvedValueOnce({
-        id: 'c1',
-        leaseId: 'l1',
-        status: CheckoutStatus.SETTLED,
-      });
-      await expect(service.settleCheckout('c1', 'u1', {})).rejects.toThrow(
+    it('已终止租约无法取消退租', async () => {
+      harness.repos.lease.findOne.mockResolvedValue(
+        buildLease({ status: LeaseStatus.TERMINATED }),
+      );
+      await expect(service.cancelCheckout('l1')).rejects.toThrow(
         BadRequestException,
       );
-
-      // 房东侧在退房时一步完成，无办理入口
-      harness.repos.checkout.findOne.mockResolvedValueOnce({
-        id: 'c2',
-        masterLeaseId: 'ml1',
-        status: CheckoutStatus.INSPECTED,
-      });
-      await expect(service.settleCheckout('c2', 'u1', {})).rejects.toThrow(
-        BadRequestException,
-      );
+      expect(harness.repos.lease.update).not.toHaveBeenCalled();
     });
 
     it('历史周期账单未结清时禁止挂账退租', async () => {

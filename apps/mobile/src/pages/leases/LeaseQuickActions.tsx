@@ -62,13 +62,13 @@ export default function LeaseQuickActions({
     {
       title: '换房',
       icon: <LoopOutline />,
-      visible: canManage && canViewRooms,
+      visible: canManage && canViewRooms && !lease.checkoutPlan,
       onClick: () => onAction('transfer'),
     },
     {
-      title: '退租',
+      title: '发起退租',
       icon: <FileOutline />,
-      visible: canManage,
+      visible: canManage && !lease.checkoutPlan,
       onClick: () => onAction('terminate'),
     },
     {

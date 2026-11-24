@@ -16,7 +16,6 @@ import { LeaseDepositModule } from '../leases/lease-deposit.module';
 import { LeaseBillingCursorModule } from '../leases/lease-billing-cursor.module';
 import { LeaseLifecycleModule } from '../leases/lease-lifecycle.module';
 import { BillsService } from './services/bills.service';
-import { BillingDueJob } from './services/billing-due.job';
 import { MeterReadingsService } from './services/meter-readings.service';
 import { PaymentsService } from './services/payments.service';
 import { SettlementBillService } from './services/settlement-bill.service';
@@ -26,7 +25,6 @@ import { Payment } from './entities/payment.entity';
 import { PaymentAllocation } from './entities/payment-allocation.entity';
 import { PaymentRefund } from './entities/payment-refund.entity';
 import { BillingEngineService } from './services/billing-engine.service';
-import { BillingEventListener } from './services/billing-listener.service';
 import { BillsController } from './controllers/bills.controller';
 import { LeasePaymentsController } from './controllers/lease-payments.controller';
 import { MeterReadingsController } from './controllers/meter-readings.controller';
@@ -74,8 +72,6 @@ import { PaymentsController } from './controllers/payments.controller';
     BillsService,
     MeterReadingsService,
     SettlementBillService,
-    BillingDueJob,
-    BillingEventListener,
   ],
   exports: [
     LeaseChargesService,

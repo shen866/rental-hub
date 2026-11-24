@@ -1,5 +1,5 @@
 import { RightOutline } from 'antd-mobile-icons';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useRemindersControllerList } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
 import PageHeader from '../components/PageHeader';
@@ -12,13 +12,20 @@ import recordStyles from '../styles/record.module.css';
 
 /** 汇总后端生成的到期、逾期及运营提醒。 */
 export default function RemindersPage() {
-  const pageHeader = <PageHeader title={'提醒'} back={'/'} />;
+  const [params] = useSearchParams();
+  const checkoutOnly = params.get('type') === 'CHECKOUT_PENDING';
+  const title = checkoutOnly ? '待退租结算' : '业务提醒';
+  const pageHeader = (
+    <PageHeader title={checkoutOnly ? title : '提醒'} back="/" />
+  );
   const navigate = useNavigate();
   const { user } = useAuth();
   const allowed = hasPermission(user, 'reminder:view');
   const query = useRemindersControllerList({ query: { enabled: allowed } });
-  const reminders = (query.data?.data ?? []).filter((reminder) =>
-    canOpenReminder(reminder, user),
+  const reminders = (query.data?.data ?? []).filter(
+    (reminder) =>
+      (!checkoutOnly || reminder.type === 'CHECKOUT_PENDING') &&
+      canOpenReminder(reminder, user),
   );
 
   return (
@@ -26,7 +33,7 @@ export default function RemindersPage() {
       {pageHeader}
       <div className={layoutStyles.listContent}>
         <div className={layoutStyles.pageTitle}>
-          <strong>业务提醒</strong>
+          <strong>{title}</strong>
         </div>
         {!allowed ? (
           <p className={layoutStyles.emptyHint}>当前账号没有查看提醒的权限。</p>

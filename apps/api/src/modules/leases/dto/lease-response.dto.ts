@@ -1,3 +1,4 @@
+import { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ImportHandoverStateDto } from './import-handover-state.dto';
 import { Room } from '../../apartments/entities/room.entity';
@@ -78,8 +79,9 @@ export class LeaseResponseDto {
   /** 租约状态 */
   status: LeaseContractStatus;
 
-  /** 退租结算办理进度，不是合同状态。 */
-  isTerminating: boolean;
+  /** 已登记的退租意向。 */
+  @ApiPropertyOptional({ type: LeaseCheckoutPlanDto, nullable: true })
+  checkoutPlan?: LeaseCheckoutPlanDto | null;
 
   /** 退租时间 */
   terminatedAt?: Date | null;

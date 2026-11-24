@@ -362,8 +362,7 @@ export class BillingEngineService {
       where: { id: leaseId },
       lock: { mode: 'pessimistic_write' },
     });
-    if (!locked || !this.isBillable(locked, options.forTermination))
-      return { billIds: [] };
+    if (!locked || !this.isBillable(locked)) return { billIds: [] };
     // 行锁与关联加载分两步：Postgres 不允许对 LEFT JOIN 可空侧加 FOR UPDATE
     const lease = await manager.getRepository(Lease).findOne({
       where: { id: leaseId },
@@ -416,7 +415,7 @@ export class BillingEngineService {
   }
 
   /** 待首款租约只生成首期账单，生效租约生成周期账单，终止结算允许完整补账。 */
-  private isBillable(lease: Lease, forTermination = false): boolean {
+  private isBillable(lease: Lease): boolean {
     if (
       [
         LeaseStatus.DRAFT,
@@ -424,8 +423,7 @@ export class BillingEngineService {
         LeaseStatus.TERMINATED_EARLY,
         LeaseStatus.RENEWED,
         LeaseStatus.VOID,
-      ].includes(lease.status) ||
-      (lease.status === LeaseStatus.TERMINATING && !forTermination)
+      ].includes(lease.status)
     )
       return false;
     const handover = lease.importHandover;

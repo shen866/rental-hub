@@ -4,7 +4,7 @@ export type LeaseSegment =
 export const leaseSegments: Array<{ key: LeaseSegment; label: string }> = [
   { key: 'ALL', label: '全部' },
   { key: 'ACTIVE', label: '已生效' },
-  { key: 'PENDING_CHECKOUT', label: '待退房' },
+  { key: 'PENDING_CHECKOUT', label: '到期未退房' },
   { key: 'TERMINATED', label: '已解约' },
   { key: 'RENEWING', label: '续约中' },
 ];

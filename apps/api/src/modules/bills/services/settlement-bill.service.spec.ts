@@ -1,5 +1,4 @@
 import { UTILITY_SUPERSEDED_BY_CHECKOUT_REASON } from '../utils/utility-confirmation';
-import { BadRequestException } from '@nestjs/common';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { AmountConfirmation, BillCategory } from '../entities/receivable.types';
 import { SettlementBillService } from './settlement-bill.service';
@@ -115,28 +114,7 @@ describe('单层退租费用', () => {
     expect(f.repo.save).not.toHaveBeenCalled();
   });
 
-  it('无现金流的组内抵扣允许作废，现金收付须先冲正', async () => {
-    const f = fixture();
-    f.bills.push({
-      id: 'b1',
-      leaseId: 'l1',
-      totalAmount: 100,
-      paidAmount: 100,
-      settlementOffsetAmount: 100,
-    });
-    await f.service.voidSettlementBill('b1', f.manager);
-    expect(f.repo.update).toHaveBeenCalledWith('b1', {
-      status: BillStatus.VOID,
-      settlementOffsetAmount: 0,
-      paidAmount: 0,
-    });
-    Object.assign(f.bills[0], { paidAmount: 100, settlementOffsetAmount: 0 });
-    await expect(f.service.voidSettlementBill('b1', f.manager)).rejects.toThrow(
-      BadRequestException,
-    );
-  });
-
-  it('尾期水电替代仅修改待确认水电单，并可对称恢复', async () => {
+  it('尾期水电替代仅修改待确认水电单', async () => {
     const f = fixture();
     f.bills.push({ id: 'water', leaseId: 'l1', totalAmount: 0 });
     expect(
@@ -151,8 +129,7 @@ describe('单层退租费用', () => {
     expect(f.bills[0].confirmationReason).toBe(
       UTILITY_SUPERSEDED_BY_CHECKOUT_REASON,
     );
-    await f.service.restoreSupersededUtilityBills('l1', f.manager);
-    expect(f.bills[0].confirmation).toBe(AmountConfirmation.MISSING_READING);
+    expect(f.bills[0].confirmation).toBe(AmountConfirmation.CONFIRMED);
   });
 
   it('押金应收只保留实收现金，减免不形成可退押金', async () => {

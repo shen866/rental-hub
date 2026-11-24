@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
@@ -128,32 +128,13 @@ describe('LeaseLifecycleService', () => {
   describe('退租状态流转', () => {
     const txManager = () => manager as unknown as EntityManager;
 
-    it('startTermination：条件更新 ACTIVE/EXPIRED → TERMINATING', async () => {
-      managerUpdate.mockResolvedValue({ affected: 1 });
-
-      await service.startTermination(txManager(), 'l1');
-
-      expect(managerUpdate).toHaveBeenCalledWith(
-        { id: 'l1', status: expect.anything() },
-        { status: LeaseStatus.TERMINATING },
-      );
-      expect(outbox.record).not.toHaveBeenCalled();
-    });
-
-    it('startTermination：无可流转租约时拒绝', async () => {
-      managerUpdate.mockResolvedValue({ affected: 0 });
-      await expect(service.startTermination(txManager(), 'l1')).rejects.toThrow(
-        BadRequestException,
-      );
-    });
-
-    it('completeTermination：TERMINATING → TERMINATED 并发布 LeaseTerminated', async () => {
+    it('completeTermination：生效租约 → TERMINATED 并发布 LeaseTerminated', async () => {
       managerUpdate.mockResolvedValue({ affected: 1 });
 
       await service.completeTermination(txManager(), 'l1');
 
       expect(managerUpdate).toHaveBeenCalledWith(
-        { id: 'l1', status: LeaseStatus.TERMINATING },
+        { id: 'l1', status: expect.anything() },
         expect.objectContaining({
           status: LeaseStatus.TERMINATED,
           terminatedAt: expect.any(Date),
@@ -170,132 +151,12 @@ describe('LeaseLifecycleService', () => {
       );
     });
 
-    it('completeTermination：非退租中租约时拒绝', async () => {
+    it('completeTermination：非生效租约时拒绝', async () => {
       managerUpdate.mockResolvedValue({ affected: 0 });
       await expect(
         service.completeTermination(txManager(), 'l1'),
       ).rejects.toThrow(BadRequestException);
       expect(outbox.record).not.toHaveBeenCalled();
-    });
-
-    it('restoreAfterTerminationVoid：已终止且结束日在未来时恢复 ACTIVE', async () => {
-      managerFindOne.mockResolvedValue({
-        id: 'l1',
-        roomId: 'r1',
-        status: LeaseStatus.TERMINATED,
-        endDate: new Date('2099-12-31T00:00:00Z'),
-      });
-
-      const result = await service.restoreAfterTerminationVoid(
-        txManager(),
-        'l1',
-      );
-
-      expect(result).toEqual({
-        previousStatus: LeaseStatus.TERMINATED,
-        roomId: 'r1',
-      });
-      expect(managerUpdate).toHaveBeenCalledWith(
-        { id: 'l1', status: LeaseStatus.TERMINATED },
-        {
-          status: LeaseStatus.ACTIVE,
-          terminatedAt: null,
-        },
-      );
-    });
-
-    it('restoreAfterTerminationVoid：结束日已过时恢复 EXPIRED', async () => {
-      managerFindOne.mockResolvedValue({
-        id: 'l1',
-        roomId: 'r1',
-        status: LeaseStatus.TERMINATING,
-        endDate: new Date('2000-01-01T00:00:00Z'),
-      });
-
-      const result = await service.restoreAfterTerminationVoid(
-        txManager(),
-        'l1',
-      );
-
-      expect(result.previousStatus).toBe(LeaseStatus.TERMINATING);
-      expect(managerUpdate).toHaveBeenCalledWith(
-        { id: 'l1', status: LeaseStatus.TERMINATING },
-        {
-          status: LeaseStatus.EXPIRED,
-          terminatedAt: null,
-        },
-      );
-    });
-
-    it('restoreAfterTerminationVoid：提前终止恢复 ACTIVE', async () => {
-      managerFindOne.mockResolvedValue({
-        id: 'l1',
-        roomId: 'r1',
-        status: LeaseStatus.TERMINATED_EARLY,
-        endDate: new Date('2099-12-31T00:00:00Z'),
-      });
-
-      const result = await service.restoreAfterTerminationVoid(
-        txManager(),
-        'l1',
-      );
-
-      expect(result.previousStatus).toBe(LeaseStatus.TERMINATED_EARLY);
-      expect(managerUpdate).toHaveBeenCalledWith(
-        { id: 'l1', status: LeaseStatus.TERMINATED_EARLY },
-        { status: LeaseStatus.ACTIVE, terminatedAt: null },
-      );
-    });
-
-    it('restoreAfterTerminationVoid：提前终止且结束日已过恢复 EXPIRED', async () => {
-      managerFindOne.mockResolvedValue({
-        id: 'l1',
-        roomId: 'r1',
-        status: LeaseStatus.TERMINATED_EARLY,
-        endDate: new Date('2000-01-01T00:00:00Z'),
-      });
-
-      const result = await service.restoreAfterTerminationVoid(
-        txManager(),
-        'l1',
-      );
-
-      expect(result.previousStatus).toBe(LeaseStatus.TERMINATED_EARLY);
-      expect(managerUpdate).toHaveBeenCalledWith(
-        { id: 'l1', status: LeaseStatus.TERMINATED_EARLY },
-        { status: LeaseStatus.EXPIRED, terminatedAt: null },
-      );
-    });
-
-    it.each([LeaseStatus.RENEWED, LeaseStatus.ACTIVE, LeaseStatus.VOID])(
-      'restoreAfterTerminationVoid：%s 不可恢复，冲突且不写入',
-      async (status) => {
-        managerFindOne.mockResolvedValue({
-          id: 'l1',
-          roomId: 'r1',
-          status,
-          endDate: null,
-        });
-
-        await expect(
-          service.restoreAfterTerminationVoid(txManager(), 'l1'),
-        ).rejects.toThrow(ConflictException);
-        expect(managerUpdate).not.toHaveBeenCalled();
-      },
-    );
-
-    it('restoreAfterTerminationVoid：条件更新未命中时冲突失败', async () => {
-      managerFindOne.mockResolvedValue({
-        id: 'l1',
-        roomId: 'r1',
-        status: LeaseStatus.TERMINATED,
-        endDate: null,
-      });
-      managerUpdate.mockResolvedValueOnce({ affected: 0 });
-
-      await expect(
-        service.restoreAfterTerminationVoid(txManager(), 'l1'),
-      ).rejects.toThrow('租约状态已变化，退租作废已回滚');
     });
   });
 

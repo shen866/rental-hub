@@ -16,7 +16,7 @@ const tester = new RuleTester({
 const checkoutFile = '/repo/apps/api/src/modules/checkouts/checkout.service.ts';
 const roomImport = "import { Room } from '../apartments/entities/room.entity';";
 
-test('允许本模块写入、跨模块读取和已登记的存量写入', () => {
+test('允许本模块写入和跨模块读取', () => {
   tester.run('no-cross-domain-writes', rule, {
     valid: [
       {
@@ -26,15 +26,6 @@ test('允许本模块写入、跨模块读取和已登记的存量写入', () =>
       {
         filename: checkoutFile,
         code: `${roomImport} async function read(manager) { return manager.getRepository(Room).find(); }`,
-      },
-      {
-        filename: checkoutFile,
-        options: [
-          {
-            allowFiles: ['apps/api/src/modules/checkouts/checkout.service.ts'],
-          },
-        ],
-        code: `${roomImport} async function write(manager) { await manager.getRepository(Room).update('r1', {}); }`,
       },
     ],
     invalid: [],

@@ -12,36 +12,32 @@ import {
   Apartment,
   ApartmentStatus,
 } from '../../apartments/entities/apartment.entity';
-import {
-  Meter,
-  MeterScope,
-  MeterType,
-} from '../../apartments/entities/meter.entity';
+import { Meter, MeterType } from '../../apartments/entities/meter.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
-import { RoomLifecycleService } from '../../apartments';
+import { MetersService, RoomLifecycleService } from '../../apartments';
+import { TenantsService } from '../../tenants';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import {
   Lease,
   LeaseStatus,
   RentCycle,
 } from '../../leases/entities/lease.entity';
-import { nextLeaseRef, LEASE_REF_PREFIX } from '../../leases';
 import {
-  LeaseFee,
-  LeaseFeeCategory,
-} from '../../leases/entities/lease-fee.entity';
-import {
-  Deposit,
-  DepositStatus,
-  DepositType,
-} from '../../leases/entities/deposit.entity';
-import {
-  DepositTransaction,
-  DepositTransactionType,
-} from '../../leases/entities/deposit-transaction.entity';
+  DepositService,
+  LeaseLifecycleService,
+  nextLeaseRef,
+  LEASE_REF_PREFIX,
+} from '../../leases';
+import { LeaseFeeCategory } from '../../leases/entities/lease-fee.entity';
+import { DepositType } from '../../leases/entities/deposit.entity';
 import { Bill } from '../../bills/entities/bill.entity';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
-import { rentDay, rentMonthStart, saveMeterReading } from '../../bills';
+import {
+  rentDay,
+  rentMonthStart,
+  saveMeterReading,
+  updateImportedBaselineReading,
+} from '../../bills';
 import type { ImportHandover } from '../../leases/entities/import-handover';
 import type {
   ImportBatchRow,
@@ -92,7 +88,13 @@ export type LeaseApartmentResolver = (
 /** 批次执行器：在同一事务内完成「校验通过」行的新建与更新；不发布签约、出账或收款事件。 */
 @Injectable()
 export class HistoryImporter {
-  constructor(private readonly roomLifecycle: RoomLifecycleService) {}
+  constructor(
+    private readonly roomLifecycle: RoomLifecycleService,
+    private readonly leases: LeaseLifecycleService,
+    private readonly deposits: DepositService,
+    private readonly tenants: TenantsService,
+    private readonly meters: MetersService,
+  ) {}
 
   /**
    * 数据库约束校验（只读）：公寓编号可命中、房间占用不冲突、
@@ -594,7 +596,7 @@ export class HistoryImporter {
     );
     if (!apartment.currentMasterLeaseId)
       throw new BadRequestException('迁入公寓缺少生效拿房合同');
-    const lease = await manager.getRepository(Lease).save({
+    const lease = await this.leases.createImportedLease(manager, {
       ref: leaseRef,
       roomId: room.id,
       masterLeaseId: apartment.currentMasterLeaseId,
@@ -611,46 +613,24 @@ export class HistoryImporter {
       keyDepositAmount: row.keyDepositAmount ?? 0,
       waterUnitPrice: row.waterUnitPrice ?? 0,
       powerUnitPrice: row.powerUnitPrice ?? 0,
-      autoRenew: true,
-      status: LeaseStatus.ACTIVE,
       note: row.note ?? null,
       importHandover: handover,
     });
     for (const [field, type, name] of FEE_FIELDS)
       if (row[field] !== undefined)
-        await manager
-          .getRepository(LeaseFee)
-          .save({ leaseId: lease.id, type, name, amount: row[field] });
-    if ((row.depositAmount ?? 0) > 0)
-      await this.createCollectedDeposit(
-        manager,
-        lease.id,
-        DepositType.ROOM,
-        row.depositAmount!,
-        row.depositPaidAmount ?? row.depositAmount!,
-        '押金',
-        today,
-        operatorId,
-      );
-    if ((row.keyDepositAmount ?? 0) > 0)
-      await this.createCollectedDeposit(
-        manager,
-        lease.id,
-        DepositType.KEY,
-        row.keyDepositAmount!,
-        row.keyDepositPaidAmount ?? row.keyDepositAmount!,
-        '钥匙押金',
-        today,
-        operatorId,
-      );
+        await this.leases.addImportedFee(manager, lease.id, {
+          type,
+          name,
+          amount: row[field],
+        });
+    await this.createOpeningDeposits(manager, row, lease.id, today, operatorId);
     const baselineMonth = this.baselineReadingMonth(row.startDate!, today);
     for (const [prefix, type] of UTILITY_FIELDS) {
       const value = row[`${prefix}Baseline`];
       if (value === undefined) continue;
       const reading = await this.saveBaselineReading(
         manager,
-        row,
-        prefix,
+        room.roomNo,
         type,
         value,
         room.id,
@@ -660,13 +640,11 @@ export class HistoryImporter {
       handover[`${prefix}ReadingId`] = reading.id;
       handover[`${prefix}BillingMode`] = 'METERED';
     }
-    await manager
-      .getRepository(Lease)
-      .update(lease.id, { importHandover: handover });
+    await this.leases.updateImportedLease(manager, lease.id, {
+      importHandover: handover,
+    });
     await this.roomLifecycle.occupyImportedRoom(manager, room.id);
-    await manager
-      .getRepository(Tenant)
-      .update(tenant.id, { managedAt: new Date() });
+    await this.tenants.enableImportedTenant(manager, tenant.id);
     return {
       rowNumber: row.rowNumber,
       leaseRef,
@@ -707,53 +685,46 @@ export class HistoryImporter {
     leaseRef: string,
     batchId: string,
   ) {
-    return manager.getRepository(Tenant).save({
+    return this.tenants.createImportedTenant(manager, {
       name: row.tenantName || `待补录-${leaseRef}`,
       phone: row.tenantPhone || '',
       emergencyContact: row.emergencyContact || null,
       isPlaceholder: !row.tenantName || !row.tenantPhone,
       importBatchId: batchId,
-      managedAt: null,
     });
   }
 
-  /** 按真实押金余额建立期初台账，历史收款只作快照、不计入当日现金流。 */
-  private async createCollectedDeposit(
+  /** 按表内合同押金与已收余额分别建立期初台账。 */
+  private async createOpeningDeposits(
     manager: EntityManager,
+    row: ImportBatchRow,
     leaseId: string,
-    type: DepositType,
-    amount: number,
-    paidAmount: number,
-    label: string,
-    today: string,
+    cutoffDate: string,
     operatorId: string,
-  ) {
-    if (paidAmount < 0 || paidAmount > amount)
-      throw new BadRequestException(`${label}实际余额必须在 0 与合同押金之间`);
-    const deposit = await manager.getRepository(Deposit).save({
-      leaseId,
-      type,
-      amount,
-      paidAmount,
-      refundedAmount: 0,
-      deductedAmount: 0,
-      status:
-        paidAmount === 0
-          ? DepositStatus.UNPAID
-          : paidAmount < amount
-            ? DepositStatus.PARTIAL
-            : DepositStatus.PAID,
-      note: `历史迁入，${label}期初余额（截止 ${today}）`,
-    });
-    if (paidAmount > 0)
-      await manager.getRepository(DepositTransaction).save({
-        depositId: deposit.id,
-        type: DepositTransactionType.CHARGE,
-        amount: paidAmount,
-        method: null,
+  ): Promise<void> {
+    const balances = [
+      {
+        type: DepositType.ROOM,
+        amount: row.depositAmount,
+        paidAmount: row.depositPaidAmount,
+      },
+      {
+        type: DepositType.KEY,
+        amount: row.keyDepositAmount,
+        paidAmount: row.keyDepositPaidAmount,
+      },
+    ];
+    for (const { type, amount, paidAmount } of balances) {
+      if (amount === undefined || amount <= 0) continue;
+      await this.deposits.createOpeningBalance(manager, {
+        leaseId,
+        type,
+        amount,
+        paidAmount: paidAmount ?? amount,
+        cutoffDate,
         operatorId,
-        note: '历史迁入期初余额，非当日现金流水',
       });
+    }
   }
 
   /** 接续资料骨架：水电基准在租约落库后回填；迁入租约一律在住，出账自下一账期接续 */
@@ -790,37 +761,28 @@ export class HistoryImporter {
   }
 
   /** 基准读数记在上次出账所在月并挂到租约：后续抄表从它接续用量 */
-  private saveBaselineReading(
+  private async saveBaselineReading(
     manager: EntityManager,
-    row: ImportBatchRow,
-    prefix: 'water' | 'power',
+    roomNo: string,
     type: MeterType,
     value: number,
     roomId: string,
     leaseId: string,
     month: Date,
   ) {
-    return manager
-      .getRepository(Meter)
-      .findOneBy({ roomId, type })
-      .then(async (meter) => {
-        const ensured =
-          meter ??
-          (await manager.getRepository(Meter).save({
-            roomId,
-            scope: MeterScope.ROOM,
-            type,
-            code: `${row.roomNo}-${type}`,
-            initialValue: 0,
-          }));
-        return saveMeterReading(manager, {
-          meterId: ensured.id,
-          leaseId,
-          month,
-          value,
-          note: '历史迁入基准读数（上期出账/签约初值）',
-        });
-      });
+    const meter = await this.meters.findOrCreateRoomMeter(
+      roomId,
+      type,
+      manager,
+      `${roomNo}-${type}`,
+    );
+    return saveMeterReading(manager, {
+      meterId: meter.id,
+      leaseId,
+      month,
+      value,
+      note: '历史迁入基准读数（上期出账/签约初值）',
+    });
   }
 
   /**
@@ -864,16 +826,17 @@ export class HistoryImporter {
       const name = row.tenantName ?? tenant.name;
       const phone = row.tenantPhone ?? tenant.phone;
       if (name !== tenant.name || phone !== tenant.phone) {
-        await manager.getRepository(Tenant).update(tenant.id, {
+        await this.tenants.updateImportedContact(manager, tenant.id, {
           name,
           phone,
-          isPlaceholder: !name || !phone,
         });
         changed = true;
       }
     }
     if (row.note !== undefined && (lease.note ?? '') !== row.note) {
-      await manager.getRepository(Lease).update(lease.id, { note: row.note });
+      await this.leases.updateImportedLease(manager, lease.id, {
+        note: row.note,
+      });
       changed = true;
     }
     if (!(await this.hasBills(manager, lease.id))) {
@@ -881,16 +844,16 @@ export class HistoryImporter {
         row.rentAmount !== undefined &&
         cents(lease.rentAmount) !== cents(row.rentAmount)
       ) {
-        await manager
-          .getRepository(Lease)
-          .update(lease.id, { rentAmount: row.rentAmount });
+        await this.leases.updateImportedLease(manager, lease.id, {
+          rentAmount: row.rentAmount,
+        });
         changed = true;
       }
       const end = row.endDate ? normalizeHistoryDate(row.endDate) : null;
       if (end && (!lease.endDate || dateKeyOf(lease.endDate) !== end)) {
-        await manager
-          .getRepository(Lease)
-          .update(lease.id, { endDate: new Date(`${end}T00:00:00Z`) });
+        await this.leases.updateImportedLease(manager, lease.id, {
+          endDate: new Date(`${end}T00:00:00Z`),
+        });
         changed = true;
       }
       for (const [field, type, name] of FEE_FIELDS) {
@@ -899,14 +862,18 @@ export class HistoryImporter {
           (item) => item.name === name || item.type === type,
         );
         if (!fee) {
-          await manager
-            .getRepository(LeaseFee)
-            .save({ leaseId: lease.id, type, name, amount: row[field] });
+          await this.leases.addImportedFee(manager, lease.id, {
+            type,
+            name,
+            amount: row[field],
+          });
           changed = true;
         } else if (cents(fee.amount) !== cents(row[field])) {
-          await manager
-            .getRepository(LeaseFee)
-            .update(fee.id, { amount: row[field] });
+          await this.leases.updateImportedFeeAmount(
+            manager,
+            fee.id,
+            row[field],
+          );
           changed = true;
         }
       }
@@ -915,9 +882,9 @@ export class HistoryImporter {
           row[field] !== undefined &&
           cents(lease[field]) !== cents(row[field])
         ) {
-          await manager
-            .getRepository(Lease)
-            .update(lease.id, { [field]: row[field] });
+          await this.leases.updateImportedLease(manager, lease.id, {
+            [field]: row[field],
+          });
           changed = true;
         }
       for (const prefix of ['water', 'power'] as const) {
@@ -928,9 +895,7 @@ export class HistoryImporter {
           .getRepository(MeterReading)
           .findOneBy({ id: readingId });
         if (reading && cents(reading.value) !== cents(value)) {
-          await manager
-            .getRepository(MeterReading)
-            .update(reading.id, { value });
+          await updateImportedBaselineReading(manager, reading.id, value);
           changed = true;
         }
       }

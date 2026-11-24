@@ -127,18 +127,7 @@ export default tseslint.config(
           ],
         },
       ],
-      'domain-writes/no-cross-domain-writes': [
-        'error',
-        {
-          // 存量写入随重构逐文件收拢；不得向此列表新增条目。
-          // Phase 5 收拢账单/应付游标与公寓交付写入后，仅剩历史迁移导入的多域直写
-          // （一次性迁入入口，新增逻辑优先复用各域写入服务）。
-          allowFiles: [
-            'apps/api/src/modules/imports/importers/apartment-master-lease-importer.ts',
-            'apps/api/src/modules/imports/importers/history-importer.ts',
-          ],
-        },
-      ],
+      'domain-writes/no-cross-domain-writes': 'error',
     },
   },
   {

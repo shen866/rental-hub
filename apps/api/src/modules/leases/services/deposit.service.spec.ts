@@ -123,43 +123,4 @@ describe('DepositService（押金写入与退租处置）', () => {
       manager,
     );
   });
-
-  it('结算作废：按验收单只负冲正额退付流水', async () => {
-    transactionsRepo.find.mockResolvedValue([
-      {
-        id: 'tx1',
-        depositId: 'd1',
-        type: DepositTransactionType.REFUND,
-        amount: 1000,
-        method: PaymentMethod.CASH,
-      },
-      {
-        id: 'tx2',
-        depositId: 'd1',
-        type: DepositTransactionType.REFUND,
-        amount: -1000,
-        method: PaymentMethod.CASH,
-      },
-    ]);
-    const record = jest
-      .spyOn(service, 'recordTransaction')
-      .mockResolvedValue({} as DepositTransaction);
-
-    await service.reverseCheckoutRefunds('c1', manager);
-
-    expect(transactionsRepo.find).toHaveBeenCalledWith({
-      where: { checkoutId: 'c1' },
-    });
-    expect(record).toHaveBeenCalledTimes(1);
-    expect(record).toHaveBeenCalledWith(
-      expect.objectContaining({
-        depositId: 'd1',
-        type: DepositTransactionType.REFUND,
-        amount: -1000,
-        checkoutId: 'c1',
-        note: '结算作废冲回',
-      }),
-      manager,
-    );
-  });
 });

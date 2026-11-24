@@ -2,11 +2,11 @@ import ActionButton from '../../components/ActionButton';
 import { BillOutline } from 'antd-mobile-icons';
 import { useRef } from 'react';
 import { Form, Popup, Toast } from 'antd-mobile';
-import { invalidateBillQueries } from './invalidate-bill-queries';
 import { Input, Selector } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useBillsControllerAdjust,
+  invalidateBillQueries,
   useBillsControllerCreateDifference,
   canCreateBillDifference,
   billDifferenceOptions,
@@ -21,12 +21,10 @@ export default function BillAdjustmentPopup({
   bill,
   visible,
   onClose,
-  onChanged,
 }: {
   bill: BillDetailResponseDto;
   visible: boolean;
   onClose: () => void;
-  onChanged: () => void;
 }) {
   const queryClient = useQueryClient();
   const differenceMode = canCreateBillDifference(bill);
@@ -42,7 +40,6 @@ export default function BillAdjustmentPopup({
         });
         requestId.current = crypto.randomUUID();
         onClose();
-        onChanged();
         await invalidateBillQueries(queryClient);
       },
       onError: (error: unknown) =>

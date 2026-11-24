@@ -1,12 +1,12 @@
 import ActionButton from '../../components/ActionButton';
 import { RedoOutline, CheckOutline } from 'antd-mobile-icons';
-import { billName } from '@rental-hub/api-client';
 import { Form, Popup, SpinLoading, Toast } from 'antd-mobile';
-import { invalidateBillQueries } from './invalidate-bill-queries';
 import { Input } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  billName,
   billsControllerApplyUtilityReading,
+  invalidateBillQueries,
   useBillsControllerGetUtilityReadingContext,
 } from '@rental-hub/api-client';
 import type {
@@ -26,12 +26,10 @@ export default function MeterReadingPopup({
   bill,
   visible,
   onClose,
-  onChanged,
 }: {
   bill: BillDetailResponseDto;
   visible: boolean;
   onClose: () => void;
-  onChanged: () => void;
 }) {
   const queryClient = useQueryClient();
   const contextQuery = useBillsControllerGetUtilityReadingContext(bill.id, {
@@ -47,8 +45,7 @@ export default function MeterReadingPopup({
     onSuccess: async () => {
       Toast.show({ icon: 'success', content: '抄表完成，账单已更新' });
       onClose();
-      onChanged();
-      await invalidateBillQueries(queryClient);
+      await invalidateBillQueries(queryClient, 'meter-reading');
     },
     onError: (error) => {
       Toast.show({ icon: 'fail', content: getErrorMessage(error) });

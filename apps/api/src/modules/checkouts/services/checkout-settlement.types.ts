@@ -1,10 +1,8 @@
-import type { CheckoutExtraFeeDto } from '../dto/checkout-extra-fee.dto';
+import type { TerminateLeaseDto } from '../dto/terminate-lease.dto';
 import type { ReceivableDraft } from '../../bills/entities/receivable.types';
-import type { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import type { Lease } from '../../leases/entities/lease.entity';
 import type { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 import type { Checkout } from '../entities/checkout.entity';
-import type { TerminationReason } from '../termination-reason.enum';
 
 /** 退租上下文：锁定后的租约、退租日与已生成的验收单 */
 export type TerminationContext = {
@@ -14,26 +12,9 @@ export type TerminationContext = {
   checkout: Checkout;
 };
 
-/**
- * 结算阶段输入：一次性退租 DTO（TerminateLeaseDto）与办理结算 DTO
- * （SettleCheckoutDto）的共有结算字段；terminationReason 由验收单落库值提供
- */
-export type LeaseSettlementInput = {
-  extraFees?: CheckoutExtraFeeDto[];
-  returnedKeyCount?: number;
-  keyRefundAmount?: number;
-  rentSettlementMode?: RentSettlementMode;
-  dailyRent?: number;
-  dailyRentStartDate?: string;
-  inspectionNote?: string;
-  damageDeduction?: number;
-  finalWaterReading?: number;
-  finalPowerReading?: number;
-  paymentAmount?: number;
-  paymentMethod?: PaymentMethod;
-  refundMethod?: PaymentMethod;
+/** 一次性结算输入及换房使用的押金结转标记。 */
+export type LeaseSettlementInput = TerminateLeaseDto & {
   deferDepositRefund?: boolean;
-  terminationReason?: TerminationReason | null;
 };
 
 /** 退租结算账单的租金与水电条目：原周期账单保持不变，差额与尾期水电在此轧差 */

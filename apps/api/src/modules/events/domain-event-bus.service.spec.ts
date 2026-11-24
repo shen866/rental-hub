@@ -44,17 +44,4 @@ describe('DomainEventBus', () => {
     ).rejects.toThrow('异步处理失败');
     expect(subsequent).not.toHaveBeenCalled();
   });
-
-  it('publish 中异步订阅者异常不影响后续订阅者', async () => {
-    const subsequent = jest.fn();
-    bus.subscribe('billing.monthly.due', async () => {
-      await Promise.resolve();
-      throw new Error('异步处理失败');
-    });
-    bus.subscribe('billing.monthly.due', subsequent);
-
-    await bus.publish('billing.monthly.due', {});
-
-    expect(subsequent).toHaveBeenCalledTimes(1);
-  });
 });

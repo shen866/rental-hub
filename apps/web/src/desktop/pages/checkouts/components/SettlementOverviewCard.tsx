@@ -48,7 +48,7 @@ export default function SettlementOverviewCard({
               <div
                 style={{ marginTop: 4, fontSize: 12.5, color: 'var(--text-2)' }}
               >
-                租约/合同已回退至结算前状态，可重新发起退租/退房生成新的结算单。已发生的收款与押金清算流水保留留痕。
+                原记录已保留供核对。
               </div>
             </div>
           }

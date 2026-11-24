@@ -4,7 +4,7 @@ import { TerminateLeaseDto } from '../../checkouts';
 import { RenewLeaseDto } from './renew-lease.dto';
 
 export class TransferLeaseDto extends IntersectionType(
-  OmitType(TerminateLeaseDto, ['initiateOnly'] as const),
+  TerminateLeaseDto,
   OmitType(RenewLeaseDto, ['endDate', 'targetRoomId', 'startDate'] as const),
 ) {
   @IsUUID()

@@ -15,7 +15,6 @@ import { Disbursement } from './entities/disbursement.entity';
 import { ExpenseItem } from './entities/expense-item.entity';
 import { Expense } from './entities/expense.entity';
 import { ExpenseEngineService } from './services/expense-engine.service';
-import { ExpenseEventListener } from './services/expense-listener.service';
 import { ExpensePaymentsService } from './services/expense-payments.service';
 import { ExpensesService } from './services/expenses.service';
 import { MasterLeaseExpenseSettlementService } from './services/master-lease-expense-settlement.service';
@@ -53,7 +52,6 @@ import { MasterMeterService } from './services/master-meter.service';
     ExpensesService,
     MasterLeaseExpenseSettlementService,
     MasterMeterService,
-    ExpenseEventListener,
   ],
   exports: [
     ManualExpensesService,

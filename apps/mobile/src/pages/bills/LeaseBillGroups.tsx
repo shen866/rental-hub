@@ -8,6 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import {
   getBillsControllerLeaseGroupsQueryKey,
+  invalidateBillQueries,
   billsControllerLeaseGroups,
   useLeasePaymentsControllerRecordLeasePayment,
   type LeaseBillGroupDto,
@@ -82,12 +83,7 @@ export default function LeaseBillGroups({
         Toast.show({ icon: 'success', content: '收款成功，已按账期自动分摊' });
         setTarget(null);
         requestId.current = crypto.randomUUID();
-        await Promise.all([
-          client.invalidateQueries({
-            queryKey: getBillsControllerLeaseGroupsQueryKey(),
-          }),
-          client.invalidateQueries(),
-        ]);
+        await invalidateBillQueries(client, 'payment');
       },
       onError: (error) =>
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),

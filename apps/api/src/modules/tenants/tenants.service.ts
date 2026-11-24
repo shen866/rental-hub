@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ILike, IsNull, Not, Repository } from 'typeorm';
+import { EntityManager, ILike, IsNull, Not, Repository } from 'typeorm';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { paginate } from '../../common/utils/paginate';
 import { LeaseQueryService } from '../leases';
@@ -90,6 +90,32 @@ export class TenantsService {
     return this.tenantsRepository.save(
       this.tenantsRepository.create({ isPlaceholder: false, ...data }),
     );
+  }
+
+  /** 迁入按租约行独立建档，批次完成前档案不可见。 */
+  createImportedTenant(
+    manager: EntityManager,
+    tenant: Pick<
+      Tenant,
+      'name' | 'phone' | 'emergencyContact' | 'isPlaceholder' | 'importBatchId'
+    >,
+  ) {
+    return manager.getRepository(Tenant).save({ ...tenant, managedAt: null });
+  }
+
+  enableImportedTenant(manager: EntityManager, id: string) {
+    return manager.getRepository(Tenant).update(id, { managedAt: new Date() });
+  }
+
+  updateImportedContact(
+    manager: EntityManager,
+    id: string,
+    contact: Pick<Tenant, 'name' | 'phone'>,
+  ) {
+    return manager.getRepository(Tenant).update(id, {
+      ...contact,
+      isPlaceholder: !contact.name || !contact.phone,
+    });
   }
 
   /** 按 ID 获取租客 */

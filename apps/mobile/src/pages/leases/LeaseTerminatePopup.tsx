@@ -4,12 +4,12 @@ import { leaseLiabilityEndDate } from '../../lib/lease';
 import dayjs from 'dayjs';
 import DescriptionList from '../../components/DescriptionList';
 import { Form, NoticeBar, Popup, Toast } from 'antd-mobile';
-import { Input, Selector } from '../../components/FieldControls';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { leasesControllerTerminate } from '@rental-hub/api-client';
+import { Selector } from '../../components/FieldControls';
+import { useQueryClient } from '@tanstack/react-query';
+import { useLeasesControllerScheduleCheckout } from '@rental-hub/api-client';
 import type {
   LeaseDetailResponseDto,
-  TerminateLeaseDtoTerminationReason,
+  LeaseCheckoutPlanDtoTerminationReason,
 } from '@rental-hub/api-client';
 import DateField from '../../components/DateField';
 import { getErrorMessage, today } from '../../lib/format';
@@ -17,11 +17,10 @@ import popupStyles from '../../styles/popup.module.css';
 
 interface TerminateForm {
   terminateDate: string;
-  terminationReason: TerminateLeaseDtoTerminationReason[];
-  inspectionNote?: string;
+  terminationReason: LeaseCheckoutPlanDtoTerminationReason[];
 }
 
-/** 发起退租并生成待验收任务，不跳过结算流程。 */
+/** 记录约定退租日和发起方式，供现场结算使用。 */
 export default function LeaseTerminatePopup({
   lease,
   visible,
@@ -44,21 +43,16 @@ export default function LeaseTerminatePopup({
   const compensation =
     early && reason?.[0] === 'LANDLORD' ? lease.depositAmount : 0;
 
-  const mutation = useMutation({
-    mutationFn: (values: TerminateForm) =>
-      leasesControllerTerminate(lease.id, {
-        initiateOnly: true,
-        terminateDate: values.terminateDate,
-        terminationReason: values.terminationReason[0],
-        inspectionNote: values.inspectionNote,
-      }),
-    onSuccess: async () => {
-      Toast.show({ icon: 'success', content: '退租已发起，请继续验收结算' });
-      onClose();
-      await queryClient.invalidateQueries();
-    },
-    onError: (error) => {
-      Toast.show({ icon: 'fail', content: getErrorMessage(error) });
+  const mutation = useLeasesControllerScheduleCheckout({
+    mutation: {
+      onSuccess: async () => {
+        Toast.show({ icon: 'success', content: '退租已发起' });
+        onClose();
+        await queryClient.invalidateQueries();
+      },
+      onError: (error) => {
+        Toast.show({ icon: 'fail', content: getErrorMessage(error) });
+      },
     },
   });
   return (
@@ -73,7 +67,7 @@ export default function LeaseTerminatePopup({
       <div className={popupStyles.formPopup}>
         <h2 className={popupStyles.popupTitle}>发起退租</h2>
         <p className={popupStyles.popupSubtitle}>
-          提交后合同进入待退房，需在验收结算后完成退租。
+          登记约定退租日，届时在租约详情办理验收和结算。期间正常出账。
         </p>
         <DescriptionList
           items={[
@@ -97,7 +91,13 @@ export default function LeaseTerminatePopup({
             terminationReason: ['MUTUAL'],
           }}
           onFinish={(values: TerminateForm) =>
-            void mutation.mutateAsync(values)
+            mutation.mutate({
+              id: lease.id,
+              data: {
+                terminateDate: values.terminateDate,
+                terminationReason: values.terminationReason?.[0],
+              },
+            })
           }
           footer={
             <ActionButton
@@ -111,10 +111,18 @@ export default function LeaseTerminatePopup({
             </ActionButton>
           }
         >
-          <Form.Item name="terminateDate" label="退租日期">
+          <Form.Item
+            name="terminateDate"
+            label="约定退租日"
+            rules={[{ required: true }]}
+          >
             <DateField />
           </Form.Item>
-          <Form.Item name="terminationReason" label="退租方式">
+          <Form.Item
+            name="terminationReason"
+            label="退租发起方式"
+            rules={[{ required: early, message: '提前退租请选择退租发起方式' }]}
+          >
             <Selector
               options={[
                 { label: '双方协商', value: 'MUTUAL' },
@@ -122,9 +130,6 @@ export default function LeaseTerminatePopup({
                 { label: '经营方提出', value: 'LANDLORD' },
               ]}
             />
-          </Form.Item>
-          <Form.Item name="inspectionNote" label="验收说明">
-            <Input placeholder="可选" />
           </Form.Item>
         </Form>
       </div>

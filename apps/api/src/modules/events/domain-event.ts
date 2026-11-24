@@ -95,15 +95,3 @@ export type DomainEventPayloadMap = {
   [DomainEventType.MasterLeaseTerminated]: { masterLeaseId: string };
   [DomainEventType.MasterLeaseExpired]: { masterLeaseId: string };
 };
-
-/**
- * 进程内应用事件（非域事实，不入 Outbox；丢失可容忍，触发方幂等可重试）。
- * 用于跨模块的命令式触发，如定时出账。
- */
-export const ApplicationEventType = {
-  /** 月度自动出账触发（billing/expenses 各自订阅执行生成） */
-  MonthlyBillingDue: 'billing.monthly.due',
-} as const;
-
-export type ApplicationEventType =
-  (typeof ApplicationEventType)[keyof typeof ApplicationEventType];

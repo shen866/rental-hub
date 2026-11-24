@@ -1,3 +1,4 @@
+import LeaseCheckoutPlanActions from './LeaseCheckoutPlanActions';
 import LeaseKeysCard from './LeaseKeysCard';
 import LeaseChargesCard from './LeaseChargesCard';
 import { useState } from 'react';
@@ -184,14 +185,16 @@ export default function LeaseDetailPage() {
 
   const { status } = lease;
   const canUpdate = status === 'ACTIVE' || status === 'RENEWING';
-  const canRenewOrTerminate =
-    !lease.isTerminating &&
-    ['ACTIVE', 'PENDING_CHECKOUT', 'RENEWING'].includes(status);
+  const canRenewOrTerminate = [
+    'ACTIVE',
+    'PENDING_CHECKOUT',
+    'RENEWING',
+  ].includes(status);
   // 自动续租中的「不定期」租约：无固定结束日，退租不构成违约
   const isOpenEnded = lease.endDate === null || lease.endDate === undefined;
   const autoRenewText = lease.autoRenew
     ? '开启（到期未退自动转不定期）'
-    : '关闭（到期转为已过期）';
+    : '关闭（到期后显示到期未退房）';
 
   const openUpdate = () => {
     updateForm.setFieldsValue({
@@ -265,8 +268,13 @@ export default function LeaseDetailPage() {
         tags={
           <>
             <EnumStatusTag map={LEASE_STATUS} value={lease.status} />
-            {lease.hasExpired && <StatusTag tone="red">已过期</StatusTag>}
+            {lease.hasExpired && <StatusTag tone="red">到期未退房</StatusTag>}
             {isOpenEnded && <StatusTag tone="blue">不定期</StatusTag>}
+            {lease.checkoutPlan && (
+              <StatusTag tone="blue">
+                约定退租日 {lease.checkoutPlan.terminateDate}
+              </StatusTag>
+            )}
           </>
         }
         sub={
@@ -278,13 +286,11 @@ export default function LeaseDetailPage() {
         }
         actions={
           <Space wrap>
-            {lease.isTerminating && (
-              <Button
-                type="primary"
-                onClick={() => void navigate('/checkouts?status=INSPECTED')}
-              >
-                退租结算中 · 去办理结算 →
-              </Button>
+            {lease.checkoutPlan && canManageLease && (
+              <LeaseCheckoutPlanActions
+                lease={lease}
+                terminateDate={lease.checkoutPlan.terminateDate}
+              />
             )}
             {lease.tenant?.isPlaceholder && (
               <Button onClick={() => setTenantModalOpen(true)}>
@@ -295,7 +301,7 @@ export default function LeaseDetailPage() {
             {canRenewOrTerminate && (
               <Button onClick={openRenew}>原合同续约</Button>
             )}
-            {canRenewOrTerminate && (
+            {canRenewOrTerminate && !lease.checkoutPlan && (
               <TransferLeaseButton
                 lease={lease}
                 onSuccess={() => {
@@ -307,12 +313,14 @@ export default function LeaseDetailPage() {
                 }}
               />
             )}
-            {canRenewOrTerminate && (
+            {canRenewOrTerminate && !lease.checkoutPlan && canManageLease && (
               <TerminateLeaseButton
-                leaseId={id}
+                lease={lease}
                 onSuccess={() => {
                   void refetch();
-                  void billsQuery.refetch();
+                  void queryClient.invalidateQueries({
+                    queryKey: getLeasesControllerListQueryKey(),
+                  });
                 }}
               />
             )}
@@ -342,9 +350,7 @@ export default function LeaseDetailPage() {
                       <LeaseChargesCard
                         leaseId={lease.id}
                         startDate={lease.startDate}
-                        active={
-                          !lease.isTerminating && lease.status !== 'TERMINATED'
-                        }
+                        active={lease.status !== 'TERMINATED'}
                         canManageBills={
                           permissions.includes('*') ||
                           permissions.includes('bill:manage')
@@ -352,9 +358,7 @@ export default function LeaseDetailPage() {
                       />
                       <LeaseKeysCard
                         leaseId={lease.id}
-                        active={
-                          !lease.isTerminating && lease.status !== 'TERMINATED'
-                        }
+                        active={lease.status !== 'TERMINATED'}
                         canManage={
                           canManageLease &&
                           (permissions.includes('*') ||

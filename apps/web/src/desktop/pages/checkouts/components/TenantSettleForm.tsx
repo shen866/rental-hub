@@ -33,7 +33,7 @@ export default function TenantSettleForm({
       />
       <Form.Item style={{ marginBottom: 0 }}>
         <Button type="primary" htmlType="submit" loading={confirmLoading}>
-          现场结清并完成退租
+          确认结算并完成退租
         </Button>
       </Form.Item>
     </Form>
