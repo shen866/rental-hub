@@ -343,7 +343,7 @@ export default function ExpenseListPage() {
   return (
     <>
       <PageHeader
-        title="应付管理"
+        title="应付付款"
         sub="按拿房合同生成房租应付；水电按房东账单录入，清退、维修等支出单独登记。"
         actions={
           <>

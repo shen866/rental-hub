@@ -19,11 +19,7 @@ export interface MeterReadingFocus {
  * 每个 Tab 在表格上方持有独立的「出账窗口 + 公寓」筛选。
  * 深链：/meter-readings?tab=master&masterLeaseId=xx / ?leaseId=xx&month=YYYY-MM
  */
-export default function MeterReadingTasksPage({
-  embedded = false,
-}: {
-  embedded?: boolean;
-}) {
+export default function MeterReadingTasksPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   // 深链参数仅在首次挂载消费一次，转为 focus 状态传给对应 Tab
   const [focus] = useState<MeterReadingFocus>(() => ({
@@ -73,13 +69,11 @@ export default function MeterReadingTasksPage({
 
   return (
     <>
-      {!embedded && (
-        <PageHeader
-          title="抄表"
-          sub="分表用于生成租客水电账单，总表读数用于记录和对账；支持历史月份补录。"
-        />
-      )}
-      {embedded ? content : <PageCard>{content}</PageCard>}
+      <PageHeader
+        title="抄表"
+        sub="分表用于生成租客水电账单，总表读数用于记录和对账；支持历史月份补录。"
+      />
+      <PageCard>{content}</PageCard>
     </>
   );
 }

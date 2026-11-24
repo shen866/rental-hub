@@ -7,25 +7,14 @@ import {
   useBillsControllerOverdueSummary,
   useBillsControllerPendingSummary,
   useLedgerControllerOverview,
-  useMeterReadingsControllerListTasks,
   usePaymentsControllerList,
   useRemindersControllerList,
 } from '@rental-hub/api-client';
 import type { LedgerOverviewResponseDto } from '@rental-hub/api-client';
-import {
-  DICTIONARY_PAGE_SIZE,
-  MAX_PAGE_SIZE,
-} from '../../constants/pagination';
-import { daysUntilBilling } from '../../lib/meter-reading';
-
-/** 即将出账摘要：3 天内出账的待抄任务数 */
-export interface UpcomingBillingSummary {
-  total: number;
-}
-
+import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 /**
  * 工作台数据源：经营月份切换 + 台账概览 / 账单逾期与待收 / 拿房合同到期 /
- * 抄表任务 / 本月实收，统一在此聚合，页面与横幅组件只消费派生结果
+ * 业务待办 / 本月实收，统一在此聚合，页面与横幅组件只消费派生结果
  */
 export function useDashboardData() {
   const [month, setMonth] = useState<Dayjs>(() => dayjs());
@@ -65,31 +54,6 @@ export function useDashboardData() {
   });
   const earliestOverdue = earliestOverdueQuery.data?.data?.items[0];
 
-  // 抄表任务（口径同「抄表任务」页，含未来 3 天内出账的任务）。接口需 bill:view 权限，
-  // 失败（如 403）时静默降级：tasks 为空，抄表相关待办自动隐藏
-  const meterTasksQuery = useMeterReadingsControllerListTasks(
-    { pageSize: MAX_PAGE_SIZE, upcomingDays: 3 },
-    { query: { retry: false, meta: { silentError: true } } },
-  );
-  const meterTasks = useMemo(
-    () => meterTasksQuery.data?.data?.items ?? [],
-    [meterTasksQuery.data],
-  );
-
-  // 待处理抄表任务：出账日已到或已逾期（未到期任务不计入，避免长期堆积）
-  const meterTodoCount = meterTasks.filter(
-    (task) => (daysUntilBilling(task.billingDate) ?? 0) <= 0,
-  ).length;
-
-  // 即将出账摘要：未来 3 天内出账、尚待抄录的任务数（无则返回 null）
-  const upcomingSummary = useMemo<UpcomingBillingSummary | null>(() => {
-    const total = meterTasks.filter((task) => {
-      const days = daysUntilBilling(task.billingDate);
-      return days !== null && days > 0 && days <= 3;
-    }).length;
-    return total > 0 ? { total } : null;
-  }, [meterTasks]);
-
   // 本月已收：按收款记录的实收时间归集（含押金实收）
   const paymentsQuery = usePaymentsControllerList({
     paidFrom: month.startOf('month').format('YYYY-MM-DD'),
@@ -123,8 +87,6 @@ export function useDashboardData() {
     overdueSummary,
     earliestOverdue,
     pendingTotal,
-    meterTodoCount,
-    upcomingSummary,
     monthCollected,
     reminders,
   };

@@ -531,7 +531,7 @@ export default function BillListPage() {
     <div>
       {/* 页面头：统一 PageHeader */}
       <PageHeader
-        title="账单 · 收款"
+        title="账单收款"
         sub="按房间查看账单，逾期账单会置顶并标红提醒。收款只需两步：选账单 → 记金额；缺读数的账单去抄表台补录。"
         actions={
           <Tooltip title="按在住租约批量生成本期账单，已生成的不会重复">
