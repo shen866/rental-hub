@@ -536,23 +536,3 @@ body {
     grid-template-columns: 1fr;
   }
 }
-/* Investment forms and comparison panels use antd fields in a responsive grid. */
-.investment-form-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 20px;
-}
-
-.investment-compare-selectors {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-@media (max-width: 720px) {
-  .investment-form-grid,
-  .investment-compare-selectors {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}

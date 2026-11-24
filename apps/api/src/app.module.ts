@@ -23,7 +23,6 @@ import { LedgerModule } from './modules/ledger/ledger.module';
 import { MasterLeasesModule } from './modules/master-leases/master-leases.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { ImportsModule } from './modules/imports/imports.module';
-import { InvestmentsModule } from './modules/investments/investments.module';
 import { SetupModule } from './modules/setup/setup.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
 import { DatabaseModule } from './shared/database/database.module';
@@ -62,7 +61,6 @@ import { WorkOrdersModule } from './modules/work-orders/work-orders.module';
     RemindersModule,
     WorkOrdersModule,
     ImportsModule,
-    InvestmentsModule,
     DailyBillingModule,
   ],
   providers: [

@@ -38,7 +38,6 @@ import ImportMigrationPage from './pages/imports/ImportMigrationPage';
 import ImportMigrationConfirmPage from './pages/imports/ImportMigrationConfirmPage';
 import DepositLedgerPage from './pages/deposits/DepositLedgerPage';
 import WorkOrderListPage from './pages/work-orders/WorkOrderListPage';
-import InvestmentListPage from './pages/investments/InvestmentListPage';
 import './index.css';
 
 dayjs.locale('zh-cn');
@@ -125,10 +124,6 @@ export default function App() {
                       <Route
                         path="/work-orders"
                         element={<WorkOrderListPage />}
-                      />
-                      <Route
-                        path="/investments"
-                        element={<InvestmentListPage />}
                       />
                       <Route
                         path="/disbursements"

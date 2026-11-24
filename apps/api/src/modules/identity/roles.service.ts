@@ -86,7 +86,6 @@ const SYSTEM_ROLE_PRESETS: SystemRolePreset[] = [
       PERMISSIONS.LEASE_VIEW,
       PERMISSIONS.BILL_VIEW,
       PERMISSIONS.DEPOSIT_VIEW,
-      PERMISSIONS.INVESTMENT_VIEW,
     ],
     system: true,
   },

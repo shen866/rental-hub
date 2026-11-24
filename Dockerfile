@@ -6,7 +6,6 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/mobile/package.json apps/mobile/
 COPY packages/api-client/package.json packages/api-client/
-COPY packages/investment-model/package.json packages/investment-model/
 RUN corepack enable && pnpm install --frozen-lockfile
 
 FROM deps AS dev

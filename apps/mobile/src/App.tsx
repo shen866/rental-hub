@@ -28,9 +28,6 @@ import MeterReadingsPage from './pages/MeterReadingsPage';
 import RemindersPage from './pages/RemindersPage';
 import MigrationImportPage from './pages/MigrationImportPage';
 import MasterLeaseRedirect from './pages/apartments/MasterLeaseRedirect';
-import InvestmentDetailPage from './pages/investments/InvestmentDetailPage';
-import InvestmentEditPage from './pages/investments/InvestmentEditPage';
-import InvestmentsPage from './pages/InvestmentsPage';
 import MyPage from './pages/MyPage';
 
 const queryClient = new QueryClient({
@@ -65,7 +62,6 @@ export default function App() {
                     path="/master-leases"
                     element={<Navigate to="/apartments" replace />}
                   />
-                  <Route path="/investments" element={<InvestmentsPage />} />
                   <Route
                     path="/landlords"
                     element={<PeopleDirectoryPage kind="landlords" />}
@@ -119,18 +115,6 @@ export default function App() {
                   <Route
                     path="/apartments/:id/contracts/new"
                     element={<ApartmentDetailPage workflow="signContract" />}
-                  />
-                  <Route
-                    path="/investments/new"
-                    element={<InvestmentEditPage />}
-                  />
-                  <Route
-                    path="/investments/:id"
-                    element={<InvestmentDetailPage />}
-                  />
-                  <Route
-                    path="/investments/:id/edit"
-                    element={<InvestmentEditPage />}
                   />
                   <Route path="/rooms" element={<RoomOverviewPage />} />
                   <Route
