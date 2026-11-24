@@ -113,9 +113,6 @@ export function BillDetailDrawer({
     : false;
   const canVoid = bill
     ? (isUnsettled(bill) ||
-        (bill.status === BillStatus.PAID &&
-          bill.adjustmentType &&
-          bill.status === BillStatus.REFUND_PENDING) ||
         (bill.totalAmount === 0 && bill.paidAmount === 0)) &&
       !hasCashFlow &&
       !detail?.adjustmentBills.some((item) => item.status !== 'VOID')

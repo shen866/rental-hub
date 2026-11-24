@@ -1,34 +1,16 @@
-import { Tabs } from 'antd';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import BillListPage from './BillListPage';
-import MeterReadingTasksPage from '../meter-readings/MeterReadingTasksPage';
 
-/** 将抄表和收款收在同一日常收租入口。 */
+/** 兼容旧收租页的抄表书签，并保留定位参数。 */
 export default function BillingWorkspacePage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const activeKey =
-    searchParams.get('view') === 'readings' ? 'readings' : 'bills';
-
-  const changeView = (key: string) => {
-    const next = new URLSearchParams(searchParams);
-    if (key === 'bills') next.delete('view');
-    else next.set('view', key);
-    setSearchParams(next, { replace: true });
-  };
-
+  const [params] = useSearchParams();
+  if (params.get('view') !== 'readings') return <BillListPage />;
+  const search = new URLSearchParams(params);
+  search.delete('view');
   return (
-    <Tabs
-      activeKey={activeKey}
-      onChange={changeView}
-      destroyOnHidden
-      items={[
-        { key: 'bills', label: '账单收款', children: <BillListPage /> },
-        {
-          key: 'readings',
-          label: '抄表',
-          children: <MeterReadingTasksPage embedded />,
-        },
-      ]}
+    <Navigate
+      replace
+      to={{ pathname: '/meter-readings', search: search.toString() }}
     />
   );
 }

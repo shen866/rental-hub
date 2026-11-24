@@ -4,11 +4,14 @@ import {
   FileTextOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
-import { Empty } from 'antd';
+import { useState } from 'react';
+import { Empty, Pagination } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import type { ReminderItemDto } from '@rental-hub/api-client';
 import { PageCard } from '../../../components';
 import TodoItem from './TodoItem';
+
+const PAGE_SIZE = 8;
 
 const icons = {
   FIRST_PAYMENT: <FileTextOutlined />,
@@ -27,6 +30,9 @@ export default function TodoSection({
   reminders: ReminderItemDto[];
 }) {
   const navigate = useNavigate();
+  const [page, setPage] = useState(1);
+  const current = Math.min(page, Math.ceil(reminders.length / PAGE_SIZE)) || 1;
+  const offset = (current - 1) * PAGE_SIZE;
   return (
     <PageCard
       title="今日待办"
@@ -39,7 +45,7 @@ export default function TodoSection({
         />
       ) : (
         <div className="ux-todo-list">
-          {reminders.slice(0, 8).map((reminder) => {
+          {reminders.slice(offset, offset + PAGE_SIZE).map((reminder) => {
             const conflicts =
               (reminder.metadata.conflicts as unknown[] | undefined) ?? [];
             return (
@@ -62,6 +68,17 @@ export default function TodoSection({
           })}
         </div>
       )}
+      <Pagination
+        size="small"
+        align="end"
+        style={{ paddingInline: 12 }}
+        hideOnSinglePage
+        showSizeChanger={false}
+        current={current}
+        pageSize={PAGE_SIZE}
+        total={reminders.length}
+        onChange={setPage}
+      />
     </PageCard>
   );
 }

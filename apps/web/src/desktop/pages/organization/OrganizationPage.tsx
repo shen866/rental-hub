@@ -399,7 +399,7 @@ export default function OrganizationPage() {
         }
       />
       <PageHeader
-        title="用户与角色管理"
+        title="团队与业务设置"
         sub="管理团队成员、分配角色与权限；系统预置角色不可删除。"
       />
       <PageCard>

@@ -67,12 +67,12 @@ export function useBillFilters() {
   const [page, setPage] = useState(1);
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
   /** 深链消费幂等标记：StrictMode 开发期 effect 双调用时提示与状态只生效一次 */
-  const deepLinkConsumedRef = useRef(false);
+  const consumedSearch = useRef<URLSearchParams | null>(null);
 
   // 处理 URL 参数：?overdue=1 / ?unverified=1 / ?due=today / ?q=关键词 / ?collect=1 / ?leaseId=租约
   useEffect(() => {
-    if (deepLinkConsumedRef.current) return;
-    deepLinkConsumedRef.current = true;
+    if (consumedSearch.current === searchParams) return;
+    consumedSearch.current = searchParams;
     const overdue = searchParams.get('overdue');
     const unverified = searchParams.get('unverified');
     const due = searchParams.get('due');
@@ -133,8 +133,7 @@ export function useBillFilters() {
       ].forEach((k) => next.delete(k));
       setSearchParams(next, { replace: true });
     }
-    // 仅在首次挂载时消费 URL 参数（react-hooks 插件未启用，无需禁用注释）
-  }, []);
+  }, [message, searchParams, setSearchParams]);
 
   // 关键词防抖：输入停顿后再触发服务端查询
   useEffect(() => {

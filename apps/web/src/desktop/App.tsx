@@ -28,8 +28,9 @@ import LeaseDetailPage from './pages/leases/LeaseDetailPage';
 import CreateLeasePage from './pages/leases/CreateLeasePage';
 import CheckoutListPage from './pages/checkouts/CheckoutListPage';
 import CheckoutDetailPage from './pages/checkouts/CheckoutDetailPage';
+import BillDetailPage from './pages/bills/BillDetailPage';
 import BillingWorkspacePage from './pages/bills/BillingWorkspacePage';
-import MeterReadingsRedirect from './pages/bills/MeterReadingsRedirect';
+import MeterReadingTasksPage from './pages/meter-readings/MeterReadingTasksPage';
 import ExpenseListPage from './pages/expenses/ExpenseListPage';
 import FlowListPage from './pages/flows/FlowListPage';
 import OrganizationPage from './pages/organization/OrganizationPage';
@@ -68,6 +69,7 @@ function GlobalMessageBridge() {
   return null;
 }
 
+/** 桌面应用入口与业务路由。 */
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -113,10 +115,11 @@ export default function App() {
                         element={<CheckoutDetailPage />}
                       />
                       <Route path="/bills" element={<BillingWorkspacePage />} />
+                      <Route path="/bills/:id" element={<BillDetailPage />} />
                       <Route path="/payments" element={<FlowListPage />} />
                       <Route
                         path="/meter-readings"
-                        element={<MeterReadingsRedirect />}
+                        element={<MeterReadingTasksPage />}
                       />
                       <Route path="/expenses" element={<ExpenseListPage />} />
                       <Route
@@ -129,7 +132,9 @@ export default function App() {
                       />
                       <Route
                         path="/disbursements"
-                        element={<Navigate to="/payments" replace />}
+                        element={
+                          <Navigate to="/payments?tab=disbursements" replace />
+                        }
                       />
                       <Route path="/deposits" element={<DepositLedgerPage />} />
                       <Route
