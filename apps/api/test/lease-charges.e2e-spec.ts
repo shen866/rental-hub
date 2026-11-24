@@ -1,3 +1,11 @@
+import { MasterLeaseTerminationTaskStatus } from '../src/modules/master-leases/entities/master-lease-termination-task.entity';
+import { setTimeout as delay } from 'node:timers/promises';
+import { MasterLeaseTerminationTaskService } from '../src/modules/master-leases/services/master-lease-termination-task.service';
+import { MasterLeaseTerminationTaskRunner } from '../src/modules/master-leases/services/master-lease-termination-task.runner';
+import {
+  Checkout,
+  CheckoutStatus,
+} from '../src/modules/checkouts/entities/checkout.entity';
 import { BillCategory } from '../src/modules/bills/entities/receivable.types';
 import { LeaseFee } from '../src/modules/leases/entities/lease-fee.entity';
 import { INestApplication } from '@nestjs/common';
@@ -55,6 +63,79 @@ describe('合同外收费 (e2e)', () => {
       fees,
     });
   }
+
+  /** 等待后台异步提交，并在失败时直接展示实际错误。 */
+  async function waitForStep(taskId: string, stage: string) {
+    const tasks = app.get(MasterLeaseTerminationTaskService);
+    for (let attempt = 0; attempt < 300; attempt++) {
+      const task = await tasks.get(taskId);
+      if (task.currentStep === stage) return task;
+      if (task.status === MasterLeaseTerminationTaskStatus.FAILED)
+        throw new Error(task.error ?? '清退失败');
+      await delay(50);
+    }
+    throw new Error(`清退未推进至 ${stage}`);
+  }
+
+  it.each([
+    { extraFees: [], refundMethod: 'CASH' },
+    {
+      extraFees: [{ name: '维修费', amount: 1100 }],
+      paymentMethod: 'CASH',
+      paymentAmount: 100,
+    },
+  ])('强制清退保留一张验收单，现场结清后自动继续 ($#)', async (settlement) => {
+    const { req, id } = await fixture(date);
+    const lease = await db.getRepository(Lease).findOneByOrFail({ id });
+    const response = await req
+      .post(
+        `/api/v1/staff/master-leases/${lease.masterLeaseId}/force-terminate`,
+      )
+      .set(headers)
+      .send({})
+      .expect(202);
+    const taskId = response.body.data.taskId as string;
+    const waiting = await waitForStep(taskId, 'WAITING_FOR_SETTLEMENT');
+    const checkoutId = waiting.steps.find(
+      (step) => step.leaseId === id,
+    )?.checkoutId;
+    expect(checkoutId).toBeTruthy();
+    const checkouts = db.getRepository(Checkout);
+    expect(await checkouts.findBy({ leaseId: id })).toMatchObject([
+      { id: checkoutId, status: CheckoutStatus.INSPECTED },
+    ]);
+    const runner = app.get(MasterLeaseTerminationTaskRunner);
+    await runner.resumeSettledTasks();
+    expect(
+      (await app.get(MasterLeaseTerminationTaskService).get(taskId))
+        .currentStep,
+    ).toBe('WAITING_FOR_SETTLEMENT');
+    // 即使已经发起退租，仍须明确登记净额的现场收付方式。
+    await req
+      .post(`/api/v1/staff/checkouts/${checkoutId}/settle`)
+      .set(headers)
+      .send({ extraFees: settlement.extraFees })
+      .expect(400);
+    await req
+      .post(`/api/v1/staff/checkouts/${checkoutId}/settle`)
+      .set(headers)
+      .send(settlement)
+      .expect(201);
+    // 一组验证并发领取，另一组等待真实调度器唤醒。
+    if (settlement.paymentMethod)
+      await Promise.all([
+        runner.resumeSettledTasks(),
+        runner.resumeSettledTasks(),
+      ]);
+    const completed = await waitForStep(taskId, 'DONE');
+    expect(completed.steps.find((step) => step.leaseId === id)).toMatchObject({
+      checkoutId,
+      status: 'SUCCEEDED',
+    });
+    expect(await checkouts.findBy({ leaseId: id })).toMatchObject([
+      { id: checkoutId, status: CheckoutStatus.SETTLED },
+    ]);
+  });
 
   it('单项收款直接核销费用，其他费用和账期同步保持正确', async () => {
     const f = await fixture(date, 0, 1, [{ name: '管理费', amount: 50 }]);

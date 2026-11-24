@@ -11403,7 +11403,7 @@
         "properties": {
           "amount": {
             "type": "number",
-            "description": "上海业务月内收款流水的有符号金额合计。"
+            "description": "上海业务月内的净实收，含负向流水，扣除当月发生的原收款退款。"
           }
         },
         "required": ["amount"]

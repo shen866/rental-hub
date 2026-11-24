@@ -15,6 +15,7 @@ import {
   BillStatus,
 } from '../src/modules/bills/entities/bill.entity';
 import { BillCategory } from '../src/modules/bills/entities/receivable.types';
+import { PaymentRefund } from '../src/modules/bills/entities/payment-refund.entity';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
 import { PaymentAllocation } from '../src/modules/bills/entities/payment-allocation.entity';
 import { PaymentMethod } from '../src/modules/bills/entities/payment-method.enum';
@@ -179,14 +180,35 @@ describe('Payment refunds with PostgreSQL (integration)', () => {
     }));
     await dataSource.getRepository(Payment).insert([
       ...monthlyPayments,
+      { ...monthlyPayments[0], amount: -5 },
       {
         ...monthlyPayments[0],
         amount: 99,
         paidAt: new Date('2090-02-28T16:00:00Z'),
       },
     ]);
+    // 原收款在二月，部分退款跨过上海三月月界，负向付款流水只扣一次。
+    await dataSource.getRepository(Payment).update(payment.id, {
+      paidAt: new Date('2090-02-01T00:00:00Z'),
+    });
+    await dataSource.getRepository(PaymentRefund).update(refund.id, {
+      refundedAt: new Date('2090-02-28T15:59:59Z'),
+    });
+    const laterRefund = await app
+      .get(PaymentsService)
+      .recordPaymentRefund(payment.id, operatorId, {
+        requestId: randomUUID(),
+        amount: 10,
+        method: PaymentMethod.CASH,
+      });
+    await dataSource.getRepository(PaymentRefund).update(laterRefund.id, {
+      refundedAt: new Date('2090-02-28T16:00:00Z'),
+    });
+    expect(await app.get(PaymentsService).monthSummary('2090-03')).toEqual({
+      amount: 89,
+    });
     expect(await app.get(PaymentsService).monthSummary(summaryMonth)).toEqual({
-      amount: 1001,
+      amount: 1076,
     });
   });
 });
