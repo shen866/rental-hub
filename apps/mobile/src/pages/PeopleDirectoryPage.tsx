@@ -1,3 +1,5 @@
+import LandlordCard from './LandlordCard';
+import styles from './LandlordCard.module.css';
 import ActionButton from '../components/ActionButton';
 import { AddOutline, RightOutline } from 'antd-mobile-icons';
 import PersonFormPopup, { type PersonFields } from './PersonFormPopup';
@@ -213,42 +215,50 @@ export default function PeopleDirectoryPage({
             empty={!items.length}
             onRetry={() => void refetch()}
           >
-            <div className={recordStyles.recordList}>
-              {items.map((person) => (
-                <button
-                  type="button"
-                  className={recordStyles.recordRow}
-                  key={person.id}
-                  aria-label={`查看${title} ${person.name}`}
-                  aria-haspopup="dialog"
-                  onClick={() => openEdit(person)}
-                >
-                  <div className={recordStyles.recordRowMain}>
-                    <div>
-                      <div className={recordStyles.recordRowTitle}>
-                        {person.name}
+            <div className={isLandlord ? styles.list : recordStyles.recordList}>
+              {isLandlord
+                ? landlords.data?.data.items.map((person) => (
+                    <LandlordCard
+                      key={person.id}
+                      person={person}
+                      onOpen={() => openEdit(person)}
+                    />
+                  ))
+                : tenants.data?.data.items.map((person) => (
+                    <button
+                      type="button"
+                      className={recordStyles.recordRow}
+                      key={person.id}
+                      aria-label={`查看${title} ${person.name}`}
+                      aria-haspopup="dialog"
+                      onClick={() => openEdit(person)}
+                    >
+                      <div className={recordStyles.recordRowMain}>
+                        <div>
+                          <div className={recordStyles.recordRowTitle}>
+                            {person.name}
+                          </div>
+                          <p className={recordStyles.recordRowDescription}>
+                            {person.phone}
+                            {person.isPlaceholder ? ' · 待补录' : ''}
+                          </p>
+                          <p className={recordStyles.recordRowDescription}>
+                            当前房间：
+                            {person.currentRooms
+                              .map(
+                                (room) =>
+                                  `${room.apartmentName} ${room.roomNo}`,
+                              )
+                              .join('、') || '暂无在租房间'}
+                          </p>
+                          <p className={recordStyles.recordRowDescription}>
+                            建档时间：{formatDate(person.createdAt)}
+                          </p>
+                        </div>
+                        <RightOutline aria-hidden="true" />
                       </div>
-                      <p className={recordStyles.recordRowDescription}>
-                        {person.phone}
-                        {!isLandlord &&
-                        'isPlaceholder' in person &&
-                        person.isPlaceholder
-                          ? ' · 待补录'
-                          : ''}
-                      </p>
-                      <p className={recordStyles.recordRowDescription}>
-                        {isLandlord
-                          ? `收款账户：${'bankName' in person ? person.bankName || person.bankAccount || '未填写' : '未填写'}`
-                          : `当前房间：${'currentRooms' in person ? person.currentRooms.map((room) => `${room.apartmentName} ${room.roomNo}`).join('、') || '暂无在租房间' : '暂无在租房间'}`}
-                      </p>
-                      <p className={recordStyles.recordRowDescription}>
-                        建档时间：{formatDate(person.createdAt)}
-                      </p>
-                    </div>
-                    <RightOutline aria-hidden="true" />
-                  </div>
-                </button>
-              ))}
+                    </button>
+                  ))}
             </div>
           </AsyncContent>
         )}
