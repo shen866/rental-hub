@@ -17,7 +17,7 @@ import {
   MasterLeaseStatus,
 } from '../src/modules/master-leases/entities/master-lease.entity';
 import { ExpireMasterLeasesService } from '../src/modules/master-leases/services/expire-master-leases.service';
-import { createTestApp, createUserAndOrg, randomPhone } from './helpers';
+import { createTestApp, createUser, nextPhone } from './helpers';
 
 describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   let app: INestApplication;
@@ -28,7 +28,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   beforeAll(async () => {
     app = await createTestApp();
     dataSource = app.get(DataSource);
-    headers = (await createUserAndOrg(app)).headers;
+    headers = (await createUser(app, 'owner')).headers;
   });
 
   afterAll(async () => {
@@ -41,7 +41,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     const landlord = await req
       .post('/api/v1/staff/landlords')
       .set(headers)
-      .send({ name: '合同状态测试房东', phone: randomPhone() })
+      .send({ name: '合同状态测试房东', phone: nextPhone() })
       .expect(201);
     const apartment = await req
       .post('/api/v1/staff/apartments')

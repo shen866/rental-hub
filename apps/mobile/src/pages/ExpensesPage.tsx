@@ -20,7 +20,6 @@ import {
   expensesControllerList,
   getExpensesControllerListQueryKey,
   useExpensesControllerPay,
-  useExpensesControllerRecordUtilityBill,
   useExpensesControllerRecover,
   useExpensesControllerVoid,
   type Expense,
@@ -28,7 +27,6 @@ import {
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
 import EntityPicker from '../components/EntityPicker';
-import PickerField from '../components/PickerField';
 import ExpenseCard from './expenses/ExpenseCard';
 import Section from '../components/Section';
 import StatusFilter from '../components/StatusFilter';
@@ -43,7 +41,7 @@ import { expensePaymentMethods } from './expenses/expense-payment-methods';
 import layoutStyles from '../styles/layout.module.css';
 import popupStyles from '../styles/popup.module.css';
 
-type ExpenseAction = 'manual' | 'adjust' | 'pay' | 'recover' | 'utility' | null;
+type ExpenseAction = 'manual' | 'adjust' | 'pay' | 'recover' | null;
 const views: Array<{
   key: ExpensesControllerListView;
   title: string;
@@ -62,14 +60,7 @@ export default function ExpensesPage() {
   const canViewApartments = hasPermission(user, 'apartment:view');
   const queryClient = useQueryClient();
   const requestedView = searchParams.get('view');
-  const pendingStatus =
-    requestedView === 'UNPAID' || requestedView === 'PENDING'
-      ? requestedView
-      : undefined;
-  const activeView = pendingStatus
-    ? 'TODO'
-    : (views.find((item) => item.key === requestedView)?.key ?? 'ALL');
-  const view = pendingStatus ?? activeView;
+  const view = views.find((item) => item.key === requestedView)?.key ?? 'ALL';
   const changeView = (nextView: string) => {
     const next = new URLSearchParams(searchParams);
     next.set('view', nextView);
@@ -95,7 +86,7 @@ export default function ExpensesPage() {
     expensesControllerList,
     getExpensesControllerListQueryKey,
     {
-      ...(pendingStatus ? { status: pendingStatus } : { view: activeView }),
+      view,
       pageSize: 20,
       apartmentId,
       masterLeaseId,
@@ -140,9 +131,6 @@ export default function ExpensesPage() {
     Toast.show({ icon: 'fail', content: getErrorMessage(error) });
   };
   const pay = useExpensesControllerPay({
-    mutation: { onSuccess: refresh, onError },
-  });
-  const recordUtilityBill = useExpensesControllerRecordUtilityBill({
     mutation: { onSuccess: refresh, onError },
   });
   const voidExpense = useExpensesControllerVoid({
@@ -193,21 +181,6 @@ export default function ExpensesPage() {
         amount: Number(values.amount),
         method: values
           .method[0] as import('@rental-hub/api-client').RecordDisbursementDtoMethod,
-        ...(values.note?.trim() ? { note: values.note.trim() } : {}),
-      },
-    });
-  };
-  const submitUtilityBill = (values: {
-    waterAmount: string;
-    powerAmount: string;
-    note?: string;
-  }) => {
-    if (!selected) return;
-    recordUtilityBill.mutate({
-      id: selected.id,
-      data: {
-        waterAmount: Number(values.waterAmount),
-        powerAmount: Number(values.powerAmount),
         ...(values.note?.trim() ? { note: values.note.trim() } : {}),
       },
     });
@@ -285,24 +258,11 @@ export default function ExpensesPage() {
                 .filter(Boolean)
                 .join(' '),
             }))}
-            value={activeView}
+            value={view}
             onChange={changeView}
           />
-          {(activeView === 'TODO' || canViewApartments || masterLeaseId) && (
+          {(canViewApartments || masterLeaseId) && (
             <>
-              {activeView === 'TODO' && (
-                <PickerField
-                  title="待处理类型"
-                  triggerVariant="text"
-                  options={[
-                    { value: 'TODO', label: '全部待处理' },
-                    { value: 'UNPAID', label: '待付款' },
-                    { value: 'PENDING', label: '待补录账单' },
-                  ]}
-                  value={[view]}
-                  onChange={([next]) => changeView(next)}
-                />
-              )}
               {canViewApartments && (
                 <EntityPicker
                   title="筛选公寓"
@@ -351,9 +311,7 @@ export default function ExpensesPage() {
 
       {manualExpensePopup}
       <Popup
-        visible={
-          action === 'pay' || action === 'recover' || action === 'utility'
-        }
+        visible={action === 'pay' || action === 'recover'}
         onClose={() => openAction(null)}
         onMaskClick={() => openAction(null)}
         bodyClassName={`${popupStyles.bottomSheetBody}`}
@@ -457,46 +415,6 @@ export default function ExpensesPage() {
                   rules={[{ required: true }]}
                 >
                   <Selector options={expensePaymentMethods} columns={3} />
-                </Form.Item>
-                <Form.Item name="note" label="备注">
-                  <Input />
-                </Form.Item>
-              </Form>
-            </>
-          )}
-          {action === 'utility' && selected && (
-            <>
-              <p className={popupStyles.popupSubtitle}>
-                按外部账单录入水电金额；总表读数仅用于对账，不会自动计算账单。
-              </p>
-              <Form
-                onFinish={submitUtilityBill}
-                footer={
-                  <ActionButton
-                    icon={<CheckOutline />}
-                    block
-                    color="primary"
-                    type="submit"
-                    loading={recordUtilityBill.isPending}
-                    disabled={recordUtilityBill.isPending}
-                  >
-                    保存外部账单
-                  </ActionButton>
-                }
-              >
-                <Form.Item
-                  name="waterAmount"
-                  label="水费金额"
-                  rules={[{ required: true }]}
-                >
-                  <Input type="number" inputMode="decimal" min={0} />
-                </Form.Item>
-                <Form.Item
-                  name="powerAmount"
-                  label="电费金额"
-                  rules={[{ required: true }]}
-                >
-                  <Input type="number" inputMode="decimal" min={0} />
                 </Form.Item>
                 <Form.Item name="note" label="备注">
                   <Input />

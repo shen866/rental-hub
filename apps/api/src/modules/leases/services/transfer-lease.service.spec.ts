@@ -16,14 +16,13 @@ describe('TransferLeaseService', () => {
   let service: TransferLeaseService;
   let manager: EntityManager;
   let checkout: { terminateLease: jest.Mock };
-  let renew: { execute: jest.Mock };
+  let renew: { signTransferLease: jest.Mock };
   let dataSource: { transaction: jest.Mock };
 
   const dto: TransferLeaseDto = {
     targetRoomId: 'target-room',
     newEndDate: '2026-03-15',
     terminateDate: '2025-03-15',
-    terminationReason: TerminationReason.MUTUAL,
   };
 
   beforeEach(async () => {
@@ -47,7 +46,9 @@ describe('TransferLeaseService', () => {
       terminateLease: jest.fn().mockResolvedValue({ checkoutId: 'checkout-1' }),
     };
     renew = {
-      execute: jest.fn().mockResolvedValue({ leaseId: 'lease-2', carried: [] }),
+      signTransferLease: jest
+        .fn()
+        .mockResolvedValue({ leaseId: 'lease-2', carried: [] }),
     };
     dataSource = {
       transaction: jest.fn((callback: (manager: EntityManager) => unknown) =>
@@ -72,11 +73,15 @@ describe('TransferLeaseService', () => {
     expect(dataSource.transaction).toHaveBeenCalledTimes(1);
     expect(checkout.terminateLease).toHaveBeenCalledWith(
       'lease-1',
-      expect.objectContaining({ deferDepositRefund: true }),
+      expect.objectContaining({
+        deferDepositRefund: true,
+        terminationReason: TerminationReason.MUTUAL,
+        extraFees: [],
+      }),
       'operator-1',
       manager,
     );
-    expect(renew.execute).toHaveBeenCalledWith(
+    expect(renew.signTransferLease).toHaveBeenCalledWith(
       'lease-1',
       expect.objectContaining({
         targetRoomId: 'target-room',
@@ -93,7 +98,7 @@ describe('TransferLeaseService', () => {
   });
 
   it('新租约创建失败时向调用方抛出错误，由外层事务统一回滚', async () => {
-    renew.execute.mockRejectedValue(new Error('目标房间不可签约'));
+    renew.signTransferLease.mockRejectedValue(new Error('目标房间不可签约'));
 
     await expect(service.execute('lease-1', dto, 'operator-1')).rejects.toThrow(
       '目标房间不可签约',

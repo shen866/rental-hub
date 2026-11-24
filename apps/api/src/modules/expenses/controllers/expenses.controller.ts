@@ -34,7 +34,6 @@ import { ExpenseSummaryQueryDto } from '../dto/expense-summary-query.dto';
 import { ExpenseSummaryResponseDto } from '../dto/expense-summary-response.dto';
 import { ListExpensesQueryDto } from '../dto/list-expenses-query.dto';
 import { RecordDisbursementDto } from '../dto/record-disbursement.dto';
-import { RecordUtilityBillDto } from '../dto/record-utility-bill.dto';
 import { Expense } from '../entities/expense.entity';
 import { Disbursement } from '../entities/disbursement.entity';
 import { ExpenseEngineService } from '../services/expense-engine.service';
@@ -129,20 +128,6 @@ export class ExpensesController {
   @ApiNotFoundResponse({ description: '应付账单不存在' })
   getById(@Param('id', ParseUUIDPipe) id: string) {
     return this.expensesService.getById(id);
-  }
-
-  @Post(':id/utility-bill')
-  @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
-  @ApiOperation({ summary: '补录外部水电账单金额（PENDING→UNPAID）' })
-  @ApiNotFoundResponse({ description: '应付账单不存在' })
-  @ApiBadRequestResponse({
-    description: '应付状态不允许补录、应付未关联拿房合同或金额不合法',
-  })
-  recordUtilityBill(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: RecordUtilityBillDto,
-  ) {
-    return this.expensesService.recordUtilityBill(id, dto);
   }
 
   @Post(':id/recover')

@@ -19,12 +19,6 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
   let harness: CheckoutTestHarness;
   let service: LeaseCheckoutService;
 
-  const terminateFully = (
-    leaseId: string,
-    dto: Parameters<LeaseCheckoutService['terminateLease']>[1],
-    operatorId = 'u1',
-  ) => service.terminateLease(leaseId, dto, operatorId);
-
   beforeEach(async () => {
     harness = await createCheckoutTestHarness();
     service = harness.services.leaseCheckout;
@@ -69,7 +63,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         { id: 'pb1', totalAmount: 1200, paidAmount: 1200 },
       ]);
 
-      const result = await terminateFully(
+      const result = await service.terminateLease(
         'l1',
         {
           terminateDate: '2025-03-15',
@@ -155,7 +149,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
     it('无任何结算条目时不建结算账单', async () => {
       harness.repos.lease.findOne.mockResolvedValue(buildLease());
 
-      const result = await terminateFully(
+      const result = await service.terminateLease(
         'l1',
         { terminateDate: '2025-07-01' },
         'u1',
@@ -173,7 +167,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
     it('到期后退租（退租日晚于结束日）isEarly=false', async () => {
       harness.repos.lease.findOne.mockResolvedValue(buildLease());
 
-      const result = await terminateFully(
+      const result = await service.terminateLease(
         'l1',
         { terminateDate: '2025-07-01' },
         'u1',
@@ -186,7 +180,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         buildLease({ endDate: null }),
       );
 
-      const result = await terminateFully(
+      const result = await service.terminateLease(
         'l1',
         { terminateDate: '2026-03-01' },
         'u1',
@@ -210,7 +204,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
           signedEndDate: utc('2025-06-30'),
         }),
       );
-      const result = await terminateFully(
+      const result = await service.terminateLease(
         'l1',
         {
           terminateDate: '2025-03-15',
@@ -245,7 +239,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
       '责任与金额：%s，退租日 %s，结束日 %s',
       async (reason, date, endDate, penalty, compensation) => {
         harness.repos.lease.findOne.mockResolvedValue(buildLease({ endDate }));
-        const result = await terminateFully(
+        const result = await service.terminateLease(
           'l1',
           {
             terminateDate: date,
@@ -291,7 +285,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
       harness.repos.lease.findOne.mockResolvedValue(
         buildLease({ depositAmount: 0 }),
       );
-      const result = await terminateFully(
+      const result = await service.terminateLease(
         'l1',
         {
           terminateDate: '2025-03-15',
@@ -394,7 +388,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         { id: 'unpaid', totalAmount: 1200, paidAmount: 300 },
       ]);
       await expect(
-        terminateFully('l1', { terminateDate: '2025-07-01' }),
+        service.terminateLease('l1', { terminateDate: '2025-07-01' }, 'u1'),
       ).rejects.toThrow('仍有周期账单未结清 ¥900.00，请先现场收讫');
       expect(harness.repos.room.update).not.toHaveBeenCalled();
     });

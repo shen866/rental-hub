@@ -71,12 +71,6 @@ export class CreateLeaseDto {
   @Min(0)
   roomDepositAmount?: number;
 
-  /** 历史兼容钥匙押金（默认 0）；新业务通过钥匙交付入口登记 */
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  keyDepositAmount?: number;
-
   /** 入住当天的新表底数：签约接口必填，续租等内部复用可缺省 */
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })

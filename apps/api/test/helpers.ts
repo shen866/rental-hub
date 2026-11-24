@@ -5,30 +5,38 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import * as bcrypt from 'bcryptjs';
+import { ConfigService } from '@nestjs/config';
+import { hashPassword } from '../src/common/utils/password.util';
 import { AppModule } from '../src/app.module';
 import { applyAppConfig } from '../src/app.setup';
 import { Role } from '../src/modules/identity/entities/role.entity';
 import { User } from '../src/modules/identity/entities/user.entity';
-import { Lease } from '../src/modules/leases/entities/lease.entity';
-import { BillingEngineService } from '../src/modules/bills';
 
 dayjs.extend(utc);
 
 /** 已应用全局配置（前缀/管道/过滤器/拦截器）的测试应用 */
-export async function createTestApp(): Promise<INestApplication> {
+export async function createTestApp(
+  initialized = true,
+): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
   }).compile();
   const app = moduleRef.createNestApplication();
   applyAppConfig(app);
+  await app
+    .get(DataSource)
+    .query(`UPDATE system_state SET initialized = $1 WHERE key = 'default'`, [
+      initialized,
+    ]);
   await app.init();
   return app;
 }
 
-/** 生成随机中国大陆手机号（13 开头 + 9 位随机数字） */
-export function randomPhone(): string {
-  return `13${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
+let phoneSequence = 0;
+
+/** 在当前测试文件的临时库内生成唯一手机号。 */
+export function nextPhone(): string {
+  return `13${String(++phoneSequence).padStart(9, '0')}`;
 }
 
 /** 签订生效拿房合同，使公寓和房间自动可出租；返回拿房合同 ID。 */
@@ -41,7 +49,7 @@ export async function activateApartment(
   const landlord = await req
     .post('/api/v1/staff/landlords')
     .set(headers)
-    .send({ name: '合同测试房东', phone: randomPhone() })
+    .send({ name: '合同测试房东', phone: nextPhone() })
     .expect(201);
   const startDate = dayjs.utc().subtract(5, 'year').format('YYYY-MM-DD');
   const res = await req
@@ -63,96 +71,27 @@ export async function activateApartment(
   return res.body.data.id as string;
 }
 
-/** 在签约生成待抄表账单后补写初始读数，作为后续水电算费基线。 */
-export async function seedInitialReadings(
-  app: INestApplication,
-  leaseId: string,
-  waterValue: number,
-  powerValue: number,
-): Promise<void> {
-  const lease = await app
-    .get(DataSource)
-    .getRepository(Lease)
-    .findOneByOrFail({ id: leaseId });
-  await app
-    .get(BillingEngineService)
-    .saveInitialReadings(lease, waterValue, powerValue);
-}
-
-function signToken(userId: string): Promise<string> {
-  const jwtService = new JwtService({
-    secret: process.env.JWT_SECRET ?? 'dev-only-secret-change-me',
+/** 创建测试账号，使用应用配置签发令牌，按需授予 owner 角色。 */
+export async function createUser(app: INestApplication, role?: 'owner') {
+  const db = app.get(DataSource);
+  const phone = nextPhone();
+  const passwordHash = await hashPassword(
+    'e2e-pass-123456',
+    app.get(ConfigService),
+  );
+  const owner =
+    role && (await db.getRepository(Role).findOneByOrFail({ code: role }));
+  const user = await db.getRepository(User).save({
+    phone,
+    username: 'E2E用户',
+    passwordHash,
+    roleId: owner?.id,
   });
-  return jwtService.signAsync({ sub: userId });
-}
-
-export interface TestAccount {
-  token: string;
-  userId: string;
-  phone: string;
-  orgId: string;
-  /** 业务接口所需的请求头 */
-  headers: Record<string, string>;
-}
-
-/**
- * 直接通过数据库创建测试用户并授予 owner 角色，返回 JWT 令牌等信息。
- */
-export async function createUserAndOrg(
-  app: INestApplication,
-  _orgName = 'E2E测试组织',
-): Promise<TestAccount> {
-  const dataSource = app.get(DataSource);
-  const phone = randomPhone();
-  const passwordHash = await bcrypt.hash('e2e-pass-123456', 10);
-
-  const ownerRole = await dataSource
-    .getRepository(Role)
-    .findOneByOrFail({ code: 'owner' });
-
-  const user = await dataSource.getRepository(User).save(
-    dataSource.getRepository(User).create({
-      phone,
-      username: 'E2E用户',
-      passwordHash,
-      roleId: ownerRole.id,
-    }),
-  );
-
-  const token = await signToken(user.id);
-
+  const token = await app.get(JwtService).signAsync({ sub: user.id });
   return {
     token,
     userId: user.id,
     phone,
-    orgId: '',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  };
-}
-
-/** 直接通过数据库创建测试用户，返回令牌与手机号 */
-export async function createUser(
-  app: INestApplication,
-): Promise<{ token: string; userId: string; phone: string }> {
-  const dataSource = app.get(DataSource);
-  const phone = randomPhone();
-  const passwordHash = await bcrypt.hash('e2e-pass-123456', 10);
-
-  const user = await dataSource.getRepository(User).save(
-    dataSource.getRepository(User).create({
-      phone,
-      username: 'E2E用户',
-      passwordHash,
-    }),
-  );
-
-  const token = await signToken(user.id);
-
-  return {
-    token,
-    userId: user.id,
-    phone,
+    headers: { Authorization: `Bearer ${token}` },
   };
 }

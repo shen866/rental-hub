@@ -65,7 +65,6 @@ export const masterLeaseStatusLabels: Record<string, string> = {
 
 export const expenseStatusLabels: Record<ExpenseStatus, string> = {
   UNPAID: '待付款',
-  PENDING: '待补录外部账单',
   REFUND_PENDING: '待追回',
   PAID: '已付清',
   VOID: '已作废',

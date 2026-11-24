@@ -1,3 +1,5 @@
+import { ManualSettlementRequiredException } from '../../../shared/manual-settlement-required.exception';
+import { Interval } from '@nestjs/schedule';
 import {
   BadRequestException,
   Injectable,
@@ -8,10 +10,11 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { LeaseCheckoutService, TerminationReason } from '../../checkouts';
+import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { Checkout } from '../../checkouts/entities/checkout.entity';
 import { Settlement } from '../../checkouts/entities/settlement.entity';
 import { LeaseQueryService } from '../../leases';
-import { LeaseStatus } from '../../leases/entities/lease.entity';
+import { Lease, LeaseStatus } from '../../leases/entities/lease.entity';
 import { ForceTerminateMasterLeaseDto } from '../dto/force-terminate-master-lease.dto';
 import {
   MasterLeaseTerminationStepStatus,
@@ -28,6 +31,9 @@ import {
 } from '../entities/master-lease.entity';
 import { MasterLeasesService } from './master-leases.service';
 import { TerminateMasterLeaseService } from './terminate-master-lease.service';
+
+const SETTLEMENT_POLL_INTERVAL_MS = 5000;
+const WAITING_FOR_SETTLEMENT = 'WAITING_FOR_SETTLEMENT';
 
 /**
  * 强制清退任务执行器：领取 PENDING 任务，逐租约退租，再执行普通拿房终止。
@@ -74,6 +80,35 @@ export class MasterLeaseTerminationTaskRunner
       select: { id: true },
     });
     for (const task of pending) this.kick(task.id);
+  }
+
+  /** 退租计划已结算或取消后恢复任务，条件更新保证并发唤醒只领取一次。 */
+  @Interval(SETTLEMENT_POLL_INTERVAL_MS)
+  async resumeSettledTasks(): Promise<void> {
+    if (this.shuttingDown) return;
+    const readySteps = this.steps
+      .createQueryBuilder('step')
+      .select('step.taskId')
+      .innerJoin(Lease, 'lease', 'lease.id = step.leaseId')
+      .where('step.status = :stepStatus', {
+        stepStatus: MasterLeaseTerminationStepStatus.RUNNING,
+      })
+      .andWhere('lease.checkoutPlan IS NULL');
+    const resumed = await this.tasks
+      .createQueryBuilder()
+      .update()
+      .set({
+        status: MasterLeaseTerminationTaskStatus.PENDING,
+        currentStep: 'RESUMING',
+      })
+      .where({
+        status: MasterLeaseTerminationTaskStatus.RUNNING,
+        currentStep: WAITING_FOR_SETTLEMENT,
+      })
+      .andWhere(`id IN (${readySteps.getQuery()})`, readySteps.getParameters())
+      .returning('id')
+      .execute();
+    for (const task of resumed.raw as { id: string }[]) this.kick(task.id);
   }
 
   /** 异步触发执行并登记在途任务，不阻塞受理请求 */
@@ -154,10 +189,15 @@ export class MasterLeaseTerminationTaskRunner
         error: null,
       });
       try {
-        const checkoutId = await this.terminateLeaseStep(step, task, dto);
+        const result = await this.terminateLeaseStep(step, task, dto);
+        if (result.waiting) {
+          await this.waitForSettlement(task.id);
+          return;
+        }
+        if (result.skipped) continue;
         await this.steps.update(step.id, {
           status: MasterLeaseTerminationStepStatus.SUCCEEDED,
-          checkoutId: checkoutId ?? null,
+          checkoutId: result.checkoutId,
           completedAt: new Date(),
           error: null,
         });
@@ -230,12 +270,16 @@ export class MasterLeaseTerminationTaskRunner
     }
   }
 
+  private async waitForSettlement(taskId: string) {
+    await this.updateCurrentStep(taskId, WAITING_FOR_SETTLEMENT);
+  }
+
   /** 完成单个租约退租；已终止租约直接返回其验收单，不重复执行 */
   private async terminateLeaseStep(
     step: MasterLeaseTerminationTaskStep,
     task: MasterLeaseTerminationTask,
     dto: ForceTerminateMasterLeaseDto,
-  ): Promise<string | null> {
+  ) {
     if (!step.leaseId) throw new Error('租约步骤缺少 leaseId');
     const lease = await this.leaseQueries.findById(step.leaseId);
     if (
@@ -243,16 +287,16 @@ export class MasterLeaseTerminationTaskRunner
       lease.status === LeaseStatus.TERMINATED ||
       lease.status === LeaseStatus.TERMINATED_EARLY
     ) {
-      return (await this.findLeaseCheckout(step.leaseId))?.id ?? null;
+      return {
+        checkoutId: (await this.findLeaseCheckout(step.leaseId))?.id ?? null,
+      };
     }
     if (lease.status === LeaseStatus.PENDING_PAYMENT) {
       throw new BadRequestException(
         '存在待首款租约，请先处理待首款租约后再重试清退',
       );
     }
-    if (lease.checkoutPlan) {
-      throw new BadRequestException('租约已登记退租，请办理退租结算或取消退租');
-    }
+    if (lease.checkoutPlan) return { waiting: true as const };
     if (
       lease.status !== LeaseStatus.ACTIVE &&
       lease.status !== LeaseStatus.RENEWING &&
@@ -262,18 +306,28 @@ export class MasterLeaseTerminationTaskRunner
         status: MasterLeaseTerminationStepStatus.SKIPPED,
         completedAt: new Date(),
       });
-      return null;
+      return { skipped: true as const };
     }
-    const result = await this.leaseCheckout.terminateLease(
-      step.leaseId,
-      {
-        inspectionNote: dto.inspectionNote ?? '强制清退',
-        damageDeduction: 0,
-        terminationReason: TerminationReason.MUTUAL,
-      },
-      task.operatorId,
-    );
-    return result.checkoutId;
+    const input = {
+      inspectionNote: dto.inspectionNote ?? '强制清退',
+      damageDeduction: 0,
+      terminationReason: TerminationReason.MUTUAL,
+    };
+    try {
+      const result = await this.leaseCheckout.terminateLease(
+        step.leaseId,
+        input,
+        task.operatorId,
+      );
+      return { checkoutId: result.checkoutId };
+    } catch (error) {
+      if (!(error instanceof ManualSettlementRequiredException)) throw error;
+      await this.leaseCheckout.scheduleCheckout(step.leaseId, {
+        terminateDate: startOfDay(businessDateStart()).format('YYYY-MM-DD'),
+        terminationReason: input.terminationReason,
+      });
+      return { waiting: true as const };
+    }
   }
 
   /** 首次执行时保存当时需清退的租约列表 + 拿房终止步骤；重试复用既有步骤 */

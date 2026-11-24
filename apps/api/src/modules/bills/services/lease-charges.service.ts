@@ -158,7 +158,6 @@ export class LeaseChargesService {
   async issue(leaseId: string, dto: IssueKeysDto, operatorId: string) {
     return this.dataSource.transaction(async (manager) => {
       const lease = await this.lockLease(leaseId, manager);
-      this.assertCash(dto.method);
       const record = await this.keys.issue(leaseId, dto, operatorId, manager);
       if (record.billId || record.amount === 0) return record;
       const date = businessDateStart();
@@ -198,7 +197,6 @@ export class LeaseChargesService {
   async returnKeys(leaseId: string, dto: ReturnKeysDto, operatorId: string) {
     return this.dataSource.transaction(async (manager) => {
       await this.lockLease(leaseId, manager);
-      this.assertCash(dto.method);
       const record = await this.keys.returnKeys(
         leaseId,
         dto,
@@ -308,11 +306,6 @@ export class LeaseChargesService {
         nextMonth: 0,
       });
     await this.generate(lease, manager, startOfDay(lease.startDate).toDate());
-  }
-
-  private assertCash(method?: PaymentMethod) {
-    if (method === PaymentMethod.DEPOSIT_DEDUCT)
-      throw new BadRequestException('钥匙押金收退请选择实际收付方式');
   }
 
   private assertDate(lease: Lease, date: string) {

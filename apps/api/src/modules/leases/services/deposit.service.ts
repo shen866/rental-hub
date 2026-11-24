@@ -1,5 +1,4 @@
 import { KeyRecord } from '../entities/key-record.entity';
-import { KeyIssue } from '../entities/key-issue.entity';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, Raw } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
@@ -217,12 +216,9 @@ export class DepositService {
     for (const deposit of linkedDeposits) {
       if (
         deposit.type === DepositType.KEY &&
-        ((await (manager ?? this.dataSource)
-          .getRepository(KeyIssue)
-          .existsBy({ depositId: deposit.id })) ||
-          (await (manager ?? this.dataSource)
-            .getRepository(KeyRecord)
-            .existsBy({ depositId: deposit.id })))
+        (await (manager ?? this.dataSource)
+          .getRepository(KeyRecord)
+          .existsBy({ depositId: deposit.id }))
       )
         throw new BadRequestException('发放钥匙的押金请通过退还钥匙办理');
       if (deposit.refundedAmount > 0 || deposit.deductedAmount > 0)

@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { createTestApp, createUser, randomPhone } from './helpers';
+import { createTestApp, createUser, nextPhone } from './helpers';
 
 describe('Auth (e2e)', () => {
   let app: INestApplication;
@@ -35,7 +35,7 @@ describe('Auth (e2e)', () => {
     it('手机号未注册返回 401', async () => {
       await request(app.getHttpServer())
         .post('/api/v1/staff/auth/login')
-        .send({ phone: randomPhone(), password: 'whatever123' })
+        .send({ phone: nextPhone(), password: 'whatever123' })
         .expect(401);
     });
   });

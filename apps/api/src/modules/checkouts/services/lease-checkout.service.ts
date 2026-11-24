@@ -1,3 +1,4 @@
+import { ManualSettlementRequiredException } from '../../../shared/manual-settlement-required.exception';
 import { KeyDepositsService } from '../../leases';
 import { BillCategory } from '../../bills/entities/receivable.types';
 import {
@@ -408,7 +409,7 @@ export class LeaseCheckoutService {
   ): Promise<void> {
     const outstanding = await this.sumUnpaidPeriodic(leaseId, manager);
     if (outstanding > 0)
-      throw new BadRequestException(
+      throw new ManualSettlementRequiredException(
         `仍有周期账单未结清 ¥${outstanding.toFixed(2)}，请先现场收讫`,
       );
   }
@@ -422,11 +423,13 @@ export class LeaseCheckoutService {
   ): Promise<void> {
     const net = collected.settlementNetAmount;
     if (net > 0 && (!dto.paymentMethod || dto.paymentAmount !== net))
-      throw new BadRequestException(
+      throw new ManualSettlementRequiredException(
         `本次结算须现场补收 ¥${net.toFixed(2)} 并登记收款方式`,
       );
     if (net < 0 && !dto.refundMethod)
-      throw new BadRequestException('本次结算存在净退付，请登记退付方式');
+      throw new ManualSettlementRequiredException(
+        '本次结算存在净退付，请登记退付方式',
+      );
     for (const billId of collected.settlementBillIds) {
       const bill = await manager
         .getRepository(Bill)

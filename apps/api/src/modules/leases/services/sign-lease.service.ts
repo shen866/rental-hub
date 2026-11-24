@@ -25,10 +25,7 @@ export class SignLeaseService {
 
   /** 签约即生效，锁定房间并生成账单，收款状态独立维护。 */
   async execute(dto: CreateLeaseDto): Promise<LeaseWithExpiredFlag<Lease>> {
-    if (
-      dto.initialWaterReading === undefined ||
-      dto.initialPowerReading === undefined
-    )
+    if (dto.initialWaterReading == null || dto.initialPowerReading == null)
       throw new BadRequestException('请填写入住当天的水表、电表底数');
     const { room, masterLease } = await this.leasesService.assertSignable(dto);
     const leaseId = await this.dataSource.transaction(async (manager) => {

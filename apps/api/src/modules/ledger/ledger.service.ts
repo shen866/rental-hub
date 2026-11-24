@@ -103,18 +103,18 @@ export class LedgerService {
     const { start, end } = this.resolvePeriod(period);
     const today = businessDateStart();
     const currentPeriod = monthKeyOf(start) === monthKeyOf(today);
-    const rooms = (
+    const managedRooms = (
       await this.dataSource.getRepository(Room).find({
         where: { apartmentId, ...(roomId ? { id: roomId } : {}) },
       })
-    ).filter(
+    ).filter((room) => !room.importBatchId || room.managedAt);
+    const roomIds = managedRooms.map((room) => room.id);
+    const rooms = managedRooms.filter(
       (room) =>
-        (!room.importBatchId || room.managedAt) &&
         room.status !== RoomStatus.EXITED &&
         (!room.createdAt || room.createdAt < end),
     );
-    const roomIds = rooms.map((room) => room.id);
-    const costRatio = roomId ? (rooms[0]?.shareRatio ?? 0) : 1;
+    const costRatio = roomId ? (managedRooms[0]?.shareRatio ?? 0) : 1;
     const occupiedRoomCount = rooms.filter(
       (room) => room.status === RoomStatus.OCCUPIED,
     ).length;
