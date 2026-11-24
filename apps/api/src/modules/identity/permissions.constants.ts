@@ -33,8 +33,6 @@ export const PERMISSIONS = {
   OUTBOX_REPLAY: 'outbox:replay',
 } as const;
 
-export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
-
 /** 判断权限集合是否满足要求（'*' 为通配） */
 export const hasPermission = (granted: string[], required: string): boolean =>
   granted.includes('*') || granted.includes(required);

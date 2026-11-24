@@ -96,8 +96,6 @@ export type DomainEventPayloadMap = {
   [DomainEventType.MasterLeaseExpired]: { masterLeaseId: string };
 };
 
-export type DomainEventPayload = DomainEventPayloadMap[DomainEventType];
-
 /**
  * 进程内应用事件（非域事实，不入 Outbox；丢失可容忍，触发方幂等可重试）。
  * 用于跨模块的命令式触发，如定时出账。

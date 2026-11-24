@@ -7,7 +7,6 @@ import type {
   ApartmentStatus,
   BillSource,
   BillStatus,
-  CheckoutStatus,
   DepositStatus,
   DepositTransactionType,
   DepositType,
@@ -19,9 +18,7 @@ import type {
   LeaseRentCycle,
   MasterLeaseStatus,
   MasterLeaseEscalationType,
-  MeterType,
   PaymentMethod,
-  RoomStatus,
   SettlementStatus,
 } from '@rental-hub/api-client';
 
@@ -34,18 +31,6 @@ interface EnumMeta {
 function meta(label: string, color?: string): EnumMeta {
   return { label, color };
 }
-
-/**
- * 枚举中文标签映射：键集合由 OpenAPI 契约生成的枚举类型约束（穷尽映射），
- * 契约新增枚举值时此处编译报错，避免标签/选项与后端状态机漂移；
- * 中文文案与颜色属于前端呈现职责，不参与契约生成。
- */
-export const ROOM_STATUS: Record<RoomStatus, EnumMeta> = {
-  PENDING_START: meta('待生效', 'default'),
-  VACANT: meta('可出租', 'green'),
-  OCCUPIED: meta('在租', 'blue'),
-  EXITED: meta('已退出', 'default'),
-};
 
 /** 租约 / 拿房合同共用同一组状态 */
 export const LEASE_STATUS: Record<string, EnumMeta> = {
@@ -199,11 +184,6 @@ export const PAYMENT_METHOD: Record<PaymentMethod, EnumMeta> = {
   DEPOSIT_DEDUCT: meta('押金抵扣', 'orange'),
 };
 
-export const METER_TYPE: Record<MeterType, EnumMeta> = {
-  WATER: meta('水表', 'cyan'),
-  POWER: meta('电表', 'gold'),
-};
-
 /** 配套为自由文本（契约未约束枚举值），标签映射仅覆盖常用取值 */
 export const ROOM_FURNISHING: Record<string, EnumMeta> = {
   床: meta('床'),
@@ -219,13 +199,6 @@ export const ROOM_FURNISHING: Record<string, EnumMeta> = {
   燃气灶: meta('燃气灶'),
   宽带: meta('宽带'),
   暖气: meta('暖气'),
-};
-
-/** 退房验收单状态 */
-export const CHECKOUT_STATUS: Record<CheckoutStatus, EnumMeta> = {
-  INSPECTED: meta('已验收', 'processing'),
-  SETTLED: meta('已结算', 'green'),
-  VOID: meta('已作废', 'default'),
 };
 
 /** 清算单状态 */

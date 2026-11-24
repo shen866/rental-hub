@@ -114,12 +114,6 @@
   gap: 12px;
 }
 
-.filterControls {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
 .dateFilterField {
   display: flex;
   flex: 1;

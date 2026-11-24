@@ -1,23 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
-import { addMoney, roundMoney, subMoney } from './money.util';
-
-/**
- * 校验收款金额与减免（应收侧通用，单账单与租约级分摊共用）：
- * 金额必须大于 0；减免不能为负；实收+减免不超过剩余应收。
- * 减免上限由“剩余应收”自然约束，不再设置固定金额门槛。
- */
-export const assertPaymentWithinRemaining = (
-  amount: number,
-  discountAmount: number,
-  remaining: number,
-): void => {
-  if (amount <= 0) throw new BadRequestException('收款金额必须大于 0');
-  if (discountAmount < 0) throw new BadRequestException('减免金额不能为负数');
-  if (addMoney(amount, discountAmount) > remaining)
-    throw new BadRequestException(
-      `收款金额加减免金额不能超过剩余应收 ¥${remaining.toFixed(2)}`,
-    );
-};
+import { roundMoney, subMoney } from './money.util';
 
 /** 待分摊对象（账单/应付等）与其剩余未结清金额 */
 export type AllocationTarget = { id: string; remaining: number };

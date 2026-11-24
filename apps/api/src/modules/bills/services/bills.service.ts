@@ -84,13 +84,6 @@ export const isBillOverdue = (
     .isBefore(dayjs.utc(today).startOf('day')) &&
   subMoney(bill.confirmedAmount ?? bill.totalAmount, bill.paidAmount) > 0;
 
-/** 账单逾期未收金额 */
-export const billOverdueAmount = (bill: Bill): number =>
-  Math.max(
-    0,
-    subMoney(bill.confirmedAmount ?? bill.totalAmount, bill.paidAmount),
-  );
-
 /**
  * 汇总单个租约的未结账单为一个分组（bills 需已按未结清/逾期口径过滤）。
  * 金额合计用 addMoney 避免浮点误差；最早截止日按日期字符串比较（date 列形如 YYYY-MM-DD）。

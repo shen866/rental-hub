@@ -1,4 +1,4 @@
-import { IsNull, LessThan, LessThanOrEqual, Repository } from 'typeorm';
+import { IsNull, LessThan, Repository } from 'typeorm';
 import { MeterReading } from '../../modules/bills/entities/meter-reading.entity';
 import { monthOf, startOfMonth } from './date.util';
 
@@ -13,14 +13,6 @@ export type UtilityReadings = {
 export type ReadingTenancy = {
   leaseId?: string | null;
   masterLeaseId?: string | null;
-};
-
-/** 读数齐全要求：本期与上期月份的读数均已登记 */
-export const hasCompleteUtilityReadings = (
-  readings: UtilityReadings,
-): boolean => {
-  const { previousWater, currentWater, previousPower, currentPower } = readings;
-  return !!previousWater && !!currentWater && !!previousPower && !!currentPower;
 };
 
 const monthKey = (month: Date): number => startOfMonth(month).valueOf();
@@ -105,16 +97,4 @@ export const findTenancyReadingAfterMonthInList = (
       found = reading;
   }
   return found;
-};
-
-/** 查找表计在指定月份（含）之前最近的一条读数（不限归属域，估算/统计场景用） */
-export const findReadingAtOrBeforeMonth = async (
-  repo: Repository<MeterReading>,
-  meterId: string,
-  month: Date,
-): Promise<MeterReading | null> => {
-  return repo.findOne({
-    where: { meterId, month: LessThanOrEqual(monthOf(month)) },
-    order: { month: 'DESC', createdAt: 'DESC' },
-  });
 };

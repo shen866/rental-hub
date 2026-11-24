@@ -18,11 +18,6 @@ export function isUnsettled(bill: Bill): boolean {
   );
 }
 
-/** 账单是否待核实（历史迁入、期初已收未确认的账单） */
-export function isUnverifiedBill(bill: Bill): boolean {
-  return bill.status === BillStatus.UNVERIFIED;
-}
-
 /** 账单是否可补录读数：PENDING 待抄表且为水电账单 */
 export function isBackfillablePendingBill(bill: Bill): boolean {
   return (
