@@ -82,7 +82,7 @@ export class SettleCheckoutDto {
   @IsEnum(PaymentMethod)
   paymentMethod?: PaymentMethod;
 
-  /** 押金及净退付方式（有退付时缺省为 BANK_TRANSFER） */
+  /** 实际退付方式，结算净额为负时必填。 */
   @IsOptional()
   @IsEnum(PaymentMethod)
   refundMethod?: PaymentMethod;

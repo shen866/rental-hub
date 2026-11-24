@@ -235,7 +235,6 @@ async function main() {
     rentCycle: 'MONTHLY',
     rentAmount: 3800,
     roomDepositAmount: 7600,
-    keyDepositAmount: 200,
     waterUnitPrice: 4.2,
     powerUnitPrice: 1.0,
     initialWaterReading: 120,
@@ -255,7 +254,6 @@ async function main() {
     rentCycle: 'MONTHLY',
     rentAmount: 3800,
     roomDepositAmount: 7600,
-    keyDepositAmount: 200,
     waterUnitPrice: 4.2,
     powerUnitPrice: 1.0,
     initialWaterReading: 150,
@@ -312,7 +310,6 @@ async function main() {
     rentCycle: 'QUARTERLY',
     rentAmount: 10800,
     roomDepositAmount: 21600,
-    keyDepositAmount: 200,
     waterUnitPrice: 4.2,
     powerUnitPrice: 1.0,
     initialWaterReading: 100,
@@ -355,7 +352,6 @@ async function main() {
     rentCycle: 'MONTHLY',
     rentAmount: 2900,
     roomDepositAmount: 5800,
-    keyDepositAmount: 100,
     waterUnitPrice: 4.0,
     powerUnitPrice: 1.0,
     initialWaterReading: 60,
@@ -418,7 +414,6 @@ async function main() {
     rentCycle: 'MONTHLY',
     rentAmount: 2900,
     roomDepositAmount: 5800,
-    keyDepositAmount: 100,
     waterUnitPrice: 4.0,
     powerUnitPrice: 1.0,
     status: 'DRAFT',
@@ -434,7 +429,6 @@ async function main() {
     rentCycle: 'MONTHLY',
     rentAmount: 3800,
     roomDepositAmount: 7600,
-    keyDepositAmount: 200,
     waterUnitPrice: 4.2,
     powerUnitPrice: 1.0,
     initialWaterReading: 95,
@@ -503,17 +497,6 @@ async function main() {
         ),
     );
 
-  await softStep('康桥丽景录入房东水电账单', async () => {
-    // 房东直缴：向 PENDING 的水电账单录入房东实报金额（租金账单不受影响）
-    const target = (
-      await leaseExpenses(masterLeaseKangqiao.id, 'UTILITY', 'PENDING')
-    )[0];
-    await api(`/expenses/${target.id}/utility-bill`, 'POST', {
-      waterAmount: 860,
-      powerAmount: 2160,
-      note: '演示数据：7-8 月房东水电账单',
-    });
-  });
   await softStep('支付阳光花园最新一期房租（银行转账）', async () => {
     const rent = (await leaseExpenses(masterLeaseSunshine.id, 'RENT', 'UNPAID')).at(
       -1,

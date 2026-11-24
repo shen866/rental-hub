@@ -183,6 +183,7 @@ CREATE TYPE public.leases_rentcycle_enum AS ENUM (
 CREATE TYPE public.leases_status_enum AS ENUM (
     'DRAFT',
     'ACTIVE',
+    'TERMINATING',
     'TERMINATED',
     'EXPIRED',
     'RENEWED',
@@ -723,8 +724,7 @@ CREATE TABLE public.leases (
     "paymentDay" integer DEFAULT 1 NOT NULL,
     "managementFee" numeric(12,2) DEFAULT 0 NOT NULL,
     "reservedUntil" timestamp with time zone,
-    "signedEndDate" date,
-    "checkoutPlan" jsonb
+    "signedEndDate" date
 );
 
 CREATE TABLE public.maintenance_work_orders (
@@ -1260,7 +1260,7 @@ CREATE UNIQUE INDEX uq_fee_types_name ON public.fee_types USING btree (name) WHE
 
 CREATE UNIQUE INDEX uq_leases_ref ON public.leases USING btree (ref) WHERE ("deletedAt" IS NULL);
 
-CREATE UNIQUE INDEX uq_leases_room_active ON public.leases USING btree ("roomId") WHERE (status = ANY (ARRAY['PENDING_PAYMENT'::public.leases_status_enum, 'ACTIVE'::public.leases_status_enum, 'RENEWING'::public.leases_status_enum, 'EXPIRED'::public.leases_status_enum]));
+CREATE UNIQUE INDEX uq_leases_room_active ON public.leases USING btree ("roomId") WHERE (status = ANY (ARRAY['PENDING_PAYMENT'::public.leases_status_enum, 'ACTIVE'::public.leases_status_enum, 'RENEWING'::public.leases_status_enum, 'EXPIRED'::public.leases_status_enum, 'TERMINATING'::public.leases_status_enum]));
 
 CREATE UNIQUE INDEX uq_meters_apartment_type ON public.meters USING btree (scope, type, "apartmentId") WHERE ((scope = 'APARTMENT'::public.meters_scope_enum) AND ("deletedAt" IS NULL));
 

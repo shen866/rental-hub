@@ -26,10 +26,6 @@ import {
   type ManualExpenseInitial,
 } from './manual-expense-form';
 
-const MANUAL_EXPENSE_METHOD_OPTIONS = enumOptions(PAYMENT_METHOD).filter(
-  (option) => option.value !== 'DEPOSIT_DEDUCT',
-);
-
 /**
  * 手工经营支出登记（清退、维修、赔偿等）按公寓归集；
  * 支出按发生月份计入经营台账，可登记待付款或已付款。
@@ -170,7 +166,7 @@ export function ManualExpenseModal({
         >
           <Select
             placeholder="请选择支付方式"
-            options={MANUAL_EXPENSE_METHOD_OPTIONS}
+            options={enumOptions(PAYMENT_METHOD)}
           />
         </Form.Item>
         <Form.Item

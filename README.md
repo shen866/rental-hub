@@ -20,7 +20,7 @@ pnpm dev
 | 移动端   | http://localhost:5179              |
 | API 文档 | http://localhost:3006/api/api-docs |
 
-首次打开前端，按向导创建组织和管理员。端口冲突时修改 `.env.local` 的 `API_PORT`、`WEB_HTTP_PORT` 或 `MOBILE_HTTP_PORT`。调整 `DB_PORT` 时，同时修改 `DATABASE_URL` 和 `TEST_DATABASE_URL`；它们分别指向业务库和可清空的测试库。
+首次打开前端，按向导创建组织和管理员。端口冲突时修改 `.env.local` 的 `API_PORT`、`WEB_HTTP_PORT` 或 `MOBILE_HTTP_PORT`。调整 `DB_PORT` 时，同时修改 `DATABASE_URL` 和 `TEST_DATABASE_URL`；后者提供测试实例的连接信息和临时库名前缀。
 
 | 开发操作                                   | 命令                                                                                 |
 | ------------------------------------------ | ------------------------------------------------------------------------------------ |
@@ -29,9 +29,22 @@ pnpm dev
 | 生成、执行、查看迁移                       | `pnpm db:generate src/database/migrations/<Name>`、`pnpm db:migrate`、`pnpm db:show` |
 | 更新接口后重新导出契约并生成客户端         | `pnpm codegen`；提交 `apps/api/openapi.json` 和 `packages/api-client/src/index.ts`   |
 | 运行与 CI 相同的契约、静态、架构及单元检查 | `pnpm check`                                                                         |
-| 运行真实 PostgreSQL 集成测试               | `pnpm dev:setup` 后执行 `pnpm test:e2e`                                              |
+| 运行全套后端测试                           | `pnpm dev:setup` 后执行 `pnpm test:api`                                              |
 
 全容器模式在一个开发容器中生成客户端并启动三个应用；Compose Watch 同步各端及共享包的源码。更新锁文件或 OpenAPI 后会重建容器。修改 Vite 配置、环境文件或其他构建配置后，重新运行 `pnpm dev:docker`。同机运行多套开发环境时，分别设置 `COMPOSE_PROJECT_NAME`、`DEV_DB_VOLUME` 和宿主端口。
+
+## 后端测试
+
+`pnpm test:api` 依次运行架构规则、后端单测、PostgreSQL 集成测试和 HTTP 端到端测试。按改动范围可单独运行其中一层。
+
+| 验证内容                       | 根目录命令                           |
+| ------------------------------ | ------------------------------------ |
+| 模块依赖与跨域写入规则         | `pnpm test:architecture`             |
+| 业务计算、服务分支与守卫       | `pnpm --filter @rental-hub/api test` |
+| 真实迁移、事务和持久化结果     | `pnpm test:integration`              |
+| 从 HTTP 请求到数据库的业务流程 | `pnpm test:e2e`                      |
+
+数据库测试从环境变量或根目录 `.env.local` 读取 `TEST_DATABASE_URL`。账号需能连接同实例的 `postgres` 库并创建数据库。每个测试文件以 URL 中的库名为前缀创建唯一的临时库，执行项目迁移，结束时删除该临时库。同一文件内的用例共享数据库，各用例应自行准备所需数据。要单独复现一个用例，例如运行 `pnpm test:e2e --runTestsByPath test/auth.e2e-spec.ts -t 登录成功`。
 
 ## 安装与发布
 

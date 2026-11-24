@@ -136,11 +136,7 @@ export default function RefundButton({
                 label="退付方式"
                 rules={[{ required: true, message: '请选择退付方式' }]}
               >
-                <Select
-                  options={enumOptions(PAYMENT_METHOD).filter(
-                    (option) => option.value !== 'DEPOSIT_DEDUCT',
-                  )}
-                />
+                <Select options={enumOptions(PAYMENT_METHOD)} />
               </Form.Item>
             </Form>
           </>

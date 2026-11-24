@@ -254,6 +254,7 @@ export class PaymentsService {
       throw new ConflictException('同一 requestId 不能用于不同收款请求');
   }
 
+  /** 为新收付款登记请求键，重放请求沿用原流水。 */
   private claimRequest(
     requestId: string,
     input: RecordPaymentInput,
@@ -271,7 +272,7 @@ export class PaymentsService {
     return (error as { code?: string } | null)?.code === '23505';
   }
 
-  /** 收款列表和汇总共用收款日及经营范围。 */
+  /** 按收款日期、方式和经营范围筛选收款列表。 */
   private paymentFilters({
     apartmentId,
     method,
@@ -301,19 +302,24 @@ export class PaymentsService {
     };
   }
 
-  /** 按上海自然月汇总全部流水，含冲正负数。 */
+  /** 按上海自然月计入有符号收款流水，并在实际退款发生月扣减原收款退款。 */
   async monthSummary(period: string) {
-    const month = startOfMonth(period);
-    const where = this.paymentFilters({
-      paidFrom: month.format('YYYY-MM-DD'),
-      paidTo: month.endOf('month').format('YYYY-MM-DD'),
-    });
-    const result = await this.payments()
-      .createQueryBuilder('payment')
-      .setFindOptions({ where })
-      .select('COALESCE(SUM(payment.amount), 0)', 'amount')
-      .getRawOne<{ amount: string }>();
-    return { amount: Number(result?.amount ?? 0) };
+    const start = startOfMonth(period).subtract(8, 'hour');
+    const end = startOfMonth(period).add(1, 'month').subtract(8, 'hour');
+    const [row] = await this.dataSource.query<Array<{ amount: string }>>(
+      `SELECT COALESCE(SUM(cash.amount), 0) AS amount
+       FROM (
+         SELECT "leaseId", amount FROM payments
+         WHERE "paidAt" >= $1 AND "paidAt" < $2
+         UNION ALL
+         SELECT p."leaseId", -r.amount FROM payment_refunds r
+         JOIN payments p ON p.id = r."paymentId"
+         WHERE r."refundedAt" >= $1 AND r."refundedAt" < $2
+       ) cash JOIN leases l ON l.id = cash."leaseId"
+       WHERE l."importHandover" IS NULL OR l."importHandover" @> '{"managementStatus":"MANAGED"}'::jsonb`,
+      [start.toDate(), end.toDate()],
+    );
+    return { amount: Number(row.amount) };
   }
 
   /** 收款记录列表（按收款时间倒序，可按公寓、方式与收款时间范围筛选；含账单/租约/房间/租客与操作人；操作人敏感字段不下发） */
@@ -706,8 +712,6 @@ export class PaymentsService {
         if (!payment) throw new NotFoundException('收款流水不存在');
         if (payment.amount <= 0 || payment.reversedAt)
           throw new BadRequestException('仅未冲正的正向收款可以退款');
-        if (request.method === PaymentMethod.DEPOSIT_DEDUCT)
-          throw new BadRequestException('退款方式不能为押金抵扣');
         const amount = roundMoney(request.amount);
         const [allocations, refunds] = await Promise.all([
           this.allocations(manager).find({
@@ -877,11 +881,8 @@ export class PaymentsService {
         .findOneBy({ billId });
 
       if (
-        !(
-          [BillSource.SETTLEMENT, BillSource.EXTRA].includes(bill.source) &&
-          bill.totalAmount < 0
-        ) ||
-        request.method === PaymentMethod.DEPOSIT_DEDUCT
+        ![BillSource.SETTLEMENT, BillSource.EXTRA].includes(bill.source) ||
+        bill.totalAmount >= 0
       ) {
         throw new BadRequestException(
           '仅结算或合同外费用的净退付账单可登记退付',

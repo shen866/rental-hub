@@ -17,7 +17,7 @@ import {
   rentDay,
 } from '../../bills';
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
-import { TerminateLeaseDto } from '../dto/terminate-lease.dto';
+import { SettleCheckoutDto } from '../dto/settle-checkout.dto';
 import { CYCLE_MONTHS, Lease } from '../../leases/entities/lease.entity';
 import { validateRentSettlement } from './rent-settlement-rules';
 import type { SettlementItemsResult } from './checkout-settlement.types';
@@ -38,7 +38,7 @@ export class RentSettlementService {
   async buildSettlementItems(
     lease: Lease,
     dto: Pick<
-      TerminateLeaseDto,
+      SettleCheckoutDto,
       | 'rentSettlementMode'
       | 'dailyRent'
       | 'dailyRentStartDate'

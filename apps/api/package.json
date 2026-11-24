@@ -18,13 +18,14 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "test:e2e": "jest --config ./test/jest-postgres.cjs --selectProjects=e2e",
     "generate:openapi": "nest build && node dist/generate-openapi && prettier --write openapi.json",
     "migration:generate": "typeorm-ts-node-commonjs migration:generate -d src/database/data-source.ts",
     "migration:run": "typeorm-ts-node-commonjs migration:run -d src/database/data-source.ts",
     "migration:revert": "typeorm-ts-node-commonjs migration:revert -d src/database/data-source.ts",
     "migration:show": "typeorm-ts-node-commonjs migration:show -d src/database/data-source.ts",
-    "schema:log": "typeorm-ts-node-commonjs schema:log -d src/database/data-source.ts"
+    "schema:log": "typeorm-ts-node-commonjs schema:log -d src/database/data-source.ts",
+    "test:integration": "jest --config ./test/jest-postgres.cjs --selectProjects=integration"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.8",

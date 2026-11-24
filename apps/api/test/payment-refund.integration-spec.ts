@@ -15,6 +15,7 @@ import {
   BillStatus,
 } from '../src/modules/bills/entities/bill.entity';
 import { BillCategory } from '../src/modules/bills/entities/receivable.types';
+import { PaymentRefund } from '../src/modules/bills/entities/payment-refund.entity';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
 import { PaymentAllocation } from '../src/modules/bills/entities/payment-allocation.entity';
 import { PaymentMethod } from '../src/modules/bills/entities/payment-method.enum';
@@ -30,11 +31,11 @@ import {
   MasterLeaseStatus,
 } from '../src/modules/master-leases/entities/master-lease.entity';
 import { Tenant } from '../src/modules/tenants/entities/tenant.entity';
-import { createTestApp, createUserAndOrg, randomPhone } from './helpers';
+import { createTestApp, createUser, nextPhone } from './helpers';
 
 const date = (value: string) => new Date(`${value}T00:00:00Z`);
 
-describe('Payment refunds with PostgreSQL (e2e)', () => {
+describe('Payment refunds with PostgreSQL (integration)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let operatorId: string;
@@ -42,7 +43,7 @@ describe('Payment refunds with PostgreSQL (e2e)', () => {
   beforeAll(async () => {
     app = await createTestApp();
     dataSource = app.get(DataSource);
-    operatorId = (await createUserAndOrg(app)).userId;
+    operatorId = (await createUser(app, 'owner')).userId;
   });
 
   afterAll(async () => {
@@ -52,7 +53,7 @@ describe('Payment refunds with PostgreSQL (e2e)', () => {
   it('退还原收款时优先退未分配余额，再回滚账单核销且原流水金额不变', async () => {
     const landlord = await dataSource.getRepository(Landlord).save({
       name: '退款测试房东',
-      phone: randomPhone(),
+      phone: nextPhone(),
     });
     const apartment = await dataSource.getRepository(Apartment).save({
       name: '退款测试公寓',
@@ -84,7 +85,7 @@ describe('Payment refunds with PostgreSQL (e2e)', () => {
     });
     const tenant = await dataSource.getRepository(Tenant).save({
       name: '退款测试租客',
-      phone: randomPhone(),
+      phone: nextPhone(),
     });
     const lease = await dataSource.getRepository(Lease).save({
       ref: `REFUND-E2E-${randomUUID()}`,
@@ -179,14 +180,35 @@ describe('Payment refunds with PostgreSQL (e2e)', () => {
     }));
     await dataSource.getRepository(Payment).insert([
       ...monthlyPayments,
+      { ...monthlyPayments[0], amount: -5 },
       {
         ...monthlyPayments[0],
         amount: 99,
         paidAt: new Date('2090-02-28T16:00:00Z'),
       },
     ]);
+    // 原收款在二月，部分退款跨过上海三月月界，负向付款流水只扣一次。
+    await dataSource.getRepository(Payment).update(payment.id, {
+      paidAt: new Date('2090-02-01T00:00:00Z'),
+    });
+    await dataSource.getRepository(PaymentRefund).update(refund.id, {
+      refundedAt: new Date('2090-02-28T15:59:59Z'),
+    });
+    const laterRefund = await app
+      .get(PaymentsService)
+      .recordPaymentRefund(payment.id, operatorId, {
+        requestId: randomUUID(),
+        amount: 10,
+        method: PaymentMethod.CASH,
+      });
+    await dataSource.getRepository(PaymentRefund).update(laterRefund.id, {
+      refundedAt: new Date('2090-02-28T16:00:00Z'),
+    });
+    expect(await app.get(PaymentsService).monthSummary('2090-03')).toEqual({
+      amount: 89,
+    });
     expect(await app.get(PaymentsService).monthSummary(summaryMonth)).toEqual({
-      amount: 1001,
+      amount: 1076,
     });
   });
 });

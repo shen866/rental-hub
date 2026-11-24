@@ -6,6 +6,6 @@ export class PaymentSummaryQueryDto {
 }
 
 export class PaymentSummaryDto {
-  /** 上海业务月内收款流水的有符号金额合计。 */
+  /** 上海业务月内的净实收，含负向流水，扣除当月发生的原收款退款。 */
   amount: number;
 }

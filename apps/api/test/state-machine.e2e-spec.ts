@@ -48,7 +48,7 @@ import {
   WorkOrderType,
 } from '../src/modules/work-orders/entities/work-order.entity';
 import { WorkOrdersService } from '../src/modules/work-orders/work-orders.service';
-import { createTestApp, createUserAndOrg, randomPhone } from './helpers';
+import { createTestApp, createUser, nextPhone } from './helpers';
 
 const date = (value: string) => new Date(`${value}T00:00:00Z`);
 
@@ -61,7 +61,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
   beforeAll(async () => {
     app = await createTestApp();
     dataSource = app.get(DataSource);
-    const account = await createUserAndOrg(app);
+    const account = await createUser(app, 'owner');
     operatorId = account.userId;
     headers = account.headers;
   });
@@ -74,7 +74,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
   async function createPropertyFixture(roomStatus = RoomStatus.VACANT) {
     const landlord = await dataSource.getRepository(Landlord).save({
       name: '状态机测试房东',
-      phone: randomPhone(),
+      phone: nextPhone(),
     });
     const apartment = await dataSource.getRepository(Apartment).save({
       name: '状态机测试公寓',
@@ -106,7 +106,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
     });
     const tenant = await dataSource.getRepository(Tenant).save({
       name: '状态机测试租客',
-      phone: randomPhone(),
+      phone: nextPhone(),
     });
     return { apartment, masterLease, room, tenant };
   }
@@ -126,7 +126,6 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
       rentAmount: 1000,
       rentCycle: RentCycle.MONTHLY,
       depositAmount: 0,
-      keyDepositAmount: 0,
       waterUnitPrice: 4,
       powerUnitPrice: 0.8,
       status,
@@ -342,7 +341,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
       .getRepository(User)
       .findOneByOrFail({ id: operatorId });
     const assignee = await dataSource.getRepository(User).save({
-      phone: randomPhone(),
+      phone: nextPhone(),
       username: '工单执行人',
       passwordHash: 'test-only',
     });

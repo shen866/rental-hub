@@ -118,6 +118,12 @@ describe('LedgerService historical snapshots', () => {
         },
       ],
     };
+    const room = {
+      id: 'r1',
+      apartmentId: 'a1',
+      status: RoomStatus.VACANT,
+      createdAt: utc('2024-01-01'),
+    };
     const repos = new Map<unknown, unknown>([
       [
         Apartment,
@@ -126,13 +132,8 @@ describe('LedgerService historical snapshots', () => {
       [
         Room,
         {
-          find: jest.fn().mockResolvedValue([
-            {
-              id: 'r1',
-              status: RoomStatus.VACANT,
-              createdAt: utc('2024-01-01'),
-            },
-          ]),
+          find: jest.fn().mockResolvedValue([room]),
+          findOne: jest.fn().mockResolvedValue(room),
         },
       ],
       [
@@ -202,6 +203,17 @@ describe('LedgerService historical snapshots', () => {
       tenantDepositNet: 900,
       landlordDepositNet: 450,
       depositNetPosition: 450,
+    });
+
+    room.status = RoomStatus.EXITED;
+    const afterExit = await service.apartmentPeriod('a1', '2025-01');
+    const roomAfterExit = await service.roomPeriod('r1', '2025-01');
+    expect(roomAfterExit.receivable).toBe(result.receivable);
+    expect(afterExit).toMatchObject({
+      receivable: result.receivable,
+      writeOffLoss: result.writeOffLoss,
+      utilityDiff: result.utilityDiff,
+      grossProfit: result.grossProfit,
     });
   });
 });
