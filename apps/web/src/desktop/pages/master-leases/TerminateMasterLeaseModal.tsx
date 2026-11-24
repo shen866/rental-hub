@@ -81,7 +81,7 @@ export function TerminateMasterLeaseModal({
   mode: 'terminate' | 'force';
   masterLeaseId: string;
   amountsLoading: boolean;
-  unpaidExpensesTotal: number;
+  unpaidExpensesTotal?: number;
   depositAvailable: number;
   onClose: () => void;
   onSaved: () => void;
@@ -134,7 +134,7 @@ export function TerminateMasterLeaseModal({
   const forceTerminateMutation = useMasterLeasesControllerForceTerminate({
     mutation: {
       onSuccess: () => {
-        message.success('强制清退完成，合同已终止');
+        message.success('清退任务已受理，可在合同详情查看进度');
         onClose();
         onSaved();
       },
@@ -170,10 +170,8 @@ export function TerminateMasterLeaseModal({
       <Typography.Paragraph type="secondary">
         {amountsLoading
           ? '未结应付与押金数据加载中…'
-          : `未结应付合计：${formatAmount(unpaidExpensesTotal)} 元；房东押金可用额：${formatAmount(depositAvailable)} 元。`}
-        {isForce
-          ? '将结清未结应付，押金按房东验收结果扣减/回收。'
-          : '退房将结清未结应付，押金按房东验收结果扣减/回收。'}
+          : `已出账未付余额：${unpaidExpensesTotal == null ? '—' : formatAmount(unpaidExpensesTotal) + ' 元'}；房东押金可用额：${formatAmount(depositAvailable)} 元。`}
+        退房时补算到期应付，实际付款按现场填写金额登记。
       </Typography.Paragraph>
       <Form form={form} layout="vertical" preserve={false}>
         <Form.Item name="inspectionNote" label="验收说明">

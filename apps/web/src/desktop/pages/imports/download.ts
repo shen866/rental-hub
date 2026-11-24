@@ -1,3 +1,4 @@
+import { withBase } from '@rental-hub/api-client';
 /** 从错误响应中提取可读消息 */
 async function extractErrorMessage(response: Response): Promise<string> {
   try {
@@ -19,7 +20,7 @@ export async function downloadFile(
   filename: string,
 ): Promise<void> {
   const token = localStorage.getItem('token');
-  const response = await fetch(url, {
+  const response = await fetch(withBase(url), {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!response.ok) {

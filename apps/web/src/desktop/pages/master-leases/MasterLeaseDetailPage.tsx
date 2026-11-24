@@ -14,7 +14,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getExpensesControllerListQueryKey,
-  useExpensesControllerList,
+  useExpensesControllerOutstanding,
   useMasterLeasesControllerGetById,
   useMasterLeasesControllerGetDeposit,
 } from '@rental-hub/api-client';
@@ -30,6 +30,9 @@ import {
 } from '../../constants/enums';
 import { formatAmount, formatDate, formatPercent } from '../../lib/format';
 import { TerminateMasterLeaseModal } from './TerminateMasterLeaseModal';
+import TerminationProgress from './TerminationProgress';
+import { useAuth } from '../../auth/AuthContext';
+import { getMasterLeasesControllerGetLatestTerminationTaskQueryKey } from '@rental-hub/api-client';
 import { DepositTab } from './tabs/DepositTab';
 import { ExpensesTab } from './tabs/ExpensesTab';
 import { MeterReadingTab } from './tabs/MeterReadingTab';
@@ -51,25 +54,24 @@ function formatEscalations(tiers: MasterLeaseEscalation[] | undefined): string {
 
 export default function MasterLeaseDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
+  const permissions = useAuth().user?.role?.permissions ?? [];
+  const canManage =
+    permissions.includes('*') || permissions.includes('master_lease:manage');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const detailQuery = useMasterLeasesControllerGetById(id);
   const lease = detailQuery.data?.data;
 
-  const expensesQuery = useExpensesControllerList({
-    masterLeaseId: id,
-    pageSize: 1000,
+  const canViewExpenses =
+    permissions.includes('*') || permissions.includes('expense:view');
+  const expensesQuery = useExpensesControllerOutstanding(id, {
+    query: { enabled: canViewExpenses },
   });
-  const expenses = expensesQuery.data?.data?.items ?? [];
 
   const depositQuery = useMasterLeasesControllerGetDeposit(id);
   const deposit = (depositQuery.data?.data ??
     null) as LandlordDepositDetailDto | null;
-
-  const unpaidExpensesTotal = expenses
-    .filter((e) => e.status === 'UNPAID' || e.status === 'PENDING')
-    .reduce((sum, e) => sum + (e.totalAmount - e.paidAmount), 0);
 
   const depositAvailable = deposit
     ? deposit.paidAmount - deposit.deductedAmount - deposit.refundedAmount
@@ -85,8 +87,12 @@ export default function MasterLeaseDetailPage() {
 
   const handleTerminateSaved = () => {
     refetchDetail();
+    if (canViewExpenses) void expensesQuery.refetch();
     void queryClient.invalidateQueries({
-      queryKey: getExpensesControllerListQueryKey({ masterLeaseId: id }),
+      queryKey: getMasterLeasesControllerGetLatestTerminationTaskQueryKey(id),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: getExpensesControllerListQueryKey(),
     });
   };
 
@@ -101,7 +107,8 @@ export default function MasterLeaseDetailPage() {
     );
   }
 
-  const canTerminate = lease.status !== 'TERMINATED' && !lease.isTerminating;
+  const canTerminate =
+    canManage && lease.status !== 'TERMINATED' && !lease.isTerminating;
 
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
@@ -141,6 +148,7 @@ export default function MasterLeaseDetailPage() {
         onBack={() => void navigate(-1)}
       />
 
+      <TerminationProgress id={id} canManage={canManage} />
       <PageCard>
         <Tabs
           items={[
@@ -220,7 +228,7 @@ export default function MasterLeaseDetailPage() {
         mode={terminateMode ?? 'terminate'}
         masterLeaseId={id}
         amountsLoading={expensesQuery.isLoading || depositQuery.isLoading}
-        unpaidExpensesTotal={unpaidExpensesTotal}
+        unpaidExpensesTotal={expensesQuery.data?.data}
         depositAvailable={depositAvailable}
         onClose={() => setTerminateMode(null)}
         onSaved={handleTerminateSaved}

@@ -14,9 +14,9 @@ import { formatAmount, formatPercent } from '../../../lib/format';
 interface OverviewBannerProps {
   overview: LedgerOverviewResponseDto | null;
   /** 本月实收（按实收时间归集） */
-  monthCollected: number;
+  monthCollected?: number;
   /** 本月待收 */
-  pendingTotal: number;
+  pendingTotal?: number;
   overdueSummary: OverdueSummaryResponseDto | null;
 }
 
@@ -82,7 +82,7 @@ export default function OverviewBanner({
   const expectedReceivable = overview?.expectedReceivable ?? 0;
 
   const collectedRate =
-    receivable != null && receivable > 0
+    monthCollected != null && receivable != null && receivable > 0
       ? Math.min(1, monthCollected / receivable)
       : null;
   const grossMargin =
@@ -105,7 +105,7 @@ export default function OverviewBanner({
     <section className="ux-hero" aria-label="经营概览">
       <div className="h-lead">
         <div className="h-period">{overview?.period ?? ''} 经营概览</div>
-        <div className="h-label">本月净利（毛利）</div>
+        <div className="h-label">所选月经营毛利</div>
         <div className={`h-value${profitNeg ? ' neg' : ''}`}>
           {grossProfit !== undefined ? formatAmount(grossProfit) : '-'}
           {profitNeg ? <FallOutlined /> : <RiseOutlined />}
@@ -141,14 +141,14 @@ export default function OverviewBanner({
             gain
           />
           <HeroStat
-            label="本月待收"
+            label="当前待收"
             value={formatAmount(pendingTotal)}
             sub={
               overdueSummary
                 ? `含逾期 ${formatAmount(overdueSummary.totalAmount ?? 0)}`
                 : undefined
             }
-            neg={pendingTotal > 0}
+            neg={pendingTotal != null && pendingTotal > 0}
           />
         </HeroGroup>
 

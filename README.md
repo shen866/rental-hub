@@ -1,95 +1,44 @@
-# rental-hub 开发手册
+# Rental Hub
+
+公寓租赁管理系统。NestJS API、桌面 React SPA 和移动 React SPA 共享 OpenAPI 客户端，业务数据保存在 PostgreSQL 16。
 
 ## 本地开发
 
-前置（一次性）：
+安装 Docker 和 nvm，在仓库根目录执行以下命令。
 
-```bash
-nvm use             # Node 22（.nvmrc）；pnpm 由 corepack 按 packageManager 提供
+```sh
+nvm install
 corepack enable
-pnpm install
-```
-
-本机需安装 Docker（开发数据库运行在容器中）。
-
-### 启动
-
-```bash
 pnpm dev
 ```
 
-`pnpm dev` 会生成 `.env.local`（如不存在）、启动 PostgreSQL、执行待应用迁移，并在宿主机并行启动两端：
+第一次启动会按锁文件安装依赖、从 `.env.example` 创建 `.env.local`、等待开发数据库、执行迁移、生成客户端，再启动三个支持热更新的进程。后续启动复用依赖和客户端缓存。按 Ctrl-C 停止应用，`pnpm db:dev:down` 停止数据库。
 
-- API：`http://localhost:3006/api`，Swagger：`/api/api-docs`
-- Web：`http://localhost:5178`
-- 停止数据库：`pnpm db:dev:down`
+| 入口     | 默认地址                           |
+| -------- | ---------------------------------- |
+| 桌面端   | http://localhost:5178              |
+| 移动端   | http://localhost:5179              |
+| API 文档 | http://localhost:3006/api/api-docs |
 
-### 分步启动 / 容器化兜底
+首次打开前端，按向导创建组织和管理员。端口冲突时修改 `.env.local` 的 `API_PORT`、`WEB_HTTP_PORT` 或 `MOBILE_HTTP_PORT`。调整 `DB_PORT` 时，同时修改 `DATABASE_URL` 和 `TEST_DATABASE_URL`；它们分别指向业务库和可清空的测试库。
 
-```bash
-pnpm db:dev
-pnpm db:migrate
-pnpm dev:api
-pnpm dev:web
+| 开发操作                                   | 命令                                                                                 |
+| ------------------------------------------ | ------------------------------------------------------------------------------------ |
+| 仅准备本地环境，随后按需启动单个应用       | `pnpm dev:setup`，再执行 `pnpm dev:web`、`pnpm dev:mobile` 或 `pnpm dev:api`         |
+| 全容器热更新（与宿主模式共用端口和开发库） | `pnpm dev:docker`，另一个终端可执行 `pnpm dev:logs` 或 `pnpm dev:down`               |
+| 生成、执行、查看迁移                       | `pnpm db:generate src/database/migrations/<Name>`、`pnpm db:migrate`、`pnpm db:show` |
+| 更新接口后重新导出契约并生成客户端         | `pnpm codegen`；提交 `apps/api/openapi.json` 和 `packages/api-client/src/index.ts`   |
+| 运行与 CI 相同的契约、静态、架构及单元检查 | `pnpm check`                                                                         |
+| 运行真实 PostgreSQL 集成测试               | `pnpm dev:setup` 后执行 `pnpm test:e2e`                                              |
 
-# 完全容器化，仅用于复现环境或验证 Dockerfile
-pnpm dev:docker
-pnpm dev:down
-pnpm dev:logs
+全容器模式在一个开发容器中生成客户端并启动三个应用；Compose Watch 同步各端及共享包的源码。更新锁文件或 OpenAPI 后会重建容器。修改 Vite 配置、环境文件或其他构建配置后，重新运行 `pnpm dev:docker`。同机运行多套开发环境时，分别设置 `COMPOSE_PROJECT_NAME`、`DEV_DB_VOLUME` 和宿主端口。
+
+## 安装与发布
+
+单台 Linux 主机可直接从当前源码以生产模式安装。部署账号需要能写入安装目录并能运行 Docker Compose。
+
+```sh
+./scripts/install-docker.sh /opt/rental-hub
 ```
 
-`pnpm dev` 与 `pnpm dev:docker` 端口相同，不要同时运行。
-
-### 常用命令
-
-| 命令                 | 说明                                  |
-| -------------------- | ------------------------------------- |
-| `pnpm dev`           | 数据库 + 迁移 + 宿主 api/web          |
-| `pnpm db:dev`        | 只启动开发数据库                      |
-| `pnpm db:migrate`    | 执行迁移                              |
-| `pnpm db:generate`   | 生成迁移（后续参数为输出路径）        |
-| `pnpm dev:docker`    | 全 Docker 兜底                        |
-| `pnpm lint:ci`       | 全仓库 ESLint（CI 同款，告警即失败）  |
-| `pnpm typecheck`     | 全仓库类型检查                        |
-| `pnpm format:check`  | Prettier 检查                         |
-| `pnpm codegen`       | 重新导出 OpenAPI 并生成前端客户端     |
-| `pnpm codegen:check` | 校验契约与生成产物是否最新            |
-| `pnpm test`          | 各包单测                              |
-| `pnpm test:e2e`      | 端到端测试（需 PostgreSQL，耗时较长） |
-
-> 单测按文件/用例过滤执行；e2e 耗时长，不要自动运行全量。
-
-## API 契约
-
-链路：后端装饰器 → `apps/api/openapi.json` → orval → React Query hooks。
-
-1. 改完后端接口后执行 `pnpm codegen`。
-2. `packages/api-client/src/generated` 是产物、不入库；手写层是 `custom-instance.ts`。
-3. `apps/api/openapi.json` 与 `packages/api-client/src/index.ts` 随接口一起提交；PR 审核时检查。
-
-## CI / 发布
-
-使用 Gitee Go，在腾讯云服务器上完成校验、构建和部署，不依赖 GitHub/TCR：
-
-- `.workflow/ci.yml`：PR 触发，执行 `deploy/ci.sh`（lint / 类型 / 单测），不构建、不部署。
-- `.workflow/release.yml`：main 推送触发，依次执行：
-  1. `deploy/ci.sh` 质量门禁；
-  2. `deploy/build.sh` 本地构建 `rental-hub/{api,web}:sha-xxxxxxx`；
-  3. `deploy/release.sh --env production` 手动触发（Gitee Go 阶段 `trigger: manual`）。
-
-```text
-push main → 校验 → 本地构建镜像 → production 手动
-→ deploy.sh：备份 → 一次性迁移 → 切换镜像 → 健康门禁 → 失败自动回滚
-```
-
-- 服务器需安装 Gitee Go Agent，并配置主机组；`.workflow/*.yml` 中的 `hostGroupID` 当前为 `tx4c`。
-- 服务器需要 Docker、Node 22 + pnpm，仓库固定放在 `/opt/rental-hub`。
-- 镜像只在服务器本地，不推 registry；`deploy.sh` 默认使用本地镜像。
-- 回滚：`./deploy/deploy.sh --env production --rollback`。
-- 迁移只做 expand（加表/加可空列），破坏性变更拆到下一次发布。
-- 首次部署、Agent、备份恢复等运维步骤见 [deploy/README.md](deploy/README.md)。
-
-## 环境变量
-
-本地开发只需 `.env.local`（`pnpm dev` 自动生成），模板见 [.env.example](.env.example)。
-服务器环境与 SOPS 配置见 [env/README.md](env/README.md)。
+GitHub 上，PR 校验代码及生产镜像；合并 main 后将通过验证的镜像发布到 GHCR。正式上线时，在 **Actions → Deploy → Run workflow** 填入成功的 main CI run ID。部署机按镜像摘要拉取已经测试的版本。首次初始化令牌、域名接入、服务器配置、备份和回滚见[安装部署手册](deploy/README.md)。

@@ -116,6 +116,13 @@ export class ExpensesController {
     return this.expensesService.summary(query.period, query.apartmentId);
   }
 
+  @Get('master-leases/:id/outstanding')
+  @RequirePermissions(PERMISSIONS.EXPENSE_VIEW)
+  @ApiOkResponse({ type: Number })
+  outstanding(@Param('id', ParseUUIDPipe) id: string) {
+    return this.expensesService.outstanding(id);
+  }
+
   @Get(':id')
   @RequirePermissions(PERMISSIONS.EXPENSE_VIEW)
   @ApiOperation({ summary: '应付详情' })

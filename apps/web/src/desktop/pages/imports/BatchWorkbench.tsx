@@ -1,3 +1,4 @@
+import { getMigrationImportsControllerDownloadBatchUrl } from '@rental-hub/api-client';
 import { useMemo, useState } from 'react';
 import { Alert, App, Button, Space, Tabs, Upload } from 'antd';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -10,7 +11,7 @@ import BatchRowFormModal from './BatchRowFormModal';
 import BatchRowsTable from './BatchRowsTable';
 import type { ImportBatchRowItem, MigrationSheetKey } from './import-fields';
 import { sheetRowItems } from './import-fields';
-import { API_BASE, type ImportKindConfig } from './import-kind';
+import type { ImportKindConfig } from './import-kind';
 
 interface EditingRow {
   sheet: MigrationSheetKey;
@@ -98,7 +99,7 @@ export default function BatchWorkbench({
   const downloadMutation = useMutation({
     mutationFn: () =>
       downloadFile(
-        `${API_BASE}/${config.apiPath}/batches/${batchId}/download`,
+        getMigrationImportsControllerDownloadBatchUrl(batchId),
         `${batch.fileName}.xlsx`,
       ),
     onError: showError,
@@ -152,8 +153,8 @@ export default function BatchWorkbench({
             showIcon
             title={
               errorRows
-                ? `两个工作表共 ${batch.totalRows} 行，${errorRows} 行未通过校验，修正后才能提交迁入`
-                : `两个工作表共 ${batch.totalRows} 行，全部通过校验，可以提交迁入`
+                ? `各工作表共 ${batch.totalRows} 行，${errorRows} 行未通过校验，修正后才能提交迁入`
+                : `各工作表共 ${batch.totalRows} 行，全部通过校验，可以提交迁入`
             }
             description={
               warningCount

@@ -1,130 +1,66 @@
-# 开发环境（Docker 兜底）：仅在需要“完全容器化”复现环境时使用。
-#
-# 默认开发方式是宿主运行 api/web，只有 postgres 进容器：
-#   pnpm dev            # 启动 postgres + 迁移 + 并行启动 api/web
-#   pnpm dev:docker     # 本文件 full profile：容器内跑 api(热重启) + web(HMR)
-#   pnpm db:dev         # 只启动 postgres
-#   pnpm dev:down       # 停止全部开发容器（数据卷保留）
-#
-# 环境变量统一由根目录 .env.local 提供；容器内的 api/web 由下方 environment 覆盖。
-# 热更新边界：
-#   - 挂载的源码改动即时生效（api: apps/api/src，web: apps/web/src 等）
-#   - 依赖变更（package.json / pnpm-lock.yaml）需重新执行 pnpm dev:docker（内含 --build）
-#   - 后端契约变更后执行 pnpm codegen，再 pnpm dev:docker（web 启动时会重新生成 api-client）
-
 name: rental-hub-dev
-
-x-database-url: &database-url
-  DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-rental_hub}
-
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: rental-hub-postgres-dev
-    restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
       POSTGRES_DB: ${DB_NAME:-rental_hub}
+    ports:
+      - '127.0.0.1:${DB_PORT:-5432}:5432'
     volumes:
       - postgres_dev_data:/var/lib/postgresql/data
-    ports:
-      - '${DB_PORT:-5432}:5432'
     healthcheck:
-      test:
-        [
-          'CMD-SHELL',
-          'pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-rental_hub}',
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 3s
+      retries: 30
 
-  # 以下两个服务仅在 --profile full 时启动，避免 pnpm dev 误拉起容器化前后端。
-  api:
-    profiles: ['full']
+  app:
+    profiles: [full]
     build:
       context: .
-      dockerfile: apps/api/Dockerfile
       target: dev
-    restart: unless-stopped
     init: true
-    # 启动前先执行迁移（幂等，已应用的会跳过），再进入 nest --watch 热更新
-    command: sh -c "pnpm --filter @rental-hub/api migration:run && pnpm --filter @rental-hub/api dev"
+    env_file: .env.local
     environment:
-      <<: *database-url
-      NODE_ENV: development
-      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me}
-      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-30d}
-      BCRYPT_SALT_ROUNDS: ${BCRYPT_SALT_ROUNDS:-10}
-      CORS_ORIGINS: ${CORS_ORIGINS:-}
-      SETUP_TOKEN: ${SETUP_TOKEN:-}
-      # nest --watch（chokidar）：bind mount 下用轮询监听保证热重启可靠触发
-      CHOKIDAR_USEPOLLING: 'true'
-    volumes:
-      - ./apps/api/src:/app/apps/api/src
-      - ./apps/api/test:/app/apps/api/test
+      API_PORT: '3006'
+      WEB_HTTP_PORT: '5178'
+      MOBILE_HTTP_PORT: '5179'
+      DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-rental_hub}
+      TEST_DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/rental_hub_test
+      VITE_API_TARGET: http://127.0.0.1:3006
+      DOCKERIZED: 'true'
     ports:
-      - '${API_PORT:-3006}:3006'
+      - '127.0.0.1:${API_PORT:-3006}:3006'
+      - '127.0.0.1:${WEB_HTTP_PORT:-5178}:5178'
+      - '127.0.0.1:${MOBILE_HTTP_PORT:-5179}:5179'
+    command:
+      - sh
+      - -ec
+      - |
+        pnpm db:migrate
+        pnpm --filter @rental-hub/api-client codegen
+        exec pnpm --parallel --filter './apps/*' run dev
     depends_on:
       postgres:
         condition: service_healthy
-
-  web:
-    profiles: ['full']
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-      target: dev
-    restart: unless-stopped
-    init: true
-    # 启动时按挂载的 openapi.json 重新生成 api-client（产物写入宿主机
-    # packages/api-client/src，与本地 pnpm codegen 共用同一份产物），再进入 Vite dev
-    command: sh -c "pnpm --filter @rental-hub/api-client codegen && pnpm --filter @rental-hub/web dev"
-    environment:
-      DOCKERIZED: 'true'
-      # Vite 代理目标：容器网络内直连 api 服务（覆盖 .env.local 里的 localhost）
-      VITE_API_TARGET: http://api:3006
-    volumes:
-      # 契约输入与产物：改动即时同步宿主机，本地 pnpm dev:web 也能复用
-      - ./apps/api/openapi.json:/app/apps/api/openapi.json:ro
-      - ./packages/api-client/src:/app/packages/api-client/src
-      # 前端源码与配置：HMR 生效范围
-      - ./apps/web/src:/app/apps/web/src
-      - ./apps/web/index.html:/app/apps/web/index.html
-      - ./apps/web/vite.config.ts:/app/apps/web/vite.config.ts
-      - ./apps/web/tsconfig.json:/app/apps/web/tsconfig.json
-    ports:
-      - '${WEB_HTTP_PORT:-5178}:5178'
-    depends_on:
-      - api
-
-  mobile:
-    profiles: ['full']
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-      target: dev
-    restart: unless-stopped
-    init: true
-    command: sh -c "pnpm --filter @rental-hub/api-client codegen && pnpm --filter @rental-hub/mobile dev"
-    environment:
-      DOCKERIZED: 'true'
-      VITE_API_TARGET: http://api:3006
-    volumes:
-      - ./apps/api/openapi.json:/app/apps/api/openapi.json:ro
-      - ./packages/api-client/src:/app/packages/api-client/src
-      - ./apps/mobile/src:/app/apps/mobile/src
-      - ./apps/mobile/index.html:/app/apps/mobile/index.html
-      - ./apps/mobile/vite.config.ts:/app/apps/mobile/vite.config.ts
-      - ./apps/mobile/tsconfig.json:/app/apps/mobile/tsconfig.json
-    ports:
-      - '${MOBILE_HTTP_PORT:-5179}:5179'
-    depends_on:
-      - api
-
+    develop:
+      watch:
+        - { action: sync, path: apps/api/src, target: /app/apps/api/src }
+        - { action: sync, path: apps/web/src, target: /app/apps/web/src }
+        - { action: sync, path: apps/mobile/src, target: /app/apps/mobile/src }
+        - {
+            action: sync,
+            path: packages/investment-model/src,
+            target: /app/packages/investment-model/src,
+          }
+        - action: sync
+          path: packages/api-client/src
+          target: /app/packages/api-client/src
+          ignore: [generated/]
+        - { action: rebuild, path: apps/api/openapi.json }
+        - { action: rebuild, path: pnpm-lock.yaml }
 volumes:
-  # 固定卷名：开发数据一直存放在 rental-hub_postgres_dev_data，
-  # 避免项目名调整后（rental-hub-dev）挂载到新建空卷导致开发数据「丢失」
   postgres_dev_data:
-    name: rental-hub_postgres_dev_data
+    name: ${DEV_DB_VOLUME:-rental-hub_postgres_dev_data}

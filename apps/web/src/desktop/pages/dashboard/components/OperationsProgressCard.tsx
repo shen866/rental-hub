@@ -6,7 +6,7 @@ import { formatAmount, formatPercent } from '../../../lib/format';
 interface OperationsProgressCardProps {
   overview: LedgerOverviewResponseDto | null;
   /** 本月实收（按实收时间归集） */
-  monthCollected: number;
+  monthCollected?: number;
 }
 
 interface ProgressRowProps {
@@ -47,7 +47,7 @@ export default function OperationsProgressCard({
   const occupiedRooms = overview?.occupiedRoomCount ?? 0;
 
   const collectedRatio =
-    receivable != null && receivable > 0
+    monthCollected != null && receivable != null && receivable > 0
       ? Math.min(1, monthCollected / receivable)
       : null;
   const occupancyRatio = totalRooms > 0 ? occupiedRooms / totalRooms : null;

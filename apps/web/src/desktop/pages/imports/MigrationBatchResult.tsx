@@ -140,7 +140,7 @@ export default function MigrationBatchResult({
           <Alert
             type="success"
             showIcon
-            title={`迁入完成：接管公寓 ${apartmentOutcomes.length} 套，新建租约 ${created} 份，更新 ${updated} 份${unchanged ? `，无变化 ${unchanged} 份` : ''}`}
+            title={`迁入完成：接管公寓 ${apartmentOutcomes.length} 套，出租单元 ${sheetRowItems(batch.rows, 'rooms').length} 行，期初账单 ${sheetRowItems(batch.rows, 'openingBills').length} 行，新建租约 ${created} 份，更新 ${updated} 份${unchanged ? `，无变化 ${unchanged} 份` : ''}`}
             description="公寓、拿房合同与房东已就绪（付房东押金按已付登记，自接管月起出应付账单）；租约已进入日常经营，出账将从各自的下一个账期开始接续。"
             action={
               <Space wrap>

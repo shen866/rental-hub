@@ -1,5 +1,0 @@
-# SOPS 加密规则：只加密 env/ 下的 *.enc.env，且只加密值
-# 使用前把 age 公钥替换成 `age-keygen -y /path/to/age.key` 的输出。
-creation_rules:
-  - path_regex: env/.*\.enc\.env$
-    age: age1REPLACE_WITH_YOUR_PUBLIC_KEY

@@ -1,121 +1,134 @@
-#!/usr/bin/env node
-
-/**
- * 本地开发入口：只把 PostgreSQL 放进 Docker，API / Web 在宿主机运行。
- *
- * 这样做的原因：
- * - macOS 上 bind mount + 轮询监听会让 nest --watch / Vite HMR 明显变慢；
- * - 调试器、终端日志、Node 版本都直接使用宿主环境，心智负担更低；
- * - 需要“完全容器化”复现时仍可执行 pnpm dev:docker。
- *
- * 流程：准备 .env.local -> 启动并等待 postgres 健康 -> 执行待应用迁移 -> 并行启动 api/web。
- * Ctrl-C 只停止 api/web，数据库容器保留，方便下次秒启动；停止数据库用 pnpm db:dev:down。
- */
-
+// Shared entry point for host development and the Compose Watch profile.
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  constants,
+  copyFileSync,
+  existsSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { resolve } from 'node:path';
 
-const rootDir = resolve(import.meta.dirname, '..');
-const envFile = resolve(rootDir, '.env.local');
-const envExample = resolve(rootDir, '.env.example');
-const useShell = process.platform === 'win32';
-
-if (!existsSync(envFile)) {
-  if (!existsSync(envExample)) {
-    console.error('✗ 缺少 .env.example，无法生成 .env.local');
-    process.exit(1);
-  }
-  copyFileSync(envExample, envFile);
-  console.log('→ 已从 .env.example 生成 .env.local，按需修改后重新执行即可');
+process.chdir(resolve(import.meta.dirname, '..'));
+const mode = process.argv[2] ?? 'host';
+try {
+  copyFileSync('.env.example', '.env.local', constants.COPYFILE_EXCL);
+  console.log('已创建 .env.local');
+} catch (error) {
+  if (error.code !== 'EEXIST') throw error;
 }
+process.loadEnvFile('.env.local');
 
-/**
- * 执行一次性命令，失败立即退出。
- * @param {string} command
- * @param {string[]} args
- */
-function runOrExit(command, args) {
+function run(command, ...args) {
   const result = spawnSync(command, args, {
-    cwd: rootDir,
     stdio: 'inherit',
-    env: process.env,
-    shell: useShell,
+    shell: process.platform === 'win32',
   });
-
-  if (result.error) {
-    if (result.error.code === 'ENOENT') {
-      console.error(
-        `✗ 未找到命令：${command}。请先安装 Docker Desktop，并用 nvm（.nvmrc）安装 Node 22。`,
-      );
-    } else {
-      console.error(`✗ 执行失败：${command} ${args.join(' ')}`, result.error);
-    }
-    process.exit(1);
-  }
-
-  if (result.status !== 0) {
-    process.exit(result.status ?? 1);
-  }
+  if (result.error) throw result.error;
+  if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-console.log('→ 启动开发数据库（Docker 仅运行 postgres）...');
-runOrExit('docker', [
+/** Forward terminal and supervisor signals to all the development watchers. */
+function serve(command, ...args) {
+  const posix = process.platform !== 'win32';
+  const child = spawn(command, args, {
+    detached: posix,
+    stdio: 'inherit',
+    shell: !posix,
+  });
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.once(signal, () => {
+      if (posix) process.kill(-child.pid, signal);
+      else child.kill(signal);
+    });
+  }
+  child.on('error', (error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+  child.on('exit', (code, signal) => {
+    process.exitCode = code ?? (signal === 'SIGINT' ? 0 : 1);
+  });
+}
+
+const composeArgs = [
   'compose',
   '--env-file',
   '.env.local',
   '-f',
   'docker-compose.dev.yml',
-  'up',
-  '-d',
-  '--wait',
-  'postgres',
-]);
-
-console.log('→ 执行数据库迁移（幂等）...');
-runOrExit('pnpm', ['--filter', '@rental-hub/api', 'migration:run']);
-
-console.log(`
-→ API : http://localhost:3006/api（Swagger: /api/api-docs）
-→ Web    : http://localhost:5178
-→ Mobile : http://localhost:5179
-→ 停止数据库：pnpm db:dev:down
-`);
-
-const devProcess = spawn(
-  'pnpm',
-  [
-    '--parallel',
-    '--filter',
-    '@rental-hub/api',
-    '--filter',
-    '@rental-hub/web',
-    '--filter',
-    '@rental-hub/mobile',
-    'run',
-    'dev',
-  ],
-  { cwd: rootDir, stdio: 'inherit', env: process.env, shell: useShell },
-);
-
-let shuttingDown = false;
-
-/**
- * 把终止信号转发给 pnpm 子进程，让 Nest/Vite 有机会正常退出。
- * @param {NodeJS.Signals} signal
- */
-function forwardSignal(signal) {
-  if (shuttingDown) return;
-  shuttingDown = true;
-  devProcess.kill(signal);
+];
+function compose(...args) {
+  run('docker', ...composeArgs, ...args);
 }
 
-process.on('SIGINT', () => forwardSignal('SIGINT'));
-process.on('SIGTERM', () => forwardSignal('SIGTERM'));
+/** Regenerate only when the contract, generator, formatter or resolved dependencies change. */
+function prepareClient() {
+  const hash = createHash('sha256');
+  for (const path of [
+    'apps/api/openapi.json',
+    'packages/api-client/orval.config.ts',
+    'packages/api-client/scripts/generate-index.mjs',
+    'packages/api-client/src/custom-instance.ts',
+    'pnpm-lock.yaml',
+    '.prettierrc',
+  ])
+    hash.update(readFileSync(path));
+  const fingerprint = hash.digest('hex');
+  const output = 'packages/api-client/src/generated';
+  const marker = output + '/.dev-fingerprint';
+  if (
+    existsSync(output + '/models/index.ts') &&
+    existsSync(output + '/migration-sheets.ts') &&
+    existsSync(marker) &&
+    readFileSync(marker, 'utf8') === fingerprint
+  )
+    return;
+  run('pnpm', '--filter', '@rental-hub/api-client', 'codegen');
+  writeFileSync(marker, fingerprint);
+}
 
-devProcess.on('exit', (code, signal) => {
-  if (signal) {
-    process.exit(0);
-  }
-  process.exit(code ?? 1);
-});
+switch (mode) {
+  case 'docker':
+    serve(
+      'docker',
+      ...composeArgs,
+      '--profile',
+      'full',
+      'up',
+      '--build',
+      '--watch',
+    );
+    break;
+  case 'down':
+    compose('--profile', 'full', 'down');
+    break;
+  case 'logs':
+    compose('--profile', 'full', 'logs', '-f');
+    break;
+  case 'stop-db':
+    compose('stop', 'postgres');
+    break;
+  case 'db-logs':
+    compose('logs', '-f', 'postgres');
+    break;
+  case 'db':
+    compose('up', '-d', '--wait', 'postgres');
+    break;
+  case 'setup':
+  case 'host':
+    run('pnpm', 'install', '--prefer-offline', '--frozen-lockfile');
+    compose('up', '-d', '--wait', 'postgres');
+    run('pnpm', 'db:migrate');
+    prepareClient();
+    if (mode === 'host') {
+      console.log(
+        `桌面 http://localhost:${process.env.WEB_HTTP_PORT || 5178}   移动 http://localhost:${process.env.MOBILE_HTTP_PORT || 5179}`,
+      );
+      serve('pnpm', '--parallel', '--filter', './apps/*', 'run', 'dev');
+    }
+    break;
+  default:
+    throw new Error(`未知开发命令 ${mode}`);
+}

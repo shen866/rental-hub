@@ -26,7 +26,7 @@ import {
   type ImportBatchRow,
 } from '../types/history-row.type';
 
-/** 辅助工作表：批次下载回传的校验问题表。模板本身只有两个业务工作表 */
+/** 辅助工作表：批次下载回传的校验问题表。模板包含四张业务工作表 */
 export const ISSUES_SHEET_NAME = '校验问题';
 
 /** 工作表键 → 工作表名（校验问题表按工作表名列展示） */
@@ -62,7 +62,7 @@ export class HistoryExcelParser {
     });
   }
 
-  /** 批次下载：当前行数据（两个业务工作表），有校验问题时附「工作表」定位的问题表 */
+  /** 批次下载：当前行数据（四张业务工作表），有校验问题时附「工作表」定位的问题表 */
   buildMigrationWorkbook(
     rows: MigrationBatchRows,
     issues: ImportRowError[] = [],
@@ -163,9 +163,9 @@ export class HistoryExcelParser {
   }
 
   /**
-   * 解析合并迁入工作簿为双工作表行集合；两个业务工作表必须存在（允许仅表头），
+   * 解析公寓、单元、租约与期初账单。公寓和租约工作表须存在（允许仅表头），
    * 表头偏离模板都指名报错，不静默丢弃。行号从 2 起（与 Excel 展示一致），
-   * 各工作表行号独立。两个工作表均为空时报错。
+   * 各工作表行号独立。所有工作表均为空时报错。
    */
   parseMigrationWorkbook(buffer: Buffer): MigrationBatchRows {
     const workbook = this.readWorkbook(buffer);

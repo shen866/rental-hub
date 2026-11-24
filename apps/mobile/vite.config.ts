@@ -21,11 +21,12 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       host: dockerized,
-      port: 5179,
+      port: Number(env.MOBILE_HTTP_PORT ?? 5179),
       strictPort: true,
       proxy: {
         '/api': {
-          target: env.VITE_API_TARGET ?? 'http://localhost:3006',
+          target:
+            env.VITE_API_TARGET || `http://localhost:${env.API_PORT ?? 3006}`,
           changeOrigin: true,
         },
       },

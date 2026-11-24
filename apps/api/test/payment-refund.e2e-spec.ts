@@ -167,5 +167,26 @@ describe('Payment refunds with PostgreSQL (e2e)', () => {
     expect(
       allocations.map((allocation) => allocation.amount).sort((a, b) => a - b),
     ).toEqual([-20, 100]);
+
+    // 选择独立业务月，同时覆盖第 1001 笔和上海月界两侧。
+    const summaryMonth = '2090-02';
+    const monthlyPayments = Array.from({ length: 1001 }, () => ({
+      leaseId: lease.id,
+      recordedById: operatorId,
+      method: PaymentMethod.BANK_TRANSFER,
+      amount: 1,
+      paidAt: new Date('2090-01-31T16:00:00Z'),
+    }));
+    await dataSource.getRepository(Payment).insert([
+      ...monthlyPayments,
+      {
+        ...monthlyPayments[0],
+        amount: 99,
+        paidAt: new Date('2090-02-28T16:00:00Z'),
+      },
+    ]);
+    expect(await app.get(PaymentsService).monthSummary(summaryMonth)).toEqual({
+      amount: 1001,
+    });
   });
 });

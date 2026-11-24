@@ -190,6 +190,34 @@ describe('ImportsService 行编辑（按工作表路由）', () => {
     ).toEqual([2, 3]);
   });
 
+  it('支持仅含出租单元和期初账单的批次编辑与提交', async () => {
+    const { service, migrationImporter } = setup(
+      batch({ rows: { apartments: [], leases: [] } }),
+    );
+    migrationImporter.execute.mockResolvedValue({
+      outcomes: { apartments: [], leases: [] },
+      warnings: [],
+    });
+    await service.addRow('batch-1', 'rooms', {
+      apartmentCode: 'GY001',
+      roomNo: '101',
+      status: '空置',
+    });
+    await service.addRow('batch-1', 'openingBills', { amount: '10' });
+    const changed = await service.updateRow('batch-1', 'openingBills', 2, {
+      amount: '12.5',
+    });
+    expect(changed.totalRows).toBe(2);
+    expect((changed.rows as MigrationBatchRows).openingBills?.[0].amount).toBe(
+      12.5,
+    );
+    await service.removeRow('batch-1', 'openingBills', 2);
+    expect(await service.confirm('batch-1', 'op-1')).toMatchObject({
+      rooms: 1,
+      openingBills: 0,
+    });
+  });
+
   it('编辑公寓工作表走公寓列白名单，租约专有列被拒绝', async () => {
     const { service } = setup();
     await expect(
@@ -350,6 +378,8 @@ describe('ImportsService.confirm', () => {
     });
     const result = await service.confirm('batch-1', 'op-1');
     expect(result).toEqual({
+      rooms: 0,
+      openingBills: 0,
       batchId: 'batch-1',
       apartments: {
         imported: 1,

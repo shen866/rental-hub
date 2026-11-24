@@ -7,7 +7,6 @@ import {
   useCheckoutsControllerGetById,
   useCheckoutsControllerSettle,
 } from '@rental-hub/api-client';
-import type { Bill, Settlement } from '@rental-hub/api-client';
 import { DetailHeader, PageCard, StatusTag } from '../../components';
 import { isEarlyTermination, leaseLiabilityEndDate } from '../../lib/checkout';
 import { formatAmount, formatDate } from '../../lib/format';
@@ -21,45 +20,6 @@ import OriginalLeaseInfo from './components/OriginalLeaseInfo';
 import TenantSettleForm from './components/TenantSettleForm';
 import VoidCheckoutModal from './components/VoidCheckoutModal';
 
-type CheckoutDetail = {
-  id: string;
-  leaseId?: string | null;
-  masterLeaseId?: string | null;
-  status: string;
-  inspectionNote?: string | null;
-  damageDeduction: number;
-  terminateDate?: string | null;
-  finalWaterReading?: number | null;
-  finalPowerReading?: number | null;
-  settlementBillIds: string[];
-  settlementBills?: Bill[];
-  createdAt: string;
-  updatedAt: string;
-  settlement?: Settlement | null;
-  lease?: {
-    id: string;
-    startDate: string;
-    /** null = 自动续租中的不定期租约 */
-    endDate: string | null;
-    rentAmount: number;
-    depositAmount: number;
-    keyDepositAmount: number;
-    waterUnitPrice: number;
-    powerUnitPrice: number;
-    roomId: string;
-    room?: { roomNo?: string; apartment?: { name?: string } } | null;
-    tenant?: { name?: string } | null;
-  } | null;
-  masterLease?: {
-    id: string;
-    apartmentId: string;
-    startDate: string;
-    endDate: string;
-    apartment?: { name?: string } | null;
-    landlord?: { name?: string } | null;
-  } | null;
-};
-
 /**
  * 退房结算详情：第一屏给结论（结算概览：净额 + 收付进度 + 下一步操作），
  * 其次是结算单明细与退房信息（申请/验收/尾期抄表合并为只读信息卡）。
@@ -72,7 +32,7 @@ export default function CheckoutDetailPage() {
   const queryClient = useQueryClient();
 
   const { data, isLoading, refetch } = useCheckoutsControllerGetById(id);
-  const checkout = (data?.data ?? null) as CheckoutDetail | null;
+  const checkout = data?.data || null;
 
   const settlementBills = checkout?.settlementBills ?? [];
   const refreshAfterChange = () => {

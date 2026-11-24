@@ -2,7 +2,7 @@ import { Button, Select, Space } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useCheckoutsControllerList } from '@rental-hub/api-client';
-import type { Bill, Checkout, Settlement } from '@rental-hub/api-client';
+import type { CheckoutDetailDto as CheckoutRow } from '@rental-hub/api-client';
 import { formatAmount, formatDate } from '../../lib/format';
 import RefundButton from '../../components/RefundButton';
 import {
@@ -22,12 +22,6 @@ import { useStickyTable } from '../../hooks/useStickyScroll';
 import { settlementProgress } from '../../lib/checkout';
 
 type Segment = 'all' | 'INSPECTED' | 'SETTLED' | 'VOID';
-
-/** 列表项扩展：运行时附带结算单快照与结算账单（openapi 插件不展开交叉类型，本地声明） */
-type CheckoutRow = Checkout & {
-  settlement?: Settlement | null;
-  settlementBills?: Bill[];
-};
 
 const SEG_LABELS: Record<Segment, string> = {
   all: '全部',
@@ -100,10 +94,7 @@ export default function CheckoutListPage() {
     page,
     pageSize,
   });
-  const rows = useMemo(
-    () => (data?.data?.items ?? []) as unknown as CheckoutRow[],
-    [data],
-  );
+  const rows = useMemo(() => data?.data?.items ?? [], [data]);
   const total = data?.data?.total ?? 0;
 
   // 公寓选项

@@ -26,6 +26,7 @@ import { ListCheckoutsQueryDto } from './dto/list-checkouts-query.dto';
 import { SettleCheckoutDto } from './dto/settle-checkout.dto';
 import { VoidCheckoutDto } from './dto/void-checkout.dto';
 import { CheckoutService } from './checkout.service';
+import { CheckoutDetailDto } from './dto/checkout-detail.dto';
 import { Checkout } from './entities/checkout.entity';
 import { Settlement } from './entities/settlement.entity';
 
@@ -39,7 +40,7 @@ export class CheckoutsController {
   @Get()
   @RequireAny(PERMISSIONS.LEASE_VIEW, PERMISSIONS.MASTER_LEASE_VIEW)
   @ApiOperation({ summary: '验收单列表（按权限过滤双侧数据）' })
-  @ApiOkResponse({ type: PaginatedResponse(Checkout) })
+  @ApiOkResponse({ type: PaginatedResponse(CheckoutDetailDto) })
   list(@CurrentUser() user: User, @Query() query: ListCheckoutsQueryDto) {
     return this.checkoutService.list(user, query);
   }
@@ -47,11 +48,9 @@ export class CheckoutsController {
   @Get(':id')
   @RequireAny(PERMISSIONS.LEASE_VIEW, PERMISSIONS.MASTER_LEASE_VIEW)
   @ApiOperation({ summary: '验收单详情（含结算单快照）' })
+  @ApiOkResponse({ type: CheckoutDetailDto })
   @ApiNotFoundResponse({ description: '验收单不存在' })
-  getById(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: User,
-  ): Promise<Checkout & { settlement: Settlement | null }> {
+  getById(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
     return this.checkoutService.getById(id, user);
   }
 

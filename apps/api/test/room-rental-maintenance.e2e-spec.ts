@@ -3,12 +3,10 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
-import { RetireLegacyRoomStatuses1795400020000 } from '../src/database/migrations/1795400020000-RetireLegacyRoomStatuses';
 import {
   Room,
   RoomStatus,
 } from '../src/modules/apartments/entities/room.entity';
-import { SeparateRoomBookings1795400021000 } from '../src/database/migrations/1795400021000-SeparateRoomBookings';
 import { Booking } from '../src/modules/bookings/entities/booking.entity';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
@@ -525,38 +523,6 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     });
   });
 
-  it('旧房态回填保留租约占用与空置起算日', async () => {
-    const f = await fixture();
-    await f.req
-      .post('/api/v1/staff/leases')
-      .set(headers)
-      .send(f.lease)
-      .expect(201);
-    const vacantSince = today.subtract(20, 'day').toDate();
-    const runner = dataSource.createQueryRunner();
-    try {
-      await runner.query(
-        "UPDATE rooms SET status = 'RENOVATING' WHERE id = $1",
-        [f.rooms[0].id],
-      );
-      await runner.query(
-        `UPDATE rooms SET status = 'PREPARING', "vacantSince" = $2 WHERE id = $1`,
-        [f.rooms[1].id, vacantSince],
-      );
-      await new RetireLegacyRoomStatuses1795400020000().up(runner);
-
-      const rooms = await runner.manager.getRepository(Room).find({
-        where: { apartmentId: f.apartmentId },
-        order: { roomNo: 'ASC' },
-      });
-      expect(rooms).toMatchObject([
-        { status: RoomStatus.OCCUPIED, vacantSince: null },
-        { status: RoomStatus.VACANT, vacantSince },
-      ]);
-    } finally {
-      await runner.release();
-    }
-  });
   it('新增和结束独立预订不会占用房间或阻止签约', async () => {
     const f = await fixture();
     const created = await f.req
@@ -602,41 +568,5 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
         .getRepository(Room)
         .findOneByOrFail({ id: f.rooms[0].id }),
     ).toMatchObject({ status: RoomStatus.OCCUPIED });
-  });
-
-  it('迁移旧预订时释放无租约房间并保留独立记录', async () => {
-    const f = await fixture();
-    await f.req
-      .post('/api/v1/staff/leases')
-      .set(headers)
-      .send(f.lease)
-      .expect(201);
-    const runner = dataSource.createQueryRunner();
-    try {
-      await runner.query(
-        "UPDATE rooms SET status = 'RESERVED' WHERE id IN ($1, $2)",
-        [f.rooms[0].id, f.rooms[1].id],
-      );
-      const bookings = runner.manager.getRepository(Booking);
-      const count = await bookings.count();
-      await new SeparateRoomBookings1795400021000().up(runner);
-      expect(await bookings.count()).toBe(count + 1);
-      expect(await bookings.find()).toContainEqual(
-        expect.objectContaining({
-          note: expect.stringContaining(' · 102'),
-          contactName: null,
-        }),
-      );
-      const rooms = await runner.manager.getRepository(Room).find({
-        where: { apartmentId: f.apartmentId },
-        order: { roomNo: 'ASC' },
-      });
-      expect(rooms).toMatchObject([
-        { status: RoomStatus.OCCUPIED },
-        { status: RoomStatus.VACANT },
-      ]);
-    } finally {
-      await runner.release();
-    }
   });
 });

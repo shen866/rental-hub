@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { DatePicker, Form, Input, InputNumber, Modal } from 'antd';
+import { Form, Modal } from 'antd';
+import FieldControl from './ImportFieldControl';
 import { useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useErrorMessage } from '../../lib/http';
@@ -7,7 +8,6 @@ import {
   rowNumberOf,
   rowValue,
   type ImportBatchRowItem,
-  type ImportFieldDef,
   type MigrationSheetKey,
 } from './import-fields';
 import type { ImportKindConfig } from './import-kind';
@@ -91,9 +91,13 @@ export default function BatchRowFormModal({
 
   const initialValues = useMemo(() => {
     if (!initial) return {};
-    const values: Record<string, string | number | undefined> = {};
-    for (const field of fields)
-      values[field.field] = rowValue(initial, field.field);
+    const values: Record<string, string | number | dayjs.Dayjs | undefined> =
+      {};
+    for (const field of fields) {
+      const value = rowValue(initial, field.field);
+      values[field.field] =
+        field.kind === 'date' && value ? dayjs(value) : value;
+    }
     return values;
   }, [initial, fields]);
 
@@ -145,15 +149,4 @@ export default function BatchRowFormModal({
       </Form>
     </Modal>
   );
-}
-
-/** 按字段类型选择输入控件 */
-function FieldControl({ field }: { field: ImportFieldDef }) {
-  if (field.kind === 'date')
-    return <DatePicker style={{ width: '100%' }} format={DATE_FIELD} />;
-  if (field.kind === 'number')
-    return <InputNumber min={0} precision={2} style={{ width: '100%' }} />;
-  if (field.field === 'note')
-    return <Input.TextArea autoSize={{ minRows: 1, maxRows: 3 }} />;
-  return <Input maxLength={100} />;
 }

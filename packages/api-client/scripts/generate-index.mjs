@@ -1,4 +1,4 @@
-import { readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const generatedDir = join(import.meta.dirname, '../src/generated');
@@ -8,9 +8,44 @@ const tags = readdirSync(generatedDir, { withFileTypes: true })
   .map((entry) => entry.name)
   .sort();
 
+// 两端编辑器与 Excel 模板使用同一份列定义。
+const spec = JSON.parse(
+  readFileSync(
+    join(import.meta.dirname, '../../../apps/api/openapi.json'),
+    'utf8',
+  ),
+);
+const sheets =
+  spec.paths['/api/v1/staff/imports/migration/template'].get['x-import-sheets'];
+const fields = sheets.map(({ key, title, rowLabel, columns }) => ({
+  key,
+  title,
+  rowLabel,
+  fields: columns.map((column) => ({
+    field: column.field,
+    label: column.header,
+    kind: column.date ? 'date' : column.numeric ? 'number' : 'text',
+    required: Boolean(column.required),
+  })),
+}));
+const keys = sheets.map((sheet) => JSON.stringify(sheet.key)).join(' | ');
+writeFileSync(
+  join(generatedDir, 'migration-sheets.ts'),
+  `export type MigrationSheetKey = ${keys};
+export interface ImportFieldDef {
+  field: string;
+  label: string;
+  kind: 'date' | 'number' | 'text';
+  required: boolean;
+}
+export const migrationSheets: { key: MigrationSheetKey; title: string; rowLabel: string; fields: ImportFieldDef[] }[] = ${JSON.stringify(fields, null, 2)};
+`,
+);
+
 const lines = tags.map((tag) => `export * from './generated/${tag}/${tag}';`);
 lines.push(`export * from './generated/models';`);
-lines.push(`export { ApiError } from './custom-instance';`);
+lines.push(`export { ApiError, withBase } from './custom-instance';`);
+lines.push(`export * from './generated/migration-sheets';`);
 lines.push(`export * from './room-layout';`);
 lines.push(`export * from './expense-labels';`);
 lines.push(`export * from './bill-labels';`);

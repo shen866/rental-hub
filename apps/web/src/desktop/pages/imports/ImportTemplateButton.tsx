@@ -1,9 +1,10 @@
+import { getMigrationImportsControllerDownloadTemplateUrl } from '@rental-hub/api-client';
 import { Button } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import { useMutation } from '@tanstack/react-query';
 import { useErrorMessage } from '../../lib/http';
 import { downloadFile } from './download';
-import { API_BASE, type ImportKindConfig } from './import-kind';
+import type { ImportKindConfig } from './import-kind';
 
 /** 下载模板按钮：从对应迁入类型的后端端点拉取 Excel 模板 */
 export default function ImportTemplateButton({
@@ -15,7 +16,7 @@ export default function ImportTemplateButton({
   const templateMutation = useMutation({
     mutationFn: () =>
       downloadFile(
-        `${API_BASE}/${config.apiPath}/template`,
+        getMigrationImportsControllerDownloadTemplateUrl(),
         config.templateFileName,
       ),
     onError: showError,

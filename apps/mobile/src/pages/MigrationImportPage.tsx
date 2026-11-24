@@ -1,19 +1,14 @@
 import useCardList from '../hooks/useCardList';
 import CardListLoader from '../components/CardListLoader';
-import {
-  Button,
-  Collapse,
-  Dialog,
-  Form,
-  Popup,
-  SwipeAction,
-  Toast,
-} from 'antd-mobile';
+import { Button, Dialog, Form, Popup, SwipeAction, Toast } from 'antd-mobile';
 import { Input, Selector, TextArea } from '../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  migrationSheets,
+  withBase,
+  type MigrationSheetKey as Sheet,
   getMigrationImportsControllerDownloadBatchUrl,
   getMigrationImportsControllerDownloadTemplateUrl,
   getMigrationImportsControllerExportSystemDataUrl,
@@ -44,157 +39,8 @@ import metricStyles from '../styles/metric.module.css';
 import popupStyles from '../styles/popup.module.css';
 import recordStyles from '../styles/record.module.css';
 
-type Sheet = 'apartments' | 'leases';
 type BatchStatus = 'PENDING' | 'COMPLETED' | 'FAILED';
 type BatchRow = Record<string, unknown> & { rowNumber: number };
-
-const SHEETS: Array<{ key: Sheet; title: string }> = [
-  { key: 'apartments', title: '公寓台账' },
-  { key: 'leases', title: '租约台账' },
-];
-
-const fields: Record<Sheet, string[]> = {
-  apartments: [
-    'apartmentCode',
-    'apartmentName',
-    'address',
-    'landlordName',
-    'landlordPhone',
-    'startDate',
-    'endDate',
-    'rentAmount',
-    'rentCycle',
-    'paymentDay',
-    'rentStartDate',
-    'escalations',
-    'depositAmount',
-    'depositPaidAmount',
-    'waterUnitPrice',
-    'powerUnitPrice',
-    'waterBaseline',
-    'powerBaseline',
-    'note',
-  ],
-  leases: [
-    'leaseRef',
-    'apartmentCode',
-    'roomNo',
-    'tenantName',
-    'tenantPhone',
-    'emergencyContact',
-    'paymentDay',
-    'startDate',
-    'endDate',
-    'rentAmount',
-    'managementFee',
-    'networkFee',
-    'sanitationFee',
-    'depositAmount',
-    'depositPaidAmount',
-    'keyDepositAmount',
-    'keyDepositPaidAmount',
-    'waterUnitPrice',
-    'powerUnitPrice',
-    'waterBaseline',
-    'powerBaseline',
-    'note',
-  ],
-};
-
-const fieldLabels: Record<string, string> = {
-  apartmentCode: '公寓编号',
-  apartmentName: '公寓名称',
-  address: '公寓地址',
-  landlordName: '房东姓名',
-  landlordPhone: '房东手机号',
-  startDate: '开始日期',
-  endDate: '结束日期',
-  rentAmount: '租金',
-  rentCycle: '付款周期',
-  paymentDay: '每期付款日',
-  rentStartDate: '起收租日期',
-  escalations: '租金递增规则 JSON',
-  depositAmount: '押金',
-  depositPaidAmount: '押金实际余额',
-  waterUnitPrice: '水费单价',
-  powerUnitPrice: '电费单价',
-  waterBaseline: '水表上期读数',
-  powerBaseline: '电表上期读数',
-  note: '备注',
-  roomNo: '房间号',
-  leaseRef: '租约编号',
-  tenantName: '租客姓名',
-  tenantPhone: '租客手机号',
-  emergencyContact: '紧急联系人',
-  managementFee: '管理费',
-  networkFee: '网费',
-  sanitationFee: '卫生费',
-  keyDepositAmount: '钥匙押金',
-  keyDepositPaidAmount: '钥匙押金实际余额',
-};
-
-const primaryFields: Record<Sheet, string[]> = {
-  apartments: [
-    'apartmentCode',
-    'apartmentName',
-    'landlordName',
-    'startDate',
-    'endDate',
-    'rentAmount',
-  ],
-  leases: [
-    'apartmentCode',
-    'roomNo',
-    'tenantName',
-    'tenantPhone',
-    'startDate',
-    'endDate',
-    'rentAmount',
-    'waterUnitPrice',
-    'powerUnitPrice',
-    'waterBaseline',
-    'powerBaseline',
-  ],
-};
-
-const requiredFields: Record<Sheet, string[]> = {
-  apartments: [
-    'apartmentCode',
-    'apartmentName',
-    'landlordName',
-    'startDate',
-    'endDate',
-    'rentAmount',
-  ],
-  leases: [
-    'apartmentCode',
-    'roomNo',
-    'startDate',
-    'rentAmount',
-    'waterUnitPrice',
-    'powerUnitPrice',
-    'waterBaseline',
-    'powerBaseline',
-  ],
-};
-
-const numericFields = new Set([
-  'paymentDay',
-  'rentAmount',
-  'managementFee',
-  'networkFee',
-  'sanitationFee',
-  'depositAmount',
-  'depositPaidAmount',
-  'keyDepositAmount',
-  'keyDepositPaidAmount',
-  'waterUnitPrice',
-  'powerUnitPrice',
-  'waterBaseline',
-  'powerBaseline',
-]);
-
-const dateFields = new Set(['startDate', 'endDate', 'rentStartDate']);
 
 function displayValue(value: unknown) {
   return typeof value === 'string' || typeof value === 'number'
@@ -238,7 +84,10 @@ function rowMessages(
     .map((item) => {
       const field =
         typeof item.field === 'string'
-          ? (fieldLabels[item.field] ?? item.field)
+          ? (migrationSheets
+              .find((entry) => entry.key === sheet)
+              ?.fields.find((entry) => entry.field === item.field)?.label ??
+            item.field)
           : '';
       const message = typeof item.message === 'string' ? item.message : '';
       return field ? `${field}：${message}` : message;
@@ -248,11 +97,7 @@ function rowMessages(
 
 async function downloadFile(url: string, filename: string) {
   const token = localStorage.getItem('token');
-  const env = import.meta.env as ImportMeta['env'] & {
-    VITE_API_BASE_PATH?: string;
-  };
-  const pathBase = (env.VITE_API_BASE_PATH ?? env.BASE_URL).replace(/\/$/, '');
-  const response = await fetch(`${pathBase}${url}`, {
+  const response = await fetch(withBase(url), {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!response.ok) throw new Error(`下载失败：${await response.text()}`);
@@ -274,6 +119,9 @@ export default function MigrationImportPage() {
   const canExport = hasPermission(user, 'data:export');
   const inputRef = useRef<HTMLInputElement>(null);
   const [sheet, setSheet] = useState<Sheet>('apartments');
+  const definitions = migrationSheets.find(
+    (entry) => entry.key === sheet,
+  ).fields;
   const [editing, setEditing] = useState<BatchRow | null>(null);
   const [adding, setAdding] = useState(false);
   const [replacing, setReplacing] = useState(false);
@@ -341,7 +189,13 @@ export default function MigrationImportPage() {
     },
   });
   const addRow = useMigrationImportsControllerAddBatchRow({
-    mutation: { onSuccess: refreshBatch, onError: showError },
+    mutation: {
+      onSuccess: async () => {
+        setAdding(false);
+        await refreshBatch();
+      },
+      onError: showError,
+    },
   });
   const updateRow = useMigrationImportsControllerUpdateBatchRow({
     mutation: {
@@ -383,7 +237,7 @@ export default function MigrationImportPage() {
   const submitRow = (values: Record<string, string>) => {
     if (!batchId) return;
     const set = Object.fromEntries(
-      fields[sheet].map((field) => [field, values[field] ?? null]),
+      definitions.map(({ field }) => [field, values[field] ?? null]),
     );
     if (editing) {
       updateRow.mutate({
@@ -431,7 +285,7 @@ export default function MigrationImportPage() {
         tabs={
           batch && editable && batchReady
             ? {
-                items: SHEETS.map((item) => ({
+                items: migrationSheets.map((item) => ({
                   key: item.key,
                   title: `${item.title}（${getSheetRows(batch.rows, item.key).length}）`,
                 })),
@@ -508,9 +362,11 @@ export default function MigrationImportPage() {
         </Section>
         {batch && completed && batchReady && (
           <Section title="迁入结果">
-            <pre className={recordStyles.recordRowDescription}>
-              {JSON.stringify(batch.result, null, 2)}
-            </pre>
+            {migrationSheets.map(({ key, title }) => (
+              <p key={key}>
+                {title} · 已迁入 {getSheetRows(batch.rows, key).length} 行
+              </p>
+            ))}
           </Section>
         )}
         {batch && editable && batchReady && (
@@ -598,11 +454,11 @@ export default function MigrationImportPage() {
                         </span>
                       </div>
                       <div className={recordStyles.recordRowDescription}>
-                        {fields[sheet]
+                        {definitions
                           .slice(0, 6)
                           .map(
-                            (field) =>
-                              `${fieldLabels[field] ?? field}：${displayValue(values[field])}`,
+                            ({ field, label }) =>
+                              `${label}：${displayValue(values[field])}`,
                           )
                           .join(' · ')}
                       </div>
@@ -676,65 +532,24 @@ export default function MigrationImportPage() {
                 </Button>
               }
             >
-              {primaryFields[sheet].map((field) => (
+              {definitions.map(({ field, label, kind, required }) => (
                 <Form.Item
                   key={field}
                   name={field}
-                  label={fieldLabels[field] ?? field}
+                  label={label}
                   rules={
-                    requiredFields[sheet].includes(field)
+                    required
                       ? [{ required: true, message: '请填写此字段' }]
                       : []
                   }
                 >
-                  <Input
-                    type={
-                      numericFields.has(field)
-                        ? 'number'
-                        : dateFields.has(field)
-                          ? 'date'
-                          : 'text'
-                    }
-                    placeholder={
-                      field === 'rentCycle'
-                        ? '月付 / 季付 / 年付'
-                        : `请输入${fieldLabels[field] ?? field}`
-                    }
-                  />
+                  {field === 'note' || field === 'escalations' ? (
+                    <TextArea rows={3} placeholder={label} />
+                  ) : (
+                    <Input type={kind} placeholder={label} />
+                  )}
                 </Form.Item>
               ))}
-              <Collapse>
-                <Collapse.Panel key="advanced" title="其他费用与规则（选填）">
-                  {fields[sheet]
-                    .filter((field) => !primaryFields[sheet].includes(field))
-                    .map((field) => (
-                      <Form.Item
-                        key={field}
-                        name={field}
-                        label={fieldLabels[field] ?? field}
-                      >
-                        {field === 'note' || field === 'escalations' ? (
-                          <TextArea rows={3} placeholder="选填" />
-                        ) : (
-                          <Input
-                            type={
-                              numericFields.has(field)
-                                ? 'number'
-                                : dateFields.has(field)
-                                  ? 'date'
-                                  : 'text'
-                            }
-                            placeholder={
-                              field === 'rentCycle'
-                                ? '月付 / 季付 / 年付'
-                                : '选填'
-                            }
-                          />
-                        )}
-                      </Form.Item>
-                    ))}
-                </Collapse.Panel>
-              </Collapse>
             </Form>
           </div>
         </Popup>
@@ -749,7 +564,7 @@ export default function MigrationImportPage() {
       {pageHeader}
       <Section title="数据迁入">
         <p className={layoutStyles.emptyHint}>
-          上传包含「公寓台账」和「租约台账」两个工作表的
+          上传包含公寓、出租单元、租约和期初未结账单的
           Excel。服务端校验通过后，确认迁入会创建或更新存量公寓和租约。
         </p>
         <div className={layoutStyles.inlineActions}>

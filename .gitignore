@@ -24,10 +24,6 @@ coverage/
 backups/
 deploy/.state/
 
-# 明文环境文件不入库；SOPS 加密后的 env/*.enc.env 需要提交
-env/*.env
-!env/*.enc.env
-
 # OpenAPI generated client
 packages/api-client/src/generated
 

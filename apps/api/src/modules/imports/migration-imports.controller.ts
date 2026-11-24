@@ -18,6 +18,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBody,
   ApiConsumes,
+  ApiExtension,
   ApiOkResponse,
   ApiOperation,
   ApiProduces,
@@ -36,11 +37,13 @@ import { ImportRowSetDto } from './dto/import-row-set.dto';
 import { ListImportBatchesQueryDto } from './dto/list-import-batches-query.dto';
 import { ImportsService } from './imports.service';
 
+import { migrationSheets } from './migration-sheets';
+
 const XLSX_CONTENT_TYPE =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 /**
- * 数据迁入（合并迁入）：单 Excel 双工作表（「公寓台账」+「租约台账」）一个批次，
+ * 数据迁入（合并迁入）：四张业务表共用一个批次，
  * 一行公寓 = 一套公寓 + 一份拿房合同，一行租约按「公寓编号 + 房间号」关联
  * （同文件公寓行优先，其次已迁入公寓的编号）。批次待提交时可继续办理或清除，提交即启用经营。
  */
@@ -51,7 +54,8 @@ export class MigrationImportsController {
   constructor(private readonly importsService: ImportsService) {}
 
   @Get('template')
-  @ApiOperation({ summary: '下载数据迁入模板（公寓台账 + 租约台账双工作表）' })
+  @ApiExtension('x-import-sheets', migrationSheets)
+  @ApiOperation({ summary: '下载四张业务工作表的数据迁入模板' })
   @ApiProduces(XLSX_CONTENT_TYPE)
   downloadTemplate(@Res() res: Response): void {
     this.sendWorkbook(
