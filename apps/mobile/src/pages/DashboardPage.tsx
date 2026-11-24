@@ -1,4 +1,4 @@
-import { BillOutline, RightOutline } from 'antd-mobile-icons';
+import { BillOutline, RightOutline, UserOutline } from 'antd-mobile-icons';
 import { useNavigate } from 'react-router-dom';
 import {
   useBillsControllerOverdueSummary,
@@ -8,7 +8,6 @@ import {
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
 import DashboardStatistics from './DashboardStatistics';
-import DashboardStatisticsDrawer from './DashboardStatisticsDrawer';
 import DashboardActions from './DashboardActions';
 import DashboardReminders from './DashboardReminders';
 import DashboardBillingFailures from './DashboardBillingFailures';
@@ -74,7 +73,36 @@ export default function DashboardPage() {
     <div
       className={`${layoutStyles.page} ${dashboardPageStyles.dashboardPage}`}
     >
-      <DashboardStatisticsDrawer>
+      <header className={dashboardPageStyles.masthead}>
+        <div>
+          <span className={dashboardPageStyles.brand}>Rental Hub</span>
+          <h1>运营工作台</h1>
+        </div>
+        <button
+          aria-label="进入我的账号"
+          onClick={() => void navigate('/more')}
+        >
+          <UserOutline />
+        </button>
+      </header>
+      <DashboardActions pendingCount={pendingData?.pendingCount} />
+      <DashboardBillingFailures />
+      {canViewBills && (overdueData?.totalCount ?? 0) > 0 && (
+        <button
+          className={dashboardPageStyles.noticeCard}
+          onClick={() => void navigate('/bills?overdue=1')}
+        >
+          <BillOutline />
+          <span>
+            <strong>{overdueData?.totalCount} 笔账单已逾期</strong>
+            <br />
+            合计 {formatMoney(overdueData?.totalAmount)}，点击前往处理
+          </span>
+          <RightOutline />
+        </button>
+      )}
+      <DashboardReminders />
+      {(canViewBills || canViewLedger) && (
         <AsyncContent
           loading={loading}
           error={summaryError}
@@ -90,23 +118,6 @@ export default function DashboardPage() {
             canViewBills={canViewBills}
           />
         </AsyncContent>
-      </DashboardStatisticsDrawer>
-      <DashboardBillingFailures />
-      <DashboardActions pendingCount={pendingData?.pendingCount} />
-      <DashboardReminders />
-      {canViewBills && (overdueData?.totalCount ?? 0) > 0 && (
-        <button
-          className={dashboardPageStyles.noticeCard}
-          onClick={() => void navigate('/bills?overdue=1')}
-        >
-          <BillOutline />
-          <span>
-            <strong>{overdueData?.totalCount} 笔账单已逾期</strong>
-            <br />
-            合计 {formatMoney(overdueData?.totalAmount)}，点击前往处理
-          </span>
-          <RightOutline />
-        </button>
       )}
     </div>
   );

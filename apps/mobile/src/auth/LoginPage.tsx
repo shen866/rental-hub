@@ -29,50 +29,60 @@ export default function LoginPage() {
   return (
     <main className={loginStyles.loginPage}>
       <section className={loginStyles.loginBrand}>
-        <div className={loginStyles.brandMark}>R</div>
-        <h1>rental-hub</h1>
-        <p>把公寓经营装进口袋</p>
+        <div className={loginStyles.wordmark}>
+          <span className={loginStyles.brandMark}>R</span>Rental Hub
+        </div>
+        <h1>公寓运营工作台</h1>
+        <div className={loginStyles.skyline} aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </div>
       </section>
-      <Form
-        className={loginStyles.loginForm}
-        onFinish={(values: { phone: string; password: string }) =>
-          login.mutate({ data: values })
-        }
-        footer={
-          <Button
-            block
-            color="primary"
-            size="large"
-            type="submit"
-            loading={login.isPending}
+      <div className={loginStyles.panel}>
+        <h2>账号登录</h2>
+        <Form
+          className={loginStyles.loginForm}
+          onFinish={(values: { phone: string; password: string }) =>
+            login.mutate({ data: values })
+          }
+          footer={
+            <Button
+              block
+              color="primary"
+              size="large"
+              type="submit"
+              disabled={login.isPending}
+              loading={login.isPending}
+            >
+              登录
+            </Button>
+          }
+        >
+          <Form.Item
+            name="phone"
+            label="手机号"
+            rules={[{ required: true, message: '请输入手机号' }]}
           >
-            登录
-          </Button>
-        }
-      >
-        <Form.Item
-          name="phone"
-          label="手机号"
-          rules={[{ required: true, message: '请输入手机号' }]}
-        >
-          <Input
-            inputMode="tel"
-            autoComplete="username"
-            placeholder="请输入手机号"
-          />
-        </Form.Item>
-        <Form.Item
-          name="password"
-          label="密码"
-          rules={[{ required: true, message: '请输入密码' }]}
-        >
-          <Input
-            type="password"
-            autoComplete="current-password"
-            placeholder="请输入密码"
-          />
-        </Form.Item>
-      </Form>
+            <Input
+              inputMode="tel"
+              autoComplete="username"
+              placeholder="请输入手机号"
+            />
+          </Form.Item>
+          <Form.Item
+            name="password"
+            label="密码"
+            rules={[{ required: true, message: '请输入密码' }]}
+          >
+            <Input
+              type="password"
+              autoComplete="current-password"
+              placeholder="请输入密码"
+            />
+          </Form.Item>
+        </Form>
+      </div>
     </main>
   );
 }

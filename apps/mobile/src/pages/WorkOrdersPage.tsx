@@ -16,6 +16,7 @@ import ModuleHeader from '../components/ModuleHeader';
 import Section from '../components/Section';
 import useCardList from '../hooks/useCardList';
 import { getErrorMessage } from '../lib/format';
+import { workOrderCreate } from '../lib/navigation';
 import { hasPermission } from '../lib/permissions';
 import layoutStyles from '../styles/layout.module.css';
 import ExpenseDetailPopup from './expenses/ExpenseDetailPopup';
@@ -34,8 +35,9 @@ export default function WorkOrdersPage() {
   const canView = hasPermission(user, 'work_order:view');
   const canManage = hasPermission(user, 'work_order:manage');
   const canViewApartments = hasPermission(user, 'apartment:view');
-  const canCreate =
-    canManage && hasPermission(user, 'room:view') && canViewApartments;
+  const canCreate = workOrderCreate.every((permission) =>
+    hasPermission(user, permission),
+  );
   const [params, setParams] = useSearchParams();
   const [editor, setEditor] = useState<'create' | WorkOrderDto | null>(null);
   const [expenseId, setExpenseId] = useState<string | null>(null);

@@ -23,3 +23,32 @@
 .noticeCard span {
   flex: 1;
 }
+
+.masthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: calc(20px + env(safe-area-inset-top, 0px));
+}
+.brand {
+  color: var(--adm-color-primary);
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+}
+.masthead h1 {
+  font-size: 26px;
+  letter-spacing: -0.04em;
+}
+.masthead button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--brand-dark);
+  font-size: 22px;
+  cursor: pointer;
+}

@@ -1,0 +1,74 @@
+.floatingAction {
+  position: fixed;
+  z-index: 21;
+  inset-inline: 0;
+  bottom: calc(var(--nav-total-height) + 16px);
+  max-width: 640px;
+  margin: 0 auto;
+  padding-inline-end: calc(
+    var(--page-gutter) + env(safe-area-inset-right, 0px)
+  );
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.floatingAction button {
+  pointer-events: auto;
+  min-height: 48px;
+  padding-inline: 18px;
+  box-shadow: 0 4px 14px rgb(16 63 56 / 20%);
+}
+
+.withFloatingAction {
+  padding-bottom: 64px;
+}
+
+.apartmentFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.apartmentTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 0;
+  max-width: 70%;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--adm-color-primary);
+  cursor: pointer;
+}
+.apartmentTrigger span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.apartmentTrigger svg {
+  flex: none;
+}
+.apartmentMenu {
+  width: min(260px, 75vw);
+}
+.apartmentOptions {
+  max-height: min(320px, 45dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.apartmentOptions p {
+  color: var(--muted);
+  padding: 10px;
+}
+
+.pendingType {
+  min-height: 44px;
+  padding-inline: 6px;
+  background: transparent;
+  border: 0;
+  color: var(--adm-color-primary);
+  font: inherit;
+}

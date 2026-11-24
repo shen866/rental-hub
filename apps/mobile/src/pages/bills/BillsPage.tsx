@@ -1,8 +1,10 @@
+import FinanceSummaryAction from '../../components/FinanceSummaryAction';
 import BillingPeriods from './BillingPeriods';
 import { billName, billBillingMonth } from '@rental-hub/api-client';
 import ModuleHeader from '../../components/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
 import useListStatusCounts from '../../hooks/useListStatusCounts';
+import StatusFilter from '../../components/StatusFilter';
 import CardListLoader from '../../components/CardListLoader';
 import { Button, List } from 'antd-mobile';
 import { SearchBar } from '../../components/FieldControls';
@@ -16,8 +18,7 @@ import {
 import type { BillsControllerListStatus } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import BillCard from './BillCard';
-import StatusFilter from '../../components/StatusFilter';
-import ViewSwitch from '../../components/ViewSwitch';
+import styles from './bills-page.module.css';
 import BillDetailPopup from './BillDetailPopup';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -42,12 +43,10 @@ export default function BillsPage() {
   const canManage = hasPermission(user, 'bill:manage');
   const [params, setParams] = useSearchParams();
   const overdue = params.get('overdue') === '1';
-  const initial = params.get('status') ?? (overdue ? 'ALL' : DEFAULT_STATUS);
-  const [status, setStatus] = useState(
-    tabs.some((tab) => tab.key === initial) || (overdue && initial === 'ALL')
-      ? initial
-      : DEFAULT_STATUS,
-  );
+  const requestedStatus = params.get('status');
+  const status =
+    tabs.find((tab) => tab.key === requestedStatus)?.key ??
+    (overdue ? 'ALL' : DEFAULT_STATUS);
   const [viewMode, setViewMode] = useState<'bill' | 'lease' | 'billingPeriod'>(
     params.get('collect') === '1' ? 'lease' : 'bill',
   );
@@ -87,7 +86,6 @@ export default function BillsPage() {
         value === 'ALL' ? undefined : (value as BillsControllerListStatus),
       unsettled: value === 'REFUND_PENDING' ? undefined : true,
       keyword: keyword || undefined,
-      overdue: overdue || undefined,
     }),
     billsControllerList,
     getBillsControllerListQueryKey,
@@ -105,16 +103,15 @@ export default function BillsPage() {
         `${bill.lease?.room?.apartment?.name ?? ''} ${bill.lease?.room?.roomNo ?? ''}`.trim(),
     }));
   const changeStatus = (key: string) => {
-    setStatus(key);
-
-    setParams(
-      {
-        status: key,
-        ...(overdue ? { overdue: '1' } : {}),
-        ...(leaseIdFilter ? { leaseId: leaseIdFilter } : {}),
-      },
-      { replace: true },
-    );
+    const next = new URLSearchParams(params);
+    if (key === 'overdue') {
+      next.set('overdue', '1');
+      next.delete('status');
+    } else {
+      next.set('status', key);
+      next.delete('overdue');
+    }
+    setParams(next, { replace: true });
   };
   const closeBillDetail = () => {
     setSelectedId(null);
@@ -125,66 +122,60 @@ export default function BillsPage() {
 
   return (
     <div className={layoutStyles.page}>
-      <ModuleHeader module="finance" />
-      {canView && <PendingBillsSummary />}
+      <ModuleHeader
+        module="finance"
+        right={
+          canView && (
+            <FinanceSummaryAction label="应收汇总">
+              <PendingBillsSummary />
+            </FinanceSummaryAction>
+          )
+        }
+      />
       {!canView ? (
         <Section>
           <p className={layoutStyles.emptyHint}>当前账号没有查看账单的权限。</p>
         </Section>
       ) : (
         <>
-          <div className={layoutStyles.pageTitle}>
-            <ViewSwitch<typeof viewMode>
-              label="账单显示方式"
-              value={viewMode}
-              onChange={setViewMode}
-              options={[
-                { value: 'bill', label: '账单' },
-                { value: 'billingPeriod', label: '账期' },
-                { value: 'lease', label: '按租约汇总' },
-              ]}
-            />
-            <div className={layoutStyles.inlineActions}>
-              {viewMode === 'billingPeriod' ? (
-                <strong>按交租月份查看账期</strong>
-              ) : viewMode === 'lease' ? (
-                <strong>{overdue ? '逾期租约' : '所有未结租约'}</strong>
-              ) : leaseIdFilter ? (
-                <>
-                  <strong>该租约未结账单</strong>
-                  <Button
-                    onClick={() => {
-                      const next = new URLSearchParams(params);
-                      next.delete('leaseId');
-                      setParams(next, { replace: true });
-                    }}
-                  >
-                    清除租约筛选
-                  </Button>
-                </>
-              ) : overdue ? (
-                <>
-                  <strong>全部账期的逾期账单</strong>
-                  <Button
-                    onClick={() => {
-                      const next = new URLSearchParams(params);
-                      next.delete('overdue');
-                      if (status === 'ALL') {
-                        setStatus(DEFAULT_STATUS);
-                        next.delete('status');
-                      } else {
-                        next.set('status', status);
-                      }
-                      setParams(next, { replace: true });
-                    }}
-                  >
-                    清除逾期筛选
-                  </Button>
-                </>
-              ) : null}
-            </div>
-          </div>
           <div className={layoutStyles.filterPanel}>
+            <div className={styles.searchRow}>
+              <SearchBar
+                placeholder="搜索房间号或租客"
+                value={keyword}
+                onChange={setKeyword}
+              />
+              <select
+                className={styles.viewSelect}
+                aria-label="账单显示方式"
+                value={viewMode}
+                onChange={(event) =>
+                  setViewMode(event.target.value as typeof viewMode)
+                }
+              >
+                <option value="bill">按账单</option>
+                <option value="billingPeriod">按账期</option>
+                <option value="lease">按租约</option>
+              </select>
+            </div>
+            {leaseIdFilter && (
+              <Button
+                size="small"
+                onClick={() => {
+                  const next = new URLSearchParams(params);
+                  next.delete('leaseId');
+                  next.delete('collect');
+                  setParams(next, { replace: true });
+                }}
+              >
+                清除租约筛选
+              </Button>
+            )}
+            {overdue && viewMode === 'lease' && (
+              <Button size="small" onClick={() => changeStatus(DEFAULT_STATUS)}>
+                逾期租约 · 清除筛选
+              </Button>
+            )}
             {canManage &&
               viewMode === 'bill' &&
               status === 'PENDING' &&
@@ -193,42 +184,28 @@ export default function BillsPage() {
                   批量补录已加载账单读数
                 </Button>
               )}
-            <SearchBar
-              placeholder="搜索房间号或租客"
-              value={keyword}
-              onChange={(value) => {
-                setKeyword(value);
-              }}
-            />
-            {viewMode === 'bill' &&
-              !overdue &&
-              (counts.data?.data.overdue ?? 0) > 0 && (
-                <Button
-                  size="small"
-                  color="warning"
-                  fill="outline"
-                  loading={counts.isLoading}
-                  onClick={() => {
-                    setStatus('ALL');
-
-                    const next = new URLSearchParams(params);
-                    next.set('overdue', '1');
-                    next.delete('status');
-                    setParams(next, { replace: true });
-                  }}
-                >
-                  逾期 {counts.data?.data.overdue} 笔 · 前往处理
-                </Button>
-              )}
             {viewMode === 'bill' && (
-              <StatusFilter
-                options={tabs.map((tab) => ({
-                  value: tab.key,
-                  label: `${tab.title} ${statusCounts.get(tab.key) ?? 0}`,
-                }))}
-                value={status}
-                onChange={changeStatus}
-              />
+              <div role="group" aria-label="账单状态">
+                <StatusFilter
+                  options={[
+                    ...tabs.map(({ key, title }) => ({
+                      value: key,
+                      label: `${title} ${statusCounts.get(key) ?? ''}`.trim(),
+                    })),
+                    ...(overdue || (counts.data?.data.overdue ?? 0) > 0
+                      ? [
+                          {
+                            value: 'overdue',
+                            label:
+                              `逾期 ${counts.data?.data.overdue ?? ''}`.trim(),
+                          },
+                        ]
+                      : []),
+                  ]}
+                  value={overdue ? 'overdue' : status}
+                  onChange={changeStatus}
+                />
+              </div>
             )}
           </div>
           {viewMode === 'billingPeriod' ? (

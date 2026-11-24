@@ -1,4 +1,5 @@
 import { Badge, Card } from 'antd-mobile';
+import { useState } from 'react';
 import {
   AppstoreOutline,
   BillOutline,
@@ -18,10 +19,13 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
+import { workOrderCreate } from '../lib/navigation';
 import { canOpenReminder } from '../lib/reminders';
 import dashboardActionsStyles from './DashboardActions.module.css';
 import quickActionStyles from '../styles/quick-actions.module.css';
 import sectionStyles from '../components/Section.module.css';
+
+const PRIMARY_ACTION_COUNT = 4;
 
 const shortcuts = [
   {
@@ -35,7 +39,7 @@ const shortcuts = [
     icon: <HandPayCircleOutline />,
   },
   { title: '抄水电', path: '/meter-readings', icon: <BillOutline /> },
-  { title: '登记工单', path: '/work-orders', icon: <SetOutline /> },
+  { title: '工单处理', path: '/work-orders', icon: <SetOutline /> },
   {
     title: '待退房',
     path: '/leases?status=PENDING_CHECKOUT',
@@ -78,6 +82,7 @@ export default function DashboardActions({
 }: {
   pendingCount?: number;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const navigate = useNavigate();
   const { user } = useAuth();
   const canPay =
@@ -107,7 +112,7 @@ export default function DashboardActions({
     待付款: unpaidExpenses.data ?? 0,
     抄水电: reminders.filter((item) => item.type === 'METER_READING').length,
     待退房: reminders.filter((item) => item.type === 'CHECKOUT_PENDING').length,
-    登记工单: workOrders.data ?? 0,
+    工单处理: workOrders.data ?? 0,
   };
   const visibleShortcuts = shortcuts.filter((item) => {
     if (item.permissions)
@@ -127,10 +132,10 @@ export default function DashboardActions({
       return (
         hasPermission(user, 'bill:view') || hasPermission(user, 'expense:view')
       );
-    if (item.title === '登记工单')
+    if (item.title === '工单处理')
       return (
-        hasPermission(user, 'work_order:manage') &&
-        hasPermission(user, 'room:view')
+        hasPermission(user, 'work_order:view') ||
+        workOrderCreate.every((permission) => hasPermission(user, permission))
       );
     if (item.title === '待退房')
       return (
@@ -144,10 +149,23 @@ export default function DashboardActions({
       <div
         className={`${sectionStyles.sectionHeading} ${dashboardActionsStyles.sectionHeading}`}
       >
-        <h2>现在开始</h2>
+        <h2>快捷办理</h2>
+        {visibleShortcuts.length > PRIMARY_ACTION_COUNT && (
+          <button
+            type="button"
+            className={dashboardActionsStyles.toggle}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? '收起' : '更多办理'}
+          </button>
+        )}
       </div>
-      <div className={quickActionStyles.quickGrid}>
-        {visibleShortcuts.map((item) => (
+      <div className={dashboardActionsStyles.grid}>
+        {(expanded
+          ? visibleShortcuts
+          : visibleShortcuts.slice(0, PRIMARY_ACTION_COUNT)
+        ).map((item) => (
           <button
             className={quickActionStyles.quickEntry}
             key={item.title}

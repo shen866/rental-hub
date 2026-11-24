@@ -1,4 +1,4 @@
-import PageHeader from '../components/PageHeader';
+import ModuleHeader from '../components/ModuleHeader';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
 import Section from '../components/Section';
@@ -7,7 +7,7 @@ import layoutStyles from '../styles/layout.module.css';
 
 /** 独立管理全局投资测算方案。 */
 export default function InvestmentsPage() {
-  const pageHeader = <PageHeader title={'投资测算'} back={'/'} />;
+  const pageHeader = <ModuleHeader module="property" />;
   const { user } = useAuth();
   const canView = hasPermission(user, 'investment:view');
   const canManage = hasPermission(user, 'investment:manage');

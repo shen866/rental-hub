@@ -19,7 +19,7 @@ import {
   type Landlord,
   type TenantListItemDto,
 } from '@rental-hub/api-client';
-import PageHeader from '../components/PageHeader';
+import ModuleHeader from '../components/ModuleHeader';
 import AsyncContent from '../components/AsyncContent';
 import { RightOutline } from 'antd-mobile-icons';
 import Section from '../components/Section';
@@ -38,7 +38,9 @@ export default function PeopleDirectoryPage({
 }) {
   const isLandlord = kind === 'landlords';
   const title = isLandlord ? '房东' : '租客';
-  const pageHeader = <PageHeader title={title} back={'/'} />;
+  const pageHeader = (
+    <ModuleHeader module={isLandlord ? 'property' : 'rental'} />
+  );
   const { user } = useAuth();
   const canView = hasPermission(
     user,

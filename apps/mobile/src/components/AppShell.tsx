@@ -8,43 +8,14 @@ import {
 } from 'antd-mobile-icons';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import { hasPermission } from '../lib/permissions';
+import { availablePages, moduleLabels } from '../lib/navigation';
 import appShellStyles from './AppShell.module.css';
 
-const tabs = [
-  { key: '/', title: '工作台', icon: <AppOutline /> },
-  { key: '/apartments', title: '房源', icon: <UnorderedListOutline /> },
-  { key: '/leases', title: '租务', icon: <FileOutline /> },
-  { key: '/bills', title: '账务', icon: <BillOutline /> },
-  { key: '/more', title: '我的', icon: <UserOutline /> },
-];
-
-function getActiveTabKey(pathname: string) {
-  if (
-    pathname === '/' ||
-    pathname.startsWith('/reminders') ||
-    pathname === '/apartment-operations' ||
-    pathname.startsWith('/landlords') ||
-    pathname.startsWith('/tenants') ||
-    pathname.startsWith('/investments')
-  )
-    return '/';
-  if (pathname.startsWith('/apartments') || pathname.startsWith('/rooms'))
-    return '/apartments';
-  if (
-    pathname.startsWith('/leases') ||
-    pathname.startsWith('/meter-readings') ||
-    pathname.startsWith('/work-orders')
-  )
-    return '/leases';
-  if (
-    pathname.startsWith('/bills') ||
-    pathname.startsWith('/expenses') ||
-    pathname.startsWith('/payments')
-  )
-    return '/bills';
-  return '/more';
-}
+const businessTabs = [
+  { module: 'property', icon: <UnorderedListOutline /> },
+  { module: 'rental', icon: <FileOutline /> },
+  { module: 'finance', icon: <BillOutline /> },
+] as const;
 
 /** 主应用框架，根据路由布局显示底部主导航。 */
 export default function AppShell({
@@ -55,36 +26,37 @@ export default function AppShell({
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
-  const visibleTabs = tabs.filter((tab) => {
-    if (tab.key === '/') return true;
-    if (tab.key === '/more') return true;
-    if (tab.key === '/apartments')
-      return (
-        hasPermission(user, 'apartment:view') ||
-        hasPermission(user, 'apartment:manage')
-      );
-    if (tab.key === '/leases')
-      return (
-        hasPermission(user, 'lease:view') ||
-        (hasPermission(user, 'lease:manage') &&
-          hasPermission(user, 'room:view')) ||
-        hasPermission(user, 'work_order:view') ||
-        (hasPermission(user, 'work_order:manage') &&
-          hasPermission(user, 'room:view')) ||
-        hasPermission(user, 'bill:view') ||
-        hasPermission(user, 'expense:view')
-      );
-    if (tab.key === '/bills')
-      return (
-        hasPermission(user, 'bill:view') ||
-        hasPermission(user, 'bill:manage') ||
-        hasPermission(user, 'expense:view') ||
-        hasPermission(user, 'expense:manage')
-      );
-    return true;
-  });
-  const activeKey = getActiveTabKey(location.pathname);
-  const showBottomNav = !hideBottomNav && visibleTabs.length > 1;
+  const pathname = location.pathname.replace(/\/+$/, '') || '/';
+  const visibleTabs = [
+    {
+      key: '/',
+      title: '工作台',
+      icon: <AppOutline />,
+      active: pathname === '/',
+    },
+    ...businessTabs.flatMap(({ module, icon }) => {
+      const pages = availablePages(module, user);
+      const [first] = pages;
+      return first
+        ? [
+            {
+              key: first.path,
+              title: moduleLabels[module],
+              icon,
+              active: pages.some(({ path }) => path === pathname),
+            },
+          ]
+        : [];
+    }),
+    {
+      key: '/more',
+      title: '我的',
+      icon: <UserOutline />,
+      active: pathname === '/more',
+    },
+  ];
+  const activeKey = visibleTabs.find((tab) => tab.active)?.key ?? null;
+  const showBottomNav = !hideBottomNav;
   const contentClassName = [
     appShellStyles.appContent,
     showBottomNav && appShellStyles.withBottomNav,

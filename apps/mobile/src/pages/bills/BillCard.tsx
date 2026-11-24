@@ -29,6 +29,10 @@ export default function BillCard({
         : remaining > 0
           ? `待收 ${formatMoney(remaining)}`
           : billStatusLabels[bill.status];
+  const showRemaining =
+    remaining !== 0 &&
+    remaining !== bill.totalAmount &&
+    (progress.startsWith('待收 ') || progress.startsWith('待退 '));
   const context = [bill.lease?.tenant?.name, billPeriodLabel(bill)]
     .filter(Boolean)
     .join(' · ');
@@ -61,7 +65,7 @@ export default function BillCard({
             label={billStatusLabels[bill.status]}
           />
         </div>
-        <span className={styles.progress}>{progress}</span>
+        {showRemaining && <span className={styles.progress}>{progress}</span>}
       </div>
     </List.Item>
   );

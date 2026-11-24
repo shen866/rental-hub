@@ -72,7 +72,7 @@
   color: #fff;
   border-radius: 20px;
   padding: 24px 20px;
-  background: linear-gradient(135deg, #176fd1, #5545b8);
+  background: var(--brand-gradient);
   box-shadow: 0 12px 28px rgba(38, 84, 160, 0.18);
 }
 

@@ -1,53 +1,79 @@
 .loginPage {
+  max-width: 540px;
+  margin: auto;
   min-height: 100vh;
   min-height: 100dvh;
-  max-width: 480px;
-  margin: auto;
-  padding: calc(12vh + env(safe-area-inset-top, 0px)) 24px
-    calc(40px + env(safe-area-inset-bottom, 0px));
-  background: var(--surface);
+  background: white;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
-
 .loginBrand {
-  margin-bottom: 40px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--brand-gradient);
+  color: white;
+  padding: calc(32px + env(safe-area-inset-top, 0px)) 28px 42px;
 }
-
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 650;
+}
 .brandMark {
-  width: 52px;
-  height: 52px;
   display: grid;
   place-items: center;
-  border-radius: 17px;
-  color: #fff;
-  background: linear-gradient(145deg, #1268d8, #5a48d7);
-  font-size: 28px;
-  font-weight: 800;
-  margin-bottom: 20px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: #c0e8cc;
+  color: #123f36;
+  font-size: 21px;
 }
-
 .loginBrand h1 {
-  font-size: 30px;
-  line-height: 38px;
-  letter-spacing: -1px;
+  margin-top: clamp(40px, 10vh, 92px);
+  font-size: clamp(26px, 7vw, 36px);
+  letter-spacing: -0.04em;
 }
-
-.loginBrand p {
-  color: var(--muted);
-  font-size: 15px;
-  line-height: 22px;
-  margin-top: 8px;
+.skyline {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
-
+.skyline i {
+  position: absolute;
+  right: -25px;
+  bottom: -40px;
+  width: 98px;
+  height: 96%;
+  transform: skewY(-20deg);
+  border: 1px solid #a5dbc248;
+  background-color: #195a4c;
+  background-image:
+    linear-gradient(90deg, #a5dbc229 1px, transparent 1px),
+    linear-gradient(#a5dbc229 1px, transparent 1px);
+  background-size: 16px 20px;
+}
+.skyline i:nth-child(2) {
+  right: 55px;
+  height: 65%;
+  width: 68px;
+}
+.skyline i:nth-child(3) {
+  right: 109px;
+  height: 38%;
+  width: 50px;
+}
+.panel {
+  padding: 30px 24px;
+}
+.panel h2 {
+  margin-bottom: 18px;
+  font-size: 21px;
+}
 .loginForm {
   margin: 0 -12px;
-}
-
-@media (max-height: 500px) and (orientation: landscape) {
-  .loginPage {
-    padding-top: calc(32px + env(safe-area-inset-top, 0px));
-  }
-
-  .loginBrand {
-    margin-bottom: 24px;
-  }
 }

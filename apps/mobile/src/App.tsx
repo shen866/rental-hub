@@ -50,13 +50,10 @@ export default function App() {
               <Route element={<RequireAuth />}>
                 <Route element={<AppShell />}>
                   <Route index element={<DashboardPage />} />
-                  <Route
-                    path="/apartment-operations"
-                    element={<ApartmentOperationsPage />}
-                  />
                   <Route path="/more" element={<MyPage />} />
                   <Route path="/apartments" element={<ApartmentsPage />} />
                   <Route path="/bills" element={<BillsPage />} />
+                  <Route path="/bookings" element={<BookingsPage />} />
                   <Route path="/leases" element={<LeasesPage />} />
                   <Route
                     path="/leases/new"
@@ -88,17 +85,21 @@ export default function App() {
                   />
                   <Route path="/payments" element={<FlowsPage />} />
                   <Route path="/expenses" element={<ExpensesPage />} />
-                  <Route path="/reminders" element={<RemindersPage />} />
-                  <Route
-                    path="/imports/migration"
-                    element={<MigrationImportPage />}
-                  />
                   <Route
                     path="/meter-readings"
                     element={<MeterReadingsPage />}
                   />
                 </Route>
                 <Route element={<AppShell hideBottomNav />}>
+                  <Route
+                    path="/imports/migration"
+                    element={<MigrationImportPage />}
+                  />
+                  <Route path="/reminders" element={<RemindersPage />} />
+                  <Route
+                    path="/apartment-operations"
+                    element={<ApartmentOperationsPage />}
+                  />
                   <Route
                     path="/bills/:billId"
                     element={<BillReminderRedirect />}
@@ -116,7 +117,6 @@ export default function App() {
                     element={<ApartmentDetailPage />}
                   />
                   <Route path="/rooms" element={<RoomOverviewPage />} />
-                  <Route path="/bookings" element={<BookingsPage />} />
                   <Route path="/rooms/:id" element={<RoomDetailPage />} />
                   <Route path="/leases/:id" element={<LeaseDetailPage />} />
                   <Route path="/checkouts/:id" element={<CheckoutRedirect />} />
