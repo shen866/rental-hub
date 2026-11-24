@@ -1,5 +1,4 @@
-import ActionButton from '../../components/ActionButton';
-import { AddOutline } from 'antd-mobile-icons';
+import FloatingCreateButton from '../../components/FloatingCreateButton';
 import { Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -58,21 +57,7 @@ export default function BookingsPage() {
 
   return (
     <div className={layoutStyles.page}>
-      <ModuleHeader
-        module="rental"
-        right={
-          canManage && (
-            <ActionButton
-              icon={<AddOutline />}
-              size="small"
-              color="primary"
-              onClick={() => setCreating(true)}
-            >
-              新增预订
-            </ActionButton>
-          )
-        }
-      />
+      <ModuleHeader module="rental" />
       {!canView ? (
         <p className={layoutStyles.emptyHint}>当前账号没有查看预订的权限。</p>
       ) : (
@@ -95,6 +80,11 @@ export default function BookingsPage() {
           </div>
           <CardListLoader query={query} />
         </AsyncContent>
+      )}
+      {canManage && (
+        <FloatingCreateButton onClick={() => setCreating(true)}>
+          新增预订
+        </FloatingCreateButton>
       )}
       {creating && (
         <BookingFormPopup

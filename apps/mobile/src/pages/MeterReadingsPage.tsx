@@ -140,22 +140,7 @@ export default function MeterReadingsPage() {
 
   return (
     <div className={layoutStyles.page}>
-      <ModuleHeader
-        module="rental"
-        right={
-          tab === 'rooms' &&
-          canManageRooms && (
-            <ActionButton
-              icon={<UploadOutline />}
-              size="small"
-              color="primary"
-              onClick={() => setImportVisible(true)}
-            >
-              导入抄表记录
-            </ActionButton>
-          )
-        }
-      />
+      <ModuleHeader module="rental" />
       <div className={layoutStyles.listContent}>
         <Tabs activeKey={tab} onChange={setTab}>
           {canViewRooms && <Tabs.Tab title="房间分表" key="rooms" />}
@@ -177,6 +162,15 @@ export default function MeterReadingsPage() {
             />
           )}
           <ReadingTaskFilter value={taskFilter} onChange={setTaskFilter} />
+          {tab === 'rooms' && canManageRooms && (
+            <ActionButton
+              icon={<UploadOutline />}
+              size="small"
+              onClick={() => setImportVisible(true)}
+            >
+              导入抄表记录
+            </ActionButton>
+          )}
         </div>
         <AsyncContent
           loading={active.isLoading}

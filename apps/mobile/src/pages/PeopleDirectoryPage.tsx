@@ -1,7 +1,7 @@
 import LandlordCard from './LandlordCard';
 import styles from './LandlordCard.module.css';
-import ActionButton from '../components/ActionButton';
-import { AddOutline, RightOutline } from 'antd-mobile-icons';
+import FloatingCreateButton from '../components/FloatingCreateButton';
+import { RightOutline } from 'antd-mobile-icons';
 import PersonFormPopup, { type PersonFields } from './PersonFormPopup';
 import useCardList from '../hooks/useCardList';
 import CardListLoader from '../components/CardListLoader';
@@ -165,24 +165,7 @@ export default function PeopleDirectoryPage({
 
   return (
     <div className={layoutStyles.page}>
-      <ModuleHeader
-        module={isLandlord ? 'property' : 'rental'}
-        right={
-          canManage && (
-            <ActionButton
-              icon={<AddOutline />}
-              size="small"
-              color="primary"
-              onClick={() => {
-                setEditing(null);
-                setVisible(true);
-              }}
-            >
-              新增{title}
-            </ActionButton>
-          )
-        }
-      />
+      <ModuleHeader module={isLandlord ? 'property' : 'rental'} />
       <div className={layoutStyles.listContent}>
         {canView && (
           <div className={layoutStyles.listFilters}>
@@ -264,6 +247,16 @@ export default function PeopleDirectoryPage({
         )}
         {canView && <CardListLoader query={active} />}
       </div>
+      {canManage && (
+        <FloatingCreateButton
+          onClick={() => {
+            setEditing(null);
+            setVisible(true);
+          }}
+        >
+          {`新增${title}`}
+        </FloatingCreateButton>
+      )}
       <PersonFormPopup
         kind={kind}
         canManage={canManage}

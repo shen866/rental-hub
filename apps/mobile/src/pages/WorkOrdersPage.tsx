@@ -1,6 +1,5 @@
-import ActionButton from '../components/ActionButton';
+import FloatingCreateButton from '../components/FloatingCreateButton';
 import { Toast } from 'antd-mobile';
-import { AddOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -82,21 +81,7 @@ export default function WorkOrdersPage() {
 
   return (
     <div className={layoutStyles.page}>
-      <ModuleHeader
-        module="rental"
-        right={
-          canCreate && (
-            <ActionButton
-              icon={<AddOutline />}
-              size="small"
-              color="primary"
-              onClick={() => setEditor('create')}
-            >
-              登记工单
-            </ActionButton>
-          )
-        }
-      />
+      <ModuleHeader module="rental" />
       {canView && (
         <div className={layoutStyles.listFilters}>
           <WorkOrderFilterDrawer
@@ -134,6 +119,11 @@ export default function WorkOrdersPage() {
           </div>
           <CardListLoader query={list} />
         </AsyncContent>
+      )}
+      {canCreate && (
+        <FloatingCreateButton onClick={() => setEditor('create')}>
+          登记工单
+        </FloatingCreateButton>
       )}
       {editor === 'create' && (
         <WorkOrderCreatePopup
