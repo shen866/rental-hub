@@ -350,7 +350,9 @@ export default function LeaseDetailPage() {
                       <LeaseChargesCard
                         leaseId={lease.id}
                         startDate={lease.startDate}
-                        active={lease.status !== 'TERMINATED'}
+                        active={
+                          !['TERMINATED', 'HANDED_OVER'].includes(lease.status)
+                        }
                         canManageBills={
                           permissions.includes('*') ||
                           permissions.includes('bill:manage')
@@ -358,7 +360,9 @@ export default function LeaseDetailPage() {
                       />
                       <LeaseKeysCard
                         leaseId={lease.id}
-                        active={lease.status !== 'TERMINATED'}
+                        active={
+                          !['TERMINATED', 'HANDED_OVER'].includes(lease.status)
+                        }
                         canManage={
                           canManageLease &&
                           (permissions.includes('*') ||

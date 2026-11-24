@@ -1,3 +1,7 @@
+import {
+  Checkout,
+  type DepositBillSnapshot,
+} from '../entities/checkout.entity';
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import {
@@ -75,6 +79,7 @@ export class DepositSettlementService {
 
     const deposits = await this.depositService.findByLeaseId(lease.id, manager);
     const items: Array<Partial<ReceivableDraft>> = [];
+    const snapshots = new Map<string, DepositBillSnapshot>();
     let refundedAmount = 0;
     for (const deposit of deposits) {
       if (deferRefund && deposit.type === DepositType.ROOM) continue;
@@ -83,16 +88,14 @@ export class DepositSettlementService {
         deductedAmount: deposit.deductedAmount ?? 0,
         refundedAmount: deposit.refundedAmount ?? 0,
       });
-      await this.settlementBills.reconcileDepositBillForCheckout(
-        deposit,
-        manager,
-      );
-      if (available <= 0) {
-        if (deposit.status === DepositStatus.UNPAID) {
-          await this.depositService.remove(deposit.id, manager);
-        }
-        continue;
-      }
+      const snapshot =
+        await this.settlementBills.reconcileDepositBillForCheckout(
+          deposit,
+          manager,
+        );
+      if (snapshot && !snapshots.has(snapshot.billId))
+        snapshots.set(snapshot.billId, snapshot);
+      if (available <= 0) continue;
       items.push({
         category: BillCategory.DEPOSIT,
         name: `应退押金（${deposit.type === DepositType.KEY ? '钥匙押金' : '房租押金'}）`,
@@ -113,6 +116,10 @@ export class DepositSettlementService {
       );
       refundedAmount = addMoney(refundedAmount, available);
     }
+    if (snapshots.size)
+      await manager
+        .getRepository(Checkout)
+        .update(checkoutId, { depositBillSnapshots: [...snapshots.values()] });
     return { items, refundedAmount };
   }
 }
