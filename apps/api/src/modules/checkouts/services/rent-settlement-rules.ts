@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { rentDay, rentalMonthIndex, rentMonthStart } from '../../bills';
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 import type { Lease } from '../../leases/entities/lease.entity';
-import type { TerminateLeaseDto } from '../dto/terminate-lease.dto';
+import type { SettleCheckoutDto } from '../dto/settle-checkout.dto';
 
 /**
  * 校验日租独立定价与转换区间；显式起点避免隐式重算历史月份。
@@ -11,7 +11,7 @@ import type { TerminateLeaseDto } from '../dto/terminate-lease.dto';
 export function validateRentSettlement(
   lease: Lease,
   dto: Pick<
-    TerminateLeaseDto,
+    SettleCheckoutDto,
     'rentSettlementMode' | 'dailyRent' | 'dailyRentStartDate'
   >,
   terminateDate: Date,

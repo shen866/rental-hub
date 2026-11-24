@@ -76,7 +76,6 @@ export const BILL_SOURCE: Record<BillSource, EnumMeta> = {
 
 export const EXPENSE_STATUS: Record<ExpenseStatus, EnumMeta> = {
   UNPAID: meta('未付', 'red'),
-  PENDING: meta('待补录外部账单', 'gold'),
   PAID: meta('已付', 'green'),
   VOID: meta('已作废', 'default'),
   REFUND_PENDING: meta('待追回', 'orange'),
@@ -181,7 +180,6 @@ export const PAYMENT_METHOD: Record<PaymentMethod, EnumMeta> = {
   ALIPAY: meta('支付宝', 'blue'),
   BANK_TRANSFER: meta('银行转账', 'geekblue'),
   OTHER: meta('其他'),
-  DEPOSIT_DEDUCT: meta('押金抵扣', 'orange'),
 };
 
 /** 配套为自由文本（契约未约束枚举值），标签映射仅覆盖常用取值 */

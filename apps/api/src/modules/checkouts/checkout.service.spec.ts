@@ -38,9 +38,9 @@ describe('CheckoutService（控制器统一入口）', () => {
     expect(getById).toHaveBeenCalledWith('c1', CHECKOUT_ALL_ACCESS);
   });
 
-  it('terminateLease / settleCheckout 转发到 LeaseCheckoutService', async () => {
-    const terminateLease = jest
-      .spyOn(harness.services.leaseCheckout, 'terminateLease')
+  it('initiateTermination / settleCheckout 转发到 LeaseCheckoutService', async () => {
+    const initiateTermination = jest
+      .spyOn(harness.services.leaseCheckout, 'initiateTermination')
       .mockResolvedValue(undefined as never);
     const settleCheckout = jest
       .spyOn(harness.services.leaseCheckout, 'settleCheckout')
@@ -48,10 +48,10 @@ describe('CheckoutService（控制器统一入口）', () => {
 
     const terminateDto = { terminateDate: '2025-07-01' };
     const settleDto = { damageDeduction: 100 };
-    await service.terminateLease('l1', terminateDto, 'u1');
+    await service.initiateTermination('l1', terminateDto);
     await service.settleCheckout('c1', 'u1', settleDto);
 
-    expect(terminateLease).toHaveBeenCalledWith('l1', terminateDto, 'u1');
+    expect(initiateTermination).toHaveBeenCalledWith('l1', terminateDto);
     expect(settleCheckout).toHaveBeenCalledWith('c1', 'u1', settleDto);
   });
 

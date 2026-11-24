@@ -7,7 +7,6 @@ import { MetersService } from '../../apartments';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { MasterLeaseQueryService } from '../../master-leases';
-import { Expense } from '../entities/expense.entity';
 import { ExpenseEngineService } from './expense-engine.service';
 import { MasterMeterService } from './master-meter.service';
 
@@ -19,7 +18,6 @@ describe('MasterMeterService listTasks', () => {
     find: jest.Mock;
     createQueryBuilder: jest.Mock;
   };
-  let expenseRepo: { find: jest.Mock };
   let masterLeaseQueries: { findEffective: jest.Mock };
   let metersService: { findApartmentMeter: jest.Mock };
   let expenseEngine: {
@@ -79,7 +77,6 @@ describe('MasterMeterService listTasks', () => {
       find: jest.fn().mockResolvedValue([]),
       createQueryBuilder: jest.fn(),
     };
-    expenseRepo = { find: jest.fn().mockResolvedValue([]) };
     masterLeaseQueries = { findEffective: jest.fn().mockResolvedValue([]) };
     metersService = {
       findApartmentMeter: jest.fn((_apartmentId: string, type: MeterType) =>
@@ -97,7 +94,6 @@ describe('MasterMeterService listTasks', () => {
 
     const repoMap = new Map<unknown, unknown>([
       [MeterReading, meterReadingsRepo],
-      [Expense, expenseRepo],
     ]);
     const dataSource = {
       getRepository: jest.fn((entity) => repoMap.get(entity)),
@@ -223,53 +219,6 @@ describe('MasterMeterService listTasks', () => {
 
     const result = await service.listTasks({ masterLeaseId: 'ml2' });
     expect(result.items.map((item) => item.masterLeaseId)).toEqual(['ml2']);
-  });
-
-  it('待抄表应付反查：出账日历外的缺失月份也生成补录任务', async () => {
-    const masterLease = makeMasterLease('ml1');
-    expenseRepo.find.mockResolvedValue([
-      {
-        id: 'e1',
-        masterLeaseId: 'ml1',
-        billingDate: startOfThisMonth.toDate(),
-        masterLease,
-      },
-    ]);
-    meterReadingsRepo.find.mockResolvedValue([]);
-    mockRequired({});
-
-    const result = await service.listTasks();
-    expect(result.items.map((item) => item.month)).toEqual([
-      monthAt(-1),
-      monthAt(0),
-    ]);
-    expect(result.items.every((item) => item.masterLeaseId === 'ml1')).toBe(
-      true,
-    );
-  });
-
-  it('待抄表应付读数已齐时不额外生成任务', async () => {
-    const masterLease = makeMasterLease('ml1');
-    expenseRepo.find.mockResolvedValue([
-      {
-        id: 'e1',
-        masterLeaseId: 'ml1',
-        billingDate: startOfThisMonth.toDate(),
-        masterLease,
-      },
-    ]);
-    meterReadingsRepo.find.mockResolvedValue([
-      reading('ml1', MeterType.WATER, monthAt(-1), 100),
-      reading('ml1', MeterType.POWER, monthAt(-1), 200),
-      reading('ml1', MeterType.WATER, monthAt(0), 90),
-      reading('ml1', MeterType.POWER, monthAt(0), 180),
-    ]);
-    mockRequired({});
-
-    await expect(service.listTasks()).resolves.toEqual({
-      items: [],
-      total: 0,
-    });
   });
 
   it('无生效合同时返回空列表', async () => {

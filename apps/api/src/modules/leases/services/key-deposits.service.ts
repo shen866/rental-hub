@@ -1,16 +1,13 @@
 import { ManualSettlementRequiredException } from '../../../shared/manual-settlement-required.exception';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { EntityManager, In } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import {
   addMoney,
   depositAvailable,
-  mulMoney,
   subMoney,
 } from '../../../common/utils/money.util';
 import { DepositType } from '../entities/deposit.entity';
 import { DepositTransactionType } from '../entities/deposit-transaction.entity';
-import { KeyIssue } from '../entities/key-issue.entity';
-import { KeyMovement } from '../entities/key-movement.entity';
 import { KeyRecord, KeyRecordAction } from '../entities/key-record.entity';
 import { KeyRecordViewDto } from '../dto/key-record-view.dto';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
@@ -28,22 +25,14 @@ type KeyActionInput = {
 export class KeyDepositsService {
   constructor(private readonly deposits: DepositService) {}
 
-  /** 汇总实际余额和数量，旧资料缺少数量时保持未知，不编造发放事实。 */
+  /** 汇总实际余额和数量，迁入押金缺少钥匙数量时显示未知。 */
   async snapshot(leaseId: string, manager: EntityManager) {
     const records = await manager
       .getRepository(KeyRecord)
       .find({ where: { leaseId }, order: { createdAt: 'DESC', id: 'DESC' } });
-    const issues = await manager.getRepository(KeyIssue).findBy({ leaseId });
     const deposits = await this.deposits.findByLeaseId(leaseId, manager);
-    const movements = issues.length
-      ? await manager
-          .getRepository(KeyMovement)
-          .findBy({ issueId: In(issues.map((issue) => issue.id)) })
-      : [];
     return summarizeKeys(
       records,
-      issues,
-      movements,
       deposits.filter((deposit) => deposit.type === DepositType.KEY),
     );
   }
@@ -183,29 +172,11 @@ export class KeyDepositsService {
       });
   }
 
-  /** 作废退租时保留原记录并标记撤销，同时兼容旧批次数量的恢复。 */
+  /** 作废退租时标记对应的钥匙退还记录已撤销。 */
   async reverseCheckout(checkoutId: string, manager: EntityManager) {
     await manager
       .getRepository(KeyRecord)
       .update({ checkoutId }, { reversedAt: new Date() });
-    const repo = manager.getRepository(KeyMovement);
-    const movements = await repo.findBy({ checkoutId });
-    for (const movement of movements) {
-      await manager
-        .getRepository(KeyIssue)
-        .decrement({ id: movement.issueId }, 'returned', movement.returned);
-      await manager
-        .getRepository(KeyIssue)
-        .decrement({ id: movement.issueId }, 'lost', movement.lost);
-      await repo.save({
-        issueId: movement.issueId,
-        returned: -movement.returned,
-        lost: -movement.lost,
-        checkoutId: null,
-        billId: null,
-        note: `退租作废 ${checkoutId}`,
-      });
-    }
   }
 
   /** 同一操作重复提交只重放原结果，修改数量或金额必须发起新操作。 */
@@ -274,11 +245,9 @@ export class KeyDepositsService {
   }
 }
 
-/** 从原始流水构造展示历史，保留旧记录，避免把历史补录当成新收款。 */
+/** 根据有效钥匙记录和押金台账汇总数量与余额。 */
 function summarizeKeys(
   records: KeyRecord[],
-  issues: KeyIssue[],
-  movements: KeyMovement[],
   deposits: Array<{
     id: string;
     amount: number;
@@ -288,22 +257,13 @@ function summarizeKeys(
   }>,
 ) {
   const active = records.filter((record) => !record.reversedAt);
-  const tracked = new Set([
-    ...issues.map((issue) => issue.depositId),
-    ...records.flatMap((record) =>
-      record.depositId ? [record.depositId] : [],
-    ),
-  ]);
+  const tracked = new Set(records.map((record) => record.depositId));
   const unknown = deposits.some(
     (deposit) => !tracked.has(deposit.id) && deposit.amount > 0,
   );
   const holding = unknown
     ? null
-    : issues.reduce(
-        (sum, issue) => sum + issue.quantity - issue.returned - issue.lost,
-        0,
-      ) +
-      active.reduce(
+    : active.reduce(
         (sum, record) =>
           sum +
           (record.action === KeyRecordAction.ISSUE
@@ -322,37 +282,6 @@ function summarizeKeys(
     createdAt: record.createdAt,
     reversed: Boolean(record.reversedAt),
   }));
-  for (const issue of issues)
-    history.push({
-      id: issue.id,
-      action: 'HISTORY',
-      depositId: issue.depositId,
-      quantity: issue.quantity,
-      amount: mulMoney(issue.unitPrice, issue.quantity),
-      method: null,
-      note: '历史钥匙发放或补登记',
-      createdAt: issue.createdAt,
-      reversed: false,
-    });
-  for (const movement of movements) {
-    const issue = issues.find((item) => item.id === movement.issueId)!;
-    history.push({
-      id: movement.id,
-      action: movement.returned !== 0 ? KeyRecordAction.RETURN : 'HISTORY',
-      depositId: issue.depositId,
-      quantity: movement.returned || movement.lost,
-      amount: mulMoney(issue.unitPrice, movement.returned || movement.lost),
-      method: null,
-      note: movement.note ?? (movement.lost ? '历史遗失处置' : '历史退还'),
-      createdAt: movement.createdAt,
-      reversed: false,
-    });
-  }
-  history.sort(
-    (left, right) =>
-      right.createdAt.getTime() - left.createdAt.getTime() ||
-      right.id.localeCompare(left.id),
-  );
   return {
     records: history,
     holding,

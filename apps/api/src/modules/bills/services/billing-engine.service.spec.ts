@@ -439,22 +439,17 @@ describe('BillingEngineService', () => {
       },
     );
 
-    it('首期房间押金和钥匙押金独立开单并直接关联押金台账', async () => {
+    it('首期只生成房租押金账单并关联押金台账', async () => {
       leasesRepo.findOne.mockResolvedValue(
         buildLease({ depositAmount: 1000, keyDepositAmount: 100 }),
       );
       const result = await service.billUpTo('l1', {
         horizon: utc('2025-01-01'),
       });
-      expect(result.billIds).toHaveLength(4);
+      expect(result.billIds).toHaveLength(3);
       expect(depositService.linkToBill).toHaveBeenCalledWith(
         'd-ROOM',
         { billId: 'b3' },
-        expect.anything(),
-      );
-      expect(depositService.linkToBill).toHaveBeenCalledWith(
-        'd-KEY',
-        { billId: 'b4' },
         expect.anything(),
       );
     });

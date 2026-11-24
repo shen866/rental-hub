@@ -13,7 +13,7 @@ import {
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { Form, Popup, Toast } from 'antd-mobile';
-import { Input, Selector } from '../../components/FieldControls';
+import { Input } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -21,10 +21,7 @@ import {
   leaseTransferControllerTransfer,
   useRoomsControllerList,
 } from '@rental-hub/api-client';
-import type {
-  LeaseDetailResponseDto,
-  TransferLeaseDtoTerminationReason,
-} from '@rental-hub/api-client';
+import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
 import DateField from '../../components/DateField';
 import EntityPicker from '../../components/EntityPicker';
 import CheckoutSettlementFields from '../../components/CheckoutSettlementFields';
@@ -41,7 +38,7 @@ interface TransferForm extends CheckoutSettlementFormValues {
   targetRoomId: string[];
   newEndDate: string;
   terminateDate: string;
-  terminationReason: TransferLeaseDtoTerminationReason[];
+  transferFeeAmount?: string;
   rentAmount: string;
   fees?: LeaseFeeFormValue[];
   finalWaterReading?: string;
@@ -83,7 +80,9 @@ export default function LeaseTransferPopup({
         targetRoomId: values.targetRoomId[0],
         newEndDate: values.newEndDate,
         terminateDate: values.terminateDate,
-        terminationReason: values.terminationReason[0],
+        transferFeeAmount: values.transferFeeAmount?.trim()
+          ? Number(values.transferFeeAmount)
+          : undefined,
         rentCycle: lease.rentCycle,
         rentAmount: Number(values.rentAmount),
         fees: toLeaseFeeInputs(values.fees),
@@ -91,7 +90,6 @@ export default function LeaseTransferPopup({
         waterUnitPrice: lease.waterUnitPrice,
         powerUnitPrice: lease.powerUnitPrice,
         roomDepositAmount: lease.depositAmount,
-        keyDepositAmount: 0,
       });
     },
     onSuccess: async ({ data }) => {
@@ -121,6 +119,7 @@ export default function LeaseTransferPopup({
         'targetRoomId',
         'newEndDate',
         'rentAmount',
+        'transferFeeAmount',
         'rentSettlementMode',
         ...(rentMode === 'DAILY' ? ['dailyRent'] : []),
       ]);
@@ -164,7 +163,6 @@ export default function LeaseTransferPopup({
             ...createCheckoutSettlementInitialValues(),
             terminateDate: nextRentalPeriodEnd(lease.startDate, today()),
             newEndDate: lease.endDate ?? '',
-            terminationReason: ['MUTUAL'],
             rentAmount: String(lease.rentAmount),
             fees: toLeaseFeeFormValues(lease.fees),
           }}
@@ -233,14 +231,18 @@ export default function LeaseTransferPopup({
             >
               <DateField />
             </Form.Item>
-            <Form.Item name="terminationReason" label="换房方式">
-              <Selector
-                options={[
-                  { label: '双方协商', value: 'MUTUAL' },
-                  { label: '租客提出', value: 'TENANT' },
-                  { label: '房东提出', value: 'LANDLORD' },
-                ]}
-              />
+            <Form.Item
+              name="transferFeeAmount"
+              label="协商换房费（元）"
+              extra="计入原房结算，无费用可留空。"
+              rules={[
+                {
+                  pattern: /^\d+(\.\d{1,2})?$/,
+                  message: '请输入非负金额，最多两位小数',
+                },
+              ]}
+            >
+              <Input type="number" inputMode="decimal" min={0} step={0.01} />
             </Form.Item>
             <Form.Item
               name="rentAmount"

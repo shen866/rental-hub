@@ -17,10 +17,9 @@ import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { Disbursement } from './disbursement.entity';
 import { ExpenseItem } from './expense-item.entity';
 
-/** 应付状态：待付 / 待补录外部账单 / 已结清 / 已作废（与账单同构，无核销） */
+/** 应付状态：待付、待追回、已结清、已作废 */
 export enum ExpenseStatus {
   UNPAID = 'UNPAID',
-  PENDING = 'PENDING',
   REFUND_PENDING = 'REFUND_PENDING',
   PAID = 'PAID',
   VOID = 'VOID',
