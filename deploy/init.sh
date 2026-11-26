@@ -14,4 +14,4 @@ done
 printf 'COMPOSE_PROJECT_NAME=%s\nWEB_BIND=%s\nWEB_HTTP_PORT=%s\n' \
   "${COMPOSE_PROJECT_NAME:-rental-hub}" "${WEB_BIND:-127.0.0.1}" "${WEB_HTTP_PORT:-5178}" >> "$tmp"
 ln "$tmp" "$env_file"
-echo "已生成 $env_file（首次初始化需要其中的 SETUP_TOKEN）"
+echo "已生成 ${env_file}（首次初始化需要其中的 SETUP_TOKEN）"

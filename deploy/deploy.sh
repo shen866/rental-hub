@@ -15,16 +15,29 @@ if [[ -f "$state" ]]; then
   previous=$(sed -n '2p' "$state")
 fi
 
+# Print completion only after the command succeeds. Keep the lock across all stages.
+stage() {
+  local label=$1
+  shift
+  if [[ ${GITHUB_ACTIONS:-} == true ]]; then echo "::group::$label"; fi
+  echo "开始：$label"
+  local status=0
+  "$@" || status=$?
+  if [[ ${GITHUB_ACTIONS:-} == true ]]; then echo "::endgroup::"; fi
+  if (( status )); then echo "失败：$label" >&2; return "$status"; fi
+  echo "完成：$label"
+}
+
 # Use the release's own compose file, images and smoke check on rollback.
 activate() {
   local directory=$1 binding
-  compose_at "$directory" up -d --wait --wait-timeout 150 api web || return 1
+  stage "切换应用并等待就绪" compose_at "$directory" up -d --wait --wait-timeout 150 api web || return 1
   binding=$(compose_at "$directory" port web 8080) || return 1
   local address=${binding%:*}
   [[ "$address" != 0.0.0.0 ]] || address=127.0.0.1
   local base_path=/
   if [[ -f "$directory/base-path" ]]; then base_path=$(cat "$directory/base-path"); fi
-  "$directory/deploy/smoke.sh" "http://$address:${binding##*:}" "$base_path"
+  stage "验证桌面端、移动端和 API" "$directory/deploy/smoke.sh" "http://$address:${binding##*:}" "$base_path"
 }
 
 if [[ "$action" == rollback ]]; then
@@ -33,11 +46,15 @@ if [[ "$action" == rollback ]]; then
 else
   target=$release
   compose_at "$target" config -q
-  # Digest references are immutable. Fetch missing layers before touching the DB.
-  compose_at "$target" pull --policy missing
-  compose_at "$target" up -d --wait --wait-timeout 120 postgres
-  "$release/deploy/backup.sh"
-  compose_at "$target" run --rm --no-deps api migrate
+  if grep -qx 'IMAGE_PULL_POLICY=never' "$target/images.env"; then
+    images=$(compose_at "$target" config --images)
+    while IFS= read -r image; do docker image inspect "$image" >/dev/null; done <<< "$images"
+  else
+    compose_at "$target" pull --policy missing
+  fi
+  stage "启动数据库并等待就绪" compose_at "$target" up -d --wait --wait-timeout 120 postgres
+  stage "备份数据库" "$release/deploy/backup.sh"
+  stage "执行数据库迁移" compose_at "$target" run --rm --no-deps api migrate
 fi
 if ! activate "$target"; then
   echo '健康检查失败' >&2
