@@ -46,7 +46,4 @@ jobs:
   publish-images:
     needs: verify
     if: github.event_name == 'push'
-    permissions:
-      contents: read
-      packages: write
     uses: ./.github/workflows/images.yml

@@ -11,7 +11,8 @@ x-database-url: &database-url
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: ${POSTGRES_IMAGE:-postgres:16-alpine}
+    pull_policy: ${IMAGE_PULL_POLICY:-missing}
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
@@ -30,6 +31,7 @@ services:
 
   api:
     image: ${API_IMAGE:?API_IMAGE is required}
+    pull_policy: ${IMAGE_PULL_POLICY:-missing}
     restart: unless-stopped
     init: true
     environment:
@@ -67,6 +69,7 @@ services:
 
   web:
     image: ${WEB_IMAGE:?WEB_IMAGE is required}
+    pull_policy: ${IMAGE_PULL_POLICY:-missing}
     restart: unless-stopped
     # 非特权镜像默认 8080；直接启动 nginx，跳过官方 entrypoint 的环境探测脚本
     # entrypoint 覆盖后必须显式 command，避免镜像默认 CMD 被追加成重复参数
