@@ -185,7 +185,7 @@ describe('HistoryExcelParser（迁入工作簿）', () => {
       { Sheet2: [['x']] },
     );
     expect(() => parser.parseMigrationWorkbook(buffer)).toThrow(
-      '未识别的工作表',
+      /未识别的工作表.*Sheet2.*公寓台账.*出租单元.*租约台账.*期初未结账单/,
     );
     const tolerant = workbook(
       { apartments: [sampleApartmentRow], leases: [sampleLeaseRow] },

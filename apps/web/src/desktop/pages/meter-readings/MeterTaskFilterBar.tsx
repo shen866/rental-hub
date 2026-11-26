@@ -1,3 +1,4 @@
+import { usePermission } from '../../auth/AuthContext';
 import { useMemo } from 'react';
 import { Select, Space, Typography } from 'antd';
 import type { ReactNode } from 'react';
@@ -32,9 +33,13 @@ export function MeterTaskFilterBar({
   onApartmentIdChange,
   extra,
 }: MeterTaskFilterBarProps) {
-  const { data: apartmentsData } = useApartmentsControllerListOptions({
-    pageSize: DICTIONARY_PAGE_SIZE,
-  });
+  const canViewApartments = usePermission()('apartment:view');
+  const { data: apartmentsData } = useApartmentsControllerListOptions(
+    {
+      pageSize: DICTIONARY_PAGE_SIZE,
+    },
+    { query: { enabled: canViewApartments } },
+  );
   const apartmentOptions = useMemo(
     () =>
       (apartmentsData?.data?.items ?? []).map((apartment) => ({
@@ -68,14 +73,16 @@ export function MeterTaskFilterBar({
           ]}
         />
       </Space>
-      <Select
-        allowClear
-        placeholder="请选择公寓"
-        style={{ width: 160 }}
-        options={apartmentOptions}
-        value={apartmentId}
-        onChange={onApartmentIdChange}
-      />
+      {canViewApartments && (
+        <Select
+          allowClear
+          placeholder="请选择公寓"
+          style={{ width: 160 }}
+          options={apartmentOptions}
+          value={apartmentId}
+          onChange={onApartmentIdChange}
+        />
+      )}
       {extra && <Space style={{ marginLeft: 'auto' }}>{extra}</Space>}
     </div>
   );

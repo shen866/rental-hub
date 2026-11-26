@@ -1,3 +1,4 @@
+import { usePermission } from '../../auth/AuthContext';
 import {
   Button,
   Space,
@@ -47,6 +48,7 @@ export function BillItemsTable({
   onDetail: (bill: Bill) => void;
   onGenerate: () => void;
 }) {
+  const has = usePermission();
   const tableSticky = useStickyTable();
   const billColumns: ResizableColumnType<Bill>[] = [
     {
@@ -167,7 +169,7 @@ export function BillItemsTable({
               <RefundButton billId={record.id} />
             ) : record.status === BillStatus.PENDING ? (
               <Space>
-                {billRemaining(record) > 0 && (
+                {has('payment:collect') && billRemaining(record) > 0 && (
                   <Button size="small" onClick={() => onCollect(record)}>
                     收款
                   </Button>
@@ -188,9 +190,10 @@ export function BillItemsTable({
                   </Link>
                 </Tooltip>
               </Space>
-            ) : record.status === BillStatus.UNPAID ||
-              record.status === BillStatus.PARTIAL ||
-              record.status === BillStatus.WRITTEN_OFF ? (
+            ) : has('payment:collect') &&
+              (record.status === BillStatus.UNPAID ||
+                record.status === BillStatus.PARTIAL ||
+                record.status === BillStatus.WRITTEN_OFF) ? (
               <Button
                 type="primary"
                 size="small"

@@ -26,9 +26,9 @@ export class AuthService {
     private readonly auditService: AuditService,
   ) {}
 
-  /** 校验手机号与密码并签发令牌 */
+  /** 校验账号与密码并签发令牌 */
   async login(dto: LoginDto): Promise<AuthResult> {
-    const user = await this.usersService.findByPhoneForAuth(dto.phone);
+    const user = await this.usersService.findByAccountForAuth(dto.account);
     const matched =
       user && !user.disabledAt
         ? await verifyPassword(dto.password, user.passwordHash)
@@ -40,9 +40,9 @@ export class AuthService {
         outcome: OperationAuditOutcome.FAILURE,
         targetType: 'user',
         targetId: user?.id,
-        details: { phone: dto.phone },
+        details: { account: dto.account },
       });
-      throw new UnauthorizedException('手机号或密码错误');
+      throw new UnauthorizedException('账号或密码错误');
     }
 
     const result = await this.buildAuthResult(user);
@@ -53,6 +53,10 @@ export class AuthService {
       targetId: user.id,
     });
     return result;
+  }
+
+  updateProfile(userId: string, username: string, phone?: string | null) {
+    return this.usersService.updateProfile(userId, username, phone);
   }
 
   /** 查询当前登录用户信息 */

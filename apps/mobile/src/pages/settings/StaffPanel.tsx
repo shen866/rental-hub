@@ -26,7 +26,7 @@ import popupStyles from '../../styles/popup.module.css';
 const PAGE_SIZE = 20;
 
 interface MemberForm {
-  phone: string;
+  account: string;
   username: string;
   password: string;
   roleId: string[];
@@ -43,10 +43,15 @@ export default function StaffPanel() {
     { pageSize: PAGE_SIZE },
   );
   const roles = useRolesControllerListRoles({ pageSize: 1000 });
-  const roleOptions = (roles.data?.data.items ?? []).map((role) => ({
-    label: role.name,
-    value: role.id,
-  }));
+  const owner = currentUser?.role?.code === 'owner';
+  const roleOptions = (roles.data?.data.items ?? [])
+    .filter((role) =>
+      owner ? role.code !== 'owner' : role.code === 'operator',
+    )
+    .map((role) => ({
+      label: role.name,
+      value: role.id,
+    }));
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ['/api/v1/staff/users'] });
   };
@@ -112,6 +117,16 @@ export default function StaffPanel() {
               <StaffMemberListItem
                 key={member.id}
                 member={member}
+                allowRemove={owner}
+                manageable={
+                  member.role?.code !== 'owner' &&
+                  (owner || member.role?.code === 'operator')
+                }
+                canTransfer={
+                  owner &&
+                  member.role?.code === 'administrator' &&
+                  !member.disabledAt
+                }
                 current={member.id === currentUser?.id}
                 roleOptions={roleOptions}
                 updating={update.isPending}
@@ -145,7 +160,7 @@ export default function StaffPanel() {
             onFinish={(values: MemberForm) =>
               add.mutate({
                 data: {
-                  phone: values.phone,
+                  account: values.account,
                   username: values.username,
                   password: values.password,
                   roleId: values.roleId[0],
@@ -166,14 +181,28 @@ export default function StaffPanel() {
             }
           >
             <Form.Item
+              name="account"
+              label="登录账号"
+              rules={[
+                {
+                  required: true,
+                  pattern: /^\S+$/,
+                  message: '请输入不含空格的账号',
+                },
+              ]}
+            >
+              <Input
+                maxLength={100}
+                autoComplete="username"
+                placeholder="自定义登录账号"
+              />
+            </Form.Item>
+            <Form.Item
               name="username"
               label="姓名"
               rules={[{ required: true }]}
             >
               <Input />
-            </Form.Item>
-            <Form.Item name="phone" label="手机号" rules={[{ required: true }]}>
-              <Input inputMode="tel" />
             </Form.Item>
             <Form.Item
               name="password"

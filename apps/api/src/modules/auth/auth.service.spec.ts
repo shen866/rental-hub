@@ -34,7 +34,7 @@ const mockUser = (overrides: Partial<User> = {}): User =>
 describe('AuthService', () => {
   let service: AuthService;
   let usersService: {
-    findByPhoneForAuth: jest.Mock;
+    findByAccountForAuth: jest.Mock;
     findById: jest.Mock;
     findByIdForAuth: jest.Mock;
     updatePassword: jest.Mock;
@@ -43,7 +43,7 @@ describe('AuthService', () => {
 
   beforeEach(async () => {
     usersService = {
-      findByPhoneForAuth: jest.fn(),
+      findByAccountForAuth: jest.fn(),
       findById: jest.fn(),
       findByIdForAuth: jest.fn(),
       updatePassword: jest.fn(),
@@ -65,11 +65,11 @@ describe('AuthService', () => {
   });
 
   describe('login', () => {
-    const dto = { phone: '13800000000', password: 'abc123' };
+    const dto = { account: 'staff', password: 'abc123' };
 
     it('校验通过返回令牌且不暴露密码散列', async () => {
       const passwordHash = await bcrypt.hash(dto.password, 4);
-      usersService.findByPhoneForAuth.mockResolvedValue(
+      usersService.findByAccountForAuth.mockResolvedValue(
         mockUser({ passwordHash }),
       );
       const result = await service.login(dto);
@@ -78,13 +78,13 @@ describe('AuthService', () => {
       expect(jwtService.signAsync).toHaveBeenCalledWith({ sub: 'u1' });
     });
 
-    it('手机号不存在抛出 401', async () => {
-      usersService.findByPhoneForAuth.mockResolvedValue(null);
+    it('账号不存在抛出 401', async () => {
+      usersService.findByAccountForAuth.mockResolvedValue(null);
       await expect(service.login(dto)).rejects.toThrow(UnauthorizedException);
     });
 
     it('密码错误抛出 401', async () => {
-      usersService.findByPhoneForAuth.mockResolvedValue(
+      usersService.findByAccountForAuth.mockResolvedValue(
         mockUser({ passwordHash: 'not-a-valid-hash' }),
       );
       await expect(service.login(dto)).rejects.toThrow(UnauthorizedException);
@@ -92,7 +92,7 @@ describe('AuthService', () => {
 
     it('停用账号即使密码正确也不能登录', async () => {
       const passwordHash = await bcrypt.hash(dto.password, 4);
-      usersService.findByPhoneForAuth.mockResolvedValue(
+      usersService.findByAccountForAuth.mockResolvedValue(
         mockUser({ passwordHash, disabledAt: new Date() }),
       );
       await expect(service.login(dto)).rejects.toThrow(UnauthorizedException);

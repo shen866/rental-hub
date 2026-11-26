@@ -184,7 +184,9 @@ export default function LeaseDetailPage() {
   }
 
   const { status } = lease;
-  const canUpdate = status === 'ACTIVE' || status === 'RENEWING';
+  const canUpdate =
+    (permissions.includes('*') || permissions.includes('lease:correct')) &&
+    (status === 'ACTIVE' || status === 'RENEWING');
   const canRenewOrTerminate = [
     'ACTIVE',
     'PENDING_CHECKOUT',

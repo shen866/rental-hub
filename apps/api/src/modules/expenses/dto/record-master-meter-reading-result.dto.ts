@@ -10,5 +10,5 @@ export class RecordMasterMeterReadingResultDto {
   powerReading: MeterReading;
 
   /** 读数归属的拿房合同 */
-  masterLease: MasterLease;
+  masterLease?: MasterLease;
 }

@@ -115,7 +115,8 @@ export default function DashboardActions({
       );
     if (item.title === '待收款')
       return (
-        hasPermission(user, 'bill:view') && hasPermission(user, 'bill:manage')
+        hasPermission(user, 'bill:view') &&
+        hasPermission(user, 'payment:collect')
       );
     if (item.title === '待付款') return canPay;
     if (item.title === '创建租约')
@@ -124,7 +125,9 @@ export default function DashboardActions({
       );
     if (item.title === '抄水电')
       return (
-        hasPermission(user, 'bill:view') || hasPermission(user, 'expense:view')
+        hasPermission(user, 'bill:view') ||
+        hasPermission(user, 'expense:view') ||
+        hasPermission(user, 'master_meter:record')
       );
     if (item.title === '工单处理')
       return (

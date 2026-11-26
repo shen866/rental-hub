@@ -1,3 +1,4 @@
+import { CheckoutInspectionDto } from '../../../shared/checkout-inspection.dto';
 import { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
 import { SettleCheckoutDto } from '../dto/settle-checkout.dto';
 import {
@@ -17,7 +18,10 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
-import { PERMISSIONS } from '../../identity/permissions.constants';
+import {
+  settlementCashPermissions,
+  PERMISSIONS,
+} from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
 import { CheckoutService } from '../checkout.service';
 import { TerminateLeaseResultDto } from '../dto/terminate-lease-result.dto';
@@ -53,6 +57,20 @@ export class LeaseTerminationController {
     return this.checkoutService.cancelCheckout(id);
   }
 
+  @Post(':id/checkout-plan/inspection')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @ApiOperation({
+    operationId: 'LeasesController_saveInspection',
+    summary: '保存现场验收记录',
+  })
+  @ApiCreatedResponse({ type: CheckoutInspectionDto })
+  saveInspection(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() inspection: CheckoutInspectionDto,
+  ) {
+    return this.checkoutService.saveInspection(id, inspection);
+  }
+
   @Post(':id/checkout-plan/settle')
   @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
   @ApiOperation({
@@ -65,6 +83,11 @@ export class LeaseTerminationController {
     @CurrentUser() user: User,
     @Body() dto: SettleCheckoutDto,
   ) {
-    return this.checkoutService.settleCheckoutPlan(id, dto, user.id);
+    return this.checkoutService.settleCheckoutPlan(
+      id,
+      dto,
+      user.id,
+      settlementCashPermissions(user.role?.permissions),
+    );
   }
 }

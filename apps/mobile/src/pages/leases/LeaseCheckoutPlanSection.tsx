@@ -1,3 +1,4 @@
+import type { CheckoutInspectionDto } from '@rental-hub/api-client';
 import { useState } from 'react';
 import { Dialog, Popup, Toast } from 'antd-mobile';
 import { CheckOutline, CloseOutline } from 'antd-mobile-icons';
@@ -13,10 +14,12 @@ import popupStyles from '../../styles/popup.module.css';
 /** 展示退租计划并提供取消、到期结算入口。 */
 export default function LeaseCheckoutPlanSection({
   leaseId,
+  inspection,
   terminateDate,
   canManage,
 }: {
   leaseId: string;
+  inspection?: CheckoutInspectionDto;
   terminateDate: string;
   canManage: boolean;
 }) {
@@ -86,6 +89,7 @@ export default function LeaseCheckoutPlanSection({
               <h2 className={popupStyles.popupTitle}>办理退租结算</h2>
               <p>请先结清历史周期账单，再登记验收和本次收退。</p>
               <CheckoutSettleForm
+                inspection={inspection}
                 leaseId={leaseId}
                 onFinished={(id) => {
                   setOpen(false);

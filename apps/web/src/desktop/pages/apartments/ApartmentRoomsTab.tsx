@@ -1,3 +1,4 @@
+import { usePermission } from '../../auth/AuthContext';
 import RoomStateTags from '../../components/RoomStateTags';
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import {
@@ -56,6 +57,7 @@ export default function ApartmentRoomsTab({
   canEdit,
   onChanged,
 }: ApartmentRoomsTabProps) {
+  const canManage = usePermission()('room:manage');
   const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -129,7 +131,7 @@ export default function ApartmentRoomsTab({
       bathroomCount: values.bathroomCount,
       area: values.area,
       furnishings: values.furnishings,
-      targetRent: values.targetRent,
+      targetRent: canManage ? values.targetRent : undefined,
     };
     updateRoomMutation.mutate({ id: editingRoom.id, data });
   };
@@ -208,14 +210,14 @@ export default function ApartmentRoomsTab({
             title="确认删除该房间？"
             okText="删除"
             cancelText="取消"
-            disabled={!canEdit}
+            disabled={!canEdit || !canManage}
             onConfirm={() => removeRoomMutation.mutate({ id: record.id })}
           >
             <Button
               type="link"
               size="small"
               danger
-              disabled={!canEdit}
+              disabled={!canEdit || !canManage}
               icon={<DeleteOutlined />}
             >
               删除
@@ -232,7 +234,7 @@ export default function ApartmentRoomsTab({
         <Button
           type="primary"
           icon={<PlusOutlined />}
-          disabled={!canEdit}
+          disabled={!canEdit || !canManage}
           onClick={() => setBatchOpen(true)}
         >
           批量建房
@@ -309,9 +311,11 @@ export default function ApartmentRoomsTab({
                 : `${editingRoom.floor} 层`}
             </Form.Item>
           </Space>
-          <Form.Item name="targetRent" label="目标租金(元)">
-            <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-          </Form.Item>
+          {canManage && (
+            <Form.Item name="targetRent" label="目标租金(元)">
+              <InputNumber min={0} precision={2} style={{ width: '100%' }} />
+            </Form.Item>
+          )}
           <Form.Item name="furnishings" label="配置">
             <Select
               mode="multiple"

@@ -1,3 +1,4 @@
+import ReturnApartmentButton from './ReturnApartmentButton';
 import { useState } from 'react';
 import { Button, Card, Descriptions, Empty, Space, Spin, Tabs } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -37,8 +38,8 @@ function formatEscalations(tiers: MasterLeaseEscalation[] | undefined): string {
 export default function MasterLeaseDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
   const permissions = useAuth().user?.role?.permissions ?? [];
-  const canManage =
-    permissions.includes('*') || permissions.includes('master_lease:manage');
+  const canExit =
+    permissions.includes('*') || permissions.includes('master_lease:exit');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -58,8 +59,7 @@ export default function MasterLeaseDetailPage() {
     );
   }
 
-  const canTerminate =
-    canManage && lease.status !== 'TERMINATED' && !lease.isTerminating;
+  const canTerminate = lease.status !== 'TERMINATED' && !lease.isTerminating;
 
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
@@ -75,14 +75,23 @@ export default function MasterLeaseDetailPage() {
           </>
         }
         actions={
-          <Button disabled={!canTerminate} onClick={() => setOpen(true)}>
-            办理交割
-          </Button>
+          <Space>
+            {canTerminate &&
+              (permissions.includes('*') ||
+                permissions.includes('master_lease:manage')) && (
+                <ReturnApartmentButton id={id} />
+              )}
+            {canExit && (
+              <Button disabled={!canTerminate} onClick={() => setOpen(true)}>
+                办理交割
+              </Button>
+            )}
+          </Space>
         }
         onBack={() => void navigate(-1)}
       />
 
-      <TerminationProgress id={id} canManage={canManage} />
+      <TerminationProgress id={id} canManage={canExit} />
       {lease.status === 'TERMINATED' && <HandoverArchive id={id} />}
       <PageCard>
         <Tabs

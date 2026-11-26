@@ -69,19 +69,18 @@ describe('WorkOrdersService', () => {
     return { service, workOrderRepo, userRepo, expenses, order };
   }
 
-  it('执行完成登记未付款支出并进入待验收', async () => {
-    const { service, workOrderRepo, expenses } = setup();
-    await service.complete('wo1', { cost: 200 });
-    expect(expenses.createUnpaid).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: 200, payee: '管家' }),
-      'u1',
-      expect.anything(),
+  it('有费用即使设置跳过验收也只暂存金额', async () => {
+    const { service, workOrderRepo, expenses } = setup(
+      WorkOrderStatus.IN_PROGRESS,
+      true,
     );
+    await service.complete('wo1', { cost: 200 });
+    expect(expenses.createUnpaid).not.toHaveBeenCalled();
     expect(workOrderRepo.update).toHaveBeenCalledWith(
       'wo1',
       expect.objectContaining({
         status: WorkOrderStatus.PENDING_ACCEPTANCE,
-        expenseId: 'e1',
+        expenseId: null,
       }),
     );
   });

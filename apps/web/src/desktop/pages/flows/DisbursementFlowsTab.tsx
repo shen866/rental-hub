@@ -34,7 +34,11 @@ import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 
 /** 付款流水 Tab：方式与时间段筛选 + 流水表 + 冲正。 */
-export default function DisbursementFlowsTab() {
+export default function DisbursementFlowsTab({
+  apartmentId,
+}: {
+  apartmentId?: string;
+}) {
   const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -42,12 +46,13 @@ export default function DisbursementFlowsTab() {
   const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
   const [reverseTarget, setReverseTarget] = useState<Disbursement | null>(null);
   const { page, pageSize, pagination } = usePagination({
-    resetDeps: [method, range],
+    resetDeps: [apartmentId, method, range],
   });
 
   const [paidFrom, paidTo] = range ?? [null, null];
   const { data, isLoading, refetch, isFetching } =
     useDisbursementsControllerList({
+      apartmentId,
       method,
       paidFrom: paidFrom ? paidFrom.format('YYYY-MM-DD') : undefined,
       paidTo: paidTo ? paidTo.format('YYYY-MM-DD') : undefined,

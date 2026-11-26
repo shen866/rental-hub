@@ -15,7 +15,7 @@ type WorkflowSettingsForm = {
   skipWorkOrderAcceptance: boolean;
 };
 
-/** 配置执行完成后是否需要创建者验收。 */
+/** 配置执行完成后是否需要管理员验收。 */
 export default function WorkOrderWorkflowSettings() {
   const queryClient = useQueryClient();
   const query = useSystemSettingsControllerGet();
@@ -43,7 +43,9 @@ export default function WorkOrderWorkflowSettings() {
       >
         {settings && (
           <>
-            <p>默认流程为执行中、待验收、已完成，验收负责人默认为创建者。</p>
+            <p>
+              默认流程为执行中、待验收、已完成，有费用的工单由管理员验收并确认支出。
+            </p>
             <Form
               initialValues={{
                 skipWorkOrderAcceptance: settings.skipWorkOrderAcceptance,
@@ -71,9 +73,9 @@ export default function WorkOrderWorkflowSettings() {
             >
               <Form.Item
                 name="skipWorkOrderAcceptance"
-                label="跳过验收"
+                label="无费用工单跳过验收"
                 valuePropName="checked"
-                extra="开启后，负责人标记完成时直接进入已完成。"
+                extra="有费用的工单仍需管理员确认支出。"
               >
                 <Switch />
               </Form.Item>

@@ -71,13 +71,18 @@ describe('TransferLeaseService', () => {
   });
 
   it('原单元结算与新租约创建使用同一事务，押金留作内部结转', async () => {
-    const result = await service.execute('lease-1', dto, 'operator-1');
+    const result = await service.execute('lease-1', dto, 'operator-1', {
+      canCollect: true,
+      canRefund: false,
+    });
 
     expect(dataSource.transaction).toHaveBeenCalledTimes(1);
     expect(checkout.terminateInTransaction).toHaveBeenCalledWith(
       'lease-1',
       expect.objectContaining({
         deferDepositRefund: true,
+        canCollect: true,
+        canRefund: false,
         terminationReason: TerminationReason.MUTUAL,
         extraFees: [],
       }),

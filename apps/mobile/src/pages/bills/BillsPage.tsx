@@ -43,7 +43,7 @@ const BILLS_PAGE_SIZE = 20;
 export default function BillsPage() {
   const { user } = useAuth();
   const canView = hasPermission(user, 'bill:view');
-  const canManage = hasPermission(user, 'bill:manage');
+  const canCollect = hasPermission(user, 'payment:collect');
   const [params, setParams] = useSearchParams();
   const overdue = params.get('overdue') === '1';
   const requestedStatus = params.get('status');
@@ -181,7 +181,7 @@ export default function BillsPage() {
                 逾期租约 · 清除筛选
               </ActionButton>
             )}
-            {canManage &&
+            {hasPermission(user, 'meter:record') &&
               viewMode === 'bill' &&
               status === 'PENDING' &&
               pendingMeterBills.length > 0 && (
@@ -225,7 +225,7 @@ export default function BillsPage() {
             <LeaseBillGroups
               keyword={keyword}
               overdue={overdue}
-              canManage={canManage}
+              canManage={canCollect}
               leaseId={collectLeaseId}
               autoCollect={autoCollect}
             />
