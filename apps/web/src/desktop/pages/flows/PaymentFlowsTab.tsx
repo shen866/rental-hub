@@ -42,7 +42,11 @@ interface ReverseNavigationState {
 }
 
 /** 收款流水 Tab：方式与时间段筛选 + 流水表 + 冲正（全系统唯一冲正入口）。 */
-export default function PaymentFlowsTab() {
+export default function PaymentFlowsTab({
+  apartmentId,
+}: {
+  apartmentId?: string;
+}) {
   const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -52,7 +56,7 @@ export default function PaymentFlowsTab() {
   const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
   const [reverseTarget, setReverseTarget] = useState<Payment | null>(null);
   const { page, pageSize, pagination } = usePagination({
-    resetDeps: [method, range],
+    resetDeps: [apartmentId, method, range],
   });
   const rangeId = useId();
 
@@ -77,6 +81,7 @@ export default function PaymentFlowsTab() {
 
   const [paidFrom, paidTo] = range ?? [null, null];
   const { data, isLoading, isFetching } = usePaymentsControllerList({
+    apartmentId,
     method,
     paidFrom: paidFrom ? paidFrom.format('YYYY-MM-DD') : undefined,
     paidTo: paidTo ? paidTo.format('YYYY-MM-DD') : undefined,

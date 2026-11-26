@@ -106,6 +106,12 @@ export function useAuth(): AuthContextValue {
   return ctx;
 }
 
+export function usePermission() {
+  const permissions = useAuth().user?.role?.permissions ?? [];
+  return (permission: string) =>
+    permissions.includes('*') || permissions.includes(permission);
+}
+
 export function RequireAuth() {
   const { token, user } = useAuth();
   const location = useLocation();

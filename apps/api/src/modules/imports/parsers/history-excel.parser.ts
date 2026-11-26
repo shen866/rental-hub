@@ -225,20 +225,15 @@ export class HistoryExcelParser {
 
   /** 有内容却不被识别的工作表必须指名报错，否则用户以为导入成功；校验问题表是下载回传的辅助表，放过 */
   private assertKnownSheets(workbook: XLSX.WorkBook): void {
-    const known = [
-      APARTMENT_IMPORT_SHEET_NAME,
-      ROOMS_SHEET_NAME,
-      LEASE_SHEET_NAME,
-      OPENING_BILLS_SHEET_NAME,
-      ISSUES_SHEET_NAME,
-    ];
+    const requiredSheets = Object.values(SHEET_DISPLAY_NAMES);
+    const known = [...requiredSheets, ISSUES_SHEET_NAME];
     const unknown = workbook.SheetNames.filter(
       (name) =>
         !known.includes(name.trim()) && this.hasContent(workbook.Sheets[name]),
     );
     if (!unknown.length) return;
     throw new BadRequestException(
-      `未识别的工作表${this.describeSheetNames(unknown)}，请删除后再上传；模板只需「${APARTMENT_IMPORT_SHEET_NAME}」与「${LEASE_SHEET_NAME}」两个工作表`,
+      `未识别的工作表${this.describeSheetNames(unknown)}，请删除后再上传；模板需包含以下业务工作表：${this.describeSheetNames(requiredSheets)}`,
     );
   }
 
