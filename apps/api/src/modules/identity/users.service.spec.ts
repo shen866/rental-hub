@@ -5,17 +5,12 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AuditService } from '../audit';
 import { Role } from './entities/role.entity';
-import { RolesService } from './roles.service';
 import { User } from './entities/user.entity';
 import { UsersService } from './users.service';
 
 describe('UsersService', () => {
   let service: UsersService;
   let repository: jest.Mocked<Repository<User>>;
-  let rolesService: {
-    findById: jest.Mock;
-  };
-
   const ownerRole: Role = {
     id: 'role-owner',
     code: 'owner',
@@ -39,15 +34,10 @@ describe('UsersService', () => {
       count: jest.fn(),
     } as unknown as jest.Mocked<Repository<User>>;
 
-    rolesService = {
-      findById: jest.fn(),
-    };
-
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UsersService,
         { provide: getRepositoryToken(User), useValue: repository },
-        { provide: RolesService, useValue: rolesService },
         { provide: AuditService, useValue: { record: jest.fn() } },
         {
           provide: ConfigService,
@@ -57,20 +47,6 @@ describe('UsersService', () => {
     }).compile();
 
     service = module.get(UsersService);
-  });
-
-  describe('createUser', () => {
-    it('保存并返回新用户', async () => {
-      const user = await service.createUser({
-        phone: '13800000000',
-        username: '张三',
-        passwordHash: 'hash',
-      });
-      expect(repository.save).toHaveBeenCalledWith(
-        expect.objectContaining({ phone: '13800000000' }),
-      );
-      expect(user.id).toBe('u1');
-    });
   });
 
   describe('findByPhone', () => {
@@ -111,16 +87,6 @@ describe('UsersService', () => {
       expect(repository.update).toHaveBeenCalledWith('u1', {
         passwordHash: 'new-hash',
         passwordChangedAt: expect.any(Date),
-      });
-    });
-  });
-
-  describe('updateMember', () => {
-    it('停用成员时写入 disabledAt', async () => {
-      repository.findOne.mockResolvedValue({ id: 'u1' } as User);
-      await service.updateMember('actor-1', 'u1', { disabled: true });
-      expect(repository.update).toHaveBeenCalledWith('u1', {
-        disabledAt: expect.any(Date),
       });
     });
   });

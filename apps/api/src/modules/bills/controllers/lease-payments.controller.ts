@@ -19,7 +19,7 @@ export class LeasePaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
   @Post(':id/payments')
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @RequirePermissions(PERMISSIONS.PAYMENT_COLLECT)
   @ApiOperation({ summary: '租约收款（按账期从旧到新自动分摊销账）' })
   @ApiNotFoundResponse({ description: '租约不存在' })
   @ApiBadRequestResponse({ description: '收款金额必须大于 0' })

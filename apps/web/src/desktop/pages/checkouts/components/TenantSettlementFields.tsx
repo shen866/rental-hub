@@ -1,3 +1,4 @@
+import { usePermission } from '../../../auth/AuthContext';
 import CheckoutExtraFeeFields from './CheckoutExtraFeeFields';
 import { Alert, Form, Input, InputNumber, Select, Space } from 'antd';
 import type { Dayjs } from 'dayjs';
@@ -16,6 +17,7 @@ export default function TenantSettlementFields({
   refundLabel?: string;
   allowDaily?: boolean;
 }) {
+  const has = usePermission();
   return (
     <>
       <Alert
@@ -46,27 +48,36 @@ export default function TenantSettlementFields({
         <Input.TextArea rows={2} placeholder="请输入房屋验收情况" />
       </Form.Item>
       <Space size={16} wrap>
-        <Form.Item name="paymentAmount" label="本次补收金额（正数净额必填）">
-          <InputNumber min={0.01} precision={2} style={{ width: 200 }} />
-        </Form.Item>
-        <Form.Item name="paymentMethod" label="补收方式">
-          <Select
-            allowClear
-            options={enumOptions(PAYMENT_METHOD)}
-            style={{ width: 200 }}
-          />
-        </Form.Item>
-        <Form.Item
-          name="refundMethod"
-          label={refundLabel}
-          extra="存在退付时必填"
-        >
-          <Select
-            allowClear
-            options={enumOptions(PAYMENT_METHOD)}
-            style={{ width: 200 }}
-          />
-        </Form.Item>
+        {has('payment:collect') && (
+          <>
+            <Form.Item
+              name="paymentAmount"
+              label="本次补收金额（正数净额必填）"
+            >
+              <InputNumber min={0.01} precision={2} style={{ width: 200 }} />
+            </Form.Item>
+            <Form.Item name="paymentMethod" label="补收方式">
+              <Select
+                allowClear
+                options={enumOptions(PAYMENT_METHOD)}
+                style={{ width: 200 }}
+              />
+            </Form.Item>
+          </>
+        )}
+        {has('payment:refund') && (
+          <Form.Item
+            name="refundMethod"
+            label={refundLabel}
+            extra="存在退付时必填"
+          >
+            <Select
+              allowClear
+              options={enumOptions(PAYMENT_METHOD)}
+              style={{ width: 200 }}
+            />
+          </Form.Item>
+        )}
       </Space>
     </>
   );

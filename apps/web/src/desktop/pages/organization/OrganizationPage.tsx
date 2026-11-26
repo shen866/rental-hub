@@ -1,3 +1,4 @@
+import TransferOwnershipButton from './TransferOwnershipButton';
 import { RolePermissionReview } from './RolePermissionReview';
 import WorkOrderWorkflowSettings from './WorkOrderWorkflowSettings';
 import { useMemo, useState } from 'react';
@@ -48,23 +49,34 @@ export default function OrganizationPage() {
   const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const { user: currentUser } = useAuth();
+  const owner = currentUser?.role?.code === 'owner';
+  const canManageTeam = owner || currentUser?.role?.code === 'administrator';
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
 
   const usersPagination = usePagination();
   const rolesPagination = usePagination();
-  const usersQuery = useUsersControllerListUsers({
-    page: usersPagination.page,
-    pageSize: usersPagination.pageSize,
-  });
+  const usersQuery = useUsersControllerListUsers(
+    {
+      page: usersPagination.page,
+      pageSize: usersPagination.pageSize,
+    },
+    { query: { enabled: canManageTeam } },
+  );
   // 角色下拉需要全量选项，与分页表格分开取
-  const roleOptionsQuery = useRolesControllerListRoles({
-    pageSize: DICTIONARY_PAGE_SIZE,
-  });
-  const rolesQuery = useRolesControllerListRoles({
-    page: rolesPagination.page,
-    pageSize: rolesPagination.pageSize,
-  });
+  const roleOptionsQuery = useRolesControllerListRoles(
+    {
+      pageSize: DICTIONARY_PAGE_SIZE,
+    },
+    { query: { enabled: canManageTeam } },
+  );
+  const rolesQuery = useRolesControllerListRoles(
+    {
+      page: rolesPagination.page,
+      pageSize: rolesPagination.pageSize,
+    },
+    { query: { enabled: owner } },
+  );
   const users = useMemo(
     () => usersQuery.data?.data?.items ?? [],
     [usersQuery.data],
@@ -78,11 +90,15 @@ export default function OrganizationPage() {
 
   const roleOptions = useMemo(
     () =>
-      (roleOptionsQuery.data?.data?.items ?? []).map((role) => ({
-        label: role.name,
-        value: role.id,
-      })),
-    [roleOptionsQuery.data],
+      (roleOptionsQuery.data?.data?.items ?? [])
+        .filter((role) =>
+          owner ? role.code !== 'owner' : role.code === 'operator',
+        )
+        .map((role) => ({
+          label: role.name,
+          value: role.id,
+        })),
+    [roleOptionsQuery.data, owner],
   );
 
   const [memberOpen, setMemberOpen] = useState(false);
@@ -232,8 +248,23 @@ export default function OrganizationPage() {
       render: (_, record) =>
         currentUser?.id === record.id ? (
           <Typography.Text type="secondary">当前用户</Typography.Text>
-        ) : (
+        ) : record.role?.code === 'owner' ||
+          (!owner && record.role?.code !== 'operator') ? null : (
           <Space size="small">
+            {owner &&
+              record.role?.code === 'administrator' &&
+              !record.disabledAt && <TransferOwnershipButton member={record} />}
+            <Button
+              type="link"
+              onClick={() =>
+                updateMemberMutation.mutate({
+                  id: record.id,
+                  data: { disabled: !record.disabledAt },
+                })
+              }
+            >
+              {record.disabledAt ? '启用' : '停用'}
+            </Button>
             <Select
               placeholder="请选择角色"
               style={{ width: 140 }}
@@ -249,14 +280,16 @@ export default function OrganizationPage() {
                 });
               }}
             />
-            <Popconfirm
-              title="确认移除该成员？"
-              onConfirm={() => removeMemberMutation.mutate({ id: record.id })}
-            >
-              <Button type="link" size="small" danger>
-                移除
-              </Button>
-            </Popconfirm>
+            {owner && (
+              <Popconfirm
+                title="确认移除该成员？"
+                onConfirm={() => removeMemberMutation.mutate({ id: record.id })}
+              >
+                <Button type="link" size="small" danger>
+                  移除
+                </Button>
+              </Popconfirm>
+            )}
           </Space>
         ),
     },
@@ -401,6 +434,9 @@ export default function OrganizationPage() {
         title="团队与业务设置"
         sub="管理团队成员、分配角色与权限；系统预置角色不可删除。"
       />
+      {!canManageTeam && (
+        <Typography.Text>当前账号没有团队管理权限。</Typography.Text>
+      )}
       <PageCard>
         <Tabs
           items={[
@@ -465,7 +501,7 @@ export default function OrganizationPage() {
               label: '业务设置',
               children: <WorkOrderWorkflowSettings />,
             },
-          ]}
+          ].filter((item) => (item.key === 'roles' ? owner : canManageTeam))}
         />
       </PageCard>
 

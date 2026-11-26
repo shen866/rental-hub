@@ -1,3 +1,4 @@
+import ProfileNameItem from './ProfileNameItem';
 import { List } from 'antd-mobile';
 import { LockOutline, SetOutline, TeamOutline } from 'antd-mobile-icons';
 import { useNavigate } from 'react-router-dom';
@@ -13,6 +14,7 @@ export default function ProfileSettings() {
   return (
     <Section title="团队与设置">
       <List>
+        <ProfileNameItem />
         {(hasPermission(user, 'user:manage') ||
           hasPermission(user, 'role:manage')) && (
           <List.Item
@@ -26,14 +28,18 @@ export default function ProfileSettings() {
             </div>
           </List.Item>
         )}
-        <List.Item
-          prefix={<SetOutline />}
-          onClick={() => void navigate('/settings/system')}
-          arrow
-        >
-          系统设置
-          <div className={metricStyles.metricLabel}>抄表提醒等全局业务规则</div>
-        </List.Item>
+        {hasPermission(user, 'user:manage') && (
+          <List.Item
+            prefix={<SetOutline />}
+            onClick={() => void navigate('/settings/system')}
+            arrow
+          >
+            系统设置
+            <div className={metricStyles.metricLabel}>
+              抄表提醒等全局业务规则
+            </div>
+          </List.Item>
+        )}
         <List.Item
           prefix={<LockOutline />}
           onClick={() => void navigate('/settings/password')}

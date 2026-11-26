@@ -279,6 +279,50 @@
         "tags": ["Users"]
       }
     },
+    "/api/v1/staff/users/members/{id}/ownership": {
+      "post": {
+        "operationId": "UsersController_transferOwnership",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferOwnershipDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "所有者验证当前密码并将所有权交给在职管理员",
+        "tags": ["Users"]
+      }
+    },
     "/api/v1/staff/roles": {
       "get": {
         "operationId": "RolesController_listRoles",
@@ -642,6 +686,39 @@
           }
         ],
         "summary": "获取当前用户信息",
+        "tags": ["Auth"]
+      },
+      "patch": {
+        "operationId": "AuthController_updateProfile",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "修改自己的显示名称",
         "tags": ["Auth"]
       }
     },
@@ -4185,6 +4262,45 @@
         "tags": ["Leases"]
       }
     },
+    "/api/v1/staff/leases/{id}/checkout-plan/inspection": {
+      "post": {
+        "operationId": "LeasesController_saveInspection",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutInspectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutInspectionDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "保存现场验收记录",
+        "tags": ["Leases"]
+      }
+    },
     "/api/v1/staff/leases/{id}/checkout-plan/settle": {
       "post": {
         "operationId": "LeasesController_settleCheckoutPlan",
@@ -6822,7 +6938,7 @@
           },
           "code": {
             "type": "string",
-            "description": "角色编码，全局唯一（预置角色为 owner/manager/readonly）"
+            "description": "角色编码，全局唯一（预置角色为 owner/administrator/operator）"
           },
           "name": {
             "type": "string"
@@ -7034,6 +7150,15 @@
           }
         },
         "required": ["success"]
+      },
+      "TransferOwnershipDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": ["password"]
       },
       "PaginatedRole": {
         "type": "object",
@@ -7276,6 +7401,17 @@
         },
         "required": ["id", "phone", "username"]
       },
+      "UpdateProfileDto": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "\\S"
+          }
+        },
+        "required": ["username"]
+      },
       "ChangePasswordDto": {
         "type": "object",
         "properties": {
@@ -7509,6 +7645,18 @@
           "isRenovating": {
             "type": "boolean",
             "description": "当前存在影响出租的未完成工单，不改变经营状态；字段名保留兼容。"
+          },
+          "landlordContact": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              }
+            },
+            "required": ["name", "phone"]
           },
           "id": {
             "type": "string"
@@ -8325,9 +8473,39 @@
           "managedAt"
         ]
       },
+      "CheckoutInspectionDto": {
+        "type": "object",
+        "properties": {
+          "finalWaterReading": {
+            "type": "number",
+            "minimum": 0
+          },
+          "finalPowerReading": {
+            "type": "number",
+            "minimum": 0
+          },
+          "damageDeduction": {
+            "type": "number",
+            "minimum": 0
+          },
+          "inspectionNote": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      },
       "LeaseCheckoutPlanDto": {
         "type": "object",
         "properties": {
+          "inspection": {
+            "description": "已保存的现场验收信息。仅通过验收入口写入。",
+            "readOnly": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutInspectionDto"
+              }
+            ]
+          },
           "terminationReason": {
             "nullable": true,
             "description": "提前退租时用于判断违约金或赔偿。",
@@ -12078,6 +12256,29 @@
       "TransferLeaseDto": {
         "type": "object",
         "properties": {
+          "inspectionNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "退租结算时，省略沿用验收草稿，null 清除该项。"
+          },
+          "damageDeduction": {
+            "type": "number",
+            "nullable": true,
+            "description": "退租结算时，省略沿用验收草稿，null 清除该项。",
+            "minimum": 0
+          },
+          "finalWaterReading": {
+            "type": "number",
+            "nullable": true,
+            "description": "退租结算时，省略沿用验收草稿，null 清除该项。",
+            "minimum": 0
+          },
+          "finalPowerReading": {
+            "type": "number",
+            "nullable": true,
+            "description": "退租结算时，省略沿用验收草稿，null 清除该项。",
+            "minimum": 0
+          },
           "fees": {
             "description": "附加费与新签、变更口径一致；不传沿用原约，空数组清空。",
             "maxItems": 20,
@@ -12161,25 +12362,6 @@
           "dailyRentStartDate": {
             "type": "string",
             "description": "转日租起始日（须为起租日或后续租赁月边界；退租当天计费），缺省时按租约自动推导为最后一个完整租赁月起始日"
-          },
-          "inspectionNote": {
-            "type": "string",
-            "description": "验收说明"
-          },
-          "damageDeduction": {
-            "type": "number",
-            "description": "验收确认的损坏扣款（结算账单正项，在轧差中从应退押金扣减）",
-            "minimum": 0
-          },
-          "finalWaterReading": {
-            "type": "number",
-            "description": "终表水表读数（尾期水电实算依据）",
-            "minimum": 0
-          },
-          "finalPowerReading": {
-            "type": "number",
-            "description": "终表电表读数",
-            "minimum": 0
           },
           "paymentAmount": {
             "type": "number",
@@ -12940,6 +13122,29 @@
       "SettleCheckoutDto": {
         "type": "object",
         "properties": {
+          "inspectionNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "退租结算时，省略沿用验收草稿，null 清除该项。"
+          },
+          "damageDeduction": {
+            "type": "number",
+            "nullable": true,
+            "description": "退租结算时，省略沿用验收草稿，null 清除该项。",
+            "minimum": 0
+          },
+          "finalWaterReading": {
+            "type": "number",
+            "nullable": true,
+            "description": "退租结算时，省略沿用验收草稿，null 清除该项。",
+            "minimum": 0
+          },
+          "finalPowerReading": {
+            "type": "number",
+            "nullable": true,
+            "description": "退租结算时，省略沿用验收草稿，null 清除该项。",
+            "minimum": 0
+          },
           "extraFees": {
             "description": "卫生费等临时结算费用，与押金合并轧差。",
             "type": "array",
@@ -12970,25 +13175,6 @@
           "dailyRentStartDate": {
             "type": "string",
             "description": "转日租起始日（须为起租日或后续租赁月边界；退租当天计费），缺省时按租约自动推导为最后一个完整租赁月起始日"
-          },
-          "inspectionNote": {
-            "type": "string",
-            "description": "验收说明"
-          },
-          "damageDeduction": {
-            "type": "number",
-            "description": "验收确认的损坏扣款（结算账单正项，在轧差中从应退押金扣减）",
-            "minimum": 0
-          },
-          "finalWaterReading": {
-            "type": "number",
-            "description": "终表水表读数（尾期水电实算依据）",
-            "minimum": 0
-          },
-          "finalPowerReading": {
-            "type": "number",
-            "description": "终表电表读数",
-            "minimum": 0
           },
           "paymentAmount": {
             "type": "number",
@@ -14473,7 +14659,7 @@
             ]
           }
         },
-        "required": ["waterReading", "powerReading", "masterLease"]
+        "required": ["waterReading", "powerReading"]
       },
       "CorrectMasterMeterReadingResultDto": {
         "type": "object",

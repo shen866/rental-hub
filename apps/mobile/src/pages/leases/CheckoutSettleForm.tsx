@@ -1,12 +1,17 @@
+import type { CheckoutInspectionDto } from '@rental-hub/api-client';
 import { CheckOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
 import ActionButton from '../../components/ActionButton';
 import { Form, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useLeasesControllerSettleCheckoutPlan } from '@rental-hub/api-client';
+import {
+  useLeasesControllerSaveInspection,
+  useLeasesControllerSettleCheckoutPlan,
+} from '@rental-hub/api-client';
 import CheckoutSettlementFields from '../../components/CheckoutSettlementFields';
 import {
   createCheckoutSettlementInitialValues,
+  toCheckoutInspection,
   toCheckoutSettlementDto,
   type CheckoutSettlementFormValues,
 } from '../../lib/checkout-settlement';
@@ -16,14 +21,36 @@ import workflowStyles from '../../styles/workflow.module.css';
 /** 提交现场退租结算；失败时保留表单。 */
 export default function CheckoutSettleForm({
   leaseId,
+  inspection,
   onFinished,
 }: {
   leaseId: string;
+  inspection?: CheckoutInspectionDto;
   onFinished: (checkoutId: string) => void;
 }) {
   const queryClient = useQueryClient();
   const [form] = Form.useForm<CheckoutSettlementFormValues>();
   const [step, setStep] = useState<0 | 1>(0);
+  const save = useLeasesControllerSaveInspection({
+    mutation: {
+      onSuccess: async () => {
+        Toast.show('验收记录已保存');
+        await queryClient.invalidateQueries();
+      },
+      onError: (error) => {
+        Toast.show(getErrorMessage(error));
+      },
+    },
+  });
+  const saveInspection = async () => {
+    const fields = await form.validateFields([
+      'inspectionNote',
+      'damageDeduction',
+      'finalWaterReading',
+      'finalPowerReading',
+    ]);
+    save.mutate({ id: leaseId, data: toCheckoutInspection(fields) });
+  };
   const mutation = useLeasesControllerSettleCheckoutPlan({
     mutation: {
       onSuccess: async (result) => {
@@ -66,10 +93,19 @@ export default function CheckoutSettleForm({
   return (
     <Form
       form={form}
-      initialValues={createCheckoutSettlementInitialValues()}
+      initialValues={createCheckoutSettlementInitialValues(inspection)}
       onFinish={submit}
       footer={
         <div className={workflowStyles.workflowFooter}>
+          {step === 0 && (
+            <ActionButton
+              icon={<CheckOutline />}
+              loading={save.isPending}
+              onClick={() => void saveInspection()}
+            >
+              保存验收
+            </ActionButton>
+          )}
           {step === 1 && (
             <ActionButton
               icon={<LeftOutline />}

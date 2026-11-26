@@ -1,3 +1,4 @@
+import { usePermission } from '../auth/AuthContext';
 import { DashboardOutlined } from '@ant-design/icons';
 import { Badge, Menu, Space } from 'antd';
 import { Link } from 'react-router-dom';
@@ -19,8 +20,9 @@ export default function WorkspaceMenu({
   current: ReturnType<typeof locatePage>;
   onSelect?: () => void;
 }) {
+  const has = usePermission();
   const overdue = useBillsControllerOverdueSummary({
-    query: { refetchInterval: OVERDUE_REFRESH_MS },
+    query: { enabled: has('bill:view'), refetchInterval: OVERDUE_REFRESH_MS },
   });
   const pageItem = (page: NavigationPage) => ({
     key: page.path,
@@ -45,15 +47,23 @@ export default function WorkspaceMenu({
         defaultOpenKeys={current.section ? [current.section] : []}
         items={[
           { ...pageItem(dashboard), icon: <DashboardOutlined /> },
-          ...sections.map((section) => {
-            const Icon = section.icon;
-            return {
-              key: section.label,
-              label: section.label,
-              icon: <Icon />,
-              children: section.pages.map(pageItem),
-            };
-          }),
+          ...sections
+            .map((section) => ({
+              ...section,
+              pages: section.pages.filter(
+                (page) => !page.permissions || page.permissions.some(has),
+              ),
+            }))
+            .filter((section) => section.pages.length)
+            .map((section) => {
+              const Icon = section.icon;
+              return {
+                key: section.label,
+                label: section.label,
+                icon: <Icon />,
+                children: section.pages.map(pageItem),
+              };
+            }),
         ]}
       />
     </nav>

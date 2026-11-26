@@ -33,6 +33,9 @@ import styles from './BillActions.module.css';
 interface Props {
   bill: BillDetailResponseDto;
   canManage: boolean;
+  canCollect: boolean;
+  canMeter: boolean;
+  canRefund: boolean;
   canVoid: boolean;
   canWriteOff: boolean;
   action: 'meter' | 'payment' | 'refund' | null;
@@ -43,6 +46,9 @@ interface Props {
 export default function BillActions({
   bill,
   canManage,
+  canCollect,
+  canMeter,
+  canRefund,
   canVoid,
   canWriteOff,
   action,
@@ -118,7 +124,7 @@ export default function BillActions({
       <div
         className={`${layoutStyles.inlineActions} ${popupStyles.popupSection}`}
       >
-        {canManage && bill.status === 'PENDING' && (
+        {canMeter && bill.status === 'PENDING' && (
           <ActionButton
             icon={<UnorderedListOutline />}
             color="primary"
@@ -157,7 +163,7 @@ export default function BillActions({
             {canCreateBillDifference(bill) ? '开具差额调整单' : '调整账单金额'}
           </ActionButton>
         )}
-        {canManage && collectible && (
+        {canCollect && collectible && (
           <ActionButton
             icon={<CollectMoneyOutline />}
             color="primary"
@@ -167,7 +173,7 @@ export default function BillActions({
             收款
           </ActionButton>
         )}
-        {canManage && refundable && (
+        {canRefund && refundable && (
           <ActionButton
             icon={<UndoOutline />}
             color="danger"
@@ -215,7 +221,7 @@ export default function BillActions({
           </ActionButton>
         )}
       </div>
-      {canManage && (
+      {canMeter && (
         <MeterReadingPopup
           bill={bill}
           visible={action === 'meter'}
@@ -267,7 +273,8 @@ export default function BillActions({
           </div>
         </Popup>
       )}
-      {canManage && (
+      {((action === 'refund' && canRefund) ||
+        (action === 'payment' && canCollect)) && (
         <PaymentActionPopup
           bill={bill}
           mode={action === 'refund' ? 'refund' : 'payment'}

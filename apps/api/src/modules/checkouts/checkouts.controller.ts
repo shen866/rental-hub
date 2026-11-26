@@ -16,6 +16,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { RequireAny } from '../../common/decorators/require-any-permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
@@ -53,7 +54,7 @@ export class CheckoutsController {
   }
 
   @Post(':id/void')
-  @RequireAny(PERMISSIONS.LEASE_MANAGE, PERMISSIONS.MASTER_LEASE_MANAGE)
+  @RequirePermissions(PERMISSIONS.CHECKOUT_VOID)
   @ApiOperation({
     summary: '作废无净现金的退房结算',
   })

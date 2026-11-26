@@ -1,3 +1,4 @@
+import { usePermission } from '../../auth/AuthContext';
 import { useState } from 'react';
 import { Button, Card, Empty, Space, Spin, Tooltip } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -36,6 +37,7 @@ export default function CheckoutDetailPage() {
     });
   };
 
+  const has = usePermission();
   const [voidOpen, setVoidOpen] = useState(false);
   const [lossOpen, setLossOpen] = useState(false);
 
@@ -53,9 +55,11 @@ export default function CheckoutDetailPage() {
   const isTenantSide = !!checkout.leaseId;
   const settlement = checkout.settlement ?? null;
   const canVoid =
-    (checkout.status === 'SETTLED' &&
+    has('checkout:void') &&
+    has(isTenantSide ? 'lease:manage' : 'master_lease:manage') &&
+    ((checkout.status === 'SETTLED' &&
       (!isTenantSide || settlement?.settlementNetAmount === 0)) ||
-    (!isTenantSide && checkout.status === 'INSPECTED');
+      (!isTenantSide && checkout.status === 'INSPECTED'));
   const early = checkout.settlement?.isEarly ?? isEarlyTermination(checkout);
   const isVoided = checkout.status === 'VOID';
   const endDate =
@@ -65,7 +69,10 @@ export default function CheckoutDetailPage() {
       : checkout.masterLease?.endDate);
   // 房东侧清退完成：提供预填公寓与合同的清退损失登记入口
   const canRegisterLoss =
-    !isTenantSide && checkout.status === 'SETTLED' && !!checkout.masterLease;
+    has('expense:manage') &&
+    !isTenantSide &&
+    checkout.status === 'SETTLED' &&
+    !!checkout.masterLease;
 
   // 关联对象摘要
   const targetLabel = isTenantSide

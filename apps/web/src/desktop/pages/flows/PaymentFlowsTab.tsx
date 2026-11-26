@@ -1,3 +1,4 @@
+import { usePermission } from '../../auth/AuthContext';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 import {
@@ -47,6 +48,7 @@ export default function PaymentFlowsTab({
 }: {
   apartmentId?: string;
 }) {
+  const canReverse = usePermission()('payment:refund');
   const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -64,7 +66,7 @@ export default function PaymentFlowsTab({
   // 流水对象经 location.state 携带；仅首次挂载消费一次并清理 URL 参数
   useEffect(() => {
     const reverseId = searchParams.get('reverse');
-    if (!reverseId) return;
+    if (!reverseId || !canReverse) return;
     const statePayment = (location.state as ReverseNavigationState | null)
       ?.reversePayment;
     if (statePayment && statePayment.id === reverseId) {
@@ -214,7 +216,7 @@ export default function PaymentFlowsTab({
       minWidth: 90,
       fixed: 'right',
       render: (_, record) =>
-        isReversibleFlow(record) ? (
+        canReverse && isReversibleFlow(record) ? (
           <Button
             type="link"
             size="small"

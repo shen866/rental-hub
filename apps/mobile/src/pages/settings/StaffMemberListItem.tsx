@@ -1,3 +1,4 @@
+import TransferOwnershipButton from './TransferOwnershipButton';
 import { ActionSheet, Dialog, SwipeAction, Switch } from 'antd-mobile';
 import { UserOutline } from 'antd-mobile-icons';
 import type { User } from '@rental-hub/api-client';
@@ -6,7 +7,10 @@ import styles from './StaffPanel.module.css';
 /** 员工管理列表项，展示账号与当前角色，分配和移除通过滑动操作完成。 */
 export default function StaffMemberListItem({
   member,
+  allowRemove,
   current,
+  manageable,
+  canTransfer,
   roleOptions,
   updating,
   removing,
@@ -15,7 +19,10 @@ export default function StaffMemberListItem({
   onRemove,
 }: {
   member: User;
+  allowRemove: boolean;
   current: boolean;
+  manageable: boolean;
+  canTransfer: boolean;
   roleOptions: { label: string; value: string }[];
   updating: boolean;
   removing: boolean;
@@ -23,9 +30,7 @@ export default function StaffMemberListItem({
   onDisabledChange: (disabled: boolean) => void;
   onRemove: () => void;
 }) {
-  const currentRole =
-    roleOptions.find((role) => role.value === member.roleId)?.label ??
-    '未分配角色';
+  const currentRole = member.role?.name ?? '未分配角色';
 
   const openRoleActions = () => {
     if (updating || !roleOptions.length) return;
@@ -45,7 +50,7 @@ export default function StaffMemberListItem({
     <SwipeAction
       className={styles.memberSwipe}
       rightActions={
-        current
+        current || !manageable
           ? []
           : [
               ...(roleOptions.length
@@ -58,19 +63,23 @@ export default function StaffMemberListItem({
                     },
                   ]
                 : []),
-              {
-                key: 'remove',
-                text: removing ? '移除中' : '移除',
-                color: 'danger',
-                onClick: () => {
-                  if (removing) return;
-                  void Dialog.confirm({
-                    content: `确认移除成员“${member.username}”？此操作会删除该账号。`,
-                  }).then((confirmed) => {
-                    if (confirmed) onRemove();
-                  });
-                },
-              },
+              ...(allowRemove
+                ? [
+                    {
+                      key: 'remove',
+                      text: removing ? '移除中' : '移除',
+                      color: 'danger',
+                      onClick: () => {
+                        if (removing) return;
+                        void Dialog.confirm({
+                          content: `确认移除成员“${member.username}”？此操作会删除该账号。`,
+                        }).then((confirmed) => {
+                          if (confirmed) onRemove();
+                        });
+                      },
+                    },
+                  ]
+                : []),
             ]
       }
     >
@@ -84,16 +93,19 @@ export default function StaffMemberListItem({
             <p>{member.phone}</p>
             <span className={styles.memberRoleName}>{currentRole}</span>
           </div>
+          {canTransfer && <TransferOwnershipButton member={member} />}
           {current ? (
             <span className={styles.currentBadge}>当前用户</span>
           ) : (
             <div className={styles.memberState}>
               <span>{member.disabledAt ? '已停用' : '已启用'}</span>
-              <Switch
-                checked={!member.disabledAt}
-                disabled={updating}
-                onChange={(checked) => onDisabledChange(!checked)}
-              />
+              {manageable && (
+                <Switch
+                  checked={!member.disabledAt}
+                  disabled={updating}
+                  onChange={(checked) => onDisabledChange(!checked)}
+                />
+              )}
             </div>
           )}
         </div>

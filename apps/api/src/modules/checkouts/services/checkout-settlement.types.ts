@@ -14,6 +14,8 @@ export type TerminationContext = {
 
 /** 一次性结算输入及换房使用的押金结转标记。 */
 export type LeaseSettlementInput = TerminateLeaseDto & {
+  canRefund?: boolean;
+  canCollect?: boolean;
   deferDepositRefund?: boolean;
 };
 

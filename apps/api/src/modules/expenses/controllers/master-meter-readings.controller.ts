@@ -1,5 +1,6 @@
 import {
   Body,
+  ForbiddenException,
   Controller,
   Param,
   ParseUUIDPipe,
@@ -15,10 +16,14 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
+import { RequireAny } from '../../../common/decorators/require-any-permissions.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { CorrectMeterReadingDto } from '../../bills';
 import { User } from '../../identity/entities/user.entity';
-import { PERMISSIONS } from '../../identity/permissions.constants';
+import {
+  hasPermission,
+  PERMISSIONS,
+} from '../../identity/permissions.constants';
 import { CorrectMasterMeterReadingResultDto } from '../dto/correct-master-meter-reading-result.dto';
 import { RecordMasterMeterReadingResultDto } from '../dto/record-master-meter-reading-result.dto';
 import { RecordMasterMeterReadingDto } from '../dto/record-master-meter-reading.dto';
@@ -31,15 +36,28 @@ export class MasterMeterReadingsController {
   constructor(private readonly masterMeterService: MasterMeterService) {}
 
   @Post(':id/meter-readings')
-  @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
+  @RequireAny(PERMISSIONS.MASTER_METER_RECORD, PERMISSIONS.EXPENSE_MANAGE)
   @ApiOperation({ summary: '录入总表读数' })
   @ApiCreatedResponse({ type: RecordMasterMeterReadingResultDto })
   @ApiNotFoundResponse({ description: '拿房合同不存在' })
-  record(
+  async record(
+    @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RecordMasterMeterReadingDto,
   ) {
-    return this.masterMeterService.record(id, dto);
+    const permissions = user.role?.permissions ?? [];
+    if (
+      (dto.waterTransition || dto.powerTransition) &&
+      !hasPermission(permissions, PERMISSIONS.METER_TRANSITION_CONFIRM)
+    )
+      throw new ForbiddenException('需要换表确认权限');
+    const result = await this.masterMeterService.record(id, dto);
+    return hasPermission(permissions, PERMISSIONS.MASTER_LEASE_VIEW)
+      ? result
+      : {
+          waterReading: result.waterReading,
+          powerReading: result.powerReading,
+        };
   }
 
   @Patch('meter-readings/:readingId/correct')

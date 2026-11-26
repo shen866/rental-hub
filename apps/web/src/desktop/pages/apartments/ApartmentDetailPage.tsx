@@ -1,3 +1,4 @@
+import { usePermission } from '../../auth/AuthContext';
 import { Card, Empty, Spin, Tabs } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -18,6 +19,7 @@ const ROOM_EDITABLE_STATUSES = ['PREPARING', 'OPERATING'];
  */
 export default function ApartmentDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
+  const has = usePermission();
   const navigate = useNavigate();
 
   const {
@@ -29,10 +31,13 @@ export default function ApartmentDetailPage() {
     apartmentResp?.status === 200 ? apartmentResp.data : undefined;
 
   const { data: masterLeaseData, isLoading: masterLeasesLoading } =
-    useMasterLeasesControllerList({
-      apartmentId: id,
-      pageSize: 1000,
-    });
+    useMasterLeasesControllerList(
+      {
+        apartmentId: id,
+        pageSize: 1000,
+      },
+      { query: { enabled: has('master_lease:view') } },
+    );
   const currentMasterLease = (() => {
     const leases = masterLeaseData?.data?.items ?? [];
     return (
@@ -43,7 +48,7 @@ export default function ApartmentDetailPage() {
   })();
 
   const canEditRooms = apartment
-    ? ROOM_EDITABLE_STATUSES.includes(apartment.status)
+    ? has('room:edit') && ROOM_EDITABLE_STATUSES.includes(apartment.status)
     : false;
 
   if (isLoading && !apartment) {

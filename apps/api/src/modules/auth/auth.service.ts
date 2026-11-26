@@ -55,6 +55,10 @@ export class AuthService {
     return result;
   }
 
+  renameUser(userId: string, username: string) {
+    return this.usersService.renameUser(userId, username);
+  }
+
   /** 查询当前登录用户信息 */
   async getProfile(userId: string): Promise<UserResponseDto> {
     const user = await this.usersService.findById(userId);

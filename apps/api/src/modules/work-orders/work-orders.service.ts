@@ -80,7 +80,7 @@ export class WorkOrdersService {
     };
   }
 
-  /** 登记后直接进入执行中，创建者同时成为初始执行负责人和验收负责人。 */
+  /** 登记后直接进入执行中，创建者为初始执行负责人。 */
   async create(dto: CreateWorkOrderDto, operator: User) {
     const description = dto.description.trim();
     if (!description) throw new BadRequestException('请填写工单事项');
@@ -126,7 +126,7 @@ export class WorkOrdersService {
     return this.getById(this.dataSource.manager, id);
   }
 
-  /** 执行完成时登记可选支出，并按全局配置进入待验收或直接完成。 */
+  /** 完工时填报实际费用。有费用时始终交管理员验收确认支出。 */
   async complete(id: string, dto: CompleteWorkOrderDto) {
     const settings = await this.setup.getSystemSettings();
     return this.dataSource.transaction(async (manager) => {
@@ -134,12 +134,10 @@ export class WorkOrdersService {
       if (order.status !== WorkOrderStatus.IN_PROGRESS)
         throw new BadRequestException('仅执行中的工单可以标记完成');
       const cost = dto.cost ?? 0;
-      const expenseId =
-        cost > 0 ? await this.createExpense(manager, order, cost) : null;
-      const completed = settings.skipWorkOrderAcceptance;
+      const completed = settings.skipWorkOrderAcceptance && cost === 0;
       await manager.getRepository(WorkOrder).update(id, {
         cost,
-        expenseId,
+        expenseId: null,
         status: completed
           ? WorkOrderStatus.COMPLETED
           : WorkOrderStatus.PENDING_ACCEPTANCE,
@@ -155,9 +153,15 @@ export class WorkOrdersService {
       const order = await this.lockOrder(manager, id);
       if (order.status !== WorkOrderStatus.PENDING_ACCEPTANCE)
         throw new BadRequestException('仅待验收工单可以验收');
+      const expenseId =
+        order.expenseId ??
+        (order.cost > 0
+          ? await this.createExpense(manager, order, order.cost, operatorId)
+          : null);
       const now = new Date();
       await manager.getRepository(WorkOrder).update(id, {
         status: WorkOrderStatus.COMPLETED,
+        expenseId,
         acceptedById: operatorId,
         acceptedAt: now,
         completedAt: now,
@@ -171,6 +175,7 @@ export class WorkOrdersService {
     manager: EntityManager,
     order: WorkOrder,
     cost: number,
+    operatorId: string,
   ) {
     const today = startOfDay(businessDateStart()).format('YYYY-MM-DD');
     const expenseType =
@@ -190,7 +195,7 @@ export class WorkOrdersService {
         dueDate: today,
         note: `工单 ${order.id}：${order.description}`,
       },
-      order.createdById,
+      operatorId,
       manager,
     );
     return expense.id;

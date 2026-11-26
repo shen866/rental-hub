@@ -72,7 +72,10 @@ export async function activateApartment(
 }
 
 /** 创建测试账号，使用应用配置签发令牌，按需授予 owner 角色。 */
-export async function createUser(app: INestApplication, role?: 'owner') {
+export async function createUser(
+  app: INestApplication,
+  role?: 'owner' | 'operator' | 'administrator',
+) {
   const db = app.get(DataSource);
   const phone = nextPhone();
   const passwordHash = await hashPassword(

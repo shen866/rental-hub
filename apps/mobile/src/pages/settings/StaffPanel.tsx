@@ -43,10 +43,15 @@ export default function StaffPanel() {
     { pageSize: PAGE_SIZE },
   );
   const roles = useRolesControllerListRoles({ pageSize: 1000 });
-  const roleOptions = (roles.data?.data.items ?? []).map((role) => ({
-    label: role.name,
-    value: role.id,
-  }));
+  const owner = currentUser?.role?.code === 'owner';
+  const roleOptions = (roles.data?.data.items ?? [])
+    .filter((role) =>
+      owner ? role.code !== 'owner' : role.code === 'operator',
+    )
+    .map((role) => ({
+      label: role.name,
+      value: role.id,
+    }));
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ['/api/v1/staff/users'] });
   };
@@ -112,6 +117,16 @@ export default function StaffPanel() {
               <StaffMemberListItem
                 key={member.id}
                 member={member}
+                allowRemove={owner}
+                manageable={
+                  member.role?.code !== 'owner' &&
+                  (owner || member.role?.code === 'operator')
+                }
+                canTransfer={
+                  owner &&
+                  member.role?.code === 'administrator' &&
+                  !member.disabledAt
+                }
                 current={member.id === currentUser?.id}
                 roleOptions={roleOptions}
                 updating={update.isPending}

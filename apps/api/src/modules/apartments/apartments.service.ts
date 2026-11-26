@@ -154,6 +154,21 @@ export class ApartmentsService {
     apartment.rooms = (apartment.rooms ?? []).filter(
       (room) => !room.importBatchId || room.managedAt,
     );
+    if (apartment.currentMasterLeaseId) {
+      const lease = await this.apartmentsRepository.manager.findOne(
+        MasterLease,
+        {
+          where: { id: apartment.currentMasterLeaseId },
+          relations: { landlord: true },
+          select: { id: true, landlord: { id: true, name: true, phone: true } },
+        },
+      );
+      if (lease?.landlord)
+        apartment.landlordContact = {
+          name: lease.landlord.name,
+          phone: lease.landlord.phone,
+        };
+    }
     const blockedRooms = await this.workOrderAvailability.blockedRoomIds();
     apartment.rooms = apartment.rooms.map((room) =>
       presentRoom(room, blockedRooms),

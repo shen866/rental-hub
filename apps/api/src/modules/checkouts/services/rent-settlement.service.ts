@@ -119,7 +119,7 @@ export class RentSettlementService {
       throw new BadRequestException('退租日早于最近出账日');
     }
     const utilityItems: Array<Partial<ReceivableDraft>> = [];
-    if (dto.finalWaterReading !== undefined) {
+    if (dto.finalWaterReading != null) {
       const amount = await this.meterReadings.recordFinalReading({
         lease,
         type: MeterType.WATER,
@@ -136,7 +136,7 @@ export class RentSettlementService {
         periodEnd: terminateDate,
       });
     }
-    if (dto.finalPowerReading !== undefined) {
+    if (dto.finalPowerReading != null) {
       const amount = await this.meterReadings.recordFinalReading({
         lease,
         type: MeterType.POWER,
