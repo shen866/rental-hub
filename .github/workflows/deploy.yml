@@ -60,7 +60,33 @@ jobs:
           echo "RELEASE_DIR=$dir" >> "$GITHUB_ENV"
       - name: 通过 SSH 传输离线包
         id: transfer
-        run: scp release.tgz images.tar.gz SHA256SUMS "rental-production:$RELEASE_DIR/"
+        run: |
+          files=(release.tgz images.tar.gz SHA256SUMS)
+          total=$(wc -c "${files[@]}" | awk 'END {print $1}')
+          started=$SECONDS
+          echo "开始上传，共 $total 字节，每 15 秒采样服务器已接收的数据量"
+          report_progress() {
+            local previous=0 sampled_at=$started sizes received elapsed
+            while sleep 15; do
+              # RELEASE_DIR is validated in the directory step. Only the three uploads populate it.
+              # shellcheck disable=SC2029
+              if ! sizes=$(ssh -n -o ConnectTimeout=5 rental-production "find '$RELEASE_DIR' -maxdepth 1 -type f -printf '%s\n'"); then
+                echo "暂时无法读取服务器上传进度，下次采样将重试" >&2
+                continue
+              fi
+              received=$(awk '{sum += $1} END {printf "%.0f", sum+0}' <<< "$sizes")
+              elapsed=$((SECONDS - sampled_at))
+              awk -v bytes="$received" -v total="$total" -v delta="$((received - previous))" -v seconds="$elapsed" \
+                'BEGIN {printf "已接收 %.2f / %.2f MiB（%.1f%%），本时段 %.1f KiB/s\n", bytes/1048576, total/1048576, 100*bytes/total, delta/1024/seconds}'
+              previous=$received
+              sampled_at=$SECONDS
+            done
+          }
+          report_progress &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          scp "${files[@]}" "rental-production:$RELEASE_DIR/"
+          echo "上传完成，共 $total 字节，耗时 $((SECONDS - started)) 秒"
       - name: 校验文件并核对发布提交
         id: verify
         env:
