@@ -1,3 +1,5 @@
+import { EditSOutline } from 'antd-mobile-icons';
+import styles from './MyPage.module.css';
 import { Dialog, Input, List, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -39,7 +41,12 @@ export default function ProfileNameItem() {
     }).catch(() => undefined);
   };
   return (
-    <List.Item onClick={edit} arrow>
+    <List.Item
+      className={styles.settingCard}
+      prefix={<EditSOutline className={styles.menuIcon} />}
+      onClick={edit}
+      arrow
+    >
       修改姓名
     </List.Item>
   );
