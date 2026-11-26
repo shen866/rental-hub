@@ -6,7 +6,6 @@ import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
 import ProfileHeader from './ProfileHeader';
 import ProfileSettings from './ProfileSettings';
-import Section from '../components/Section';
 import layoutStyles from '../styles/layout.module.css';
 import myPageStyles from './MyPage.module.css';
 
@@ -26,17 +25,20 @@ export default function MyPage() {
       <ProfileHeader />
       <ProfileSettings />
       {canImport && (
-        <Section title="数据管理">
-          <List>
+        <section>
+          <h2 className={myPageStyles.groupTitle}>数据管理</h2>
+          <List className={myPageStyles.settingsList}>
             <List.Item
-              prefix={<UnorderedListOutline />}
-              description="导入并核对历史台账"
+              className={myPageStyles.settingCard}
+              prefix={
+                <UnorderedListOutline className={myPageStyles.menuIcon} />
+              }
               onClick={() => void navigate('/imports/migration')}
             >
               数据迁入
             </List.Item>
           </List>
-        </Section>
+        </section>
       )}
       <ActionButton
         icon={<LockOutline />}

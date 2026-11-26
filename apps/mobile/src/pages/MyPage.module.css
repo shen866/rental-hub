@@ -2,3 +2,44 @@
   min-height: 48px;
   margin-top: 12px;
 }
+
+.groupTitle {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.settingsList + .groupTitle {
+  margin-top: var(--section-gap);
+}
+
+.settingsList.settingsList {
+  --adm-color-background: var(--page-bg);
+  --border-inner: none;
+  --border-top: none;
+  --border-bottom: none;
+  --padding-left: 14px;
+  --padding-right: 14px;
+  --font-size: 16px;
+}
+
+.settingsList .settingCard {
+  --adm-color-background: var(--surface);
+  border-radius: var(--radius-card);
+  padding-block: 4px;
+}
+
+.settingCard + .settingCard {
+  margin-top: 8px;
+}
+
+.menuIcon {
+  display: block;
+  box-sizing: content-box;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--adm-color-wathet);
+  color: var(--adm-color-primary);
+  font-size: 18px;
+}
