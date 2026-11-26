@@ -101,7 +101,7 @@
             "name": "keyword",
             "required": false,
             "in": "query",
-            "description": "关键词：模糊匹配用户名或手机号",
+            "description": "关键词：模糊匹配账号、姓名或手机号",
             "schema": {
               "type": "string"
             }
@@ -124,7 +124,7 @@
             "bearer": []
           }
         ],
-        "summary": "用户列表（服务端分页，含角色，可按用户名/手机号搜索）",
+        "summary": "用户列表（服务端分页，含角色，可按账号/姓名/手机号搜索）",
         "tags": ["Users"]
       }
     },
@@ -185,7 +185,7 @@
             "description": "角色不存在"
           },
           "409": {
-            "description": "该手机号已注册"
+            "description": "该账号已注册"
           }
         },
         "security": [
@@ -240,7 +240,7 @@
             "bearer": []
           }
         ],
-        "summary": "更新成员（用户名/角色/停用状态）",
+        "summary": "更新成员（姓名/角色/停用状态）",
         "tags": ["Users"]
       },
       "delete": {
@@ -276,6 +276,50 @@
           }
         ],
         "summary": "移除成员（删除账号）",
+        "tags": ["Users"]
+      }
+    },
+    "/api/v1/staff/users/members/{id}/ownership": {
+      "post": {
+        "operationId": "UsersController_transferOwnership",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferOwnershipDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "所有者验证当前密码并将所有权交给在职管理员",
         "tags": ["Users"]
       }
     },
@@ -610,7 +654,7 @@
             }
           },
           "401": {
-            "description": "手机号或密码错误"
+            "description": "账号或密码错误"
           }
         },
         "summary": "登录并获取 JWT",
@@ -642,6 +686,39 @@
           }
         ],
         "summary": "获取当前用户信息",
+        "tags": ["Auth"]
+      },
+      "patch": {
+        "operationId": "AuthController_updateProfile",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "修改自己的姓名和联系手机号",
         "tags": ["Auth"]
       }
     },
@@ -4185,6 +4262,45 @@
         "tags": ["Leases"]
       }
     },
+    "/api/v1/staff/leases/{id}/checkout-plan/inspection": {
+      "post": {
+        "operationId": "LeasesController_saveInspection",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutInspectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutInspectionDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "保存现场验收记录",
+        "tags": ["Leases"]
+      }
+    },
     "/api/v1/staff/leases/{id}/checkout-plan/settle": {
       "post": {
         "operationId": "LeasesController_settleCheckoutPlan",
@@ -6822,7 +6938,7 @@
           },
           "code": {
             "type": "string",
-            "description": "角色编码，全局唯一（预置角色为 owner/manager/readonly）"
+            "description": "角色编码，全局唯一（预置角色为 owner/administrator/operator）"
           },
           "name": {
             "type": "string"
@@ -6867,9 +6983,13 @@
           "id": {
             "type": "string"
           },
+          "account": {
+            "type": "string",
+            "description": "登录账号，全局唯一"
+          },
           "phone": {
             "type": "string",
-            "description": "登录手机号，全局唯一"
+            "nullable": true
           },
           "username": {
             "type": "string"
@@ -6914,6 +7034,7 @@
         },
         "required": [
           "id",
+          "account",
           "phone",
           "username",
           "passwordHash",
@@ -6952,7 +7073,10 @@
         "type": "object",
         "properties": {
           "phone": {
-            "type": "string"
+            "type": "string",
+            "nullable": true,
+            "description": "联系手机号，传 null 或空字符串可清除",
+            "format": "mobile-phone"
           },
           "username": {
             "type": "string"
@@ -6962,17 +7086,27 @@
           },
           "roleId": {
             "type": "string"
+          },
+          "account": {
+            "type": "string",
+            "description": "创建时自定义的唯一登录账号",
+            "maxLength": 100,
+            "pattern": "^\\S+$"
           }
         },
-        "required": ["phone", "username", "password", "roleId"]
+        "required": ["username", "password", "roleId", "account"]
       },
       "UserResponseDto": {
         "type": "object",
         "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
           "id": {
             "type": "string"
           },
-          "phone": {
+          "account": {
             "type": "string"
           },
           "username": {
@@ -7001,8 +7135,9 @@
           }
         },
         "required": [
-          "id",
           "phone",
+          "id",
+          "account",
           "username",
           "roleId",
           "role",
@@ -7034,6 +7169,15 @@
           }
         },
         "required": ["success"]
+      },
+      "TransferOwnershipDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": ["password"]
       },
       "PaginatedRole": {
         "type": "object",
@@ -7147,26 +7291,31 @@
       "LoginDto": {
         "type": "object",
         "properties": {
-          "phone": {
-            "type": "string",
-            "format": "mobile-phone"
-          },
           "password": {
             "type": "string",
             "minLength": 6
+          },
+          "account": {
+            "type": "string",
+            "description": "创建时自定义的唯一登录账号",
+            "maxLength": 100,
+            "pattern": "^\\S+$"
           }
         },
-        "required": ["phone", "password"]
+        "required": ["password", "account"]
       },
       "AuthUserDto": {
         "type": "object",
         "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
           "id": {
             "type": "string"
           },
-          "phone": {
-            "type": "string",
-            "description": "登录手机号，全局唯一"
+          "account": {
+            "type": "string"
           },
           "username": {
             "type": "string"
@@ -7219,7 +7368,14 @@
             "type": "string"
           }
         },
-        "required": ["id", "phone", "username", "createdAt", "updatedAt"]
+        "required": [
+          "phone",
+          "id",
+          "account",
+          "username",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "AuthResponseDto": {
         "type": "object",
@@ -7237,12 +7393,15 @@
       "ProfileResponseDto": {
         "type": "object",
         "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
           "id": {
             "type": "string"
           },
-          "phone": {
-            "type": "string",
-            "description": "登录手机号"
+          "account": {
+            "type": "string"
           },
           "username": {
             "type": "string"
@@ -7274,7 +7433,24 @@
             "required": ["id", "code", "name", "permissions"]
           }
         },
-        "required": ["id", "phone", "username"]
+        "required": ["phone", "id", "account", "username"]
+      },
+      "UpdateProfileDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "description": "联系手机号，传 null 或空字符串可清除",
+            "format": "mobile-phone"
+          },
+          "username": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "\\S"
+          }
+        },
+        "required": ["username"]
       },
       "ChangePasswordDto": {
         "type": "object",
@@ -7318,6 +7494,12 @@
       "InitializeSystemDto": {
         "type": "object",
         "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "description": "联系手机号，传 null 或空字符串可清除",
+            "format": "mobile-phone"
+          },
           "organizationName": {
             "type": "string",
             "description": "组织名称",
@@ -7330,11 +7512,6 @@
             "minLength": 1,
             "maxLength": 50
           },
-          "phone": {
-            "type": "string",
-            "description": "管理员手机号（登录账号）",
-            "format": "mobile-phone"
-          },
           "password": {
             "type": "string",
             "description": "登录密码：12–72 位，须同时包含字母和数字"
@@ -7346,14 +7523,20 @@
           "setupToken": {
             "type": "string",
             "description": "初始化令牌（服务端配置 SETUP_TOKEN 时必填）"
+          },
+          "account": {
+            "type": "string",
+            "description": "创建时自定义的唯一登录账号",
+            "maxLength": 100,
+            "pattern": "^\\S+$"
           }
         },
         "required": [
           "organizationName",
           "username",
-          "phone",
           "password",
-          "confirmPassword"
+          "confirmPassword",
+          "account"
         ]
       },
       "InitializeResultDto": {
@@ -7509,6 +7692,18 @@
           "isRenovating": {
             "type": "boolean",
             "description": "当前存在影响出租的未完成工单，不改变经营状态；字段名保留兼容。"
+          },
+          "landlordContact": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              }
+            },
+            "required": ["name", "phone"]
           },
           "id": {
             "type": "string"
@@ -8325,9 +8520,39 @@
           "managedAt"
         ]
       },
+      "CheckoutInspectionDto": {
+        "type": "object",
+        "properties": {
+          "finalWaterReading": {
+            "type": "number",
+            "minimum": 0
+          },
+          "finalPowerReading": {
+            "type": "number",
+            "minimum": 0
+          },
+          "damageDeduction": {
+            "type": "number",
+            "minimum": 0
+          },
+          "inspectionNote": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      },
       "LeaseCheckoutPlanDto": {
         "type": "object",
         "properties": {
+          "inspection": {
+            "description": "已保存的现场验收信息。仅通过验收入口写入。",
+            "readOnly": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutInspectionDto"
+              }
+            ]
+          },
           "terminationReason": {
             "nullable": true,
             "description": "提前退租时用于判断违约金或赔偿。",
@@ -12078,6 +12303,29 @@
       "TransferLeaseDto": {
         "type": "object",
         "properties": {
+          "inspectionNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "退租结算时，省略沿用验收草稿，null 清除该项。"
+          },
+          "damageDeduction": {
+            "type": "number",
+            "nullable": true,
+            "description": "退租结算时，省略沿用验收草稿，null 清除该项。",
+            "minimum": 0
+          },
+          "finalWaterReading": {
+            "type": "number",
+            "nullable": true,
+            "description": "退租结算时，省略沿用验收草稿，null 清除该项。",
+            "minimum": 0
+          },
+          "finalPowerReading": {
+            "type": "number",
+            "nullable": true,
+            "description": "退租结算时，省略沿用验收草稿，null 清除该项。",
+            "minimum": 0
+          },
           "fees": {
             "description": "附加费与新签、变更口径一致；不传沿用原约，空数组清空。",
             "maxItems": 20,
@@ -12161,25 +12409,6 @@
           "dailyRentStartDate": {
             "type": "string",
             "description": "转日租起始日（须为起租日或后续租赁月边界；退租当天计费），缺省时按租约自动推导为最后一个完整租赁月起始日"
-          },
-          "inspectionNote": {
-            "type": "string",
-            "description": "验收说明"
-          },
-          "damageDeduction": {
-            "type": "number",
-            "description": "验收确认的损坏扣款（结算账单正项，在轧差中从应退押金扣减）",
-            "minimum": 0
-          },
-          "finalWaterReading": {
-            "type": "number",
-            "description": "终表水表读数（尾期水电实算依据）",
-            "minimum": 0
-          },
-          "finalPowerReading": {
-            "type": "number",
-            "description": "终表电表读数",
-            "minimum": 0
           },
           "paymentAmount": {
             "type": "number",
@@ -12940,6 +13169,29 @@
       "SettleCheckoutDto": {
         "type": "object",
         "properties": {
+          "inspectionNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "退租结算时，省略沿用验收草稿，null 清除该项。"
+          },
+          "damageDeduction": {
+            "type": "number",
+            "nullable": true,
+            "description": "退租结算时，省略沿用验收草稿，null 清除该项。",
+            "minimum": 0
+          },
+          "finalWaterReading": {
+            "type": "number",
+            "nullable": true,
+            "description": "退租结算时，省略沿用验收草稿，null 清除该项。",
+            "minimum": 0
+          },
+          "finalPowerReading": {
+            "type": "number",
+            "nullable": true,
+            "description": "退租结算时，省略沿用验收草稿，null 清除该项。",
+            "minimum": 0
+          },
           "extraFees": {
             "description": "卫生费等临时结算费用，与押金合并轧差。",
             "type": "array",
@@ -12970,25 +13222,6 @@
           "dailyRentStartDate": {
             "type": "string",
             "description": "转日租起始日（须为起租日或后续租赁月边界；退租当天计费），缺省时按租约自动推导为最后一个完整租赁月起始日"
-          },
-          "inspectionNote": {
-            "type": "string",
-            "description": "验收说明"
-          },
-          "damageDeduction": {
-            "type": "number",
-            "description": "验收确认的损坏扣款（结算账单正项，在轧差中从应退押金扣减）",
-            "minimum": 0
-          },
-          "finalWaterReading": {
-            "type": "number",
-            "description": "终表水表读数（尾期水电实算依据）",
-            "minimum": 0
-          },
-          "finalPowerReading": {
-            "type": "number",
-            "description": "终表电表读数",
-            "minimum": 0
           },
           "paymentAmount": {
             "type": "number",
@@ -14473,7 +14706,7 @@
             ]
           }
         },
-        "required": ["waterReading", "powerReading", "masterLease"]
+        "required": ["waterReading", "powerReading"]
       },
       "CorrectMasterMeterReadingResultDto": {
         "type": "object",

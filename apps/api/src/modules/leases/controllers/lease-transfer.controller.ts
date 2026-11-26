@@ -2,7 +2,10 @@ import { Body, Controller, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { ApiCreatedResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
-import { PERMISSIONS } from '../../identity/permissions.constants';
+import {
+  settlementCashPermissions,
+  PERMISSIONS,
+} from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
 import { TransferLeaseResultDto } from '../dto/transfer-lease-result.dto';
 import { TransferLeaseDto } from '../dto/transfer-lease.dto';
@@ -21,6 +24,11 @@ export class LeaseTransferController {
     @Body() dto: TransferLeaseDto,
     @CurrentUser() user: User,
   ) {
-    return this.transfers.execute(id, dto, user.id);
+    return this.transfers.execute(
+      id,
+      dto,
+      user.id,
+      settlementCashPermissions(user.role?.permissions),
+    );
   }
 }

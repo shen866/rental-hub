@@ -70,7 +70,7 @@ export class LeasesController {
   }
 
   @Patch(':id')
-  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @RequirePermissions(PERMISSIONS.LEASE_CORRECT)
   @ApiOkResponse({ type: LeaseDetailResponseDto })
   async update(
     @Param('id', ParseUUIDPipe) id: string,

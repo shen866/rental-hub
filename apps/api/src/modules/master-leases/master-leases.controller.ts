@@ -66,7 +66,7 @@ export class MasterLeasesController {
   }
 
   @Post(':id/handover')
-  @RequirePermissions(PERMISSIONS.MASTER_LEASE_MANAGE)
+  @RequirePermissions(PERMISSIONS.MASTER_LEASE_EXIT)
   @ApiCreatedResponse({ type: ManagementHandover })
   handover(
     @Param('id', ParseUUIDPipe) id: string,
@@ -129,7 +129,7 @@ export class MasterLeasesController {
   }
 
   @Post(':id/force-terminate')
-  @RequirePermissions(PERMISSIONS.MASTER_LEASE_MANAGE)
+  @RequirePermissions(PERMISSIONS.MASTER_LEASE_EXIT)
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({
     summary: '强制清退（后台任务受理；按 taskId 查询进度）',
@@ -157,7 +157,7 @@ export class MasterLeasesController {
   }
 
   @Post('termination-tasks/:taskId/retry')
-  @RequirePermissions(PERMISSIONS.MASTER_LEASE_MANAGE)
+  @RequirePermissions(PERMISSIONS.MASTER_LEASE_EXIT)
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({ summary: '重试失败的强制清退任务（沿用原请求参数）' })
   @ApiAcceptedResponse({ type: MasterLeaseTerminationTaskDto })

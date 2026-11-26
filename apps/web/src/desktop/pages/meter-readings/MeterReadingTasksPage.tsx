@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Tabs } from 'antd';
+import { usePermission } from '../../auth/AuthContext';
+import { Empty, Tabs } from 'antd';
 import { useSearchParams } from 'react-router-dom';
 import { PageCard, PageHeader } from '../../components';
 import { MasterReadingTab } from './MasterReadingTab';
@@ -20,6 +21,9 @@ export interface MeterReadingFocus {
  * 深链：/meter-readings?tab=master&masterLeaseId=xx / ?leaseId=xx&month=YYYY-MM
  */
 export default function MeterReadingTasksPage() {
+  const has = usePermission();
+  const canViewRooms = has('bill:view');
+  const canViewMaster = has('expense:view') || has('master_meter:record');
   const [searchParams, setSearchParams] = useSearchParams();
   // 深链参数仅在首次挂载消费一次，转为 focus 状态传给对应 Tab
   const [focus] = useState<MeterReadingFocus>(() => ({
@@ -43,7 +47,11 @@ export default function MeterReadingTasksPage() {
 
   const content = (
     <Tabs
-      activeKey={activeKey}
+      activeKey={
+        (activeKey === 'master' && canViewMaster) || !canViewRooms
+          ? 'master'
+          : 'rooms'
+      }
       onChange={setActiveKey}
       items={[
         {
@@ -63,7 +71,7 @@ export default function MeterReadingTasksPage() {
             <MasterReadingTab focusMasterLeaseId={focus.masterLeaseId} />
           ),
         },
-      ]}
+      ].filter(({ key }) => (key === 'rooms' ? canViewRooms : canViewMaster))}
     />
   );
 
@@ -73,7 +81,13 @@ export default function MeterReadingTasksPage() {
         title="抄表"
         sub="分表用于生成租客水电账单，总表读数用于记录和对账；支持历史月份补录。"
       />
-      <PageCard>{content}</PageCard>
+      <PageCard>
+        {canViewRooms || canViewMaster ? (
+          content
+        ) : (
+          <Empty description="没有可查看的抄表任务" />
+        )}
+      </PageCard>
     </>
   );
 }

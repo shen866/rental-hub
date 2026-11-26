@@ -107,7 +107,7 @@ export class LeaseContractsController {
   }
 
   @Delete(':contractId')
-  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @RequirePermissions(PERMISSIONS.LEASE_CORRECT)
   @ApiOperation({ summary: '删除合同照片' })
   @ApiOkResponse({ description: '删除成功（无返回体）' })
   @ApiNotFoundResponse({ description: '合同照片不存在' })

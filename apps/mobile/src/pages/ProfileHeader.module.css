@@ -1,4 +1,8 @@
 .profileHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
   padding: 20px;
   border-radius: var(--radius-card);
   background: var(--brand-gradient);
@@ -50,4 +54,12 @@
 .profileName span {
   color: #c9ead9;
   font-size: 12px;
+}
+
+.editButton {
+  --adm-button-text-color: var(--brand-dark);
+  --adm-button-background-color: #c9ead9;
+  --adm-button-border-width: 0px;
+  min-height: 36px;
+  padding-inline: 12px;
 }

@@ -62,7 +62,7 @@ export class WorkOrdersController {
   }
 
   @Post(':id/accept')
-  @RequirePermissions(PERMISSIONS.WORK_ORDER_MANAGE)
+  @RequirePermissions(PERMISSIONS.WORK_ORDER_ACCEPT)
   @ApiCreatedResponse({ type: WorkOrderDto })
   accept(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
     return this.workOrders.accept(id, user.id);

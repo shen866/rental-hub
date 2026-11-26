@@ -1,3 +1,4 @@
+import { usePermission } from '../../auth/AuthContext';
 import { useState } from 'react';
 import {
   canAdjustBillAmount,
@@ -67,6 +68,7 @@ export function BillDetailDrawer({
   onRefresh: () => void;
   onWriteOff: (bill: Bill) => void;
 }) {
+  const has = usePermission();
   const [relatedSelection, setRelatedSelection] = useState<{
     parentId: string;
     id: string;
@@ -169,7 +171,7 @@ export function BillDetailDrawer({
       width: 90,
       minWidth: 80,
       render: (_, record) =>
-        isReversibleFlow(record) ? (
+        has('payment:refund') && isReversibleFlow(record) ? (
           <Button
             type="link"
             size="small"
@@ -200,10 +202,10 @@ export function BillDetailDrawer({
       extra={
         bill && (
           <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
-            {canAdjustBillAmount(bill) && (
+            {has('bill:manage') && canAdjustBillAmount(bill) && (
               <BillAdjustmentButton bill={bill} onSuccess={onRefresh} />
             )}
-            {canCreateBillDifference(bill) && (
+            {has('bill:manage') && canCreateBillDifference(bill) && (
               <BillDifferenceButton bill={bill} />
             )}
             {isRefundDueBill(bill) && (
@@ -233,20 +235,23 @@ export function BillDetailDrawer({
                       : '读数补录'}
                   </Button>
                 </Tooltip>
-                <Tooltip title="抄表读数更新后，按新读数重新计算这张账单">
-                  <span>
-                    <ConfirmButton
-                      title="按已有抄表读数重新计算水电金额？"
-                      onConfirm={() => retryMutation.mutate({ id: bill.id })}
-                    >
-                      重新出账
-                    </ConfirmButton>
-                  </span>
-                </Tooltip>
+                {has('bill:manage') && (
+                  <Tooltip title="抄表读数更新后，按新读数重新计算这张账单">
+                    <span>
+                      <ConfirmButton
+                        title="按已有抄表读数重新计算水电金额？"
+                        onConfirm={() => retryMutation.mutate({ id: bill.id })}
+                      >
+                        重新出账
+                      </ConfirmButton>
+                    </span>
+                  </Tooltip>
+                )}
               </>
             )}
             {(bill.status === BillStatus.UNPAID ||
               bill.status === BillStatus.PARTIAL) &&
+              has('bill:write_off') &&
               remaining > 0 && (
                 <Tooltip title="确认这笔钱收不回来了，核销后不再计入待收">
                   <Button
@@ -260,7 +265,7 @@ export function BillDetailDrawer({
                   </Button>
                 </Tooltip>
               )}
-            {canVoid && (
+            {has('bill:void') && canVoid && (
               <BillVoidButton
                 bill={bill}
                 onVoided={() => {

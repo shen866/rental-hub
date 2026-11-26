@@ -1,3 +1,4 @@
+import { usePermission } from '../auth/AuthContext';
 import {
   HomeOutlined,
   MenuOutlined,
@@ -13,6 +14,7 @@ import { locatePage } from './navigation';
 
 /** 桌面导航、当前位置与全局办理入口。 */
 export default function AdminLayout() {
+  const has = usePermission();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const current = locatePage(pathname);
@@ -72,23 +74,27 @@ export default function AdminLayout() {
             <Breadcrumb items={crumbs} />
           </Space>
           <Space>
-            <Button
-              aria-label="新建租约"
-              title="新建租约"
-              icon={<ProfileOutlined />}
-              onClick={() => void navigate('/leases/new')}
-            >
-              {wide && '新建租约'}
-            </Button>
-            <Button
-              aria-label="记一笔收款"
-              title="记一笔收款"
-              type="primary"
-              icon={<MoneyCollectOutlined />}
-              onClick={() => void navigate('/bills?collect=1')}
-            >
-              {wide && '记一笔收款'}
-            </Button>
+            {has('lease:manage') && (
+              <Button
+                aria-label="新建租约"
+                title="新建租约"
+                icon={<ProfileOutlined />}
+                onClick={() => void navigate('/leases/new')}
+              >
+                {wide && '新建租约'}
+              </Button>
+            )}
+            {has('payment:collect') && (
+              <Button
+                aria-label="记一笔收款"
+                title="记一笔收款"
+                type="primary"
+                icon={<MoneyCollectOutlined />}
+                onClick={() => void navigate('/bills?collect=1')}
+              >
+                {wide && '记一笔收款'}
+              </Button>
+            )}
             <AccountMenu />
           </Space>
         </header>

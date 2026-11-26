@@ -138,6 +138,7 @@ export default function WorkOrdersPage() {
         <WorkOrderDetailsPopup
           order={editor}
           canManage={canManage}
+          canAccept={hasPermission(user, 'work_order:accept')}
           canViewExpenses={hasPermission(user, 'expense:view')}
           pending={mutations.pending}
           onClose={() => setEditor(null)}

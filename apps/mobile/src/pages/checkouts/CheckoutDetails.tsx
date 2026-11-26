@@ -62,9 +62,13 @@ export default function CheckoutDetails({
     : undefined;
   const lease = checkout?.lease;
   const canVoid =
-    !checkout?.leaseId &&
-    canManageMasterLease &&
-    (checkout?.status === 'INSPECTED' || checkout?.status === 'SETTLED');
+    hasPermission(user, 'checkout:void') &&
+    (checkout?.leaseId
+      ? hasPermission(user, 'lease:manage') &&
+        checkout.status === 'SETTLED' &&
+        checkout.settlement?.settlementNetAmount === 0
+      : canManageMasterLease &&
+        (checkout?.status === 'INSPECTED' || checkout?.status === 'SETTLED'));
   const voidMutation = useCheckoutsControllerVoid({
     mutation: {
       onSuccess: async () => {

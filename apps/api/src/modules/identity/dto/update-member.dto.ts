@@ -1,15 +1,15 @@
-import { IsBoolean, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, ValidateIf, IsString } from 'class-validator';
 
 export class UpdateMemberDto {
   @IsString()
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   username?: string;
 
   @IsString()
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   roleId?: string;
 
   @IsBoolean()
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   disabled?: boolean;
 }

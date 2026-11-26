@@ -2,49 +2,42 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
-  Logger,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ILike, IsNull, Repository } from 'typeorm';
+import { EntityManager, ILike, IsNull, Repository } from 'typeorm';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { paginate } from '../../common/utils/paginate';
-import { hashPassword } from '../../common/utils/password.util';
+import { hashPassword, verifyPassword } from '../../common/utils/password.util';
 import { AuditService } from '../audit';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
 import { toUserResponse, UserResponseDto } from './dto/user-response.dto';
-import { RolesService } from './roles.service';
+import { Role } from './entities/role.entity';
+import { AddMemberDto } from './dto/add-member.dto';
+import { UpdateMemberDto } from './dto/update-member.dto';
 import { User } from './entities/user.entity';
 
 /** 用户账号与成员管理（私有部署模式，管理员通过系统内部添加成员） */
 @Injectable()
 export class UsersService {
-  private readonly logger = new Logger(UsersService.name);
-
   constructor(
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
-    private readonly rolesService: RolesService,
     private readonly configService: ConfigService,
     private readonly auditService: AuditService,
   ) {}
 
-  /** 创建用户账号 */
-  async createUser(data: {
-    phone: string;
-    username: string;
-    passwordHash: string;
-    roleId?: string | null;
-  }): Promise<User> {
-    return this.usersRepository.save(this.usersRepository.create(data));
-  }
-
-  /** 分页列出用户（包含角色信息，可按用户名/手机号搜索） */
+  /** 分页列出用户（包含角色信息，可按账号/姓名/手机号搜索） */
   async listUsers(query: ListUsersQueryDto): Promise<PaginatedResult<User>> {
     const keyword = query.keyword;
     const where = keyword
-      ? [{ username: ILike(`%${keyword}%`) }, { phone: ILike(`%${keyword}%`) }]
+      ? [
+          { account: ILike(`%${keyword}%`) },
+          { username: ILike(`%${keyword}%`) },
+          { phone: ILike(`%${keyword}%`) },
+        ]
       : {};
     return paginate(
       this.usersRepository,
@@ -63,13 +56,6 @@ export class UsersService {
     });
   }
 
-  findByPhone(phone: string): Promise<User | null> {
-    return this.usersRepository.findOne({
-      where: { phone },
-      relations: { role: true },
-    });
-  }
-
   findById(id: string): Promise<User | null> {
     return this.usersRepository.findOne({
       where: { id },
@@ -78,12 +64,12 @@ export class UsersService {
   }
 
   /** 仅认证流程显式加载密码散列。 */
-  findByPhoneForAuth(phone: string): Promise<User | null> {
+  findByAccountForAuth(account: string): Promise<User | null> {
     return this.usersRepository
       .createQueryBuilder('user')
       .addSelect('user.passwordHash')
       .leftJoinAndSelect('user.role', 'role')
-      .where('user.phone = :phone', { phone })
+      .where('user.account = :account', { account })
       .getOne();
   }
 
@@ -97,6 +83,10 @@ export class UsersService {
       .getOne();
   }
 
+  async updateProfile(id: string, username: string, phone?: string | null) {
+    await this.usersRepository.update(id, { username: username.trim(), phone });
+  }
+
   /** 更新密码散列并刷新密码修改时间（使旧令牌失效） */
   async updatePassword(id: string, passwordHash: string): Promise<void> {
     await this.usersRepository.update(id, {
@@ -105,80 +95,162 @@ export class UsersService {
     });
   }
 
-  /** 管理员创建新成员（创建账号+设置角色） */
+  /** 成员变更与交接共用所有者角色行锁，锁内重新确认经办人的现行身份。 */
+  private withTeamManager<T>(
+    actorId: string,
+    work: (manager: EntityManager, actor: User) => Promise<T>,
+  ) {
+    return this.usersRepository.manager.transaction(async (manager) => {
+      await manager.findOneOrFail(Role, {
+        where: { code: 'owner' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const actor = await manager.findOne(User, {
+        where: { id: actorId },
+        relations: { role: true },
+      });
+      if (
+        actor?.disabledAt ||
+        !actor?.role?.system ||
+        !['owner', 'administrator'].includes(actor.role.code)
+      )
+        throw new ForbiddenException('需要团队管理权限');
+      return work(manager, actor);
+    });
+  }
+
+  private assertManageable(actor: User, role: Role | null | undefined) {
+    if (role?.code === 'owner')
+      throw new ForbiddenException('所有者仅可通过所有权转移变更');
+    if (actor.role?.code !== 'owner' && role?.code !== 'operator')
+      throw new ForbiddenException('管理员仅可管理运营人员');
+  }
+
+  private async assignableRole(
+    manager: EntityManager,
+    actor: User,
+    roleId: string,
+  ) {
+    const role = await manager.findOneBy(Role, { id: roleId });
+    if (!role) throw new NotFoundException('角色不存在');
+    this.assertManageable(actor, role);
+    return role;
+  }
+
+  /** 创建成员、分配角色和记录经办人在同一事务内提交。 */
   async addMember(
-    data: {
-      phone: string;
-      username: string;
-      password: string;
-      roleId: string;
-    },
+    data: AddMemberDto,
     actorId: string,
   ): Promise<UserResponseDto> {
-    const existing = await this.findByPhone(data.phone);
-    if (existing) throw new ConflictException('该手机号已注册');
-    const role = await this.rolesService.findById(data.roleId);
-    if (!role) throw new NotFoundException('角色不存在');
     const passwordHash = await hashPassword(data.password, this.configService);
-    const user = await this.createUser({
-      phone: data.phone,
-      username: data.username,
-      passwordHash,
-      roleId: role.id,
-    });
-    await this.auditService.record({
-      action: 'member.create',
-      actorId,
-      targetType: 'user',
-      targetId: user.id,
-      details: { roleId: role.id },
-    });
-    return toUserResponse({ ...user, role });
-  }
-
-  /** 更新成员用户名、角色或停用状态。 */
-  async updateMember(
-    actorId: string,
-    id: string,
-    data: { username?: string; roleId?: string; disabled?: boolean },
-  ): Promise<void> {
-    const user = await this.findById(id);
-    if (!user) throw new NotFoundException('用户不存在');
-    if (data.roleId) {
-      const role = await this.rolesService.findById(data.roleId);
-      if (!role) throw new NotFoundException('角色不存在');
-    }
-    const { disabled, ...profile } = data;
-    await this.usersRepository.update(id, {
-      ...profile,
-      ...(disabled === undefined
-        ? {}
-        : { disabledAt: disabled ? new Date() : null }),
-    });
-    await this.auditService.record({
-      action: 'member.update',
-      actorId,
-      targetType: 'user',
-      targetId: id,
-      details: {
-        username: data.username !== undefined,
-        roleId: data.roleId,
-        disabled: data.disabled,
-      },
+    return this.withTeamManager(actorId, async (manager, actor) => {
+      const role = await this.assignableRole(manager, actor, data.roleId);
+      if (await manager.existsBy(User, { account: data.account }))
+        throw new ConflictException('该账号已注册');
+      const user = await manager.save(
+        User,
+        manager.create(User, {
+          account: data.account,
+          phone: data.phone ?? null,
+          username: data.username,
+          passwordHash,
+          roleId: role.id,
+        }),
+      );
+      await this.auditService.record(
+        {
+          action: 'member.create',
+          actorId,
+          targetType: 'user',
+          targetId: user.id,
+          details: { roleId: role.id },
+        },
+        manager,
+      );
+      return toUserResponse({ ...user, role });
     });
   }
 
-  /** 移除成员（删除账号；禁止删除自己） */
-  async removeMember(actorId: string, id: string): Promise<void> {
-    if (actorId === id) throw new BadRequestException('不能移除自己');
-    const user = await this.findById(id);
+  private async managedMember(manager: EntityManager, actor: User, id: string) {
+    const user = await manager.findOne(User, {
+      where: { id },
+      relations: { role: true },
+    });
     if (!user) throw new NotFoundException('用户不存在');
-    await this.usersRepository.delete(id);
-    await this.auditService.record({
-      action: 'member.remove',
-      actorId,
-      targetType: 'user',
-      targetId: id,
+    this.assertManageable(actor, user.role);
+    return user;
+  }
+
+  /** 在修改前同时校验现有岗位和拟分配岗位。 */
+  async updateMember(actorId: string, id: string, data: UpdateMemberDto) {
+    return this.withTeamManager(actorId, async (manager, actor) => {
+      const member = await this.managedMember(manager, actor, id);
+      const { disabled, roleId, username } = data;
+      if (roleId !== undefined)
+        await this.assignableRole(manager, actor, roleId);
+      await manager.update(User, id, {
+        ...(username !== undefined && { username }),
+        ...(roleId !== undefined && { roleId }),
+        ...(disabled !== undefined && {
+          disabledAt: disabled ? new Date() : null,
+        }),
+      });
+      await this.auditService.record(
+        {
+          action: 'member.update',
+          actorId,
+          targetType: 'user',
+          targetId: id,
+          details: { priorRoleId: member.roleId, roleId, disabled },
+        },
+        manager,
+      );
+    });
+  }
+
+  /** 删除账号时核验所有者身份及目标岗位，并与审计一并提交。 */
+  async removeMember(actorId: string, id: string) {
+    return this.withTeamManager(actorId, async (manager, actor) => {
+      if (actor.role?.code !== 'owner')
+        throw new ForbiddenException(
+          '仅所有者可删除账号，管理员可停用运营人员',
+        );
+      if (actorId === id) throw new BadRequestException('不能移除自己');
+      await this.managedMember(manager, actor, id);
+      await manager.delete(User, id);
+      await this.auditService.record(
+        { action: 'member.remove', actorId, targetType: 'user', targetId: id },
+        manager,
+      );
+    });
+  }
+
+  /** 两个岗位与交接审计原子提交。接任人必须为在职管理员。 */
+  async transferOwnership(actorId: string, id: string, password: string) {
+    return this.withTeamManager(actorId, async (manager, actor) => {
+      if (actor.role?.code !== 'owner')
+        throw new ForbiddenException('仅所有者可交接');
+      const credential = await manager.findOne(User, {
+        where: { id: actorId },
+        select: { passwordHash: true },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!(await verifyPassword(password, credential?.passwordHash)))
+        throw new ForbiddenException('当前密码不正确');
+      const successor = await this.managedMember(manager, actor, id);
+      if (successor.disabledAt || successor.role?.code !== 'administrator')
+        throw new BadRequestException('请选择启用的管理员接任');
+      await manager.update(User, actorId, { roleId: successor.role.id });
+      await manager.update(User, id, { roleId: actor.role.id });
+      await this.auditService.record(
+        {
+          action: 'ownership.transfer',
+          actorId,
+          targetType: 'user',
+          targetId: id,
+        },
+        manager,
+      );
     });
   }
 }

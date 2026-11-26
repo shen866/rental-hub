@@ -1,3 +1,4 @@
+import { usePermission } from '../../auth/AuthContext';
 import { useEffect, useMemo, useState } from 'react';
 import { App, Button, Space } from 'antd';
 import dayjs from 'dayjs';
@@ -46,6 +47,9 @@ export function MasterReadingTab({
 }: {
   focusMasterLeaseId?: string;
 }) {
+  const has = usePermission();
+  const canRecord = has('master_meter:record') || has('expense:manage');
+  const canViewHistory = has('expense:view') || has('bill:view');
   const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -80,15 +84,15 @@ export function MasterReadingTab({
       setFocusLease(undefined);
       return;
     }
-    setRecording(target);
+    if (canRecord) setRecording(target);
     setFocusLease(undefined);
-  }, [focusLease, tasksQuery.isLoading, tasks]);
+  }, [focusLease, tasksQuery.isLoading, tasks, canRecord]);
 
   const historyQuery = useMeterReadingsControllerList(
     historyLease
       ? { masterLeaseId: historyLease.masterLeaseId, pageSize: MAX_PAGE_SIZE }
       : undefined,
-    { query: { enabled: !!historyLease } },
+    { query: { enabled: canViewHistory && !!historyLease } },
   );
   const historyRows = useMemo(
     () => mergeReadingsByMonth(historyQuery.data?.data?.items ?? []),
@@ -172,12 +176,20 @@ export function MasterReadingTab({
       fixed: 'right',
       render: (_, row) => (
         <>
-          <Button type="link" size="small" onClick={() => setRecording(row)}>
-            录入读数
-          </Button>
-          <Button type="link" size="small" onClick={() => setHistoryLease(row)}>
-            历史读数
-          </Button>
+          {canRecord && (
+            <Button type="link" size="small" onClick={() => setRecording(row)}>
+              录入读数
+            </Button>
+          )}
+          {canViewHistory && (
+            <Button
+              type="link"
+              size="small"
+              onClick={() => setHistoryLease(row)}
+            >
+              历史读数
+            </Button>
+          )}
         </>
       ),
     },

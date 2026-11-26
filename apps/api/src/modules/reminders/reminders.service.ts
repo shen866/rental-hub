@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
-import { DataSource, In, LessThanOrEqual, Not, Raw } from 'typeorm';
+import { DataSource, In, LessThan, LessThanOrEqual, Not, Raw } from 'typeorm';
 import { businessDateStart, startOfDay } from '../../common/utils/date.util';
 import { Bill, BillStatus } from '../bills/entities/bill.entity';
-import { MeterReadingsService } from '../bills';
+import { isBillOverdue, MeterReadingsService } from '../bills';
 import { ApartmentStatus } from '../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import {
@@ -56,7 +56,7 @@ export class RemindersService {
             BillStatus.PARTIAL,
             BillStatus.PENDING,
           ]),
-          dueDate: LessThanOrEqual(today.toDate()),
+          dueDate: LessThan(today.toDate()),
           lease: { status: Not(LeaseStatus.HANDED_OVER) },
         },
         relations: { lease: { room: true, tenant: true } },
@@ -115,8 +115,8 @@ export class RemindersService {
         metadata: { leaseId: lease.id },
       });
     for (const bill of bills) {
-      if (!bill.dueDate) continue;
-      const days = Math.max(0, today.diff(startOfDay(bill.dueDate), 'day'));
+      if (!bill.dueDate || !isBillOverdue(bill, today.toDate())) continue;
+      const days = today.diff(startOfDay(bill.dueDate), 'day');
       const level = days >= 15 ? 3 : days >= 7 ? 2 : days >= 3 ? 1 : 0;
       items.push({
         id: `overdue-${bill.id}`,

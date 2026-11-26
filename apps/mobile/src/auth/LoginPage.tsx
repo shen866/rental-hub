@@ -45,7 +45,7 @@ export default function LoginPage() {
         <h2>账号登录</h2>
         <Form
           className={loginStyles.loginForm}
-          onFinish={(values: { phone: string; password: string }) =>
+          onFinish={(values: { account: string; password: string }) =>
             login.mutate({ data: values })
           }
           footer={
@@ -63,15 +63,11 @@ export default function LoginPage() {
           }
         >
           <Form.Item
-            name="phone"
-            label="手机号"
-            rules={[{ required: true, message: '请输入手机号' }]}
+            name="account"
+            label="账号"
+            rules={[{ required: true, message: '请输入账号' }]}
           >
-            <Input
-              inputMode="tel"
-              autoComplete="username"
-              placeholder="请输入手机号"
-            />
+            <Input autoComplete="username" placeholder="请输入账号" />
           </Form.Item>
           <Form.Item
             name="password"

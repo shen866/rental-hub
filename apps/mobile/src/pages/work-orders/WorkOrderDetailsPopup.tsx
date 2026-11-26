@@ -29,6 +29,7 @@ type Values = {
 export default function WorkOrderDetailsPopup({
   order,
   canManage,
+  canAccept,
   canViewExpenses,
   pending,
   onClose,
@@ -37,6 +38,7 @@ export default function WorkOrderDetailsPopup({
 }: {
   order: WorkOrderDto;
   canManage: boolean;
+  canAccept: boolean;
   canViewExpenses: boolean;
   pending: boolean;
   onClose: () => void;
@@ -51,7 +53,9 @@ export default function WorkOrderDetailsPopup({
     null,
   );
   const members = useUsersControllerListOptions();
-  const action = canManage ? getWorkOrderAction(order.status) : undefined;
+  const action = (order.status === 'PENDING_ACCEPTANCE' ? canAccept : canManage)
+    ? getWorkOrderAction(order.status)
+    : undefined;
   const close = () => {
     if (!pending) onClose();
   };
