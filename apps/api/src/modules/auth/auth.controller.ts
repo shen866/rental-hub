@@ -1,3 +1,4 @@
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import { Body, Controller, Get, Patch, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
@@ -42,6 +43,18 @@ export class AuthController {
   @ApiUnauthorizedResponse({ description: '未登录或登录已失效' })
   getProfile(@CurrentUser() user: User) {
     return this.authService.getProfile(user.id);
+  }
+
+  @Patch('profile')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '修改自己的显示名称' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  async updateProfile(
+    @CurrentUser() user: User,
+    @Body() dto: UpdateProfileDto,
+  ) {
+    await this.authService.renameUser(user.id, dto.username);
+    return { success: true };
   }
 
   @Patch('password')

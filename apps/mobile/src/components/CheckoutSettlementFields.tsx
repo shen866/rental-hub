@@ -1,3 +1,5 @@
+import { useAuth } from '../auth/AuthContext';
+import { hasPermission } from '../lib/permissions';
 import CheckoutKeyCountField from './CheckoutKeyCountField';
 import CheckoutExtraFeeFields from './CheckoutExtraFeeFields';
 import { Form } from 'antd-mobile';
@@ -26,6 +28,9 @@ export default function CheckoutSettlementFields({
   allowDaily?: boolean;
   leaseId: string;
 }) {
+  const { user } = useAuth();
+  const canRefund = hasPermission(user, 'payment:refund');
+  const canCollect = hasPermission(user, 'payment:collect');
   return (
     <>
       <div style={{ display: step === 0 ? 'block' : 'none' }}>
@@ -113,7 +118,13 @@ export default function CheckoutSettlementFields({
           rules={[{ required: true, message: '请选择净补收、净退付或两清' }]}
           extra="最终净额由后端计算并复核；历史周期欠款须先结清"
         >
-          <Selector options={directionOptions} />
+          <Selector
+            options={directionOptions.filter(
+              (option) =>
+                (canRefund || option.value !== 'REFUND') &&
+                (canCollect || option.value !== 'COLLECT'),
+            )}
+          />
         </Form.Item>
         <Form.Subscribe to={['settlementDirection']}>
           {(_, form) => {

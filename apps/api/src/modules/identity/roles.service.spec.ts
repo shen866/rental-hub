@@ -76,22 +76,22 @@ describe('RolesService', () => {
   // ── 启动引导 ──────────────────────────────────────────
 
   describe('ensureSystemRoles', () => {
-    it('同步所有者、管家、财务和只读四个系统角色', async () => {
+    it('同步所有者、管理员和运营人员三个系统角色', async () => {
       rolesRepo.findOneBy.mockResolvedValue(null);
       await service.ensureSystemRoles();
-      expect(rolesRepo.findOneBy).toHaveBeenCalledTimes(4);
-      expect(rolesRepo.save).toHaveBeenCalledTimes(4);
+      expect(rolesRepo.findOneBy).toHaveBeenCalledTimes(3);
+      expect(rolesRepo.save).toHaveBeenCalledTimes(3);
       expect(rolesRepo.save.mock.calls.map((c) => (c[0] as Role).code)).toEqual(
-        ['owner', 'manager', 'finance', 'readonly'],
+        ['owner', 'administrator', 'operator'],
       );
     });
 
     it('已有系统角色也同步最新权限，不保留旧高风险权限', async () => {
       rolesRepo.findOneBy.mockResolvedValue(systemRole);
       await service.ensureSystemRoles();
-      expect(rolesRepo.save).toHaveBeenCalledTimes(4);
+      expect(rolesRepo.save).toHaveBeenCalledTimes(3);
       const manager = rolesRepo.save.mock.calls.find(
-        (call) => (call[0] as Role).code === 'manager',
+        (call) => (call[0] as Role).code === 'operator',
       )?.[0] as Role;
       expect(manager.permissions).not.toContain('bill:void');
       expect(manager.permissions).not.toContain('bill:write_off');
@@ -105,8 +105,8 @@ describe('RolesService', () => {
 
       await service.onApplicationBootstrap();
 
-      expect(rolesRepo.findOneBy).toHaveBeenCalledTimes(4);
-      expect(rolesRepo.save).toHaveBeenCalledTimes(4);
+      expect(rolesRepo.findOneBy).toHaveBeenCalledTimes(3);
+      expect(rolesRepo.save).toHaveBeenCalledTimes(3);
     });
   });
 

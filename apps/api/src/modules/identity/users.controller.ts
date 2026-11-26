@@ -1,3 +1,4 @@
+import { TransferOwnershipDto } from './dto/transfer-ownership.dto';
 import {
   Body,
   Controller,
@@ -12,6 +13,7 @@ import {
 import {
   ApiBearerAuth,
   ApiConflictResponse,
+  ApiCreatedResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -78,7 +80,7 @@ export class UsersController {
   }
 
   @Delete('members/:id')
-  @RequirePermissions(PERMISSIONS.USER_MANAGE)
+  @RequirePermissions(PERMISSIONS.ROLE_MANAGE)
   @ApiOperation({ summary: '移除成员（删除账号）' })
   @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '成员不存在' })
@@ -87,6 +89,18 @@ export class UsersController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     await this.usersService.removeMember(user.id, id);
+    return { success: true };
+  }
+  @Post('members/:id/ownership')
+  @RequirePermissions(PERMISSIONS.OWNERSHIP_TRANSFER)
+  @ApiOperation({ summary: '所有者验证当前密码并将所有权交给在职管理员' })
+  @ApiCreatedResponse({ type: SuccessResponseDto })
+  async transferOwnership(
+    @CurrentUser() actor: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: TransferOwnershipDto,
+  ) {
+    await this.usersService.transferOwnership(actor.id, id, dto.password);
     return { success: true };
   }
 }

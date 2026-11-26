@@ -37,9 +37,13 @@ const readingLabels: Record<string, string> = {
 export default function MeterReadingsPage() {
   const { user } = useAuth();
   const canViewRooms = hasPermission(user, 'bill:view');
-  const canManageRooms = hasPermission(user, 'bill:manage');
-  const canViewMasters = hasPermission(user, 'expense:view');
-  const canManageMasters = hasPermission(user, 'expense:manage');
+  const canManageRooms = hasPermission(user, 'meter:record');
+  const canViewMasters =
+    hasPermission(user, 'master_meter:record') ||
+    hasPermission(user, 'expense:view');
+  const canManageMasters =
+    hasPermission(user, 'master_meter:record') ||
+    hasPermission(user, 'expense:manage');
   const canViewApartments = hasPermission(user, 'apartment:view');
   const [searchParams, setSearchParams] = useSearchParams();
   const [focusLeaseId] = useState(

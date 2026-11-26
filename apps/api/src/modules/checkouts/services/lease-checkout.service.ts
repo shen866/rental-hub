@@ -1,8 +1,11 @@
+import { settlementCashPermissions } from '../../identity/permissions.constants';
+import { CheckoutInspectionDto } from '../../../shared/checkout-inspection.dto';
 import { ManualSettlementRequiredException } from '../../../shared/manual-settlement-required.exception';
 import { KeyDepositsService } from '../../leases';
 import { BillCategory } from '../../bills/entities/receivable.types';
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -94,11 +97,25 @@ export class LeaseCheckoutService {
     });
   }
 
+  /** 保存现场事实，财务经办人可在同一退租计划上继续结算。 */
+  saveInspection(leaseId: string, inspection: CheckoutInspectionDto) {
+    return this.dataSource.transaction(async (manager) => {
+      const lease = await this.lockEffectiveLease(leaseId, manager);
+      if (!lease.checkoutPlan) throw new BadRequestException('请先发起退租');
+      await this.leaseLifecycle.setCheckoutPlan(manager, leaseId, {
+        ...lease.checkoutPlan,
+        inspection,
+      });
+      return inspection;
+    });
+  }
+
   /** 从约定退租日开始可现场结算，日期及责任以已登记的计划为准。 */
   async settleCheckoutPlan(
     leaseId: string,
     dto: SettleCheckoutDto,
     operatorId: string,
+    cashPermissions = settlementCashPermissions(),
   ) {
     const result = await this.dataSource.transaction(async (manager) => {
       const lease = await this.lockEffectiveLease(leaseId, manager);
@@ -106,9 +123,23 @@ export class LeaseCheckoutService {
       if (!plan) throw new BadRequestException('请先发起退租');
       if (startOfDay(plan.terminateDate).isAfter(businessDateStart(), 'day'))
         throw new BadRequestException('尚未到约定退租日，不能办理退租结算');
+      const {
+        damageDeduction = plan.inspection?.damageDeduction,
+        finalWaterReading = plan.inspection?.finalWaterReading,
+        finalPowerReading = plan.inspection?.finalPowerReading,
+        inspectionNote = plan.inspection?.inspectionNote,
+      } = dto;
       return this.settleLockedLease(
         lease,
-        { ...dto, ...plan },
+        {
+          ...dto,
+          ...plan,
+          damageDeduction,
+          finalWaterReading,
+          finalPowerReading,
+          inspectionNote,
+          ...cashPermissions,
+        },
         operatorId,
         manager,
       );
@@ -432,6 +463,14 @@ export class LeaseCheckoutService {
     manager: EntityManager,
   ): Promise<void> {
     const net = collected.settlementNetAmount;
+    if (net > 0 && dto.canCollect === false)
+      throw new ForbiddenException(
+        '本次结算需要补收，请交有收款权限的人员办结',
+      );
+    if (net < 0 && dto.canRefund === false)
+      throw new ForbiddenException(
+        '本次结算需要退付，请保存验收记录并交管理员办结',
+      );
     if (net > 0 && (!dto.paymentMethod || dto.paymentAmount !== net))
       throw new ManualSettlementRequiredException(
         `本次结算须现场补收 ¥${net.toFixed(2)} 并登记收款方式`,

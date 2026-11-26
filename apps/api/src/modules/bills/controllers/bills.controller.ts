@@ -241,7 +241,7 @@ export class BillsController {
   }
 
   @Post('utility-readings/batch')
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @RequirePermissions(PERMISSIONS.METER_RECORD)
   @ApiOperation({
     summary: '批量补录水电读数并计入账单（逐账单独立事务，部分成功）',
   })
@@ -260,7 +260,7 @@ export class BillsController {
   }
 
   @Post(':id/utility-reading')
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @RequirePermissions(PERMISSIONS.METER_RECORD)
   @ApiOperation({ summary: '录入水电读数并计入账单' })
   @ApiNotFoundResponse({ description: '账单不存在' })
   @ApiBadRequestResponse({ description: '账单缺少水电项目或读数不合法' })
@@ -283,7 +283,7 @@ export class BillsController {
   }
 
   @Post(':id/refunds')
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @RequirePermissions(PERMISSIONS.PAYMENT_REFUND)
   @ApiOperation({
     summary: '结算、合同外费用及差额调整单退付登记（实际退付，不发起转账）',
   })
@@ -297,7 +297,7 @@ export class BillsController {
   }
 
   @Post(':id/payments')
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @RequirePermissions(PERMISSIONS.PAYMENT_COLLECT)
   @ApiOperation({ summary: '账单收款' })
   @ApiNotFoundResponse({ description: '账单不存在' })
   @ApiBadRequestResponse({

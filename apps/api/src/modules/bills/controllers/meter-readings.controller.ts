@@ -79,7 +79,7 @@ export class MeterReadingsController {
   }
 
   @Post()
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @RequirePermissions(PERMISSIONS.METER_RECORD)
   @ApiOperation({ summary: '录入抄表读数' })
   @ApiCreatedResponse({ type: RecordMeterReadingResultDto })
   @ApiNotFoundResponse({ description: '房间不存在' })
@@ -92,7 +92,7 @@ export class MeterReadingsController {
   }
 
   @Post('batch')
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @RequirePermissions(PERMISSIONS.METER_RECORD)
   @ApiOperation({ summary: '批量录入抄表读数（逐房间独立事务，部分成功）' })
   @ApiCreatedResponse({ type: [MeterReadingBatchItemResultDto] })
   recordBatch(

@@ -119,7 +119,6 @@ export default function RecordReadingPopup({
   };
   const isPending = roomsMutation.isPending || masterMutation.isPending;
   const canConfirmTransition = hasPermission(user, 'meter:transition_confirm');
-  const showTransitions = Boolean(!('roomNo' in task) || canConfirmTransition);
 
   return (
     <Popup
@@ -171,7 +170,7 @@ export default function RecordReadingPopup({
           >
             <Input type="number" inputMode="decimal" min={0} />
           </Form.Item>
-          {showTransitions && (
+          {canConfirmTransition && (
             <>
               <Form.Item name="waterTransitionKind" label="水表读数衔接">
                 <Selector
@@ -217,7 +216,7 @@ export default function RecordReadingPopup({
           >
             <Input type="number" inputMode="decimal" min={0} />
           </Form.Item>
-          {showTransitions && (
+          {canConfirmTransition && (
             <>
               <Form.Item name="powerTransitionKind" label="电表读数衔接">
                 <Selector

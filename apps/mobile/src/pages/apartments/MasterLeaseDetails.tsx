@@ -1,3 +1,4 @@
+import ReturnApartmentButton from './ReturnApartmentButton';
 import HandoverArchive from './HandoverArchive';
 import ActionButton from '../../components/ActionButton';
 import { StopOutline } from 'antd-mobile-icons';
@@ -50,8 +51,13 @@ export default function MasterLeaseDetails({
   const { user } = useAuth();
   const [terminateVisible, setTerminateVisible] = useState(false);
   const canTerminate =
-    hasPermission(user, 'master_lease:manage') &&
+    hasPermission(user, 'master_lease:exit') &&
     (lease.isTerminating || (isCurrent && lease.status !== 'TERMINATED'));
+  const canReturn =
+    isCurrent &&
+    !lease.isTerminating &&
+    lease.status !== 'TERMINATED' &&
+    hasPermission(user, 'master_lease:manage');
   const hasDeposit = lease.depositAmount > 0;
   const depositQuery = useMasterLeasesControllerGetDeposit(lease.id, {
     query: { enabled: hasDeposit },
@@ -109,7 +115,7 @@ export default function MasterLeaseDetails({
             { label: '租金递增', value: formatEscalations(lease) },
           ]}
         />
-        {(hasDeposit || canTerminate) && (
+        {(hasDeposit || canTerminate || canReturn) && (
           <div className={layoutStyles.cardActions}>
             {hasDeposit && (
               <ContractDepositRecords
@@ -119,6 +125,7 @@ export default function MasterLeaseDetails({
                 onRetry={() => void depositQuery.refetch()}
               />
             )}
+            {canReturn && <ReturnApartmentButton id={lease.id} />}
             {canTerminate && (
               <ActionButton
                 icon={<StopOutline />}

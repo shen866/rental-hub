@@ -1,3 +1,4 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsArray, IsInt, ValidateNested } from 'class-validator';
 import { CheckoutExtraFeeDto } from './checkout-extra-fee.dto';
@@ -52,25 +53,45 @@ export class SettleCheckoutDto {
   /** 验收说明 */
   @IsOptional()
   @IsString()
-  inspectionNote?: string;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: '退租结算时，省略沿用验收草稿，null 清除该项。',
+  })
+  inspectionNote?: string | null;
 
   /** 验收确认的损坏扣款（结算账单正项，在轧差中从应退押金扣减） */
   @IsOptional()
   @IsNumber()
   @Min(0)
-  damageDeduction?: number;
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: '退租结算时，省略沿用验收草稿，null 清除该项。',
+  })
+  damageDeduction?: number | null;
 
   /** 终表水表读数（尾期水电实算依据） */
   @IsOptional()
   @IsNumber()
   @Min(0)
-  finalWaterReading?: number;
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: '退租结算时，省略沿用验收草稿，null 清除该项。',
+  })
+  finalWaterReading?: number | null;
 
   /** 终表电表读数 */
   @IsOptional()
   @IsNumber()
   @Min(0)
-  finalPowerReading?: number;
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: '退租结算时，省略沿用验收草稿，null 清除该项。',
+  })
+  finalPowerReading?: number | null;
 
   /** 本次结算补收金额；净额为正时必须全额现场收讫 */
   @IsOptional()

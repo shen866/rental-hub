@@ -13,7 +13,10 @@ import { paginate } from '../../common/utils/paginate';
 import { ListRolesQueryDto } from './dto/list-roles-query.dto';
 import { User } from './entities/user.entity';
 import { Role } from './entities/role.entity';
-import { PERMISSIONS } from './permissions.constants';
+import {
+  employeePermissionCatalog,
+  PERMISSIONS,
+} from './permissions.constants';
 import { AuditService } from '../audit';
 
 /** 角色管理：系统预置角色 + 自定义角色（独立部署，全局角色） */
@@ -22,72 +25,64 @@ type SystemRolePreset = Pick<
   'code' | 'name' | 'description' | 'permissions' | 'system'
 >;
 
-/** 系统预置角色定义（owner / manager / readonly，仅缺失时播种） */
+/** 两种员工岗位均显式授予业务权限，新权限由所有者默认持有。 */
+const operationsPermissions = [
+  PERMISSIONS.APARTMENT_VIEW,
+  PERMISSIONS.ROOM_VIEW,
+  PERMISSIONS.ROOM_EDIT,
+  PERMISSIONS.LEASE_VIEW,
+  PERMISSIONS.LEASE_MANAGE,
+  PERMISSIONS.BILL_VIEW,
+  PERMISSIONS.PAYMENT_COLLECT,
+  PERMISSIONS.METER_RECORD,
+  PERMISSIONS.MASTER_METER_RECORD,
+  PERMISSIONS.DEPOSIT_VIEW,
+  PERMISSIONS.WORK_ORDER_VIEW,
+  PERMISSIONS.WORK_ORDER_MANAGE,
+  PERMISSIONS.REMINDER_VIEW,
+];
 const SYSTEM_ROLE_PRESETS: SystemRolePreset[] = [
   {
     code: 'owner',
     name: '所有者',
-    description: '全部系统权限',
+    description: '唯一所有者，拥有全部权限',
     permissions: ['*'],
     system: true,
   },
   {
-    code: 'manager',
-    name: '管家',
-    description: '房源、签约、抄表、退租、工单与收款登记',
-    permissions: [
-      PERMISSIONS.APARTMENT_VIEW,
-      PERMISSIONS.APARTMENT_MANAGE,
-      PERMISSIONS.ROOM_VIEW,
-      PERMISSIONS.ROOM_MANAGE,
-      PERMISSIONS.LEASE_VIEW,
-      PERMISSIONS.LEASE_MANAGE,
-      PERMISSIONS.BILL_VIEW,
-      PERMISSIONS.BILL_MANAGE,
-      PERMISSIONS.DEPOSIT_VIEW,
-      PERMISSIONS.DEPOSIT_MANAGE,
-      PERMISSIONS.WORK_ORDER_VIEW,
-      PERMISSIONS.WORK_ORDER_MANAGE,
-      PERMISSIONS.REMINDER_VIEW,
-      PERMISSIONS.IMPORT_MANAGE,
-    ],
+    code: 'administrator',
+    name: '管理员',
+    description: '经营、财务与运营人员管理',
     system: true,
-  },
-  {
-    code: 'finance',
-    name: '财务',
-    description: '账单、收付款、押金与对账，不可修改合同条款',
     permissions: [
-      PERMISSIONS.APARTMENT_VIEW,
-      PERMISSIONS.ROOM_VIEW,
-      PERMISSIONS.LEASE_VIEW,
-      PERMISSIONS.MASTER_LEASE_VIEW,
-      PERMISSIONS.BILL_VIEW,
+      ...operationsPermissions,
+      PERMISSIONS.APARTMENT_MANAGE,
+      PERMISSIONS.ROOM_MANAGE,
+      PERMISSIONS.LEASE_CORRECT,
       PERMISSIONS.BILL_MANAGE,
+      PERMISSIONS.PAYMENT_REFUND,
+      PERMISSIONS.CHECKOUT_VOID,
       PERMISSIONS.BILL_VOID,
       PERMISSIONS.BILL_WRITE_OFF,
-      PERMISSIONS.DEPOSIT_VIEW,
-      PERMISSIONS.DEPOSIT_MANAGE,
+      PERMISSIONS.CONTRACT_VOID,
+      PERMISSIONS.METER_TRANSITION_CONFIRM,
+      PERMISSIONS.LANDLORD_VIEW,
+      PERMISSIONS.LANDLORD_MANAGE,
+      PERMISSIONS.MASTER_LEASE_VIEW,
+      PERMISSIONS.MASTER_LEASE_MANAGE,
       PERMISSIONS.EXPENSE_VIEW,
       PERMISSIONS.EXPENSE_MANAGE,
       PERMISSIONS.LEDGER_VIEW,
-      PERMISSIONS.REMINDER_VIEW,
-      PERMISSIONS.IMPORT_MANAGE,
+      PERMISSIONS.USER_MANAGE,
+      PERMISSIONS.WORK_ORDER_ACCEPT,
     ],
-    system: true,
   },
   {
-    code: 'readonly',
-    name: '只读成员',
-    description: '查看公寓、房间、租约、账单',
-    permissions: [
-      PERMISSIONS.APARTMENT_VIEW,
-      PERMISSIONS.ROOM_VIEW,
-      PERMISSIONS.LEASE_VIEW,
-      PERMISSIONS.BILL_VIEW,
-      PERMISSIONS.DEPOSIT_VIEW,
-    ],
+    code: 'operator',
+    name: '运营人员',
+    description: '签约、抄表、实收登记、现场验收和工单处理',
     system: true,
+    permissions: operationsPermissions,
   },
 ];
 
@@ -195,7 +190,7 @@ export class RolesService implements OnApplicationBootstrap {
           operatorId,
           before: current.permissions,
           after: data.permissions,
-          reason: '管理员更新角色权限',
+          reason: '所有者更新角色权限',
         });
       await manager.getRepository(Role).update(id, data);
       await this.auditService.record(
@@ -237,19 +232,17 @@ export class RolesService implements OnApplicationBootstrap {
 
   /** 权限来源由后端统一提供；未知旧值不自动映射为更大权限。 */
   permissionCatalog() {
-    return Object.values(PERMISSIONS);
+    return employeePermissionCatalog;
   }
 
   /** 检查不修改任何配置，系统所有者的通配权限属于有效配置。 */
   async invalidPermissions() {
     const roles = await this.rolesRepository.find();
     const allowed: string[] = this.permissionCatalog();
-    return roles.filter((role) =>
-      role.permissions.some(
-        (permission) =>
-          !allowed.includes(permission) &&
-          !(role.code === 'owner' && role.system && permission === '*'),
-      ),
+    return roles.filter(
+      (role) =>
+        !role.system &&
+        role.permissions.some((permission) => !allowed.includes(permission)),
     );
   }
 
@@ -267,7 +260,7 @@ export class RolesService implements OnApplicationBootstrap {
         .findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!role) throw new NotFoundException('角色不存在');
       if (
-        role.code === 'owner' ||
+        role.system ||
         !role.permissions.some(
           (permission) =>
             !(this.permissionCatalog() as string[]).includes(permission),

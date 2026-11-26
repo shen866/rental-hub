@@ -53,7 +53,7 @@ export class PaymentsController {
   }
 
   @Post(':id/refunds')
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @RequirePermissions(PERMISSIONS.PAYMENT_REFUND)
   @ApiOperation({ summary: '登记原收款退款（保留原收款与核销历史）' })
   @ApiCreatedResponse({ type: PaymentRefund })
   @ApiNotFoundResponse({ description: '收款流水不存在' })
@@ -67,7 +67,7 @@ export class PaymentsController {
   }
 
   @Post(':id/reverse')
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @RequirePermissions(PERMISSIONS.PAYMENT_REFUND)
   @ApiOperation({
     summary: '收款流水冲正（整笔红冲负向流水，原流水留痕并重算账单状态）',
   })

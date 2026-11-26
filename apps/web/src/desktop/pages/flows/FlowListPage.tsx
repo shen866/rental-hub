@@ -21,7 +21,10 @@ export default function FlowListPage() {
     { query: { enabled: canViewApartments } },
   );
   const tab =
-    params.get('tab') === 'disbursements' ? 'disbursements' : 'payments';
+    !has('bill:view') ||
+    (has('expense:view') && params.get('tab') === 'disbursements')
+      ? 'disbursements'
+      : 'payments';
   return (
     <>
       <PageHeader
@@ -69,7 +72,9 @@ export default function FlowListPage() {
               label: '付款流水',
               children: <DisbursementFlowsTab apartmentId={apartmentId} />,
             },
-          ]}
+          ].filter((item) =>
+            has(item.key === 'payments' ? 'bill:view' : 'expense:view'),
+          )}
         />
       </PageCard>
     </>

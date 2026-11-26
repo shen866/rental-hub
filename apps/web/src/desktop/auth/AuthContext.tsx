@@ -21,7 +21,12 @@ export interface CurrentUser {
   phone: string;
   username: string;
   roleId?: string | null;
-  role?: { id: string; name: string; permissions: string[] } | null;
+  role?: {
+    code?: string;
+    id: string;
+    name: string;
+    permissions: string[];
+  } | null;
 }
 
 interface AuthContextValue {

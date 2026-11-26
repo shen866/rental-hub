@@ -10,6 +10,7 @@ import {
 } from 'antd';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import ProfileNameModal from './ProfileNameModal';
 import { useAuthControllerChangePassword } from '@rental-hub/api-client';
 import { useAuth } from '../auth/AuthContext';
 import { useErrorMessage } from '../lib/http';
@@ -21,6 +22,7 @@ export default function AccountMenu() {
   const { message } = App.useApp();
   const showError = useErrorMessage();
 
+  const [nameOpen, setNameOpen] = useState(false);
   const [pwdOpen, setPwdOpen] = useState(false);
   const [pwdForm] = Form.useForm<{
     oldPassword: string;
@@ -42,10 +44,12 @@ export default function AccountMenu() {
   /** 用户下拉菜单 */
   const userMenu: MenuProps = {
     items: [
+      { key: 'profile', label: '修改姓名' },
       { key: 'password', label: '修改密码' },
       { key: 'logout', label: '退出登录', danger: true },
     ],
     onClick: ({ key }) => {
+      if (key === 'profile') setNameOpen(true);
       if (key === 'password') {
         setPwdOpen(true);
       } else if (key === 'logout') {
@@ -57,6 +61,12 @@ export default function AccountMenu() {
 
   return (
     <>
+      {nameOpen && (
+        <ProfileNameModal
+          username={user?.username ?? ''}
+          close={() => setNameOpen(false)}
+        />
+      )}
       <Dropdown menu={userMenu} placement="bottomRight" trigger={['click']}>
         <Button type="text" icon={<UserOutlined />}>
           {user?.username || '用户'}

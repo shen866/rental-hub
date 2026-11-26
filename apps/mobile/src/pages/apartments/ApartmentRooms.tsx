@@ -1,3 +1,5 @@
+import { hasPermission } from '../../lib/permissions';
+import { useAuth } from '../../auth/AuthContext';
 import ActionButton from '../../components/ActionButton';
 import { AddOutline } from 'antd-mobile-icons';
 import { Dialog, Toast } from 'antd-mobile';
@@ -63,7 +65,8 @@ export default function ApartmentRooms({
     compareRoomsByFloorAndNumber,
   );
   const evaluating = mode === 'evaluating';
-  const editable = mode !== 'terminated' && canManage;
+  const editable =
+    hasPermission(useAuth().user, 'room:edit') && mode !== 'terminated';
   const selectRoom = (room: Room) => {
     if (evaluating && canManage) {
       setEditingRoom(room);
@@ -89,7 +92,7 @@ export default function ApartmentRooms({
         onBack={workflow.close}
       />
     );
-    if (!canView || !editable)
+    if (!canView || !editable || !canManage)
       return (
         <>
           {header}
@@ -140,7 +143,7 @@ export default function ApartmentRooms({
           {canView ? `共 ${query.data?.data.total ?? rooms.length} 间` : '房间'}
         </span>
         <div className={apartmentStyles.apartmentRoomBatchAction}>
-          {editable && (
+          {editable && canManage && (
             <ActionButton
               icon={<AddOutline />}
               size="small"
@@ -175,6 +178,7 @@ export default function ApartmentRooms({
                   room={room}
                   evaluating={evaluating}
                   editable={editable}
+                  canDelete={canManage}
                   deleting={remove.isPending}
                   onOpen={() => selectRoom(room)}
                   onEdit={() => setEditingRoom(room)}
@@ -195,7 +199,7 @@ export default function ApartmentRooms({
       {canView && (
         <RoomEditPopup
           room={editingRoom}
-          hardwareOnly={evaluating}
+          hardwareOnly={evaluating || !canManage}
           onClose={() => setEditingRoom(null)}
           onSaved={handleSaved}
         />
