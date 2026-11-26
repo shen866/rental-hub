@@ -13,7 +13,7 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 180
     environment: production
     steps:
       - name: 选择最近一次通过验证的 main 发布
