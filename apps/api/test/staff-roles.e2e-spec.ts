@@ -30,7 +30,8 @@ describe('团队权限与所有权交接', () => {
     const path = '/api/v1/staff/users/members';
     const login = async (roleId: string) => {
       const data = {
-        phone: nextPhone(),
+        account: `staff-${nextPhone()}`,
+        phone: owner.phone,
         password: 'test-password-1234',
         username: '测试成员',
         roleId,
@@ -40,6 +41,7 @@ describe('团队权限与所有权交接', () => {
         .set(owner.headers)
         .send(data)
         .expect(201);
+      await http.post(path).set(owner.headers).send(data).expect(409);
       const token = await http
         .post('/api/v1/staff/auth/login')
         .send(data)

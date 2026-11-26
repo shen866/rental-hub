@@ -90,7 +90,7 @@ export default function StaffMemberListItem({
           </span>
           <div className={styles.memberIdentity}>
             <h3>{member.username}</h3>
-            <p>{member.phone}</p>
+            <p>{member.account}</p>
             <span className={styles.memberRoleName}>{currentRole}</span>
           </div>
           {canTransfer && <TransferOwnershipButton member={member} />}

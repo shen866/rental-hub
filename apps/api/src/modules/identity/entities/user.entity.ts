@@ -15,9 +15,12 @@ export class User {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  /** 登录手机号，全局唯一 */
+  /** 登录账号，全局唯一 */
   @Column({ unique: true })
-  phone: string;
+  account: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  phone: string | null;
 
   @Column()
   username: string;

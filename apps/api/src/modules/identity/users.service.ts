@@ -29,11 +29,15 @@ export class UsersService {
     private readonly auditService: AuditService,
   ) {}
 
-  /** 分页列出用户（包含角色信息，可按用户名/手机号搜索） */
+  /** 分页列出用户（包含角色信息，可按账号/姓名/手机号搜索） */
   async listUsers(query: ListUsersQueryDto): Promise<PaginatedResult<User>> {
     const keyword = query.keyword;
     const where = keyword
-      ? [{ username: ILike(`%${keyword}%`) }, { phone: ILike(`%${keyword}%`) }]
+      ? [
+          { account: ILike(`%${keyword}%`) },
+          { username: ILike(`%${keyword}%`) },
+          { phone: ILike(`%${keyword}%`) },
+        ]
       : {};
     return paginate(
       this.usersRepository,
@@ -52,13 +56,6 @@ export class UsersService {
     });
   }
 
-  findByPhone(phone: string): Promise<User | null> {
-    return this.usersRepository.findOne({
-      where: { phone },
-      relations: { role: true },
-    });
-  }
-
   findById(id: string): Promise<User | null> {
     return this.usersRepository.findOne({
       where: { id },
@@ -67,12 +64,12 @@ export class UsersService {
   }
 
   /** 仅认证流程显式加载密码散列。 */
-  findByPhoneForAuth(phone: string): Promise<User | null> {
+  findByAccountForAuth(account: string): Promise<User | null> {
     return this.usersRepository
       .createQueryBuilder('user')
       .addSelect('user.passwordHash')
       .leftJoinAndSelect('user.role', 'role')
-      .where('user.phone = :phone', { phone })
+      .where('user.account = :account', { account })
       .getOne();
   }
 
@@ -86,8 +83,8 @@ export class UsersService {
       .getOne();
   }
 
-  async renameUser(id: string, username: string) {
-    await this.usersRepository.update(id, { username: username.trim() });
+  async updateProfile(id: string, username: string, phone?: string | null) {
+    await this.usersRepository.update(id, { username: username.trim(), phone });
   }
 
   /** 更新密码散列并刷新密码修改时间（使旧令牌失效） */
@@ -148,12 +145,13 @@ export class UsersService {
     const passwordHash = await hashPassword(data.password, this.configService);
     return this.withTeamManager(actorId, async (manager, actor) => {
       const role = await this.assignableRole(manager, actor, data.roleId);
-      if (await manager.existsBy(User, { phone: data.phone }))
-        throw new ConflictException('该手机号已注册');
+      if (await manager.existsBy(User, { account: data.account }))
+        throw new ConflictException('该账号已注册');
       const user = await manager.save(
         User,
         manager.create(User, {
-          phone: data.phone,
+          account: data.account,
+          phone: data.phone ?? null,
           username: data.username,
           passwordHash,
           roleId: role.id,

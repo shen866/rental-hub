@@ -18,7 +18,7 @@ const USER_KEY = 'user';
 
 export interface CurrentUser {
   id: string;
-  phone: string;
+  account: string;
   username: string;
   roleId?: string | null;
   role?: {
@@ -63,7 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const refreshed: CurrentUser = {
       id: current.id,
       username: current.username,
-      phone: current.phone,
+      account: current.account,
       roleId: current.role?.id,
       role: current.role,
     };

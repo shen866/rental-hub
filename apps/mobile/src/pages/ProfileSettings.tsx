@@ -1,4 +1,3 @@
-import ProfileNameItem from './ProfileNameItem';
 import { List } from 'antd-mobile';
 import { LockOutline, SetOutline, TeamOutline } from 'antd-mobile-icons';
 import { useNavigate } from 'react-router-dom';
@@ -16,7 +15,6 @@ export default function ProfileSettings() {
     <section>
       <h2 className={styles.groupTitle}>账号与安全</h2>
       <List className={styles.settingsList}>
-        <ProfileNameItem />
         <List.Item
           className={styles.settingCard}
           prefix={<LockOutline className={styles.menuIcon} />}

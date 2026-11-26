@@ -28,7 +28,7 @@ describe('Setup with SETUP_TOKEN (e2e)', () => {
       .send({
         organizationName: 'E2E令牌组织',
         username: '管理员',
-        phone: nextPhone(),
+        account: `staff-${nextPhone()}`,
         password: 'SetupPass123',
         confirmPassword: 'SetupPass123',
         setupToken: 'wrong-token',
@@ -42,7 +42,7 @@ describe('Setup with SETUP_TOKEN (e2e)', () => {
       .send({
         organizationName: 'E2E令牌组织',
         username: '管理员',
-        phone: nextPhone(),
+        account: `staff-${nextPhone()}`,
         password: 'SetupPass123',
         confirmPassword: 'SetupPass123',
         setupToken: 'e2e-setup-token',

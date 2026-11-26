@@ -85,6 +85,7 @@ export async function createUser(
   const owner =
     role && (await db.getRepository(Role).findOneByOrFail({ code: role }));
   const user = await db.getRepository(User).save({
+    account: `staff-${phone}`,
     phone,
     username: 'E2E用户',
     passwordHash,
@@ -94,6 +95,7 @@ export async function createUser(
   return {
     token,
     userId: user.id,
+    account: `staff-${phone}`,
     phone,
     headers: { Authorization: `Bearer ${token}` },
   };

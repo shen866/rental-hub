@@ -101,7 +101,7 @@
             "name": "keyword",
             "required": false,
             "in": "query",
-            "description": "关键词：模糊匹配用户名或手机号",
+            "description": "关键词：模糊匹配账号、姓名或手机号",
             "schema": {
               "type": "string"
             }
@@ -124,7 +124,7 @@
             "bearer": []
           }
         ],
-        "summary": "用户列表（服务端分页，含角色，可按用户名/手机号搜索）",
+        "summary": "用户列表（服务端分页，含角色，可按账号/姓名/手机号搜索）",
         "tags": ["Users"]
       }
     },
@@ -185,7 +185,7 @@
             "description": "角色不存在"
           },
           "409": {
-            "description": "该手机号已注册"
+            "description": "该账号已注册"
           }
         },
         "security": [
@@ -240,7 +240,7 @@
             "bearer": []
           }
         ],
-        "summary": "更新成员（用户名/角色/停用状态）",
+        "summary": "更新成员（姓名/角色/停用状态）",
         "tags": ["Users"]
       },
       "delete": {
@@ -654,7 +654,7 @@
             }
           },
           "401": {
-            "description": "手机号或密码错误"
+            "description": "账号或密码错误"
           }
         },
         "summary": "登录并获取 JWT",
@@ -718,7 +718,7 @@
             "bearer": []
           }
         ],
-        "summary": "修改自己的显示名称",
+        "summary": "修改自己的姓名和联系手机号",
         "tags": ["Auth"]
       }
     },
@@ -6983,9 +6983,13 @@
           "id": {
             "type": "string"
           },
+          "account": {
+            "type": "string",
+            "description": "登录账号，全局唯一"
+          },
           "phone": {
             "type": "string",
-            "description": "登录手机号，全局唯一"
+            "nullable": true
           },
           "username": {
             "type": "string"
@@ -7030,6 +7034,7 @@
         },
         "required": [
           "id",
+          "account",
           "phone",
           "username",
           "passwordHash",
@@ -7068,7 +7073,10 @@
         "type": "object",
         "properties": {
           "phone": {
-            "type": "string"
+            "type": "string",
+            "nullable": true,
+            "description": "联系手机号，传 null 或空字符串可清除",
+            "format": "mobile-phone"
           },
           "username": {
             "type": "string"
@@ -7078,17 +7086,27 @@
           },
           "roleId": {
             "type": "string"
+          },
+          "account": {
+            "type": "string",
+            "description": "创建时自定义的唯一登录账号",
+            "maxLength": 100,
+            "pattern": "^\\S+$"
           }
         },
-        "required": ["phone", "username", "password", "roleId"]
+        "required": ["username", "password", "roleId", "account"]
       },
       "UserResponseDto": {
         "type": "object",
         "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
           "id": {
             "type": "string"
           },
-          "phone": {
+          "account": {
             "type": "string"
           },
           "username": {
@@ -7117,8 +7135,9 @@
           }
         },
         "required": [
-          "id",
           "phone",
+          "id",
+          "account",
           "username",
           "roleId",
           "role",
@@ -7272,26 +7291,31 @@
       "LoginDto": {
         "type": "object",
         "properties": {
-          "phone": {
-            "type": "string",
-            "format": "mobile-phone"
-          },
           "password": {
             "type": "string",
             "minLength": 6
+          },
+          "account": {
+            "type": "string",
+            "description": "创建时自定义的唯一登录账号",
+            "maxLength": 100,
+            "pattern": "^\\S+$"
           }
         },
-        "required": ["phone", "password"]
+        "required": ["password", "account"]
       },
       "AuthUserDto": {
         "type": "object",
         "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
           "id": {
             "type": "string"
           },
-          "phone": {
-            "type": "string",
-            "description": "登录手机号，全局唯一"
+          "account": {
+            "type": "string"
           },
           "username": {
             "type": "string"
@@ -7344,7 +7368,14 @@
             "type": "string"
           }
         },
-        "required": ["id", "phone", "username", "createdAt", "updatedAt"]
+        "required": [
+          "phone",
+          "id",
+          "account",
+          "username",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "AuthResponseDto": {
         "type": "object",
@@ -7362,12 +7393,15 @@
       "ProfileResponseDto": {
         "type": "object",
         "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
           "id": {
             "type": "string"
           },
-          "phone": {
-            "type": "string",
-            "description": "登录手机号"
+          "account": {
+            "type": "string"
           },
           "username": {
             "type": "string"
@@ -7399,11 +7433,17 @@
             "required": ["id", "code", "name", "permissions"]
           }
         },
-        "required": ["id", "phone", "username"]
+        "required": ["phone", "id", "account", "username"]
       },
       "UpdateProfileDto": {
         "type": "object",
         "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "description": "联系手机号，传 null 或空字符串可清除",
+            "format": "mobile-phone"
+          },
           "username": {
             "type": "string",
             "maxLength": 100,
@@ -7454,6 +7494,12 @@
       "InitializeSystemDto": {
         "type": "object",
         "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "description": "联系手机号，传 null 或空字符串可清除",
+            "format": "mobile-phone"
+          },
           "organizationName": {
             "type": "string",
             "description": "组织名称",
@@ -7466,11 +7512,6 @@
             "minLength": 1,
             "maxLength": 50
           },
-          "phone": {
-            "type": "string",
-            "description": "管理员手机号（登录账号）",
-            "format": "mobile-phone"
-          },
           "password": {
             "type": "string",
             "description": "登录密码：12–72 位，须同时包含字母和数字"
@@ -7482,14 +7523,20 @@
           "setupToken": {
             "type": "string",
             "description": "初始化令牌（服务端配置 SETUP_TOKEN 时必填）"
+          },
+          "account": {
+            "type": "string",
+            "description": "创建时自定义的唯一登录账号",
+            "maxLength": 100,
+            "pattern": "^\\S+$"
           }
         },
         "required": [
           "organizationName",
           "username",
-          "phone",
           "password",
-          "confirmPassword"
+          "confirmPassword",
+          "account"
         ]
       },
       "InitializeResultDto": {

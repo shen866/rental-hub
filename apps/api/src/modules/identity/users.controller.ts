@@ -41,7 +41,7 @@ export class UsersController {
   @Get()
   @RequirePermissions(PERMISSIONS.USER_MANAGE)
   @ApiOperation({
-    summary: '用户列表（服务端分页，含角色，可按用户名/手机号搜索）',
+    summary: '用户列表（服务端分页，含角色，可按账号/姓名/手机号搜索）',
   })
   @ApiOkResponse({ type: PaginatedResponse(User) })
   listUsers(@Query() query: ListUsersQueryDto) {
@@ -60,14 +60,14 @@ export class UsersController {
   @RequirePermissions(PERMISSIONS.USER_MANAGE)
   @ApiOperation({ summary: '添加成员（创建账号并设置角色）' })
   @ApiNotFoundResponse({ description: '角色不存在' })
-  @ApiConflictResponse({ description: '该手机号已注册' })
+  @ApiConflictResponse({ description: '该账号已注册' })
   addMember(@Body() dto: AddMemberDto, @CurrentUser() user: User) {
     return this.usersService.addMember(dto, user.id);
   }
 
   @Patch('members/:id')
   @RequirePermissions(PERMISSIONS.USER_MANAGE)
-  @ApiOperation({ summary: '更新成员（用户名/角色/停用状态）' })
+  @ApiOperation({ summary: '更新成员（姓名/角色/停用状态）' })
   @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '成员不存在' })
   async updateMember(

@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { effectivePermissions } from '../permissions.constants';
 import type { Role } from '../entities/role.entity';
 import type { User } from '../entities/user.entity';
@@ -9,7 +10,10 @@ export type SafeRole = Pick<
 
 export class UserResponseDto {
   id: string;
-  phone: string;
+  account: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  phone: string | null;
   username: string;
   roleId: string | null;
   role: SafeRole | null;
@@ -21,6 +25,7 @@ export class UserResponseDto {
 export function toUserResponse(user: User): UserResponseDto {
   return {
     id: user.id,
+    account: user.account,
     phone: user.phone,
     username: user.username,
     roleId: user.roleId ?? null,
