@@ -1,3 +1,4 @@
+import { usePermission } from '../../auth/AuthContext';
 import { useQueryClient } from '@tanstack/react-query';
 import BillingPeriods from './BillingPeriods';
 import { BillItemsTable } from './BillItemsTable';
@@ -55,6 +56,7 @@ import { BillingFailuresBanner } from '../../components/BillingFailures';
 
 /** 浏览账单，按租约收款或查看只读账期。 */
 export default function BillListPage() {
+  const has = usePermission();
   const queryClient = useQueryClient();
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -210,11 +212,13 @@ export default function BillListPage() {
         title="账单收款"
         sub="按房间查看账单，逾期账单会置顶并标红提醒。收款只需两步：选账单 → 记金额；缺读数的账单去抄表台补录。"
         actions={
-          <Tooltip title="按在住租约批量生成本期账单，已生成的不会重复">
-            <Button type="primary" onClick={() => setGenerateOpen(true)}>
-              生成账单
-            </Button>
-          </Tooltip>
+          has('bill:manage') && (
+            <Tooltip title="按在住租约批量生成本期账单，已生成的不会重复">
+              <Button type="primary" onClick={() => setGenerateOpen(true)}>
+                生成账单
+              </Button>
+            </Tooltip>
+          )
         }
       />
 

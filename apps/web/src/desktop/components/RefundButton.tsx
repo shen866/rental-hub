@@ -1,3 +1,4 @@
+import { usePermission } from '../auth/AuthContext';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
@@ -30,6 +31,7 @@ export default function RefundButton({
   billId: string;
   onSuccess?: () => void;
 }) {
+  const has = usePermission();
   const [open, setOpen] = useState(false);
   const [requestId, setRequestId] = useState(() => createRequestId());
   const [form] = Form.useForm<RecordRefundDto>();
@@ -69,6 +71,7 @@ export default function RefundButton({
   const refundable = isPaymentRefund
     ? Math.min(overpaid, originalPayment?.amount ?? 0)
     : overpaid;
+  if (!has('payment:refund')) return null;
   return (
     <>
       <Button

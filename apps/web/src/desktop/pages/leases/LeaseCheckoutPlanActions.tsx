@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
   useLeasesControllerCancelCheckout,
+  useLeasesControllerSaveInspection,
   type LeaseDetailResponseDto,
   useLeasesControllerSettleCheckoutPlan,
 } from '@rental-hub/api-client';
@@ -31,6 +32,15 @@ export default function LeaseCheckoutPlanActions({
     mutation: {
       onSuccess: async () => {
         message.success('退租已取消');
+        await queryClient.invalidateQueries();
+      },
+      onError: showError,
+    },
+  });
+  const save = useLeasesControllerSaveInspection({
+    mutation: {
+      onSuccess: async () => {
+        message.success('验收记录已保存');
         await queryClient.invalidateQueries();
       },
       onError: showError,
@@ -81,6 +91,9 @@ export default function LeaseCheckoutPlanActions({
         </p>
         <OriginalLeaseInfo lease={lease} />
         <TenantSettleForm
+          inspection={lease.checkoutPlan?.inspection}
+          onSaveInspection={(data) => save.mutate({ id: lease.id, data })}
+          saving={save.isPending}
           leaseStartDate={lease.startDate}
           terminateDate={terminateDate}
           confirmLoading={settle.isPending}

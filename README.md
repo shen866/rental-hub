@@ -54,4 +54,4 @@ pnpm dev
 ./scripts/install-docker.sh /opt/rental-hub
 ```
 
-GitHub 上，PR 校验代码及生产镜像；合并 main 后将通过验证的镜像发布到 GHCR。正式上线时，在 **Actions → Deploy → Run workflow** 填入成功的 main CI run ID。部署机按镜像摘要拉取已经测试的版本。首次初始化令牌、域名接入、服务器配置、备份和回滚见[安装部署手册](deploy/README.md)。
+GitHub 上，PR 校验代码与离线安装流程；main CI 生成经过验证的 AMD64、ARM64 离线镜像包。上线时打开 **Actions → Deploy → Run workflow**，选择 main 并运行。工作流自动选取最近一次成功的 main CI，经 SSH 上传离线包，展示校验、导入、升级和健康检查结果。首次初始化令牌、域名接入、服务器配置、备份和回滚见[安装部署手册](deploy/README.md)。

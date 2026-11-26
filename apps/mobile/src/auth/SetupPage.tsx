@@ -16,7 +16,7 @@ import layoutStyles from '../styles/layout.module.css';
 type SetupFields = {
   organizationName: string;
   username: string;
-  phone: string;
+  account: string;
   password: string;
   confirmPassword: string;
   setupToken?: string;
@@ -83,18 +83,28 @@ export default function SetupPage() {
             <Input placeholder="请输入组织名称" />
           </Form.Item>
           <Form.Item
+            name="account"
+            label="登录账号"
+            rules={[
+              {
+                required: true,
+                pattern: /^\S+$/,
+                message: '请输入不含空格的账号',
+              },
+            ]}
+          >
+            <Input
+              maxLength={100}
+              autoComplete="username"
+              placeholder="自定义登录账号"
+            />
+          </Form.Item>
+          <Form.Item
             name="username"
             label="管理员姓名"
             rules={[{ required: true }, { max: 50 }]}
           >
             <Input placeholder="请输入姓名" />
-          </Form.Item>
-          <Form.Item
-            name="phone"
-            label="管理员手机号"
-            rules={[{ required: true }, { pattern: /^1\d{10}$/ }]}
-          >
-            <Input type="tel" placeholder="作为登录账号" />
           </Form.Item>
           <Form.Item
             name="password"

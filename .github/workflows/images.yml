@@ -1,5 +1,8 @@
 name: Docker images
 on: workflow_call
+defaults:
+  run:
+    shell: bash
 jobs:
   images:
     strategy:
@@ -34,43 +37,50 @@ jobs:
           load: true
           cache-from: type=gha,scope=web-${{ matrix.arch }}
           cache-to: type=gha,scope=web-${{ matrix.arch }},mode=max
-      - name: Install and exercise production stack
+      - name: Package offline images for this architecture
         run: |
+          docker pull postgres:16-alpine
           release="$RUNNER_TEMP/rental-hub/releases/$GITHUB_SHA"
           mkdir -p "$release"
           cp -r deploy docker-compose.yml "$release/"
           cd "$release"
-          printf 'API_IMAGE=rental-hub/api:ci\nWEB_IMAGE=rental-hub/web:ci\n' > images.env
+          images=()
+          for service in api web postgres; do
+            source="rental-hub/$service:ci"
+            if [[ "$service" == postgres ]]; then source=postgres:16-alpine; fi
+            id=$(docker image inspect --format '{{.Id}}' "$source")
+            tag="rental-hub/$service:${id#sha256:}"
+            docker tag "$source" "$tag"
+            images+=("$tag")
+            printf '%s_IMAGE=%s\n' "${service^^}" "$tag" >> images.env
+          done
+          echo 'IMAGE_PULL_POLICY=never' >> images.env
+          printf '%s\n' "$GITHUB_SHA" > revision
+          docker save "${images[@]}" | gzip -1 > "$RUNNER_TEMP/images.tar.gz"
+          tar czf "$RUNNER_TEMP/release.tgz" docker-compose.yml images.env revision deploy
+          cd "$RUNNER_TEMP"
+          sha256sum release.tgz images.tar.gz > SHA256SUMS
+          docker image rm "${images[@]}"
+      - name: Verify archives and exercise offline installation
+        run: |
+          cd "$RUNNER_TEMP"
+          sha256sum -c SHA256SUMS
+          release=$(mktemp -d "$RUNNER_TEMP/rental-hub/releases/test.XXXXXXXX")
+          tar xzf release.tgz -C "$release"
+          docker load -i images.tar.gz
+          cd "$release"
           deploy/init.sh
           deploy/deploy.sh
           BACKUP_DIR="$RUNNER_TEMP/restore-check" deploy/backup.sh
           dumps=("$RUNNER_TEMP"/restore-check/*.dump)
           deploy/restore.sh "${dumps[0]}"
       - if: github.event_name == 'push'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publish verified images and lock their digests
-        if: github.event_name == 'push'
-        run: |
-          cd "$RUNNER_TEMP/rental-hub/releases/$GITHUB_SHA"
-          : > images.env
-          for service in api web; do
-            repo="ghcr.io/${GITHUB_REPOSITORY,,}/$service"
-            tag="$repo:$GITHUB_SHA-$ARCH-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-            docker tag "rental-hub/$service:ci" "$tag"
-            docker push "$tag"
-            digest=$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest}}' | jq -er '.digest')
-            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
-            printf '%s_IMAGE=%s@%s\n' "${service^^}" "$repo" "$digest" >> images.env
-          done
-          printf '%s\n' "$GITHUB_SHA" > revision
-          tar -czf "$RUNNER_TEMP/release.tgz" docker-compose.yml images.env revision deploy
-      - if: github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rental-hub-${{ matrix.arch }}
-          path: ${{ runner.temp }}/release.tgz
+          name: rental-hub-offline-${{ matrix.arch }}
+          compression-level: 0
+          path: |
+            ${{ runner.temp }}/release.tgz
+            ${{ runner.temp }}/images.tar.gz
+            ${{ runner.temp }}/SHA256SUMS
           overwrite: true

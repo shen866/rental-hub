@@ -1,3 +1,4 @@
+import { usePermission } from '../../auth/AuthContext';
 import { App, Button, Flex, Popconfirm, Space, Typography, Upload } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import {
@@ -31,6 +32,7 @@ export default function ContractSideSection({
   canManage,
   onChanged,
 }: ContractSideSectionProps) {
+  const canDelete = usePermission()('lease:correct');
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const sideLabel = enumLabel(LEASE_CONTRACT_SIDE, side);
@@ -125,7 +127,7 @@ export default function ContractSideSection({
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                     {formatDateTime(contract.createdAt)}
                   </Typography.Text>
-                  {canManage && (
+                  {canDelete && (
                     <Popconfirm
                       title="删除这张照片？"
                       onConfirm={() =>

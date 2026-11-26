@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, Raw, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Not, Raw, Repository } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { paginate } from '../../../common/utils/paginate';
@@ -441,19 +441,17 @@ export class LeasesService {
       ) {
         throw new BadRequestException('仅草稿或待首款租约可以作废');
       }
-      const bills = await manager.getRepository(Bill).find({
-        where: {
-          leaseId: id,
-          source: In([BillSource.INITIAL, BillSource.PERIODIC]),
-          status: In([
-            BillStatus.UNPAID,
-            BillStatus.PARTIAL,
-            BillStatus.PENDING,
-          ]),
-        },
-      });
-      if (bills.some((bill) => bill.paidAmount !== 0))
+      const repository = manager.getRepository(Bill);
+      const contractBills = {
+        leaseId: id,
+        source: In([BillSource.INITIAL, BillSource.PERIODIC]),
+      };
+      if (await repository.existsBy({ ...contractBills, paidAmount: Not(0) }))
         throw new BadRequestException('已发生首款核销，请先冲正后再作废');
+      const bills = await repository.findBy({
+        ...contractBills,
+        status: In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
+      });
       for (const bill of bills)
         await this.billsService.void(
           bill.id,

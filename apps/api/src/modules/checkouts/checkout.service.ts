@@ -1,4 +1,6 @@
+import { CheckoutInspectionDto } from '../../shared/checkout-inspection.dto';
 import { LeaseCheckoutPlanDto } from '../../shared/lease-checkout-plan.dto';
+import type { settlementCashPermissions } from '../identity/permissions.constants';
 import { Injectable } from '@nestjs/common';
 import { ListCheckoutsQueryDto } from './dto/list-checkouts-query.dto';
 import { SettleCheckoutDto } from './dto/settle-checkout.dto';
@@ -38,12 +40,22 @@ export class CheckoutService {
     return this.leaseCheckout.cancelCheckout(leaseId);
   }
 
+  saveInspection(leaseId: string, inspection: CheckoutInspectionDto) {
+    return this.leaseCheckout.saveInspection(leaseId, inspection);
+  }
+
   settleCheckoutPlan(
     leaseId: string,
     dto: SettleCheckoutDto,
     operatorId: string,
+    cashPermissions: ReturnType<typeof settlementCashPermissions>,
   ) {
-    return this.leaseCheckout.settleCheckoutPlan(leaseId, dto, operatorId);
+    return this.leaseCheckout.settleCheckoutPlan(
+      leaseId,
+      dto,
+      operatorId,
+      cashPermissions,
+    );
   }
 
   /** 作废房东侧退房结算 */

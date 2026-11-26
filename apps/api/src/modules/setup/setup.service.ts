@@ -98,14 +98,15 @@ export class SetupService implements OnApplicationBootstrap {
         throw new InternalServerErrorException('系统预置角色缺失');
       }
 
-      const existing = await manager.findOneBy(User, { phone: dto.phone });
+      const existing = await manager.findOneBy(User, { account: dto.account });
       if (existing) {
-        throw new ConflictException('该手机号已注册');
+        throw new ConflictException('该账号已注册');
       }
 
       const user = await manager.save(
         manager.create(User, {
-          phone: dto.phone,
+          account: dto.account,
+          phone: dto.phone ?? null,
           username: dto.username,
           passwordHash,
           roleId: ownerRole.id,

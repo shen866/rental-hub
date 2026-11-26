@@ -55,10 +55,21 @@ export function createCheckoutSettlementInitialValues(
   };
 }
 
+/** 提取现场验收事实，空输入由保存草稿或结算动作决定如何提交。 */
+export function toCheckoutInspection(values: CheckoutSettlementFormValues) {
+  return {
+    finalWaterReading: toOptionalNumber(values.finalWaterReading),
+    finalPowerReading: toOptionalNumber(values.finalPowerReading),
+    damageDeduction: toOptionalNumber(values.damageDeduction),
+    inspectionNote: values.inspectionNote?.trim() || undefined,
+  };
+}
+
 /** 将移动端字符串字段转换为结算 DTO，并排除当前租金模式及收付方向不适用的字段。 */
 export function toCheckoutSettlementDto(
   values: CheckoutSettlementFormValues,
 ): SettleCheckoutDto {
+  const inspection = toCheckoutInspection(values);
   const daily = values.rentSettlementMode?.[0] === 'DAILY';
   const collect = values.settlementDirection?.[0] === 'COLLECT';
   return {
@@ -76,10 +87,10 @@ export function toCheckoutSettlementDto(
           dailyRentStartDate: values.dailyRentStartDate || undefined,
         }
       : {}),
-    finalWaterReading: toOptionalNumber(values.finalWaterReading),
-    finalPowerReading: toOptionalNumber(values.finalPowerReading),
-    damageDeduction: toOptionalNumber(values.damageDeduction) ?? 0,
-    inspectionNote: values.inspectionNote?.trim() || undefined,
+    finalWaterReading: inspection.finalWaterReading ?? null,
+    finalPowerReading: inspection.finalPowerReading ?? null,
+    damageDeduction: inspection.damageDeduction ?? null,
+    inspectionNote: inspection.inspectionNote ?? null,
     ...(collect
       ? {
           paymentAmount: toOptionalNumber(values.paymentAmount),

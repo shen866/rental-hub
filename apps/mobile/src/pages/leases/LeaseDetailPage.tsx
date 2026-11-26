@@ -46,7 +46,9 @@ export default function LeaseDetailPage() {
   });
   const lease = query.data?.data as
     import('@rental-hub/api-client').LeaseDetailResponseDto | undefined;
-  const canUpdate = lease?.status === 'ACTIVE' || lease?.status === 'RENEWING';
+  const canUpdate =
+    hasPermission(user, 'lease:correct') &&
+    (lease?.status === 'ACTIVE' || lease?.status === 'RENEWING');
   const canRenewOrTerminate = [
     'ACTIVE',
     'PENDING_CHECKOUT',
@@ -90,6 +92,7 @@ export default function LeaseDetailPage() {
                   <LeaseCheckoutPlanSection
                     leaseId={lease.id}
                     terminateDate={lease.checkoutPlan.terminateDate}
+                    inspection={lease.checkoutPlan.inspection}
                     canManage={canManage}
                   />
                 )}

@@ -1,5 +1,8 @@
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { User } from '../identity/entities/user.entity';
 import {
   Body,
+  ForbiddenException,
   Controller,
   Delete,
   Get,
@@ -20,7 +23,7 @@ import { RequirePermissions } from '../../common/decorators/require-permissions.
 import { ListOptionsResponse } from '../../common/dto/list-option.dto';
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
-import { PERMISSIONS } from '../identity/permissions.constants';
+import { PERMISSIONS, hasPermission } from '../identity/permissions.constants';
 import {
   ListRoomOptionsQueryDto,
   RoomOptionDto,
@@ -63,7 +66,7 @@ export class RoomsController {
   }
 
   @Patch(':id')
-  @RequirePermissions(PERMISSIONS.ROOM_MANAGE)
+  @RequirePermissions(PERMISSIONS.ROOM_EDIT)
   @ApiOperation({ summary: '更新房间' })
   @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '房间不存在' })
@@ -74,7 +77,13 @@ export class RoomsController {
   async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateRoomDto,
+    @CurrentUser() user: User,
   ) {
+    if (
+      dto.targetRent !== undefined &&
+      !hasPermission(user.role?.permissions ?? [], PERMISSIONS.ROOM_MANAGE)
+    )
+      throw new ForbiddenException('修改目标租金需要房间管理权限');
     await this.roomsService.update(id, dto);
     return { success: true };
   }

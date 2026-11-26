@@ -32,16 +32,10 @@ export function toSettlementDto(values: SettleFormValues): SettleCheckoutDto {
           dailyRentStartDate: values.dailyRentStartDate,
         }
       : {}),
-    ...(values.finalWaterReading != null
-      ? { finalWaterReading: values.finalWaterReading }
-      : {}),
-    ...(values.finalPowerReading != null
-      ? { finalPowerReading: values.finalPowerReading }
-      : {}),
-    ...(values.damageDeduction != null
-      ? { damageDeduction: values.damageDeduction }
-      : {}),
-    ...(values.inspectionNote ? { inspectionNote: values.inspectionNote } : {}),
+    finalWaterReading: values.finalWaterReading ?? null,
+    finalPowerReading: values.finalPowerReading ?? null,
+    damageDeduction: values.damageDeduction ?? null,
+    inspectionNote: values.inspectionNote || null,
     ...(values.paymentAmount != null
       ? { paymentAmount: values.paymentAmount }
       : {}),

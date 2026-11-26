@@ -18,10 +18,15 @@ const USER_KEY = 'user';
 
 export interface CurrentUser {
   id: string;
-  phone: string;
+  account: string;
   username: string;
   roleId?: string | null;
-  role?: { id: string; name: string; permissions: string[] } | null;
+  role?: {
+    code?: string;
+    id: string;
+    name: string;
+    permissions: string[];
+  } | null;
 }
 
 interface AuthContextValue {
@@ -58,7 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const refreshed: CurrentUser = {
       id: current.id,
       username: current.username,
-      phone: current.phone,
+      account: current.account,
       roleId: current.role?.id,
       role: current.role,
     };
@@ -104,6 +109,12 @@ export function useAuth(): AuthContextValue {
     throw new Error('useAuth 必须在 AuthProvider 内使用');
   }
   return ctx;
+}
+
+export function usePermission() {
+  const permissions = useAuth().user?.role?.permissions ?? [];
+  return (permission: string) =>
+    permissions.includes('*') || permissions.includes(permission);
 }
 
 export function RequireAuth() {

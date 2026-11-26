@@ -12,7 +12,7 @@ export class Role {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  /** 角色编码，全局唯一（预置角色为 owner/manager/readonly） */
+  /** 角色编码，全局唯一（预置角色为 owner/administrator/operator） */
   @Column({ unique: true })
   code: string;
 

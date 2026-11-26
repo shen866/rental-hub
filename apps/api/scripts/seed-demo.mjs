@@ -1,14 +1,14 @@
 /**
  * 演示数据种子脚本（需 API 服务运行中，默认 http://localhost:3006）。
- * 用法：SEED_PHONE=<管理员手机号> SEED_PASSWORD=<密码> node scripts/seed-demo.mjs
+ * 用法：SEED_ACCOUNT=<管理员账号> SEED_PASSWORD=<密码> node scripts/seed-demo.mjs
  */
 
 const API_BASE = process.env.API_BASE ?? 'http://localhost:3006';
-const PHONE = process.env.SEED_PHONE;
+const ACCOUNT = process.env.SEED_ACCOUNT;
 const PASSWORD = process.env.SEED_PASSWORD;
 
-if (!PHONE || !PASSWORD) {
-  console.error('请提供 SEED_PHONE / SEED_PASSWORD（初始化向导创建的管理员账号）');
+if (!ACCOUNT || !PASSWORD) {
+  console.error('请提供 SEED_ACCOUNT / SEED_PASSWORD（初始化向导创建的管理员账号）');
   process.exit(1);
 }
 
@@ -76,7 +76,7 @@ async function main() {
 
   // ---------- 登录 ----------
   const login = await step('登录', () =>
-    api('/auth/login', 'POST', { phone: PHONE, password: PASSWORD }),
+    api('/auth/login', 'POST', { account: ACCOUNT, password: PASSWORD }),
   );
   token = login.accessToken;
 

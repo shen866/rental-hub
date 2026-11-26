@@ -1,4 +1,4 @@
-import { LockOutlined, MobileOutlined } from '@ant-design/icons';
+import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { App, Button, Card, Form, Input } from 'antd';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthControllerLogin } from '@rental-hub/api-client';
@@ -7,7 +7,7 @@ import type { CurrentUser } from '../auth/AuthContext';
 import { getErrorMessage } from '../lib/http';
 
 interface LoginForm {
-  phone: string;
+  account: string;
   password: string;
 }
 
@@ -53,11 +53,15 @@ export default function LoginPage() {
           onFinish={(values) => login.mutate({ data: values })}
         >
           <Form.Item
-            name="phone"
-            label="手机号"
-            rules={[{ required: true, message: '请输入手机号' }]}
+            name="account"
+            label="账号"
+            rules={[{ required: true, message: '请输入账号' }]}
           >
-            <Input prefix={<MobileOutlined />} placeholder="请输入手机号" />
+            <Input
+              autoComplete="username"
+              prefix={<UserOutlined />}
+              placeholder="请输入账号"
+            />
           </Form.Item>
           <Form.Item
             name="password"

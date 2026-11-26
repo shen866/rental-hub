@@ -192,6 +192,12 @@ export default function ApartmentDetailPage({
                     />
                   )}
                 </div>
+                {activeTab === 'workbench' && apartment.landlordContact && (
+                  <p>
+                    业主联系：{apartment.landlordContact.name} ·{' '}
+                    {apartment.landlordContact.phone}
+                  </p>
+                )}
                 {activeTab === 'contracts' && (
                   <ApartmentMasterLeases
                     key={apartment.id}

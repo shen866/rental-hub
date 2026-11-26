@@ -1,3 +1,4 @@
+import { usePermission } from '../../auth/AuthContext';
 import { Descriptions, Space } from 'antd';
 import { Link } from 'react-router-dom';
 import type { Apartment, MasterLease } from '@rental-hub/api-client';
@@ -16,6 +17,7 @@ export default function ApartmentOverviewTab({
   currentMasterLease,
 }: ApartmentOverviewTabProps) {
   const rooms = apartment.rooms ?? [];
+  const has = usePermission();
   const vacantCount = rooms.filter((room) => room.status === 'VACANT').length;
 
   return (
@@ -28,21 +30,28 @@ export default function ApartmentOverviewTab({
       </Descriptions.Item>
       <Descriptions.Item label="房间数">{rooms.length}</Descriptions.Item>
       <Descriptions.Item label="空置数">{vacantCount}</Descriptions.Item>
-      <Descriptions.Item label="当前拿房合同">
-        {currentMasterLease ? (
-          <Space size={4}>
-            <Link to={`/master-leases/${currentMasterLease.id}`}>
-              {currentMasterLease.landlord?.name ?? '-'}
-            </Link>
-            <EnumStatusTag
-              map={LEASE_STATUS}
-              value={currentMasterLease.status}
-            />
-          </Space>
-        ) : (
-          <Link to="/master-leases">未签约，去签约</Link>
-        )}
-      </Descriptions.Item>
+      {apartment.landlordContact && (
+        <Descriptions.Item label="业主联系">
+          {apartment.landlordContact.name} · {apartment.landlordContact.phone}
+        </Descriptions.Item>
+      )}
+      {has('master_lease:view') && (
+        <Descriptions.Item label="当前拿房合同">
+          {currentMasterLease ? (
+            <Space size={4}>
+              <Link to={`/master-leases/${currentMasterLease.id}`}>
+                {currentMasterLease.landlord?.name ?? '-'}
+              </Link>
+              <EnumStatusTag
+                map={LEASE_STATUS}
+                value={currentMasterLease.status}
+              />
+            </Space>
+          ) : (
+            <Link to="/master-leases">未签约，去签约</Link>
+          )}
+        </Descriptions.Item>
+      )}
       <Descriptions.Item label="创建时间">
         {formatDate(apartment.createdAt)}
       </Descriptions.Item>

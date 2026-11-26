@@ -26,6 +26,7 @@ export default function WorkOrderTable({
   loading,
   pending,
   canManage,
+  canAccept,
   canViewExpenses,
   onPage,
   onAction,
@@ -37,6 +38,7 @@ export default function WorkOrderTable({
   loading: boolean;
   pending: boolean;
   canManage: boolean;
+  canAccept: boolean;
   canViewExpenses: boolean;
   onPage: (page: number, size: number) => void;
   onAction: (action: WorkOrderAction, order: WorkOrderDto) => void;
@@ -128,7 +130,11 @@ export default function WorkOrderTable({
       key: 'actions',
       width: 224,
       render: (_, order) => {
-        const action = canManage ? getWorkOrderAction(order.status) : undefined;
+        const action = (
+          order.status === 'PENDING_ACCEPTANCE' ? canAccept : canManage
+        )
+          ? getWorkOrderAction(order.status)
+          : undefined;
         return (
           <Space size={2} wrap>
             {action === 'accept' ? (

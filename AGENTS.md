@@ -30,7 +30,7 @@ rental-hub/
 ├── docker-compose.dev.yml      # 开发数据库；--profile full 为容器化兜底
 ├── deploy/                     # 安装、备份、迁移、升级、恢复脚本与运维手册
 ├── scripts/dev.mjs             # pnpm dev：数据库 + 迁移 + 宿主 api/web/mobile
-├── .github/workflows/          # GitHub Actions 校验、发布 GHCR 镜像、生产部署
+├── .github/workflows/          # GitHub Actions 校验、打包离线镜像、生产部署
 ├── .nvmrc                        # Node 22 工具链锁定；pnpm 版本由 package.json 的 packageManager 经 corepack 提供
 ├── .env.example                # 环境变量模板（根目录 .env.local 为本地开发配置）
 └── tsconfig.base.json
@@ -40,7 +40,7 @@ rental-hub/
 
 安装 Docker，执行 `nvm install`、`corepack enable`。日常使用 `pnpm dev` 启动数据库、迁移、生成客户端并运行三个应用。`pnpm dev:setup` 只准备依赖、数据库和客户端，适合随后单独启动某一端。全容器开发使用 `pnpm dev:docker` 开启 Compose Watch，`pnpm dev:down` 停止容器。完整说明见 `README.md`。
 
-PR 和 main 通过 GitHub Actions 校验。main 发布已验证的镜像至 GHCR。生产通过 Deploy 工作流选择成功的 CI run ID，或在服务器解包发布产物运行 `deploy/deploy.sh`。安装与恢复步骤见 `deploy/README.md`。
+PR 和 main 通过 GitHub Actions 校验。main CI 生成经过验证的架构离线包。生产通过 Deploy 工作流自动选择最近一次成功的 main CI 并经 SSH 部署，或按手册手动导入离线包。安装与恢复步骤见 `deploy/README.md`。
 
 ## API 契约工作流（重要）
 

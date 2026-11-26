@@ -32,7 +32,7 @@ export default function FlowsPage() {
   const { user } = useAuth();
   const canViewPayments = hasPermission(user, 'bill:view');
   const canViewDisbursements = hasPermission(user, 'expense:view');
-  const canReversePayments = hasPermission(user, 'bill:manage');
+  const canReversePayments = hasPermission(user, 'payment:refund');
   const canReverseDisbursements = hasPermission(user, 'expense:manage');
   const queryClient = useQueryClient();
   const [kind, setKind] = useState<FlowKind>();

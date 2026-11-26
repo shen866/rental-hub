@@ -1,3 +1,4 @@
+import TransferOwnershipButton from './TransferOwnershipButton';
 import { RolePermissionReview } from './RolePermissionReview';
 import WorkOrderWorkflowSettings from './WorkOrderWorkflowSettings';
 import { useMemo, useState } from 'react';
@@ -48,23 +49,34 @@ export default function OrganizationPage() {
   const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const { user: currentUser } = useAuth();
+  const owner = currentUser?.role?.code === 'owner';
+  const canManageTeam = owner || currentUser?.role?.code === 'administrator';
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
 
   const usersPagination = usePagination();
   const rolesPagination = usePagination();
-  const usersQuery = useUsersControllerListUsers({
-    page: usersPagination.page,
-    pageSize: usersPagination.pageSize,
-  });
+  const usersQuery = useUsersControllerListUsers(
+    {
+      page: usersPagination.page,
+      pageSize: usersPagination.pageSize,
+    },
+    { query: { enabled: canManageTeam } },
+  );
   // 角色下拉需要全量选项，与分页表格分开取
-  const roleOptionsQuery = useRolesControllerListRoles({
-    pageSize: DICTIONARY_PAGE_SIZE,
-  });
-  const rolesQuery = useRolesControllerListRoles({
-    page: rolesPagination.page,
-    pageSize: rolesPagination.pageSize,
-  });
+  const roleOptionsQuery = useRolesControllerListRoles(
+    {
+      pageSize: DICTIONARY_PAGE_SIZE,
+    },
+    { query: { enabled: canManageTeam } },
+  );
+  const rolesQuery = useRolesControllerListRoles(
+    {
+      page: rolesPagination.page,
+      pageSize: rolesPagination.pageSize,
+    },
+    { query: { enabled: owner } },
+  );
   const users = useMemo(
     () => usersQuery.data?.data?.items ?? [],
     [usersQuery.data],
@@ -78,11 +90,15 @@ export default function OrganizationPage() {
 
   const roleOptions = useMemo(
     () =>
-      (roleOptionsQuery.data?.data?.items ?? []).map((role) => ({
-        label: role.name,
-        value: role.id,
-      })),
-    [roleOptionsQuery.data],
+      (roleOptionsQuery.data?.data?.items ?? [])
+        .filter((role) =>
+          owner ? role.code !== 'owner' : role.code === 'operator',
+        )
+        .map((role) => ({
+          label: role.name,
+          value: role.id,
+        })),
+    [roleOptionsQuery.data, owner],
   );
 
   const [memberOpen, setMemberOpen] = useState(false);
@@ -189,19 +205,13 @@ export default function OrganizationPage() {
 
   // ===== Table Columns =====
   const memberColumns: ResizableColumnType<User>[] = [
+    { title: '登录账号', dataIndex: 'account', key: 'account', width: 140 },
     {
-      title: '用户名',
+      title: '姓名',
       dataIndex: 'username',
       key: 'username',
       width: 120,
       minWidth: 100,
-    },
-    {
-      title: '手机号',
-      dataIndex: 'phone',
-      key: 'phone',
-      width: 130,
-      minWidth: 120,
     },
     {
       title: '角色',
@@ -232,8 +242,23 @@ export default function OrganizationPage() {
       render: (_, record) =>
         currentUser?.id === record.id ? (
           <Typography.Text type="secondary">当前用户</Typography.Text>
-        ) : (
+        ) : record.role?.code === 'owner' ||
+          (!owner && record.role?.code !== 'operator') ? null : (
           <Space size="small">
+            {owner &&
+              record.role?.code === 'administrator' &&
+              !record.disabledAt && <TransferOwnershipButton member={record} />}
+            <Button
+              type="link"
+              onClick={() =>
+                updateMemberMutation.mutate({
+                  id: record.id,
+                  data: { disabled: !record.disabledAt },
+                })
+              }
+            >
+              {record.disabledAt ? '启用' : '停用'}
+            </Button>
             <Select
               placeholder="请选择角色"
               style={{ width: 140 }}
@@ -249,14 +274,16 @@ export default function OrganizationPage() {
                 });
               }}
             />
-            <Popconfirm
-              title="确认移除该成员？"
-              onConfirm={() => removeMemberMutation.mutate({ id: record.id })}
-            >
-              <Button type="link" size="small" danger>
-                移除
-              </Button>
-            </Popconfirm>
+            {owner && (
+              <Popconfirm
+                title="确认移除该成员？"
+                onConfirm={() => removeMemberMutation.mutate({ id: record.id })}
+              >
+                <Button type="link" size="small" danger>
+                  移除
+                </Button>
+              </Popconfirm>
+            )}
           </Space>
         ),
     },
@@ -401,6 +428,9 @@ export default function OrganizationPage() {
         title="团队与业务设置"
         sub="管理团队成员、分配角色与权限；系统预置角色不可删除。"
       />
+      {!canManageTeam && (
+        <Typography.Text>当前账号没有团队管理权限。</Typography.Text>
+      )}
       <PageCard>
         <Tabs
           items={[
@@ -465,7 +495,7 @@ export default function OrganizationPage() {
               label: '业务设置',
               children: <WorkOrderWorkflowSettings />,
             },
-          ]}
+          ].filter((item) => (item.key === 'roles' ? owner : canManageTeam))}
         />
       </PageCard>
 
@@ -482,16 +512,26 @@ export default function OrganizationPage() {
       >
         <Form form={memberForm} layout="vertical" preserve={false}>
           <Form.Item
-            name="phone"
-            label="手机号"
-            rules={[{ required: true, message: '请输入手机号' }]}
+            name="account"
+            label="登录账号"
+            rules={[
+              {
+                required: true,
+                pattern: /^\S+$/,
+                message: '请输入不含空格的账号',
+              },
+            ]}
           >
-            <Input maxLength={11} placeholder="用于登录的手机号" />
+            <Input
+              maxLength={100}
+              autoComplete="username"
+              placeholder="自定义登录账号"
+            />
           </Form.Item>
           <Form.Item
             name="username"
-            label="用户名"
-            rules={[{ required: true, message: '请输入用户名' }]}
+            label="姓名"
+            rules={[{ required: true, message: '请输入姓名' }]}
           >
             <Input maxLength={50} placeholder="成员展示名称" />
           </Form.Item>

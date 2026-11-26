@@ -268,7 +268,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     expect(completed.body.data).toMatchObject({
       status: 'PENDING_ACCEPTANCE',
       cost: 20,
-      expenseId: expect.any(String),
+      expenseId: null,
     });
     await f.req.post(`${url}/${id}/accept`).set(headers).expect(201);
     const finished = await f.req
@@ -280,6 +280,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       id,
       status: 'COMPLETED',
       acceptedById: userId,
+      expenseId: expect.any(String),
     });
   });
 

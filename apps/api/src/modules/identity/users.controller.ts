@@ -1,3 +1,4 @@
+import { TransferOwnershipDto } from './dto/transfer-ownership.dto';
 import {
   Body,
   Controller,
@@ -12,6 +13,7 @@ import {
 import {
   ApiBearerAuth,
   ApiConflictResponse,
+  ApiCreatedResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -39,7 +41,7 @@ export class UsersController {
   @Get()
   @RequirePermissions(PERMISSIONS.USER_MANAGE)
   @ApiOperation({
-    summary: '用户列表（服务端分页，含角色，可按用户名/手机号搜索）',
+    summary: '用户列表（服务端分页，含角色，可按账号/姓名/手机号搜索）',
   })
   @ApiOkResponse({ type: PaginatedResponse(User) })
   listUsers(@Query() query: ListUsersQueryDto) {
@@ -58,14 +60,14 @@ export class UsersController {
   @RequirePermissions(PERMISSIONS.USER_MANAGE)
   @ApiOperation({ summary: '添加成员（创建账号并设置角色）' })
   @ApiNotFoundResponse({ description: '角色不存在' })
-  @ApiConflictResponse({ description: '该手机号已注册' })
+  @ApiConflictResponse({ description: '该账号已注册' })
   addMember(@Body() dto: AddMemberDto, @CurrentUser() user: User) {
     return this.usersService.addMember(dto, user.id);
   }
 
   @Patch('members/:id')
   @RequirePermissions(PERMISSIONS.USER_MANAGE)
-  @ApiOperation({ summary: '更新成员（用户名/角色/停用状态）' })
+  @ApiOperation({ summary: '更新成员（姓名/角色/停用状态）' })
   @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '成员不存在' })
   async updateMember(
@@ -78,7 +80,7 @@ export class UsersController {
   }
 
   @Delete('members/:id')
-  @RequirePermissions(PERMISSIONS.USER_MANAGE)
+  @RequirePermissions(PERMISSIONS.ROLE_MANAGE)
   @ApiOperation({ summary: '移除成员（删除账号）' })
   @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '成员不存在' })
@@ -87,6 +89,18 @@ export class UsersController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     await this.usersService.removeMember(user.id, id);
+    return { success: true };
+  }
+  @Post('members/:id/ownership')
+  @RequirePermissions(PERMISSIONS.OWNERSHIP_TRANSFER)
+  @ApiOperation({ summary: '所有者验证当前密码并将所有权交给在职管理员' })
+  @ApiCreatedResponse({ type: SuccessResponseDto })
+  async transferOwnership(
+    @CurrentUser() actor: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: TransferOwnershipDto,
+  ) {
+    await this.usersService.transferOwnership(actor.id, id, dto.password);
     return { success: true };
   }
 }

@@ -135,6 +135,7 @@ export default function WorkOrderListPage() {
                 loading={query.isLoading}
                 pending={mutations.pending}
                 canManage={canManage}
+                canAccept={has('work_order:accept')}
                 canViewExpenses={has('expense:view')}
                 onPage={(next, size) => {
                   setPage(next);

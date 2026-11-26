@@ -1,3 +1,4 @@
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import { Body, Controller, Get, Patch, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
@@ -30,7 +31,7 @@ export class AuthController {
   @Throttle({ default: { ttl: 60_000, limit: 5 } })
   @ApiOperation({ summary: '登录并获取 JWT' })
   @ApiCreatedResponse({ type: AuthResponseDto })
-  @ApiUnauthorizedResponse({ description: '手机号或密码错误' })
+  @ApiUnauthorizedResponse({ description: '账号或密码错误' })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
   }
@@ -42,6 +43,18 @@ export class AuthController {
   @ApiUnauthorizedResponse({ description: '未登录或登录已失效' })
   getProfile(@CurrentUser() user: User) {
     return this.authService.getProfile(user.id);
+  }
+
+  @Patch('profile')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '修改自己的姓名和联系手机号' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  async updateProfile(
+    @CurrentUser() user: User,
+    @Body() dto: UpdateProfileDto,
+  ) {
+    await this.authService.updateProfile(user.id, dto.username, dto.phone);
+    return { success: true };
   }
 
   @Patch('password')
