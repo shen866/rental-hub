@@ -341,7 +341,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
       .getRepository(User)
       .findOneByOrFail({ id: operatorId });
     const assignee = await dataSource.getRepository(User).save({
-      phone: nextPhone(),
+      account: 'work-order-staff',
       username: '工单执行人',
       passwordHash: 'test-only',
     });

@@ -6,11 +6,13 @@ import {
 } from '@rental-hub/api-client';
 import { useErrorMessage } from '../lib/http';
 
-/** 当前账号只能修改自己的显示名称。 */
+/** 编辑当前用户的姓名。 */
 export default function ProfileNameModal({
+  account,
   username,
   close,
 }: {
+  account: string;
   username: string;
   close: () => void;
 }) {
@@ -30,7 +32,7 @@ export default function ProfileNameModal({
   return (
     <Modal
       open
-      title="修改姓名"
+      title="个人资料"
       onCancel={close}
       onOk={() => form.submit()}
       confirmLoading={mutation.isPending}
@@ -40,6 +42,9 @@ export default function ProfileNameModal({
         initialValues={{ username }}
         onFinish={(data) => mutation.mutate({ data })}
       >
+        <Form.Item label="登录账号">
+          <Input value={account} readOnly />
+        </Form.Item>
         <Form.Item
           label="姓名"
           name="username"

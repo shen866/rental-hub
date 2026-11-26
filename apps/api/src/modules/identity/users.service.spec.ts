@@ -49,23 +49,6 @@ describe('UsersService', () => {
     service = module.get(UsersService);
   });
 
-  describe('findByPhone', () => {
-    it('按手机号查找用户（含 role 关系）', async () => {
-      repository.findOne.mockResolvedValue({ id: 'u1' } as unknown as User);
-      const user = await service.findByPhone('13800000000');
-      expect(repository.findOne).toHaveBeenCalledWith({
-        where: { phone: '13800000000' },
-        relations: { role: true },
-      });
-      expect(user).toEqual({ id: 'u1' });
-    });
-
-    it('不存在时返回 null', async () => {
-      repository.findOne.mockResolvedValue(null);
-      await expect(service.findByPhone('13900000000')).resolves.toBeNull();
-    });
-  });
-
   describe('findById', () => {
     it('按 ID 查找用户（含 role 关系）', async () => {
       repository.findOne.mockResolvedValue({

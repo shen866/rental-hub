@@ -1,9 +1,12 @@
+import { ApiProperty } from '@nestjs/swagger';
 /** 脱敏后的登录用户信息（不含密码散列） */
 export class AuthUserDto {
   id: string;
 
-  /** 登录手机号，全局唯一 */
-  phone: string;
+  account: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  phone: string | null;
 
   username: string;
 
@@ -40,8 +43,10 @@ export class AuthResponseDto {
 export class ProfileResponseDto {
   id: string;
 
-  /** 登录手机号 */
-  phone: string;
+  account: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  phone: string | null;
 
   username: string;
 

@@ -205,19 +205,13 @@ export default function OrganizationPage() {
 
   // ===== Table Columns =====
   const memberColumns: ResizableColumnType<User>[] = [
+    { title: '登录账号', dataIndex: 'account', key: 'account', width: 140 },
     {
-      title: '用户名',
+      title: '姓名',
       dataIndex: 'username',
       key: 'username',
       width: 120,
       minWidth: 100,
-    },
-    {
-      title: '手机号',
-      dataIndex: 'phone',
-      key: 'phone',
-      width: 130,
-      minWidth: 120,
     },
     {
       title: '角色',
@@ -518,16 +512,26 @@ export default function OrganizationPage() {
       >
         <Form form={memberForm} layout="vertical" preserve={false}>
           <Form.Item
-            name="phone"
-            label="手机号"
-            rules={[{ required: true, message: '请输入手机号' }]}
+            name="account"
+            label="登录账号"
+            rules={[
+              {
+                required: true,
+                pattern: /^\S+$/,
+                message: '请输入不含空格的账号',
+              },
+            ]}
           >
-            <Input maxLength={11} placeholder="用于登录的手机号" />
+            <Input
+              maxLength={100}
+              autoComplete="username"
+              placeholder="自定义登录账号"
+            />
           </Form.Item>
           <Form.Item
             name="username"
-            label="用户名"
-            rules={[{ required: true, message: '请输入用户名' }]}
+            label="姓名"
+            rules={[{ required: true, message: '请输入姓名' }]}
           >
             <Input maxLength={50} placeholder="成员展示名称" />
           </Form.Item>

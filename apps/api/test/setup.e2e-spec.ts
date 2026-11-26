@@ -25,7 +25,7 @@ describe('Setup (e2e)', () => {
   const validPayload = () => ({
     organizationName: 'E2E初始化组织',
     username: '初始化管理员',
-    phone: nextPhone(),
+    account: `staff-${nextPhone()}`,
     password: 'SetupPass123',
     confirmPassword: 'SetupPass123',
   });
@@ -91,7 +91,7 @@ describe('Setup (e2e)', () => {
 
       const login = await request(app.getHttpServer())
         .post('/api/v1/staff/auth/login')
-        .send({ phone: payload.phone, password: payload.password })
+        .send({ account: payload.account, password: payload.password })
         .expect(201);
       expect(login.body.data.accessToken).toEqual(expect.any(String));
       expect(login.body.data.user.role.code).toBe('owner');

@@ -44,7 +44,7 @@ export default function AccountMenu() {
   /** 用户下拉菜单 */
   const userMenu: MenuProps = {
     items: [
-      { key: 'profile', label: '修改姓名' },
+      { key: 'profile', label: '个人资料' },
       { key: 'password', label: '修改密码' },
       { key: 'logout', label: '退出登录', danger: true },
     ],
@@ -63,6 +63,7 @@ export default function AccountMenu() {
     <>
       {nameOpen && (
         <ProfileNameModal
+          account={user?.account ?? ''}
           username={user?.username ?? ''}
           close={() => setNameOpen(false)}
         />

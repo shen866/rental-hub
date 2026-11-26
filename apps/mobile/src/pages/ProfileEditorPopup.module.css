@@ -1,0 +1,36 @@
+.account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  margin: 4px 0 12px;
+  border-radius: 14px;
+  background: var(--adm-color-wathet);
+  color: var(--brand-dark);
+}
+
+.lock {
+  flex: none;
+  font-size: 22px;
+}
+
+.caption {
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+
+.account strong {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.form {
+  --border-top: none;
+  --border-bottom: none;
+  --border-inner: none;
+  --field-height: 44px;
+  --field-padding: 12px;
+  --field-font-size: 16px;
+  --field-border: var(--line);
+}
