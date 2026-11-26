@@ -2,13 +2,16 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
 import { Room } from '../src/modules/apartments/entities/room.entity';
-import { Bill } from '../src/modules/bills/entities/bill.entity';
+import { Bill, BillStatus } from '../src/modules/bills/entities/bill.entity';
 import { BillCategory } from '../src/modules/bills/entities/receivable.types';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
 import { Checkout } from '../src/modules/checkouts/entities/checkout.entity';
 import { Settlement } from '../src/modules/checkouts/entities/settlement.entity';
 import { Deposit } from '../src/modules/leases/entities/deposit.entity';
-import { Lease } from '../src/modules/leases/entities/lease.entity';
+import {
+  Lease,
+  LeaseStatus,
+} from '../src/modules/leases/entities/lease.entity';
 import { LeaseAmendment } from '../src/modules/leases/entities/lease-amendment.entity';
 import { createTestApp, createUser } from './helpers';
 import { createPaidLease } from './paid-lease.fixture';
@@ -53,6 +56,65 @@ describe('租约变更和资金回退', () => {
       settlements: await db.getRepository(Settlement).find({ where, order }),
     };
   }
+
+  it('存量待首款租约即使只有已结清的首期单有实收，也禁止作废和释放房间', async () => {
+    const f = await createPaidLease(app, headers, { paymentAmount: 1000 });
+    const initial = await state(f.id);
+    expect(initial.bills.map((bill) => bill.paidAmount).sort()).toEqual([
+      0, 1000,
+    ]);
+    await db
+      .getRepository(Lease)
+      .update(f.id, { status: LeaseStatus.PENDING_PAYMENT });
+    const before = await state(f.id);
+    const rejected = await f.req
+      .post(`/api/v1/staff/leases/${f.id}/void`)
+      .set(headers)
+      .expect(400);
+    expect(rejected.body.message).toContain('首款核销');
+    expect(await state(f.id)).toEqual(before);
+  });
+
+  it('催收与账单逾期筛选均只包含昨日以前到期且有确认余额的账单', async () => {
+    const f = await createPaidLease(app, headers, { paymentAmount: 1 });
+    const bills = db.getRepository(Bill);
+    const candidates = await bills.findBy({ leaseId: f.id });
+    expect(candidates).toHaveLength(2);
+    const [overdue, other] = candidates;
+    const yesterday = today.subtract(1, 'day').toDate();
+    await bills.update(overdue.id, { dueDate: yesterday });
+    const relatedIds = new Set(candidates.map((bill) => bill.id));
+    for (const change of [
+      { dueDate: today.toDate() },
+      { dueDate: today.add(1, 'day').toDate() },
+      {
+        dueDate: yesterday,
+        status: BillStatus.PENDING,
+        confirmedAmount: 0,
+        paidAmount: 0,
+      },
+    ]) {
+      await bills.update(other.id, change);
+      const reminders = await f.req
+        .get('/api/v1/staff/reminders')
+        .set(headers)
+        .expect(200);
+      const matching = (
+        reminders.body.data as { metadata?: { billId?: string } }[]
+      )
+        .map((item) => item.metadata?.billId)
+        .filter((id) => id && relatedIds.has(id));
+      expect(matching).toEqual([overdue.id]);
+      const result = await f.req
+        .get('/api/v1/staff/bills')
+        .query({ leaseId: f.id, overdue: true })
+        .set(headers)
+        .expect(200);
+      expect(result.body.data.items.map((item: Bill) => item.id)).toEqual([
+        overdue.id,
+      ]);
+    }
+  });
 
   it('原房续租拒绝改押金，并发续同一到期日只改一次，沿用到期选择和历史资金', async () => {
     const f = await createPaidLease(app, headers, { autoRenew: false });
