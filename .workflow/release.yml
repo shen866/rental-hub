@@ -12,6 +12,7 @@ stages:
     name: deploy-production
     displayName: 在腾讯云构建并部署
     schedulerType: DISTRIBUTED
+    scriptType: SH
     script: |
       set -eu
       checkout=/opt/rental-hub
@@ -22,7 +23,7 @@ stages:
       trap 'git -C "$checkout" worktree remove "$source_dir" || rmdir "$source_dir"' EXIT
       git -C "$checkout" worktree add --detach "$source_dir" "$revision"
       "$source_dir/scripts/install-docker.sh" /opt/rental-hub
-    gitClone: "false"
+    gitClone: "true"
     hostGroupID:
       ID: txy
       hostID:
