@@ -259,7 +259,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
         {
           masterLeaseId: fixture.masterLease.id,
           apartmentId: fixture.apartment.id,
-          billType: '租金',
+          billType: '租赁费用',
           period: date('2026-10-01'),
           dueDate: date('2026-10-10'),
           amount: 1000,

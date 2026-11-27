@@ -1,4 +1,9 @@
 import {
+  manualCategoryChoices,
+  payableItemLabels,
+  receivableCategoryLabels,
+} from '../../shared/opening-bill-categories';
+import {
   Body,
   BadRequestException,
   Controller,
@@ -54,6 +59,11 @@ export class MigrationImportsController {
   constructor(private readonly importsService: ImportsService) {}
 
   @Get('template')
+  @ApiExtension('x-fee-categories', {
+    manualCategoryChoices,
+    payableItemLabels,
+    receivableCategoryLabels,
+  })
   @ApiExtension('x-import-sheets', migrationSheets)
   @ApiOperation({ summary: '下载四张业务工作表的数据迁入模板' })
   @ApiProduces(XLSX_CONTENT_TYPE)
@@ -68,18 +78,23 @@ export class MigrationImportsController {
   @Get('export')
   @RequirePermissions(PERMISSIONS.DATA_EXPORT)
   @ApiOperation({
-    summary: '按迁移模板导出经营中的公寓、出租单元、租约及期初未结账单',
+    summary: '按公寓导出迁移工作簿并打包为 ZIP',
   })
-  @ApiProduces(XLSX_CONTENT_TYPE)
+  @ApiOkResponse({
+    content: {
+      'application/zip': { schema: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiProduces('application/zip')
   async exportSystemData(
     @Res() res: Response,
     @CurrentUser() user: User,
   ): Promise<void> {
-    this.sendWorkbook(
-      res,
-      await this.importsService.exportSystemData(user.id),
-      'migration-export.xlsx',
-    );
+    const archive = await this.importsService.exportSystemData(user.id);
+    res
+      .attachment('migration-export.zip')
+      .type('application/zip')
+      .send(archive);
   }
 
   @Post('batches')

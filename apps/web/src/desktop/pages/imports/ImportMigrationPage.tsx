@@ -1,6 +1,6 @@
 import { getMigrationImportsControllerExportSystemDataUrl } from '@rental-hub/api-client';
 import { usePermission } from '../../auth/AuthContext';
-import { Alert, Button, Typography } from 'antd';
+import { Alert, Button } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import { useMutation } from '@tanstack/react-query';
 import { PageCard, PageHeader } from '../../components';
@@ -20,28 +20,28 @@ export default function ImportMigrationPage() {
     mutationFn: () =>
       downloadFile(
         getMigrationImportsControllerExportSystemDataUrl(),
-        'migration-export.xlsx',
+        'migration-export.zip',
       ),
     onError: showError,
   });
 
   return (
     <div>
-      <PageHeader title="数据迁移" />
-      {canExport && (
-        <PageCard title="导出数据">
-          <Typography.Paragraph>
-            按导入模板导出当前有效拿房合同下的公寓、出租单元、在住租约及已确认的未结正向应收应付。可将文件上传到接管系统，核对后提交。
-          </Typography.Paragraph>
-          <Button
-            icon={<DownloadOutlined />}
-            loading={exportMutation.isPending}
-            onClick={() => exportMutation.mutate()}
-          >
-            导出迁移文件
-          </Button>
-        </PageCard>
-      )}
+      <PageHeader
+        title="数据迁移"
+        sub="每套公寓使用一份工作簿，房间、租约和历史账单随公寓一起迁入。"
+        actions={
+          canExport && (
+            <Button
+              icon={<DownloadOutlined />}
+              loading={exportMutation.isPending}
+              onClick={() => exportMutation.mutate()}
+            >
+              按公寓导出 ZIP
+            </Button>
+          )
+        }
+      />
       {canImport && (
         <>
           <ImportCreatePanel config={MIGRATION_IMPORT_CONFIG} />

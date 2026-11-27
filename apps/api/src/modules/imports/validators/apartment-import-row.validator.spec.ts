@@ -31,7 +31,6 @@ describe('ApartmentImportRowValidator', () => {
             powerUnitPrice: 0.8,
             waterBaseline: 128,
             powerBaseline: 3000,
-            note: '老合同接管',
           }),
         ],
         TODAY,
@@ -59,7 +58,6 @@ describe('ApartmentImportRowValidator', () => {
     );
     expect(errors).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ field: 'apartmentCode' }),
         expect.objectContaining({ field: 'apartmentName' }),
         expect.objectContaining({ field: 'landlordName' }),
         expect.objectContaining({ field: 'startDate' }),

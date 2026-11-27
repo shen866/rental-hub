@@ -39,6 +39,7 @@ export interface ImportSheetConfig {
   rowLabel: string;
   /** 行字段元数据（批次行表格列与在线编辑表单） */
   fields: ImportFieldDef[];
+  sections?: { title: string; fields: string[] }[];
 }
 
 /**
@@ -53,8 +54,8 @@ export interface ImportKindConfig {
   /** 模板下载文件名 */
   templateFileName: string;
   copy: {
-    /** 列表页迁入规则 Alert */
-    rules: string[];
+    /** 工作表与填写方式 */
+    sheets: [string, string][];
     /** 上传区的格式说明 */
     uploadHint: string;
     /** 校验通过但带提示时的举例说明 */

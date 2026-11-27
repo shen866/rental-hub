@@ -3,11 +3,16 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { Apartment } from '../apartments/entities/apartment.entity';
+import { DataSource, EntityManager, Raw } from 'typeorm';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { businessToday } from '../../common/utils/date.util';
 import { paginate } from '../../common/utils/paginate';
 import { AuditService } from '../audit';
+import {
+  resolveWorkbookRows,
+  workbookApartmentCode,
+} from './apartment-workbook';
 import { migrationSheets } from './migration-sheets';
 import {
   ImportBatch,
@@ -15,6 +20,7 @@ import {
   ImportBatchStatus,
 } from './entities/import-batch.entity';
 import { HistoryExcelParser } from './parsers/history-excel.parser';
+import { apartmentArchive } from './exporters/apartment-archive';
 import { loadMigrationRows } from './exporters/system-data-export';
 import { MigrationImporter } from './importers/migration-importer';
 import { predictApartmentImportWarnings } from './importers/apartment-master-lease-importer';
@@ -164,7 +170,10 @@ export class ImportsService {
       const list = rows[target] as AnyImportRow[];
       const rowNumber =
         list.reduce((max, row) => Math.max(max, row.rowNumber), 1) + 1;
-      list.push({ rowNumber, ...this.normalizeSet(target, set) });
+      const values = Object.entries(this.normalizeSet(target, set)).filter(
+        ([, value]) => value !== null,
+      );
+      list.push({ rowNumber, ...Object.fromEntries(values) });
       await this.saveRows(manager, batch.id, rows);
     });
     return this.revalidate(batchId);
@@ -258,7 +267,9 @@ export class ImportsService {
       'REPEATABLE READ',
       (manager) => loadMigrationRows(manager),
     );
-    const workbook = this.parser.buildMigrationWorkbook(rows);
+    const workbook = apartmentArchive(rows, (group) =>
+      this.parser.buildMigrationWorkbook(group),
+    );
     await this.auditService.record({
       action: 'data.export',
       actorId: operatorId,
@@ -286,7 +297,7 @@ export class ImportsService {
       if (!batch) throw new NotFoundException('迁移批次不存在');
       if (batch.status === ImportBatchStatus.COMPLETED)
         throw new BadRequestException('该批次已迁入，请重新上传需要修改的内容');
-      const rows = this.migrationRows(batch);
+      const rows = await this.resolveBatchRows(manager, batch);
       if (!this.totalOf(rows))
         throw new BadRequestException('批次没有可迁入的数据');
       const errors = [
@@ -312,6 +323,7 @@ export class ImportsService {
         operatorId,
       );
       await manager.getRepository(ImportBatch).update(batch.id, {
+        rows,
         status: ImportBatchStatus.COMPLETED,
         result: outcomes,
         warnings,
@@ -482,6 +494,7 @@ export class ImportsService {
     batchId: string,
     rows: MigrationBatchRows,
   ) {
+    workbookApartmentCode(rows);
     return manager.getRepository(ImportBatch).update(batchId, {
       rows,
       totalRows: this.totalOf(rows),
@@ -491,7 +504,7 @@ export class ImportsService {
   /** 锁定同一份批次快照并保存校验结果，防止并发行编辑覆盖较新的错误列表。 */
   private revalidate(batchId: string): Promise<ImportBatch> {
     return this.mutatePendingBatch(batchId, async (manager, batch) => {
-      const rows = this.migrationRows(batch);
+      const rows = await this.resolveBatchRows(manager, batch);
       const errors = [
         ...this.validateAll(rows),
         ...(this.totalOf(rows)
@@ -508,8 +521,44 @@ export class ImportsService {
     });
   }
 
+  /** 同名公寓沿用已有编号，新公寓从批次 UUID 派生稳定编号。 */
+  private async resolveBatchRows(manager: EntityManager, batch: ImportBatch) {
+    const rows = this.migrationRows(batch);
+    const apartment = rows.apartments[0];
+    if (!apartment) return resolveWorkbookRows(rows);
+    const existing = apartment.apartmentName
+      ? await manager.getRepository(Apartment).find({
+          select: { code: true },
+          where: {
+            name: Raw((alias) => `LOWER(${alias}) = LOWER(:name)`, {
+              name: apartment.apartmentName,
+            }),
+          },
+          take: 2,
+        })
+      : [];
+    const code = existing.length === 1 ? existing[0].code : null;
+    return resolveWorkbookRows(
+      rows,
+      code ?? `GY-${batch.id.replaceAll('-', '')}`,
+    );
+  }
+
   /** 格式校验：两个工作表各自的格式规则 + 跨工作表编号关联（错误按工作表定位） */
   private validateAll(rows: MigrationBatchRows): ImportRowError[] {
+    if (
+      !rows.apartments.length &&
+      !workbookApartmentCode(rows) &&
+      this.totalOf(rows)
+    )
+      return [
+        {
+          sheet: APARTMENTS_SHEET,
+          rowNumber: 2,
+          field: 'apartmentName',
+          message: '请先填写本文件的公寓台账',
+        },
+      ];
     return [
       ...this.apartmentValidator
         .validate(rows.apartments)

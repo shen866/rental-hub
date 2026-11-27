@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import * as XLSX from 'xlsx';
+import { workbookApartmentCode } from '../apartment-workbook';
 import { APARTMENT_IMPORT_COLUMNS } from '../apartment-import-columns';
 import { IMPORT_COLUMNS } from '../history-columns';
 import {
@@ -12,11 +13,16 @@ import {
 } from '../types/operation-import-row.type';
 import type { MigrationBatchRows } from '../types/migration-batch.type';
 import type { MigrationSheetKey } from '../types/migration-sheet.type';
+import { writeMigrationWorkbook } from './migration-list-validation';
 import {
-  buildInstructionsSheet,
-  INSTRUCTIONS_SHEET_NAME,
+  apartmentInputAddress,
+  apartmentTable,
+  buildApartmentForm,
+} from './apartment-form-sheet';
+import {
   migrationColumnTitle,
-} from './migration-instructions';
+  styleDetailSheet,
+} from './migration-sheet-style';
 import { preflightXlsxZip } from './xlsx-zip-preflight';
 import {
   APARTMENT_IMPORT_SHEET_NAME,
@@ -65,17 +71,21 @@ export class HistoryExcelParser {
     issues: ImportRowError[] = [],
   ): Buffer {
     const book = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(
-      book,
-      buildInstructionsSheet(),
-      INSTRUCTIONS_SHEET_NAME,
-    );
-    this.appendSheet(
-      book,
-      APARTMENT_IMPORT_SHEET_NAME,
-      APARTMENT_IMPORT_COLUMNS,
-      rows.apartments,
-    );
+    if (rows.apartments.length <= 1) {
+      XLSX.utils.book_append_sheet(
+        book,
+        buildApartmentForm(rows.apartments[0]),
+        APARTMENT_IMPORT_SHEET_NAME,
+      );
+    } else {
+      // 允许下载旧的多公寓批次，以便按公寓拆分。
+      this.appendSheet(
+        book,
+        APARTMENT_IMPORT_SHEET_NAME,
+        APARTMENT_IMPORT_COLUMNS,
+        rows.apartments,
+      );
+    }
     this.appendSheet(
       book,
       ROOMS_SHEET_NAME,
@@ -93,10 +103,10 @@ export class HistoryExcelParser {
       XLSX.utils.book_append_sheet(
         book,
         XLSX.utils.aoa_to_sheet([
-          ['工作表', '行号', '列名', '原因与修正建议'],
+          ['工作表', '位置', '列名', '原因与修正建议'],
           ...issues.map((issue) => [
             issue.sheet ? (SHEET_DISPLAY_NAMES[issue.sheet] ?? '') : '',
-            issue.rowNumber,
+            this.issueLocation(rows, issue),
             issue.field
               ? (this.columnHeader(issue.sheet, issue.field) ?? issue.field)
               : '',
@@ -105,7 +115,17 @@ export class HistoryExcelParser {
         ]),
         ISSUES_SHEET_NAME,
       );
-    return XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+    return writeMigrationWorkbook(book);
+  }
+
+  /** 下载文件按实际输出位置定位问题，公寓首页使用单元格地址。 */
+  private issueLocation(rows: MigrationBatchRows, issue: ImportRowError) {
+    if (!issue.sheet) return issue.rowNumber;
+    if (issue.sheet === 'apartments' && rows.apartments.length <= 1)
+      return apartmentInputAddress(issue.field) ?? '公寓台账';
+    const records: ImportSheetRow[] = rows[issue.sheet] ?? [];
+    const index = records.findIndex((row) => row.rowNumber === issue.rowNumber);
+    return index >= 0 ? index + 2 : issue.rowNumber;
   }
 
   /** 追加一个业务工作表：首行为表头，数据行按列序取行字段值 */
@@ -115,6 +135,17 @@ export class HistoryExcelParser {
     columns: ImportColumnDescriptor[],
     rows: object[],
   ): void {
+    // 回传旧批次或导出账单时随行保留系统标识，空白模板不包含这些列。
+    columns = columns.filter(
+      (column) =>
+        !column.systemManaged ||
+        rows.some(
+          (row) => (row as Record<string, unknown>)[column.field] != null,
+        ),
+    );
+    columns.sort(
+      (a, b) => Number(!!a.systemManaged) - Number(!!b.systemManaged),
+    );
     const sheet = XLSX.utils.aoa_to_sheet([
       columns.map(migrationColumnTitle),
       ...rows.map((row) =>
@@ -123,6 +154,10 @@ export class HistoryExcelParser {
         ),
       ),
     ]);
+    styleDetailSheet(sheet, columns, rows.length);
+    columns.forEach((column, index) => {
+      if (column.systemManaged) sheet['!cols']![index].hidden = true;
+    });
     XLSX.utils.book_append_sheet(book, sheet, sheetName);
   }
 
@@ -155,13 +190,16 @@ export class HistoryExcelParser {
     const roomsKey = workbook.SheetNames.find(
       (name) => name.trim() === ROOMS_SHEET_NAME,
     );
-    const openingKey = workbook.SheetNames.find(
-      (name) => name.trim() === OPENING_BILLS_SHEET_NAME,
+    const billSheets = workbook.SheetNames.filter((name) =>
+      [OPENING_BILLS_SHEET_NAME, '期初未结账单'].includes(name.trim()),
     );
+    if (billSheets.length > 1)
+      throw new BadRequestException('请将历史账单放在同一张账单工作表');
+    const [openingKey] = billSheets;
     this.assertKnownSheets(workbook);
     const rows: MigrationBatchRows = {
       apartments: this.parseSheet<ApartmentImportRow>(
-        workbook.Sheets[apartmentsKey],
+        apartmentTable(workbook.Sheets[apartmentsKey]),
         APARTMENT_IMPORT_COLUMNS,
         APARTMENT_IMPORT_SHEET_NAME,
       ),
@@ -192,6 +230,7 @@ export class HistoryExcelParser {
       !rows.openingBills?.length
     )
       throw new BadRequestException('文件中没有可迁入的数据，请至少填写一行');
+    workbookApartmentCode(rows);
     return rows;
   }
 
@@ -210,7 +249,8 @@ export class HistoryExcelParser {
     const requiredSheets = Object.values(SHEET_DISPLAY_NAMES);
     const known = [
       ...requiredSheets,
-      INSTRUCTIONS_SHEET_NAME,
+      '填写说明',
+      '期初未结账单',
       ISSUES_SHEET_NAME,
     ];
     const unknown = workbook.SheetNames.filter(
@@ -357,7 +397,15 @@ export class HistoryExcelParser {
     });
     const map: Partial<Record<string, number>> = {};
     for (const col of columns) {
-      const index = indexByHeader[col.header];
+      const legacyHeader =
+        col.field === 'depositAmount'
+          ? '押金'
+          : col.field === 'keyDepositAmount'
+            ? '钥匙押金'
+            : '';
+      const index =
+        indexByHeader[col.header] ??
+        (legacyHeader ? indexByHeader[legacyHeader] : undefined);
       if (index !== undefined) map[col.field] = index;
     }
     return map;
@@ -391,7 +439,14 @@ export class HistoryExcelParser {
       const value = raw[index];
       if (value === undefined || value === null) continue;
       if (col.numeric) {
-        row[col.field] = this.toNumber(value);
+        const number = this.toNumber(value);
+        if (number !== undefined && !Number.isFinite(number))
+          throw new BadRequestException(
+            `第 ${rowNumber} 行「${col.header}」须为有效数字`,
+          );
+        row[col.field] = number;
+      } else if (col.field === 'billedThroughMonth' && value instanceof Date) {
+        row[col.field] = this.formatDate(value).slice(0, 7);
       } else if (col.date) {
         row[col.field] = this.toDateString(value);
       } else if (typeof value === 'string' || typeof value === 'number') {

@@ -1,3 +1,4 @@
+import { feeCategoryLabels } from './generated/migration-sheets';
 import type {
   Bill,
   BillCategory,
@@ -15,14 +16,11 @@ export const billSourceLabels = {
   HISTORY: '外部导入',
 } satisfies Record<Bill['source'], string>;
 
-export const billCategoryLabels = {
-  RENT: '租金',
-  UTILITY: '水电费用',
-  FEE: '固定费用',
-  REPAIR: '维修维护',
-  DEPOSIT: '押金',
-  OTHER: '其他应收',
-} satisfies Record<BillCategory, string>;
+export const billCategoryLabels =
+  feeCategoryLabels.receivableCategoryLabels satisfies Record<
+    BillCategory,
+    string
+  >;
 
 type BillIdentity = Pick<Bill, 'source' | 'name' | 'category'>;
 

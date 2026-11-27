@@ -6,10 +6,16 @@ import { ImportColumnDescriptor } from './types/history-row.type';
  * 公寓编号优先匹配同文件「公寓台账」行（同事务先落公寓），其次数据库已迁入公寓的编号。
  */
 export const IMPORT_COLUMNS: ImportColumnDescriptor[] = [
-  { header: '租约编号', field: 'leaseRef', note: '更新已迁入租约时填写。' },
+  {
+    header: '租约编号',
+    field: 'leaseRef',
+    systemManaged: true,
+    note: '更新已迁入租约时填写。',
+  },
   {
     header: '新建租约编号',
     field: 'newLeaseRef',
+    systemManaged: true,
     note: '新增时可保留来源编号，留空由系统分配。期初应收按此编号关联。',
   },
   {
@@ -17,7 +23,12 @@ export const IMPORT_COLUMNS: ImportColumnDescriptor[] = [
     field: 'rentCycle',
     note: '月付、季付或年付，新增时默认月付。',
   },
-  { header: '公寓编号', field: 'apartmentCode', required: true },
+  {
+    header: '公寓编号',
+    field: 'apartmentCode',
+    systemManaged: true,
+    note: '默认使用本文件的公寓编号。',
+  },
   { header: '房间号', field: 'roomNo', required: true },
   { header: '租客姓名', field: 'tenantName' },
   { header: '租客手机号', field: 'tenantPhone' },
@@ -26,7 +37,12 @@ export const IMPORT_COLUMNS: ImportColumnDescriptor[] = [
     header: '下次出账日',
     field: 'nextBillingDate',
     date: true,
-    note: '保留原系统下一个未出账周期的起点，留空按接管日推算。',
+    systemManaged: true,
+  },
+  {
+    header: '已出账至月份',
+    field: 'billedThroughMonth',
+    note: '填写 YYYY-MM（含该月）或「尚未出账」。尚未出账从合同首期开始；留空按迁入日接续。',
   },
   { header: '每期付款日', field: 'paymentDay', numeric: true },
   { header: '租约开始日期', field: 'startDate', date: true, required: true },
@@ -35,21 +51,37 @@ export const IMPORT_COLUMNS: ImportColumnDescriptor[] = [
   { header: '管理费', field: 'managementFee', numeric: true },
   { header: '网费', field: 'networkFee', numeric: true },
   { header: '卫生费', field: 'sanitationFee', numeric: true },
-  { header: '押金', field: 'depositAmount', numeric: true },
-  { header: '押金实际余额', field: 'depositPaidAmount', numeric: true },
-  { header: '钥匙押金', field: 'keyDepositAmount', numeric: true },
-  { header: '钥匙押金实际余额', field: 'keyDepositPaidAmount', numeric: true },
+  { header: '房租押金', field: 'depositAmount', numeric: true },
+  {
+    header: '押金实际余额',
+    field: 'depositPaidAmount',
+    systemManaged: true,
+    numeric: true,
+  },
+  { header: '当前钥匙押金', field: 'keyDepositAmount', numeric: true },
+  {
+    header: '持有钥匙数',
+    field: 'keyHolding',
+    numeric: true,
+    note: '填当前把数，0 表示已全部退还，留空表示未知。',
+  },
+  {
+    header: '钥匙押金实际余额',
+    field: 'keyDepositPaidAmount',
+    systemManaged: true,
+    numeric: true,
+  },
   {
     header: '水费单价',
     field: 'waterUnitPrice',
     numeric: true,
-    required: true,
+    note: '留空使用公寓通用单价。',
   },
   {
     header: '电费单价',
     field: 'powerUnitPrice',
     numeric: true,
-    required: true,
+    note: '留空使用公寓通用单价。',
   },
   {
     header: '水表上期读数',
@@ -73,5 +105,4 @@ export const IMPORT_COLUMNS: ImportColumnDescriptor[] = [
     field: 'autoRenew',
     note: '新增时填写是或否，留空默认是。',
   },
-  { header: '备注', field: 'note' },
 ];

@@ -6145,17 +6145,38 @@
         },
         "summary": "下载四张业务工作表的数据迁入模板",
         "tags": ["migration-imports"],
+        "x-fee-categories": {
+          "manualCategoryChoices": [
+            "水电费用",
+            "装修改造",
+            "维修维护",
+            "清洁保洁",
+            "商务活动",
+            "中介服务",
+            "赔偿与损失",
+            "其他支出"
+          ],
+          "payableItemLabels": {
+            "RENT": "租赁费用",
+            "UTILITY": "水电费用",
+            "DEPOSIT": "押金",
+            "OTHER": "其他支出"
+          },
+          "receivableCategoryLabels": {
+            "RENT": "租金",
+            "UTILITY": "水电费用",
+            "FEE": "固定费用",
+            "REPAIR": "维修维护",
+            "DEPOSIT": "押金",
+            "OTHER": "其他应收"
+          }
+        },
         "x-import-sheets": [
           {
             "key": "apartments",
             "title": "公寓台账",
             "rowLabel": "公寓",
             "columns": [
-              {
-                "header": "公寓编号",
-                "field": "apartmentCode",
-                "required": true
-              },
               {
                 "header": "公寓名称",
                 "field": "apartmentName",
@@ -6195,13 +6216,18 @@
               },
               {
                 "header": "付款周期",
-                "field": "rentCycle"
+                "field": "rentCycle",
+                "choices": ["月付", "季付", "年付"],
+                "aliases": {
+                  "MONTHLY": "月付",
+                  "QUARTERLY": "季付",
+                  "YEARLY": "年付"
+                }
               },
               {
-                "header": "下次出账日",
-                "field": "nextBillingDate",
-                "date": true,
-                "note": "保留原系统下一个未出账周期的起点，留空按接管日推算。"
+                "header": "已出账至月份",
+                "field": "billedThroughMonth",
+                "note": "填写 YYYY-MM（含该月）或「尚未出账」。尚未出账从合同首期开始；留空按迁入日接续。"
               },
               {
                 "header": "每期付款日",
@@ -6248,8 +6274,79 @@
                 "numeric": true
               },
               {
-                "header": "备注",
-                "field": "note"
+                "header": "租客通用水费单价",
+                "field": "defaultWaterUnitPrice",
+                "numeric": true,
+                "note": "同公寓租约留空时使用，租约可单独填写。"
+              },
+              {
+                "header": "租客通用电费单价",
+                "field": "defaultPowerUnitPrice",
+                "numeric": true,
+                "note": "同公寓租约留空时使用，租约可单独填写。"
+              },
+              {
+                "header": "租客通用管理费",
+                "field": "defaultManagementFee",
+                "numeric": true,
+                "note": "同公寓租约留空时使用，租约可单独填写。"
+              },
+              {
+                "header": "租客通用网费",
+                "field": "defaultNetworkFee",
+                "numeric": true,
+                "note": "同公寓租约留空时使用，租约可单独填写。"
+              },
+              {
+                "header": "租客通用卫生费",
+                "field": "defaultSanitationFee",
+                "numeric": true,
+                "note": "同公寓租约留空时使用，租约可单独填写。"
+              }
+            ],
+            "sections": [
+              {
+                "title": "公寓与房东",
+                "fields": [
+                  "apartmentName",
+                  "address",
+                  "landlordName",
+                  "landlordPhone"
+                ]
+              },
+              {
+                "title": "租客通用费用",
+                "fields": [
+                  "defaultWaterUnitPrice",
+                  "defaultPowerUnitPrice",
+                  "defaultManagementFee",
+                  "defaultNetworkFee",
+                  "defaultSanitationFee"
+                ]
+              },
+              {
+                "title": "拿房合同与付款",
+                "fields": [
+                  "startDate",
+                  "endDate",
+                  "rentAmount",
+                  "rentCycle",
+                  "paymentDay",
+                  "rentStartDate",
+                  "billedThroughMonth",
+                  "depositAmount",
+                  "depositPaidAmount",
+                  "escalations"
+                ]
+              },
+              {
+                "title": "房东总表",
+                "fields": [
+                  "waterUnitPrice",
+                  "powerUnitPrice",
+                  "waterBaseline",
+                  "powerBaseline"
+                ]
               }
             ]
           },
@@ -6258,11 +6355,6 @@
             "title": "出租单元",
             "rowLabel": "房间",
             "columns": [
-              {
-                "header": "公寓编号",
-                "field": "apartmentCode",
-                "required": true
-              },
               {
                 "header": "房间号",
                 "field": "roomNo",
@@ -6286,8 +6378,8 @@
               {
                 "header": "当前房态",
                 "field": "status",
-                "required": true,
-                "note": "当前房态须为待生效、空置、已租、已退出"
+                "note": "留空时有在住租约为已租，否则为空置。待生效、已退出等其他房态请填写。",
+                "choices": ["待生效", "空置", "已租", "已退出"]
               },
               {
                 "header": "本次空置开始日",
@@ -6302,24 +6394,15 @@
             "rowLabel": "租约",
             "columns": [
               {
-                "header": "租约编号",
-                "field": "leaseRef",
-                "note": "更新已迁入租约时填写。"
-              },
-              {
-                "header": "新建租约编号",
-                "field": "newLeaseRef",
-                "note": "新增时可保留来源编号，留空由系统分配。期初应收按此编号关联。"
-              },
-              {
                 "header": "付款周期",
                 "field": "rentCycle",
-                "note": "月付、季付或年付，新增时默认月付。"
-              },
-              {
-                "header": "公寓编号",
-                "field": "apartmentCode",
-                "required": true
+                "note": "月付、季付或年付，新增时默认月付。",
+                "choices": ["月付", "季付", "年付"],
+                "aliases": {
+                  "MONTHLY": "月付",
+                  "QUARTERLY": "季付",
+                  "YEARLY": "年付"
+                }
               },
               {
                 "header": "房间号",
@@ -6339,10 +6422,9 @@
                 "field": "emergencyContact"
               },
               {
-                "header": "下次出账日",
-                "field": "nextBillingDate",
-                "date": true,
-                "note": "保留原系统下一个未出账周期的起点，留空按接管日推算。"
+                "header": "已出账至月份",
+                "field": "billedThroughMonth",
+                "note": "填写 YYYY-MM（含该月）或「尚未出账」。尚未出账从合同首期开始；留空按迁入日接续。"
               },
               {
                 "header": "每期付款日",
@@ -6382,36 +6464,32 @@
                 "numeric": true
               },
               {
-                "header": "押金",
+                "header": "房租押金",
                 "field": "depositAmount",
                 "numeric": true
               },
               {
-                "header": "押金实际余额",
-                "field": "depositPaidAmount",
-                "numeric": true
-              },
-              {
-                "header": "钥匙押金",
+                "header": "当前钥匙押金",
                 "field": "keyDepositAmount",
                 "numeric": true
               },
               {
-                "header": "钥匙押金实际余额",
-                "field": "keyDepositPaidAmount",
-                "numeric": true
+                "header": "持有钥匙数",
+                "field": "keyHolding",
+                "numeric": true,
+                "note": "填当前把数，0 表示已全部退还，留空表示未知。"
               },
               {
                 "header": "水费单价",
                 "field": "waterUnitPrice",
                 "numeric": true,
-                "required": true
+                "note": "留空使用公寓通用单价。"
               },
               {
                 "header": "电费单价",
                 "field": "powerUnitPrice",
                 "numeric": true,
-                "required": true
+                "note": "留空使用公寓通用单价。"
               },
               {
                 "header": "水表上期读数",
@@ -6433,45 +6511,54 @@
               {
                 "header": "到期自动续租",
                 "field": "autoRenew",
-                "note": "新增时填写是或否，留空默认是。"
-              },
-              {
-                "header": "备注",
-                "field": "note"
+                "note": "新增时填写是或否，留空默认是。",
+                "choices": ["是", "否"]
               }
             ]
           },
           {
             "key": "openingBills",
-            "title": "期初未结账单",
+            "title": "账单",
             "rowLabel": "账单",
             "columns": [
               {
-                "header": "来源账单标识",
-                "field": "sourceBillId",
-                "note": "导出文件自动填写，用于识别已导入的账单，请保留。"
-              },
-              {
                 "header": "收付方向",
                 "field": "direction",
-                "required": true
+                "required": true,
+                "choices": ["应收", "应付"]
               },
               {
-                "header": "租约编号",
-                "field": "leaseRef",
+                "header": "房间号",
+                "field": "roomNo",
                 "requiredForDirection": "应收",
-                "note": "应收时必填，填写已存在或本批新建的租约编号。"
-              },
-              {
-                "header": "公寓编号",
-                "field": "apartmentCode",
-                "requiredForDirection": "应付",
-                "note": "应付时必填。"
+                "note": "应收填写本文件在住租约的房间号，应付留空。"
               },
               {
                 "header": "费用类型",
                 "field": "billType",
-                "required": true
+                "required": true,
+                "choicesByDirection": {
+                  "应收": [
+                    "租金",
+                    "水电费用",
+                    "固定费用",
+                    "维修维护",
+                    "押金",
+                    "其他应收"
+                  ],
+                  "应付": [
+                    "租赁费用",
+                    "押金",
+                    "水电费用",
+                    "装修改造",
+                    "维修维护",
+                    "清洁保洁",
+                    "商务活动",
+                    "中介服务",
+                    "赔偿与损失",
+                    "其他支出"
+                  ]
+                }
               },
               {
                 "header": "费用账期",
@@ -6507,10 +6594,18 @@
         "parameters": [],
         "responses": {
           "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
             "description": ""
           }
         },
-        "summary": "按迁移模板导出经营中的公寓、出租单元、租约及期初未结账单",
+        "summary": "按公寓导出迁移工作簿并打包为 ZIP",
         "tags": ["migration-imports"]
       }
     },
@@ -15485,7 +15580,7 @@
           },
           "openingBills": {
             "type": "number",
-            "description": "实际迁入的期初账单行数"
+            "description": "实际迁入的历史账单行数"
           }
         },
         "required": ["batchId", "apartments", "leases", "rooms", "openingBills"]

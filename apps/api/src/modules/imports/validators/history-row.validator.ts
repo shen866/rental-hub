@@ -1,3 +1,5 @@
+import { validBillingMonth } from '../billing-month';
+import { importChoices } from '../import-choices';
 import { readAdditionalFees } from '../lease-fees';
 import { IMPORT_RENT_CYCLES } from '../rent-cycle';
 import { Injectable } from '@nestjs/common';
@@ -34,7 +36,6 @@ const TEXT_LIMITS: Partial<Record<ImportBatchRowField, number>> = {
   roomNo: 50,
   tenantName: 50,
   tenantPhone: 20,
-  note: 500,
 };
 
 const AMOUNT_FIELDS = [
@@ -84,7 +85,7 @@ export class HistoryRowValidator {
           '请填写包含费用名称 name 与非负金额 amount 的 JSON 数组',
         ),
       );
-    if (row.autoRenew && !['是', '否'].includes(row.autoRenew))
+    if (row.autoRenew && !importChoices.autoRenew.includes(row.autoRenew))
       errors.push(this.error(row.rowNumber, 'autoRenew', '请填写是或否'));
     if (
       row.leaseRef &&
@@ -105,15 +106,8 @@ export class HistoryRowValidator {
       errors.push(
         this.error(row.rowNumber, 'newLeaseRef', '新增和更新编号只能填写一个'),
       );
-    for (const field of ['apartmentCode', 'roomNo'] as const)
-      if (row[field] === undefined)
-        errors.push(
-          this.error(
-            row.rowNumber,
-            field,
-            `请填写${field === 'apartmentCode' ? '公寓编号' : '房间号'}`,
-          ),
-        );
+    if (!row.roomNo)
+      errors.push(this.error(row.rowNumber, 'roomNo', '请填写房间号'));
     for (const [field, limit] of Object.entries(TEXT_LIMITS) as [
       ImportBatchRowField,
       number,
@@ -184,6 +178,14 @@ export class HistoryRowValidator {
           ),
         );
     }
+    if (row.billedThroughMonth && !validBillingMonth(row.billedThroughMonth))
+      errors.push(
+        this.error(
+          row.rowNumber,
+          'billedThroughMonth',
+          '请填写 YYYY-MM 或「尚未出账」',
+        ),
+      );
     const start = row.startDate ? normalizeHistoryDate(row.startDate) : null;
     if (row.startDate === undefined) {
       errors.push(this.error(row.rowNumber, 'startDate', '请填写租约开始日期'));
@@ -207,6 +209,23 @@ export class HistoryRowValidator {
 
   /** 金额字段：必填租金 + 全部非负且有限 */
   private validateAmounts(row: ImportBatchRow, errors: ImportRowError[]): void {
+    if (
+      row.keyHolding != null &&
+      (!Number.isSafeInteger(row.keyHolding) ||
+        row.keyHolding < 0 ||
+        row.keyHolding > 2147483647)
+    )
+      errors.push(
+        this.error(row.rowNumber, 'keyHolding', '持有钥匙数须为非负整数'),
+      );
+    if (row.leaseRef && (row.keyHolding != null || row.billedThroughMonth))
+      errors.push(
+        this.error(
+          row.rowNumber,
+          'leaseRef',
+          '已有租约请在日常经营中办理钥匙及出账变更',
+        ),
+      );
     if (row.rentAmount === undefined)
       errors.push(this.error(row.rowNumber, 'rentAmount', '请填写每期租金'));
     for (const field of AMOUNT_FIELDS) {

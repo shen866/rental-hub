@@ -1,3 +1,4 @@
+import { feeCategoryLabels } from './generated/migration-sheets';
 import type {
   Expense,
   ExpenseItem,
@@ -11,23 +12,14 @@ export const expenseSourceLabels = {
   MANUAL: '手工登记',
 } satisfies Record<Expense['source'], string>;
 
-export const expenseItemCategoryLabels = {
-  RENT: '租赁费用',
-  UTILITY: '水电费用',
-  DEPOSIT: '押金',
-  OTHER: '其他支出',
-} satisfies Record<ExpenseItemCategory, string>;
+export const expenseItemCategoryLabels =
+  feeCategoryLabels.payableItemLabels satisfies Record<
+    ExpenseItemCategory,
+    string
+  >;
 
-export const manualExpenseCategories = [
-  '水电费用',
-  '装修改造',
-  '维修维护',
-  '清洁保洁',
-  '商务活动',
-  '中介服务',
-  '赔偿与损失',
-  '其他支出',
-] as const satisfies readonly ManualExpenseDtoExpenseType[];
+export const manualExpenseCategories =
+  feeCategoryLabels.manualCategoryChoices satisfies readonly ManualExpenseDtoExpenseType[];
 
 const manualNames = new Map<
   string,

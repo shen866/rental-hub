@@ -1,4 +1,8 @@
 import {
+  openingBillChoices,
+  payableItemLabels,
+} from '../../../shared/opening-bill-categories';
+import {
   BadRequestException,
   ConflictException,
   Injectable,
@@ -118,6 +122,7 @@ export class ManualExpensesService {
       masterLeaseId: string;
       apartmentId: string;
       billType: string;
+      name?: string;
       period: Date;
       dueDate: Date;
       amount: number;
@@ -126,14 +131,31 @@ export class ManualExpensesService {
     },
     manager: EntityManager,
   ) {
+    if (!openingBillChoices.应付.includes(input.billType))
+      throw new BadRequestException('请选择有效的应付费用类型');
+    const category =
+      Object.values(ExpenseCategory).find(
+        (key) => payableItemLabels[key] === input.billType,
+      ) ?? ExpenseCategory.OTHER;
+    const manual = category === ExpenseCategory.OTHER;
+    const name = input.name ?? input.billType;
     const expense = await manager.getRepository(Expense).save({
       masterLeaseId: input.masterLeaseId,
       apartmentId: input.apartmentId,
-      source: ExpenseSource.CONTRACT,
+      source: manual
+        ? ExpenseSource.MANUAL
+        : category === ExpenseCategory.DEPOSIT
+          ? ExpenseSource.DEPOSIT
+          : ExpenseSource.CONTRACT,
       billKind:
-        input.billType === '租金'
+        category === ExpenseCategory.RENT
           ? ExpenseBillKind.RENT
-          : ExpenseBillKind.UTILITY,
+          : category === ExpenseCategory.UTILITY
+            ? ExpenseBillKind.UTILITY
+            : null,
+      expenseType: manual ? input.billType : null,
+      expenseCategory: manual ? name : null,
+      occurredDate: manual ? input.period : null,
       billingDate: input.period,
       periodStart: input.period,
       dueDate: input.dueDate,
@@ -149,11 +171,8 @@ export class ManualExpensesService {
     });
     await manager.getRepository(ExpenseItem).save({
       expenseId: expense.id,
-      category:
-        input.billType === '租金'
-          ? ExpenseCategory.RENT
-          : ExpenseCategory.UTILITY,
-      name: input.billType,
+      category,
+      name,
       amount: input.amount,
       periodStart: input.period,
       periodEnd: input.period,

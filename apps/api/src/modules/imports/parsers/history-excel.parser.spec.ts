@@ -1,4 +1,5 @@
-import { migrationSheets } from '../migration-sheets';
+import { strFromU8, unzipSync } from 'fflate';
+import { migrationColumnTitle } from './migration-sheet-style';
 import * as XLSX from 'xlsx';
 import { APARTMENT_IMPORT_COLUMNS } from '../apartment-import-columns';
 import { IMPORT_COLUMNS } from '../history-columns';
@@ -75,21 +76,17 @@ const sampleLeaseRow = {
   depositAmount: 3600,
   waterUnitPrice: 4.5,
   waterBaseline: 128,
-  note: '备注',
 };
 
 describe('HistoryExcelParser（迁入工作簿）', () => {
   it('按两个工作表的列解析行数据，各表行号独立且与 Excel 展示一致', () => {
     const rows = parser.parseMigrationWorkbook(
       workbook({
-        apartments: [
-          sampleApartmentRow,
-          { ...sampleApartmentRow, apartmentCode: 'GY002' },
-        ],
+        apartments: [sampleApartmentRow],
         leases: [sampleLeaseRow],
       }),
     );
-    expect(rows.apartments).toHaveLength(2);
+    expect(rows.apartments).toHaveLength(1);
     expect(rows.apartments[0]).toMatchObject({
       rowNumber: 2,
       apartmentCode: 'GY001',
@@ -105,48 +102,109 @@ describe('HistoryExcelParser（迁入工作簿）', () => {
     });
   });
 
+  it('上传包含两套公寓的文件时提示拆分', () => {
+    const buffer = workbook({
+      apartments: [
+        sampleApartmentRow,
+        { ...sampleApartmentRow, apartmentCode: 'GY002' },
+      ],
+      leases: [],
+    });
+    expect(() => parser.parseMigrationWorkbook(buffer)).toThrow(
+      '请按公寓拆分文件',
+    );
+  });
+
+  it('将下拉规则写入公寓输入格和全部可迁入的明细行', () => {
+    const sheets = unzipSync(parser.buildMigrationTemplate());
+    const expected = [
+      [['D14', '月付,季付,年付']],
+      [['E2:E1001', '待生效,空置,已租,已退出']],
+      [
+        ['A2:A1001', '月付,季付,年付'],
+        ['V2:V1001', '是,否'],
+      ],
+      [['A2:A1001', '应收,应付']],
+    ];
+    expected.forEach((rules, i) => {
+      const xml = strFromU8(sheets[`xl/worksheets/sheet${i + 1}.xml`]);
+      for (const [range, list] of rules)
+        expect(xml).toContain(
+          `sqref="${range}"><formula1>"${list}"</formula1>`,
+        );
+    });
+  });
+
+  it('费用类型按当前行方向引用隐藏候选区域', () => {
+    const buffer = parser.buildMigrationTemplate();
+    const sheet = parser.readWorkbook(buffer).Sheets['账单'];
+    expect(sheet.H2.v).toBe('租金');
+    expect(sheet.I2.v).toBe('租赁费用');
+    expect(sheet.I11.v).toBe('其他支出');
+    const xml = strFromU8(unzipSync(buffer)['xl/worksheets/sheet4.xml']);
+    expect(xml).toContain(
+      'sqref="C2:C1001"><formula1>IF($A2="应收",$H$2:$H$7,IF($A2="应付",$I$2:$I$11,$H$1))</formula1>',
+    );
+  });
+
   it('模板包含四张业务表，全部为空时拒绝迁入', () => {
     const template = parser.buildMigrationTemplate();
     const book = parser.readWorkbook(template);
     expect(book.SheetNames).toEqual([
-      '填写说明',
       APARTMENT_IMPORT_SHEET_NAME,
       ROOMS_SHEET_NAME,
       LEASE_SHEET_NAME,
       OPENING_BILLS_SHEET_NAME,
     ]);
-    const guide = XLSX.utils.sheet_to_json<string[]>(book.Sheets['填写说明'], {
-      header: 1,
-    });
-    for (const { title, columns } of migrationSheets) {
-      const [headers] = XLSX.utils.sheet_to_json<string[]>(book.Sheets[title], {
-        header: 1,
-      });
-      expect(
-        guide
-          .filter((row) => row[0] === title && row.length >= 3)
-          .map((row) => row[1]),
-      ).toEqual(headers);
-      columns.forEach((column, index) => {
-        if (column.note)
-          expect(guide).toContainEqual([
-            title,
-            headers[index],
-            expect.any(String),
-            column.note,
-          ]);
-        expect(
-          (
-            book.Sheets[title][
-              XLSX.utils.encode_cell({ r: 0, c: index })
-            ] as XLSX.CellObject
-          ).c,
-        ).toBeUndefined();
-      });
+    const form = book.Sheets[APARTMENT_IMPORT_SHEET_NAME];
+    expect(form.A1.v).toContain('填写说明');
+    expect(form.A2.v).toBe('公寓迁入登记表');
+    for (const sheet of Object.values(book.Sheets)) {
+      for (const [address, cell] of Object.entries(sheet)) {
+        if (address.startsWith('!')) continue;
+        expect([
+          '备注',
+          '公寓编号',
+          '租约编号',
+          '新建租约编号',
+          '来源账单标识',
+        ]).not.toContain(String(cell.v).replace(/^\* /, ''));
+        expect(cell.c).toBeUndefined();
+      }
     }
+    expect(form['!merges']?.length).toBeGreaterThan(1);
+    for (const column of APARTMENT_IMPORT_COLUMNS.filter(
+      (column) => !column.systemManaged,
+    )) {
+      expect(
+        Object.values(form).some(
+          (cell) => cell?.v === migrationColumnTitle(column),
+        ),
+      ).toBe(true);
+    }
+    expect(book.Sheets[ROOMS_SHEET_NAME]['!autofilter']).toBeDefined();
     expect(() => parser.parseMigrationWorkbook(template)).toThrow(
       '没有可迁入的数据',
     );
+  });
+
+  it('表单录入保留编号、日期和零费率，并提示布局外的内容', () => {
+    const book = parser.readWorkbook(parser.buildMigrationTemplate());
+    const form = book.Sheets[APARTMENT_IMPORT_SHEET_NAME];
+    form.A6 = { t: 's', v: '001' };
+    form.A10 = { t: 'n', v: 0 };
+    form.A14 = { t: 'n', v: 46037, z: 'yyyy-mm-dd' };
+    const parse = () =>
+      parser.parseMigrationWorkbook(
+        XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer,
+      );
+    expect(parse().apartments[0]).toMatchObject({
+      apartmentName: '001',
+      defaultWaterUnitPrice: 0,
+      startDate: '2026-01-15',
+    });
+    XLSX.utils.sheet_add_aoa(form, [['第二套公寓']], { origin: 'A23' });
+    expect(parse).toThrow('A23 超出填写区域');
   });
 
   it('出租单元的房间数量在导出再导入时保留零值和空值', () => {
@@ -212,13 +270,13 @@ describe('HistoryExcelParser（迁入工作簿）', () => {
       { Sheet2: [['x']] },
     );
     expect(() => parser.parseMigrationWorkbook(buffer)).toThrow(
-      /未识别的工作表.*Sheet2.*公寓台账.*出租单元.*租约台账.*期初未结账单/,
+      /未识别的工作表.*Sheet2.*公寓台账.*出租单元.*租约台账.*账单/,
     );
     const tolerant = workbook(
       { apartments: [sampleApartmentRow], leases: [sampleLeaseRow] },
       {
         Sheet2: [],
-        [ISSUES_SHEET_NAME]: [['工作表', '行号', '列名', '原因与修正建议']],
+        [ISSUES_SHEET_NAME]: [['工作表', '位置', '列名', '原因与修正建议']],
       },
     );
     const rows = parser.parseMigrationWorkbook(tolerant);
@@ -278,7 +336,6 @@ describe('HistoryExcelParser（迁入工作簿）', () => {
     );
     const book = parser.readWorkbook(buffer);
     expect(book.SheetNames).toEqual([
-      '填写说明',
       APARTMENT_IMPORT_SHEET_NAME,
       ROOMS_SHEET_NAME,
       LEASE_SHEET_NAME,
@@ -289,8 +346,8 @@ describe('HistoryExcelParser（迁入工作簿）', () => {
       book.Sheets[ISSUES_SHEET_NAME],
       { header: 1 },
     );
-    expect(issues[0]).toEqual(['工作表', '行号', '列名', '原因与修正建议']);
-    expect(issues[1]).toEqual(['公寓台账', 2, '公寓地址', '请填写公寓地址']);
+    expect(issues[0]).toEqual(['工作表', '位置', '列名', '原因与修正建议']);
+    expect(issues[1]).toEqual(['公寓台账', 'B6', '公寓地址', '请填写公寓地址']);
     expect(issues[2]).toEqual(['租约台账', 2, '房间号', '请填写房间号']);
     // 回传文件可重新上传（校验问题表被放过）
     const reparsed = parser.parseMigrationWorkbook(buffer);
@@ -301,11 +358,11 @@ describe('HistoryExcelParser（迁入工作簿）', () => {
   it('纯空白单元格视为留空，不产生空串字段', () => {
     const rows = parser.parseMigrationWorkbook(
       workbook({
-        apartments: [{ ...sampleApartmentRow, note: '   ' }],
+        apartments: [{ ...sampleApartmentRow, landlordPhone: '   ' }],
         leases: [{ ...sampleLeaseRow, tenantName: '   ', leaseRef: undefined }],
       }),
     );
-    expect(rows.apartments[0].note).toBeUndefined();
+    expect(rows.apartments[0].landlordPhone).toBeUndefined();
     expect(rows.leases[0].tenantName).toBeUndefined();
     expect(rows.leases[0].leaseRef).toBeUndefined();
   });

@@ -9,7 +9,7 @@ export class MigrationConfirmResultDto {
 
   /** 实际迁入的出租单元行数 */
   rooms: number;
-  /** 实际迁入的期初账单行数 */
+  /** 实际迁入的历史账单行数 */
   openingBills: number;
 
   @ApiProperty()

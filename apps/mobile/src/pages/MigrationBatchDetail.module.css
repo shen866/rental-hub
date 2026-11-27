@@ -1,0 +1,99 @@
+.summary,
+.results {
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--line);
+}
+.summary {
+  padding: 18px;
+  background: linear-gradient(
+    125deg,
+    var(--adm-color-wathet),
+    var(--surface) 68%
+  );
+}
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--adm-color-primary);
+}
+.state svg {
+  font-size: 17px;
+}
+.state[data-status='PENDING'] {
+  color: #805212;
+}
+.state[data-status='FAILED'],
+.issue {
+  color: var(--adm-color-danger);
+}
+.summary h2 {
+  margin: 8px 0 4px;
+  font-size: 22px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.time,
+.count,
+.issue {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.time,
+.count {
+  color: var(--muted);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.results {
+  padding: 0 18px;
+}
+.results header,
+.results dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.results header {
+  padding: 16px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.results h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.results header span,
+.results small {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 13px;
+}
+.results dl,
+.results dd {
+  margin: 0;
+}
+.results dl > div {
+  padding: 11px 0;
+}
+.results dl > div + div {
+  border-top: 1px solid var(--line);
+}
+.results dt {
+  font-size: 15px;
+}
+.results dd {
+  font-size: 19px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.results small {
+  margin-left: 6px;
+}

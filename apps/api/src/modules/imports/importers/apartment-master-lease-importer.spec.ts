@@ -1,3 +1,4 @@
+import { firstCycleFrom } from '../billing-month';
 import { ApartmentsService } from '../../apartments';
 import { MasterLeaseLifecycleService } from '../../master-leases';
 import { LandlordsService } from '../../landlords';
@@ -32,7 +33,6 @@ import { saveMeterReading } from '../../bills';
 import {
   ApartmentMasterLeaseImporter,
   predictApartmentImportWarnings,
-  takeoverBillingAnchor,
 } from './apartment-master-lease-importer';
 import type { ApartmentImportRow } from '../types/apartment-row.type';
 
@@ -182,38 +182,24 @@ beforeEach(() => {
   (saveMeterReading as jest.Mock).mockClear();
 });
 
-describe('takeoverBillingAnchor（接管出账起点推算）', () => {
+describe('firstCycleFrom（接管出账起点推算）', () => {
   it('月付：起租日对齐序列上第一个不早于今天的出账日', () => {
-    expect(takeoverBillingAnchor('2024-03-01', 1, '2026-09-16')).toBe(
-      '2026-10-01',
-    );
-    expect(takeoverBillingAnchor('2024-03-20', 1, '2026-09-16')).toBe(
-      '2026-09-20',
-    );
+    expect(firstCycleFrom('2024-03-01', 1, '2026-09-16')).toBe('2026-10-01');
+    expect(firstCycleFrom('2024-03-20', 1, '2026-09-16')).toBe('2026-09-20');
   });
 
   it('出账日恰好为今天时取今天', () => {
-    expect(takeoverBillingAnchor('2025-09-16', 1, '2026-09-16')).toBe(
-      '2026-09-16',
-    );
+    expect(firstCycleFrom('2025-09-16', 1, '2026-09-16')).toBe('2026-09-16');
   });
 
   it('季付按 3 个月步进，起收租日晚于今天时起点即起收租日', () => {
-    expect(takeoverBillingAnchor('2024-03-20', 3, '2026-09-16')).toBe(
-      '2026-09-20',
-    );
-    expect(takeoverBillingAnchor('2024-01-15', 3, '2026-09-16')).toBe(
-      '2026-10-15',
-    );
-    expect(takeoverBillingAnchor('2026-10-01', 1, '2026-09-16')).toBe(
-      '2026-10-01',
-    );
+    expect(firstCycleFrom('2024-03-20', 3, '2026-09-16')).toBe('2026-09-20');
+    expect(firstCycleFrom('2024-01-15', 3, '2026-09-16')).toBe('2026-10-15');
+    expect(firstCycleFrom('2026-10-01', 1, '2026-09-16')).toBe('2026-10-01');
   });
 
   it('月末起租锚定原始起租日（9 月 31 日钳制为 9 月 30 日）', () => {
-    expect(takeoverBillingAnchor('2024-01-31', 1, '2026-09-16')).toBe(
-      '2026-09-30',
-    );
+    expect(firstCycleFrom('2024-01-31', 1, '2026-09-16')).toBe('2026-09-30');
   });
 });
 

@@ -1,3 +1,12 @@
+import { exportedBillingMonth } from '../billing-month';
+import { summarizeKeys } from '../../leases';
+import { KeyRecord } from '../../leases/entities/key-record.entity';
+import {
+  openingBillChoices,
+  payableItemLabels,
+  receivableCategoryLabels,
+} from '../../../shared/opening-bill-categories';
+import { rentCycleLabels } from '../rent-cycle';
 import { FEE_FIELDS } from '../lease-fees';
 import { In, type EntityManager } from 'typeorm';
 import { businessToday, dateKeyOf } from '../../../common/utils/date.util';
@@ -7,7 +16,11 @@ import { Room } from '../../apartments/entities/room.entity';
 import { Bill, BillStatus } from '../../bills/entities/bill.entity';
 import { AmountConfirmation } from '../../bills/entities/receivable.types';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
-import { Expense, ExpenseStatus } from '../../expenses/entities/expense.entity';
+import {
+  Expense,
+  ExpenseSource,
+  ExpenseStatus,
+} from '../../expenses/entities/expense.entity';
 import { DepositType } from '../../leases/entities/deposit.entity';
 import {
   Lease,
@@ -53,6 +66,7 @@ export async function loadMigrationRows(
     order: { ref: 'ASC' },
   });
   const leaseIds = leases.map((l) => l.id);
+  const keys = await manager.findBy(KeyRecord, { leaseId: In(leaseIds) });
   const rooms = await manager.find(Room, {
     where: { apartmentId: In(apartments) },
     order: { apartmentId: 'ASC', roomNo: 'ASC' },
@@ -64,12 +78,20 @@ export async function loadMigrationRows(
     where: {
       leaseId: In(leaseIds),
       confirmation: AmountConfirmation.CONFIRMED,
-      status: In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
+      status: In([
+        BillStatus.UNPAID,
+        BillStatus.PARTIAL,
+        BillStatus.PENDING,
+        BillStatus.PAID,
+      ]),
     },
     order: { id: 'ASC' },
   });
   const expenses = await manager.find(Expense, {
-    where: { masterLeaseId: In(ids), status: ExpenseStatus.UNPAID },
+    where: {
+      masterLeaseId: In(ids),
+      status: In([ExpenseStatus.UNPAID, ExpenseStatus.PAID]),
+    },
     relations: { items: true },
     order: { id: 'ASC' },
   });
@@ -100,6 +122,7 @@ export async function loadMigrationRows(
     bills,
     expenses,
     readings,
+    keys,
   );
 }
 
@@ -112,6 +135,7 @@ export function migrationRows(
   bills: Bill[],
   expenses: Expense[],
   readings: MeterReading[],
+  keys: KeyRecord[] = [],
 ): MigrationBatchRows {
   const codes = new Map(
     contracts.map((c) => [c.apartmentId, apartmentCode(c)]),
@@ -120,7 +144,10 @@ export function migrationRows(
   const balances = new Map(
     deposits.map((d) => [d.masterLeaseId, depositAvailable(d)]),
   );
-  const refs = new Map(leases.map((l) => [l.id, l.ref]));
+  const leaseCodes = new Map(
+    leases.map((l) => [l.id, contractCodes.get(l.masterLeaseId)]),
+  );
+  const roomNumbers = new Map(leases.map((l) => [l.id, l.room.roomNo]));
   const latest = new Map(
     readings.map((r) => [
       `${r.leaseId ?? r.masterLeaseId}:${r.meter.type}`,
@@ -141,9 +168,13 @@ export function migrationRows(
       landlordPhone: c.landlord.phone ?? undefined,
       startDate: date(c.startDate),
       endDate: date(c.endDate),
-      nextBillingDate: date(c.nextBillingDate),
+      billedThroughMonth: exportedBillingMonth(
+        date(c.nextBillingDate),
+        date(c.rentStartDate ?? c.startDate),
+        c.rentCycle,
+      ),
       rentAmount: c.rentAmount,
-      rentCycle: c.rentCycle,
+      rentCycle: rentCycleLabels[c.rentCycle],
       paymentDay: c.paymentDay,
       rentStartDate: date(c.rentStartDate),
       escalations: c.escalations?.length
@@ -166,10 +197,11 @@ export function migrationRows(
       vacantSince: date(r.vacantSince),
     })),
     leases: leases.map((l, i) => {
-      const balance = (type: DepositType) =>
-        addMoney(
-          ...l.deposits.filter((d) => d.type === type).map(depositAvailable),
-        );
+      const keySnapshot = summarizeKeys(
+        keys.filter((k) => k.leaseId === l.id),
+        l.deposits.filter((d) => d.type === DepositType.KEY),
+        l.importHandover,
+      );
       const standardFees = Object.fromEntries(
         FEE_FIELDS.map(([field, type, name]) => {
           const amounts = l.fees
@@ -188,7 +220,6 @@ export function migrationRows(
         .map(({ name, amount, type }) => ({ name, amount, type }));
       return {
         rowNumber: i + 2,
-        newLeaseRef: l.ref,
         apartmentCode: contractCodes.get(l.masterLeaseId),
         roomNo: l.room.roomNo,
         tenantName: l.tenant.name,
@@ -196,46 +227,60 @@ export function migrationRows(
         emergencyContact: l.tenant.emergencyContact ?? undefined,
         startDate: date(l.startDate),
         endDate: date(l.endDate),
-        nextBillingDate:
+        billedThroughMonth: exportedBillingMonth(
           date(l.nextBillingDate) ?? l.importHandover?.rentFrom ?? undefined,
+          date(l.startDate),
+          l.rentCycle,
+        ),
         rentAmount: l.rentAmount,
-        rentCycle: l.rentCycle,
+        rentCycle: rentCycleLabels[l.rentCycle],
         paymentDay: l.paymentDay,
         ...standardFees,
         additionalFees: extra.length ? JSON.stringify(extra) : undefined,
         autoRenew: l.autoRenew ? '是' : '否',
         depositAmount: l.depositAmount,
-        keyDepositAmount: l.keyDepositAmount,
-        depositPaidAmount: balance(DepositType.ROOM),
-        keyDepositPaidAmount: balance(DepositType.KEY),
+        keyDepositAmount: keySnapshot.balance,
+        keyHolding: keySnapshot.holding ?? undefined,
         waterUnitPrice: l.waterUnitPrice,
         powerUnitPrice: l.powerUnitPrice,
         ...baselines(l.id),
-        note: l.note ?? undefined,
       };
     }),
     openingBills: [
       ...bills
-        .filter((b) => b.confirmedAmount > b.paidAmount && b.paidAmount >= 0)
+        .filter(
+          (b) =>
+            b.confirmedAmount > 0 &&
+            b.confirmedAmount >= b.paidAmount &&
+            b.paidAmount >= 0,
+        )
         .map((b) => ({
           sourceBillId: `bill-${b.id}`,
           direction: '应收',
-          leaseRef: refs.get(b.leaseId),
-          billType: b.name,
-          period: date(b.dueDate ?? b.billingCycleStart),
+          roomNo: roomNumbers.get(b.leaseId),
+          apartmentCode: leaseCodes.get(b.leaseId),
+          billType: receivableCategoryLabels[b.category],
+          sourceBillName: b.name,
+          period: date(b.billingCycleStart ?? b.dueDate),
           amount: b.confirmedAmount,
           settledAmount: b.paidAmount,
           dueDate: date(b.dueDate ?? b.billingCycleStart),
         })),
       ...expenses
-        .filter((e) => e.totalAmount > e.paidAmount && e.paidAmount >= 0)
+        .filter(
+          (e) =>
+            e.totalAmount > 0 &&
+            e.totalAmount >= e.paidAmount &&
+            e.paidAmount >= 0,
+        )
         .map((e) => ({
           sourceBillId: `expense-${e.id}`,
           direction: '应付',
           apartmentCode: contractCodes.get(e.masterLeaseId!),
-          billType:
-            e.expenseType ??
-            (e.items.map((item) => item.name).join('、') || '应付费用'),
+          billType: exportedPayableCategory(e),
+          sourceBillName:
+            e.expenseCategory ??
+            (e.items.map((item) => item.name).join('、') || undefined),
           period: date(e.periodStart),
           amount: e.totalAmount,
           settledAmount: e.paidAmount,
@@ -243,4 +288,22 @@ export function migrationRows(
         })),
     ].map((row, i) => ({ ...row, rowNumber: i + 2 })),
   };
+}
+
+/** 以支出分类或实际账单条目导出，历史多分类合账保留明细名称。 */
+function exportedPayableCategory(expense: Expense) {
+  if (expense.expenseType === '卫生清洁') return '清洁保洁';
+  if (
+    expense.expenseType &&
+    openingBillChoices.应付.includes(expense.expenseType)
+  )
+    return expense.expenseType;
+  const categories = new Set(
+    expense.items.map((item) => payableItemLabels[item.category]),
+  );
+  if (categories.size === 1) return [...categories][0];
+  if (expense.billKind) return payableItemLabels[expense.billKind];
+  return expense.source === ExpenseSource.DEPOSIT
+    ? payableItemLabels.DEPOSIT
+    : payableItemLabels.OTHER;
 }

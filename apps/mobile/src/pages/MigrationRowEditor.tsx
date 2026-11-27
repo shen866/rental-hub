@@ -1,11 +1,16 @@
-import type { ImportFieldDef } from '@rental-hub/api-client';
+import {
+  migrationFieldChoices,
+  type ImportFieldDef,
+} from '@rental-hub/api-client';
 import { Button, Form, Popup } from 'antd-mobile';
 import { Input, TextArea } from '../components/FieldControls';
+import PickerField from '../components/PickerField';
 import styles from '../styles/popup.module.css';
 
 /** 编辑当前工作表的一行，按收付方向标记关联字段，保存后由服务端重新核对。 */
 export default function MigrationRowEditor({
   definitions,
+  sections,
   rowNumber,
   initialValues,
   pending,
@@ -13,12 +18,16 @@ export default function MigrationRowEditor({
   onClose,
 }: {
   definitions: ImportFieldDef[];
+  sections?: { title: string; fields: string[] }[];
   rowNumber?: number;
   initialValues: Record<string, unknown>;
   pending: boolean;
   onSave: (values: Record<string, string>) => void;
   onClose: () => void;
 }) {
+  const groups = sections ?? [
+    { title: '', fields: definitions.map((field) => field.field) },
+  ];
   const [form] = Form.useForm();
   const direction: unknown = Form.useWatch('direction', form);
   return (
@@ -31,12 +40,32 @@ export default function MigrationRowEditor({
     >
       <div className={styles.formPopup}>
         <h2 className={styles.popupTitle}>
-          {rowNumber ? `编辑第 ${rowNumber} 行` : '新增台账行'}
+          {sections
+            ? '公寓迁入登记表'
+            : rowNumber
+              ? `编辑第 ${rowNumber} 行`
+              : '新增台账行'}
         </h2>
         <Form
           form={form}
-          initialValues={initialValues}
+          initialValues={Object.fromEntries(
+            definitions.map(({ field, aliases }) => {
+              const value = initialValues[field];
+              return [
+                field,
+                typeof value === 'string' &&
+                aliases &&
+                Object.hasOwn(aliases, value)
+                  ? aliases[value]
+                  : value,
+              ];
+            }),
+          )}
           onFinish={onSave}
+          onValuesChange={(changed) => {
+            if ('direction' in changed)
+              form.setFieldValue('billType', undefined);
+          }}
           footer={
             <Button
               block
@@ -49,35 +78,72 @@ export default function MigrationRowEditor({
             </Button>
           }
         >
-          {definitions.map(
-            ({ field, label, note, kind, required, requiredForDirection }) => {
-              const isRequired =
-                required ||
-                Boolean(
-                  requiredForDirection && requiredForDirection === direction,
+          {groups.flatMap((group) => [
+            ...(group.title
+              ? [<Form.Header key={group.title}>{group.title}</Form.Header>]
+              : []),
+            ...definitions
+              .filter((field) => group.fields.includes(field.field))
+              .map((definition) => {
+                const {
+                  field,
+                  label,
+                  note,
+                  kind,
+                  required,
+                  requiredForDirection,
+                } = definition;
+                const choices = migrationFieldChoices(definition, direction);
+                const isRequired =
+                  required ||
+                  Boolean(
+                    requiredForDirection && requiredForDirection === direction,
+                  );
+                return (
+                  <Form.Item
+                    key={field}
+                    name={field}
+                    label={label}
+                    description={note}
+                    getValueProps={
+                      choices
+                        ? (value?: string) => ({
+                            value: value ? [value] : [],
+                          })
+                        : undefined
+                    }
+                    getValueFromEvent={
+                      choices
+                        ? ([value]: string[]) => value || undefined
+                        : undefined
+                    }
+                    required={isRequired}
+                    rules={
+                      isRequired
+                        ? [{ required: true, message: `请填写${label}` }]
+                        : []
+                    }
+                  >
+                    {choices ? (
+                      <PickerField
+                        title={`请选择${label}`}
+                        options={[
+                          ...(isRequired ? [] : [{ label: '留空', value: '' }]),
+                          ...choices.map((value) => ({
+                            label: value,
+                            value,
+                          })),
+                        ]}
+                      />
+                    ) : ['escalations', 'additionalFees'].includes(field) ? (
+                      <TextArea rows={3} placeholder={label} />
+                    ) : (
+                      <Input type={kind} placeholder={label} />
+                    )}
+                  </Form.Item>
                 );
-              return (
-                <Form.Item
-                  key={field}
-                  name={field}
-                  label={label}
-                  description={note}
-                  required={isRequired}
-                  rules={
-                    isRequired
-                      ? [{ required: true, message: `请填写${label}` }]
-                      : []
-                  }
-                >
-                  {['note', 'escalations', 'additionalFees'].includes(field) ? (
-                    <TextArea rows={3} placeholder={label} />
-                  ) : (
-                    <Input type={kind} placeholder={label} />
-                  )}
-                </Form.Item>
-              );
-            },
-          )}
+              }),
+          ])}
         </Form>
       </div>
     </Popup>

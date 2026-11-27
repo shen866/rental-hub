@@ -221,7 +221,6 @@ export class LeaseLifecycleService {
     changes: Partial<
       Pick<
         Lease,
-        | 'note'
         | 'rentAmount'
         | 'endDate'
         | 'waterUnitPrice'

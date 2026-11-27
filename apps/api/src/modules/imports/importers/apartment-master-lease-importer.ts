@@ -1,3 +1,4 @@
+import { firstImportedCycle } from '../billing-month';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager, In, LessThan, MoreThan } from 'typeorm';
 import {
@@ -9,9 +10,9 @@ import { Apartment } from '../../apartments/entities/apartment.entity';
 import { MeterType } from '../../apartments/entities/meter.entity';
 import { ApartmentsService, MetersService } from '../../apartments';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
-import { saveMeterReading, rentDay } from '../../bills';
+import { saveMeterReading } from '../../bills';
 import { Landlord } from '../../landlords/entities/landlord.entity';
-import { CYCLE_MONTHS, RentCycle } from '../../leases/entities/lease.entity';
+import { RentCycle } from '../../leases/entities/lease.entity';
 import { LandlordDepositTransactionType } from '../../master-leases/entities/landlord-deposit-transaction.entity';
 import {
   MasterLease,
@@ -40,22 +41,6 @@ function parseEscalations(value?: string): MasterLease['escalations'] {
   if (!Array.isArray(parsed))
     throw new BadRequestException('递增规则 JSON 必须为数组');
   return parsed as MasterLease['escalations'];
-}
-
-/**
- * 接管出账起点：在 rentStartDate 起、按付款周期步进的出账日序列上，
- * 第一个不早于今天的出账日（算法同租客侧 firstBillingAnchor）。接管前周期视为旧台账已结。
- */
-export function takeoverBillingAnchor(
-  rentStartKey: string,
-  cycleMonths: number,
-  today: string,
-): string {
-  const boundary = rentDay(today);
-  let months = 0;
-  while (rentDay(rentStartKey).add(months, 'month').isBefore(boundary, 'day'))
-    months += cycleMonths;
-  return rentDay(rentStartKey).add(months, 'month').format('YYYY-MM-DD');
 }
 
 /** 行级提示：占位房东、结束日早于首个出账日在提交前明示 */
@@ -95,12 +80,7 @@ function anchorOfRow(row: ApartmentImportRow, today: string): string | null {
   const rentStart =
     (row.rentStartDate ? normalizeHistoryDate(row.rentStartDate) : null) ??
     start;
-  const next = row.nextBillingDate && normalizeHistoryDate(row.nextBillingDate);
-  return takeoverBillingAnchor(
-    rentStart,
-    CYCLE_MONTHS[resolveRentCycle(row)],
-    next && next > today ? next : today,
-  );
+  return firstImportedCycle(row, rentStart, today);
 }
 
 const UTILITY_FIELDS = [

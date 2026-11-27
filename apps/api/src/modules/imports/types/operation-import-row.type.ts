@@ -3,7 +3,7 @@ import type { ImportColumnDescriptor } from './history-row.type';
 import { RoomStatus } from '../../apartments/entities/room.entity';
 
 export const ROOMS_SHEET_NAME = '出租单元';
-export const OPENING_BILLS_SHEET_NAME = '期初未结账单';
+export const OPENING_BILLS_SHEET_NAME = '账单';
 
 const CURRENT_ROOM_STATUSES = [
   ['待生效', RoomStatus.PENDING_START],
@@ -28,10 +28,12 @@ export interface RoomImportRow extends RoomCounts {
 export interface OpeningBillImportRow {
   rowNumber: number;
   sourceBillId?: string;
+  roomNo?: string;
   direction?: string;
   leaseRef?: string;
   apartmentCode?: string;
   billType?: string;
+  sourceBillName?: string;
   period?: string;
   amount?: number;
   settledAmount?: number;
@@ -39,7 +41,12 @@ export interface OpeningBillImportRow {
 }
 
 export const ROOM_IMPORT_COLUMNS: ImportColumnDescriptor[] = [
-  { header: '公寓编号', field: 'apartmentCode', required: true },
+  {
+    header: '公寓编号',
+    field: 'apartmentCode',
+    systemManaged: true,
+    note: '默认使用本文件的公寓编号。',
+  },
   { header: '房间号', field: 'roomNo', required: true },
   { header: '卧室数', field: 'bedroomCount', numeric: true },
   { header: '卫生间数', field: 'bathroomCount', numeric: true },
@@ -47,8 +54,7 @@ export const ROOM_IMPORT_COLUMNS: ImportColumnDescriptor[] = [
   {
     header: '当前房态',
     field: 'status',
-    required: true,
-    note: ROOM_IMPORT_STATUS_HINT,
+    note: '留空时有在住租约为已租，否则为空置。待生效、已退出等其他房态请填写。',
   },
   { header: '本次空置开始日', field: 'vacantSince', date: true },
 ];
@@ -57,21 +63,28 @@ export const OPENING_BILL_IMPORT_COLUMNS: ImportColumnDescriptor[] = [
   {
     header: '来源账单标识',
     field: 'sourceBillId',
+    systemManaged: true,
     note: '导出文件自动填写，用于识别已导入的账单，请保留。',
   },
   { header: '收付方向', field: 'direction', required: true },
   {
     header: '租约编号',
     field: 'leaseRef',
+    systemManaged: true,
+  },
+  {
+    header: '房间号',
+    field: 'roomNo',
     requiredForDirection: '应收',
-    note: '应收时必填，填写已存在或本批新建的租约编号。',
+    note: '应收填写本文件在住租约的房间号，应付留空。',
   },
   {
     header: '公寓编号',
     field: 'apartmentCode',
-    requiredForDirection: '应付',
-    note: '应付时必填。',
+    systemManaged: true,
+    note: '默认使用本文件的公寓编号。',
   },
+  { header: '来源费用名称', field: 'sourceBillName', systemManaged: true },
   { header: '费用类型', field: 'billType', required: true },
   { header: '费用账期', field: 'period', date: true, required: true },
   { header: '账单金额', field: 'amount', numeric: true, required: true },

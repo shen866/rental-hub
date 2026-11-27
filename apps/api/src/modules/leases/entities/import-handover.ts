@@ -15,6 +15,8 @@ export interface ImportHandover {
   powerPriceKnown: boolean;
   depositKnown: boolean;
   keyDepositKnown: boolean;
+  openingKeyHolding?: number | null;
+  openingKeyDepositId?: string;
   rentFrom: string | null;
   waterReadingId: string | null;
   powerReadingId: string | null;

@@ -1,3 +1,5 @@
+import { validBillingMonth } from '../billing-month';
+import { apartmentLeaseDefaults } from '../apartment-lease-defaults';
 import { Injectable } from '@nestjs/common';
 import { businessToday } from '../../../common/utils/date.util';
 import { IMPORT_RENT_CYCLES } from '../rent-cycle';
@@ -18,10 +20,10 @@ const TEXT_LIMITS: Partial<Record<ApartmentImportRowField, number>> = {
   address: 200,
   landlordName: 50,
   landlordPhone: 20,
-  note: 500,
 };
 
 const AMOUNT_FIELDS = [
+  ...apartmentLeaseDefaults.map(([field]) => field),
   'rentAmount',
   'depositAmount',
   'waterUnitPrice',
@@ -59,23 +61,13 @@ export class ApartmentImportRowValidator {
     row: ApartmentImportRow,
     errors: ImportRowError[],
   ): void {
-    for (const field of [
-      'apartmentCode',
-      'apartmentName',
-      'landlordName',
-    ] as const)
+    for (const field of ['apartmentName', 'landlordName'] as const)
       if (row[field] === undefined)
         errors.push(
           this.error(
             row.rowNumber,
             field,
-            `请填写${
-              field === 'apartmentCode'
-                ? '公寓编号'
-                : field === 'apartmentName'
-                  ? '公寓名称'
-                  : '房东姓名'
-            }`,
+            field === 'apartmentName' ? '请填写公寓名称' : '请填写房东姓名',
           ),
         );
     for (const [field, limit] of Object.entries(TEXT_LIMITS) as [
@@ -139,6 +131,14 @@ export class ApartmentImportRowValidator {
     today: string,
     errors: ImportRowError[],
   ): void {
+    if (row.billedThroughMonth && !validBillingMonth(row.billedThroughMonth))
+      errors.push(
+        this.error(
+          row.rowNumber,
+          'billedThroughMonth',
+          '请填写 YYYY-MM 或「尚未出账」',
+        ),
+      );
     for (const field of [
       'startDate',
       'endDate',

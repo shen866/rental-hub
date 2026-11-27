@@ -185,7 +185,10 @@ export default function BatchWorkbench({
             >
               下载当前数据
             </Button>
-            <Button onClick={() => setAdding(true)}>新增一行</Button>
+            {(activeSheet !== 'apartments' ||
+              !sheetRowItems(batch.rows, activeSheet).length) && (
+              <Button onClick={() => setAdding(true)}>新增一行</Button>
+            )}
             <ConfirmButton
               title="清除该批次？"
               description="草稿批次与其校验记录将一并删除。"

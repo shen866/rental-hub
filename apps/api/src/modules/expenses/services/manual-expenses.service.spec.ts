@@ -171,7 +171,7 @@ describe('ManualExpensesService', () => {
       {
         masterLeaseId: 'ml1',
         apartmentId: 'apt1',
-        billType: '租金',
+        billType: '租赁费用',
         period: new Date('2025-12-01T00:00:00Z'),
         dueDate: new Date('2025-12-05T00:00:00Z'),
         amount: 1000,

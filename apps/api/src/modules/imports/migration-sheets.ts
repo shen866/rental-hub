@@ -1,3 +1,7 @@
+import { openingBillChoices } from '../../shared/opening-bill-categories';
+import { choicesForField } from './import-choices';
+import { rentCycleLabels } from './rent-cycle';
+import { apartmentFormSections } from './apartment-form-sections';
 import { APARTMENT_IMPORT_COLUMNS } from './apartment-import-columns';
 import { IMPORT_COLUMNS } from './history-columns';
 import {
@@ -5,29 +9,46 @@ import {
   OPENING_BILL_IMPORT_COLUMNS,
 } from './types/operation-import-row.type';
 
+import type { ImportColumnDescriptor } from './types/history-row.type';
+
+const editableColumns = (columns: ImportColumnDescriptor[]) =>
+  columns
+    .filter((column) => !column.systemManaged)
+    .map((column) => ({
+      ...column,
+      choices: choicesForField(column.field),
+      choicesByDirection:
+        column.field === 'billType' ? openingBillChoices : undefined,
+      aliases: column.field === 'rentCycle' ? rentCycleLabels : undefined,
+    }));
+
 export const migrationSheets = [
   {
     key: 'apartments',
     title: '公寓台账',
     rowLabel: '公寓',
-    columns: APARTMENT_IMPORT_COLUMNS,
+    columns: editableColumns(APARTMENT_IMPORT_COLUMNS),
+    sections: apartmentFormSections.map(({ title, fields }) => ({
+      title,
+      fields: fields.flat(),
+    })),
   },
   {
     key: 'rooms',
     title: '出租单元',
     rowLabel: '房间',
-    columns: ROOM_IMPORT_COLUMNS,
+    columns: editableColumns(ROOM_IMPORT_COLUMNS),
   },
   {
     key: 'leases',
     title: '租约台账',
     rowLabel: '租约',
-    columns: IMPORT_COLUMNS,
+    columns: editableColumns(IMPORT_COLUMNS),
   },
   {
     key: 'openingBills',
-    title: '期初未结账单',
+    title: '账单',
     rowLabel: '账单',
-    columns: OPENING_BILL_IMPORT_COLUMNS,
+    columns: editableColumns(OPENING_BILL_IMPORT_COLUMNS),
   },
 ] as const;

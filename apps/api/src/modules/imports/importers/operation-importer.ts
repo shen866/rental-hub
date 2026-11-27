@@ -1,3 +1,5 @@
+import { openingBillChoices } from '../../../shared/opening-bill-categories';
+import { importChoices } from '../import-choices';
 import { normalizeHistoryDate } from '../validators/history-row.validator';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
@@ -39,7 +41,7 @@ export class OperationImporter {
         errors.push({
           rowNumber: row.rowNumber,
           sheet: 'rooms',
-          message: '公寓编号和房间号必填',
+          message: '请填写公寓台账和房间号',
         });
       if (!ROOM_IMPORT_STATUSES.has(row.status ?? ''))
         errors.push({
@@ -51,22 +53,33 @@ export class OperationImporter {
       this.checkRoomCounts(row, errors);
     }
     for (const row of openingBills) {
-      if (!['应收', '应付'].includes(row.direction ?? '') || !row.billType)
+      if (!importChoices.direction.includes(row.direction ?? ''))
         errors.push({
           rowNumber: row.rowNumber,
           sheet: 'openingBills',
-          message: '收付方向须为应收或应付，费用类型必填',
+          field: 'direction',
+          message: '收付方向须为应收或应付',
         });
       if (
-        (row.direction === '应收' && !row.leaseRef) ||
+        (row.direction === '应收' || row.direction === '应付') &&
+        !openingBillChoices[row.direction].includes(row.billType ?? '')
+      )
+        errors.push({
+          rowNumber: row.rowNumber,
+          sheet: 'openingBills',
+          field: 'billType',
+          message: `请从${row.direction}费用类型中选择：${openingBillChoices[row.direction].join('、')}`,
+        });
+      if (
+        (row.direction === '应收' && !row.leaseRef && !row.roomNo) ||
         (row.direction === '应付' && !row.apartmentCode)
       )
         errors.push({
           sheet: 'openingBills',
           rowNumber: row.rowNumber,
-          field: row.direction === '应收' ? 'leaseRef' : 'apartmentCode',
+          field: row.direction === '应收' ? 'roomNo' : 'apartmentName',
           message:
-            row.direction === '应收' ? '应收须填租约编号' : '应付须填公寓编号',
+            row.direction === '应收' ? '应收须填房间号' : '应付须填写公寓台账',
         });
       if (
         !row.period ||
@@ -164,15 +177,24 @@ export class OperationImporter {
     const settledAmount = row.settledAmount ?? 0;
     if (row.direction === '应收') {
       if (!row.leaseRef)
-        throw new BadRequestException('应收期初账单必须填写租约编号');
+        throw new BadRequestException('历史应收未能关联在住租约，请核对房间号');
       const lease = await manager.getRepository(Lease).findOne({
         where: { ref: row.leaseRef },
+        relations: { room: { apartment: true } },
       });
       if (!lease) throw new BadRequestException(`租约 ${row.leaseRef} 不存在`);
+      if (
+        !row.apartmentCode ||
+        normalizeApartmentCode(
+          lease.room.apartment.code ?? lease.room.apartment.id,
+        ) !== normalizeApartmentCode(row.apartmentCode)
+      )
+        throw new BadRequestException('历史应收租约必须属于本文件的公寓');
       await this.billing.createOpeningReceivable(
         {
           leaseId: lease.id,
           billType: row.billType!,
+          name: row.sourceBillName,
           period,
           dueDate,
           amount: row.amount!,
@@ -184,7 +206,7 @@ export class OperationImporter {
       return;
     }
     if (!row.apartmentCode)
-      throw new BadRequestException('应付期初账单必须填写公寓编号');
+      throw new BadRequestException('历史应付未能关联公寓，请核对公寓台账');
     const apartment = await this.apartmentByCode(manager, row.apartmentCode);
     const masterLease =
       apartment.currentMasterLeaseId &&
@@ -195,12 +217,13 @@ export class OperationImporter {
         isTerminating: false,
       }));
     if (!masterLease)
-      throw new BadRequestException('期初应付对应拿房合同不存在');
+      throw new BadRequestException('历史应付对应拿房合同不存在');
     await this.manualExpenses.createOpeningPayable(
       {
         masterLeaseId: masterLease.id,
         apartmentId: apartment.id,
         billType: row.billType!,
+        name: row.sourceBillName,
         period,
         dueDate,
         amount: row.amount!,

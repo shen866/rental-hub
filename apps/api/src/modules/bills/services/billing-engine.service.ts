@@ -1,3 +1,4 @@
+import { receivableCategoryLabels } from '../../../shared/opening-bill-categories';
 import {
   isBillAmountLocked,
   assertBillAmountEditable,
@@ -710,6 +711,7 @@ export class BillingEngineService {
     input: {
       leaseId: string;
       billType: string;
+      name?: string;
       period: Date;
       dueDate: Date;
       amount: number;
@@ -724,17 +726,14 @@ export class BillingEngineService {
         : input.settledAmount > 0
           ? BillStatus.PARTIAL
           : BillStatus.UNPAID;
-    const openingCategories: Record<string, BillCategory> = {
-      租金: BillCategory.RENT,
-      水费: BillCategory.UTILITY,
-      电费: BillCategory.UTILITY,
-      维修费: BillCategory.REPAIR,
-    };
-    const category = openingCategories[input.billType] ?? BillCategory.FEE;
+    const category = Object.values(BillCategory).find(
+      (key) => receivableCategoryLabels[key] === input.billType,
+    );
+    if (!category) throw new BadRequestException('请选择有效的应收费用类型');
     const bill = await this.bills(manager).save({
       leaseId: input.leaseId,
       ref: await allocateBillRef(manager, input.period),
-      name: input.billType,
+      name: input.name ?? input.billType,
       category,
       periodEnd: input.period,
       billingCycleStart: input.period,
@@ -747,6 +746,7 @@ export class BillingEngineService {
       confirmedAmount: input.amount,
       paidAmount: input.settledAmount,
       openingPaidAmount: input.settledAmount,
+      amountLockedAt: status === BillStatus.PAID ? new Date() : null,
       historicalRef: `OPENING-${input.operatorId}-${Date.now()}`,
       note: '外部导入，导入前已核销金额非当日现金流水',
     });

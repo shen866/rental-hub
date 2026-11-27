@@ -1,3 +1,5 @@
+import { Lease } from '../entities/lease.entity';
+import type { ImportHandover } from '../entities/import-handover';
 import { ManualSettlementRequiredException } from '../../../shared/manual-settlement-required.exception';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
@@ -31,9 +33,14 @@ export class KeyDepositsService {
       .getRepository(KeyRecord)
       .find({ where: { leaseId }, order: { createdAt: 'DESC', id: 'DESC' } });
     const deposits = await this.deposits.findByLeaseId(leaseId, manager);
+    const lease = await manager.findOne(Lease, {
+      where: { id: leaseId },
+      select: { importHandover: true },
+    });
     return summarizeKeys(
       records,
       deposits.filter((deposit) => deposit.type === DepositType.KEY),
+      lease?.importHandover,
     );
   }
 
@@ -246,7 +253,7 @@ export class KeyDepositsService {
 }
 
 /** 根据有效钥匙记录和押金台账汇总数量与余额。 */
-function summarizeKeys(
+export function summarizeKeys(
   records: KeyRecord[],
   deposits: Array<{
     id: string;
@@ -255,12 +262,14 @@ function summarizeKeys(
     deductedAmount: number;
     refundedAmount: number;
   }>,
+  opening?: ImportHandover | null,
 ) {
   const active = records.filter((record) => !record.reversedAt);
   const tracked = new Set(records.map((record) => record.depositId));
-  const unknown = deposits.some(
-    (deposit) => !tracked.has(deposit.id) && deposit.amount > 0,
-  );
+  if (opening?.openingKeyDepositId) tracked.add(opening.openingKeyDepositId);
+  const unknown =
+    opening?.openingKeyHolding === null ||
+    deposits.some((deposit) => !tracked.has(deposit.id) && deposit.amount > 0);
   const holding = unknown
     ? null
     : active.reduce(
@@ -269,7 +278,7 @@ function summarizeKeys(
           (record.action === KeyRecordAction.ISSUE
             ? record.quantity
             : -record.quantity),
-        0,
+        opening?.openingKeyHolding ?? 0,
       );
   const history: KeyRecordViewDto[] = records.map((record) => ({
     id: record.id,

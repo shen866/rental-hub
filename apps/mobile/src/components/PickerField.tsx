@@ -36,6 +36,7 @@ export default function PickerField<Value extends string>({
           variant={triggerVariant}
           placeholder={title}
           aria-label={selected ? `${title}：${selected.label}` : title}
+          disabled={!options.length}
           onClick={open}
         >
           {selected?.label}

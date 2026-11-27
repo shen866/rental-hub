@@ -162,28 +162,35 @@ describe('ImportsService 行编辑（按工作表路由）', () => {
     expect(
       (added.rows as MigrationBatchRows).leases.map((row) => row.rowNumber),
     ).toEqual([2, 3, 4]);
-    // 公寓工作表不受租约行号影响，新行仍从 2 起
-    const addedApartment = await service.addRow('batch-1', 'apartments', {
-      apartmentCode: 'GY002',
-      apartmentName: '月光公寓',
-    });
-    expect(
-      (addedApartment.rows as MigrationBatchRows).apartments.map(
-        (row) => row.rowNumber,
-      ),
-    ).toEqual([2, 3]);
+    await expect(
+      service.addRow('batch-1', 'apartments', {
+        apartmentName: '第二公寓',
+      }),
+    ).rejects.toThrow('一个文件只能迁入一个公寓');
   });
 
   it('支持仅含出租单元和期初账单的批次编辑与提交', async () => {
     const { service, migrationImporter } = setup(
-      batch({ rows: { apartments: [], leases: [] } }),
+      batch({
+        rows: {
+          apartments: [],
+          leases: [],
+          rooms: [
+            {
+              rowNumber: 2,
+              apartmentCode: 'GY001',
+              roomNo: '101',
+              status: '空置',
+            },
+          ],
+        },
+      }),
     );
     migrationImporter.execute.mockResolvedValue({
       outcomes: { apartments: [], leases: [] },
       warnings: [],
     });
-    await service.addRow('batch-1', 'rooms', {
-      apartmentCode: 'GY001',
+    await service.updateRow('batch-1', 'rooms', 2, {
       roomNo: '101',
       status: '空置',
     });
@@ -381,5 +388,41 @@ describe('ImportsService.confirm', () => {
     expect(saved.result).toMatchObject({
       apartments: [{ apartmentId: 'apt-1' }],
     });
+  });
+});
+
+describe('单公寓文件', () => {
+  it('重新校验时继承当前公寓配置，保留租约零值及草稿空值', async () => {
+    const { service, leaseValidator } = setup(
+      batch({
+        rows: migrationRows({
+          apartments: [
+            apartmentRow({
+              defaultManagementFee: 30,
+              defaultPowerUnitPrice: 1,
+            }),
+          ],
+          leases: [leaseRow({ apartmentCode: undefined, managementFee: 0 })],
+        }),
+      }),
+    );
+    const updated = await service.updateRow('batch-1', 'apartments', 2, {
+      defaultPowerUnitPrice: 2,
+    });
+    expect(leaseValidator.validate).toHaveBeenCalledWith([
+      expect.objectContaining({
+        managementFee: 0,
+        powerUnitPrice: 2,
+        apartmentCode: 'GY-batch1',
+      }),
+    ]);
+    expect(updated.rows!.leases[0].powerUnitPrice).toBeUndefined();
+  });
+
+  it('阻止子表引用其他公寓', async () => {
+    const { service } = setup();
+    await expect(
+      service.addRow('batch-1', 'rooms', { apartmentCode: 'GY002' }),
+    ).rejects.toThrow('未知列：apartmentCode');
   });
 });

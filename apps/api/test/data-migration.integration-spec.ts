@@ -1,3 +1,16 @@
+import { randomUUID } from 'node:crypto';
+import { DataSource } from 'typeorm';
+import { KeyDepositsService } from '../src/modules/leases';
+import { Lease } from '../src/modules/leases/entities/lease.entity';
+import { Bill, BillStatus } from '../src/modules/bills/entities/bill.entity';
+import { PaymentsService } from '../src/modules/bills';
+import { PaymentMethod } from '../src/modules/bills/entities/payment-method.enum';
+import { ExpensePaymentsService } from '../src/modules/expenses';
+import {
+  Expense,
+  ExpenseStatus,
+} from '../src/modules/expenses/entities/expense.entity';
+import { unzipSync } from 'fflate';
 import type { INestApplication } from '@nestjs/common';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
 import { ImportsService } from '../src/modules/imports/imports.service';
@@ -20,62 +33,163 @@ describe('经营台账迁移', () => {
     const today = startOfDay(businessDateStart());
     const startDate = today.subtract(2, 'month').format('YYYY-MM-DD');
     const endDate = today.add(1, 'year').format('YYYY-MM-DD');
-    const apartmentCode = 'GY001';
     const roomNo = '001';
     const file = parser.buildMigrationWorkbook({
       apartments: [
         {
           rowNumber: 2,
-          apartmentCode,
           apartmentName: '迁移公寓',
           address: '测试地址',
           landlordName: '测试房东',
           startDate,
           endDate,
           rentAmount: 5000,
+          billedThroughMonth: startDate.slice(0, 7),
+          defaultWaterUnitPrice: 4,
+          defaultManagementFee: 30,
+          defaultNetworkFee: 20,
         },
       ],
-      rooms: [{ rowNumber: 2, apartmentCode, roomNo, status: '已租' }],
+      rooms: [{ rowNumber: 2, roomNo: '003' }],
       leases: [
         {
           rowNumber: 2,
-          apartmentCode,
           roomNo,
-          newLeaseRef: 'ZL0042',
           rentCycle: '季付',
+          billedThroughMonth: startDate.slice(0, 7),
+          depositAmount: 1500,
+          keyDepositAmount: 100,
+          keyHolding: 2,
           additionalFees: JSON.stringify([{ name: '电梯费', amount: 25 }]),
           autoRenew: '否',
           startDate,
           endDate,
           rentAmount: 1500,
-          waterUnitPrice: 4,
+          managementFee: 0,
           powerUnitPrice: 1,
           waterBaseline: 0,
           powerBaseline: 12,
+        },
+        {
+          rowNumber: 3,
+          roomNo: '002',
+          startDate,
+          endDate,
+          rentAmount: 900,
+          billedThroughMonth: startDate.slice(0, 7),
+          powerUnitPrice: 1,
+          waterBaseline: 0,
+          powerBaseline: 0,
         },
       ],
       openingBills: [
         {
           rowNumber: 2,
           direction: '应收',
-          leaseRef: 'ZL0042',
+          roomNo: '002',
           billType: '租金',
           amount: 1500,
           settledAmount: 300,
           period: startDate,
           dueDate: startDate,
         },
+        {
+          rowNumber: 3,
+          direction: '应付',
+          billType: '固定费用',
+          amount: 480,
+          settledAmount: 80,
+          period: startDate,
+          dueDate: startDate,
+        },
+        {
+          rowNumber: 4,
+          direction: '应付',
+          billType: '其他支出',
+          amount: 50,
+          settledAmount: 50,
+          period: startDate,
+          dueDate: startDate,
+        },
       ],
     });
     const batch = await service.createBatch(file, '迁移.xlsx', userId);
-    expect(batch.errors).toEqual([]);
-    await service.confirm(batch.id, userId);
-    const exported = await service.exportSystemData(userId);
+    expect(batch.errors).toContainEqual(
+      expect.objectContaining({
+        sheet: 'openingBills',
+        rowNumber: 3,
+        field: 'billType',
+      }),
+    );
+    await expect(service.confirm(batch.id, userId)).rejects.toThrow(
+      '未通过校验',
+    );
+    const invalidMonth = await service.updateRow(batch.id, 'openingBills', 2, {
+      period: today.format('YYYY-MM-DD'),
+    });
+    expect(invalidMonth.errors).toContainEqual(
+      expect.objectContaining({ rowNumber: 2, field: 'period' }),
+    );
+    await service.updateRow(batch.id, 'openingBills', 2, { period: startDate });
+    const corrected = await service.updateRow(batch.id, 'openingBills', 3, {
+      billType: '维修维护',
+    });
+    expect(corrected.errors).toEqual([]);
+    const confirmed = await service.confirm(batch.id, userId);
+    expect(
+      new Set(confirmed.leases.outcomes.map((row) => row.leaseRef)).size,
+    ).toBe(2);
+    expect(confirmed.leases.outcomes[0].leaseRef).toMatch(/^ZL\d+$/);
+    const db = app.get(DataSource);
+    const leaseId = confirmed.leases.outcomes[0].leaseId;
+    const lease = await db.manager.findOneByOrFail(Lease, { id: leaseId });
+    expect(lease.keyDepositAmount).toBe(0);
+    expect(lease.importHandover?.rentFrom).toBe(
+      startOfDay(startDate).add(3, 'month').format('YYYY-MM-DD'),
+    );
+    const keys = app.get(KeyDepositsService);
+    expect(await keys.snapshot(leaseId, db.manager)).toMatchObject({
+      holding: 2,
+      balance: 100,
+    });
+    await db.transaction((m) =>
+      keys.returnKeys(
+        leaseId,
+        { requestId: randomUUID(), quantity: 1, amount: 40 },
+        userId,
+        m,
+      ),
+    );
+    expect(await keys.snapshot(leaseId, db.manager)).toMatchObject({
+      holding: 1,
+      balance: 60,
+    });
+    await expect(
+      db.transaction((m) =>
+        keys.prepareCheckout(leaseId, 2, 60, randomUUID(), userId, m),
+      ),
+    ).rejects.toThrow();
+    const saved = await service.getDetail(batch.id);
+    expect(saved.rows!.apartments[0].apartmentCode).toMatch(/^GY-/);
+    const files = Object.values(
+      unzipSync(await service.exportSystemData(userId)),
+    );
+    expect(files).toHaveLength(1);
+    const exported = Buffer.from(files[0]);
     const rows = parser.parseMigrationWorkbook(exported);
-    expect(rows.rooms?.[0]).toMatchObject({ roomNo, status: '已租' });
+    expect(rows.rooms).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ roomNo, status: '已租' }),
+        expect.objectContaining({ roomNo: '003', status: '空置' }),
+      ]),
+    );
     expect(rows.leases[0]).toMatchObject({
-      newLeaseRef: 'ZL0042',
-      rentCycle: 'QUARTERLY',
+      rentCycle: '季付',
+      depositAmount: 1500,
+      keyDepositAmount: 60,
+      keyHolding: 1,
+      networkFee: 20,
+      waterUnitPrice: 4,
       autoRenew: '否',
       additionalFees: JSON.stringify([
         { name: '电梯费', amount: 25, type: null },
@@ -84,10 +198,86 @@ describe('经营台账迁移', () => {
       powerBaseline: 12,
     });
     expect(rows.openingBills?.[0]).toMatchObject({
-      leaseRef: 'ZL0042',
+      roomNo: '002',
       amount: 1500,
       settledAmount: 300,
     });
+    expect(rows.openingBills).toContainEqual(
+      expect.objectContaining({
+        direction: '应付',
+        billType: '维修维护',
+        amount: 480,
+        settledAmount: 80,
+      }),
+    );
+    const receivableId = rows.openingBills![0].sourceBillId!.slice(
+      'bill-'.length,
+    );
+    const payableId = rows
+      .openingBills!.find((b) => b.billType === '维修维护')!
+      .sourceBillId!.slice('expense-'.length);
+    await app.get(PaymentsService).recordBillPayment(receivableId, userId, {
+      amount: 1200,
+      method: PaymentMethod.BANK_TRANSFER,
+    });
+    await app
+      .get(ExpensePaymentsService)
+      .recordExpensePayment(payableId, userId, {
+        amount: 400,
+        method: PaymentMethod.BANK_TRANSFER,
+      });
+    expect(
+      await db.manager.findOneByOrFail(Bill, { id: receivableId }),
+    ).toMatchObject({ paidAmount: 1500, status: BillStatus.PAID });
+    expect(
+      await db.manager.findOneByOrFail(Expense, { id: payableId }),
+    ).toMatchObject({ paidAmount: 480, status: ExpenseStatus.PAID });
+    const paidExport = Object.values(
+      unzipSync(await service.exportSystemData(userId)),
+    )[0];
+    expect(
+      parser.parseMigrationWorkbook(Buffer.from(paidExport)).openingBills,
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ amount: 1500, settledAmount: 1500 }),
+        expect.objectContaining({ amount: 480, settledAmount: 480 }),
+      ]),
+    );
+    expect(rows.openingBills).toContainEqual(
+      expect.objectContaining({
+        direction: '应付',
+        billType: '其他支出',
+        amount: 50,
+        settledAmount: 50,
+      }),
+    );
+    const checkoutId = randomUUID();
+    await db.transaction((m) =>
+      keys.prepareCheckout(leaseId, 1, 60, checkoutId, userId, m),
+    );
+    expect((await keys.snapshot(leaseId, db.manager)).holding).toBe(0);
+    const foreignBillFile = parser.buildMigrationWorkbook({
+      apartments: [],
+      leases: [],
+      openingBills: [
+        {
+          ...rows.openingBills![0],
+          sourceBillId: undefined,
+          apartmentCode: 'GY002',
+        },
+      ],
+    });
+    const foreignBill = await service.createBatch(
+      foreignBillFile,
+      '其他公寓.xlsx',
+      userId,
+    );
+    expect(foreignBill.errors).toContainEqual(
+      expect.objectContaining({ field: 'roomNo', sheet: 'openingBills' }),
+    );
+    await expect(service.confirm(foreignBill.id, userId)).rejects.toThrow(
+      '未通过校验',
+    );
     const billFile = parser.buildMigrationWorkbook({
       apartments: [],
       leases: [],

@@ -15,16 +15,20 @@ const spec = JSON.parse(
     'utf8',
   ),
 );
-const sheets =
-  spec.paths['/api/v1/staff/imports/migration/template'].get['x-import-sheets'];
-const fields = sheets.map(({ key, title, rowLabel, columns }) => ({
+const template = spec.paths['/api/v1/staff/imports/migration/template'].get;
+const sheets = template['x-import-sheets'];
+const fields = sheets.map(({ key, title, rowLabel, columns, sections }) => ({
   key,
   title,
   rowLabel,
+  sections,
   fields: columns.map((column) => ({
     field: column.field,
     label: column.header,
     note: column.note,
+    choices: column.choices,
+    choicesByDirection: column.choicesByDirection,
+    aliases: column.aliases,
     requiredForDirection: column.requiredForDirection,
     kind: column.date ? 'date' : column.numeric ? 'number' : 'text',
     required: Boolean(column.required),
@@ -34,15 +38,23 @@ const keys = sheets.map((sheet) => JSON.stringify(sheet.key)).join(' | ');
 writeFileSync(
   join(generatedDir, 'migration-sheets.ts'),
   `export type MigrationSheetKey = ${keys};
+export const feeCategoryLabels = ${JSON.stringify(template['x-fee-categories'], null, 2)} as const;
 export interface ImportFieldDef {
   field: string;
   label: string;
   note?: string;
+  choices?: string[];
+  choicesByDirection?: Record<'应收' | '应付', string[]>;
+  aliases?: Record<string, string>;
   requiredForDirection?: '应收' | '应付';
   kind: 'date' | 'number' | 'text';
   required: boolean;
 }
-export const migrationSheets: { key: MigrationSheetKey; title: string; rowLabel: string; fields: ImportFieldDef[] }[] = ${JSON.stringify(fields, null, 2)};
+export function migrationFieldChoices(field: ImportFieldDef, direction: unknown) {
+  if (!field.choicesByDirection) return field.choices;
+  return direction === '应收' || direction === '应付' ? field.choicesByDirection[direction] : [];
+}
+export const migrationSheets: { key: MigrationSheetKey; title: string; rowLabel: string; sections?: {title:string; fields:string[]}[]; fields: ImportFieldDef[] }[] = ${JSON.stringify(fields, null, 2)};
 `,
 );
 

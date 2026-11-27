@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Form, Modal } from 'antd';
+import { Form, Modal, Divider } from 'antd';
 import { renderImportField } from './render-import-field';
 import { useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
@@ -37,6 +37,10 @@ export default function BatchRowFormModal({
   const isEdit = initial !== null;
   const sheetConfig = config.sheets.find((item) => item.key === sheet);
   const fields = sheetConfig?.fields ?? [];
+
+  const sections = sheetConfig?.sections ?? [
+    { title: '', fields: fields.map((field) => field.field) },
+  ];
 
   const updateMutation = config.hooks.useUpdateBatchRow({
     mutation: {
@@ -96,7 +100,13 @@ export default function BatchRowFormModal({
     for (const field of fields) {
       const value = rowValue(initial, field.field);
       values[field.field] =
-        field.kind === 'date' && value ? dayjs(value) : value;
+        field.kind === 'date' && value
+          ? dayjs(value)
+          : typeof value === 'string' &&
+              field.aliases &&
+              Object.hasOwn(field.aliases, value)
+            ? field.aliases[value]
+            : value;
     }
     return values;
   }, [initial, fields]);
@@ -104,9 +114,11 @@ export default function BatchRowFormModal({
   return (
     <Modal
       title={
-        isEdit
-          ? `编辑${sheetConfig?.title ?? ''}第 ${rowNumberOf(initial)} 行`
-          : `新增${sheetConfig?.rowLabel ?? ''}行`
+        sheet === 'apartments'
+          ? '公寓迁入登记表'
+          : isEdit
+            ? `编辑${sheetConfig?.title ?? ''}第 ${rowNumberOf(initial)} 行`
+            : `新增${sheetConfig?.rowLabel ?? ''}行`
       }
       open={open}
       onCancel={onClose}
@@ -120,36 +132,48 @@ export default function BatchRowFormModal({
       <Form
         form={form}
         onFinish={save}
+        onValuesChange={(changed) => {
+          if ('direction' in changed) form.setFieldValue('billType', undefined);
+        }}
         layout="vertical"
         initialValues={initialValues}
         key={isEdit ? `row-${sheet}-${rowNumberOf(initial)}` : `new-${sheet}`}
       >
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-            gap: '0 16px',
-          }}
-        >
-          {fields.map((field) => (
-            <Form.Item
-              key={field.field}
-              name={field.field}
-              label={field.label}
-              extra={field.note}
-              rules={
-                field.required ||
-                (field.requiredForDirection &&
-                  field.requiredForDirection === direction)
-                  ? [{ required: true, message: `请填写${field.label}` }]
-                  : []
-              }
-              style={{ marginBottom: 12 }}
+        {sections.map((section) => (
+          <section key={section.title}>
+            {section.title && (
+              <Divider titlePlacement="start">{section.title}</Divider>
+            )}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                gap: '0 16px',
+              }}
             >
-              {renderImportField(field)}
-            </Form.Item>
-          ))}
-        </div>
+              {fields
+                .filter((field) => section.fields.includes(field.field))
+                .map((field) => (
+                  <Form.Item
+                    key={field.field}
+                    name={field.field}
+                    label={field.label}
+                    extra={field.note}
+                    rules={
+                      field.required ||
+                      (field.requiredForDirection &&
+                        field.requiredForDirection === direction)
+                        ? [{ required: true, message: `请填写${field.label}` }]
+                        : []
+                    }
+                    style={{ marginBottom: 12 }}
+                  >
+                    {renderImportField(field, direction)}
+                  </Form.Item>
+                ))}
+            </div>
+          </section>
+        ))}
       </Form>
     </Modal>
   );

@@ -34,11 +34,11 @@ describe('HistoryRowValidator', () => {
 
   it('必填列缺失时定位到对应字段', () => {
     const errors = validator.validate([
-      row({ apartmentCode: undefined, rentAmount: undefined }),
+      row({ roomNo: undefined, rentAmount: undefined }),
     ]);
     expect(errors).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ field: 'apartmentCode' }),
+        expect.objectContaining({ field: 'roomNo' }),
         expect.objectContaining({ field: 'rentAmount' }),
       ]),
     );

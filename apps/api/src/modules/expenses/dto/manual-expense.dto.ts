@@ -13,18 +13,8 @@ import {
 } from 'class-validator';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 
-export enum ManualExpenseType {
-  RENOVATION = '装修改造',
-  CLEANING = '卫生清洁',
-  BUSINESS = '商务活动',
-  OTHER = '其他',
-  UTILITY = '水电费用',
-  MAINTENANCE = '维修维护',
-  HOUSEKEEPING = '清洁保洁',
-  BROKERAGE = '中介服务',
-  COMPENSATION = '赔偿与损失',
-  OTHER_EXPENSE = '其他支出',
-}
+import { ManualExpenseType } from '../../../shared/opening-bill-categories';
+export { ManualExpenseType } from '../../../shared/opening-bill-categories';
 
 export class ManualExpenseDto {
   @IsUUID() apartmentId: string;

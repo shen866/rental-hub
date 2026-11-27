@@ -128,6 +128,7 @@ export class DepositService {
         operatorId,
         note: '历史迁入期初余额，非当日现金流水',
       });
+    return deposit;
   }
 
   /** 账单关联的全部押金（一张首期账单可同时挂房间/钥匙两笔），按创建顺序 */

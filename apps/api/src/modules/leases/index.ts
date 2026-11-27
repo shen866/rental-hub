@@ -4,5 +4,8 @@ export { LeaseLifecycleService } from './services/lease-lifecycle.service';
 export { LeaseBillingCursorService } from './services/lease-billing-cursor.service';
 export { nextLeaseRef, LEASE_REF_PREFIX } from './services/lease-ref';
 export { isImportedLeaseManaged } from './entities/import-handover';
-export { KeyDepositsService } from './services/key-deposits.service';
+export {
+  KeyDepositsService,
+  summarizeKeys,
+} from './services/key-deposits.service';
 export { KeyRecordViewDto } from './dto/key-record-view.dto';

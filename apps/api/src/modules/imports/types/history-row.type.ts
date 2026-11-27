@@ -15,6 +15,7 @@ export interface ImportColumnDescriptor {
   numeric?: boolean;
   date?: boolean;
   required?: boolean;
+  systemManaged?: boolean;
   requiredForDirection?: '应收' | '应付';
   note?: string;
 }
@@ -34,6 +35,7 @@ export interface ImportBatchRowFields {
   emergencyContact: string;
   startDate: string;
   endDate: string;
+  billedThroughMonth: string;
   nextBillingDate: string;
   rentAmount: number;
   paymentDay: number;
@@ -44,11 +46,11 @@ export interface ImportBatchRowFields {
   depositPaidAmount: number;
   keyDepositAmount: number;
   keyDepositPaidAmount: number;
+  keyHolding: number;
   waterUnitPrice: number;
   powerUnitPrice: number;
   waterBaseline: number;
   powerBaseline: number;
-  note: string;
 }
 
 export type ImportBatchRowField = keyof ImportBatchRowFields;

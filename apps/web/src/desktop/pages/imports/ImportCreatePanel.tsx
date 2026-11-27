@@ -1,5 +1,5 @@
 import ImportTemplateButton from './ImportTemplateButton';
-import { Collapse, App, Space, Typography, Upload } from 'antd';
+import { Descriptions, App, Space, Typography, Upload } from 'antd';
 import { InboxOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -45,26 +45,22 @@ export default function ImportCreatePanel({
   };
 
   return (
-    <PageCard title="导入数据" extra={<ImportTemplateButton config={config} />}>
+    <PageCard
+      title="迁入一套公寓"
+      extra={<ImportTemplateButton config={config} />}
+    >
       <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-        <Typography.Text>
-          下载模板或使用迁移导出文件。* 表示必填，日期按 YYYY-MM-DD
-          填写，房间号按文本填写以保留前导零。上传后先核对批次，修正校验错误并确认后才写入业务数据。
-        </Typography.Text>
-        <Collapse
-          items={[
-            {
-              key: 'instructions',
-              label: '工作表填写说明',
-              children: (
-                <ul>
-                  {config.copy.rules.map((rule) => (
-                    <li key={rule}>{rule}</li>
-                  ))}
-                </ul>
-              ),
-            },
-          ]}
+        <Descriptions
+          title="工作簿填写顺序"
+          bordered
+          size="small"
+          layout="vertical"
+          column={{ xs: 1, sm: 2, md: 2, lg: 4 }}
+          items={config.copy.sheets.map(([label, children]) => ({
+            key: label,
+            label,
+            children,
+          }))}
         />
         <Upload.Dragger
           accept=".xlsx"
@@ -77,12 +73,15 @@ export default function ImportCreatePanel({
             <InboxOutlined style={{ fontSize: 32 }} />
           </p>
           <Typography.Paragraph>
-            拖入 Excel 文件，或点击选择
+            选择或拖入已填写的公寓工作簿
           </Typography.Paragraph>
           <Typography.Text type="secondary">
             {config.copy.uploadHint}
           </Typography.Text>
         </Upload.Dragger>
+        <Typography.Text type="secondary">
+          上传后可逐行修正，核对并确认批次后生效。
+        </Typography.Text>
       </Space>
     </PageCard>
   );

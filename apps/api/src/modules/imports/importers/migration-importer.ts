@@ -1,3 +1,14 @@
+import {
+  MasterLease,
+  MasterLeaseStatus,
+} from '../../master-leases/entities/master-lease.entity';
+import { businessToday, dateKeyOf } from '../../../common/utils/date.util';
+import { normalizeHistoryDate } from '../validators/history-row.validator';
+import {
+  NEVER_BILLED,
+  exportedBillingMonth,
+  firstImportedCycle,
+} from '../billing-month';
 import { checkSourceBillIds } from '../validators/source-bill.validator';
 import { Injectable } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
@@ -13,6 +24,7 @@ import {
   OPENING_BILLS_SHEET,
   ROOMS_SHEET,
 } from '../types/migration-sheet.type';
+import { Lease } from '../../leases/entities/lease.entity';
 import { OperationImporter } from './operation-importer';
 import { normalizeApartmentCode } from '../validators/migration-cross-sheet.validator';
 import { ApartmentMasterLeaseImporter } from './apartment-master-lease-importer';
@@ -58,6 +70,9 @@ export class MigrationImporter {
     );
     return [
       ...this.checkOccupancy(rows),
+      ...this.checkBillPeriods(rows),
+      ...(await this.checkExistingPayableContract(manager, rows)),
+      ...(await this.checkReceivableApartments(manager, rows)),
       ...(await checkSourceBillIds(manager, rows.openingBills ?? [])),
       ...apartmentErrors.map((error): ImportRowError => ({
         ...error,
@@ -72,6 +87,184 @@ export class MigrationImporter {
         sheet: LEASES_SHEET,
       })),
     ];
+  }
+
+  /** 逐笔核对合同有效期及周期费截止月，允许只填部分历史明细。 */
+  private checkBillPeriods(rows: MigrationBatchRows): ImportRowError[] {
+    const leases = new Map(rows.leases.map((row) => [row.roomNo, row]));
+    const errors: ImportRowError[] = [];
+    const today = businessToday();
+    for (const bill of rows.openingBills ?? []) {
+      const contract =
+        bill.direction === '应收'
+          ? leases.get(bill.roomNo)
+          : rows.apartments[0];
+      const period = bill.period && normalizeHistoryDate(bill.period);
+      if (!contract || !period) continue;
+      const start =
+        contract.startDate && normalizeHistoryDate(contract.startDate);
+      const end = contract.endDate && normalizeHistoryDate(contract.endDate);
+      const openEnded = bill.direction === '应收' && end && end < today;
+      const rentStart =
+        bill.direction === '应付'
+          ? (rows.apartments[0]?.rentStartDate ?? start)
+          : start;
+      const month =
+        contract.billedThroughMonth ??
+        (rentStart
+          ? exportedBillingMonth(
+              firstImportedCycle(contract, rentStart, today),
+              rentStart,
+              contract.rentCycle,
+            )
+          : undefined);
+      const periodic = ['租金', '租赁费用', '固定费用', '水电费用'].includes(
+        bill.billType ?? '',
+      );
+      if (
+        (start && period.slice(0, 7) < start.slice(0, 7)) ||
+        (end && !openEnded && period.slice(0, 7) > end.slice(0, 7))
+      )
+        errors.push({
+          sheet: 'openingBills',
+          rowNumber: bill.rowNumber,
+          field: 'period',
+          message: '账期不在对应合同有效月份内',
+        });
+      else if (
+        periodic &&
+        month &&
+        (month === NEVER_BILLED || period.slice(0, 7) > month)
+      )
+        errors.push({
+          sheet: 'openingBills',
+          rowNumber: bill.rowNumber,
+          field: 'period',
+          message: '周期费用的账期超出对应合同的已出账至月份',
+        });
+    }
+    return errors;
+  }
+
+  /** 旧批次可单独补录应付，使用本公寓实际生效的拿房合同核对日期。 */
+  private async checkExistingPayableContract(
+    manager: EntityManager,
+    rows: MigrationBatchRows,
+  ): Promise<ImportRowError[]> {
+    if (rows.apartments.length) return [];
+    const bills = (rows.openingBills ?? []).filter(
+      (row) => row.direction === '应付' && row.apartmentCode,
+    );
+    if (!bills.length) return [];
+    const apartment = await this.findApartmentByCode(
+      manager,
+      bills[0].apartmentCode!,
+    );
+    const contract =
+      apartment?.currentMasterLeaseId &&
+      (await manager.findOneBy(MasterLease, {
+        id: apartment.currentMasterLeaseId,
+        apartmentId: apartment.id,
+        status: MasterLeaseStatus.ACTIVE,
+        isTerminating: false,
+      }));
+    if (!contract)
+      return bills.map((row) => ({
+        sheet: 'openingBills',
+        rowNumber: row.rowNumber,
+        field: 'direction',
+        message: '本公寓没有可关联的生效拿房合同',
+      }));
+    const start = dateKeyOf(contract.rentStartDate ?? contract.startDate);
+    return this.checkBillPeriods({
+      leases: [],
+      openingBills: bills,
+      apartments: [
+        {
+          rowNumber: 2,
+          startDate: dateKeyOf(contract.startDate),
+          endDate: dateKeyOf(contract.endDate),
+          rentStartDate: start,
+          rentCycle: contract.rentCycle,
+          billedThroughMonth: exportedBillingMonth(
+            contract.nextBillingDate
+              ? dateKeyOf(contract.nextBillingDate)
+              : undefined,
+            start,
+            contract.rentCycle,
+          ),
+        },
+      ],
+    });
+  }
+
+  /** 历史应收只能引用本批新建租约或当前公寓已有租约。 */
+  private async checkReceivableApartments(
+    manager: EntityManager,
+    rows: MigrationBatchRows,
+  ): Promise<ImportRowError[]> {
+    const leaseRooms = new Set(rows.leases.map((row) => row.roomNo));
+    const missingRooms: ImportRowError[] = (rows.openingBills ?? [])
+      .filter(
+        (row) =>
+          row.direction === '应收' && row.roomNo && !leaseRooms.has(row.roomNo),
+      )
+      .map((row) => ({
+        sheet: 'openingBills',
+        rowNumber: row.rowNumber,
+        field: 'roomNo',
+        message: '此房间号在本文件的租约台账中没有对应的在住租约',
+      }));
+    const bills = (rows.openingBills ?? []).filter(
+      (row) => row.direction === '应收' && !row.roomNo && row.leaseRef,
+    );
+    if (!bills.length) return missingRooms;
+    const leases = await manager.find(Lease, {
+      where: { ref: In(bills.map((row) => row.leaseRef!)) },
+      relations: { room: { apartment: true } },
+    });
+    const byRef = new Map(leases.map((lease) => [lease.ref, lease]));
+    for (const bill of bills) {
+      const lease = byRef.get(bill.leaseRef!);
+      if (
+        !lease ||
+        !bill.apartmentCode ||
+        normalizeApartmentCode(
+          lease.room.apartment.code ?? lease.room.apartment.id,
+        ) !== normalizeApartmentCode(bill.apartmentCode)
+      ) {
+        missingRooms.push({
+          sheet: 'openingBills',
+          rowNumber: bill.rowNumber,
+          field: 'leaseRef',
+          message: '账单关联的租约不属于本公寓',
+        });
+        continue;
+      }
+      const start = dateKeyOf(lease.startDate);
+      missingRooms.push(
+        ...this.checkBillPeriods({
+          apartments: [],
+          leases: [
+            {
+              rowNumber: 2,
+              roomNo: lease.room.roomNo,
+              startDate: start,
+              endDate: lease.endDate ? dateKeyOf(lease.endDate) : undefined,
+              billedThroughMonth: exportedBillingMonth(
+                lease.nextBillingDate
+                  ? dateKeyOf(lease.nextBillingDate)
+                  : (lease.importHandover?.rentFrom ?? undefined),
+                start,
+                lease.rentCycle,
+              ),
+            },
+          ],
+          openingBills: [{ ...bill, roomNo: lease.room.roomNo }],
+        }),
+      );
+    }
+    return missingRooms;
   }
 
   /** 已租单元必须与在住租约成对迁移，避免导入后占用与合同不一致。 */
@@ -92,7 +285,7 @@ export class MigrationImporter {
         sheet: 'rooms',
         rowNumber: room.rowNumber,
         field: 'status',
-        message: '已租房间与本批在住租约须按公寓编号和房间号对应',
+        message: '已租房间与本文件的在住租约须按房间号对应',
       }));
   }
 
@@ -143,10 +336,24 @@ export class MigrationImporter {
         return found ? { apartment: found, operatingAssumed: false } : null;
       },
     );
+    const roomByRow = new Map(
+      rows.leases.map((row) => [row.rowNumber, row.roomNo]),
+    );
+    const refByRoom = new Map(
+      leaseResult.outcomes.map((outcome) => [
+        roomByRow.get(outcome.rowNumber),
+        outcome.leaseRef,
+      ]),
+    );
+    const openingBills = (rows.openingBills ?? []).map((row) =>
+      row.direction === '应收' && row.roomNo
+        ? { ...row, leaseRef: refByRoom.get(row.roomNo) }
+        : row,
+    );
     await this.operationImporter.execute(
       manager,
       [],
-      rows.openingBills ?? [],
+      openingBills,
       batchId,
       operatorId,
     );
