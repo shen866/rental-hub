@@ -67,7 +67,9 @@ export class MigrationImportsController {
 
   @Get('export')
   @RequirePermissions(PERMISSIONS.DATA_EXPORT)
-  @ApiOperation({ summary: '导出系统数据：公寓、租约、账单各一个工作表' })
+  @ApiOperation({
+    summary: '按迁移模板导出经营中的公寓、出租单元、租约及期初未结账单',
+  })
   @ApiProduces(XLSX_CONTENT_TYPE)
   async exportSystemData(
     @Res() res: Response,
@@ -76,7 +78,7 @@ export class MigrationImportsController {
     this.sendWorkbook(
       res,
       await this.importsService.exportSystemData(user.id),
-      'system-data-export.xlsx',
+      'migration-export.xlsx',
     );
   }
 
@@ -91,7 +93,7 @@ export class MigrationImportsController {
         file: {
           type: 'string',
           format: 'binary',
-          description: 'Excel 文件（.xlsx，含公寓台账与租约台账两个工作表）',
+          description: 'Excel 文件（.xlsx，使用数据迁移模板的业务工作表）',
         },
       },
     },

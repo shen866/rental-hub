@@ -1,22 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { businessToday } from '../../../common/utils/date.util';
-import { RentCycle } from '../../leases/entities/lease.entity';
+import { IMPORT_RENT_CYCLES } from '../rent-cycle';
 import type {
   ApartmentImportRow,
   ApartmentImportRowField,
 } from '../types/apartment-row.type';
 import type { ImportRowError } from '../types/history-row.type';
 import { normalizeHistoryDate } from './history-row.validator';
-
-/** 付款周期取值：中文标签与枚举值都接受（与签约表单口径一致） */
-export const APARTMENT_IMPORT_RENT_CYCLES: Record<string, RentCycle> = {
-  月付: RentCycle.MONTHLY,
-  季付: RentCycle.QUARTERLY,
-  年付: RentCycle.YEARLY,
-  MONTHLY: RentCycle.MONTHLY,
-  QUARTERLY: RentCycle.QUARTERLY,
-  YEARLY: RentCycle.YEARLY,
-};
 
 /** 金额上限：与录入页保持一致，防止误填导致的离谱账务 */
 const MAX_AMOUNT = 99_999_999;
@@ -149,7 +139,12 @@ export class ApartmentImportRowValidator {
     today: string,
     errors: ImportRowError[],
   ): void {
-    for (const field of ['startDate', 'endDate', 'rentStartDate'] as const) {
+    for (const field of [
+      'startDate',
+      'endDate',
+      'rentStartDate',
+      'nextBillingDate',
+    ] as const) {
       const value = row[field];
       if (value !== undefined && !normalizeHistoryDate(value))
         errors.push(
@@ -221,7 +216,7 @@ export class ApartmentImportRowValidator {
   ): void {
     if (
       row.rentCycle !== undefined &&
-      !APARTMENT_IMPORT_RENT_CYCLES[row.rentCycle]
+      !Object.hasOwn(IMPORT_RENT_CYCLES, row.rentCycle)
     )
       errors.push(
         this.error(

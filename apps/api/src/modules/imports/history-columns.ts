@@ -6,12 +6,28 @@ import { ImportColumnDescriptor } from './types/history-row.type';
  * 公寓编号优先匹配同文件「公寓台账」行（同事务先落公寓），其次数据库已迁入公寓的编号。
  */
 export const IMPORT_COLUMNS: ImportColumnDescriptor[] = [
-  { header: '租约编号', field: 'leaseRef' },
+  { header: '租约编号', field: 'leaseRef', note: '更新已迁入租约时填写。' },
+  {
+    header: '新建租约编号',
+    field: 'newLeaseRef',
+    note: '新增时可保留来源编号，留空由系统分配。期初应收按此编号关联。',
+  },
+  {
+    header: '付款周期',
+    field: 'rentCycle',
+    note: '月付、季付或年付，新增时默认月付。',
+  },
   { header: '公寓编号', field: 'apartmentCode', required: true },
   { header: '房间号', field: 'roomNo', required: true },
   { header: '租客姓名', field: 'tenantName' },
   { header: '租客手机号', field: 'tenantPhone' },
   { header: '紧急联系人', field: 'emergencyContact' },
+  {
+    header: '下次出账日',
+    field: 'nextBillingDate',
+    date: true,
+    note: '保留原系统下一个未出账周期的起点，留空按接管日推算。',
+  },
   { header: '每期付款日', field: 'paymentDay', numeric: true },
   { header: '租约开始日期', field: 'startDate', date: true, required: true },
   { header: '租约结束日期', field: 'endDate', date: true },
@@ -46,6 +62,16 @@ export const IMPORT_COLUMNS: ImportColumnDescriptor[] = [
     field: 'powerBaseline',
     numeric: true,
     required: true,
+  },
+  {
+    header: '其他周期费用JSON',
+    field: 'additionalFees',
+    note: '新增时填写其他随租金收取的费用，例如 [{"name":"电梯费","amount":20}]。',
+  },
+  {
+    header: '到期自动续租',
+    field: 'autoRenew',
+    note: '新增时填写是或否，留空默认是。',
   },
   { header: '备注', field: 'note' },
 ];

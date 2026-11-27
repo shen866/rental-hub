@@ -24,6 +24,8 @@ const fields = sheets.map(({ key, title, rowLabel, columns }) => ({
   fields: columns.map((column) => ({
     field: column.field,
     label: column.header,
+    note: column.note,
+    requiredForDirection: column.requiredForDirection,
     kind: column.date ? 'date' : column.numeric ? 'number' : 'text',
     required: Boolean(column.required),
   })),
@@ -35,6 +37,8 @@ writeFileSync(
 export interface ImportFieldDef {
   field: string;
   label: string;
+  note?: string;
+  requiredForDirection?: '应收' | '应付';
   kind: 'date' | 'number' | 'text';
   required: boolean;
 }

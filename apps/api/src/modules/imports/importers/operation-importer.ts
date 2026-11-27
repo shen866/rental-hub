@@ -1,12 +1,15 @@
+import { normalizeHistoryDate } from '../validators/history-row.validator';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { Apartment } from '../../apartments/entities/apartment.entity';
-import { RoomStatus } from '../../apartments/entities/room.entity';
 import { RoomLifecycleService } from '../../apartments';
 import { BillingEngineService } from '../../bills';
 import { ManualExpensesService } from '../../expenses';
 import { Lease } from '../../leases/entities/lease.entity';
-import { MasterLease } from '../../master-leases/entities/master-lease.entity';
+import {
+  MasterLease,
+  MasterLeaseStatus,
+} from '../../master-leases/entities/master-lease.entity';
 import type { ImportRowError } from '../types/history-row.type';
 import { MAX_ROOM_COUNT } from '../../../shared/room-layout';
 import {
@@ -54,13 +57,33 @@ export class OperationImporter {
           sheet: 'openingBills',
           message: '收付方向须为应收或应付，费用类型必填',
         });
-      if (!row.period || !row.dueDate || !row.amount || row.amount <= 0)
+      if (
+        (row.direction === '应收' && !row.leaseRef) ||
+        (row.direction === '应付' && !row.apartmentCode)
+      )
+        errors.push({
+          sheet: 'openingBills',
+          rowNumber: row.rowNumber,
+          field: row.direction === '应收' ? 'leaseRef' : 'apartmentCode',
+          message:
+            row.direction === '应收' ? '应收须填租约编号' : '应付须填公寓编号',
+        });
+      if (
+        !row.period ||
+        !normalizeHistoryDate(row.period) ||
+        !row.dueDate ||
+        !normalizeHistoryDate(row.dueDate) ||
+        !Number.isFinite(row.amount) ||
+        !row.amount ||
+        row.amount <= 0
+      )
         errors.push({
           rowNumber: row.rowNumber,
           sheet: 'openingBills',
           message: '账期、截止日和大于零的账单金额必填',
         });
       if (
+        !Number.isFinite(row.settledAmount ?? 0) ||
         (row.settledAmount ?? 0) < 0 ||
         (row.settledAmount ?? 0) > (row.amount ?? 0)
       )
@@ -117,7 +140,7 @@ export class OperationImporter {
         bedroomCount,
         bathroomCount,
         livingRoomCount,
-        status: status === RoomStatus.OCCUPIED ? RoomStatus.VACANT : status,
+        status,
         vacantSince: row.vacantSince
           ? new Date(`${row.vacantSince}T00:00:00Z`)
           : null,
@@ -136,8 +159,8 @@ export class OperationImporter {
     row: OpeningBillImportRow,
     operatorId: string,
   ) {
-    const period = new Date(`${row.period}T00:00:00Z`);
-    const dueDate = new Date(`${row.dueDate}T00:00:00Z`);
+    const period = new Date(`${normalizeHistoryDate(row.period!)}T00:00:00Z`);
+    const dueDate = new Date(`${normalizeHistoryDate(row.dueDate!)}T00:00:00Z`);
     const settledAmount = row.settledAmount ?? 0;
     if (row.direction === '应收') {
       if (!row.leaseRef)
@@ -163,10 +186,14 @@ export class OperationImporter {
     if (!row.apartmentCode)
       throw new BadRequestException('应付期初账单必须填写公寓编号');
     const apartment = await this.apartmentByCode(manager, row.apartmentCode);
-    const masterLease = await manager.getRepository(MasterLease).findOne({
-      where: { apartmentId: apartment.id },
-      order: { startDate: 'DESC' },
-    });
+    const masterLease =
+      apartment.currentMasterLeaseId &&
+      (await manager.findOneBy(MasterLease, {
+        id: apartment.currentMasterLeaseId,
+        apartmentId: apartment.id,
+        status: MasterLeaseStatus.ACTIVE,
+        isTerminating: false,
+      }));
     if (!masterLease)
       throw new BadRequestException('期初应付对应拿房合同不存在');
     await this.manualExpenses.createOpeningPayable(

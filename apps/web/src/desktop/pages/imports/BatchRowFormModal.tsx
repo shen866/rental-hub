@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Form, Modal } from 'antd';
-import FieldControl from './ImportFieldControl';
+import { renderImportField } from './render-import-field';
 import { useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useErrorMessage } from '../../lib/http';
@@ -33,6 +33,7 @@ export default function BatchRowFormModal({
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<Record<string, unknown>>();
+  const direction: unknown = Form.useWatch('direction', form);
   const isEdit = initial !== null;
   const sheetConfig = config.sheets.find((item) => item.key === sheet);
   const fields = sheetConfig?.fields ?? [];
@@ -76,8 +77,7 @@ export default function BatchRowFormModal({
     return set;
   };
 
-  const save = async () => {
-    const values = await form.validateFields();
+  const save = (values: Record<string, unknown>) => {
     const set = buildSet(values);
     if (isEdit)
       updateMutation.mutate({
@@ -110,7 +110,7 @@ export default function BatchRowFormModal({
       }
       open={open}
       onCancel={onClose}
-      onOk={() => void save()}
+      onOk={() => form.submit()}
       confirmLoading={updateMutation.isPending || addMutation.isPending}
       okText="保存"
       cancelText="取消"
@@ -119,6 +119,7 @@ export default function BatchRowFormModal({
     >
       <Form
         form={form}
+        onFinish={save}
         layout="vertical"
         initialValues={initialValues}
         key={isEdit ? `row-${sheet}-${rowNumberOf(initial)}` : `new-${sheet}`}
@@ -134,15 +135,18 @@ export default function BatchRowFormModal({
             <Form.Item
               key={field.field}
               name={field.field}
-              label={field.label + (field.required ? '（必填）' : '')}
+              label={field.label}
+              extra={field.note}
               rules={
-                field.required
+                field.required ||
+                (field.requiredForDirection &&
+                  field.requiredForDirection === direction)
                   ? [{ required: true, message: `请填写${field.label}` }]
                   : []
               }
               style={{ marginBottom: 12 }}
             >
-              <FieldControl field={field} />
+              {renderImportField(field)}
             </Form.Item>
           ))}
         </div>

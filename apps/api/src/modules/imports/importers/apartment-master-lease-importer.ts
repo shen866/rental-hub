@@ -32,7 +32,7 @@ import type {
   ImportRowWarning,
 } from '../types/history-row.type';
 import { normalizeHistoryDate } from '../validators/history-row.validator';
-import { APARTMENT_IMPORT_RENT_CYCLES } from '../validators/apartment-import-row.validator';
+import { IMPORT_RENT_CYCLES } from '../rent-cycle';
 
 function parseEscalations(value?: string): MasterLease['escalations'] {
   if (!value) return [];
@@ -83,8 +83,8 @@ export function predictApartmentImportWarnings(
 
 /** 行内付款周期（缺省月付）；非法取值由格式校验拦截 */
 function resolveRentCycle(row: ApartmentImportRow): RentCycle {
-  return row.rentCycle
-    ? (APARTMENT_IMPORT_RENT_CYCLES[row.rentCycle] ?? RentCycle.MONTHLY)
+  return row.rentCycle && Object.hasOwn(IMPORT_RENT_CYCLES, row.rentCycle)
+    ? (IMPORT_RENT_CYCLES[row.rentCycle] ?? RentCycle.MONTHLY)
     : RentCycle.MONTHLY;
 }
 
@@ -95,10 +95,11 @@ function anchorOfRow(row: ApartmentImportRow, today: string): string | null {
   const rentStart =
     (row.rentStartDate ? normalizeHistoryDate(row.rentStartDate) : null) ??
     start;
+  const next = row.nextBillingDate && normalizeHistoryDate(row.nextBillingDate);
   return takeoverBillingAnchor(
     rentStart,
     CYCLE_MONTHS[resolveRentCycle(row)],
-    today,
+    next && next > today ? next : today,
   );
 }
 

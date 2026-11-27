@@ -3,20 +3,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  DataSource,
-  EntityManager,
-  FindOptionsOrder,
-  FindOptionsRelations,
-  FindOptionsWhere,
-  In,
-  MoreThan,
-  Repository,
-} from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { businessToday } from '../../common/utils/date.util';
 import { paginate } from '../../common/utils/paginate';
-import { Lease } from '../leases/entities/lease.entity';
 import { AuditService } from '../audit';
 import { migrationSheets } from './migration-sheets';
 import {
@@ -25,7 +15,7 @@ import {
   ImportBatchStatus,
 } from './entities/import-batch.entity';
 import { HistoryExcelParser } from './parsers/history-excel.parser';
-import { buildSystemExportSheets } from './exporters/system-data-export';
+import { loadMigrationRows } from './exporters/system-data-export';
 import { MigrationImporter } from './importers/migration-importer';
 import { predictApartmentImportWarnings } from './importers/apartment-master-lease-importer';
 import {
@@ -35,20 +25,6 @@ import {
 import { ApartmentImportRowValidator } from './validators/apartment-import-row.validator';
 import { MigrationConfirmResultDto } from './dto/migration-confirm-result.dto';
 import { ListImportBatchesQueryDto } from './dto/list-import-batches-query.dto';
-import { Apartment } from '../apartments/entities/apartment.entity';
-import { Meter, MeterScope } from '../apartments/entities/meter.entity';
-import { Bill } from '../bills/entities/bill.entity';
-import { MeterReading } from '../bills/entities/meter-reading.entity';
-import { Room } from '../apartments/entities/room.entity';
-import { Landlord } from '../landlords/entities/landlord.entity';
-import { Tenant } from '../tenants/entities/tenant.entity';
-import { MasterLease } from '../master-leases/entities/master-lease.entity';
-import { Expense } from '../expenses/entities/expense.entity';
-import { Payment } from '../bills/entities/payment.entity';
-import { Disbursement } from '../expenses/entities/disbursement.entity';
-import { Deposit } from '../leases/entities/deposit.entity';
-import { LandlordDeposit } from '../master-leases/entities/landlord-deposit.entity';
-import { WorkOrder } from '../work-orders/entities/work-order.entity';
 import type {
   MigrationBatchResult,
   MigrationBatchRows,
@@ -276,148 +252,22 @@ export class ImportsService {
     );
   }
 
-  /** 全量导出各业务领域，关联对象一并保留，供迁移与供应商退出使用。 */
+  /** 按接管范围导出与模板相同的四张业务表，记录实际导出行数。 */
   async exportSystemData(operatorId: string): Promise<Buffer> {
-    const [
-      apartments,
-      rooms,
-      landlords,
-      tenants,
-      masterLeases,
-      leases,
-      bills,
-      expenses,
-      payments,
-      disbursements,
-      deposits,
-      landlordDeposits,
-      meters,
-      readings,
-      workOrders,
-    ] = await Promise.all([
-      this.loadKeyset(this.dataSource.getRepository(Apartment), {
-        rooms: true,
-      }),
-      this.loadKeyset(this.dataSource.getRepository(Room), { apartment: true }),
-      this.loadKeyset(this.dataSource.getRepository(Landlord), {}),
-      this.loadKeyset(this.dataSource.getRepository(Tenant), {}),
-      this.loadKeyset(this.dataSource.getRepository(MasterLease), {
-        apartment: true,
-        landlord: true,
-      }),
-      this.loadKeyset(this.dataSource.getRepository(Lease), {
-        room: { apartment: true },
-        tenant: true,
-        fees: true,
-      }),
-      this.loadKeyset(this.dataSource.getRepository(Bill), {
-        lease: { room: { apartment: true }, tenant: true },
-      }),
-      this.loadKeyset(this.dataSource.getRepository(Expense), {
-        items: true,
-        masterLease: true,
-        apartment: true,
-      }),
-      this.loadKeyset(this.dataSource.getRepository(Payment), {
-        allocations: { bill: true },
-      }),
-      this.loadKeyset(this.dataSource.getRepository(Disbursement), {
-        expense: true,
-      }),
-      this.loadKeyset(this.dataSource.getRepository(Deposit), {
-        lease: true,
-        transactions: true,
-      }),
-      this.loadKeyset(this.dataSource.getRepository(LandlordDeposit), {
-        masterLease: true,
-        transactions: true,
-      }),
-      this.loadKeyset(this.dataSource.getRepository(Meter), {
-        room: true,
-        apartment: true,
-      }),
-      this.loadKeyset(this.dataSource.getRepository(MeterReading), {
-        meter: true,
-        lease: true,
-      }),
-      this.loadKeyset(this.dataSource.getRepository(WorkOrder), {
-        apartment: true,
-        rooms: true,
-      }),
-    ]);
-    const data = {
-      apartments,
-      rooms,
-      landlords,
-      tenants,
-      masterLeases,
-      leases,
-      bills,
-      expenses,
-      payments,
-      disbursements,
-      deposits,
-      landlordDeposits,
-      meters,
-      readings,
-      workOrders,
-    };
-    const workbook = this.parser.buildSheetsWorkbook(
-      buildSystemExportSheets(data),
+    const rows = await this.dataSource.transaction(
+      'REPEATABLE READ',
+      (manager) => loadMigrationRows(manager),
     );
+    const workbook = this.parser.buildMigrationWorkbook(rows);
     await this.auditService.record({
       action: 'data.export',
       actorId: operatorId,
       targetType: 'system_data',
       details: Object.fromEntries(
-        Object.entries(data).map(([key, rows]) => [key, rows.length]),
+        migrationSheets.map(({ key }) => [key, rows[key]?.length ?? 0]),
       ),
     });
     return workbook;
-  }
-
-  /** 通用 keyset 加载：每批按主键续读，嵌套关系统一由 TypeORM 处理。 */
-  private async loadKeyset<T extends { id: string }>(
-    repository: Repository<T>,
-    relations: FindOptionsRelations<T>,
-  ): Promise<T[]> {
-    const batchSize = 500;
-    const result: T[] = [];
-    let cursor: string | undefined;
-    while (true) {
-      const page = await repository.find({
-        where: cursor
-          ? ({ id: MoreThan(cursor) } as FindOptionsWhere<T>)
-          : undefined,
-        relations,
-        order: { id: 'ASC' } as FindOptionsOrder<T>,
-        take: batchSize,
-      });
-      result.push(...page);
-      if (page.length < batchSize) return result;
-      cursor = page[page.length - 1].id;
-    }
-  }
-
-  /** 账单涉及房间的分表（水/电），供账单表回溯出账读数 */
-  private async roomMetersOfBills(bills: Bill[]): Promise<Meter[]> {
-    const roomIds = [
-      ...new Set(bills.map((bill) => bill.lease?.roomId).filter((id) => !!id)),
-    ];
-    if (!roomIds.length) return [];
-    return this.dataSource.getRepository(Meter).findBy({
-      scope: MeterScope.ROOM,
-      roomId: In(roomIds),
-    });
-  }
-
-  /** 账单涉及租约的抄表读数（全月份），账单表按出账月与上期月取值 */
-  private async leaseReadingsOfBills(bills: Bill[]): Promise<MeterReading[]> {
-    const leaseIds = [...new Set(bills.map((bill) => bill.leaseId))];
-    if (!leaseIds.length) return [];
-    return this.dataSource
-      .getRepository(MeterReading)
-      .findBy({ leaseId: In(leaseIds) });
   }
 
   /** 提交迁入：整体校验通过后一次性落地并启用；任一行失败则整批回滚 */

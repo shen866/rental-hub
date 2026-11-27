@@ -104,7 +104,7 @@ export const sections: NavigationSection[] = [
       {
         permissions: ['import:manage', 'data:export'],
         path: '/imports/migration',
-        label: '数据迁入',
+        label: '数据迁移',
         detail: '批次确认',
       },
     ],

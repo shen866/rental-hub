@@ -15,12 +15,17 @@ export interface ImportColumnDescriptor {
   numeric?: boolean;
   date?: boolean;
   required?: boolean;
+  requiredForDirection?: '应收' | '应付';
   note?: string;
 }
 
 /** 行字段取值类型：字符串字段 / 数字字段，解析后统一为这两种 */
 export interface ImportBatchRowFields {
   leaseRef: string;
+  newLeaseRef: string;
+  additionalFees: string;
+  autoRenew: string;
+  rentCycle: string;
   /** 公寓编号：优先匹配同文件公寓台账行，其次数据库 apartments.code */
   apartmentCode: string;
   roomNo: string;
@@ -29,6 +34,7 @@ export interface ImportBatchRowFields {
   emergencyContact: string;
   startDate: string;
   endDate: string;
+  nextBillingDate: string;
   rentAmount: number;
   paymentDay: number;
   managementFee: number;

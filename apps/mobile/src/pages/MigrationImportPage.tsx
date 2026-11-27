@@ -10,8 +10,8 @@ import {
 } from 'antd-mobile-icons';
 import useCardList from '../hooks/useCardList';
 import CardListLoader from '../components/CardListLoader';
-import { Button, Dialog, Form, Popup, SwipeAction, Toast } from 'antd-mobile';
-import { Input, Selector, TextArea } from '../components/FieldControls';
+import { Dialog, SwipeAction, Toast } from 'antd-mobile';
+import { Selector } from '../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -45,7 +45,7 @@ import { getErrorMessage, formatDateTime } from '../lib/format';
 import { hasPermission } from '../lib/permissions';
 import layoutStyles from '../styles/layout.module.css';
 import metricStyles from '../styles/metric.module.css';
-import popupStyles from '../styles/popup.module.css';
+import MigrationRowEditor from './MigrationRowEditor';
 import recordStyles from '../styles/record.module.css';
 
 type BatchStatus = 'PENDING' | 'COMPLETED' | 'FAILED';
@@ -118,7 +118,7 @@ async function downloadFile(url: string, filename: string) {
   URL.revokeObjectURL(objectUrl);
 }
 
-/** 手机端数据迁入批次列表、校验行编辑与确认提交。 */
+/** 手机端数据迁移批次列表、校验行编辑与确认提交。 */
 export default function MigrationImportPage() {
   const { batchId } = useParams();
   const navigate = useNavigate();
@@ -150,7 +150,7 @@ export default function MigrationImportPage() {
   const batch = batchQuery.data?.data;
   const pageHeader = (
     <PageHeader
-      title={batch ? `迁入 · ${batch.fileName}` : '数据迁入'}
+      title={batch ? `迁入 · ${batch.fileName}` : '数据迁移'}
       back={'/more'}
     />
   );
@@ -272,12 +272,14 @@ export default function MigrationImportPage() {
     if (accepted) confirmBatch.mutate({ batchId });
   };
 
-  if (!canManage) {
+  if (!canManage && (batchId || !canExport)) {
     return (
       <div className={layoutStyles.page}>
         {pageHeader}
-        <Section title="数据迁入">
-          <p className={layoutStyles.emptyHint}>当前账号没有数据迁入权限。</p>
+        <Section title="数据迁移">
+          <p className={layoutStyles.emptyHint}>
+            当前账号没有访问此功能的权限。
+          </p>
         </Section>
       </div>
     );
@@ -289,8 +291,8 @@ export default function MigrationImportPage() {
     const batchReady = !batchQuery.isLoading && !batchQuery.isError;
     return (
       <DetailPageLayout
-        title={batch ? `迁入 · ${batch.fileName}` : '数据迁入'}
-        back="/more"
+        title={batch ? `迁入 · ${batch.fileName}` : '数据迁移'}
+        back="/imports/migration"
         tabs={
           batch && editable && batchReady
             ? {
@@ -515,63 +517,20 @@ export default function MigrationImportPage() {
             event.target.value = '';
           }}
         />
-        <Popup
-          visible={adding || Boolean(editing)}
-          onClose={() => {
-            setAdding(false);
-            setEditing(null);
-          }}
-          onMaskClick={() => {
-            setAdding(false);
-            setEditing(null);
-          }}
-          bodyClassName={`${popupStyles.bottomSheetBody}`}
-          showCloseButton
-          destroyOnClose
-        >
-          <div className={popupStyles.formPopup}>
-            <h2 className={popupStyles.popupTitle}>
-              {editing ? `编辑第 ${editing.rowNumber} 行` : '新增台账行'}
-            </h2>
-            <Form
-              key={`${sheet}-${editing?.rowNumber ?? 'new'}`}
-              initialValues={{
-                ...(editing ? rowValues(editing) : {}),
-              }}
-              onFinish={submitRow}
-              footer={
-                <Button
-                  block
-                  color="primary"
-                  type="submit"
-                  loading={addRow.isPending || updateRow.isPending}
-                  disabled={addRow.isPending || updateRow.isPending}
-                >
-                  保存并重新校验
-                </Button>
-              }
-            >
-              {definitions.map(({ field, label, kind, required }) => (
-                <Form.Item
-                  key={field}
-                  name={field}
-                  label={label}
-                  rules={
-                    required
-                      ? [{ required: true, message: '请填写此字段' }]
-                      : []
-                  }
-                >
-                  {field === 'note' || field === 'escalations' ? (
-                    <TextArea rows={3} placeholder={label} />
-                  ) : (
-                    <Input type={kind} placeholder={label} />
-                  )}
-                </Form.Item>
-              ))}
-            </Form>
-          </div>
-        </Popup>
+        {(adding || editing) && (
+          <MigrationRowEditor
+            key={`${sheet}-${editing?.rowNumber ?? 'new'}`}
+            definitions={definitions}
+            rowNumber={editing?.rowNumber}
+            initialValues={editing ? rowValues(editing) : {}}
+            pending={addRow.isPending || updateRow.isPending}
+            onSave={submitRow}
+            onClose={() => {
+              setAdding(false);
+              setEditing(null);
+            }}
+          />
+        )}
       </DetailPageLayout>
     );
   }
@@ -581,134 +540,149 @@ export default function MigrationImportPage() {
   return (
     <div className={layoutStyles.page}>
       {pageHeader}
-      <Section title="数据迁入">
-        <p className={layoutStyles.emptyHint}>
-          上传包含公寓、出租单元、租约和期初未结账单的
-          Excel。服务端校验通过后，确认迁入会创建或更新存量公寓和租约。
-        </p>
-        <div className={layoutStyles.inlineActions}>
+      {canExport && (
+        <Section title="导出数据">
+          <p className={layoutStyles.emptyHint}>
+            按导入模板导出有效拿房合同下的房源、在住租约及已确认的未结正向应收应付。
+          </p>
           <ActionButton
             icon={<DownlandOutline />}
-            loading={templatePending}
+            loading={exportPending}
             onClick={async () => {
-              setTemplatePending(true);
+              setExportPending(true);
               try {
                 await downloadFile(
-                  getMigrationImportsControllerDownloadTemplateUrl(),
-                  'migration-import-template.xlsx',
+                  getMigrationImportsControllerExportSystemDataUrl(),
+                  'migration-export.xlsx',
                 );
               } catch (error) {
                 showError(error);
               } finally {
-                setTemplatePending(false);
+                setExportPending(false);
               }
             }}
           >
-            下载模板
+            导出迁移文件
           </ActionButton>
-          {canExport && (
-            <ActionButton
-              icon={<DownlandOutline />}
-              loading={exportPending}
-              onClick={async () => {
-                setExportPending(true);
-                try {
-                  await downloadFile(
-                    getMigrationImportsControllerExportSystemDataUrl(),
-                    'system-data-export.xlsx',
-                  );
-                } catch (error) {
-                  showError(error);
-                } finally {
-                  setExportPending(false);
-                }
-              }}
-            >
-              导出系统数据
-            </ActionButton>
-          )}
-          <ActionButton
-            icon={<UploadOutline />}
-            color="primary"
-            loading={createBatch.isPending}
-            onClick={() => inputRef.current?.click()}
-          >
-            上传 Excel
-          </ActionButton>
-        </div>
-        <input
-          ref={inputRef}
-          hidden
-          type="file"
-          accept=".xlsx"
-          onChange={(event) => {
-            upload(event.target.files?.[0]);
-            event.target.value = '';
-          }}
-        />
-      </Section>
-      <div className={layoutStyles.listContent}>
-        <div className={layoutStyles.pageTitle}>
-          <strong>迁移批次</strong>
-        </div>
-        <div className={layoutStyles.filterPanel}>
-          <Selector
-            value={batchStatus ? [batchStatus] : []}
-            options={[
-              { label: '全部状态', value: '' },
-              { label: '待确认', value: 'PENDING' },
-              { label: '已完成', value: 'COMPLETED' },
-              { label: '失败', value: 'FAILED' },
-            ]}
-            onChange={(values) => {
-              setBatchStatus(
-                (values[0] as BatchStatus | undefined) || undefined,
-              );
-            }}
-          />
-        </div>
-        <AsyncContent
-          loading={batches.isLoading}
-          error={batches.isFetchNextPageError ? null : batches.error}
-          empty={!items.length}
-          onRetry={() => void batches.refetch()}
-        >
-          <div className={recordStyles.recordList}>
-            {items.map((item: ImportBatch) => (
-              <button
-                type="button"
-                className={recordStyles.recordRow}
-                key={item.id}
-                aria-label={`查看迁入批次 ${item.fileName}`}
-                onClick={() => void navigate(`/imports/migration/${item.id}`)}
+        </Section>
+      )}
+      {canManage && (
+        <>
+          <Section title="导入数据">
+            <p className={layoutStyles.emptyHint}>
+              使用模板或迁移导出的 .xlsx 文件，最多 5 MB，每张业务表最多 1000
+              行。* 表示必填，日期按 YYYY-MM-DD
+              填写。上传后可逐行修正，确认提交后开始经营。
+            </p>
+            <p className={layoutStyles.emptyHint}>
+              公寓和房间按公寓编号关联，新建公寓须填地址。在住租约可保留新建租约编号，期初应收按租约编号关联，应付按公寓编号关联。请核对押金余额及水电表底。
+            </p>
+            <div className={layoutStyles.inlineActions}>
+              <ActionButton
+                icon={<DownlandOutline />}
+                loading={templatePending}
+                onClick={async () => {
+                  setTemplatePending(true);
+                  try {
+                    await downloadFile(
+                      getMigrationImportsControllerDownloadTemplateUrl(),
+                      'migration-import-template.xlsx',
+                    );
+                  } catch (error) {
+                    showError(error);
+                  } finally {
+                    setTemplatePending(false);
+                  }
+                }}
               >
-                <div className={recordStyles.recordRowMain}>
-                  <div>
-                    <div className={recordStyles.recordRowTitle}>
-                      {item.fileName}
+                下载模板
+              </ActionButton>
+              <ActionButton
+                icon={<UploadOutline />}
+                color="primary"
+                loading={createBatch.isPending}
+                onClick={() => inputRef.current?.click()}
+              >
+                上传 Excel
+              </ActionButton>
+            </div>
+            <input
+              ref={inputRef}
+              hidden
+              type="file"
+              accept=".xlsx"
+              onChange={(event) => {
+                upload(event.target.files?.[0]);
+                event.target.value = '';
+              }}
+            />
+          </Section>
+          <div className={layoutStyles.listContent}>
+            <div className={layoutStyles.pageTitle}>
+              <strong>导入批次</strong>
+            </div>
+            <div className={layoutStyles.filterPanel}>
+              <Selector
+                value={batchStatus ? [batchStatus] : []}
+                options={[
+                  { label: '全部状态', value: '' },
+                  { label: '待确认', value: 'PENDING' },
+                  { label: '已完成', value: 'COMPLETED' },
+                  { label: '失败', value: 'FAILED' },
+                ]}
+                onChange={(values) => {
+                  setBatchStatus(
+                    (values[0] as BatchStatus | undefined) || undefined,
+                  );
+                }}
+              />
+            </div>
+            <AsyncContent
+              loading={batches.isLoading}
+              error={batches.isFetchNextPageError ? null : batches.error}
+              empty={!items.length}
+              onRetry={() => void batches.refetch()}
+            >
+              <div className={recordStyles.recordList}>
+                {items.map((item: ImportBatch) => (
+                  <button
+                    type="button"
+                    className={recordStyles.recordRow}
+                    key={item.id}
+                    aria-label={`查看迁入批次 ${item.fileName}`}
+                    onClick={() =>
+                      void navigate(`/imports/migration/${item.id}`)
+                    }
+                  >
+                    <div className={recordStyles.recordRowMain}>
+                      <div>
+                        <div className={recordStyles.recordRowTitle}>
+                          {item.fileName}
+                        </div>
+                        <div className={recordStyles.recordRowDescription}>
+                          {item.totalRows} 行 · {item.failedRows} 行校验失败 ·{' '}
+                          {formatDateTime(item.createdAt)}
+                        </div>
+                      </div>
+                      <div className={layoutStyles.inlineActions}>
+                        <span className={metricStyles.metricLabel}>
+                          {item.status === 'COMPLETED'
+                            ? '已完成'
+                            : item.status === 'FAILED'
+                              ? '失败'
+                              : '待确认'}
+                        </span>
+                        <RightOutline aria-hidden="true" />
+                      </div>
                     </div>
-                    <div className={recordStyles.recordRowDescription}>
-                      {item.totalRows} 行 · {item.failedRows} 行校验失败 ·{' '}
-                      {formatDateTime(item.createdAt)}
-                    </div>
-                  </div>
-                  <div className={layoutStyles.inlineActions}>
-                    <span className={metricStyles.metricLabel}>
-                      {item.status === 'COMPLETED'
-                        ? '已完成'
-                        : item.status === 'FAILED'
-                          ? '失败'
-                          : '待确认'}
-                    </span>
-                    <RightOutline aria-hidden="true" />
-                  </div>
-                </div>
-              </button>
-            ))}
+                  </button>
+                ))}
+              </div>
+            </AsyncContent>
+            <CardListLoader query={batches} />
           </div>
-        </AsyncContent>
-        <CardListLoader query={batches} />
-      </div>
+        </>
+      )}
     </div>
   );
 }

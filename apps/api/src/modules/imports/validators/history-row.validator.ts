@@ -1,3 +1,5 @@
+import { readAdditionalFees } from '../lease-fees';
+import { IMPORT_RENT_CYCLES } from '../rent-cycle';
 import { Injectable } from '@nestjs/common';
 import { businessToday } from '../../../common/utils/date.util';
 import type {
@@ -27,6 +29,7 @@ const MAX_AMOUNT = 99_999_999;
 /** 文本字段长度上限：数据库存在性检查由批次服务另行执行 */
 const TEXT_LIMITS: Partial<Record<ImportBatchRowField, number>> = {
   leaseRef: 40,
+  newLeaseRef: 40,
   apartmentCode: 50,
   roomNo: 50,
   tenantName: 50,
@@ -73,6 +76,35 @@ export class HistoryRowValidator {
 
   /** 文本字段：必填列、非空白、长度受限 */
   private validateTexts(row: ImportBatchRow, errors: ImportRowError[]): void {
+    if (row.additionalFees && !readAdditionalFees(row.additionalFees))
+      errors.push(
+        this.error(
+          row.rowNumber,
+          'additionalFees',
+          '请填写包含费用名称 name 与非负金额 amount 的 JSON 数组',
+        ),
+      );
+    if (row.autoRenew && !['是', '否'].includes(row.autoRenew))
+      errors.push(this.error(row.rowNumber, 'autoRenew', '请填写是或否'));
+    if (
+      row.leaseRef &&
+      (row.additionalFees || row.autoRenew || row.nextBillingDate)
+    )
+      errors.push(
+        this.error(
+          row.rowNumber,
+          'leaseRef',
+          '更新已迁入租约时请清空其他周期费用、自动续租及下次出账日，相关条款在租约管理中办理',
+        ),
+      );
+    if (row.rentCycle && !Object.hasOwn(IMPORT_RENT_CYCLES, row.rentCycle))
+      errors.push(
+        this.error(row.rowNumber, 'rentCycle', '请填写月付、季付或年付'),
+      );
+    if (row.newLeaseRef && row.leaseRef)
+      errors.push(
+        this.error(row.rowNumber, 'newLeaseRef', '新增和更新编号只能填写一个'),
+      );
     for (const field of ['apartmentCode', 'roomNo'] as const)
       if (row[field] === undefined)
         errors.push(
@@ -107,17 +139,18 @@ export class HistoryRowValidator {
     seenRooms: Map<string, number>,
     errors: ImportRowError[],
   ): void {
-    if (row.leaseRef) {
-      const previous = seenRefs.get(row.leaseRef);
+    const ref = row.newLeaseRef || row.leaseRef;
+    if (ref) {
+      const previous = seenRefs.get(ref);
       if (previous !== undefined)
         errors.push(
           this.error(
             row.rowNumber,
-            'leaseRef',
-            `租约编号「${row.leaseRef}」与第 ${previous} 行重复`,
+            row.newLeaseRef ? 'newLeaseRef' : 'leaseRef',
+            `租约编号「${ref}」与第 ${previous} 行重复`,
           ),
         );
-      else seenRefs.set(row.leaseRef, row.rowNumber);
+      else seenRefs.set(ref, row.rowNumber);
     }
     if (row.apartmentCode && row.roomNo) {
       const roomKey = `${row.apartmentCode.toLowerCase()}|${row.roomNo}`;
@@ -140,7 +173,7 @@ export class HistoryRowValidator {
     today: string,
     errors: ImportRowError[],
   ): void {
-    for (const field of ['startDate', 'endDate'] as const) {
+    for (const field of ['startDate', 'endDate', 'nextBillingDate'] as const) {
       const value = row[field];
       if (value !== undefined && !normalizeHistoryDate(value))
         errors.push(

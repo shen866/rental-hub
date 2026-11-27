@@ -1,3 +1,4 @@
+import { checkSourceBillIds } from '../validators/source-bill.validator';
 import { Injectable } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
 import {
@@ -56,6 +57,8 @@ export class MigrationImporter {
       rows.openingBills ?? [],
     );
     return [
+      ...this.checkOccupancy(rows),
+      ...(await checkSourceBillIds(manager, rows.openingBills ?? [])),
       ...apartmentErrors.map((error): ImportRowError => ({
         ...error,
         sheet: APARTMENTS_SHEET,
@@ -69,6 +72,28 @@ export class MigrationImporter {
         sheet: LEASES_SHEET,
       })),
     ];
+  }
+
+  /** 已租单元必须与在住租约成对迁移，避免导入后占用与合同不一致。 */
+  private checkOccupancy(rows: MigrationBatchRows): ImportRowError[] {
+    const roomKey = (code?: string, roomNo?: string) =>
+      JSON.stringify([code?.toLowerCase(), roomNo]);
+    const leased = new Set(
+      rows.leases.map((l) => roomKey(l.apartmentCode, l.roomNo)),
+    );
+    return (rows.rooms ?? [])
+      .filter((room) => {
+        const hasLease = leased.has(roomKey(room.apartmentCode, room.roomNo));
+        return room.status === '已租'
+          ? !hasLease
+          : hasLease && room.status !== '空置';
+      })
+      .map((room) => ({
+        sheet: 'rooms',
+        rowNumber: room.rowNumber,
+        field: 'status',
+        message: '已租房间与本批在住租约须按公寓编号和房间号对应',
+      }));
   }
 
   /** 同一事务内先公寓后租约落地；任一行失败由调用方整批回滚 */

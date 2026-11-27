@@ -1,3 +1,4 @@
+import { migrationSheets } from '../migration-sheets';
 import * as XLSX from 'xlsx';
 import { APARTMENT_IMPORT_COLUMNS } from '../apartment-import-columns';
 import { IMPORT_COLUMNS } from '../history-columns';
@@ -108,15 +109,41 @@ describe('HistoryExcelParser（迁入工作簿）', () => {
     const template = parser.buildMigrationTemplate();
     const book = parser.readWorkbook(template);
     expect(book.SheetNames).toEqual([
+      '填写说明',
       APARTMENT_IMPORT_SHEET_NAME,
       ROOMS_SHEET_NAME,
       LEASE_SHEET_NAME,
       OPENING_BILLS_SHEET_NAME,
     ]);
-    const statusHeader = book.Sheets[ROOMS_SHEET_NAME].F1 as XLSX.CellObject;
-    expect(statusHeader.c?.[0].t).toBe(
-      '当前房态须为待生效、空置、已租、已退出',
-    );
+    const guide = XLSX.utils.sheet_to_json<string[]>(book.Sheets['填写说明'], {
+      header: 1,
+    });
+    for (const { title, columns } of migrationSheets) {
+      const [headers] = XLSX.utils.sheet_to_json<string[]>(book.Sheets[title], {
+        header: 1,
+      });
+      expect(
+        guide
+          .filter((row) => row[0] === title && row.length >= 3)
+          .map((row) => row[1]),
+      ).toEqual(headers);
+      columns.forEach((column, index) => {
+        if (column.note)
+          expect(guide).toContainEqual([
+            title,
+            headers[index],
+            expect.any(String),
+            column.note,
+          ]);
+        expect(
+          (
+            book.Sheets[title][
+              XLSX.utils.encode_cell({ r: 0, c: index })
+            ] as XLSX.CellObject
+          ).c,
+        ).toBeUndefined();
+      });
+    }
     expect(() => parser.parseMigrationWorkbook(template)).toThrow(
       '没有可迁入的数据',
     );
@@ -146,7 +173,7 @@ describe('HistoryExcelParser（迁入工作簿）', () => {
         bedroomCount: 1,
         livingRoomCount: 0,
         bathroomCount: undefined,
-        vacantSince: '',
+        vacantSince: undefined,
       },
     ]);
   });
@@ -251,6 +278,7 @@ describe('HistoryExcelParser（迁入工作簿）', () => {
     );
     const book = parser.readWorkbook(buffer);
     expect(book.SheetNames).toEqual([
+      '填写说明',
       APARTMENT_IMPORT_SHEET_NAME,
       ROOMS_SHEET_NAME,
       LEASE_SHEET_NAME,
@@ -280,17 +308,5 @@ describe('HistoryExcelParser（迁入工作簿）', () => {
     expect(rows.apartments[0].note).toBeUndefined();
     expect(rows.leases[0].tenantName).toBeUndefined();
     expect(rows.leases[0].leaseRef).toBeUndefined();
-  });
-
-  it('多工作表导出按规格命名并保留表头与数据行', () => {
-    const buffer = parser.buildSheetsWorkbook([
-      { name: '公寓', headers: ['公寓名称'], rows: [['阳光公寓']] },
-      { name: '租约', headers: ['房间号'], rows: [] },
-    ]);
-    const book = parser.readWorkbook(buffer);
-    expect(book.SheetNames).toEqual(['公寓', '租约']);
-    expect(
-      XLSX.utils.sheet_to_json(book.Sheets['公寓'], { header: 1 }),
-    ).toEqual([['公寓名称'], ['阳光公寓']]);
   });
 });

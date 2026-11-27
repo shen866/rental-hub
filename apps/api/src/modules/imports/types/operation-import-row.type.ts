@@ -27,6 +27,7 @@ export interface RoomImportRow extends RoomCounts {
 
 export interface OpeningBillImportRow {
   rowNumber: number;
+  sourceBillId?: string;
   direction?: string;
   leaseRef?: string;
   apartmentCode?: string;
@@ -53,9 +54,24 @@ export const ROOM_IMPORT_COLUMNS: ImportColumnDescriptor[] = [
 ];
 
 export const OPENING_BILL_IMPORT_COLUMNS: ImportColumnDescriptor[] = [
+  {
+    header: '来源账单标识',
+    field: 'sourceBillId',
+    note: '导出文件自动填写，用于识别已导入的账单，请保留。',
+  },
   { header: '收付方向', field: 'direction', required: true },
-  { header: '租约编号', field: 'leaseRef' },
-  { header: '公寓编号', field: 'apartmentCode' },
+  {
+    header: '租约编号',
+    field: 'leaseRef',
+    requiredForDirection: '应收',
+    note: '应收时必填，填写已存在或本批新建的租约编号。',
+  },
+  {
+    header: '公寓编号',
+    field: 'apartmentCode',
+    requiredForDirection: '应付',
+    note: '应付时必填。',
+  },
   { header: '费用类型', field: 'billType', required: true },
   { header: '费用账期', field: 'period', date: true, required: true },
   { header: '账单金额', field: 'amount', numeric: true, required: true },

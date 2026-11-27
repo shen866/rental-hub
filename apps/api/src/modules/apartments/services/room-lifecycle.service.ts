@@ -147,15 +147,27 @@ export class RoomLifecycleService {
     } & RoomCounts,
   ): Promise<void> {
     const repo = this.roomRepo(manager);
-    const existing = await repo.findOneBy({
-      apartmentId: data.apartmentId,
-      roomNo: data.roomNo,
+    const existing = await repo.findOne({
+      where: { apartmentId: data.apartmentId, roomNo: data.roomNo },
+      lock: { mode: 'pessimistic_write' },
     });
+    if (
+      existing?.status === RoomStatus.OCCUPIED &&
+      data.status !== RoomStatus.OCCUPIED
+    )
+      throw new BadRequestException(
+        `房间 ${data.roomNo} 已被占用，不能通过迁移更改房态`,
+      );
     const values = {
       bedroomCount: data.bedroomCount,
       bathroomCount: data.bathroomCount,
       livingRoomCount: data.livingRoomCount,
-      status: data.status,
+      // 新入住由同一事务的租约占用，已有在住房间保留占用。
+      status:
+        data.status === RoomStatus.OCCUPIED &&
+        existing?.status !== RoomStatus.OCCUPIED
+          ? RoomStatus.VACANT
+          : data.status,
       vacantSince: data.vacantSince,
       importBatchId: data.importBatchId,
       managedAt: new Date(),

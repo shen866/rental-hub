@@ -1,6 +1,5 @@
-import { useState } from 'react';
-import { Alert, App, Space, Typography, Upload } from 'antd';
-import type { UploadFile } from 'antd/es/upload/interface';
+import ImportTemplateButton from './ImportTemplateButton';
+import { Collapse, App, Space, Typography, Upload } from 'antd';
 import { InboxOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -18,7 +17,6 @@ export default function ImportCreatePanel({
   const showError = useErrorMessage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [fileList, setFileList] = useState<UploadFile[]>([]);
 
   const createMutation = config.hooks.useCreateBatch({
     mutation: {
@@ -27,7 +25,6 @@ export default function ImportCreatePanel({
           queryKey: config.hooks.getListBatchesQueryKey(),
         });
         message.success('批次已创建，请核对后提交迁入');
-        setFileList([]);
         void navigate(`${config.listRoute}/batches/${response.data.id}`);
       },
       onError: showError,
@@ -48,25 +45,32 @@ export default function ImportCreatePanel({
   };
 
   return (
-    <PageCard>
+    <PageCard title="导入数据" extra={<ImportTemplateButton config={config} />}>
       <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-        <Alert
-          type="info"
-          showIcon
-          title="迁入规则"
-          description={config.copy.rules.map((rule, index) => (
-            <Typography.Paragraph key={rule} style={{ marginBottom: 0 }}>
-              {`${index + 1}、${rule}`}
-            </Typography.Paragraph>
-          ))}
+        <Typography.Text>
+          下载模板或使用迁移导出文件。* 表示必填，日期按 YYYY-MM-DD
+          填写，房间号按文本填写以保留前导零。上传后先核对批次，修正校验错误并确认后才写入业务数据。
+        </Typography.Text>
+        <Collapse
+          items={[
+            {
+              key: 'instructions',
+              label: '工作表填写说明',
+              children: (
+                <ul>
+                  {config.copy.rules.map((rule) => (
+                    <li key={rule}>{rule}</li>
+                  ))}
+                </ul>
+              ),
+            },
+          ]}
         />
         <Upload.Dragger
           accept=".xlsx"
-          fileList={fileList}
+          showUploadList={false}
           maxCount={1}
           beforeUpload={chooseFile}
-          onChange={({ fileList: list }) => setFileList(list)}
-          onRemove={() => setFileList([])}
           disabled={createMutation.isPending}
         >
           <p>

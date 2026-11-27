@@ -6163,7 +6163,8 @@
               },
               {
                 "header": "公寓地址",
-                "field": "address"
+                "field": "address",
+                "note": "新建公寓时必填。"
               },
               {
                 "header": "房东姓名",
@@ -6195,6 +6196,12 @@
               {
                 "header": "付款周期",
                 "field": "rentCycle"
+              },
+              {
+                "header": "下次出账日",
+                "field": "nextBillingDate",
+                "date": true,
+                "note": "保留原系统下一个未出账周期的起点，留空按接管日推算。"
               },
               {
                 "header": "每期付款日",
@@ -6296,7 +6303,18 @@
             "columns": [
               {
                 "header": "租约编号",
-                "field": "leaseRef"
+                "field": "leaseRef",
+                "note": "更新已迁入租约时填写。"
+              },
+              {
+                "header": "新建租约编号",
+                "field": "newLeaseRef",
+                "note": "新增时可保留来源编号，留空由系统分配。期初应收按此编号关联。"
+              },
+              {
+                "header": "付款周期",
+                "field": "rentCycle",
+                "note": "月付、季付或年付，新增时默认月付。"
               },
               {
                 "header": "公寓编号",
@@ -6319,6 +6337,12 @@
               {
                 "header": "紧急联系人",
                 "field": "emergencyContact"
+              },
+              {
+                "header": "下次出账日",
+                "field": "nextBillingDate",
+                "date": true,
+                "note": "保留原系统下一个未出账周期的起点，留空按接管日推算。"
               },
               {
                 "header": "每期付款日",
@@ -6402,6 +6426,16 @@
                 "required": true
               },
               {
+                "header": "其他周期费用JSON",
+                "field": "additionalFees",
+                "note": "新增时填写其他随租金收取的费用，例如 [{\"name\":\"电梯费\",\"amount\":20}]。"
+              },
+              {
+                "header": "到期自动续租",
+                "field": "autoRenew",
+                "note": "新增时填写是或否，留空默认是。"
+              },
+              {
                 "header": "备注",
                 "field": "note"
               }
@@ -6413,17 +6447,26 @@
             "rowLabel": "账单",
             "columns": [
               {
+                "header": "来源账单标识",
+                "field": "sourceBillId",
+                "note": "导出文件自动填写，用于识别已导入的账单，请保留。"
+              },
+              {
                 "header": "收付方向",
                 "field": "direction",
                 "required": true
               },
               {
                 "header": "租约编号",
-                "field": "leaseRef"
+                "field": "leaseRef",
+                "requiredForDirection": "应收",
+                "note": "应收时必填，填写已存在或本批新建的租约编号。"
               },
               {
                 "header": "公寓编号",
-                "field": "apartmentCode"
+                "field": "apartmentCode",
+                "requiredForDirection": "应付",
+                "note": "应付时必填。"
               },
               {
                 "header": "费用类型",
@@ -6467,7 +6510,7 @@
             "description": ""
           }
         },
-        "summary": "导出系统数据：公寓、租约、账单各一个工作表",
+        "summary": "按迁移模板导出经营中的公寓、出租单元、租约及期初未结账单",
         "tags": ["migration-imports"]
       }
     },
@@ -6486,7 +6529,7 @@
                   "file": {
                     "type": "string",
                     "format": "binary",
-                    "description": "Excel 文件（.xlsx，含公寓台账与租约台账两个工作表）"
+                    "description": "Excel 文件（.xlsx，使用数据迁移模板的业务工作表）"
                   }
                 }
               }

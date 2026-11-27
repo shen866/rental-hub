@@ -12,6 +12,11 @@ import {
 } from '../types/operation-import-row.type';
 import type { MigrationBatchRows } from '../types/migration-batch.type';
 import type { MigrationSheetKey } from '../types/migration-sheet.type';
+import {
+  buildInstructionsSheet,
+  INSTRUCTIONS_SHEET_NAME,
+  migrationColumnTitle,
+} from './migration-instructions';
 import { preflightXlsxZip } from './xlsx-zip-preflight';
 import {
   APARTMENT_IMPORT_SHEET_NAME,
@@ -35,13 +40,6 @@ const SHEET_DISPLAY_NAMES: Record<MigrationSheetKey, string> = {
   leases: LEASE_SHEET_NAME,
   openingBills: OPENING_BILLS_SHEET_NAME,
 };
-
-/** 通用导出工作表规格：首行为表头，数据行与表头按列序对齐 */
-export interface ExportSheetSpec {
-  name: string;
-  headers: string[];
-  rows: unknown[][];
-}
 
 /** 解析/构建共用的行载体：行号 + 按列字段名取值 */
 export type ImportSheetRow = { rowNumber: number };
@@ -67,6 +65,11 @@ export class HistoryExcelParser {
     issues: ImportRowError[] = [],
   ): Buffer {
     const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(
+      book,
+      buildInstructionsSheet(),
+      INSTRUCTIONS_SHEET_NAME,
+    );
     this.appendSheet(
       book,
       APARTMENT_IMPORT_SHEET_NAME,
@@ -113,21 +116,13 @@ export class HistoryExcelParser {
     rows: object[],
   ): void {
     const sheet = XLSX.utils.aoa_to_sheet([
-      columns.map((column) => column.header),
+      columns.map(migrationColumnTitle),
       ...rows.map((row) =>
         columns.map(
           (column) => (row as Record<string, unknown>)[column.field] ?? '',
         ),
       ),
     ]);
-    columns.forEach(({ note }, column) => {
-      if (note) {
-        const header = sheet[
-          XLSX.utils.encode_cell({ r: 0, c: column })
-        ] as XLSX.CellObject;
-        header.c = [{ a: '数据迁入', t: note }];
-      }
-    });
     XLSX.utils.book_append_sheet(book, sheet, sheetName);
   }
 
@@ -146,19 +141,6 @@ export class HistoryExcelParser {
     return sheet
       ? columnsBySheet[sheet].find((column) => column.field === field)?.header
       : undefined;
-  }
-
-  /** 通用多工作表导出（如系统数据导出）：每表首行为表头，不做校验表附加 */
-  buildSheetsWorkbook(sheets: ExportSheetSpec[]): Buffer {
-    const book = XLSX.utils.book_new();
-    for (const sheet of sheets) {
-      XLSX.utils.book_append_sheet(
-        book,
-        XLSX.utils.aoa_to_sheet([sheet.headers, ...sheet.rows]),
-        sheet.name,
-      );
-    }
-    return XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
   }
 
   /**
@@ -223,10 +205,14 @@ export class HistoryExcelParser {
     return key;
   }
 
-  /** 有内容却不被识别的工作表必须指名报错，否则用户以为导入成功；校验问题表是下载回传的辅助表，放过 */
+  /** 有内容却不被识别的工作表必须指名报错，否则用户以为导入成功；填写说明和校验问题属于辅助表 */
   private assertKnownSheets(workbook: XLSX.WorkBook): void {
     const requiredSheets = Object.values(SHEET_DISPLAY_NAMES);
-    const known = [...requiredSheets, ISSUES_SHEET_NAME];
+    const known = [
+      ...requiredSheets,
+      INSTRUCTIONS_SHEET_NAME,
+      ISSUES_SHEET_NAME,
+    ];
     const unknown = workbook.SheetNames.filter(
       (name) =>
         !known.includes(name.trim()) && this.hasContent(workbook.Sheets[name]),
@@ -307,7 +293,12 @@ export class HistoryExcelParser {
         );
     }
     const headerRow = rows[0].map((cell) =>
-      typeof cell === 'string' ? cell.trim() : '',
+      typeof cell === 'string'
+        ? cell
+            .trim()
+            .replace(/^\*\s*/, '')
+            .replace(/（应[收付]时）$/, '')
+        : '',
     );
     if (
       new Set(headerRow.filter(Boolean)).size !==
@@ -429,7 +420,7 @@ export class HistoryExcelParser {
       return date ? this.formatDate(date) : undefined;
     }
     if (typeof value === 'string') {
-      return value.trim();
+      return value.trim() || undefined;
     }
     return undefined;
   }

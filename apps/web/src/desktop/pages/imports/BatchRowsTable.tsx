@@ -40,7 +40,7 @@ export default function BatchRowsTable({
   const columns: ResizableColumnType<ImportBatchRowItem>[] = [
     { title: '行号', dataIndex: 'rowNumber', width: 70, minWidth: 60 },
     ...fields.map((field) => ({
-      title: field.label,
+      title: field.required ? `* ${field.label}` : field.label,
       key: field.field,
       width: 130,
       minWidth: 100,

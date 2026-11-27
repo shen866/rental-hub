@@ -13,6 +13,7 @@ export interface ApartmentImportRowFields {
   landlordPhone: string;
   startDate: string;
   endDate: string;
+  nextBillingDate: string;
   rentAmount: number;
   rentCycle: string;
   paymentDay: number;

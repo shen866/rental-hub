@@ -13,7 +13,8 @@ import myPageStyles from './MyPage.module.css';
 export default function MyPage() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
-  const canImport = hasPermission(user, 'import:manage');
+  const canMigrate =
+    hasPermission(user, 'import:manage') || hasPermission(user, 'data:export');
   const logout = async () => {
     if (await Dialog.confirm({ content: '确认退出当前账号？' })) {
       signOut();
@@ -24,7 +25,7 @@ export default function MyPage() {
     <div className={layoutStyles.page}>
       <ProfileHeader />
       <ProfileSettings />
-      {canImport && (
+      {canMigrate && (
         <section>
           <h2 className={myPageStyles.groupTitle}>数据管理</h2>
           <List className={myPageStyles.settingsList}>
@@ -35,7 +36,7 @@ export default function MyPage() {
               }
               onClick={() => void navigate('/imports/migration')}
             >
-              数据迁入
+              数据迁移
             </List.Item>
           </List>
         </section>

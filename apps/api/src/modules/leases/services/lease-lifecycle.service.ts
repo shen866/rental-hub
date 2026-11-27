@@ -205,11 +205,11 @@ export class LeaseLifecycleService {
   /** 建立在住租约快照，起始账期由已校验的接续资料指定。 */
   createImportedLease(
     manager: EntityManager,
-    snapshot: Omit<DeepPartial<Lease>, 'id' | 'status' | 'autoRenew'>,
+    snapshot: Omit<DeepPartial<Lease>, 'id' | 'status'>,
   ) {
     return manager.getRepository(Lease).save({
-      ...snapshot,
       autoRenew: true,
+      ...snapshot,
       status: LeaseStatus.ACTIVE,
     });
   }

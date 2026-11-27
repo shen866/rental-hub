@@ -1,3 +1,5 @@
+import { FEE_FIELDS, readAdditionalFees } from '../lease-fees';
+import { IMPORT_RENT_CYCLES } from '../rent-cycle';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager, Raw } from 'typeorm';
 import {
@@ -20,7 +22,7 @@ import { Tenant } from '../../tenants/entities/tenant.entity';
 import {
   Lease,
   LeaseStatus,
-  RentCycle,
+  CYCLE_MONTHS,
 } from '../../leases/entities/lease.entity';
 import {
   DepositService,
@@ -49,12 +51,6 @@ import type {
 import { normalizeHistoryDate } from '../validators/history-row.validator';
 
 const cents = (value: number) => Math.round(value * 100) / 100;
-
-const FEE_FIELDS = [
-  ['managementFee', LeaseFeeCategory.MANAGEMENT, '管理费'],
-  ['networkFee', LeaseFeeCategory.NETWORK, '网费'],
-  ['sanitationFee', LeaseFeeCategory.SANITATION, '卫生费'],
-] as const;
 
 const UTILITY_FIELDS = [
   ['water', MeterType.WATER],
@@ -116,6 +112,13 @@ export class HistoryImporter {
         resolveApartment,
       );
       if (!resolution) continue;
+      if (
+        row.newLeaseRef &&
+        (await manager.getRepository(Lease).existsBy({ ref: row.newLeaseRef }))
+      ) {
+        errors.push(this.error(row, 'newLeaseRef', '新建租约编号已被使用'));
+        continue;
+      }
       if (row.leaseRef)
         await this.checkUpdateRow(
           manager,
@@ -142,6 +145,7 @@ export class HistoryImporter {
     const warnings: ImportRowWarning[] = [];
     const outcomes: ImportRowOutcome[] = [];
     const refs = new Set(await this.existingRefs(manager));
+    for (const row of rows) if (row.newLeaseRef) refs.add(row.newLeaseRef);
     for (const row of rows) {
       if (row.leaseRef) {
         outcomes.push(await this.updateLease(manager, row));
@@ -151,7 +155,7 @@ export class HistoryImporter {
           row,
           resolveApartment,
         );
-        const leaseRef = this.allocateRef(refs);
+        const leaseRef = row.newLeaseRef ?? this.allocateRef(refs);
         outcomes.push(
           await this.createLease(
             manager,
@@ -312,6 +316,8 @@ export class HistoryImporter {
       );
       return;
     }
+    if (row.rentCycle && IMPORT_RENT_CYCLES[row.rentCycle] !== lease.rentCycle)
+      errors.push(this.error(row, 'rentCycle', '更新时不能变更付款周期'));
     if (
       lease.room.apartment.name.toLowerCase() !==
         apartment.name.toLowerCase() ||
@@ -531,7 +537,7 @@ export class HistoryImporter {
     errors: ImportRowError[],
   ) {
     const baselineMonthKey = monthKeyOf(
-      this.baselineReadingMonth(row.startDate!, businessToday()),
+      this.baselineReadingMonth(row, businessToday()),
     );
     for (const [prefix, type, label] of [
       ['water', MeterType.WATER, '水'],
@@ -598,6 +604,7 @@ export class HistoryImporter {
       throw new BadRequestException('迁入公寓缺少生效拿房合同');
     const lease = await this.leases.createImportedLease(manager, {
       ref: leaseRef,
+      autoRenew: row.autoRenew !== '否',
       roomId: room.id,
       masterLeaseId: apartment.currentMasterLeaseId,
       tenantId: tenant.id,
@@ -607,7 +614,7 @@ export class HistoryImporter {
       originalEndDate: toOpenEnded ? endDate : null,
       autoRenewedAt: toOpenEnded ? new Date() : null,
       rentAmount: row.rentAmount ?? 0,
-      rentCycle: RentCycle.MONTHLY,
+      rentCycle: IMPORT_RENT_CYCLES[row.rentCycle ?? '月付'],
       paymentDay: row.paymentDay ?? startDate.getUTCDate(),
       depositAmount: row.depositAmount ?? 0,
       keyDepositAmount: row.keyDepositAmount ?? 0,
@@ -623,8 +630,14 @@ export class HistoryImporter {
           name,
           amount: row[field],
         });
+    for (const fee of readAdditionalFees(row.additionalFees ?? '[]') ?? []) {
+      await this.leases.addImportedFee(manager, lease.id, {
+        ...fee,
+        type: fee.type ?? null,
+      });
+    }
     await this.createOpeningDeposits(manager, row, lease.id, today, operatorId);
-    const baselineMonth = this.baselineReadingMonth(row.startDate!, today);
+    const baselineMonth = this.baselineReadingMonth(row, today);
     for (const [prefix, type] of UTILITY_FIELDS) {
       const value = row[`${prefix}Baseline`];
       if (value === undefined) continue;
@@ -750,7 +763,7 @@ export class HistoryImporter {
       powerPriceKnown: true,
       depositKnown: true,
       keyDepositKnown: true,
-      rentFrom: this.firstBillingAnchor(row.startDate!, today),
+      rentFrom: this.firstBillingAnchor(row, today),
       waterReadingId: null,
       powerReadingId: null,
       waterBillingMode: 'INCLUDED',
@@ -789,22 +802,27 @@ export class HistoryImporter {
    * 上期读数归属月份：上次出账所在月（= 首个待出账日前推一个账期）。
    * 出账日早于迁入日的租约本月已出过账，读数归属本月；出账日未到的归属上月。
    */
-  private baselineReadingMonth(startDateKey: string, today: string): Date {
+  private baselineReadingMonth(row: ImportBatchRow, today: string): Date {
     return monthShift(
-      monthOf(this.firstBillingAnchor(startDateKey, today)),
-      -1,
+      monthOf(this.firstBillingAnchor(row, today)),
+      -(CYCLE_MONTHS[IMPORT_RENT_CYCLES[row.rentCycle ?? '月付']] ?? 1),
     );
   }
 
   /**
-   * 首个新租金账期：起租日对齐月付序列上第一个不早于今天的账期日。
+   * 首个新租金账期：起租日对齐付款周期序列上第一个不早于今天的账期日。
    * 当前周期视为旧台账已收，出账自下一个账期起接续；月末起租沿用出账引擎的钳制序列。
    */
-  private firstBillingAnchor(startDateKey: string, today: string): string {
-    const boundary = rentDay(today);
+  private firstBillingAnchor(row: ImportBatchRow, today: string): string {
+    const startDateKey = row.startDate!;
+    const step = CYCLE_MONTHS[IMPORT_RENT_CYCLES[row.rentCycle ?? '月付']] ?? 1;
+    const from =
+      row.nextBillingDate && normalizeHistoryDate(row.nextBillingDate);
+    const boundary = rentDay(from && from > today ? from : today);
     let months = Math.max(0, boundary.diff(rentDay(startDateKey), 'month'));
+    months -= months % step;
     while (rentMonthStart(startDateKey, months).isBefore(boundary, 'day'))
-      months += 1;
+      months += step;
     return rentMonthStart(startDateKey, months).format('YYYY-MM-DD');
   }
 
