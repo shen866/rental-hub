@@ -19,11 +19,9 @@ fi
 stage() {
   local label=$1
   shift
-  if [[ ${GITHUB_ACTIONS:-} == true ]]; then echo "::group::$label"; fi
   echo "开始：$label"
   local status=0
   "$@" || status=$?
-  if [[ ${GITHUB_ACTIONS:-} == true ]]; then echo "::endgroup::"; fi
   if (( status )); then echo "失败：$label" >&2; return "$status"; fi
   echo "完成：$label"
 }
@@ -46,12 +44,7 @@ if [[ "$action" == rollback ]]; then
 else
   target=$release
   compose_at "$target" config -q
-  if grep -qx 'IMAGE_PULL_POLICY=never' "$target/images.env"; then
-    images=$(compose_at "$target" config --images)
-    while IFS= read -r image; do docker image inspect "$image" >/dev/null; done <<< "$images"
-  else
-    compose_at "$target" pull --policy missing
-  fi
+  compose_at "$target" pull --policy missing postgres
   stage "启动数据库并等待就绪" compose_at "$target" up -d --wait --wait-timeout 120 postgres
   stage "备份数据库" "$release/deploy/backup.sh"
   stage "执行数据库迁移" compose_at "$target" run --rm --no-deps api migrate

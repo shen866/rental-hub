@@ -40,10 +40,21 @@ jobs:
 
   test-images:
     needs: verify
-    if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/images.yml
-
-  publish-images:
-    needs: verify
-    if: github.event_name == 'push'
-    uses: ./.github/workflows/images.yml
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 验证源码安装和备份恢复
+        run: |
+          install_dir="$RUNNER_TEMP/rental-hub"
+          ./scripts/install-docker.sh "$install_dir"
+          current=$(head -1 "$install_dir/releases.state")
+          export BACKUP_DIR="$RUNNER_TEMP/restore-check"
+          "$current/deploy/backup.sh"
+          dumps=("$BACKUP_DIR"/*.dump)
+          "$current/deploy/restore.sh" "${dumps[0]}"

@@ -1,4 +1,4 @@
-# Sourced by scripts in an extracted release. Compose owns dotenv parsing.
+# Sourced by scripts in a release directory. Compose owns dotenv parsing.
 release=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 if [[ $(basename "$(dirname "$release")") != releases || ! -f "$release/images.env" ]]; then
   echo '请在安装目录的 releases/<版本> 中运行，或从源码执行 scripts/install-docker.sh <安装目录>' >&2

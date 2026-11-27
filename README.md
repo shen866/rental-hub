@@ -46,12 +46,10 @@ pnpm dev
 
 数据库测试从环境变量或根目录 `.env.local` 读取 `TEST_DATABASE_URL`。账号需能连接同实例的 `postgres` 库并创建数据库。每个测试文件以 URL 中的库名为前缀创建唯一的临时库，执行项目迁移，结束时删除该临时库。同一文件内的用例共享数据库，各用例应自行准备所需数据。要单独复现一个用例，例如运行 `pnpm test:e2e --runTestsByPath test/auth.e2e-spec.ts -t 登录成功`。
 
-## 安装与发布
+## 生产部署
 
-单台 Linux 主机可直接从当前源码以生产模式安装。部署账号需要能写入安装目录并能运行 Docker Compose。
+1. 将待发布提交推到 Gitee 的 `main` 分支（本地远程名为 `gitee` 时执行 `git push gitee main:main`）。
+2. 在 Gitee Go 打开该次推送对应的「rental-hub 腾讯云部署」流水线，核对提交号，手动执行「部署 production」。
+3. 在运行日志中确认数据库备份、迁移、应用切换和健康检查成功。
 
-```sh
-./scripts/install-docker.sh /opt/rental-hub
-```
-
-GitHub 上，PR 校验代码与离线安装流程；main CI 生成经过验证的 AMD64、ARM64 离线镜像包。上线时打开 **Actions → Deploy → Run workflow**，选择 main 并运行。工作流自动选取最近一次成功的 main CI，经 SSH 上传离线包，展示校验、导入、升级和健康检查结果。首次初始化令牌、域名接入、服务器配置、备份和回滚见[安装部署手册](deploy/README.md)。
+首次配置腾讯云 Agent、初始化管理员、接入域名及回滚的步骤见[部署与运维手册](deploy/README.md)。

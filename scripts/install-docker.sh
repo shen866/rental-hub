@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build and install this checkout using the same release layout as GitHub Actions.
+# Build and install this checkout as a new release.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 install_dir=${1:?Usage: scripts/install-docker.sh /opt/rental-hub}

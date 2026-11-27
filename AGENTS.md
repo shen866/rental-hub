@@ -25,12 +25,13 @@ rental-hub/
 │   └── api-client/
 │       ├── src/generated/      # orval 产物（不入库，ESLint 忽略）
 │       └── src/custom-instance.ts  # 自定义 fetch mutator：注入 Bearer Token、解包 { data }
-├── docker-compose.yml          # 测试 / 生产：运行发布包指定的镜像
-├── docker-compose.build.yml    # 本地/离线构建覆盖（正常发布不使用）
+├── docker-compose.yml          # 生产运行配置，使用发布目录指定的镜像
+├── docker-compose.build.yml    # 生产源码构建覆盖，由安装脚本使用
 ├── docker-compose.dev.yml      # 开发数据库；--profile full 为容器化兜底
 ├── deploy/                     # 安装、备份、迁移、升级、恢复脚本与运维手册
 ├── scripts/dev.mjs             # pnpm dev：数据库 + 迁移 + 宿主 api/web/mobile
-├── .github/workflows/          # GitHub Actions 校验、打包离线镜像、生产部署
+├── .github/workflows/          # GitHub CI 校验代码、源码安装与恢复
+├── .workflow/release.yml        # Gitee Go 手动部署到腾讯云
 ├── .nvmrc                        # Node 22 工具链锁定；pnpm 版本由 package.json 的 packageManager 经 corepack 提供
 ├── .env.example                # 环境变量模板（根目录 .env.local 为本地开发配置）
 └── tsconfig.base.json
@@ -40,7 +41,7 @@ rental-hub/
 
 安装 Docker，执行 `nvm install`、`corepack enable`。日常使用 `pnpm dev` 启动数据库、迁移、生成客户端并运行三个应用。`pnpm dev:setup` 只准备依赖、数据库和客户端，适合随后单独启动某一端。全容器开发使用 `pnpm dev:docker` 开启 Compose Watch，`pnpm dev:down` 停止容器。完整说明见 `README.md`。
 
-PR 和 main 通过 GitHub Actions 校验。main CI 生成经过验证的架构离线包。生产通过 Deploy 工作流自动选择最近一次成功的 main CI 并经 SSH 部署，或按手册手动导入离线包。安装与恢复步骤见 `deploy/README.md`。
+GitHub CI 校验 PR 和 main。生产发布时推送到 Gitee 的 main，在对应流水线运行中核对提交号并手动执行「部署 production」。腾讯云 Agent 从该提交构建并安装。首次配置、备份与恢复步骤见 `deploy/README.md`。
 
 ## API 契约工作流（重要）
 
