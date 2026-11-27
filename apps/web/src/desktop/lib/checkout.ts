@@ -60,7 +60,7 @@ export function terminationLiabilityDescription(
 
 export type SettlementProgress = {
   label: string;
-  tone: 'green' | 'amber' | 'blue' | 'gray';
+  tone: 'green' | 'amber' | 'gray';
 };
 
 /** 结算收付进度由各账单推导，汇总本身没有状态。 */
@@ -72,7 +72,7 @@ export function settlementProgress(
     | undefined,
 ): SettlementProgress {
   if (checkoutStatus === 'VOID') return { label: '已作废', tone: 'gray' };
-  if (checkoutStatus === 'INSPECTED') return { label: '待结算', tone: 'blue' };
+  if (checkoutStatus === 'INSPECTED') return { label: '待结算', tone: 'amber' };
   const open = bills?.filter((bill) => bill.status !== 'PAID') ?? [];
   if (!open.length) return { label: '已结清', tone: 'green' };
   if (open.some((bill) => bill.totalAmount > bill.paidAmount))

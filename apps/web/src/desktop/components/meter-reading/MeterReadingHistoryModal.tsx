@@ -44,7 +44,7 @@ export function MeterReadingHistoryModal({
         width: 90,
         minWidth: 90,
         render: (value: string | null | undefined) =>
-          value ? <StatusTag tone="amber">已更正</StatusTag> : '-',
+          value ? <StatusTag tone="green">已更正</StatusTag> : '-',
       },
       {
         title: '操作',

@@ -18,15 +18,10 @@
   gap: 5px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--adm-color-primary);
 }
 .state svg {
   font-size: 17px;
 }
-.state[data-status='PENDING'] {
-  color: #805212;
-}
-.state[data-status='FAILED'],
 .issue {
   color: var(--adm-color-danger);
 }

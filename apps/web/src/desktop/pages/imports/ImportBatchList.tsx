@@ -1,7 +1,7 @@
 import { App, Button, Space, Tag, Typography } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
-import type { ImportBatch } from '@rental-hub/api-client';
+import { statusTone, type ImportBatch } from '@rental-hub/api-client';
 import {
   EmptyState,
   ResizableTable,
@@ -56,12 +56,15 @@ export default function ImportBatchList({
       dataIndex: 'status',
       width: 110,
       minWidth: 90,
-      render: (_, batch) =>
-        batch.status === 'COMPLETED' ? (
-          <Tag color="green">已迁入</Tag>
-        ) : (
-          <Tag color="gold">待提交</Tag>
-        ),
+      render: (_, batch) => (
+        <Tag color={statusTone(batch.status)}>
+          {
+            { COMPLETED: '已迁入', PENDING: '待提交', FAILED: '迁入失败' }[
+              batch.status
+            ]
+          }
+        </Tag>
+      ),
     },
     { title: '行数', dataIndex: 'totalRows', width: 90, minWidth: 80 },
     {

@@ -1,6 +1,7 @@
 import ActionButton from '../../components/ActionButton';
 import { CalendarOutline, StopOutline } from 'antd-mobile-icons';
-import { Card, Dialog, Tag } from 'antd-mobile';
+import StatusTag from '../../components/StatusTag';
+import { Card, Dialog } from 'antd-mobile';
 import type { Booking } from '@rental-hub/api-client';
 import layoutStyles from '../../styles/layout.module.css';
 import styles from './BookingCard.module.css';
@@ -38,9 +39,10 @@ export default function BookingCard({
             <h3>{booking.contactName ?? '历史预订'}</h3>
             <p>{booking.phone ?? '未填写手机号'}</p>
           </div>
-          <Tag color={booking.closedAt ? 'default' : 'primary'}>
-            {booking.closedAt ? '已结束' : '跟进中'}
-          </Tag>
+          <StatusTag
+            status={booking.closedAt ? 'CLOSED' : 'FOLLOWING'}
+            label={booking.closedAt ? '已结束' : '跟进中'}
+          />
         </header>
         {booking.note && <p className={styles.bookingNote}>{booking.note}</p>}
         {canClose && (

@@ -1,9 +1,8 @@
+import MasterLeaseStatusTag from '../../components/MasterLeaseStatusTag';
 import { usePermission } from '../../auth/AuthContext';
 import { Descriptions, Space } from 'antd';
 import { Link } from 'react-router-dom';
 import type { Apartment, MasterLease } from '@rental-hub/api-client';
-import { EnumStatusTag } from '../../components';
-import { LEASE_STATUS } from '../../constants/enums';
 import { formatDate } from '../../lib/format';
 
 interface ApartmentOverviewTabProps {
@@ -42,10 +41,7 @@ export default function ApartmentOverviewTab({
               <Link to={`/master-leases/${currentMasterLease.id}`}>
                 {currentMasterLease.landlord?.name ?? '-'}
               </Link>
-              <EnumStatusTag
-                map={LEASE_STATUS}
-                value={currentMasterLease.status}
-              />
+              <MasterLeaseStatusTag lease={currentMasterLease} />
             </Space>
           ) : (
             <Link to="/master-leases">未签约，去签约</Link>

@@ -187,16 +187,7 @@
   height: 6px;
   flex: none;
   border-radius: 50%;
-  background: var(--adm-color-success);
-}
-
-.contractStatus[data-status='EXPIRED'] i,
-.contractStatus[data-status='TERMINATING'] i {
-  background: var(--adm-color-warning);
-}
-
-.contractStatus[data-status='TERMINATED'] i {
-  background: var(--adm-color-weak);
+  background: currentColor;
 }
 
 .emptyContract {

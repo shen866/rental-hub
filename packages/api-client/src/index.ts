@@ -30,6 +30,7 @@ export * from './generated/work-orders/work-orders';
 export * from './generated/models';
 export { ApiError, withBase } from './custom-instance';
 export * from './generated/migration-sheets';
+export * from './status-tone';
 export * from './room-layout';
 export * from './expense-labels';
 export * from './bill-labels';

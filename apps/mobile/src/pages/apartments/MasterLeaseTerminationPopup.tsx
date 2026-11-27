@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { RedoOutline, StopOutline } from 'antd-mobile-icons';
+import StatusTag from '../../components/StatusTag';
 import ActionButton from '../../components/ActionButton';
 import { Form, Popup, Toast } from 'antd-mobile';
 import { Input } from '../../components/FieldControls';
@@ -18,6 +19,15 @@ import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 import recordStyles from '../../styles/record.module.css';
 
+const taskLabels = {
+  PENDING: '待处理',
+  RUNNING: '进行中',
+  SUCCEEDED: '已完成',
+  FAILED: '失败',
+  SKIPPED: '已跳过',
+};
+
+/** 展示合同交割操作及清退任务进度。 */
 export default function MasterLeaseTerminationPopup({
   lease,
   visible,
@@ -126,7 +136,13 @@ export default function MasterLeaseTerminationPopup({
           )}
           {taskResponse && (
             <div className={recordStyles.recordList}>
-              <strong>任务状态：{taskResponse.status}</strong>
+              <strong>
+                任务状态：
+                <StatusTag
+                  status={taskResponse.status}
+                  label={taskLabels[taskResponse.status]}
+                />
+              </strong>
               {taskResponse.currentStep && (
                 <span>
                   {taskResponse.currentStep === 'WAITING_FOR_SETTLEMENT'
@@ -142,7 +158,11 @@ export default function MasterLeaseTerminationPopup({
               {taskResponse.steps.map((step) => (
                 <div className={recordStyles.recordRow} key={step.stepKey}>
                   <span>
-                    {step.roomNo ?? '房东合同'} · {step.status}
+                    {step.roomNo ?? '房东合同'} ·{' '}
+                    <StatusTag
+                      status={step.status}
+                      label={taskLabels[step.status]}
+                    />
                   </span>
                   {taskResponse.currentStep === 'WAITING_FOR_SETTLEMENT' &&
                     step.status === 'RUNNING' &&

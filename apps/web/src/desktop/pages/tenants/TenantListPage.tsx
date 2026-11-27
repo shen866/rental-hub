@@ -77,7 +77,7 @@ export default function TenantListPage() {
       render: (name: string, record: Tenant) => (
         <Space>
           {name}
-          {record.isPlaceholder && <Tag color="orange">待补录</Tag>}
+          {record.isPlaceholder && <Tag color="warning">待补录</Tag>}
         </Space>
       ),
     },

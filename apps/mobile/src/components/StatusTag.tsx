@@ -1,41 +1,11 @@
 import { Tag } from 'antd-mobile';
+import { mobileStatusColor } from '../lib/status-color';
 import statusStyles from './StatusTag.module.css';
 
 type StatusTagProps = {
   status: string;
   label: string;
   className?: string;
-};
-
-const colors: Record<
-  string,
-  'default' | 'primary' | 'success' | 'warning' | 'danger'
-> = {
-  DRAFT: 'default',
-  OPERATING: 'success',
-  TERMINATED: 'default',
-  VACANT: 'primary',
-  OCCUPIED: 'success',
-  PREPARING: 'warning',
-  PENDING_START: 'default',
-  EXITED: 'default',
-  PENDING: 'warning',
-  UNVERIFIED: 'warning',
-  UNPAID: 'primary',
-  PARTIAL: 'warning',
-  REFUND_PENDING: 'danger',
-  PAID: 'success',
-  VOID: 'default',
-  WRITTEN_OFF: 'default',
-  ACTIVE: 'success',
-  PENDING_PAYMENT: 'warning',
-  TERMINATING: 'danger',
-  EXPIRED: 'warning',
-  INSPECTED: 'warning',
-  SETTLED: 'success',
-  IN_PROGRESS: 'primary',
-  PENDING_ACCEPTANCE: 'warning',
-  COMPLETED: 'success',
 };
 
 export default function StatusTag({
@@ -46,10 +16,10 @@ export default function StatusTag({
   return (
     <Tag
       className={`${statusStyles.statusTag} ${className}`}
-      color={colors[status] ?? 'default'}
+      color={mobileStatusColor(status)}
       fill="outline"
     >
-      {label}
+      {label ?? status}
     </Tag>
   );
 }

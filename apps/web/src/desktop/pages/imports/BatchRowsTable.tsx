@@ -59,7 +59,7 @@ export default function BatchRowsTable({
         const messages = rowErrors(batch.errors, sheet, rowNo, fields);
         const hints = rowWarnings(batch.warnings, sheet, rowNo);
         if (!messages.length && !hints.length)
-          return <Tag color="green">通过</Tag>;
+          return <Tag color="success">通过</Tag>;
         return (
           <Space orientation="vertical" size={0}>
             {messages.map((text) => (

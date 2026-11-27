@@ -1,4 +1,5 @@
-import { List, Tag } from 'antd-mobile';
+import StatusTag from '../../components/StatusTag';
+import { List } from 'antd-mobile';
 import type { BillDetailResponseDto } from '@rental-hub/api-client';
 import { billStatusLabels } from '../../lib/labels';
 import { formatMoney } from '../../lib/format';
@@ -23,7 +24,12 @@ export default function BillRelatedBills({
           key={item.id}
           onClick={() => onSelect(item.id)}
           description={`${item.ref} · ${item.note ?? ''}`}
-          extra={<Tag>{billStatusLabels[item.status]}</Tag>}
+          extra={
+            <StatusTag
+              status={item.status}
+              label={billStatusLabels[item.status]}
+            />
+          }
         >
           {item.id === bill.originalBill?.id ? '原账单' : item.name} ·{' '}
           {formatMoney(item.totalAmount)}

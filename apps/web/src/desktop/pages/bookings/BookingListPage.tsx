@@ -2,6 +2,7 @@ import { Alert, Button, Card, Popconfirm, Table, Tag } from 'antd';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  statusTone,
   getBookingsControllerListQueryKey,
   useBookingsControllerClose,
   useBookingsControllerCreate,
@@ -83,7 +84,7 @@ export default function BookingListPage() {
           {
             title: '状态',
             render: (_, row) => (
-              <Tag color={row.closedAt ? 'default' : 'processing'}>
+              <Tag color={statusTone(row.closedAt ? 'CLOSED' : 'FOLLOWING')}>
                 {row.closedAt ? '已结束' : '跟进中'}
               </Tag>
             ),

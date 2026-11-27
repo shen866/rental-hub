@@ -147,9 +147,12 @@ export default function CheckoutDetails({
                   items={[
                     {
                       label: '验收单状态',
-                      value:
-                        checkoutStatusLabels[checkout.status] ??
-                        checkout.status,
+                      value: (
+                        <StatusTag
+                          status={checkout.status}
+                          label={checkoutStatusLabels[checkout.status]}
+                        />
+                      ),
                     },
                     {
                       label: '原始签约到期日',

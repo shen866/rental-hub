@@ -6,6 +6,7 @@ import {
   CloseCircleOutline,
 } from 'antd-mobile-icons';
 import { formatDateTime } from '../lib/format';
+import { mobileStatusColor } from '../lib/status-color';
 import styles from './MigrationBatchDetail.module.css';
 
 const states = {
@@ -25,7 +26,10 @@ export default function MigrationBatchSummary({
   const { label, Icon } = states[batch.status];
   return (
     <section className={styles.summary}>
-      <span className={styles.state} data-status={batch.status}>
+      <span
+        className={styles.state}
+        style={{ color: mobileStatusColor(batch.status) }}
+      >
         <Icon aria-hidden="true" />
         {label}
       </span>

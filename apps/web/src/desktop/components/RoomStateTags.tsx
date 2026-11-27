@@ -1,5 +1,5 @@
 import { Space, Tag } from 'antd';
-import type { Room } from '@rental-hub/api-client';
+import { statusTone, type Room } from '@rental-hub/api-client';
 
 /** 房间经营事实与维护限制分别展示。 */
 export default function RoomStateTags({ room }: { room: Room }) {
@@ -7,10 +7,10 @@ export default function RoomStateTags({ room }: { room: Room }) {
   const maintaining = room.maintenanceStatus === 'MAINTENANCE';
   return (
     <Space>
-      <Tag color={rented ? 'success' : 'default'}>
+      <Tag color={statusTone(rented ? 'RENTED' : 'UNRENTED')}>
         {rented ? '已出租' : '未出租'}
       </Tag>
-      <Tag color={maintaining ? 'warning' : 'default'}>
+      <Tag color={statusTone(maintaining ? 'MAINTENANCE' : 'NONE')}>
         维护：{maintaining ? '维护中' : '无'}
       </Tag>
     </Space>

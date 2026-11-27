@@ -1,3 +1,4 @@
+import StatusTag from '../../components/StatusTag';
 import TransferOwnershipButton from './TransferOwnershipButton';
 import { ActionSheet, Dialog, SwipeAction, Switch } from 'antd-mobile';
 import { UserOutline } from 'antd-mobile-icons';
@@ -98,7 +99,10 @@ export default function StaffMemberListItem({
             <span className={styles.currentBadge}>当前用户</span>
           ) : (
             <div className={styles.memberState}>
-              <span>{member.disabledAt ? '已停用' : '已启用'}</span>
+              <StatusTag
+                status={member.disabledAt ? 'DISABLED' : 'ENABLED'}
+                label={member.disabledAt ? '已停用' : '已启用'}
+              />
               {manageable && (
                 <Switch
                   checked={!member.disabledAt}

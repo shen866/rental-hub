@@ -1,22 +1,21 @@
-import { Space, Typography } from 'antd';
-import type { MeterReadingTaskDtoReadingStatus } from '@rental-hub/api-client';
+import { Space, Tag, Typography } from 'antd';
+import {
+  statusTone,
+  type MeterReadingTaskDtoReadingStatus,
+} from '@rental-hub/api-client';
 import { formatMonth } from '../../lib/format';
 import {
   billingCountdownText,
   daysUntilBilling,
 } from '../../lib/meter-reading';
-import StatusTag, { type StatusTone } from '../StatusTag';
 
 /** 抄表任务状态展示元信息（分表/总表共用同一套状态语义） */
-const TASK_STATUS_META: Record<
-  MeterReadingTaskDtoReadingStatus,
-  { label: string; tone: StatusTone }
-> = {
-  MISSING_INITIAL: { label: '缺初始读数', tone: 'red' },
-  OVERDUE: { label: '任务逾期', tone: 'red' },
-  INVALID: { label: '读数异常', tone: 'red' },
-  PENDING: { label: '待抄表', tone: 'amber' },
-  READ: { label: '本月已抄', tone: 'green' },
+const TASK_STATUS_META: Record<MeterReadingTaskDtoReadingStatus, string> = {
+  MISSING_INITIAL: '缺初始读数',
+  OVERDUE: '任务逾期',
+  INVALID: '读数异常',
+  PENDING: '待抄表',
+  READ: '本月已抄',
 };
 
 interface MeterReadingTaskStatusTagProps {
@@ -33,19 +32,18 @@ export function MeterReadingTaskStatusTag({
   nextBillingDate,
   startDate,
 }: MeterReadingTaskStatusTagProps) {
-  const meta = TASK_STATUS_META[status];
-  if (!meta) return <StatusTag>{status}</StatusTag>;
+  const label = TASK_STATUS_META[status];
+  const tag = <Tag color={statusTone(status)}>{label ?? status}</Tag>;
   const secondaryText =
     status === 'PENDING' || status === 'OVERDUE'
       ? billingCountdownText(daysUntilBilling(nextBillingDate))
       : status === 'MISSING_INITIAL' && startDate
         ? `缺少 ${formatMonth(startDate)} 读数`
         : null;
-  if (!secondaryText)
-    return <StatusTag tone={meta.tone}>{meta.label}</StatusTag>;
+  if (!secondaryText) return tag;
   return (
     <Space size={4}>
-      <StatusTag tone={meta.tone}>{meta.label}</StatusTag>
+      {tag}
       <Typography.Text type="secondary">{secondaryText}</Typography.Text>
     </Space>
   );

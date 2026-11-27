@@ -1,3 +1,4 @@
+import StatusTag from '../components/StatusTag';
 import LandlordCard from './LandlordCard';
 import styles from './LandlordCard.module.css';
 import FloatingCreateButton from '../components/FloatingCreateButton';
@@ -223,7 +224,9 @@ export default function PeopleDirectoryPage({
                           </div>
                           <p className={recordStyles.recordRowDescription}>
                             {person.phone}
-                            {person.isPlaceholder ? ' · 待补录' : ''}
+                            {person.isPlaceholder && (
+                              <StatusTag status="PENDING" label="待补录" />
+                            )}
                           </p>
                           <p className={recordStyles.recordRowDescription}>
                             当前房间：

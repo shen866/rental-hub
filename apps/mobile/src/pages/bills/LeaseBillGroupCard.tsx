@@ -35,7 +35,7 @@ export default function LeaseBillGroupCard({
           <div className={styles.groupSide}>
             {group.hasOverdue && (
               <StatusTag
-                status="EXPIRED"
+                status="OVERDUE"
                 label={`逾期 ${group.maxOverdueDays} 天`}
               />
             )}
@@ -60,8 +60,12 @@ export default function LeaseBillGroupCard({
               {[billName(bill), billPeriodLabel(bill)]
                 .filter(Boolean)
                 .join(' · ')}{' '}
-              · {billStatusLabels[bill.status] ?? bill.status} ·{' '}
-              {formatMoney(bill.confirmedAmount - bill.paidAmount)}
+              ·{' '}
+              <StatusTag
+                status={bill.status}
+                label={billStatusLabels[bill.status]}
+              />{' '}
+              · {formatMoney(bill.confirmedAmount - bill.paidAmount)}
             </div>
           ))}
         </div>

@@ -1,3 +1,4 @@
+import StatusTag from '../../components/StatusTag';
 import { useMemo } from 'react';
 import { Button, Space, Typography } from 'antd';
 import { useNavigate } from 'react-router-dom';
@@ -56,7 +57,8 @@ export default function LeaseMeterReadingsTab({
         dataIndex: 'correctedAt',
         width: 90,
         minWidth: 90,
-        render: (value: string | null | undefined) => (value ? '已更正' : '-'),
+        render: (value: string | null | undefined) =>
+          value ? <StatusTag tone="green">已更正</StatusTag> : '-',
       },
     ];
   }, []);

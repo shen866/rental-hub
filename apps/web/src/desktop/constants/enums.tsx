@@ -26,43 +26,48 @@ interface EnumMeta {
   label: string;
   /** antd Tag color */
   color?: string;
+  isStatus?: boolean;
 }
 
 function meta(label: string, color?: string): EnumMeta {
   return { label, color };
 }
 
-/** 租约 / 拿房合同共用同一组状态 */
+function status(label: string): EnumMeta {
+  return { label, isStatus: true };
+}
+
+/** 租客租约状态 */
 export const LEASE_STATUS: Record<string, EnumMeta> = {
-  ACTIVE: meta('已生效', 'success'),
-  PENDING_CHECKOUT: meta('到期未退房', 'warning'),
-  HANDED_OVER: meta('已交割', 'default'),
-  TERMINATED: meta('已解约', 'default'),
-  RENEWING: meta('续约中', 'processing'),
+  ACTIVE: status('已生效'),
+  PENDING_CHECKOUT: status('到期未退房'),
+  HANDED_OVER: status('已交割'),
+  TERMINATED: status('已解约'),
+  RENEWING: status('续约中'),
 };
 
 export const MASTER_LEASE_STATUS: Record<MasterLeaseStatus, EnumMeta> = {
-  ACTIVE: meta('生效', 'success'),
-  EXPIRED: meta('到期', 'warning'),
-  TERMINATED: meta('终止', 'default'),
+  ACTIVE: status('生效'),
+  EXPIRED: status('到期'),
+  TERMINATED: status('终止'),
 };
 
 export const APARTMENT_STATUS: Record<ApartmentStatus, EnumMeta> = {
-  PREPARING: meta('筹备中', 'default'),
-  OPERATING: meta('经营中', 'success'),
-  PENDING: meta('待处理', 'warning'),
-  CLOSED: meta('已结束承包', 'default'),
+  PREPARING: status('筹备中'),
+  OPERATING: status('经营中'),
+  PENDING: status('待处理'),
+  CLOSED: status('已结束承包'),
 };
 
 export const BILL_STATUS: Record<BillStatus, EnumMeta> = {
-  REFUND_PENDING: meta('待退款', 'orange'),
-  UNVERIFIED: meta('待核实', 'gold'),
-  UNPAID: meta('待收', 'red'),
-  PARTIAL: meta('部分收讫', 'orange'),
-  PENDING: meta('待抄表', 'gold'),
-  PAID: meta('已结清', 'green'),
-  VOID: meta('已作废', 'default'),
-  WRITTEN_OFF: meta('坏账', 'purple'),
+  REFUND_PENDING: status('待退款'),
+  UNVERIFIED: status('待核实'),
+  UNPAID: status('待收'),
+  PARTIAL: status('部分收讫'),
+  PENDING: status('待抄表'),
+  PAID: status('已结清'),
+  VOID: status('已作废'),
+  WRITTEN_OFF: status('坏账'),
 };
 
 export const BILL_SOURCE: Record<BillSource, EnumMeta> = {
@@ -76,10 +81,10 @@ export const BILL_SOURCE: Record<BillSource, EnumMeta> = {
 };
 
 export const EXPENSE_STATUS: Record<ExpenseStatus, EnumMeta> = {
-  UNPAID: meta('未付', 'red'),
-  PAID: meta('已付', 'green'),
-  VOID: meta('已作废', 'default'),
-  REFUND_PENDING: meta('待追回', 'orange'),
+  UNPAID: status('未付'),
+  PAID: status('已付'),
+  VOID: status('已作废'),
+  REFUND_PENDING: status('待追回'),
 };
 
 /** 应付账单的来源。 */
@@ -98,15 +103,15 @@ export const EXPENSE_CATEGORY: Record<ExpenseItemCategory, EnumMeta> = {
 
 /** 租客押金 / 房东押金共用同一组状态 */
 export const DEPOSIT_STATUS: Record<DepositStatus, EnumMeta> = {
-  UNPAID: meta('未收', 'red'),
-  PARTIAL: meta('部分收付', 'gold'),
-  PAID: meta('已收付', 'green'),
-  REFUNDED: meta('已退还', 'cyan'),
-  DEDUCTED: meta('已抵扣', 'orange'),
+  UNPAID: status('未收'),
+  PARTIAL: status('部分收付'),
+  PAID: status('已收付'),
+  REFUNDED: status('已退还'),
+  DEDUCTED: status('已抵扣'),
 };
 
 export const DEPOSIT_TYPE: Record<DepositType, EnumMeta> = {
-  ROOM: meta('房间押金'),
+  ROOM: status('房间押金'),
   KEY: meta('钥匙押金'),
 };
 
@@ -211,9 +216,9 @@ export const ROOM_FURNISHING: Record<string, EnumMeta> = {
 
 /** 清算单状态 */
 export const SETTLEMENT_STATUS: Record<SettlementStatus, EnumMeta> = {
-  PENDING: meta('待清算', 'gold'),
-  SETTLED: meta('已清算', 'green'),
-  VOID: meta('已作废', 'default'),
+  PENDING: meta('待清算'),
+  SETTLED: status('已清算'),
+  VOID: status('已作废'),
 };
 
 export function enumLabel(

@@ -6,6 +6,7 @@ import {
   getMigrationImportsControllerListBatchesQueryKey,
   migrationImportsControllerListBatches,
 } from '@rental-hub/api-client';
+import StatusTag from '../components/StatusTag';
 import AsyncContent from '../components/AsyncContent';
 import CardListLoader from '../components/CardListLoader';
 import useCardList from '../hooks/useCardList';
@@ -56,9 +57,7 @@ export default function MigrationBatchHistory() {
               onClick={() => void navigate(`/imports/migration/${item.id}`)}
             >
               <strong>{item.fileName}</strong>
-              <span className={styles.status} data-status={item.status}>
-                {statuses[item.status]}
-              </span>
+              <StatusTag status={item.status} label={statuses[item.status]} />
               <small>
                 {formatDateTime(item.createdAt)} · {item.totalRows} 行
                 {item.failedRows > 0 && (

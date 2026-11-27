@@ -1,4 +1,5 @@
 import { Tag } from 'antd-mobile';
+import { mobileStatusColor } from '../lib/status-color';
 import type { Room } from '@rental-hub/api-client';
 import { isRoomRented } from '../lib/room';
 import layoutStyles from '../styles/layout.module.css';
@@ -16,7 +17,7 @@ export default function RoomStateTags({
   return (
     <span className={layoutStyles.inlineActions}>
       <Tag
-        color={rented ? 'success' : 'default'}
+        color={mobileStatusColor(rented ? 'RENTED' : 'UNRENTED')}
         fill={compact ? 'outline' : 'solid'}
         round={compact}
       >
@@ -24,7 +25,7 @@ export default function RoomStateTags({
       </Tag>
       {(!compact || maintaining) && (
         <Tag
-          color={maintaining ? 'warning' : 'default'}
+          color={mobileStatusColor(maintaining ? 'MAINTENANCE' : 'NONE')}
           fill={compact ? 'outline' : 'solid'}
           round={compact}
         >

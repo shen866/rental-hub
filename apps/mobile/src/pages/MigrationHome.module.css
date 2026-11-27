@@ -95,21 +95,6 @@
   color: var(--adm-color-danger);
   font-style: normal;
 }
-.status {
-  font-size: 12px;
-  padding: 2px 7px;
-  border-radius: 6px;
-  color: var(--adm-color-primary);
-  background: var(--adm-color-wathet);
-}
-.status[data-status='PENDING'] {
-  color: #805212;
-  background: #fbf0dc;
-}
-.status[data-status='FAILED'] {
-  color: #9e302c;
-  background: #ffedea;
-}
 .arrow {
   grid-column: 3;
   grid-row: 1 / 3;

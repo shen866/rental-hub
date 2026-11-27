@@ -107,7 +107,7 @@ export default function CheckoutDetailPage() {
               <StatusTag tone="green">已结算</StatusTag>
             )}
             {checkout.status === 'INSPECTED' && (
-              <StatusTag tone="blue">待结算</StatusTag>
+              <StatusTag tone="amber">待结算</StatusTag>
             )}
             {isVoided && <StatusTag tone="gray">已作废</StatusTag>}
           </>

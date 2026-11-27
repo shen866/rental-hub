@@ -79,7 +79,9 @@ export default function TerminationProgress({
           ? 'error'
           : task.status === 'SUCCEEDED'
             ? 'success'
-            : 'info'
+            : waitingStep || task.status === 'PENDING'
+              ? 'warning'
+              : 'info'
       }
       title={`强制清退 · ${waitingStep ? '待人工结清' : labels[task.status]}`}
       description={task.error ?? `已完成 ${done} / ${task.steps.length} 个步骤`}

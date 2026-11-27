@@ -1,5 +1,6 @@
 import { Button, Popconfirm, Space, Tag, Typography } from 'antd';
 import {
+  statusTone,
   canTransferWorkOrder,
   getWorkOrderAction,
   workOrderActions,
@@ -10,12 +11,6 @@ import {
 } from '@rental-hub/api-client';
 import { ResizableTable, type ResizableColumnType } from '../../components';
 import { formatAmount, formatDateTime } from '../../lib/format';
-
-const statusColors: Partial<Record<WorkOrderDto['status'], string>> = {
-  IN_PROGRESS: 'blue',
-  PENDING_ACCEPTANCE: 'gold',
-  COMPLETED: 'green',
-};
 
 /** 按统一状态展示执行、验收和负责人流转操作。 */
 export default function WorkOrderTable({
@@ -88,7 +83,7 @@ export default function WorkOrderTable({
       key: 'status',
       width: 104,
       render: (_, order) => (
-        <Tag color={statusColors[order.status]}>
+        <Tag color={statusTone(order.status)}>
           {workOrderStatusLabels[order.status]}
         </Tag>
       ),

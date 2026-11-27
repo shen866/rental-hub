@@ -1,3 +1,4 @@
+import MasterLeaseStatusTag from '../../components/MasterLeaseStatusTag';
 import { PlusOutlined } from '@ant-design/icons';
 import { useState } from 'react';
 import {
@@ -39,7 +40,6 @@ import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import {
   EmptyState,
-  EnumStatusTag,
   MoneyText,
   PageCard,
   PageHeader,
@@ -216,9 +216,7 @@ export default function MasterLeaseListPage() {
       key: 'status',
       width: 100,
       minWidth: 80,
-      render: (v: string) => (
-        <EnumStatusTag map={MASTER_LEASE_STATUS} value={v} />
-      ),
+      render: (_, lease) => <MasterLeaseStatusTag lease={lease} />,
     },
     {
       title: '操作',

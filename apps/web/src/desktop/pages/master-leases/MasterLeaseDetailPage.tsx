@@ -1,3 +1,4 @@
+import MasterLeaseStatusTag from '../../components/MasterLeaseStatusTag';
 import ReturnApartmentButton from './ReturnApartmentButton';
 import { useState } from 'react';
 import { Button, Card, Descriptions, Empty, Space, Spin, Tabs } from 'antd';
@@ -5,12 +6,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMasterLeasesControllerGetById } from '@rental-hub/api-client';
 import type { MasterLeaseEscalation } from '@rental-hub/api-client';
-import { DetailHeader, EnumStatusTag, PageCard } from '../../components';
-import {
-  enumLabel,
-  MASTER_LEASE_STATUS,
-  RENT_CYCLE,
-} from '../../constants/enums';
+import { DetailHeader, PageCard } from '../../components';
+import { enumLabel, RENT_CYCLE } from '../../constants/enums';
 import { formatAmount, formatDate, formatPercent } from '../../lib/format';
 import HandoverModal from './HandoverModal';
 import HandoverArchive from './HandoverArchive';
@@ -66,7 +63,7 @@ export default function MasterLeaseDetailPage() {
       <DetailHeader
         avatarText={lease.apartment?.name?.[0] ?? '房'}
         title={`${lease.apartment?.name ?? '未命名公寓'} · 房东 ${lease.landlord?.name ?? '-'}`}
-        tags={<EnumStatusTag map={MASTER_LEASE_STATUS} value={lease.status} />}
+        tags={<MasterLeaseStatusTag lease={lease} />}
         sub={
           <>
             {formatDate(lease.startDate)} ~ {formatDate(lease.endDate)} ·
@@ -108,10 +105,7 @@ export default function MasterLeaseDetailPage() {
                     {lease.landlord?.name ?? '-'}
                   </Descriptions.Item>
                   <Descriptions.Item label="状态">
-                    <EnumStatusTag
-                      map={MASTER_LEASE_STATUS}
-                      value={lease.status}
-                    />
+                    <MasterLeaseStatusTag lease={lease} />
                   </Descriptions.Item>
                   <Descriptions.Item label="起止日期">
                     {formatDate(lease.startDate)} ~ {formatDate(lease.endDate)}

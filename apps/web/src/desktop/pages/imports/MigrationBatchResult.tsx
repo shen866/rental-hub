@@ -155,7 +155,7 @@ export default function MigrationBatchResult({
           />
           <Descriptions size="small" column={3}>
             <Descriptions.Item label="批次状态">
-              <Tag color="green">已迁入</Tag>
+              <Tag color="success">已迁入</Tag>
             </Descriptions.Item>
             <Descriptions.Item label="行数">
               {batch.totalRows}

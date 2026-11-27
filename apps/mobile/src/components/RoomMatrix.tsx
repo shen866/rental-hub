@@ -3,6 +3,7 @@ import type { Room } from '@rental-hub/api-client';
 import { isRoomRented } from '../lib/room';
 import { formatMoney } from '../lib/format';
 import { roomStatusLabels } from '../lib/labels';
+import { mobileStatusColor } from '../lib/status-color';
 import roomMatrixStyles from './RoomMatrix.module.css';
 
 /** 用紧凑网格展示房号、出租状态和需要关注的维护状态。 */
@@ -39,7 +40,7 @@ export default function RoomMatrix({
             key={room.id}
             type="button"
             className={roomMatrixStyles.roomCell}
-            data-rented={rented}
+            data-rented={showListingInfo ? room.status === 'OCCUPIED' : rented}
             data-maintaining={maintaining}
             aria-haspopup={action === 'view' ? undefined : 'dialog'}
             aria-label={`${actionLabel}房间 ${room.roomNo}，${statusLabel}${maintaining ? '，维护中' : ''}${rent ? `，目标月租 ${rent}` : ''}`}
@@ -50,7 +51,18 @@ export default function RoomMatrix({
               <strong>{room.roomNo}</strong>
               {maintaining && <SetOutline aria-hidden="true" />}
             </span>
-            <span className={roomMatrixStyles.roomCellStatus}>
+            <span
+              className={roomMatrixStyles.roomCellStatus}
+              style={{
+                color: mobileStatusColor(
+                  showListingInfo
+                    ? room.status
+                    : rented
+                      ? 'RENTED'
+                      : 'UNRENTED',
+                ),
+              }}
+            >
               {statusLabel}
             </span>
             {rent && (

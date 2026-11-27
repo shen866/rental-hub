@@ -43,7 +43,6 @@
 }
 
 .roomCellStatus {
-  color: var(--muted);
   font-size: 11px;
   line-height: 15px;
 }
@@ -51,10 +50,6 @@
 .roomCell[data-rented='true'] {
   border-color: #b9dfc8;
   background: #edf9f1;
-}
-
-.roomCell[data-rented='true'] .roomCellStatus {
-  color: var(--adm-color-success);
 }
 
 .roomCell[data-maintaining='true'] {
