@@ -1,0 +1,40 @@
+version: '1.0'
+name: rental-hub-release
+displayName: rental-hub 腾讯云部署
+
+triggers:
+  trigger: auto
+  push:
+    branches:
+      precise: [main]
+
+strategy:
+  blocking: true
+
+stages:
+  - name: deploy-production
+    displayName: 部署 production
+    strategy: naturally
+    trigger: manual
+    executor: []
+    steps:
+      - step: shell@agent
+        name: deploy-production
+        displayName: 在腾讯云构建并部署
+        hostGroupID:
+          ID: tx4c
+          hostID:
+            - 6e49b070-3bc1-4c76-82ad-7bcd81d3955b
+        notify: []
+        strategy:
+          retry: '0'
+        script: |
+          set -eu
+          checkout=/opt/rental-hub
+          git -C "$checkout" fetch origin refs/heads/main
+          revision=$(git -C "$checkout" rev-parse --verify "${GITEE_COMMIT:?缺少流水线提交号}^{commit}")
+          git -C "$checkout" merge-base --is-ancestor "$revision" FETCH_HEAD
+          source_dir=$(mktemp -d)
+          trap 'git -C "$checkout" worktree remove "$source_dir" || rmdir "$source_dir"' EXIT
+          git -C "$checkout" worktree add --detach "$source_dir" "$revision"
+          "$source_dir/scripts/install-docker.sh" /opt/rental-hub

@@ -29,6 +29,14 @@ docker load -i images.tar.gz
 
 将外层 HTTPS 反向代理的整站上游设为 `http://127.0.0.1:5178`，同时转发桌面、移动、API 和静态资源请求。若需改端口，编辑安装目录的 `.env` 中的 `WEB_HTTP_PORT`；`WEB_BIND` 控制监听地址。源码安装可用 `VITE_BASE_PATH=/rental-hub/ ./scripts/install-docker.sh /opt/rental-hub` 构建子路径版本，此时外层代理需去掉 `/rental-hub/` 前缀再转发。离线发布包按站点根路径构建。
 
+## Gitee Go 在腾讯云发布
+
+Gitee Go 使用 `.workflow/release.yml`。将待发布的 `main` 同步到 Gitee 后，在 Gitee Go 的对应流水线运行中执行「部署 production」。Agent 在腾讯云本地构建镜像，并通过 `scripts/install-docker.sh` 执行备份、迁移、切换和健康检查。
+
+1. 确认 Gitee Go 的主机组和主机与 `.workflow/release.yml` 一致。Agent 用户需要能运行 Docker、写入 `/opt/rental-hub`，并有权限从 Gitee 拉取源码。
+2. 确保 `/opt/rental-hub` 是 Gitee 仓库的工作副本，且 `origin` 指向 Gitee。如果该目录已有 GitHub 离线发布的数据且没有 Git 工作副本，在服务器用 Agent 用户执行 `git init /opt/rental-hub`，再执行 `git -C /opt/rental-hub remote add origin git@gitee.com:shen0000/rental-hub.git`。发布会复用目录下已有的 `.env` 和发布状态。
+3. 在本地执行 `git push gitee main:main`。Gitee Go 会为该提交创建流水线运行。确认提交号后执行部署，并查看构建和健康检查结果。
+
 ## GitHub 自动发布
 
 1. 启用 GitHub Actions。腾讯云安全组、防火墙和 SSH 服务需允许 GitHub 部署 runner 连接。部署账号需能运行 Docker、写入 `/opt/rental-hub`。服务器预留压缩归档、新旧镜像与数据库备份所需磁盘空间。
