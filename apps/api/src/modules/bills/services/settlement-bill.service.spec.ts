@@ -1,4 +1,3 @@
-import { UTILITY_SUPERSEDED_BY_CHECKOUT_REASON } from '../utils/utility-confirmation';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { AmountConfirmation, BillCategory } from '../entities/receivable.types';
 import { SettlementBillService } from './settlement-bill.service';
@@ -126,9 +125,7 @@ describe('单层退租费用', () => {
       category: BillCategory.UTILITY,
       status: BillStatus.PENDING,
     });
-    expect(f.bills[0].confirmationReason).toBe(
-      UTILITY_SUPERSEDED_BY_CHECKOUT_REASON,
-    );
+    expect(f.bills[0].supersededByCheckout).toBe(true);
     expect(f.bills[0].confirmation).toBe(AmountConfirmation.CONFIRMED);
   });
 

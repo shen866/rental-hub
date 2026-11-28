@@ -309,7 +309,7 @@ export class MasterLeaseTerminationTaskRunner
       return { skipped: true as const };
     }
     const input = {
-      inspectionNote: dto.inspectionNote ?? '强制清退',
+      inspectionNote: dto.inspectionNote,
       damageDeduction: 0,
       terminationReason: TerminationReason.MUTUAL,
     };

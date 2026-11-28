@@ -109,7 +109,7 @@
 | 层级            | 执行入口                                         | 可复用的基线                                                                                                                                                                                      |
 | --------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 规则单测        | `pnpm --filter @rental-hub/api test`             | 各域服务的日期、金额、权限、台账和任务状态用例，位于 `apps/api/src/modules`；任务编排在 `apps/api/src/daily-billing`                                                                              |
-| PostgreSQL 集成 | `pnpm test:integration`                          | `payment-refund.integration-spec.ts` 核对退款顺序；`migrations.integration-spec.ts`、`staff-role-migration.integration-spec.ts` 核对新装与岗位升级                                                |
+| PostgreSQL 集成 | `pnpm test:integration`                          | `payment-refund.integration-spec.ts` 核对退款顺序；`migrations.integration-spec.ts` 核对空库安装、字段约束和重复初始化                                                                            |
 | HTTP 回归       | `pnpm test:e2e`                                  | `apps/api/test` 下的 `setup*`、`auth`、`staff-roles` 对应 A 组；`room-rental-maintenance`、`lease-lifecycle-cash`、`lease-charges` 对应 L/B/C；`master-lease-lifecycle`、`state-machine` 涉及 M/O |
 | 双端验收        | 独立测试环境启动桌面和移动应用，同库执行 U01–U04 | 记录操作者岗位、租约/账单 ID、两端显示金额和流水 ID。以上 HTTP 回归不代替浏览器操作                                                                                                               |
 

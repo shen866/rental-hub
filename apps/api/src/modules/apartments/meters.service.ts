@@ -21,17 +21,6 @@ export class MetersService {
     });
   }
 
-  /** 按公寓 + 类型查总表 */
-  findApartmentMeter(
-    apartmentId: string,
-    type: MeterType,
-    manager?: EntityManager,
-  ): Promise<Meter | null> {
-    return this.meters(manager).findOne({
-      where: { scope: MeterScope.APARTMENT, apartmentId, type },
-    });
-  }
-
   /** 解析房间分表，不存在则按需创建（ON CONFLICT 兜底并发首建，保证抄表/出账链路不中断） */
   async findOrCreateRoomMeter(
     roomId: string,
@@ -51,8 +40,7 @@ export class MetersService {
         type,
         roomId,
         apartmentId: null,
-        code: code ?? this.autoCode(MeterScope.ROOM, type),
-        initialValue: 0,
+        code: code ?? this.autoCode(type),
       })
       // 唯一索引冲突（并发首建）时忽略，随后重查必然命中
       .orIgnore()
@@ -60,45 +48,15 @@ export class MetersService {
     return meters.findOneByOrFail({ scope: MeterScope.ROOM, roomId, type });
   }
 
-  /** 解析公寓总表，不存在则按需创建 */
-  async findOrCreateApartmentMeter(
-    apartmentId: string,
-    type: MeterType,
-    manager?: EntityManager,
-  ): Promise<Meter> {
-    const existing = await this.findApartmentMeter(apartmentId, type, manager);
-    if (existing) return existing;
-    const meters = this.meters(manager);
-    await meters
-      .createQueryBuilder()
-      .insert()
-      .into(Meter)
-      .values({
-        scope: MeterScope.APARTMENT,
-        type,
-        roomId: null,
-        apartmentId,
-        code: this.autoCode(MeterScope.APARTMENT, type),
-        initialValue: 0,
-      })
-      .orIgnore()
-      .execute();
-    return meters.findOneByOrFail({
-      scope: MeterScope.APARTMENT,
-      apartmentId,
-      type,
-    });
-  }
-
   private meters(manager?: EntityManager) {
     return (manager ?? this.dataSource).getRepository(Meter);
   }
 
-  private autoCode(scope: MeterScope, type: MeterType): string {
+  private autoCode(type: MeterType): string {
     const rand = Math.random()
       .toString(36)
       .slice(2, 2 + AUTO_CODE_LENGTH)
       .toUpperCase();
-    return `${scope === MeterScope.ROOM ? 'RM' : 'APT'}-${type}-${rand}`;
+    return `RM-${type}-${rand}`;
   }
 }

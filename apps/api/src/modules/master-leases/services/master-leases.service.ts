@@ -154,10 +154,6 @@ export class MasterLeasesService {
         paymentDay: dto.paymentDay ?? startOfDay(dto.startDate).date(),
         rentAmount: dto.rentAmount,
         depositAmount: dto.depositAmount ?? 0,
-        // 房东直缴时单价可缺省（不参与应付计算），落库置 0
-        waterUnitPrice: dto.waterUnitPrice ?? 0,
-        powerUnitPrice: dto.powerUnitPrice ?? 0,
-        freeRentDays: 0,
         // 起收租日期：有免租期时显式录入；缺省回退 startDate
         rentStartDate: dto.rentStartDate
           ? startOfDay(dto.rentStartDate).toDate()

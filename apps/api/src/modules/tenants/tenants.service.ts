@@ -1,3 +1,4 @@
+import { nullableText } from '../../common/utils/nullable-text';
 import {
   ConflictException,
   Injectable,
@@ -45,6 +46,7 @@ export class TenantsService {
   async create(data: {
     name: string;
     phone: string;
+    emergencyContact?: string;
     idNumber?: string;
     note?: string;
   }): Promise<Tenant> {
@@ -55,6 +57,9 @@ export class TenantsService {
     return this.tenantsRepository.save(
       this.tenantsRepository.create({
         ...data,
+        emergencyContact: nullableText(data.emergencyContact),
+        idNumber: nullableText(data.idNumber),
+        note: nullableText(data.note),
         profileStatus: TenantProfileStatus.COMPLETE,
       }),
     );
@@ -70,6 +75,9 @@ export class TenantsService {
   ) {
     return manager.getRepository(Tenant).save({
       ...tenant,
+      name: nullableText(tenant.name),
+      phone: nullableText(tenant.phone),
+      emergencyContact: nullableText(tenant.emergencyContact),
       profileStatus: this.profileStatus(tenant.name, tenant.phone),
       managedAt: null,
     });
@@ -85,7 +93,8 @@ export class TenantsService {
     contact: Pick<Tenant, 'name' | 'phone'>,
   ) {
     return manager.getRepository(Tenant).update(id, {
-      ...contact,
+      name: nullableText(contact.name),
+      phone: nullableText(contact.phone),
       profileStatus: this.profileStatus(contact.name, contact.phone),
     });
   }
@@ -105,7 +114,9 @@ export class TenantsService {
   /** 更新租客信息 */
   async update(
     id: string,
-    data: Partial<Pick<Tenant, 'name' | 'phone' | 'idNumber' | 'note'>>,
+    data: Partial<
+      Pick<Tenant, 'name' | 'phone' | 'idNumber' | 'emergencyContact' | 'note'>
+    >,
   ): Promise<void> {
     await this.tenantsRepository.manager.transaction(async (manager) => {
       const repository = manager.getRepository(Tenant);
@@ -121,10 +132,18 @@ export class TenantsService {
         if (existing) throw new ConflictException('该手机号的租客已存在');
       }
       const update: Partial<Tenant> = { ...data };
+      for (const field of [
+        'name',
+        'phone',
+        'idNumber',
+        'emergencyContact',
+        'note',
+      ] as const)
+        if (field in data) update[field] = nullableText(data[field]);
       if (data.name !== undefined || data.phone !== undefined) {
         const status = this.profileStatus(
-          data.name ?? tenant.name,
-          data.phone ?? tenant.phone,
+          data.name === undefined ? tenant.name : data.name,
+          data.phone === undefined ? tenant.phone : data.phone,
         );
         if (status !== tenant.profileStatus) update.profileStatus = status;
       }
@@ -180,8 +199,8 @@ export class TenantsService {
     }));
   }
 
-  private profileStatus(name: string, phone: string) {
-    return name.trim() && phone.trim()
+  private profileStatus(name: string | null, phone: string | null) {
+    return name?.trim() && phone?.trim()
       ? TenantProfileStatus.COMPLETE
       : TenantProfileStatus.PENDING;
   }

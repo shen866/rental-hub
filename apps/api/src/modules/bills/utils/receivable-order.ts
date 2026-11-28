@@ -1,6 +1,7 @@
+import { DepositType } from '../../leases/entities/deposit.entity';
 import { startOfDay } from '../../../common/utils/date.util';
 import { Bill } from '../entities/bill.entity';
-import { BillCategory, DEPOSIT_ITEM_NAMES } from '../entities/receivable.types';
+import { BillCategory } from '../entities/receivable.types';
 
 const COLLECTION_PRIORITY: Record<BillCategory, number> = {
   RENT: 0,
@@ -20,9 +21,12 @@ export function compareReceivables(left: Bill, right: Bill): number {
   const priority =
     COLLECTION_PRIORITY[left.category] - COLLECTION_PRIORITY[right.category];
   if (priority) return priority;
-  if (left.category === BillCategory.DEPOSIT && left.name !== right.name) {
-    if (left.name === DEPOSIT_ITEM_NAMES.ROOM) return -1;
-    if (right.name === DEPOSIT_ITEM_NAMES.ROOM) return 1;
+  if (
+    left.category === BillCategory.DEPOSIT &&
+    left.depositType !== right.depositType
+  ) {
+    if (left.depositType === DepositType.ROOM) return -1;
+    if (right.depositType === DepositType.ROOM) return 1;
   }
   return left.id.localeCompare(right.id);
 }

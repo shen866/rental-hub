@@ -15,7 +15,7 @@ import HandoverArchive from './HandoverArchive';
 import TerminationProgress from './TerminationProgress';
 import { DepositTab } from './tabs/DepositTab';
 import { ExpensesTab } from './tabs/ExpensesTab';
-import { MeterReadingTab } from './tabs/MeterReadingTab';
+import UtilityStatements from './UtilityStatements';
 
 /** 递增档位展示：第 3 期起 +5%；第 6 期起 +100.00 元 */
 function formatEscalations(tiers: MasterLeaseEscalation[] | undefined): string {
@@ -122,11 +122,6 @@ export default function MasterLeaseDetailPage() {
                   <Descriptions.Item label="付房东押金">
                     {formatAmount(lease.depositAmount)}
                   </Descriptions.Item>
-                  {lease.freeRentDays > 0 && (
-                    <Descriptions.Item label="免租天数（历史）">
-                      {lease.freeRentDays} 天
-                    </Descriptions.Item>
-                  )}
                   <Descriptions.Item label="起收租日期（计费起点）">
                     {formatDate(lease.rentStartDate)}
                   </Descriptions.Item>
@@ -151,16 +146,30 @@ export default function MasterLeaseDetailPage() {
               children: <DepositTab masterLeaseId={id} />,
             },
             {
-              key: 'meter',
-              label: '总表抄表',
-              children: <MeterReadingTab masterLeaseId={id} />,
+              key: 'utilities',
+              label: '上游水电账单',
+              children: (
+                <UtilityStatements
+                  id={id}
+                  canManage={
+                    canTerminate &&
+                    (permissions.includes('*') ||
+                      permissions.includes('expense:manage'))
+                  }
+                />
+              ),
             },
             {
               key: 'expenses',
               label: '应付记录',
               children: <ExpensesTab masterLeaseId={id} />,
             },
-          ]}
+          ].filter(
+            (tab) =>
+              tab.key !== 'utilities' ||
+              permissions.includes('*') ||
+              permissions.includes('expense:view'),
+          )}
         />
       </PageCard>
 

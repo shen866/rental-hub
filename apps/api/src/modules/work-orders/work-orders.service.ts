@@ -133,7 +133,7 @@ export class WorkOrdersService {
       const order = await this.lockOrder(manager, id);
       if (order.status !== WorkOrderStatus.IN_PROGRESS)
         throw new BadRequestException('仅执行中的工单可以标记完成');
-      const cost = dto.cost ?? 0;
+      const cost = dto.cost;
       const completed = settings.skipWorkOrderAcceptance && cost === 0;
       await manager.getRepository(WorkOrder).update(id, {
         cost,
@@ -155,7 +155,7 @@ export class WorkOrdersService {
         throw new BadRequestException('仅待验收工单可以验收');
       const expenseId =
         order.expenseId ??
-        (order.cost > 0
+        (order.cost != null && order.cost > 0
           ? await this.createExpense(manager, order, order.cost, operatorId)
           : null);
       const now = new Date();
@@ -187,7 +187,7 @@ export class WorkOrdersService {
     const expense = await this.manualExpenses.createUnpaid(
       {
         apartmentId: order.apartmentId,
-        payee: order.assignee ?? '工单负责人',
+        payee: order.assignee ?? undefined,
         expenseCategory: getWorkOrderFeeName(order.type),
         expenseType,
         amount: cost,

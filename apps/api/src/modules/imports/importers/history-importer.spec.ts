@@ -538,7 +538,11 @@ describe('HistoryImporter.execute', () => {
     );
     expect(warnings).toHaveLength(1);
     expect(repos.get(Tenant)!.save).toHaveBeenCalledWith(
-      expect.objectContaining({ name, phone, profileStatus: 'PENDING' }),
+      expect.objectContaining({
+        name: name || null,
+        phone: phone || null,
+        profileStatus: 'PENDING',
+      }),
     );
   });
 

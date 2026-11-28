@@ -43,11 +43,12 @@ export class ManagementHandoverService {
         .findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!contract) throw new NotFoundException('拿房合同不存在');
       const archives = manager.getRepository(ManagementHandover);
+      const note = dto.note?.trim() || null;
       const existing = await archives.findOneBy({ masterLeaseId: id });
       if (existing) {
         if (
           existing.recipient !== dto.recipient.trim() ||
-          existing.note !== (dto.note?.trim() ?? '')
+          existing.note !== note
         )
           throw new ConflictException('已交割，不能修改原交割档案');
         return existing;
@@ -68,7 +69,7 @@ export class ManagementHandoverService {
         masterLeaseId: id,
         handedOverAt: new Date(),
         recipient: dto.recipient.trim(),
-        note: dto.note?.trim() ?? '',
+        note,
         operatorId,
         leases: rows,
       });

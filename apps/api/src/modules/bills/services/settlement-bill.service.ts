@@ -6,7 +6,12 @@ import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import type { DepositBillSnapshot } from '../../checkouts/entities/checkout.entity';
 import { Deposit } from '../../leases/entities/deposit.entity';
 import { Lease } from '../../leases/entities/lease.entity';
-import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
+import {
+  Bill,
+  BillSource,
+  BillStatus,
+  requireBillAmount,
+} from '../entities/bill.entity';
 import {
   AmountConfirmation,
   BillCategory,
@@ -15,7 +20,6 @@ import {
 import { createReceivable } from '../utils/create-receivable';
 import { PaymentsService } from './payments.service';
 
-import { UTILITY_SUPERSEDED_BY_CHECKOUT_REASON } from '../utils/utility-confirmation';
 export type CreateSettlementBillInput = {
   lease: Lease;
   terminateDate: Date;
@@ -64,7 +68,7 @@ export class SettlementBillService {
     await this.offsetSettlementBills(bills, manager);
     return {
       billIds: bills.map((bill) => bill.id),
-      totalAmount: addMoney(...bills.map((bill) => bill.totalAmount)),
+      totalAmount: addMoney(...bills.map((bill) => requireBillAmount(bill))),
     };
   }
 
@@ -107,8 +111,10 @@ export class SettlementBillService {
     for (const bill of bills) {
       await manager.getRepository(Bill).update(bill.id, {
         totalAmount: 0,
+        confirmedAmount: 0,
+        confirmationReason: null,
         confirmation: AmountConfirmation.CONFIRMED,
-        confirmationReason: UTILITY_SUPERSEDED_BY_CHECKOUT_REASON,
+        supersededByCheckout: true,
       });
       await this.paymentsService.refreshBillTotals(bill.id, manager);
     }
@@ -123,10 +129,13 @@ export class SettlementBillService {
     const bills = await manager.getRepository(Bill).findBy({
       leaseId,
       source: In([BillSource.INITIAL, BillSource.PERIODIC]),
-      confirmationReason: UTILITY_SUPERSEDED_BY_CHECKOUT_REASON,
+      supersededByCheckout: true,
     });
     for (const bill of bills) {
       await manager.getRepository(Bill).update(bill.id, {
+        totalAmount: null,
+        confirmedAmount: null,
+        supersededByCheckout: false,
         confirmation: AmountConfirmation.MISSING_READING,
         confirmationReason: null,
       });
@@ -153,7 +162,7 @@ export class SettlementBillService {
       return;
     const snapshot = {
       billId: bill.id,
-      totalAmount: bill.totalAmount,
+      totalAmount: requireBillAmount(bill),
       amountLockedAt: bill.amountLockedAt?.toISOString() ?? null,
     };
     const cash = addMoney(
@@ -188,21 +197,22 @@ export class SettlementBillService {
   private async offsetSettlementBills(bills: Bill[], manager: EntityManager) {
     let credit = -addMoney(
       ...bills
-        .filter((bill) => bill.totalAmount < 0)
-        .map((bill) => bill.totalAmount),
+        .filter((bill) => requireBillAmount(bill) < 0)
+        .map((bill) => requireBillAmount(bill)),
     );
     const debit = addMoney(
       ...bills
-        .filter((bill) => bill.totalAmount > 0)
-        .map((bill) => bill.totalAmount),
+        .filter((bill) => requireBillAmount(bill) > 0)
+        .map((bill) => requireBillAmount(bill)),
     );
     let remainingDebit = debit;
     for (const bill of bills) {
+      const amount = requireBillAmount(bill);
       const offset =
-        bill.totalAmount > 0
-          ? Math.min(bill.totalAmount, credit)
-          : -Math.min(-bill.totalAmount, remainingDebit);
-      if (bill.totalAmount > 0) credit = subMoney(credit, offset);
+        amount > 0
+          ? Math.min(amount, credit)
+          : -Math.min(-amount, remainingDebit);
+      if (amount > 0) credit = subMoney(credit, offset);
       else remainingDebit = addMoney(remainingDebit, offset);
       await manager
         .getRepository(Bill)

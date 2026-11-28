@@ -37,8 +37,6 @@ describe('SignMasterLeaseService', () => {
     rentCycle: RentCycle.MONTHLY,
     rentAmount: 3000,
     depositAmount: 3000,
-    waterUnitPrice: 4,
-    powerUnitPrice: 0.8,
   };
 
   beforeEach(async () => {

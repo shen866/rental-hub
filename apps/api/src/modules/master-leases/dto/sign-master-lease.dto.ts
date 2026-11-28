@@ -49,19 +49,6 @@ export class SignMasterLeaseDto {
   @Min(0)
   depositAmount?: number;
 
-  /** 水电按房东账单手工登记 */
-  /** 记录用水价（不参与应付计算） */
-  @IsOptional()
-  @IsNumber()
-  @IsPositive()
-  waterUnitPrice?: number;
-
-  /** 记录用电价（不参与应付计算） */
-  @IsOptional()
-  @IsNumber()
-  @IsPositive()
-  powerUnitPrice?: number;
-
   /** 起收租日期（首个应付账期判定依据，YYYY-MM-DD；其前不产生应付） */
   @IsOptional()
   @IsDateString()

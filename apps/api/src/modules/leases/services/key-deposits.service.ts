@@ -8,7 +8,7 @@ import {
   depositAvailable,
   subMoney,
 } from '../../../common/utils/money.util';
-import { DepositType } from '../entities/deposit.entity';
+import { Deposit, DepositType } from '../entities/deposit.entity';
 import { DepositTransactionType } from '../entities/deposit-transaction.entity';
 import { KeyRecord, KeyRecordAction } from '../entities/key-record.entity';
 import { KeyRecordViewDto } from '../dto/key-record-view.dto';
@@ -58,6 +58,8 @@ export class KeyDepositsService {
       manager,
     );
     if (replay) return replay;
+    if (input.amount > 0 && !input.method)
+      throw new BadRequestException('请填写钥匙押金收付款方式');
     const deposit =
       input.amount > 0
         ? await this.deposits.create(
@@ -71,7 +73,7 @@ export class KeyDepositsService {
       action: KeyRecordAction.ISSUE,
       quantity: input.quantity,
       amount: input.amount,
-      method: input.amount > 0 ? (input.method ?? PaymentMethod.OTHER) : null,
+      method: input.amount > 0 ? input.method! : null,
       depositId: deposit?.id ?? null,
       operatorId,
       note: input.note?.trim() ?? null,
@@ -92,6 +94,8 @@ export class KeyDepositsService {
       manager,
     );
     if (replay) return replay;
+    if (input.amount > 0 && !input.method)
+      throw new BadRequestException('请填写钥匙押金收付款方式');
     const snapshot = await this.snapshot(leaseId, manager);
     this.assertReturn(
       input.quantity,
@@ -105,7 +109,7 @@ export class KeyDepositsService {
       action: KeyRecordAction.RETURN,
       quantity: input.quantity,
       amount: input.amount,
-      method: input.amount > 0 ? (input.method ?? PaymentMethod.OTHER) : null,
+      method: input.amount > 0 ? input.method! : null,
       operatorId,
       note: input.note?.trim() ?? null,
     });
@@ -116,7 +120,7 @@ export class KeyDepositsService {
       operatorId,
       manager,
       {
-        method: input.method ?? PaymentMethod.OTHER,
+        method: input.method,
         note: `退还钥匙 ${input.quantity} 把（记录 ${record.id}）`,
       },
     );
@@ -203,7 +207,10 @@ export class KeyDepositsService {
       record.leaseId !== leaseId ||
       record.action !== action ||
       record.quantity !== input.quantity ||
-      record.amount !== input.amount
+      record.amount !== input.amount ||
+      (input.amount > 0 &&
+        input.method !== undefined &&
+        record.method !== input.method)
     )
       throw new BadRequestException('该操作已登记，请刷新记录后重新操作');
     return record;
@@ -252,6 +259,23 @@ export class KeyDepositsService {
   }
 }
 
+/** 期初应持额扣除已退、已扣；实际余额另按实收额计算。 */
+export function keyDepositBalances(
+  deposits: Pick<
+    Deposit,
+    'amount' | 'paidAmount' | 'refundedAmount' | 'deductedAmount'
+  >[],
+) {
+  return {
+    outstandingDepositAmount: addMoney(
+      ...deposits.map((d) =>
+        subMoney(subMoney(d.amount, d.refundedAmount), d.deductedAmount),
+      ),
+    ),
+    balance: addMoney(...deposits.map(depositAvailable)),
+  };
+}
+
 /** 根据有效钥匙记录和押金台账汇总数量与余额。 */
 export function summarizeKeys(
   records: KeyRecord[],
@@ -294,6 +318,6 @@ export function summarizeKeys(
   return {
     records: history,
     holding,
-    balance: addMoney(...deposits.map(depositAvailable)),
+    ...keyDepositBalances(deposits),
   };
 }

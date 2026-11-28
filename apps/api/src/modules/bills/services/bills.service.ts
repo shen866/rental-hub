@@ -73,7 +73,7 @@ interface BillFilters {
 
 export const isBillOverdue = (
   bill: Pick<Bill, 'dueDate' | 'status' | 'paidAmount' | 'totalAmount'> & {
-    confirmedAmount?: number;
+    confirmedAmount?: number | null;
   },
   today: Date = businessDateStart(),
 ): boolean =>
@@ -83,7 +83,7 @@ export const isBillOverdue = (
     .utc(bill.dueDate)
     .startOf('day')
     .isBefore(dayjs.utc(today).startOf('day')) &&
-  subMoney(bill.confirmedAmount ?? bill.totalAmount, bill.paidAmount) > 0;
+  subMoney(bill.confirmedAmount ?? bill.totalAmount ?? 0, bill.paidAmount) > 0;
 
 /**
  * 汇总单个租约的未结账单为一个分组（bills 需已按未结清/逾期口径过滤）。
@@ -99,7 +99,7 @@ const summarizeLeaseGroup = (
     leaseId,
     roomNo: bills[0]?.lease?.room?.roomNo ?? `租约 ${leaseId.slice(0, 8)}`,
     apartmentName: bills[0]?.lease?.room?.apartment?.name ?? '',
-    tenantName: bills[0]?.lease?.tenant?.name ?? '',
+    tenantName: bills[0]?.lease?.tenant?.name ?? null,
     unsettled: bills,
     pendingCount: 0,
     totalRemaining: 0,
@@ -111,7 +111,7 @@ const summarizeLeaseGroup = (
   for (const bill of bills) {
     const remaining = Math.max(
       0,
-      subMoney(bill.confirmedAmount ?? bill.totalAmount, bill.paidAmount),
+      subMoney(bill.confirmedAmount ?? bill.totalAmount ?? 0, bill.paidAmount),
     );
     group.totalRemaining = addMoney(group.totalRemaining, remaining);
     if (bill.status === BillStatus.PENDING) {
@@ -387,7 +387,9 @@ export class BillsService {
       billingPeriods.push({
         ...row,
         bills,
-        totalAmount: addMoney(...bills.map((bill) => bill.totalAmount)),
+        totalAmount: addMoney(
+          ...bills.flatMap((bill) => bill.totalAmount ?? []),
+        ),
         paidAmount: addMoney(...bills.map((bill) => bill.paidAmount)),
         collectibleAmount: addMoney(...bills.map(collectibleAmount)),
         pendingCount: bills.filter((bill) => bill.status === BillStatus.PENDING)
@@ -700,7 +702,10 @@ export class BillsService {
       if (![BillStatus.UNPAID, BillStatus.PARTIAL].includes(bill.status))
         throw new BadRequestException('仅金额已确认的未结清账单可以核销');
       if (
-        subMoney(bill.confirmedAmount ?? bill.totalAmount, bill.paidAmount) <= 0
+        subMoney(
+          bill.confirmedAmount ?? bill.totalAmount ?? 0,
+          bill.paidAmount,
+        ) <= 0
       )
         throw new BadRequestException('账单已无未收余额，无需核销');
       await recordBillAudit(manager, bill, 'WRITE_OFF', note, operatorId, {

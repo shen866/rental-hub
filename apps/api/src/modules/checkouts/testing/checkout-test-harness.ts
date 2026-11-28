@@ -344,7 +344,6 @@ export function buildLease(overrides: Partial<Lease> = {}): Lease {
     endDate: utc('2025-06-30'),
     rentAmount: 3000,
     depositAmount: 3000,
-    keyDepositAmount: 100,
     rentCycle: 'MONTHLY',
     waterUnitPrice: 4,
     powerUnitPrice: 0.8,

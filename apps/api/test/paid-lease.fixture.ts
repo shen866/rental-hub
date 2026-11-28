@@ -74,7 +74,7 @@ export async function createPaidLease(
       requestId: randomUUID(),
       amount:
         paymentAmount ??
-        initialBills.reduce((sum, bill) => sum + bill.totalAmount, 0),
+        initialBills.reduce((sum, bill) => sum + (bill.totalAmount ?? 0), 0),
       method: 'CASH',
     })
     .expect(201);

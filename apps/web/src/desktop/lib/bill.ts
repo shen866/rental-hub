@@ -56,7 +56,9 @@ export function isOverdueBill(bill: Bill): boolean {
 
 /** 账单剩余待收（负值表示净退付） */
 export function billRemaining(bill: Bill): number {
-  return (bill.confirmedAmount ?? bill.totalAmount) - bill.paidAmount;
+  return bill.totalAmount === null
+    ? 0
+    : (bill.confirmedAmount ?? bill.totalAmount) - bill.paidAmount;
 }
 
 /**
@@ -89,6 +91,6 @@ export function renderBillContent(bill: Bill): ReactNode {
   return createElement(
     'span',
     null,
-    `${bill.name} ${formatAmount(bill.totalAmount)}`,
+    `${bill.name} ${bill.totalAmount === null ? '待确认' : formatAmount(bill.totalAmount)}`,
   );
 }

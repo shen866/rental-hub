@@ -8,7 +8,12 @@ import { addMoney, roundMoney, subMoney } from '../../common/utils/money.util';
 import { Apartment } from '../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import { BillCategory } from '../bills/entities/receivable.types';
-import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
+import {
+  Bill,
+  BillSource,
+  BillStatus,
+  requireBillAmount,
+} from '../bills/entities/bill.entity';
 import { rentMonthStart, rentalMonthIndex } from '../bills';
 import { DepositTransactionType } from '../leases/entities/deposit-transaction.entity';
 import { Deposit } from '../leases/entities/deposit.entity';
@@ -165,13 +170,14 @@ export class LedgerService {
       [bill]
         .filter(
           (item) =>
+            item.totalAmount !== null &&
             item.category !== BillCategory.DEPOSIT &&
             this.inPeriod(item.periodStart, start, end),
         )
         .map((item) => ({ bill, item })),
     );
     const actualReceivable = addMoney(
-      ...periodReceivableDrafts.map(({ item }) => item.totalAmount),
+      ...periodReceivableDrafts.map(({ item }) => requireBillAmount(item)),
     );
     const expected = this.expectedLeaseAmounts(leases, bills, start, end);
     const expectedReceivable = addMoney(expected.rent, expected.feeIncome);
@@ -179,7 +185,7 @@ export class LedgerService {
     const feeIncome = addMoney(
       ...periodReceivableDrafts
         .filter(({ item }) => item.category === BillCategory.FEE)
-        .map(({ item }) => item.totalAmount),
+        .map(({ item }) => requireBillAmount(item)),
       expected.feeIncome,
     );
     const writeOffLoss = addMoney(
@@ -187,8 +193,8 @@ export class LedgerService {
         .filter(({ bill }) => bill.status === BillStatus.WRITTEN_OFF)
         .map(({ bill, item }) =>
           subMoney(
-            item.totalAmount,
-            Math.min(Math.max(bill.paidAmount, 0), item.totalAmount),
+            requireBillAmount(item),
+            Math.min(Math.max(bill.paidAmount, 0), requireBillAmount(item)),
           ),
         ),
     );
@@ -227,7 +233,7 @@ export class LedgerService {
       subMoney(
         periodReceivableDrafts
           .filter(({ item }) => item.category === BillCategory.UTILITY)
-          .reduce((sum, { item }) => addMoney(sum, item.totalAmount), 0),
+          .reduce((sum, { item }) => addMoney(sum, requireBillAmount(item)), 0),
         periodExpenseItems
           .filter((item) => item.category === ExpenseCategory.UTILITY)
           .reduce((sum, item) => addMoney(sum, item.amount), 0) * costRatio,

@@ -45,6 +45,7 @@ const AMOUNT_FIELDS = [
   'sanitationFee',
   'depositAmount',
   'keyDepositAmount',
+  'keyDepositPaidAmount',
   'waterUnitPrice',
   'powerUnitPrice',
   'waterBaseline',
@@ -224,6 +225,17 @@ export class HistoryRowValidator {
           row.rowNumber,
           'leaseRef',
           '已有租约请在日常经营中办理钥匙及出账变更',
+        ),
+      );
+    if (
+      row.keyDepositPaidAmount !== undefined &&
+      row.keyDepositPaidAmount > (row.keyDepositAmount ?? 0)
+    )
+      errors.push(
+        this.error(
+          row.rowNumber,
+          'keyDepositPaidAmount',
+          '实际余额不能大于钥匙押金应持额',
         ),
       );
     if (row.rentAmount === undefined)

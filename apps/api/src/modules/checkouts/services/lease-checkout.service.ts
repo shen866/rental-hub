@@ -13,7 +13,12 @@ import { DataSource, EntityManager, In, Not } from 'typeorm';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { RoomLifecycleService } from '../../apartments';
-import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
+import {
+  Bill,
+  BillSource,
+  BillStatus,
+  requireBillAmount,
+} from '../../bills/entities/bill.entity';
 import {
   BillingEngineService,
   PaymentsService,
@@ -501,7 +506,7 @@ export class LeaseCheckoutService {
       const bill = await manager
         .getRepository(Bill)
         .findOneByOrFail({ id: billId });
-      const remaining = subMoney(bill.totalAmount, bill.paidAmount);
+      const remaining = subMoney(requireBillAmount(bill), bill.paidAmount);
       if (remaining > 0)
         await this.payments.recordBillPayment(
           billId,
@@ -543,7 +548,9 @@ export class LeaseCheckoutService {
   private async sumUnpaidPeriodic(leaseId: string, manager: EntityManager) {
     const bills = await this.findUnpaidPeriodic(leaseId, manager);
     return addMoney(
-      ...bills.map((bill) => subMoney(bill.totalAmount, bill.paidAmount)),
+      ...bills.map((bill) =>
+        subMoney(requireBillAmount(bill), bill.paidAmount),
+      ),
     );
   }
 
@@ -563,6 +570,8 @@ export class LeaseCheckoutService {
         status: In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
       },
     });
-    return bills.filter((bill) => bill.totalAmount > bill.paidAmount);
+    return bills.filter(
+      (bill) => bill.totalAmount !== null && bill.totalAmount > bill.paidAmount,
+    );
   }
 }

@@ -89,7 +89,9 @@ export default function BillDetailPopup({
                     <strong
                       className={`${metricStyles.metricValue} ${metricStyles.large}`}
                     >
-                      {formatMoney(bill.totalAmount)}
+                      {bill.totalAmount === null
+                        ? '待确认'
+                        : formatMoney(bill.totalAmount)}
                     </strong>
                     <StatusTag
                       status={bill.status}

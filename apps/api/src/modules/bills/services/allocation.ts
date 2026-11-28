@@ -37,6 +37,7 @@ export function allocatePayment(
     addMoney(remainingPayment, remainingDiscount) >= sumTotalRemaining(bills);
 
   for (const bill of bills) {
+    if (bill.totalAmount === null) continue;
     const billRemaining = subMoney(bill.totalAmount, bill.paidAmount);
     if (billRemaining <= 0) {
       if (billRemaining === 0 && bill.status !== BillStatus.PAID)
@@ -78,6 +79,11 @@ export function allocatePayment(
 export const sumTotalRemaining = (bills: AllocatableBill[]): number =>
   bills.reduce(
     (sum, bill) =>
-      addMoney(sum, Math.max(0, subMoney(bill.totalAmount, bill.paidAmount))),
+      bill.totalAmount === null
+        ? sum
+        : addMoney(
+            sum,
+            Math.max(0, subMoney(bill.totalAmount, bill.paidAmount)),
+          ),
     0,
   );

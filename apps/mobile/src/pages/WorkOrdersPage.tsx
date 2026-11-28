@@ -93,8 +93,8 @@ export default function WorkOrdersPage() {
         id,
         data: { assigneeId: fields.assigneeId },
       });
-    else if (action === 'complete')
-      mutations.complete.mutate({ id, data: fields?.completion ?? {} });
+    else if (action === 'complete' && fields?.completion)
+      mutations.complete.mutate({ id, data: fields.completion });
     else if (action === 'accept') mutations.accept.mutate({ id });
   };
 

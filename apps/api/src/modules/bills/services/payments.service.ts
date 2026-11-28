@@ -67,9 +67,9 @@ type PaymentReplayScope = {
 export const assertBillPaymentAllowed = (
   bill: {
     status: BillStatus;
-    totalAmount: number;
+    totalAmount: number | null;
     paidAmount: number;
-    confirmedAmount?: number;
+    confirmedAmount?: number | null;
   },
   amount: number,
   discountAmount = 0,
@@ -82,6 +82,8 @@ export const assertBillPaymentAllowed = (
     throw new BadRequestException('该账单已结清或作废，不能继续收款');
   if (bill.status === BillStatus.UNVERIFIED)
     throw new BadRequestException('历史已收尚未核实，请先核实期初金额');
+  if (bill.totalAmount === null)
+    throw new BadRequestException('费用金额尚未确认');
   if (bill.totalAmount < 0)
     throw new BadRequestException('该账单为退付单，不能收款，请登记退付');
   if (amount <= 0) throw new BadRequestException('收款金额必须大于 0');
@@ -200,8 +202,8 @@ export class PaymentsService {
       bill.openingPaidAmount ?? 0,
       ...paymentFacts.map((fact) => addMoney(fact.amount, fact.discountAmount)),
     );
-    const confirmedAmount = isAmountConfirmed(bill) ? totalAmount : 0;
-    const pending = !isAmountConfirmed(bill);
+    const confirmedAmount = isAmountConfirmed(bill) ? totalAmount : null;
+    const pending = totalAmount === null || !isAmountConfirmed(bill);
     const frozen = [
       BillStatus.VOID,
       BillStatus.UNVERIFIED,
@@ -237,7 +239,7 @@ export class PaymentsService {
       const refundRepo = (manager ?? this.dataSource).getRepository(BillRefund);
       const pendingRefund = await refundRepo.findOneBy({ billId });
       const remainingAmount =
-        status === BillStatus.REFUND_PENDING
+        status === BillStatus.REFUND_PENDING && totalAmount !== null
           ? subMoney(netPaidAmount, totalAmount)
           : 0;
       if (pendingRefund)
@@ -674,6 +676,7 @@ export class PaymentsService {
 
       if (
         ![BillSource.SETTLEMENT, BillSource.EXTRA].includes(bill.source) ||
+        bill.totalAmount === null ||
         bill.totalAmount >= 0
       ) {
         throw new BadRequestException(

@@ -1,4 +1,6 @@
+import { ApiProperty } from '@nestjs/swagger';
 import {
+  Check,
   Column,
   CreateDateColumn,
   DeleteDateColumn,
@@ -14,15 +16,21 @@ export enum TenantProfileStatus {
 
 /** 租客：组织维度管理的租户档案 */
 @Entity('tenants')
+@Check(
+  'CHK_tenant_profile_fields',
+  `("profileStatus" = 'COMPLETE') = (name IS NOT NULL AND phone IS NOT NULL)`,
+)
 export class Tenant {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column()
-  name: string;
+  @Column({ type: 'varchar', nullable: true })
+  @ApiProperty({ type: String, nullable: true })
+  name: string | null;
 
-  @Column()
-  phone: string;
+  @Column({ type: 'varchar', nullable: true })
+  @ApiProperty({ type: String, nullable: true })
+  phone: string | null;
 
   /** 身份证号（可选） */
   @Column({ type: 'varchar', nullable: true })

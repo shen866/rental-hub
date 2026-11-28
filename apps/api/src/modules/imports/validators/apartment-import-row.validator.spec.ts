@@ -18,7 +18,7 @@ const row = (values: Partial<ApartmentImportRow> = {}): ApartmentImportRow => ({
 describe('ApartmentImportRowValidator', () => {
   const validator = new ApartmentImportRowValidator();
 
-  it('完整行通过校验（含可选的总表对账读数）', () => {
+  it('完整行通过校验', () => {
     expect(
       validator.validate(
         [
@@ -27,10 +27,6 @@ describe('ApartmentImportRowValidator', () => {
             rentCycle: '季付',
             rentStartDate: '2024-06-01',
             depositAmount: 5000,
-            waterUnitPrice: 4,
-            powerUnitPrice: 0.8,
-            waterBaseline: 128,
-            powerBaseline: 3000,
           }),
         ],
         TODAY,
@@ -135,12 +131,6 @@ describe('ApartmentImportRowValidator', () => {
       expect.arrayContaining([expect.objectContaining({ field: 'rentCycle' })]),
     );
     expect(validator.validate([row({ rentCycle: 'MONTHLY' })], TODAY)).toEqual(
-      [],
-    );
-  });
-
-  it('不填结算方式也可录入可选总表对账读数', () => {
-    expect(validator.validate([row({ waterBaseline: 128 })], TODAY)).toEqual(
       [],
     );
   });

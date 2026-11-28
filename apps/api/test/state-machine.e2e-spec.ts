@@ -174,6 +174,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
           {
             source: ExpenseSource.CONTRACT,
             masterLeaseId: property.masterLease.id,
+            totalAmount: 100,
             billingDate: paidAt,
             periodStart: paidAt,
             dueDate: paidAt,
@@ -182,7 +183,9 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
             source: ExpenseSource.MANUAL,
             apartmentId: property.apartment.id,
             expenseCategory: '维修',
+            expenseType: '维修维护',
             occurredDate: paidAt,
+            totalAmount: 100,
             billingDate: paidAt,
             periodStart: paidAt,
             dueDate: paidAt,
@@ -376,9 +379,9 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
     await expect(service.transfer(order.id, operatorId)).rejects.toBeInstanceOf(
       BadRequestException,
     );
-    await expect(service.complete(order.id, {})).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    await expect(
+      service.complete(order.id, { cost: 0 }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('房间无法恢复在租时，作废回滚租约、房态和单据', async () => {

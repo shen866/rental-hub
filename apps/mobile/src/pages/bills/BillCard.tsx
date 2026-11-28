@@ -17,7 +17,8 @@ export default function BillCard({
   showContext?: boolean;
 }) {
   const title = billTitle(bill);
-  const remaining = bill.confirmedAmount - bill.paidAmount;
+  const remaining =
+    bill.confirmedAmount === null ? 0 : bill.confirmedAmount - bill.paidAmount;
   const progress = ['PAID', 'VOID', 'WRITTEN_OFF', 'UNVERIFIED'].includes(
     bill.status,
   )

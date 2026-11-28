@@ -309,6 +309,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     await f.req
       .post(`/api/v1/staff/work-orders/${id}/complete`)
       .set(headers)
+      .send({ cost: 0 })
       .expect(201);
     expect(await availableRooms(f, 0, 30)).toEqual([]);
     await f.req
@@ -338,6 +339,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     await f.req
       .post(`/api/v1/staff/work-orders/${id}/complete`)
       .set(headers)
+      .send({ cost: 0 })
       .expect(201);
     await f.req
       .post(`/api/v1/staff/work-orders/${id}/accept`)

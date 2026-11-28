@@ -40,7 +40,6 @@ export class ExpenseItem {
   @Column('decimal', {
     precision: 12,
     scale: 2,
-    default: 0,
     transformer: decimalTransformer,
   })
   amount: number;

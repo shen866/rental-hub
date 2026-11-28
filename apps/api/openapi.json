@@ -5536,9 +5536,9 @@
         "tags": ["Expenses"]
       }
     },
-    "/api/v1/staff/master-leases/{id}/meter-readings": {
-      "post": {
-        "operationId": "MasterMeterReadingsController_record",
+    "/api/v1/staff/utility-statements/contract/{id}": {
+      "get": {
+        "operationId": "UtilityStatementsController_list",
         "parameters": [
           {
             "name": "id",
@@ -5549,12 +5549,86 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UtilityStatement"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Expenses"]
+      },
+      "post": {
+        "operationId": "UtilityStatementsController_record",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "month",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["WATER", "POWER"]
+            }
+          },
+          {
+            "name": "usage",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "maximum": 99999999999.999,
+              "type": "number"
+            }
+          },
+          {
+            "name": "amount",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "maximum": 9999999999.99,
+              "type": "number"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": {
+            "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/RecordMasterMeterReadingDto"
+                "type": "object",
+                "required": ["file"],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
               }
             }
           }
@@ -5565,25 +5639,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RecordMasterMeterReadingResultDto"
+                  "$ref": "#/components/schemas/Expense"
                 }
               }
             }
-          },
-          "404": {
-            "description": "拿房合同不存在"
           }
         },
-        "summary": "录入总表读数",
-        "tags": ["MasterMeterReadings"]
+        "tags": ["Expenses"]
       }
     },
-    "/api/v1/staff/master-leases/meter-readings/{readingId}/correct": {
-      "patch": {
-        "operationId": "MasterMeterReadingsController_correct",
+    "/api/v1/staff/utility-statements/{id}/file": {
+      "get": {
+        "operationId": "UtilityStatementsController_file",
         "parameters": [
           {
-            "name": "readingId",
+            "name": "id",
             "required": true,
             "in": "path",
             "schema": {
@@ -5591,110 +5661,19 @@
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CorrectMeterReadingDto"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CorrectMasterMeterReadingResultDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "读数顺序不合法或该读数不支持更正"
-          },
-          "404": {
-            "description": "总表读数或拿房合同不存在"
-          }
-        },
-        "summary": "更正总表读数",
-        "tags": ["MasterMeterReadings"]
-      }
-    },
-    "/api/v1/staff/master-meter-readings/tasks": {
-      "get": {
-        "operationId": "MasterMeterReadingTasksController_listTasks",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "description": "页码，从 1 开始",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "description": "每页条数",
-            "schema": {
-              "minimum": 1,
-              "maximum": 1000,
-              "default": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "apartmentId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "upcomingDays",
-            "required": false,
-            "in": "query",
-            "description": "出账窗口天数：不传 = 只列已到期任务（含逾期）；N = 额外列入未来 N 天内到期的任务",
-            "schema": {
-              "minimum": 0,
-              "maximum": 365,
-              "type": "number"
-            }
-          },
-          {
-            "name": "masterLeaseId",
-            "required": false,
-            "in": "query",
-            "description": "深链定位单个拿房合同（放宽窗口，用于应付页「去抄表」跳转）",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaginatedMasterLeaseReadingTaskDto"
+                  "$ref": "#/components/schemas/StatementFileDto"
                 }
               }
             }
           }
         },
-        "summary": "总表抄表任务列表（每个拿房合同的每个应抄月份一条，仅含读数未齐的任务，按紧急程度排序）",
-        "tags": ["MasterMeterReadings"]
+        "tags": ["Expenses"]
       }
     },
     "/api/v1/staff/disbursements": {
@@ -6287,26 +6266,6 @@
                 "numeric": true
               },
               {
-                "header": "总表水费单价",
-                "field": "waterUnitPrice",
-                "numeric": true
-              },
-              {
-                "header": "总表电费单价",
-                "field": "powerUnitPrice",
-                "numeric": true
-              },
-              {
-                "header": "总表水表读数（对账，可选）",
-                "field": "waterBaseline",
-                "numeric": true
-              },
-              {
-                "header": "总表电表读数（对账，可选）",
-                "field": "powerBaseline",
-                "numeric": true
-              },
-              {
                 "header": "租客通用水费单价",
                 "field": "defaultWaterUnitPrice",
                 "numeric": true,
@@ -6370,15 +6329,6 @@
                   "depositAmount",
                   "depositPaidAmount",
                   "escalations"
-                ]
-              },
-              {
-                "title": "房东总表",
-                "fields": [
-                  "waterUnitPrice",
-                  "powerUnitPrice",
-                  "waterBaseline",
-                  "powerBaseline"
                 ]
               }
             ]
@@ -6504,7 +6454,8 @@
               {
                 "header": "当前钥匙押金",
                 "field": "keyDepositAmount",
-                "numeric": true
+                "numeric": true,
+                "note": "截至迁入日仍应持有的钥匙押金，已扣除已退及已扣部分。实际收取不足时另填实际余额。"
               },
               {
                 "header": "持有钥匙数",
@@ -7870,7 +7821,8 @@
                 "type": "string"
               },
               "phone": {
-                "type": "string"
+                "type": "string",
+                "nullable": true
               }
             },
             "required": ["name", "phone"]
@@ -8202,6 +8154,14 @@
       "TenantListItemDto": {
         "type": "object",
         "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
           "currentRooms": {
             "type": "array",
             "items": {
@@ -8209,12 +8169,6 @@
             }
           },
           "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "phone": {
             "type": "string"
           },
           "idNumber": {
@@ -8260,10 +8214,10 @@
           }
         },
         "required": [
-          "currentRooms",
-          "id",
           "name",
           "phone",
+          "currentRooms",
+          "id",
           "profileStatus",
           "createdAt",
           "updatedAt"
@@ -8309,13 +8263,15 @@
       "Tenant": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "name": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "id": {
             "type": "string"
           },
           "idNumber": {
@@ -8361,9 +8317,9 @@
           }
         },
         "required": [
-          "id",
           "name",
           "phone",
+          "id",
           "profileStatus",
           "createdAt",
           "updatedAt"
@@ -8373,20 +8329,25 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "phone": {
             "type": "string",
+            "nullable": true,
             "pattern": "^1\\d{10}$"
           },
           "idNumber": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "emergencyContact": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "note": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -9108,10 +9069,6 @@
             "type": "number",
             "description": "房租押金"
           },
-          "keyDepositAmount": {
-            "type": "number",
-            "description": "钥匙押金"
-          },
           "waterUnitPrice": {
             "type": "number",
             "description": "水费单价（元/吨）"
@@ -9198,7 +9155,6 @@
           "rentCycle",
           "paymentDay",
           "depositAmount",
-          "keyDepositAmount",
           "waterUnitPrice",
           "powerUnitPrice",
           "status",
@@ -9258,6 +9214,27 @@
       "Bill": {
         "type": "object",
         "properties": {
+          "depositType": {
+            "nullable": true,
+            "description": "关联的押金种类；普通费用和无分类历史押金为空。",
+            "enum": ["ROOM", "KEY"],
+            "type": "string"
+          },
+          "meterType": {
+            "nullable": true,
+            "description": "参与抄表核算的表计类型。",
+            "enum": ["WATER", "POWER"],
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "number",
+            "nullable": true
+          },
+          "confirmedAmount": {
+            "type": "number",
+            "nullable": true,
+            "description": "本费用已确认的应收金额，未确认时为 NULL。"
+          },
           "openingPaidAmount": {
             "type": "number",
             "description": "历史累计已收：不创建虚构收款流水，不计入导入当日收入。"
@@ -9294,6 +9271,10 @@
           "confirmation": {
             "enum": ["CONFIRMED", "MISSING_READING", "INVALID_READING"],
             "type": "string"
+          },
+          "supersededByCheckout": {
+            "type": "boolean",
+            "description": "退租尾期实算已覆盖本期水电。"
           },
           "confirmationReason": {
             "type": "string",
@@ -9369,15 +9350,8 @@
             ],
             "type": "string"
           },
-          "totalAmount": {
-            "type": "number"
-          },
           "paidAmount": {
             "type": "number"
-          },
-          "confirmedAmount": {
-            "type": "number",
-            "description": "本费用已确认的应收金额，待抄表时为零。"
           },
           "settlementOffsetAmount": {
             "type": "number",
@@ -9420,6 +9394,10 @@
           }
         },
         "required": [
+          "depositType",
+          "meterType",
+          "totalAmount",
+          "confirmedAmount",
           "openingPaidAmount",
           "openingReductionAmount",
           "id",
@@ -9428,6 +9406,7 @@
           "name",
           "category",
           "confirmation",
+          "supersededByCheckout",
           "billingCycleStart",
           "periodEnd",
           "billingDate",
@@ -9435,9 +9414,7 @@
           "dueDate",
           "status",
           "source",
-          "totalAmount",
           "paidAmount",
-          "confirmedAmount",
           "settlementOffsetAmount",
           "revision",
           "lease",
@@ -9743,6 +9720,7 @@
           },
           "tenantName": {
             "type": "string",
+            "nullable": true,
             "description": "租客姓名"
           },
           "unsettled": {
@@ -10057,6 +10035,20 @@
       "BillResponseDto": {
         "type": "object",
         "properties": {
+          "meterType": {
+            "nullable": true,
+            "description": "参与抄表核算的表计类型。",
+            "enum": ["WATER", "POWER"],
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "number",
+            "nullable": true
+          },
+          "confirmedAmount": {
+            "type": "number",
+            "nullable": true
+          },
           "openingPaidAmount": {
             "type": "number"
           },
@@ -10151,13 +10143,7 @@
             ],
             "type": "string"
           },
-          "totalAmount": {
-            "type": "number"
-          },
           "paidAmount": {
-            "type": "number"
-          },
-          "confirmedAmount": {
             "type": "number"
           },
           "revision": {
@@ -10196,6 +10182,9 @@
           }
         },
         "required": [
+          "meterType",
+          "totalAmount",
+          "confirmedAmount",
           "openingPaidAmount",
           "openingReductionAmount",
           "id",
@@ -10212,9 +10201,7 @@
           "dueDate",
           "status",
           "source",
-          "totalAmount",
           "paidAmount",
-          "confirmedAmount",
           "revision",
           "createdAt",
           "updatedAt"
@@ -10343,6 +10330,20 @@
       "BillDetailResponseDto": {
         "type": "object",
         "properties": {
+          "meterType": {
+            "nullable": true,
+            "description": "参与抄表核算的表计类型。",
+            "enum": ["WATER", "POWER"],
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "number",
+            "nullable": true
+          },
+          "confirmedAmount": {
+            "type": "number",
+            "nullable": true
+          },
           "collectibleAmount": {
             "type": "number"
           },
@@ -10468,13 +10469,7 @@
               "EXTRA"
             ]
           },
-          "totalAmount": {
-            "type": "number"
-          },
           "paidAmount": {
-            "type": "number"
-          },
-          "confirmedAmount": {
             "type": "number"
           },
           "revision": {
@@ -10513,6 +10508,9 @@
           }
         },
         "required": [
+          "meterType",
+          "totalAmount",
+          "confirmedAmount",
           "collectibleAmount",
           "refundAvailable",
           "adjustmentBills",
@@ -10534,9 +10532,7 @@
           "dueDate",
           "status",
           "source",
-          "totalAmount",
           "paidAmount",
-          "confirmedAmount",
           "revision",
           "createdAt",
           "updatedAt"
@@ -10635,6 +10631,20 @@
       "VoidBillResponseDto": {
         "type": "object",
         "properties": {
+          "meterType": {
+            "nullable": true,
+            "description": "参与抄表核算的表计类型。",
+            "enum": ["WATER", "POWER"],
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "number",
+            "nullable": true
+          },
+          "confirmedAmount": {
+            "type": "number",
+            "nullable": true
+          },
           "openingPaidAmount": {
             "type": "number"
           },
@@ -10729,13 +10739,7 @@
             ],
             "type": "string"
           },
-          "totalAmount": {
-            "type": "number"
-          },
           "paidAmount": {
-            "type": "number"
-          },
-          "confirmedAmount": {
             "type": "number"
           },
           "revision": {
@@ -10780,6 +10784,9 @@
           }
         },
         "required": [
+          "meterType",
+          "totalAmount",
+          "confirmedAmount",
           "openingPaidAmount",
           "openingReductionAmount",
           "id",
@@ -10796,9 +10803,7 @@
           "dueDate",
           "status",
           "source",
-          "totalAmount",
           "paidAmount",
-          "confirmedAmount",
           "revision",
           "createdAt",
           "updatedAt",
@@ -11270,6 +11275,11 @@
       "Meter": {
         "type": "object",
         "properties": {
+          "initialValue": {
+            "type": "number",
+            "nullable": true,
+            "description": "有记录的初始表盘读数，未知时为空。"
+          },
           "id": {
             "type": "string"
           },
@@ -11294,10 +11304,6 @@
           "code": {
             "type": "string",
             "description": "表号"
-          },
-          "initialValue": {
-            "type": "number",
-            "description": "初始读数"
           },
           "room": {
             "nullable": true,
@@ -11332,11 +11338,11 @@
           }
         },
         "required": [
+          "initialValue",
           "id",
           "scope",
           "type",
           "code",
-          "initialValue",
           "createdAt",
           "updatedAt"
         ]
@@ -11846,10 +11852,6 @@
             "type": "number",
             "description": "房租押金"
           },
-          "keyDepositAmount": {
-            "type": "number",
-            "description": "钥匙押金"
-          },
           "waterUnitPrice": {
             "type": "number",
             "description": "水费单价（元/吨）"
@@ -11915,7 +11917,6 @@
           "masterLeaseId",
           "paymentDay",
           "depositAmount",
-          "keyDepositAmount",
           "waterUnitPrice",
           "powerUnitPrice",
           "status",
@@ -12214,10 +12215,6 @@
             "type": "number",
             "description": "房租押金"
           },
-          "keyDepositAmount": {
-            "type": "number",
-            "description": "钥匙押金"
-          },
           "waterUnitPrice": {
             "type": "number",
             "description": "水费单价（元/吨）"
@@ -12302,7 +12299,6 @@
           "masterLeaseId",
           "paymentDay",
           "depositAmount",
-          "keyDepositAmount",
           "waterUnitPrice",
           "powerUnitPrice",
           "status",
@@ -12751,15 +12747,16 @@
       "Landlord": {
         "type": "object",
         "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
           "id": {
             "type": "string"
           },
           "name": {
             "type": "string",
             "description": "房东姓名/公司名"
-          },
-          "phone": {
-            "type": "string"
           },
           "idNumber": {
             "type": "string",
@@ -12793,7 +12790,7 @@
             "nullable": true
           }
         },
-        "required": ["id", "name", "phone", "createdAt", "updatedAt"]
+        "required": ["phone", "id", "name", "createdAt", "updatedAt"]
       },
       "MasterLease": {
         "type": "object",
@@ -12827,18 +12824,6 @@
           "depositAmount": {
             "type": "number",
             "description": "付房东押金"
-          },
-          "waterUnitPrice": {
-            "type": "number",
-            "description": "总表水费单价（付房东依据，与收租客单价分开存）"
-          },
-          "powerUnitPrice": {
-            "type": "number",
-            "description": "总表电费单价"
-          },
-          "freeRentDays": {
-            "type": "number",
-            "description": "免租期天数（仅作展示/追溯，不参与计费；计费口径以 rentStartDate 为准，见 T1 决策）。\n兼容旧数据：rentStartDate 为空时按 startDate 起算。"
           },
           "rentStartDate": {
             "format": "date-time",
@@ -12912,9 +12897,6 @@
           "rentCycle",
           "paymentDay",
           "depositAmount",
-          "waterUnitPrice",
-          "powerUnitPrice",
-          "freeRentDays",
           "escalations",
           "startDate",
           "endDate",
@@ -13454,23 +13436,28 @@
       "UpdateLandlordDto": {
         "type": "object",
         "properties": {
-          "name": {
-            "type": "string"
-          },
           "phone": {
             "type": "string",
+            "nullable": true,
             "pattern": "^1\\d{10}$"
           },
           "idNumber": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "bankAccount": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "bankName": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
             "type": "string"
           }
         }
@@ -13491,7 +13478,8 @@
             "type": "string"
           },
           "amount": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "paidAmount": {
             "type": "number"
@@ -13520,7 +13508,8 @@
             "type": "string"
           },
           "tenantName": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "status": {
             "type": "string"
@@ -13555,13 +13544,14 @@
       "ManagementHandover": {
         "type": "object",
         "properties": {
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
           "masterLeaseId": {
             "type": "string"
           },
           "recipient": {
-            "type": "string"
-          },
-          "note": {
             "type": "string"
           },
           "operatorId": {
@@ -13579,9 +13569,9 @@
           }
         },
         "required": [
+          "note",
           "masterLeaseId",
           "recipient",
-          "note",
           "operatorId",
           "handedOverAt",
           "leases"
@@ -13695,16 +13685,6 @@
             "type": "number",
             "description": "付房东押金",
             "minimum": 0
-          },
-          "waterUnitPrice": {
-            "type": "number",
-            "description": "水电按房东账单手工登记",
-            "minimum": 1
-          },
-          "powerUnitPrice": {
-            "type": "number",
-            "description": "记录用电价（不参与应付计算）",
-            "minimum": 1
           },
           "rentStartDate": {
             "type": "string",
@@ -14456,8 +14436,8 @@
           },
           "expenseCategory": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 100
+            "maxLength": 100,
+            "pattern": "\\S"
           },
           "expenseType": {
             "type": "string",
@@ -14518,8 +14498,8 @@
           },
           "expenseCategory": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 100
+            "maxLength": 100,
+            "pattern": "\\S"
           },
           "expenseType": {
             "enum": [
@@ -14570,8 +14550,8 @@
           },
           "reason": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 1000
+            "maxLength": 1000,
+            "pattern": "\\S"
           }
         },
         "required": [
@@ -14823,194 +14803,39 @@
           "updatedAt"
         ]
       },
-      "RecordMasterMeterReadingDto": {
+      "UtilityStatement": {
         "type": "object",
         "properties": {
-          "month": {
-            "type": "string",
-            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          "expenseId": {
+            "type": "string"
           },
-          "waterValue": {
+          "expense": {
+            "$ref": "#/components/schemas/Expense"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "usage": {
             "type": "number",
-            "minimum": 0
+            "description": "水量（立方米）或电量（千瓦时）。"
           },
-          "powerValue": {
-            "type": "number",
-            "minimum": 0
-          },
-          "waterTransition": {
-            "$ref": "#/components/schemas/MeterTransitionDto"
-          },
-          "powerTransition": {
-            "$ref": "#/components/schemas/MeterTransitionDto"
-          },
-          "note": {
+          "filename": {
             "type": "string"
           }
         },
-        "required": ["month", "waterValue", "powerValue"]
+        "required": ["expenseId", "expense", "kind", "usage", "filename"]
       },
-      "RecordMasterMeterReadingResultDto": {
+      "StatementFileDto": {
         "type": "object",
         "properties": {
-          "waterReading": {
-            "description": "水表读数记录",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/MeterReading"
-              }
-            ]
+          "filename": {
+            "type": "string"
           },
-          "powerReading": {
-            "description": "电表读数记录",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/MeterReading"
-              }
-            ]
-          },
-          "masterLease": {
-            "description": "读数归属的拿房合同",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/MasterLease"
-              }
-            ]
+          "base64": {
+            "type": "string"
           }
         },
-        "required": ["waterReading", "powerReading"]
-      },
-      "CorrectMasterMeterReadingResultDto": {
-        "type": "object",
-        "properties": {
-          "reading": {
-            "description": "更正后的读数记录（含更正审计字段）",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/MeterReading"
-              }
-            ]
-          }
-        },
-        "required": ["reading"]
-      },
-      "MasterLeaseReadingTaskDto": {
-        "type": "object",
-        "properties": {
-          "taskId": {
-            "type": "string",
-            "description": "任务标识：`${masterLeaseId}:${month}`"
-          },
-          "masterLeaseId": {
-            "type": "string",
-            "description": "拿房合同 id"
-          },
-          "apartmentId": {
-            "type": "string",
-            "description": "公寓 id"
-          },
-          "apartmentName": {
-            "type": "string",
-            "description": "公寓名称"
-          },
-          "landlordName": {
-            "type": "string",
-            "description": "房东名称"
-          },
-          "month": {
-            "type": "string",
-            "description": "应抄月份（YYYY-MM）"
-          },
-          "billingDate": {
-            "format": "date-time",
-            "type": "string",
-            "description": "该月读数对应的出账日（倒计时/逾期判定依据）"
-          },
-          "startDate": {
-            "format": "date-time",
-            "type": "string",
-            "description": "合同起始日（缺初始读数任务展示用）"
-          },
-          "previousWaterMonth": {
-            "type": "string",
-            "nullable": true,
-            "description": "应参照的上一期应抄月份（应抄序列前一期；首期任务为 null）"
-          },
-          "previousWaterValue": {
-            "type": "number",
-            "nullable": true,
-            "description": "上一期应抄月份的水表读数（未记录时为 null，前端提示待补录）"
-          },
-          "previousPowerMonth": {
-            "type": "string",
-            "nullable": true,
-            "description": "应参照的上一期应抄月份（应抄序列前一期；首期任务为 null）"
-          },
-          "previousPowerValue": {
-            "type": "number",
-            "nullable": true,
-            "description": "上一期应抄月份的电表读数（未记录时为 null，前端提示待补录）"
-          },
-          "nextWaterMonth": {
-            "type": "string",
-            "nullable": true,
-            "description": "下期（本期之后）已登记水表读数月份（无则 null，录入上限提示用）"
-          },
-          "nextWaterValue": {
-            "type": "number",
-            "nullable": true,
-            "description": "下期已登记水表读数（无则 null，本期读数不得大于它）"
-          },
-          "nextPowerMonth": {
-            "type": "string",
-            "nullable": true,
-            "description": "下期（本期之后）已登记电表读数月份（无则 null）"
-          },
-          "nextPowerValue": {
-            "type": "number",
-            "nullable": true,
-            "description": "下期已登记电表读数（无则 null，本期读数不得大于它）"
-          },
-          "readingStatus": {
-            "type": "string",
-            "description": "抄表任务状态：缺初始读数 > 任务逾期 > 待抄表",
-            "enum": ["MISSING_INITIAL", "OVERDUE", "INVALID", "PENDING", "READ"]
-          }
-        },
-        "required": [
-          "taskId",
-          "masterLeaseId",
-          "apartmentId",
-          "apartmentName",
-          "landlordName",
-          "month",
-          "billingDate",
-          "startDate",
-          "previousWaterMonth",
-          "previousWaterValue",
-          "previousPowerMonth",
-          "previousPowerValue",
-          "nextWaterMonth",
-          "nextWaterValue",
-          "nextPowerMonth",
-          "nextPowerValue",
-          "readingStatus"
-        ]
-      },
-      "PaginatedMasterLeaseReadingTaskDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MasterLeaseReadingTaskDto"
-            }
-          },
-          "total": {
-            "type": "number"
-          }
-        },
-        "required": ["items", "total"]
+        "required": ["filename", "base64"]
       },
       "PaginatedDisbursement": {
         "type": "object",
@@ -15290,6 +15115,11 @@
       "WorkOrderDto": {
         "type": "object",
         "properties": {
+          "cost": {
+            "type": "number",
+            "nullable": true,
+            "description": "完工时填报的实际支出，填报前为空"
+          },
           "assigneeId": {
             "type": "string",
             "nullable": true
@@ -15349,9 +15179,6 @@
             "format": "date-time",
             "type": "string"
           },
-          "cost": {
-            "type": "number"
-          },
           "createdById": {
             "type": "string"
           },
@@ -15368,6 +15195,7 @@
           }
         },
         "required": [
+          "cost",
           "id",
           "apartmentId",
           "apartment",
@@ -15377,7 +15205,6 @@
           "status",
           "affectsRental",
           "expectedCompletionAt",
-          "cost",
           "createdById",
           "createdByName",
           "createdAt",
@@ -15455,7 +15282,8 @@
             "type": "number",
             "minimum": 0
           }
-        }
+        },
+        "required": ["cost"]
       },
       "ImportBatch": {
         "type": "object",

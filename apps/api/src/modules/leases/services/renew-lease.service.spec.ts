@@ -56,7 +56,6 @@ describe('RenewLeaseService', () => {
       waterUnitPrice: 4,
       powerUnitPrice: 0.8,
       depositAmount: 3000,
-      keyDepositAmount: 100,
       autoRenew: true,
       status: LeaseStatus.TERMINATED_EARLY,
       room: { apartment: {} },

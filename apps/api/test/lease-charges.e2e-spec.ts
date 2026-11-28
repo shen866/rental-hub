@@ -1,3 +1,5 @@
+import { MeterType } from '../src/modules/apartments/entities/meter.entity';
+import { requireBillAmount } from '../src/modules/bills/entities/bill.entity';
 import { ExpenseEngineService } from '../src/modules/expenses';
 import { Expense } from '../src/modules/expenses/entities/expense.entity';
 import { LeaseCharge } from '../src/modules/bills/entities/lease-charge.entity';
@@ -387,7 +389,16 @@ describe('合同外收费 (e2e)', () => {
       source: BillSource.PERIODIC,
       category: BillCategory.RENT,
     });
-    expect(water.status).toBe('PENDING');
+    expect(water).toMatchObject({
+      status: 'PENDING',
+      totalAmount: null,
+      confirmedAmount: null,
+      meterType: MeterType.WATER,
+    });
+    await expect(
+      db.getRepository(Bill).update(water.id, { totalAmount: 0 }),
+    ).rejects.toMatchObject({ code: '23514' });
+    await db.getRepository(Bill).update(water.id, { name: '更名后的用水费用' });
     expect(power.status).toBe('PENDING');
     expect(rent).toMatchObject({ status: 'UNPAID', totalAmount: 1000 });
     const context = await f.req
@@ -408,15 +419,20 @@ describe('合同外收费 (e2e)', () => {
     ).toMatchObject({ totalAmount: 40, status: 'UNPAID' });
     expect(
       await db.getRepository(Bill).findOneByOrFail({ id: power.id }),
-    ).toMatchObject({ totalAmount: 0, status: 'PENDING' });
+    ).toMatchObject({
+      totalAmount: null,
+      confirmedAmount: null,
+      meterType: 'POWER',
+      status: 'PENDING',
+    });
     await f.req
       .post(`/api/v1/staff/bills/${power.id}/utility-reading`)
       .set(headers)
-      .send({ currentReading: 20 })
+      .send({ currentReading: 0 })
       .expect(201);
     expect(
       await db.getRepository(Bill).findOneByOrFail({ id: power.id }),
-    ).toMatchObject({ totalAmount: 16, status: 'UNPAID' });
+    ).toMatchObject({ totalAmount: 0, confirmedAmount: 0, status: 'PAID' });
     expect((await engine.billUpTo(f.id, { horizon })).billIds).toEqual([]);
     const fee = await db.getRepository(Bill).findOneByOrFail({
       leaseId: f.id,
@@ -560,6 +576,7 @@ describe('合同外收费 (e2e)', () => {
     const issueRequest = {
       quantity: 3,
       amount: 151,
+      method: 'CASH',
       note: '本次交付',
       requestId: randomUUID(),
     };
@@ -576,6 +593,7 @@ describe('合同外收费 (e2e)', () => {
     const returned = {
       quantity: 1,
       amount: 40,
+      method: 'CASH',
       note: '实际退40元',
       requestId: randomUUID(),
     };
@@ -606,6 +624,7 @@ describe('合同外收费 (e2e)', () => {
           action: 'RETURN',
           quantity: 1,
           amount: 40,
+          method: 'CASH',
           note: '实际退40元',
         }),
         expect.objectContaining({ action: 'RETURN', quantity: 1, amount: 0 }),
@@ -637,7 +656,12 @@ describe('合同外收费 (e2e)', () => {
     await f.req
       .post(`${f.path}/keys/return`)
       .set(headers)
-      .send({ quantity: 0, amount: 112, requestId: randomUUID() })
+      .send({
+        quantity: 0,
+        amount: 112,
+        method: 'CASH',
+        requestId: randomUUID(),
+      })
       .expect(400);
     await f.req
       .post(`${f.path}/keys`)
@@ -903,6 +927,7 @@ describe('合同外收费 (e2e)', () => {
       source: BillSource.PERIODIC,
       name: '水费',
       category: BillCategory.UTILITY,
+      meterType: MeterType.WATER,
       status: BillStatus.PAID,
       billingCycleStart: bill.billingCycleStart,
       periodStart: bill.periodStart,
@@ -1159,12 +1184,22 @@ describe('合同外收费 (e2e)', () => {
     await f.req
       .post(`${f.path}/keys`)
       .set(headers)
-      .send({ quantity: 3, amount: 150, requestId: randomUUID() })
+      .send({
+        quantity: 3,
+        amount: 150,
+        method: 'CASH',
+        requestId: randomUUID(),
+      })
       .expect(201);
     await f.req
       .post(`${f.path}/keys/return`)
       .set(headers)
-      .send({ quantity: 1, amount: 50, requestId: randomUUID() })
+      .send({
+        quantity: 1,
+        amount: 50,
+        method: 'CASH',
+        requestId: randomUUID(),
+      })
       .expect(201);
     const checkoutPlan = `/api/v1/staff/leases/${f.id}/checkout-plan`;
     await f.req
@@ -1187,9 +1222,9 @@ describe('合同外收费 (e2e)', () => {
     const settlements = await db
       .getRepository(Bill)
       .findBy({ leaseId: f.id, source: BillSource.SETTLEMENT });
-    expect(settlements.reduce((sum, bill) => sum + bill.totalAmount, 0)).toBe(
-      -950,
-    );
+    expect(
+      settlements.reduce((sum, bill) => sum + requireBillAmount(bill), 0),
+    ).toBe(-950);
     expect(settlements).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -1254,7 +1289,12 @@ describe('合同外收费 (e2e)', () => {
     await f.req
       .post(`${f.path}/keys`)
       .set(headers)
-      .send({ quantity: 2, amount: 100, requestId: randomUUID() })
+      .send({
+        quantity: 2,
+        amount: 100,
+        method: 'CASH',
+        requestId: randomUUID(),
+      })
       .expect(201);
     const old = await db
       .getRepository(Lease)
@@ -1374,7 +1414,12 @@ describe('合同外收费 (e2e)', () => {
     await f.req
       .post(`${f.path}/keys`)
       .set(headers)
-      .send({ requestId: randomUUID(), quantity: 1, amount: 50 })
+      .send({
+        requestId: randomUUID(),
+        quantity: 1,
+        amount: 50,
+        method: 'CASH',
+      })
       .expect(201);
     const path = `/api/v1/staff/leases/${f.id}/checkout-plan`;
     await f.req

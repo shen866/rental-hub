@@ -98,6 +98,7 @@ export class DepositSettlementService {
       if (available <= 0) continue;
       items.push({
         category: BillCategory.DEPOSIT,
+        depositType: deposit.type,
         name: `应退押金（${deposit.type === DepositType.KEY ? '钥匙押金' : '房租押金'}）`,
         amount: -available,
         periodStart: terminateDate,

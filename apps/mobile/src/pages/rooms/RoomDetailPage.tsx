@@ -159,10 +159,8 @@ export default function RoomDetailPage() {
                       ),
                     },
                     {
-                      label: '押金',
-                      value: formatMoney(
-                        current.depositAmount + current.keyDepositAmount,
-                      ),
+                      label: '合同房租押金',
+                      value: formatMoney(current.depositAmount),
                     },
                   ]}
                 />

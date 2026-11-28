@@ -3,7 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { KeyDepositsService } from '../src/modules/leases';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
-import { Bill, BillStatus } from '../src/modules/bills/entities/bill.entity';
+import {
+  Bill,
+  BillStatus,
+  requireBillAmount,
+} from '../src/modules/bills/entities/bill.entity';
 import { PaymentsService } from '../src/modules/bills';
 import { PaymentMethod } from '../src/modules/bills/entities/payment-method.enum';
 import { ExpensePaymentsService } from '../src/modules/expenses';
@@ -62,6 +66,7 @@ describe('经营台账迁移', () => {
           billedThroughMonth: startDate.slice(0, 7),
           depositAmount: 1500,
           keyDepositAmount: 100,
+          keyDepositPaidAmount: 80,
           keyHolding: 2,
           additionalFees: JSON.stringify([{ name: '电梯费', amount: 25 }]),
           autoRenew: '否',
@@ -146,30 +151,49 @@ describe('经营台账迁移', () => {
     const db = app.get(DataSource);
     const leaseId = confirmed.leases.outcomes[0].leaseId;
     const lease = await db.manager.findOneByOrFail(Lease, { id: leaseId });
-    expect(lease.keyDepositAmount).toBe(0);
+    expect(lease).not.toHaveProperty('keyDepositAmount');
+    expect(
+      await db.query(
+        'SELECT name, phone, "profileStatus" FROM tenants WHERE id=$1',
+        [lease.tenantId],
+      ),
+    ).toEqual([{ name: null, phone: null, profileStatus: 'PENDING' }]);
+    await expect(
+      db.query("UPDATE tenants SET name = '' WHERE id=$1", [lease.tenantId]),
+    ).rejects.toMatchObject({ code: '23514' });
+    await expect(
+      db.query('UPDATE tenants SET "profileStatus"=\'COMPLETE\' WHERE id=$1', [
+        lease.tenantId,
+      ]),
+    ).rejects.toMatchObject({ code: '23514' });
     expect(lease.importHandover?.rentFrom).toBe(
       startOfDay(startDate).add(3, 'month').format('YYYY-MM-DD'),
     );
     const keys = app.get(KeyDepositsService);
     expect(await keys.snapshot(leaseId, db.manager)).toMatchObject({
       holding: 2,
-      balance: 100,
+      balance: 80,
     });
     await db.transaction((m) =>
       keys.returnKeys(
         leaseId,
-        { requestId: randomUUID(), quantity: 1, amount: 40 },
+        {
+          requestId: randomUUID(),
+          quantity: 1,
+          amount: 40,
+          method: PaymentMethod.CASH,
+        },
         userId,
         m,
       ),
     );
     expect(await keys.snapshot(leaseId, db.manager)).toMatchObject({
       holding: 1,
-      balance: 60,
+      balance: 40,
     });
     await expect(
       db.transaction((m) =>
-        keys.prepareCheckout(leaseId, 2, 60, randomUUID(), userId, m),
+        keys.prepareCheckout(leaseId, 2, 40, randomUUID(), userId, m),
       ),
     ).rejects.toThrow();
     const saved = await service.getDetail(batch.id);
@@ -190,6 +214,7 @@ describe('经营台账迁移', () => {
       rentCycle: '季付',
       depositAmount: 1500,
       keyDepositAmount: 60,
+      keyDepositPaidAmount: 40,
       keyHolding: 1,
       networkFee: 20,
       waterUnitPrice: 4,
@@ -256,7 +281,7 @@ describe('经营台账迁移', () => {
     );
     const checkoutId = randomUUID();
     await db.transaction((m) =>
-      keys.prepareCheckout(leaseId, 1, 60, checkoutId, userId, m),
+      keys.prepareCheckout(leaseId, 1, 40, checkoutId, userId, m),
     );
     expect((await keys.snapshot(leaseId, db.manager)).holding).toBe(0);
     const foreignBillFile = parser.buildMigrationWorkbook({
@@ -382,7 +407,7 @@ describe('经营台账迁移', () => {
     const payments = app.get(PaymentsService);
     const collect = (bill: Bill) =>
       payments.recordBillPayment(bill.id, userId, {
-        amount: bill.totalAmount - bill.paidAmount,
+        amount: requireBillAmount(bill) - bill.paidAmount,
         method: PaymentMethod.BANK_TRANSFER,
       });
     expect((await settle().expect(400)).body.message).toContain('¥3100.00');

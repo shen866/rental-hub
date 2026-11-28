@@ -119,6 +119,7 @@ export class RentSettlementService {
       });
       utilityItems.push({
         category: BillCategory.UTILITY,
+        meterType: MeterType.WATER,
         name: '水费（尾期实算）',
         amount,
         periodStart,
@@ -136,6 +137,7 @@ export class RentSettlementService {
       });
       utilityItems.push({
         category: BillCategory.UTILITY,
+        meterType: MeterType.POWER,
         name: '电费（尾期实算）',
         amount,
         periodStart,

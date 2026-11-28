@@ -87,7 +87,7 @@ export default function CheckoutDetailPage() {
   // 押金情况（租客侧只读展示）
   const depositDesc =
     isTenantSide && checkout.lease
-      ? `房租押金 ${formatAmount(checkout.lease.depositAmount)} ＋ 钥匙押金 ${formatAmount(checkout.lease.keyDepositAmount)}`
+      ? `合同房租押金 ${formatAmount(checkout.lease.depositAmount)}${checkout.keyRefundAmount == null ? '' : ' · 本次钥匙押金退还 ' + formatAmount(checkout.keyRefundAmount)}`
       : '-';
 
   const handleVoidSuccess = () => {

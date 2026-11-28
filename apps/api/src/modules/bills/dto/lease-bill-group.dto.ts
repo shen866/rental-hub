@@ -52,7 +52,7 @@ export class LeaseBillGroupDto {
   apartmentName: string;
 
   /** 租客姓名 */
-  tenantName: string;
+  tenantName: string | null;
 
   /** 组内全部未结账单（含待抄表；overdue=true 时仅逾期账单），按账期从旧到新 */
   unsettled: Bill[];

@@ -76,8 +76,7 @@ export function ExpensesTab({ masterLeaseId }: { masterLeaseId: string }) {
       <Space wrap style={{ justifyContent: 'space-between', width: '100%' }}>
         <Typography.Text type="secondary">
           本 Tab
-          为只读视图：合同租金按周期生成；外部水电账单登记和付款统一在「应付 ·
-          付款」页执行。总表读数用于人工对账。
+          为只读视图：合同租金按周期生成，水电应付来自「上游水电账单」。请到应付页登记付款。
         </Typography.Text>
         <Button
           type="primary"

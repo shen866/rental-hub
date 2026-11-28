@@ -2,7 +2,7 @@ import ReturnApartmentButton from './ReturnApartmentButton';
 import HandoverArchive from './HandoverArchive';
 import ActionButton from '../../components/ActionButton';
 import { StopOutline } from 'antd-mobile-icons';
-import MasterMeterHistory from './MasterMeterHistory';
+import UtilityStatements from './UtilityStatements';
 import ContractCheckouts from '../checkouts/ContractCheckouts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -140,12 +140,15 @@ export default function MasterLeaseDetails({
           </div>
         )}
       </Section>
-      {(hasPermission(user, 'expense:view') ||
-        hasPermission(user, 'bill:view')) && (
-        <MasterMeterHistory
+      {hasPermission(user, 'expense:view') && (
+        <UtilityStatements
           key={lease.id}
           id={lease.id}
-          canManage={hasPermission(user, 'expense:manage')}
+          canManage={
+            lease.status !== 'TERMINATED' &&
+            !lease.isTerminating &&
+            hasPermission(user, 'expense:manage')
+          }
         />
       )}
       {lease.status === 'TERMINATED' && <HandoverArchive id={lease.id} />}

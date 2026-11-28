@@ -19,7 +19,7 @@ import {
 } from 'typeorm';
 import type { ListDisbursementsQueryDto } from '../dto/list-disbursements-query.dto';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
-import { dayRangeOf } from '../../../common/utils/date.util';
+import { startOfDay } from '../../../common/utils/date.util';
 import {
   addMoney,
   roundMoney,
@@ -124,18 +124,14 @@ export class ExpensePaymentsService {
     page,
     pageSize,
   }: ListDisbursementsQueryDto): Promise<PaginatedResult<Disbursement>> {
-    const paidAtRange = dayRangeOf(paidFrom, paidTo);
     const where: FindOptionsWhere<Disbursement> = {
       ...(method ? { method } : {}),
-      ...(paidAtRange
-        ? {
-            paidAt: And(
-              MoreThanOrEqual(paidAtRange.from),
-              LessThan(paidAtRange.to),
-            ),
-          }
-        : {}),
     };
+    const lower = paidFrom && MoreThanOrEqual(startOfDay(paidFrom).toDate());
+    const upper = paidTo && LessThan(startOfDay(paidTo).add(1, 'day').toDate());
+    if (lower && upper) where.paidAt = And(lower, upper);
+    else if (lower) where.paidAt = lower;
+    else if (upper) where.paidAt = upper;
     const result = await paginate(
       this.disbursements(),
       {

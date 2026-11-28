@@ -81,23 +81,22 @@ export function expenseName(expense: Expense) {
   return '应付费用';
 }
 
-/** 优先采用明确分类，兼容旧分类和过去未填分类的记录。 */
-export function manualExpenseCategory(
-  name: string | null | undefined,
-  type: string | null | undefined,
-) {
+/** 在新建表单中根据预设名称建议分类。 */
+export function suggestedExpenseCategory(name: string | null | undefined) {
+  return manualNames.get(name?.trim() ?? '')?.[1] ?? '其他支出';
+}
+
+/** 展示账目已登记的分类。 */
+export function manualExpenseCategory(type: string | null | undefined) {
   if (type === '卫生清洁') return '清洁保洁';
-  const category = manualExpenseCategories.find((value) => value === type);
-  return category ?? manualNames.get(name?.trim() ?? '')?.[1] ?? '其他支出';
+  if (type === '其他') return '其他支出';
+  return manualExpenseCategories.find((value) => value === type);
 }
 
 /** 汇总账单的费用分类，保留历史租金和水电合账的多分类。 */
 export function expenseClassification(expense: Expense) {
   if (expense.source === 'MANUAL') {
-    return manualExpenseCategory(
-      expense.expenseCategory ?? expense.items?.[0]?.name,
-      expense.expenseType,
-    );
+    return manualExpenseCategory(expense.expenseType) ?? '未分类';
   }
   const labels = [
     ...new Set(

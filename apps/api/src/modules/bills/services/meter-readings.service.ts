@@ -43,6 +43,8 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import {
   Between,
+  MoreThanOrEqual,
+  LessThanOrEqual,
   DataSource,
   EntityManager,
   In,
@@ -196,15 +198,16 @@ export class MeterReadingsService {
         ? { masterLeaseId: filters.masterLeaseId }
         : {}),
       ...(Object.keys(meterWhere).length ? { meter: meterWhere } : {}),
-      ...(filters.startMonth || filters.endMonth
-        ? {
-            month: Between(
-              parseMonthKey(filters.startMonth ?? '1970-01'),
-              parseMonthKey(filters.endMonth ?? '9999-12'),
-            ),
-          }
-        : {}),
     };
+    if (filters.startMonth && filters.endMonth)
+      where.month = Between(
+        parseMonthKey(filters.startMonth),
+        parseMonthKey(filters.endMonth),
+      );
+    else if (filters.startMonth)
+      where.month = MoreThanOrEqual(parseMonthKey(filters.startMonth));
+    else if (filters.endMonth)
+      where.month = LessThanOrEqual(parseMonthKey(filters.endMonth));
     const result = await paginate(
       this.meterReadings(),
       {
@@ -287,13 +290,16 @@ export class MeterReadingsService {
       },
     );
 
-    // 重试该房间水电金额为 0 的未结清账单
+    // 新读数可确认此前缺读数或读数异常的费用。
     const pendingBills = await this.bills().find({
       where: {
         lease: { roomId: room.id },
         status: In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
         category: BillCategory.UTILITY,
-        totalAmount: 0,
+        confirmation: In([
+          AmountConfirmation.MISSING_READING,
+          AmountConfirmation.INVALID_READING,
+        ]),
       },
     });
     const retried = await Promise.all(

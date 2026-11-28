@@ -71,6 +71,7 @@ describe('DepositSettlementService（结算中的押金处理）', () => {
         {
           category: BillCategory.DEPOSIT,
           name: '应退押金（房租押金）',
+          depositType: DepositType.ROOM,
           amount: -1000,
           periodStart: utc('2025-07-01'),
           periodEnd: utc('2025-07-01'),
@@ -95,6 +96,7 @@ describe('DepositSettlementService（结算中的押金处理）', () => {
     ]);
     harness.repos.bill.findOne.mockResolvedValue({
       id: 'db1',
+      totalAmount: 1000,
       status: BillStatus.UNPAID,
       source: BillSource.DEPOSIT,
     });

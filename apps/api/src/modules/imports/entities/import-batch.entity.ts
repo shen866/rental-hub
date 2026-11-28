@@ -50,7 +50,7 @@ export class ImportBatch {
   kind: ImportBatchKind;
 
   /** 来源文件名，同时作为迁入资料的来源标识 */
-  @Column({ type: 'varchar', default: '历史批次' })
+  @Column({ type: 'varchar' })
   fileName: string;
 
   /** 批次状态 */

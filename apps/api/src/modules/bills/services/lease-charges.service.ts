@@ -1,3 +1,4 @@
+import { DepositType } from '../../leases/entities/deposit.entity';
 import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
 import { firstServiceMonthAmount } from '../utils/service-charge';
 import {
@@ -17,7 +18,6 @@ import { DepositService, KeyDepositsService } from '../../leases';
 import { LeaseCharge } from '../entities/lease-charge.entity';
 import { Bill, BillSource } from '../entities/bill.entity';
 import { BillCategory } from '../entities/receivable.types';
-import { PaymentMethod } from '../entities/payment-method.enum';
 import {
   CreateLeaseChargeDto,
   CreateIncidentalFeeDto,
@@ -151,6 +151,7 @@ export class LeaseChargesService {
         lease,
         {
           category: BillCategory.DEPOSIT,
+          depositType: DepositType.KEY,
           name: '钥匙押金',
           amount: record.amount,
           periodStart: date,
@@ -169,7 +170,7 @@ export class LeaseChargesService {
         operatorId,
         {
           amount: record.amount,
-          method: dto.method ?? PaymentMethod.OTHER,
+          method: record.method!,
           note: `发放钥匙 ${record.quantity} 把`,
         },
         manager,
@@ -199,6 +200,7 @@ export class LeaseChargesService {
         lease,
         {
           category: BillCategory.DEPOSIT,
+          depositType: DepositType.KEY,
           name: '退还钥匙押金',
           amount: -record.amount,
           periodStart: date,
@@ -210,7 +212,7 @@ export class LeaseChargesService {
       await this.payments.recordRefund(
         bill.id,
         operatorId,
-        { amount: record.amount, method: dto.method ?? PaymentMethod.OTHER },
+        { amount: record.amount, method: record.method! },
         manager,
       );
       await this.keys.linkBill(record.id, bill.id, manager);

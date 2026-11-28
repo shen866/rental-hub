@@ -1,11 +1,12 @@
-import { Column, Entity, PrimaryColumn } from 'typeorm';
+import { ApiProperty } from '@nestjs/swagger';
+import { Check, Column, Entity, PrimaryColumn } from 'typeorm';
 
 export class HandoverBill {
   ref: string;
   name: string;
   periodStart: string;
   periodEnd: string;
-  amount: number;
+  amount: number | null;
   paidAmount: number;
   status: string;
 }
@@ -13,7 +14,7 @@ export class HandoverBill {
 export class HandoverLease {
   leaseRef: string;
   roomNo: string;
-  tenantName: string;
+  tenantName: string | null;
   status: string;
   roomDeposit: number;
   keyDeposit: number;
@@ -23,10 +24,13 @@ export class HandoverLease {
 
 /** 确认交割当时的管理档案，历史应收及核销保留原账期。 */
 @Entity('management_handovers')
+@Check('CHK_handover_note', "note IS NULL OR note ~ '[^[:space:]]'")
 export class ManagementHandover {
   @PrimaryColumn('uuid') masterLeaseId: string;
   @Column('text') recipient: string;
-  @Column('text') note: string;
+  @ApiProperty({ type: String, nullable: true })
+  @Column('text', { nullable: true })
+  note: string | null;
   @Column('uuid') operatorId: string;
   @Column('timestamptz') handedOverAt: Date;
   @Column('jsonb') leases: HandoverLease[];

@@ -36,23 +36,6 @@ export const dateKeyOf = (date: Date | string): string =>
 
 export const BUSINESS_TIME_ZONE = 'Asia/Shanghai';
 
-/**
- * 按日筛选的半开区间 [起始日零点, 截止日次日零点)，用于含时间点列（如 paidAt）的日期范围过滤。
- * 起止均可缺省，缺省侧放开到无界。
- */
-export const dayRangeOf = (
-  from?: string,
-  to?: string,
-): { from: Date; to: Date } | undefined => {
-  if (!from && !to) return undefined;
-  return {
-    from: startOfDay(from ?? '1970-01-01').toDate(),
-    to: startOfDay(to ?? '9999-12-31')
-      .add(1, 'day')
-      .toDate(),
-  };
-};
-
 /** 将时间点转换为上海业务日；仅当前时间使用，数据库 date 的日历值不平移。 */
 export const businessToday = (instant: Date = new Date()): string =>
   new Intl.DateTimeFormat('en-CA', {

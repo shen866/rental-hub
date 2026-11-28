@@ -99,17 +99,12 @@ export async function loadMigrationRows(
     .getRepository(MeterReading)
     .createQueryBuilder('r')
     .innerJoinAndSelect('r.meter', 'meter')
-    .where(
-      '(r."leaseId" IN (:...leaseIds) OR r."masterLeaseId" IN (:...ids))',
-      {
-        leaseIds: leaseIds.length ? leaseIds : [null],
-        ids: ids.length ? ids : [null],
-      },
-    )
+    .where('r.leaseId IN (:...leaseIds)', {
+      leaseIds: leaseIds.length ? leaseIds : [null],
+    })
     .andWhere('r.month <= :today', { today })
-    .distinctOn(['r.leaseId', 'r.masterLeaseId', 'meter.type'])
+    .distinctOn(['r.leaseId', 'meter.type'])
     .orderBy('r.leaseId')
-    .addOrderBy('r.masterLeaseId')
     .addOrderBy('meter.type')
     .addOrderBy('r.month', 'DESC')
     .addOrderBy('r.id', 'DESC')
@@ -149,10 +144,7 @@ export function migrationRows(
   );
   const roomNumbers = new Map(leases.map((l) => [l.id, l.room.roomNo]));
   const latest = new Map(
-    readings.map((r) => [
-      `${r.leaseId ?? r.masterLeaseId}:${r.meter.type}`,
-      r.value,
-    ]),
+    readings.map((r) => [`${r.leaseId}:${r.meter.type}`, r.value]),
   );
   const baselines = (id: string) => ({
     waterBaseline: latest.get(`${id}:${MeterType.WATER}`),
@@ -182,9 +174,6 @@ export function migrationRows(
         : undefined,
       depositAmount: c.depositAmount,
       depositPaidAmount: balances.get(c.id) ?? 0,
-      waterUnitPrice: c.waterUnitPrice,
-      powerUnitPrice: c.powerUnitPrice,
-      ...baselines(c.id),
     })),
     rooms: rooms.map((r, i) => ({
       rowNumber: i + 2,
@@ -203,26 +192,21 @@ export function migrationRows(
         l.importHandover,
       );
       const standardFees = Object.fromEntries(
-        FEE_FIELDS.map(([field, type, name]) => {
+        FEE_FIELDS.map(([field, type]) => {
           const amounts = l.fees
-            .filter((fee) => fee.type === type || fee.name === name)
+            .filter((fee) => fee.type === type)
             .map((fee) => fee.amount);
           return [field, amounts.length ? addMoney(...amounts) : undefined];
         }),
       );
       const extra = l.fees
-        .filter(
-          (fee) =>
-            !FEE_FIELDS.some(
-              ([, type, name]) => fee.type === type || fee.name === name,
-            ),
-        )
+        .filter((fee) => !FEE_FIELDS.some(([, type]) => fee.type === type))
         .map(({ name, amount, type }) => ({ name, amount, type }));
       return {
         rowNumber: i + 2,
         apartmentCode: contractCodes.get(l.masterLeaseId),
         roomNo: l.room.roomNo,
-        tenantName: l.tenant.name,
+        tenantName: l.tenant.name ?? undefined,
         tenantPhone: l.tenant.phone ?? undefined,
         emergencyContact: l.tenant.emergencyContact ?? undefined,
         startDate: date(l.startDate),
@@ -239,7 +223,8 @@ export function migrationRows(
         additionalFees: extra.length ? JSON.stringify(extra) : undefined,
         autoRenew: l.autoRenew ? '是' : '否',
         depositAmount: l.depositAmount,
-        keyDepositAmount: keySnapshot.balance,
+        keyDepositAmount: keySnapshot.outstandingDepositAmount,
+        keyDepositPaidAmount: keySnapshot.balance,
         keyHolding: keySnapshot.holding ?? undefined,
         waterUnitPrice: l.waterUnitPrice,
         powerUnitPrice: l.powerUnitPrice,
@@ -249,7 +234,8 @@ export function migrationRows(
     openingBills: [
       ...bills
         .filter(
-          (b) =>
+          (b): b is Bill & { confirmedAmount: number } =>
+            b.confirmedAmount !== null &&
             b.confirmedAmount > 0 &&
             b.confirmedAmount >= b.paidAmount &&
             b.paidAmount >= 0,

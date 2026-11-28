@@ -87,7 +87,10 @@ export async function correctMeterReading(
   const previousBillingValue = previous
     ? billingValue(previous)
     : meter.initialValue;
-  if (correctedBillingValue < previousBillingValue)
+  if (
+    previousBillingValue != null &&
+    correctedBillingValue < previousBillingValue
+  )
     throw new BadRequestException(
       `更正后读数不能小于上一期累计读数 ${previousBillingValue}，否则该期用量为负`,
     );

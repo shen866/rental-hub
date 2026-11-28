@@ -143,8 +143,8 @@ describe('TenantsService', () => {
   describe('update', () => {
     const placeholder = {
       id: 't1',
-      name: '',
-      phone: '',
+      name: null,
+      phone: null,
       profileStatus: 'PENDING',
     };
 
@@ -169,7 +169,10 @@ describe('TenantsService', () => {
         .mockResolvedValueOnce(placeholder)
         .mockResolvedValueOnce(null);
       await service.update('t1', data);
-      expect(tenantsRepository.update).toHaveBeenCalledWith('t1', data);
+      expect(tenantsRepository.update).toHaveBeenCalledWith(
+        't1',
+        data.name === '   ' ? { ...data, name: null } : data,
+      );
     });
 
     it('先更新电话再补姓名也能完成补录', async () => {

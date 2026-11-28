@@ -15,7 +15,6 @@ import {
   Apartment,
   ApartmentStatus,
 } from '../../apartments/entities/apartment.entity';
-import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import {
   Expense,
   ExpenseBillKind,
@@ -124,6 +123,12 @@ export class ManualExpensesService {
    * 登记手工支出，可选择稍后付款或按发生日期同步登记付款。
    */
   async create(input: ManualExpenseDto, operatorId: string) {
+    if (input.paid !== false && !input.method)
+      throw new BadRequestException('请选择实际付款方式');
+    if (this.isUtility(input))
+      throw new BadRequestException(
+        '请在拿房合同的上游水电账单中上传原件并登记用量',
+      );
     return this.dataSource.transaction(async (manager) => {
       const expense = await this.createUnpaid(input, operatorId, manager);
       if (input.paid !== false)
@@ -132,7 +137,7 @@ export class ManualExpensesService {
           operatorId,
           {
             amount: input.amount,
-            method: input.method ?? PaymentMethod.OTHER,
+            method: input.method!,
             paidAt: new Date(input.occurredDate),
           },
           manager,
@@ -164,6 +169,13 @@ export class ManualExpensesService {
         expense.status === ExpenseStatus.VOID
       )
         throw new BadRequestException('仅未作废的手工支出可调整');
+      if (
+        this.isUtility(input) &&
+        expense.expenseType !== ManualExpenseType.UTILITY
+      )
+        throw new BadRequestException(
+          '请在拿房合同的上游水电账单中上传原件并登记用量',
+        );
       if (expense.revision !== input.revision)
         throw new ConflictException('支出已变化，请刷新后重新填写');
       if (!input.reason.trim()) throw new BadRequestException('请填写调整原因');
@@ -257,13 +269,25 @@ export class ManualExpensesService {
     };
   }
 
+  private isUtility(input: {
+    expenseType?: string | null;
+    expenseCategory: string | null;
+  }) {
+    return (
+      input.expenseType === ManualExpenseType.UTILITY ||
+      (!input.expenseType &&
+        ['房东水电', '水电费', '水费', '电费'].includes(
+          input.expenseCategory?.trim() ?? '',
+        ))
+    );
+  }
+
   private item(expenseId: string, input: ManualExpenseDto) {
     const expenseCategory = input.expenseCategory.trim();
     return {
       expenseId,
       category:
-        input.expenseType === ManualExpenseType.UTILITY ||
-        ['房东水电', '水电费', '水费', '电费'].includes(expenseCategory)
+        input.expenseType === ManualExpenseType.UTILITY
           ? ExpenseCategory.UTILITY
           : ExpenseCategory.OTHER,
       name: expenseCategory,

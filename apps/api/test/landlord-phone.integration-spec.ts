@@ -53,8 +53,8 @@ describe('房东手机号唯一范围', () => {
       db.transaction((m) =>
         service.createImportedLandlord(m, { name: '迁入', phone }),
       );
-    await insert('');
-    await insert('');
+    await expect(insert('')).resolves.toMatchObject({ phone: null });
+    await expect(insert('')).resolves.toMatchObject({ phone: null });
     const phone = '13800000005';
     const original = await insert(phone);
     await expect(insert(phone)).rejects.toThrow(ConflictException);

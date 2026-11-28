@@ -172,15 +172,6 @@ export class Lease {
   })
   depositAmount: number;
 
-  /** 钥匙押金 */
-  @Column('decimal', {
-    precision: 12,
-    scale: 2,
-    default: 0,
-    transformer: decimalTransformer,
-  })
-  keyDepositAmount: number;
-
   /** 水费单价（元/吨） */
   @Column('decimal', {
     precision: 10,

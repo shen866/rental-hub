@@ -1,4 +1,4 @@
-import { ApiHideProperty } from '@nestjs/swagger';
+import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
 import {
   Column,
   CreateDateColumn,
@@ -70,14 +70,15 @@ export class Meter {
   })
   multiplier: number;
 
-  /** 初始读数 */
+  /** 有记录的初始表盘读数，未知时为空。 */
+  @ApiProperty({ type: Number, nullable: true })
   @Column('decimal', {
     precision: 12,
     scale: 2,
-    default: 0,
+    nullable: true,
     transformer: decimalTransformer,
   })
-  initialValue: number;
+  initialValue: number | null;
 
   @ManyToOne(() => Room, { nullable: true })
   @JoinColumn({ name: 'roomId' })

@@ -1,3 +1,4 @@
+import { NullableTextField } from '../../../common/decorators/nullable-text-field.decorator';
 import { IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator';
 
 /** 更新房东请求（全部字段可选） */
@@ -7,23 +8,23 @@ export class UpdateLandlordDto {
   @IsNotEmpty()
   name?: string;
 
-  @IsOptional()
+  @NullableTextField()
   @Matches(/^1\d{10}$/, { message: '手机号格式不正确' })
-  phone?: string;
+  phone?: string | null;
 
-  @IsOptional()
+  @NullableTextField()
   @IsString()
-  idNumber?: string;
+  idNumber?: string | null;
 
-  @IsOptional()
+  @NullableTextField()
   @IsString()
-  bankAccount?: string;
+  bankAccount?: string | null;
 
-  @IsOptional()
+  @NullableTextField()
   @IsString()
-  bankName?: string;
+  bankName?: string | null;
 
-  @IsOptional()
+  @NullableTextField()
   @IsString()
-  note?: string;
+  note?: string | null;
 }

@@ -66,7 +66,7 @@ export const sections: NavigationSection[] = [
     icon: ToolOutlined,
     pages: [
       {
-        permissions: ['bill:view', 'expense:view', 'master_meter:record'],
+        permissions: ['bill:view'],
         path: '/meter-readings',
         label: '抄表',
       },

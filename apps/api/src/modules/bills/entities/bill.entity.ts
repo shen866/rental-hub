@@ -1,4 +1,8 @@
+import { DepositType } from '../../leases/entities/deposit.entity';
+import { MeterType } from '../../apartments/entities/meter.entity';
+import { ApiProperty } from '@nestjs/swagger';
 import {
+  Check,
   Column,
   CreateDateColumn,
   DeleteDateColumn,
@@ -48,6 +52,33 @@ export enum BillAdjustmentType {
 
 /** 费用实例即账单；每张单据只记录一项费用，收款直接核销本单。 */
 @Entity('bills')
+@Check('CHK_bill_deposit_type', `"depositType" IS NULL OR category='DEPOSIT'`)
+@Check(
+  'CHK_bill_checkout_superseded',
+  `NOT "supersededByCheckout" OR (category='UTILITY' AND source IN ('INITIAL','PERIODIC') AND confirmation='CONFIRMED' AND "confirmedAmount"=0 AND "totalAmount"=0)`,
+)
+@Check(
+  'CHK_bill_amount_confirmation',
+  `(confirmation='CONFIRMED' AND "totalAmount" IS NOT NULL AND "confirmedAmount" IS NOT NULL) OR
+        (confirmation<>'CONFIRMED' AND category='UTILITY' AND "meterType" IS NOT NULL AND "totalAmount" IS NULL AND "confirmedAmount" IS NULL)`,
+)
+@Check(
+  'CHK_bill_meter_type',
+  `("meterType" IS NULL OR category='UTILITY') AND
+          (category<>'UTILITY' OR source NOT IN ('INITIAL','PERIODIC') OR "meterType" IS NOT NULL)`,
+)
+@Index(
+  'uq_automatic_deposit',
+  ['leaseId', 'billingCycleStart', 'depositType'],
+  {
+    unique: true,
+    where: `source IN ('INITIAL','PERIODIC') AND status <> 'VOID' AND "deletedAt" IS NULL AND "depositType" IS NOT NULL`,
+  },
+)
+@Index('uq_metered_period', ['leaseId', 'billingCycleStart', 'meterType'], {
+  unique: true,
+  where: `source IN ('INITIAL','PERIODIC') AND status <> 'VOID' AND "deletedAt" IS NULL AND "meterType" IS NOT NULL`,
+})
 @Index(['leaseId', 'billingDate'])
 @Index('idx_bills_adjusts_bill', ['adjustsBillId'])
 @Index(
@@ -63,7 +94,7 @@ export enum BillAdjustmentType {
   ['leaseId', 'billingCycleStart', 'category', 'name'],
   {
     unique: true,
-    where: `source IN ('INITIAL', 'PERIODIC') AND status != 'VOID' AND "deletedAt" IS NULL`,
+    where: `source IN ('INITIAL', 'PERIODIC') AND status != 'VOID' AND "deletedAt" IS NULL AND "meterType" IS NULL`,
   },
 )
 @Index('uq_bills_ref', ['ref'], { unique: true, where: '"deletedAt" IS NULL' })
@@ -111,12 +142,36 @@ export class Bill {
   @Column({ type: 'enum', enum: BillCategory })
   category: BillCategory;
 
+  /** 关联的押金种类；普通费用和无分类历史押金为空。 */
+  @ApiProperty({ enum: DepositType, nullable: true })
+  @Column({
+    type: 'enum',
+    enum: DepositType,
+    enumName: 'deposits_type_enum',
+    nullable: true,
+  })
+  depositType: DepositType | null;
+
+  /** 参与抄表核算的表计类型。 */
+  @ApiProperty({ enum: MeterType, nullable: true })
+  @Column({
+    type: 'enum',
+    enum: MeterType,
+    enumName: 'meters_type_enum',
+    nullable: true,
+  })
+  meterType: MeterType | null;
+
   @Column({
     type: 'enum',
     enum: AmountConfirmation,
     default: AmountConfirmation.CONFIRMED,
   })
   confirmation: AmountConfirmation;
+
+  /** 退租尾期实算已覆盖本期水电。 */
+  @Column({ default: false })
+  supersededByCheckout: boolean;
 
   @Column({ type: 'varchar', nullable: true })
   confirmationReason?: string | null;
@@ -163,10 +218,11 @@ export class Bill {
   @Column('decimal', {
     precision: 12,
     scale: 2,
-    default: 0,
+    nullable: true,
     transformer: decimalTransformer,
   })
-  totalAmount: number;
+  @ApiProperty({ type: Number, nullable: true })
+  totalAmount: number | null;
 
   @Column('decimal', {
     precision: 12,
@@ -176,14 +232,15 @@ export class Bill {
   })
   paidAmount: number;
 
-  /** 本费用已确认的应收金额，待抄表时为零。 */
+  /** 本费用已确认的应收金额，未确认时为 NULL。 */
   @Column('decimal', {
     precision: 12,
     scale: 2,
-    default: 0,
+    nullable: true,
     transformer: decimalTransformer,
   })
-  confirmedAmount: number;
+  @ApiProperty({ type: Number, nullable: true })
+  confirmedAmount: number | null;
 
   /** 退租费用之间的非现金抵扣，组内合计为零；不计入实收现金。 */
   @Column('decimal', {
@@ -218,4 +275,10 @@ export class Bill {
 
   @DeleteDateColumn()
   deletedAt?: Date | null;
+}
+
+/** 用于必须按确定金额结算的操作；缺少金额时终止写入。 */
+export function requireBillAmount(bill: Pick<Bill, 'totalAmount'>) {
+  if (bill.totalAmount == null) throw new Error('费用金额尚未确认');
+  return bill.totalAmount;
 }

@@ -46,7 +46,6 @@ import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
-import { UTILITY_SUPERSEDED_BY_CHECKOUT_REASON } from '../utils/utility-confirmation';
 import { lockBillMeters } from '../utils/lock-meter-bills';
 import { recordBillAudit, billSnapshot } from '../utils/bill-audit';
 import {
@@ -561,12 +560,14 @@ export class BillingEngineService {
       meterType === MeterType.WATER
         ? bill.lease.waterUnitPrice
         : bill.lease.powerUnitPrice;
+    const amount = utilityAmount(
+      billingValue(previous),
+      billingValue(current),
+      price,
+    );
     await this.bills(manager).update(bill.id, {
-      totalAmount: utilityAmount(
-        billingValue(previous),
-        billingValue(current),
-        price,
-      ),
+      totalAmount: amount,
+      confirmedAmount: amount,
       confirmation: AmountConfirmation.CONFIRMED,
       confirmationReason: null,
     });
@@ -671,8 +672,7 @@ export class BillingEngineService {
       throw new BadRequestException('该账单状态不允许补录或重算');
     if (bill.source === BillSource.HISTORY) return bill;
     if (bill.category !== BillCategory.UTILITY) return bill;
-    if (bill.confirmationReason === UTILITY_SUPERSEDED_BY_CHECKOUT_REASON)
-      return bill;
+    if (bill.supersededByCheckout) return bill;
     const readings = await this.findUtilityReadingsForBillingDate(
       bill.lease,
       bill.billingCycleStart,
@@ -699,6 +699,7 @@ export class BillingEngineService {
       throw new BadRequestException('已收款账单请通过读数更正操作并填写原因');
     await this.bills(manager).update(bill.id, {
       totalAmount: value.amount,
+      confirmedAmount: value.amount,
       confirmation: value.confirmation,
       confirmationReason: value.confirmationReason,
       revision: (bill.revision ?? 0) + 1,
@@ -748,6 +749,7 @@ export class BillingEngineService {
     });
     const recalculated: string[] = [];
     for (const candidate of candidates) {
+      if (!candidate.meterType) continue;
       if (isBillAmountLocked(candidate)) continue;
       const updated = await this.retryBillBilling(
         candidate.id,
@@ -995,6 +997,7 @@ export class BillingEngineService {
       pending.push(deposit);
       items.push({
         category: BillCategory.DEPOSIT,
+        depositType: deposit.type,
         name: DEPOSIT_ITEM_NAMES.ROOM,
         amount: outstanding,
         periodStart,
@@ -1004,7 +1007,7 @@ export class BillingEngineService {
     return { items, deposits: pending };
   }
 
-  /** 首期账单落库后回写押金台账关联（billId），条目按押金标准名称匹配 */
+  /** 首期账单落库后回写押金台账关联（billId），条目按押金类型匹配 */
   private async linkDepositRecords(
     bills: Bill[],
     deposits: Deposit[],
@@ -1014,7 +1017,7 @@ export class BillingEngineService {
       const item = bills.find(
         (candidate) =>
           candidate.category === BillCategory.DEPOSIT &&
-          candidate.name === DEPOSIT_ITEM_NAMES.ROOM,
+          candidate.depositType === deposit.type,
       );
       if (!item) continue;
       await this.depositService.linkToBill(
@@ -1041,6 +1044,7 @@ export class BillingEngineService {
     const handover = lease.importHandover;
     const lines = [
       {
+        meterType: MeterType.WATER,
         name: UTILITY_ITEM_NAMES.WATER,
         billable: !handover || handover.waterBillingMode === 'METERED',
         previous: readings.previousWater,
@@ -1048,6 +1052,7 @@ export class BillingEngineService {
         price: lease.waterUnitPrice,
       },
       {
+        meterType: MeterType.POWER,
         name: UTILITY_ITEM_NAMES.POWER,
         billable: !handover || handover.powerBillingMode === 'METERED',
         previous: readings.previousPower,
@@ -1056,12 +1061,14 @@ export class BillingEngineService {
       },
     ].filter((line) => line.billable);
     const resolved = lines.map((line) => ({
+      meterType: line.meterType,
       name: line.name,
       ...resolveUtilityAmount(line.previous, line.current, line.price),
     }));
     return {
       items: resolved.map(
-        ({ name, amount, confirmation, confirmationReason }) => ({
+        ({ meterType, name, amount, confirmation, confirmationReason }) => ({
+          meterType,
           category: BillCategory.UTILITY,
           name,
           amount,
@@ -1097,7 +1104,11 @@ export class BillingEngineService {
         billingCycleStart: billingDay,
         source,
         category: item.category,
-        name: item.name,
+        ...(item.meterType
+          ? { meterType: item.meterType }
+          : item.depositType
+            ? { depositType: item.depositType }
+            : { name: item.name }),
         status: Not(BillStatus.VOID),
       });
       if (existing) continue;
@@ -1191,7 +1202,7 @@ function resolveUtilityAmount(
     const amount = lineUtilityAmount(previous, current, price);
     return amount === null
       ? {
-          amount: 0,
+          amount: null,
           confirmation: AmountConfirmation.MISSING_READING,
           confirmationReason: '起止读数待补齐',
         }
@@ -1203,18 +1214,18 @@ function resolveUtilityAmount(
   } catch (error) {
     if (!(error instanceof BadRequestException)) throw error;
     return {
-      amount: 0,
+      amount: null,
       confirmation: AmountConfirmation.INVALID_READING,
       confirmationReason: error.message,
     };
   }
 }
 
-/** 费用名称只在水电类目下解释为表计类型，其他费用不允许抄表。 */
-function utilityMeterType(bill: Pick<Bill, 'category' | 'name'>): MeterType {
-  if (bill.category !== BillCategory.UTILITY)
-    throw new BadRequestException('该账单不是水电费用');
-  if (bill.name.startsWith(UTILITY_ITEM_NAMES.WATER)) return MeterType.WATER;
-  if (bill.name.startsWith(UTILITY_ITEM_NAMES.POWER)) return MeterType.POWER;
-  throw new BadRequestException('该费用没有关联可补录的表计');
+/** 仅允许有明确表计类型的水电费用参与抄表。 */
+function utilityMeterType(
+  bill: Pick<Bill, 'category' | 'meterType'>,
+): MeterType {
+  if (bill.category !== BillCategory.UTILITY || !bill.meterType)
+    throw new BadRequestException('该费用没有关联可补录的表计');
+  return bill.meterType;
 }

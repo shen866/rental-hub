@@ -4,14 +4,11 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   useApartmentsControllerListOptions,
-  useMasterMeterReadingTasksControllerListTasks,
   useMeterReadingsControllerListTasks,
-  type MasterLeaseReadingTaskDto,
   type MeterReadingTaskDto,
 } from '@rental-hub/api-client';
 import ActionButton from '../components/ActionButton';
 import ModuleHeader from '../components/ModuleHeader';
-import { Tabs } from '../components/FieldControls';
 import AsyncContent from '../components/AsyncContent';
 import EntityPicker from '../components/EntityPicker';
 import Section from '../components/Section';
@@ -25,7 +22,6 @@ import ReadingTaskFilter from './meter-readings/ReadingTaskFilter';
 import recordStyles from '../styles/record.module.css';
 import layoutStyles from '../styles/layout.module.css';
 
-type ReadingTask = MeterReadingTaskDto | MasterLeaseReadingTaskDto;
 const readingLabels: Record<string, string> = {
   MISSING_INITIAL: '缺少初始读数',
   OVERDUE: '已逾期',
@@ -33,7 +29,7 @@ const readingLabels: Record<string, string> = {
   PENDING: '待抄表',
 };
 
-/** 分表与总表抄表任务及读数录入。 */
+/** 房间分表抄表任务及读数录入。 */
 export default function MeterReadingsPage() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -41,29 +37,14 @@ export default function MeterReadingsPage() {
   const [focusConsumed, setFocusConsumed] = useState(false);
   const [taskFilter, setTaskFilter] = useState(5);
   const [apartmentId, setApartmentId] = useState<string[]>([]);
-  const [task, setTask] = useState<ReadingTask | null>(null);
+  const [task, setTask] = useState<MeterReadingTaskDto | null>(null);
   const [importVisible, setImportVisible] = useState(false);
   const [focusLeaseId] = useState(
     () => searchParams.get('leaseId') ?? undefined,
   );
-  const [focusMasterLeaseId] = useState(
-    () => searchParams.get('masterLeaseId') ?? undefined,
-  );
   const [focusMonth] = useState(() => searchParams.get('month') ?? undefined);
 
   const canViewRooms = hasPermission(user, 'bill:view');
-  const canViewMasters =
-    hasPermission(user, 'master_meter:record') ||
-    hasPermission(user, 'expense:view');
-
-  const [tab, setTab] = useState(() =>
-    focusMasterLeaseId && canViewMasters
-      ? 'master'
-      : canViewRooms
-        ? 'rooms'
-        : 'master',
-  );
-
   const canViewApartments = hasPermission(user, 'apartment:view');
 
   const apartments = useApartmentsControllerListOptions(
@@ -77,41 +58,21 @@ export default function MeterReadingsPage() {
       leaseId: focusLeaseId,
       apartmentId: apartmentId[0],
     },
-    { query: { enabled: canViewRooms && tab === 'rooms' } },
+    { query: { enabled: canViewRooms } },
   );
-  const masters = useMasterMeterReadingTasksControllerListTasks(
-    {
-      pageSize: 1000,
-      upcomingDays: taskFilter,
-      masterLeaseId: focusMasterLeaseId,
-      apartmentId: apartmentId[0],
-    },
-    { query: { enabled: canViewMasters && tab === 'master' } },
-  );
-
   const canManageRooms = hasPermission(user, 'meter:record');
-  const canManageMasters =
-    hasPermission(user, 'master_meter:record') ||
-    hasPermission(user, 'expense:manage');
   const apartmentOptions = (apartments.data?.data.items ?? []).map((item) => ({
     label: item.name,
     value: item.id,
   }));
-  const active = tab === 'rooms' ? rooms : masters;
-  const tasks = (active.data?.data.items ?? []) as ReadingTask[];
+  const tasks = rooms.data?.data.items ?? [];
 
   useEffect(() => {
-    if (
-      focusConsumed ||
-      active.isLoading ||
-      (!focusLeaseId && !focusMasterLeaseId)
-    )
-      return;
-    const target = tasks.find((item) =>
-      'roomNo' in item
-        ? item.leaseId === focusLeaseId &&
-          (!focusMonth || item.month === focusMonth)
-        : item.masterLeaseId === focusMasterLeaseId,
+    if (focusConsumed || rooms.isLoading || !focusLeaseId) return;
+    const target = tasks.find(
+      (item) =>
+        item.leaseId === focusLeaseId &&
+        (!focusMonth || item.month === focusMonth),
     );
     if (target) {
       setTask(target);
@@ -124,20 +85,17 @@ export default function MeterReadingsPage() {
     setFocusConsumed(true);
     setSearchParams(new URLSearchParams(), { replace: true });
   }, [
-    active.isLoading,
+    rooms.isLoading,
     focusConsumed,
     focusLeaseId,
-    focusMasterLeaseId,
     focusMonth,
     setSearchParams,
     tasks,
   ]);
 
-  const taskName = (item: ReadingTask) =>
-    'roomNo' in item
-      ? `${item.apartmentName} · ${item.roomNo}`
-      : item.apartmentName;
-  if (!canViewRooms && !canViewMasters) {
+  const taskName = (item: MeterReadingTaskDto) =>
+    `${item.apartmentName} · ${item.roomNo}`;
+  if (!canViewRooms) {
     return (
       <div className={layoutStyles.page}>
         <ModuleHeader module="rental" />
@@ -159,10 +117,6 @@ export default function MeterReadingsPage() {
     <div className={layoutStyles.page}>
       <ModuleHeader module="rental" />
       <div className={layoutStyles.listContent}>
-        <Tabs activeKey={tab} onChange={setTab}>
-          {canViewRooms && <Tabs.Tab title="房间分表" key="rooms" />}
-          {canViewMasters && <Tabs.Tab title="公寓总表" key="master" />}
-        </Tabs>
         <div className={layoutStyles.listFilters}>
           {canViewApartments && (
             <EntityPicker
@@ -179,7 +133,7 @@ export default function MeterReadingsPage() {
             />
           )}
           <ReadingTaskFilter value={taskFilter} onChange={setTaskFilter} />
-          {tab === 'rooms' && canManageRooms && (
+          {canManageRooms && (
             <ActionButton
               icon={<UploadOutline />}
               size="small"
@@ -190,20 +144,15 @@ export default function MeterReadingsPage() {
           )}
         </div>
         <AsyncContent
-          loading={active.isLoading}
-          error={active.error}
+          loading={rooms.isLoading}
+          error={rooms.error}
           empty={!tasks.length}
-          emptyDescription={
-            tab === 'rooms'
-              ? '分表读数用于计算租客水电账单。'
-              : '总表读数仅用于记录和对账，房东水电费用按实际账单登记。'
-          }
-          onRetry={() => void active.refetch()}
+          emptyDescription="暂无房间抄表任务"
+          onRetry={() => void rooms.refetch()}
         >
           <div className={recordStyles.recordList}>
             {tasks.map((item) => {
-              const canRecord =
-                'roomNo' in item ? canManageRooms : canManageMasters;
+              const canRecord = canManageRooms;
               return (
                 <button
                   type="button"
@@ -240,7 +189,7 @@ export default function MeterReadingsPage() {
           </div>
         </AsyncContent>
       </div>
-      {task && ('roomNo' in task ? canManageRooms : canManageMasters) && (
+      {task && canManageRooms && (
         <RecordReadingPopup task={task} onClose={() => setTask(null)} />
       )}
       {importVisible && <BatchRoomReadingsPopup onClose={handleCloseImport} />}

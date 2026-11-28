@@ -22,6 +22,21 @@ describe('首次安装和重复迁移', () => {
     );
   });
 
+  it('空库直接使用当前业务字段', async () => {
+    const obsolete =
+      (await AppDataSource.query(`SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='public' AND (table_name,column_name) IN (
+      ('tenants','isPlaceholder'),('leases','keyDepositAmount'),('leases','managementFee'),('apartments','pricingMode'),('rooms','layout'),
+      ('master_leases','utilityBillingMode'),('master_leases','waterUnitPrice'),('master_leases','powerUnitPrice'),('master_leases','freeRentDays'))`)) as unknown[];
+    expect(obsolete).toEqual([]);
+  });
+
+  it('数据库直接写入的空白联系信息归空，并保留真实文本', async () => {
+    const rows: unknown = await AppDataSource.query(
+      `INSERT INTO bookings ("contactName",phone,note) VALUES ('王女士',E' \t',' ') RETURNING "contactName",phone,note`,
+    );
+    expect(rows).toEqual([{ contactName: '王女士', phone: null, note: null }]);
+  });
+
   it('再次执行迁移时没有待执行项', async () => {
     await expect(AppDataSource.runMigrations()).resolves.toEqual([]);
   });

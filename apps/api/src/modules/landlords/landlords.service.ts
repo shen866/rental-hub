@@ -1,4 +1,6 @@
+import { nullableText } from '../../common/utils/nullable-text';
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -60,7 +62,15 @@ export class LandlordsService {
     return this.dataSource.transaction(async (manager) => {
       const repository = manager.getRepository(Landlord);
       const landlord = await this.writeWithPhoneCheck(() =>
-        repository.save(repository.create({ ...data })),
+        repository.save(
+          repository.create({
+            ...data,
+            idNumber: nullableText(data.idNumber),
+            bankAccount: nullableText(data.bankAccount),
+            bankName: nullableText(data.bankName),
+            note: nullableText(data.note),
+          }),
+        ),
       );
       await this.audit.record(
         {
@@ -81,7 +91,9 @@ export class LandlordsService {
     data: Pick<Landlord, 'name' | 'phone'>,
   ) {
     return this.writeWithPhoneCheck(() =>
-      manager.getRepository(Landlord).save(data),
+      manager
+        .getRepository(Landlord)
+        .save({ ...data, phone: nullableText(data.phone) }),
     );
   }
 
@@ -105,10 +117,21 @@ export class LandlordsService {
     >,
     actorId: string,
   ): Promise<void> {
+    if ('name' in data && !data.name?.trim())
+      throw new BadRequestException('房东名称不能为空');
     await this.getById(id);
+    const update = { ...data };
+    for (const field of [
+      'phone',
+      'bankAccount',
+      'bankName',
+      'idNumber',
+      'note',
+    ] as const)
+      if (field in data) update[field] = nullableText(data[field]);
     await this.dataSource.transaction(async (manager) => {
       await this.writeWithPhoneCheck(() =>
-        manager.getRepository(Landlord).update(id, data),
+        manager.getRepository(Landlord).update(id, update),
       );
       await this.audit.record(
         {

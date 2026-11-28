@@ -26,10 +26,6 @@ const AMOUNT_FIELDS = [
   ...apartmentLeaseDefaults.map(([field]) => field),
   'rentAmount',
   'depositAmount',
-  'waterUnitPrice',
-  'powerUnitPrice',
-  'waterBaseline',
-  'powerBaseline',
 ] as const;
 
 /** 公寓迁入行格式校验器：只依赖行数据本身；公寓排他、房东匹配等数据库约束在导入器中检查 */

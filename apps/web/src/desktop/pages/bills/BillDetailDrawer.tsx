@@ -336,7 +336,9 @@ export function BillDetailDrawer({
             {bill.note && (
               <Descriptions.Item label="备注">{bill.note}</Descriptions.Item>
             )}
-            {formatAmount(bill.totalAmount)}
+            {bill.totalAmount === null
+              ? '待确认'
+              : formatAmount(bill.totalAmount)}
           </Descriptions.Item>
           <Descriptions.Item label="已结金额">
             {formatAmount(bill.paidAmount)}

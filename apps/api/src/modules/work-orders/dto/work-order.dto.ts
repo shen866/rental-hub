@@ -1,4 +1,4 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayNotEmpty,
   ArrayUnique,
@@ -73,10 +73,9 @@ export class TransferWorkOrderDto {
 }
 
 export class CompleteWorkOrderDto {
-  @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
-  cost?: number;
+  cost: number;
 }
 
 class WorkOrderApartmentDto {
@@ -99,7 +98,12 @@ export class WorkOrderDto {
   status: WorkOrderStatus;
   affectsRental: boolean;
   expectedCompletionAt: Date;
-  cost: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: '完工时填报的实际支出，填报前为空',
+  })
+  cost: number | null;
   createdById: string;
   createdByName: string;
   createdAt: Date;

@@ -609,6 +609,7 @@ export class ImportsService {
 
   private sanitizeFileName(fileName: string) {
     const base = (fileName || '').replace(/\.xlsx$/i, '').trim();
-    return (base || '迁入批次').slice(0, 100);
+    if (!base) throw new BadRequestException('请提供迁入文件名称');
+    return base.slice(0, 100);
   }
 }

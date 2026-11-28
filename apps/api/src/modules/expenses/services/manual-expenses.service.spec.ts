@@ -4,7 +4,7 @@ import { Apartment } from '../../apartments/entities/apartment.entity';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import { ManualExpenseDto, ManualExpenseType } from '../dto/manual-expense.dto';
 import { ExpenseAudit } from '../entities/expense-audit.entity';
-import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
+import { ExpenseItem } from '../entities/expense-item.entity';
 import {
   Expense,
   ExpenseSource,
@@ -95,14 +95,11 @@ describe('ManualExpensesService', () => {
     expect(result.status).toBe(ExpenseStatus.PAID);
   });
 
-  it('未指定支付方式时按 OTHER 兜底', async () => {
-    await service.create({ ...dto, method: undefined }, 'op1');
-    expect(expensePayments.recordExpensePayment).toHaveBeenCalledWith(
-      'e1',
-      'op1',
-      expect.objectContaining({ method: PaymentMethod.OTHER }),
-      manager,
-    );
+  it('已付款的支出须明确付款方式', async () => {
+    await expect(
+      service.create({ ...dto, method: undefined }, 'op1'),
+    ).rejects.toThrow('实际付款方式');
+    expect(expenseRepo.save).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -110,33 +107,13 @@ describe('ManualExpensesService', () => {
     ['水电费', undefined],
     ['11 月总表账单', ManualExpenseType.UTILITY],
   ] as const)(
-    '登记未付款的水电费用「%s」时保留分类且不产生付款流水',
+    '手工支出中的水电费用「%s」须走上游账单登记',
     async (expenseCategory, expenseType) => {
-      expenseRepo.findOne.mockResolvedValue({
-        id: 'e1',
-        status: ExpenseStatus.UNPAID,
-        paidAmount: 0,
-      });
-      const result = await service.create(
-        { ...dto, expenseCategory, expenseType, paid: false },
-        'op1',
-      );
-
+      await expect(
+        service.create({ ...dto, expenseCategory, expenseType }, 'op1'),
+      ).rejects.toThrow('上游水电账单');
+      expect(expenseRepo.save).not.toHaveBeenCalled();
       expect(expensePayments.recordExpensePayment).not.toHaveBeenCalled();
-      expect(expenseRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({
-          apartmentId: dto.apartmentId,
-          masterLeaseId: null,
-          expenseType: expenseType ?? null,
-        }),
-      );
-      expect(expenseItemSave).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: expenseCategory,
-          category: ExpenseCategory.UTILITY,
-        }),
-      );
-      expect(result.status).toBe(ExpenseStatus.UNPAID);
     },
   );
 

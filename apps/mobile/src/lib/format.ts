@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 
 export function formatMoney(value?: number | null) {
+  if (value === null) return '—';
   return `¥${(value ?? 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 

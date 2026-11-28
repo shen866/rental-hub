@@ -68,9 +68,6 @@ export class LeaseResponseDto {
   /** 房租押金 */
   depositAmount: number;
 
-  /** 钥匙押金 */
-  keyDepositAmount: number;
-
   /** 水费单价（元/吨） */
   waterUnitPrice: number;
 

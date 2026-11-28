@@ -90,7 +90,7 @@ describe('WorkOrdersService', () => {
       WorkOrderStatus.IN_PROGRESS,
       true,
     );
-    await service.complete('wo1', {});
+    await service.complete('wo1', { cost: 0 });
     expect(expenses.createUnpaid).not.toHaveBeenCalled();
     expect(workOrderRepo.update).toHaveBeenCalledWith(
       'wo1',
@@ -131,7 +131,7 @@ describe('WorkOrdersService', () => {
   it('已完成工单不能再次执行、验收或流转', async () => {
     const { service, workOrderRepo } = setup(WorkOrderStatus.COMPLETED);
     workOrderRepo.update.mockResolvedValue({ affected: 0 });
-    await expect(service.complete('wo1', {})).rejects.toThrow(
+    await expect(service.complete('wo1', { cost: 0 })).rejects.toThrow(
       '仅执行中的工单可以标记完成',
     );
     await expect(service.accept('wo1', 'u1')).rejects.toThrow(

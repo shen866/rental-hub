@@ -1,14 +1,22 @@
-import { App, Form, Input, InputNumber, Modal } from 'antd';
+import { App, Form, Input, InputNumber, Select, Modal } from 'antd';
 import { useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  type PaymentMethod,
   leaseChargesControllerIssue,
   leaseChargesControllerReturnKeys,
 } from '@rental-hub/api-client';
 import { useErrorMessage } from '../../lib/http';
 import { formatAmount } from '../../lib/format';
 
-type KeyFormValues = { quantity: number; amount: number; note?: string };
+import { enumOptions, PAYMENT_METHOD } from '../../constants/enums';
+
+type KeyFormValues = {
+  quantity: number;
+  amount: number;
+  method?: PaymentMethod;
+  note?: string;
+};
 
 /** 钥匙发放和退还直接记录本次数量、押金总额。 */
 export default function KeyDepositModal({
@@ -25,6 +33,7 @@ export default function KeyDepositModal({
   onClose: () => void;
 }) {
   const [form] = Form.useForm<KeyFormValues>();
+  const amount = Form.useWatch('amount', form);
   const client = useQueryClient();
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -36,6 +45,7 @@ export default function KeyDepositModal({
         requestId: requestId.current,
         quantity: values.quantity,
         amount: values.amount,
+        method: values.amount > 0 ? values.method : undefined,
         note: values.note?.trim(),
       };
       return issuing
@@ -89,6 +99,15 @@ export default function KeyDepositModal({
         >
           <InputNumber min={0} precision={2} placeholder="可填 0" />
         </Form.Item>
+        {amount > 0 && (
+          <Form.Item
+            name="method"
+            label="收付款方式"
+            rules={[{ required: true }]}
+          >
+            <Select options={enumOptions(PAYMENT_METHOD)} />
+          </Form.Item>
+        )}
         <Form.Item name="note" label="备注（可选）">
           <Input.TextArea maxLength={500} />
         </Form.Item>

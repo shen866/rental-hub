@@ -2,9 +2,6 @@ import { BillingAttempt } from '../../../shared/database/billing-attempt.entity'
 import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
-import { MeterType } from '../../apartments/entities/meter.entity';
-import { MetersService } from '../../apartments';
-import { MeterReading } from '../../bills/entities/meter-reading.entity';
 import { RentCycle } from '../../leases/entities/lease.entity';
 import {
   EscalationType,
@@ -44,11 +41,9 @@ describe('ExpenseEngineService', () => {
   let service: ExpenseEngineService;
   let expensesRepo: RepoMock;
   let expenseItemsRepo: RepoMock;
-  let meterReadingsRepo: RepoMock;
   let masterLeasesRepo: RepoMock;
   let paymentsService: { refreshExpenseTotals: jest.Mock };
   let masterLeaseQueries: { findById: jest.Mock; findEffective: jest.Mock };
-  let metersService: { findApartmentMeter: jest.Mock };
   let expenseSeq: number;
 
   const buildMasterLease = (
@@ -64,9 +59,6 @@ describe('ExpenseEngineService', () => {
       rentCycle: RentCycle.MONTHLY,
       paymentDay: 1,
       depositAmount: 3000,
-      waterUnitPrice: 4,
-      powerUnitPrice: 0.8,
-      freeRentDays: 0,
       escalations: [],
       status: MasterLeaseStatus.ACTIVE,
       ...overrides,
@@ -75,19 +67,9 @@ describe('ExpenseEngineService', () => {
   beforeEach(async () => {
     expensesRepo = createRepoMock();
     expenseItemsRepo = createRepoMock();
-    meterReadingsRepo = createRepoMock();
     masterLeasesRepo = createRepoMock();
     paymentsService = { refreshExpenseTotals: jest.fn() };
     masterLeaseQueries = { findById: jest.fn(), findEffective: jest.fn() };
-    // 总表按类型解析：水表 amw / 电表 amp（倍率 1）
-    metersService = {
-      findApartmentMeter: jest.fn((_apartmentId: string, type: MeterType) =>
-        Promise.resolve({
-          id: type === MeterType.WATER ? 'amw' : 'amp',
-          multiplier: 1,
-        }),
-      ),
-    };
     expenseSeq = 0;
     expensesRepo.save.mockImplementation((data) =>
       Promise.resolve({ id: `e${++expenseSeq}`, ...data }),
@@ -110,7 +92,6 @@ describe('ExpenseEngineService', () => {
       ],
       [Expense, expensesRepo],
       [ExpenseItem, expenseItemsRepo],
-      [MeterReading, meterReadingsRepo],
       [MasterLease, masterLeasesRepo],
       [
         SystemState,
@@ -135,7 +116,6 @@ describe('ExpenseEngineService', () => {
         { provide: MasterLeaseQueryService, useValue: masterLeaseQueries },
         MasterLeaseLifecycleService,
         { provide: OutboxPublisher, useValue: { record: jest.fn() } },
-        { provide: MetersService, useValue: metersService },
       ],
     }).compile();
     service = module.get(ExpenseEngineService);
@@ -158,10 +138,10 @@ describe('ExpenseEngineService', () => {
         utc('2024-04-30'),
         utc('2024-05-31'),
       ]);
-      expect(
-        service.calculateBillingPeriods(masterLease, utc('2024-03-31'))
-          .postpaid,
-      ).toEqual({ start: utc('2024-02-29'), end: utc('2024-03-30') });
+      expect(service.rentPeriod(masterLease, utc('2024-03-31'))).toEqual({
+        start: utc('2024-03-31'),
+        end: utc('2024-04-29'),
+      });
     });
 
     it('游标处于 2 月 28 日时下一期仍按原点回到 3 月 31 日', async () => {
@@ -237,16 +217,6 @@ describe('ExpenseEngineService', () => {
       expect(
         service.calculateRentAmount(buildMasterLease(), utc('2025-01-01')),
       ).toBe(3000);
-    });
-
-    it('freeRentDays 不再扣减租金（仅展示/追溯字段）', () => {
-      const masterLease = buildMasterLease({ freeRentDays: 10 });
-      expect(service.calculateRentAmount(masterLease, utc('2025-01-01'))).toBe(
-        3000,
-      );
-      expect(service.calculateRentAmount(masterLease, utc('2025-02-01'))).toBe(
-        3000,
-      );
     });
 
     it('免租改由 rentStartDate 表达：起收租日前不出账', () => {
@@ -373,8 +343,6 @@ describe('ExpenseEngineService', () => {
       );
       expensesRepo.find.mockResolvedValue([]);
       await service.billExpensesUpTo('ml1', { horizon: utc('2025-02-10') });
-      expect(metersService.findApartmentMeter).not.toHaveBeenCalled();
-      expect(meterReadingsRepo.findOne).not.toHaveBeenCalled();
       expect(expensesRepo.save).not.toHaveBeenCalledWith(
         expect.objectContaining({ billKind: 'UTILITY' }),
       );
@@ -436,7 +404,6 @@ describe('ExpenseEngineService', () => {
         }),
       );
       expensesRepo.find.mockResolvedValue([]);
-      meterReadingsRepo.findOne.mockResolvedValue(null);
       const result = await service.billExpensesUpTo('ml1', {
         horizon: utc('2025-11-15'),
       });
@@ -477,7 +444,6 @@ describe('ExpenseEngineService', () => {
         }),
       );
       expensesRepo.find.mockResolvedValue([]);
-      meterReadingsRepo.findOne.mockResolvedValue(null);
       const result = await service.billExpensesUpTo('ml1', {
         horizon: utc('2027-06-01'),
       });
@@ -499,7 +465,6 @@ describe('ExpenseEngineService', () => {
         }),
       );
       expensesRepo.find.mockResolvedValue([]);
-      meterReadingsRepo.findOne.mockResolvedValue(null);
 
       const result = await service.billExpensesUpTo('ml1', {
         horizon: utc('2026-06-01'),
@@ -535,7 +500,6 @@ describe('ExpenseEngineService', () => {
         }),
       );
       expensesRepo.find.mockResolvedValue([]);
-      meterReadingsRepo.findOne.mockResolvedValue(null);
       const result = await service.billExpensesUpTo('ml1', {
         horizon: utc('2025-06-01'),
       });

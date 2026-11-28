@@ -1,6 +1,6 @@
 import type { ApartmentLeaseDefaults } from '../apartment-lease-defaults';
 
-/** 公寓迁入：一行 = 一套公寓 + 一份拿房合同（+房东建档 + 押金按已付登记 + 总表基线读数）。 */
+/** 公寓迁入：一行 = 一套公寓 + 一份拿房合同（+房东建档 + 押金按已付登记）。 */
 
 /** 公寓迁入模板唯一的工作表名，识别与报错文案共用 */
 export const APARTMENT_IMPORT_SHEET_NAME = '公寓台账';
@@ -24,10 +24,6 @@ export interface ApartmentImportRowFields extends ApartmentLeaseDefaults {
   escalations: string;
   depositAmount: number;
   depositPaidAmount: number;
-  waterUnitPrice: number;
-  powerUnitPrice: number;
-  waterBaseline: number;
-  powerBaseline: number;
 }
 
 export type ApartmentImportRowField = keyof ApartmentImportRowFields;

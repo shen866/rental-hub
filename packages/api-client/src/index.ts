@@ -14,7 +14,6 @@ export * from './generated/lease-payments/lease-payments';
 export * from './generated/leases/leases';
 export * from './generated/ledger/ledger';
 export * from './generated/master-leases/master-leases';
-export * from './generated/master-meter-readings/master-meter-readings';
 export * from './generated/meter-readings/meter-readings';
 export * from './generated/migration-imports/migration-imports';
 export * from './generated/outbox/outbox';
