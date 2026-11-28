@@ -3,11 +3,18 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
+  Index,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 
+export const ACTIVE_LANDLORD_PHONE_INDEX = 'UQ_landlords_active_phone';
+
 /** 房东档案 */
+@Index(ACTIVE_LANDLORD_PHONE_INDEX, ['phone'], {
+  unique: true,
+  where: `"deletedAt" IS NULL AND phone <> ''`,
+})
 @Entity('landlords')
 export class Landlord {
   @PrimaryGeneratedColumn('uuid')
