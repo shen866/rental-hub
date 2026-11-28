@@ -27,18 +27,26 @@ interface PaymentForm {
   note?: string;
 }
 
+type CollectibleBill = Pick<
+  BillDetailResponseDto,
+  'id' | 'name' | 'category' | 'source' | 'totalAmount' | 'collectibleAmount'
+>;
+
+type PaymentActionProps = {
+  visible: boolean;
+  onClose: () => void;
+} & (
+  | { mode: 'payment'; bill: CollectibleBill }
+  | { mode: 'refund'; bill: BillDetailResponseDto }
+);
+
 /** 收款与退款共用弹层，requestId 在失败重试间保持稳定。 */
 export default function PaymentActionPopup({
   bill,
   mode,
   visible,
   onClose,
-}: {
-  bill: BillDetailResponseDto;
-  mode: 'payment' | 'refund';
-  visible: boolean;
-  onClose: () => void;
-}) {
+}: PaymentActionProps) {
   const queryClient = useQueryClient();
   const requestId = useRef(crypto.randomUUID());
   const refund = mode === 'refund';
@@ -47,7 +55,7 @@ export default function PaymentActionPopup({
     !(['SETTLEMENT', 'EXTRA'].includes(bill.source) && bill.totalAmount < 0);
   const refundablePayments = [
     ...new Map(
-      bill.payments
+      (refund ? bill.payments : [])
         .filter(
           (payment) =>
             payment.amount > 0 &&

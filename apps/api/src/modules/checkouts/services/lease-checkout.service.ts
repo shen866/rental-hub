@@ -15,7 +15,7 @@ import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { RoomLifecycleService } from '../../apartments';
 import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
 import {
-  LeaseChargesService,
+  BillingEngineService,
   PaymentsService,
   SettlementBillService,
 } from '../../bills';
@@ -66,7 +66,7 @@ export class LeaseCheckoutService {
     private readonly leaseLifecycle: LeaseLifecycleService,
     private readonly outbox: OutboxPublisher,
     private readonly keyDeposits: KeyDepositsService,
-    private readonly leaseCharges: LeaseChargesService,
+    private readonly billingEngine: BillingEngineService,
   ) {}
 
   /** 登记意向仅写租约，在行锁内防止重复登记。 */
@@ -110,6 +110,29 @@ export class LeaseCheckoutService {
     });
   }
 
+  /** 在约定退租日补齐周期账单，返回需要在办理窗口收款的明细。 */
+  prepareCheckoutBills(leaseId: string) {
+    return this.dataSource.transaction(async (manager) => {
+      const lease = await this.lockEffectiveLease(leaseId, manager);
+      const plan = this.requireDuePlan(lease);
+      this.assertHandoverComplete(lease);
+      await this.generateCheckoutBills(
+        lease.id,
+        this.resolveTerminationDate(lease, plan.terminateDate),
+        manager,
+      );
+      return this.findUnpaidPeriodic(leaseId, manager);
+    });
+  }
+
+  private requireDuePlan(lease: Lease) {
+    const plan = lease.checkoutPlan;
+    if (!plan) throw new BadRequestException('请先发起退租');
+    if (startOfDay(plan.terminateDate).isAfter(businessDateStart(), 'day'))
+      throw new BadRequestException('尚未到约定退租日，不能办理退租结算');
+    return plan;
+  }
+
   /** 从约定退租日开始可现场结算，日期及责任以已登记的计划为准。 */
   async settleCheckoutPlan(
     leaseId: string,
@@ -119,10 +142,7 @@ export class LeaseCheckoutService {
   ) {
     const result = await this.dataSource.transaction(async (manager) => {
       const lease = await this.lockEffectiveLease(leaseId, manager);
-      const plan = lease.checkoutPlan;
-      if (!plan) throw new BadRequestException('请先发起退租');
-      if (startOfDay(plan.terminateDate).isAfter(businessDateStart(), 'day'))
-        throw new BadRequestException('尚未到约定退租日，不能办理退租结算');
+      const plan = this.requireDuePlan(lease);
       const {
         damageDeduction = plan.inspection?.damageDeduction,
         finalWaterReading = plan.inspection?.finalWaterReading,
@@ -207,9 +227,7 @@ export class LeaseCheckoutService {
       terminateDate,
     );
     assertEarlyTerminationReason(isEarly, dto.terminationReason);
-    await this.leaseCharges.generate(lease, manager, terminateDate, {
-      forCheckout: true,
-    });
+    await this.generateCheckoutBills(lease.id, terminateDate, manager);
     const outstanding = await this.sumUnpaidPeriodic(lease.id, manager);
     if (outstanding > 0)
       return new ManualSettlementRequiredException(
@@ -510,23 +528,41 @@ export class LeaseCheckoutService {
     }
   }
 
-  /** 汇总退租前周期账单的未收余额。 */
-  private async sumUnpaidPeriodic(
+  private async generateCheckoutBills(
     leaseId: string,
+    terminateDate: Date,
     manager: EntityManager,
-  ): Promise<number> {
+  ) {
+    await this.billingEngine.billUpTo(leaseId, {
+      manager,
+      horizon: terminateDate,
+      forTermination: true,
+    });
+  }
+
+  private async sumUnpaidPeriodic(leaseId: string, manager: EntityManager) {
+    const bills = await this.findUnpaidPeriodic(leaseId, manager);
+    return addMoney(
+      ...bills.map((bill) => subMoney(bill.totalAmount, bill.paidAmount)),
+    );
+  }
+
+  /** 结算拦截和窗口明细共用同一组有待收余额的账单。 */
+  private async findUnpaidPeriodic(leaseId: string, manager: EntityManager) {
     const bills = await manager.getRepository(Bill).find({
+      order: { dueDate: 'ASC', ref: 'ASC' },
       where: {
         leaseId,
         category: Not(BillCategory.DEPOSIT),
-        source: In([BillSource.INITIAL, BillSource.PERIODIC, BillSource.EXTRA]),
+        source: In([
+          BillSource.HISTORY,
+          BillSource.INITIAL,
+          BillSource.PERIODIC,
+          BillSource.EXTRA,
+        ]),
         status: In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
       },
     });
-    return addMoney(
-      ...bills.map((bill) =>
-        Math.max(0, subMoney(bill.totalAmount, bill.paidAmount)),
-      ),
-    );
+    return bills.filter((bill) => bill.totalAmount > bill.paidAmount);
   }
 }

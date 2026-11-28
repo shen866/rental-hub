@@ -1,3 +1,4 @@
+import { Bill } from '../../bills/entities/bill.entity';
 import { CheckoutInspectionDto } from '../../../shared/checkout-inspection.dto';
 import { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
 import { SettleCheckoutDto } from '../dto/settle-checkout.dto';
@@ -55,6 +56,17 @@ export class LeaseTerminationController {
   @ApiNoContentResponse()
   cancelCheckout(@Param('id', ParseUUIDPipe) id: string) {
     return this.checkoutService.cancelCheckout(id);
+  }
+
+  @Post(':id/checkout-plan/bills')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @ApiOperation({
+    operationId: 'LeasesController_prepareCheckoutBills',
+    summary: '补齐并列出退租前未结清账单',
+  })
+  @ApiCreatedResponse({ type: [Bill] })
+  prepareCheckoutBills(@Param('id', ParseUUIDPipe) id: string) {
+    return this.checkoutService.prepareCheckoutBills(id);
   }
 
   @Post(':id/checkout-plan/inspection')

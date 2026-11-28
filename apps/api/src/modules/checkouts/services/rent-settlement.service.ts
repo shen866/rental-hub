@@ -11,7 +11,6 @@ import {
   ReceivableDraft,
 } from '../../bills/entities/receivable.types';
 import {
-  BillingEngineService,
   MeterReadingsService,
   calculateSettledRent,
   rentDay,
@@ -26,13 +25,10 @@ dayjs.extend(utc);
 
 @Injectable()
 export class RentSettlementService {
-  constructor(
-    private readonly billingEngine: BillingEngineService,
-    private readonly meterReadings: MeterReadingsService,
-  ) {}
+  constructor(private readonly meterReadings: MeterReadingsService) {}
 
   /**
-   * 补齐漏出账后逐期折算租金，并实算尾期水电，产出结算账单条目。
+   * 按已补齐的账单逐期折算租金，并实算尾期水电，产出结算账单条目。
    * 租金按原周期账单折算，多退少补体现为结算账单条目。
    */
   async buildSettlementItems(
@@ -50,13 +46,6 @@ export class RentSettlementService {
     manager: EntityManager,
   ): Promise<SettlementItemsResult> {
     validateRentSettlement(lease, dto, terminateDate);
-    // 退租结算需要完整账单序列折算租金：缺读数的账单照常出账（置 PENDING），
-    // 尾期水电由退租终读实算兜底，不受「未完成抄表无法出账」限制
-    await this.billingEngine.billUpTo(lease.id, {
-      horizon: terminateDate,
-      manager,
-      forTermination: true,
-    });
     const bills = await manager.getRepository(Bill).find({
       where: {
         leaseId: lease.id,

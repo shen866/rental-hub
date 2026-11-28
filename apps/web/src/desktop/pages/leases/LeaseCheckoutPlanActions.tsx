@@ -1,8 +1,11 @@
+import CheckoutBills from '../checkouts/components/CheckoutBills';
 import { App, Button, Modal, Popconfirm } from 'antd';
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
+  getLeasesControllerPrepareCheckoutBillsUrl,
+  leasesControllerPrepareCheckoutBills,
   useLeasesControllerCancelCheckout,
   useLeasesControllerSaveInspection,
   type LeaseDetailResponseDto,
@@ -25,6 +28,13 @@ export default function LeaseCheckoutPlanActions({
   const navigate = useNavigate();
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
+  const checkoutBillsUrl = getLeasesControllerPrepareCheckoutBillsUrl(lease.id);
+  const bills = useQuery({
+    queryKey: [checkoutBillsUrl],
+    queryFn: () => leasesControllerPrepareCheckoutBills(lease.id),
+    enabled: open,
+    staleTime: 0,
+  });
   const businessToday = new Date().toLocaleDateString('en-CA', {
     timeZone: 'Asia/Shanghai',
   });
@@ -51,10 +61,15 @@ export default function LeaseCheckoutPlanActions({
       onSuccess: async (result) => {
         setOpen(false);
         message.success('退租结算已完成');
-        await queryClient.invalidateQueries();
+        await queryClient.invalidateQueries({
+          predicate: ({ queryKey }) => queryKey[0] !== checkoutBillsUrl,
+        });
         void navigate(`/checkouts/${result.data.checkoutId}`);
       },
-      onError: showError,
+      onError: (error) => {
+        showError(error);
+        void bills.refetch();
+      },
     },
   });
 
@@ -85,12 +100,18 @@ export default function LeaseCheckoutPlanActions({
         destroyOnHidden
         onCancel={() => setOpen(false)}
       >
-        <p>
-          约定退租日 {terminateDate}
-          。请先结清历史周期账单，再登记验收和本次收退。
-        </p>
+        <p>约定退租日 {terminateDate}</p>
         <OriginalLeaseInfo lease={lease} />
+        <CheckoutBills
+          bills={bills.data?.data}
+          loading={bills.isFetching}
+          error={bills.error}
+          onRetry={() => void bills.refetch()}
+        />
         <TenantSettleForm
+          canSettle={
+            bills.isSuccess && !bills.isFetching && bills.data.data.length === 0
+          }
           inspection={lease.checkoutPlan?.inspection}
           onSaveInspection={(data) => save.mutate({ id: lease.id, data })}
           saving={save.isPending}

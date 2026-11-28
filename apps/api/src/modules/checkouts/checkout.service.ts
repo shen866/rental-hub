@@ -40,6 +40,10 @@ export class CheckoutService {
     return this.leaseCheckout.cancelCheckout(leaseId);
   }
 
+  prepareCheckoutBills(leaseId: string) {
+    return this.leaseCheckout.prepareCheckoutBills(leaseId);
+  }
+
   saveInspection(leaseId: string, inspection: CheckoutInspectionDto) {
     return this.leaseCheckout.saveInspection(leaseId, inspection);
   }

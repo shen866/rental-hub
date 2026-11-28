@@ -1,3 +1,4 @@
+import BillPaymentModal from './BillPaymentModal';
 import { usePermission } from '../../auth/AuthContext';
 import { useQueryClient } from '@tanstack/react-query';
 import BillingPeriods from './BillingPeriods';
@@ -10,7 +11,6 @@ import {
   useApartmentsControllerListOptions,
   useBillsControllerLeaseGroups,
   useBillsControllerList,
-  useBillsControllerRecordPayment,
   useBillsControllerStatusCounts,
   useLeasePaymentsControllerRecordLeasePayment,
   useLeasesControllerList,
@@ -33,16 +33,7 @@ import {
   PaymentModal,
   SearchInput,
   SegmentedFilter,
-  StatusTag,
 } from '../../components';
-import {
-  billName,
-  billRemaining,
-  isOverdueBill,
-  overdueDays,
-  renderBillContent,
-} from '../../lib/bill';
-import { formatAmount } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import {
   BILL_SEGMENT_LABELS,
@@ -162,7 +153,6 @@ export default function BillListPage() {
   const [detailBill, setDetailBill] = useState<Bill | null>(null);
 
   // 一次收齐深链（?collect=1&leaseId=xx）：按租约取账单分组，加载后自动打开收款弹窗。
-  // 收款操作只存在于本页，租约列表/租约详情/退房结算的「去收款」都是跳转到这里的深链。
   const collectGroupQuery = useBillsControllerLeaseGroups(
     { leaseId: collectLeaseId ?? '', pageSize: 1 },
     { query: { enabled: collectLeaseId !== undefined } },
@@ -183,16 +173,6 @@ export default function BillListPage() {
     // 仅在深链标记或分组数据变化时消费一次
   }, [collectLeaseId, collectGroupQuery.data, collectGroupQuery.isLoading]);
 
-  const paymentMutation = useBillsControllerRecordPayment({
-    mutation: {
-      onSuccess: () => {
-        message.success('收款成功');
-        setPaymentBill(null);
-        void invalidateBillQueries(queryClient, 'payment');
-      },
-      onError: showError,
-    },
-  });
   // 租约级合并收款：一笔金额按账期从旧到新自动分摊到该租约全部未结账单
   const leasePaymentMutation = useLeasePaymentsControllerRecordLeasePayment({
     mutation: {
@@ -319,96 +299,9 @@ export default function BillListPage() {
         )}
       </PageCard>
 
-      {/* 收款弹窗：顶部摘要 + 方式按钮组 + 默认全额 */}
-      <PaymentModal
-        open={paymentBill !== null}
-        direction="collect"
-        title="收款登记"
-        okText="✓ 确认收款"
-        initialAmount={paymentBill ? billRemaining(paymentBill) : undefined}
-        initialMethod="WECHAT"
-        confirmLoading={paymentMutation.isPending}
-        hint={
-          <span>
-            支持部分收款：输入少于待收金额即记为部分收款，余款保留待收。
-          </span>
-        }
-        summary={
-          paymentBill && (
-            <div
-              style={{
-                border: '1px solid var(--border)',
-                borderRadius: 8,
-                background: '#fafafa',
-                padding: '14px 16px',
-                marginBottom: 16,
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
-              >
-                <div>
-                  <b>
-                    {paymentBill.lease?.room?.apartment?.name ?? ''}{' '}
-                    {paymentBill.lease?.room?.roomNo ?? ''} ·{' '}
-                    {paymentBill.lease?.tenant?.name ?? ''}
-                  </b>
-                  <div className="ux-note" style={{ marginTop: 2 }}>
-                    {billName(paymentBill)} · {renderBillContent(paymentBill)}
-                  </div>
-                </div>
-                {isOverdueBill(paymentBill) && (
-                  <StatusTag tone="red">
-                    逾期 {overdueDays(paymentBill)} 天
-                  </StatusTag>
-                )}
-              </div>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'baseline',
-                  marginTop: 12,
-                }}
-              >
-                <span style={{ fontSize: 13, color: 'var(--text-2)' }}>
-                  待收金额
-                </span>
-                <span
-                  style={{
-                    fontSize: 26,
-                    fontWeight: 800,
-                    fontVariantNumeric: 'tabular-nums',
-                    color: isOverdueBill(paymentBill)
-                      ? 'var(--danger)'
-                      : 'var(--text-1)',
-                  }}
-                >
-                  {formatAmount(billRemaining(paymentBill))}
-                </span>
-              </div>
-            </div>
-          )
-        }
-        onCancel={() => setPaymentBill(null)}
-        onSubmit={(values) => {
-          if (!paymentBill) return;
-          paymentMutation.mutate({
-            id: paymentBill.id,
-            data: {
-              requestId: values.requestId,
-              amount: values.amount,
-              discountAmount: values.discountAmount || 0,
-              method: values.method as RecordPaymentDtoMethod,
-              note: values.note,
-              paidAt: values.paidAt?.format('YYYY-MM-DD'),
-            },
-          });
-        }}
+      <BillPaymentModal
+        paymentBill={paymentBill}
+        onClose={() => setPaymentBill(null)}
       />
 
       {/* 合并收款弹窗：按房间一次收齐（租约级收款，按账期从旧到新自动分摊） */}

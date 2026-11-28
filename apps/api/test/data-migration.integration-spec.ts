@@ -1,3 +1,4 @@
+import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { KeyDepositsService } from '../src/modules/leases';
@@ -19,15 +20,17 @@ import { createTestApp, createUser } from './helpers';
 
 describe('经营台账迁移', () => {
   let app: INestApplication;
+  let owner: Awaited<ReturnType<typeof createUser>>;
   beforeAll(async () => {
     app = await createTestApp();
+    owner = await createUser(app, 'owner');
   });
   afterAll(async () => {
     await app.close();
   });
 
   it('整批关联新租约与应收，导出保留房态、余额、表底及编号，再次提交拒绝重复接管', async () => {
-    const { userId } = await createUser(app, 'owner');
+    const { userId } = owner;
     const service = app.get(ImportsService);
     const parser = app.get(HistoryExcelParser);
     const today = startOfDay(businessDateStart());
@@ -296,5 +299,110 @@ describe('经营台账迁移', () => {
     await expect(service.confirm(repeat.id, userId)).rejects.toThrow(
       '未通过校验',
     );
+  });
+
+  it('迁入后退租先补齐周期应收，保留欠款供收款，收清才可结算', async () => {
+    const { userId, headers } = owner;
+    const month = startOfDay(businessDateStart()).startOf('month');
+    const startDate = month.subtract(2, 'month').format('YYYY-MM-DD');
+    const endDate = month.add(1, 'year').format('YYYY-MM-DD');
+    const billedThroughMonth = startDate.slice(0, 7);
+    const roomNo = '002';
+    const file = app.get(HistoryExcelParser).buildMigrationWorkbook({
+      apartments: [
+        {
+          rowNumber: 2,
+          apartmentName: '退租拦截公寓',
+          address: '测试地址',
+          landlordName: '测试房东',
+          startDate,
+          endDate,
+          rentAmount: 5000,
+          billedThroughMonth,
+          defaultManagementFee: 30,
+          defaultNetworkFee: 20,
+          defaultWaterUnitPrice: 4,
+        },
+      ],
+      leases: [
+        {
+          rowNumber: 2,
+          roomNo,
+          startDate,
+          endDate,
+          rentAmount: 900,
+          billedThroughMonth,
+          powerUnitPrice: 1,
+          waterBaseline: 0,
+          powerBaseline: 0,
+        },
+      ],
+      openingBills: [
+        {
+          rowNumber: 2,
+          direction: '应收',
+          roomNo,
+          billType: '租金',
+          amount: 1500,
+          settledAmount: 300,
+          period: startDate,
+          dueDate: startDate,
+        },
+      ],
+    });
+    const imports = app.get(ImportsService);
+    const batch = await imports.createBatch(file, '退租.xlsx', userId);
+    expect(batch.errors).toEqual([]);
+    const result = await imports.confirm(batch.id, userId);
+    const leaseId = result.leases.outcomes[0].leaseId!;
+    const repo = app.get(DataSource).getRepository(Bill);
+    const opening = await repo.findOneByOrFail({ leaseId });
+    const http = request(app.getHttpServer());
+    const plan = '/api/v1/staff/leases/' + leaseId + '/checkout-plan';
+    await http
+      .post(plan)
+      .set(headers)
+      .send({
+        terminateDate: month.format('YYYY-MM-DD'),
+        terminationReason: 'MUTUAL',
+      })
+      .expect(201);
+    const settle = () =>
+      http
+        .post(plan + '/settle')
+        .set(headers)
+        .send({
+          returnedKeyCount: 0,
+          keyRefundAmount: 0,
+          finalWaterReading: 2,
+          finalPowerReading: 4,
+          paymentMethod: 'CASH',
+          paymentAmount: 12,
+        });
+    const payments = app.get(PaymentsService);
+    const collect = (bill: Bill) =>
+      payments.recordBillPayment(bill.id, userId, {
+        amount: bill.totalAmount - bill.paidAmount,
+        method: PaymentMethod.BANK_TRANSFER,
+      });
+    expect((await settle().expect(400)).body.message).toContain('¥3100.00');
+    await collect(opening);
+    expect((await settle().expect(400)).body.message).toContain('¥1900.00');
+    const listDue = async () => {
+      const response = await http
+        .post(plan + '/bills')
+        .set(headers)
+        .expect(201);
+      return response.body.data as Bill[];
+    };
+    const due = await listDue();
+    expect(due).toHaveLength(6);
+    expect(await listDue()).toEqual(due);
+    for (const bill of due) await collect(bill);
+    expect(await listDue()).toEqual([]);
+    expect((await settle().expect(201)).body.data).toMatchObject({
+      unpaidPeriodicAmount: 0,
+      settlementNetAmount: 12,
+    });
   });
 });
