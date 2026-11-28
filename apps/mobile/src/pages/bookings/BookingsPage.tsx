@@ -1,4 +1,3 @@
-import FloatingCreateButton from '../../components/FloatingCreateButton';
 import { Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -8,14 +7,15 @@ import {
   useBookingsControllerClose,
   useBookingsControllerCreate,
 } from '@rental-hub/api-client';
+import FloatingCreateButton from '../../components/FloatingCreateButton';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import CardListLoader from '../../components/CardListLoader';
-import BookingCard from './BookingCard';
 import ModuleHeader from '../../components/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
 import { getErrorMessage } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
+import BookingCard from './BookingCard';
 import BookingFormPopup from './BookingFormPopup';
 import layoutStyles from '../../styles/layout.module.css';
 
@@ -24,17 +24,20 @@ const PAGE_SIZE = 24;
 /** 查看和维护独立的预订记录。 */
 export default function BookingsPage() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+
+  const [creating, setCreating] = useState(false);
+
   const canManage = hasPermission(user, 'lease:manage');
   const canView = canManage || hasPermission(user, 'lease:view');
-  const [creating, setCreating] = useState(false);
-  const queryClient = useQueryClient();
+
   const query = useCardList(
     bookingsControllerList,
     getBookingsControllerListQueryKey,
     { pageSize: PAGE_SIZE },
     { query: { enabled: canView } },
   );
-  const items = query.data?.data.items ?? [];
+
   const refresh = () =>
     queryClient.invalidateQueries({
       queryKey: getBookingsControllerListQueryKey(),
@@ -42,6 +45,7 @@ export default function BookingsPage() {
   const onError = (error: unknown) => {
     Toast.show({ icon: 'fail', content: getErrorMessage(error) });
   };
+
   const create = useBookingsControllerCreate({
     mutation: {
       onError,
@@ -54,6 +58,8 @@ export default function BookingsPage() {
   const close = useBookingsControllerClose({
     mutation: { onError, onSuccess: refresh },
   });
+
+  const items = query.data?.data.items ?? [];
 
   return (
     <div className={layoutStyles.page}>

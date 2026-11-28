@@ -1,8 +1,5 @@
-import ActionButton from '../components/ActionButton';
 import { RightOutline, UploadOutline } from 'antd-mobile-icons';
-import ModuleHeader from '../components/ModuleHeader';
 import { Toast } from 'antd-mobile';
-import { Tabs } from '../components/FieldControls';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -12,8 +9,10 @@ import {
   type MasterLeaseReadingTaskDto,
   type MeterReadingTaskDto,
 } from '@rental-hub/api-client';
+import ActionButton from '../components/ActionButton';
+import ModuleHeader from '../components/ModuleHeader';
+import { Tabs } from '../components/FieldControls';
 import AsyncContent from '../components/AsyncContent';
-import recordStyles from '../styles/record.module.css';
 import EntityPicker from '../components/EntityPicker';
 import Section from '../components/Section';
 import StatusTag from '../components/StatusTag';
@@ -23,6 +22,7 @@ import { hasPermission } from '../lib/permissions';
 import BatchRoomReadingsPopup from './meter-readings/BatchRoomReadingsPopup';
 import RecordReadingPopup from './meter-readings/RecordReadingPopup';
 import ReadingTaskFilter from './meter-readings/ReadingTaskFilter';
+import recordStyles from '../styles/record.module.css';
 import layoutStyles from '../styles/layout.module.css';
 
 type ReadingTask = MeterReadingTaskDto | MasterLeaseReadingTaskDto;
@@ -36,16 +36,13 @@ const readingLabels: Record<string, string> = {
 /** 分表与总表抄表任务及读数录入。 */
 export default function MeterReadingsPage() {
   const { user } = useAuth();
-  const canViewRooms = hasPermission(user, 'bill:view');
-  const canManageRooms = hasPermission(user, 'meter:record');
-  const canViewMasters =
-    hasPermission(user, 'master_meter:record') ||
-    hasPermission(user, 'expense:view');
-  const canManageMasters =
-    hasPermission(user, 'master_meter:record') ||
-    hasPermission(user, 'expense:manage');
-  const canViewApartments = hasPermission(user, 'apartment:view');
   const [searchParams, setSearchParams] = useSearchParams();
+
+  const [focusConsumed, setFocusConsumed] = useState(false);
+  const [taskFilter, setTaskFilter] = useState(5);
+  const [apartmentId, setApartmentId] = useState<string[]>([]);
+  const [task, setTask] = useState<ReadingTask | null>(null);
+  const [importVisible, setImportVisible] = useState(false);
   const [focusLeaseId] = useState(
     () => searchParams.get('leaseId') ?? undefined,
   );
@@ -53,7 +50,12 @@ export default function MeterReadingsPage() {
     () => searchParams.get('masterLeaseId') ?? undefined,
   );
   const [focusMonth] = useState(() => searchParams.get('month') ?? undefined);
-  const [focusConsumed, setFocusConsumed] = useState(false);
+
+  const canViewRooms = hasPermission(user, 'bill:view');
+  const canViewMasters =
+    hasPermission(user, 'master_meter:record') ||
+    hasPermission(user, 'expense:view');
+
   const [tab, setTab] = useState(() =>
     focusMasterLeaseId && canViewMasters
       ? 'master'
@@ -61,18 +63,13 @@ export default function MeterReadingsPage() {
         ? 'rooms'
         : 'master',
   );
-  const [taskFilter, setTaskFilter] = useState(5);
-  const [apartmentId, setApartmentId] = useState<string[]>([]);
-  const [task, setTask] = useState<ReadingTask | null>(null);
-  const [importVisible, setImportVisible] = useState(false);
+
+  const canViewApartments = hasPermission(user, 'apartment:view');
+
   const apartments = useApartmentsControllerListOptions(
     { pageSize: 1000 },
     { query: { enabled: canViewApartments } },
   );
-  const apartmentOptions = (apartments.data?.data.items ?? []).map((item) => ({
-    label: item.name,
-    value: item.id,
-  }));
   const rooms = useMeterReadingsControllerListTasks(
     {
       pageSize: 1000,
@@ -91,8 +88,18 @@ export default function MeterReadingsPage() {
     },
     { query: { enabled: canViewMasters && tab === 'master' } },
   );
+
+  const canManageRooms = hasPermission(user, 'meter:record');
+  const canManageMasters =
+    hasPermission(user, 'master_meter:record') ||
+    hasPermission(user, 'expense:manage');
+  const apartmentOptions = (apartments.data?.data.items ?? []).map((item) => ({
+    label: item.name,
+    value: item.id,
+  }));
   const active = tab === 'rooms' ? rooms : masters;
   const tasks = (active.data?.data.items ?? []) as ReadingTask[];
+
   useEffect(() => {
     if (
       focusConsumed ||
@@ -125,6 +132,7 @@ export default function MeterReadingsPage() {
     setSearchParams,
     tasks,
   ]);
+
   const taskName = (item: ReadingTask) =>
     'roomNo' in item
       ? `${item.apartmentName} · ${item.roomNo}`
@@ -141,6 +149,11 @@ export default function MeterReadingsPage() {
       </div>
     );
   }
+
+  const handleCloseImport = () => {
+    setImportVisible(false);
+    void rooms.refetch();
+  };
 
   return (
     <div className={layoutStyles.page}>
@@ -230,14 +243,7 @@ export default function MeterReadingsPage() {
       {task && ('roomNo' in task ? canManageRooms : canManageMasters) && (
         <RecordReadingPopup task={task} onClose={() => setTask(null)} />
       )}
-      {importVisible && (
-        <BatchRoomReadingsPopup
-          onClose={() => {
-            setImportVisible(false);
-            void rooms.refetch();
-          }}
-        />
-      )}
+      {importVisible && <BatchRoomReadingsPopup onClose={handleCloseImport} />}
     </div>
   );
 }

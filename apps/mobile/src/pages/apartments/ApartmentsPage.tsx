@@ -1,4 +1,3 @@
-import FloatingCreateButton from '../../components/FloatingCreateButton';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,6 +8,7 @@ import {
   type ApartmentsControllerListStatus,
   type Apartment,
 } from '@rental-hub/api-client';
+import FloatingCreateButton from '../../components/FloatingCreateButton';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import CardListLoader from '../../components/CardListLoader';
@@ -18,9 +18,9 @@ import StatusFilter from '../../components/StatusFilter';
 import useCardList from '../../hooks/useCardList';
 import useListStatusCounts from '../../hooks/useListStatusCounts';
 import { hasPermission } from '../../lib/permissions';
-import layoutStyles from '../../styles/layout.module.css';
 import ApartmentCard from './ApartmentCard';
 import ApartmentCreatePopup from './ApartmentCreatePopup';
+import layoutStyles from '../../styles/layout.module.css';
 import styles from './apartments-page.module.css';
 
 const statusOptions = [
@@ -45,17 +45,19 @@ export default function ApartmentsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const canView = hasPermission(user, 'apartment:view');
-  const canManage = hasPermission(user, 'apartment:manage');
-  const canViewMasterLeases = hasPermission(user, 'master_lease:view');
   const [params, setParams] = useSearchParams();
+
+  const [keyword, setKeyword] = useState('');
+  const [creating, setCreating] = useState(false);
+
+  const canView = hasPermission(user, 'apartment:view');
+  const canViewMasterLeases = hasPermission(user, 'master_lease:view');
   const rawStatus = params.get('status') ?? 'ALL';
   const status =
     oldStatusAliases[rawStatus] ??
     statusOptions.find(({ value }) => value === rawStatus)?.value ??
     'ALL';
-  const [keyword, setKeyword] = useState('');
-  const [creating, setCreating] = useState(false);
+
   const list = useCardList(
     apartmentsControllerList,
     getApartmentsControllerListQueryKey,
@@ -66,19 +68,10 @@ export default function ApartmentsPage() {
     },
     { query: { enabled: canView } },
   );
-  const items = list.data?.data.items ?? [];
   const masterLeases = useMasterLeasesControllerList(
     { pageSize: MASTER_LEASES_PAGE_SIZE },
     { query: { enabled: canView && canViewMasterLeases } },
   );
-  const findMasterLease = (apartment: Apartment) => {
-    const leases = masterLeases.data?.data.items ?? [];
-    return (
-      leases.find((lease) => lease.id === apartment.currentMasterLeaseId) ??
-      leases.find((lease) => lease.apartmentId === apartment.id) ??
-      null
-    );
-  };
   const statusCounts = useListStatusCounts(
     statusOptions.map((option) => option.value),
     (value) => ({
@@ -89,8 +82,27 @@ export default function ApartmentsPage() {
     getApartmentsControllerListQueryKey,
     canView,
   );
+
+  const canManage = hasPermission(user, 'apartment:manage');
+  const items = list.data?.data.items ?? [];
+
+  const findMasterLease = (apartment: Apartment) => {
+    const leases = masterLeases.data?.data.items ?? [];
+    return (
+      leases.find((lease) => lease.id === apartment.currentMasterLeaseId) ??
+      leases.find((lease) => lease.apartmentId === apartment.id) ??
+      null
+    );
+  };
   const changeStatus = (next: ApartmentStatusFilter) => {
     setParams(next === 'ALL' ? {} : { status: next }, { replace: true });
+  };
+  const handleApartmentCreated = () => {
+    setKeyword('');
+    changeStatus('PREPARING');
+    void queryClient.invalidateQueries({
+      queryKey: getApartmentsControllerListQueryKey(),
+    });
   };
 
   return (
@@ -150,13 +162,7 @@ export default function ApartmentsPage() {
         <ApartmentCreatePopup
           visible={creating}
           onClose={() => setCreating(false)}
-          onSaved={() => {
-            setKeyword('');
-            changeStatus('PREPARING');
-            void queryClient.invalidateQueries({
-              queryKey: getApartmentsControllerListQueryKey(),
-            });
-          }}
+          onSaved={handleApartmentCreated}
         />
       )}
       {canManage && (

@@ -1,13 +1,5 @@
-import StatusTag from '../components/StatusTag';
-import LandlordCard from './LandlordCard';
-import styles from './LandlordCard.module.css';
-import FloatingCreateButton from '../components/FloatingCreateButton';
 import { RightOutline } from 'antd-mobile-icons';
-import PersonFormPopup, { type PersonFields } from './PersonFormPopup';
-import useCardList from '../hooks/useCardList';
-import CardListLoader from '../components/CardListLoader';
 import { Dialog, Switch, Toast } from 'antd-mobile';
-import { SearchBar } from '../components/FieldControls';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -24,12 +16,20 @@ import {
   type Landlord,
   type TenantListItemDto,
 } from '@rental-hub/api-client';
+import StatusTag from '../components/StatusTag';
+import FloatingCreateButton from '../components/FloatingCreateButton';
+import useCardList from '../hooks/useCardList';
+import CardListLoader from '../components/CardListLoader';
+import { SearchBar } from '../components/FieldControls';
 import ModuleHeader from '../components/ModuleHeader';
 import AsyncContent from '../components/AsyncContent';
 import Section from '../components/Section';
 import { formatDate, getErrorMessage } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
+import LandlordCard from './LandlordCard';
+import PersonFormPopup, { type PersonFields } from './PersonFormPopup';
+import styles from './LandlordCard.module.css';
 import layoutStyles from '../styles/layout.module.css';
 import metricStyles from '../styles/metric.module.css';
 import recordStyles from '../styles/record.module.css';
@@ -40,24 +40,22 @@ export default function PeopleDirectoryPage({
 }: {
   kind: 'landlords' | 'tenants';
 }) {
-  const isLandlord = kind === 'landlords';
-  const title = isLandlord ? '房东' : '租客';
   const { user } = useAuth();
-  const canView = hasPermission(
-    user,
-    isLandlord ? 'landlord:view' : 'lease:view',
-  );
-  const canManage = hasPermission(
-    user,
-    isLandlord ? 'landlord:manage' : 'lease:manage',
-  );
   const queryClient = useQueryClient();
+
   const [keyword, setKeyword] = useState('');
   const [onlyPending, setOnlyPending] = useState(false);
   const [editing, setEditing] = useState<(Landlord | TenantListItemDto) | null>(
     null,
   );
   const [visible, setVisible] = useState(false);
+
+  const isLandlord = kind === 'landlords';
+  const canView = hasPermission(
+    user,
+    isLandlord ? 'landlord:view' : 'lease:view',
+  );
+
   const landlords = useCardList(
     landlordsControllerList,
     getLandlordsControllerListQueryKey,
@@ -74,6 +72,7 @@ export default function PeopleDirectoryPage({
     },
     { query: { enabled: !isLandlord && canView } },
   );
+
   const invalidate = async () => {
     await queryClient.invalidateQueries();
     setVisible(false);
@@ -82,6 +81,7 @@ export default function PeopleDirectoryPage({
   const onError = (error: unknown) => {
     Toast.show({ icon: 'fail', content: getErrorMessage(error) });
   };
+
   const createLandlord = useLandlordsControllerCreate({
     mutation: { onSuccess: invalidate, onError },
   });
@@ -100,27 +100,21 @@ export default function PeopleDirectoryPage({
   const removeTenant = useTenantsControllerRemove({
     mutation: { onSuccess: invalidate, onError },
   });
+
+  const title = isLandlord ? '房东' : '租客';
+  const canManage = hasPermission(
+    user,
+    isLandlord ? 'landlord:manage' : 'lease:manage',
+  );
   const active = isLandlord ? landlords : tenants;
   const result = active.data?.data;
   const items = (result?.items ?? []) as (Landlord | TenantListItemDto)[];
   const total = result?.total ?? 0;
   const loading = isLandlord ? landlords.isLoading : tenants.isLoading;
-  const error = active.isFetchNextPageError ? null : active.error;
   const refetch = isLandlord ? landlords.refetch : tenants.refetch;
+  const error = active.isFetchNextPageError ? null : active.error;
 
-  if (!canView && !canManage) {
-    return (
-      <div className={layoutStyles.page}>
-        <ModuleHeader module={isLandlord ? 'property' : 'rental'} />
-        <Section title={`${title}档案`}>
-          <p className={layoutStyles.emptyHint}>
-            当前账号没有查看{title}档案的权限。
-          </p>
-        </Section>
-      </div>
-    );
-  }
-
+  /** 根据档案类别和编辑目标提交新建或更新。 */
   const save = async (fields: PersonFields) => {
     if (isLandlord) {
       const data = {
@@ -164,6 +158,24 @@ export default function PeopleDirectoryPage({
     setVisible(true);
   };
 
+  const openCreate = () => {
+    setEditing(null);
+    setVisible(true);
+  };
+
+  if (!canView && !canManage) {
+    return (
+      <div className={layoutStyles.page}>
+        <ModuleHeader module={isLandlord ? 'property' : 'rental'} />
+        <Section title={`${title}档案`}>
+          <p className={layoutStyles.emptyHint}>
+            当前账号没有查看{title}档案的权限。
+          </p>
+        </Section>
+      </div>
+    );
+  }
+
   return (
     <div className={layoutStyles.page}>
       <ModuleHeader module={isLandlord ? 'property' : 'rental'} />
@@ -174,19 +186,12 @@ export default function PeopleDirectoryPage({
               className={layoutStyles.listSearch}
               placeholder={`搜索${title}姓名或手机号`}
               value={keyword}
-              onChange={(value) => {
-                setKeyword(value);
-              }}
+              onChange={setKeyword}
             />
             {!isLandlord && (
               <div className={layoutStyles.inlineActions}>
                 <span>仅看待补录</span>
-                <Switch
-                  checked={onlyPending}
-                  onChange={(checked) => {
-                    setOnlyPending(checked);
-                  }}
-                />
+                <Switch checked={onlyPending} onChange={setOnlyPending} />
               </div>
             )}
             <span className={metricStyles.metricLabel}>共 {total} 位</span>
@@ -251,12 +256,7 @@ export default function PeopleDirectoryPage({
         {canView && <CardListLoader query={active} />}
       </div>
       {canManage && (
-        <FloatingCreateButton
-          onClick={() => {
-            setEditing(null);
-            setVisible(true);
-          }}
-        >
+        <FloatingCreateButton onClick={openCreate}>
           {`新增${title}`}
         </FloatingCreateButton>
       )}

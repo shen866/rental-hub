@@ -1,11 +1,9 @@
-import ActionButton from '../../components/ActionButton';
 import {
   AddOutline,
   FileOutline,
   RightOutline,
   UnorderedListOutline,
 } from 'antd-mobile-icons';
-import RoomStateTags from '../../components/RoomStateTags';
 import { List } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -15,8 +13,9 @@ import {
   useLeasesControllerList,
   useRoomsControllerGetById,
 } from '@rental-hub/api-client';
+import ActionButton from '../../components/ActionButton';
+import RoomStateTags from '../../components/RoomStateTags';
 import LeaseBillCard from '../leases/LeaseBillCard';
-import recordStyles from '../../styles/record.module.css';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import PageHeader from '../../components/PageHeader';
@@ -27,9 +26,10 @@ import StatusTag from '../../components/StatusTag';
 import { leaseStatusLabels } from '../../lib/labels';
 import { formatDate, formatMoney, formatPercent } from '../../lib/format';
 import BillDetailPopup from '../bills/BillDetailPopup';
-import RoomProfitSection from './RoomProfitSection';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
+import RoomProfitSection from './RoomProfitSection';
+import recordStyles from '../../styles/record.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import metricStyles from '../../styles/metric.module.css';
 
@@ -41,31 +41,39 @@ export default function RoomDetailPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const canViewRoom = hasPermission(user, 'room:view');
-  const canViewLease = hasPermission(user, 'lease:view');
-  const canManageLease = hasPermission(user, 'lease:manage');
-  const canViewBills = hasPermission(user, 'bill:view');
-  const canViewLedger = hasPermission(user, 'ledger:view');
+
   const [billId, setBillId] = useState<string | null>(null);
   const [readingsVisible, setReadingsVisible] = useState(false);
+
+  const canViewRoom = hasPermission(user, 'room:view');
+
   const roomQuery = useRoomsControllerGetById(id, {
     query: { enabled: canViewRoom },
   });
+
+  const canViewLease = hasPermission(user, 'lease:view');
+
   const leasesQuery = useLeasesControllerList(
     { roomId: id, pageSize: 100 },
     { query: { enabled: canViewLease } },
   );
-  const room = roomQuery.data?.data as
-    import('@rental-hub/api-client').Room | undefined;
+
+  const canViewBills = hasPermission(user, 'bill:view');
   const leases = leasesQuery.data?.data.items ?? [];
   const current = leases.find((lease) =>
     currentLeaseStatuses.includes(lease.status),
   );
-  const history = leases.filter((lease) => lease.id !== current?.id);
+
   const billsQuery = useBillsControllerList(
     { leaseId: current?.id, pageSize: 100 },
     { query: { enabled: canViewBills && Boolean(current) } },
   );
+
+  const canManageLease = hasPermission(user, 'lease:manage');
+  const canViewLedger = hasPermission(user, 'ledger:view');
+  const room = roomQuery.data?.data as
+    import('@rental-hub/api-client').Room | undefined;
+  const history = leases.filter((lease) => lease.id !== current?.id);
   const bills = billsQuery.data?.data.items ?? [];
   const pageHeader = (
     <PageHeader
@@ -87,6 +95,11 @@ export default function RoomDetailPage() {
     );
   }
 
+  const retryRoomAndLeases = () => {
+    void roomQuery.refetch();
+    void leasesQuery.refetch();
+  };
+
   return (
     <div className={layoutStyles.page}>
       {pageHeader}
@@ -94,10 +107,7 @@ export default function RoomDetailPage() {
         loading={roomQuery.isLoading || (canViewLease && leasesQuery.isLoading)}
         error={roomQuery.error ?? (canViewLease ? leasesQuery.error : null)}
         empty={!room}
-        onRetry={() => {
-          void roomQuery.refetch();
-          void leasesQuery.refetch();
-        }}
+        onRetry={retryRoomAndLeases}
       >
         {room && (
           <>

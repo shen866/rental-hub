@@ -1,10 +1,5 @@
-import ActionButton from '../components/ActionButton';
 import { UndoOutline } from 'antd-mobile-icons';
-import PickerField from '../components/PickerField';
-import ModuleHeader from '../components/ModuleHeader';
-import CardListLoader from '../components/CardListLoader';
 import { Dialog, Form, Popup, Toast } from 'antd-mobile';
-import { Input } from '../components/FieldControls';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -14,6 +9,11 @@ import {
   type Disbursement,
   type Payment,
 } from '@rental-hub/api-client';
+import ActionButton from '../components/ActionButton';
+import PickerField from '../components/PickerField';
+import ModuleHeader from '../components/ModuleHeader';
+import CardListLoader from '../components/CardListLoader';
+import { Input } from '../components/FieldControls';
 import AsyncContent from '../components/AsyncContent';
 import Section from '../components/Section';
 import { getErrorMessage } from '../lib/format';
@@ -30,20 +30,22 @@ import recordStyles from '../styles/record.module.css';
 /** 查询收支流水并对允许的流水执行整笔冲正。 */
 export default function FlowsPage() {
   const { user } = useAuth();
-  const canViewPayments = hasPermission(user, 'bill:view');
-  const canViewDisbursements = hasPermission(user, 'expense:view');
-  const canReversePayments = hasPermission(user, 'payment:refund');
-  const canReverseDisbursements = hasPermission(user, 'expense:manage');
   const queryClient = useQueryClient();
+
   const [kind, setKind] = useState<FlowKind>();
   const [filters, setFilters] = useState<FlowFilters>({});
   const [target, setTarget] = useState<Payment | Disbursement | null>(null);
+
+  const canViewPayments = hasPermission(user, 'bill:view');
+  const canViewDisbursements = hasPermission(user, 'expense:view');
+
   const list = useFlowList(
     filters,
     kind,
     canViewPayments,
     canViewDisbursements,
   );
+
   const reversePayment = usePaymentsControllerReverse({
     mutation: {
       onSuccess: async () => {
@@ -66,6 +68,11 @@ export default function FlowsPage() {
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
     },
   });
+
+  const canReversePayments = hasPermission(user, 'payment:refund');
+  const canReverseDisbursements = hasPermission(user, 'expense:manage');
+  const pending = reversePayment.isPending || reverseDisbursement.isPending;
+
   const submit = (values: { note: string }) => {
     if (!target) return;
     if ('lease' in target) {
@@ -74,7 +81,6 @@ export default function FlowsPage() {
       reverseDisbursement.mutate({ id: target.id, data: values });
     }
   };
-  const pending = reversePayment.isPending || reverseDisbursement.isPending;
 
   if (!canViewPayments && !canViewDisbursements) {
     return (

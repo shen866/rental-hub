@@ -1,5 +1,6 @@
 import { BillOutline, RightOutline, UserOutline } from 'antd-mobile-icons';
 import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
 import {
   useBillsControllerOverdueSummary,
   useBillsControllerPendingSummary,
@@ -7,14 +8,13 @@ import {
   usePaymentsControllerSummary,
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
+import { currentMonth, formatMoney } from '../lib/format';
+import { useAuth } from '../auth/AuthContext';
+import { hasPermission } from '../lib/permissions';
 import DashboardStatistics from './DashboardStatistics';
 import DashboardActions from './DashboardActions';
 import DashboardReminders from './DashboardReminders';
 import DashboardBillingFailures from './DashboardBillingFailures';
-import { currentMonth, formatMoney } from '../lib/format';
-import { useState } from 'react';
-import { useAuth } from '../auth/AuthContext';
-import { hasPermission } from '../lib/permissions';
 import dashboardPageStyles from './DashboardPage.module.css';
 import layoutStyles from '../styles/layout.module.css';
 
@@ -22,13 +22,18 @@ import layoutStyles from '../styles/layout.module.css';
 export default function DashboardPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const canViewLedger = hasPermission(user, 'ledger:view');
-  const canViewBills = hasPermission(user, 'bill:view');
+
   const [month, setMonth] = useState(currentMonth);
+
+  const canViewLedger = hasPermission(user, 'ledger:view');
+
   const overview = useLedgerControllerOverview(
     { period: month },
     { query: { enabled: canViewLedger } },
   );
+
+  const canViewBills = hasPermission(user, 'bill:view');
+
   const pending = useBillsControllerPendingSummary({
     query: { enabled: canViewBills },
   });
@@ -39,6 +44,7 @@ export default function DashboardPage() {
     { period: month },
     { query: { enabled: canViewBills } },
   );
+
   const data = overview.data?.data;
   const pendingData = pending.data?.data;
   const overdueData = overdue.data?.data;
@@ -50,6 +56,7 @@ export default function DashboardPage() {
   const summaryError =
     (canViewLedger ? overview.error : null) ??
     (canViewBills ? (pending.error ?? overdue.error ?? payments.error) : null);
+
   const retrySummary = () => {
     if (canViewLedger) void overview.refetch();
     if (canViewBills) {

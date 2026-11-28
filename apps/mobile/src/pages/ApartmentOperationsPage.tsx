@@ -12,18 +12,21 @@ import layoutStyles from '../styles/layout.module.css';
 
 /** 独立展示所选经营月份的各公寓经营明细及对账入口。 */
 export default function ApartmentOperationsPage() {
-  const pageHeader = <PageHeader title={'各公寓经营明细'} back={'/'} />;
   const { user } = useAuth();
-  const canViewLedger = hasPermission(user, 'ledger:view');
   const [searchParams, setSearchParams] = useSearchParams();
+
+  const canViewLedger = hasPermission(user, 'ledger:view');
   const requestedPeriod = searchParams.get('period') ?? '';
   const period = /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedPeriod)
     ? requestedPeriod
     : currentMonth();
+
   const overview = useLedgerControllerOverview(
     { period },
     { query: { enabled: canViewLedger } },
   );
+
+  const pageHeader = <PageHeader title={'各公寓经营明细'} back={'/'} />;
   const rows = overview.data?.data.rows ?? [];
 
   return (

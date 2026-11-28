@@ -1,16 +1,9 @@
-import ActionButton from '../components/ActionButton';
 import {
   CheckOutline,
   CloseOutline,
   CollectMoneyOutline,
 } from 'antd-mobile-icons';
-import MonthlyFinanceStats from '../components/MonthlyFinanceStats';
-import FloatingCreateButton from '../components/FloatingCreateButton';
-import ModuleHeader from '../components/ModuleHeader';
-import useCardList from '../hooks/useCardList';
-import CardListLoader from '../components/CardListLoader';
 import { Dialog, Form, Popup, Toast } from 'antd-mobile';
-import { Input, Selector } from '../components/FieldControls';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
@@ -25,15 +18,22 @@ import {
   type Expense,
   type ExpensesControllerListView,
 } from '@rental-hub/api-client';
+import ActionButton from '../components/ActionButton';
+import MonthlyFinanceStats from '../components/MonthlyFinanceStats';
+import FloatingCreateButton from '../components/FloatingCreateButton';
+import ModuleHeader from '../components/ModuleHeader';
+import useCardList from '../hooks/useCardList';
+import CardListLoader from '../components/CardListLoader';
+import { Input, Selector } from '../components/FieldControls';
 import AsyncContent from '../components/AsyncContent';
 import EntityPicker from '../components/EntityPicker';
-import ExpenseCard from './expenses/ExpenseCard';
 import Section from '../components/Section';
 import StatusFilter from '../components/StatusFilter';
 import useListStatusCounts from '../hooks/useListStatusCounts';
 import { formatMoney, getErrorMessage } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
+import ExpenseCard from './expenses/ExpenseCard';
 import ExpenseDetail from './expenses/ExpenseDetail';
 import ManualExpensePopup from './expenses/ManualExpensePopup';
 import { expensePaymentMethods } from './expenses/expense-payment-methods';
@@ -54,33 +54,26 @@ const views: Array<{
 export default function ExpensesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
-  const canView = hasPermission(user, 'expense:view');
-  const canManage = hasPermission(user, 'expense:manage');
-  const canViewApartments = hasPermission(user, 'apartment:view');
   const queryClient = useQueryClient();
-  const requestedView = searchParams.get('view');
-  const view = views.find((item) => item.key === requestedView)?.key ?? 'ALL';
-  const changeView = (nextView: string) => {
-    const next = new URLSearchParams(searchParams);
-    next.set('view', nextView);
-    setSearchParams(next, { replace: true });
-  };
+
+  const [selected, setSelected] = useState<Expense | null>(null);
+
+  const canManage = hasPermission(user, 'expense:manage');
+
   const [action, setAction] = useState<ExpenseAction>(() =>
     searchParams.get('action') === 'manual' && canManage ? 'manual' : null,
   );
-  const [selected, setSelected] = useState<Expense | null>(null);
+
+  const paymentRequestId = useRef(crypto.randomUUID());
+
+  const canView = hasPermission(user, 'expense:view');
+  const canViewApartments = hasPermission(user, 'apartment:view');
+  const requestedView = searchParams.get('view');
+  const view = views.find((item) => item.key === requestedView)?.key ?? 'ALL';
   const deepLinkExpenseId = searchParams.get('expenseId');
   const apartmentId = searchParams.get('apartmentId') || undefined;
   const masterLeaseId = searchParams.get('masterLeaseId') || undefined;
-  const changeApartment = (nextId?: string) => {
-    const next = new URLSearchParams(searchParams);
-    next.set('view', view);
-    next.delete('masterLeaseId');
-    if (nextId) next.set('apartmentId', nextId);
-    else next.delete('apartmentId');
-    setSearchParams(next, { replace: true });
-  };
-  const paymentRequestId = useRef(crypto.randomUUID());
+
   const query = useCardList(
     expensesControllerList,
     getExpensesControllerListQueryKey,
@@ -96,7 +89,9 @@ export default function ExpensesPage() {
     deepLinkExpenseId ?? '',
     { query: { enabled: canView && Boolean(deepLinkExpenseId) } },
   );
+
   const linkedExpense = deepLinkExpense.data?.data || null;
+
   useEffect(() => {
     if (action !== 'manual' || searchParams.get('action') !== 'manual') return;
     const next = new URLSearchParams(searchParams);
@@ -106,14 +101,12 @@ export default function ExpensesPage() {
   useEffect(() => {
     if (deepLinkExpenseId && linkedExpense) setSelected(linkedExpense);
   }, [deepLinkExpenseId, linkedExpense]);
+
   const apartments = useApartmentsControllerListOptions(
     { pageSize: 1000 },
     { query: { enabled: canViewApartments } },
   );
-  const apartmentOptions = (apartments.data?.data.items ?? []).map((item) => ({
-    label: item.name,
-    value: item.id,
-  }));
+
   const clearExpenseSelection = () => {
     setSelected(null);
     const next = new URLSearchParams(searchParams);
@@ -129,6 +122,7 @@ export default function ExpensesPage() {
   const onError = (error: unknown) => {
     Toast.show({ icon: 'fail', content: getErrorMessage(error) });
   };
+
   const pay = useExpensesControllerPay({
     mutation: { onSuccess: refresh, onError },
   });
@@ -138,7 +132,7 @@ export default function ExpensesPage() {
   const recover = useExpensesControllerRecover({
     mutation: { onSuccess: refresh, onError },
   });
-  const expenses = query.data?.data.items ?? [];
+
   const statusCounts = useListStatusCounts(
     views.map((item) => item.key),
     (value) => ({
@@ -150,6 +144,49 @@ export default function ExpensesPage() {
     getExpensesControllerListQueryKey,
     canView,
   );
+
+  const expenses = query.data?.data.items ?? [];
+  const canCreate = canManage && canViewApartments;
+  const apartmentOptions = (apartments.data?.data.items ?? []).map((item) => ({
+    label: item.name,
+    value: item.id,
+  }));
+
+  const openAction = (next: ExpenseAction, expense?: Expense) => {
+    if (next && !canManage) return;
+    setSelected(expense ?? null);
+    setAction(next);
+  };
+
+  const manualExpensePopup = (
+    <ManualExpensePopup
+      visible={action === 'manual' || action === 'adjust'}
+      initialApartmentId={apartmentId}
+      expense={action === 'adjust' ? (selected ?? undefined) : undefined}
+      onClose={() => openAction(null)}
+      onSaved={refresh}
+    />
+  );
+  const createButton = canCreate && (
+    <FloatingCreateButton onClick={() => openAction('manual')}>
+      登记支出
+    </FloatingCreateButton>
+  );
+
+  const changeView = (nextView: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('view', nextView);
+    setSearchParams(next, { replace: true });
+  };
+  const changeApartment = (nextId?: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('view', view);
+    next.delete('masterLeaseId');
+    if (nextId) next.set('apartmentId', nextId);
+    else next.delete('apartmentId');
+    setSearchParams(next, { replace: true });
+  };
+  /** 登记当前应付单的付款。 */
   const submitPay = (values: {
     amount: string;
     method: string[];
@@ -167,6 +204,7 @@ export default function ExpensesPage() {
       },
     });
   };
+  /** 提交当前费用的回收记录。 */
   const submitRecovery = (values: {
     amount: string;
     method: string[];
@@ -184,6 +222,7 @@ export default function ExpensesPage() {
       },
     });
   };
+  /** 确认后作废当前费用。 */
   const confirmVoid = async (expense: Expense) => {
     if (!canManage) return;
     const hasOutstandingPayment = expense.paidAmount !== 0;
@@ -198,28 +237,6 @@ export default function ExpensesPage() {
       return;
     void voidExpense.mutateAsync({ id: expense.id }).catch(() => undefined);
   };
-  const openAction = (next: ExpenseAction, expense?: Expense) => {
-    if (next && !canManage) return;
-    setSelected(expense ?? null);
-    setAction(next);
-  };
-
-  const manualExpensePopup = (
-    <ManualExpensePopup
-      visible={action === 'manual' || action === 'adjust'}
-      initialApartmentId={apartmentId}
-      expense={action === 'adjust' ? (selected ?? undefined) : undefined}
-      onClose={() => openAction(null)}
-      onSaved={refresh}
-    />
-  );
-
-  const canCreate = canManage && canViewApartments;
-  const createButton = canCreate && (
-    <FloatingCreateButton onClick={() => openAction('manual')}>
-      登记支出
-    </FloatingCreateButton>
-  );
 
   if (!canView) {
     return (

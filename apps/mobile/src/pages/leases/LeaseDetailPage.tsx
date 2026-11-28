@@ -1,26 +1,25 @@
-import LeaseChargesSection from './LeaseChargesSection';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useLeasesControllerGetById } from '@rental-hub/api-client';
 import ContractCheckouts from '../checkouts/ContractCheckouts';
-import recordStyles from '../../styles/record.module.css';
 import AsyncContent from '../../components/AsyncContent';
 import DetailPageLayout from '../../components/DetailPageLayout';
 import DetailListSection from '../../components/DetailListSection';
 import Section from '../../components/Section';
 import { formatDate } from '../../lib/format';
+import { useAuth } from '../../auth/AuthContext';
+import { hasPermission } from '../../lib/permissions';
+import LeaseChargesSection from './LeaseChargesSection';
 import LeaseEditPopup from './LeaseEditPopup';
 import LeaseRenewPopup from './LeaseRenewPopup';
 import LeaseTerminatePopup from './LeaseTerminatePopup';
 import LeaseTransferPopup from './LeaseTransferPopup';
 import LeaseContractsSection from './LeaseContractsSection';
 import LeaseQuickActions from './LeaseQuickActions';
-import { useAuth } from '../../auth/AuthContext';
-import { hasPermission } from '../../lib/permissions';
-
 import LeaseContractInfoSection from './LeaseContractInfoSection';
 import LeaseBillsTab from './LeaseBillsTab';
 import LeaseCheckoutPlanSection from './LeaseCheckoutPlanSection';
+import recordStyles from '../../styles/record.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
 const tabs = [
@@ -34,16 +33,20 @@ type Action = 'edit' | 'renew' | 'terminate' | 'transfer' | null;
 export default function LeaseDetailPage() {
   const { id = '' } = useParams();
   const { user } = useAuth();
+
+  const [action, setAction] = useState<Action>(null);
+  const [activeTab, setActiveTab] = useState('info');
+
   const canView = hasPermission(user, 'lease:view');
+
+  const query = useLeasesControllerGetById(id, {
+    query: { enabled: canView },
+  });
+
   const canManage = hasPermission(user, 'lease:manage');
   const canViewRooms = hasPermission(user, 'room:view');
   const canViewBills = hasPermission(user, 'bill:view');
   const canViewDeposits = hasPermission(user, 'deposit:view');
-  const [action, setAction] = useState<Action>(null);
-  const [activeTab, setActiveTab] = useState('info');
-  const query = useLeasesControllerGetById(id, {
-    query: { enabled: canView },
-  });
   const lease = query.data?.data as
     import('@rental-hub/api-client').LeaseDetailResponseDto | undefined;
   const canUpdate =

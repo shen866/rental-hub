@@ -1,10 +1,10 @@
-import ActionButton from '../../components/ActionButton';
 import { CheckOutline } from 'antd-mobile-icons';
 import { Form, Toast } from 'antd-mobile';
-import { Input } from '../../components/FieldControls';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { authControllerChangePassword } from '@rental-hub/api-client';
+import ActionButton from '../../components/ActionButton';
+import { Input } from '../../components/FieldControls';
 import { useAuth } from '../../auth/AuthContext';
 import PageHeader from '../../components/PageHeader';
 import Section from '../../components/Section';
@@ -19,9 +19,9 @@ interface PasswordForm {
 
 /** 修改当前用户密码，成功后要求重新登录。 */
 export default function ChangePasswordPage() {
-  const pageHeader = <PageHeader title={'修改密码'} back={'/more'} />;
   const navigate = useNavigate();
   const { signOut } = useAuth();
+
   const mutation = useMutation({
     mutationFn: (data: Parameters<typeof authControllerChangePassword>[0]) =>
       authControllerChangePassword(data),
@@ -34,6 +34,9 @@ export default function ChangePasswordPage() {
       Toast.show({ icon: 'fail', content: getErrorMessage(error) });
     },
   });
+
+  const pageHeader = <PageHeader title={'修改密码'} back={'/more'} />;
+
   const submit = (values: PasswordForm) => {
     if (values.newPassword !== values.confirmation) {
       Toast.show('两次输入的新密码不一致');
