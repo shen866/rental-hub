@@ -3,25 +3,23 @@
   gap: 12px;
 }
 
-.memberSwipe {
+.memberCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
   overflow: hidden;
-  -webkit-user-select: none;
-  user-select: none;
   border: 1px solid rgba(23, 37, 54, 0.07);
   border-radius: 14px;
   background: var(--surface);
   box-shadow: 0 3px 12px rgba(28, 47, 57, 0.04);
 }
 
-.memberContent {
-  padding: 14px;
-  background: var(--surface);
-}
-
-.memberHeader {
+.memberName {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .memberAvatar {
@@ -49,6 +47,7 @@
 }
 
 .memberIdentity p {
+  overflow-wrap: anywhere;
   margin-block-start: 2px;
   color: var(--muted);
   font-size: 13px;
@@ -63,16 +62,6 @@
   color: var(--adm-color-primary);
   font-size: 12px;
   line-height: 18px;
-}
-
-.memberState {
-  display: grid;
-  flex: none;
-  justify-items: end;
-  gap: 5px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 17px;
 }
 
 .memberRoleName {

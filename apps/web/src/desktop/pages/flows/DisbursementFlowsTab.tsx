@@ -33,6 +33,8 @@ import type { ResizableColumnType } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 
+import { usePermission } from '../../auth/AuthContext';
+
 /** 付款流水 Tab：方式与时间段筛选 + 流水表 + 冲正。 */
 export default function DisbursementFlowsTab({
   apartmentId,
@@ -49,6 +51,7 @@ export default function DisbursementFlowsTab({
     resetDeps: [apartmentId, method, range],
   });
 
+  const canReverse = usePermission()('disbursement:correct');
   const [paidFrom, paidTo] = range ?? [null, null];
   const { data, isLoading, refetch, isFetching } =
     useDisbursementsControllerList({
@@ -168,7 +171,7 @@ export default function DisbursementFlowsTab({
       minWidth: 90,
       fixed: 'right',
       render: (_, record) =>
-        isReversibleFlow(record) ? (
+        canReverse && isReversibleFlow(record) ? (
           <Button
             type="link"
             size="small"

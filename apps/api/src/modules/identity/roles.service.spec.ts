@@ -93,6 +93,37 @@ describe('RolesService', () => {
       const manager = rolesRepo.save.mock.calls.find(
         (call) => (call[0] as Role).code === 'operator',
       )?.[0] as Role;
+      const administrator = rolesRepo.save.mock.calls
+        .map(([role]) => role as Role)
+        .find((role) => role.code === 'administrator');
+      expect(administrator?.permissions).toEqual(
+        expect.arrayContaining([
+          'room:manage',
+          'bill:adjust',
+          'expense:adjust',
+          'disbursement:pay',
+          'disbursement:correct',
+          'settings:manage',
+        ]),
+      );
+      expect(manager.permissions).toEqual(
+        expect.arrayContaining([
+          'room:view',
+          'lease:manage',
+          'payment:collect',
+          'meter:record',
+          'work_order:manage',
+        ]),
+      );
+      for (const code of [
+        'room:manage',
+        'expense:adjust',
+        'bill:adjust',
+        'disbursement:pay',
+        'disbursement:correct',
+        'settings:manage',
+      ])
+        expect(manager.permissions).not.toContain(code);
       expect(manager.permissions).not.toContain('bill:void');
       expect(manager.permissions).not.toContain('bill:write_off');
       expect(manager.permissions).not.toContain('data:export');
@@ -160,6 +191,18 @@ describe('RolesService', () => {
   // ── 创建 ──────────────────────────────────────────────
 
   describe('createRole', () => {
+    it('付款岗位自动带上应付查看且不附带调账或付款纠错', async () => {
+      const role = await service.createRole({
+        name: '出纳',
+        permissions: ['disbursement:pay', 'expense:view'],
+      });
+      expect(role.permissions).toEqual(['disbursement:pay', 'expense:view']);
+      const adjuster = await service.createRole({
+        name: '调账',
+        permissions: ['bill:adjust'],
+      });
+      expect(adjuster.permissions).toEqual(['bill:adjust', 'bill:view']);
+    });
     it('创建自定义角色，code 为 custom_ 前缀', async () => {
       const result = await service.createRole({
         name: '新角色',

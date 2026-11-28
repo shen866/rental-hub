@@ -10,7 +10,6 @@ export default function ApartmentRoomListItem({
   room,
   evaluating,
   editable,
-  canDelete,
   deleting,
   onOpen,
   onEdit,
@@ -19,7 +18,6 @@ export default function ApartmentRoomListItem({
   room: Room;
   evaluating: boolean;
   editable: boolean;
-  canDelete: boolean;
   deleting: boolean;
   onOpen: () => void;
   onEdit: () => void;
@@ -43,9 +41,7 @@ export default function ApartmentRoomListItem({
       closeOnAction: true,
       actions: [
         { key: 'edit', text: '编辑房间' },
-        ...(canDelete
-          ? [{ key: 'delete', text: '删除房间', danger: true }]
-          : []),
+        { key: 'delete', text: '删除房间', danger: true },
       ],
       onAction: ({ key }) => {
         nextAction = key === 'edit' ? onEdit : onDelete;

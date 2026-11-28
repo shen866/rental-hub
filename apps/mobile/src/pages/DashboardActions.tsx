@@ -19,7 +19,7 @@ import {
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
 import { workOrderCreate } from '../lib/navigation';
-import { canOpenReminder } from '../lib/reminders';
+import { canViewReminders, canOpenReminder } from '../lib/reminders';
 import dashboardActionsStyles from './DashboardActions.module.css';
 import quickActionStyles from '../styles/quick-actions.module.css';
 import sectionStyles from '../components/Section.module.css';
@@ -80,13 +80,15 @@ export default function DashboardActions({
   const { user } = useAuth();
   const canPay =
     hasPermission(user, 'expense:view') &&
-    hasPermission(user, 'expense:manage');
+    hasPermission(user, 'disbursement:pay');
   const unpaidExpenses = useExpensesControllerList(
     { status: 'UNPAID', pageSize: 1 },
     { query: { enabled: canPay, select: ({ data }) => data.total } },
   );
   const remindersQuery = useRemindersControllerList({
-    query: { enabled: hasPermission(user, 'reminder:view') },
+    query: {
+      enabled: canViewReminders(user),
+    },
   });
   const workOrders = useWorkOrdersControllerList(
     { scope: 'OPEN', pageSize: 1 },
@@ -131,9 +133,7 @@ export default function DashboardActions({
       );
     if (item.title === '待退租结算')
       return (
-        hasPermission(user, 'reminder:view') &&
-        hasPermission(user, 'lease:manage') &&
-        hasPermission(user, 'lease:view')
+        hasPermission(user, 'lease:manage') && hasPermission(user, 'lease:view')
       );
     return true;
   });

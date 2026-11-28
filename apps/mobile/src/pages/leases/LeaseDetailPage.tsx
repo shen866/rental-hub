@@ -122,6 +122,7 @@ export default function LeaseDetailPage() {
                 />
                 {canViewBills && (
                   <LeaseChargesSection
+                    canAdjustBills={hasPermission(user, 'bill:adjust')}
                     leaseId={lease.id}
                     startDate={lease.startDate}
                     canManageBills={hasPermission(user, 'bill:manage')}

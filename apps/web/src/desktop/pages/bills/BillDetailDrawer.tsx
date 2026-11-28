@@ -202,10 +202,10 @@ export function BillDetailDrawer({
       extra={
         bill && (
           <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
-            {has('bill:manage') && canAdjustBillAmount(bill) && (
+            {has('bill:adjust') && canAdjustBillAmount(bill) && (
               <BillAdjustmentButton bill={bill} onSuccess={onRefresh} />
             )}
-            {has('bill:manage') && canCreateBillDifference(bill) && (
+            {has('bill:adjust') && canCreateBillDifference(bill) && (
               <BillDifferenceButton bill={bill} />
             )}
             {isRefundDueBill(bill) && (
@@ -213,28 +213,34 @@ export function BillDetailDrawer({
             )}
             {hasUtility && isUnsettled(bill) && !isBillAmountLocked(bill) && (
               <>
-                <Tooltip
-                  title={
-                    pendingReadingReason(bill) === 'INVALID_READING'
-                      ? '这张账单水电读数异常（本期小于上期），去抄表台更正读数后自动重算金额'
-                      : '这张账单还没有水电读数，去抄表台补录后自动重算金额'
-                  }
-                >
-                  <Button
-                    size="small"
-                    onClick={() => {
-                      close();
-                      // 读数录入统一在抄表台执行：带租约与账期月份跳转，自动预填补录弹窗
-                      void navigate(
-                        `/meter-readings?leaseId=${bill.leaseId}&month=${dayjs(bill.billingCycleStart).format('YYYY-MM')}`,
-                      );
-                    }}
+                {has(
+                  pendingReadingReason(bill) === 'INVALID_READING'
+                    ? 'bill:adjust'
+                    : 'meter:record',
+                ) && (
+                  <Tooltip
+                    title={
+                      pendingReadingReason(bill) === 'INVALID_READING'
+                        ? '这张账单水电读数异常（本期小于上期），去抄表台更正读数后自动重算金额'
+                        : '这张账单还没有水电读数，去抄表台补录后自动重算金额'
+                    }
                   >
-                    {pendingReadingReason(bill) === 'INVALID_READING'
-                      ? '读数更正'
-                      : '读数补录'}
-                  </Button>
-                </Tooltip>
+                    <Button
+                      size="small"
+                      onClick={() => {
+                        close();
+                        // 读数录入统一在抄表台执行：带租约与账期月份跳转，自动预填补录弹窗
+                        void navigate(
+                          `/meter-readings?leaseId=${bill.leaseId}&month=${dayjs(bill.billingCycleStart).format('YYYY-MM')}`,
+                        );
+                      }}
+                    >
+                      {pendingReadingReason(bill) === 'INVALID_READING'
+                        ? '读数更正'
+                        : '读数补录'}
+                    </Button>
+                  </Tooltip>
+                )}
                 {has('bill:manage') && (
                   <Tooltip title="抄表读数更新后，按新读数重新计算这张账单">
                     <span>

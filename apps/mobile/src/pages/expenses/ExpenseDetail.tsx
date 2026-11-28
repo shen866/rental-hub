@@ -1,3 +1,5 @@
+import { useAuth } from '../../auth/AuthContext';
+import { hasPermission } from '../../lib/permissions';
 import ActionButton from '../../components/ActionButton';
 import {
   EditSOutline,
@@ -31,28 +33,36 @@ const statusLabels: Record<string, string> = {
 
 export default function ExpenseDetail({
   expense,
-  canManage = false,
   onAdjust,
   onAction,
   onVoid,
 }: {
   expense: Expense;
-  canManage?: boolean;
   onAdjust?: () => void;
   onAction?: (action: 'pay' | 'recover') => void;
   onVoid?: () => void;
 }) {
+  const { user } = useAuth();
+  const canRecover =
+    hasPermission(user, 'disbursement:correct') &&
+    expense.status === 'REFUND_PENDING';
   const history = useExpensesControllerHistory(expense.id);
-  const canPay = expense.status === 'UNPAID';
+  const canPay =
+    hasPermission(user, 'disbursement:pay') && expense.status === 'UNPAID';
   const canVoid =
-    (canPay || (expense.status === 'PAID' && expense.totalAmount === 0)) &&
+    hasPermission(user, 'expense:adjust') &&
+    (expense.status === 'UNPAID' ||
+      (expense.status === 'PAID' && expense.totalAmount === 0)) &&
     expense.paidAmount === 0;
   const canAdjust = Boolean(
-    onAdjust && expense.source === 'MANUAL' && expense.status !== 'VOID',
+    onAdjust &&
+    hasPermission(user, 'expense:adjust') &&
+    expense.source === 'MANUAL' &&
+    expense.status !== 'VOID',
   );
   const hasActions =
     canAdjust ||
-    Boolean(onAction && (canPay || expense.status === 'REFUND_PENDING')) ||
+    Boolean(onAction && (canPay || canRecover)) ||
     Boolean(onVoid && canVoid);
 
   return (
@@ -109,7 +119,7 @@ export default function ExpenseDetail({
           ]}
         />
       </div>
-      {canManage && hasActions && (
+      {hasActions && (
         <div className={layoutStyles.cardActions}>
           {onAdjust && canAdjust && (
             <ActionButton
@@ -131,7 +141,7 @@ export default function ExpenseDetail({
               付款
             </ActionButton>
           )}
-          {onAction && expense.status === 'REFUND_PENDING' && (
+          {onAction && canRecover && (
             <ActionButton
               icon={<UndoOutline />}
               size="small"

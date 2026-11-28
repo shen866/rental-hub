@@ -1,3 +1,4 @@
+import { PERMISSIONS, hasPermission } from '../identity/permissions.constants';
 import { Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
 import { DataSource, In, LessThan, LessThanOrEqual, Not, Raw } from 'typeorm';
@@ -26,8 +27,10 @@ export class RemindersService {
     private readonly meterReadings: MeterReadingsService,
   ) {}
 
-  /** 聚合所有待办，级别数字越大越紧急，前端只负责展示与跳转。 */
-  async list(): Promise<ReminderItemDto[]> {
+  /** 按调用者的查看权限查询对应业务待办，按紧急程度排序。 */
+  async list(permissions: string[]): Promise<ReminderItemDto[]> {
+    const allowed = (permission: string) =>
+      hasPermission(permissions, permission);
     const today = startOfDay(businessDateStart());
     const { meterReadingReminderDays } =
       await this.settings.getSystemSettings();
@@ -40,60 +43,74 @@ export class RemindersService {
       plannedLeases,
       readings,
     ] = await Promise.all([
-      this.dataSource.getRepository(Lease).find({
-        where: { status: LeaseStatus.PENDING_PAYMENT },
-        relations: { room: true, tenant: true },
-      }),
-      this.dataSource.getRepository(Bill).find({
-        where: {
-          status: In([
-            BillStatus.UNPAID,
-            BillStatus.PARTIAL,
-            BillStatus.PENDING,
-          ]),
-          dueDate: LessThan(today.toDate()),
-          lease: { status: Not(LeaseStatus.HANDED_OVER) },
-        },
-        relations: { lease: { room: true, tenant: true } },
-      }),
-      this.dataSource.getRepository(Lease).find({
-        where: {
-          status: LeaseStatus.ACTIVE,
-          endDate: LessThanOrEqual(today.add(30, 'day').toDate()),
-        },
-        relations: { room: true, tenant: true },
-      }),
-      this.dataSource.getRepository(MasterLease).find({
-        where: {
-          status: MasterLeaseStatus.ACTIVE,
-          endDate: LessThanOrEqual(today.add(90, 'day').toDate()),
-        },
-        relations: { apartment: true },
-      }),
-      this.dataSource.getRepository(Room).find({
-        where: {
-          apartment: { status: Not(ApartmentStatus.CLOSED) },
-          status: RoomStatus.VACANT,
-          vacantSince: LessThanOrEqual(today.subtract(15, 'day').toDate()),
-        },
-        relations: { apartment: true },
-      }),
-      this.dataSource.getRepository(Lease).find({
-        where: {
-          status: In(EFFECTIVE_LEASE_STATUSES),
-          checkoutPlan: Raw(
-            (column) => `(${column}) ->> 'terminateDate' <= :today`,
-            {
-              today: today.format('YYYY-MM-DD'),
+      allowed(PERMISSIONS.LEASE_VIEW)
+        ? this.dataSource.getRepository(Lease).find({
+            where: { status: LeaseStatus.PENDING_PAYMENT },
+            relations: { room: true, tenant: true },
+          })
+        : [],
+      allowed(PERMISSIONS.BILL_VIEW)
+        ? this.dataSource.getRepository(Bill).find({
+            where: {
+              status: In([
+                BillStatus.UNPAID,
+                BillStatus.PARTIAL,
+                BillStatus.PENDING,
+              ]),
+              dueDate: LessThan(today.toDate()),
+              lease: { status: Not(LeaseStatus.HANDED_OVER) },
             },
-          ),
-        },
-        relations: { room: true, tenant: true },
-      }),
-      this.meterReadings.listTasks({
-        pageSize: 1000,
-        upcomingDays: meterReadingReminderDays,
-      }),
+            relations: { lease: { room: true, tenant: true } },
+          })
+        : [],
+      allowed(PERMISSIONS.LEASE_VIEW)
+        ? this.dataSource.getRepository(Lease).find({
+            where: {
+              status: LeaseStatus.ACTIVE,
+              endDate: LessThanOrEqual(today.add(30, 'day').toDate()),
+            },
+            relations: { room: true, tenant: true },
+          })
+        : [],
+      allowed(PERMISSIONS.MASTER_LEASE_VIEW)
+        ? this.dataSource.getRepository(MasterLease).find({
+            where: {
+              status: MasterLeaseStatus.ACTIVE,
+              endDate: LessThanOrEqual(today.add(90, 'day').toDate()),
+            },
+            relations: { apartment: true },
+          })
+        : [],
+      allowed(PERMISSIONS.ROOM_VIEW)
+        ? this.dataSource.getRepository(Room).find({
+            where: {
+              apartment: { status: Not(ApartmentStatus.CLOSED) },
+              status: RoomStatus.VACANT,
+              vacantSince: LessThanOrEqual(today.subtract(15, 'day').toDate()),
+            },
+            relations: { apartment: true },
+          })
+        : [],
+      allowed(PERMISSIONS.LEASE_VIEW)
+        ? this.dataSource.getRepository(Lease).find({
+            where: {
+              status: In(EFFECTIVE_LEASE_STATUSES),
+              checkoutPlan: Raw(
+                (column) => `(${column}) ->> 'terminateDate' <= :today`,
+                {
+                  today: today.format('YYYY-MM-DD'),
+                },
+              ),
+            },
+            relations: { room: true, tenant: true },
+          })
+        : [],
+      allowed(PERMISSIONS.BILL_VIEW)
+        ? this.meterReadings.listTasks({
+            pageSize: 1000,
+            upcomingDays: meterReadingReminderDays,
+          })
+        : { items: [] },
     ]);
 
     const items: ReminderItemDto[] = [];
@@ -144,13 +161,15 @@ export class RemindersService {
     for (const master of masters) {
       const days = today.diff(startOfDay(master.endDate), 'day') * -1;
       if (days < 0 || days > 90) continue;
-      const conflicts = await this.dataSource.getRepository(Lease).find({
-        where: {
-          room: { apartmentId: master.apartmentId },
-          status: In([LeaseStatus.ACTIVE, LeaseStatus.EXPIRED]),
-        },
-        relations: { room: true, tenant: true },
-      });
+      const conflicts = allowed(PERMISSIONS.LEASE_VIEW)
+        ? await this.dataSource.getRepository(Lease).find({
+            where: {
+              room: { apartmentId: master.apartmentId },
+              status: In([LeaseStatus.ACTIVE, LeaseStatus.EXPIRED]),
+            },
+            relations: { room: true, tenant: true },
+          })
+        : [];
       const conflictingLeases = conflicts.filter(
         (lease) =>
           !lease.endDate ||

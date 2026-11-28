@@ -126,6 +126,7 @@ export default function BillDetailPopup({
               key={bill.id}
               bill={bill}
               canManage={canManage}
+              canAdjust={hasPermission(user, 'bill:adjust')}
               canCollect={hasPermission(user, 'payment:collect')}
               canMeter={hasPermission(user, 'meter:record')}
               canRefund={hasPermission(user, 'payment:refund')}

@@ -35,12 +35,24 @@ describe('RemindersService', () => {
     listTasks.mockResolvedValue({ items: [readingTask], total: 1 });
   });
 
+  it('房间查看岗位只查询空置房，不加载租客、合同、账单或抄表任务', async () => {
+    settings.getSystemSettings.mockResolvedValue({
+      meterReadingReminderDays: 3,
+    });
+    await expect(service.list(['room:view'])).resolves.toEqual([]);
+    expect(repository.find).toHaveBeenCalledTimes(1);
+    expect(repository.find).toHaveBeenCalledWith(
+      expect.objectContaining({ relations: { apartment: true } }),
+    );
+    expect(listTasks).not.toHaveBeenCalled();
+  });
+
   it.each([0, 3, 30])('按配置的 %i 天窗口生成抄表待办', async (days) => {
     settings.getSystemSettings.mockResolvedValue({
       meterReadingReminderDays: days,
     });
 
-    const result = await service.list();
+    const result = await service.list(['bill:view']);
 
     expect(listTasks).toHaveBeenCalledWith({
       pageSize: 1000,

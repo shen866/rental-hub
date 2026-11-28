@@ -19,6 +19,7 @@ import {
   useRolesControllerCreateRole,
   useRolesControllerDeleteRole,
   useRolesControllerListRoles,
+  includePermissionRequirements,
   useRolesControllerPermissionCatalog,
   useRolesControllerUpdateRole,
   useUsersControllerAddMember,
@@ -399,6 +400,7 @@ export default function OrganizationPage() {
       </Form.Item>
       <Form.Item
         name="permissions"
+        normalize={includePermissionRequirements}
         label="权限"
         rules={[{ required: true, message: '请选择至少一项权限' }]}
       >
@@ -490,7 +492,14 @@ export default function OrganizationPage() {
               label: '业务设置',
               children: <WorkOrderWorkflowSettings />,
             },
-          ].filter((item) => (item.key === 'roles' ? owner : canManageTeam))}
+          ].filter((item) =>
+            item.key === 'roles'
+              ? owner
+              : item.key === 'business-settings'
+                ? owner ||
+                  currentUser?.role?.permissions.includes('settings:manage')
+                : canManageTeam,
+          )}
         />
       </PageCard>
 

@@ -15,6 +15,7 @@ import { User } from './entities/user.entity';
 import { Role } from './entities/role.entity';
 import {
   employeePermissionCatalog,
+  permissionRequirements,
   PERMISSIONS,
 } from './permissions.constants';
 import { AuditService } from '../audit';
@@ -29,7 +30,6 @@ type SystemRolePreset = Pick<
 const operationsPermissions = [
   PERMISSIONS.APARTMENT_VIEW,
   PERMISSIONS.ROOM_VIEW,
-  PERMISSIONS.ROOM_EDIT,
   PERMISSIONS.LEASE_VIEW,
   PERMISSIONS.LEASE_MANAGE,
   PERMISSIONS.BILL_VIEW,
@@ -38,7 +38,6 @@ const operationsPermissions = [
   PERMISSIONS.DEPOSIT_VIEW,
   PERMISSIONS.WORK_ORDER_VIEW,
   PERMISSIONS.WORK_ORDER_MANAGE,
-  PERMISSIONS.REMINDER_VIEW,
 ];
 const SYSTEM_ROLE_PRESETS: SystemRolePreset[] = [
   {
@@ -73,6 +72,11 @@ const SYSTEM_ROLE_PRESETS: SystemRolePreset[] = [
       PERMISSIONS.EXPENSE_MANAGE,
       PERMISSIONS.LEDGER_VIEW,
       PERMISSIONS.USER_MANAGE,
+      PERMISSIONS.SETTINGS_MANAGE,
+      PERMISSIONS.BILL_ADJUST,
+      PERMISSIONS.EXPENSE_ADJUST,
+      PERMISSIONS.DISBURSEMENT_PAY,
+      PERMISSIONS.DISBURSEMENT_CORRECT,
       PERMISSIONS.WORK_ORDER_ACCEPT,
     ],
   },
@@ -150,7 +154,7 @@ export class RolesService implements OnApplicationBootstrap {
     },
     operatorId: string | null = null,
   ): Promise<Role> {
-    this.assertPermissions(data.permissions);
+    data.permissions = this.normalizePermissions(data.permissions);
     const role = await this.rolesRepository.save(
       this.rolesRepository.create({
         code: `custom_${Date.now()}`,
@@ -176,7 +180,8 @@ export class RolesService implements OnApplicationBootstrap {
     data: { name?: string; description?: string; permissions?: string[] },
     operatorId: string | null = null,
   ): Promise<void> {
-    if (data.permissions) this.assertPermissions(data.permissions);
+    if (data.permissions)
+      data.permissions = this.normalizePermissions(data.permissions);
     const role = await this.assertCustomRole(id, '修改');
     await this.rolesRepository.manager.transaction(async (manager) => {
       const current = await manager.getRepository(Role).findOneOrFail({
@@ -251,7 +256,7 @@ export class RolesService implements OnApplicationBootstrap {
     input: { permissions: string[]; reason: string },
     operatorId: string,
   ) {
-    this.assertPermissions(input.permissions);
+    const permissions = this.normalizePermissions(input.permissions);
     if (!input.reason.trim()) throw new BadRequestException('请填写修复原因');
     return this.rolesRepository.manager.transaction(async (manager) => {
       const role = await manager
@@ -270,12 +275,10 @@ export class RolesService implements OnApplicationBootstrap {
         roleId: id,
         operatorId,
         before: role.permissions,
-        after: input.permissions,
+        after: permissions,
         reason: input.reason.trim(),
       });
-      await manager
-        .getRepository(Role)
-        .update(id, { permissions: input.permissions });
+      await manager.getRepository(Role).update(id, { permissions });
       await this.auditService.record(
         {
           action: 'role.permissions.repair',
@@ -296,10 +299,18 @@ export class RolesService implements OnApplicationBootstrap {
       .find({ where: { roleId }, order: { createdAt: 'DESC' } });
   }
 
-  private assertPermissions(permissions: string[]) {
+  private normalizePermissions(permissions: string[]) {
     const allowed: string[] = this.permissionCatalog();
     if (permissions.some((permission) => !allowed.includes(permission)))
       throw new BadRequestException('包含无效权限，请从权限目录重新选择');
+    return [
+      ...new Set(
+        permissions.flatMap((code) => [
+          code,
+          ...(permissionRequirements[code] ?? []),
+        ]),
+      ),
+    ];
   }
 
   /** 校验角色存在、非系统角色 */

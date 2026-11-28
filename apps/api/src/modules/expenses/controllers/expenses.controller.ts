@@ -1,5 +1,6 @@
 import {
   Body,
+  ForbiddenException,
   Controller,
   Get,
   Param,
@@ -25,7 +26,10 @@ import { BillingAttempt } from '../../../shared/database/billing-attempt.entity'
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
-import { PERMISSIONS } from '../../identity/permissions.constants';
+import {
+  PERMISSIONS,
+  hasPermission,
+} from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
 import { GenerateExpensesResultDto } from '../dto/generate-expenses-result.dto';
 import { GenerateExpensesDto } from '../dto/generate-expenses.dto';
@@ -40,7 +44,7 @@ import { ExpenseEngineService } from '../services/expense-engine.service';
 import { ExpensePaymentsService } from '../services/expense-payments.service';
 import { ExpensesService } from '../services/expenses.service';
 
-/** 应付接口（查看需 expense:view，操作需 expense:manage） */
+/** 应付制单、调整和付款分别授权 */
 @ApiTags('Expenses')
 @Controller('staff/expenses')
 export class ExpensesController {
@@ -63,11 +67,16 @@ export class ExpensesController {
   @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
   @ApiCreatedResponse({ type: Expense })
   createManual(@Body() input: ManualExpenseDto, @CurrentUser() user: User) {
+    if (
+      input.paid !== false &&
+      !hasPermission(user.role?.permissions ?? [], PERMISSIONS.DISBURSEMENT_PAY)
+    )
+      throw new ForbiddenException('登记已付款支出需要登记付款权限');
     return this.manualExpenses.create(input, user.id);
   }
 
   @Post(':id/adjust')
-  @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
+  @RequirePermissions(PERMISSIONS.EXPENSE_ADJUST)
   @ApiOkResponse({ type: Expense })
   adjustManual(
     @Param('id', ParseUUIDPipe) id: string,
@@ -131,7 +140,7 @@ export class ExpensesController {
   }
 
   @Post(':id/recover')
-  @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
+  @RequirePermissions(PERMISSIONS.DISBURSEMENT_CORRECT)
   @ApiOperation({ summary: '登记多付应付的实际追回（写负向付款流水）' })
   @ApiCreatedResponse({ type: Disbursement })
   recover(
@@ -146,7 +155,7 @@ export class ExpensesController {
   }
 
   @Post(':id/pay')
-  @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
+  @RequirePermissions(PERMISSIONS.DISBURSEMENT_PAY)
   @ApiOperation({ summary: '应付付款' })
   @ApiNotFoundResponse({ description: '应付账单不存在' })
   @ApiBadRequestResponse({
@@ -161,7 +170,7 @@ export class ExpensesController {
   }
 
   @Post(':id/void')
-  @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
+  @RequirePermissions(PERMISSIONS.EXPENSE_ADJUST)
   @ApiOperation({ summary: '作废应付' })
   @ApiCreatedResponse({ type: VoidExpenseResponseDto })
   @ApiNotFoundResponse({ description: '应付账单不存在' })

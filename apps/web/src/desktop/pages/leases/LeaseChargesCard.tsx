@@ -1,4 +1,5 @@
 import { Alert, App, Button, Card, List, Popconfirm, Space, Spin } from 'antd';
+import { usePermission } from '../../auth/AuthContext';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
@@ -23,6 +24,7 @@ export default function LeaseChargesCard({
   active: boolean;
   canManageBills: boolean;
 }) {
+  const canAdjust = usePermission()('bill:adjust');
   const summary = useLeaseChargesControllerSummary(leaseId);
   const client = useQueryClient();
   const { message } = App.useApp();
@@ -68,25 +70,29 @@ export default function LeaseChargesCard({
           renderItem={(charge) => (
             <List.Item
               actions={
-                active && canManageBills && !charge.stopDate
+                active && !charge.stopDate
                   ? [
-                      <Button
-                        key="price"
-                        onClick={() => {
-                          setEditingCharge(charge);
-                          setMode('recurring');
-                        }}
-                      >
-                        调月费
-                      </Button>,
-                      <Popconfirm
-                        key="stop"
-                        title="今天停用，本月收整月，已收不退。"
-                        onConfirm={() => stop.mutate(charge.id)}
-                      >
-                        <Button loading={stop.isPending}>停用</Button>
-                      </Popconfirm>,
-                    ]
+                      canAdjust && (
+                        <Button
+                          key="price"
+                          onClick={() => {
+                            setEditingCharge(charge);
+                            setMode('recurring');
+                          }}
+                        >
+                          调月费
+                        </Button>
+                      ),
+                      canManageBills && (
+                        <Popconfirm
+                          key="stop"
+                          title="今天停用，本月收整月，已收不退。"
+                          onConfirm={() => stop.mutate(charge.id)}
+                        >
+                          <Button loading={stop.isPending}>停用</Button>
+                        </Popconfirm>
+                      ),
+                    ].filter(Boolean)
                   : []
               }
             >

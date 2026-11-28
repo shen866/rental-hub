@@ -1,4 +1,4 @@
-import { Button, Dialog, Input, Toast } from 'antd-mobile';
+import { Dialog, Input, Toast } from 'antd-mobile';
 import {
   useUsersControllerTransferOwnership,
   type User,
@@ -7,10 +7,10 @@ import { useAuth } from '../../auth/AuthContext';
 import { getErrorMessage } from '../../lib/format';
 
 /** 指定在职管理员接任并重新验证所有者密码。 */
-export default function TransferOwnershipButton({ member }: { member: User }) {
+export default function useTransferOwnership(member: User) {
   const { signOut } = useAuth();
   const mutation = useUsersControllerTransferOwnership();
-  const transfer = () => {
+  return () => {
     let password = '';
     Dialog.confirm({
       title: `将所有权转移给 ${member.username}`,
@@ -39,9 +39,4 @@ export default function TransferOwnershipButton({ member }: { member: User }) {
       },
     }).catch(() => undefined);
   };
-  return (
-    <Button size="mini" onClick={transfer}>
-      转移所有权
-    </Button>
-  );
 }

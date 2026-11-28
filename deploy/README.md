@@ -53,3 +53,26 @@ current=$(head -1 releases.state)
 ```
 
 备份脚本使用 PostgreSQL 自定义归档格式，默认保留 30 天。可在 cron 或调用环境设置 `BACKUP_DIR`、`BACKUP_RETAIN_DAYS`、`AGE_RECIPIENT`（安装 age 后加密）、`RCLONE_REMOTE`（安装配置 rclone 后同步）。恢复加密备份时通过 `AGE_KEY_FILE` 指定私钥。恢复脚本创建独立的 `rental_restore_*` 数据库并输出库名；需要恢复业务时，先核对记录，暂停写入，备份当前库，将安装目录 `.env` 的 `DB_NAME` 指向已验收的恢复库，再运行当前发布的 `deploy/deploy.sh`。
+
+### 权限目录升级前核对岗位
+
+此次升级沿用现有角色。服务启动后会同步三个预置角色。所有者拥有全部权限，管理员可办理制单、调账、付款和付款纠错，运营人员可办理租务、抄表、收款和工单。运营人员的房间权限为只读，提醒按各岗位可查看的业务生成。
+
+升级前在现有数据库执行以下只读查询，列出需要所有者核对的自定义角色和使用人数。
+
+```sql
+SELECT r.code, r.name, r.permissions, count(u.id) AS member_count
+FROM roles r
+LEFT JOIN users u ON u."roleId" = r.id
+WHERE NOT r.system
+  AND r.permissions && ARRAY['room:edit', 'room:manage', 'bill:manage',
+                              'expense:manage', 'reminder:view']::text[]
+GROUP BY r.id
+ORDER BY r.name;
+```
+
+- 原有 `room:manage` 现在包含编辑资料、调目标租金、增减房间。仅有旧 `room:edit` 的岗位在升级后失去编辑能力。逐个决定授予完整管理还是仅查看房间。
+- `bill:manage` 保留出账和登记收费项目；需要调整应收的岗位补选 `bill:adjust`。
+- `expense:manage` 保留制单；调整单据、登记付款、冲正或追回分别勾选 `expense:adjust`、`disbursement:pay`、`disbursement:correct`。
+- `reminder:view` 退出目录，按岗位已有的租约、账单、拿房合同、房间查看权决定提醒内容。
+- 记录所有者确认的清单。升级后在「员工与角色」按清单更新自定义角色；包含失效码的角色可通过「修复权限」保存并填写原因。保存业务操作时会同时勾选所需查看权限。

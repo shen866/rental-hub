@@ -5,8 +5,11 @@ import AsyncContent from '../components/AsyncContent';
 import PageHeader from '../components/PageHeader';
 import { formatDate } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
-import { hasPermission } from '../lib/permissions';
-import { canOpenReminder } from '../lib/reminders';
+import {
+  canViewReminders,
+  canOpenReminder,
+  reminderPath,
+} from '../lib/reminders';
 import layoutStyles from '../styles/layout.module.css';
 import recordStyles from '../styles/record.module.css';
 
@@ -16,7 +19,7 @@ export default function RemindersPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  const allowed = hasPermission(user, 'reminder:view');
+  const allowed = canViewReminders(user);
 
   const query = useRemindersControllerList({ query: { enabled: allowed } });
 
@@ -53,7 +56,7 @@ export default function RemindersPage() {
                   type="button"
                   className={recordStyles.recordRow}
                   key={reminder.id}
-                  onClick={() => void navigate(reminder.path)}
+                  onClick={() => void navigate(reminderPath(reminder))}
                 >
                   <div className={recordStyles.recordRowMain}>
                     <div>

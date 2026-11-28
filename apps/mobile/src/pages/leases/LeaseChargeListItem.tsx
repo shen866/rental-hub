@@ -7,12 +7,14 @@ import recordStyles from '../../styles/record.module.css';
 export default function LeaseChargeListItem({
   charge,
   canManage,
+  canAdjust,
   stopping,
   onEdit,
   onStop,
 }: {
   charge: LeaseCharge;
   canManage: boolean;
+  canAdjust: boolean;
   stopping: boolean;
   onEdit: () => void;
   onStop: () => void;
@@ -20,8 +22,8 @@ export default function LeaseChargeListItem({
   return (
     <SwipeAction
       className={recordStyles.swipeRecord}
-      rightActions={
-        canManage
+      rightActions={[
+        ...(canAdjust
           ? [
               {
                 key: 'edit',
@@ -29,6 +31,10 @@ export default function LeaseChargeListItem({
                 color: 'primary',
                 onClick: onEdit,
               },
+            ]
+          : []),
+        ...(canManage
+          ? [
               {
                 key: 'stop',
                 text: stopping ? '停用中' : '停用',
@@ -43,8 +49,8 @@ export default function LeaseChargeListItem({
                 },
               },
             ]
-          : []
-      }
+          : []),
+      ]}
     >
       <div className={recordStyles.swipeRecordContent}>
         <div className={recordStyles.recordRowMain}>

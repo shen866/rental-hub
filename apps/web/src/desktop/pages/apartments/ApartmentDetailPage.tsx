@@ -48,7 +48,7 @@ export default function ApartmentDetailPage() {
   })();
 
   const canEditRooms = apartment
-    ? has('room:edit') && ROOM_EDITABLE_STATUSES.includes(apartment.status)
+    ? has('room:manage') && ROOM_EDITABLE_STATUSES.includes(apartment.status)
     : false;
 
   if (isLoading && !apartment) {

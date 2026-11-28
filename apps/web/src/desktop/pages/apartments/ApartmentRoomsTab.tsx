@@ -1,4 +1,3 @@
-import { usePermission } from '../../auth/AuthContext';
 import RoomStateTags from '../../components/RoomStateTags';
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import {
@@ -57,7 +56,6 @@ export default function ApartmentRoomsTab({
   canEdit,
   onChanged,
 }: ApartmentRoomsTabProps) {
-  const canManage = usePermission()('room:manage');
   const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -66,7 +64,6 @@ export default function ApartmentRoomsTab({
   const [batchOpen, setBatchOpen] = useState(false);
   const [batchForm] = Form.useForm<BatchRoomsFormValues>();
 
-  const [roomModalOpen, setRoomModalOpen] = useState(false);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
   const [roomForm] = Form.useForm<RoomFormValues>();
 
@@ -87,9 +84,7 @@ export default function ApartmentRoomsTab({
     mutation: {
       onSuccess: () => {
         message.success('保存成功');
-        setRoomModalOpen(false);
         setEditingRoom(null);
-        roomForm.resetFields();
         onChanged();
       },
       onError: showError,
@@ -106,20 +101,6 @@ export default function ApartmentRoomsTab({
     },
   });
 
-  const openEditRoom = (record: Room) => {
-    setEditingRoom(record);
-    roomForm.setFieldsValue({
-      roomNo: record.roomNo,
-      bedroomCount: record.bedroomCount,
-      livingRoomCount: record.livingRoomCount,
-      bathroomCount: record.bathroomCount,
-      area: record.area ?? undefined,
-      furnishings: record.furnishings ?? [],
-      targetRent: record.targetRent ?? undefined,
-    });
-    setRoomModalOpen(true);
-  };
-
   const onSubmitRoom = (values: RoomFormValues) => {
     if (!editingRoom) {
       return;
@@ -131,7 +112,7 @@ export default function ApartmentRoomsTab({
       bathroomCount: values.bathroomCount,
       area: values.area,
       furnishings: values.furnishings,
-      targetRent: canManage ? values.targetRent : undefined,
+      targetRent: values.targetRent,
     };
     updateRoomMutation.mutate({ id: editingRoom.id, data });
   };
@@ -202,7 +183,7 @@ export default function ApartmentRoomsTab({
             size="small"
             icon={<EditOutlined />}
             disabled={!canEdit}
-            onClick={() => openEditRoom(record)}
+            onClick={() => setEditingRoom(record)}
           >
             编辑
           </Button>
@@ -210,14 +191,14 @@ export default function ApartmentRoomsTab({
             title="确认删除该房间？"
             okText="删除"
             cancelText="取消"
-            disabled={!canEdit || !canManage}
+            disabled={!canEdit}
             onConfirm={() => removeRoomMutation.mutate({ id: record.id })}
           >
             <Button
               type="link"
               size="small"
               danger
-              disabled={!canEdit || !canManage}
+              disabled={!canEdit}
               icon={<DeleteOutlined />}
             >
               删除
@@ -234,7 +215,7 @@ export default function ApartmentRoomsTab({
         <Button
           type="primary"
           icon={<PlusOutlined />}
-          disabled={!canEdit || !canManage}
+          disabled={!canEdit}
           onClick={() => setBatchOpen(true)}
         >
           批量建房
@@ -265,11 +246,8 @@ export default function ApartmentRoomsTab({
 
       <Modal
         title="编辑房间"
-        open={roomModalOpen}
-        onCancel={() => {
-          setRoomModalOpen(false);
-          setEditingRoom(null);
-        }}
+        open={Boolean(editingRoom)}
+        onCancel={() => setEditingRoom(null)}
         onOk={() => roomForm.submit()}
         confirmLoading={updateRoomMutation.isPending}
         destroyOnHidden
@@ -277,7 +255,9 @@ export default function ApartmentRoomsTab({
         cancelText="取消"
       >
         <Form<RoomFormValues>
+          key={editingRoom?.id}
           form={roomForm}
+          initialValues={editingRoom ?? undefined}
           layout="vertical"
           preserve={false}
           onFinish={onSubmitRoom}
@@ -311,7 +291,7 @@ export default function ApartmentRoomsTab({
                 : `${editingRoom.floor} 层`}
             </Form.Item>
           </Space>
-          {canManage && (
+          {canEdit && (
             <Form.Item name="targetRent" label="目标租金(元)">
               <InputNumber min={0} precision={2} style={{ width: '100%' }} />
             </Form.Item>

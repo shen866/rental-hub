@@ -58,8 +58,22 @@ export const migrationSheets: { key: MigrationSheetKey; title: string; rowLabel:
 `,
 );
 
+const requirements =
+  spec.paths['/api/v1/staff/roles/permissions'].get[
+    'x-permission-requirements'
+  ];
+writeFileSync(
+  join(generatedDir, 'permission-selection.ts'),
+  `const requirements: Record<string, string[]> = ${JSON.stringify(requirements, null, 2)};
+export function includePermissionRequirements(selected: string[]) {
+  return [...new Set(selected.flatMap(code => [code, ...(requirements[code] ?? [])]))];
+}
+`,
+);
+
 const lines = tags.map((tag) => `export * from './generated/${tag}/${tag}';`);
 lines.push(`export * from './generated/models';`);
+lines.push(`export * from './generated/permission-selection';`);
 lines.push(`export { ApiError, withBase } from './custom-instance';`);
 lines.push(`export * from './generated/migration-sheets';`);
 lines.push(`export * from './status-tone';`);

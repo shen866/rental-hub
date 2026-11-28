@@ -1,6 +1,8 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
-import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { User } from '../identity/entities/user.entity';
+import { RequireAny } from '../../common/decorators/require-any-permissions.decorator';
 import { PERMISSIONS } from '../identity/permissions.constants';
 import { ReminderItemDto } from './reminder.dto';
 import { RemindersService } from './reminders.service';
@@ -11,9 +13,14 @@ export class RemindersController {
   constructor(private readonly reminders: RemindersService) {}
 
   @Get()
-  @RequirePermissions(PERMISSIONS.REMINDER_VIEW)
+  @RequireAny(
+    PERMISSIONS.LEASE_VIEW,
+    PERMISSIONS.BILL_VIEW,
+    PERMISSIONS.MASTER_LEASE_VIEW,
+    PERMISSIONS.ROOM_VIEW,
+  )
   @ApiOkResponse({ type: [ReminderItemDto] })
-  list() {
-    return this.reminders.list();
+  list(@CurrentUser() user: User) {
+    return this.reminders.list(user.role?.permissions ?? []);
   }
 }

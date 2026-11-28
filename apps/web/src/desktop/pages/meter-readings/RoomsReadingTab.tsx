@@ -1,3 +1,4 @@
+import { usePermission } from '../../auth/AuthContext';
 import { useEffect, useMemo, useState, type Key } from 'react';
 import { App, Button, Space } from 'antd';
 import dayjs from 'dayjs';
@@ -58,6 +59,9 @@ export function RoomsReadingTab({
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
   /** 出账窗口天数，null 表示只看已到期/逾期任务 */
+  const has = usePermission();
+  const canAdjust = has('bill:adjust');
+  const canRecord = has('meter:record');
   const [upcomingDays, setUpcomingDays] = useState<number | null>(
     DEFAULT_UPCOMING_DAYS,
   );
@@ -125,9 +129,9 @@ export function RoomsReadingTab({
     }
     // 读数异常任务读数齐全，直接进入历史读数更正；其余打开录入弹窗
     if (target.readingStatus === 'INVALID') setHistoryRoom(target);
-    else setRecording(target);
+    else if (canRecord) setRecording(target);
     setFocusLease(undefined);
-  }, [focusLease, focusMonth, tasksQuery.isLoading, tasks]);
+  }, [focusLease, focusMonth, tasksQuery.isLoading, tasks, canRecord]);
 
   const recordMutation = useMeterReadingsControllerRecord({
     mutation: {
@@ -267,13 +271,19 @@ export function RoomsReadingTab({
             danger
             onClick={() => setHistoryRoom(row)}
           >
-            更正读数
+            {canAdjust ? '更正读数' : '查看记录'}
           </Button>
         ) : (
           <>
-            <Button type="link" size="small" onClick={() => setRecording(row)}>
-              录入读数
-            </Button>
+            {canRecord && (
+              <Button
+                type="link"
+                size="small"
+                onClick={() => setRecording(row)}
+              >
+                录入读数
+              </Button>
+            )}
             <Button
               type="link"
               size="small"
@@ -304,21 +314,25 @@ export function RoomsReadingTab({
         onUpcomingDaysChange={setUpcomingDays}
         apartmentId={apartmentId}
         onApartmentIdChange={setApartmentId}
-        extra={batchButton}
+        extra={canRecord && batchButton}
       />
       <ResizableTable<MeterReadingTaskDto>
         rowKey="taskId"
         loading={tasksQuery.isLoading}
         columns={columns}
         dataSource={tasks}
-        rowSelection={{
-          selectedRowKeys: selectedTaskIds,
-          onChange: setSelectedTaskIds,
-          // 读数异常任务读数齐全，需去更正而非重新录入，不参与批量补录
-          getCheckboxProps: (row) => ({
-            disabled: row.readingStatus === 'INVALID',
-          }),
-        }}
+        rowSelection={
+          canRecord
+            ? {
+                selectedRowKeys: selectedTaskIds,
+                onChange: setSelectedTaskIds,
+                // 读数异常任务读数齐全，需去更正而非重新录入，不参与批量补录
+                getCheckboxProps: (row) => ({
+                  disabled: row.readingStatus === 'INVALID',
+                }),
+              }
+            : undefined
+        }
         sticky={tableSticky}
         scroll={{ x: 'max-content' }}
         locale={{
@@ -350,7 +364,7 @@ export function RoomsReadingTab({
         title={`历史读数${historyRoom ? `（${historyRoom.apartmentName}-${historyRoom.roomNo}）` : ''}`}
         loading={historyQuery.isLoading}
         rows={historyRows}
-        onCorrect={setCorrecting}
+        onCorrect={canAdjust ? setCorrecting : undefined}
         onCancel={() => setHistoryRoom(null)}
       />
       <MeterReadingCorrectModal

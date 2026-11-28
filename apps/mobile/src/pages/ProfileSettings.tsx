@@ -11,6 +11,7 @@ export default function ProfileSettings() {
   const { user } = useAuth();
   const canManageUsers = hasPermission(user, 'user:manage');
   const canManageTeam = canManageUsers || hasPermission(user, 'role:manage');
+  const canManageSettings = hasPermission(user, 'settings:manage');
   return (
     <section>
       <h2 className={styles.groupTitle}>账号与安全</h2>
@@ -24,19 +25,21 @@ export default function ProfileSettings() {
           修改密码
         </List.Item>
       </List>
-      {canManageTeam && (
+      {(canManageTeam || canManageSettings) && (
         <>
           <h2 className={styles.groupTitle}>团队与设置</h2>
           <List className={styles.settingsList}>
-            <List.Item
-              className={styles.settingCard}
-              prefix={<TeamOutline className={styles.menuIcon} />}
-              onClick={() => void navigate('/settings/team')}
-              arrow
-            >
-              员工与角色
-            </List.Item>
-            {canManageUsers && (
+            {canManageTeam && (
+              <List.Item
+                className={styles.settingCard}
+                prefix={<TeamOutline className={styles.menuIcon} />}
+                onClick={() => void navigate('/settings/team')}
+                arrow
+              >
+                员工与角色
+              </List.Item>
+            )}
+            {canManageSettings && (
               <List.Item
                 className={styles.settingCard}
                 prefix={<SetOutline className={styles.menuIcon} />}

@@ -12,7 +12,7 @@ export class SystemSettingsController {
   constructor(private readonly settings: SystemSettingsService) {}
 
   @Get()
-  @RequirePermissions(PERMISSIONS.USER_MANAGE)
+  @RequirePermissions(PERMISSIONS.SETTINGS_MANAGE)
   @ApiOperation({ summary: '读取全局业务配置' })
   @ApiOkResponse({ type: SystemSettingsDto })
   get() {
@@ -20,7 +20,7 @@ export class SystemSettingsController {
   }
 
   @Patch()
-  @RequirePermissions(PERMISSIONS.USER_MANAGE)
+  @RequirePermissions(PERMISSIONS.SETTINGS_MANAGE)
   @ApiOperation({ summary: '更新全局业务配置' })
   @ApiOkResponse({ type: SystemSettingsDto })
   update(@Body() dto: UpdateSystemSettingsDto) {

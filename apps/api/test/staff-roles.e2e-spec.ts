@@ -14,6 +14,51 @@ describe('团队权限与所有权交接', () => {
     await app.close();
   });
 
+  it('拆分制单、调账和付款权限，旧权限不会自动换成更大的授权', async () => {
+    const db = app.get(DataSource);
+    const http = request(app.getHttpServer());
+    const staff = await createUser(app, 'operator');
+    const role = await db.getRepository(Role).save({
+      code: 'custom_expense_clerk',
+      name: '应付制单',
+      system: false,
+      permissions: [
+        'expense:manage',
+        'bill:manage',
+        'room:edit',
+        'reminder:view',
+      ],
+    });
+    await db.getRepository(User).update(staff.userId, { roleId: role.id });
+    const id = '8d80ed62-e72e-492d-ae43-42aa8ac34d62';
+    const base = '/api/v1/staff';
+    for (const path of [
+      `expenses/${id}/pay`,
+      `expenses/${id}/void`,
+      `expenses/${id}/adjust`,
+      `expenses/${id}/recover`,
+      `bills/${id}/adjustments`,
+    ]) {
+      await http.post(`${base}/${path}`).set(staff.headers).expect(403);
+    }
+    await http.patch(`${base}/rooms/${id}`).set(staff.headers).expect(403);
+    await http.get(`${base}/reminders`).set(staff.headers).expect(403);
+    const expense = {
+      apartmentId: id,
+      expenseCategory: '维修',
+      amount: 12,
+      occurredDate: '2026-11-28',
+      method: 'CASH',
+    };
+    for (const data of [expense, { ...expense, paid: true }]) {
+      await http
+        .post(`${base}/expenses/manual`)
+        .set(staff.headers)
+        .send(data)
+        .expect(403);
+    }
+  });
+
   it('限制普通分配并串行交接，原令牌使用新岗位', async () => {
     const db = app.get(DataSource);
     const http = request(app.getHttpServer());

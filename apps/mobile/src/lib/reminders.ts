@@ -12,9 +12,22 @@ export function canOpenReminder(
     OVERDUE: 'bill:view',
     LEASE_EXPIRING: 'lease:view',
     MASTER_EXPIRING: 'master_lease:view',
-    LONG_VACANCY: 'apartment:view',
+    LONG_VACANCY: 'room:view',
     METER_READING: 'bill:view',
     CHECKOUT_PENDING: 'lease:view',
   }[reminder.type];
   return Boolean(requiredPermission && hasPermission(user, requiredPermission));
+}
+
+export function canViewReminders(user: AuthUserDto | null) {
+  return ['lease:view', 'bill:view', 'master_lease:view', 'room:view'].some(
+    (code) => hasPermission(user, code),
+  );
+}
+
+export function reminderPath(reminder: ReminderItemDto) {
+  return reminder.type === 'LONG_VACANCY' &&
+    typeof reminder.metadata?.roomId === 'string'
+    ? `/rooms/${reminder.metadata.roomId}`
+    : reminder.path;
 }

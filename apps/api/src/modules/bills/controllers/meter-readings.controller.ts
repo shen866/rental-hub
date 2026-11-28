@@ -106,7 +106,7 @@ export class MeterReadingsController {
   }
 
   @Patch(':id')
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @RequirePermissions(PERMISSIONS.BILL_ADJUST)
   @ApiOperation({
     summary:
       '更正房间分表读数（限改读数/抄表日期，原因必填留痕，并重算受影响账单）',
