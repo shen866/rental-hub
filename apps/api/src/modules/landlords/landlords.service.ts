@@ -39,7 +39,7 @@ export class LandlordsService {
       : {};
     return paginate(
       this.landlordsRepository,
-      { where, order: { createdAt: 'DESC' } },
+      { where, order: { createdAt: 'DESC', id: 'DESC' } },
       page,
       pageSize,
     );

@@ -31,7 +31,7 @@ export class TenantsService {
     const where = this.buildListConditions(keyword, profileStatus);
     const result = await paginate(
       this.tenantsRepository,
-      { where, order: { createdAt: 'DESC' } },
+      { where, order: { createdAt: 'DESC', id: 'DESC' } },
       page,
       pageSize,
     );
