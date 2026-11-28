@@ -21,31 +21,23 @@ import { useErrorMessage } from '../../lib/http';
 
 /** 租客档案维护及历史迁入后的信息补录。 */
 export default function TenantListPage() {
-  const tableSticky = useStickyTable();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { message } = App.useApp();
   const showError = useErrorMessage();
 
-  const [searchParams, setSearchParams] = useSearchParams();
-  const onlyPlaceholder = searchParams.get('isPlaceholder') === 'true';
   const [keyword, setKeyword] = useState('');
+  const [editor, setEditor] = useState<'create' | Tenant | null>(null);
   const searchId = useId();
   const { page, pageSize, setPage, pagination } = usePagination();
+  const tableSticky = useStickyTable();
+
+  const onlyPlaceholder = searchParams.get('isPlaceholder') === 'true';
   const { data, isLoading, refetch } = useTenantsControllerList({
     keyword: keyword || undefined,
     page,
     pageSize,
     isPlaceholder: onlyPlaceholder ? true : undefined,
   });
-  const tenants = data?.data?.items ?? [];
-  const total = data?.data?.total ?? 0;
-
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<Tenant | null>(null);
-
-  const closeModal = () => {
-    setModalOpen(false);
-    setEditing(null);
-  };
 
   const removeMutation = useTenantsControllerRemove({
     mutation: {
@@ -57,15 +49,24 @@ export default function TenantListPage() {
     },
   });
 
-  const openCreate = () => {
-    setEditing(null);
-    setModalOpen(true);
-  };
+  const tenants = data?.data?.items ?? [];
+  const total = data?.data?.total ?? 0;
 
-  const openEdit = (record: Tenant) => {
-    setEditing(record);
-    setModalOpen(true);
-  };
+  function handlePlaceholderChange(checked: boolean) {
+    setSearchParams((params) => {
+      if (checked) params.set('isPlaceholder', 'true');
+      else params.delete('isPlaceholder');
+      return params;
+    });
+    setPage(1);
+  }
+
+  function handleSearch(value: string) {
+    setKeyword(value.trim());
+    setPage(1);
+  }
+
+  const openCreate = () => setEditor('create');
 
   const columns: ResizableColumnType<TenantListItemDto>[] = [
     {
@@ -128,7 +129,7 @@ export default function TenantListPage() {
       fixed: 'right',
       render: (_, record) => (
         <Space>
-          <Button type="link" size="small" onClick={() => openEdit(record)}>
+          <Button type="link" size="small" onClick={() => setEditor(record)}>
             {record.isPlaceholder ? '补录信息' : '编辑'}
           </Button>
           <Popconfirm
@@ -157,14 +158,7 @@ export default function TenantListPage() {
               <Switch
                 aria-label="仅看待补录"
                 checked={onlyPlaceholder}
-                onChange={(checked) => {
-                  setSearchParams((params) => {
-                    if (checked) params.set('isPlaceholder', 'true');
-                    else params.delete('isPlaceholder');
-                    return params;
-                  });
-                  setPage(1);
-                }}
+                onChange={handlePlaceholderChange}
               />
               仅看待补录
             </Space>
@@ -173,14 +167,8 @@ export default function TenantListPage() {
               placeholder="请输入姓名或手机号"
               allowClear
               style={{ width: 240 }}
-              onSearch={(value) => {
-                setKeyword(value.trim());
-                setPage(1);
-              }}
-              onClear={() => {
-                setKeyword('');
-                setPage(1);
-              }}
+              onSearch={handleSearch}
+              onClear={() => handleSearch('')}
             />
             <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
               新建租客
@@ -217,10 +205,10 @@ export default function TenantListPage() {
         />
       </PageCard>
 
-      {modalOpen && (
+      {editor !== null && (
         <TenantFormModal
-          tenant={editing}
-          onClose={closeModal}
+          tenant={editor === 'create' ? null : editor}
+          onClose={() => setEditor(null)}
           onSaved={() => {
             void refetch();
           }}

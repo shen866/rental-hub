@@ -28,17 +28,7 @@ export class TenantsService {
     pageSize?: number,
     isPlaceholder?: boolean,
   ): Promise<PaginatedResult<TenantListItemDto>> {
-    const status = isPlaceholder === undefined ? {} : { isPlaceholder };
-    const visibility = [
-      { importBatchId: IsNull() },
-      { managedAt: Not(IsNull()) },
-    ];
-    const where = keyword
-      ? visibility.flatMap((visible) => [
-          { ...status, ...visible, name: ILike(`%${keyword}%`) },
-          { ...status, ...visible, phone: ILike(`%${keyword}%`) },
-        ])
-      : visibility.map((visible) => ({ ...status, ...visible }));
+    const where = this.buildListConditions(keyword, isPlaceholder);
     const result = await paginate(
       this.tenantsRepository,
       { where, order: { createdAt: 'DESC' } },
@@ -49,30 +39,6 @@ export class TenantsService {
       result.items.map((tenant) => tenant.id),
     );
     return { ...result, items: this.attachCurrentRooms(result.items, leases) };
-  }
-
-  /** 将占用房间按租客聚合，不改变分页结果与租客顺序。 */
-  private attachCurrentRooms(
-    tenants: Tenant[],
-    leases: Lease[],
-  ): TenantListItemDto[] {
-    const rooms = new Map<string, TenantListItemDto['currentRooms']>();
-    for (const lease of leases) {
-      if (!lease.room) continue;
-      const current = rooms.get(lease.tenantId) ?? [];
-      if (!current.some((room) => room.id === lease.room.id)) {
-        current.push({
-          id: lease.room.id,
-          roomNo: lease.room.roomNo,
-          apartmentName: lease.room.apartment?.name ?? '',
-        });
-      }
-      rooms.set(lease.tenantId, current);
-    }
-    return tenants.map((tenant) => ({
-      ...tenant,
-      currentRooms: rooms.get(tenant.id) ?? [],
-    }));
   }
 
   /** 创建租客；同手机号视为同一租客，重复创建报错 */
@@ -158,14 +124,53 @@ export class TenantsService {
     await this.tenantsRepository.update(id, update);
   }
 
-  /** 占位租客使用 1990000 + 4 位序列号，共 11 位 */
-  private isPlaceholderPhone(phone: string): boolean {
-    return /^1990000\d{4}$/.test(phone);
-  }
-
   /** 删除租客（软删） */
   async remove(id: string): Promise<void> {
     await this.getById(id);
     await this.tenantsRepository.softDelete(id);
+  }
+
+  /** 将可见范围与待补录条件应用于每个姓名或电话匹配分支。 */
+  private buildListConditions(keyword?: string, isPlaceholder?: boolean) {
+    const status = isPlaceholder === undefined ? {} : { isPlaceholder };
+    const visibility = [
+      { importBatchId: IsNull() },
+      { managedAt: Not(IsNull()) },
+    ];
+    return keyword
+      ? visibility.flatMap((visible) => [
+          { ...status, ...visible, name: ILike(`%${keyword}%`) },
+          { ...status, ...visible, phone: ILike(`%${keyword}%`) },
+        ])
+      : visibility.map((visible) => ({ ...status, ...visible }));
+  }
+
+  /** 将占用房间按租客聚合，不改变分页结果与租客顺序。 */
+  private attachCurrentRooms(
+    tenants: Tenant[],
+    leases: Lease[],
+  ): TenantListItemDto[] {
+    const rooms = new Map<string, TenantListItemDto['currentRooms']>();
+    for (const lease of leases) {
+      if (!lease.room) continue;
+      const current = rooms.get(lease.tenantId) ?? [];
+      if (!current.some((room) => room.id === lease.room.id)) {
+        current.push({
+          id: lease.room.id,
+          roomNo: lease.room.roomNo,
+          apartmentName: lease.room.apartment?.name ?? '',
+        });
+      }
+      rooms.set(lease.tenantId, current);
+    }
+    return tenants.map((tenant) => ({
+      ...tenant,
+      currentRooms: rooms.get(tenant.id) ?? [],
+    }));
+  }
+
+  /** 占位租客使用 1990000 + 4 位序列号，共 11 位 */
+  private isPlaceholderPhone(phone: string): boolean {
+    return /^1990000\d{4}$/.test(phone);
   }
 }

@@ -23,6 +23,96 @@ apps/api/
 └── openapi.json        # 由 generate:openapi 脚本导出，是前端 codegen 的输入
 ```
 
+## 常规接口的统一调用结构
+
+| 层         | 声明与执行顺序                                                                                                                                                               | 评审时能直接回答的问题                           |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Module     | 注册所属实体或依赖模块、controller、providers、确需公开的 exports。                                                                                                          | 哪个域拥有数据，外部从哪个入口调用？             |
+| Controller | 类上标注 ApiTags 与 Controller；方法依次声明 HTTP 动词与路径、访问策略、OpenAPI 操作与响应，再绑定 Param、Query、Body 并调用 service。静态子路径放在可能匹配它的动态参数前。 | 哪条路由、谁能调用、传入什么、返回什么？         |
+| DTO        | 按操作拆列表查询、创建、更新、读模型。每个外部字段同时明确类型、必填性、转换、校验和契约描述。局部更新区分省略、空值和零。                                                   | 调用者如何表达“保持原值”或“清空”？               |
+| 读服务     | 规范化条件 → 构造可见范围与筛选 → 排序分页 → 批量补关联 → 纯函数映射结果。简单单条读取可直接使用 repository。                                                                | 总数与列表是否同范围？是否会逐行查库？           |
+| 写服务     | 解析业务输入 → 开启或加入事务（涉及关联写入时）→ 加载并按需锁定 → 校验当前状态与重放 → 调用归属域写入口 → 返回业务结果。                                                     | 哪些写入一起成功？并发、失败、重试时会留下什么？ |
+
+- **文件归属**：在 `src/modules/<域>/` 注册模块与控制器，简单服务就近放置，多服务域沿用 `services/`。输入和响应类型放 `dto/`，实体放 `entities/`。纯计算归所属业务，跨域依赖遵守下节的公开入口规则。
+- **路由与响应**：运营端路径在控制器声明 `staff/<资源>`。UUID 路径参数使用 ParseUUIDPipe，列表参数使用查询 DTO。控制器负责 HTTP 映射，业务异常由服务抛出，成功结果交给全局拦截器包装。契约变化后运行 `pnpm codegen` 与 `pnpm codegen:check`。
+- **列表查询**：各个 OR 分支均须受可见范围约束。分页按确定顺序返回，主排序值可能相同时追加唯一键。先分页取主记录，再按本页 ID 批量读取关联，映射后保持主记录顺序。复杂连接与聚合使用参数绑定；一对多连接的总数和分页按主记录计算。
+- **事务写入**：外层用例持有事务，内部写入使用同一个 EntityManager 的仓储。依赖可变状态的操作在锁定后校验；并发唯一性由数据库约束或相应锁保证。有幂等键的操作在重放时核对业务参数。涉及回滚、并发与重放时用数据库集成测试验证最终状态。
+
+### Controller 与 Service 骨架
+
+以下分别放在域内的 `tenants.controller.ts` 与 `tenants.service.ts`。省略导入、查询表达式和具体写入逻辑。
+
+```ts
+@ApiTags('Tenants')
+@Controller('staff/tenants')
+export class TenantsController {
+  constructor(private readonly tenants: TenantsService) {}
+
+  // 动词与路径 → 权限 → OpenAPI → 参数绑定 → 服务调用
+  @Get()
+  @RequirePermissions(PERMISSIONS.LEASE_VIEW)
+  @ApiOperation({ summary: '查询租客列表' })
+  @ApiOkResponse({ type: PaginatedResponse(TenantListItemDto) })
+  list(@Query() query: ListTenantsQueryDto) {
+    return this.tenants.list(
+      query.keyword,
+      query.page,
+      query.pageSize,
+      query.isPlaceholder,
+    );
+  }
+
+  @Patch(':id')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @ApiOperation({ summary: '更新租客' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  async update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateTenantDto,
+  ) {
+    await this.tenants.update(id, dto);
+    return { success: true };
+  }
+}
+```
+
+```ts
+@Injectable()
+export class TenantsService {
+  constructor(
+    @InjectRepository(Tenant) private readonly tenants: Repository<Tenant>,
+    private readonly leases: LeaseQueryService,
+  ) {}
+
+  /** 分页读取可见租客，并补齐本页记录的在住房间。 */
+  async list(
+    keyword?: string,
+    page?: number,
+    pageSize?: number,
+    isPlaceholder?: boolean,
+  ) {
+    // 构造可见范围和筛选条件 → 稳定排序并分页
+    // 按本页 ID 批量读取关联 → 映射并返回分页结果
+  }
+
+  /** 校验当前记录并更新本次提交的字段。 */
+  async update(id: string, input: UpdateTenantDto) {
+    // 读取记录 → 校验状态 → 写入变更
+  }
+
+  // 需要独立命名的内部步骤放在公开入口之后，声明为 private。
+}
+```
+
+涉及多项关联写入时，由写服务入口开启或加入事务，内部调用依次完成锁定、校验和写入，并传递同一个 EntityManager。
+
+## 业务实现与共享代码
+
+- 路由绑定与 DTO 校验归 controller 和 DTO，状态判断、金额规则、业务查询条件、结果映射、事务与幂等处理归拥有该操作的域服务。多步操作在服务入口按执行顺序展开；需要命名的步骤写成同一服务的私有方法。
+- 可抽到公共目录的实现限于业务无关的基础设施和工具，例如参数解析、分页、日期格式转换、数据库连接和统一响应包装。即使多处查询都涉及金额或日期，各域的应收范围、到期判断与账期算法仍留在其业务所有者内。
+- 两个服务出现相似流程时，各自保留业务条件。禁止为消除表面重复建立通用 CRUD 基类、接收业务开关的查询工具或接管领域事务的通用服务。
+- 同一业务事实需要多个入口使用时，由归属域公开既有操作，调用方通过下述模块边界访问。保留唯一写入口及调用方事务，禁止把同一写规则复制到多个服务。
+
 ## 架构边界（`boundaries/dependencies`，error 级）
 
 `src/modules/*` 下的每个目录是一个域，域之间禁止直接 import 对方的内部「行为层」实现（服务 / 控制器 / DTO / 工具函数）。分层约定：
@@ -59,7 +149,7 @@ apps/api/
 
 ## 账单与账期模型
 
-- 多步出账事务应让读者从入口按顺序看出锁定对象、生成账单和推进游标的步骤。仅依赖输入的日期与金额计算可提取为纯函数；负责写入的步骤显式接收事务使用的 `EntityManager`。
+- 多步出账事务应让读者从入口按顺序看出锁定对象、生成账单和推进游标的步骤。仅依赖输入的业务日期与金额计算可写为服务内的私有纯计算方法；负责写入的步骤显式接收事务使用的 `EntityManager`。
 - `Bill` 是单项费用实例（租金、水费、电费、管理费、押金各自开单），不再存在 `BillItem` 或 `bill_items`。金额、费用周期和金额确认状态均在账单上。
 - 已结清账单首次结清时写入 `amountLockedAt`，退款/冲正后也不解除金额锁定；普通调整和水电重算均不得覆盖原额。补收、减免、退款通过 `adjustsBillId` 关联的独立差额单（`adjustmentType`）处理，差额单金额同样不可覆盖；负差额单登记实际退付后结清。退租按原单及有效差额单的周期合计折算租金。
 - `PaymentAllocation.billId` 直接核销费用应收；一笔实收可核销多项费用，多付保留为未分配余额。单项收款不重新分摊其他费用的历史已收。
