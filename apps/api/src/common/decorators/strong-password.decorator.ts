@@ -1,10 +1,10 @@
 import { applyDecorators } from '@nestjs/common';
 import { IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
-export const PASSWORD_MIN_LENGTH = 12;
+export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 72;
 
-/** 新建密码统一策略：12–72 位，同时包含字母和数字。 */
+/** 新建密码统一策略：8–72 位，同时包含字母和数字。 */
 export const StrongPassword = () =>
   applyDecorators(
     IsString(),

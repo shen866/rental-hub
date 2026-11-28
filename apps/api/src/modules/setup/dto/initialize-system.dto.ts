@@ -19,7 +19,7 @@ export class InitializeSystemDto extends IntersectionType(
   @Length(1, 50)
   username: string;
 
-  /** 登录密码：12–72 位，须同时包含字母和数字 */
+  /** 登录密码：8–72 位，须同时包含字母和数字 */
   @StrongPassword()
   password: string;
 

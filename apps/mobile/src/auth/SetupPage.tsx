@@ -111,11 +111,11 @@ export default function SetupPage() {
             label="登录密码"
             rules={[
               { required: true },
-              { min: 12, max: 72 },
+              { min: 8, max: 72 },
               { pattern: /^(?=.*[A-Za-z])(?=.*\d).+$/ },
             ]}
           >
-            <Input type="password" placeholder="12–72 位，包含字母和数字" />
+            <Input type="password" placeholder="8–72 位，包含字母和数字" />
           </Form.Item>
           <Form.Item
             name="confirmPassword"

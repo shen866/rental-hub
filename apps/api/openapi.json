@@ -7652,7 +7652,7 @@
           },
           "password": {
             "type": "string",
-            "description": "登录密码：12–72 位，须同时包含字母和数字"
+            "description": "登录密码：8–72 位，须同时包含字母和数字"
           },
           "confirmPassword": {
             "type": "string",

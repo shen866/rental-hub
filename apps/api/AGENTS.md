@@ -126,4 +126,4 @@ apps/api/
 
 - `API_PORT`（默认 3006）、`JWT_SECRET`（生产至少 32 字符）、`JWT_EXPIRES_IN`、`BCRYPT_SALT_ROUNDS`、`CORS_ORIGINS`、`SETUP_TOKEN`（生产必填且至少 32 字符）、`TRUST_PROXY`（0~10 的受信代理跳数，默认 0）
 - `DATABASE_URL`（生产数据库密码至少 32 字符；开发指向 Docker 开发库）、`TEST_DATABASE_URL`（集成与 e2e 专用，库名用作临时库前缀，账号需有 CREATEDB 权限）、`DB_SYNCHRONIZE`（生产必须 false）
-- 生产不挂载 Swagger UI/JSON；新密码统一使用 `@StrongPassword()`（12–72 位，含字母和数字）。
+- 生产不挂载 Swagger UI/JSON；新密码统一使用 `@StrongPassword()`（8–72 位，含字母和数字）。
