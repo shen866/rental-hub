@@ -48,8 +48,8 @@ pnpm dev
 
 ## 生产部署
 
-1. 将待发布提交推到 Gitee 的 `main` 分支（本地远程名为 `gitee` 时执行 `git push gitee main:main`）。
-2. 在 Gitee Go 打开该次推送对应的「rental-hub 腾讯云部署」流水线，核对提交号，手动执行「部署 production」。
+1. 将待发布提交推到 GitHub 的 `main` 分支，等待 Gitee 镜像同步到同一提交。
+2. 在 Gitee Go 打开该提交对应的「rental-hub 腾讯云部署」流水线，核对提交号，手动执行「部署 production」。
 3. 在运行日志中确认数据库备份、迁移、应用切换和健康检查成功。
 
 首次配置腾讯云 Agent、初始化管理员、接入域名及回滚的步骤见[部署与运维手册](deploy/README.md)。

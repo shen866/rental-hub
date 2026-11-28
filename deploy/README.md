@@ -14,8 +14,8 @@
 
 ## 发布指定提交
 
-1. 将待发布提交推到 Gitee 的 `main` 分支，例如 `git push gitee main:main`。
-2. 打开此次推送创建的流水线运行，核对提交号，手动执行「部署 production」。
+1. 将待发布提交推到 GitHub 的 `main` 分支。GitHub 的 push Webhook 会触发 Gitee 拉取镜像。可用 `git ls-remote gitee refs/heads/main` 核对 Gitee 的提交号（本地远程名为 `gitee` 时）。
+2. 在 Gitee Go 打开目标提交对应的流水线运行，核对提交号，手动执行「部署 production」。
 3. Agent 拉取 Gitee 的 `main`，确认其历史包含流水线提交，再从该提交的临时工作树运行 `scripts/install-docker.sh /opt/rental-hub`。脚本在主机上构建 API 和 Web（含移动端）镜像。
 4. 查看运行日志，确认备份、数据库迁移、应用切换和桌面端、移动端及 API 的健康检查全部成功。末行「运行版本」给出本次发布目录。
 
