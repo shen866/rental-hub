@@ -179,18 +179,6 @@ export class MeterReadingsService {
     private readonly metersService: MetersService,
   ) {}
 
-  private meterReadings() {
-    return this.dataSource.getRepository(MeterReading);
-  }
-
-  private rooms() {
-    return this.dataSource.getRepository(Room);
-  }
-
-  private bills() {
-    return this.dataSource.getRepository(Bill);
-  }
-
   /** 按条件查询抄表记录（扁平化公寓/房间/月份归属，便于直接展示） */
   async list(
     filters: MeterReadingFilters,
@@ -334,30 +322,6 @@ export class MeterReadingsService {
         .filter((bill): bill is Bill => !!bill)
         .map((bill) => bill.id),
     };
-  }
-
-  /** 解析读数归属租约：历史月份必须显式指定，且目标租约须覆盖该房间与读数月份。 */
-  private async resolveRecordLease(
-    input: RecordMeterReadingInput,
-    roomId: string,
-    month: Date,
-  ): Promise<Lease | null> {
-    const historical = month < monthOf(businessDateStart());
-    if (historical && !input.leaseId)
-      throw new BadRequestException('历史月份补抄必须指定目标租约');
-    if (!input.leaseId)
-      return this.leaseQueries.findByRoomOnDate(roomId, businessDateStart());
-
-    const lease = await this.leaseQueries.findById(input.leaseId);
-    if (!lease) throw new NotFoundException('目标租约不存在');
-    if (lease.roomId !== roomId)
-      throw new BadRequestException('目标租约不属于该房间');
-    if (
-      month < monthOf(lease.startDate) ||
-      (lease.endDate && month > monthOf(lease.endDate))
-    )
-      throw new BadRequestException('读数月份不在目标租约合同区间内');
-    return lease;
   }
 
   /**
@@ -713,6 +677,42 @@ export class MeterReadingsService {
       return byBilling !== 0 ? byBilling : a.taskId.localeCompare(b.taskId);
     });
     return { items, total: items.length };
+  }
+
+  private meterReadings() {
+    return this.dataSource.getRepository(MeterReading);
+  }
+
+  private rooms() {
+    return this.dataSource.getRepository(Room);
+  }
+
+  private bills() {
+    return this.dataSource.getRepository(Bill);
+  }
+
+  /** 解析读数归属租约：历史月份必须显式指定，且目标租约须覆盖该房间与读数月份。 */
+  private async resolveRecordLease(
+    input: RecordMeterReadingInput,
+    roomId: string,
+    month: Date,
+  ): Promise<Lease | null> {
+    const historical = month < monthOf(businessDateStart());
+    if (historical && !input.leaseId)
+      throw new BadRequestException('历史月份补抄必须指定目标租约');
+    if (!input.leaseId)
+      return this.leaseQueries.findByRoomOnDate(roomId, businessDateStart());
+
+    const lease = await this.leaseQueries.findById(input.leaseId);
+    if (!lease) throw new NotFoundException('目标租约不存在');
+    if (lease.roomId !== roomId)
+      throw new BadRequestException('目标租约不属于该房间');
+    if (
+      month < monthOf(lease.startDate) ||
+      (lease.endDate && month > monthOf(lease.endDate))
+    )
+      throw new BadRequestException('读数月份不在目标租约合同区间内');
+    return lease;
   }
 
   /** 深链定位：取单个租约（放宽窗口枚举其全部应抄月份），不存在时返回空 */

@@ -68,33 +68,6 @@ export class SettlementBillService {
     };
   }
 
-  /** 正负费用按固定顺序相互抵扣，组内抵扣总额恒为零。 */
-  private async offsetSettlementBills(bills: Bill[], manager: EntityManager) {
-    let credit = -addMoney(
-      ...bills
-        .filter((bill) => bill.totalAmount < 0)
-        .map((bill) => bill.totalAmount),
-    );
-    const debit = addMoney(
-      ...bills
-        .filter((bill) => bill.totalAmount > 0)
-        .map((bill) => bill.totalAmount),
-    );
-    let remainingDebit = debit;
-    for (const bill of bills) {
-      const offset =
-        bill.totalAmount > 0
-          ? Math.min(bill.totalAmount, credit)
-          : -Math.min(-bill.totalAmount, remainingDebit);
-      if (bill.totalAmount > 0) credit = subMoney(credit, offset);
-      else remainingDebit = addMoney(remainingDebit, offset);
-      await manager
-        .getRepository(Bill)
-        .update(bill.id, { settlementOffsetAmount: offset });
-      await this.paymentsService.refreshBillTotals(bill.id, manager);
-    }
-  }
-
   /** 作废无净现金流的结算费用，已完整冲正的流水保留审计。 */
   async voidSettlementBill(
     billId: string,
@@ -208,6 +181,33 @@ export class SettlementBillService {
         status: BillStatus.UNPAID,
       });
       await this.paymentsService.refreshBillTotals(snapshot.billId, manager);
+    }
+  }
+
+  /** 正负费用按固定顺序相互抵扣，组内抵扣总额恒为零。 */
+  private async offsetSettlementBills(bills: Bill[], manager: EntityManager) {
+    let credit = -addMoney(
+      ...bills
+        .filter((bill) => bill.totalAmount < 0)
+        .map((bill) => bill.totalAmount),
+    );
+    const debit = addMoney(
+      ...bills
+        .filter((bill) => bill.totalAmount > 0)
+        .map((bill) => bill.totalAmount),
+    );
+    let remainingDebit = debit;
+    for (const bill of bills) {
+      const offset =
+        bill.totalAmount > 0
+          ? Math.min(bill.totalAmount, credit)
+          : -Math.min(-bill.totalAmount, remainingDebit);
+      if (bill.totalAmount > 0) credit = subMoney(credit, offset);
+      else remainingDebit = addMoney(remainingDebit, offset);
+      await manager
+        .getRepository(Bill)
+        .update(bill.id, { settlementOffsetAmount: offset });
+      await this.paymentsService.refreshBillTotals(bill.id, manager);
     }
   }
 }

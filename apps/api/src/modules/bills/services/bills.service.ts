@@ -148,109 +148,6 @@ export class BillsService {
     private readonly billingCursor: LeaseBillingCursorService,
   ) {}
 
-  private bills() {
-    return this.dataSource.getRepository(Bill);
-  }
-
-  /**
-   * 逾期条件 SQL 片段与参数。paramPrefix 区分同一查询中的多处引用，
-   * 避免与过滤条件/排序中的同名参数冲突。
-   */
-  private overdueCondition(paramPrefix: string) {
-    return {
-      sql: `bill.status IN (:...${paramPrefix}OpenStatuses) AND bill."dueDate" < :${paramPrefix}Today AND (bill."confirmedAmount" - bill."paidAmount") > 0`,
-      params: {
-        [`${paramPrefix}OpenStatuses`]: OPEN_BILL_STATUSES,
-        [`${paramPrefix}Today`]: dayjs
-          .utc(businessToday())
-          .startOf('day')
-          .toDate(),
-      },
-    };
-  }
-
-  /** 列表/分组共用的关联加载（含房间所属公寓，供展示与筛选） */
-  private baseBillQuery() {
-    return this.bills()
-      .createQueryBuilder('bill')
-      .leftJoinAndSelect('bill.lease', 'lease')
-      .leftJoinAndSelect('lease.room', 'room')
-      .leftJoinAndSelect('room.apartment', 'apartment')
-      .leftJoinAndSelect('lease.tenant', 'tenant')
-      .leftJoinAndSelect('bill.payments', 'payments')
-      .where(
-        `lease.status <> 'HANDED_OVER' AND (lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
-      )
-      .andWhere('bill.status != :unverifiedStatus', {
-        unverifiedStatus: BillStatus.UNVERIFIED,
-      });
-  }
-
-  /** 关键词（房间号/租客姓名）、公寓、租约筛选；调用方需已 join room 与 tenant */
-  private applyBillFilters(qb: SelectQueryBuilder<Bill>, filters: BillFilters) {
-    if (filters.leaseId) {
-      qb.andWhere('bill."leaseId" = :leaseId', { leaseId: filters.leaseId });
-    }
-    if (filters.apartmentId) {
-      qb.andWhere('room."apartmentId" = :apartmentId', {
-        apartmentId: filters.apartmentId,
-      });
-    }
-    const keyword = filters.keyword?.trim();
-    if (keyword) {
-      // 转义 LIKE 通配符（Postgres 默认反斜杠转义），防止用户输入被当作模式符
-      const escaped = keyword.replace(/[\\%_]/g, (m) => `\\${m}`);
-      qb.andWhere(
-        '(room."roomNo" ILIKE :keyword OR tenant."name" ILIKE :keyword)',
-        { keyword: `%${escaped}%` },
-      );
-    }
-    if (filters.billingMonth) {
-      const monthStart = dayjs.utc(`${filters.billingMonth}-01`);
-      qb.andWhere(
-        'COALESCE(bill."dueDate", bill."billingCycleStart") >= :periodStart AND COALESCE(bill."dueDate", bill."billingCycleStart") < :periodEnd',
-        {
-          periodStart: monthStart.toDate(),
-          periodEnd: monthStart.add(1, 'month').toDate(),
-        },
-      );
-    }
-    if (filters.excludeSource) {
-      qb.andWhere('bill.source != :excludeSource', {
-        excludeSource: filters.excludeSource,
-      });
-    }
-  }
-
-  /** 状态维度筛选：UNPAID + unsettled 表示未结清待收（含部分收款，不含待抄表）。 */
-  private applyStatusFilters(
-    qb: SelectQueryBuilder<Bill>,
-    query: Pick<ListBillsQueryDto, 'status' | 'unsettled' | 'overdue'>,
-  ) {
-    if (query.status === BillStatus.UNPAID && query.unsettled) {
-      qb.andWhere('bill.status IN (:...receivableStatuses)', {
-        receivableStatuses: [BillStatus.UNPAID, BillStatus.PARTIAL],
-      });
-    } else {
-      if (query.status) {
-        qb.andWhere('bill.status = :status', { status: query.status });
-      }
-      if (query.unsettled) {
-        qb.andWhere('bill.status IN (:...unsettledStatuses)', {
-          unsettledStatuses: OPEN_BILL_STATUSES,
-        });
-      }
-    }
-    if (query.overdue === true) {
-      const cond = this.overdueCondition('filter');
-      qb.andWhere(cond.sql, cond.params);
-    } else if (query.overdue === false) {
-      const cond = this.overdueCondition('filter');
-      // IS NOT TRUE：dueDate 为 NULL 时条件为 NULL，也归入「非逾期」
-      qb.andWhere(`(${cond.sql}) IS NOT TRUE`, cond.params);
-    }
-  }
-
   /**
    * 账单列表（服务端分页 + 筛选；含租约房间/公寓/租客、收款，附派生 isOverdue）。
    * 排序：逾期在前（逾期越久越靠前），其余按截止日升序，无截止日排最后。
@@ -823,6 +720,109 @@ export class BillsService {
     return this.dataSource
       .getRepository(BillAudit)
       .find({ where: { billId: id }, order: { createdAt: 'DESC' } });
+  }
+
+  private bills() {
+    return this.dataSource.getRepository(Bill);
+  }
+
+  /**
+   * 逾期条件 SQL 片段与参数。paramPrefix 区分同一查询中的多处引用，
+   * 避免与过滤条件/排序中的同名参数冲突。
+   */
+  private overdueCondition(paramPrefix: string) {
+    return {
+      sql: `bill.status IN (:...${paramPrefix}OpenStatuses) AND bill."dueDate" < :${paramPrefix}Today AND (bill."confirmedAmount" - bill."paidAmount") > 0`,
+      params: {
+        [`${paramPrefix}OpenStatuses`]: OPEN_BILL_STATUSES,
+        [`${paramPrefix}Today`]: dayjs
+          .utc(businessToday())
+          .startOf('day')
+          .toDate(),
+      },
+    };
+  }
+
+  /** 列表/分组共用的关联加载（含房间所属公寓，供展示与筛选） */
+  private baseBillQuery() {
+    return this.bills()
+      .createQueryBuilder('bill')
+      .leftJoinAndSelect('bill.lease', 'lease')
+      .leftJoinAndSelect('lease.room', 'room')
+      .leftJoinAndSelect('room.apartment', 'apartment')
+      .leftJoinAndSelect('lease.tenant', 'tenant')
+      .leftJoinAndSelect('bill.payments', 'payments')
+      .where(
+        `lease.status <> 'HANDED_OVER' AND (lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
+      )
+      .andWhere('bill.status != :unverifiedStatus', {
+        unverifiedStatus: BillStatus.UNVERIFIED,
+      });
+  }
+
+  /** 关键词（房间号/租客姓名）、公寓、租约筛选；调用方需已 join room 与 tenant */
+  private applyBillFilters(qb: SelectQueryBuilder<Bill>, filters: BillFilters) {
+    if (filters.leaseId) {
+      qb.andWhere('bill."leaseId" = :leaseId', { leaseId: filters.leaseId });
+    }
+    if (filters.apartmentId) {
+      qb.andWhere('room."apartmentId" = :apartmentId', {
+        apartmentId: filters.apartmentId,
+      });
+    }
+    const keyword = filters.keyword?.trim();
+    if (keyword) {
+      // 转义 LIKE 通配符（Postgres 默认反斜杠转义），防止用户输入被当作模式符
+      const escaped = keyword.replace(/[\\%_]/g, (m) => `\\${m}`);
+      qb.andWhere(
+        '(room."roomNo" ILIKE :keyword OR tenant."name" ILIKE :keyword)',
+        { keyword: `%${escaped}%` },
+      );
+    }
+    if (filters.billingMonth) {
+      const monthStart = dayjs.utc(`${filters.billingMonth}-01`);
+      qb.andWhere(
+        'COALESCE(bill."dueDate", bill."billingCycleStart") >= :periodStart AND COALESCE(bill."dueDate", bill."billingCycleStart") < :periodEnd',
+        {
+          periodStart: monthStart.toDate(),
+          periodEnd: monthStart.add(1, 'month').toDate(),
+        },
+      );
+    }
+    if (filters.excludeSource) {
+      qb.andWhere('bill.source != :excludeSource', {
+        excludeSource: filters.excludeSource,
+      });
+    }
+  }
+
+  /** 状态维度筛选：UNPAID + unsettled 表示未结清待收（含部分收款，不含待抄表）。 */
+  private applyStatusFilters(
+    qb: SelectQueryBuilder<Bill>,
+    query: Pick<ListBillsQueryDto, 'status' | 'unsettled' | 'overdue'>,
+  ) {
+    if (query.status === BillStatus.UNPAID && query.unsettled) {
+      qb.andWhere('bill.status IN (:...receivableStatuses)', {
+        receivableStatuses: [BillStatus.UNPAID, BillStatus.PARTIAL],
+      });
+    } else {
+      if (query.status) {
+        qb.andWhere('bill.status = :status', { status: query.status });
+      }
+      if (query.unsettled) {
+        qb.andWhere('bill.status IN (:...unsettledStatuses)', {
+          unsettledStatuses: OPEN_BILL_STATUSES,
+        });
+      }
+    }
+    if (query.overdue === true) {
+      const cond = this.overdueCondition('filter');
+      qb.andWhere(cond.sql, cond.params);
+    } else if (query.overdue === false) {
+      const cond = this.overdueCondition('filter');
+      // IS NOT TRUE：dueDate 为 NULL 时条件为 NULL，也归入「非逾期」
+      qb.andWhere(`(${cond.sql}) IS NOT TRUE`, cond.params);
+    }
   }
 
   /**

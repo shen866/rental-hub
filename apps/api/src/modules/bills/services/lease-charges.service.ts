@@ -38,20 +38,6 @@ export class LeaseChargesService {
     private readonly keys: KeyDepositsService,
   ) {}
 
-  /** 统一锁定租约，阻止与退租和并发收费交错。 */
-  private async lockLease(leaseId: string, manager: EntityManager) {
-    const lease = await manager
-      .getRepository(Lease)
-      .findOne({ where: { id: leaseId }, lock: { mode: 'pessimistic_write' } });
-    if (!lease) throw new NotFoundException('租约不存在');
-    if (!EFFECTIVE_LEASE_STATUSES.includes(lease.status))
-      throw new BadRequestException('仅生效租约可以操作费用');
-    return manager.getRepository(Lease).findOneOrFail({
-      where: { id: leaseId },
-      relations: { room: { apartment: true } },
-    });
-  }
-
   /** 费用和钥匙实际记录在同一详情查询，读取不产生收退款。 */
   async summary(leaseId: string) {
     const exists = await this.dataSource
@@ -311,6 +297,20 @@ export class LeaseChargesService {
         nextMonth: 0,
       });
     await this.generate(lease, manager, startOfDay(lease.startDate).toDate());
+  }
+
+  /** 统一锁定租约，阻止与退租和并发收费交错。 */
+  private async lockLease(leaseId: string, manager: EntityManager) {
+    const lease = await manager
+      .getRepository(Lease)
+      .findOne({ where: { id: leaseId }, lock: { mode: 'pessimistic_write' } });
+    if (!lease) throw new NotFoundException('租约不存在');
+    if (!EFFECTIVE_LEASE_STATUSES.includes(lease.status))
+      throw new BadRequestException('仅生效租约可以操作费用');
+    return manager.getRepository(Lease).findOneOrFail({
+      where: { id: leaseId },
+      relations: { room: { apartment: true } },
+    });
   }
 
   private assertDate(lease: Lease, date: string) {
