@@ -53,7 +53,7 @@ export default function PeopleDirectoryPage({
   );
   const queryClient = useQueryClient();
   const [keyword, setKeyword] = useState('');
-  const [onlyPlaceholder, setOnlyPlaceholder] = useState(false);
+  const [onlyPending, setOnlyPending] = useState(false);
   const [editing, setEditing] = useState<(Landlord | TenantListItemDto) | null>(
     null,
   );
@@ -70,7 +70,7 @@ export default function PeopleDirectoryPage({
     {
       keyword: keyword || undefined,
       pageSize: 20,
-      isPlaceholder: onlyPlaceholder || undefined,
+      profileStatus: onlyPending ? 'PENDING' : undefined,
     },
     { query: { enabled: !isLandlord && canView } },
   );
@@ -182,9 +182,9 @@ export default function PeopleDirectoryPage({
               <div className={layoutStyles.inlineActions}>
                 <span>仅看待补录</span>
                 <Switch
-                  checked={onlyPlaceholder}
+                  checked={onlyPending}
                   onChange={(checked) => {
-                    setOnlyPlaceholder(checked);
+                    setOnlyPending(checked);
                   }}
                 />
               </div>
@@ -213,18 +213,18 @@ export default function PeopleDirectoryPage({
                       type="button"
                       className={recordStyles.recordRow}
                       key={person.id}
-                      aria-label={`查看${title} ${person.name}`}
+                      aria-label={`查看${title} ${person.name || '未填写姓名'}`}
                       aria-haspopup="dialog"
                       onClick={() => openEdit(person)}
                     >
                       <div className={recordStyles.recordRowMain}>
                         <div>
                           <div className={recordStyles.recordRowTitle}>
-                            {person.name}
+                            {person.name || '未填写姓名'}
                           </div>
                           <p className={recordStyles.recordRowDescription}>
                             {person.phone}
-                            {person.isPlaceholder && (
+                            {person.profileStatus === 'PENDING' && (
                               <StatusTag status="PENDING" label="待补录" />
                             )}
                           </p>

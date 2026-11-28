@@ -225,7 +225,7 @@ export default function LeaseListPage() {
           >
             去收款
           </Button>
-          {record.tenant?.isPlaceholder && (
+          {record.tenant?.profileStatus === 'PENDING' && (
             <Button
               size="small"
               onClick={() => setEditingTenant(record.tenant)}

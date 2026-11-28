@@ -7,6 +7,11 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
+export enum TenantProfileStatus {
+  PENDING = 'PENDING',
+  COMPLETE = 'COMPLETE',
+}
+
 /** 租客：组织维度管理的租户档案 */
 @Entity('tenants')
 export class Tenant {
@@ -26,9 +31,9 @@ export class Tenant {
   @Column({ type: 'varchar', nullable: true })
   emergencyContact?: string | null;
 
-  /** 是否为导入占位租客（待补录真实信息） */
-  @Column({ default: false })
-  isPlaceholder: boolean;
+  /** 租客资料补录状态 */
+  @Column({ type: 'varchar', default: TenantProfileStatus.COMPLETE })
+  profileStatus: TenantProfileStatus;
 
   /** 由历史导入新建时记录批次；managedAt 为空时仅在导入模块可见。 */
   @Column({ type: 'varchar', nullable: true })

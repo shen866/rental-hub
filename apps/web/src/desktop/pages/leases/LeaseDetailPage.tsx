@@ -266,7 +266,7 @@ export default function LeaseDetailPage() {
     <div>
       <DetailHeader
         avatarText={lease.tenant?.name?.[0] ?? '租'}
-        title={`${lease.tenant?.name ?? '未知租客'} · ${lease.room?.apartment?.name ?? ''}-${lease.room?.roomNo ?? ''}`}
+        title={`${lease.tenant?.name || '未填写姓名'} · ${lease.room?.apartment?.name ?? ''}-${lease.room?.roomNo ?? ''}`}
         tags={
           <>
             <EnumStatusTag map={LEASE_STATUS} value={lease.status} />
@@ -294,7 +294,7 @@ export default function LeaseDetailPage() {
                 terminateDate={lease.checkoutPlan.terminateDate}
               />
             )}
-            {lease.tenant?.isPlaceholder && (
+            {lease.tenant?.profileStatus === 'PENDING' && (
               <Button onClick={() => setTenantModalOpen(true)}>
                 补录租客信息
               </Button>

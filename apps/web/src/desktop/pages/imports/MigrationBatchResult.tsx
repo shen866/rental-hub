@@ -84,7 +84,7 @@ const columnsOf = {
         minWidth: 90,
         render: (_, item) =>
           rowValue(rowsByNumber.get(rowNumberOf(item)) ?? {}, 'tenantName') ??
-          '占位租客',
+          '待补录租客',
       },
       {
         title: '动作',

@@ -31,12 +31,12 @@ export default function TenantListPage() {
   const { page, pageSize, setPage, pagination } = usePagination();
   const tableSticky = useStickyTable();
 
-  const onlyPlaceholder = searchParams.get('isPlaceholder') === 'true';
+  const onlyPending = searchParams.get('profileStatus') === 'PENDING';
   const { data, isLoading, refetch } = useTenantsControllerList({
     keyword: keyword || undefined,
     page,
     pageSize,
-    isPlaceholder: onlyPlaceholder ? true : undefined,
+    profileStatus: onlyPending ? 'PENDING' : undefined,
   });
 
   const removeMutation = useTenantsControllerRemove({
@@ -54,8 +54,8 @@ export default function TenantListPage() {
 
   function handlePlaceholderChange(checked: boolean) {
     setSearchParams((params) => {
-      if (checked) params.set('isPlaceholder', 'true');
-      else params.delete('isPlaceholder');
+      if (checked) params.set('profileStatus', 'PENDING');
+      else params.delete('profileStatus');
       return params;
     });
     setPage(1);
@@ -77,8 +77,10 @@ export default function TenantListPage() {
       minWidth: 90,
       render: (name: string, record: Tenant) => (
         <Space>
-          {name}
-          {record.isPlaceholder && <Tag color="warning">待补录</Tag>}
+          {name || '未填写姓名'}
+          {record.profileStatus === 'PENDING' && (
+            <Tag color="warning">待补录</Tag>
+          )}
         </Space>
       ),
     },
@@ -130,7 +132,7 @@ export default function TenantListPage() {
       render: (_, record) => (
         <Space>
           <Button type="link" size="small" onClick={() => setEditor(record)}>
-            {record.isPlaceholder ? '补录信息' : '编辑'}
+            {record.profileStatus === 'PENDING' ? '补录信息' : '编辑'}
           </Button>
           <Popconfirm
             title="确认删除该租客？"
@@ -157,7 +159,7 @@ export default function TenantListPage() {
             <Space>
               <Switch
                 aria-label="仅看待补录"
-                checked={onlyPlaceholder}
+                checked={onlyPending}
                 onChange={handlePlaceholderChange}
               />
               仅看待补录
@@ -185,7 +187,7 @@ export default function TenantListPage() {
           sticky={tableSticky}
           scroll={{ x: 'max-content' }}
           locale={{
-            emptyText: onlyPlaceholder ? (
+            emptyText: onlyPending ? (
               <EmptyState text="没有待补录的租客" />
             ) : keyword ? (
               <EmptyState text="没有匹配的租客，换个关键词试试" />

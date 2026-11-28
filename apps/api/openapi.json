@@ -1482,12 +1482,13 @@
             }
           },
           {
-            "name": "isPlaceholder",
+            "name": "profileStatus",
             "required": false,
             "in": "query",
             "description": "按待补录状态筛选",
             "schema": {
-              "type": "boolean"
+              "type": "string",
+              "enum": ["PENDING", "COMPLETE"]
             }
           }
         ],
@@ -8225,9 +8226,10 @@
             "type": "string",
             "nullable": true
           },
-          "isPlaceholder": {
-            "type": "boolean",
-            "description": "是否为导入占位租客（待补录真实信息）"
+          "profileStatus": {
+            "type": "string",
+            "description": "租客资料补录状态",
+            "enum": ["PENDING", "COMPLETE"]
           },
           "importBatchId": {
             "type": "string",
@@ -8262,7 +8264,7 @@
           "id",
           "name",
           "phone",
-          "isPlaceholder",
+          "profileStatus",
           "createdAt",
           "updatedAt"
         ]
@@ -8325,9 +8327,10 @@
             "type": "string",
             "nullable": true
           },
-          "isPlaceholder": {
-            "type": "boolean",
-            "description": "是否为导入占位租客（待补录真实信息）"
+          "profileStatus": {
+            "description": "租客资料补录状态",
+            "enum": ["PENDING", "COMPLETE"],
+            "type": "string"
           },
           "importBatchId": {
             "type": "string",
@@ -8361,7 +8364,7 @@
           "id",
           "name",
           "phone",
-          "isPlaceholder",
+          "profileStatus",
           "createdAt",
           "updatedAt"
         ]
@@ -15489,7 +15492,7 @@
           },
           "warnings": {
             "nullable": true,
-            "description": "自动规则的提示（占位租客、转不定期租约等）",
+            "description": "自动规则的提示（待补录租客、转不定期租约等）",
             "type": "array",
             "items": {
               "type": "object"

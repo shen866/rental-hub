@@ -58,7 +58,7 @@ export class TenantsController {
       query.keyword,
       query.page,
       query.pageSize,
-      query.isPlaceholder,
+      query.profileStatus,
     );
   }
 
@@ -89,7 +89,7 @@ export class TenantsService {
     keyword?: string,
     page?: number,
     pageSize?: number,
-    isPlaceholder?: boolean,
+    profileStatus?: TenantProfileStatus,
   ) {
     // 构造可见范围和筛选条件 → 稳定排序并分页
     // 按本页 ID 批量读取关联 → 映射并返回分页结果

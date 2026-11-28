@@ -45,7 +45,7 @@ export const MIGRATION_IMPORT_CONFIG: ImportKindConfig = {
     ],
     uploadHint:
       '支持 .xlsx，单个文件最多 5 MB，每张业务表最多 1000 行。一个公寓一个文件。',
-    warningExamples: '房东建档缺手机号、占位租客、转不定期租约等',
+    warningExamples: '房东建档缺手机号、待补录租客、转不定期租约等',
     confirmPageSub:
       '提交前可在线修正每一行；提交后公寓与租约立即进入日常经营。',
     confirmModalTitle: (totalRows) => `提交迁入 ${totalRows} 行数据？`,

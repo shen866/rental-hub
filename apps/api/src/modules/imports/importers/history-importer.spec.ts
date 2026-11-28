@@ -62,6 +62,9 @@ const repoMock = (): RepoMock => ({
   find: jest.fn().mockResolvedValue([]),
   findOne: jest.fn().mockResolvedValue(null),
   findOneBy: jest.fn().mockResolvedValue(null),
+  findOneOrFail: jest
+    .fn()
+    .mockResolvedValue({ id: 'tenant-1', name: '', phone: '' }),
   findOneByOrFail: jest.fn().mockResolvedValue({ id: 'tenant-1' }),
   existsBy: jest.fn().mockResolvedValue(false),
   save: jest.fn((value: object) =>
@@ -166,7 +169,7 @@ const setup = () => {
         id: 'tenant-1',
         name: '张三',
         phone: '19900000000',
-        isPlaceholder: false,
+        profileStatus: 'COMPLETE',
       },
       fees: [],
       ...overrides,
@@ -518,20 +521,24 @@ describe('HistoryImporter.execute', () => {
     );
   });
 
-  it('姓名或手机号为空时建立占位租客并提示', async () => {
+  it.each([
+    ['张三', ''],
+    ['', '19900000001'],
+    ['', ''],
+  ])('导入缺项保留真实联系方式并标为待补录：%s %s', async (name, phone) => {
     const { manager, repos, importer, givenApartment, givenRoom } = setup();
     givenApartment();
     givenRoom();
     const { warnings } = await importer.execute(
       manager,
-      [row({ tenantName: '张三' })],
+      [row({ tenantName: name, tenantPhone: phone })],
       'batch-1',
       '台账.xlsx',
       'op-1',
     );
     expect(warnings).toHaveLength(1);
     expect(repos.get(Tenant)!.save).toHaveBeenCalledWith(
-      expect.objectContaining({ isPlaceholder: true }),
+      expect.objectContaining({ name, phone, profileStatus: 'PENDING' }),
     );
   });
 
@@ -569,21 +576,21 @@ describe('HistoryImporter.execute', () => {
     );
   });
 
-  it('更新行：补齐占位租客信息记为 UPDATED，无变化记为 UNCHANGED', async () => {
+  it('更新行：补齐待补录租客信息记为 UPDATED，无变化记为 UNCHANGED', async () => {
     const { manager, repos, importer, givenLease } = setup();
     givenLease({
       tenant: {
         id: 'tenant-1',
-        name: '待补录-ZL0001',
+        name: '',
         phone: '',
-        isPlaceholder: true,
+        profileStatus: 'PENDING',
       },
     });
-    repos.get(Tenant)!.findOneByOrFail.mockResolvedValue({
+    repos.get(Tenant)!.findOneOrFail.mockResolvedValue({
       id: 'tenant-1',
-      name: '待补录-ZL0001',
+      name: '',
       phone: '',
-      isPlaceholder: true,
+      profileStatus: 'PENDING',
     });
     const outcome = await importer.execute(
       manager,
@@ -605,7 +612,7 @@ describe('HistoryImporter.execute', () => {
     expect(repos.get(Tenant)!.update).toHaveBeenCalledWith('tenant-1', {
       name: '张三',
       phone: '19900000000',
-      isPlaceholder: false,
+      profileStatus: 'COMPLETE',
     });
 
     const untouched = setup();

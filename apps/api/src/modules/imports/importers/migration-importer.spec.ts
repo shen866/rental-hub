@@ -199,7 +199,7 @@ describe('MigrationImporter.execute', () => {
           action: 'CREATED',
         },
       ],
-      warnings: [{ rowNumber: 2, message: '占位租客' }],
+      warnings: [{ rowNumber: 2, message: '待补录租客' }],
     });
     const { outcomes, warnings } = await importer.execute(
       manager,
@@ -241,7 +241,7 @@ describe('MigrationImporter.execute', () => {
     });
     expect(warnings).toEqual([
       { rowNumber: 2, message: '房东手机号为空' },
-      { rowNumber: 2, message: '占位租客' },
+      { rowNumber: 2, message: '待补录租客' },
     ]);
   });
 

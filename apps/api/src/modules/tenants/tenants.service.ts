@@ -10,7 +10,7 @@ import { paginate } from '../../common/utils/paginate';
 import { LeaseQueryService } from '../leases';
 import { TenantListItemDto } from './dto/tenant-list-item.dto';
 import { Lease } from '../leases/entities/lease.entity';
-import { Tenant } from './entities/tenant.entity';
+import { Tenant, TenantProfileStatus } from './entities/tenant.entity';
 
 /** 租客档案管理 */
 @Injectable()
@@ -26,9 +26,9 @@ export class TenantsService {
     keyword?: string,
     page?: number,
     pageSize?: number,
-    isPlaceholder?: boolean,
+    profileStatus?: TenantProfileStatus,
   ): Promise<PaginatedResult<TenantListItemDto>> {
-    const where = this.buildListConditions(keyword, isPlaceholder);
+    const where = this.buildListConditions(keyword, profileStatus);
     const result = await paginate(
       this.tenantsRepository,
       { where, order: { createdAt: 'DESC' } },
@@ -47,14 +47,16 @@ export class TenantsService {
     phone: string;
     idNumber?: string;
     note?: string;
-    isPlaceholder?: boolean;
   }): Promise<Tenant> {
     const existing = await this.tenantsRepository.findOne({
       where: { phone: data.phone },
     });
     if (existing) throw new ConflictException('该手机号的租客已存在');
     return this.tenantsRepository.save(
-      this.tenantsRepository.create({ isPlaceholder: false, ...data }),
+      this.tenantsRepository.create({
+        ...data,
+        profileStatus: TenantProfileStatus.COMPLETE,
+      }),
     );
   }
 
@@ -63,10 +65,14 @@ export class TenantsService {
     manager: EntityManager,
     tenant: Pick<
       Tenant,
-      'name' | 'phone' | 'emergencyContact' | 'isPlaceholder' | 'importBatchId'
+      'name' | 'phone' | 'emergencyContact' | 'importBatchId'
     >,
   ) {
-    return manager.getRepository(Tenant).save({ ...tenant, managedAt: null });
+    return manager.getRepository(Tenant).save({
+      ...tenant,
+      profileStatus: this.profileStatus(tenant.name, tenant.phone),
+      managedAt: null,
+    });
   }
 
   enableImportedTenant(manager: EntityManager, id: string) {
@@ -80,7 +86,7 @@ export class TenantsService {
   ) {
     return manager.getRepository(Tenant).update(id, {
       ...contact,
-      isPlaceholder: !contact.name || !contact.phone,
+      profileStatus: this.profileStatus(contact.name, contact.phone),
     });
   }
 
@@ -101,27 +107,29 @@ export class TenantsService {
     id: string,
     data: Partial<Pick<Tenant, 'name' | 'phone' | 'idNumber' | 'note'>>,
   ): Promise<void> {
-    const tenant = await this.tenantsRepository.findOne({ where: { id } });
-    if (!tenant) throw new NotFoundException('租客不存在');
-    if (data.phone && data.phone !== tenant.phone) {
-      const existing = await this.tenantsRepository.findOne({
-        where: { phone: data.phone },
+    await this.tenantsRepository.manager.transaction(async (manager) => {
+      const repository = manager.getRepository(Tenant);
+      const tenant = await repository.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
       });
-      if (existing) throw new ConflictException('该手机号的租客已存在');
-    }
-    const update: Partial<Tenant> = { ...data };
-    const name = (data.name ?? tenant.name).trim();
-    const phone = data.phone ?? tenant.phone;
-    if (
-      tenant.isPlaceholder &&
-      name &&
-      !name.startsWith('待补录-') &&
-      /^1\d{10}$/.test(phone) &&
-      (phone !== tenant.phone || !this.isPlaceholderPhone(phone))
-    ) {
-      update.isPlaceholder = false;
-    }
-    await this.tenantsRepository.update(id, update);
+      if (!tenant) throw new NotFoundException('租客不存在');
+      if (data.phone && data.phone !== tenant.phone) {
+        const existing = await repository.findOne({
+          where: { phone: data.phone },
+        });
+        if (existing) throw new ConflictException('该手机号的租客已存在');
+      }
+      const update: Partial<Tenant> = { ...data };
+      if (data.name !== undefined || data.phone !== undefined) {
+        const status = this.profileStatus(
+          data.name ?? tenant.name,
+          data.phone ?? tenant.phone,
+        );
+        if (status !== tenant.profileStatus) update.profileStatus = status;
+      }
+      await repository.update(id, update);
+    });
   }
 
   /** 删除租客（软删） */
@@ -131,8 +139,11 @@ export class TenantsService {
   }
 
   /** 将可见范围与待补录条件应用于每个姓名或电话匹配分支。 */
-  private buildListConditions(keyword?: string, isPlaceholder?: boolean) {
-    const status = isPlaceholder === undefined ? {} : { isPlaceholder };
+  private buildListConditions(
+    keyword?: string,
+    profileStatus?: TenantProfileStatus,
+  ) {
+    const status = profileStatus === undefined ? {} : { profileStatus };
     const visibility = [
       { importBatchId: IsNull() },
       { managedAt: Not(IsNull()) },
@@ -169,8 +180,9 @@ export class TenantsService {
     }));
   }
 
-  /** 占位租客使用 1990000 + 4 位序列号，共 11 位 */
-  private isPlaceholderPhone(phone: string): boolean {
-    return /^1990000\d{4}$/.test(phone);
+  private profileStatus(name: string, phone: string) {
+    return name.trim() && phone.trim()
+      ? TenantProfileStatus.COMPLETE
+      : TenantProfileStatus.PENDING;
   }
 }

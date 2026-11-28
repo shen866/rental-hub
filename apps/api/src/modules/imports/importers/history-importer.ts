@@ -552,7 +552,7 @@ export class HistoryImporter {
     }
   }
 
-  /** 新增租约及其全部从属资料；编号在进入前已分配，供占位租客命名使用 */
+  /** 新增租约及其全部从属资料 */
   private async createLease(
     manager: EntityManager,
     row: ImportBatchRow,
@@ -565,11 +565,11 @@ export class HistoryImporter {
     warnings: ImportRowWarning[],
   ): Promise<ImportRowOutcome> {
     const room = await this.resolveRoom(manager, row, apartment, batchId);
-    const tenant = await this.resolveTenant(manager, row, leaseRef, batchId);
+    const tenant = await this.resolveTenant(manager, row, batchId);
     if (!row.tenantName || !row.tenantPhone)
       warnings.push({
         rowNumber: row.rowNumber,
-        message: '租客姓名或手机号为空，已建立占位租客，请后续补录',
+        message: '租客姓名或手机号为空，已建立待补录租客，请后续补录',
       });
     const startDate = new Date(
       `${normalizeHistoryDate(row.startDate!)!}T00:00:00Z`,
@@ -683,18 +683,16 @@ export class HistoryImporter {
     return room;
   }
 
-  /** 每行建立独立租客档案；姓名或手机号缺失即为占位租客，后续补录 */
+  /** 每行建立独立租客档案；姓名或手机号缺失即为待补录租客，后续补录 */
   private resolveTenant(
     manager: EntityManager,
     row: ImportBatchRow,
-    leaseRef: string,
     batchId: string,
   ) {
     return this.tenants.createImportedTenant(manager, {
-      name: row.tenantName || `待补录-${leaseRef}`,
+      name: row.tenantName || '',
       phone: row.tenantPhone || '',
       emergencyContact: row.emergencyContact || null,
-      isPlaceholder: !row.tenantName || !row.tenantPhone,
       importBatchId: batchId,
     });
   }
@@ -831,9 +829,10 @@ export class HistoryImporter {
       );
     let changed = false;
     if (row.tenantName !== undefined || row.tenantPhone !== undefined) {
-      const tenant = await manager
-        .getRepository(Tenant)
-        .findOneByOrFail({ id: lease.tenantId });
+      const tenant = await manager.getRepository(Tenant).findOneOrFail({
+        where: { id: lease.tenantId },
+        lock: { mode: 'pessimistic_write' },
+      });
       const name = row.tenantName ?? tenant.name;
       const phone = row.tenantPhone ?? tenant.phone;
       if (name !== tenant.name || phone !== tenant.phone) {
