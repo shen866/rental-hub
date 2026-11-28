@@ -438,7 +438,31 @@
             "bearer": []
           }
         ],
-        "tags": ["Roles"]
+        "tags": ["Roles"],
+        "x-permission-requirements": {
+          "room:manage": ["room:view"],
+          "apartment:manage": ["apartment:view"],
+          "lease:manage": ["lease:view"],
+          "lease:correct": ["lease:view"],
+          "contract:void": ["lease:view"],
+          "checkout:void": ["lease:view"],
+          "landlord:manage": ["landlord:view"],
+          "master_lease:manage": ["master_lease:view"],
+          "bill:manage": ["bill:view"],
+          "bill:adjust": ["bill:view"],
+          "bill:void": ["bill:view"],
+          "bill:write_off": ["bill:view"],
+          "payment:collect": ["bill:view"],
+          "payment:refund": ["bill:view"],
+          "meter:record": ["bill:view"],
+          "meter:transition_confirm": ["bill:view", "meter:record"],
+          "expense:manage": ["expense:view"],
+          "expense:adjust": ["expense:view"],
+          "disbursement:pay": ["expense:view"],
+          "disbursement:correct": ["expense:view"],
+          "work_order:manage": ["work_order:view"],
+          "work_order:accept": ["work_order:view"]
+        }
       }
     },
     "/api/v1/staff/roles/invalid-permissions": {

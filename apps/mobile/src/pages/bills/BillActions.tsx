@@ -33,6 +33,7 @@ import styles from './BillActions.module.css';
 interface Props {
   bill: BillDetailResponseDto;
   canManage: boolean;
+  canAdjust: boolean;
   canCollect: boolean;
   canMeter: boolean;
   canRefund: boolean;
@@ -46,6 +47,7 @@ interface Props {
 export default function BillActions({
   bill,
   canManage,
+  canAdjust,
   canCollect,
   canMeter,
   canRefund,
@@ -116,7 +118,7 @@ export default function BillActions({
       bill.status === 'UNPAID' ||
       bill.status === 'PENDING');
   const adjustable =
-    canManage && (canAdjustBillAmount(bill) || canCreateBillDifference(bill));
+    canAdjust && (canAdjustBillAmount(bill) || canCreateBillDifference(bill));
   const voidConfirmation = billVoidConfirmation(bill);
 
   return (

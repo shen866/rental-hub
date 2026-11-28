@@ -125,7 +125,7 @@ export default function ManualExpensePopup({
         data: {
           ...data,
           method: values.method?.[0],
-          paid: values.paid?.[0] !== 'unpaid',
+          paid: values.paid?.[0] === 'paid',
         },
       });
     }
@@ -211,7 +211,11 @@ export default function ManualExpensePopup({
                 <Selector
                   options={[
                     { label: '待付款', value: 'unpaid' },
-                    { label: '已付款', value: 'paid' },
+                    {
+                      label: '已付款',
+                      value: 'paid',
+                      disabled: !hasPermission(user, 'disbursement:pay'),
+                    },
                   ]}
                   columns={2}
                 />

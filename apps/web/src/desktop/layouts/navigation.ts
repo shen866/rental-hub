@@ -97,7 +97,7 @@ export const sections: NavigationSection[] = [
     icon: SettingOutlined,
     pages: [
       {
-        permissions: ['user:manage', 'role:manage'],
+        permissions: ['user:manage', 'role:manage', 'settings:manage'],
         path: '/organization',
         label: '团队与业务设置',
       },

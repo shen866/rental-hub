@@ -27,6 +27,7 @@ export * from './generated/tenants/tenants';
 export * from './generated/users/users';
 export * from './generated/work-orders/work-orders';
 export * from './generated/models';
+export * from './generated/permission-selection';
 export { ApiError, withBase } from './custom-instance';
 export * from './generated/migration-sheets';
 export * from './status-tone';

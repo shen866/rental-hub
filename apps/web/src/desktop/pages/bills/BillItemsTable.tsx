@@ -174,21 +174,23 @@ export function BillItemsTable({
                     收款
                   </Button>
                 )}
-                <Tooltip
-                  title={
-                    invalid
-                      ? '这张账单水电读数异常（本期小于上期），待更正读数后自动重算金额'
-                      : '这张账单还没有水电读数，去抄表台补录后自动重算金额'
-                  }
-                >
-                  <Link
-                    to={`/meter-readings?leaseId=${record.leaseId}&month=${dayjs(record.billingCycleStart).format('YYYY-MM')}`}
+                {has(invalid ? 'bill:adjust' : 'meter:record') && (
+                  <Tooltip
+                    title={
+                      invalid
+                        ? '这张账单水电读数异常（本期小于上期），待更正读数后自动重算金额'
+                        : '这张账单还没有水电读数，去抄表台补录后自动重算金额'
+                    }
                   >
-                    <Button type="primary" size="small">
-                      {invalid ? '去更正' : '去补录'}
-                    </Button>
-                  </Link>
-                </Tooltip>
+                    <Link
+                      to={`/meter-readings?leaseId=${record.leaseId}&month=${dayjs(record.billingCycleStart).format('YYYY-MM')}`}
+                    >
+                      <Button type="primary" size="small">
+                        {invalid ? '去更正' : '去补录'}
+                      </Button>
+                    </Link>
+                  </Tooltip>
+                )}
               </Space>
             ) : has('payment:collect') &&
               (record.status === BillStatus.UNPAID ||

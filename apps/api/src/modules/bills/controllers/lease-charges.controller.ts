@@ -65,7 +65,7 @@ export class LeaseChargesController {
   }
 
   @Post('recurring/:id/price')
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @RequirePermissions(PERMISSIONS.BILL_ADJUST)
   @ApiCreatedResponse({ type: LeaseCharge })
   changePrice(
     @Param('leaseId', ParseUUIDPipe) leaseId: string,

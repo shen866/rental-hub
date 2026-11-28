@@ -185,7 +185,7 @@ export class BillsController {
   }
 
   @Post(':id/adjustments')
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @RequirePermissions(PERMISSIONS.BILL_ADJUST)
   @ApiOkResponse({ type: Bill })
   adjust(
     @Param('id', ParseUUIDPipe) id: string,
@@ -196,7 +196,7 @@ export class BillsController {
   }
 
   @Post(':id/differences')
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @RequirePermissions(PERMISSIONS.BILL_ADJUST)
   @ApiOperation({
     summary: '已结清账单开具关联补收、减免或退款差额单，原单金额不变',
   })

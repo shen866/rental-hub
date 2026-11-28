@@ -12,6 +12,7 @@ import {
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiExtension,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -29,7 +30,7 @@ import { CreateRoleDto } from './dto/create-role.dto';
 import { ListRolesQueryDto } from './dto/list-roles-query.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
 import { Role } from './entities/role.entity';
-import { PERMISSIONS } from './permissions.constants';
+import { PERMISSIONS, permissionRequirements } from './permissions.constants';
 import { RolesService } from './roles.service';
 
 /** 角色管理接口（独立部署，全局角色） */
@@ -50,6 +51,7 @@ export class RolesController {
   }
 
   @Get('permissions')
+  @ApiExtension('x-permission-requirements', permissionRequirements)
   @RequirePermissions(PERMISSIONS.ROLE_MANAGE)
   @ApiOkResponse({ type: String, isArray: true })
   permissionCatalog(): string[] {

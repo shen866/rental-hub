@@ -19,11 +19,13 @@ export default function LeaseChargesSection({
   startDate,
   canManageBills,
   active,
+  canAdjustBills,
 }: {
   leaseId: string;
   startDate: string;
   canManageBills: boolean;
   active: boolean;
+  canAdjustBills: boolean;
 }) {
   const summary = useLeaseChargesControllerSummary(leaseId);
   const client = useQueryClient();
@@ -53,6 +55,7 @@ export default function LeaseChargesSection({
             <LeaseChargeListItem
               key={charge.id}
               charge={charge}
+              canAdjust={active && canAdjustBills && !charge.stopDate}
               canManage={active && canManageBills && !charge.stopDate}
               stopping={stop.isPending}
               onEdit={() => setEditingCharge(charge)}

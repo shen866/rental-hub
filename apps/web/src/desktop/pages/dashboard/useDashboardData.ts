@@ -72,7 +72,14 @@ export function useDashboardData() {
   const paymentsQuery = usePaymentsControllerSummary({ period }, billQuery);
   const monthCollected = paymentsQuery.data?.data.amount;
   const remindersQuery = useRemindersControllerList({
-    query: { enabled: allowed('reminder:view') },
+    query: {
+      enabled: [
+        'lease:view',
+        'bill:view',
+        'master_lease:view',
+        'room:view',
+      ].some(allowed),
+    },
   });
   const reminders = useMemo(
     () => remindersQuery.data?.data ?? [],

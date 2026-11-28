@@ -1,3 +1,4 @@
+import { usePermission } from '../../auth/AuthContext';
 import { useEffect } from 'react';
 import {
   App,
@@ -41,6 +42,7 @@ export function ManualExpenseModal({
   onClose: () => void;
   onSuccess: () => void;
 }) {
+  const canPay = usePermission()('disbursement:pay');
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const [form] = Form.useForm<ManualExpenseFormValues>();
@@ -159,7 +161,7 @@ export function ManualExpenseModal({
           <Select
             options={[
               { label: '待付款', value: false },
-              { label: '已付款', value: true },
+              { label: '已付款', value: true, disabled: !canPay },
             ]}
           />
         </Form.Item>

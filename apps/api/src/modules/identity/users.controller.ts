@@ -80,7 +80,7 @@ export class UsersController {
   }
 
   @Delete('members/:id')
-  @RequirePermissions(PERMISSIONS.ROLE_MANAGE)
+  @RequirePermissions(PERMISSIONS.USER_MANAGE)
   @ApiOperation({ summary: '移除成员（删除账号）' })
   @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '成员不存在' })

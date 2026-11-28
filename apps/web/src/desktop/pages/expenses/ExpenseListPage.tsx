@@ -1,4 +1,5 @@
 import { PlusOutlined } from '@ant-design/icons';
+import { usePermission } from '../../auth/AuthContext';
 import { useEffect, useMemo, useState } from 'react';
 import { App, Button, Select, Space, Typography } from 'antd';
 import { useSearchParams } from 'react-router-dom';
@@ -56,6 +57,8 @@ const EXPENSE_VIEW_ITEMS = [
 
 /** 按筛选条件查看应付费用，并处理付款与调整。 */
 export default function ExpenseListPage() {
+  const has = usePermission();
+  const canView = has('expense:view');
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -101,20 +104,24 @@ export default function ExpenseListPage() {
     [view, masterLeaseId, apartmentId, page, pageSize],
   );
 
-  const { data, isLoading, refetch } = useExpensesControllerList(params);
+  const { data, isLoading, refetch } = useExpensesControllerList(params, {
+    query: { enabled: canView },
+  });
 
   const expenses = data?.data?.items ?? [];
   const total = data?.data?.total ?? 0;
 
-  const { data: masterLeaseData } = useMasterLeasesControllerList({
-    pageSize: 1000,
-  });
+  const { data: masterLeaseData } = useMasterLeasesControllerList(
+    { pageSize: 1000 },
+    { query: { enabled: canView && has('master_lease:view') } },
+  );
 
   const masterLeases = masterLeaseData?.data?.items ?? [];
 
-  const { data: apartmentData } = useApartmentsControllerListOptions({
-    pageSize: DICTIONARY_PAGE_SIZE,
-  });
+  const { data: apartmentData } = useApartmentsControllerListOptions(
+    { pageSize: DICTIONARY_PAGE_SIZE },
+    { query: { enabled: canView && has('apartment:view') } },
+  );
 
   const masterLeaseMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -281,7 +288,7 @@ export default function ExpenseListPage() {
             >
               详情
             </Button>
-            {canAdjust && (
+            {has('expense:adjust') && canAdjust && (
               <Button
                 type="link"
                 size="small"
@@ -290,7 +297,7 @@ export default function ExpenseListPage() {
                 调整
               </Button>
             )}
-            {canPay && (
+            {has('disbursement:pay') && canPay && (
               <Button
                 type="link"
                 size="small"
@@ -299,7 +306,7 @@ export default function ExpenseListPage() {
                 付款
               </Button>
             )}
-            {canVoid && (
+            {has('expense:adjust') && canVoid && (
               <ConfirmButton
                 title="确认作废该应付？"
                 description="作废保留原金额与条目并记录操作留痕，作废后不参与经营计算。"
@@ -358,24 +365,30 @@ export default function ExpenseListPage() {
     });
   };
 
+  if (!canView) return <EmptyState text="当前账号没有查看应付记录的权限。" />;
   return (
     <>
       <PageHeader
         title="应付付款"
         sub="按拿房合同生成房租应付；水电按房东账单录入，清退、维修等支出单独登记。"
         actions={
-          <>
-            <Button icon={<PlusOutlined />} onClick={() => setManualOpen(true)}>
-              登记支出
-            </Button>
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => setGenerateOpen(true)}
-            >
-              生成应付
-            </Button>
-          </>
+          has('expense:manage') && (
+            <>
+              <Button
+                icon={<PlusOutlined />}
+                onClick={() => setManualOpen(true)}
+              >
+                登记支出
+              </Button>
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => setGenerateOpen(true)}
+              >
+                生成应付
+              </Button>
+            </>
+          )
         }
       />
       <PageCard>
@@ -423,12 +436,14 @@ export default function ExpenseListPage() {
                   icon="💸"
                   text="还没有应付记录，应付会按拿房合同到期自动生成"
                   action={
-                    <Button
-                      type="primary"
-                      onClick={() => setGenerateOpen(true)}
-                    >
-                      生成应付
-                    </Button>
+                    has('expense:manage') && (
+                      <Button
+                        type="primary"
+                        onClick={() => setGenerateOpen(true)}
+                      >
+                        生成应付
+                      </Button>
+                    )
                   }
                 />
               ),

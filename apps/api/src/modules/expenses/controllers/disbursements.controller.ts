@@ -40,7 +40,7 @@ export class DisbursementsController {
   }
 
   @Post(':id/reverse')
-  @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
+  @RequirePermissions(PERMISSIONS.DISBURSEMENT_CORRECT)
   @ApiOperation({
     summary: '付款流水冲正（整笔红冲负向流水，原流水留痕并重算应付状态）',
   })

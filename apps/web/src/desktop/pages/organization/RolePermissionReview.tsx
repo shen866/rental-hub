@@ -11,6 +11,7 @@ import {
 } from 'antd';
 import {
   useRolesControllerInvalidPermissions,
+  includePermissionRequirements,
   useRolesControllerPermissionCatalog,
   useRolesControllerRepairPermissions,
   type Role,
@@ -116,7 +117,11 @@ export function RolePermissionReview({ enabled }: { enabled: boolean }) {
             if (selected) mutation.mutate({ id: selected.id, data });
           }}
         >
-          <Form.Item name="permissions" label="有效权限">
+          <Form.Item
+            name="permissions"
+            normalize={includePermissionRequirements}
+            label="有效权限"
+          >
             <Select
               mode="multiple"
               loading={catalog.isLoading}

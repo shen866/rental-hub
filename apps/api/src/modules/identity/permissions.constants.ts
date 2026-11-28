@@ -1,6 +1,9 @@
 /** 独立部署模式下的系统 RBAC 权限串常量 */
 export const PERMISSIONS = {
-  ROOM_EDIT: 'room:edit',
+  BILL_ADJUST: 'bill:adjust',
+  EXPENSE_ADJUST: 'expense:adjust',
+  DISBURSEMENT_PAY: 'disbursement:pay',
+  DISBURSEMENT_CORRECT: 'disbursement:correct',
   METER_RECORD: 'meter:record',
   PAYMENT_COLLECT: 'payment:collect',
   PAYMENT_REFUND: 'payment:refund',
@@ -31,7 +34,7 @@ export const PERMISSIONS = {
   LEDGER_VIEW: 'ledger:view',
   WORK_ORDER_VIEW: 'work_order:view',
   WORK_ORDER_MANAGE: 'work_order:manage',
-  REMINDER_VIEW: 'reminder:view',
+  SETTINGS_MANAGE: 'settings:manage',
   USER_MANAGE: 'user:manage',
   ROLE_MANAGE: 'role:manage',
   IMPORT_MANAGE: 'import:manage',
@@ -39,9 +42,35 @@ export const PERMISSIONS = {
   OUTBOX_REPLAY: 'outbox:replay',
 } as const;
 
+export const permissionRequirements: Record<string, string[]> = {
+  'room:manage': ['room:view'],
+  'apartment:manage': ['apartment:view'],
+  'lease:manage': ['lease:view'],
+  'lease:correct': ['lease:view'],
+  'contract:void': ['lease:view'],
+  'checkout:void': ['lease:view'],
+  'landlord:manage': ['landlord:view'],
+  'master_lease:manage': ['master_lease:view'],
+  'bill:manage': ['bill:view'],
+  'bill:adjust': ['bill:view'],
+  'bill:void': ['bill:view'],
+  'bill:write_off': ['bill:view'],
+  'payment:collect': ['bill:view'],
+  'payment:refund': ['bill:view'],
+  'meter:record': ['bill:view'],
+  'meter:transition_confirm': ['bill:view', 'meter:record'],
+  'expense:manage': ['expense:view'],
+  'expense:adjust': ['expense:view'],
+  'disbursement:pay': ['expense:view'],
+  'disbursement:correct': ['expense:view'],
+  'work_order:manage': ['work_order:view'],
+  'work_order:accept': ['work_order:view'],
+};
+
 /** 自定义岗位可以获得的业务权限。团队授权和整库操作归系统角色。 */
 const reservedPermissions = new Set<string>([
   PERMISSIONS.USER_MANAGE,
+  PERMISSIONS.SETTINGS_MANAGE,
   PERMISSIONS.ROLE_MANAGE,
   PERMISSIONS.IMPORT_MANAGE,
   PERMISSIONS.DATA_EXPORT,
@@ -64,7 +93,9 @@ export function effectivePermissions(role: {
   return role.permissions.filter(
     (permission) =>
       (employeePermissionCatalog as readonly string[]).includes(permission) ||
-      (administrator && permission === PERMISSIONS.USER_MANAGE),
+      (administrator &&
+        (permission === PERMISSIONS.USER_MANAGE ||
+          permission === PERMISSIONS.SETTINGS_MANAGE)),
   );
 }
 

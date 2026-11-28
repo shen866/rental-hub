@@ -70,7 +70,7 @@ export default function FlowsPage() {
   });
 
   const canReversePayments = hasPermission(user, 'payment:refund');
-  const canReverseDisbursements = hasPermission(user, 'expense:manage');
+  const canReverseDisbursements = hasPermission(user, 'disbursement:correct');
   const pending = reversePayment.isPending || reverseDisbursement.isPending;
 
   const submit = (values: { note: string }) => {

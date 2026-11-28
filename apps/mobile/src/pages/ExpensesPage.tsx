@@ -153,7 +153,19 @@ export default function ExpensesPage() {
   }));
 
   const openAction = (next: ExpenseAction, expense?: Expense) => {
-    if (next && !canManage) return;
+    if (
+      next &&
+      !hasPermission(
+        user,
+        {
+          manual: 'expense:manage',
+          adjust: 'expense:adjust',
+          pay: 'disbursement:pay',
+          recover: 'disbursement:correct',
+        }[next],
+      )
+    )
+      return;
     setSelected(expense ?? null);
     setAction(next);
   };
@@ -224,7 +236,7 @@ export default function ExpensesPage() {
   };
   /** 确认后作废当前费用。 */
   const confirmVoid = async (expense: Expense) => {
-    if (!canManage) return;
+    if (!hasPermission(user, 'expense:adjust')) return;
     const hasOutstandingPayment = expense.paidAmount !== 0;
     const zeroPaid = expense.status === 'PAID' && expense.totalAmount === 0;
     const payable = expense.status === 'UNPAID';
@@ -452,7 +464,6 @@ export default function ExpensesPage() {
           <div className={popupStyles.formPopup}>
             <ExpenseDetail
               expense={selected}
-              canManage={canManage}
               onAdjust={() => openAction('adjust', selected)}
               onAction={(nextAction) => openAction(nextAction, selected)}
               onVoid={() => void confirmVoid(selected)}
@@ -479,8 +490,7 @@ export default function ExpensesPage() {
               {linkedExpense && (
                 <ExpenseDetail
                   expense={linkedExpense}
-                  canManage={canManage}
-                  onAdjust={() => setSelected(linkedExpense)}
+                  onAdjust={() => openAction('adjust', linkedExpense)}
                   onAction={(nextAction) =>
                     openAction(nextAction, linkedExpense)
                   }
