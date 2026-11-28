@@ -48,14 +48,10 @@ export class LandlordsService {
     },
     actorId: string,
   ): Promise<Landlord> {
-    const existing = await this.landlordsRepository.findOne({
-      where: { phone: data.phone },
-    });
-    if (existing) throw new ConflictException('该手机号的房东已存在');
+    await this.assertPhoneAvailable(data.phone);
     return this.dataSource.transaction(async (manager) => {
-      const landlord = await manager
-        .getRepository(Landlord)
-        .save(manager.getRepository(Landlord).create({ ...data }));
+      const repository = manager.getRepository(Landlord);
+      const landlord = await repository.save(repository.create({ ...data }));
       await this.audit.record(
         {
           action: 'landlord.create',
@@ -99,10 +95,7 @@ export class LandlordsService {
   ): Promise<void> {
     const landlord = await this.getById(id);
     if (data.phone && data.phone !== landlord.phone) {
-      const existing = await this.landlordsRepository.findOne({
-        where: { phone: data.phone },
-      });
-      if (existing) throw new ConflictException('该手机号的房东已存在');
+      await this.assertPhoneAvailable(data.phone);
     }
     await this.dataSource.transaction(async (manager) => {
       await manager.getRepository(Landlord).update(id, data);
@@ -134,5 +127,12 @@ export class LandlordsService {
         manager,
       );
     });
+  }
+
+  private async assertPhoneAvailable(phone: string) {
+    const existing = await this.landlordsRepository.findOne({
+      where: { phone },
+    });
+    if (existing) throw new ConflictException('该手机号的房东已存在');
   }
 }

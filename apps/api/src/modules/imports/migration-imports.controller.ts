@@ -1,9 +1,4 @@
 import {
-  manualCategoryChoices,
-  payableItemLabels,
-  receivableCategoryLabels,
-} from '../../shared/opening-bill-categories';
-import {
   Body,
   BadRequestException,
   Controller,
@@ -30,6 +25,11 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
+import {
+  manualCategoryChoices,
+  payableItemLabels,
+  receivableCategoryLabels,
+} from '../../shared/opening-bill-categories';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { decodeMultipartFileName } from '../../common/utils/file-name.util';
 import { PERMISSIONS } from '../identity/permissions.constants';
@@ -41,9 +41,9 @@ import { MigrationConfirmResultDto } from './dto/migration-confirm-result.dto';
 import { ImportRowSetDto } from './dto/import-row-set.dto';
 import { ListImportBatchesQueryDto } from './dto/list-import-batches-query.dto';
 import { ImportsService } from './imports.service';
-
 import { migrationSheets } from './migration-sheets';
 
+const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
 const XLSX_CONTENT_TYPE =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -114,18 +114,14 @@ export class MigrationImportsController {
     },
   })
   @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }),
+    FileInterceptor('file', { limits: { fileSize: MAX_IMPORT_FILE_BYTES } }),
   )
   async createBatch(
     @UploadedFile() file: Express.Multer.File,
     @CurrentUser() user: User,
   ): Promise<ImportBatch> {
-    if (!file?.buffer) throw new BadRequestException('请选择 Excel 文件');
-    return this.importsService.createBatch(
-      file.buffer,
-      decodeMultipartFileName(file.originalname),
-      user.id,
-    );
+    const { buffer, filename } = this.readWorkbookUpload(file);
+    return this.importsService.createBatch(buffer, filename, user.id);
   }
 
   @Get('batches')
@@ -165,18 +161,14 @@ export class MigrationImportsController {
     },
   })
   @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }),
+    FileInterceptor('file', { limits: { fileSize: MAX_IMPORT_FILE_BYTES } }),
   )
   async uploadBatchFile(
     @Param('batchId', ParseUUIDPipe) batchId: string,
     @UploadedFile() file: Express.Multer.File,
   ): Promise<ImportBatch> {
-    if (!file?.buffer) throw new BadRequestException('请选择 Excel 文件');
-    return this.importsService.replaceBatchFile(
-      batchId,
-      file.buffer,
-      decodeMultipartFileName(file.originalname),
-    );
+    const { buffer, filename } = this.readWorkbookUpload(file);
+    return this.importsService.replaceBatchFile(batchId, buffer, filename);
   }
 
   @Post('batches/:batchId/rows/:sheet')
@@ -242,5 +234,13 @@ export class MigrationImportsController {
     res.setHeader('Content-Type', XLSX_CONTENT_TYPE);
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(buffer);
+  }
+
+  private readWorkbookUpload(file: Express.Multer.File) {
+    if (!file?.buffer) throw new BadRequestException('请选择 Excel 文件');
+    return {
+      buffer: file.buffer,
+      filename: decodeMultipartFileName(file.originalname),
+    };
   }
 }

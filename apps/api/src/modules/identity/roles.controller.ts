@@ -1,7 +1,3 @@
-import { RepairRolePermissionsDto } from './dto/repair-role-permissions.dto';
-import { RolePermissionHistory } from './entities/role-permission-history.entity';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { User } from './entities/user.entity';
 import {
   Body,
   Controller,
@@ -21,10 +17,14 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireAny } from '../../common/decorators/require-any-permissions.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
+import { RepairRolePermissionsDto } from './dto/repair-role-permissions.dto';
+import { RolePermissionHistory } from './entities/role-permission-history.entity';
+import { User } from './entities/user.entity';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { ListRolesQueryDto } from './dto/list-roles-query.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';

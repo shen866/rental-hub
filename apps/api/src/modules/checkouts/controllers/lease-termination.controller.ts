@@ -1,7 +1,3 @@
-import { Bill } from '../../bills/entities/bill.entity';
-import { CheckoutInspectionDto } from '../../../shared/checkout-inspection.dto';
-import { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
-import { SettleCheckoutDto } from '../dto/settle-checkout.dto';
 import {
   Body,
   Controller,
@@ -17,6 +13,10 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { Bill } from '../../bills/entities/bill.entity';
+import { CheckoutInspectionDto } from '../../../shared/checkout-inspection.dto';
+import { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
+import { SettleCheckoutDto } from '../dto/settle-checkout.dto';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import {

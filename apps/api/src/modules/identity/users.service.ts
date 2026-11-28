@@ -95,48 +95,6 @@ export class UsersService {
     });
   }
 
-  /** 成员变更与交接共用所有者角色行锁，锁内重新确认经办人的现行身份。 */
-  private withTeamManager<T>(
-    actorId: string,
-    work: (manager: EntityManager, actor: User) => Promise<T>,
-  ) {
-    return this.usersRepository.manager.transaction(async (manager) => {
-      await manager.findOneOrFail(Role, {
-        where: { code: 'owner' },
-        lock: { mode: 'pessimistic_write' },
-      });
-      const actor = await manager.findOne(User, {
-        where: { id: actorId },
-        relations: { role: true },
-      });
-      if (
-        actor?.disabledAt ||
-        !actor?.role?.system ||
-        !['owner', 'administrator'].includes(actor.role.code)
-      )
-        throw new ForbiddenException('需要团队管理权限');
-      return work(manager, actor);
-    });
-  }
-
-  private assertManageable(actor: User, role: Role | null | undefined) {
-    if (role?.code === 'owner')
-      throw new ForbiddenException('所有者仅可通过所有权转移变更');
-    if (actor.role?.code !== 'owner' && role?.code !== 'operator')
-      throw new ForbiddenException('管理员仅可管理运营人员');
-  }
-
-  private async assignableRole(
-    manager: EntityManager,
-    actor: User,
-    roleId: string,
-  ) {
-    const role = await manager.findOneBy(Role, { id: roleId });
-    if (!role) throw new NotFoundException('角色不存在');
-    this.assertManageable(actor, role);
-    return role;
-  }
-
   /** 创建成员、分配角色和记录经办人在同一事务内提交。 */
   async addMember(
     data: AddMemberDto,
@@ -169,16 +127,6 @@ export class UsersService {
       );
       return toUserResponse({ ...user, role });
     });
-  }
-
-  private async managedMember(manager: EntityManager, actor: User, id: string) {
-    const user = await manager.findOne(User, {
-      where: { id },
-      relations: { role: true },
-    });
-    if (!user) throw new NotFoundException('用户不存在');
-    this.assertManageable(actor, user.role);
-    return user;
   }
 
   /** 在修改前同时校验现有岗位和拟分配岗位。 */
@@ -252,5 +200,57 @@ export class UsersService {
         manager,
       );
     });
+  }
+
+  /** 成员变更与交接共用所有者角色行锁，锁内重新确认经办人的现行身份。 */
+  private withTeamManager<T>(
+    actorId: string,
+    work: (manager: EntityManager, actor: User) => Promise<T>,
+  ) {
+    return this.usersRepository.manager.transaction(async (manager) => {
+      await manager.findOneOrFail(Role, {
+        where: { code: 'owner' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const actor = await manager.findOne(User, {
+        where: { id: actorId },
+        relations: { role: true },
+      });
+      if (
+        actor?.disabledAt ||
+        !actor?.role?.system ||
+        !['owner', 'administrator'].includes(actor.role.code)
+      )
+        throw new ForbiddenException('需要团队管理权限');
+      return work(manager, actor);
+    });
+  }
+
+  private assertManageable(actor: User, role: Role | null | undefined) {
+    if (role?.code === 'owner')
+      throw new ForbiddenException('所有者仅可通过所有权转移变更');
+    if (actor.role?.code !== 'owner' && role?.code !== 'operator')
+      throw new ForbiddenException('管理员仅可管理运营人员');
+  }
+
+  private async assignableRole(
+    manager: EntityManager,
+    actor: User,
+    roleId: string,
+  ) {
+    const role = await manager.findOneBy(Role, { id: roleId });
+    if (!role) throw new NotFoundException('角色不存在');
+    this.assertManageable(actor, role);
+    return role;
+  }
+
+  private async managedMember(manager: EntityManager, actor: User, id: string) {
+    const user = await manager.findOne(User, {
+      where: { id },
+      relations: { role: true },
+    });
+    if (!user) throw new NotFoundException('用户不存在');
+    this.assertManageable(actor, user.role);
+    return user;
   }
 }

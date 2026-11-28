@@ -125,14 +125,6 @@ export class LeaseCheckoutService {
     });
   }
 
-  private requireDuePlan(lease: Lease) {
-    const plan = lease.checkoutPlan;
-    if (!plan) throw new BadRequestException('请先发起退租');
-    if (startOfDay(plan.terminateDate).isAfter(businessDateStart(), 'day'))
-      throw new BadRequestException('尚未到约定退租日，不能办理退租结算');
-    return plan;
-  }
-
   /** 从约定退租日开始可现场结算，日期及责任以已登记的计划为准。 */
   async settleCheckoutPlan(
     leaseId: string,
@@ -192,6 +184,14 @@ export class LeaseCheckoutService {
     if (lease.checkoutPlan)
       throw new BadRequestException('已登记退租，请办理退租结算或取消退租');
     return this.settleLockedLease(lease, dto, operatorId, manager);
+  }
+
+  private requireDuePlan(lease: Lease) {
+    const plan = lease.checkoutPlan;
+    if (!plan) throw new BadRequestException('请先发起退租');
+    if (startOfDay(plan.terminateDate).isAfter(businessDateStart(), 'day'))
+      throw new BadRequestException('尚未到约定退租日，不能办理退租结算');
+    return plan;
   }
 
   /** 所有租客退租入口先锁定同一租约，串行处理登记、取消和结算。 */

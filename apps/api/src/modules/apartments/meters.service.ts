@@ -10,10 +10,6 @@ const AUTO_CODE_LENGTH = 6;
 export class MetersService {
   constructor(private readonly dataSource: DataSource) {}
 
-  private meters(manager?: EntityManager) {
-    return (manager ?? this.dataSource).getRepository(Meter);
-  }
-
   /** 按房间 + 类型查分表 */
   findRoomMeter(
     roomId: string,
@@ -92,6 +88,10 @@ export class MetersService {
       apartmentId,
       type,
     });
+  }
+
+  private meters(manager?: EntityManager) {
+    return (manager ?? this.dataSource).getRepository(Meter);
   }
 
   private autoCode(scope: MeterScope, type: MeterType): string {

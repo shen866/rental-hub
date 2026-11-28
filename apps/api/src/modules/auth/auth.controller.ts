@@ -1,4 +1,3 @@
-import { UpdateProfileDto } from './dto/update-profile.dto';
 import { Body, Controller, Get, Patch, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
@@ -14,6 +13,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { User } from '../identity/entities/user.entity';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import { AuthService } from './auth.service';
 import { AuthResponseDto, ProfileResponseDto } from './dto/auth-response.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';

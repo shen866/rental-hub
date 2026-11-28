@@ -191,11 +191,6 @@ export class LeasesService {
     return { room, masterLease };
   }
 
-  private assertDateOrder(startDate: Date | string, endDate: Date | string) {
-    if (!startOfDay(endDate).isAfter(startOfDay(startDate), 'day'))
-      throw new BadRequestException('结束日期必须晚于起租日期');
-  }
-
   /** 下游起止日均须处于上游合同期限内。 */
   async assertWithinMasterLease(
     room: Room,
@@ -472,5 +467,10 @@ export class LeasesService {
       if (lease.status === LeaseStatus.PENDING_PAYMENT)
         await this.roomLifecycle.releaseRoom(manager, lease.roomId);
     });
+  }
+
+  private assertDateOrder(startDate: Date | string, endDate: Date | string) {
+    if (!startOfDay(endDate).isAfter(startOfDay(startDate), 'day'))
+      throw new BadRequestException('结束日期必须晚于起租日期');
   }
 }
