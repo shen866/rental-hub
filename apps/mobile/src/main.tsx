@@ -5,6 +5,15 @@ import { unstableSetRender } from 'antd-mobile';
 import App from './App';
 import './global.css';
 
+const darkAppearance = window.matchMedia('(prefers-color-scheme: dark)');
+function syncAppearance() {
+  document.documentElement.dataset.prefersColorScheme = darkAppearance.matches
+    ? 'dark'
+    : 'light';
+}
+syncAppearance();
+darkAppearance.addEventListener('change', syncAppearance);
+
 // antd-mobile v5 的函数式组件（Toast.show 等）默认通过 react-dom 的 legacy
 // render/unmountComponentAtNode 挂载，React 19 已移除这些 API，需按官方指南
 // （mobile.ant.design/guide/v5-for-19）注入基于 createRoot 的渲染器。

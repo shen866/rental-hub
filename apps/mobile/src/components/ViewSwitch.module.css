@@ -1,7 +1,7 @@
 .viewSwitch {
   display: inline-flex;
   justify-self: start;
-  background: var(--adm-color-fill-content);
+  background: var(--page-bg);
   border-radius: 8px;
   padding: 2px;
 }
@@ -9,6 +9,6 @@
 .viewSwitch > button[aria-pressed] {
   font-size: 12px;
   padding: 6px 8px;
-  min-height: 34px;
+  min-height: 44px;
   white-space: nowrap;
 }

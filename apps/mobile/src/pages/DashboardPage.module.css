@@ -12,8 +12,8 @@
   padding: 14px 16px;
   border: 1px solid rgba(166, 99, 19, 0.1);
   border-radius: 18px;
-  color: #83500b;
-  background: #fff6e5;
+  color: light-dark(#83500b, #ffda93);
+  background: light-dark(#fff6e5, #382b18);
   font-size: 13px;
   line-height: 20px;
   text-align: left;
@@ -37,7 +37,7 @@
   letter-spacing: 0.02em;
 }
 .masthead h1 {
-  font-size: 26px;
+  font-size: 2rem;
   letter-spacing: -0.04em;
 }
 .masthead button {
@@ -47,8 +47,8 @@
   height: 44px;
   border-radius: 50%;
   border: 1px solid var(--line);
-  background: white;
-  color: var(--brand-dark);
+  background: var(--surface);
+  color: var(--ink);
   font-size: 22px;
   cursor: pointer;
 }

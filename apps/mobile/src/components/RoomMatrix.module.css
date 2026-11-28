@@ -49,7 +49,7 @@
 
 .roomCell[data-rented='true'] {
   border-color: #b9dfc8;
-  background: #edf9f1;
+  background: light-dark(#edf9f1, #193629);
 }
 
 .roomCell[data-maintaining='true'] {

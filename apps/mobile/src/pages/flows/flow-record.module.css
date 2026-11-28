@@ -53,11 +53,11 @@
 }
 
 .incomeAmount {
-  color: #087f4e;
+  color: light-dark(#087f4e, #71dca5);
 }
 
 .expenseAmount {
-  color: #c82838;
+  color: light-dark(#c82838, #ff969e);
 }
 
 .flowRecordDetailPopup {

@@ -24,24 +24,44 @@
   padding-bottom: calc(var(--nav-total-height) + 24px);
 }
 
-/* 背景延伸至屏幕边缘，交互内容避开 Home 指示条、圆角和横屏侧边安全区。 */
 .bottomNav {
   position: fixed;
   z-index: 30;
-  bottom: 0;
+  bottom: var(--nav-safe-area-bottom);
   left: 50%;
   transform: translateX(-50%);
-  width: 100%;
-  max-width: 640px;
-  padding: var(--nav-vertical-padding)
-    calc(12px + env(safe-area-inset-right, 0px)) var(--nav-safe-area-bottom)
-    calc(12px + env(safe-area-inset-left, 0px));
-  background: rgba(255, 255, 255, 0.96);
-  border-top: 1px solid rgba(23, 37, 54, 0.06);
-  border-radius: 0;
-  box-shadow: 0 -8px 28px rgba(24, 43, 51, 0.06);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  width: calc(
+    100% - 24px - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right))
+  );
+  max-width: 616px;
+  padding: 2px 6px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 32px;
+  background: var(--surface);
+  box-shadow:
+    inset 0 1px 1px var(--glass-edge),
+    0 4px 18px rgb(0 0 0 / 14%);
+}
+
+@supports (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .bottomNav {
+    background:
+      linear-gradient(155deg, rgb(255 255 255 / 15%), transparent 40%),
+      var(--glass-fill);
+    -webkit-backdrop-filter: saturate(165%) blur(7px);
+    backdrop-filter: saturate(165%) blur(7px);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .bottomNav {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--line);
+  }
 }
 
 body:has([data-mobile-popup='bill-detail']) .bottomNav {
@@ -61,8 +81,8 @@ body:has([data-mobile-popup='bill-detail']) .bottomNav {
   display: grid;
   place-items: center;
   border-radius: 12px;
-  color: #69778a;
-  font-size: 22px;
+  color: var(--muted);
+  font-size: 1.375rem;
   line-height: 1;
   transition:
     color 160ms ease,
@@ -84,7 +104,7 @@ body:has([data-mobile-popup='bill-detail']) .bottomNav {
   display: block;
   margin-top: 2px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   line-height: 16px;
   transition: color 160ms ease;
@@ -103,7 +123,10 @@ body:has([data-mobile-popup='bill-detail']) .bottomNav {
 
 @media (prefers-reduced-motion: reduce) {
   .bottomNavIcon,
+  .bottomNavIcon.active,
+  .bottomNavItem:active .bottomNavIcon,
   .bottomNavTitle {
+    transform: none;
     transition: none;
   }
 }

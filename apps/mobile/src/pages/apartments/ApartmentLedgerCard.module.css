@@ -17,7 +17,7 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  color: #8792a3;
+  color: var(--muted);
 }
 
 .apartmentIcon {

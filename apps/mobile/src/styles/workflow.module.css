@@ -10,7 +10,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #8a96a1;
+  color: var(--muted);
   font-size: 11px;
   line-height: 16px;
 }
@@ -21,10 +21,10 @@
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  border: 1px solid #d8e0e4;
+  border: 1px solid var(--line);
   border-radius: 50%;
-  background: #fff;
-  color: #75838f;
+  background: var(--surface);
+  color: var(--muted);
   font-size: 11px;
 }
 
