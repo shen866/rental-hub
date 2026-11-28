@@ -17,14 +17,7 @@ import { User } from '../identity/entities/user.entity';
 import { InitializeResultDto } from './dto/initialize-result.dto';
 import { InitializeSystemDto } from './dto/initialize-system.dto';
 import { SetupStatusDto } from './dto/setup-status.dto';
-import { UpdateSystemSettingsDto } from './dto/update-system-settings.dto';
-import {
-  DEFAULT_METER_READING_REMINDER_DAYS,
-  DEFAULT_SKIP_WORK_ORDER_ACCEPTANCE,
-  SystemState,
-} from './entities/system-state.entity';
-
-const STATE_KEY = 'default';
+import { STATE_KEY, SystemState } from './entities/system-state.entity';
 
 /** 系统首次初始化：创建组织与首个 owner 账号 */
 @Injectable()
@@ -137,28 +130,5 @@ export class SetupService implements OnApplicationBootstrap {
       this.logger.log(`系统初始化完成：${dto.organizationName}`);
       return { userId: user.id };
     });
-  }
-
-  /** 读取全局业务配置，缺少配置字段时使用系统默认值。 */
-  async getSystemSettings() {
-    const state = await this.stateRepository.findOneBy({ key: STATE_KEY });
-    return {
-      meterReadingReminderDays:
-        state?.meterReadingReminderDays ?? DEFAULT_METER_READING_REMINDER_DAYS,
-      skipWorkOrderAcceptance:
-        state?.skipWorkOrderAcceptance ?? DEFAULT_SKIP_WORK_ORDER_ACCEPTANCE,
-    };
-  }
-
-  /** 保存全局业务配置并返回最新值。 */
-  async updateSystemSettings(dto: UpdateSystemSettingsDto) {
-    await this.stateRepository.update(
-      { key: STATE_KEY },
-      {
-        meterReadingReminderDays: dto.meterReadingReminderDays,
-        skipWorkOrderAcceptance: dto.skipWorkOrderAcceptance,
-      },
-    );
-    return this.getSystemSettings();
   }
 }

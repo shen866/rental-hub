@@ -1,6 +1,5 @@
-import FloatingCreateButton from '../components/FloatingCreateButton';
 import { Toast } from 'antd-mobile';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   getWorkOrdersControllerListQueryKey,
@@ -12,6 +11,7 @@ import {
 import { useAuth } from '../auth/AuthContext';
 import AsyncContent from '../components/AsyncContent';
 import CardListLoader from '../components/CardListLoader';
+import FloatingCreateButton from '../components/FloatingCreateButton';
 import ModuleHeader from '../components/ModuleHeader';
 import Section from '../components/Section';
 import useCardList from '../hooks/useCardList';
@@ -31,16 +31,14 @@ const PAGE_SIZE = 20;
 
 /** 统一登记、流转、执行和验收所有类型的工单。 */
 export default function WorkOrdersPage() {
-  const { user } = useAuth();
-  const canView = hasPermission(user, 'work_order:view');
-  const canManage = hasPermission(user, 'work_order:manage');
-  const canViewApartments = hasPermission(user, 'apartment:view');
-  const canCreate = workOrderCreate.every((permission) =>
-    hasPermission(user, permission),
-  );
   const [params, setParams] = useSearchParams();
+  const { user } = useAuth();
+
   const [editor, setEditor] = useState<'create' | WorkOrderDto | null>(null);
   const [expenseId, setExpenseId] = useState<string | null>(null);
+
+  const canView = hasPermission(user, 'work_order:view');
+  const canViewApartments = hasPermission(user, 'apartment:view');
   const type = workOrderTypeOptions.find(
     ({ value }) => value === params.get('type'),
   )?.value;
@@ -67,6 +65,13 @@ export default function WorkOrdersPage() {
       Toast.show({ icon: 'fail', content: getErrorMessage(error) });
     },
   });
+
+  const orders = list.data?.data.items ?? [];
+  const canManage = hasPermission(user, 'work_order:manage');
+  const canCreate = workOrderCreate.every((permission) =>
+    hasPermission(user, permission),
+  );
+
   const applyFilters = (filters: WorkOrderFilters) => {
     const next = new URLSearchParams(params);
     next.delete('type');
@@ -77,7 +82,21 @@ export default function WorkOrdersPage() {
     if (filters.apartmentId) next.set('apartmentId', filters.apartmentId);
     setParams(next, { replace: true });
   };
-  const orders = list.data?.data.items ?? [];
+  /** 将详情弹层的操作提交给当前工单，提交期间忽略重复操作。 */
+  const handleAction: ComponentProps<
+    typeof WorkOrderDetailsPopup
+  >['onAction'] = (action, fields) => {
+    if (!editor || editor === 'create' || mutations.pending) return;
+    const id = editor.id;
+    if (action === 'transfer' && fields?.assigneeId)
+      mutations.transfer.mutate({
+        id,
+        data: { assigneeId: fields.assigneeId },
+      });
+    else if (action === 'complete' && fields?.completion)
+      mutations.complete.mutate({ id, data: fields.completion });
+    else if (action === 'accept') mutations.accept.mutate({ id });
+  };
 
   return (
     <div className={layoutStyles.page}>
@@ -143,18 +162,7 @@ export default function WorkOrdersPage() {
           pending={mutations.pending}
           onClose={() => setEditor(null)}
           onOpenExpense={() => setExpenseId(editor.expenseId ?? null)}
-          onAction={(action, fields) => {
-            if (mutations.pending) return;
-            const id = editor.id;
-            if (action === 'transfer' && fields?.assigneeId)
-              mutations.transfer.mutate({
-                id,
-                data: { assigneeId: fields.assigneeId },
-              });
-            else if (action === 'complete')
-              mutations.complete.mutate({ id, data: fields?.completion ?? {} });
-            else if (action === 'accept') mutations.accept.mutate({ id });
-          }}
+          onAction={handleAction}
         />
       )}
       {expenseId && (

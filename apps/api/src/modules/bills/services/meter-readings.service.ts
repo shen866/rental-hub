@@ -43,6 +43,8 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import {
   Between,
+  MoreThanOrEqual,
+  LessThanOrEqual,
   DataSource,
   EntityManager,
   In,
@@ -179,18 +181,6 @@ export class MeterReadingsService {
     private readonly metersService: MetersService,
   ) {}
 
-  private meterReadings() {
-    return this.dataSource.getRepository(MeterReading);
-  }
-
-  private rooms() {
-    return this.dataSource.getRepository(Room);
-  }
-
-  private bills() {
-    return this.dataSource.getRepository(Bill);
-  }
-
   /** 按条件查询抄表记录（扁平化公寓/房间/月份归属，便于直接展示） */
   async list(
     filters: MeterReadingFilters,
@@ -208,15 +198,16 @@ export class MeterReadingsService {
         ? { masterLeaseId: filters.masterLeaseId }
         : {}),
       ...(Object.keys(meterWhere).length ? { meter: meterWhere } : {}),
-      ...(filters.startMonth || filters.endMonth
-        ? {
-            month: Between(
-              parseMonthKey(filters.startMonth ?? '1970-01'),
-              parseMonthKey(filters.endMonth ?? '9999-12'),
-            ),
-          }
-        : {}),
     };
+    if (filters.startMonth && filters.endMonth)
+      where.month = Between(
+        parseMonthKey(filters.startMonth),
+        parseMonthKey(filters.endMonth),
+      );
+    else if (filters.startMonth)
+      where.month = MoreThanOrEqual(parseMonthKey(filters.startMonth));
+    else if (filters.endMonth)
+      where.month = LessThanOrEqual(parseMonthKey(filters.endMonth));
     const result = await paginate(
       this.meterReadings(),
       {
@@ -299,13 +290,16 @@ export class MeterReadingsService {
       },
     );
 
-    // 重试该房间水电金额为 0 的未结清账单
+    // 新读数可确认此前缺读数或读数异常的费用。
     const pendingBills = await this.bills().find({
       where: {
         lease: { roomId: room.id },
         status: In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
         category: BillCategory.UTILITY,
-        totalAmount: 0,
+        confirmation: In([
+          AmountConfirmation.MISSING_READING,
+          AmountConfirmation.INVALID_READING,
+        ]),
       },
     });
     const retried = await Promise.all(
@@ -334,30 +328,6 @@ export class MeterReadingsService {
         .filter((bill): bill is Bill => !!bill)
         .map((bill) => bill.id),
     };
-  }
-
-  /** 解析读数归属租约：历史月份必须显式指定，且目标租约须覆盖该房间与读数月份。 */
-  private async resolveRecordLease(
-    input: RecordMeterReadingInput,
-    roomId: string,
-    month: Date,
-  ): Promise<Lease | null> {
-    const historical = month < monthOf(businessDateStart());
-    if (historical && !input.leaseId)
-      throw new BadRequestException('历史月份补抄必须指定目标租约');
-    if (!input.leaseId)
-      return this.leaseQueries.findByRoomOnDate(roomId, businessDateStart());
-
-    const lease = await this.leaseQueries.findById(input.leaseId);
-    if (!lease) throw new NotFoundException('目标租约不存在');
-    if (lease.roomId !== roomId)
-      throw new BadRequestException('目标租约不属于该房间');
-    if (
-      month < monthOf(lease.startDate) ||
-      (lease.endDate && month > monthOf(lease.endDate))
-    )
-      throw new BadRequestException('读数月份不在目标租约合同区间内');
-    return lease;
   }
 
   /**
@@ -713,6 +683,42 @@ export class MeterReadingsService {
       return byBilling !== 0 ? byBilling : a.taskId.localeCompare(b.taskId);
     });
     return { items, total: items.length };
+  }
+
+  private meterReadings() {
+    return this.dataSource.getRepository(MeterReading);
+  }
+
+  private rooms() {
+    return this.dataSource.getRepository(Room);
+  }
+
+  private bills() {
+    return this.dataSource.getRepository(Bill);
+  }
+
+  /** 解析读数归属租约：历史月份必须显式指定，且目标租约须覆盖该房间与读数月份。 */
+  private async resolveRecordLease(
+    input: RecordMeterReadingInput,
+    roomId: string,
+    month: Date,
+  ): Promise<Lease | null> {
+    const historical = month < monthOf(businessDateStart());
+    if (historical && !input.leaseId)
+      throw new BadRequestException('历史月份补抄必须指定目标租约');
+    if (!input.leaseId)
+      return this.leaseQueries.findByRoomOnDate(roomId, businessDateStart());
+
+    const lease = await this.leaseQueries.findById(input.leaseId);
+    if (!lease) throw new NotFoundException('目标租约不存在');
+    if (lease.roomId !== roomId)
+      throw new BadRequestException('目标租约不属于该房间');
+    if (
+      month < monthOf(lease.startDate) ||
+      (lease.endDate && month > monthOf(lease.endDate))
+    )
+      throw new BadRequestException('读数月份不在目标租约合同区间内');
+    return lease;
   }
 
   /** 深链定位：取单个租约（放宽窗口枚举其全部应抄月份），不存在时返回空 */

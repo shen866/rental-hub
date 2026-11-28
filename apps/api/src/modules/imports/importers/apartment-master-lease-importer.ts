@@ -1,16 +1,9 @@
 import { firstImportedCycle } from '../billing-month';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { EntityManager, In, LessThan, MoreThan } from 'typeorm';
-import {
-  businessToday,
-  monthKeyOf,
-  monthOf,
-} from '../../../common/utils/date.util';
+import { EntityManager, In } from 'typeorm';
+import { businessToday } from '../../../common/utils/date.util';
 import { Apartment } from '../../apartments/entities/apartment.entity';
-import { MeterType } from '../../apartments/entities/meter.entity';
-import { ApartmentsService, MetersService } from '../../apartments';
-import { MeterReading } from '../../bills/entities/meter-reading.entity';
-import { saveMeterReading } from '../../bills';
+import { ApartmentsService } from '../../apartments';
 import { Landlord } from '../../landlords/entities/landlord.entity';
 import { RentCycle } from '../../leases/entities/lease.entity';
 import { LandlordDepositTransactionType } from '../../master-leases/entities/landlord-deposit-transaction.entity';
@@ -83,20 +76,14 @@ function anchorOfRow(row: ApartmentImportRow, today: string): string | null {
   return firstImportedCycle(row, rentStart, today);
 }
 
-const UTILITY_FIELDS = [
-  ['water', MeterType.WATER, '水'],
-  ['power', MeterType.POWER, '电'],
-] as const;
-
 /**
- * 公寓迁入执行器：一行 = 一套公寓 + 一份拿房合同（+房东建档 + 押金按已付登记 + 总表基线读数）。
+ * 公寓迁入执行器：一行 = 一套公寓 + 一份拿房合同（+房东建档 + 押金按已付登记）。
  * 在同一事务内逐行落库；不发布任何领域事件，也不在迁入时出账（等每日 cron 或手动「生成应付」从接管月起出账）。
  */
 @Injectable()
 export class ApartmentMasterLeaseImporter {
   constructor(
     private readonly apartmentsService: ApartmentsService,
-    private readonly metersService: MetersService,
     private readonly landlordDepositService: LandlordDepositService,
     private readonly masterLeases: MasterLeaseLifecycleService,
     private readonly landlords: LandlordsService,
@@ -105,19 +92,16 @@ export class ApartmentMasterLeaseImporter {
   /**
    * 数据库约束校验（只读）：公寓按编号优先命中复用，未命中按名称（多命中报错、编号不一致报错、
    * 编号为空复用待回填），全部未命中须填地址方可新建；已有公寓须无生效拿房合同（排他）、
-   * 房东同名档案须唯一、总表基线读数不与既有读数冲突。与 execute 使用同一套行解析规则。
+   * 房东同名档案须唯一。与 execute 使用同一套行解析规则。
    */
   async check(
     manager: EntityManager,
     rows: ApartmentImportRow[],
   ): Promise<ImportRowError[]> {
-    const today = businessToday();
     const errors: ImportRowError[] = [];
     for (const row of rows) {
-      const apartment = await this.checkApartment(manager, row, errors);
+      await this.checkApartment(manager, row, errors);
       await this.checkLandlord(manager, row, errors);
-      if (apartment)
-        await this.checkBaselineSlots(manager, row, apartment, today, errors);
     }
     return errors;
   }
@@ -168,13 +152,6 @@ export class ApartmentMasterLeaseImporter {
           row.depositPaidAmount ?? row.depositAmount!,
           operatorId,
         );
-      await this.saveBaselineReadings(
-        manager,
-        row,
-        apartment,
-        masterLease,
-        anchor,
-      );
       outcomes.push({
         rowNumber: row.rowNumber,
         apartmentId: apartment.id,
@@ -311,56 +288,6 @@ export class ApartmentMasterLeaseImporter {
       );
   }
 
-  /** 基线读数挂到接管月：与既有读数的物理连续性冲突（读数倒退）在提交前拦截 */
-  private async checkBaselineSlots(
-    manager: EntityManager,
-    row: ApartmentImportRow,
-    apartment: Apartment,
-    today: string,
-    errors: ImportRowError[],
-  ): Promise<void> {
-    if (row.waterBaseline === undefined && row.powerBaseline === undefined)
-      return;
-    const anchor = anchorOfRow(row, today);
-    if (!anchor) return;
-    const baselineMonth = monthOf(anchor);
-    for (const [prefix, type, label] of UTILITY_FIELDS) {
-      const value = row[`${prefix}Baseline`];
-      if (value === undefined) continue;
-      const meter = await this.metersService.findApartmentMeter(
-        apartment.id,
-        type,
-        manager,
-      );
-      if (!meter) continue;
-      const readings = manager.getRepository(MeterReading);
-      const previous = await readings.findOne({
-        where: { meterId: meter.id, month: LessThan(baselineMonth) },
-        order: { month: 'DESC', createdAt: 'DESC' },
-      });
-      const next = await readings.findOne({
-        where: { meterId: meter.id, month: MoreThan(baselineMonth) },
-        order: { month: 'ASC', createdAt: 'ASC' },
-      });
-      if (previous && previous.value > value)
-        errors.push(
-          this.error(
-            row,
-            `${prefix}Baseline`,
-            `总表${label}接管月（${monthKeyOf(baselineMonth)}）之前已有更大读数 ${previous.value}，基线读数不能倒退`,
-          ),
-        );
-      if (next && !next.transition && value > next.value)
-        errors.push(
-          this.error(
-            row,
-            `${prefix}Baseline`,
-            `总表${label}接管月（${monthKeyOf(baselineMonth)}）之后已有更小读数 ${next.value}，基线读数不能大于后续读数`,
-          ),
-        );
-    }
-  }
-
   /**
    * 公寓查找或创建：编号优先命中复用；未命中按名称——编号为空回填编号后复用，
    * 不存在按名称/地址/编号新建。
@@ -416,7 +343,7 @@ export class ApartmentMasterLeaseImporter {
     if (existing) return { landlord: existing, created: false };
     const landlord = await this.landlords.createImportedLandlord(manager, {
       name: row.landlordName!,
-      phone: row.landlordPhone ?? '',
+      phone: row.landlordPhone?.trim() || null,
     });
     return { landlord, created: true };
   }
@@ -440,14 +367,12 @@ export class ApartmentMasterLeaseImporter {
     return this.masterLeases.createImportedMasterLease(manager, {
       apartmentId: apartment.id,
       landlordId: landlord.id,
-      rentAmount: row.rentAmount ?? 0,
+      rentAmount: row.rentAmount!,
       rentCycle: resolveRentCycle(row),
       paymentDay:
         row.paymentDay ?? new Date(`${startKey}T00:00:00Z`).getUTCDate(),
       escalations: parseEscalations(row.escalations),
       depositAmount: row.depositAmount ?? 0,
-      waterUnitPrice: row.waterUnitPrice ?? 0,
-      powerUnitPrice: row.powerUnitPrice ?? 0,
       rentStartDate: new Date(`${rentStartKey}T00:00:00Z`),
       startDate: new Date(`${startKey}T00:00:00Z`),
       endDate: new Date(`${endKey}T00:00:00Z`),
@@ -479,34 +404,5 @@ export class ApartmentMasterLeaseImporter {
         },
         manager,
       );
-  }
-
-  /** 总表基线读数记在接管月并归属新拿房合同：次期应付的「上期」读数，水电自此接续 */
-  private async saveBaselineReadings(
-    manager: EntityManager,
-    row: ApartmentImportRow,
-    apartment: Apartment,
-    masterLease: MasterLease,
-    anchor: string,
-  ): Promise<void> {
-    if (row.waterBaseline === undefined && row.powerBaseline === undefined)
-      return;
-    const baselineMonth = monthOf(anchor);
-    for (const [prefix, type] of UTILITY_FIELDS) {
-      const value = row[`${prefix}Baseline`];
-      if (value === undefined) continue;
-      const meter = await this.metersService.findOrCreateApartmentMeter(
-        apartment.id,
-        type,
-        manager,
-      );
-      await saveMeterReading(manager, {
-        meterId: meter.id,
-        masterLeaseId: masterLease.id,
-        month: baselineMonth,
-        value,
-        note: '公寓迁入基线读数（接管月起接续水电）',
-      });
-    }
   }
 }

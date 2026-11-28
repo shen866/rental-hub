@@ -1,3 +1,5 @@
+import type { DepositType } from '../../leases/entities/deposit.entity';
+import type { MeterType } from '../../apartments/entities/meter.entity';
 import type { BillAdjustmentType } from './bill.entity';
 
 export enum AmountConfirmation {
@@ -16,17 +18,13 @@ export enum BillCategory {
   OTHER = 'OTHER',
 }
 
-/**
- * 水电条目的标准名称。
- * 引擎按「category === UTILITY && name === 常量」查找水电条目（bills/expenses/checkouts/ledger
- * 多处使用），名称即查找键：修改文案会直接改变匹配逻辑，必须只通过本常量引用。
- */
+/** 自动出账使用的费用展示名称。 */
 export const UTILITY_ITEM_NAMES = {
   WATER: '水费',
   POWER: '电费',
 } as const;
 
-/** 押金费用标准名称，用于关联押金台账。 */
+/** 押金费用展示名称。 */
 export const DEPOSIT_ITEM_NAMES = {
   ROOM: '房间押金',
   KEY: '钥匙押金',
@@ -36,7 +34,9 @@ export const DEPOSIT_ITEM_NAMES = {
 export type ReceivableDraft = {
   category: BillCategory;
   name: string;
-  amount: number;
+  depositType?: DepositType;
+  meterType?: MeterType;
+  amount: number | null;
   confirmation?: AmountConfirmation;
   confirmationReason?: string | null;
   adjustmentCheckoutId?: string | null;

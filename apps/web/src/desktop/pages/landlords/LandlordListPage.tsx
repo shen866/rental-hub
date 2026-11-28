@@ -32,30 +32,28 @@ type LandlordFormValues = {
   note?: string;
 };
 
+/** 分页维护房东档案，复用同一表单完成新建与编辑。 */
 export default function LandlordListPage() {
-  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
 
+  const [form] = Form.useForm<LandlordFormValues>();
+
   const [keyword, setKeyword] = useState('');
+  const [editor, setEditor] = useState<'create' | Landlord | null>(null);
+
   const searchId = useId();
+
+  const tableSticky = useStickyTable();
   const { page, pageSize, setPage, pagination } = usePagination();
+
   const { data, isLoading, refetch } = useLandlordsControllerList({
     keyword: keyword || undefined,
     page,
     pageSize,
   });
-  const landlords = data?.data?.items ?? [];
-  const total = data?.data?.total ?? 0;
 
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<Landlord | null>(null);
-  const [form] = Form.useForm<LandlordFormValues>();
-
-  const closeModal = () => {
-    setModalOpen(false);
-    setEditing(null);
-  };
+  const closeModal = () => setEditor(null);
 
   const createMutation = useLandlordsControllerCreate({
     mutation: {
@@ -67,7 +65,6 @@ export default function LandlordListPage() {
       onError: showError,
     },
   });
-
   const updateMutation = useLandlordsControllerUpdate({
     mutation: {
       onSuccess: () => {
@@ -78,7 +75,6 @@ export default function LandlordListPage() {
       onError: showError,
     },
   });
-
   const removeMutation = useLandlordsControllerRemove({
     mutation: {
       onSuccess: () => {
@@ -89,14 +85,12 @@ export default function LandlordListPage() {
     },
   });
 
-  const openCreate = () => {
-    setEditing(null);
-    setModalOpen(true);
-  };
+  const landlords = data?.data?.items ?? [];
+  const total = data?.data?.total ?? 0;
 
+  /** 打开指定房东档案并回填编辑字段。 */
   const openEdit = (record: Landlord) => {
-    setEditing(record);
-    setModalOpen(true);
+    setEditor(record);
     form.setFieldsValue({
       name: record.name,
       phone: record.phone,
@@ -107,15 +101,20 @@ export default function LandlordListPage() {
     });
   };
 
+  const openCreate = () => setEditor('create');
   const handleSubmit = async () => {
     const values = await form.validateFields();
-    if (editing) {
+    if (editor && editor !== 'create') {
       const dto: UpdateLandlordDto = { ...values };
-      updateMutation.mutate({ id: editing.id, data: dto });
+      updateMutation.mutate({ id: editor.id, data: dto });
     } else {
       const dto: CreateLandlordDto = { ...values };
       createMutation.mutate({ data: dto });
     }
+  };
+  const handleSearch = (value: string) => {
+    setKeyword(value.trim());
+    setPage(1);
   };
 
   const columns: ResizableColumnType<Landlord>[] = [
@@ -207,14 +206,8 @@ export default function LandlordListPage() {
               placeholder="请输入姓名或手机号"
               allowClear
               style={{ width: 240 }}
-              onSearch={(value) => {
-                setKeyword(value.trim());
-                setPage(1);
-              }}
-              onClear={() => {
-                setKeyword('');
-                setPage(1);
-              }}
+              onSearch={handleSearch}
+              onClear={() => handleSearch('')}
             />
             <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
               新建房东
@@ -250,8 +243,8 @@ export default function LandlordListPage() {
       </PageCard>
 
       <Modal
-        title={editing ? '编辑房东' : '新建房东'}
-        open={modalOpen}
+        title={editor && editor !== 'create' ? '编辑房东' : '新建房东'}
+        open={editor !== null}
         onOk={() => void handleSubmit()}
         onCancel={closeModal}
         okText="保存"

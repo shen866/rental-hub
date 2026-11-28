@@ -7,5 +7,6 @@ export { isImportedLeaseManaged } from './entities/import-handover';
 export {
   KeyDepositsService,
   summarizeKeys,
+  keyDepositBalances,
 } from './services/key-deposits.service';
 export { KeyRecordViewDto } from './dto/key-record-view.dto';

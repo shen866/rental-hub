@@ -14,13 +14,13 @@ import {
 import AsyncContent from '../../components/AsyncContent';
 import PageHeader from '../../components/PageHeader';
 import DetailPageLayout from '../../components/DetailPageLayout';
+import { useAuth } from '../../auth/AuthContext';
+import { hasPermission } from '../../lib/permissions';
+import { getErrorMessage } from '../../lib/format';
 import ApartmentMasterLeases from './ApartmentMasterLeases';
 import ApartmentEditPopup from './ApartmentEditPopup';
 import ApartmentRooms from './ApartmentRooms';
 import ApartmentWorkbench from './ApartmentWorkbench';
-import { useAuth } from '../../auth/AuthContext';
-import { hasPermission } from '../../lib/permissions';
-import { getErrorMessage } from '../../lib/format';
 import layoutStyles from '../../styles/layout.module.css';
 
 const workbenchTab = { key: 'workbench', title: '概览' };
@@ -37,32 +37,29 @@ export default function ApartmentDetailPage({
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryClient = useQueryClient();
+
+  const [editing, setEditing] = useState(false);
+
   const canView = hasPermission(user, 'apartment:view');
-  const canManage = hasPermission(user, 'apartment:manage');
-  const canViewRooms = hasPermission(user, 'room:view');
-  const canManageRooms = hasPermission(user, 'room:manage');
-  const canViewLedger = hasPermission(user, 'ledger:view');
+
+  const query = useApartmentsControllerGetById(id, {
+    query: { enabled: canView },
+  });
+
   const showContracts =
     hasPermission(user, 'master_lease:view') ||
     (hasPermission(user, 'master_lease:manage') &&
       hasPermission(user, 'landlord:view'));
-  const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
-  const queryClient = useQueryClient();
-  const query = useApartmentsControllerGetById(id, {
-    query: { enabled: canView },
-  });
-  const apartment = query.data?.data as
-    import('@rental-hub/api-client').Apartment | undefined;
   const activeTab =
     requestedTab === 'rooms' || (requestedTab === 'contracts' && showContracts)
       ? requestedTab
       : 'workbench';
+
   const [visitedTabs, setVisitedTabs] = useState(() => new Set([activeTab]));
-  const [editing, setEditing] = useState(false);
-  const evaluating = apartment?.status === 'PREPARING';
-  const terminated = apartment?.status === 'CLOSED';
-  const expired = apartment?.status === 'PENDING';
+
   const remove = useApartmentsControllerRemove({
     mutation: {
       onSuccess: async () => {
@@ -74,6 +71,18 @@ export default function ApartmentDetailPage({
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
     },
   });
+
+  const canManage = hasPermission(user, 'apartment:manage');
+  const canViewRooms = hasPermission(user, 'room:view');
+  const canManageRooms = hasPermission(user, 'room:manage');
+  const canViewLedger = hasPermission(user, 'ledger:view');
+  const apartment = query.data?.data as
+    import('@rental-hub/api-client').Apartment | undefined;
+  const evaluating = apartment?.status === 'PREPARING';
+  const terminated = apartment?.status === 'CLOSED';
+  const expired = apartment?.status === 'PENDING';
+  const tabs = [workbenchTab, roomsTab];
+
   /** 删除前确认，并保留后端合同与结算状态约束。 */
   const deleteApartment = async () => {
     if (remove.isPending) return;
@@ -85,8 +94,12 @@ export default function ApartmentDetailPage({
     )
       remove.mutate({ id });
   };
-  const tabs = [workbenchTab, roomsTab];
   if (showContracts) tabs.push(contractsTab);
+  const roomMode = evaluating
+    ? 'evaluating'
+    : expired || terminated
+      ? 'terminated'
+      : 'operating';
 
   /** 将已打开的页签保留在页面上，并把当前页签写入地址栏。 */
   const changeTab = (tab: string) => {
@@ -101,12 +114,6 @@ export default function ApartmentDetailPage({
       { replace: true },
     );
   };
-
-  const roomMode = evaluating
-    ? 'evaluating'
-    : expired || terminated
-      ? 'terminated'
-      : 'operating';
   if (workflow) {
     const batch = workflow === 'batchRooms';
     const back = `/apartments/${id}?tab=${batch ? 'rooms' : 'contracts'}`;

@@ -13,15 +13,18 @@ import recordStyles from '../styles/record.module.css';
 /** 汇总后端生成的到期、逾期及运营提醒。 */
 export default function RemindersPage() {
   const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
+  const allowed = hasPermission(user, 'reminder:view');
+
+  const query = useRemindersControllerList({ query: { enabled: allowed } });
+
   const checkoutOnly = params.get('type') === 'CHECKOUT_PENDING';
   const title = checkoutOnly ? '待退租结算' : '业务提醒';
   const pageHeader = (
     <PageHeader title={checkoutOnly ? title : '提醒'} back="/" />
   );
-  const navigate = useNavigate();
-  const { user } = useAuth();
-  const allowed = hasPermission(user, 'reminder:view');
-  const query = useRemindersControllerList({ query: { enabled: allowed } });
   const reminders = (query.data?.data ?? []).filter(
     (reminder) =>
       (!checkoutOnly || reminder.type === 'CHECKOUT_PENDING') &&

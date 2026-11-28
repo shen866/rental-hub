@@ -1,5 +1,5 @@
-import { useMasterLeasesControllerGetById } from '@rental-hub/api-client';
 import { Navigate, useParams } from 'react-router-dom';
+import { useMasterLeasesControllerGetById } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import PageHeader from '../../components/PageHeader';

@@ -6,10 +6,12 @@ import { SystemSettingsController } from './system-settings.controller';
 import { SetupController } from './setup.controller';
 import { SetupService } from './setup.service';
 
+import { SystemSettingsService } from './system-settings.service';
+
 @Module({
   imports: [AuditModule, TypeOrmModule.forFeature([SystemState])],
   controllers: [SetupController, SystemSettingsController],
-  providers: [SetupService],
-  exports: [SetupService],
+  providers: [SetupService, SystemSettingsService],
+  exports: [SetupService, SystemSettingsService],
 })
 export class SetupModule {}

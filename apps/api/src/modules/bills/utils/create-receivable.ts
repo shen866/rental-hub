@@ -19,9 +19,10 @@ export async function createReceivable(
   },
   draft: Partial<ReceivableDraft>,
 ) {
-  const { amount = 0, ...fee } = draft;
+  const { amount, ...fee } = draft;
   const confirmed =
     !fee.confirmation || fee.confirmation === AmountConfirmation.CONFIRMED;
+  if (confirmed && amount == null) throw new Error('已确认账单缺少金额');
   return manager.getRepository(Bill).save(
     manager.getRepository(Bill).create({
       ...header,
@@ -29,8 +30,8 @@ export async function createReceivable(
       ref: await allocateBillRef(manager, header.billingDate),
       periodStart: fee.periodStart ?? header.billingCycleStart,
       periodEnd: fee.periodEnd ?? header.billingCycleStart,
-      totalAmount: amount,
-      confirmedAmount: confirmed ? amount : 0,
+      totalAmount: confirmed ? amount : null,
+      confirmedAmount: confirmed ? amount : null,
       paidAmount: 0,
       status: !confirmed
         ? BillStatus.PENDING

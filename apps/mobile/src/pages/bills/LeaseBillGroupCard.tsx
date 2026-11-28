@@ -65,7 +65,10 @@ export default function LeaseBillGroupCard({
                 status={bill.status}
                 label={billStatusLabels[bill.status]}
               />{' '}
-              · {formatMoney(bill.confirmedAmount - bill.paidAmount)}
+              ·{' '}
+              {bill.confirmedAmount === null
+                ? '待确认'
+                : formatMoney(bill.confirmedAmount - bill.paidAmount)}
             </div>
           ))}
         </div>

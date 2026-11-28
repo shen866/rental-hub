@@ -1,8 +1,8 @@
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   getRoomsControllerListQueryKey,
   roomsControllerList,
 } from '@rental-hub/api-client';
-import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import CardListLoader from '../../components/CardListLoader';
@@ -21,11 +21,12 @@ const PAGE_SIZE = 24;
 /** 按计划租期选择可出租房间，直接打开签约表单。 */
 export default function RoomOverviewPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+
   const canCreateLease =
     hasPermission(user, 'room:view') && hasPermission(user, 'lease:manage');
   const canViewApartments = hasPermission(user, 'apartment:view');
-  const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
   const availableFrom = params.get('availableFrom') || undefined;
   const availableTo = availableFrom
     ? params.get('availableTo') || undefined
@@ -38,6 +39,7 @@ export default function RoomOverviewPage() {
     availableFrom,
     availableTo,
   };
+
   const rooms = useCardList(
     roomsControllerList,
     getRoomsControllerListQueryKey,
@@ -49,6 +51,7 @@ export default function RoomOverviewPage() {
     },
     { query: { enabled: canCreateLease } },
   );
+
   const items = rooms.data?.data.items ?? [];
 
   const applyFilters = (filters: RoomOverviewFilters) => {

@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, RequireAuth } from './auth/AuthContext';
 import LoginPage from './auth/LoginPage';
 import AppShell from './components/AppShell';
+import ScrollIndicator from './components/ScrollIndicator';
 import DashboardPage from './pages/DashboardPage';
 import ApartmentOperationsPage from './pages/ApartmentOperationsPage';
 import ApartmentsPage from './pages/apartments/ApartmentsPage';
@@ -41,6 +42,7 @@ export default function App() {
       <BrowserRouter
         basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}
       >
+        <ScrollIndicator />
         <AuthProvider>
           <SetupGate>
             <Routes>

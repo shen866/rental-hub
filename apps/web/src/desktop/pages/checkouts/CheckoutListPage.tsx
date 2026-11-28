@@ -65,13 +65,15 @@ function renderPaymentProgress(record: CheckoutRow) {
 
 /** 查看已记录的退房验收与结算。 */
 export default function CheckoutListPage() {
-  const tableSticky = useStickyTable();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
   const [segment, setSegment] = useState<Segment>('all');
   const [apartmentId, setApartmentId] = useState<string>();
   const [keyword, setKeyword] = useState('');
+
+  const tableSticky = useStickyTable();
   const { page, pageSize, setPage, pagination } = usePagination();
-  const [searchParams, setSearchParams] = useSearchParams();
 
   // 消费入口 URL 参数：?status=INSPECTED 等合法状态定位到对应分段，随后清除参数
   useEffect(() => {
@@ -91,9 +93,9 @@ export default function CheckoutListPage() {
     page,
     pageSize,
   });
+
   const rows = useMemo(() => data?.data?.items ?? [], [data]);
   const total = data?.data?.total ?? 0;
-
   // 公寓选项
   const apartmentOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -105,7 +107,6 @@ export default function CheckoutListPage() {
     }
     return [...map.entries()].map(([value, label]) => ({ value, label }));
   }, [rows]);
-
   // 客户端过滤（公寓/关键词只作用于当前页）
   const filtered = useMemo(() => {
     let list = rows;
@@ -128,11 +129,9 @@ export default function CheckoutListPage() {
     }
     return list;
   }, [rows, apartmentId, keyword]);
-
   // 是否带筛选：无筛选的空态给新手指引，有筛选则提示无匹配结果
   const hasFilter = segment !== 'all' || !!apartmentId || !!keyword.trim();
   const clientFilterActive = !!apartmentId || !!keyword.trim();
-
   const columns: ResizableColumnType<CheckoutRow>[] = [
     {
       title: '结算对象',
@@ -260,6 +259,21 @@ export default function CheckoutListPage() {
     },
   ];
 
+  const handleSegmentChange = (key: string) => {
+    setSegment(key as Segment);
+    setPage(1);
+  };
+
+  const handleApartmentChange = (v: string) => {
+    setApartmentId(v);
+    setPage(1);
+  };
+
+  const handleSearch = (value: string) => {
+    setKeyword(value);
+    setPage(1);
+  };
+
   return (
     <div>
       <PageHeader
@@ -275,10 +289,7 @@ export default function CheckoutListPage() {
               label: SEG_LABELS[s],
             }))}
             value={segment}
-            onChange={(key) => {
-              setSegment(key as Segment);
-              setPage(1);
-            }}
+            onChange={handleSegmentChange}
           />
           <Select
             allowClear
@@ -286,18 +297,12 @@ export default function CheckoutListPage() {
             style={{ width: 160 }}
             options={apartmentOptions}
             value={apartmentId}
-            onChange={(v) => {
-              setApartmentId(v);
-              setPage(1);
-            }}
+            onChange={handleApartmentChange}
           />
           <SearchInput
             placeholder="请输入房间号、租客或房东"
             value={keyword}
-            onChange={(value) => {
-              setKeyword(value);
-              setPage(1);
-            }}
+            onChange={handleSearch}
           />
         </div>
 

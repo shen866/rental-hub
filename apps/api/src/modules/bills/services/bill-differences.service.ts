@@ -1,3 +1,4 @@
+import { requireBillAmount } from '../entities/bill.entity';
 import {
   BadRequestException,
   ConflictException,
@@ -110,7 +111,7 @@ export class BillDifferencesService {
       throw new BadRequestException('租约已交割，账单只供查阅');
     if (!isImportedLeaseManaged(bill.lease?.importHandover))
       throw new BadRequestException('该账单不允许经营金额调整');
-    if (bill.status !== BillStatus.PAID || bill.totalAmount < 0)
+    if (bill.status !== BillStatus.PAID || requireBillAmount(bill) < 0)
       throw new BadRequestException('仅已结清的非负应收账单可开具差额调整单');
     if (
       [BillSource.DEPOSIT, BillSource.SETTLEMENT, BillSource.HISTORY].includes(
@@ -143,15 +144,15 @@ export class BillDifferencesService {
       ...(bill.allocations ?? []).map((item) => item.amount),
     );
     const remaining = addMoney(
-      Math.min(bill.totalAmount, cashReceived),
+      Math.min(requireBillAmount(bill), cashReceived),
       ...differences
         .filter(
           (item) =>
             item.adjustmentType &&
             item.status !== BillStatus.VOID &&
-            item.totalAmount < 0,
+            requireBillAmount(item) < 0,
         )
-        .map((item) => item.totalAmount),
+        .map((item) => requireBillAmount(item)),
     );
     if (-amount > remaining)
       throw new BadRequestException(

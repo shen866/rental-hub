@@ -1,4 +1,5 @@
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
@@ -26,6 +27,10 @@ export enum WorkOrderStatus {
 }
 
 @Entity('maintenance_work_orders')
+@Check(
+  'chk_work_order_cost',
+  "(cost IS NULL OR cost>=0) AND (status='IN_PROGRESS' OR cost IS NOT NULL)",
+)
 export class WorkOrder {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -61,10 +66,10 @@ export class WorkOrder {
   @Column('decimal', {
     precision: 12,
     scale: 2,
-    default: 0,
+    nullable: true,
     transformer: decimalTransformer,
   })
-  cost: number;
+  cost: number | null;
 
   @Column({ type: 'uuid', nullable: true })
   expenseId?: string | null;

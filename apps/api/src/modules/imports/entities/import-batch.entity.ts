@@ -50,7 +50,7 @@ export class ImportBatch {
   kind: ImportBatchKind;
 
   /** 来源文件名，同时作为迁入资料的来源标识 */
-  @Column({ type: 'varchar', default: '历史批次' })
+  @Column({ type: 'varchar' })
   fileName: string;
 
   /** 批次状态 */
@@ -69,7 +69,7 @@ export class ImportBatch {
   @Column({ type: 'jsonb', nullable: true })
   errors: ImportRowError[] | null;
 
-  /** 自动规则的提示（占位租客、转不定期租约等） */
+  /** 自动规则的提示（待补录租客、转不定期租约等） */
   @Column({ type: 'jsonb', nullable: true })
   warnings: ImportRowWarning[] | null;
 

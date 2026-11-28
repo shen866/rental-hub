@@ -16,26 +16,21 @@ import {
   MasterLeaseStatus,
 } from '../master-leases/entities/master-lease.entity';
 import { ReminderItemDto, ReminderType } from './reminder.dto';
-import {
-  DEFAULT_METER_READING_REMINDER_DAYS,
-  SystemState,
-} from '../setup/entities/system-state.entity';
+import { SystemSettingsService } from '../setup';
 
 @Injectable()
 export class RemindersService {
   constructor(
     private readonly dataSource: DataSource,
+    private readonly settings: SystemSettingsService,
     private readonly meterReadings: MeterReadingsService,
   ) {}
 
   /** 聚合所有待办，级别数字越大越紧急，前端只负责展示与跳转。 */
   async list(): Promise<ReminderItemDto[]> {
     const today = startOfDay(businessDateStart());
-    const state = await this.dataSource
-      .getRepository(SystemState)
-      .findOneBy({ key: 'default' });
-    const meterReadingReminderDays =
-      state?.meterReadingReminderDays ?? DEFAULT_METER_READING_REMINDER_DAYS;
+    const { meterReadingReminderDays } =
+      await this.settings.getSystemSettings();
     const [
       firstPayments,
       bills,
@@ -123,8 +118,8 @@ export class RemindersService {
         type: ReminderType.OVERDUE,
         level,
         windowDays: level === 3 ? 15 : level === 2 ? 7 : level === 1 ? 3 : null,
-        title: `${bill.lease.room.roomNo} · ${bill.lease.tenant.name}`,
-        description: `账单逾期 ${days} 天，待收 ¥${(bill.confirmedAmount - bill.paidAmount).toFixed(2)}`,
+        title: `${bill.lease.room.roomNo} · ${bill.lease.tenant.name ?? '待补录租客'}`,
+        description: `账单逾期 ${days} 天，待收 ¥${((bill.confirmedAmount ?? 0) - bill.paidAmount).toFixed(2)}`,
         path: `/bills/${bill.id}`,
         dueDate: bill.dueDate,
         metadata: { billId: bill.id, overdueDays: days },

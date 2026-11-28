@@ -1,3 +1,5 @@
+import { MeterType } from '../../apartments/entities/meter.entity';
+import { ApiProperty } from '@nestjs/swagger';
 import { AmountConfirmation, BillCategory } from '../entities/receivable.types';
 import {
   BillAdjustmentType,
@@ -22,6 +24,10 @@ export class BillResponseDto {
 
   leaseId: string;
   category: BillCategory;
+
+  /** 参与抄表核算的表计类型。 */
+  @ApiProperty({ enum: MeterType, nullable: true })
+  meterType: MeterType | null;
   confirmation: AmountConfirmation;
   confirmationReason?: string | null;
   billingCycleStart: Date;
@@ -49,10 +55,12 @@ export class BillResponseDto {
   /** 账单来源：外部导入 / 首期 / 周期 / 退租轧差结算 / 押金 / 工单 / 合同外费用 */
   source: BillSource;
 
-  totalAmount: number;
+  @ApiProperty({ type: Number, nullable: true })
+  totalAmount: number | null;
 
   paidAmount: number;
-  confirmedAmount: number;
+  @ApiProperty({ type: Number, nullable: true })
+  confirmedAmount: number | null;
   revision: number;
   adjustsBillId?: string | null;
   adjustmentType?: BillAdjustmentType | null;

@@ -15,7 +15,6 @@ import {
   Apartment,
   ApartmentStatus,
 } from '../../apartments/entities/apartment.entity';
-import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import {
   Expense,
   ExpenseBillKind,
@@ -37,66 +36,6 @@ export class ManualExpensesService {
     private readonly dataSource: DataSource,
     private readonly expensePayments: ExpensePaymentsService,
   ) {}
-
-  /** 手工支出按公寓归集。 */
-  private async validate(manager: EntityManager, input: ManualExpenseDto) {
-    if (!input.expenseCategory.trim())
-      throw new BadRequestException('支出分类必填');
-    const apartment = await manager.getRepository(Apartment).findOne({
-      where: { id: input.apartmentId },
-      lock: { mode: 'pessimistic_read' },
-    });
-    if (!apartment) throw new BadRequestException('公寓不存在');
-    if (apartment.status === ApartmentStatus.CLOSED) {
-      const archived = await manager
-        .getRepository(ManagementHandover)
-        .createQueryBuilder('archive')
-        .innerJoin(
-          MasterLease,
-          'contract',
-          'contract.id = archive.masterLeaseId',
-        )
-        .where('contract.apartmentId = :apartmentId', {
-          apartmentId: apartment.id,
-        })
-        .getExists();
-      if (archived)
-        throw new BadRequestException('公寓已交割，不能新增经营支出');
-    }
-  }
-
-  private values(input: ManualExpenseDto) {
-    return {
-      source: ExpenseSource.MANUAL,
-      apartmentId: input.apartmentId,
-      payee: input.payee?.trim() || null,
-      expenseCategory: input.expenseCategory.trim(),
-      expenseType: input.expenseType ?? null,
-      occurredDate: new Date(input.occurredDate),
-      billingDate: new Date(input.occurredDate),
-      periodStart: new Date(input.occurredDate),
-      dueDate: new Date(input.dueDate ?? input.occurredDate),
-      totalAmount: input.amount,
-      voucher: input.voucher ?? null,
-      note: input.note ?? null,
-    };
-  }
-
-  private item(expenseId: string, input: ManualExpenseDto) {
-    const expenseCategory = input.expenseCategory.trim();
-    return {
-      expenseId,
-      category:
-        input.expenseType === ManualExpenseType.UTILITY ||
-        ['房东水电', '水电费', '水费', '电费'].includes(expenseCategory)
-          ? ExpenseCategory.UTILITY
-          : ExpenseCategory.OTHER,
-      name: expenseCategory,
-      amount: input.amount,
-      periodStart: new Date(input.occurredDate),
-      periodEnd: new Date(input.occurredDate),
-    };
-  }
 
   /** 创建未付款应付，供工单等事务在完工时确认成本。 */
   async createUnpaid(
@@ -184,6 +123,12 @@ export class ManualExpensesService {
    * 登记手工支出，可选择稍后付款或按发生日期同步登记付款。
    */
   async create(input: ManualExpenseDto, operatorId: string) {
+    if (input.paid !== false && !input.method)
+      throw new BadRequestException('请选择实际付款方式');
+    if (this.isUtility(input))
+      throw new BadRequestException(
+        '请在拿房合同的上游水电账单中上传原件并登记用量',
+      );
     return this.dataSource.transaction(async (manager) => {
       const expense = await this.createUnpaid(input, operatorId, manager);
       if (input.paid !== false)
@@ -192,7 +137,7 @@ export class ManualExpensesService {
           operatorId,
           {
             amount: input.amount,
-            method: input.method ?? PaymentMethod.OTHER,
+            method: input.method!,
             paidAt: new Date(input.occurredDate),
           },
           manager,
@@ -224,6 +169,13 @@ export class ManualExpensesService {
         expense.status === ExpenseStatus.VOID
       )
         throw new BadRequestException('仅未作废的手工支出可调整');
+      if (
+        this.isUtility(input) &&
+        expense.expenseType !== ManualExpenseType.UTILITY
+      )
+        throw new BadRequestException(
+          '请在拿房合同的上游水电账单中上传原件并登记用量',
+        );
       if (expense.revision !== input.revision)
         throw new ConflictException('支出已变化，请刷新后重新填写');
       if (!input.reason.trim()) throw new BadRequestException('请填写调整原因');
@@ -271,5 +223,77 @@ export class ManualExpensesService {
     return this.dataSource
       .getRepository(ExpenseAudit)
       .find({ where: { expenseId }, order: { createdAt: 'DESC' } });
+  }
+
+  /** 手工支出按公寓归集。 */
+  private async validate(manager: EntityManager, input: ManualExpenseDto) {
+    if (!input.expenseCategory.trim())
+      throw new BadRequestException('支出分类必填');
+    const apartment = await manager.getRepository(Apartment).findOne({
+      where: { id: input.apartmentId },
+      lock: { mode: 'pessimistic_read' },
+    });
+    if (!apartment) throw new BadRequestException('公寓不存在');
+    if (apartment.status === ApartmentStatus.CLOSED) {
+      const archived = await manager
+        .getRepository(ManagementHandover)
+        .createQueryBuilder('archive')
+        .innerJoin(
+          MasterLease,
+          'contract',
+          'contract.id = archive.masterLeaseId',
+        )
+        .where('contract.apartmentId = :apartmentId', {
+          apartmentId: apartment.id,
+        })
+        .getExists();
+      if (archived)
+        throw new BadRequestException('公寓已交割，不能新增经营支出');
+    }
+  }
+
+  private values(input: ManualExpenseDto) {
+    return {
+      source: ExpenseSource.MANUAL,
+      apartmentId: input.apartmentId,
+      payee: input.payee?.trim() || null,
+      expenseCategory: input.expenseCategory.trim(),
+      expenseType: input.expenseType ?? null,
+      occurredDate: new Date(input.occurredDate),
+      billingDate: new Date(input.occurredDate),
+      periodStart: new Date(input.occurredDate),
+      dueDate: new Date(input.dueDate ?? input.occurredDate),
+      totalAmount: input.amount,
+      voucher: input.voucher ?? null,
+      note: input.note ?? null,
+    };
+  }
+
+  private isUtility(input: {
+    expenseType?: string | null;
+    expenseCategory: string | null;
+  }) {
+    return (
+      input.expenseType === ManualExpenseType.UTILITY ||
+      (!input.expenseType &&
+        ['房东水电', '水电费', '水费', '电费'].includes(
+          input.expenseCategory?.trim() ?? '',
+        ))
+    );
+  }
+
+  private item(expenseId: string, input: ManualExpenseDto) {
+    const expenseCategory = input.expenseCategory.trim();
+    return {
+      expenseId,
+      category:
+        input.expenseType === ManualExpenseType.UTILITY
+          ? ExpenseCategory.UTILITY
+          : ExpenseCategory.OTHER,
+      name: expenseCategory,
+      amount: input.amount,
+      periodStart: new Date(input.occurredDate),
+      periodEnd: new Date(input.occurredDate),
+    };
   }
 }

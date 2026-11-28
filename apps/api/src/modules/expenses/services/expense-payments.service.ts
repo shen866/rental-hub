@@ -19,7 +19,7 @@ import {
 } from 'typeorm';
 import type { ListDisbursementsQueryDto } from '../dto/list-disbursements-query.dto';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
-import { dayRangeOf } from '../../../common/utils/date.util';
+import { startOfDay } from '../../../common/utils/date.util';
 import {
   addMoney,
   roundMoney,
@@ -115,127 +115,6 @@ export class ExpensePaymentsService {
     private readonly landlordDepositService: LandlordDepositService,
   ) {}
 
-  private expenses(manager?: EntityManager) {
-    return (manager ?? this.dataSource).getRepository(Expense);
-  }
-
-  private disbursements(manager?: EntityManager) {
-    return (manager ?? this.dataSource).getRepository(Disbursement);
-  }
-
-  private lockMasterLease(masterLeaseId: string, manager: EntityManager) {
-    return manager.getRepository(MasterLease).findOne({
-      where: { id: masterLeaseId },
-      lock: { mode: 'pessimistic_write' },
-    });
-  }
-
-  /** 按原账期顺序读取请求组，保证重放响应顺序与首次一致。 */
-  private async findRequest(requestId: string, manager?: EntityManager) {
-    const disbursements = await this.disbursements(manager).find({
-      where: { requestId },
-      relations: { expense: true },
-    });
-    return disbursements.sort(
-      (a, b) =>
-        new Date(a.expense.billingDate).getTime() -
-          new Date(b.expense.billingDate).getTime() ||
-        a.expenseId.localeCompare(b.expenseId),
-    );
-  }
-
-  /** 校验请求键对应的原付款组；目标或载荷不同则拒绝复用。 */
-  private async replayRequest(
-    requestId: string,
-    input: RecordDisbursementInput,
-    scope: DisbursementReplayScope,
-    manager?: EntityManager,
-  ): Promise<Disbursement[] | null> {
-    await this.assertRequestDefinition(
-      requestId,
-      input,
-      scope,
-      manager ?? this.dataSource.manager,
-    );
-    const disbursements = await this.findRequest(requestId, manager);
-    if (disbursements.length === 0) return null;
-    const scopeMatches = scope.expenseId
-      ? disbursements.length === 1 &&
-        disbursements[0].expenseId === scope.expenseId
-      : disbursements.every(
-          (disbursement) =>
-            disbursement.expense?.masterLeaseId === scope.masterLeaseId,
-        );
-    const payloadMatches =
-      addMoney(...disbursements.map((disbursement) => disbursement.amount)) ===
-        roundMoney(input.amount) &&
-      disbursements.every(
-        (disbursement) =>
-          disbursement.method === input.method &&
-          (disbursement.note ?? null) === (input.note ?? null) &&
-          (!input.paidAt ||
-            new Date(disbursement.paidAt).getTime() ===
-              new Date(input.paidAt).getTime()),
-      );
-    if (!scopeMatches || !payloadMatches)
-      throw new ConflictException('同一 requestId 不能用于不同付款请求');
-    for (const disbursement of disbursements)
-      delete (disbursement as Partial<Disbursement>).expense;
-    return disbursements;
-  }
-
-  private requestDefinition(scope: DisbursementReplayScope) {
-    return {
-      kind: scope.expenseId ? 'expense-payment' : 'master-lease-payment',
-      targetId: scope.expenseId ?? scope.masterLeaseId!,
-    };
-  }
-
-  /** 核对请求类型、目标及原始时间载荷，防止同键复用于不同操作。 */
-  private async assertRequestDefinition(
-    requestId: string,
-    input: RecordDisbursementInput,
-    scope: DisbursementReplayScope,
-    manager: EntityManager,
-  ) {
-    const rows: Array<{ kind: string; targetId: string; paidAt: Date | null }> =
-      await manager.query(
-        `SELECT "kind", "targetId", "paidAt" FROM "cash_request_ids" WHERE "requestId" = $1`,
-        [requestId],
-      );
-    if (!rows?.length) return;
-    const expected = this.requestDefinition(scope);
-    const actualPaidAt = rows[0].paidAt
-      ? new Date(rows[0].paidAt).getTime()
-      : null;
-    const expectedPaidAt = input.paidAt
-      ? new Date(input.paidAt).getTime()
-      : null;
-    if (
-      rows[0].kind !== expected.kind ||
-      rows[0].targetId !== expected.targetId ||
-      actualPaidAt !== expectedPaidAt
-    )
-      throw new ConflictException('同一 requestId 不能用于不同付款请求');
-  }
-
-  private claimRequest(
-    requestId: string,
-    input: RecordDisbursementInput,
-    scope: DisbursementReplayScope,
-    manager: EntityManager,
-  ) {
-    const { kind, targetId } = this.requestDefinition(scope);
-    return manager.query(
-      `INSERT INTO "cash_request_ids" ("requestId", "kind", "targetId", "paidAt") VALUES ($1, $2, $3, $4)`,
-      [requestId, kind, targetId, input.paidAt ? new Date(input.paidAt) : null],
-    );
-  }
-
-  private isUniqueViolation(error: unknown) {
-    return (error as { code?: string } | null)?.code === '23505';
-  }
-
   /** 付款记录列表（分页，按付款时间倒序，可按公寓、方式与付款时间范围筛选；含应付/拿房合同/公寓/房东与操作人；操作人敏感字段不下发） */
   async list({
     apartmentId,
@@ -245,18 +124,14 @@ export class ExpensePaymentsService {
     page,
     pageSize,
   }: ListDisbursementsQueryDto): Promise<PaginatedResult<Disbursement>> {
-    const paidAtRange = dayRangeOf(paidFrom, paidTo);
     const where: FindOptionsWhere<Disbursement> = {
       ...(method ? { method } : {}),
-      ...(paidAtRange
-        ? {
-            paidAt: And(
-              MoreThanOrEqual(paidAtRange.from),
-              LessThan(paidAtRange.to),
-            ),
-          }
-        : {}),
     };
+    const lower = paidFrom && MoreThanOrEqual(startOfDay(paidFrom).toDate());
+    const upper = paidTo && LessThan(startOfDay(paidTo).add(1, 'day').toDate());
+    if (lower && upper) where.paidAt = And(lower, upper);
+    else if (lower) where.paidAt = lower;
+    else if (upper) where.paidAt = upper;
     const result = await paginate(
       this.disbursements(),
       {
@@ -574,6 +449,127 @@ export class ExpensePaymentsService {
       );
     }
     return created;
+  }
+
+  private expenses(manager?: EntityManager) {
+    return (manager ?? this.dataSource).getRepository(Expense);
+  }
+
+  private disbursements(manager?: EntityManager) {
+    return (manager ?? this.dataSource).getRepository(Disbursement);
+  }
+
+  private lockMasterLease(masterLeaseId: string, manager: EntityManager) {
+    return manager.getRepository(MasterLease).findOne({
+      where: { id: masterLeaseId },
+      lock: { mode: 'pessimistic_write' },
+    });
+  }
+
+  /** 按原账期顺序读取请求组，保证重放响应顺序与首次一致。 */
+  private async findRequest(requestId: string, manager?: EntityManager) {
+    const disbursements = await this.disbursements(manager).find({
+      where: { requestId },
+      relations: { expense: true },
+    });
+    return disbursements.sort(
+      (a, b) =>
+        new Date(a.expense.billingDate).getTime() -
+          new Date(b.expense.billingDate).getTime() ||
+        a.expenseId.localeCompare(b.expenseId),
+    );
+  }
+
+  /** 校验请求键对应的原付款组；目标或载荷不同则拒绝复用。 */
+  private async replayRequest(
+    requestId: string,
+    input: RecordDisbursementInput,
+    scope: DisbursementReplayScope,
+    manager?: EntityManager,
+  ): Promise<Disbursement[] | null> {
+    await this.assertRequestDefinition(
+      requestId,
+      input,
+      scope,
+      manager ?? this.dataSource.manager,
+    );
+    const disbursements = await this.findRequest(requestId, manager);
+    if (disbursements.length === 0) return null;
+    const scopeMatches = scope.expenseId
+      ? disbursements.length === 1 &&
+        disbursements[0].expenseId === scope.expenseId
+      : disbursements.every(
+          (disbursement) =>
+            disbursement.expense?.masterLeaseId === scope.masterLeaseId,
+        );
+    const payloadMatches =
+      addMoney(...disbursements.map((disbursement) => disbursement.amount)) ===
+        roundMoney(input.amount) &&
+      disbursements.every(
+        (disbursement) =>
+          disbursement.method === input.method &&
+          (disbursement.note ?? null) === (input.note ?? null) &&
+          (!input.paidAt ||
+            new Date(disbursement.paidAt).getTime() ===
+              new Date(input.paidAt).getTime()),
+      );
+    if (!scopeMatches || !payloadMatches)
+      throw new ConflictException('同一 requestId 不能用于不同付款请求');
+    for (const disbursement of disbursements)
+      delete (disbursement as Partial<Disbursement>).expense;
+    return disbursements;
+  }
+
+  private requestDefinition(scope: DisbursementReplayScope) {
+    return {
+      kind: scope.expenseId ? 'expense-payment' : 'master-lease-payment',
+      targetId: scope.expenseId ?? scope.masterLeaseId!,
+    };
+  }
+
+  /** 核对请求类型、目标及原始时间载荷，防止同键复用于不同操作。 */
+  private async assertRequestDefinition(
+    requestId: string,
+    input: RecordDisbursementInput,
+    scope: DisbursementReplayScope,
+    manager: EntityManager,
+  ) {
+    const rows: Array<{ kind: string; targetId: string; paidAt: Date | null }> =
+      await manager.query(
+        `SELECT "kind", "targetId", "paidAt" FROM "cash_request_ids" WHERE "requestId" = $1`,
+        [requestId],
+      );
+    if (!rows?.length) return;
+    const expected = this.requestDefinition(scope);
+    const actualPaidAt = rows[0].paidAt
+      ? new Date(rows[0].paidAt).getTime()
+      : null;
+    const expectedPaidAt = input.paidAt
+      ? new Date(input.paidAt).getTime()
+      : null;
+    if (
+      rows[0].kind !== expected.kind ||
+      rows[0].targetId !== expected.targetId ||
+      actualPaidAt !== expectedPaidAt
+    )
+      throw new ConflictException('同一 requestId 不能用于不同付款请求');
+  }
+
+  private claimRequest(
+    requestId: string,
+    input: RecordDisbursementInput,
+    scope: DisbursementReplayScope,
+    manager: EntityManager,
+  ) {
+    const { kind, targetId } = this.requestDefinition(scope);
+    return manager.query(
+      `INSERT INTO "cash_request_ids" ("requestId", "kind", "targetId", "paidAt") VALUES ($1, $2, $3, $4)`,
+      [requestId, kind, targetId, input.paidAt ? new Date(input.paidAt) : null],
+    );
+  }
+
+  private isUniqueViolation(error: unknown) {
+    return (error as { code?: string } | null)?.code === '23505';
   }
 
   private recordEvent(

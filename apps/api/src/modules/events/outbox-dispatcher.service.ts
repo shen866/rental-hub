@@ -46,15 +46,6 @@ export class OutboxDispatcher
     this.timer.unref?.();
   }
 
-  private scheduleDispatch(): void {
-    const dispatch = this.dispatchPending().catch((error) =>
-      this.logger.error('Outbox 轮询派发失败', error as Error),
-    );
-    this.inFlight = this.inFlight
-      ? Promise.all([this.inFlight, dispatch]).then(() => undefined)
-      : dispatch;
-  }
-
   /** 应用关闭钩子：停掉轮询定时器，并等待进行中的投递完成（避免访问已销毁资源） */
   async onApplicationShutdown(): Promise<void> {
     if (this.timer) {
@@ -96,28 +87,6 @@ export class OutboxDispatcher
     }
   }
 
-  /** 领取待投递事件（行锁防并发重复领取） */
-  private claimPending(batchSize: number): Promise<OutboxEvent[]> {
-    // FOR UPDATE 必须在事务内执行；领取事务仅负责「选行 + 加锁」，
-    // 提交后锁即释放——单实例下由 delivering 标志保证进程内互斥（ADR-002 单进程假设），
-    // 多实例消费（Phase 2 出账外置 worker）时需改为「领取即标记」的声明式领取。
-    return this.dataSource.transaction((manager) =>
-      manager
-        .getRepository(OutboxEvent)
-        .createQueryBuilder('event')
-        .where('event.status IN (:...statuses)', {
-          statuses: [OutboxStatus.PENDING, OutboxStatus.FAILED],
-        })
-        .andWhere('event.attempts < :max', {
-          max: OutboxDispatcher.MAX_ATTEMPTS,
-        })
-        .orderBy('event.createdAt', 'ASC')
-        .take(batchSize)
-        .setLock('pessimistic_write')
-        .getMany(),
-    );
-  }
-
   /** 人工重放耗尽事件：重置本轮预算并保留 lastError 供追溯。 */
   async replayFailed(eventId: string): Promise<OutboxEvent> {
     const replayed = await this.dataSource.transaction(async (manager) => {
@@ -139,6 +108,37 @@ export class OutboxDispatcher
     });
     this.scheduleDispatch();
     return replayed;
+  }
+
+  private scheduleDispatch(): void {
+    const dispatch = this.dispatchPending().catch((error) =>
+      this.logger.error('Outbox 轮询派发失败', error as Error),
+    );
+    this.inFlight = this.inFlight
+      ? Promise.all([this.inFlight, dispatch]).then(() => undefined)
+      : dispatch;
+  }
+
+  /** 领取待投递事件（行锁防并发重复领取） */
+  private claimPending(batchSize: number): Promise<OutboxEvent[]> {
+    // FOR UPDATE 必须在事务内执行；领取事务仅负责「选行 + 加锁」，
+    // 提交后锁即释放——单实例下由 delivering 标志保证进程内互斥（ADR-002 单进程假设），
+    // 多实例消费（Phase 2 出账外置 worker）时需改为「领取即标记」的声明式领取。
+    return this.dataSource.transaction((manager) =>
+      manager
+        .getRepository(OutboxEvent)
+        .createQueryBuilder('event')
+        .where('event.status IN (:...statuses)', {
+          statuses: [OutboxStatus.PENDING, OutboxStatus.FAILED],
+        })
+        .andWhere('event.attempts < :max', {
+          max: OutboxDispatcher.MAX_ATTEMPTS,
+        })
+        .orderBy('event.createdAt', 'ASC')
+        .take(batchSize)
+        .setLock('pessimistic_write')
+        .getMany(),
+    );
   }
 
   /** 投递单条：成功标记 DISPATCHED，失败 attempts+1（达上限 FAILED） */

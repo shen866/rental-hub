@@ -128,7 +128,7 @@ export default function WorkOrderDetailsPopup({
               form={form}
               initialValues={{
                 assigneeId: order.assigneeId ? [order.assigneeId] : [],
-                cost: String(order.cost ?? 0),
+                cost: order.cost == null ? undefined : String(order.cost),
               }}
               onFinish={({ assigneeId, cost }: Values) => {
                 if (pending) return;
@@ -136,7 +136,7 @@ export default function WorkOrderDetailsPopup({
                   onAction('transfer', { assigneeId: assigneeId?.[0] });
                 else
                   onAction('complete', {
-                    completion: { cost: Number(cost ?? 0) },
+                    completion: { cost: Number(cost) },
                   });
               }}
               footer={

@@ -1,6 +1,3 @@
-import TransferOwnershipButton from './TransferOwnershipButton';
-import { RolePermissionReview } from './RolePermissionReview';
-import WorkOrderWorkflowSettings from './WorkOrderWorkflowSettings';
 import { useMemo, useState } from 'react';
 import {
   App,
@@ -44,18 +41,34 @@ import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 import { formatDateTime } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
+import TransferOwnershipButton from './TransferOwnershipButton';
+import { RolePermissionReview } from './RolePermissionReview';
+import WorkOrderWorkflowSettings from './WorkOrderWorkflowSettings';
 
+/** 维护组织成员与角色，按当前账号权限加载可操作的数据。 */
 export default function OrganizationPage() {
-  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const { user: currentUser } = useAuth();
-  const owner = currentUser?.role?.code === 'owner';
-  const canManageTeam = owner || currentUser?.role?.code === 'administrator';
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
 
+  const [memberForm] = Form.useForm<AddMemberDto>();
+  const [roleForm] = Form.useForm<CreateRoleDto>();
+
+  const [memberOpen, setMemberOpen] = useState(false);
+  const [roleTarget, setRoleTarget] = useState<Role | null>(null);
+  const [roleOpen, setRoleOpen] = useState(false);
+  const [pendingMemberId, setPendingMemberId] = useState<User['id'] | null>(
+    null,
+  );
+
+  const tableSticky = useStickyTable();
   const usersPagination = usePagination();
   const rolesPagination = usePagination();
+
+  const owner = currentUser?.role?.code === 'owner';
+  const canManageTeam = owner || currentUser?.role?.code === 'administrator';
+
   const usersQuery = useUsersControllerListUsers(
     {
       page: usersPagination.page,
@@ -77,6 +90,7 @@ export default function OrganizationPage() {
     },
     { query: { enabled: owner } },
   );
+
   const users = useMemo(
     () => usersQuery.data?.data?.items ?? [],
     [usersQuery.data],
@@ -87,7 +101,6 @@ export default function OrganizationPage() {
     [rolesQuery.data],
   );
   const rolesTotal = rolesQuery.data?.data?.total ?? 0;
-
   const roleOptions = useMemo(
     () =>
       (roleOptionsQuery.data?.data?.items ?? [])
@@ -100,15 +113,6 @@ export default function OrganizationPage() {
         })),
     [roleOptionsQuery.data, owner],
   );
-
-  const [memberOpen, setMemberOpen] = useState(false);
-  const [roleTarget, setRoleTarget] = useState<Role | null>(null);
-  const [roleOpen, setRoleOpen] = useState(false);
-  const [pendingMemberId, setPendingMemberId] = useState<User['id'] | null>(
-    null,
-  );
-  const [memberForm] = Form.useForm<AddMemberDto>();
-  const [roleForm] = Form.useForm<CreateRoleDto>();
 
   const invalidate = () => {
     void queryClient.invalidateQueries({
@@ -131,7 +135,6 @@ export default function OrganizationPage() {
       onError: showError,
     },
   });
-
   const updateMemberMutation = useUsersControllerUpdateMember({
     mutation: {
       onSuccess: () => {
@@ -144,7 +147,6 @@ export default function OrganizationPage() {
       },
     },
   });
-
   const removeMemberMutation = useUsersControllerRemoveMember({
     mutation: {
       onSuccess: () => {
@@ -154,7 +156,6 @@ export default function OrganizationPage() {
       onError: showError,
     },
   });
-
   const saveRoleMutation = useRolesControllerCreateRole({
     mutation: {
       onSuccess: () => {
@@ -165,7 +166,6 @@ export default function OrganizationPage() {
       onError: showError,
     },
   });
-
   const updateRoleMutation = useRolesControllerUpdateRole({
     mutation: {
       onSuccess: () => {
@@ -176,7 +176,6 @@ export default function OrganizationPage() {
       onError: showError,
     },
   });
-
   const deleteRoleMutation = useRolesControllerDeleteRole({
     mutation: {
       onSuccess: () => {
@@ -186,22 +185,6 @@ export default function OrganizationPage() {
       onError: showError,
     },
   });
-
-  const handleAddMember = async () => {
-    const values = await memberForm.validateFields();
-    addMemberMutation.mutate({ data: values });
-  };
-
-  const handleSaveRole = async () => {
-    const values = await roleForm.validateFields();
-    saveRoleMutation.mutate({ data: values });
-  };
-
-  const handleUpdateRole = async () => {
-    if (!roleTarget) return;
-    const values = await roleForm.validateFields();
-    updateRoleMutation.mutate({ id: roleTarget.id, data: values });
-  };
 
   // ===== Table Columns =====
   const memberColumns: ResizableColumnType<User>[] = [
@@ -288,6 +271,28 @@ export default function OrganizationPage() {
         ),
     },
   ];
+
+  const handleAddMember = async () => {
+    const values = await memberForm.validateFields();
+    addMemberMutation.mutate({ data: values });
+  };
+  const handleSaveRole = async () => {
+    const values = await roleForm.validateFields();
+    saveRoleMutation.mutate({ data: values });
+  };
+  const handleUpdateRole = async () => {
+    if (!roleTarget) return;
+    const values = await roleForm.validateFields();
+    updateRoleMutation.mutate({ id: roleTarget.id, data: values });
+  };
+
+  const { data: catalog } = useRolesControllerPermissionCatalog({
+    query: {
+      enabled: !!currentUser?.role?.permissions.some(
+        (permission) => permission === '*' || permission === 'role:manage',
+      ),
+    },
+  });
 
   const roleColumns: ResizableColumnType<Role>[] = [
     {
@@ -376,19 +381,10 @@ export default function OrganizationPage() {
         ),
     },
   ];
-
-  const { data: catalog } = useRolesControllerPermissionCatalog({
-    query: {
-      enabled: !!currentUser?.role?.permissions.some(
-        (permission) => permission === '*' || permission === 'role:manage',
-      ),
-    },
-  });
   const permissionOptions = (catalog?.data ?? []).map((value) => ({
     value,
     label: enumLabel(PERMISSION, value),
   }));
-
   const roleFormItems = (
     <>
       <Form.Item
@@ -414,6 +410,11 @@ export default function OrganizationPage() {
       </Form.Item>
     </>
   );
+
+  const openRoleForm = () => {
+    roleForm.resetFields();
+    setRoleOpen(true);
+  };
 
   return (
     <div>
@@ -465,13 +466,7 @@ export default function OrganizationPage() {
               children: (
                 <>
                   <Space style={{ marginBottom: 16 }}>
-                    <Button
-                      type="primary"
-                      onClick={() => {
-                        roleForm.resetFields();
-                        setRoleOpen(true);
-                      }}
-                    >
+                    <Button type="primary" onClick={openRoleForm}>
                       新建角色
                     </Button>
                   </Space>

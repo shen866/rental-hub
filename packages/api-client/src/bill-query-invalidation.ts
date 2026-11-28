@@ -23,7 +23,10 @@ import {
   getLedgerControllerRoomPeriodQueryKey,
 } from './generated/ledger/ledger';
 import { getLeaseChargesControllerSummaryQueryKey } from './generated/lease-charges/lease-charges';
-import { getLeasesControllerGetByIdQueryKey } from './generated/leases/leases';
+import {
+  getLeasesControllerPrepareCheckoutBillsUrl,
+  getLeasesControllerGetByIdQueryKey,
+} from './generated/leases/leases';
 import {
   getMeterReadingsControllerListQueryKey,
   getMeterReadingsControllerListTasksQueryKey,
@@ -61,6 +64,7 @@ const idPlaceholder = '{id}';
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 const billDetailPaths = [
+  getLeasesControllerPrepareCheckoutBillsUrl(idPlaceholder),
   getBillsControllerGetByIdQueryKey(idPlaceholder)[0],
   getBillsControllerHistoryQueryKey(idPlaceholder)[0],
   getBillsControllerGetUtilityReadingContextQueryKey(idPlaceholder)[0],

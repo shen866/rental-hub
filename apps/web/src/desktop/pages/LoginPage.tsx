@@ -16,6 +16,7 @@ interface AuthPayload {
   user: CurrentUser;
 }
 
+/** 登录成功后恢复原页面，登录失败时保留表单。 */
 export default function LoginPage() {
   const { signIn } = useAuth();
   const navigate = useNavigate();

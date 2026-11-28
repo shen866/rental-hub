@@ -1,54 +1,62 @@
-import FloatingCreateButton from '../../components/FloatingCreateButton';
-import EntityPicker from '../../components/EntityPicker';
-import ModuleHeader from '../../components/ModuleHeader';
-import { SearchBar } from '../../components/FieldControls';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useApartmentsControllerListOptions,
   useLeasesControllerList,
 } from '@rental-hub/api-client';
+import FloatingCreateButton from '../../components/FloatingCreateButton';
+import EntityPicker from '../../components/EntityPicker';
+import ModuleHeader from '../../components/ModuleHeader';
+import { SearchBar } from '../../components/FieldControls';
 import AsyncContent from '../../components/AsyncContent';
 import StatusFilter from '../../components/StatusFilter';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import Section from '../../components/Section';
-import layoutStyles from '../../styles/layout.module.css';
 import {
   leaseSegments,
   matchesLeaseSegment,
   type LeaseSegment,
 } from '../../lib/lease';
 import LeaseListCard from './LeaseListCard';
+import layoutStyles from '../../styles/layout.module.css';
 import styles from './LeasesPage.module.css';
 
 /** 合同列表支持按公寓和履约状态组合筛选。 */
 export default function LeasesPage() {
   const { user } = useAuth();
-  const canView = hasPermission(user, 'lease:view');
-  const canManage = hasPermission(user, 'lease:manage');
-  const canViewRooms = hasPermission(user, 'room:view');
-  const canViewApartments = hasPermission(user, 'apartment:view');
-  const canFilterByApartment = canView && canViewApartments;
-  const canCreateLease = canManage && canViewRooms;
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+
+  const [keyword, setKeyword] = useState('');
+  const [apartmentId, setApartmentId] = useState<string[]>([]);
+
   const initial = params.get('status') ?? 'ALL';
+
   const [segment, setSegment] = useState<LeaseSegment>(
     leaseSegments.some((tab) => tab.key === initial)
       ? (initial as LeaseSegment)
       : 'ALL',
   );
-  const [keyword, setKeyword] = useState('');
-  const [apartmentId, setApartmentId] = useState<string[]>([]);
+
+  const canView = hasPermission(user, 'lease:view');
+
   const query = useLeasesControllerList(
     { pageSize: 1000 },
     { query: { enabled: canView } },
   );
+
+  const canViewApartments = hasPermission(user, 'apartment:view');
+
   const apartments = useApartmentsControllerListOptions(
     { pageSize: 1000 },
     { query: { enabled: canViewApartments } },
   );
+
+  const canManage = hasPermission(user, 'lease:manage');
+  const canViewRooms = hasPermission(user, 'room:view');
+  const canFilterByApartment = canView && canViewApartments;
+  const canCreateLease = canManage && canViewRooms;
   const apartmentLeases = useMemo(
     () =>
       (query.data?.data.items ?? []).filter(
@@ -86,6 +94,13 @@ export default function LeasesPage() {
     label: item.name,
     value: item.id,
   }));
+
+  const handleSegmentChange = (next: LeaseSegment) => {
+    setSegment(next);
+    setParams(next === 'ALL' ? {} : { status: next }, {
+      replace: true,
+    });
+  };
 
   return (
     <div className={layoutStyles.page}>
@@ -136,12 +151,7 @@ export default function LeasesPage() {
                 label: `${tab.label} ${segmentCounts.get(tab.key) ?? 0}`,
               }))}
               value={segment}
-              onChange={(next) => {
-                setSegment(next);
-                setParams(next === 'ALL' ? {} : { status: next }, {
-                  replace: true,
-                });
-              }}
+              onChange={handleSegmentChange}
             />
           </div>
           <AsyncContent

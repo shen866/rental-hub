@@ -1,8 +1,8 @@
-import { usePermission } from '../../auth/AuthContext';
 import { useSearchParams } from 'react-router-dom';
 import { Select, Tabs } from 'antd';
 import { useState } from 'react';
 import { useApartmentsControllerListOptions } from '@rental-hub/api-client';
+import { usePermission } from '../../auth/AuthContext';
 import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { PageCard, PageHeader } from '../../components';
 import DisbursementFlowsTab from './DisbursementFlowsTab';
@@ -12,19 +12,30 @@ import PaymentFlowsTab from './PaymentFlowsTab';
 export default function FlowListPage() {
   const [params, setParams] = useSearchParams();
   const has = usePermission();
-  const canViewApartments = has('apartment:view');
+
   const [selectedApartment, setSelectedApartment] = useState<string>();
-  const apartmentId = canViewApartments ? selectedApartment : undefined;
   const [keyword, setKeyword] = useState('');
+
+  const canViewApartments = has('apartment:view');
+
   const apartments = useApartmentsControllerListOptions(
     { pageSize: DICTIONARY_PAGE_SIZE, keyword: keyword || undefined },
     { query: { enabled: canViewApartments } },
   );
+
+  const apartmentId = canViewApartments ? selectedApartment : undefined;
   const tab =
     !has('bill:view') ||
     (has('expense:view') && params.get('tab') === 'disbursements')
       ? 'disbursements'
       : 'payments';
+  const handleTabChange = (key: string) => {
+    const next = new URLSearchParams(params);
+    if (key === 'payments') next.delete('tab');
+    else next.set('tab', key);
+    setParams(next);
+  };
+
   return (
     <>
       <PageHeader
@@ -55,12 +66,7 @@ export default function FlowListPage() {
             )
           }
           activeKey={tab}
-          onChange={(key) => {
-            const next = new URLSearchParams(params);
-            if (key === 'payments') next.delete('tab');
-            else next.set('tab', key);
-            setParams(next);
-          }}
+          onChange={handleTabChange}
           items={[
             {
               key: 'payments',

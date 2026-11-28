@@ -1,19 +1,14 @@
-import { ConfigService } from '@nestjs/config';
-import { DataSource, Repository } from 'typeorm';
-import { AuditService } from '../audit';
+import { Repository } from 'typeorm';
 import { SystemState } from './entities/system-state.entity';
-import { SetupService } from './setup.service';
+import { SystemSettingsService } from './system-settings.service';
 
-describe('SetupService 系统配置', () => {
+describe('SystemSettingsService 系统配置', () => {
   const stateRepository = {
     findOneBy: jest.fn(),
     update: jest.fn(),
   };
-  const service = new SetupService(
+  const service = new SystemSettingsService(
     stateRepository as unknown as Repository<SystemState>,
-    {} as DataSource,
-    {} as ConfigService,
-    {} as AuditService,
   );
 
   beforeEach(() => jest.clearAllMocks());
@@ -25,6 +20,17 @@ describe('SetupService 系统配置', () => {
       meterReadingReminderDays: 7,
       skipWorkOrderAcceptance: false,
     });
+  });
+
+  it.each([
+    { meterReadingReminderDays: 0 },
+    { skipWorkOrderAcceptance: false },
+  ])('只写入提交的配置 %j', async (patch) => {
+    await service.updateSystemSettings(patch);
+    expect(stateRepository.update).toHaveBeenCalledWith(
+      { key: 'default' },
+      patch,
+    );
   });
 
   it('保存后返回最新抄表提醒和工单验收配置', async () => {

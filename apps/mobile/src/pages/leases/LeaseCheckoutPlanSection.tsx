@@ -87,7 +87,7 @@ export default function LeaseCheckoutPlanSection({
           >
             <div className={popupStyles.formPopup}>
               <h2 className={popupStyles.popupTitle}>办理退租结算</h2>
-              <p>请先结清历史周期账单，再登记验收和本次收退。</p>
+              <p>登记现场验收后，可在下一步逐笔收清历史账单并办理结算。</p>
               <CheckoutSettleForm
                 inspection={inspection}
                 leaseId={leaseId}

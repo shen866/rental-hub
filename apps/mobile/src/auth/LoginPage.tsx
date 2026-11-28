@@ -1,12 +1,12 @@
-import ActionButton from '../components/ActionButton';
 import { LockOutline } from 'antd-mobile-icons';
 import { Form, Toast } from 'antd-mobile';
-import { Input } from '../components/FieldControls';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthControllerLogin } from '@rental-hub/api-client';
 import type { AuthResponseDto } from '@rental-hub/api-client';
-import { useAuth } from './AuthContext';
+import ActionButton from '../components/ActionButton';
+import { Input } from '../components/FieldControls';
 import { getErrorMessage } from '../lib/format';
+import { useAuth } from './AuthContext';
 import loginStyles from './LoginPage.module.css';
 
 /** 移动端登录页。 */

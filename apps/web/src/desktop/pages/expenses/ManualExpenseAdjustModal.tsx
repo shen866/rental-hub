@@ -58,10 +58,7 @@ export function ManualExpenseAdjustModal({
         apartmentId: expense.apartmentId ?? undefined,
         payee: expense.payee ?? undefined,
         expenseCategory: expenseName(expense),
-        expenseType: manualExpenseCategory(
-          expense.expenseCategory,
-          expense.expenseType,
-        ),
+        expenseType: manualExpenseCategory(expense.expenseType),
         amount: expense.totalAmount,
         occurredDate: expense.occurredDate
           ? dayjs(expense.occurredDate)

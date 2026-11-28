@@ -1,6 +1,3 @@
-import LeaseCheckoutPlanActions from './LeaseCheckoutPlanActions';
-import LeaseKeysCard from './LeaseKeysCard';
-import LeaseChargesCard from './LeaseChargesCard';
 import { useState } from 'react';
 import {
   Alert,
@@ -47,11 +44,6 @@ import {
   StatusTag,
 } from '../../components';
 import { TenantFormModal } from '../../components/TenantFormModal';
-import TerminateLeaseButton from './TerminateLeaseButton';
-import TransferLeaseButton from './TransferLeaseButton';
-import LeaseMeterReadingsTab from './LeaseMeterReadingsTab';
-import LeaseContractsTab from './LeaseContractsTab';
-import { LeaseFeeFields } from './LeaseFeeFields';
 import { useAuth } from '../../auth/AuthContext';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
@@ -66,6 +58,14 @@ import {
   LEASE_STATUS,
   RENT_CYCLE,
 } from '../../constants/enums';
+import LeaseCheckoutPlanActions from './LeaseCheckoutPlanActions';
+import LeaseKeysCard from './LeaseKeysCard';
+import LeaseChargesCard from './LeaseChargesCard';
+import TerminateLeaseButton from './TerminateLeaseButton';
+import TransferLeaseButton from './TransferLeaseButton';
+import LeaseMeterReadingsTab from './LeaseMeterReadingsTab';
+import LeaseContractsTab from './LeaseContractsTab';
+import { LeaseFeeFields } from './LeaseFeeFields';
 
 type ActionModal = 'update' | 'renew' | null;
 
@@ -96,26 +96,24 @@ function periodText(
   return `${formatDate(start)} ~ ${end ? formatDate(end) : '不定期'}`;
 }
 
+/** 查看租约与费用，按当前权限办理续租、变更和退租。 */
 export default function LeaseDetailPage() {
-  const tableSticky = useStickyTable();
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
 
-  const [tenantModalOpen, setTenantModalOpen] = useState(false);
-  const [activeModal, setActiveModal] = useState<ActionModal>(null);
   const [updateForm] = Form.useForm<UpdateForm>();
   const [renewForm] = Form.useForm<RenewForm>();
 
-  const { data, isLoading, refetch } = useLeasesControllerGetById(id);
-  const lease = data?.data;
+  const [tenantModalOpen, setTenantModalOpen] = useState(false);
+  const [activeModal, setActiveModal] = useState<ActionModal>(null);
 
-  const { user } = useAuth();
-  const permissions = user?.role?.permissions ?? [];
-  const canManageLease =
-    permissions.includes('*') || permissions.includes('lease:manage');
+  const tableSticky = useStickyTable();
+
+  const { data, isLoading, refetch } = useLeasesControllerGetById(id);
 
   // 账单按租约服务端分页（逾期在前、截止日升序）
   const {
@@ -123,13 +121,12 @@ export default function LeaseDetailPage() {
     pageSize: billsPageSize,
     pagination: billsPagination,
   } = usePagination();
+
   const billsQuery = useBillsControllerList({
     leaseId: id,
     page: billsPage,
     pageSize: billsPageSize,
   });
-  const bills = billsQuery.data?.data?.items ?? [];
-  const billsTotal = billsQuery.data?.data?.total ?? 0;
 
   const onSuccess = (text: string) => () => {
     message.success(text);
@@ -168,6 +165,13 @@ export default function LeaseDetailPage() {
     },
   });
 
+  const lease = data?.data;
+  const permissions = user?.role?.permissions ?? [];
+  const canManageLease =
+    permissions.includes('*') || permissions.includes('lease:manage');
+  const bills = billsQuery.data?.data?.items ?? [];
+  const billsTotal = billsQuery.data?.data?.total ?? 0;
+
   if (isLoading) {
     return (
       <Card style={{ textAlign: 'center' }}>
@@ -198,6 +202,7 @@ export default function LeaseDetailPage() {
     ? '开启（到期未退自动转不定期）'
     : '关闭（到期后显示到期未退房）';
 
+  /** 以当前合同值初始化变更表单。 */
   const openUpdate = () => {
     updateForm.setFieldsValue({
       rentAmount: lease.rentAmount,
@@ -213,6 +218,7 @@ export default function LeaseDetailPage() {
     setActiveModal('update');
   };
 
+  /** 以当前合同条款初始化续租表单。 */
   const openRenew = () => {
     renewForm.setFieldsValue({
       rentCycle: lease.rentCycle,
@@ -225,6 +231,7 @@ export default function LeaseDetailPage() {
     setActiveModal('renew');
   };
 
+  /** 按变更表单提交当前租约。 */
   const onUpdate = (values: UpdateForm) => {
     const dto: UpdateLeaseDto = {
       rentAmount: values.rentAmount,
@@ -241,6 +248,7 @@ export default function LeaseDetailPage() {
     updateMutation.mutate({ id, data: dto });
   };
 
+  /** 按续租表单提交当前租约。 */
   const onRenew = (values: RenewForm) => {
     const dto: RenewLeaseDto = {
       endDate: values.endDate.format('YYYY-MM-DD'),
@@ -262,11 +270,26 @@ export default function LeaseDetailPage() {
     renewMutation.mutate({ id, data: dto });
   };
 
+  const refreshLeaseAndBills = () => {
+    void refetch();
+    void billsQuery.refetch();
+    void queryClient.invalidateQueries({
+      queryKey: getLeasesControllerListQueryKey(),
+    });
+  };
+
+  const refreshLease = () => {
+    void refetch();
+    void queryClient.invalidateQueries({
+      queryKey: getLeasesControllerListQueryKey(),
+    });
+  };
+
   return (
     <div>
       <DetailHeader
         avatarText={lease.tenant?.name?.[0] ?? '租'}
-        title={`${lease.tenant?.name ?? '未知租客'} · ${lease.room?.apartment?.name ?? ''}-${lease.room?.roomNo ?? ''}`}
+        title={`${lease.tenant?.name || '未填写姓名'} · ${lease.room?.apartment?.name ?? ''}-${lease.room?.roomNo ?? ''}`}
         tags={
           <>
             <EnumStatusTag map={LEASE_STATUS} value={lease.status} />
@@ -294,7 +317,7 @@ export default function LeaseDetailPage() {
                 terminateDate={lease.checkoutPlan.terminateDate}
               />
             )}
-            {lease.tenant?.isPlaceholder && (
+            {lease.tenant?.profileStatus === 'PENDING' && (
               <Button onClick={() => setTenantModalOpen(true)}>
                 补录租客信息
               </Button>
@@ -306,25 +329,11 @@ export default function LeaseDetailPage() {
             {canRenewOrTerminate && !lease.checkoutPlan && (
               <TransferLeaseButton
                 lease={lease}
-                onSuccess={() => {
-                  void refetch();
-                  void billsQuery.refetch();
-                  void queryClient.invalidateQueries({
-                    queryKey: getLeasesControllerListQueryKey(),
-                  });
-                }}
+                onSuccess={refreshLeaseAndBills}
               />
             )}
             {canRenewOrTerminate && !lease.checkoutPlan && canManageLease && (
-              <TerminateLeaseButton
-                lease={lease}
-                onSuccess={() => {
-                  void refetch();
-                  void queryClient.invalidateQueries({
-                    queryKey: getLeasesControllerListQueryKey(),
-                  });
-                }}
-              />
+              <TerminateLeaseButton lease={lease} onSuccess={refreshLease} />
             )}
           </Space>
         }

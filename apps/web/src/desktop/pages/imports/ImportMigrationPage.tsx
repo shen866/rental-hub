@@ -1,8 +1,8 @@
-import { getMigrationImportsControllerExportSystemDataUrl } from '@rental-hub/api-client';
-import { usePermission } from '../../auth/AuthContext';
 import { Alert, Button } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import { useMutation } from '@tanstack/react-query';
+import { getMigrationImportsControllerExportSystemDataUrl } from '@rental-hub/api-client';
+import { usePermission } from '../../auth/AuthContext';
 import { PageCard, PageHeader } from '../../components';
 import { useErrorMessage } from '../../lib/http';
 import { downloadFile } from './download';
@@ -13,9 +13,8 @@ import { MIGRATION_IMPORT_CONFIG } from './migration-import-config';
 /** 数据迁入：一个 Excel（四张业务工作表）迁入存量公寓与租约，提交前可在线编辑，提交即启用经营。 */
 export default function ImportMigrationPage() {
   const has = usePermission();
-  const canImport = has('import:manage');
-  const canExport = has('data:export');
   const showError = useErrorMessage();
+
   const exportMutation = useMutation({
     mutationFn: () =>
       downloadFile(
@@ -24,6 +23,9 @@ export default function ImportMigrationPage() {
       ),
     onError: showError,
   });
+
+  const canImport = has('import:manage');
+  const canExport = has('data:export');
 
   return (
     <div>

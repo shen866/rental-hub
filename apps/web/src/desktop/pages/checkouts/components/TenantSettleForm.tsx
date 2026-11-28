@@ -10,6 +10,7 @@ import { toSettlementDto, type SettleFormValues } from './tenant-settlement';
 interface TenantSettleFormProps {
   leaseStartDate: string;
   terminateDate: string | null | undefined;
+  canSettle: boolean;
   confirmLoading: boolean;
   inspection?: CheckoutInspectionDto;
   saving: boolean;
@@ -21,6 +22,7 @@ interface TenantSettleFormProps {
 export default function TenantSettleForm({
   leaseStartDate,
   terminateDate,
+  canSettle,
   confirmLoading,
   inspection,
   saving,
@@ -35,7 +37,9 @@ export default function TenantSettleForm({
       initialValues={inspection}
       layout="vertical"
       preserve={false}
-      onFinish={(values) => onSubmit(toSettlementDto(values))}
+      onFinish={(values) => {
+        if (canSettle) onSubmit(toSettlementDto(values));
+      }}
     >
       <TenantSettlementFields
         leaseStartDate={leaseStartDate}
@@ -58,7 +62,12 @@ export default function TenantSettleForm({
         >
           保存验收
         </Button>
-        <Button type="primary" htmlType="submit" loading={confirmLoading}>
+        <Button
+          type="primary"
+          disabled={!canSettle}
+          htmlType="submit"
+          loading={confirmLoading}
+        >
           确认结算并完成退租
         </Button>
       </Form.Item>

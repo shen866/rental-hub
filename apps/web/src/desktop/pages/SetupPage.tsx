@@ -24,6 +24,7 @@ interface SetupForm {
   setupToken?: string;
 }
 
+/** 创建组织与首个管理员账号，初始化结束后转入登录页。 */
 export default function SetupPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -31,7 +32,6 @@ export default function SetupPage() {
   const [form] = Form.useForm<SetupForm>();
 
   const { data: status } = useSetupControllerGetStatus();
-  const setupTokenRequired = status?.data.setupTokenRequired ?? false;
 
   const finishSetup = async () => {
     await queryClient.invalidateQueries({
@@ -56,6 +56,8 @@ export default function SetupPage() {
       },
     },
   });
+
+  const setupTokenRequired = status?.data.setupTokenRequired ?? false;
 
   return (
     <div
@@ -122,7 +124,7 @@ export default function SetupPage() {
             label="登录密码"
             rules={[
               { required: true, message: '请输入密码' },
-              { min: 12, max: 72, message: '密码长度须为 12 至 72 位' },
+              { min: 8, max: 72, message: '密码长度须为 8 至 72 位' },
               {
                 pattern: /^(?=.*[A-Za-z])(?=.*\d).+$/,
                 message: '密码须同时包含字母和数字',
@@ -131,7 +133,7 @@ export default function SetupPage() {
           >
             <Input.Password
               prefix={<LockOutlined />}
-              placeholder="12 至 72 位，包含字母和数字"
+              placeholder="8 至 72 位，包含字母和数字"
             />
           </Form.Item>
           <Form.Item

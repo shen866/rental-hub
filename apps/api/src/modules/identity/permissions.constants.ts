@@ -1,6 +1,5 @@
 /** 独立部署模式下的系统 RBAC 权限串常量 */
 export const PERMISSIONS = {
-  MASTER_METER_RECORD: 'master_meter:record',
   ROOM_EDIT: 'room:edit',
   METER_RECORD: 'meter:record',
   PAYMENT_COLLECT: 'payment:collect',

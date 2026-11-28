@@ -47,16 +47,6 @@ export type RecordLandlordDepositTransactionInput = {
 export class LandlordDepositService {
   constructor(private readonly dataSource: DataSource) {}
 
-  private deposits(manager?: EntityManager) {
-    return (manager ?? this.dataSource).getRepository(LandlordDeposit);
-  }
-
-  private transactions(manager?: EntityManager) {
-    return (manager ?? this.dataSource).getRepository(
-      LandlordDepositTransaction,
-    );
-  }
-
   /** 付房东押金台账：分页，含拿房合同/公寓/房东与流水（按创建时间倒序，流水按时间正序） */
   async list(
     query: ListLandlordDepositsQueryDto,
@@ -234,5 +224,15 @@ export class LandlordDepositService {
     });
 
     await this.deposits(manager).update(depositId, { ...snapshot, status });
+  }
+
+  private deposits(manager?: EntityManager) {
+    return (manager ?? this.dataSource).getRepository(LandlordDeposit);
+  }
+
+  private transactions(manager?: EntityManager) {
+    return (manager ?? this.dataSource).getRepository(
+      LandlordDepositTransaction,
+    );
   }
 }

@@ -7,7 +7,7 @@ import { ApartmentsService, RoomLifecycleService } from '../../apartments';
 import { Room } from '../../apartments/entities/room.entity';
 import { Bill, BillStatus } from '../../bills/entities/bill.entity';
 import {
-  LeaseChargesService,
+  BillingEngineService,
   PaymentsService,
   SettlementBillService,
 } from '../../bills';
@@ -289,7 +289,7 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
       { provide: getRepositoryToken(Lease), useValue: repos.lease },
       { provide: RentSettlementService, useValue: rentSettlement },
       { provide: DataSource, useValue: dataSource },
-      { provide: LeaseChargesService, useValue: { generate: jest.fn() } },
+      { provide: BillingEngineService, useValue: { billUpTo: jest.fn() } },
       { provide: PaymentsService, useValue: paymentsService },
       { provide: DepositService, useValue: depositService },
       { provide: ApartmentsService, useValue: apartmentsService },
@@ -344,7 +344,6 @@ export function buildLease(overrides: Partial<Lease> = {}): Lease {
     endDate: utc('2025-06-30'),
     rentAmount: 3000,
     depositAmount: 3000,
-    keyDepositAmount: 100,
     rentCycle: 'MONTHLY',
     waterUnitPrice: 4,
     powerUnitPrice: 0.8,

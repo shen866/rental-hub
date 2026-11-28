@@ -1,4 +1,6 @@
+import { ApiProperty } from '@nestjs/swagger';
 import {
+  Check,
   Column,
   CreateDateColumn,
   DeleteDateColumn,
@@ -7,17 +9,28 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
+export enum TenantProfileStatus {
+  PENDING = 'PENDING',
+  COMPLETE = 'COMPLETE',
+}
+
 /** 租客：组织维度管理的租户档案 */
 @Entity('tenants')
+@Check(
+  'CHK_tenant_profile_fields',
+  `("profileStatus" = 'COMPLETE') = (name IS NOT NULL AND phone IS NOT NULL)`,
+)
 export class Tenant {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column()
-  name: string;
+  @Column({ type: 'varchar', nullable: true })
+  @ApiProperty({ type: String, nullable: true })
+  name: string | null;
 
-  @Column()
-  phone: string;
+  @Column({ type: 'varchar', nullable: true })
+  @ApiProperty({ type: String, nullable: true })
+  phone: string | null;
 
   /** 身份证号（可选） */
   @Column({ type: 'varchar', nullable: true })
@@ -26,9 +39,9 @@ export class Tenant {
   @Column({ type: 'varchar', nullable: true })
   emergencyContact?: string | null;
 
-  /** 是否为导入占位租客（待补录真实信息） */
-  @Column({ default: false })
-  isPlaceholder: boolean;
+  /** 租客资料补录状态 */
+  @Column({ type: 'varchar', default: TenantProfileStatus.COMPLETE })
+  profileStatus: TenantProfileStatus;
 
   /** 由历史导入新建时记录批次；managedAt 为空时仅在导入模块可见。 */
   @Column({ type: 'varchar', nullable: true })

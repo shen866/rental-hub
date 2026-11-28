@@ -1,17 +1,24 @@
 import ActionButton from '../../components/ActionButton';
 import { CheckOutline } from 'antd-mobile-icons';
 import { Form, Popup, Toast } from 'antd-mobile';
-import { Input } from '../../components/FieldControls';
+import { expensePaymentMethods } from '../expenses/expense-payment-methods';
+import { Input, Selector } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import {
+  type PaymentMethod,
   leaseChargesControllerIssue,
   leaseChargesControllerReturnKeys,
 } from '@rental-hub/api-client';
 import { formatMoney, getErrorMessage } from '../../lib/format';
 import popupStyles from '../../styles/popup.module.css';
 
-type KeyFormValues = { quantity: string; amount: string; note?: string };
+type KeyFormValues = {
+  quantity: string;
+  amount: string;
+  method?: PaymentMethod[];
+  note?: string;
+};
 
 /** 发放、退还只登记实际数量和押金总额，零金额也保留记录。 */
 export default function KeyDepositForm({
@@ -27,6 +34,8 @@ export default function KeyDepositForm({
   balance: number;
   onClose: () => void;
 }) {
+  const [form] = Form.useForm();
+  const amount = Number(Form.useWatch('amount', form));
   const client = useQueryClient();
   const requestId = useRef(crypto.randomUUID());
   const issuing = mode === 'issue';
@@ -36,6 +45,7 @@ export default function KeyDepositForm({
         requestId: requestId.current,
         quantity: Number(values.quantity),
         amount: Number(values.amount),
+        method: Number(values.amount) > 0 ? values.method?.[0] : undefined,
         note: values.note?.trim(),
       };
       return issuing
@@ -73,6 +83,7 @@ export default function KeyDepositForm({
           </p>
         )}
         <Form
+          form={form}
           initialValues={{
             quantity: issuing || holding !== 0 ? '1' : '0',
             amount: '',
@@ -116,6 +127,15 @@ export default function KeyDepositForm({
               placeholder="可填 0"
             />
           </Form.Item>
+          {amount > 0 && (
+            <Form.Item
+              name="method"
+              label="收付款方式"
+              rules={[{ required: true }]}
+            >
+              <Selector options={expensePaymentMethods} columns={3} />
+            </Form.Item>
+          )}
           <Form.Item name="note" label="备注（可选）">
             <Input maxLength={500} />
           </Form.Item>

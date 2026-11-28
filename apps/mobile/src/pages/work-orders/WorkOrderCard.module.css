@@ -55,7 +55,7 @@
   flex: none;
   align-items: center;
   gap: 6px;
-  color: #8792a3;
+  color: var(--muted);
 }
 
 .rentalImpact {

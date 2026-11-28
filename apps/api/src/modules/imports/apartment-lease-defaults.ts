@@ -1,4 +1,4 @@
-/** 公寓通用租客费率与租约字段的对应关系。总表水电单价另用于房东结算。 */
+/** 公寓通用租客费率与租约字段的对应关系。 */
 export const apartmentLeaseDefaults = [
   ['defaultWaterUnitPrice', 'waterUnitPrice', '水费单价'],
   ['defaultPowerUnitPrice', 'powerUnitPrice', '电费单价'],

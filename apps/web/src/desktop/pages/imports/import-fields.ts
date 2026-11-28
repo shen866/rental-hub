@@ -72,7 +72,7 @@ export const rowErrors = (
       : error.message,
   );
 
-/** 行级提示（占位租客、转不定期租约等额外处理）：仅消息本身 */
+/** 行级提示（待补录租客、转不定期租约等额外处理）：仅消息本身 */
 export const rowWarnings = (
   warnings: readonly unknown[] | null | undefined,
   sheet: MigrationSheetKey,

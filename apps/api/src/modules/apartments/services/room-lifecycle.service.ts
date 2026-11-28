@@ -18,10 +18,6 @@ export class RoomLifecycleService {
     private readonly workOrderAvailability: WorkOrderAvailabilityService,
   ) {}
 
-  private roomRepo(manager?: EntityManager): Repository<Room> {
-    return manager ? manager.getRepository(Room) : this.roomsRepository;
-  }
-
   /** 锁定空置单元、检查影响出租的工单，再由租约占用。 */
   async occupyRoomForLease(
     manager: EntityManager,
@@ -208,6 +204,10 @@ export class RoomLifecycleService {
     if (rooms.length === 0) return;
     const shareRatio = 1 / rooms.length;
     await repo.update({ apartmentId }, { shareRatio });
+  }
+
+  private roomRepo(manager?: EntityManager): Repository<Room> {
+    return manager ? manager.getRepository(Room) : this.roomsRepository;
   }
 
   private async lockRoom(

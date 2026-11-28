@@ -33,10 +33,4 @@ export const apartmentFormSections: {
       ],
     ],
   },
-  {
-    title: '房东总表',
-    fields: [
-      ['waterUnitPrice', 'powerUnitPrice', 'waterBaseline', 'powerBaseline'],
-    ],
-  },
 ];

@@ -9,7 +9,7 @@ import { resolvePagination } from '../../common/utils/paginate';
 import { Room } from '../apartments/entities/room.entity';
 import { ManualExpensesService, ManualExpenseType } from '../expenses';
 import { User } from '../identity/entities/user.entity';
-import { SetupService } from '../setup';
+import { SystemSettingsService } from '../setup';
 import {
   CompleteWorkOrderDto,
   CreateWorkOrderDto,
@@ -33,7 +33,7 @@ export class WorkOrdersService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly manualExpenses: ManualExpensesService,
-    private readonly setup: SetupService,
+    private readonly settings: SystemSettingsService,
   ) {}
 
   /** 房间过滤只筛工单，结果仍带回该工单的全部关联房间。 */
@@ -128,12 +128,12 @@ export class WorkOrdersService {
 
   /** 完工时填报实际费用。有费用时始终交管理员验收确认支出。 */
   async complete(id: string, dto: CompleteWorkOrderDto) {
-    const settings = await this.setup.getSystemSettings();
+    const settings = await this.settings.getSystemSettings();
     return this.dataSource.transaction(async (manager) => {
       const order = await this.lockOrder(manager, id);
       if (order.status !== WorkOrderStatus.IN_PROGRESS)
         throw new BadRequestException('仅执行中的工单可以标记完成');
-      const cost = dto.cost ?? 0;
+      const cost = dto.cost;
       const completed = settings.skipWorkOrderAcceptance && cost === 0;
       await manager.getRepository(WorkOrder).update(id, {
         cost,
@@ -155,7 +155,7 @@ export class WorkOrdersService {
         throw new BadRequestException('仅待验收工单可以验收');
       const expenseId =
         order.expenseId ??
-        (order.cost > 0
+        (order.cost != null && order.cost > 0
           ? await this.createExpense(manager, order, order.cost, operatorId)
           : null);
       const now = new Date();
@@ -187,7 +187,7 @@ export class WorkOrdersService {
     const expense = await this.manualExpenses.createUnpaid(
       {
         apartmentId: order.apartmentId,
-        payee: order.assignee ?? '工单负责人',
+        payee: order.assignee ?? undefined,
         expenseCategory: getWorkOrderFeeName(order.type),
         expenseType,
         amount: cost,

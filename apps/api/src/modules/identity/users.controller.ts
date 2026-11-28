@@ -1,4 +1,3 @@
-import { TransferOwnershipDto } from './dto/transfer-ownership.dto';
 import {
   Body,
   Controller,
@@ -23,6 +22,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
+import { TransferOwnershipDto } from './dto/transfer-ownership.dto';
 import { PERMISSIONS } from './permissions.constants';
 import { AddMemberDto } from './dto/add-member.dto';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';

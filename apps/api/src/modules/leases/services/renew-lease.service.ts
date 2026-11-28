@@ -75,14 +75,6 @@ export class RenewLeaseService {
     return { leaseId: lease.id, carried: [] };
   }
 
-  private async findManagedLease(leaseId: string, manager: EntityManager) {
-    const lease = await manager.getRepository(Lease).findOneBy({ id: leaseId });
-    if (!lease) throw new NotFoundException('租约不存在');
-    if (!isImportedLeaseManaged(lease.importHandover))
-      throw new BadRequestException('该租约尚未完成数据迁移');
-    return lease;
-  }
-
   /** 在换房事务内签订新合同，并结转已经结清的原合同押金。 */
   async signTransferLease(
     leaseId: string,
@@ -202,6 +194,14 @@ export class RenewLeaseService {
       manager,
     );
     return { leaseId: successor.id, carried };
+  }
+
+  private async findManagedLease(leaseId: string, manager: EntityManager) {
+    const lease = await manager.getRepository(Lease).findOneBy({ id: leaseId });
+    if (!lease) throw new NotFoundException('租约不存在');
+    if (!isImportedLeaseManaged(lease.importHandover))
+      throw new BadRequestException('该租约尚未完成数据迁移');
+    return lease;
   }
 
   /** 旧押金按可用余额转出，新合同台账分别记录约定应收额和实际结转额。 */

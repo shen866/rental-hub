@@ -11,14 +11,14 @@
 
 .descriptionItem dt {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 19px;
   margin-bottom: 4px;
 }
 
 .descriptionItem dd {
   margin: 0;
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 22px;
   overflow-wrap: anywhere;
 }

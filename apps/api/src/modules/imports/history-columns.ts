@@ -58,7 +58,12 @@ export const IMPORT_COLUMNS: ImportColumnDescriptor[] = [
     systemManaged: true,
     numeric: true,
   },
-  { header: '当前钥匙押金', field: 'keyDepositAmount', numeric: true },
+  {
+    header: '当前钥匙押金',
+    field: 'keyDepositAmount',
+    numeric: true,
+    note: '截至迁入日仍应持有的钥匙押金，已扣除已退及已扣部分。实际收取不足时另填实际余额。',
+  },
   {
     header: '持有钥匙数',
     field: 'keyHolding',

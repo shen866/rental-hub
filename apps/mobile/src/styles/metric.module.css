@@ -14,7 +14,7 @@
 .metricLabel {
   display: block;
   color: var(--metric-label-color, var(--muted));
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 19px;
   margin-bottom: 4px;
   margin-inline-end: var(--metric-label-margin-inline-end, 0);
@@ -31,7 +31,7 @@
 }
 
 .metricValue.large {
-  font-size: 24px;
+  font-size: 1.5rem;
   line-height: 30px;
 }
 
@@ -51,12 +51,12 @@
 
 .inlineMetrics .metricLabel {
   margin-bottom: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .inlineMetrics .metricValue {
   min-width: 0;
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 20px;
 }
 
@@ -78,7 +78,7 @@
 
 .summaryHeroLabel {
   color: var(--summary-label-color, #f8faff);
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 20px;
 }
 
@@ -96,7 +96,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   --metric-label-color: #f8faff;
-  --metric-value-font-size: 14px;
+  --metric-value-font-size: 0.875rem;
 }
 
 @media (max-width: 360px) {

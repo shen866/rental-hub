@@ -20,7 +20,7 @@
 }
 
 .quickEntry:active {
-  background: #f0f5fb;
+  background: var(--page-bg);
 }
 
 .quickIcon {

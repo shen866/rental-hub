@@ -123,12 +123,7 @@ export default function DashboardActions({
       return (
         hasPermission(user, 'lease:manage') && hasPermission(user, 'room:view')
       );
-    if (item.title === '抄水电')
-      return (
-        hasPermission(user, 'bill:view') ||
-        hasPermission(user, 'expense:view') ||
-        hasPermission(user, 'master_meter:record')
-      );
+    if (item.title === '抄水电') return hasPermission(user, 'bill:view');
     if (item.title === '工单处理')
       return (
         hasPermission(user, 'work_order:view') ||

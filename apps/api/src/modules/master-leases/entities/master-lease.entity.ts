@@ -94,29 +94,6 @@ export class MasterLease {
   })
   depositAmount: number;
 
-  /** 总表水费单价（付房东依据，与收租客单价分开存） */
-  @Column('decimal', {
-    precision: 10,
-    scale: 2,
-    transformer: decimalTransformer,
-  })
-  waterUnitPrice: number;
-
-  /** 总表电费单价 */
-  @Column('decimal', {
-    precision: 10,
-    scale: 2,
-    transformer: decimalTransformer,
-  })
-  powerUnitPrice: number;
-
-  /**
-   * 免租期天数（仅作展示/追溯，不参与计费；计费口径以 rentStartDate 为准，见 T1 决策）。
-   * 兼容旧数据：rentStartDate 为空时按 startDate 起算。
-   */
-  @Column({ type: 'int', default: 0 })
-  freeRentDays: number;
-
   /** 起收租日期（首个应付账期判定依据；其前不产生应付，缺省回退 startDate） */
   @Column({ type: 'date', nullable: true })
   rentStartDate?: Date | null;

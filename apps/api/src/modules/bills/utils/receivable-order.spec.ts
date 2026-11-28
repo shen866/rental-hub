@@ -1,3 +1,4 @@
+import { DepositType } from '../../leases/entities/deposit.entity';
 import { Bill } from '../entities/bill.entity';
 import { BillCategory } from '../entities/receivable.types';
 import { compareReceivables } from './receivable-order';
@@ -7,12 +8,14 @@ const bill = (
   period: string,
   category = BillCategory.RENT,
   name = '房租',
+  depositType?: DepositType,
 ) =>
   Object.assign(new Bill(), {
     id,
     billingCycleStart: new Date(period),
     category,
     name,
+    depositType,
   });
 
 describe('合并收款费用顺序', () => {
@@ -35,8 +38,8 @@ describe('合并收款费用顺序', () => {
   it('同期先租金和费用，再收房间及钥匙押金', () => {
     const period = '2026-11-23';
     const entries = [
-      bill('a', period, BillCategory.DEPOSIT, '钥匙押金'),
-      bill('b', period, BillCategory.DEPOSIT, '房间押金'),
+      bill('a', period, BillCategory.DEPOSIT, '钥匙押金', DepositType.KEY),
+      bill('b', period, BillCategory.DEPOSIT, '房间押金', DepositType.ROOM),
       bill('c', period, BillCategory.FEE, '管理费'),
       bill('d', period),
     ];

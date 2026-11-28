@@ -113,24 +113,6 @@ export class LeaseQueryService {
     return this.findByApartmentStatuses(apartmentId, OCCUPYING_LEASE_STATUSES);
   }
 
-  private findByApartmentStatuses(
-    apartmentId: string,
-    statuses: LeaseStatus[],
-  ): Promise<Lease[]> {
-    return this.leasesRepository.find({
-      where: statuses.map((status) => ({
-        status,
-        room: { apartmentId },
-        importHandover: Raw(
-          (alias) =>
-            `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
-        ),
-      })),
-      relations: { room: true },
-      order: { startDate: 'DESC' },
-    });
-  }
-
   /**
    * 查找抄表日期内房间归属的租约（可能为空，如入住前初始读数）。
    * 自动续租的不定期租约无固定结束日，视为在其后的任意日期仍生效。
@@ -157,6 +139,24 @@ export class LeaseQueryService {
           ),
         },
       ],
+      order: { startDate: 'DESC' },
+    });
+  }
+
+  private findByApartmentStatuses(
+    apartmentId: string,
+    statuses: LeaseStatus[],
+  ): Promise<Lease[]> {
+    return this.leasesRepository.find({
+      where: statuses.map((status) => ({
+        status,
+        room: { apartmentId },
+        importHandover: Raw(
+          (alias) =>
+            `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+        ),
+      })),
+      relations: { room: true },
       order: { startDate: 'DESC' },
     });
   }

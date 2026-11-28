@@ -99,7 +99,6 @@ export class Expense {
   @Column('decimal', {
     precision: 12,
     scale: 2,
-    default: 0,
     transformer: decimalTransformer,
   })
   totalAmount: number;

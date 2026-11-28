@@ -1,10 +1,10 @@
-import { usePermission } from '../../auth/AuthContext';
 import { Card, Empty, Spin, Tabs } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   useApartmentsControllerGetById,
   useMasterLeasesControllerList,
 } from '@rental-hub/api-client';
+import { usePermission } from '../../auth/AuthContext';
 import { DetailHeader, EnumStatusTag } from '../../components';
 import { APARTMENT_STATUS } from '../../constants/enums';
 import ApartmentOverviewTab from './ApartmentOverviewTab';
@@ -27,9 +27,6 @@ export default function ApartmentDetailPage() {
     isLoading,
     refetch,
   } = useApartmentsControllerGetById(id);
-  const apartment =
-    apartmentResp?.status === 200 ? apartmentResp.data : undefined;
-
   const { data: masterLeaseData, isLoading: masterLeasesLoading } =
     useMasterLeasesControllerList(
       {
@@ -38,6 +35,9 @@ export default function ApartmentDetailPage() {
       },
       { query: { enabled: has('master_lease:view') } },
     );
+  const apartment =
+    apartmentResp?.status === 200 ? apartmentResp.data : undefined;
+
   const currentMasterLease = (() => {
     const leases = masterLeaseData?.data?.items ?? [];
     return (

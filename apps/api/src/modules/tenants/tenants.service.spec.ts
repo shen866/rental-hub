@@ -2,13 +2,14 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { LeaseQueryService } from '../leases';
-import { Tenant } from './entities/tenant.entity';
+import { Tenant, TenantProfileStatus } from './entities/tenant.entity';
 import { TenantsService } from './tenants.service';
 
 describe('TenantsService', () => {
   let service: TenantsService;
   const leaseQueryService = { findEffectiveByTenantIds: jest.fn() };
   let tenantsRepository: {
+    manager: { transaction: jest.Mock };
     find: jest.Mock;
     findAndCount: jest.Mock;
     findOne: jest.Mock;
@@ -21,6 +22,11 @@ describe('TenantsService', () => {
   beforeEach(async () => {
     leaseQueryService.findEffectiveByTenantIds.mockResolvedValue([]);
     tenantsRepository = {
+      manager: {
+        transaction: jest.fn((work: (manager: object) => Promise<void>) =>
+          work({ getRepository: () => tenantsRepository }),
+        ),
+      },
       find: jest.fn(),
       findAndCount: jest.fn(),
       findOne: jest.fn(),
@@ -70,16 +76,16 @@ describe('TenantsService', () => {
 
     it('待补录筛选与姓名电话搜索同时作用于数据库分页', async () => {
       tenantsRepository.findAndCount.mockResolvedValue([[], 0]);
-      await service.list('101', 2, 20, true);
+      await service.list('101', 2, 20, TenantProfileStatus.PENDING);
       expect(tenantsRepository.findAndCount).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.arrayContaining([
             expect.objectContaining({
-              isPlaceholder: true,
+              profileStatus: 'PENDING',
               name: expect.anything(),
             }),
             expect.objectContaining({
-              isPlaceholder: true,
+              profileStatus: 'PENDING',
               phone: expect.anything(),
             }),
           ]),
@@ -137,9 +143,9 @@ describe('TenantsService', () => {
   describe('update', () => {
     const placeholder = {
       id: 't1',
-      name: '待补录-公寓-101',
-      phone: '19900000001',
-      isPlaceholder: true,
+      name: null,
+      phone: null,
+      profileStatus: 'PENDING',
     };
 
     it('姓名手机号补全后解除标记，沿用原租客 ID', async () => {
@@ -150,7 +156,7 @@ describe('TenantsService', () => {
       expect(tenantsRepository.update).toHaveBeenCalledWith('t1', {
         name: '张三',
         phone: '19900000000',
-        isPlaceholder: false,
+        profileStatus: 'COMPLETE',
       });
     });
 
@@ -163,7 +169,10 @@ describe('TenantsService', () => {
         .mockResolvedValueOnce(placeholder)
         .mockResolvedValueOnce(null);
       await service.update('t1', data);
-      expect(tenantsRepository.update).toHaveBeenCalledWith('t1', data);
+      expect(tenantsRepository.update).toHaveBeenCalledWith(
+        't1',
+        data.name === '   ' ? { ...data, name: null } : data,
+      );
     });
 
     it('先更新电话再补姓名也能完成补录', async () => {
@@ -174,7 +183,7 @@ describe('TenantsService', () => {
       await service.update('t1', { name: '张三' });
       expect(tenantsRepository.update).toHaveBeenCalledWith('t1', {
         name: '张三',
-        isPlaceholder: false,
+        profileStatus: 'COMPLETE',
       });
     });
 
@@ -182,17 +191,18 @@ describe('TenantsService', () => {
       tenantsRepository.findOne
         .mockResolvedValueOnce(placeholder)
         .mockResolvedValueOnce(null);
-      await service.update('t1', { name: '张三', phone: '19900009999' });
+      await service.update('t1', { name: '待补录-张三', phone: '19900009999' });
       expect(tenantsRepository.update).toHaveBeenCalledWith('t1', {
-        name: '张三',
+        name: '待补录-张三',
         phone: '19900009999',
-        isPlaceholder: false,
+        profileStatus: 'COMPLETE',
       });
     });
 
     it('更新租客信息', async () => {
       tenantsRepository.findOne.mockResolvedValueOnce({
         id: 't1',
+        profileStatus: TenantProfileStatus.COMPLETE,
         phone: '19900000000',
       });
       await service.update('t1', { name: '李四' });

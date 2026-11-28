@@ -51,7 +51,7 @@ button.recordRow {
 }
 
 button.recordRow:active {
-  background: #f0f5fb;
+  background: var(--page-bg);
 }
 
 .recordRowMain {
@@ -66,7 +66,7 @@ button.recordRow:active {
 }
 
 .recordRowTitle {
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 22px;
   font-weight: 600;
   letter-spacing: -0.1px;
@@ -74,7 +74,7 @@ button.recordRow:active {
 
 .recordRowDescription {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 20px;
   margin-top: 4px;
 }

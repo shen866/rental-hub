@@ -48,14 +48,6 @@ export class DepositService {
     private readonly outbox: OutboxPublisher,
   ) {}
 
-  private deposits(manager?: EntityManager) {
-    return (manager ?? this.dataSource).getRepository(Deposit);
-  }
-
-  private transactions(manager?: EntityManager) {
-    return (manager ?? this.dataSource).getRepository(DepositTransaction);
-  }
-
   /** 收租客押金台账（分页；含租约房间/租客与流水） */
   async list(query: ListDepositsQueryDto): Promise<PaginatedResult<Deposit>> {
     return paginate(
@@ -370,5 +362,13 @@ export class DepositService {
 
   async remove(id: string, manager?: EntityManager): Promise<void> {
     await this.deposits(manager).delete(id);
+  }
+
+  private deposits(manager?: EntityManager) {
+    return (manager ?? this.dataSource).getRepository(Deposit);
+  }
+
+  private transactions(manager?: EntityManager) {
+    return (manager ?? this.dataSource).getRepository(DepositTransaction);
   }
 }

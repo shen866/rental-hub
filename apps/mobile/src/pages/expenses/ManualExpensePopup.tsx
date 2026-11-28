@@ -4,6 +4,7 @@ import PickerField from '../../components/PickerField';
 import {
   expenseName,
   manualExpenseCategories,
+  suggestedExpenseCategory,
   manualExpenseCategory,
   manualExpenseName,
 } from '@rental-hub/api-client';
@@ -77,14 +78,14 @@ export default function ManualExpensePopup({
   const title = expense ? '调整手工支出' : '登记支出';
   const apartmentId =
     fixedApartment?.id ?? expense?.apartmentId ?? initialApartmentId;
+  const [form] = Form.useForm();
+  const paid = Form.useWatch('paid', form) as string[] | undefined;
+  const category = manualExpenseCategory(expense?.expenseType);
   const initialValues = {
     apartmentId: apartmentId ? [apartmentId] : undefined,
-    expenseType: expense
-      ? [manualExpenseCategory(expense.expenseCategory, expense.expenseType)]
-      : undefined,
+    expenseType: category ? [category] : undefined,
     expenseCategory: expense ? expenseName(expense) : '',
     amount: expense ? String(expense.totalAmount) : undefined,
-    method: expense ? ['OTHER'] : undefined,
     occurredDate: expense?.occurredDate ?? today(),
     paid: ['unpaid'],
     note: expense?.note ?? '',
@@ -102,7 +103,7 @@ export default function ManualExpensePopup({
       apartmentId: selectedApartmentId,
       expenseType:
         values.expenseType?.[0] ??
-        manualExpenseCategory(values.expenseCategory, undefined),
+        suggestedExpenseCategory(values.expenseCategory),
       expenseCategory: manualExpenseName(values.expenseCategory),
       amount: Number(values.amount),
       occurredDate: values.occurredDate,
@@ -123,7 +124,7 @@ export default function ManualExpensePopup({
       create.mutate({
         data: {
           ...data,
-          method: values.method?.[0] ?? 'OTHER',
+          method: values.method?.[0],
           paid: values.paid?.[0] !== 'unpaid',
         },
       });
@@ -143,6 +144,7 @@ export default function ManualExpensePopup({
         <h2 className={popupStyles.popupTitle}>{title}</h2>
         {visible && (
           <Form
+            form={form}
             initialValues={initialValues}
             onFinish={submit}
             footer={
@@ -186,10 +188,12 @@ export default function ManualExpensePopup({
             >
               <PickerField
                 title="选择费用类别"
-                options={manualExpenseCategories.map((value) => ({
-                  value,
-                  label: value,
-                }))}
+                options={manualExpenseCategories
+                  .filter((value) => expense || value !== '水电费用')
+                  .map((value) => ({
+                    value,
+                    label: value,
+                  }))}
               />
             </Form.Item>
             <Form.Item
@@ -213,9 +217,15 @@ export default function ManualExpensePopup({
                 />
               </Form.Item>
             )}
-            <Form.Item name="method" label="付款方式（已付款时）">
-              <Selector options={expensePaymentMethods} columns={3} />
-            </Form.Item>
+            {!expense && paid?.[0] === 'paid' && (
+              <Form.Item
+                name="method"
+                label="付款方式"
+                rules={[{ required: true }]}
+              >
+                <Selector options={expensePaymentMethods} columns={3} />
+              </Form.Item>
+            )}
             <Form.Item
               name="occurredDate"
               label="发生日期"

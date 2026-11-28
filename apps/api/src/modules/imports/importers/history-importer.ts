@@ -27,6 +27,7 @@ import {
 } from '../../leases/entities/lease.entity';
 import {
   DepositService,
+  keyDepositBalances,
   LeaseLifecycleService,
   nextLeaseRef,
   LEASE_REF_PREFIX,
@@ -358,7 +359,7 @@ export class HistoryImporter {
         '租金与已迁入值不一致',
       );
     for (const [field, type, label] of FEE_FIELDS)
-      if (this.feeDiffers(lease, type, label, row[field]))
+      if (this.feeDiffers(lease, type, row[field]))
         this.guardBillLock(
           row,
           hasBills,
@@ -391,18 +392,49 @@ export class HistoryImporter {
           `${prefix === 'water' ? '水' : '电'}表上期读数与已迁入值不一致`,
         );
     }
-    for (const [field, label] of [
-      ['depositAmount', '押金'],
-      ['keyDepositAmount', '钥匙押金'],
-    ] as const)
-      if (row[field] !== undefined && cents(lease[field]) !== cents(row[field]))
+    if (
+      row.depositAmount !== undefined &&
+      cents(lease.depositAmount) !== cents(row.depositAmount)
+    )
+      errors.push(
+        this.error(
+          row,
+          'depositAmount',
+          '合同房租押金已入账，请在押金管理中办理变更',
+        ),
+      );
+    if (
+      row.keyDepositAmount !== undefined ||
+      row.keyDepositPaidAmount !== undefined
+    ) {
+      const deposits = await this.deposits.findByLeaseId(lease.id, manager);
+      const keys = deposits.filter(
+        (deposit) => deposit.type === DepositType.KEY,
+      );
+      const balances = keyDepositBalances(keys);
+      if (
+        row.keyDepositAmount !== undefined &&
+        cents(row.keyDepositAmount) !== cents(balances.outstandingDepositAmount)
+      )
         errors.push(
           this.error(
             row,
-            field,
-            `${label}已按「全部收齐」入账，不能通过迁移修改，请在押金管理中办理`,
+            'keyDepositAmount',
+            '钥匙押金应持额与台账不同，请在钥匙管理中办理变更',
           ),
         );
+      if (
+        row.keyDepositPaidAmount !== undefined &&
+        cents(row.keyDepositPaidAmount) !== cents(balances.balance)
+      )
+        errors.push(
+          this.error(
+            row,
+            'keyDepositPaidAmount',
+            '钥匙押金实际余额与台账不同，请在钥匙管理中办理变更',
+          ),
+        );
+    }
   }
 
   /** 账单锁：有账单的租约拒绝计费相关变更，无账单则放行 */
@@ -427,14 +459,11 @@ export class HistoryImporter {
   private feeDiffers(
     lease: Lease,
     type: LeaseFeeCategory,
-    name: string,
     value: number | undefined,
   ): boolean {
     if (value === undefined) return false;
-    const current =
-      lease.fees?.find((fee) => fee.name === name || fee.type === type)
-        ?.amount ?? 0;
-    return cents(current) !== cents(value);
+    const fee = lease.fees?.find((candidate) => candidate.type === type);
+    return !fee || cents(fee.amount) !== cents(value);
   }
 
   /**
@@ -496,14 +525,17 @@ export class HistoryImporter {
     const start = normalizeHistoryDate(row.startDate!)!;
     // 固定期限按其结束日；无结束日或转不定期（原结束日已过）按持续占用校验
     const endKey = row.endDate ? normalizeHistoryDate(row.endDate) : null;
-    const end = endKey && endKey >= today ? endKey : '9999-12-31';
+    const end = endKey && endKey >= today ? endKey : null;
     for (const lease of leases) {
       const previousEnd = lease.terminatedAt
         ? dateKeyOf(lease.terminatedAt)
         : lease.status === LeaseStatus.RENEWED && lease.endDate
           ? dateKeyOf(lease.endDate)
-          : '9999-12-31';
-      if (start <= previousEnd && end >= dateKeyOf(lease.startDate)) {
+          : null;
+      if (
+        (!previousEnd || start <= previousEnd) &&
+        (!end || end >= dateKeyOf(lease.startDate))
+      ) {
         errors.push(
           this.error(
             row,
@@ -552,7 +584,7 @@ export class HistoryImporter {
     }
   }
 
-  /** 新增租约及其全部从属资料；编号在进入前已分配，供占位租客命名使用 */
+  /** 新增租约及其全部从属资料 */
   private async createLease(
     manager: EntityManager,
     row: ImportBatchRow,
@@ -565,11 +597,11 @@ export class HistoryImporter {
     warnings: ImportRowWarning[],
   ): Promise<ImportRowOutcome> {
     const room = await this.resolveRoom(manager, row, apartment, batchId);
-    const tenant = await this.resolveTenant(manager, row, leaseRef, batchId);
+    const tenant = await this.resolveTenant(manager, row, batchId);
     if (!row.tenantName || !row.tenantPhone)
       warnings.push({
         rowNumber: row.rowNumber,
-        message: '租客姓名或手机号为空，已建立占位租客，请后续补录',
+        message: '租客姓名或手机号为空，已建立待补录租客，请后续补录',
       });
     const startDate = new Date(
       `${normalizeHistoryDate(row.startDate!)!}T00:00:00Z`,
@@ -600,13 +632,12 @@ export class HistoryImporter {
       signedEndDate: endDate,
       originalEndDate: toOpenEnded ? endDate : null,
       autoRenewedAt: toOpenEnded ? new Date() : null,
-      rentAmount: row.rentAmount ?? 0,
+      rentAmount: row.rentAmount!,
       rentCycle: IMPORT_RENT_CYCLES[row.rentCycle ?? '月付'],
       paymentDay: row.paymentDay ?? startDate.getUTCDate(),
       depositAmount: row.depositAmount ?? 0,
-      keyDepositAmount: 0,
-      waterUnitPrice: row.waterUnitPrice ?? 0,
-      powerUnitPrice: row.powerUnitPrice ?? 0,
+      waterUnitPrice: row.waterUnitPrice!,
+      powerUnitPrice: row.powerUnitPrice!,
       importHandover: handover,
     });
     for (const [field, type, name] of FEE_FIELDS)
@@ -683,18 +714,16 @@ export class HistoryImporter {
     return room;
   }
 
-  /** 每行建立独立租客档案；姓名或手机号缺失即为占位租客，后续补录 */
+  /** 每行建立独立租客档案；姓名或手机号缺失即为待补录租客，后续补录 */
   private resolveTenant(
     manager: EntityManager,
     row: ImportBatchRow,
-    leaseRef: string,
     batchId: string,
   ) {
     return this.tenants.createImportedTenant(manager, {
-      name: row.tenantName || `待补录-${leaseRef}`,
-      phone: row.tenantPhone || '',
+      name: row.tenantName?.trim() || null,
+      phone: row.tenantPhone?.trim() || null,
       emergencyContact: row.emergencyContact || null,
-      isPlaceholder: !row.tenantName || !row.tenantPhone,
       importBatchId: batchId,
     });
   }
@@ -831,9 +860,10 @@ export class HistoryImporter {
       );
     let changed = false;
     if (row.tenantName !== undefined || row.tenantPhone !== undefined) {
-      const tenant = await manager
-        .getRepository(Tenant)
-        .findOneByOrFail({ id: lease.tenantId });
+      const tenant = await manager.getRepository(Tenant).findOneOrFail({
+        where: { id: lease.tenantId },
+        lock: { mode: 'pessimistic_write' },
+      });
       const name = row.tenantName ?? tenant.name;
       const phone = row.tenantPhone ?? tenant.phone;
       if (name !== tenant.name || phone !== tenant.phone) {
@@ -863,9 +893,7 @@ export class HistoryImporter {
       }
       for (const [field, type, name] of FEE_FIELDS) {
         if (row[field] === undefined) continue;
-        const fee = lease.fees?.find(
-          (item) => item.name === name || item.type === type,
-        );
+        const fee = lease.fees?.find((item) => item.type === type);
         if (!fee) {
           await this.leases.addImportedFee(manager, lease.id, {
             type,

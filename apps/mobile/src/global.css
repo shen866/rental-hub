@@ -1,23 +1,19 @@
 html:root {
-  --adm-color-primary: #006852;
-  --adm-color-wathet: #e2f2eb;
-  --adm-color-text: #182c29;
-  --adm-color-text-secondary: #566c65;
-  --adm-color-border: #dce5df;
-  --adm-color-fill-content: #f2f5f2;
+  color-scheme: light dark;
+  --page-bg: light-dark(#f2f2f7, #101014);
+  --glass-fill: light-dark(rgb(255 255 255 / 50%), rgb(32 32 39 / 56%));
+  --glass-edge: light-dark(rgb(255 255 255 / 94%), rgb(255 255 255 / 32%));
   --brand-dark: #103f38;
   --brand-gradient: linear-gradient(115deg, #123e36, #0b564b);
 
-  --page-bg: var(--adm-color-fill-content);
   --surface: var(--adm-color-background);
   --ink: var(--adm-color-text);
   --muted: var(--adm-color-text-secondary);
   --line: var(--adm-color-border);
-  --scrollbar-thumb: #82988f;
   --page-gutter: 16px;
-  --page-header-nav-height: 40px;
+  --page-header-nav-height: 44px;
   --page-header-block-padding: 8px;
-  --module-header-height: 44px;
+  --module-header-height: 52px;
   --module-header-block-padding: 4px;
   --section-gap: 16px;
   --radius-card: 16px;
@@ -31,8 +27,8 @@ html:root {
     var(--nav-height) + var(--nav-vertical-padding) +
       var(--nav-safe-area-bottom)
   );
-  --field-height: 36px;
-  --field-font-size: 13px;
+  --field-height: 44px;
+  --field-font-size: 1rem;
   --field-radius: 8px;
   --field-padding: 8px;
   --field-surface: var(--surface);
@@ -40,7 +36,7 @@ html:root {
   --field-placeholder: var(--adm-color-weak);
   --field-focus: var(--adm-color-primary);
   font-family:
-    Inter,
+    system-ui,
     -apple-system,
     BlinkMacSystemFont,
     'PingFang SC',
@@ -55,33 +51,20 @@ html:root {
 
 * {
   box-sizing: border-box;
+  scrollbar-width: none;
 }
 
 html {
   background: var(--page-bg);
 }
 
-@media (forced-colors: none) {
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) transparent;
-  }
-
-  @supports not (scrollbar-color: auto) {
-    ::-webkit-scrollbar {
-      width: 5px;
-      height: 5px;
-      background: transparent;
-    }
-
-    ::-webkit-scrollbar-thumb {
-      border-radius: 999px;
-      background: var(--scrollbar-thumb);
-    }
-  }
+*::-webkit-scrollbar {
+  display: none;
 }
 
 body {
+  font-family: inherit;
+  font-size: 1.0625rem;
   margin: 0;
   background: var(--page-bg);
   line-height: 1.5;
@@ -118,6 +101,6 @@ p {
 
 @media (min-width: 641px) {
   body {
-    background: #e1e8e3;
+    background: var(--page-bg);
   }
 }

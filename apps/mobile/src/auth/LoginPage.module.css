@@ -3,7 +3,7 @@
   margin: auto;
   min-height: 100vh;
   min-height: 100dvh;
-  background: white;
+  background: var(--surface);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 .loginBrand {

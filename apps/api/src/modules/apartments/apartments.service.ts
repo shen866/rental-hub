@@ -112,19 +112,6 @@ export class ApartmentsService {
     );
   }
 
-  /** 过滤掉未纳入管理（导入未确认）的房间 */
-  private withVisibleRooms(
-    apartment: Apartment,
-    blockedRooms: string[] = [],
-  ): Apartment {
-    return {
-      ...apartment,
-      rooms: (apartment.rooms ?? [])
-        .filter((room) => !room.importBatchId || room.managedAt)
-        .map((room) => presentRoom(room, blockedRooms)),
-    };
-  }
-
   /** 创建公寓，名称全局唯一（忽略大小写） */
   async create(data: CreateApartmentDto): Promise<Apartment> {
     await this.assertNameUnique(data.name);
@@ -186,12 +173,6 @@ export class ApartmentsService {
       await this.assertNameUnique(data.name, id);
     }
     await this.apartmentsRepository.update(id, data);
-  }
-
-  private apartmentRepo(manager?: EntityManager) {
-    return manager
-      ? manager.getRepository(Apartment)
-      : this.apartmentsRepository;
   }
 
   /** 由拿房合同编排写入/清空当前生效拿房合同 */
@@ -336,6 +317,25 @@ export class ApartmentsService {
       throw new BadRequestException('公寓内存在生效中的租约，无法删除');
     }
     await this.apartmentsRepository.softDelete(id);
+  }
+
+  /** 过滤掉未纳入管理（导入未确认）的房间 */
+  private withVisibleRooms(
+    apartment: Apartment,
+    blockedRooms: string[] = [],
+  ): Apartment {
+    return {
+      ...apartment,
+      rooms: (apartment.rooms ?? [])
+        .filter((room) => !room.importBatchId || room.managedAt)
+        .map((room) => presentRoom(room, blockedRooms)),
+    };
+  }
+
+  private apartmentRepo(manager?: EntityManager) {
+    return manager
+      ? manager.getRepository(Apartment)
+      : this.apartmentsRepository;
   }
 
   /** 校验公寓名称全局唯一 */

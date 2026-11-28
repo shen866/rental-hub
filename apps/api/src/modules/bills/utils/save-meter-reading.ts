@@ -68,8 +68,10 @@ export async function saveMeterReading(
   if (transition && next)
     throw new BadRequestException('换表/回零之后已有读数，不能补插衔接记录');
   // 正常抄表：读数须落在上期与下期已登记读数之间，分别给出可定位到月份的错误提示
-  if (!transition) {
-    const baseline = previous ?? { value: meter.initialValue };
+  const baseline =
+    previous ??
+    (meter.initialValue == null ? null : { value: meter.initialValue });
+  if (!transition && baseline) {
     if (input.value < baseline.value)
       throw new BadRequestException(
         previous
@@ -77,11 +79,7 @@ export async function saveMeterReading(
           : `本期读数 ${input.value} 小于表计初值 ${meter.initialValue}，请先登记换表或回零`,
       );
   }
-  const usageOffset = nextUsageOffset(
-    previous ?? { value: meter.initialValue },
-    input.value,
-    transition,
-  );
+  const usageOffset = nextUsageOffset(baseline, input.value, transition);
   if (next) {
     const nextBound = next.transition?.oldFinalValue ?? next.value;
     if (input.value > nextBound)

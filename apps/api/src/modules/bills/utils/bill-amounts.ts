@@ -8,7 +8,7 @@ export const isAmountConfirmed = (item: Pick<Bill, 'confirmation'>) =>
 export const collectibleAmount = (
   bill: Pick<Bill, 'status' | 'confirmedAmount' | 'totalAmount' | 'paidAmount'>,
 ) => {
-  if (bill.totalAmount <= 0) return 0;
+  if (bill.totalAmount === null || bill.totalAmount <= 0) return 0;
   return [
     BillStatus.UNPAID,
     BillStatus.PARTIAL,
@@ -25,6 +25,7 @@ export const collectibleAmount = (
 export const refundAvailable = (
   bill: Pick<Bill, 'status' | 'totalAmount' | 'paidAmount'>,
 ) =>
+  bill.totalAmount === null ||
   [
     BillStatus.VOID,
     BillStatus.WRITTEN_OFF,

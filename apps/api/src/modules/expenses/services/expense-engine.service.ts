@@ -1,11 +1,4 @@
-import {
-  businessDateStart,
-  startOfDay,
-  monthOf,
-  monthShift,
-  monthKeyOf,
-} from '../../../common/utils/date.util';
-import type { RequiredReadingMonth } from '../../../common/utils/reading-task-status';
+import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import {
   runBillingTarget,
   pendingBillingAttempts,
@@ -54,14 +47,6 @@ export class ExpenseEngineService {
     private readonly masterLeaseLifecycle: MasterLeaseLifecycleService,
   ) {}
 
-  private expenses(manager?: EntityManager) {
-    return (manager ?? this.dataSource).getRepository(Expense);
-  }
-
-  private expenseItems(manager?: EntityManager) {
-    return (manager ?? this.dataSource).getRepository(ExpenseItem);
-  }
-
   /** 起收租日期（T1 决策：首个应付账期判定依据；缺省回退 startDate 兼容旧数据） */
   resolveRentStart(masterLease: MasterLease): Date {
     return masterLease.rentStartDate
@@ -93,32 +78,16 @@ export class ExpenseEngineService {
     return anchor.add(elapsedMonths + months, 'month').toDate();
   }
 
-  /** 计算某出账日的预付周期（当期租金）与后付周期（上期总表水电） */
-  calculateBillingPeriods(masterLease: MasterLease, billingDate: Date) {
-    const months = CYCLE_MONTHS[masterLease.rentCycle];
-    const billingDay = startOfDay(billingDate);
+  /** 当期租金覆盖到下一周期前一天，最晚到合同结束日。 */
+  rentPeriod(masterLease: MasterLease, billingDate: Date) {
+    const start = startOfDay(billingDate);
+    const end = start
+      .add(CYCLE_MONTHS[masterLease.rentCycle], 'month')
+      .subtract(1, 'day');
     const leaseEnd = startOfDay(masterLease.endDate);
-    const leaseStart = startOfDay(masterLease.startDate);
-    const prepaidEnd = billingDay.add(months, 'month').subtract(1, 'day');
-    const postpaidStart = startOfDay(
-      this.shiftBillingDate(masterLease, billingDate, -months),
-    );
-
     return {
-      prepaid: {
-        start: billingDay.toDate(),
-        end: (prepaidEnd.isAfter(leaseEnd, 'day')
-          ? leaseEnd
-          : prepaidEnd
-        ).toDate(),
-      },
-      postpaid: {
-        start: (postpaidStart.isBefore(leaseStart, 'day')
-          ? leaseStart
-          : postpaidStart
-        ).toDate(),
-        end: billingDay.subtract(1, 'day').toDate(),
-      },
+      start: start.toDate(),
+      end: (end.isAfter(leaseEnd, 'day') ? leaseEnd : end).toDate(),
     };
   }
 
@@ -147,47 +116,6 @@ export class ExpenseEngineService {
   }
 
   /**
-   * 截至 horizon 的全部应抄月份：对每个有后付总表水电的出账日取其「本期 + 上期」月份。
-   * 出账原点（首个出账日）是否有后付水电与 createExpenseForBillingDate 同口径；
-   * 同月只保留最早到期的一条。
-   */
-  getRequiredReadingMonths(
-    masterLease: MasterLease,
-    horizon?: Date,
-  ): RequiredReadingMonth[] {
-    const months = CYCLE_MONTHS[masterLease.rentCycle];
-    const first = startOfDay(this.resolveBillingOrigin(masterLease));
-    const billingOrigin =
-      masterLease.billingFromDate &&
-      startOfDay(masterLease.billingFromDate).isAfter(
-        startOfDay(masterLease.startDate),
-        'day',
-      )
-        ? startOfDay(masterLease.billingFromDate)
-        : startOfDay(masterLease.startDate);
-    const firstHasPostpaid = first.isAfter(billingOrigin, 'day');
-    const initialMonth = firstHasPostpaid
-      ? monthShift(monthOf(first.toDate()), -months)
-      : monthOf(first.toDate());
-    const byMonth = new Map<string, RequiredReadingMonth>();
-    byMonth.set(monthKeyOf(initialMonth), {
-      month: initialMonth,
-      billingDate: first.toDate(),
-    });
-    for (const date of this.getBillingDatesThrough(masterLease, horizon)) {
-      if (!startOfDay(date).isAfter(billingOrigin, 'day')) continue;
-      const current = monthOf(date);
-      for (const month of [monthShift(current, -months), current]) {
-        const key = monthKeyOf(month);
-        if (!byMonth.has(key)) byMonth.set(key, { month, billingDate: date });
-      }
-    }
-    return [...byMonth.values()].sort(
-      (a, b) => a.month.getTime() - b.month.getTime(),
-    );
-  }
-
-  /**
    * 第 n 期（1 起计）名义租金：从基数 rentAmount 出发，按 startCycle 升序
    * 依次应用所有 startCycle ≤ n 的递增档位——RATE 档 ×(1+value)，AMOUNT 档 +value。
    */
@@ -208,7 +136,7 @@ export class ExpenseEngineService {
 
   /**
    * 某出账日的租金条目金额（§5.5 / T1 决策）：
-   * 免租不参与计费（freeRentDays 仅展示/追溯），首个应付账期由 rentStartDate 决定；
+   * 首个应付账期由 rentStartDate 决定；
    * 递增按档位阶梯（见 nominalRent）。
    */
   calculateRentAmount(masterLease: MasterLease, billingDate: Date): number {
@@ -293,146 +221,6 @@ export class ExpenseEngineService {
     return { expenseIds };
   }
 
-  /** 日常仅 ACTIVE/EXPIRED 可出账；终止结算显式允许清退中的合同 并完整补账。 */
-  private isExpenseBillable(
-    masterLease: MasterLease,
-    forTermination = false,
-  ): boolean {
-    return (
-      EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status) &&
-      (!masterLease.isTerminating || forTermination)
-    );
-  }
-
-  /** 应付出账上界：min(horizon, 合同结束日)（rentStartDate 之前不产生应付） */
-  private expenseBillingBound(masterLease: MasterLease, horizon: Date): Date {
-    const leaseEnd = startOfDay(masterLease.endDate);
-    return startOfDay(horizon).isAfter(leaseEnd, 'day')
-      ? leaseEnd.toDate()
-      : startOfDay(horizon).toDate();
-  }
-
-  /**
-   * 为指定出账日生成租金应付，已有未作废账单则跳过。
-   * 合同锁定与可出账校验由 billExpensesUpTo 负责。
-   * 租金账单每期独立出账，房东水电费用按账单手工登记。
-   * 返回本次新建的应付 id 列表。
-   */
-  private async createExpenseForBillingDate(
-    masterLease: MasterLease,
-    billingDate: Date,
-    manager: EntityManager,
-  ): Promise<string[]> {
-    const state = await manager.getRepository(SystemState).findOne({
-      where: { key: 'default' },
-    });
-    const leadDays = state?.billingLeadDays ?? DEFAULT_BILLING_LEAD_DAYS;
-    const billingDay = startOfDay(billingDate)
-      .subtract(leadDays, 'day')
-      .toDate();
-    const periods = this.calculateBillingPeriods(masterLease, billingDate);
-    const existing = await this.findExistingContractKinds(
-      masterLease.id,
-      startOfDay(billingDate).toDate(),
-      manager,
-    );
-    const expenseIds: string[] = [];
-
-    if (!existing.rent) {
-      expenseIds.push(
-        ...(await this.createRentExpense(
-          masterLease,
-          billingDate,
-          billingDay,
-          periods.prepaid,
-          manager,
-        )),
-      );
-    }
-    return expenseIds;
-  }
-
-  /**
-   * 同合同同出账日已存在的周期账单种类（存在性兜底，兼容作废重出）。
-   * billKind 为 null 的存量合并账单同时视为已有租金与水电，不再重出。
-   */
-  private async findExistingContractKinds(
-    masterLeaseId: string,
-    billingDate: Date,
-    manager: EntityManager,
-  ): Promise<{ rent: boolean; utility: boolean }> {
-    const existing = await this.expenses(manager).find({
-      where: [
-        {
-          masterLeaseId,
-          periodStart: billingDate,
-          source: ExpenseSource.CONTRACT,
-          status: Not(ExpenseStatus.VOID),
-          billKind: ExpenseBillKind.RENT,
-        },
-        {
-          masterLeaseId,
-          periodStart: billingDate,
-          source: ExpenseSource.CONTRACT,
-          status: Not(ExpenseStatus.VOID),
-          billKind: ExpenseBillKind.UTILITY,
-        },
-        {
-          masterLeaseId,
-          periodStart: billingDate,
-          source: ExpenseSource.CONTRACT,
-          status: Not(ExpenseStatus.VOID),
-          billKind: IsNull(),
-        },
-      ],
-      select: { id: true, billKind: true },
-    });
-    const result = { rent: false, utility: false };
-    for (const expense of existing) {
-      if (expense.billKind === ExpenseBillKind.RENT) result.rent = true;
-      else if (expense.billKind === ExpenseBillKind.UTILITY)
-        result.utility = true;
-      else {
-        result.rent = true;
-        result.utility = true;
-      }
-    }
-    return result;
-  }
-
-  /** 生成租金应付账单（独立付款，无应付金额时由总额回写直接结清，如全免租首期） */
-  private async createRentExpense(
-    masterLease: MasterLease,
-    billingDate: Date,
-    billingDay: Date,
-    prepaid: { start: Date; end: Date },
-    manager: EntityManager,
-  ): Promise<string[]> {
-    const expense = await this.expenses(manager).save(
-      this.expenses(manager).create({
-        masterLeaseId: masterLease.id,
-        source: ExpenseSource.CONTRACT,
-        billKind: ExpenseBillKind.RENT,
-        billingDate: billingDay,
-        periodStart: startOfDay(billingDate).toDate(),
-        dueDate: paymentDateOf(billingDate, masterLease.paymentDay),
-        status: ExpenseStatus.UNPAID,
-      }),
-    );
-    await this.expenseItems(manager).save([
-      this.expenseItems(manager).create({
-        expenseId: expense.id,
-        category: ExpenseCategory.RENT,
-        name: '整租租金',
-        amount: this.calculateRentAmount(masterLease, billingDate),
-        periodStart: prepaid.start,
-        periodEnd: prepaid.end,
-      }),
-    ]);
-    await this.paymentsService.refreshExpenseTotals(expense.id, manager);
-    return [expense.id];
-  }
-
   /**
    * 生成押金应付账单（签约/激活/续租生效联动）：同合同仅一张未作废押金账单。
    *
@@ -465,6 +253,7 @@ export class ExpenseEngineService {
       this.expenses(manager).create({
         masterLeaseId: masterLease.id,
         source: ExpenseSource.DEPOSIT,
+        totalAmount: amount,
         billingDate: billingDay,
         periodStart: billingDay,
         dueDate: billingDay,
@@ -537,5 +326,138 @@ export class ExpenseEngineService {
         return result.expenseIds.map((expenseId) => ({ id: expenseId }));
       },
     );
+  }
+
+  private expenses(manager?: EntityManager) {
+    return (manager ?? this.dataSource).getRepository(Expense);
+  }
+
+  private expenseItems(manager?: EntityManager) {
+    return (manager ?? this.dataSource).getRepository(ExpenseItem);
+  }
+
+  /** 日常仅 ACTIVE/EXPIRED 可出账；终止结算显式允许清退中的合同 并完整补账。 */
+  private isExpenseBillable(
+    masterLease: MasterLease,
+    forTermination = false,
+  ): boolean {
+    return (
+      EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status) &&
+      (!masterLease.isTerminating || forTermination)
+    );
+  }
+
+  /** 应付出账上界：min(horizon, 合同结束日)（rentStartDate 之前不产生应付） */
+  private expenseBillingBound(masterLease: MasterLease, horizon: Date): Date {
+    const leaseEnd = startOfDay(masterLease.endDate);
+    return startOfDay(horizon).isAfter(leaseEnd, 'day')
+      ? leaseEnd.toDate()
+      : startOfDay(horizon).toDate();
+  }
+
+  /**
+   * 为指定出账日生成租金应付，已有未作废账单则跳过。
+   * 合同锁定与可出账校验由 billExpensesUpTo 负责。
+   * 租金账单每期独立出账，房东水电费用按账单手工登记。
+   * 返回本次新建的应付 id 列表。
+   */
+  private async createExpenseForBillingDate(
+    masterLease: MasterLease,
+    billingDate: Date,
+    manager: EntityManager,
+  ): Promise<string[]> {
+    const state = await manager.getRepository(SystemState).findOne({
+      where: { key: 'default' },
+    });
+    const leadDays = state?.billingLeadDays ?? DEFAULT_BILLING_LEAD_DAYS;
+    const billingDay = startOfDay(billingDate)
+      .subtract(leadDays, 'day')
+      .toDate();
+    const period = this.rentPeriod(masterLease, billingDate);
+    const existing = await this.hasContractRent(
+      masterLease.id,
+      startOfDay(billingDate).toDate(),
+      manager,
+    );
+    const expenseIds: string[] = [];
+
+    if (!existing) {
+      expenseIds.push(
+        ...(await this.createRentExpense(
+          masterLease,
+          billingDate,
+          billingDay,
+          period,
+          manager,
+        )),
+      );
+    }
+    return expenseIds;
+  }
+
+  /**
+   * 同合同同出账日已存在的周期账单种类（存在性兜底，兼容作废重出）。
+   * billKind 为 null 的存量合并账单同时视为已有租金与水电，不再重出。
+   */
+  private async hasContractRent(
+    masterLeaseId: string,
+    billingDate: Date,
+    manager: EntityManager,
+  ): Promise<boolean> {
+    const existing = await this.expenses(manager).find({
+      where: [
+        {
+          masterLeaseId,
+          periodStart: billingDate,
+          source: ExpenseSource.CONTRACT,
+          status: Not(ExpenseStatus.VOID),
+          billKind: ExpenseBillKind.RENT,
+        },
+        {
+          masterLeaseId,
+          periodStart: billingDate,
+          source: ExpenseSource.CONTRACT,
+          status: Not(ExpenseStatus.VOID),
+          billKind: IsNull(),
+        },
+      ],
+      select: { id: true, billKind: true },
+    });
+    return existing.length > 0;
+  }
+
+  /** 生成租金应付账单（独立付款，无应付金额时由总额回写直接结清，如全免租首期） */
+  private async createRentExpense(
+    masterLease: MasterLease,
+    billingDate: Date,
+    billingDay: Date,
+    prepaid: { start: Date; end: Date },
+    manager: EntityManager,
+  ): Promise<string[]> {
+    const amount = this.calculateRentAmount(masterLease, billingDate);
+    const expense = await this.expenses(manager).save(
+      this.expenses(manager).create({
+        masterLeaseId: masterLease.id,
+        source: ExpenseSource.CONTRACT,
+        billKind: ExpenseBillKind.RENT,
+        totalAmount: amount,
+        billingDate: billingDay,
+        periodStart: startOfDay(billingDate).toDate(),
+        dueDate: paymentDateOf(billingDate, masterLease.paymentDay),
+        status: ExpenseStatus.UNPAID,
+      }),
+    );
+    await this.expenseItems(manager).save([
+      this.expenseItems(manager).create({
+        expenseId: expense.id,
+        category: ExpenseCategory.RENT,
+        name: '整租租金',
+        amount,
+        periodStart: prepaid.start,
+        periodEnd: prepaid.end,
+      }),
+    ]);
+    await this.paymentsService.refreshExpenseTotals(expense.id, manager);
+    return [expense.id];
   }
 }

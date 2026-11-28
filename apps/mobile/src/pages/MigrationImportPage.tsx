@@ -1,6 +1,4 @@
-import MigrationRecord from './MigrationRecord';
-import migrationRecordStyles from './MigrationRecord.module.css';
-import ActionButton from '../components/ActionButton';
+import type { ChangeEvent } from 'react';
 import {
   AddOutline,
   DeleteOutline,
@@ -9,8 +7,6 @@ import {
   SendOutline,
   UploadOutline,
 } from 'antd-mobile-icons';
-import MigrationBatchHistory from './MigrationBatchHistory';
-import styles from './MigrationHome.module.css';
 import { Dialog, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -33,6 +29,7 @@ import {
   useMigrationImportsControllerUpdateBatchRow,
   useMigrationImportsControllerUploadBatchFile,
 } from '@rental-hub/api-client';
+import ActionButton from '../components/ActionButton';
 import { useAuth } from '../auth/AuthContext';
 import AsyncContent from '../components/AsyncContent';
 import Section from '../components/Section';
@@ -41,10 +38,14 @@ import DetailPageLayout from '../components/DetailPageLayout';
 import DetailListSection from '../components/DetailListSection';
 import { getErrorMessage } from '../lib/format';
 import { hasPermission } from '../lib/permissions';
-import layoutStyles from '../styles/layout.module.css';
+import MigrationRecord from './MigrationRecord';
+import MigrationBatchHistory from './MigrationBatchHistory';
 import MigrationRowEditor from './MigrationRowEditor';
-import detailStyles from './MigrationBatchDetail.module.css';
 import MigrationBatchSummary from './MigrationBatchSummary';
+import migrationRecordStyles from './MigrationRecord.module.css';
+import styles from './MigrationHome.module.css';
+import layoutStyles from '../styles/layout.module.css';
+import detailStyles from './MigrationBatchDetail.module.css';
 
 type BatchRow = Record<string, unknown> & { rowNumber: number };
 
@@ -115,28 +116,22 @@ export default function MigrationImportPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const canManage = hasPermission(user, 'import:manage');
-  const canExport = hasPermission(user, 'data:export');
-  const inputRef = useRef<HTMLInputElement>(null);
+
   const [sheet, setSheet] = useState<Sheet>('apartments');
-  const sheetConfig = migrationSheets.find((entry) => entry.key === sheet);
-  const definitions = sheetConfig.fields;
   const [editing, setEditing] = useState<BatchRow | null>(null);
   const [adding, setAdding] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [downloadPending, setDownloadPending] = useState(false);
   const [templatePending, setTemplatePending] = useState(false);
   const [exportPending, setExportPending] = useState(false);
+
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const canManage = hasPermission(user, 'import:manage');
+
   const batchQuery = useMigrationImportsControllerGetBatch(batchId ?? '', {
     query: { enabled: canManage && Boolean(batchId) },
   });
-  const batch = batchQuery.data?.data;
-  const pageHeader = (
-    <PageHeader
-      title={batch ? `迁入 · ${batch.fileName}` : '数据迁移'}
-      back={'/more'}
-    />
-  );
 
   const refreshBatch = async () => {
     if (batchId) {
@@ -150,6 +145,7 @@ export default function MigrationImportPage() {
   };
   const showError = (error: unknown) =>
     Toast.show({ icon: 'fail', content: getErrorMessage(error) });
+
   const createBatch = useMigrationImportsControllerCreateBatch({
     mutation: {
       onSuccess: async (response) => {
@@ -202,7 +198,18 @@ export default function MigrationImportPage() {
     mutation: { onSuccess: refreshBatch, onError: showError },
   });
 
+  const canExport = hasPermission(user, 'data:export');
+  const sheetConfig = migrationSheets.find((entry) => entry.key === sheet);
+  const definitions = sheetConfig.fields;
+  const batch = batchQuery.data?.data;
+  const pageHeader = (
+    <PageHeader
+      title={batch ? `迁入 · ${batch.fileName}` : '数据迁移'}
+      back={'/more'}
+    />
+  );
   const rows = batch ? getSheetRows(batch.rows, sheet) : [];
+
   const download = async (url: string, filename: string) => {
     setDownloadPending(true);
     try {
@@ -213,6 +220,7 @@ export default function MigrationImportPage() {
       setDownloadPending(false);
     }
   };
+  /** 校验文件后新建批次或替换当前批次文件。 */
   const upload = (file?: File) => {
     if (!file) return;
     if (
@@ -226,6 +234,7 @@ export default function MigrationImportPage() {
     else createBatch.mutate({ data: { file } });
     setReplacing(false);
   };
+  /** 按当前工作表提交新增或编辑的行。 */
   const submitRow = (values: Record<string, string>) => {
     if (!batchId) return;
     const set = Object.fromEntries(
@@ -242,6 +251,7 @@ export default function MigrationImportPage() {
       addRow.mutate({ batchId, sheet, data: { set } });
     }
   };
+  /** 确认当前批次通过校验后提交迁入。 */
   const confirm = async () => {
     if (!batchId || !batch || batch.totalRows === 0 || batch.failedRows > 0)
       return;
@@ -254,6 +264,46 @@ export default function MigrationImportPage() {
     });
     if (accepted) confirmBatch.mutate({ batchId });
   };
+  /** 下载导入模板，并在请求结束时恢复按钮状态。 */
+  const downloadTemplate = async () => {
+    setTemplatePending(true);
+    try {
+      await downloadFile(
+        getMigrationImportsControllerDownloadTemplateUrl(),
+        'migration-import-template.xlsx',
+      );
+    } catch (error) {
+      showError(error);
+    } finally {
+      setTemplatePending(false);
+    }
+  };
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    upload(event.target.files?.[0]);
+    event.target.value = '';
+  };
+  /** 导出系统数据文件，并在请求结束时恢复按钮状态。 */
+  const exportSystemData = async () => {
+    setExportPending(true);
+    try {
+      await downloadFile(
+        getMigrationImportsControllerExportSystemDataUrl(),
+        'migration-export.zip',
+      );
+    } catch (error) {
+      showError(error);
+    } finally {
+      setExportPending(false);
+    }
+  };
+  function openReplacementPicker() {
+    setReplacing(true);
+    inputRef.current?.click();
+  }
+  function closeRowEditor() {
+    setAdding(false);
+    setEditing(null);
+  }
 
   if (!canManage && (batchId || !canExport)) {
     return (
@@ -302,10 +352,7 @@ export default function MigrationImportPage() {
                 <ActionButton
                   icon={<UploadOutline />}
                   size="small"
-                  onClick={() => {
-                    setReplacing(true);
-                    inputRef.current?.click();
-                  }}
+                  onClick={openReplacementPicker}
                 >
                   替换 Excel
                 </ActionButton>
@@ -429,10 +476,7 @@ export default function MigrationImportPage() {
           hidden
           type="file"
           accept=".xlsx"
-          onChange={(event) => {
-            upload(event.target.files?.[0]);
-            event.target.value = '';
-          }}
+          onChange={handleFileChange}
         />
         {(adding || editing) && (
           <MigrationRowEditor
@@ -443,10 +487,7 @@ export default function MigrationImportPage() {
             initialValues={editing ? rowValues(editing) : {}}
             pending={addRow.isPending || updateRow.isPending}
             onSave={submitRow}
-            onClose={() => {
-              setAdding(false);
-              setEditing(null);
-            }}
+            onClose={closeRowEditor}
           />
         )}
       </DetailPageLayout>
@@ -510,19 +551,7 @@ export default function MigrationImportPage() {
             <ActionButton
               icon={<DownlandOutline />}
               loading={templatePending}
-              onClick={async () => {
-                setTemplatePending(true);
-                try {
-                  await downloadFile(
-                    getMigrationImportsControllerDownloadTemplateUrl(),
-                    'migration-import-template.xlsx',
-                  );
-                } catch (error) {
-                  showError(error);
-                } finally {
-                  setTemplatePending(false);
-                }
-              }}
+              onClick={downloadTemplate}
             >
               下载模板
             </ActionButton>
@@ -532,10 +561,7 @@ export default function MigrationImportPage() {
             hidden
             type="file"
             accept=".xlsx"
-            onChange={(event) => {
-              upload(event.target.files?.[0]);
-              event.target.value = '';
-            }}
+            onChange={handleFileChange}
           />
         </section>
       )}
@@ -548,19 +574,7 @@ export default function MigrationImportPage() {
           <ActionButton
             icon={<DownlandOutline />}
             loading={exportPending}
-            onClick={async () => {
-              setExportPending(true);
-              try {
-                await downloadFile(
-                  getMigrationImportsControllerExportSystemDataUrl(),
-                  'migration-export.zip',
-                );
-              } catch (error) {
-                showError(error);
-              } finally {
-                setExportPending(false);
-              }
-            }}
+            onClick={exportSystemData}
           >
             导出 ZIP
           </ActionButton>

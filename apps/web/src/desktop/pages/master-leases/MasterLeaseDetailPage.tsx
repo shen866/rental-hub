@@ -1,21 +1,21 @@
-import MasterLeaseStatusTag from '../../components/MasterLeaseStatusTag';
-import ReturnApartmentButton from './ReturnApartmentButton';
 import { useState } from 'react';
 import { Button, Card, Descriptions, Empty, Space, Spin, Tabs } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMasterLeasesControllerGetById } from '@rental-hub/api-client';
 import type { MasterLeaseEscalation } from '@rental-hub/api-client';
+import MasterLeaseStatusTag from '../../components/MasterLeaseStatusTag';
 import { DetailHeader, PageCard } from '../../components';
 import { enumLabel, RENT_CYCLE } from '../../constants/enums';
 import { formatAmount, formatDate, formatPercent } from '../../lib/format';
+import { useAuth } from '../../auth/AuthContext';
+import ReturnApartmentButton from './ReturnApartmentButton';
 import HandoverModal from './HandoverModal';
 import HandoverArchive from './HandoverArchive';
 import TerminationProgress from './TerminationProgress';
-import { useAuth } from '../../auth/AuthContext';
 import { DepositTab } from './tabs/DepositTab';
 import { ExpensesTab } from './tabs/ExpensesTab';
-import { MeterReadingTab } from './tabs/MeterReadingTab';
+import UtilityStatements from './UtilityStatements';
 
 /** 递增档位展示：第 3 期起 +5%；第 6 期起 +100.00 元 */
 function formatEscalations(tiers: MasterLeaseEscalation[] | undefined): string {
@@ -32,18 +32,21 @@ function formatEscalations(tiers: MasterLeaseEscalation[] | undefined): string {
     .join('；');
 }
 
+/** 展示拿房合同详情及其可用操作。 */
 export default function MasterLeaseDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
-  const permissions = useAuth().user?.role?.permissions ?? [];
-  const canExit =
-    permissions.includes('*') || permissions.includes('master_lease:exit');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const detailQuery = useMasterLeasesControllerGetById(id);
-  const lease = detailQuery.data?.data;
-
   const [open, setOpen] = useState(false);
+
+  const permissions = useAuth().user?.role?.permissions ?? [];
+
+  const detailQuery = useMasterLeasesControllerGetById(id);
+
+  const canExit =
+    permissions.includes('*') || permissions.includes('master_lease:exit');
+  const lease = detailQuery.data?.data;
 
   if (detailQuery.isLoading) {
     return <Spin style={{ display: 'block', margin: '120px auto' }} />;
@@ -119,11 +122,6 @@ export default function MasterLeaseDetailPage() {
                   <Descriptions.Item label="付房东押金">
                     {formatAmount(lease.depositAmount)}
                   </Descriptions.Item>
-                  {lease.freeRentDays > 0 && (
-                    <Descriptions.Item label="免租天数（历史）">
-                      {lease.freeRentDays} 天
-                    </Descriptions.Item>
-                  )}
                   <Descriptions.Item label="起收租日期（计费起点）">
                     {formatDate(lease.rentStartDate)}
                   </Descriptions.Item>
@@ -148,16 +146,30 @@ export default function MasterLeaseDetailPage() {
               children: <DepositTab masterLeaseId={id} />,
             },
             {
-              key: 'meter',
-              label: '总表抄表',
-              children: <MeterReadingTab masterLeaseId={id} />,
+              key: 'utilities',
+              label: '上游水电账单',
+              children: (
+                <UtilityStatements
+                  id={id}
+                  canManage={
+                    canTerminate &&
+                    (permissions.includes('*') ||
+                      permissions.includes('expense:manage'))
+                  }
+                />
+              ),
             },
             {
               key: 'expenses',
               label: '应付记录',
               children: <ExpensesTab masterLeaseId={id} />,
             },
-          ]}
+          ].filter(
+            (tab) =>
+              tab.key !== 'utilities' ||
+              permissions.includes('*') ||
+              permissions.includes('expense:view'),
+          )}
         />
       </PageCard>
 

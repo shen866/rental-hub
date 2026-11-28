@@ -1,4 +1,3 @@
-import { presentLease } from '../services/lease-presentation';
 import {
   Body,
   Controller,
@@ -17,6 +16,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { presentLease } from '../services/lease-presentation';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';

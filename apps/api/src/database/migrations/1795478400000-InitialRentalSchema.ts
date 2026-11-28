@@ -1,17 +1,82 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
+const textTables = [
+  'apartments',
+  'billing_attempts',
+  'bill_audits',
+  'bill_refunds',
+  'bills',
+  'bookings',
+  'checkouts',
+  'deposit_transactions',
+  'deposits',
+  'disbursements',
+  'expense_audits',
+  'expense_items',
+  'expenses',
+  'fee_types',
+  'import_batches',
+  'key_records',
+  'landlord_deposit_transactions',
+  'landlord_deposits',
+  'lease_amendments',
+  'lease_charges',
+  'lease_contracts',
+  'lease_fees',
+  'leases',
+  'maintenance_work_orders',
+  'management_handovers',
+  'master_lease_termination_task_steps',
+  'master_lease_termination_tasks',
+  'master_leases',
+  'meter_readings',
+  'meters',
+  'operation_audits',
+  'outbox_events',
+  'payment_allocations',
+  'payment_refunds',
+  'payments',
+  'role_permission_history',
+  'roles',
+  'rooms',
+  'settlements',
+  'system_state',
+  'users',
+  'utility_statements',
+];
+
+/** 从实际列定义选取可空文本，保留枚举、JSON 快照及非空约束的原有语义。 */
+async function normalizeOptionalText(db: QueryRunner) {
+  const columns = (await db.query(
+    `SELECT table_name,column_name FROM information_schema.columns WHERE table_schema=current_schema()
+     AND table_name=ANY($1) AND is_nullable='YES' AND data_type IN ('text','character varying') ORDER BY table_name, ordinal_position`,
+    [textTables],
+  )) as { table_name: string; column_name: string }[];
+  for (const table of textTables) {
+    const fields = columns
+      .filter((row) => row.table_name === table)
+      .map((row) => '"' + row.column_name.replaceAll('"', '""') + '"');
+    if (!fields.length) continue;
+    const blank = (field: string) => field + " ~ '^[[:space:]]*$'";
+    const invalid = fields.map(blank).join(' OR ');
+    const normalize = fields
+      .map(
+        (field) =>
+          `IF ${blank('NEW.' + field)} THEN NEW.${field} := NULL; END IF;`,
+      )
+      .join(' ');
+    await db.query(`CREATE FUNCTION normalize_optional_text_${table}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN ${normalize} RETURN NEW; END $$;
+      CREATE TRIGGER normalize_optional_text BEFORE INSERT OR UPDATE OF ${fields.join(', ')} ON ${table} FOR EACH ROW EXECUTE FUNCTION normalize_optional_text_${table}();
+      ALTER TABLE ${table} ADD CONSTRAINT chk_optional_text_nonblank CHECK (NOT (${invalid}))`);
+  }
+}
+
 /** 首次安装的 PostgreSQL 16 基线，包含业务约束、索引和初始化设置。 */
 export class InitialRentalSchema1795478400000 implements MigrationInterface {
   /** 在空库创建完整结构，随后建立默认系统状态和费用字典。 */
   async up(runner: QueryRunner): Promise<void> {
     await runner.query(`
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA public;
-
-CREATE TYPE public.apartments_pricingmode_enum AS ENUM (
-    'UTILITY_MARGIN',
-    'MANAGEMENT_FEE',
-    'UTILITY_MARGIN_AND_MANAGEMENT_FEE'
-);
 
 CREATE TYPE public.apartments_status_enum AS ENUM (
     'DRAFT',
@@ -190,7 +255,8 @@ CREATE TYPE public.leases_status_enum AS ENUM (
     'PENDING_PAYMENT',
     'TERMINATED_EARLY',
     'VOID',
-    'RENEWING'
+    'RENEWING',
+    'HANDED_OVER'
 );
 
 CREATE TYPE public.maintenance_work_orders_status_enum AS ENUM (
@@ -239,11 +305,6 @@ CREATE TYPE public.master_leases_status_enum AS ENUM (
     'TERMINATING',
     'TERMINATED',
     'VOID'
-);
-
-CREATE TYPE public.master_leases_utilitybillingmode_enum AS ENUM (
-    'METERED',
-    'LANDLORD_BILL'
 );
 
 CREATE TYPE public.meters_scope_enum AS ENUM (
@@ -307,8 +368,7 @@ CREATE TABLE public.apartments (
     "updatedAt" timestamp without time zone DEFAULT now() NOT NULL,
     "deletedAt" timestamp without time zone,
     status public.apartments_status_enum DEFAULT 'PREPARING'::public.apartments_status_enum NOT NULL,
-    code character varying,
-    "pricingMode" public.apartments_pricingmode_enum DEFAULT 'UTILITY_MARGIN_AND_MANAGEMENT_FEE'::public.apartments_pricingmode_enum NOT NULL
+    code character varying
 );
 
 CREATE TABLE public.bill_audits (
@@ -348,7 +408,7 @@ CREATE TABLE public.bills (
     "dueDate" date,
     status public.bills_status_enum DEFAULT 'UNPAID'::public.bills_status_enum NOT NULL,
     source public.bills_source_enum DEFAULT 'PERIODIC'::public.bills_source_enum NOT NULL,
-    "totalAmount" numeric(12,2) DEFAULT '0'::numeric NOT NULL,
+    "totalAmount" numeric(12,2),
     "paidAmount" numeric(12,2) DEFAULT '0'::numeric NOT NULL,
     note character varying,
     "createdAt" timestamp without time zone DEFAULT now() NOT NULL,
@@ -358,7 +418,7 @@ CREATE TABLE public.bills (
     "openingReductionAmount" numeric(12,2) DEFAULT 0 NOT NULL,
     "importBatchId" character varying,
     "historicalRef" character varying,
-    "confirmedAmount" numeric(12,2) DEFAULT 0 NOT NULL,
+    "confirmedAmount" numeric(12,2),
     revision integer DEFAULT 0 NOT NULL,
     name character varying NOT NULL,
     ref character varying NOT NULL,
@@ -372,7 +432,10 @@ CREATE TABLE public.bills (
     "adjustsBillId" uuid,
     "settlementOffsetAmount" numeric(12,2) DEFAULT 0 NOT NULL,
     "adjustmentType" character varying,
-    "amountLockedAt" timestamp with time zone
+    "amountLockedAt" timestamp with time zone,
+    "meterType" meters_type_enum,
+    "supersededByCheckout" boolean NOT NULL DEFAULT false,
+    "depositType" deposits_type_enum
 );
 
 CREATE TABLE public.bookings (
@@ -408,7 +471,8 @@ CREATE TABLE public.checkouts (
     "extraFees" jsonb DEFAULT '[]'::jsonb NOT NULL,
     "returnedKeyCount" integer,
     "keyRefundAmount" numeric(12,2),
-    "settlementBillIds" uuid[] DEFAULT '{}'::uuid[] NOT NULL
+    "settlementBillIds" uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    "depositBillSnapshots" jsonb NOT NULL DEFAULT '[]'
 );
 
 CREATE TABLE public.deposit_transactions (
@@ -471,7 +535,7 @@ CREATE TABLE public.expense_items (
     "expenseId" uuid NOT NULL,
     category public.expense_items_category_enum NOT NULL,
     name character varying NOT NULL,
-    amount numeric(12,2) DEFAULT '0'::numeric NOT NULL,
+    amount numeric(12,2) NOT NULL,
     "periodStart" date NOT NULL,
     "periodEnd" date NOT NULL,
     note character varying,
@@ -485,7 +549,7 @@ CREATE TABLE public.expenses (
     "billingDate" date NOT NULL,
     "dueDate" date NOT NULL,
     status public.expenses_status_enum DEFAULT 'UNPAID'::public.expenses_status_enum NOT NULL,
-    "totalAmount" numeric(12,2) DEFAULT '0'::numeric NOT NULL,
+    "totalAmount" numeric(12,2) NOT NULL,
     "paidAmount" numeric(12,2) DEFAULT '0'::numeric NOT NULL,
     note character varying,
     "createdAt" timestamp without time zone DEFAULT now() NOT NULL,
@@ -524,7 +588,7 @@ CREATE TABLE public.import_batches (
     "createdAt" timestamp without time zone DEFAULT now() NOT NULL,
     "updatedAt" timestamp without time zone DEFAULT now() NOT NULL,
     warnings jsonb,
-    "fileName" character varying DEFAULT '历史批次'::character varying NOT NULL,
+    "fileName" varchar NOT NULL,
     rows jsonb,
     result jsonb,
     kind public.import_batches_kind_enum DEFAULT 'TENANT_HISTORY'::public.import_batches_kind_enum NOT NULL
@@ -561,37 +625,6 @@ CREATE TABLE public.investment_scenarios (
     "createdAt" timestamp without time zone DEFAULT now() NOT NULL,
     "updatedAt" timestamp without time zone DEFAULT now() NOT NULL,
     "deletedAt" timestamp without time zone
-);
-
-CREATE TABLE public.key_deposit_policies (
-    "apartmentId" uuid NOT NULL,
-    "unitPrice" numeric(12,2) NOT NULL,
-    CONSTRAINT "key_deposit_policies_unitPrice_check" CHECK (("unitPrice" > (0)::numeric))
-);
-
-CREATE TABLE public.key_issues (
-    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
-    "leaseId" uuid NOT NULL,
-    "depositId" uuid NOT NULL,
-    quantity integer NOT NULL,
-    returned integer DEFAULT 0 NOT NULL,
-    lost integer DEFAULT 0 NOT NULL,
-    "unitPrice" numeric(12,2) NOT NULL,
-    "createdAt" timestamp without time zone DEFAULT now() NOT NULL,
-    CONSTRAINT key_issues_check CHECK (((returned >= 0) AND (lost >= 0) AND ((returned + lost) <= quantity))),
-    CONSTRAINT key_issues_quantity_check CHECK ((quantity > 0)),
-    CONSTRAINT "key_issues_unitPrice_check" CHECK (("unitPrice" > (0)::numeric))
-);
-
-CREATE TABLE public.key_movements (
-    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
-    "issueId" uuid NOT NULL,
-    returned integer NOT NULL,
-    lost integer NOT NULL,
-    "checkoutId" uuid,
-    "billId" uuid,
-    note character varying,
-    "createdAt" timestamp without time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE public.key_records (
@@ -642,14 +675,19 @@ CREATE TABLE public.landlord_deposits (
 CREATE TABLE public.landlords (
     id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
     name character varying NOT NULL,
-    phone character varying NOT NULL,
+    phone character varying,
     "idNumber" character varying,
     "bankAccount" character varying,
     "bankName" character varying,
     note character varying,
     "createdAt" timestamp without time zone DEFAULT now() NOT NULL,
     "updatedAt" timestamp without time zone DEFAULT now() NOT NULL,
-    "deletedAt" timestamp without time zone
+    "deletedAt" timestamp without time zone,
+    CONSTRAINT "CHK_landlords_phone_nonblank" CHECK ("phone" !~ '^[[:space:]]*$'),
+    CONSTRAINT "CHK_landlords_idNumber_nonblank" CHECK ("idNumber" !~ '^[[:space:]]*$'),
+    CONSTRAINT "CHK_landlords_bankAccount_nonblank" CHECK ("bankAccount" !~ '^[[:space:]]*$'),
+    CONSTRAINT "CHK_landlords_bankName_nonblank" CHECK ("bankName" !~ '^[[:space:]]*$'),
+    CONSTRAINT "CHK_landlords_note_nonblank" CHECK ("note" !~ '^[[:space:]]*$')
 );
 
 CREATE TABLE public.lease_amendments (
@@ -705,7 +743,6 @@ CREATE TABLE public.leases (
     "rentAmount" numeric(12,2) NOT NULL,
     "rentCycle" public.leases_rentcycle_enum DEFAULT 'MONTHLY'::public.leases_rentcycle_enum NOT NULL,
     "depositAmount" numeric(12,2) DEFAULT '0'::numeric NOT NULL,
-    "keyDepositAmount" numeric(12,2) DEFAULT '0'::numeric NOT NULL,
     "waterUnitPrice" numeric(10,2) NOT NULL,
     "powerUnitPrice" numeric(10,2) NOT NULL,
     status public.leases_status_enum DEFAULT 'DRAFT'::public.leases_status_enum NOT NULL,
@@ -722,9 +759,9 @@ CREATE TABLE public.leases (
     ref character varying NOT NULL,
     "masterLeaseId" uuid NOT NULL,
     "paymentDay" integer DEFAULT 1 NOT NULL,
-    "managementFee" numeric(12,2) DEFAULT 0 NOT NULL,
     "reservedUntil" timestamp with time zone,
-    "signedEndDate" date
+    "signedEndDate" date,
+    "checkoutPlan" jsonb
 );
 
 CREATE TABLE public.maintenance_work_orders (
@@ -734,7 +771,7 @@ CREATE TABLE public.maintenance_work_orders (
     description text NOT NULL,
     assignee character varying,
     status public.maintenance_work_orders_status_enum DEFAULT 'IN_PROGRESS'::public.maintenance_work_orders_status_enum NOT NULL,
-    cost numeric(12,2) DEFAULT 0 NOT NULL,
+    cost numeric(12,2),
     "expenseId" uuid,
     "createdById" uuid NOT NULL,
     "completedAt" timestamp with time zone,
@@ -744,7 +781,8 @@ CREATE TABLE public.maintenance_work_orders (
     "affectsRental" boolean DEFAULT false,
     "expectedCompletionAt" timestamp with time zone DEFAULT (now() + '7 days'::interval),
     "acceptedById" uuid,
-    "acceptedAt" timestamp with time zone
+    "acceptedAt" timestamp with time zone,
+    CONSTRAINT chk_work_order_cost CHECK ((cost IS NULL OR cost>=0) AND (status='IN_PROGRESS' OR cost IS NOT NULL))
 );
 
 CREATE TABLE public.master_lease_termination_task_steps (
@@ -786,10 +824,6 @@ CREATE TABLE public.master_leases (
     "rentAmount" numeric(12,2) NOT NULL,
     "rentCycle" public.master_leases_rentcycle_enum DEFAULT 'MONTHLY'::public.master_leases_rentcycle_enum NOT NULL,
     "depositAmount" numeric(12,2) DEFAULT '0'::numeric NOT NULL,
-    "waterUnitPrice" numeric(10,2) NOT NULL,
-    "powerUnitPrice" numeric(10,2) NOT NULL,
-    "utilityBillingMode" public.master_leases_utilitybillingmode_enum DEFAULT 'LANDLORD_BILL'::public.master_leases_utilitybillingmode_enum NOT NULL,
-    "freeRentDays" integer DEFAULT 0 NOT NULL,
     "rentStartDate" date,
     escalations jsonb DEFAULT '[]'::jsonb NOT NULL,
     "startDate" date NOT NULL,
@@ -835,7 +869,7 @@ CREATE TABLE public.meters (
     "apartmentId" uuid,
     code character varying NOT NULL,
     multiplier numeric(10,3) DEFAULT '1'::numeric NOT NULL,
-    "initialValue" numeric(12,2) DEFAULT '0'::numeric NOT NULL,
+    "initialValue" numeric(12,2),
     "createdAt" timestamp without time zone DEFAULT now() NOT NULL,
     "updatedAt" timestamp without time zone DEFAULT now() NOT NULL,
     "deletedAt" timestamp without time zone
@@ -934,7 +968,6 @@ CREATE TABLE public.rooms (
     "apartmentId" uuid NOT NULL,
     "roomNo" character varying NOT NULL,
     floor integer,
-    layout character varying DEFAULT '其他'::character varying NOT NULL,
     area numeric(10,2),
     furnishings text[] DEFAULT '{}'::text[] NOT NULL,
     status public.rooms_status_enum DEFAULT 'VACANT'::public.rooms_status_enum NOT NULL,
@@ -998,22 +1031,29 @@ CREATE TABLE public.system_state (
 
 CREATE TABLE public.tenants (
     id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
-    name character varying NOT NULL,
-    phone character varying NOT NULL,
+    name character varying,
+    phone character varying,
     "idNumber" character varying,
     note character varying,
     "createdAt" timestamp without time zone DEFAULT now() NOT NULL,
     "updatedAt" timestamp without time zone DEFAULT now() NOT NULL,
     "deletedAt" timestamp without time zone,
-    "isPlaceholder" boolean DEFAULT false NOT NULL,
+    "profileStatus" varchar NOT NULL DEFAULT 'COMPLETE' CHECK ("profileStatus" IN ('PENDING','COMPLETE')),
     "importBatchId" character varying,
     "managedAt" timestamp with time zone,
-    "emergencyContact" character varying
+    "emergencyContact" character varying,
+    CONSTRAINT "CHK_tenants_name_nonblank" CHECK ("name" !~ '^[[:space:]]*$'),
+    CONSTRAINT "CHK_tenants_phone_nonblank" CHECK ("phone" !~ '^[[:space:]]*$'),
+    CONSTRAINT "CHK_tenants_idNumber_nonblank" CHECK ("idNumber" !~ '^[[:space:]]*$'),
+    CONSTRAINT "CHK_tenants_emergencyContact_nonblank" CHECK ("emergencyContact" !~ '^[[:space:]]*$'),
+    CONSTRAINT "CHK_tenants_note_nonblank" CHECK ("note" !~ '^[[:space:]]*$'),
+    CONSTRAINT "CHK_tenant_profile_fields" CHECK (("profileStatus"='COMPLETE')=(name IS NOT NULL AND phone IS NOT NULL))
 );
 
 CREATE TABLE public.users (
     id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
-    phone character varying NOT NULL,
+    phone character varying,
+    account character varying NOT NULL,
     username character varying NOT NULL,
     "passwordHash" character varying NOT NULL,
     "roleId" uuid,
@@ -1128,7 +1168,7 @@ ALTER TABLE ONLY public.rooms
     ADD CONSTRAINT "UQ_3576643c6b3129a4828090b1f38" UNIQUE ("apartmentId", "roomNo");
 
 ALTER TABLE ONLY public.users
-    ADD CONSTRAINT "UQ_a000cca60bcf04454e727699490" UNIQUE (phone);
+    ADD CONSTRAINT users_account_key UNIQUE (account);
 
 ALTER TABLE ONLY public.roles
     ADD CONSTRAINT "UQ_f6d54f95c31b73fb1bdd8e91d0c" UNIQUE (code);
@@ -1153,18 +1193,6 @@ ALTER TABLE ONLY public.expense_audits
 
 ALTER TABLE ONLY public.import_batches
     ADD CONSTRAINT import_batches_pkey PRIMARY KEY (id);
-
-ALTER TABLE ONLY public.key_deposit_policies
-    ADD CONSTRAINT key_deposit_policies_pkey PRIMARY KEY ("apartmentId");
-
-ALTER TABLE ONLY public.key_issues
-    ADD CONSTRAINT "key_issues_depositId_key" UNIQUE ("depositId");
-
-ALTER TABLE ONLY public.key_issues
-    ADD CONSTRAINT key_issues_pkey PRIMARY KEY (id);
-
-ALTER TABLE ONLY public.key_movements
-    ADD CONSTRAINT key_movements_pkey PRIMARY KEY (id);
 
 ALTER TABLE ONLY public.key_records
     ADD CONSTRAINT key_records_pkey PRIMARY KEY (id);
@@ -1240,17 +1268,14 @@ CREATE UNIQUE INDEX "UQ_checkout_rent_adjustment" ON public.bills USING btree ("
 
 CREATE INDEX idx_bills_adjusts_bill ON public.bills USING btree ("adjustsBillId");
 
-CREATE INDEX "key_issues_leaseId_idx" ON public.key_issues USING btree ("leaseId");
-
-CREATE INDEX "key_movements_checkoutId_idx" ON public.key_movements USING btree ("checkoutId");
-
 CREATE INDEX "key_records_leaseId_createdAt_idx" ON public.key_records USING btree ("leaseId", "createdAt");
 
 CREATE INDEX "lease_charges_leaseId_idx" ON public.lease_charges USING btree ("leaseId");
 
 CREATE UNIQUE INDEX uq_apartments_code ON public.apartments USING btree (code) WHERE ((code IS NOT NULL) AND ("deletedAt" IS NULL));
 
-CREATE UNIQUE INDEX uq_automatic_receivable ON public.bills USING btree ("leaseId", "billingCycleStart", category, name) WHERE ((source = ANY (ARRAY['INITIAL'::public.bills_source_enum, 'PERIODIC'::public.bills_source_enum])) AND (status <> 'VOID'::public.bills_status_enum) AND ("deletedAt" IS NULL));
+CREATE UNIQUE INDEX uq_automatic_receivable ON bills ("leaseId","billingCycleStart",category,name) WHERE source IN ('INITIAL','PERIODIC') AND status <> 'VOID' AND "deletedAt" IS NULL AND "meterType" IS NULL;
+      CREATE UNIQUE INDEX uq_metered_period ON bills ("leaseId","billingCycleStart","meterType") WHERE source IN ('INITIAL','PERIODIC') AND status <> 'VOID' AND "deletedAt" IS NULL AND "meterType" IS NOT NULL;
 
 CREATE UNIQUE INDEX uq_bills_ref ON public.bills USING btree (ref) WHERE ("deletedAt" IS NULL);
 
@@ -1408,18 +1433,6 @@ ALTER TABLE ONLY public.payment_refunds
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT "FK_payments_lease" FOREIGN KEY ("leaseId") REFERENCES public.leases(id);
 
-ALTER TABLE ONLY public.key_deposit_policies
-    ADD CONSTRAINT "key_deposit_policies_apartmentId_fkey" FOREIGN KEY ("apartmentId") REFERENCES public.apartments(id);
-
-ALTER TABLE ONLY public.key_issues
-    ADD CONSTRAINT "key_issues_depositId_fkey" FOREIGN KEY ("depositId") REFERENCES public.deposits(id);
-
-ALTER TABLE ONLY public.key_issues
-    ADD CONSTRAINT "key_issues_leaseId_fkey" FOREIGN KEY ("leaseId") REFERENCES public.leases(id);
-
-ALTER TABLE ONLY public.key_movements
-    ADD CONSTRAINT "key_movements_issueId_fkey" FOREIGN KEY ("issueId") REFERENCES public.key_issues(id);
-
 ALTER TABLE ONLY public.key_records
     ADD CONSTRAINT "key_records_billId_fkey" FOREIGN KEY ("billId") REFERENCES public.bills(id);
 
@@ -1447,10 +1460,65 @@ ALTER TABLE ONLY public.work_order_rooms
 ALTER TABLE ONLY public.work_order_rooms
     ADD CONSTRAINT "work_order_rooms_workOrderId_fkey" FOREIGN KEY ("workOrderId") REFERENCES public.maintenance_work_orders(id) ON DELETE CASCADE;
 
+ALTER TABLE bills ADD CONSTRAINT "CHK_bill_amount_confirmation" CHECK (
+        (confirmation='CONFIRMED' AND "totalAmount" IS NOT NULL AND "confirmedAmount" IS NOT NULL) OR
+        (confirmation<>'CONFIRMED' AND category='UTILITY' AND "meterType" IS NOT NULL AND "totalAmount" IS NULL AND "confirmedAmount" IS NULL)),
+        ADD CONSTRAINT "CHK_bill_meter_type" CHECK (("meterType" IS NULL OR category='UTILITY') AND
+          (category<>'UTILITY' OR source NOT IN ('INITIAL','PERIODIC') OR "meterType" IS NOT NULL));
+
+CREATE UNIQUE INDEX uq_automatic_deposit ON bills ("leaseId","billingCycleStart","depositType") WHERE source IN ('INITIAL','PERIODIC') AND status <> 'VOID' AND "deletedAt" IS NULL AND "depositType" IS NOT NULL;
+
+ALTER TABLE bills ADD CONSTRAINT "CHK_bill_checkout_superseded" CHECK (NOT "supersededByCheckout" OR (category='UTILITY' AND source IN ('INITIAL','PERIODIC') AND confirmation='CONFIRMED' AND "confirmedAmount"=0 AND "totalAmount"=0)),
+        ADD CONSTRAINT "CHK_bill_deposit_type" CHECK ("depositType" IS NULL OR category='DEPOSIT');
+CREATE TABLE utility_statements (
+      "expenseId" uuid PRIMARY KEY REFERENCES expenses(id),
+      kind varchar NOT NULL CHECK (kind IN ('WATER', 'POWER')),
+      usage numeric(14,3) NOT NULL CHECK (usage >= 0),
+      filename varchar NOT NULL, data bytea NOT NULL
+    );
+
+CREATE TABLE management_handovers (
+      "masterLeaseId" uuid PRIMARY KEY REFERENCES master_leases(id), recipient text NOT NULL,
+      note text CONSTRAINT "CHK_handover_note" CHECK (note IS NULL OR note ~ '[^[:space:]]'), "operatorId" uuid NOT NULL REFERENCES users(id), "handedOverAt" timestamptz NOT NULL, leases jsonb NOT NULL);
+CREATE FUNCTION prevent_handed_over_billing() RETURNS trigger LANGUAGE plpgsql AS $$
+      DECLARE lease_status text;
+      BEGIN
+        IF TG_TABLE_NAME = 'bills' THEN
+          SELECT status::text INTO lease_status FROM leases WHERE id = NEW."leaseId"::uuid FOR SHARE;
+          IF lease_status = 'HANDED_OVER' THEN RAISE EXCEPTION '租约已交割，不能出账'; END IF;
+        ELSIF NEW."masterLeaseId" IS NOT NULL THEN
+          PERFORM id FROM master_leases WHERE id = NEW."masterLeaseId" FOR SHARE;
+          IF EXISTS (SELECT 1 FROM management_handovers WHERE "masterLeaseId" = NEW."masterLeaseId")
+          THEN RAISE EXCEPTION '拿房合同已交割，不能出账'; END IF;
+        END IF;
+        RETURN NEW;
+      END; $$;
+CREATE TRIGGER prevent_handed_over_billing BEFORE INSERT ON bills FOR EACH ROW EXECUTE FUNCTION prevent_handed_over_billing();
+CREATE TRIGGER prevent_handed_over_billing BEFORE INSERT ON expenses FOR EACH ROW EXECUTE FUNCTION prevent_handed_over_billing();
+CREATE UNIQUE INDEX "UQ_landlords_active_phone" ON landlords (phone) WHERE "deletedAt" IS NULL AND phone IS NOT NULL;
+INSERT INTO roles (code,name,permissions,system) VALUES ('owner','所有者',ARRAY['*'],true);
+DO $$ DECLARE owner_id uuid; BEGIN
+SELECT id INTO STRICT owner_id FROM roles WHERE code='owner';
+EXECUTE format('CREATE UNIQUE INDEX users_single_owner ON users ("roleId") WHERE "roleId" = %L', owner_id);
+        EXECUTE format('ALTER TABLE users ADD CONSTRAINT active_owner CHECK ("roleId" IS DISTINCT FROM %L OR "disabledAt" IS NULL)', owner_id);
+      END $$;
+      CREATE FUNCTION check_owner_retained() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF EXISTS (SELECT 1 FROM roles WHERE id = OLD."roleId" AND code = 'owner')
+          AND EXISTS (SELECT 1 FROM system_state WHERE initialized)
+          AND NOT EXISTS (SELECT 1 FROM users WHERE "roleId" = OLD."roleId" AND "disabledAt" IS NULL)
+          THEN RAISE EXCEPTION '已初始化系统必须保留一位启用的所有者'; END IF;
+        RETURN NULL;
+      END $$;
+      CREATE CONSTRAINT TRIGGER owner_retained AFTER UPDATE OF "roleId" OR DELETE ON users
+        DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_owner_retained();
+
+
 INSERT INTO public.system_state (key) VALUES ('default');
 INSERT INTO public.fee_types (name) VALUES
   ('管理费'), ('卫生费'), ('电梯费'), ('物业费'), ('网络费'), ('其他');
     `);
+    await normalizeOptionalText(runner);
   }
 
   down(): Promise<void> {

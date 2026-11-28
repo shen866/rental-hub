@@ -145,7 +145,6 @@ export const PERMISSION: Record<string, EnumMeta> = {
   'lease:manage': meta('租约管理'),
   'bill:view': meta('账单查看'),
   'room:edit': meta('维护房间资料'),
-  'master_meter:record': meta('登记公寓总表'),
   'meter:record': meta('登记抄表'),
   'payment:collect': meta('登记实收'),
   'payment:refund': meta('退款与冲正'),

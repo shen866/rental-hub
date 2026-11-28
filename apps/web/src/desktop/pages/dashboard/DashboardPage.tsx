@@ -19,15 +19,18 @@ import ReconcileDrawer from './components/ReconcileDrawer';
 
 /** 工作台：经营概览横幅 + 进度/待办双栏 + 公寓明细表 + 对账抽屉 */
 export default function DashboardPage() {
-  const tableSticky = useStickyTable();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+
   const [selected, setSelected] = useState<ApartmentPeriodResultDto | null>(
     null,
   );
   const monthPickerId = useId();
 
+  const tableSticky = useStickyTable();
+
   const data = useDashboardData();
+
   const {
     month,
     setMonth,
@@ -42,11 +45,9 @@ export default function DashboardPage() {
     monthCollected,
     reminders,
   } = data;
-
   const selectedName = selected
     ? (apartmentNames.get(selected.apartmentId) ?? selected.apartmentId)
     : '';
-
   const hour = dayjs().hour();
   const greeting = hour < 11 ? '早上好' : hour < 18 ? '下午好' : '晚上好';
 

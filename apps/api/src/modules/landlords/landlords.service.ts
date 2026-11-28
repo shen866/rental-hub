@@ -1,13 +1,24 @@
+import { nullableText } from '../../common/utils/nullable-text';
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, ILike, Repository } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  ILike,
+  QueryFailedError,
+  Repository,
+} from 'typeorm';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { paginate } from '../../common/utils/paginate';
-import { Landlord } from './entities/landlord.entity';
+import {
+  ACTIVE_LANDLORD_PHONE_INDEX,
+  Landlord,
+} from './entities/landlord.entity';
 import { AuditService } from '../audit';
 
 @Injectable()
@@ -30,7 +41,7 @@ export class LandlordsService {
       : {};
     return paginate(
       this.landlordsRepository,
-      { where, order: { createdAt: 'DESC' } },
+      { where, order: { createdAt: 'DESC', id: 'DESC' } },
       page,
       pageSize,
     );
@@ -48,14 +59,19 @@ export class LandlordsService {
     },
     actorId: string,
   ): Promise<Landlord> {
-    const existing = await this.landlordsRepository.findOne({
-      where: { phone: data.phone },
-    });
-    if (existing) throw new ConflictException('该手机号的房东已存在');
     return this.dataSource.transaction(async (manager) => {
-      const landlord = await manager
-        .getRepository(Landlord)
-        .save(manager.getRepository(Landlord).create({ ...data }));
+      const repository = manager.getRepository(Landlord);
+      const landlord = await this.writeWithPhoneCheck(() =>
+        repository.save(
+          repository.create({
+            ...data,
+            idNumber: nullableText(data.idNumber),
+            bankAccount: nullableText(data.bankAccount),
+            bankName: nullableText(data.bankName),
+            note: nullableText(data.note),
+          }),
+        ),
+      );
       await this.audit.record(
         {
           action: 'landlord.create',
@@ -74,7 +90,11 @@ export class LandlordsService {
     manager: EntityManager,
     data: Pick<Landlord, 'name' | 'phone'>,
   ) {
-    return manager.getRepository(Landlord).save(data);
+    return this.writeWithPhoneCheck(() =>
+      manager
+        .getRepository(Landlord)
+        .save({ ...data, phone: nullableText(data.phone) }),
+    );
   }
 
   /** 房东详情 */
@@ -97,15 +117,22 @@ export class LandlordsService {
     >,
     actorId: string,
   ): Promise<void> {
-    const landlord = await this.getById(id);
-    if (data.phone && data.phone !== landlord.phone) {
-      const existing = await this.landlordsRepository.findOne({
-        where: { phone: data.phone },
-      });
-      if (existing) throw new ConflictException('该手机号的房东已存在');
-    }
+    if ('name' in data && !data.name?.trim())
+      throw new BadRequestException('房东名称不能为空');
+    await this.getById(id);
+    const update = { ...data };
+    for (const field of [
+      'phone',
+      'bankAccount',
+      'bankName',
+      'idNumber',
+      'note',
+    ] as const)
+      if (field in data) update[field] = nullableText(data[field]);
     await this.dataSource.transaction(async (manager) => {
-      await manager.getRepository(Landlord).update(id, data);
+      await this.writeWithPhoneCheck(() =>
+        manager.getRepository(Landlord).update(id, update),
+      );
       await this.audit.record(
         {
           action: 'landlord.update',
@@ -134,5 +161,25 @@ export class LandlordsService {
         manager,
       );
     });
+  }
+
+  /** 仅将有效档案手机号的唯一索引冲突映射为业务冲突。 */
+  private async writeWithPhoneCheck<T>(write: () => Promise<T>) {
+    try {
+      return await write();
+    } catch (error) {
+      if (error instanceof QueryFailedError) {
+        const pg = error.driverError as Error & {
+          code?: string;
+          constraint?: string;
+        };
+        if (
+          pg.code === '23505' &&
+          pg.constraint === ACTIVE_LANDLORD_PHONE_INDEX
+        )
+          throw new ConflictException('该手机号的房东已存在');
+      }
+      throw error;
+    }
   }
 }

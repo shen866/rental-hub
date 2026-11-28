@@ -1,4 +1,3 @@
-import { usePermission } from '../../auth/AuthContext';
 import { useState } from 'react';
 import { Button, Card, Empty, Space, Spin, Tooltip } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -7,6 +6,7 @@ import {
   getCheckoutsControllerListQueryKey,
   useCheckoutsControllerGetById,
 } from '@rental-hub/api-client';
+import { usePermission } from '../../auth/AuthContext';
 import { DetailHeader, PageCard, StatusTag } from '../../components';
 import { isEarlyTermination, leaseLiabilityEndDate } from '../../lib/checkout';
 import { formatAmount, formatDate } from '../../lib/format';
@@ -25,21 +25,22 @@ export default function CheckoutDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const has = usePermission();
+
+  const [voidOpen, setVoidOpen] = useState(false);
+  const [lossOpen, setLossOpen] = useState(false);
 
   const { data, isLoading, refetch } = useCheckoutsControllerGetById(id);
-  const checkout = data?.data || null;
 
+  const checkout = data?.data || null;
   const settlementBills = checkout?.settlementBills ?? [];
+
   const refreshAfterChange = () => {
     void refetch();
     void queryClient.invalidateQueries({
       queryKey: getCheckoutsControllerListQueryKey(),
     });
   };
-
-  const has = usePermission();
-  const [voidOpen, setVoidOpen] = useState(false);
-  const [lossOpen, setLossOpen] = useState(false);
 
   if (isLoading) {
     return <Spin style={{ display: 'block', margin: '120px auto' }} />;
@@ -86,8 +87,13 @@ export default function CheckoutDetailPage() {
   // 押金情况（租客侧只读展示）
   const depositDesc =
     isTenantSide && checkout.lease
-      ? `房租押金 ${formatAmount(checkout.lease.depositAmount)} ＋ 钥匙押金 ${formatAmount(checkout.lease.keyDepositAmount)}`
+      ? `合同房租押金 ${formatAmount(checkout.lease.depositAmount)}${checkout.keyRefundAmount == null ? '' : ' · 本次钥匙押金退还 ' + formatAmount(checkout.keyRefundAmount)}`
       : '-';
+
+  const handleVoidSuccess = () => {
+    setVoidOpen(false);
+    refreshAfterChange();
+  };
 
   return (
     <div>
@@ -211,10 +217,7 @@ export default function CheckoutDetailPage() {
         checkoutId={checkout.id}
         open={voidOpen}
         onCancel={() => setVoidOpen(false)}
-        onSuccess={() => {
-          setVoidOpen(false);
-          refreshAfterChange();
-        }}
+        onSuccess={handleVoidSuccess}
       />
     </div>
   );

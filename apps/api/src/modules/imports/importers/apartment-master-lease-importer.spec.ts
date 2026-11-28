@@ -4,7 +4,6 @@ import { MasterLeaseLifecycleService } from '../../master-leases';
 import { LandlordsService } from '../../landlords';
 import type { EntityManager } from 'typeorm';
 import { Apartment } from '../../apartments/entities/apartment.entity';
-import { MeterType } from '../../apartments/entities/meter.entity';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
 import { Landlord } from '../../landlords/entities/landlord.entity';
 import { RentCycle } from '../../leases/entities/lease.entity';
@@ -129,14 +128,6 @@ const setup = () => {
     setCurrentMasterLease: jest.fn(),
     updateStatusFromMasterLease: jest.fn(),
   };
-  const metersService = {
-    findApartmentMeter: jest.fn().mockResolvedValue(null),
-    findOrCreateApartmentMeter: jest
-      .fn()
-      .mockImplementation((_apartmentId: string, type: MeterType) =>
-        Promise.resolve({ id: type === MeterType.WATER ? 'amw' : 'amp' }),
-      ),
-  };
   const landlordDepositService = {
     create: jest.fn((input: object) =>
       Promise.resolve({ id: 'deposit-1', ...input }),
@@ -145,7 +136,6 @@ const setup = () => {
   };
   const importer = new ApartmentMasterLeaseImporter(
     apartmentsService as never,
-    metersService as never,
     landlordDepositService as never,
     new MasterLeaseLifecycleService(undefined as never),
     new LandlordsService(
@@ -170,7 +160,6 @@ const setup = () => {
     manager,
     importer,
     apartmentsService,
-    metersService,
     landlordDepositService,
     givenApartmentByCode,
     givenApartmentByName,
@@ -305,31 +294,6 @@ describe('ApartmentMasterLeaseImporter.check', () => {
       }),
     ]);
   });
-
-  it('基线读数与既有读数物理连续性冲突时报错', async () => {
-    const { repos, manager, importer, metersService, givenApartmentByName } =
-      setup();
-    givenApartmentByName([{ id: 'apt-1', name: '阳光公寓', code: 'GY001' }]);
-    metersService.findApartmentMeter.mockResolvedValue({ id: 'amw' });
-    // 接管月（2026-10）之前已有更大读数：基线倒退
-    repos
-      .get(MeterReading)!
-      .findOne.mockResolvedValueOnce({ value: 200 })
-      .mockResolvedValueOnce(null);
-    const errors = await importer.check(manager, [
-      row({
-        waterUnitPrice: 4,
-        powerUnitPrice: 0.8,
-        waterBaseline: 128,
-      }),
-    ]);
-    expect(errors).toEqual([
-      expect.objectContaining({
-        field: 'waterBaseline',
-        message: expect.stringContaining('不能倒退'),
-      }),
-    ]);
-  });
 });
 
 describe('ApartmentMasterLeaseImporter.execute', () => {
@@ -459,45 +423,6 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
     expect(landlordDepositService.create).not.toHaveBeenCalled();
   });
 
-  it('总表基线读数记在接管月并归属新合同，用于后续对账', async () => {
-    const { manager, importer } = setup();
-    await importer.execute(
-      manager,
-      [
-        row({
-          startDate: '2024-03-20',
-          waterUnitPrice: 4,
-          powerUnitPrice: 0.8,
-          waterBaseline: 128,
-          powerBaseline: 3000,
-        }),
-      ],
-      'batch-1',
-      '公寓台账.xlsx',
-      'op-1',
-    );
-    // 出账日为每月 20 号，接管起点 2026-09-20，基线读数归属 2026-09
-    expect(saveMeterReading).toHaveBeenCalledTimes(2);
-    expect(saveMeterReading).toHaveBeenCalledWith(
-      manager,
-      expect.objectContaining({
-        meterId: 'amw',
-        masterLeaseId: 'saved-1',
-        month: new Date('2026-09-01T00:00:00Z'),
-        value: 128,
-      }),
-    );
-    expect(saveMeterReading).toHaveBeenCalledWith(
-      manager,
-      expect.objectContaining({
-        meterId: 'amp',
-        masterLeaseId: 'saved-1',
-        month: new Date('2026-09-01T00:00:00Z'),
-        value: 3000,
-      }),
-    );
-  });
-
   it('季付合同接管起点按 3 个月步进', async () => {
     const { repos, manager, importer } = setup();
     await importer.execute(
@@ -523,8 +448,6 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
       [
         row({
           landlordPhone: undefined,
-          waterUnitPrice: 4,
-          powerUnitPrice: 0.8,
         }),
       ],
       'batch-1',

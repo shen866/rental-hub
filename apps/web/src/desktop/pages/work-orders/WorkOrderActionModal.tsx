@@ -47,7 +47,10 @@ export default function WorkOrderActionModal({
         form={form}
         layout="vertical"
         disabled={pending}
-        initialValues={{ assigneeId: order.assigneeId, cost: order.cost ?? 0 }}
+        initialValues={{
+          assigneeId: order.assigneeId,
+          cost: order.cost ?? undefined,
+        }}
         onFinish={({ assigneeId, cost }) => {
           if (pending) return;
           if (mode === 'transfer' && assigneeId) onTransfer(assigneeId);

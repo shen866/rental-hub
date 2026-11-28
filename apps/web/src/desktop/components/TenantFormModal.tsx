@@ -35,21 +35,15 @@ export function TenantFormModal({
   const [form] = Form.useForm<TenantFormValues>();
   const initialValues = editing
     ? {
-        name:
-          editing.isPlaceholder && editing.name.startsWith('待补录-')
-            ? ''
-            : editing.name,
-        phone:
-          editing.isPlaceholder && /^1990000\d{4}$/.test(editing.phone)
-            ? ''
-            : editing.phone,
+        name: editing.name,
+        phone: editing.phone,
         idNumber: editing.idNumber ?? undefined,
         note: editing.note ?? undefined,
       }
     : {};
   const handleSaved = () => {
     message.success(
-      editing?.isPlaceholder
+      editing?.profileStatus === 'PENDING'
         ? '租客信息已补录'
         : editing
           ? '租客更新成功'
@@ -92,7 +86,7 @@ export function TenantFormModal({
   return (
     <Modal
       title={
-        editing?.isPlaceholder
+        editing?.profileStatus === 'PENDING'
           ? '补录租客信息'
           : editing
             ? '编辑租客'
@@ -106,11 +100,11 @@ export function TenantFormModal({
       confirmLoading={createMutation.isPending || updateMutation.isPending}
       destroyOnHidden
     >
-      {editing?.isPlaceholder && (
+      {editing?.profileStatus === 'PENDING' && (
         <Alert
           type="info"
           showIcon
-          title={editing.name}
+          title={editing.name || '租客资料待补录'}
           description="请补充真实姓名和手机号。保存后将更新原租客档案，关联租约和账单保持关联。"
           style={{ marginBottom: 16 }}
         />
@@ -125,10 +119,7 @@ export function TenantFormModal({
         <Form.Item
           name="name"
           label="姓名"
-          rules={[
-            { required: true, whitespace: true, message: '请输入姓名' },
-            { pattern: /^(?!\s*待补录-)/, message: '请输入真实租客姓名' },
-          ]}
+          rules={[{ required: true, whitespace: true, message: '请输入姓名' }]}
         >
           <Input placeholder="请输入租客姓名" />
         </Form.Item>

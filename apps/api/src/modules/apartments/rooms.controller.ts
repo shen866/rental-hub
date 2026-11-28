@@ -1,5 +1,3 @@
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { User } from '../identity/entities/user.entity';
 import {
   Body,
   ForbiddenException,
@@ -19,6 +17,8 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { User } from '../identity/entities/user.entity';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { ListOptionsResponse } from '../../common/dto/list-option.dto';
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
@@ -79,8 +79,9 @@ export class RoomsController {
     @Body() dto: UpdateRoomDto,
     @CurrentUser() user: User,
   ) {
+    const changesTargetRent = dto.targetRent !== undefined;
     if (
-      dto.targetRent !== undefined &&
+      changesTargetRent &&
       !hasPermission(user.role?.permissions ?? [], PERMISSIONS.ROOM_MANAGE)
     )
       throw new ForbiddenException('修改目标租金需要房间管理权限');

@@ -1,13 +1,21 @@
+import { ApiProperty } from '@nestjs/swagger';
 import {
   Column,
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
+  Index,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 
+export const ACTIVE_LANDLORD_PHONE_INDEX = 'UQ_landlords_active_phone';
+
 /** 房东档案 */
+@Index(ACTIVE_LANDLORD_PHONE_INDEX, ['phone'], {
+  unique: true,
+  where: `"deletedAt" IS NULL AND phone IS NOT NULL`,
+})
 @Entity('landlords')
 export class Landlord {
   @PrimaryGeneratedColumn('uuid')
@@ -17,8 +25,9 @@ export class Landlord {
   @Column()
   name: string;
 
-  @Column()
-  phone: string;
+  @Column({ type: 'varchar', nullable: true })
+  @ApiProperty({ type: String, nullable: true })
+  phone: string | null;
 
   /** 证件号 */
   @Column({ type: 'varchar', nullable: true })

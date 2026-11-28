@@ -1,3 +1,4 @@
+import { DepositType } from '../../leases/entities/deposit.entity';
 import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
 import { firstServiceMonthAmount } from '../utils/service-charge';
 import {
@@ -17,7 +18,6 @@ import { DepositService, KeyDepositsService } from '../../leases';
 import { LeaseCharge } from '../entities/lease-charge.entity';
 import { Bill, BillSource } from '../entities/bill.entity';
 import { BillCategory } from '../entities/receivable.types';
-import { PaymentMethod } from '../entities/payment-method.enum';
 import {
   CreateLeaseChargeDto,
   CreateIncidentalFeeDto,
@@ -37,20 +37,6 @@ export class LeaseChargesService {
     private readonly deposits: DepositService,
     private readonly keys: KeyDepositsService,
   ) {}
-
-  /** 统一锁定租约，阻止与退租和并发收费交错。 */
-  private async lockLease(leaseId: string, manager: EntityManager) {
-    const lease = await manager
-      .getRepository(Lease)
-      .findOne({ where: { id: leaseId }, lock: { mode: 'pessimistic_write' } });
-    if (!lease) throw new NotFoundException('租约不存在');
-    if (!EFFECTIVE_LEASE_STATUSES.includes(lease.status))
-      throw new BadRequestException('仅生效租约可以操作费用');
-    return manager.getRepository(Lease).findOneOrFail({
-      where: { id: leaseId },
-      relations: { room: { apartment: true } },
-    });
-  }
 
   /** 费用和钥匙实际记录在同一详情查询，读取不产生收退款。 */
   async summary(leaseId: string) {
@@ -165,6 +151,7 @@ export class LeaseChargesService {
         lease,
         {
           category: BillCategory.DEPOSIT,
+          depositType: DepositType.KEY,
           name: '钥匙押金',
           amount: record.amount,
           periodStart: date,
@@ -183,7 +170,7 @@ export class LeaseChargesService {
         operatorId,
         {
           amount: record.amount,
-          method: dto.method ?? PaymentMethod.OTHER,
+          method: record.method!,
           note: `发放钥匙 ${record.quantity} 把`,
         },
         manager,
@@ -213,6 +200,7 @@ export class LeaseChargesService {
         lease,
         {
           category: BillCategory.DEPOSIT,
+          depositType: DepositType.KEY,
           name: '退还钥匙押金',
           amount: -record.amount,
           periodStart: date,
@@ -224,7 +212,7 @@ export class LeaseChargesService {
       await this.payments.recordRefund(
         bill.id,
         operatorId,
-        { amount: record.amount, method: dto.method ?? PaymentMethod.OTHER },
+        { amount: record.amount, method: record.method! },
         manager,
       );
       await this.keys.linkBill(record.id, bill.id, manager);
@@ -311,6 +299,20 @@ export class LeaseChargesService {
         nextMonth: 0,
       });
     await this.generate(lease, manager, startOfDay(lease.startDate).toDate());
+  }
+
+  /** 统一锁定租约，阻止与退租和并发收费交错。 */
+  private async lockLease(leaseId: string, manager: EntityManager) {
+    const lease = await manager
+      .getRepository(Lease)
+      .findOne({ where: { id: leaseId }, lock: { mode: 'pessimistic_write' } });
+    if (!lease) throw new NotFoundException('租约不存在');
+    if (!EFFECTIVE_LEASE_STATUSES.includes(lease.status))
+      throw new BadRequestException('仅生效租约可以操作费用');
+    return manager.getRepository(Lease).findOneOrFail({
+      where: { id: leaseId },
+      relations: { room: { apartment: true } },
+    });
   }
 
   private assertDate(lease: Lease, date: string) {

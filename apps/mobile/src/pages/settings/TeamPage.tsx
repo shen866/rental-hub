@@ -1,16 +1,17 @@
 import { Tabs } from '../../components/FieldControls';
 import PageHeader from '../../components/PageHeader';
-import StaffPanel from './StaffPanel';
-import RolePanel from './RolePanel';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import Section from '../../components/Section';
+import StaffPanel from './StaffPanel';
+import RolePanel from './RolePanel';
 import layoutStyles from '../../styles/layout.module.css';
 
 /** 员工和角色权限配置入口。 */
 export default function TeamPage() {
-  const pageHeader = <PageHeader title={'员工与角色'} back={'/more'} />;
   const { user } = useAuth();
+
+  const pageHeader = <PageHeader title={'员工与角色'} back={'/more'} />;
   const canManageUsers = hasPermission(user, 'user:manage');
   const canManageRoles = hasPermission(user, 'role:manage');
   if (!canManageUsers && !canManageRoles) {

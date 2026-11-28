@@ -1,31 +1,31 @@
-import MonthlyFinanceStats from '../../components/MonthlyFinanceStats';
-import ActionButton from '../../components/ActionButton';
 import { CloseOutline, UnorderedListOutline } from 'antd-mobile-icons';
-import FinanceSummaryAction from '../../components/FinanceSummaryAction';
-import BillingPeriods from './BillingPeriods';
-import { billName, billBillingMonth } from '@rental-hub/api-client';
-import ModuleHeader from '../../components/ModuleHeader';
-import useCardList from '../../hooks/useCardList';
-import useListStatusCounts from '../../hooks/useListStatusCounts';
-import StatusFilter from '../../components/StatusFilter';
-import CardListLoader from '../../components/CardListLoader';
 import { List } from 'antd-mobile';
-import { SearchBar } from '../../components/FieldControls';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { billName, billBillingMonth } from '@rental-hub/api-client';
 import {
   billsControllerList,
   getBillsControllerListQueryKey,
   useBillsControllerStatusCounts,
 } from '@rental-hub/api-client';
 import type { BillsControllerListStatus } from '@rental-hub/api-client';
+import MonthlyFinanceStats from '../../components/MonthlyFinanceStats';
+import ActionButton from '../../components/ActionButton';
+import FinanceSummaryAction from '../../components/FinanceSummaryAction';
+import ModuleHeader from '../../components/ModuleHeader';
+import useCardList from '../../hooks/useCardList';
+import useListStatusCounts from '../../hooks/useListStatusCounts';
+import StatusFilter from '../../components/StatusFilter';
+import CardListLoader from '../../components/CardListLoader';
+import { SearchBar } from '../../components/FieldControls';
 import AsyncContent from '../../components/AsyncContent';
-import BillCard from './BillCard';
 import PickerField from '../../components/PickerField';
-import BillDetailPopup from './BillDetailPopup';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import Section from '../../components/Section';
+import BillingPeriods from './BillingPeriods';
+import BillCard from './BillCard';
+import BillDetailPopup from './BillDetailPopup';
 import BatchMeterReadingPopup from './BatchMeterReadingPopup';
 import LeaseBillGroups from './LeaseBillGroups';
 import PendingBillsSummary from './PendingBillsSummary';
@@ -42,14 +42,8 @@ const BILLS_PAGE_SIZE = 20;
 /** 按收款状态浏览全部账期账单。 */
 export default function BillsPage() {
   const { user } = useAuth();
-  const canView = hasPermission(user, 'bill:view');
-  const canCollect = hasPermission(user, 'payment:collect');
   const [params, setParams] = useSearchParams();
-  const overdue = params.get('overdue') === '1';
-  const requestedStatus = params.get('status');
-  const status =
-    tabs.find((tab) => tab.key === requestedStatus)?.key ??
-    (overdue ? 'ALL' : DEFAULT_STATUS);
+
   const [viewMode, setViewMode] = useState<'bill' | 'lease' | 'billingPeriod'>(
     params.get('collect') === '1' ? 'lease' : 'bill',
   );
@@ -58,9 +52,15 @@ export default function BillsPage() {
     params.get('billId'),
   );
   const [batchMeterOpen, setBatchMeterOpen] = useState(false);
+
+  const canView = hasPermission(user, 'bill:view');
+  const overdue = params.get('overdue') === '1';
+  const requestedStatus = params.get('status');
+  const status =
+    tabs.find((tab) => tab.key === requestedStatus)?.key ??
+    (overdue ? 'ALL' : DEFAULT_STATUS);
   const leaseIdFilter = params.get('leaseId') ?? undefined;
-  const collectLeaseId = params.get('leaseId') ?? undefined;
-  const autoCollect = params.get('collect') === '1';
+
   const query = useCardList(
     billsControllerList,
     getBillsControllerListQueryKey,
@@ -79,8 +79,6 @@ export default function BillsPage() {
     { keyword: keyword || undefined, leaseId: leaseIdFilter },
     { query: { enabled: canView && viewMode === 'bill' } },
   );
-  const bills = query.data?.data.items ?? [];
-  const total = query.data?.data.total ?? 0;
   const statusCounts = useListStatusCounts(
     tabs.map((tab) => tab.key),
     (value) => ({
@@ -94,6 +92,12 @@ export default function BillsPage() {
     getBillsControllerListQueryKey,
     canView && viewMode === 'bill',
   );
+
+  const canCollect = hasPermission(user, 'payment:collect');
+  const collectLeaseId = params.get('leaseId') ?? undefined;
+  const autoCollect = params.get('collect') === '1';
+  const bills = query.data?.data.items ?? [];
+  const total = query.data?.data.total ?? 0;
   const pendingMeterBills = bills
     .filter((bill) => bill.status === 'PENDING')
     .map((bill) => ({
@@ -105,6 +109,8 @@ export default function BillsPage() {
       roomLabel:
         `${bill.lease?.room?.apartment?.name ?? ''} ${bill.lease?.room?.roomNo ?? ''}`.trim(),
     }));
+
+  /** 切换账单状态筛选并同步页面查询条件。 */
   const changeStatus = (key: string) => {
     const next = new URLSearchParams(params);
     if (key === 'overdue') {
@@ -120,6 +126,12 @@ export default function BillsPage() {
     setSelectedId(null);
     const next = new URLSearchParams(params);
     next.delete('billId');
+    setParams(next, { replace: true });
+  };
+  const clearLeaseFilter = () => {
+    const next = new URLSearchParams(params);
+    next.delete('leaseId');
+    next.delete('collect');
     setParams(next, { replace: true });
   };
 
@@ -161,12 +173,7 @@ export default function BillsPage() {
                 icon={<CloseOutline />}
                 fill="none"
                 size="small"
-                onClick={() => {
-                  const next = new URLSearchParams(params);
-                  next.delete('leaseId');
-                  next.delete('collect');
-                  setParams(next, { replace: true });
-                }}
+                onClick={clearLeaseFilter}
               >
                 清除租约筛选
               </ActionButton>

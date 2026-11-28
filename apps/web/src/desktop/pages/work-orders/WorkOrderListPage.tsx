@@ -37,17 +37,20 @@ export default function WorkOrderListPage() {
   const { message } = App.useApp();
   const onError = useErrorMessage();
   const { user } = useAuth();
-  const permissions = user?.role?.permissions ?? [];
-  const has = (permission: string) =>
-    permissions.includes('*') || permissions.includes(permission);
-  const canView = has('work_order:view');
-  const canManage = has('work_order:manage');
-  const canCreate = canManage && has('room:view') && has('apartment:view');
+
   const [editor, setEditor] = useState<Editor | null>(null);
   const [type, setType] = useState<TypeFilter>('ALL');
   const [scope, setScope] = useState<ScopeFilter>('ALL');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+
+  const permissions = user?.role?.permissions ?? [];
+
+  const has = (permission: string) =>
+    permissions.includes('*') || permissions.includes(permission);
+
+  const canView = has('work_order:view');
+
   const query = useWorkOrdersControllerList(
     {
       page,
@@ -57,6 +60,7 @@ export default function WorkOrderListPage() {
     },
     { query: { enabled: canView } },
   );
+
   const mutations = useWorkOrderMutations({
     onSuccess: (text) => {
       void message.success(text);
@@ -64,18 +68,37 @@ export default function WorkOrderListPage() {
     },
     onError,
   });
+
+  const canManage = has('work_order:manage');
+  const canCreate = canManage && has('room:view') && has('apartment:view');
+  const results = query.data?.data;
+  const currentPage = Math.min(
+    page,
+    Math.max(1, Math.ceil((results?.total ?? 0) / pageSize)),
+  );
+
   const handleAction = (action: WorkOrderAction, order: WorkOrderDto) => {
     if (mutations.pending) return;
     if (action === 'transfer' || action === 'complete')
       setEditor({ mode: action, order });
     else mutations.accept.mutate({ id: order.id });
   };
-  const results = query.data?.data;
-  const currentPage = Math.min(
-    page,
-    Math.max(1, Math.ceil((results?.total ?? 0) / pageSize)),
-  );
   if (results && currentPage !== page) setPage(currentPage);
+
+  const handleTypeChange = (value: TypeFilter) => {
+    setType(value);
+    setPage(1);
+  };
+
+  const handleScopeChange = (value: ScopeFilter) => {
+    setScope(value);
+    setPage(1);
+  };
+
+  const handlePageChange = (next: number, size: number) => {
+    setPage(next);
+    setPageSize(size);
+  };
 
   return (
     <div>
@@ -102,19 +125,13 @@ export default function WorkOrderListPage() {
                 aria-label="工单类型"
                 options={typeFilters}
                 value={type}
-                onChange={(value) => {
-                  setType(value);
-                  setPage(1);
-                }}
+                onChange={handleTypeChange}
               />
               <Select<ScopeFilter>
                 aria-label="工单状态"
                 options={scopeFilters}
                 value={scope}
-                onChange={(value) => {
-                  setScope(value);
-                  setPage(1);
-                }}
+                onChange={handleScopeChange}
               />
             </Space>
             {query.isError ? (
@@ -137,10 +154,7 @@ export default function WorkOrderListPage() {
                 canManage={canManage}
                 canAccept={has('work_order:accept')}
                 canViewExpenses={has('expense:view')}
-                onPage={(next, size) => {
-                  setPage(next);
-                  setPageSize(size);
-                }}
+                onPage={handlePageChange}
                 onAction={handleAction}
               />
             )}

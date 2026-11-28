@@ -18,10 +18,10 @@ async function api(path, method = 'GET', body) {
   const res = await fetch(`${API_BASE}/api/v1/staff${path}`, {
     method,
     headers: {
-      'Content-Type': 'application/json',
+      ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
       Authorization: `Bearer ${token}`,
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body instanceof FormData ? body : JSON.stringify(body),
   });
   const text = await res.text();
   const json = text ? JSON.parse(text) : {};
@@ -159,7 +159,7 @@ async function main() {
 
   // ---------- 拿房合同 ----------
   const mlStart = addMonths(today, -5);
-  const masterLeaseSunshine = await step('签约拿房合同：阳光花园（抄表结算+免租期）', () =>
+  const masterLeaseSunshine = await step('签约拿房合同：阳光花园（含免租期）', () =>
     api('/master-leases', 'POST', {
       apartmentId: aptSunshine.id,
       landlordId: landlordWang.id,
@@ -168,16 +168,12 @@ async function main() {
       rentCycle: 'MONTHLY',
       rentAmount: 60000,
       depositAmount: 120000,
-      utilityBillingMode: 'METERED',
-      waterUnitPrice: 4.2,
-      powerUnitPrice: 1.0,
-      freeRentDays: 30,
       rentStartDate: addDays(mlStart, 30),
       isDelivered: true,
       status: 'ACTIVE',
     }),
   );
-  const masterLeaseKangqiao = await step('签约拿房合同：康桥丽景（房东直缴）', () =>
+  const masterLeaseKangqiao = await step('签约拿房合同：康桥丽景', () =>
     api('/master-leases', 'POST', {
       apartmentId: aptKangqiao.id,
       landlordId: landlordLi.id,
@@ -186,7 +182,6 @@ async function main() {
       rentCycle: 'MONTHLY',
       rentAmount: 40000,
       depositAmount: 80000,
-      utilityBillingMode: 'LANDLORD_BILL',
       isDelivered: true,
       status: 'ACTIVE',
     }),
@@ -200,9 +195,6 @@ async function main() {
       rentCycle: 'MONTHLY',
       rentAmount: 28000,
       depositAmount: 56000,
-      utilityBillingMode: 'METERED',
-      waterUnitPrice: 4.0,
-      powerUnitPrice: 1.0,
       status: 'DRAFT',
     }),
   );
@@ -456,30 +448,13 @@ async function main() {
   );
 
   // ---------- 支出侧 ----------
-  await softStep('阳光花园总表抄表（每月边界读数）', async () => {
-    // 逐月递增读数，保证应付生成时水电可实算（month 为归属月份 YYYY-MM）
-    const readings = [
-      [addMonths(today, -5), 3000, 45000, '起租底数'],
-      [addMonths(today, -4), 3120, 46775, '例行总表抄表'],
-      [addMonths(today, -3), 3240, 48550, '例行总表抄表'],
-      [addMonths(today, -2), 3360, 50325, '例行总表抄表'],
-      [addMonths(today, -1), 3480, 52100, '例行总表抄表'],
-      [today, 3600, 53875, '例行总表抄表'],
-    ];
-    for (const [readingDate, waterValue, powerValue, note] of readings) {
-      await api(
-        `/master-leases/${masterLeaseSunshine.id}/meter-readings`,
-        'POST',
-        {
-          month: readingDate.slice(0, 7),
-          waterValue,
-          powerValue,
-          note,
-        },
-      );
-    }
+  await step('登记阳光花园当月上游水费账单', async () => {
+    const month = today.slice(0, 7);
+    const body = new FormData();
+    body.append('file', new Blob(['月份,水量（立方米）,账单金额（元）\n' + month + ',120,504']), 'water-statement.csv');
+    return api(`/utility-statements/contract/${masterLeaseSunshine.id}?month=${month}&kind=WATER&usage=120&amount=504`, 'POST', body);
   });
-  await step('生成拿房应付（租金与水电分开成账）', () =>
+  await step('生成拿房租金应付', () =>
     api('/expenses/generate', 'POST', {}),
   );
 
@@ -514,6 +489,7 @@ async function main() {
       .filter((e) => Number(e.totalAmount) > 0)
       .at(-1);
     await api(`/expenses/${utility.id}/pay`, 'POST', {
+      requestId: crypto.randomUUID(),
       amount: Number(utility.totalAmount),
       method: 'BANK_TRANSFER',
       note: '演示数据：付当月水电（与房租分开缴纳）',

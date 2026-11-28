@@ -175,7 +175,7 @@ export default function OverviewBanner({
                 ? `${utilityDiff >= 0 ? '+' : ''}${formatAmount(utilityDiff)}`
                 : '-'
             }
-            sub="分表 − 总表收益"
+            sub="租客水电收入 − 上游水电成本"
             gain={(utilityDiff ?? 0) >= 0}
             neg={(utilityDiff ?? 0) < 0}
           />

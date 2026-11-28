@@ -12,7 +12,7 @@ import {
 import dayjs from 'dayjs';
 import {
   manualExpenseCategories,
-  manualExpenseCategory,
+  suggestedExpenseCategory,
   useApartmentsControllerListOptions,
   useExpensesControllerCreateManual,
 } from '@rental-hub/api-client';
@@ -60,7 +60,7 @@ export function ManualExpenseModal({
         payee: initial?.payee,
         expenseCategory: initial?.expenseCategory,
         expenseType: initial?.expenseCategory
-          ? manualExpenseCategory(initial.expenseCategory, undefined)
+          ? suggestedExpenseCategory(initial.expenseCategory)
           : undefined,
         amount: initial?.amount,
         method: 'BANK_TRANSFER',
@@ -126,10 +126,12 @@ export function ManualExpenseModal({
           rules={[{ required: true }]}
         >
           <Select
-            options={manualExpenseCategories.map((value) => ({
-              value,
-              label: value,
-            }))}
+            options={manualExpenseCategories
+              .filter((value) => value !== '水电费用')
+              .map((value) => ({
+                value,
+                label: value,
+              }))}
           />
         </Form.Item>
         <Form.Item
@@ -140,7 +142,9 @@ export function ManualExpenseModal({
           ]}
         >
           <AutoComplete
-            options={expenseNameOptions}
+            options={expenseNameOptions.filter(
+              ({ value }) => suggestedExpenseCategory(value) !== '水电费用',
+            )}
             placeholder="如：清退损失 / 维修费 / 赔偿款"
           />
         </Form.Item>

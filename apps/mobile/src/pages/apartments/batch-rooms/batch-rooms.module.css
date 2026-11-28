@@ -10,7 +10,7 @@
 }
 .batchRoomsError {
   padding: 12px;
-  background: var(--adm-color-fill-content);
+  background: var(--page-bg);
   color: var(--adm-color-danger);
   border-radius: 10px;
   font-size: 14px;
@@ -69,7 +69,7 @@
 .batchMatrixTable th {
   position: relative;
   padding: 0;
-  background: var(--adm-color-fill-content);
+  background: var(--page-bg);
   font-weight: 500;
 }
 .batchMatrixTable thead th {

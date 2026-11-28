@@ -440,9 +440,7 @@ describe('BillingEngineService', () => {
     );
 
     it('首期只生成房租押金账单并关联押金台账', async () => {
-      leasesRepo.findOne.mockResolvedValue(
-        buildLease({ depositAmount: 1000, keyDepositAmount: 100 }),
-      );
+      leasesRepo.findOne.mockResolvedValue(buildLease({ depositAmount: 1000 }));
       const result = await service.billUpTo('l1', {
         horizon: utc('2025-01-01'),
       });
@@ -470,14 +468,16 @@ describe('BillingEngineService', () => {
         expect.objectContaining({
           name: '水费',
           status: BillStatus.PENDING,
-          confirmedAmount: 0,
+          confirmedAmount: null,
+          totalAmount: null,
         }),
       );
       expect(billsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
           name: '电费',
           status: BillStatus.PENDING,
-          confirmedAmount: 0,
+          confirmedAmount: null,
+          totalAmount: null,
         }),
       );
     });

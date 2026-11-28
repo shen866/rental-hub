@@ -41,7 +41,7 @@ export class TenantsController {
       query.keyword,
       query.page,
       query.pageSize,
-      query.isPlaceholder,
+      query.profileStatus,
     );
   }
 
