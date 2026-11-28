@@ -112,10 +112,6 @@ export class MasterMeterService {
     private readonly expenseEngine: ExpenseEngineService,
   ) {}
 
-  private meterReadings() {
-    return this.dataSource.getRepository(MeterReading);
-  }
-
   /** 录入归属拿房合同的总表读数 */
   async record(masterLeaseId: string, input: RecordMasterMeterReadingInput) {
     const masterLease = await this.masterLeaseQueries.findById(masterLeaseId);
@@ -312,5 +308,9 @@ export class MasterMeterService {
       return byBilling !== 0 ? byBilling : a.taskId.localeCompare(b.taskId);
     });
     return { items, total: items.length };
+  }
+
+  private meterReadings() {
+    return this.dataSource.getRepository(MeterReading);
   }
 }

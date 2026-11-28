@@ -37,10 +37,6 @@ export class ExpensesService {
     private readonly masterLeaseLifecycle: MasterLeaseLifecycleService,
   ) {}
 
-  private expenses() {
-    return this.dataSource.getRepository(Expense);
-  }
-
   /** 已出账的未付余额，与退房清算的应付范围一致。 */
   async outstanding(masterLeaseId: string) {
     const row = await this.expenses()
@@ -58,10 +54,6 @@ export class ExpensesService {
       })
       .getRawOne<{ amount: string }>();
     return Number(row?.amount ?? 0);
-  }
-
-  private disbursements() {
-    return this.dataSource.getRepository(Disbursement);
   }
 
   /**
@@ -112,22 +104,6 @@ export class ExpensesService {
       items: pageRows.map((row) => byId.get(row.id) as Expense),
       total,
     };
-  }
-
-  /** 列表视图 → 状态集合：待办 = 未付 + 待补录外部账单 */
-  private resolveListStatuses(filters?: ListExpensesQueryDto): ExpenseStatus[] {
-    switch (filters?.view) {
-      case ExpenseListView.TODO:
-        return [ExpenseStatus.UNPAID];
-      case ExpenseListView.PAID:
-        return [ExpenseStatus.PAID];
-      case ExpenseListView.VOID:
-        return [ExpenseStatus.VOID];
-      case ExpenseListView.ALL:
-        return [];
-      default:
-        return filters?.status ? [filters.status] : [];
-    }
   }
 
   /** 应付详情 */
@@ -235,30 +211,6 @@ export class ExpensesService {
     };
   }
 
-  /** 解析 YYYY-MM 账期边界（口径同 ledger：billingDate ∈ [月初, 次月初)） */
-  private resolvePeriod(period: string): PeriodRange {
-    const parsed = dayjs.utc(`${period}-01`, 'YYYY-MM-DD');
-    if (!parsed.isValid()) throw new NotFoundException('账期格式应为 YYYY-MM');
-    return {
-      start: parsed.startOf('month').toDate(),
-      end: parsed.add(1, 'month').startOf('month').toDate(),
-    };
-  }
-
-  /** date 字段是否落在 [start, end)（按天粒度，UTC） */
-  private inPeriod(date: Date, start: Date, end: Date): boolean {
-    const day = dayjs.utc(date);
-    return day.isBefore(end, 'day') && !day.isBefore(start, 'day');
-  }
-
-  private belongsToApartment(expense: Expense, apartmentId?: string): boolean {
-    if (!apartmentId) return true;
-    return (
-      expense.apartmentId === apartmentId ||
-      expense.masterLease?.apartmentId === apartmentId
-    );
-  }
-
   /** 作废应付：保留原条目与金额、状态置 VOID；已有付款流水的应付不允许作废 */
   async void(id: string, operatorId: string | null = null) {
     await this.dataSource.transaction(async (manager) => {
@@ -299,6 +251,54 @@ export class ExpensesService {
       where: { id },
       relations: { items: true },
     });
+  }
+
+  private expenses() {
+    return this.dataSource.getRepository(Expense);
+  }
+
+  private disbursements() {
+    return this.dataSource.getRepository(Disbursement);
+  }
+
+  /** 列表视图 → 状态集合：待办 = 未付 + 待补录外部账单 */
+  private resolveListStatuses(filters?: ListExpensesQueryDto): ExpenseStatus[] {
+    switch (filters?.view) {
+      case ExpenseListView.TODO:
+        return [ExpenseStatus.UNPAID];
+      case ExpenseListView.PAID:
+        return [ExpenseStatus.PAID];
+      case ExpenseListView.VOID:
+        return [ExpenseStatus.VOID];
+      case ExpenseListView.ALL:
+        return [];
+      default:
+        return filters?.status ? [filters.status] : [];
+    }
+  }
+
+  /** 解析 YYYY-MM 账期边界（口径同 ledger：billingDate ∈ [月初, 次月初)） */
+  private resolvePeriod(period: string): PeriodRange {
+    const parsed = dayjs.utc(`${period}-01`, 'YYYY-MM-DD');
+    if (!parsed.isValid()) throw new NotFoundException('账期格式应为 YYYY-MM');
+    return {
+      start: parsed.startOf('month').toDate(),
+      end: parsed.add(1, 'month').startOf('month').toDate(),
+    };
+  }
+
+  /** date 字段是否落在 [start, end)（按天粒度，UTC） */
+  private inPeriod(date: Date, start: Date, end: Date): boolean {
+    const day = dayjs.utc(date);
+    return day.isBefore(end, 'day') && !day.isBefore(start, 'day');
+  }
+
+  private belongsToApartment(expense: Expense, apartmentId?: string): boolean {
+    if (!apartmentId) return true;
+    return (
+      expense.apartmentId === apartmentId ||
+      expense.masterLease?.apartmentId === apartmentId
+    );
   }
 
   /** 加锁加载应付。FOR UPDATE 不能与关系 JOIN 同用：先锁行，再按需加载关系 */

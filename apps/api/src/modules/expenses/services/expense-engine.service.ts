@@ -54,14 +54,6 @@ export class ExpenseEngineService {
     private readonly masterLeaseLifecycle: MasterLeaseLifecycleService,
   ) {}
 
-  private expenses(manager?: EntityManager) {
-    return (manager ?? this.dataSource).getRepository(Expense);
-  }
-
-  private expenseItems(manager?: EntityManager) {
-    return (manager ?? this.dataSource).getRepository(ExpenseItem);
-  }
-
   /** 起收租日期（T1 决策：首个应付账期判定依据；缺省回退 startDate 兼容旧数据） */
   resolveRentStart(masterLease: MasterLease): Date {
     return masterLease.rentStartDate
@@ -293,6 +285,120 @@ export class ExpenseEngineService {
     return { expenseIds };
   }
 
+  /**
+   * 生成押金应付账单（签约/激活/续租生效联动）：同合同仅一张未作废押金账单。
+   *
+   * 房东侧押金与首期租金分开出账（独立账单，不并入首期应付）：房东侧有免租期概念，
+   * 首期应付会因免租/起收租日（rentStartDate）推后，而押金按签约时点单独缴纳，
+   * 两者不是一起交的；故押金单独成账、单独付款。租客侧无免租期概念、押金与首期租金
+   * 同期缴纳，才把押金并入首期账单（见应收侧 BillingEngineService.buildDepositItems）。
+   *
+   * amount 缺省取合同押金；续租结转已付部分时由调用方传入差额，避免重复出账。
+   * 账单落库后回写总额；押金台账实收由 ExpensePaymentsService 从付款流水同步。
+   */
+  async createDepositExpense(
+    masterLease: MasterLease,
+    manager: EntityManager,
+    options?: { amount?: number },
+  ): Promise<Expense | null> {
+    const amount = roundMoney(options?.amount ?? masterLease.depositAmount);
+    if (amount <= 0) return null;
+    const existing = await this.expenses(manager).findOne({
+      where: {
+        masterLeaseId: masterLease.id,
+        source: ExpenseSource.DEPOSIT,
+        status: Not(ExpenseStatus.VOID),
+      },
+    });
+    if (existing) return existing;
+
+    const billingDay = startOfDay(masterLease.startDate).toDate();
+    const expense = await this.expenses(manager).save(
+      this.expenses(manager).create({
+        masterLeaseId: masterLease.id,
+        source: ExpenseSource.DEPOSIT,
+        billingDate: billingDay,
+        periodStart: billingDay,
+        dueDate: billingDay,
+        status: ExpenseStatus.UNPAID,
+      }),
+    );
+    const item = await this.expenseItems(manager).save(
+      this.expenseItems(manager).create({
+        expenseId: expense.id,
+        category: ExpenseCategory.DEPOSIT,
+        name: '房东押金',
+        amount,
+        periodStart: startOfDay(masterLease.startDate).toDate(),
+        periodEnd: startOfDay(masterLease.endDate).toDate(),
+      }),
+    );
+    await this.paymentsService.refreshExpenseTotals(expense.id, manager);
+    return { ...expense, items: [item] };
+  }
+
+  /** 生成应付入口：指定拿房合同或全部生效合同 */
+  async generateExpenses(options?: {
+    masterLeaseId?: string;
+    today?: Date;
+  }): Promise<{ masterLeaseCount: number; expenseIds: string[] }> {
+    if (options?.masterLeaseId) {
+      const { expenseIds } = await this.billExpensesUpTo(
+        options.masterLeaseId,
+        {
+          horizon: options.today,
+        },
+      );
+      return { masterLeaseCount: 1, expenseIds };
+    }
+    const masterLeases = await this.masterLeaseQueries.findEffective();
+    const expenseIds: string[] = [];
+    for (const masterLease of masterLeases) {
+      const expenses = await runBillingTarget(
+        this.dataSource,
+        'PAYABLE',
+        masterLease.id,
+        options?.today ?? businessDateStart(),
+        async () => {
+          const result = await this.billExpensesUpTo(masterLease.id, {
+            horizon: options?.today,
+          });
+          return result.expenseIds.map((expenseId) => ({ id: expenseId }));
+        },
+      );
+      expenseIds.push(...expenses.map((expense) => expense.id));
+    }
+    return { masterLeaseCount: masterLeases.length, expenseIds };
+  }
+
+  failures() {
+    return pendingBillingAttempts(this.dataSource, 'PAYABLE');
+  }
+
+  /** 只重试该合同，保留前次失败及本次执行的独立记录。 */
+  async retryFailure(id: string) {
+    const failure = (await this.failures()).find((item) => item.id === id);
+    if (!failure) throw new NotFoundException('待处理失败记录不存在');
+    return runBillingTarget(
+      this.dataSource,
+      'PAYABLE',
+      failure.targetId,
+      new Date(),
+      async () => {
+        const result = await this.billExpensesUpTo(failure.targetId);
+        return result.expenseIds.map((expenseId) => ({ id: expenseId }));
+      },
+    );
+  }
+
+  private expenses(manager?: EntityManager) {
+    return (manager ?? this.dataSource).getRepository(Expense);
+  }
+
+  private expenseItems(manager?: EntityManager) {
+    return (manager ?? this.dataSource).getRepository(ExpenseItem);
+  }
+
   /** 日常仅 ACTIVE/EXPIRED 可出账；终止结算显式允许清退中的合同 并完整补账。 */
   private isExpenseBillable(
     masterLease: MasterLease,
@@ -431,111 +537,5 @@ export class ExpenseEngineService {
     ]);
     await this.paymentsService.refreshExpenseTotals(expense.id, manager);
     return [expense.id];
-  }
-
-  /**
-   * 生成押金应付账单（签约/激活/续租生效联动）：同合同仅一张未作废押金账单。
-   *
-   * 房东侧押金与首期租金分开出账（独立账单，不并入首期应付）：房东侧有免租期概念，
-   * 首期应付会因免租/起收租日（rentStartDate）推后，而押金按签约时点单独缴纳，
-   * 两者不是一起交的；故押金单独成账、单独付款。租客侧无免租期概念、押金与首期租金
-   * 同期缴纳，才把押金并入首期账单（见应收侧 BillingEngineService.buildDepositItems）。
-   *
-   * amount 缺省取合同押金；续租结转已付部分时由调用方传入差额，避免重复出账。
-   * 账单落库后回写总额；押金台账实收由 ExpensePaymentsService 从付款流水同步。
-   */
-  async createDepositExpense(
-    masterLease: MasterLease,
-    manager: EntityManager,
-    options?: { amount?: number },
-  ): Promise<Expense | null> {
-    const amount = roundMoney(options?.amount ?? masterLease.depositAmount);
-    if (amount <= 0) return null;
-    const existing = await this.expenses(manager).findOne({
-      where: {
-        masterLeaseId: masterLease.id,
-        source: ExpenseSource.DEPOSIT,
-        status: Not(ExpenseStatus.VOID),
-      },
-    });
-    if (existing) return existing;
-
-    const billingDay = startOfDay(masterLease.startDate).toDate();
-    const expense = await this.expenses(manager).save(
-      this.expenses(manager).create({
-        masterLeaseId: masterLease.id,
-        source: ExpenseSource.DEPOSIT,
-        billingDate: billingDay,
-        periodStart: billingDay,
-        dueDate: billingDay,
-        status: ExpenseStatus.UNPAID,
-      }),
-    );
-    const item = await this.expenseItems(manager).save(
-      this.expenseItems(manager).create({
-        expenseId: expense.id,
-        category: ExpenseCategory.DEPOSIT,
-        name: '房东押金',
-        amount,
-        periodStart: startOfDay(masterLease.startDate).toDate(),
-        periodEnd: startOfDay(masterLease.endDate).toDate(),
-      }),
-    );
-    await this.paymentsService.refreshExpenseTotals(expense.id, manager);
-    return { ...expense, items: [item] };
-  }
-
-  /** 生成应付入口：指定拿房合同或全部生效合同 */
-  async generateExpenses(options?: {
-    masterLeaseId?: string;
-    today?: Date;
-  }): Promise<{ masterLeaseCount: number; expenseIds: string[] }> {
-    if (options?.masterLeaseId) {
-      const { expenseIds } = await this.billExpensesUpTo(
-        options.masterLeaseId,
-        {
-          horizon: options.today,
-        },
-      );
-      return { masterLeaseCount: 1, expenseIds };
-    }
-    const masterLeases = await this.masterLeaseQueries.findEffective();
-    const expenseIds: string[] = [];
-    for (const masterLease of masterLeases) {
-      const expenses = await runBillingTarget(
-        this.dataSource,
-        'PAYABLE',
-        masterLease.id,
-        options?.today ?? businessDateStart(),
-        async () => {
-          const result = await this.billExpensesUpTo(masterLease.id, {
-            horizon: options?.today,
-          });
-          return result.expenseIds.map((expenseId) => ({ id: expenseId }));
-        },
-      );
-      expenseIds.push(...expenses.map((expense) => expense.id));
-    }
-    return { masterLeaseCount: masterLeases.length, expenseIds };
-  }
-
-  failures() {
-    return pendingBillingAttempts(this.dataSource, 'PAYABLE');
-  }
-
-  /** 只重试该合同，保留前次失败及本次执行的独立记录。 */
-  async retryFailure(id: string) {
-    const failure = (await this.failures()).find((item) => item.id === id);
-    if (!failure) throw new NotFoundException('待处理失败记录不存在');
-    return runBillingTarget(
-      this.dataSource,
-      'PAYABLE',
-      failure.targetId,
-      new Date(),
-      async () => {
-        const result = await this.billExpensesUpTo(failure.targetId);
-        return result.expenseIds.map((expenseId) => ({ id: expenseId }));
-      },
-    );
   }
 }

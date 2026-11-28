@@ -46,8 +46,10 @@ export class MasterMeterReadingsController {
     @Body() dto: RecordMasterMeterReadingDto,
   ) {
     const permissions = user.role?.permissions ?? [];
+    const requiresTransitionPermission =
+      dto.waterTransition || dto.powerTransition;
     if (
-      (dto.waterTransition || dto.powerTransition) &&
+      requiresTransitionPermission &&
       !hasPermission(permissions, PERMISSIONS.METER_TRANSITION_CONFIRM)
     )
       throw new ForbiddenException('需要换表确认权限');
