@@ -7714,8 +7714,7 @@
             "type": "boolean",
             "description": "执行负责人标记完成后是否跳过验收并直接完成工单"
           }
-        },
-        "required": ["meterReadingReminderDays", "skipWorkOrderAcceptance"]
+        }
       },
       "Room": {
         "type": "object",

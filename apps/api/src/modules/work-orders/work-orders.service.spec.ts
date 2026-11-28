@@ -1,6 +1,6 @@
 import { DataSource } from 'typeorm';
 import { User } from '../identity/entities/user.entity';
-import { SetupService } from '../setup';
+import { SystemSettingsService } from '../setup';
 import {
   WorkOrder,
   WorkOrderStatus,
@@ -64,7 +64,7 @@ describe('WorkOrdersService', () => {
     const service = new WorkOrdersService(
       dataSource,
       expenses as never,
-      settings as unknown as SetupService,
+      settings as unknown as SystemSettingsService,
     );
     return { service, workOrderRepo, userRepo, expenses, order };
   }

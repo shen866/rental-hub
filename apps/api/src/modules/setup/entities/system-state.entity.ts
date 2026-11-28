@@ -6,6 +6,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
+export const STATE_KEY = 'default';
 export const DEFAULT_METER_READING_REMINDER_DAYS = 7;
 export const DEFAULT_SKIP_WORK_ORDER_ACCEPTANCE = false;
 

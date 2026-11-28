@@ -16,26 +16,21 @@ import {
   MasterLeaseStatus,
 } from '../master-leases/entities/master-lease.entity';
 import { ReminderItemDto, ReminderType } from './reminder.dto';
-import {
-  DEFAULT_METER_READING_REMINDER_DAYS,
-  SystemState,
-} from '../setup/entities/system-state.entity';
+import { SystemSettingsService } from '../setup';
 
 @Injectable()
 export class RemindersService {
   constructor(
     private readonly dataSource: DataSource,
+    private readonly settings: SystemSettingsService,
     private readonly meterReadings: MeterReadingsService,
   ) {}
 
   /** 聚合所有待办，级别数字越大越紧急，前端只负责展示与跳转。 */
   async list(): Promise<ReminderItemDto[]> {
     const today = startOfDay(businessDateStart());
-    const state = await this.dataSource
-      .getRepository(SystemState)
-      .findOneBy({ key: 'default' });
-    const meterReadingReminderDays =
-      state?.meterReadingReminderDays ?? DEFAULT_METER_READING_REMINDER_DAYS;
+    const { meterReadingReminderDays } =
+      await this.settings.getSystemSettings();
     const [
       firstPayments,
       bills,

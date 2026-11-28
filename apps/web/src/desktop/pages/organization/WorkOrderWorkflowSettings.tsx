@@ -50,7 +50,6 @@ export default function WorkOrderWorkflowSettings() {
       onFinish={({ skipWorkOrderAcceptance }: WorkflowSettingsForm) =>
         update.mutate({
           data: {
-            meterReadingReminderDays: settings.meterReadingReminderDays,
             skipWorkOrderAcceptance,
           },
         })

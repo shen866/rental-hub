@@ -2,6 +2,8 @@ import { DataSource } from 'typeorm';
 import { MeterReadingsService } from '../bills';
 import { RemindersService } from './reminders.service';
 
+import { SystemSettingsService } from '../setup';
+
 const readingTask = {
   taskId: 'lease-1:2026-12',
   leaseId: 'lease-1',
@@ -15,13 +17,17 @@ const listTasks = jest.fn();
 describe('RemindersService', () => {
   const repository = {
     find: jest.fn().mockResolvedValue([]),
-    findOneBy: jest.fn(),
   };
   const dataSource = {
     getRepository: jest.fn().mockReturnValue(repository),
   } as unknown as DataSource;
   const meterReadings = { listTasks } as unknown as MeterReadingsService;
-  const service = new RemindersService(dataSource, meterReadings);
+  const settings = { getSystemSettings: jest.fn() };
+  const service = new RemindersService(
+    dataSource,
+    settings as unknown as SystemSettingsService,
+    meterReadings,
+  );
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -29,20 +35,10 @@ describe('RemindersService', () => {
     listTasks.mockResolvedValue({ items: [readingTask], total: 1 });
   });
 
-  it('未配置时默认提前 7 天查询抄表待办', async () => {
-    repository.findOneBy.mockResolvedValue(null);
-
-    const result = await service.list();
-
-    expect(listTasks).toHaveBeenCalledWith({
-      pageSize: 1000,
-      upcomingDays: 7,
-    });
-    expect(result[0]).toEqual(expect.objectContaining({ windowDays: 7 }));
-  });
-
   it.each([0, 3, 30])('按配置的 %i 天窗口生成抄表待办', async (days) => {
-    repository.findOneBy.mockResolvedValue({ meterReadingReminderDays: days });
+    settings.getSystemSettings.mockResolvedValue({
+      meterReadingReminderDays: days,
+    });
 
     const result = await service.list();
 
