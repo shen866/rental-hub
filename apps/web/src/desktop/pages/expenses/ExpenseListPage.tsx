@@ -1,8 +1,8 @@
-import { expenseName, expenseClassification } from '@rental-hub/api-client';
 import { PlusOutlined } from '@ant-design/icons';
 import { useEffect, useMemo, useState } from 'react';
 import { App, Button, Select, Space, Typography } from 'antd';
 import { useSearchParams } from 'react-router-dom';
+import { expenseName, expenseClassification } from '@rental-hub/api-client';
 import {
   useApartmentsControllerListOptions,
   useExpensesControllerList,
@@ -13,6 +13,7 @@ import {
   type ExpensesControllerListView,
   type RecordDisbursementDtoMethod,
 } from '@rental-hub/api-client';
+import type { PaymentFormValues } from '../../components/PaymentModal';
 import {
   enumOptions,
   EXPENSE_SOURCE,
@@ -53,8 +54,8 @@ const EXPENSE_VIEW_ITEMS = [
   { key: 'VOID', label: '已作废' },
 ];
 
+/** 按筛选条件查看应付费用，并处理付款与调整。 */
 export default function ExpenseListPage() {
-  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -62,7 +63,6 @@ export default function ExpenseListPage() {
   const [view, setView] = useState<ExpensesControllerListView>('TODO');
   const [masterLeaseId, setMasterLeaseId] = useState<string>();
   const [apartmentId, setApartmentId] = useState<string>();
-  const { page, pageSize, setPage, pagination } = usePagination();
   const [generateOpen, setGenerateOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [payTarget, setPayTarget] = useState<Expense | null>(null);
@@ -71,6 +71,9 @@ export default function ExpenseListPage() {
   const [historyTarget, setHistoryTarget] = useState<Expense | null>(null);
   // 拿房合同详情「去应付」深链（?masterLeaseId=xx）：进入本页即按合同过滤
   const [failuresAutoOpen, setFailuresAutoOpen] = useState(false);
+
+  const tableSticky = useStickyTable();
+  const { page, pageSize, setPage, pagination } = usePagination();
 
   useEffect(() => {
     const mlParam = searchParams.get('masterLeaseId');
@@ -99,20 +102,19 @@ export default function ExpenseListPage() {
   );
 
   const { data, isLoading, refetch } = useExpensesControllerList(params);
+
   const expenses = data?.data?.items ?? [];
   const total = data?.data?.total ?? 0;
 
   const { data: masterLeaseData } = useMasterLeasesControllerList({
     pageSize: 1000,
   });
+
   const masterLeases = masterLeaseData?.data?.items ?? [];
 
   const { data: apartmentData } = useApartmentsControllerListOptions({
     pageSize: DICTIONARY_PAGE_SIZE,
   });
-  const apartmentOptions = (apartmentData?.data?.items ?? []).map(
-    (apartment) => ({ label: apartment.name, value: apartment.id }),
-  );
 
   const masterLeaseMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -124,7 +126,6 @@ export default function ExpenseListPage() {
     }
     return map;
   }, [masterLeases]);
-
   const masterLeaseOptions = [...masterLeaseMap.entries()].map(
     ([value, label]) => ({ label, value }),
   );
@@ -139,7 +140,6 @@ export default function ExpenseListPage() {
       onError: showError,
     },
   });
-
   const voidMutation = useExpensesControllerVoid({
     mutation: {
       onSuccess: () => {
@@ -150,6 +150,9 @@ export default function ExpenseListPage() {
     },
   });
 
+  const apartmentOptions = (apartmentData?.data?.items ?? []).map(
+    (apartment) => ({ label: apartment.name, value: apartment.id }),
+  );
   const columns: ResizableColumnType<Expense>[] = [
     {
       title: '计费区间',
@@ -322,6 +325,39 @@ export default function ExpenseListPage() {
     },
   ];
 
+  const handleViewChange = (key: string) => {
+    setView(key as ExpensesControllerListView);
+    setPage(1);
+  };
+  const handleApartmentChange = (value: string) => {
+    setApartmentId(value);
+    setPage(1);
+  };
+  const handleMasterLeaseChange = (value: string) => {
+    setMasterLeaseId(value);
+    setPage(1);
+  };
+  const handleAdjustmentSuccess = () => {
+    setAdjustTarget(null);
+    void refetch();
+  };
+  /** 按当前应付单登记付款，提交时沿用表单请求键。 */
+  const handlePayment = (values: PaymentFormValues) => {
+    if (!payTarget) return;
+    payMutation.mutate({
+      id: payTarget.id,
+      data: {
+        requestId: values.requestId,
+        amount: values.amount,
+        method: values.method as RecordDisbursementDtoMethod,
+        ...(values.note ? { note: values.note } : {}),
+        ...(values.paidAt
+          ? { paidAt: values.paidAt.format('YYYY-MM-DD') }
+          : {}),
+      },
+    });
+  };
+
   return (
     <>
       <PageHeader
@@ -347,10 +383,7 @@ export default function ExpenseListPage() {
           <SegmentedFilter
             items={EXPENSE_VIEW_ITEMS}
             value={view}
-            onChange={(key) => {
-              setView(key as ExpensesControllerListView);
-              setPage(1);
-            }}
+            onChange={handleViewChange}
           />
           <Select
             allowClear
@@ -360,10 +393,7 @@ export default function ExpenseListPage() {
             style={{ width: 200 }}
             options={apartmentOptions}
             value={apartmentId}
-            onChange={(value) => {
-              setApartmentId(value);
-              setPage(1);
-            }}
+            onChange={handleApartmentChange}
           />
           <Select
             allowClear
@@ -373,10 +403,7 @@ export default function ExpenseListPage() {
             style={{ width: 280 }}
             options={masterLeaseOptions}
             value={masterLeaseId}
-            onChange={(value) => {
-              setMasterLeaseId(value);
-              setPage(1);
-            }}
+            onChange={handleMasterLeaseChange}
           />
         </Space>
 
@@ -423,10 +450,7 @@ export default function ExpenseListPage() {
           expense={adjustTarget}
           open={adjustTarget !== null}
           onClose={() => setAdjustTarget(null)}
-          onSuccess={() => {
-            setAdjustTarget(null);
-            void refetch();
-          }}
+          onSuccess={handleAdjustmentSuccess}
         />
       )}
 
@@ -472,21 +496,7 @@ export default function ExpenseListPage() {
           )
         }
         onCancel={() => setPayTarget(null)}
-        onSubmit={(values) => {
-          if (!payTarget) return;
-          payMutation.mutate({
-            id: payTarget.id,
-            data: {
-              requestId: values.requestId,
-              amount: values.amount,
-              method: values.method as RecordDisbursementDtoMethod,
-              ...(values.note ? { note: values.note } : {}),
-              ...(values.paidAt
-                ? { paidAt: values.paidAt.format('YYYY-MM-DD') }
-                : {}),
-            },
-          });
-        }}
+        onSubmit={handlePayment}
       />
 
       <BillingFailuresBanner side="PAYABLE" autoOpen={failuresAutoOpen} />

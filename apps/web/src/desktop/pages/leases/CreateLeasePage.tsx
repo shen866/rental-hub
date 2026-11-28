@@ -67,11 +67,17 @@ export default function CreateLeasePage() {
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
   const showError = useErrorMessage();
+
   const [form] = Form.useForm<CreateLeaseForm>();
+
   const [newTenantOpen, setNewTenantOpen] = useState(false);
 
   const leaseStart = Form.useWatch('startDate', form);
   const leaseEnd = Form.useWatch('endDate', form);
+  const watchedRoomId = Form.useWatch('roomId', form);
+  const watchedRentAmount = Form.useWatch('rentAmount', form);
+  const watchedDeposit = Form.useWatch('roomDepositAmount', form);
+
   const roomsQuery = useRoomsControllerListOptions({
     availableFrom:
       leaseStart?.format('YYYY-MM-DD') ?? dayjs().format('YYYY-MM-DD'),
@@ -81,17 +87,11 @@ export default function CreateLeasePage() {
       dayjs().format('YYYY-MM-DD'),
     pageSize: DICTIONARY_PAGE_SIZE,
   });
-  const rooms = roomsQuery.data?.data?.items ?? [];
-  const vacantRooms = rooms.filter((room) => room.status === 'VACANT');
-
   const tenantsQuery = useTenantsControllerList({ pageSize: 1000 });
-  const tenants = tenantsQuery.data?.data?.items ?? [];
 
-  const watchedRoomId = Form.useWatch('roomId', form);
-  const watchedRentAmount = Form.useWatch('rentAmount', form);
-  const watchedDeposit = Form.useWatch('roomDepositAmount', form);
-
+  const rooms = roomsQuery.data?.data?.items ?? [];
   const selectedRoom = rooms.find((room) => room.id === watchedRoomId);
+
   const fillLeaseDefaults = () => {
     const targetRent = selectedRoom?.targetRent;
     if (targetRent && targetRent > 0 && !form.getFieldValue('rentAmount')) {
@@ -103,15 +103,6 @@ export default function CreateLeasePage() {
   };
 
   useEffect(fillLeaseDefaults, [selectedRoom, form]);
-
-  const fillDates = (start: Dayjs | undefined) => {
-    if (!start) return;
-    const currentEnd = form.getFieldValue('endDate') as Dayjs | undefined;
-    form.setFieldsValue({
-      paymentDay: start.date(),
-      endDate: currentEnd ?? start.add(1, 'year'),
-    });
-  };
 
   const createMutation = useLeasesControllerCreate({
     mutation: {
@@ -134,6 +125,27 @@ export default function CreateLeasePage() {
     },
   });
 
+  const vacantRooms = rooms.filter((room) => room.status === 'VACANT');
+  const tenants = tenantsQuery.data?.data?.items ?? [];
+  const expectedDeposit = watchedRentAmount
+    ? roundAmount(watchedRentAmount * 2)
+    : 0;
+  const depositHint =
+    watchedRentAmount != null && watchedRentAmount > 0
+      ? watchedDeposit != null && watchedDeposit !== expectedDeposit
+        ? `已手动修改（默认 ${formatAmount(expectedDeposit)}）`
+        : `默认按两个月房租：${formatAmount(watchedRentAmount)} × 2`
+      : '默认按两个月房租自动计算';
+
+  const fillDates = (start: Dayjs | undefined) => {
+    if (!start) return;
+    const currentEnd = form.getFieldValue('endDate') as Dayjs | undefined;
+    form.setFieldsValue({
+      paymentDay: start.date(),
+      endDate: currentEnd ?? start.add(1, 'year'),
+    });
+  };
+  /** 将签约表单与有效费用项转换为创建租约请求。 */
   const onCreate = (values: CreateLeaseForm) => {
     const fees = (values.fees ?? [])
       .filter((fee) => fee.name?.trim() && fee.amount != null)
@@ -157,16 +169,6 @@ export default function CreateLeasePage() {
     };
     createMutation.mutate({ data: dto });
   };
-
-  const expectedDeposit = watchedRentAmount
-    ? roundAmount(watchedRentAmount * 2)
-    : 0;
-  const depositHint =
-    watchedRentAmount != null && watchedRentAmount > 0
-      ? watchedDeposit != null && watchedDeposit !== expectedDeposit
-        ? `已手动修改（默认 ${formatAmount(expectedDeposit)}）`
-        : `默认按两个月房租：${formatAmount(watchedRentAmount)} × 2`
-      : '默认按两个月房租自动计算';
 
   return (
     <Form<CreateLeaseForm>

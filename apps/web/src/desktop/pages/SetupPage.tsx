@@ -24,6 +24,7 @@ interface SetupForm {
   setupToken?: string;
 }
 
+/** 创建组织与首个管理员账号，初始化结束后转入登录页。 */
 export default function SetupPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -31,7 +32,6 @@ export default function SetupPage() {
   const [form] = Form.useForm<SetupForm>();
 
   const { data: status } = useSetupControllerGetStatus();
-  const setupTokenRequired = status?.data.setupTokenRequired ?? false;
 
   const finishSetup = async () => {
     await queryClient.invalidateQueries({
@@ -56,6 +56,8 @@ export default function SetupPage() {
       },
     },
   });
+
+  const setupTokenRequired = status?.data.setupTokenRequired ?? false;
 
   return (
     <div

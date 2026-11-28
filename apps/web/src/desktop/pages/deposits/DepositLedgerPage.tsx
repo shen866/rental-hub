@@ -126,13 +126,14 @@ const landlordTransactionColumns: ResizableColumnType<LandlordDepositTransaction
     },
   ];
 
+/** 分别展示租客押金与房东押金，两个视图独立分页。 */
 export default function DepositLedgerPage() {
-  const tableSticky = useStickyTable();
   const [tenantStatus, setTenantStatus] =
     useState<DepositsControllerListStatus>();
   const [landlordStatus, setLandlordStatus] =
     useState<LandlordDepositsControllerListStatus>();
 
+  const tableSticky = useStickyTable();
   const tenantPagination = usePagination();
   const landlordPagination = usePagination();
 
@@ -145,6 +146,7 @@ export default function DepositLedgerPage() {
     ...(landlordStatus ? { status: landlordStatus } : {}),
     pageSize: DICTIONARY_PAGE_SIZE,
   });
+
   const tenantDeposits = useMemo(
     () => tenantQuery.data?.data?.items ?? [],
     [tenantQuery.data],
@@ -153,7 +155,6 @@ export default function DepositLedgerPage() {
     () => landlordQuery.data?.data?.items ?? [],
     [landlordQuery.data],
   );
-
   // 押金净头寸 = 收租客押金负债（可用额合计）− 付房东押金资产（可用额合计）
   const tenantLiability = tenantDeposits.reduce(
     (sum, deposit) => sum + availableOf(deposit),
@@ -163,7 +164,6 @@ export default function DepositLedgerPage() {
     (sum, deposit) => sum + availableOf(deposit),
     0,
   );
-
   const tenantColumns: ResizableColumnType<Deposit>[] = [
     {
       title: '房间 / 租客',
@@ -237,7 +237,6 @@ export default function DepositLedgerPage() {
       ),
     },
   ];
-
   const landlordColumns: ResizableColumnType<LandlordDeposit>[] = [
     {
       title: '公寓 / 房东',
@@ -305,6 +304,18 @@ export default function DepositLedgerPage() {
     },
   ];
 
+  const handleTenantStatusChange = (value: DepositsControllerListStatus) => {
+    setTenantStatus(value);
+    tenantPagination.setPage(1);
+  };
+
+  const handleLandlordStatusChange = (
+    value: LandlordDepositsControllerListStatus,
+  ) => {
+    setLandlordStatus(value);
+    landlordPagination.setPage(1);
+  };
+
   return (
     <>
       <PageHeader
@@ -353,10 +364,7 @@ export default function DepositLedgerPage() {
                       style={{ width: 160 }}
                       options={enumOptions(DEPOSIT_STATUS)}
                       value={tenantStatus}
-                      onChange={(value) => {
-                        setTenantStatus(value);
-                        tenantPagination.setPage(1);
-                      }}
+                      onChange={handleTenantStatusChange}
                     />
                     <Typography.Text type="secondary">
                       展开行可查看押金流水
@@ -404,10 +412,7 @@ export default function DepositLedgerPage() {
                       style={{ width: 160 }}
                       options={enumOptions(DEPOSIT_STATUS)}
                       value={landlordStatus}
-                      onChange={(value) => {
-                        setLandlordStatus(value);
-                        landlordPagination.setPage(1);
-                      }}
+                      onChange={handleLandlordStatusChange}
                     />
                     <Typography.Text type="secondary">
                       展开行可查看押金流水

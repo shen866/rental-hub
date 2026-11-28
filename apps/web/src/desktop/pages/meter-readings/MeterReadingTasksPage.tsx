@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { usePermission } from '../../auth/AuthContext';
 import { Empty, Tabs } from 'antd';
 import { useSearchParams } from 'react-router-dom';
+import { usePermission } from '../../auth/AuthContext';
 import { PageCard, PageHeader } from '../../components';
 import { MasterReadingTab } from './MasterReadingTab';
 import { RoomsReadingTab } from './RoomsReadingTab';
@@ -22,9 +22,8 @@ export interface MeterReadingFocus {
  */
 export default function MeterReadingTasksPage() {
   const has = usePermission();
-  const canViewRooms = has('bill:view');
-  const canViewMaster = has('expense:view') || has('master_meter:record');
   const [searchParams, setSearchParams] = useSearchParams();
+
   // 深链参数仅在首次挂载消费一次，转为 focus 状态传给对应 Tab
   const [focus] = useState<MeterReadingFocus>(() => ({
     leaseId: searchParams.get('leaseId') ?? undefined,
@@ -35,16 +34,8 @@ export default function MeterReadingTasksPage() {
     focus.masterLeaseId ? 'master' : (searchParams.get('tab') ?? 'rooms'),
   );
 
-  useEffect(() => {
-    const next = new URLSearchParams(searchParams);
-    ['leaseId', 'masterLeaseId', 'month', 'tab'].forEach((key) =>
-      next.delete(key),
-    );
-    if (next.toString() === searchParams.toString()) return;
-    setSearchParams(next, { replace: true });
-    // 仅在首次挂载时清理深链参数（react-hooks 插件未启用，无需禁用注释）
-  }, []);
-
+  const canViewRooms = has('bill:view');
+  const canViewMaster = has('expense:view') || has('master_meter:record');
   const content = (
     <Tabs
       activeKey={
@@ -74,6 +65,16 @@ export default function MeterReadingTasksPage() {
       ].filter(({ key }) => (key === 'rooms' ? canViewRooms : canViewMaster))}
     />
   );
+
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams);
+    ['leaseId', 'masterLeaseId', 'month', 'tab'].forEach((key) =>
+      next.delete(key),
+    );
+    if (next.toString() === searchParams.toString()) return;
+    setSearchParams(next, { replace: true });
+    // 仅在首次挂载时清理深链参数（react-hooks 插件未启用，无需禁用注释）
+  }, []);
 
   return (
     <>

@@ -1,4 +1,3 @@
-import MasterLeaseStatusTag from '../../components/MasterLeaseStatusTag';
 import { PlusOutlined } from '@ant-design/icons';
 import { useState } from 'react';
 import {
@@ -29,6 +28,7 @@ import type {
   MasterLeasesControllerListStatus,
   SignMasterLeaseDtoRentCycle,
 } from '@rental-hub/api-client';
+import MasterLeaseStatusTag from '../../components/MasterLeaseStatusTag';
 import {
   enumLabel,
   enumOptions,
@@ -77,22 +77,25 @@ interface NewApartmentForm {
   address: string;
 }
 
+/** 筛选拿房合同，并在签约流程中补充房东和公寓档案。 */
 export default function MasterLeaseListPage() {
-  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const showError = useErrorMessage();
 
-  const [status, setStatus] = useState<string>();
-  const [apartmentId, setApartmentId] = useState<string>();
-  const [landlordId, setLandlordId] = useState<string>();
-  const { page, pageSize, setPage, pagination } = usePagination();
-  const [signOpen, setSignOpen] = useState(false);
-  const [newLandlordOpen, setNewLandlordOpen] = useState(false);
-  const [newApartmentOpen, setNewApartmentOpen] = useState(false);
   const [form] = Form.useForm<SignFormValues>();
   const [landlordForm] = Form.useForm<NewLandlordForm>();
   const [apartmentForm] = Form.useForm<NewApartmentForm>();
+
+  const [status, setStatus] = useState<string>();
+  const [apartmentId, setApartmentId] = useState<string>();
+  const [landlordId, setLandlordId] = useState<string>();
+  const [signOpen, setSignOpen] = useState(false);
+  const [newLandlordOpen, setNewLandlordOpen] = useState(false);
+  const [newApartmentOpen, setNewApartmentOpen] = useState(false);
+
+  const tableSticky = useStickyTable();
+  const { page, pageSize, setPage, pagination } = usePagination();
 
   const params = {
     ...(status ? { status: status as MasterLeasesControllerListStatus } : {}),
@@ -101,8 +104,8 @@ export default function MasterLeaseListPage() {
     page,
     pageSize,
   };
+
   const { data, isLoading, refetch } = useMasterLeasesControllerList(params);
-  const total = data?.data?.total ?? 0;
   const apartmentsQuery = useApartmentsControllerListOptions({
     pageSize: DICTIONARY_PAGE_SIZE,
   });
@@ -127,7 +130,6 @@ export default function MasterLeaseListPage() {
       onError: showError,
     },
   });
-
   const createLandlordMutation = useLandlordsControllerCreate({
     mutation: {
       onSuccess: (resp) => {
@@ -143,7 +145,6 @@ export default function MasterLeaseListPage() {
       onError: showError,
     },
   });
-
   const createApartmentMutation = useApartmentsControllerCreate({
     mutation: {
       onSuccess: (resp) => {
@@ -160,6 +161,7 @@ export default function MasterLeaseListPage() {
     },
   });
 
+  const total = data?.data?.total ?? 0;
   const apartmentOptions = (apartmentsQuery.data?.data?.items ?? []).map(
     (a) => ({
       label: a.name,
@@ -170,7 +172,6 @@ export default function MasterLeaseListPage() {
     label: l.name,
     value: l.id,
   }));
-
   const columns: ResizableColumnType<MasterLease>[] = [
     {
       title: '公寓',
@@ -232,12 +233,10 @@ export default function MasterLeaseListPage() {
     const values = await landlordForm.validateFields();
     createLandlordMutation.mutate({ data: values });
   };
-
   const onCreateApartment = async () => {
     const values = await apartmentForm.validateFields();
     createApartmentMutation.mutate({ data: values });
   };
-
   /** 打开签约弹窗（重置内嵌的新房东/新公寓子表单） */
   const openSignModal = () => {
     setSignOpen(true);
@@ -246,7 +245,7 @@ export default function MasterLeaseListPage() {
     setNewApartmentOpen(false);
     apartmentForm.resetFields();
   };
-
+  /** 将签约表单转换为拿房合同请求。 */
   const onSign = async () => {
     const values = await form.validateFields();
     signMutation.mutate({
@@ -264,6 +263,39 @@ export default function MasterLeaseListPage() {
         escalations: values.escalations,
       },
     });
+  };
+
+  const handleStatusChange = (value: string) => {
+    setStatus(value);
+    setPage(1);
+  };
+
+  const handleApartmentChange = (value: string) => {
+    setApartmentId(value);
+    setPage(1);
+  };
+
+  const handleLandlordChange = (value: string) => {
+    setLandlordId(value);
+    setPage(1);
+  };
+
+  const handleCloseSigning = () => {
+    setSignOpen(false);
+    setNewLandlordOpen(false);
+    landlordForm.resetFields();
+    setNewApartmentOpen(false);
+    apartmentForm.resetFields();
+  };
+
+  const handleCloseLandlordForm = () => {
+    setNewLandlordOpen(false);
+    landlordForm.resetFields();
+  };
+
+  const handleCloseApartmentForm = () => {
+    setNewApartmentOpen(false);
+    apartmentForm.resetFields();
   };
 
   return (
@@ -289,10 +321,7 @@ export default function MasterLeaseListPage() {
             style={{ width: 140 }}
             options={enumOptions(MASTER_LEASE_STATUS)}
             value={status}
-            onChange={(value) => {
-              setStatus(value);
-              setPage(1);
-            }}
+            onChange={handleStatusChange}
           />
           <Select
             placeholder="请选择公寓"
@@ -302,10 +331,7 @@ export default function MasterLeaseListPage() {
             style={{ width: 200 }}
             options={apartmentOptions}
             value={apartmentId}
-            onChange={(value) => {
-              setApartmentId(value);
-              setPage(1);
-            }}
+            onChange={handleApartmentChange}
           />
           <Select
             placeholder="请选择房东"
@@ -315,10 +341,7 @@ export default function MasterLeaseListPage() {
             style={{ width: 180 }}
             options={landlordOptions}
             value={landlordId}
-            onChange={(value) => {
-              setLandlordId(value);
-              setPage(1);
-            }}
+            onChange={handleLandlordChange}
           />
         </Space>
 
@@ -354,13 +377,7 @@ export default function MasterLeaseListPage() {
         open={signOpen}
         onOk={() => void onSign()}
         confirmLoading={signMutation.isPending}
-        onCancel={() => {
-          setSignOpen(false);
-          setNewLandlordOpen(false);
-          landlordForm.resetFields();
-          setNewApartmentOpen(false);
-          apartmentForm.resetFields();
-        }}
+        onCancel={handleCloseSigning}
         destroyOnHidden
         width={640}
       >
@@ -483,10 +500,7 @@ export default function MasterLeaseListPage() {
         open={newLandlordOpen}
         onOk={() => void onCreateLandlord()}
         confirmLoading={createLandlordMutation.isPending}
-        onCancel={() => {
-          setNewLandlordOpen(false);
-          landlordForm.resetFields();
-        }}
+        onCancel={handleCloseLandlordForm}
         destroyOnHidden
         width={480}
       >
@@ -532,10 +546,7 @@ export default function MasterLeaseListPage() {
         open={newApartmentOpen}
         onOk={() => void onCreateApartment()}
         confirmLoading={createApartmentMutation.isPending}
-        onCancel={() => {
-          setNewApartmentOpen(false);
-          apartmentForm.resetFields();
-        }}
+        onCancel={handleCloseApartmentForm}
         destroyOnHidden
         width={480}
       >

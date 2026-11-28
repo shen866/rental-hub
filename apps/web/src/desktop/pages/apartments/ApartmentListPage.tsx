@@ -31,30 +31,33 @@ interface ApartmentForm {
   address: string;
 }
 
+/** 分页查看公寓，并在当前页完成建档和资料维护。 */
 export default function ApartmentListPage() {
-  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
+
+  const [form] = Form.useForm<ApartmentForm>();
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Apartment | null>(null);
+
+  const tableSticky = useStickyTable();
   const { page, pageSize, pagination } = usePagination();
+
   const { data, isLoading, refetch } = useApartmentsControllerList({
     page,
     pageSize,
   });
+
   const apartments = data?.data?.items ?? [];
   const total = data?.data?.total ?? 0;
-
-  const refreshApartments = () => {
-    void refetch();
-    void queryClient.invalidateQueries({
-      queryKey: ['/api/v1/staff/apartments'],
-    });
-  };
 
   const { data: masterLeaseData } = useMasterLeasesControllerList({
     pageSize: 1000,
   });
+
   const currentMasterLeaseMap = (() => {
     const map = new Map<string, MasterLease>();
     for (const lease of masterLeaseData?.data?.items ?? []) {
@@ -74,9 +77,12 @@ export default function ApartmentListPage() {
     return map;
   })();
 
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<Apartment | null>(null);
-  const [form] = Form.useForm<ApartmentForm>();
+  const refreshApartments = () => {
+    void refetch();
+    void queryClient.invalidateQueries({
+      queryKey: ['/api/v1/staff/apartments'],
+    });
+  };
 
   const createMutation = useApartmentsControllerCreate({
     mutation: {
@@ -88,7 +94,6 @@ export default function ApartmentListPage() {
       onError: showError,
     },
   });
-
   const updateMutation = useApartmentsControllerUpdate({
     mutation: {
       onSuccess: () => {
@@ -99,7 +104,6 @@ export default function ApartmentListPage() {
       onError: showError,
     },
   });
-
   const removeMutation = useApartmentsControllerRemove({
     mutation: {
       onSuccess: () => {
@@ -110,18 +114,6 @@ export default function ApartmentListPage() {
     },
   });
 
-  const closeModal = () => {
-    setModalOpen(false);
-    setEditing(null);
-    form.resetFields();
-  };
-
-  const openCreate = () => {
-    setEditing(null);
-    form.resetFields();
-    setModalOpen(true);
-  };
-
   const openEdit = (record: Apartment) => {
     setEditing(record);
     form.setFieldsValue({
@@ -130,15 +122,6 @@ export default function ApartmentListPage() {
     });
     setModalOpen(true);
   };
-
-  const onSubmit = (values: ApartmentForm) => {
-    if (editing) {
-      updateMutation.mutate({ id: editing.id, data: values });
-    } else {
-      createMutation.mutate({ data: values });
-    }
-  };
-
   /** 构建操作列「更多」菜单项：拿房合同跳转 + 删除（Modal 二次确认） */
   const buildActionMenuItems = (record: Apartment): ActionMenuItem[] => {
     const lease = currentMasterLeaseMap.get(record.id);
@@ -250,6 +233,24 @@ export default function ApartmentListPage() {
       ),
     },
   ];
+
+  const closeModal = () => {
+    setModalOpen(false);
+    setEditing(null);
+    form.resetFields();
+  };
+  const openCreate = () => {
+    setEditing(null);
+    form.resetFields();
+    setModalOpen(true);
+  };
+  const onSubmit = (values: ApartmentForm) => {
+    if (editing) {
+      updateMutation.mutate({ id: editing.id, data: values });
+    } else {
+      createMutation.mutate({ data: values });
+    }
+  };
 
   return (
     <>

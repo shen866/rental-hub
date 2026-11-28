@@ -40,10 +40,11 @@ import { TenantFormModal } from '../../components/TenantFormModal';
 
 /** 租约列表与租客信息补录；收款不在本页执行——「去收款」深链到账单·收款页自动弹出一次收齐。 */
 export default function LeaseListPage() {
-  const tableSticky = useStickyTable();
   const navigate = useNavigate();
 
   const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
+
+  const tableSticky = useStickyTable();
 
   const {
     data: leasesData,
@@ -52,11 +53,13 @@ export default function LeaseListPage() {
   } = useLeasesControllerList({
     pageSize: 1000,
   });
+
   const leases = useMemo(() => leasesData?.data?.items ?? [], [leasesData]);
 
   // 「待收」列：服务端按租约聚合（待收/可收/逾期），替代全量拉账单
   const { data: pendingData, isError: pendingError } =
     useBillsControllerPendingByLease();
+
   const pendingMap = useMemo(() => {
     const map = new Map(
       (pendingData?.data ?? []).map((row) => [row.leaseId, row]),
@@ -81,6 +84,7 @@ export default function LeaseListPage() {
   const { data: apartmentsData } = useApartmentsControllerListOptions({
     pageSize: DICTIONARY_PAGE_SIZE,
   });
+
   const apartmentOptions = useMemo(
     () =>
       (apartmentsData?.data?.items ?? []).map((apartment) => ({
@@ -89,12 +93,10 @@ export default function LeaseListPage() {
       })),
     [apartmentsData],
   );
-
   // 表格分页：本页为客户端筛选（分段/关键词先过滤再分页），沿用筛选器持有的页码状态
   const pagination = buildPagination(page, DEFAULT_PAGE_SIZE, (nextPage) =>
     setPage(nextPage),
   );
-
   const collectibleLeaseIds = useMemo(() => {
     const set = new Set<string>();
     for (const row of pendingData?.data ?? []) {
@@ -102,7 +104,6 @@ export default function LeaseListPage() {
     }
     return set;
   }, [pendingData]);
-
   const columns: ResizableColumnType<Lease>[] = [
     {
       title: '房间 · 租客',

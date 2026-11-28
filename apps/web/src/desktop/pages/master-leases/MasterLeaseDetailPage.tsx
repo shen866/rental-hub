@@ -1,18 +1,18 @@
-import MasterLeaseStatusTag from '../../components/MasterLeaseStatusTag';
-import ReturnApartmentButton from './ReturnApartmentButton';
 import { useState } from 'react';
 import { Button, Card, Descriptions, Empty, Space, Spin, Tabs } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMasterLeasesControllerGetById } from '@rental-hub/api-client';
 import type { MasterLeaseEscalation } from '@rental-hub/api-client';
+import MasterLeaseStatusTag from '../../components/MasterLeaseStatusTag';
 import { DetailHeader, PageCard } from '../../components';
 import { enumLabel, RENT_CYCLE } from '../../constants/enums';
 import { formatAmount, formatDate, formatPercent } from '../../lib/format';
+import { useAuth } from '../../auth/AuthContext';
+import ReturnApartmentButton from './ReturnApartmentButton';
 import HandoverModal from './HandoverModal';
 import HandoverArchive from './HandoverArchive';
 import TerminationProgress from './TerminationProgress';
-import { useAuth } from '../../auth/AuthContext';
 import { DepositTab } from './tabs/DepositTab';
 import { ExpensesTab } from './tabs/ExpensesTab';
 import { MeterReadingTab } from './tabs/MeterReadingTab';
@@ -32,18 +32,21 @@ function formatEscalations(tiers: MasterLeaseEscalation[] | undefined): string {
     .join('；');
 }
 
+/** 展示拿房合同详情及其可用操作。 */
 export default function MasterLeaseDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
-  const permissions = useAuth().user?.role?.permissions ?? [];
-  const canExit =
-    permissions.includes('*') || permissions.includes('master_lease:exit');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const detailQuery = useMasterLeasesControllerGetById(id);
-  const lease = detailQuery.data?.data;
-
   const [open, setOpen] = useState(false);
+
+  const permissions = useAuth().user?.role?.permissions ?? [];
+
+  const detailQuery = useMasterLeasesControllerGetById(id);
+
+  const canExit =
+    permissions.includes('*') || permissions.includes('master_lease:exit');
+  const lease = detailQuery.data?.data;
 
   if (detailQuery.isLoading) {
     return <Spin style={{ display: 'block', margin: '120px auto' }} />;

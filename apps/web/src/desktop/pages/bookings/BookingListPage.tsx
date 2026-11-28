@@ -18,22 +18,27 @@ const PAGE_SIZE = 20;
 /** 预订记录按创建时间分页，支持新增和结束。 */
 export default function BookingListPage() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const onError = useErrorMessage();
+
+  const [creating, setCreating] = useState(false);
+  const [page, setPage] = useState(1);
+
   const permissions = user?.role?.permissions ?? [];
   const canManage =
     permissions.includes('*') || permissions.includes('lease:manage');
   const canView = canManage || permissions.includes('lease:view');
-  const [creating, setCreating] = useState(false);
-  const [page, setPage] = useState(1);
-  const queryClient = useQueryClient();
-  const onError = useErrorMessage();
+
   const list = useBookingsControllerList(
     { page, pageSize: PAGE_SIZE },
     { query: { enabled: canView } },
   );
+
   const refresh = () =>
     queryClient.invalidateQueries({
       queryKey: getBookingsControllerListQueryKey(),
     });
+
   const create = useBookingsControllerCreate({
     mutation: {
       onError,
