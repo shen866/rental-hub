@@ -7,7 +7,7 @@ import {
   useBookingsControllerClose,
   useBookingsControllerCreate,
 } from '@rental-hub/api-client';
-import FloatingCreateButton from '../../components/FloatingCreateButton';
+import CardList from '../../components/CardList';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import CardListLoader from '../../components/CardListLoader';
@@ -64,17 +64,21 @@ export default function BookingsPage() {
   return (
     <div className={layoutStyles.page}>
       <ModuleHeader module="rental" />
-      {!canView ? (
+      {!canView && (
         <p className={layoutStyles.emptyHint}>当前账号没有查看预订的权限。</p>
-      ) : (
-        <AsyncContent
-          loading={query.isLoading}
-          error={query.data ? undefined : query.error}
-          empty={!items.length}
-          emptyDescription="暂无预订记录"
-          onRetry={() => void query.refetch()}
-        >
-          <div className={layoutStyles.entityList}>
+      )}
+      <CardList
+        createLabel="新增预订"
+        onCreate={canManage ? () => setCreating(true) : undefined}
+      >
+        {canView && (
+          <AsyncContent
+            loading={query.isLoading}
+            error={query.data ? undefined : query.error}
+            empty={!items.length}
+            emptyDescription="暂无预订记录"
+            onRetry={() => void query.refetch()}
+          >
             {items.map((booking) => (
               <BookingCard
                 key={booking.id}
@@ -83,15 +87,10 @@ export default function BookingsPage() {
                 onClose={() => close.mutate({ id: booking.id })}
               />
             ))}
-          </div>
-          <CardListLoader query={query} />
-        </AsyncContent>
-      )}
-      {canManage && (
-        <FloatingCreateButton onClick={() => setCreating(true)}>
-          新增预订
-        </FloatingCreateButton>
-      )}
+          </AsyncContent>
+        )}
+      </CardList>
+      {canView && <CardListLoader query={query} />}
       {creating && (
         <BookingFormPopup
           pending={create.isPending}

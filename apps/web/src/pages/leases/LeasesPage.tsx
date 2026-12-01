@@ -5,7 +5,7 @@ import {
   useLeasesControllerList,
   useBillsControllerPendingByLease,
 } from '@rental-hub/api-client';
-import FloatingCreateButton from '../../components/FloatingCreateButton';
+import CardList from '../../components/CardList';
 import EntityPicker from '../../components/EntityPicker';
 import ModuleHeader from '../../components/ModuleHeader';
 import { SearchBar } from '../../components/FieldControls';
@@ -113,7 +113,7 @@ export default function LeasesPage() {
           canView && query.data && <small>{query.data.data.total} 份租约</small>
         }
       />
-      {!canView ? (
+      {!canView && (
         <Section>
           {canCreateLease ? (
             <p className={layoutStyles.emptyHint}>
@@ -125,7 +125,8 @@ export default function LeasesPage() {
             </p>
           )}
         </Section>
-      ) : (
+      )}
+      {canView && (
         <>
           <div className={layoutStyles.listFilters}>
             <SearchBar
@@ -158,29 +159,30 @@ export default function LeasesPage() {
             />
           </div>
           {pending.isError && <p role="alert">待收金额加载失败。</p>}
+        </>
+      )}
+      <CardList
+        className={styles.grid}
+        createLabel="创建租约"
+        onCreate={canCreateLease ? () => void navigate('/rooms') : undefined}
+      >
+        {canView && (
           <AsyncContent
             loading={query.isLoading}
             error={query.error}
             empty={!leases.length}
             onRetry={() => void query.refetch()}
           >
-            <div className={styles.grid}>
-              {leases.map((lease) => (
-                <LeaseListCard
-                  key={lease.id}
-                  lease={lease}
-                  pending={pending.data?.get(lease.id)}
-                />
-              ))}
-            </div>
+            {leases.map((lease) => (
+              <LeaseListCard
+                key={lease.id}
+                lease={lease}
+                pending={pending.data?.get(lease.id)}
+              />
+            ))}
           </AsyncContent>
-        </>
-      )}
-      {canCreateLease && (
-        <FloatingCreateButton onClick={() => void navigate('/rooms')}>
-          创建租约
-        </FloatingCreateButton>
-      )}
+        )}
+      </CardList>
     </div>
   );
 }

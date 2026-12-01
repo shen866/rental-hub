@@ -14,7 +14,7 @@ import { hasPermission } from '../../lib/permissions';
 import ExpenseDetailPopup from '../expenses/ExpenseDetailPopup';
 import ManualExpensePopup from '../expenses/ManualExpensePopup';
 import ExpenseCard from '../expenses/ExpenseCard';
-import FloatingCreateButton from '../../components/FloatingCreateButton';
+import CardList from '../../components/CardList';
 import apartmentStyles from './apartment-detail.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
@@ -71,14 +71,17 @@ export default function ApartmentExpensesOverview({
         </div>
       }
     >
-      {canView && (
-        <AsyncContent
-          loading={query.isLoading}
-          error={query.error}
-          empty={!expenses.length}
-          onRetry={() => void query.refetch()}
-        >
-          <div className={layoutStyles.entityList}>
+      <CardList
+        createLabel="登记支出"
+        onCreate={canManage ? () => setManualOpen(true) : undefined}
+      >
+        {canView && (
+          <AsyncContent
+            loading={query.isLoading}
+            error={query.error}
+            empty={!expenses.length}
+            onRetry={() => void query.refetch()}
+          >
             {expenses.map((expense) => (
               <ExpenseCard
                 showBalance
@@ -87,19 +90,14 @@ export default function ApartmentExpensesOverview({
                 onOpen={() => setExpenseId(expense.id)}
               />
             ))}
-          </div>
-        </AsyncContent>
-      )}
+          </AsyncContent>
+        )}
+      </CardList>
       {canView && expenseId && (
         <ExpenseDetailPopup
           expenseId={expenseId}
           onClose={() => setExpenseId(undefined)}
         />
-      )}
-      {canManage && (
-        <FloatingCreateButton onClick={() => setManualOpen(true)}>
-          登记支出
-        </FloatingCreateButton>
       )}
       {canManage && (
         <ManualExpensePopup

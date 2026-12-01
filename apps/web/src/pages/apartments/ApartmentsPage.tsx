@@ -8,7 +8,7 @@ import {
   type ApartmentsControllerListStatus,
   type Apartment,
 } from '@rental-hub/api-client';
-import FloatingCreateButton from '../../components/FloatingCreateButton';
+import CardList from '../../components/CardList';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import CardListLoader from '../../components/CardListLoader';
@@ -105,24 +105,33 @@ export default function ApartmentsPage() {
           canView && list.data && <small>{list.data.data.total} 处公寓</small>
         }
       />
-      {canView ? (
-        <>
-          <div className={layoutStyles.listFilters}>
-            <SearchBar
-              className={layoutStyles.listSearch}
-              placeholder="搜索公寓名称或地址"
-              value={keyword}
-              onChange={setKeyword}
-            />
-            <StatusFilter
-              options={statusOptions.map((option) => ({
-                ...option,
-                label: `${option.label} ${statusCounts.get(option.value) ?? 0}`,
-              }))}
-              value={status}
-              onChange={changeStatus}
-            />
-          </div>
+      {!canView && (
+        <p className={layoutStyles.emptyHint}>当前账号没有查看公寓的权限。</p>
+      )}
+      {canView && (
+        <div className={layoutStyles.listFilters}>
+          <SearchBar
+            className={layoutStyles.listSearch}
+            placeholder="搜索公寓名称或地址"
+            value={keyword}
+            onChange={setKeyword}
+          />
+          <StatusFilter
+            options={statusOptions.map((option) => ({
+              ...option,
+              label: `${option.label} ${statusCounts.get(option.value) ?? 0}`,
+            }))}
+            value={status}
+            onChange={changeStatus}
+          />
+        </div>
+      )}
+      <CardList
+        aria-label="公寓列表"
+        createLabel="新增公寓"
+        onCreate={canManage ? () => setCreating(true) : undefined}
+      >
+        {canView && (
           <AsyncContent
             loading={list.isLoading}
             error={list.isFetchNextPageError ? null : list.error}
@@ -130,37 +139,28 @@ export default function ApartmentsPage() {
             emptyDescription="当前筛选条件下没有公寓。"
             onRetry={() => void list.refetch()}
           >
-            <section className={layoutStyles.entityList} aria-label="公寓列表">
-              {items.map((apartment) => (
-                <ApartmentCard
-                  key={apartment.id}
-                  apartment={apartment}
-                  masterLease={
-                    masterLeases.isSuccess
-                      ? findMasterLease(apartment)
-                      : undefined
-                  }
-                  onClick={() => void navigate(`/apartments/${apartment.id}`)}
-                />
-              ))}
-            </section>
+            {items.map((apartment) => (
+              <ApartmentCard
+                key={apartment.id}
+                apartment={apartment}
+                masterLease={
+                  masterLeases.isSuccess
+                    ? findMasterLease(apartment)
+                    : undefined
+                }
+                onClick={() => void navigate(`/apartments/${apartment.id}`)}
+              />
+            ))}
           </AsyncContent>
-          <CardListLoader query={list} />
-        </>
-      ) : (
-        <p className={layoutStyles.emptyHint}>当前账号没有查看公寓的权限。</p>
-      )}
+        )}
+      </CardList>
+      {canView && <CardListLoader query={list} />}
       {canManage && (
         <ApartmentCreatePopup
           visible={creating}
           onClose={() => setCreating(false)}
           onSaved={handleApartmentCreated}
         />
-      )}
-      {canManage && (
-        <FloatingCreateButton onClick={() => setCreating(true)}>
-          新增公寓
-        </FloatingCreateButton>
       )}
     </div>
   );

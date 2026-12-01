@@ -11,7 +11,7 @@ import {
   type TenantListItemDto,
 } from '@rental-hub/api-client';
 import StatusTag from '../../components/StatusTag';
-import FloatingCreateButton from '../../components/FloatingCreateButton';
+import CardList from '../../components/CardList';
 import useCardList from '../../hooks/useCardList';
 import CardListLoader from '../../components/CardListLoader';
 import { SearchBar } from '../../components/FieldControls';
@@ -140,14 +140,18 @@ export default function TenantsPage() {
             <span className={metricStyles.metricLabel}>共 {total} 位</span>
           </div>
         )}
-        {canView && (
-          <AsyncContent
-            loading={loading}
-            error={error}
-            empty={!items.length}
-            onRetry={() => void refetch()}
-          >
-            <div className={recordStyles.recordList}>
+        <CardList
+          className={recordStyles.recordList}
+          createLabel={`新增${title}`}
+          onCreate={canManage ? openCreate : undefined}
+        >
+          {canView && (
+            <AsyncContent
+              loading={loading}
+              error={error}
+              empty={!items.length}
+              onRetry={() => void refetch()}
+            >
               {items.map((person) => (
                 <button
                   type="button"
@@ -182,16 +186,11 @@ export default function TenantsPage() {
                   </div>
                 </button>
               ))}
-            </div>
-          </AsyncContent>
-        )}
+            </AsyncContent>
+          )}
+        </CardList>
         {canView && <CardListLoader query={tenants} />}
       </div>
-      {canManage && (
-        <FloatingCreateButton onClick={openCreate}>
-          {`新增${title}`}
-        </FloatingCreateButton>
-      )}
       <PersonFormPopup
         kind="tenants"
         canManage={canManage}

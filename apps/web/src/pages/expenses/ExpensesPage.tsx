@@ -21,7 +21,7 @@ import {
 } from '@rental-hub/api-client';
 import ActionButton from '../../components/ActionButton';
 import MonthlyFinanceStats from '../ledger/MonthlyFinanceStats';
-import FloatingCreateButton from '../../components/FloatingCreateButton';
+import CardList from '../../components/CardList';
 import ModuleHeader from '../../components/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
 import CardListLoader from '../../components/CardListLoader';
@@ -180,11 +180,6 @@ export default function ExpensesPage() {
       onSaved={refresh}
     />
   );
-  const createButton = canCreate && (
-    <FloatingCreateButton onClick={() => openAction('manual')}>
-      登记支出
-    </FloatingCreateButton>
-  );
 
   const changeView = (nextView: string) => {
     const next = new URLSearchParams(searchParams);
@@ -251,6 +246,30 @@ export default function ExpensesPage() {
     void voidExpense.mutateAsync({ id: expense.id }).catch(() => undefined);
   };
 
+  const expenseList = (
+    <CardList
+      createLabel="登记支出"
+      onCreate={canCreate ? () => openAction('manual') : undefined}
+    >
+      {canView && (
+        <AsyncContent
+          loading={query.isLoading}
+          error={query.isFetchNextPageError ? null : query.error}
+          empty={!expenses.length}
+          onRetry={() => void query.refetch()}
+        >
+          {expenses.map((expense) => (
+            <ExpenseCard
+              key={expense.id}
+              expense={expense}
+              onOpen={() => setSelected(expense)}
+            />
+          ))}
+        </AsyncContent>
+      )}
+    </CardList>
+  );
+
   if (!canView) {
     return (
       <div className={layoutStyles.page}>
@@ -262,7 +281,7 @@ export default function ExpensesPage() {
               : '当前账号没有查看应付记录的权限。'}
           </p>
         </Section>
-        {createButton}
+        {expenseList}
         {manualExpensePopup}
       </div>
     );
@@ -320,26 +339,10 @@ export default function ExpensesPage() {
             </>
           )}
         </div>
-        <AsyncContent
-          loading={query.isLoading}
-          error={query.isFetchNextPageError ? null : query.error}
-          empty={!expenses.length}
-          onRetry={() => void query.refetch()}
-        >
-          <div className={layoutStyles.entityList}>
-            {expenses.map((expense) => (
-              <ExpenseCard
-                key={expense.id}
-                expense={expense}
-                onOpen={() => setSelected(expense)}
-              />
-            ))}
-          </div>
-        </AsyncContent>
+        {expenseList}
         <CardListLoader query={query} />
       </div>
 
-      {createButton}
       {manualExpensePopup}
       <Popup
         visible={action === 'pay' || action === 'recover'}

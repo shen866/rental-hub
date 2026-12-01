@@ -9,7 +9,7 @@ import {
   useLandlordsControllerUpdate,
   type Landlord,
 } from '@rental-hub/api-client';
-import FloatingCreateButton from '../../components/FloatingCreateButton';
+import CardList from '../../components/CardList';
 import useCardList from '../../hooks/useCardList';
 import CardListLoader from '../../components/CardListLoader';
 import { SearchBar } from '../../components/FieldControls';
@@ -129,14 +129,18 @@ export default function LandlordsPage() {
             <span className={metricStyles.metricLabel}>共 {total} 位</span>
           </div>
         )}
-        {canView && (
-          <AsyncContent
-            loading={loading}
-            error={error}
-            empty={!items.length}
-            onRetry={() => void refetch()}
-          >
-            <div className={styles.list}>
+        <CardList
+          className={styles.list}
+          createLabel={`新增${title}`}
+          onCreate={canManage ? openCreate : undefined}
+        >
+          {canView && (
+            <AsyncContent
+              loading={loading}
+              error={error}
+              empty={!items.length}
+              onRetry={() => void refetch()}
+            >
               {items.map((person) => (
                 <LandlordCard
                   key={person.id}
@@ -144,16 +148,11 @@ export default function LandlordsPage() {
                   onOpen={() => openEdit(person)}
                 />
               ))}
-            </div>
-          </AsyncContent>
-        )}
+            </AsyncContent>
+          )}
+        </CardList>
         {canView && <CardListLoader query={landlords} />}
       </div>
-      {canManage && (
-        <FloatingCreateButton onClick={openCreate}>
-          {`新增${title}`}
-        </FloatingCreateButton>
-      )}
       <PersonFormPopup
         kind="landlords"
         canManage={canManage}

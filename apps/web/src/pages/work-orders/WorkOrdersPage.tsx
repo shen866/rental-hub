@@ -11,7 +11,7 @@ import {
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import CardListLoader from '../../components/CardListLoader';
-import FloatingCreateButton from '../../components/FloatingCreateButton';
+import CardList from '../../components/CardList';
 import ModuleHeader from '../../components/ModuleHeader';
 import Section from '../../components/Section';
 import useCardList from '../../hooks/useCardList';
@@ -119,15 +119,18 @@ export default function WorkOrdersPage() {
           </p>
         </Section>
       )}
-      {canView && (
-        <AsyncContent
-          loading={list.isLoading}
-          error={list.data ? null : list.error}
-          empty={!orders.length}
-          emptyDescription="没有符合条件的工单。"
-          onRetry={() => void list.refetch()}
-        >
-          <div className={layoutStyles.entityList}>
+      <CardList
+        createLabel="登记工单"
+        onCreate={canCreate ? () => setEditor('create') : undefined}
+      >
+        {canView && (
+          <AsyncContent
+            loading={list.isLoading}
+            error={list.data ? null : list.error}
+            empty={!orders.length}
+            emptyDescription="没有符合条件的工单。"
+            onRetry={() => void list.refetch()}
+          >
             {orders.map((order) => (
               <WorkOrderCard
                 key={order.id}
@@ -135,15 +138,10 @@ export default function WorkOrdersPage() {
                 onOpen={() => setEditor(order)}
               />
             ))}
-          </div>
-          <CardListLoader query={list} />
-        </AsyncContent>
-      )}
-      {canCreate && (
-        <FloatingCreateButton onClick={() => setEditor('create')}>
-          登记工单
-        </FloatingCreateButton>
-      )}
+          </AsyncContent>
+        )}
+      </CardList>
+      {canView && <CardListLoader query={list} />}
       {editor === 'create' && (
         <WorkOrderCreatePopup
           initialType={type ?? 'REPAIR'}
