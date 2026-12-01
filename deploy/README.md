@@ -16,20 +16,20 @@
 
 1. 将待发布提交推到 GitHub 的 `main` 分支。GitHub 的 push Webhook 会触发 Gitee 拉取镜像。可用 `git ls-remote gitee refs/heads/main` 核对 Gitee 的提交号（本地远程名为 `gitee` 时）。
 2. 在 Gitee Go 打开目标提交对应的流水线运行，核对提交号，手动执行「部署 production」。
-3. Agent 拉取 Gitee 的 `main`，确认其历史包含流水线提交，再从该提交的临时工作树运行 `scripts/install-docker.sh /opt/rental-hub`。脚本在主机上构建 API 和 Web（含移动端）镜像。
-4. 查看运行日志，确认备份、数据库迁移、应用切换和桌面端、移动端及 API 的健康检查全部成功。末行「运行版本」给出本次发布目录。
+3. Agent 拉取 Gitee 的 `main`，确认其历史包含流水线提交，再从该提交的临时工作树运行 `scripts/install-docker.sh /opt/rental-hub`。脚本在主机上构建 API 和 响应式 Web镜像。
+4. 查看运行日志，确认备份、数据库迁移、应用切换和客户端及 API 的健康检查全部成功。末行「运行版本」给出本次发布目录。
 
 ## 首次访问
 
 `init.sh` 首次生成权限为 0600 的 `/opt/rental-hub/.env`，包含独立的数据库密码、JWT 密钥和初始化令牌。重复执行会使用已有文件。首次从服务器的受控终端查看 `SETUP_TOKEN`，通过 HTTPS 或 SSH 隧道打开页面，按向导创建组织与管理员。
 
-将外层 HTTPS 反向代理的整站上游设为 `http://127.0.0.1:5178`，同时转发桌面、移动、API 和静态资源请求。若需改端口，编辑安装目录的 `.env` 中的 `WEB_HTTP_PORT`；`WEB_BIND` 控制监听地址。如需在独立主机验证子路径安装，可从仓库根目录运行 `VITE_BASE_PATH=/rental-hub/ ./scripts/install-docker.sh /opt/rental-hub` 构建子路径版本，此时外层代理需去掉 `/rental-hub/` 前缀再转发。Gitee 流水线默认按站点根路径构建。
+将外层 HTTPS 反向代理的整站上游设为 `http://127.0.0.1:5178`，转发客户端页面、API 和静态资源请求。若需改端口，编辑安装目录的 `.env` 中的 `WEB_HTTP_PORT`；`WEB_BIND` 控制监听地址。如需在独立主机验证子路径安装，可从仓库根目录运行 `VITE_BASE_PATH=/rental-hub/ ./scripts/install-docker.sh /opt/rental-hub` 构建子路径版本，此时外层代理需去掉 `/rental-hub/` 前缀再转发。Gitee 流水线默认按站点根路径构建。
 
-数据库和 API 仅在 Compose 网络内提供服务。默认桌面入口为 `/`，移动入口为 `/mobile/`。
+数据库和 API 仅在 Compose 网络内提供服务。手机与桌面的默认入口均为 `/`。
 
 ## 升级、回滚与排障
 
-升级和安装复用同一脚本。顺序为取得发布锁、检查镜像并取得缺失的数据库镜像、等待 PostgreSQL、备份、一次性执行迁移、切换应用、检查两个前端的脚本和 API 就绪状态。迁移失败会中止切换。切换后检查失败会恢复原发布目录对应的镜像及 Compose 配置。
+升级和安装复用同一脚本。顺序为取得发布锁、检查镜像并取得缺失的数据库镜像、等待 PostgreSQL、备份、一次性执行迁移、切换应用、检查客户端脚本和 API 就绪状态。迁移失败会中止切换。切换后检查失败会恢复原发布目录对应的镜像及 Compose 配置。
 
 `releases.state` 第一行记录当前成功版本，第二行记录前一版。查看状态、日志和手动回滚可使用以下命令。
 

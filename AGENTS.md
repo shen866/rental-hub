@@ -1,14 +1,13 @@
 # Agent Instructions
 
-> 分层披露：本文档只含 monorepo 全局信息。修改具体端代码前，必须同时阅读该端的 `AGENTS.md`——`apps/api/AGENTS.md`（后端模块边界、运行时架构、命令与安全清单）、`apps/web/AGENTS.md`（桌面端规范）、`apps/mobile/AGENTS.md`（移动端规范）。越深层的规则越具体。
+> 分层披露：本文档只含 monorepo 全局信息。修改具体端代码前，必须同时阅读该端的 `AGENTS.md`——`apps/api/AGENTS.md`（后端模块边界、运行时架构、命令与安全清单）、`apps/web/AGENTS.md`（响应式客户端规范）。越深层的规则越具体。
 
 ## 项目简介
 
 本项目是公寓租赁管理系统的全栈 monorepo，采用 pnpm workspace（Node 22 + pnpm 10）：
 
 - `apps/api`：NestJS 11 + TypeORM + PostgreSQL 16 后端（`@rental-hub/api`）
-- `apps/web`：React 19 + Vite 8 桌面端 SPA（`@rental-hub/web`），使用 antd 6
-- `apps/mobile`：React 19 + Vite 8 移动端 SPA（`@rental-hub/mobile`），使用 antd-mobile 5；与桌面端独立路由、UI 和构建
+- `apps/web`：React 19 + Vite 8 响应式 SPA（`@rental-hub/web`），手机与桌面共用 antd-mobile 5、路由和业务页面
 - `packages/api-client`：由后端 OpenAPI 生成的 API 客户端与类型（orval + @tanstack/react-query，`@rental-hub/api-client`）
 
 业务领域：公寓/房间、租客、租约、账单、抄表、收款、退房结算、业主（房东）、拿房合同（master-lease）、台账、数据迁移、初始化向导等。
@@ -19,8 +18,7 @@
 rental-hub/
 ├── apps/
 │   ├── api/                    # 后端（NestJS），专项规范见 apps/api/AGENTS.md
-│   ├── web/                    # 桌面端（React + Vite），专项规范见 apps/web/AGENTS.md
-│   └── mobile/                 # 移动端（独立 React + Vite），专项规范见 apps/mobile/AGENTS.md
+│   └── web/                    # 响应式客户端，专项规范见 apps/web/AGENTS.md
 ├── packages/
 │   └── api-client/
 │       ├── src/generated/      # orval 产物（不入库，ESLint 忽略）
@@ -29,7 +27,7 @@ rental-hub/
 ├── docker-compose.build.yml    # 生产源码构建覆盖，由安装脚本使用
 ├── docker-compose.dev.yml      # 开发数据库；--profile full 为容器化兜底
 ├── deploy/                     # 安装、备份、迁移、升级、恢复脚本与运维手册
-├── scripts/dev.mjs             # pnpm dev：数据库 + 迁移 + 宿主 api/web/mobile
+├── scripts/dev.mjs             # pnpm dev：数据库 + 迁移 + 宿主 api/web
 ├── .github/workflows/          # GitHub CI 校验代码、源码安装与恢复
 ├── .workflow/release.yml        # Gitee Go 手动部署到腾讯云
 ├── .nvmrc                        # Node 22 工具链锁定；pnpm 版本由 package.json 的 packageManager 经 corepack 提供
@@ -39,7 +37,7 @@ rental-hub/
 
 ## 快速开始（开发模式）
 
-安装 Docker，执行 `nvm install`、`corepack enable`。日常使用 `pnpm dev` 启动数据库、迁移、生成客户端并运行三个应用。`pnpm dev:setup` 只准备依赖、数据库和客户端，适合随后单独启动某一端。全容器开发使用 `pnpm dev:docker` 开启 Compose Watch，`pnpm dev:down` 停止容器。完整说明见 `README.md`。
+安装 Docker，执行 `nvm install`、`corepack enable`。日常使用 `pnpm dev` 启动数据库、迁移、生成客户端并运行 API 和 Web。`pnpm dev:setup` 只准备依赖、数据库和客户端，适合随后单独启动某一端。全容器开发使用 `pnpm dev:docker` 开启 Compose Watch，`pnpm dev:down` 停止容器。完整说明见 `README.md`。
 
 GitHub CI 校验 PR 和 main。生产发布时推送到 GitHub 的 main，等 Gitee 镜像同步后，在对应的 Gitee Go 流水线运行中核对提交号并手动执行「部署 production」。腾讯云 Agent 从该提交构建并安装。首次配置、备份与恢复步骤见 `deploy/README.md`。
 

@@ -35,7 +35,7 @@ activate() {
   [[ "$address" != 0.0.0.0 ]] || address=127.0.0.1
   local base_path=/
   if [[ -f "$directory/base-path" ]]; then base_path=$(cat "$directory/base-path"); fi
-  stage "验证桌面端、移动端和 API" "$directory/deploy/smoke.sh" "http://$address:${binding##*:}" "$base_path"
+  stage "验证客户端入口和 API" "$directory/deploy/smoke.sh" "http://$address:${binding##*:}" "$base_path"
 }
 
 if [[ "$action" == rollback ]]; then

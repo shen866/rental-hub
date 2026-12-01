@@ -1,0 +1,17 @@
+.space {
+  height: 48px;
+}
+.space > .button {
+  position: fixed;
+  z-index: 18;
+  bottom: calc(var(--floating-bottom, env(safe-area-inset-bottom, 0px)) + 12px);
+  right: max(
+    calc(var(--page-gutter) + env(safe-area-inset-right, 0px)),
+    calc(
+      (100% - var(--sidebar-width, 0px) - var(--content-width, 100%)) / 2 +
+        var(--page-gutter)
+    )
+  );
+  min-height: 44px;
+  box-shadow: 0 4px 14px #103f382e;
+}

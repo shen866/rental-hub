@@ -124,7 +124,7 @@ switch (mode) {
     prepareClient();
     if (mode === 'host') {
       console.log(
-        `桌面 http://localhost:${process.env.WEB_HTTP_PORT || 5178}   移动 http://localhost:${process.env.MOBILE_HTTP_PORT || 5179}`,
+        `客户端 http://localhost:${process.env.WEB_HTTP_PORT || 5178}`,
       );
       serve('pnpm', '--parallel', '--filter', './apps/*', 'run', 'dev');
     }

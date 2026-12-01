@@ -4,7 +4,6 @@ ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 HUSKY=0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
-COPY apps/mobile/package.json apps/mobile/
 COPY packages/api-client/package.json packages/api-client/
 RUN corepack enable && pnpm install --frozen-lockfile
 
@@ -26,10 +25,9 @@ ENTRYPOINT ["/app/entrypoint.sh"]
 
 FROM dev AS web-build
 ARG VITE_BASE_PATH=/
-RUN pnpm --filter @rental-hub/api-client codegen && pnpm --filter @rental-hub/web build && pnpm --filter @rental-hub/mobile build
+RUN pnpm --filter @rental-hub/api-client codegen && pnpm --filter @rental-hub/web build
 
 FROM nginxinc/nginx-unprivileged:stable-alpine AS web
 COPY --from=web-build /app/apps/web/dist /usr/share/nginx/html
-COPY --from=web-build /app/apps/mobile/dist /usr/share/nginx/html/mobile
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 8080
