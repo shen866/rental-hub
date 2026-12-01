@@ -1,9 +1,8 @@
 import ActionButton from './ActionButton';
 import { RedoOutline } from 'antd-mobile-icons';
-import { Empty, ErrorBlock, Skeleton } from 'antd-mobile';
+import { ErrorBlock, Skeleton } from 'antd-mobile';
 import type { ReactNode } from 'react';
 import asyncContentStyles from './AsyncContent.module.css';
-import layoutStyles from '../styles/layout.module.css';
 
 /** 集中处理查询的加载、失败和空数据状态。 */
 export default function AsyncContent({
@@ -61,14 +60,11 @@ export default function AsyncContent({
   if (empty)
     return (
       <div className={stateClassName} role="status">
-        <Empty description="暂无数据" />
-        {emptyDescription && (
-          <p
-            className={`${layoutStyles.emptyHint} ${asyncContentStyles.stateDescription}`}
-          >
-            {emptyDescription}
-          </p>
-        )}
+        <ErrorBlock
+          status="empty"
+          title="暂无数据"
+          description={emptyDescription ?? null}
+        />
       </div>
     );
   return children;
