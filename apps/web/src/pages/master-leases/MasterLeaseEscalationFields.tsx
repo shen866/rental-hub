@@ -1,3 +1,4 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
 import {
   AddOutline,
   CheckOutline,
@@ -80,11 +81,37 @@ export default function MasterLeaseEscalationFields({
           visible
           onClose={close}
           onMaskClick={close}
-          showCloseButton
           bodyClassName={popupStyles.bottomSheetBody}
         >
-          <div className={popupStyles.formPopup}>
-            <h2 className={popupStyles.popupTitle}>租金递增</h2>
+          <SheetFormLayout
+            title="租金递增"
+            onClose={close}
+            action={
+              draft ? (
+                <ActionButton
+                  size="small"
+                  icon={<CheckOutline />}
+                  color="primary"
+                  disabled={!valid}
+                  onClick={saveStep}
+                >
+                  确认档位
+                </ActionButton>
+              ) : (
+                <ActionButton
+                  size="small"
+                  icon={<CheckOutline />}
+                  color="primary"
+                  onClick={() => {
+                    onChange(steps);
+                    close();
+                  }}
+                >
+                  完成配置
+                </ActionButton>
+              )
+            }
+          >
             {draft ? (
               <div className={styles.editor}>
                 <Selector
@@ -132,15 +159,6 @@ export default function MasterLeaseEscalationFields({
                     onClick={() => setDraft(undefined)}
                   >
                     取消
-                  </ActionButton>
-                  <ActionButton
-                    icon={<CheckOutline />}
-                    size="small"
-                    color="primary"
-                    disabled={!valid}
-                    onClick={saveStep}
-                  >
-                    确认档位
                   </ActionButton>
                 </div>
               </div>
@@ -206,20 +224,10 @@ export default function MasterLeaseEscalationFields({
                   >
                     添加档位
                   </ActionButton>
-                  <ActionButton
-                    icon={<CheckOutline />}
-                    color="primary"
-                    onClick={() => {
-                      onChange(steps);
-                      close();
-                    }}
-                  >
-                    完成配置
-                  </ActionButton>
                 </div>
               </>
             )}
-          </div>
+          </SheetFormLayout>
         </Popup>
       )}
     </>

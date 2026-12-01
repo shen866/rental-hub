@@ -107,7 +107,10 @@
   font-size: var(--field-font-size);
 }
 
-:root .fieldTabs {
-  --title-font-size: 14px;
-  --content-padding: 16px 0 0;
+.compactSelect {
+  max-width: 100%;
+  min-height: var(--field-height);
+  color: var(--adm-color-primary);
+  background: transparent;
+  border: 0;
 }

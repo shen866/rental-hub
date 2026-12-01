@@ -1,3 +1,4 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
 import ActionButton from '../../components/ActionButton';
 import {
   DownlandOutline,
@@ -138,11 +139,26 @@ export default function BatchRoomReadingsPopup({
       onClose={close}
       onMaskClick={close}
       bodyClassName={`${popupStyles.bottomSheetBody} ${popupStyles.bottomSheetBodyList}`}
-      showCloseButton={!busy}
       destroyOnClose
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>导入抄表记录</h2>
+      <SheetFormLayout
+        title="导入抄表记录"
+        onClose={!busy ? close : undefined}
+        action={
+          preview.length > 0 && (
+            <ActionButton
+              size="small"
+              icon={<CheckOutline />}
+              color="primary"
+              loading={mutation.isPending}
+              disabled={busy || errorCount > 0 || !pendingRows.length}
+              onClick={submit}
+            >
+              确认导入 {pendingRows.length} 条读数
+            </ActionButton>
+          )
+        }
+      >
         <p className={popupStyles.popupSubtitle}>
           上传 UTF-8 CSV / TSV
           文件，或粘贴表格内容。按公寓、房间、月份自动匹配已到期及未来 60
@@ -246,19 +262,9 @@ export default function BatchRoomReadingsPopup({
             {errorCount > 0 && (
               <p role="alert">请修正异常记录后重新解析，再提交。</p>
             )}
-            <ActionButton
-              icon={<CheckOutline />}
-              block
-              color="primary"
-              loading={mutation.isPending}
-              disabled={busy || errorCount > 0 || !pendingRows.length}
-              onClick={submit}
-            >
-              确认导入 {pendingRows.length} 条读数
-            </ActionButton>
           </>
         )}
-      </div>
+      </SheetFormLayout>
     </Popup>
   );
 }

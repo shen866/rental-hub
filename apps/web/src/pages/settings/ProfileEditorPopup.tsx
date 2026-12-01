@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getAuthControllerGetProfileQueryKey,
@@ -43,13 +45,11 @@ export default function ProfileEditorPopup({
     <Popup
       visible={visible}
       bodyClassName={popupStyles.bottomSheetBody}
-      showCloseButton
       onClose={close}
       onMaskClick={close}
       destroyOnClose
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>个人资料</h2>
+      <SheetFormLayout title="个人资料" onClose={close}>
         <div className={styles.account}>
           <LockOutline className={styles.lock} aria-hidden />
           <div>
@@ -57,7 +57,7 @@ export default function ProfileEditorPopup({
             <strong>{user.account || '账号信息暂未获取'}</strong>
           </div>
         </div>
-        <Form
+        <SheetForm
           layout="vertical"
           className={styles.form}
           initialValues={{ username: user.username }}
@@ -66,12 +66,12 @@ export default function ProfileEditorPopup({
               data: { username: username.trim() },
             })
           }
-          footer={
+          submitAction={
             <ActionButton
+              size="small"
               icon={<CheckOutline />}
               type="submit"
               color="primary"
-              block
               loading={update.isPending}
               disabled={update.isPending}
             >
@@ -92,8 +92,8 @@ export default function ProfileEditorPopup({
               placeholder="请输入姓名"
             />
           </Form.Item>
-        </Form>
-      </div>
+        </SheetForm>
+      </SheetFormLayout>
     </Popup>
   );
 }

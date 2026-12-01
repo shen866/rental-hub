@@ -1,10 +1,12 @@
+import SheetForm from '../../components/SheetForm';
+import ResponsivePopup from '../../components/ResponsivePopup';
 import GenerateExpensesButton from './GenerateExpensesButton';
 import {
   CheckOutline,
   CloseOutline,
   CollectMoneyOutline,
 } from 'antd-mobile-icons';
-import { Dialog, Form, Popup, Toast } from 'antd-mobile';
+import { Dialog, Form, Toast } from 'antd-mobile';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
@@ -246,6 +248,16 @@ export default function ExpensesPage() {
     void voidExpense.mutateAsync({ id: expense.id }).catch(() => undefined);
   };
 
+  function selectExpense(expense: Expense) {
+    if (voidExpense.isPending) return;
+    if (deepLinkExpenseId) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('expenseId');
+      setSearchParams(next, { replace: true });
+    }
+    setSelected(expense);
+  }
+
   const expenseList = (
     <CardList
       createLabel="登记支出"
@@ -262,7 +274,7 @@ export default function ExpensesPage() {
             <ExpenseCard
               key={expense.id}
               expense={expense}
-              onOpen={() => setSelected(expense)}
+              onOpen={() => selectExpense(expense)}
             />
           ))}
         </AsyncContent>
@@ -344,169 +356,143 @@ export default function ExpensesPage() {
       </div>
 
       {manualExpensePopup}
-      <Popup
+      <ResponsivePopup
+        formLayout
         visible={action === 'pay' || action === 'recover'}
-        onClose={() => openAction(null)}
-        onMaskClick={() => openAction(null)}
-        bodyClassName={`${popupStyles.bottomSheetBody}`}
-        showCloseButton
-        destroyOnClose
+        label={action === 'recover' ? '登记超额追回' : '登记付款'}
+        onClose={
+          pay.isPending || recover.isPending
+            ? undefined
+            : () => openAction(null)
+        }
       >
-        <div className={popupStyles.formPopup}>
-          <h2 className={popupStyles.popupTitle}>
-            {action === 'recover' ? '登记超额追回' : '登记付款'}
-          </h2>
-          {action === 'pay' && selected && (
-            <>
-              <p className={popupStyles.popupSubtitle}>
-                {selected.payee ??
-                  selected.masterLease?.landlord?.name ??
-                  selected.expenseCategory ??
-                  '应付费用'}{' '}
-                · 尚待支付{' '}
-                {formatMoney(selected.totalAmount - selected.paidAmount)}
-              </p>
-              <Form
-                initialValues={{
-                  amount: String(selected.totalAmount - selected.paidAmount),
-                  method: ['BANK_TRANSFER'],
-                }}
-                onFinish={submitPay}
-                footer={
-                  <ActionButton
-                    icon={<CollectMoneyOutline />}
-                    block
-                    color="primary"
-                    type="submit"
-                    loading={pay.isPending}
-                    disabled={pay.isPending}
-                  >
-                    确认付款
-                  </ActionButton>
-                }
+        {action === 'pay' && selected && (
+          <>
+            <p className={popupStyles.popupSubtitle}>
+              {selected.payee ??
+                selected.masterLease?.landlord?.name ??
+                selected.expenseCategory ??
+                '应付费用'}{' '}
+              · 尚待支付{' '}
+              {formatMoney(selected.totalAmount - selected.paidAmount)}
+            </p>
+            <SheetForm
+              initialValues={{
+                amount: String(selected.totalAmount - selected.paidAmount),
+                method: ['BANK_TRANSFER'],
+              }}
+              onFinish={submitPay}
+              submitAction={
+                <ActionButton
+                  size="small"
+                  icon={<CollectMoneyOutline />}
+                  color="primary"
+                  type="submit"
+                  loading={pay.isPending}
+                  disabled={pay.isPending}
+                >
+                  确认付款
+                </ActionButton>
+              }
+            >
+              <Form.Item
+                name="amount"
+                label="付款金额"
+                rules={[{ required: true }]}
               >
-                <Form.Item
-                  name="amount"
-                  label="付款金额"
-                  rules={[{ required: true }]}
-                >
-                  <Input type="number" inputMode="decimal" />
-                </Form.Item>
-                <Form.Item
-                  name="method"
-                  label="付款方式"
-                  rules={[{ required: true }]}
-                >
-                  <Selector options={expensePaymentMethods} columns={3} />
-                </Form.Item>
-                <Form.Item name="note" label="备注">
-                  <Input />
-                </Form.Item>
-              </Form>
-            </>
-          )}
-          {action === 'recover' && selected && (
-            <>
-              <p className={popupStyles.popupSubtitle}>
-                待追回金额{' '}
-                {formatMoney(selected.paidAmount - selected.totalAmount)}
-                。只有服务端标记为待追回的应付可以登记负向付款流水。
-              </p>
-              <Form
-                initialValues={{
-                  amount: String(selected.paidAmount - selected.totalAmount),
-                  method: ['BANK_TRANSFER'],
-                }}
-                onFinish={submitRecovery}
-                footer={
-                  <ActionButton
-                    icon={<CheckOutline />}
-                    block
-                    color="primary"
-                    type="submit"
-                    loading={recover.isPending}
-                    disabled={recover.isPending}
-                  >
-                    确认追回
-                  </ActionButton>
-                }
+                <Input type="number" inputMode="decimal" />
+              </Form.Item>
+              <Form.Item
+                name="method"
+                label="付款方式"
+                rules={[{ required: true }]}
               >
-                <Form.Item
-                  name="amount"
-                  label="实际追回金额"
-                  rules={[{ required: true }]}
+                <Selector options={expensePaymentMethods} columns={3} />
+              </Form.Item>
+              <Form.Item name="note" label="备注">
+                <Input />
+              </Form.Item>
+            </SheetForm>
+          </>
+        )}
+        {action === 'recover' && selected && (
+          <>
+            <p className={popupStyles.popupSubtitle}>
+              待追回金额{' '}
+              {formatMoney(selected.paidAmount - selected.totalAmount)}
+              。只有服务端标记为待追回的应付可以登记负向付款流水。
+            </p>
+            <SheetForm
+              initialValues={{
+                amount: String(selected.paidAmount - selected.totalAmount),
+                method: ['BANK_TRANSFER'],
+              }}
+              onFinish={submitRecovery}
+              submitAction={
+                <ActionButton
+                  size="small"
+                  icon={<CheckOutline />}
+                  color="primary"
+                  type="submit"
+                  loading={recover.isPending}
+                  disabled={recover.isPending}
                 >
-                  <Input
-                    type="number"
-                    inputMode="decimal"
-                    min={0.01}
-                    max={selected.paidAmount - selected.totalAmount}
-                  />
-                </Form.Item>
-                <Form.Item
-                  name="method"
-                  label="追回方式"
-                  rules={[{ required: true }]}
-                >
-                  <Selector options={expensePaymentMethods} columns={3} />
-                </Form.Item>
-                <Form.Item name="note" label="备注">
-                  <Input />
-                </Form.Item>
-              </Form>
-            </>
-          )}
-        </div>
-      </Popup>
+                  确认追回
+                </ActionButton>
+              }
+            >
+              <Form.Item
+                name="amount"
+                label="实际追回金额"
+                rules={[{ required: true }]}
+              >
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min={0.01}
+                  max={selected.paidAmount - selected.totalAmount}
+                />
+              </Form.Item>
+              <Form.Item
+                name="method"
+                label="追回方式"
+                rules={[{ required: true }]}
+              >
+                <Selector options={expensePaymentMethods} columns={3} />
+              </Form.Item>
+              <Form.Item name="note" label="备注">
+                <Input />
+              </Form.Item>
+            </SheetForm>
+          </>
+        )}
+      </ResponsivePopup>
 
-      {selected && action === null && (
-        <Popup
-          visible
+      {(selected || deepLinkExpenseId) && action === null && (
+        <ResponsivePopup
+          key={selected?.id ?? deepLinkExpenseId}
+          detail
+          label="应付详情"
           onClose={clearExpenseSelection}
-          onMaskClick={clearExpenseSelection}
-          bodyClassName={`${popupStyles.bottomSheetBody}`}
-          showCloseButton
-          destroyOnClose
-        >
-          <div className={popupStyles.formPopup}>
-            <ExpenseDetail
-              expense={selected}
-              onAdjust={() => openAction('adjust', selected)}
-              onAction={(nextAction) => openAction(nextAction, selected)}
-              onVoid={() => void confirmVoid(selected)}
-            />
-          </div>
-        </Popup>
-      )}
-      {deepLinkExpenseId && !selected && (
-        <Popup
-          visible
-          onClose={clearExpenseSelection}
-          onMaskClick={clearExpenseSelection}
-          bodyClassName={`${popupStyles.bottomSheetBody}`}
-          showCloseButton
-          destroyOnClose
         >
           <div className={popupStyles.formPopup}>
             <AsyncContent
-              loading={deepLinkExpense.isLoading}
-              error={deepLinkExpense.error}
-              empty={!linkedExpense}
+              loading={!selected && deepLinkExpense.isLoading}
+              error={!selected && deepLinkExpense.error}
+              empty={!selected}
               onRetry={() => void deepLinkExpense.refetch()}
             >
-              {linkedExpense && (
+              {selected && (
                 <ExpenseDetail
-                  expense={linkedExpense}
-                  onAdjust={() => openAction('adjust', linkedExpense)}
-                  onAction={(nextAction) =>
-                    openAction(nextAction, linkedExpense)
-                  }
-                  onVoid={() => void confirmVoid(linkedExpense)}
+                  expense={selected}
+                  onAdjust={() => openAction('adjust', selected)}
+                  onAction={(nextAction) => openAction(nextAction, selected)}
+                  onVoid={() => void confirmVoid(selected)}
                 />
               )}
             </AsyncContent>
           </div>
-        </Popup>
+        </ResponsivePopup>
       )}
     </div>
   );

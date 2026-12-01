@@ -1,4 +1,4 @@
-import { Popup } from 'antd-mobile';
+import ResponsivePopup from '../../components/ResponsivePopup';
 import { useExpensesControllerGetById } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import popupStyles from '../../styles/popup.module.css';
@@ -16,20 +16,8 @@ export default function ExpenseDetailPopup({
   const expense = detail.data?.data;
 
   return (
-    <Popup
-      visible
-      onClose={onClose}
-      onMaskClick={onClose}
-      bodyClassName={popupStyles.bottomSheetBody}
-      showCloseButton
-      destroyOnClose
-    >
-      <div
-        className={popupStyles.formPopup}
-        role="dialog"
-        aria-modal="true"
-        aria-label="支出详情"
-      >
+    <ResponsivePopup detail label="支出详情" onClose={onClose}>
+      <div className={popupStyles.formPopup}>
         <AsyncContent
           loading={detail.isLoading}
           error={detail.error}
@@ -39,6 +27,6 @@ export default function ExpenseDetailPopup({
           {expense && <ExpenseDetail expense={expense} />}
         </AsyncContent>
       </div>
-    </Popup>
+    </ResponsivePopup>
   );
 }

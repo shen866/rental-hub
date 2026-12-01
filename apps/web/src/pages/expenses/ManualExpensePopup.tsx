@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import ActionButton from '../../components/ActionButton';
 import { ReceiptOutline } from 'antd-mobile-icons';
 import PickerField from '../../components/PickerField';
@@ -146,20 +148,18 @@ export default function ManualExpensePopup({
       onClose={close}
       onMaskClick={close}
       bodyClassName={popupStyles.bottomSheetBody}
-      showCloseButton={!pending}
       destroyOnClose
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>{title}</h2>
+      <SheetFormLayout title={title} onClose={!pending ? close : undefined}>
         {visible && (
-          <Form
+          <SheetForm
             form={form}
             initialValues={initialValues}
             onFinish={submit}
-            footer={
+            submitAction={
               <ActionButton
+                size="small"
                 icon={<ReceiptOutline />}
-                block
                 color="primary"
                 type="submit"
                 loading={pending}
@@ -258,9 +258,9 @@ export default function ManualExpensePopup({
                 <Input />
               </Form.Item>
             )}
-          </Form>
+          </SheetForm>
         )}
-      </div>
+      </SheetFormLayout>
     </Popup>
   );
 }

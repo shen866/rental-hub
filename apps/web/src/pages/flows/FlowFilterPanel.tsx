@@ -97,7 +97,6 @@ export default function FlowFilterPanel({
           }}
         >
           <div className={popupStyles.filterHeading}>
-            <h2 id={titleId}>流水筛选</h2>
             <ActionButton
               icon={<CloseOutline />}
               size="small"
@@ -105,6 +104,15 @@ export default function FlowFilterPanel({
               onClick={close}
             >
               关闭
+            </ActionButton>
+            <h2 id={titleId}>流水筛选</h2>
+            <ActionButton
+              size="small"
+              icon={<CheckOutline />}
+              color="primary"
+              type="submit"
+            >
+              应用筛选
             </ActionButton>
           </div>
           <div className={popupStyles.filterFields}>
@@ -193,9 +201,6 @@ export default function FlowFilterPanel({
               onClick={() => setDraft({})}
             >
               重置
-            </ActionButton>
-            <ActionButton icon={<CheckOutline />} color="primary" type="submit">
-              应用筛选
             </ActionButton>
           </div>
         </form>

@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import ActionButton from '../../components/ActionButton';
 import { AddOutline } from 'antd-mobile-icons';
 import { Form, Popup, Switch } from 'antd-mobile';
@@ -63,17 +65,16 @@ export default function WorkOrderCreatePopup({
       visible
       onClose={close}
       onMaskClick={close}
-      showCloseButton={!pending}
       bodyClassName={popupStyles.bottomSheetBody}
     >
-      <div
-        className={popupStyles.formPopup}
+      <SheetFormLayout
+        title="登记工单"
+        onClose={!pending ? close : undefined}
         role="dialog"
         aria-modal="true"
         aria-label="登记工单"
       >
-        <h2 className={popupStyles.popupTitle}>登记工单</h2>
-        <Form
+        <SheetForm
           form={form}
           initialValues={{
             type: [initialType],
@@ -84,12 +85,12 @@ export default function WorkOrderCreatePopup({
             if (pending || !type) return;
             onSubmit({ type, ...values });
           }}
-          footer={
+          submitAction={
             <ActionButton
+              size="small"
               icon={<AddOutline />}
               type="submit"
               color="primary"
-              block
               loading={pending}
               disabled={pending}
             >
@@ -165,8 +166,8 @@ export default function WorkOrderCreatePopup({
               placeholder="描述需要解决的问题和完成要求"
             />
           </Form.Item>
-        </Form>
-      </div>
+        </SheetForm>
+      </SheetFormLayout>
     </Popup>
   );
 }

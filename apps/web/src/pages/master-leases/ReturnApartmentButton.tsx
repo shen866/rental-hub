@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import { Button, Form, Input, Popup, Selector, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -58,23 +60,21 @@ export default function ReturnApartmentButton({ id }: { id: string }) {
       </Button>
       <Popup
         visible={open}
-        showCloseButton
         destroyOnClose
         onClose={() => setOpen(false)}
         bodyClassName={styles.bottomSheetBody}
       >
-        <div className={styles.formPopup}>
-          <h2>向业主退房</h2>
+        <SheetFormLayout title="向业主退房" onClose={() => setOpen(false)}>
           <p>请核对房源已腾空及实际收付款。确认后将终止拿房合同。</p>
-          <Form
+          <SheetForm
             initialValues={{
               recoverMethod: ['BANK_TRANSFER'],
               paymentMethod: ['BANK_TRANSFER'],
             }}
             onFinish={submit}
-            footer={
+            submitAction={
               <Button
-                block
+                size="small"
                 color="primary"
                 type="submit"
                 loading={mutation.isPending}
@@ -98,8 +98,8 @@ export default function ReturnApartmentButton({ id }: { id: string }) {
             <Form.Item label="付款方式" name="paymentMethod">
               <Selector options={methods} />
             </Form.Item>
-          </Form>
-        </div>
+          </SheetForm>
+        </SheetFormLayout>
       </Popup>
     </>
   );

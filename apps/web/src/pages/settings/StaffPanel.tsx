@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import ActionButton from '../../components/ActionButton';
 import { AddOutline, UserAddOutline } from 'antd-mobile-icons';
 import useCardList from '../../hooks/useCardList';
@@ -157,12 +159,10 @@ export default function StaffPanel() {
         onMaskClick={() => setVisible(false)}
         onClose={() => setVisible(false)}
         bodyClassName={`${popupStyles.bottomSheetBody}`}
-        showCloseButton
         destroyOnClose
       >
-        <div className={popupStyles.formPopup}>
-          <h2 className={popupStyles.popupTitle}>添加系统成员</h2>
-          <Form
+        <SheetFormLayout title="添加系统成员" onClose={() => setVisible(false)}>
+          <SheetForm
             onFinish={(values: MemberForm) =>
               add.mutate({
                 data: {
@@ -174,10 +174,10 @@ export default function StaffPanel() {
                 },
               })
             }
-            footer={
+            submitAction={
               <ActionButton
+                size="small"
                 icon={<UserAddOutline />}
-                block
                 color="primary"
                 type="submit"
                 loading={add.isPending}
@@ -221,8 +221,8 @@ export default function StaffPanel() {
             <Form.Item name="roleId" label="角色" rules={[{ required: true }]}>
               <Selector multiple options={roleOptions} />
             </Form.Item>
-          </Form>
-        </div>
+          </SheetForm>
+        </SheetFormLayout>
       </Popup>
     </>
   );

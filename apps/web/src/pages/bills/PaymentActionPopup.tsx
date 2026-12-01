@@ -1,8 +1,10 @@
+import SheetForm from '../../components/SheetForm';
+import ResponsivePopup from '../../components/ResponsivePopup';
 import ActionButton from '../../components/ActionButton';
 import { CollectMoneyOutline } from 'antd-mobile-icons';
 import PickerField from '../../components/PickerField';
 import { billName } from '@rental-hub/api-client';
-import { Form, Popup, Toast } from 'antd-mobile';
+import { Form, Toast } from 'antd-mobile';
 import { Input, Selector } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -127,88 +129,79 @@ export default function PaymentActionPopup({
     : bill.collectibleAmount;
 
   return (
-    <Popup
+    <ResponsivePopup
+      formLayout
       visible={visible}
-      onMaskClick={onClose}
-      onClose={onClose}
-      bodyClassName={`${popupStyles.bottomSheetBody}`}
-      showCloseButton
-      destroyOnClose
+      label={refund ? '账单退款' : '账单收款'}
+      onClose={mutation.isPending ? undefined : onClose}
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>
-          {refund ? '账单退款' : '账单收款'}
-        </h2>
-        <p className={popupStyles.popupSubtitle}>
-          {refund ? '可退' : '可收'} {formatMoney(maxAmount)} · {billName(bill)}
-        </p>
-        {usesPaymentRefund && (
-          <div className={popupStyles.popupSection}>
-            <p>选择原收款</p>
-            {refundablePayments.length ? (
-              <PickerField
-                title="选择原收款"
-                value={selectedPayment ? [selectedPayment.id] : []}
-                onChange={(values) => setSelectedPaymentId(values[0] ?? '')}
-                options={refundablePayments.map((payment) => ({
-                  value: payment.id,
-                  label: `${formatDate(payment.paidAt)} · 可退 ${formatMoney(payment.refundableAmount)}`,
-                }))}
-              />
-            ) : (
-              <p className={layoutStyles.emptyHint}>
-                未找到仍有可退余额的原收款
-              </p>
-            )}
-          </div>
-        )}
-        <Form
-          key={`${mode}-${selectedPayment?.id ?? 'none'}`}
-          initialValues={{
-            amount: String(maxAmount),
-            method: ['BANK_TRANSFER'],
-          }}
-          onFinish={(values: PaymentForm) => void mutation.mutateAsync(values)}
-          footer={
-            <ActionButton
-              icon={<CollectMoneyOutline />}
-              block
-              color={refund ? 'danger' : 'primary'}
-              type="submit"
-              loading={mutation.isPending}
-              disabled={
-                mutation.isPending ||
-                maxAmount <= 0 ||
-                (usesPaymentRefund && !selectedPayment)
-              }
-            >
-              确认{refund ? '退款' : '收款'}
-            </ActionButton>
-          }
-        >
-          <Form.Item
-            name="amount"
-            label="金额（元）"
-            rules={[{ required: true }]}
-          >
-            <Input
-              type="number"
-              inputMode="decimal"
-              min={0.01}
-              step={0.01}
-              max={maxAmount}
+      <p className={popupStyles.popupSubtitle}>
+        {refund ? '可退' : '可收'} {formatMoney(maxAmount)} · {billName(bill)}
+      </p>
+      {usesPaymentRefund && (
+        <div className={popupStyles.popupSection}>
+          <p>选择原收款</p>
+          {refundablePayments.length ? (
+            <PickerField
+              title="选择原收款"
+              value={selectedPayment ? [selectedPayment.id] : []}
+              onChange={(values) => setSelectedPaymentId(values[0] ?? '')}
+              options={refundablePayments.map((payment) => ({
+                value: payment.id,
+                label: `${formatDate(payment.paidAt)} · 可退 ${formatMoney(payment.refundableAmount)}`,
+              }))}
             />
-          </Form.Item>
-          <Form.Item name="method" label="支付方式">
-            <Selector options={options} columns={3} />
-          </Form.Item>
-          {!refund && (
-            <Form.Item name="note" label="备注">
-              <Input placeholder="可选" />
-            </Form.Item>
+          ) : (
+            <p className={layoutStyles.emptyHint}>未找到仍有可退余额的原收款</p>
           )}
-        </Form>
-      </div>
-    </Popup>
+        </div>
+      )}
+      <SheetForm
+        key={`${mode}-${selectedPayment?.id ?? 'none'}`}
+        initialValues={{
+          amount: String(maxAmount),
+          method: ['BANK_TRANSFER'],
+        }}
+        onFinish={(values: PaymentForm) => mutation.mutate(values)}
+        submitAction={
+          <ActionButton
+            size="small"
+            icon={<CollectMoneyOutline />}
+            color={refund ? 'danger' : 'primary'}
+            type="submit"
+            loading={mutation.isPending}
+            disabled={
+              mutation.isPending ||
+              maxAmount <= 0 ||
+              (usesPaymentRefund && !selectedPayment)
+            }
+          >
+            确认{refund ? '退款' : '收款'}
+          </ActionButton>
+        }
+      >
+        <Form.Item
+          name="amount"
+          label="金额（元）"
+          rules={[{ required: true }]}
+        >
+          <Input
+            type="number"
+            inputMode="decimal"
+            min={0.01}
+            step={0.01}
+            max={maxAmount}
+          />
+        </Form.Item>
+        <Form.Item name="method" label="支付方式">
+          <Selector options={options} columns={3} />
+        </Form.Item>
+        {!refund && (
+          <Form.Item name="note" label="备注">
+            <Input placeholder="可选" />
+          </Form.Item>
+        )}
+      </SheetForm>
+    </ResponsivePopup>
   );
 }

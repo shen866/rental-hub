@@ -20,3 +20,42 @@
 .pickerEmpty {
   padding: 20px 0;
 }
+
+@media (min-width: 900px) {
+  .entityPickerPanel {
+    height: min(50dvh, 440px);
+  }
+}
+
+.choice {
+  width: 100%;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
+}
+.choice small {
+  display: block;
+  color: var(--muted);
+}
+.choice[aria-pressed='true'] {
+  color: var(--adm-color-primary);
+}
+.choice:disabled {
+  opacity: 0.5;
+}
+.choice:hover:not(:disabled) {
+  background: var(--page-bg);
+}
+.groupTitle {
+  padding-block: 8px;
+  cursor: pointer;
+}

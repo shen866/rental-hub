@@ -1,6 +1,8 @@
+import SheetForm from '../../components/SheetForm';
+import ResponsivePopup from '../../components/ResponsivePopup';
 import ActionButton from '../../components/ActionButton';
 import { RedoOutline, CheckOutline } from 'antd-mobile-icons';
-import { Form, Popup, SpinLoading, Toast } from 'antd-mobile';
+import { Form, SpinLoading, Toast } from 'antd-mobile';
 import { Input } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -63,84 +65,79 @@ export default function MeterReadingPopup({
       Toast.show('本期读数不能小于上期读数');
       return;
     }
-    void mutation.mutateAsync(values);
+    mutation.mutate(values);
   };
   const previousText = (value: number | null | undefined, unit: string) =>
     value == null ? '暂无记录' : `${value} ${unit}`;
 
   return (
-    <Popup
+    <ResponsivePopup
+      formLayout
       visible={visible}
-      onMaskClick={onClose}
-      onClose={onClose}
-      bodyClassName={`${popupStyles.bottomSheetBody}`}
-      showCloseButton
-      destroyOnClose
+      label="录入水电读数"
+      onClose={mutation.isPending ? undefined : onClose}
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>录入水电读数</h2>
-        <p className={popupStyles.popupSubtitle}>{billName(bill)}</p>
-        <div className={popupStyles.popupSection}>
-          {contextQuery.isLoading ? (
-            <SpinLoading />
-          ) : contextQuery.isError ? (
-            <div className={layoutStyles.inlineActions}>
-              <p
-                className={`${popupStyles.popupSubtitle} ${popupStyles.popupSubtitleFlat}`}
-              >
-                上期读数加载失败：{getErrorMessage(contextQuery.error)}
-              </p>
-              <ActionButton
-                icon={<RedoOutline />}
-                color="primary"
-                fill="outline"
-                loading={contextQuery.isFetching}
-                onClick={() => void contextQuery.refetch()}
-              >
-                重新加载
-              </ActionButton>
-            </div>
-          ) : (
+      <p className={popupStyles.popupSubtitle}>{billName(bill)}</p>
+      <div className={popupStyles.popupSection}>
+        {contextQuery.isLoading ? (
+          <SpinLoading />
+        ) : contextQuery.isError ? (
+          <div className={layoutStyles.inlineActions}>
             <p
               className={`${popupStyles.popupSubtitle} ${popupStyles.popupSubtitleFlat}`}
             >
-              上期{context?.meterType === 'WATER' ? '水表' : '电表'}（
-              {context?.previousMonth}）：
-              {previousText(
-                context?.previousReading,
-                context?.meterType === 'WATER' ? '吨' : '度',
-              )}
+              上期读数加载失败：{getErrorMessage(contextQuery.error)}
             </p>
-          )}
-        </div>
-        <Form
-          onFinish={submit}
-          footer={
             <ActionButton
-              icon={<CheckOutline />}
-              block
+              icon={<RedoOutline />}
               color="primary"
-              type="submit"
-              disabled={
-                mutation.isPending ||
-                contextQuery.isLoading ||
-                contextQuery.isError
-              }
-              loading={mutation.isPending}
+              fill="outline"
+              loading={contextQuery.isFetching}
+              onClick={() => void contextQuery.refetch()}
             >
-              确认抄表
+              重新加载
             </ActionButton>
-          }
-        >
-          <Form.Item
-            name="currentReading"
-            label={`本期${context?.meterType === 'WATER' ? '水表' : '电表'}读数`}
-            rules={[{ required: true }]}
+          </div>
+        ) : (
+          <p
+            className={`${popupStyles.popupSubtitle} ${popupStyles.popupSubtitleFlat}`}
           >
-            <Input type="number" inputMode="decimal" min={0} />
-          </Form.Item>
-        </Form>
+            上期{context?.meterType === 'WATER' ? '水表' : '电表'}（
+            {context?.previousMonth}）：
+            {previousText(
+              context?.previousReading,
+              context?.meterType === 'WATER' ? '吨' : '度',
+            )}
+          </p>
+        )}
       </div>
-    </Popup>
+      <SheetForm
+        onFinish={submit}
+        submitAction={
+          <ActionButton
+            size="small"
+            icon={<CheckOutline />}
+            color="primary"
+            type="submit"
+            disabled={
+              mutation.isPending ||
+              contextQuery.isLoading ||
+              contextQuery.isError
+            }
+            loading={mutation.isPending}
+          >
+            确认抄表
+          </ActionButton>
+        }
+      >
+        <Form.Item
+          name="currentReading"
+          label={`本期${context?.meterType === 'WATER' ? '水表' : '电表'}读数`}
+          rules={[{ required: true }]}
+        >
+          <Input type="number" inputMode="decimal" min={0} />
+        </Form.Item>
+      </SheetForm>
+    </ResponsivePopup>
   );
 }

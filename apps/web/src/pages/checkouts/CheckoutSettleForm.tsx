@@ -1,3 +1,4 @@
+import SheetForm from '../../components/SheetForm';
 import CheckoutBillList from './CheckoutBillList';
 import type { CheckoutInspectionDto } from '@rental-hub/api-client';
 import { CheckOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
@@ -117,10 +118,24 @@ export default function CheckoutSettleForm({
           onRetry={() => void bills.refetch()}
         />
       )}
-      <Form
+      <SheetForm
         form={form}
         initialValues={createCheckoutSettlementInitialValues(inspection)}
         onFinish={submit}
+        submitAction={
+          <ActionButton
+            size="small"
+            icon={step === 0 ? <RightOutline /> : <CheckOutline />}
+            color="primary"
+            loading={mutation.isPending}
+            disabled={mutation.isPending || (step === 1 && !canSettle)}
+            onClick={() =>
+              step === 0 ? void continueToSettlement() : form.submit()
+            }
+          >
+            {step === 0 ? '下一步：结算方式' : '确认结算并完成退租'}
+          </ActionButton>
+        }
         footer={
           <div className={workflowStyles.workflowFooter}>
             {step === 0 && (
@@ -142,18 +157,6 @@ export default function CheckoutSettleForm({
                 上一步
               </ActionButton>
             )}
-            <ActionButton
-              icon={step === 0 ? <RightOutline /> : <CheckOutline />}
-              block
-              color="primary"
-              loading={mutation.isPending}
-              disabled={mutation.isPending || (step === 1 && !canSettle)}
-              onClick={() =>
-                step === 0 ? void continueToSettlement() : form.submit()
-              }
-            >
-              {step === 0 ? '下一步：结算方式' : '确认结算并完成退租'}
-            </ActionButton>
           </div>
         }
       >
@@ -173,7 +176,7 @@ export default function CheckoutSettleForm({
           </span>
         </div>
         <CheckoutSettlementFields step={step} leaseId={leaseId} />
-      </Form>
+      </SheetForm>
     </>
   );
 }

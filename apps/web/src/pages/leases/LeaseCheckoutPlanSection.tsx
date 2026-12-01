@@ -1,3 +1,4 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
 import type { CheckoutInspectionDto } from '@rental-hub/api-client';
 import { useState } from 'react';
 import { Dialog, Popup, Toast } from 'antd-mobile';
@@ -82,11 +83,12 @@ export default function LeaseCheckoutPlanSection({
             onClose={() => setOpen(false)}
             onMaskClick={() => setOpen(false)}
             bodyClassName={popupStyles.bottomSheetBody}
-            showCloseButton
             destroyOnClose
           >
-            <div className={popupStyles.formPopup}>
-              <h2 className={popupStyles.popupTitle}>办理退租结算</h2>
+            <SheetFormLayout
+              title="办理退租结算"
+              onClose={() => setOpen(false)}
+            >
               <p>登记现场验收后，可在下一步逐笔收清历史账单并办理结算。</p>
               <CheckoutSettleForm
                 inspection={inspection}
@@ -96,7 +98,7 @@ export default function LeaseCheckoutPlanSection({
                   void navigate(`/checkouts/${id}`);
                 }}
               />
-            </div>
+            </SheetFormLayout>
           </Popup>
         </>
       )}

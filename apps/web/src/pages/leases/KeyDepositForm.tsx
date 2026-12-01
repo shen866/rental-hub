@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import ActionButton from '../../components/ActionButton';
 import { CheckOutline } from 'antd-mobile-icons';
 import { Form, Popup, Toast } from 'antd-mobile';
@@ -69,30 +71,29 @@ export default function KeyDepositForm({
       visible
       onClose={mutation.isPending ? undefined : onClose}
       onMaskClick={mutation.isPending ? undefined : onClose}
-      showCloseButton={!mutation.isPending}
       bodyClassName={`${popupStyles.bottomSheetBody}`}
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>
-          {issuing ? '发放钥匙' : '退还钥匙'}
-        </h2>
+      <SheetFormLayout
+        title={issuing ? '发放钥匙' : '退还钥匙'}
+        onClose={mutation.isPending ? undefined : onClose}
+      >
         {!issuing && (
           <p className={popupStyles.popupSubtitle}>
             {holding == null ? '历史钥匙数量未记录' : `未退回 ${holding} 把`}
             ，未退押金 {formatMoney(balance)}
           </p>
         )}
-        <Form
+        <SheetForm
           form={form}
           initialValues={{
             quantity: issuing || holding !== 0 ? '1' : '0',
             amount: '',
           }}
           onFinish={(values: KeyFormValues) => mutation.mutate(values)}
-          footer={
+          submitAction={
             <ActionButton
+              size="small"
               icon={<CheckOutline />}
-              block
               color="primary"
               type="submit"
               loading={mutation.isPending}
@@ -139,8 +140,8 @@ export default function KeyDepositForm({
           <Form.Item name="note" label="备注（可选）">
             <Input maxLength={500} />
           </Form.Item>
-        </Form>
-      </div>
+        </SheetForm>
+      </SheetFormLayout>
     </Popup>
   );
 }

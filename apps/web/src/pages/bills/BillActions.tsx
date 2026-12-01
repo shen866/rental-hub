@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import ActionButton from '../../components/ActionButton';
 import {
   UnorderedListOutline,
@@ -236,25 +238,26 @@ export default function BillActions({
           onClose={() => setWritingOff(false)}
           onMaskClick={() => setWritingOff(false)}
           bodyClassName={`${popupStyles.bottomSheetBody}`}
-          showCloseButton
           destroyOnClose
         >
-          <div className={popupStyles.formPopup}>
-            <h2 className={popupStyles.popupTitle}>核销账单尾款</h2>
+          <SheetFormLayout
+            title="核销账单尾款"
+            onClose={() => setWritingOff(false)}
+          >
             <p className={popupStyles.popupSubtitle}>
               请确认这笔未收余额已无法收回，并填写原因。
             </p>
-            <Form
+            <SheetForm
               onFinish={(values: { note: string }) =>
                 writeOffMutation.mutate({
                   id: bill.id,
                   data: { note: values.note.trim() },
                 })
               }
-              footer={
+              submitAction={
                 <ActionButton
+                  size="small"
                   icon={<CollectMoneyOutline />}
-                  block
                   color="danger"
                   type="submit"
                   loading={writeOffMutation.isPending}
@@ -271,8 +274,8 @@ export default function BillActions({
               >
                 <Input placeholder="请说明尾款无法收回的原因" maxLength={500} />
               </Form.Item>
-            </Form>
-          </div>
+            </SheetForm>
+          </SheetFormLayout>
         </Popup>
       )}
       {((action === 'refund' && canRefund) ||

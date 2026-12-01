@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import ActionButton from '../../components/ActionButton';
 import { SendOutline } from 'antd-mobile-icons';
 import { leaseLiabilityEndDate } from './lease';
@@ -61,11 +63,9 @@ export default function LeaseTerminatePopup({
       onMaskClick={onClose}
       onClose={onClose}
       bodyClassName={`${popupStyles.bottomSheetBody}`}
-      showCloseButton
       destroyOnClose
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>发起退租</h2>
+      <SheetFormLayout title="发起退租" onClose={onClose}>
         <p className={popupStyles.popupSubtitle}>
           登记约定退租日，届时在租约详情办理验收和结算。期间正常出账。
         </p>
@@ -84,7 +84,7 @@ export default function LeaseTerminatePopup({
         {!early && (
           <NoticeBar content="已达到约定期限，本次不自动产生提前解约赔偿；押金按结算退还。" />
         )}
-        <Form
+        <SheetForm
           form={form}
           initialValues={{
             terminateDate: today(),
@@ -99,10 +99,10 @@ export default function LeaseTerminatePopup({
               },
             })
           }
-          footer={
+          submitAction={
             <ActionButton
+              size="small"
               icon={<SendOutline />}
-              block
               color="danger"
               type="submit"
               loading={mutation.isPending}
@@ -131,8 +131,8 @@ export default function LeaseTerminatePopup({
               ]}
             />
           </Form.Item>
-        </Form>
-      </div>
+        </SheetForm>
+      </SheetFormLayout>
     </Popup>
   );
 }

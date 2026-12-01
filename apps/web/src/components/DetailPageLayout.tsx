@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import { useScrolledPastHeader } from '../hooks/useScrolledPastHeader';
 import layoutStyles from '../styles/layout.module.css';
-import { Tabs } from './FieldControls';
+import PageTabs from './PageTabs';
 import PageHeader from './PageHeader';
 import styles from './DetailPageLayout.module.css';
 
@@ -22,7 +22,7 @@ export default function DetailPageLayout({
   children: ReactNode;
 }) {
   const headerRef = useRef<HTMLElement>(null);
-  const tabsRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLElement>(null);
   const tabsAboveHeader = useScrolledPastHeader(headerRef, tabsRef, !!tabs);
   const currentTitle = tabs?.items.find(
     (item) => item.key === tabs.activeKey,
@@ -43,21 +43,8 @@ export default function DetailPageLayout({
           )
         }
       />
-      {tabs && (
-        <div ref={tabsRef} className={styles.detailTabs}>
-          <Tabs
-            stretch
-            autoScroll={false}
-            activeKey={tabs.activeKey}
-            onChange={tabs.onChange}
-          >
-            {tabs.items.map(({ key, title }) => (
-              <Tabs.Tab key={key} title={title} />
-            ))}
-          </Tabs>
-        </div>
-      )}
-      {children}
+      {tabs && <PageTabs ref={tabsRef} label={`${title}页签`} {...tabs} />}
+      <div className={styles.detailBody}>{children}</div>
     </div>
   );
 }

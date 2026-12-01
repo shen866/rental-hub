@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import ActionButton from '../../components/ActionButton';
 import { CollectMoneyOutline } from 'antd-mobile-icons';
 import useCardList from '../../hooks/useCardList';
@@ -186,29 +188,27 @@ export default function LeaseBillGroups({
         onClose={() => setTarget(null)}
         onMaskClick={() => setTarget(null)}
         bodyClassName={`${popupStyles.bottomSheetBody}`}
-        showCloseButton
         destroyOnClose
       >
         {target && (
-          <div className={popupStyles.formPopup}>
-            <h2 className={popupStyles.popupTitle}>租约合并收款</h2>
+          <SheetFormLayout title="租约合并收款" onClose={() => setTarget(null)}>
             <p className={popupStyles.popupSubtitle}>
               {target.apartmentName} · {target.roomNo} · {target.tenantName}
               <br />
               可收 {formatMoney(target.collectibleRemaining)}
               ，按账期自动分摊；超出应收的金额会留作预收款。
             </p>
-            <Form
+            <SheetForm
               key={target.leaseId}
               initialValues={{
                 amount: String(target.collectibleRemaining),
                 method: ['WECHAT'],
               }}
               onFinish={submit}
-              footer={
+              submitAction={
                 <ActionButton
+                  size="small"
                   icon={<CollectMoneyOutline />}
-                  block
                   color="primary"
                   type="submit"
                   loading={mutation.isPending}
@@ -245,8 +245,8 @@ export default function LeaseBillGroups({
               <Form.Item name="note" label="备注">
                 <Input placeholder="可选" />
               </Form.Item>
-            </Form>
-          </div>
+            </SheetForm>
+          </SheetFormLayout>
         )}
       </Popup>
     </>

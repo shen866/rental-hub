@@ -106,15 +106,21 @@
     grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
     align-items: start;
   }
+  body:has([data-detail-panel]) .appShell {
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(
+        --detail-panel-width
+      );
+  }
   .appContent {
     grid-column: 2;
     grid-row: 1;
     width: 100%;
-    max-width: var(--content-width);
+
     min-width: 0;
     margin-inline: auto;
   }
   .appContent.withBottomNav {
+    max-width: var(--content-width);
     padding-bottom: 24px;
   }
   .navigation {

@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import ActionButton from '../../components/ActionButton';
 import { AddOutline, CheckOutline } from 'antd-mobile-icons';
 import EntityPicker from '../../components/EntityPicker';
@@ -307,24 +309,23 @@ export default function RolePanel() {
         onMaskClick={() => setVisible(false)}
         onClose={() => setVisible(false)}
         bodyClassName={`${popupStyles.bottomSheetBody}`}
-        showCloseButton
         destroyOnClose
       >
-        <div className={popupStyles.formPopup}>
-          <h2 className={popupStyles.popupTitle}>
-            {editing ? '编辑角色' : '新建角色'}
-          </h2>
-          <Form
+        <SheetFormLayout
+          title={editing ? '编辑角色' : '新建角色'}
+          onClose={() => setVisible(false)}
+        >
+          <SheetForm
             initialValues={{
               name: editing?.name ?? '',
               description: editing?.description ?? '',
               permissions: editing?.permissions ?? [],
             }}
             onFinish={submitRole}
-            footer={
+            submitAction={
               <ActionButton
+                size="small"
                 icon={<CheckOutline />}
-                block
                 color="primary"
                 type="submit"
                 loading={createRole.isPending || updateRole.isPending}
@@ -357,25 +358,26 @@ export default function RolePanel() {
                 searchPlaceholder="搜索模块或权限"
               />
             </Form.Item>
-          </Form>
-        </div>
+          </SheetForm>
+        </SheetFormLayout>
       </Popup>
       <Popup
         visible={repairing !== null}
         onMaskClick={() => setRepairing(null)}
         onClose={() => setRepairing(null)}
         bodyClassName={`${popupStyles.bottomSheetBody}`}
-        showCloseButton
         destroyOnClose
       >
-        <div className={popupStyles.formPopup}>
-          <h2 className={popupStyles.popupTitle}>修复角色权限</h2>
+        <SheetFormLayout
+          title="修复角色权限"
+          onClose={() => setRepairing(null)}
+        >
           <p className={popupStyles.popupSubtitle}>
             {repairing?.name}{' '}
             含已失效的权限标识。请从后端权限目录重新选择，并记录修复原因。
           </p>
           {repairing && (
-            <Form
+            <SheetForm
               key={repairing.id}
               initialValues={{
                 permissions: repairing.permissions.filter((permission) =>
@@ -391,10 +393,10 @@ export default function RolePanel() {
                   },
                 })
               }
-              footer={
+              submitAction={
                 <ActionButton
+                  size="small"
                   icon={<CheckOutline />}
-                  block
                   color="primary"
                   type="submit"
                   loading={repairPermissions.isPending}
@@ -424,9 +426,9 @@ export default function RolePanel() {
               >
                 <Input maxLength={500} />
               </Form.Item>
-            </Form>
+            </SheetForm>
           )}
-        </div>
+        </SheetFormLayout>
       </Popup>
       <RolePermissionHistoryPopup
         roleId={historyRoleId}

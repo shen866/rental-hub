@@ -1,5 +1,7 @@
 import { wheelPickerStyle } from './FieldControls';
 import { Picker } from 'antd-mobile';
+import useDesktopLayout from '../hooks/useDesktopLayout';
+import styles from './FieldControls.module.css';
 import FieldTrigger from './FieldTrigger';
 
 type PickerOption<Value extends string> = { label: string; value: Value };
@@ -18,8 +20,37 @@ export default function PickerField<Value extends string>({
   onChange?: (value: Value[]) => void;
   triggerVariant?: 'text';
 }) {
+  const desktop = useDesktopLayout();
   const selected = options.find((option) => option.value === value?.[0]);
 
+  if (desktop)
+    return (
+      <select
+        className={
+          triggerVariant === 'text' ? styles.compactSelect : styles.mobileSelect
+        }
+        aria-label={title}
+        value={selected?.value ?? ''}
+        disabled={!options.length}
+        onChange={(event) => {
+          const option = options.find(
+            (item) => item.value === event.currentTarget.value,
+          );
+          if (option) onChange?.([option.value]);
+        }}
+      >
+        {!selected && (
+          <option value="" disabled>
+            {title}
+          </option>
+        )}
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    );
   return (
     <Picker
       style={wheelPickerStyle}

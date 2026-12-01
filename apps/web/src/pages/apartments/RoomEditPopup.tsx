@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import ActionButton from '../../components/ActionButton';
 import { CheckOutline } from 'antd-mobile-icons';
 import EntityPicker from '../../components/EntityPicker';
@@ -77,13 +79,11 @@ export default function RoomEditPopup({
       onMaskClick={onClose}
       onClose={onClose}
       bodyClassName={`${popupStyles.bottomSheetBody}`}
-      showCloseButton
       destroyOnClose
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>编辑房间 {room?.roomNo}</h2>
+      <SheetFormLayout title={<>编辑房间 {room?.roomNo}</>} onClose={onClose}>
         {room && (
-          <Form
+          <SheetForm
             initialValues={{
               roomNo: room.roomNo,
               ...getRoomCountInputs(room),
@@ -92,10 +92,10 @@ export default function RoomEditPopup({
               furnishings: room.furnishings ?? [],
             }}
             onFinish={submit}
-            footer={
+            submitAction={
               <ActionButton
+                size="small"
                 icon={<CheckOutline />}
-                block
                 color="primary"
                 type="submit"
                 loading={mutation.isPending}
@@ -133,9 +133,9 @@ export default function RoomEditPopup({
                 <Input type="number" inputMode="decimal" min={0} />
               </Form.Item>
             )}
-          </Form>
+          </SheetForm>
         )}
-      </div>
+      </SheetFormLayout>
     </Popup>
   );
 }

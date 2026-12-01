@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import ActionButton from '../../components/ActionButton';
 import { CheckOutline } from 'antd-mobile-icons';
 import { useRef } from 'react';
@@ -82,17 +84,14 @@ export default function LeaseChargeForm({
       visible
       onClose={onClose}
       onMaskClick={mutation.isPending ? undefined : onClose}
-      showCloseButton={!mutation.isPending}
       bodyClassName={`${popupStyles.bottomSheetBody}`}
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>
-          {charge
-            ? '调整后续月费'
-            : recurring
-              ? '开通周期服务'
-              : '新增临时费用'}
-        </h2>
+      <SheetFormLayout
+        title={
+          charge ? '调整后续月费' : recurring ? '开通周期服务' : '新增临时费用'
+        }
+        onClose={!mutation.isPending ? onClose : undefined}
+      >
         {recurring && (
           <p className={popupStyles.popupSubtitle}>
             {charge
@@ -100,17 +99,17 @@ export default function LeaseChargeForm({
               : '首月按租赁月实际天数计算，后续每月随房租收取；已收不退。'}
           </p>
         )}
-        <Form
+        <SheetForm
           initialValues={{
             name: charge?.name ?? (recurring ? '网费' : ''),
             amount: charge ? String(charge.monthlyAmount) : '',
             date: today(),
           }}
           onFinish={(values: ChargeFormValues) => mutation.mutate(values)}
-          footer={
+          submitAction={
             <ActionButton
+              size="small"
               icon={<CheckOutline />}
-              block
               color="primary"
               type="submit"
               loading={mutation.isPending}
@@ -148,8 +147,8 @@ export default function LeaseChargeForm({
               </Form.Item>
             </>
           )}
-        </Form>
-      </div>
+        </SheetForm>
+      </SheetFormLayout>
     </Popup>
   );
 }

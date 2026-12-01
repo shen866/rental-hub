@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import { CheckOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
 import ActionButton from '../../components/ActionButton';
 import LeaseFeeFields from './LeaseFeeFields';
@@ -131,11 +133,9 @@ export default function LeaseTransferPopup({
       onMaskClick={onClose}
       onClose={onClose}
       bodyClassName={`${popupStyles.bottomSheetBody}`}
-      showCloseButton
       destroyOnClose
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>同租客换房</h2>
+      <SheetFormLayout title="同租客换房" onClose={onClose}>
         <p className={popupStyles.popupSubtitle}>
           将结算当前房间，并在目标空房创建新租约。
         </p>
@@ -154,7 +154,7 @@ export default function LeaseTransferPopup({
             <span>2</span>收付与确认
           </span>
         </div>
-        <Form
+        <SheetForm
           form={form}
           initialValues={{
             ...createCheckoutSettlementInitialValues(),
@@ -164,31 +164,31 @@ export default function LeaseTransferPopup({
             fees: toLeaseFeeFormValues(lease.fees),
           }}
           onFinish={(values: TransferForm) => void mutation.mutateAsync(values)}
+          submitAction={
+            <ActionButton
+              size="small"
+              icon={step === 0 ? <RightOutline /> : <CheckOutline />}
+              color="primary"
+              loading={mutation.isPending}
+              disabled={mutation.isPending}
+              onClick={() =>
+                step === 0 ? void continueToSettlement() : form.submit()
+              }
+            >
+              {step === 0 ? '下一步：结算方式' : '确认换房并结算'}
+            </ActionButton>
+          }
           footer={
-            <div className={workflowStyles.workflowFooter}>
-              {step === 1 && (
-                <ActionButton
-                  icon={<LeftOutline />}
-                  fill="outline"
-                  disabled={mutation.isPending}
-                  onClick={() => setStep(0)}
-                >
-                  上一步
-                </ActionButton>
-              )}
+            step === 1 && (
               <ActionButton
-                icon={step === 0 ? <RightOutline /> : <CheckOutline />}
-                block
-                color="primary"
-                loading={mutation.isPending}
+                icon={<LeftOutline />}
+                fill="outline"
                 disabled={mutation.isPending}
-                onClick={() =>
-                  step === 0 ? void continueToSettlement() : form.submit()
-                }
+                onClick={() => setStep(0)}
               >
-                {step === 0 ? '下一步：结算方式' : '确认换房并结算'}
+                上一步
               </ActionButton>
-            </div>
+            )
           }
         >
           <div style={{ display: step === 0 ? 'block' : 'none' }}>
@@ -260,8 +260,8 @@ export default function LeaseTransferPopup({
             leaseId={lease.id}
           />
           <LeaseFeeFields />
-        </Form>
-      </div>
+        </SheetForm>
+      </SheetFormLayout>
     </Popup>
   );
 }

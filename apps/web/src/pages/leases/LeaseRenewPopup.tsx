@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import ActionButton from '../../components/ActionButton';
 import { CheckOutline } from 'antd-mobile-icons';
 import LeaseFeeFields from './LeaseFeeFields';
@@ -74,15 +76,13 @@ export default function LeaseRenewPopup({
       onMaskClick={onClose}
       onClose={onClose}
       bodyClassName={`${popupStyles.bottomSheetBody}`}
-      showCloseButton
       destroyOnClose
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>续签合同</h2>
+      <SheetFormLayout title="续签合同" onClose={onClose}>
         <p className={popupStyles.popupSubtitle}>
           续约沿用原合同、押金和历史账单；未约定退房时到期自动转为不定期租约
         </p>
-        <Form
+        <SheetForm
           initialValues={{
             rentCycle: [lease.rentCycle],
             rentAmount: String(lease.rentAmount),
@@ -93,10 +93,10 @@ export default function LeaseRenewPopup({
             fees: toLeaseFeeFormValues(lease.fees),
           }}
           onFinish={submit}
-          footer={
+          submitAction={
             <ActionButton
+              size="small"
               icon={<CheckOutline />}
-              block
               color="primary"
               type="submit"
               loading={renew.isPending}
@@ -144,8 +144,8 @@ export default function LeaseRenewPopup({
             <Switch />
           </Form.Item>
           <LeaseFeeFields />
-        </Form>
-      </div>
+        </SheetForm>
+      </SheetFormLayout>
     </Popup>
   );
 }

@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import ActionButton from '../../components/ActionButton';
 import { UnorderedListOutline } from 'antd-mobile-icons';
 import PickerField from '../../components/PickerField';
@@ -77,11 +79,9 @@ export default function BatchMeterReadingPopup({
       onClose={onClose}
       onMaskClick={onClose}
       bodyClassName={`${popupStyles.bottomSheetBody}`}
-      showCloseButton
       destroyOnClose
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>批量补录水电读数</h2>
+      <SheetFormLayout title="批量补录水电读数" onClose={onClose}>
         <p className={popupStyles.popupSubtitle}>
           一次选择同一租约的多个待抄表账单；每张独立校验，部分成功不会回滚其他账单。
         </p>
@@ -117,13 +117,13 @@ export default function BatchMeterReadingPopup({
           </div>
         )}
         {leaseBills.length > 0 && (
-          <Form
+          <SheetForm
             key={leaseId}
             onFinish={submit}
-            footer={
+            submitAction={
               <ActionButton
+                size="small"
                 icon={<UnorderedListOutline />}
-                block
                 color="primary"
                 type="submit"
                 loading={batch.isPending}
@@ -143,9 +143,9 @@ export default function BatchMeterReadingPopup({
                 </Form.Item>
               </div>
             ))}
-          </Form>
+          </SheetForm>
         )}
-      </div>
+      </SheetFormLayout>
     </Popup>
   );
 }

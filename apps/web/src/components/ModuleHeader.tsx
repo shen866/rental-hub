@@ -7,6 +7,7 @@ import {
   moduleLabels,
   type BusinessModule,
 } from '../lib/navigation';
+import PageTabs from './PageTabs';
 import PageHeader from './PageHeader';
 import moduleHeaderStyles from './ModuleHeader.module.css';
 
@@ -49,22 +50,14 @@ export default function ModuleHeader({
           )
         }
       />
-      <nav
+      <PageTabs
         ref={navRef}
-        className={moduleHeaderStyles.moduleNav}
-        aria-label={`${moduleLabels[module]}业务导航`}
-      >
-        {links.map((item) => (
-          <button
-            className={`${moduleHeaderStyles.moduleNavItem}${item === active ? ` ${moduleHeaderStyles.active}` : ''}`}
-            key={item.path}
-            aria-current={item === active ? 'page' : undefined}
-            onClick={() => void navigate(item.path)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </nav>
+        navigation
+        label={`${moduleLabels[module]}业务导航`}
+        items={links.map(({ path, label }) => ({ key: path, title: label }))}
+        activeKey={active?.path}
+        onChange={(path) => void navigate(path)}
+      />
     </>
   );
 }

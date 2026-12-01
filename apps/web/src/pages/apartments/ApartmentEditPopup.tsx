@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import ActionButton from '../../components/ActionButton';
 import { CheckOutline } from 'antd-mobile-icons';
 import { Form, Popup, Toast } from 'antd-mobile';
@@ -55,21 +57,19 @@ export default function ApartmentEditPopup({
       onMaskClick={onClose}
       onClose={onClose}
       bodyClassName={`${popupStyles.bottomSheetBody}`}
-      showCloseButton
       destroyOnClose
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>编辑公寓基本信息</h2>
-        <Form
+      <SheetFormLayout title="编辑公寓基本信息" onClose={onClose}>
+        <SheetForm
           initialValues={{
             name: apartment.name,
             address: apartment.address,
           }}
           onFinish={submit}
-          footer={
+          submitAction={
             <ActionButton
+              size="small"
               icon={<CheckOutline />}
-              block
               color="primary"
               type="submit"
               loading={mutation.isPending}
@@ -96,8 +96,8 @@ export default function ApartmentEditPopup({
           >
             <Input maxLength={200} />
           </Form.Item>
-        </Form>
-      </div>
+        </SheetForm>
+      </SheetFormLayout>
     </Popup>
   );
 }

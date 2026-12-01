@@ -2,7 +2,6 @@ import {
   Input as AntInput,
   SearchBar as AntSearchBar,
   Selector as AntSelector,
-  Tabs as AntTabs,
   TextArea as AntTextArea,
   type InputProps,
   type InputRef,
@@ -65,10 +64,3 @@ export function Selector<Value extends string | number>({
     />
   );
 }
-
-export const Tabs = Object.assign(
-  ({ className = '', ...props }: ComponentProps<typeof AntTabs>) => (
-    <AntTabs {...props} className={`${fieldStyles.fieldTabs} ${className}`} />
-  ),
-  { Tab: AntTabs.Tab },
-);

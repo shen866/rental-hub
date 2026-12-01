@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import { Link } from 'react-router-dom';
 import { RedoOutline, StopOutline } from 'antd-mobile-icons';
 import StatusTag from '../../components/StatusTag';
@@ -88,24 +90,22 @@ export default function MasterLeaseTerminationPopup({
       onClose={onClose}
       onMaskClick={onClose}
       bodyClassName={`${popupStyles.bottomSheetBody}`}
-      showCloseButton
       destroyOnClose
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>公寓管理交割</h2>
+      <SheetFormLayout title="公寓管理交割" onClose={onClose}>
         <p className={popupStyles.popupSubtitle}>
           确认后由接手房东自行管理，保留在住租约和押金、账期明细，并停止后续出账。
         </p>
         {!lease.isTerminating && (
-          <Form
+          <SheetForm
             initialValues={{ recipient: lease.landlord?.name }}
             onFinish={(data: ManagementHandoverDto) =>
               terminate.mutate({ id: lease.id, data })
             }
-            footer={
+            submitAction={
               <ActionButton
+                size="small"
                 icon={<StopOutline />}
-                block
                 color="primary"
                 type="submit"
                 loading={terminate.isPending}
@@ -128,7 +128,7 @@ export default function MasterLeaseTerminationPopup({
                 placeholder="欠租、预收租金和押金的承接约定"
               />
             </Form.Item>
-          </Form>
+          </SheetForm>
         )}
         <div className={popupStyles.popupSection}>
           {lease.isTerminating && latestTask.isLoading && (
@@ -190,7 +190,7 @@ export default function MasterLeaseTerminationPopup({
             </div>
           )}
         </div>
-      </div>
+      </SheetFormLayout>
     </Popup>
   );
 }

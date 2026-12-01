@@ -1,3 +1,4 @@
+import SheetFormLayout from './SheetFormLayout';
 import {
   AddOutline,
   CheckOutline,
@@ -66,11 +67,39 @@ export default function FeeEditor({
           visible
           onMaskClick={close}
           onClose={close}
-          showCloseButton
           bodyClassName={popupStyles.bottomSheetBody}
         >
-          <div className={popupStyles.formPopup}>
-            <h2 className={popupStyles.popupTitle}>{title}</h2>
+          <SheetFormLayout
+            title={title}
+            onClose={close}
+            action={
+              fee ? (
+                <ActionButton
+                  size="small"
+                  icon={<CheckOutline />}
+                  color="primary"
+                  disabled={
+                    !fee.name.trim() || !Number.isFinite(amount) || amount <= 0
+                  }
+                  onClick={saveFee}
+                >
+                  确认费用
+                </ActionButton>
+              ) : (
+                <ActionButton
+                  size="small"
+                  icon={<CheckOutline />}
+                  color="primary"
+                  onClick={() => {
+                    onChange?.(fees);
+                    close();
+                  }}
+                >
+                  完成配置
+                </ActionButton>
+              )
+            }
+          >
             {fee ? (
               <div className={layoutStyles.filterPanel}>
                 <label className={layoutStyles.dateFilterField}>
@@ -111,19 +140,6 @@ export default function FeeEditor({
                     onClick={() => setEditing(undefined)}
                   >
                     取消
-                  </ActionButton>
-                  <ActionButton
-                    icon={<CheckOutline />}
-                    size="small"
-                    color="primary"
-                    disabled={
-                      !fee.name.trim() ||
-                      !Number.isFinite(amount) ||
-                      amount <= 0
-                    }
-                    onClick={saveFee}
-                  >
-                    确认费用
                   </ActionButton>
                 </div>
               </div>
@@ -166,21 +182,10 @@ export default function FeeEditor({
                   >
                     添加费用
                   </ActionButton>
-                  <ActionButton
-                    icon={<CheckOutline />}
-                    size="small"
-                    color="primary"
-                    onClick={() => {
-                      onChange?.(fees);
-                      close();
-                    }}
-                  >
-                    完成配置
-                  </ActionButton>
                 </div>
               </div>
             )}
-          </div>
+          </SheetFormLayout>
         </Popup>
       )}
     </>

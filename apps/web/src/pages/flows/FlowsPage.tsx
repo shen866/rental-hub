@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import { UndoOutline } from 'antd-mobile-icons';
 import { Dialog, Form, Popup, Toast } from 'antd-mobile';
 import { useSearchParams } from 'react-router-dom';
@@ -154,16 +156,14 @@ export default function FlowsPage() {
           visible
           onClose={() => setTarget(null)}
           onMaskClick={() => setTarget(null)}
-          showCloseButton
           bodyClassName={`${popupStyles.bottomSheetBody}`}
           destroyOnClose
         >
-          <div className={popupStyles.formPopup}>
-            <h2 className={popupStyles.popupTitle}>撤销记录</h2>
+          <SheetFormLayout title="撤销记录" onClose={() => setTarget(null)}>
             <p className={popupStyles.popupSubtitle}>
               系统会保留原记录，并新增一笔同金额的负数记录来抵消它。
             </p>
-            <Form
+            <SheetForm
               onFinish={(values: { note: string }) => {
                 void Dialog.confirm({
                   content: '确定撤销整笔记录？',
@@ -172,10 +172,10 @@ export default function FlowsPage() {
                   if (confirmed) submit(values);
                 });
               }}
-              footer={
+              submitAction={
                 <ActionButton
+                  size="small"
                   icon={<UndoOutline />}
-                  block
                   color="danger"
                   type="submit"
                   loading={pending}
@@ -192,8 +192,8 @@ export default function FlowsPage() {
               >
                 <Input placeholder="请填写原因" />
               </Form.Item>
-            </Form>
-          </div>
+            </SheetForm>
+          </SheetFormLayout>
         </Popup>
       )}
     </div>

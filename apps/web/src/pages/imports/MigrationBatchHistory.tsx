@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Tabs } from 'antd-mobile';
+import PageTabs from '../../components/PageTabs';
 import { RightOutline } from 'antd-mobile-icons';
 import {
   getMigrationImportsControllerListBatchesQueryKey,
@@ -20,6 +20,10 @@ const statuses = {
   FAILED: '失败',
 } as const;
 type Filter = keyof typeof statuses;
+const filters = (Object.keys(statuses) as Filter[]).map((key) => ({
+  key,
+  title: statuses[key],
+}));
 
 /** 按状态浏览迁入批次，滚动到底部继续加载。 */
 export default function MigrationBatchHistory() {
@@ -38,11 +42,12 @@ export default function MigrationBatchHistory() {
     <section className={styles.history}>
       <h2>迁入批次</h2>
       <div className={styles.historyPanel}>
-        <Tabs activeKey={filter} onChange={(key) => setFilter(key as Filter)}>
-          {Object.entries(statuses).map(([key, title]) => (
-            <Tabs.Tab key={key} title={title} />
-          ))}
-        </Tabs>
+        <PageTabs
+          label="迁入批次状态"
+          items={filters}
+          activeKey={filter}
+          onChange={setFilter}
+        />
         <AsyncContent
           loading={batches.isLoading}
           error={batches.isFetchNextPageError ? null : batches.error}

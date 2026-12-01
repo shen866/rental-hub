@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import ActionButton from '../../components/ActionButton';
 import { CheckOutline } from 'antd-mobile-icons';
 import { Form, Popup } from 'antd-mobile';
@@ -20,17 +22,15 @@ export default function BookingFormPopup({
       visible
       onMaskClick={pending ? undefined : onClose}
       onClose={pending ? undefined : onClose}
-      showCloseButton={!pending}
       bodyClassName={`${popupStyles.bottomSheetBody}`}
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>新增预订</h2>
-        <Form
+      <SheetFormLayout title="新增预订" onClose={pending ? undefined : onClose}>
+        <SheetForm
           onFinish={onSubmit}
-          footer={
+          submitAction={
             <ActionButton
+              size="small"
               icon={<CheckOutline />}
-              block
               color="primary"
               type="submit"
               loading={pending}
@@ -57,8 +57,8 @@ export default function BookingFormPopup({
               placeholder="可填写意向公寓、房型或入住时间"
             />
           </Form.Item>
-        </Form>
-      </div>
+        </SheetForm>
+      </SheetFormLayout>
     </Popup>
   );
 }

@@ -95,6 +95,7 @@ export default function ApartmentExpensesOverview({
       </CardList>
       {canView && expenseId && (
         <ExpenseDetailPopup
+          key={expenseId}
           expenseId={expenseId}
           onClose={() => setExpenseId(undefined)}
         />

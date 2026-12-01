@@ -1,6 +1,8 @@
+import SheetForm from '../../components/SheetForm';
+import ResponsivePopup from '../../components/ResponsivePopup';
 import ActionButton from '../../components/ActionButton';
 import { CheckOutline } from 'antd-mobile-icons';
-import { Form, Popup, Toast } from 'antd-mobile';
+import { Form, Toast } from 'antd-mobile';
 import { Input, Selector } from '../../components/FieldControls';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -105,143 +107,137 @@ export default function RecordReadingPopup({
   const canConfirmTransition = hasPermission(user, 'meter:transition_confirm');
 
   return (
-    <Popup
-      visible
-      onClose={() => onClose()}
-      onMaskClick={() => onClose()}
-      bodyClassName={`${popupStyles.bottomSheetBody}`}
-      showCloseButton
-      destroyOnClose
+    <ResponsivePopup
+      formLayout
+      label="录入水电读数"
+      onClose={isPending ? undefined : onClose}
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>录入水电读数</h2>
-        <p className={popupStyles.popupSubtitle}>
-          {`${task.apartmentName} · ${task.roomNo}`} · 上期水{' '}
-          {task.previousWaterValue ?? '未记录'} · 电{' '}
-          {task.previousPowerValue ?? '未记录'}
-        </p>
-        <Form
-          key={task.taskId}
-          initialValues={{
-            waterValue: '',
-            powerValue: '',
-            waterTransitionKind: ['NORMAL'],
-            powerTransitionKind: ['NORMAL'],
-          }}
-          onFinish={save}
-          footer={
-            <ActionButton
-              icon={<CheckOutline />}
-              block
-              color="primary"
-              type="submit"
-              loading={isPending}
-              disabled={isPending}
-            >
-              保存并重算
-            </ActionButton>
-          }
+      <p className={popupStyles.popupSubtitle}>
+        {`${task.apartmentName} · ${task.roomNo}`} · 上期水{' '}
+        {task.previousWaterValue ?? '未记录'} · 电{' '}
+        {task.previousPowerValue ?? '未记录'}
+      </p>
+      <SheetForm
+        key={task.taskId}
+        initialValues={{
+          waterValue: '',
+          powerValue: '',
+          waterTransitionKind: ['NORMAL'],
+          powerTransitionKind: ['NORMAL'],
+        }}
+        onFinish={save}
+        submitAction={
+          <ActionButton
+            size="small"
+            icon={<CheckOutline />}
+            color="primary"
+            type="submit"
+            loading={isPending}
+            disabled={isPending}
+          >
+            保存并重算
+          </ActionButton>
+        }
+      >
+        <Form.Item label="抄表月份">
+          <span>{task.month}</span>
+        </Form.Item>
+        <Form.Item
+          name="waterValue"
+          label="本期水表读数"
+          rules={[{ required: true }]}
         >
-          <Form.Item label="抄表月份">
-            <span>{task.month}</span>
-          </Form.Item>
-          <Form.Item
-            name="waterValue"
-            label="本期水表读数"
-            rules={[{ required: true }]}
-          >
-            <Input type="number" inputMode="decimal" min={0} />
-          </Form.Item>
-          {canConfirmTransition && (
-            <>
-              <Form.Item name="waterTransitionKind" label="水表读数衔接">
-                <Selector
-                  options={transitionOptions}
-                  value={[waterTransitionKind]}
-                  onChange={(value) =>
-                    setWaterTransitionKind(value[0] ?? 'NORMAL')
-                  }
-                  columns={3}
-                />
-              </Form.Item>
-              {waterTransitionKind !== 'NORMAL' && (
-                <>
-                  <Form.Item
-                    name="waterOldFinalValue"
-                    label="旧水表终值 / 回零边界"
-                    rules={[{ required: true, message: '请填写旧表终值' }]}
-                  >
-                    <Input type="number" inputMode="decimal" min={0} />
-                  </Form.Item>
-                  <Form.Item
-                    name="waterNewInitialValue"
-                    label="新水表起值（回零填 0）"
-                    rules={[{ required: true, message: '请填写新表起值' }]}
-                  >
-                    <Input type="number" inputMode="decimal" min={0} />
-                  </Form.Item>
-                  <Form.Item
-                    name="waterTransitionReason"
-                    label="水表换表 / 回零原因"
-                    rules={[{ required: true, message: '请填写原因' }]}
-                  >
-                    <Input maxLength={500} />
-                  </Form.Item>
-                </>
-              )}
-            </>
-          )}
-          <Form.Item
-            name="powerValue"
-            label="本期电表读数"
-            rules={[{ required: true }]}
-          >
-            <Input type="number" inputMode="decimal" min={0} />
-          </Form.Item>
-          {canConfirmTransition && (
-            <>
-              <Form.Item name="powerTransitionKind" label="电表读数衔接">
-                <Selector
-                  options={transitionOptions}
-                  value={[powerTransitionKind]}
-                  onChange={(value) =>
-                    setPowerTransitionKind(value[0] ?? 'NORMAL')
-                  }
-                  columns={3}
-                />
-              </Form.Item>
-              {powerTransitionKind !== 'NORMAL' && (
-                <>
-                  <Form.Item
-                    name="powerOldFinalValue"
-                    label="旧电表终值 / 回零边界"
-                    rules={[{ required: true, message: '请填写旧表终值' }]}
-                  >
-                    <Input type="number" inputMode="decimal" min={0} />
-                  </Form.Item>
-                  <Form.Item
-                    name="powerNewInitialValue"
-                    label="新电表起值（回零填 0）"
-                    rules={[{ required: true, message: '请填写新表起值' }]}
-                  >
-                    <Input type="number" inputMode="decimal" min={0} />
-                  </Form.Item>
-                  <Form.Item
-                    name="powerTransitionReason"
-                    label="电表换表 / 回零原因"
-                    rules={[{ required: true, message: '请填写原因' }]}
-                  >
-                    <Input maxLength={500} />
-                  </Form.Item>
-                </>
-              )}
-            </>
-          )}
-          <Form.Item name="note" label="备注">
-            <Input />
-          </Form.Item>
-        </Form>
-      </div>
-    </Popup>
+          <Input type="number" inputMode="decimal" min={0} />
+        </Form.Item>
+        {canConfirmTransition && (
+          <>
+            <Form.Item name="waterTransitionKind" label="水表读数衔接">
+              <Selector
+                options={transitionOptions}
+                value={[waterTransitionKind]}
+                onChange={(value) =>
+                  setWaterTransitionKind(value[0] ?? 'NORMAL')
+                }
+                columns={3}
+              />
+            </Form.Item>
+            {waterTransitionKind !== 'NORMAL' && (
+              <>
+                <Form.Item
+                  name="waterOldFinalValue"
+                  label="旧水表终值 / 回零边界"
+                  rules={[{ required: true, message: '请填写旧表终值' }]}
+                >
+                  <Input type="number" inputMode="decimal" min={0} />
+                </Form.Item>
+                <Form.Item
+                  name="waterNewInitialValue"
+                  label="新水表起值（回零填 0）"
+                  rules={[{ required: true, message: '请填写新表起值' }]}
+                >
+                  <Input type="number" inputMode="decimal" min={0} />
+                </Form.Item>
+                <Form.Item
+                  name="waterTransitionReason"
+                  label="水表换表 / 回零原因"
+                  rules={[{ required: true, message: '请填写原因' }]}
+                >
+                  <Input maxLength={500} />
+                </Form.Item>
+              </>
+            )}
+          </>
+        )}
+        <Form.Item
+          name="powerValue"
+          label="本期电表读数"
+          rules={[{ required: true }]}
+        >
+          <Input type="number" inputMode="decimal" min={0} />
+        </Form.Item>
+        {canConfirmTransition && (
+          <>
+            <Form.Item name="powerTransitionKind" label="电表读数衔接">
+              <Selector
+                options={transitionOptions}
+                value={[powerTransitionKind]}
+                onChange={(value) =>
+                  setPowerTransitionKind(value[0] ?? 'NORMAL')
+                }
+                columns={3}
+              />
+            </Form.Item>
+            {powerTransitionKind !== 'NORMAL' && (
+              <>
+                <Form.Item
+                  name="powerOldFinalValue"
+                  label="旧电表终值 / 回零边界"
+                  rules={[{ required: true, message: '请填写旧表终值' }]}
+                >
+                  <Input type="number" inputMode="decimal" min={0} />
+                </Form.Item>
+                <Form.Item
+                  name="powerNewInitialValue"
+                  label="新电表起值（回零填 0）"
+                  rules={[{ required: true, message: '请填写新表起值' }]}
+                >
+                  <Input type="number" inputMode="decimal" min={0} />
+                </Form.Item>
+                <Form.Item
+                  name="powerTransitionReason"
+                  label="电表换表 / 回零原因"
+                  rules={[{ required: true, message: '请填写原因' }]}
+                >
+                  <Input maxLength={500} />
+                </Form.Item>
+              </>
+            )}
+          </>
+        )}
+        <Form.Item name="note" label="备注">
+          <Input />
+        </Form.Item>
+      </SheetForm>
+    </ResponsivePopup>
   );
 }

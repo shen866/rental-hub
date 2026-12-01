@@ -1,9 +1,10 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import ActionButton from '../../components/ActionButton';
 import { DeleteOutline, CheckOutline } from 'antd-mobile-icons';
 import { Form, Popup } from 'antd-mobile';
 import { Input } from '../../components/FieldControls';
 import type { Landlord, TenantListItemDto } from '@rental-hub/api-client';
-import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
 export type PersonFields = {
@@ -62,48 +63,50 @@ export default function PersonFormPopup({
       onMaskClick={onClose}
       onClose={onClose}
       bodyClassName={`${popupStyles.bottomSheetBody}`}
-      showCloseButton
       destroyOnClose
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>
-          {person
+      <SheetFormLayout
+        title={
+          person
             ? `编辑${isLandlord ? '房东' : '租客'}`
-            : `新增${isLandlord ? '房东' : '租客'}`}
-        </h2>
-        <Form
+            : `新增${isLandlord ? '房东' : '租客'}`
+        }
+        onClose={onClose}
+      >
+        <SheetForm
           key={person?.id ?? 'new'}
           initialValues={initialValues}
           onFinish={(values: PersonFields) =>
             void onSubmit(values).catch(() => undefined)
           }
+          submitAction={
+            canManage && (
+              <ActionButton
+                size="small"
+                icon={<CheckOutline />}
+                color="primary"
+                type="submit"
+                loading={pending}
+                disabled={pending}
+              >
+                保存
+              </ActionButton>
+            )
+          }
           footer={
-            <div className={layoutStyles.inlineActions}>
-              {canManage && onRemove && (
-                <ActionButton
-                  icon={<DeleteOutline />}
-                  color="danger"
-                  fill="outline"
-                  loading={pending}
-                  disabled={pending}
-                  onClick={onRemove}
-                >
-                  删除档案
-                </ActionButton>
-              )}
-              {canManage && (
-                <ActionButton
-                  icon={<CheckOutline />}
-                  block
-                  color="primary"
-                  type="submit"
-                  loading={pending}
-                  disabled={pending}
-                >
-                  保存
-                </ActionButton>
-              )}
-            </div>
+            canManage &&
+            onRemove && (
+              <ActionButton
+                icon={<DeleteOutline />}
+                color="danger"
+                fill="outline"
+                loading={pending}
+                disabled={pending}
+                onClick={onRemove}
+              >
+                删除档案
+              </ActionButton>
+            )
           }
         >
           <Form.Item
@@ -146,8 +149,8 @@ export default function PersonFormPopup({
           <Form.Item name="note" label="备注">
             <Input readOnly={!canManage} />
           </Form.Item>
-        </Form>
-      </div>
+        </SheetForm>
+      </SheetFormLayout>
     </Popup>
   );
 }

@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import ActionButton from '../../components/ActionButton';
 import { AddOutline } from 'antd-mobile-icons';
 import { Form, Popup, Toast } from 'antd-mobile';
@@ -39,12 +41,10 @@ export default function ApartmentCreatePopup({
       onClose={onClose}
       onMaskClick={onClose}
       bodyClassName={`${popupStyles.bottomSheetBody}`}
-      showCloseButton
       destroyOnClose
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>新建公寓</h2>
-        <Form
+      <SheetFormLayout title="新建公寓" onClose={onClose}>
+        <SheetForm
           onFinish={(values: ApartmentFormValues) =>
             mutation.mutate({
               data: {
@@ -53,10 +53,10 @@ export default function ApartmentCreatePopup({
               },
             })
           }
-          footer={
+          submitAction={
             <ActionButton
+              size="small"
               icon={<AddOutline />}
-              block
               color="primary"
               type="submit"
               loading={mutation.isPending}
@@ -72,8 +72,8 @@ export default function ApartmentCreatePopup({
           <Form.Item name="address" label="地址" rules={[{ required: true }]}>
             <Input maxLength={200} />
           </Form.Item>
-        </Form>
-      </div>
+        </SheetForm>
+      </SheetFormLayout>
     </Popup>
   );
 }

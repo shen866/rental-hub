@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import ActionButton from '../../components/ActionButton';
 import { BillOutline } from 'antd-mobile-icons';
 import { useRef } from 'react';
@@ -84,28 +86,27 @@ export default function BillAdjustmentPopup({
       onClose={pending ? undefined : onClose}
       onMaskClick={pending ? undefined : onClose}
       bodyClassName={`${popupStyles.bottomSheetBody}`}
-      showCloseButton={!pending}
       destroyOnClose
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>
-          {differenceMode ? '开具差额调整单' : '调整账单金额'}
-        </h2>
+      <SheetFormLayout
+        title={differenceMode ? '开具差额调整单' : '调整账单金额'}
+        onClose={pending ? undefined : onClose}
+      >
         <p className={popupStyles.popupSubtitle}>
           {differenceMode
             ? `原单 ${bill.ref} 已结清，金额已锁定。补收生成待收单；减免、退款生成待退单，需另行登记实际退付。`
             : '调整保留历史记录；多收差额需另行登记退款。'}
         </p>
-        <Form
+        <SheetForm
           initialValues={{
             amount: differenceMode ? '' : String(bill.totalAmount),
             type: ['SUPPLEMENT'],
           }}
           onFinish={submit}
-          footer={
+          submitAction={
             <ActionButton
+              size="small"
               icon={<BillOutline />}
-              block
               color="primary"
               type="submit"
               loading={pending}
@@ -142,8 +143,8 @@ export default function BillAdjustmentPopup({
           >
             <Input placeholder="说明调整原因" maxLength={1000} />
           </Form.Item>
-        </Form>
-      </div>
+        </SheetForm>
+      </SheetFormLayout>
     </Popup>
   );
 }

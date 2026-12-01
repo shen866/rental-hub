@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import { Form, Popup, Toast } from 'antd-mobile';
 import { CheckOutline } from 'antd-mobile-icons';
 import { useQueryClient } from '@tanstack/react-query';
@@ -64,21 +66,20 @@ export default function CorrectReadingPopup({
   return (
     <Popup
       visible
-      showCloseButton={!correct.isPending}
       onMaskClick={close}
       onClose={close}
       bodyClassName={styles.bottomSheetBody}
     >
-      <div className={styles.formPopup}>
-        <h2 className={styles.popupTitle}>
-          更正{reading.meterType === 'WATER' ? '水表' : '电表'}读数
-        </h2>
-        <Form
+      <SheetFormLayout
+        title={<>更正{reading.meterType === 'WATER' ? '水表' : '电表'}读数</>}
+        onClose={!correct.isPending ? close : undefined}
+      >
+        <SheetForm
           initialValues={{ value: String(reading.value), month }}
           onFinish={submit}
-          footer={
+          submitAction={
             <ActionButton
-              block
+              size="small"
               type="submit"
               icon={<CheckOutline />}
               color="primary"
@@ -102,8 +103,8 @@ export default function CorrectReadingPopup({
           >
             <Input maxLength={200} />
           </Form.Item>
-        </Form>
-      </div>
+        </SheetForm>
+      </SheetFormLayout>
     </Popup>
   );
 }

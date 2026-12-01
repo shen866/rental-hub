@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import { useNavigate, useParams } from 'react-router-dom';
 import ManualExpensePopup from '../expenses/ManualExpensePopup';
 import DetailPageLayout from '../../components/DetailPageLayout';
@@ -250,25 +252,26 @@ export default function CheckoutPage() {
             onMaskClick={() => setVoidVisible(false)}
             onClose={() => setVoidVisible(false)}
             bodyClassName={`${popupStyles.bottomSheetBody}`}
-            showCloseButton
             destroyOnClose
           >
-            <div className={popupStyles.formPopup}>
-              <h2 className={popupStyles.popupTitle}>作废结算</h2>
+            <SheetFormLayout
+              title="作废结算"
+              onClose={() => setVoidVisible(false)}
+            >
               <p className={popupStyles.popupSubtitle}>
                 作废原因会留存在结算记录中，并允许重新办理。
               </p>
-              <Form
+              <SheetForm
                 onFinish={(values: { reason: string }) =>
                   voidMutation.mutate({
                     id,
                     data: { reason: values.reason.trim() },
                   })
                 }
-                footer={
+                submitAction={
                   <ActionButton
+                    size="small"
                     icon={<StopOutline />}
-                    block
                     color="danger"
                     type="submit"
                     loading={voidMutation.isPending}
@@ -284,8 +287,8 @@ export default function CheckoutPage() {
                 >
                   <Input placeholder="请输入原因" />
                 </Form.Item>
-              </Form>
-            </div>
+              </SheetForm>
+            </SheetFormLayout>
           </Popup>
         </>
       ) : (

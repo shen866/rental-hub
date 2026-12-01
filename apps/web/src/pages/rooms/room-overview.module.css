@@ -25,10 +25,6 @@
   overflow-wrap: anywhere;
 }
 
-.roomOverviewFilterButton {
-  flex-shrink: 0;
-}
-
 .roomOverviewGroups,
 .roomOverviewGroup {
   display: grid;

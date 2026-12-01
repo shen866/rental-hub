@@ -82,6 +82,12 @@ export default function WorkOrdersPage() {
     if (filters.apartmentId) next.set('apartmentId', filters.apartmentId);
     setParams(next, { replace: true });
   };
+  function openEditor(next: WorkOrderDto | 'create') {
+    if (mutations.pending) return;
+    setExpenseId(null);
+    setEditor(next);
+  }
+
   /** 将详情弹层的操作提交给当前工单，提交期间忽略重复操作。 */
   const handleAction: ComponentProps<
     typeof WorkOrderDetailsPopup
@@ -121,7 +127,7 @@ export default function WorkOrdersPage() {
       )}
       <CardList
         createLabel="登记工单"
-        onCreate={canCreate ? () => setEditor('create') : undefined}
+        onCreate={canCreate ? () => openEditor('create') : undefined}
       >
         {canView && (
           <AsyncContent
@@ -135,7 +141,7 @@ export default function WorkOrdersPage() {
               <WorkOrderCard
                 key={order.id}
                 order={order}
-                onOpen={() => setEditor(order)}
+                onOpen={() => openEditor(order)}
               />
             ))}
           </AsyncContent>
@@ -151,8 +157,9 @@ export default function WorkOrdersPage() {
           onSubmit={(data) => mutations.create.mutate({ data })}
         />
       )}
-      {editor && editor !== 'create' && (
+      {editor && editor !== 'create' && !expenseId && (
         <WorkOrderDetailsPopup
+          key={editor.id}
           order={editor}
           canManage={canManage}
           canAccept={hasPermission(user, 'work_order:accept')}

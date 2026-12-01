@@ -1,4 +1,5 @@
-import { Tabs } from '../../components/FieldControls';
+import { useState } from 'react';
+import PageTabs from '../../components/PageTabs';
 import PageHeader from '../../components/PageHeader';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -11,9 +12,23 @@ import layoutStyles from '../../styles/layout.module.css';
 export default function TeamPage() {
   const { user } = useAuth();
 
+  const [selected, setSelected] = useState('staff');
+  const [visited, setVisited] = useState<string[]>([]);
   const pageHeader = <PageHeader title={'员工与角色'} back={'/more'} />;
   const canManageUsers = hasPermission(user, 'user:manage');
   const canManageRoles = hasPermission(user, 'role:manage');
+  const items = [
+    ...(canManageUsers ? [{ key: 'staff', title: '系统成员' }] : []),
+    ...(canManageRoles ? [{ key: 'roles', title: '角色权限' }] : []),
+  ];
+  const active =
+    items.find((item) => item.key === selected)?.key ?? items[0]?.key;
+  function changeTab(key: string) {
+    setVisited((current) =>
+      current.includes(active) ? current : [...current, active],
+    );
+    setSelected(key);
+  }
   if (!canManageUsers && !canManageRoles) {
     return (
       <div className={layoutStyles.page}>
@@ -29,18 +44,22 @@ export default function TeamPage() {
   return (
     <div className={layoutStyles.page}>
       {pageHeader}
-      <Tabs>
-        {canManageUsers && (
-          <Tabs.Tab title="系统成员" key="staff">
-            <StaffPanel />
-          </Tabs.Tab>
-        )}
-        {canManageRoles && (
-          <Tabs.Tab title="角色权限" key="roles">
-            <RolePanel />
-          </Tabs.Tab>
-        )}
-      </Tabs>
+      <PageTabs
+        label="员工与角色"
+        items={items}
+        activeKey={active}
+        onChange={changeTab}
+      />
+      {canManageUsers && (active === 'staff' || visited.includes('staff')) && (
+        <div hidden={active !== 'staff'}>
+          <StaffPanel />
+        </div>
+      )}
+      {canManageRoles && (active === 'roles' || visited.includes('roles')) && (
+        <div hidden={active !== 'roles'}>
+          <RolePanel />
+        </div>
+      )}
     </div>
   );
 }

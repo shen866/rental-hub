@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import ActionButton from '../../components/ActionButton';
 import { UserAddOutline } from 'antd-mobile-icons';
 import { Form, Popup } from 'antd-mobile';
@@ -22,17 +24,15 @@ export default function LeaseTenantCreatePopup({
       onClose={onClose}
       onMaskClick={onClose}
       bodyClassName={`${popupStyles.bottomSheetBody}`}
-      showCloseButton
       destroyOnClose
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>新增租客</h2>
-        <Form
+      <SheetFormLayout title="新增租客" onClose={onClose}>
+        <SheetForm
           onFinish={onCreate}
-          footer={
+          submitAction={
             <ActionButton
+              size="small"
               icon={<UserAddOutline />}
-              block
               color="primary"
               type="submit"
               loading={pending}
@@ -55,8 +55,8 @@ export default function LeaseTenantCreatePopup({
           >
             <Input inputMode="tel" maxLength={11} />
           </Form.Item>
-        </Form>
-      </div>
+        </SheetForm>
+      </SheetFormLayout>
     </Popup>
   );
 }

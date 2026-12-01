@@ -1,3 +1,5 @@
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import {
   migrationFieldChoices,
   type ImportFieldDef,
@@ -36,17 +38,18 @@ export default function MigrationRowEditor({
       onClose={onClose}
       onMaskClick={onClose}
       bodyClassName={styles.bottomSheetBody}
-      showCloseButton
     >
-      <div className={styles.formPopup}>
-        <h2 className={styles.popupTitle}>
-          {sections
+      <SheetFormLayout
+        title={
+          sections
             ? '公寓迁入登记表'
             : rowNumber
               ? `编辑第 ${rowNumber} 行`
-              : '新增台账行'}
-        </h2>
-        <Form
+              : '新增台账行'
+        }
+        onClose={onClose}
+      >
+        <SheetForm
           form={form}
           initialValues={Object.fromEntries(
             definitions.map(({ field, aliases }) => {
@@ -66,9 +69,9 @@ export default function MigrationRowEditor({
             if ('direction' in changed)
               form.setFieldValue('billType', undefined);
           }}
-          footer={
+          submitAction={
             <Button
-              block
+              size="small"
               color="primary"
               type="submit"
               loading={pending}
@@ -144,8 +147,8 @@ export default function MigrationRowEditor({
                 );
               }),
           ])}
-        </Form>
-      </div>
+        </SheetForm>
+      </SheetFormLayout>
     </Popup>
   );
 }
