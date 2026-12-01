@@ -21,7 +21,6 @@ import { hasPermission } from '../../lib/permissions';
 import ApartmentCard from './ApartmentCard';
 import ApartmentCreatePopup from './ApartmentCreatePopup';
 import layoutStyles from '../../styles/layout.module.css';
-import styles from './apartments-page.module.css';
 
 const statusOptions = [
   { value: 'ALL', label: '全部' },
@@ -98,7 +97,7 @@ export default function ApartmentsPage() {
   };
 
   return (
-    <div className={`${layoutStyles.page} ${styles.propertyPage}`}>
+    <div className={layoutStyles.page}>
       <ModuleHeader
         module="property"
         right={
