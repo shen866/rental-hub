@@ -125,10 +125,6 @@ export class ManualExpensesService {
   async create(input: ManualExpenseDto, operatorId: string) {
     if (input.paid !== false && !input.method)
       throw new BadRequestException('请选择实际付款方式');
-    if (this.isUtility(input))
-      throw new BadRequestException(
-        '请在拿房合同的上游水电账单中上传原件并登记用量',
-      );
     return this.dataSource.transaction(async (manager) => {
       const expense = await this.createUnpaid(input, operatorId, manager);
       if (input.paid !== false)
@@ -169,13 +165,6 @@ export class ManualExpensesService {
         expense.status === ExpenseStatus.VOID
       )
         throw new BadRequestException('仅未作废的手工支出可调整');
-      if (
-        this.isUtility(input) &&
-        expense.expenseType !== ManualExpenseType.UTILITY
-      )
-        throw new BadRequestException(
-          '请在拿房合同的上游水电账单中上传原件并登记用量',
-        );
       if (expense.revision !== input.revision)
         throw new ConflictException('支出已变化，请刷新后重新填写');
       if (!input.reason.trim()) throw new BadRequestException('请填写调整原因');
@@ -258,7 +247,9 @@ export class ManualExpensesService {
       apartmentId: input.apartmentId,
       payee: input.payee?.trim() || null,
       expenseCategory: input.expenseCategory.trim(),
-      expenseType: input.expenseType ?? null,
+      expenseType: this.isUtility(input)
+        ? ManualExpenseType.UTILITY
+        : (input.expenseType ?? null),
       occurredDate: new Date(input.occurredDate),
       billingDate: new Date(input.occurredDate),
       periodStart: new Date(input.occurredDate),
@@ -286,10 +277,9 @@ export class ManualExpensesService {
     const expenseCategory = input.expenseCategory.trim();
     return {
       expenseId,
-      category:
-        input.expenseType === ManualExpenseType.UTILITY
-          ? ExpenseCategory.UTILITY
-          : ExpenseCategory.OTHER,
+      category: this.isUtility(input)
+        ? ExpenseCategory.UTILITY
+        : ExpenseCategory.OTHER,
       name: expenseCategory,
       amount: input.amount,
       periodStart: new Date(input.occurredDate),

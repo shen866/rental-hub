@@ -24,11 +24,6 @@ const destinations: Record<'property' | 'rental' | 'finance', Destination[]> = {
       access: [['apartment:view'], ['apartment:manage']],
     },
     {
-      path: '/master-leases',
-      label: '拿房合同',
-      access: [['master_lease:view']],
-    },
-    {
       path: '/landlords',
       label: '房东档案',
       access: [['landlord:view'], ['landlord:manage']],
@@ -59,7 +54,7 @@ const destinations: Record<'property' | 'rental' | 'finance', Destination[]> = {
     {
       path: '/expenses',
       label: '应付支出',
-      access: [['expense:view'], ['expense:manage', 'apartment:view']],
+      access: [['expense:view']],
     },
     {
       path: '/deposits',

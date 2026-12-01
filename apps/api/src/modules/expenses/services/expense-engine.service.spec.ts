@@ -668,14 +668,7 @@ describe('ExpenseEngineService', () => {
   });
 
   describe('generateExpenses', () => {
-    it('指定拿房合同不存在时返回空结果（不再抛 404）', async () => {
-      masterLeasesRepo.findOne.mockResolvedValue(null);
-      const result = await service.generateExpenses({ masterLeaseId: 'ml9' });
-      expect(result).toEqual({ masterLeaseCount: 1, expenseIds: [] });
-      expect(expensesRepo.save).not.toHaveBeenCalled();
-    });
-
-    it('未指定合同时作用域为全部生效合同', async () => {
+    it('定时出账覆盖所有生效合同', async () => {
       const leases = [
         buildMasterLease(),
         buildMasterLease({ id: 'ml2', apartmentId: 'a2' }),
@@ -687,9 +680,7 @@ describe('ExpenseEngineService', () => {
           Promise.resolve(leases.find((lease) => lease.id === where.id)),
       );
       expensesRepo.findOne.mockResolvedValue(null);
-      const result = await service.generateExpenses({
-        today: utc('2025-01-10'),
-      });
+      const result = await service.generateExpenses(utc('2025-01-10'));
       expect(masterLeaseQueries.findEffective).toHaveBeenCalledWith();
       expect(result.masterLeaseCount).toBe(2);
       expect(result.expenseIds).toEqual(['e1', 'e2']);

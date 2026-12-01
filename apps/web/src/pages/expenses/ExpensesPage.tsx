@@ -1,6 +1,5 @@
 import SheetForm from '../../components/SheetForm';
 import ResponsivePopup from '../../components/ResponsivePopup';
-import GenerateExpensesButton from './GenerateExpensesButton';
 import {
   CheckOutline,
   CloseOutline,
@@ -23,7 +22,6 @@ import {
 } from '@rental-hub/api-client';
 import ActionButton from '../../components/ActionButton';
 import MonthlyFinanceStats from '../ledger/MonthlyFinanceStats';
-import CardList from '../../components/CardList';
 import ModuleHeader from '../../components/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
 import CardListLoader from '../../components/CardListLoader';
@@ -43,7 +41,7 @@ import { expensePaymentMethods } from './expense-payment-methods';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
-type ExpenseAction = 'manual' | 'adjust' | 'pay' | 'recover' | null;
+type ExpenseAction = 'adjust' | 'pay' | 'recover' | null;
 const views: Array<{
   key: ExpensesControllerListView;
   title: string;
@@ -53,7 +51,7 @@ const views: Array<{
   { key: 'PAID', title: '已付款' },
   { key: 'VOID', title: '已作废' },
 ];
-/** 应付台账：查看、登记付款、登记经营支出及作废。 */
+/** 应付台账：查看、登记付款、调整及作废。 */
 export default function ExpensesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
@@ -61,11 +59,7 @@ export default function ExpensesPage() {
 
   const [selected, setSelected] = useState<Expense | null>(null);
 
-  const canManage = hasPermission(user, 'expense:manage');
-
-  const [action, setAction] = useState<ExpenseAction>(() =>
-    searchParams.get('action') === 'manual' && canManage ? 'manual' : null,
-  );
+  const [action, setAction] = useState<ExpenseAction>(null);
 
   const paymentRequestId = useRef(crypto.randomUUID());
 
@@ -95,12 +89,6 @@ export default function ExpensesPage() {
 
   const linkedExpense = deepLinkExpense.data?.data || null;
 
-  useEffect(() => {
-    if (action !== 'manual' || searchParams.get('action') !== 'manual') return;
-    const next = new URLSearchParams(searchParams);
-    next.delete('action');
-    setSearchParams(next, { replace: true });
-  }, [action, searchParams, setSearchParams]);
   useEffect(() => {
     if (deepLinkExpenseId && linkedExpense) setSelected(linkedExpense);
   }, [deepLinkExpenseId, linkedExpense]);
@@ -149,7 +137,6 @@ export default function ExpensesPage() {
   );
 
   const expenses = query.data?.data.items ?? [];
-  const canCreate = canManage && canViewApartments;
   const apartmentOptions = (apartments.data?.data.items ?? []).map((item) => ({
     label: item.name,
     value: item.id,
@@ -161,7 +148,6 @@ export default function ExpensesPage() {
       !hasPermission(
         user,
         {
-          manual: 'expense:manage',
           adjust: 'expense:adjust',
           pay: 'disbursement:pay',
           recover: 'disbursement:correct',
@@ -172,16 +158,6 @@ export default function ExpensesPage() {
     setSelected(expense ?? null);
     setAction(next);
   };
-
-  const manualExpensePopup = (
-    <ManualExpensePopup
-      visible={action === 'manual' || action === 'adjust'}
-      initialApartmentId={apartmentId}
-      expense={action === 'adjust' ? (selected ?? undefined) : undefined}
-      onClose={() => openAction(null)}
-      onSaved={refresh}
-    />
-  );
 
   const changeView = (nextView: string) => {
     const next = new URLSearchParams(searchParams);
@@ -258,43 +234,15 @@ export default function ExpensesPage() {
     setSelected(expense);
   }
 
-  const expenseList = (
-    <CardList
-      createLabel="登记支出"
-      onCreate={canCreate ? () => openAction('manual') : undefined}
-    >
-      {canView && (
-        <AsyncContent
-          loading={query.isLoading}
-          error={query.isFetchNextPageError ? null : query.error}
-          empty={!expenses.length}
-          onRetry={() => void query.refetch()}
-        >
-          {expenses.map((expense) => (
-            <ExpenseCard
-              key={expense.id}
-              expense={expense}
-              onOpen={() => selectExpense(expense)}
-            />
-          ))}
-        </AsyncContent>
-      )}
-    </CardList>
-  );
-
   if (!canView) {
     return (
       <div className={layoutStyles.page}>
         <ModuleHeader module="finance" />
         <Section>
           <p className={layoutStyles.emptyHint}>
-            {canCreate
-              ? '当前账号可登记支出，但没有查看已有应付记录的权限。'
-              : '当前账号没有查看应付记录的权限。'}
+            当前账号没有查看应付记录的权限。
           </p>
         </Section>
-        {expenseList}
-        {manualExpensePopup}
       </div>
     );
   }
@@ -309,9 +257,6 @@ export default function ExpensesPage() {
       />
       <div className={layoutStyles.listContent}>
         <div className={layoutStyles.listFilters}>
-          {hasPermission(user, 'expense:manage') && (
-            <GenerateExpensesButton masterLeaseId={masterLeaseId} />
-          )}
           <StatusFilter
             options={views.map((item) => ({
               value: item.key,
@@ -351,11 +296,33 @@ export default function ExpensesPage() {
             </>
           )}
         </div>
-        {expenseList}
+        <AsyncContent
+          loading={query.isLoading}
+          error={query.isFetchNextPageError ? null : query.error}
+          empty={!expenses.length}
+          onRetry={() => void query.refetch()}
+        >
+          <div className={layoutStyles.entityList}>
+            {expenses.map((expense) => (
+              <ExpenseCard
+                key={expense.id}
+                expense={expense}
+                onOpen={() => selectExpense(expense)}
+              />
+            ))}
+          </div>
+        </AsyncContent>
         <CardListLoader query={query} />
       </div>
 
-      {manualExpensePopup}
+      {action === 'adjust' && selected && (
+        <ManualExpensePopup
+          visible
+          expense={selected}
+          onClose={() => openAction(null)}
+          onSaved={refresh}
+        />
+      )}
       <ResponsivePopup
         formLayout
         visible={action === 'pay' || action === 'recover'}

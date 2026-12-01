@@ -147,7 +147,7 @@ const permissionDetails: Record<
   },
   'expense:manage': {
     label: '编制应付单',
-    description: '新建手工应付、生成或重试到期应付、登记房东侧水电结算资料。',
+    description: '在公寓登记支出，重试出账失败的租金应付。',
   },
   'ledger:view': {
     label: '经营概览查看',

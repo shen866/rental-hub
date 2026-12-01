@@ -1,3 +1,4 @@
+import ExpenseStatementAttachment from './ExpenseStatementAttachment';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import ActionButton from '../../components/ActionButton';
@@ -119,6 +120,14 @@ export default function ExpenseDetail({
           ]}
         />
       </div>
+      {expense.source === 'CONTRACT' &&
+        expense.billKind === 'UTILITY' &&
+        expense.masterLeaseId && (
+          <ExpenseStatementAttachment
+            expenseId={expense.id}
+            masterLeaseId={expense.masterLeaseId}
+          />
+        )}
       {hasActions && (
         <div className={layoutStyles.cardActions}>
           {onAdjust && canAdjust && (

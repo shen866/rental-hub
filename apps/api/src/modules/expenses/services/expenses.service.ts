@@ -1,3 +1,4 @@
+import { ManualExpenseType } from '../dto/manual-expense.dto';
 import { ExpenseAudit } from '../entities/expense-audit.entity';
 import { ExpenseItem } from '../entities/expense-item.entity';
 import {
@@ -127,7 +128,7 @@ export class ExpensesService {
    *   剔除作废账单；应付 = Σ totalAmount，已付 = Σ paidAmount。
    * - 水电 / 其他支出：按实际支付统计——账期内 paidAt 的付款流水（被红冲的原流水
    *   reversedAt 非空、红冲单本身 reversalOfId 非空，均排除），按其所属应付的
-   *   billKind = UTILITY / source = MANUAL 归类求和。
+   *   历史水电账单或手工支出的费用分类归集。
    */
   async summary(
     period?: string,
@@ -186,7 +187,9 @@ export class ExpensesService {
       ...paidInPeriod
         .filter(
           (disbursement) =>
-            disbursement.expense.billKind === ExpenseBillKind.UTILITY,
+            disbursement.expense.billKind === ExpenseBillKind.UTILITY ||
+            (disbursement.expense.source === ExpenseSource.MANUAL &&
+              disbursement.expense.expenseType === ManualExpenseType.UTILITY),
         )
         .map((disbursement) => disbursement.amount),
     );
@@ -194,7 +197,8 @@ export class ExpensesService {
       ...paidInPeriod
         .filter(
           (disbursement) =>
-            disbursement.expense.source === ExpenseSource.MANUAL,
+            disbursement.expense.source === ExpenseSource.MANUAL &&
+            disbursement.expense.expenseType !== ManualExpenseType.UTILITY,
         )
         .map((disbursement) => disbursement.amount),
     );

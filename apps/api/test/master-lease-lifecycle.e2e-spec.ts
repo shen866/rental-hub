@@ -77,78 +77,52 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     };
   }
 
-  it('上传水费原件与用量后按账面金额形成应付，可按合同查询及下载', async () => {
-    const fixture = await recordContract();
+  it('公寓水费走手工应付，付款记录归入水电汇总', async () => {
+    const { apartmentId, id } = await recordContract();
     const req = request(app.getHttpServer());
-    const url = '/api/v1/staff/utility-statements/contract/' + fixture.id;
-    const query = {
-      month: today.format('YYYY-MM'),
-      kind: 'WATER',
-      usage: 12.125,
-      amount: 68.03,
-    };
-    const document = Buffer.from('%PDF-1.4 test statement');
-    await req.post(url).query(query).set(headers).expect(400);
-    const uploaded = await req
-      .post(url)
-      .query(query)
+    await req
+      .post('/api/v1/staff/utility-statements/contract/' + id)
       .set(headers)
-      .attach('file', document, 'water.pdf')
+      .expect(404);
+    await req.post('/api/v1/staff/expenses/generate').set(headers).expect(404);
+    const created = await req
+      .post('/api/v1/staff/expenses/manual')
+      .set(headers)
+      .send({
+        apartmentId,
+        expenseCategory: '水费',
+        expenseType: '水电费用',
+        amount: 68.03,
+        occurredDate: today.format('YYYY-MM-DD'),
+        paid: false,
+      })
       .expect(201);
-    expect(uploaded.body.data).toMatchObject({
-      masterLeaseId: fixture.id,
+    expect(created.body.data).toMatchObject({
+      apartmentId,
+      masterLeaseId: null,
+      source: 'MANUAL',
       totalAmount: 68.03,
       status: 'UNPAID',
     });
-    const repeated = await req
-      .post(url)
-      .query(query)
-      .set(headers)
-      .attach('file', document, 'water.pdf')
-      .expect(201);
-    expect(repeated.body.data.id).toBe(uploaded.body.data.id);
     await req
-      .post(url)
-      .query({ ...query, amount: 10 })
-      .set(headers)
-      .attach('file', document, 'water.pdf')
-      .expect(409);
-    await req
-      .post(url)
-      .query({ ...query, usage: '' })
-      .set(headers)
-      .attach('file', document, 'water.pdf')
-      .expect(400);
-    const list = await req.get(url).set(headers).expect(200);
-    expect(list.body.data).toHaveLength(1);
-    expect(list.body.data[0]).toMatchObject({
-      usage: 12.125,
-      kind: 'WATER',
-      filename: 'water.pdf',
-      expenseId: uploaded.body.data.id,
-    });
-    expect(list.body.data[0]).not.toHaveProperty('data');
-    await req
-      .post('/api/v1/staff/expenses/' + uploaded.body.data.id + '/pay')
+      .post('/api/v1/staff/expenses/' + created.body.data.id + '/pay')
       .set(headers)
       .send({
         requestId: randomUUID(),
-        amount: query.amount,
+        amount: 68.03,
         method: 'BANK_TRANSFER',
+        paidAt: today.toISOString(),
       })
       .expect(201);
-    const paid = await req.get(url).set(headers).expect(200);
-    expect(paid.body.data[0].expense).toMatchObject({
-      status: 'PAID',
-      paidAmount: query.amount,
-    });
-    const file = await req
-      .get(
-        '/api/v1/staff/utility-statements/' + uploaded.body.data.id + '/file',
-      )
+    const summary = await req
+      .get('/api/v1/staff/expenses/summary')
+      .query({ apartmentId, period: today.format('YYYY-MM') })
       .set(headers)
       .expect(200);
-    expect(file.body.data.base64).toBe(document.toString('base64'));
+    expect(summary.body.data).toMatchObject({
+      utility: { paid: '68.03' },
+      other: { paid: '0.00' },
+    });
   });
 
   it('录入直接生效，房间自动可出租；没有激活、草稿作废、续租或交付端点', async () => {

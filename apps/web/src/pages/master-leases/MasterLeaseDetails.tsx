@@ -1,9 +1,7 @@
-import GenerateExpensesButton from '../expenses/GenerateExpensesButton';
 import ReturnApartmentButton from './ReturnApartmentButton';
 import HandoverArchive from './HandoverArchive';
 import ActionButton from '../../components/ActionButton';
 import { StopOutline } from 'antd-mobile-icons';
-import UtilityStatements from '../expenses/UtilityStatements';
 import ContractCheckouts from '../checkouts/ContractCheckouts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -141,20 +139,6 @@ export default function MasterLeaseDetails({
           </div>
         )}
       </Section>
-      {hasPermission(user, 'expense:manage') && isCurrent && (
-        <GenerateExpensesButton masterLeaseId={lease.id} />
-      )}
-      {hasPermission(user, 'expense:view') && (
-        <UtilityStatements
-          key={lease.id}
-          id={lease.id}
-          canManage={
-            lease.status !== 'TERMINATED' &&
-            !lease.isTerminating &&
-            hasPermission(user, 'expense:manage')
-          }
-        />
-      )}
       {lease.status === 'TERMINATED' && <HandoverArchive id={lease.id} />}
       <ContractCheckouts contract={{ masterLeaseId: lease.id }} />
       {canTerminate && (

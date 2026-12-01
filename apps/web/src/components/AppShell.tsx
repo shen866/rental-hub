@@ -18,6 +18,7 @@ const businessTabs = [
 
 const parentPath: Record<string, string> = {
   rooms: '/apartments',
+  'master-leases': '/apartments',
   settings: '/more',
   imports: '/more',
   reminders: '/',

@@ -20,7 +20,7 @@ import { ExpensesService } from './services/expenses.service';
 import { MasterLeaseExpenseSettlementService } from './services/master-lease-expense-settlement.service';
 
 /**
- * 应付模块：应付出账引擎（免租/递增）、付款和上游水电账单。
+ * 应付模块：应付出账引擎（免租/递增）、经营支出、付款和历史水电原件查询。
  * 读取拿房合同走 MasterLeaseDataModule，押金写入走 MasterLeaseDepositModule，
  * 不直接操作其仓库。
  */

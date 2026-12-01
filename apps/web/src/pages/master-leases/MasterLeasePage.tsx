@@ -19,7 +19,14 @@ export default function MasterLeasePage() {
 
   return (
     <div className={layoutStyles.page}>
-      <PageHeader title="拿房合同" back="/master-leases" />
+      <PageHeader
+        title="拿房合同"
+        back={
+          lease && hasPermission(user, 'apartment:view')
+            ? `/apartments/${lease.apartmentId}?tab=contracts`
+            : '/'
+        }
+      />
       {canOpen ? (
         <AsyncContent
           loading={query.isLoading}

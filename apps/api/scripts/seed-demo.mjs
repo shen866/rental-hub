@@ -18,10 +18,10 @@ async function api(path, method = 'GET', body) {
   const res = await fetch(`${API_BASE}/api/v1/staff${path}`, {
     method,
     headers: {
-      ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: body instanceof FormData ? body : JSON.stringify(body),
+    body: JSON.stringify(body),
   });
   const text = await res.text();
   const json = text ? JSON.parse(text) : {};
@@ -448,14 +448,11 @@ async function main() {
   );
 
   // ---------- 支出侧 ----------
-  await step('登记阳光花园当月上游水费账单', async () => {
-    const month = today.slice(0, 7);
-    const body = new FormData();
-    body.append('file', new Blob(['月份,水量（立方米）,账单金额（元）\n' + month + ',120,504']), 'water-statement.csv');
-    return api(`/utility-statements/contract/${masterLeaseSunshine.id}?month=${month}&kind=WATER&usage=120&amount=504`, 'POST', body);
-  });
-  await step('生成拿房租金应付', () =>
-    api('/expenses/generate', 'POST', {}),
+  await step('登记阳光花园当月水费并付款', () =>
+    api('/expenses/manual', 'POST', {
+      apartmentId: aptSunshine.id, expenseCategory: '水费', expenseType: '水电费用',
+      amount: 504, occurredDate: today, paid: true, method: 'BANK_TRANSFER',
+    }),
   );
 
   const leaseExpenses = (masterLeaseIdSoFar, billKind, status) =>
@@ -480,19 +477,6 @@ async function main() {
       amount: Number(rent.totalAmount),
       method: 'BANK_TRANSFER',
       note: '演示数据：付当月房租',
-    });
-  });
-  await softStep('支付阳光花园最新一期水电（银行转账）', async () => {
-    const utility = (
-      await leaseExpenses(masterLeaseSunshine.id, 'UTILITY', 'UNPAID')
-    )
-      .filter((e) => Number(e.totalAmount) > 0)
-      .at(-1);
-    await api(`/expenses/${utility.id}/pay`, 'POST', {
-      requestId: crypto.randomUUID(),
-      amount: Number(utility.totalAmount),
-      method: 'BANK_TRANSFER',
-      note: '演示数据：付当月水电（与房租分开缴纳）',
     });
   });
   await softStep('支付康桥丽景一期房租（银行转账）', async () => {

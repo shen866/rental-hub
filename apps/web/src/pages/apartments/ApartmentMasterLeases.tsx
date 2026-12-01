@@ -1,30 +1,20 @@
-import ActionButton from '../../components/ActionButton';
 import { FileOutline } from 'antd-mobile-icons';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   getMasterLeasesControllerListQueryKey,
   masterLeasesControllerList,
   type Apartment,
-  type MasterLease,
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import CardListLoader from '../../components/CardListLoader';
-import Section from '../../components/Section';
+import ActionButton from '../../components/ActionButton';
 import useCardList from '../../hooks/useCardList';
-import { formatDate } from '../../lib/format';
-import { masterLeaseStatusLabels } from '../../lib/labels';
+import ApartmentMasterLeaseCard from './ApartmentMasterLeaseCard';
 import { hasPermission } from '../../lib/permissions';
 import layoutStyles from '../../styles/layout.module.css';
 
 const PAGE_SIZE = 20;
-
-function contractLabel(lease: MasterLease) {
-  const status = lease.isTerminating
-    ? '清退中'
-    : masterLeaseStatusLabels[lease.status];
-  return `${lease.landlord?.name ?? '房东'} · ${formatDate(lease.startDate)} 至 ${formatDate(lease.endDate)} · ${status}`;
-}
 
 /** 列出当前公寓的合同，支持录入合同及打开详情。 */
 export default function ApartmentMasterLeases({
@@ -32,12 +22,12 @@ export default function ApartmentMasterLeases({
 }: {
   apartment: Apartment;
 }) {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const canView = hasPermission(user, 'master_lease:view');
   const canSign =
     hasPermission(user, 'master_lease:manage') &&
     hasPermission(user, 'landlord:view');
-  const navigate = useNavigate();
   const list = useCardList(
     masterLeasesControllerList,
     getMasterLeasesControllerListQueryKey,
@@ -55,10 +45,9 @@ export default function ApartmentMasterLeases({
         )));
 
   return (
-    <Section
-      title="拿房合同"
-      extra={
-        canRecord && (
+    <section aria-label="拿房合同" className={layoutStyles.listContent}>
+      {canRecord && (
+        <div className={layoutStyles.pageActions}>
           <ActionButton
             icon={<FileOutline />}
             size="small"
@@ -69,9 +58,8 @@ export default function ApartmentMasterLeases({
           >
             录入合同
           </ActionButton>
-        )
-      }
-    >
+        </div>
+      )}
       {canView ? (
         <AsyncContent
           loading={list.isLoading}
@@ -82,16 +70,18 @@ export default function ApartmentMasterLeases({
         >
           <div className={layoutStyles.listContent}>
             {leases.map((lease) => (
-              <Link key={lease.id} to={`/master-leases/${lease.id}`}>
-                {contractLabel(lease)}
-              </Link>
+              <ApartmentMasterLeaseCard
+                key={lease.id}
+                lease={lease}
+                isCurrent={apartment.currentMasterLeaseId === lease.id}
+              />
             ))}
           </div>
-          <CardListLoader query={list} />
+          {list.hasNextPage && <CardListLoader query={list} />}
         </AsyncContent>
       ) : (
         <p>当前账号没有查看拿房合同的权限。</p>
       )}
-    </Section>
+    </section>
   );
 }

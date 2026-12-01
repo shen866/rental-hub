@@ -90,7 +90,7 @@ export class DailyBillingJob
       );
     if (masterLeasesReady)
       await this.runStage(day, '应付出账', () =>
-        this.expenses.generateExpenses({ today }),
+        this.expenses.generateExpenses(today),
       );
   }
 

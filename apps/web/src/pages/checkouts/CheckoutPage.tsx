@@ -1,7 +1,6 @@
 import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import { useNavigate, useParams } from 'react-router-dom';
-import ManualExpensePopup from '../expenses/ManualExpensePopup';
 import DetailPageLayout from '../../components/DetailPageLayout';
 import ActionButton from '../../components/ActionButton';
 import { BillOutline, StopOutline } from 'antd-mobile-icons';
@@ -38,7 +37,6 @@ export default function CheckoutPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [lossOpen, setLossOpen] = useState(false);
   const [voidVisible, setVoidVisible] = useState(false);
   const canViewLease = hasPermission(user, 'lease:view');
   const canViewMasterLease = hasPermission(user, 'master_lease:view');
@@ -199,39 +197,6 @@ export default function CheckoutPage() {
                       查看结算费用 {index + 1}
                     </ActionButton>
                   ))}
-                {checkout.status === 'SETTLED' &&
-                  checkout.masterLease &&
-                  hasPermission(user, 'expense:manage') && (
-                    <>
-                      <ActionButton
-                        icon={<BillOutline />}
-                        fill="outline"
-                        onClick={() => setLossOpen(true)}
-                      >
-                        登记清退损失
-                      </ActionButton>
-                      {lossOpen && (
-                        <ManualExpensePopup
-                          visible
-                          fixedApartment={{
-                            id: checkout.masterLease.apartmentId,
-                            name:
-                              checkout.masterLease.apartment?.name ??
-                              '当前公寓',
-                          }}
-                          initialExpense={{
-                            expenseCategory: '清退损失',
-                            payee: checkout.masterLease.landlord?.name,
-                          }}
-                          onClose={() => setLossOpen(false)}
-                          onSaved={async () => {
-                            setLossOpen(false);
-                            await queryClient.invalidateQueries();
-                          }}
-                        />
-                      )}
-                    </>
-                  )}
                 {canVoid && (
                   <ActionButton
                     icon={<StopOutline />}

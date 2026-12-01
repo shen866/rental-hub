@@ -107,12 +107,22 @@ describe('ManualExpensesService', () => {
     ['水电费', undefined],
     ['11 月总表账单', ManualExpenseType.UTILITY],
   ] as const)(
-    '手工支出中的水电费用「%s」须走上游账单登记',
+    '在公寓登记「%s」归为水电费用并保留待付状态',
     async (expenseCategory, expenseType) => {
-      await expect(
-        service.create({ ...dto, expenseCategory, expenseType }, 'op1'),
-      ).rejects.toThrow('上游水电账单');
-      expect(expenseRepo.save).not.toHaveBeenCalled();
+      await service.create(
+        { ...dto, expenseCategory, expenseType, paid: false },
+        'op1',
+      );
+      expect(expenseRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          apartmentId: dto.apartmentId,
+          expenseType: ManualExpenseType.UTILITY,
+          status: ExpenseStatus.UNPAID,
+        }),
+      );
+      expect(expenseItemSave).toHaveBeenCalledWith(
+        expect.objectContaining({ category: 'UTILITY', name: expenseCategory }),
+      );
       expect(expensePayments.recordExpensePayment).not.toHaveBeenCalled();
     },
   );

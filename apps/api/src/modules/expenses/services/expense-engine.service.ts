@@ -274,20 +274,8 @@ export class ExpenseEngineService {
     return { ...expense, items: [item] };
   }
 
-  /** 生成应付入口：指定拿房合同或全部生效合同 */
-  async generateExpenses(options?: {
-    masterLeaseId?: string;
-    today?: Date;
-  }): Promise<{ masterLeaseCount: number; expenseIds: string[] }> {
-    if (options?.masterLeaseId) {
-      const { expenseIds } = await this.billExpensesUpTo(
-        options.masterLeaseId,
-        {
-          horizon: options.today,
-        },
-      );
-      return { masterLeaseCount: 1, expenseIds };
-    }
+  /** 为生效合同补齐截至指定业务日的租金应付。 */
+  async generateExpenses(today: Date) {
     const masterLeases = await this.masterLeaseQueries.findEffective();
     const expenseIds: string[] = [];
     for (const masterLease of masterLeases) {
@@ -295,10 +283,10 @@ export class ExpenseEngineService {
         this.dataSource,
         'PAYABLE',
         masterLease.id,
-        options?.today ?? businessDateStart(),
+        today,
         async () => {
           const result = await this.billExpensesUpTo(masterLease.id, {
-            horizon: options?.today,
+            horizon: today,
           });
           return result.expenseIds.map((expenseId) => ({ id: expenseId }));
         },

@@ -31,8 +31,6 @@ import {
   hasPermission,
 } from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
-import { GenerateExpensesResultDto } from '../dto/generate-expenses-result.dto';
-import { GenerateExpensesDto } from '../dto/generate-expenses.dto';
 import { VoidExpenseResponseDto } from '../dto/expense-response.dto';
 import { ExpenseSummaryQueryDto } from '../dto/expense-summary-query.dto';
 import { ExpenseSummaryResponseDto } from '../dto/expense-summary-response.dto';
@@ -91,16 +89,6 @@ export class ExpensesController {
   @ApiOkResponse({ type: [ExpenseAudit] })
   history(@Param('id', ParseUUIDPipe) id: string) {
     return this.manualExpenses.history(id);
-  }
-
-  @Post('generate')
-  @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
-  @ApiOperation({ summary: '生成到期应付（幂等；作用域为生效拿房合同）' })
-  @ApiCreatedResponse({ type: GenerateExpensesResultDto })
-  generate(@Body() dto: GenerateExpensesDto) {
-    return this.expenseEngine.generateExpenses({
-      masterLeaseId: dto.masterLeaseId,
-    });
   }
 
   @Get('failures')

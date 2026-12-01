@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, RequireAuth } from './auth/AuthContext';
 import LoginPage from './auth/LoginPage';
 import AppShell from './components/AppShell';
@@ -33,7 +33,6 @@ import MasterLeasePage from './pages/master-leases/MasterLeasePage';
 import CheckoutsPage from './pages/checkouts/CheckoutsPage';
 import CheckoutPage from './pages/checkouts/CheckoutPage';
 import DepositsPage from './pages/deposits/DepositsPage';
-import MasterLeasesPage from './pages/master-leases/MasterLeasesPage';
 import MigrationBatchPage from './pages/imports/MigrationBatchPage';
 import BatchRoomsPage from './pages/apartments/BatchRoomsPage';
 import MasterLeaseCreatePage from './pages/master-leases/MasterLeaseCreatePage';
@@ -65,7 +64,10 @@ export default function App() {
                   <Route path="/bills" element={<BillsPage />} />
                   <Route path="/bookings" element={<BookingsPage />} />
                   <Route path="/leases" element={<LeasesPage />} />
-                  <Route path="/master-leases" element={<MasterLeasesPage />} />
+                  <Route
+                    path="/master-leases"
+                    element={<Navigate to="/apartments" replace />}
+                  />
                   <Route path="/landlords" element={<LandlordsPage />} />
                   <Route path="/tenants" element={<TenantsPage />} />
                   <Route path="/work-orders" element={<WorkOrdersPage />} />

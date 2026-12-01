@@ -40,7 +40,7 @@ describe('DailyBillingJob', () => {
     for (const stage of [renew, expire, expireMaster, bills]) {
       expect(stage).toHaveBeenCalledWith(today);
     }
-    expect(expenses).toHaveBeenCalledWith({ today });
+    expect(expenses).toHaveBeenCalledWith(today);
   });
 
   it('启动即补跑，关闭等到在途出账完成后再返回', async () => {

@@ -5231,36 +5231,6 @@
         "tags": ["Expenses"]
       }
     },
-    "/api/v1/staff/expenses/generate": {
-      "post": {
-        "operationId": "ExpensesController_generate",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GenerateExpensesDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GenerateExpensesResultDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "生成到期应付（幂等；作用域为生效拿房合同）",
-        "tags": ["Expenses"]
-      }
-    },
     "/api/v1/staff/expenses/failures": {
       "get": {
         "operationId": "ExpensesController_failures",
@@ -5547,87 +5517,6 @@
                   "items": {
                     "$ref": "#/components/schemas/UtilityStatement"
                   }
-                }
-              }
-            }
-          }
-        },
-        "tags": ["Expenses"]
-      },
-      "post": {
-        "operationId": "UtilityStatementsController_record",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "month",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
-              "type": "string"
-            }
-          },
-          {
-            "name": "kind",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": ["WATER", "POWER"]
-            }
-          },
-          {
-            "name": "usage",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "minimum": 0,
-              "maximum": 99999999999.999,
-              "type": "number"
-            }
-          },
-          {
-            "name": "amount",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "minimum": 0,
-              "maximum": 9999999999.99,
-              "type": "number"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "required": ["file"],
-                "properties": {
-                  "file": {
-                    "type": "string",
-                    "format": "binary"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Expense"
                 }
               }
             }
@@ -14581,32 +14470,6 @@
           "after",
           "createdAt"
         ]
-      },
-      "GenerateExpensesDto": {
-        "type": "object",
-        "properties": {
-          "masterLeaseId": {
-            "type": "string",
-            "format": "uuid"
-          }
-        }
-      },
-      "GenerateExpensesResultDto": {
-        "type": "object",
-        "properties": {
-          "masterLeaseCount": {
-            "type": "number",
-            "description": "参与生成的拿房合同数"
-          },
-          "expenseIds": {
-            "description": "新生成的应付 id 列表",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": ["masterLeaseCount", "expenseIds"]
       },
       "RentExpenseSummaryDto": {
         "type": "object",

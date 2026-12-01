@@ -41,20 +41,16 @@ type ManualExpenseFields = {
   reason?: string;
 };
 
-/** 在公寓详情或账务中登记支出，也支持在账务中调整已有支出。 */
+/** 在公寓详情登记支出，或在账务中调整已有支出。 */
 export default function ManualExpensePopup({
   visible,
   fixedApartment,
-  initialApartmentId,
-  initialExpense,
   expense,
   onClose,
   onSaved,
 }: {
   visible: boolean;
   fixedApartment?: Pick<Apartment, 'id' | 'name'>;
-  initialApartmentId?: string;
-  initialExpense?: Pick<ManualExpenseDto, 'expenseCategory' | 'payee'>;
   expense?: Expense;
   onClose: () => void;
   onSaved: () => Promise<void>;
@@ -80,21 +76,14 @@ export default function ManualExpensePopup({
   });
   const pending = create.isPending || adjust.isPending;
   const title = expense ? '调整手工支出' : '登记支出';
-  const apartmentId =
-    fixedApartment?.id ?? expense?.apartmentId ?? initialApartmentId;
+  const apartmentId = fixedApartment?.id ?? expense?.apartmentId;
   const [form] = Form.useForm();
   const paid = Form.useWatch('paid', form) as string[] | undefined;
-  const category = expense
-    ? manualExpenseCategory(expense.expenseType)
-    : initialExpense
-      ? suggestedExpenseCategory(initialExpense.expenseCategory)
-      : undefined;
+  const category = manualExpenseCategory(expense?.expenseType);
   const initialValues = {
     apartmentId: apartmentId ? [apartmentId] : undefined,
     expenseType: category ? [category] : undefined,
-    expenseCategory: expense
-      ? expenseName(expense)
-      : (initialExpense?.expenseCategory ?? ''),
+    expenseCategory: expense ? expenseName(expense) : '',
     amount: expense ? String(expense.totalAmount) : undefined,
     occurredDate: expense?.occurredDate ?? today(),
     paid: ['unpaid'],
@@ -134,7 +123,6 @@ export default function ManualExpensePopup({
       create.mutate({
         data: {
           ...data,
-          payee: initialExpense?.payee,
           method: values.method?.[0],
           paid: values.paid?.[0] === 'paid',
         },
@@ -197,12 +185,10 @@ export default function ManualExpensePopup({
             >
               <PickerField
                 title="选择费用类别"
-                options={manualExpenseCategories
-                  .filter((value) => expense || value !== '水电费用')
-                  .map((value) => ({
-                    value,
-                    label: value,
-                  }))}
+                options={manualExpenseCategories.map((value) => ({
+                  value,
+                  label: value,
+                }))}
               />
             </Form.Item>
             <Form.Item
