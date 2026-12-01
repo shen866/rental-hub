@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { effectivePermissions } from '../permissions.constants';
+import { memberPermissions } from '../permissions.constants';
 import type { Role } from '../entities/role.entity';
 import type { User } from '../entities/user.entity';
 
@@ -16,6 +16,7 @@ export class UserResponseDto {
   phone: string | null;
   username: string;
   roleId: string | null;
+  additionalRoleIds?: string[];
   role: SafeRole | null;
   disabledAt: Date | null;
   createdAt: Date;
@@ -29,8 +30,12 @@ export function toUserResponse(user: User): UserResponseDto {
     phone: user.phone,
     username: user.username,
     roleId: user.roleId ?? null,
+    additionalRoleIds: user.additionalRoles?.map((role) => role.id) ?? [],
     role: user.role
-      ? { ...user.role, permissions: effectivePermissions(user.role) }
+      ? {
+          ...user.role,
+          permissions: memberPermissions(user),
+        }
       : null,
     disabledAt: user.disabledAt ?? null,
     createdAt: user.createdAt,

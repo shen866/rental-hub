@@ -34,7 +34,7 @@ describe('LeasesService 合同变更历史', () => {
       waterUnitPrice: 4,
       powerUnitPrice: 0.8,
       autoRenew: true,
-      room: { apartment: {} },
+      room: { apartment: { currentMasterLeaseId: 'master-1' } },
     } as Lease;
     leaseRepo = {
       findOne: jest.fn().mockResolvedValue(lease),
@@ -57,6 +57,11 @@ describe('LeasesService 合同变更历史', () => {
           };
         }
         return {
+          findOne: jest.fn().mockResolvedValue({
+            id: 'master-1',
+            startDate: utc('2020-01-01'),
+            endDate: utc('2100-01-01'),
+          }),
           findOneOrFail: jest.fn().mockResolvedValue({ id: 'master-1' }),
         };
       }),
@@ -65,6 +70,11 @@ describe('LeasesService 合同变更历史', () => {
       getRepository: jest.fn((entity: unknown) => {
         if (entity === LeaseAmendment) return amendmentRepo;
         return {
+          findOne: jest.fn().mockResolvedValue({
+            id: 'master-1',
+            startDate: utc('2020-01-01'),
+            endDate: utc('2100-01-01'),
+          }),
           findOneOrFail: jest.fn().mockResolvedValue({ id: 'master-1' }),
         };
       }),
@@ -92,9 +102,9 @@ describe('LeasesService 合同变更历史', () => {
   });
 
   it('变更在同一事务记录前后快照，详情按时间倒序返回历史', async () => {
-    await service.update(
+    await service.applyRenewal(
       'lease-1',
-      { rentAmount: 3500, paymentDay: 5 },
+      { rentAmount: 3500, paymentDay: 5, endDate: '2099-01-01' },
       'operator-1',
     );
 

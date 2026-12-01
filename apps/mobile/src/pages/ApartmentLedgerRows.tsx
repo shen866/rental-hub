@@ -43,7 +43,10 @@ export default function ApartmentLedgerRows({
       <Section title="各公寓经营明细" extra={<span>{period} 经营月份</span>}>
         <div className={layoutStyles.entityList}>
           {rows.map((row) => {
-            const name = apartmentNames.get(row.apartmentId) ?? row.apartmentId;
+            const name =
+              row.apartmentName ??
+              apartmentNames.get(row.apartmentId) ??
+              row.apartmentId;
             return (
               <ApartmentLedgerCard
                 key={row.apartmentId}
@@ -60,7 +63,9 @@ export default function ApartmentLedgerRows({
         apartmentId={selected?.apartmentId ?? null}
         apartmentName={
           selected
-            ? (apartmentNames.get(selected.apartmentId) ?? selected.apartmentId)
+            ? (selected.apartmentName ??
+              apartmentNames.get(selected.apartmentId) ??
+              selected.apartmentId)
             : ''
         }
         period={period}

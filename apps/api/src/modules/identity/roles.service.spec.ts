@@ -76,20 +76,20 @@ describe('RolesService', () => {
   // ── 启动引导 ──────────────────────────────────────────
 
   describe('ensureSystemRoles', () => {
-    it('同步所有者、管理员和运营人员三个系统角色', async () => {
+    it('同步所有者、管理员、租房管家和合伙人', async () => {
       rolesRepo.findOneBy.mockResolvedValue(null);
       await service.ensureSystemRoles();
-      expect(rolesRepo.findOneBy).toHaveBeenCalledTimes(3);
-      expect(rolesRepo.save).toHaveBeenCalledTimes(3);
+      expect(rolesRepo.findOneBy).toHaveBeenCalledTimes(4);
+      expect(rolesRepo.save).toHaveBeenCalledTimes(4);
       expect(rolesRepo.save.mock.calls.map((c) => (c[0] as Role).code)).toEqual(
-        ['owner', 'administrator', 'operator'],
+        ['owner', 'administrator', 'operator', 'partner'],
       );
     });
 
     it('已有系统角色也同步最新权限，不保留旧高风险权限', async () => {
       rolesRepo.findOneBy.mockResolvedValue(systemRole);
       await service.ensureSystemRoles();
-      expect(rolesRepo.save).toHaveBeenCalledTimes(3);
+      expect(rolesRepo.save).toHaveBeenCalledTimes(4);
       const manager = rolesRepo.save.mock.calls.find(
         (call) => (call[0] as Role).code === 'operator',
       )?.[0] as Role;
@@ -112,7 +112,7 @@ describe('RolesService', () => {
           'lease:manage',
           'payment:collect',
           'meter:record',
-          'work_order:manage',
+          'bill:manage',
         ]),
       );
       for (const code of [
@@ -136,8 +136,8 @@ describe('RolesService', () => {
 
       await service.onApplicationBootstrap();
 
-      expect(rolesRepo.findOneBy).toHaveBeenCalledTimes(3);
-      expect(rolesRepo.save).toHaveBeenCalledTimes(3);
+      expect(rolesRepo.findOneBy).toHaveBeenCalledTimes(4);
+      expect(rolesRepo.save).toHaveBeenCalledTimes(4);
     });
   });
 

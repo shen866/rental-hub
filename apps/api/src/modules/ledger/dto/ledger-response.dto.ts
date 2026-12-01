@@ -1,5 +1,9 @@
 export class ApartmentPeriodResultDto {
   apartmentId: string;
+  apartmentName?: string;
+  received?: number;
+  paid?: number;
+  remaining?: number;
   roomId?: string;
   period: string;
   receivable: number;
@@ -26,6 +30,9 @@ export class ApartmentPeriodResultDto {
 export class LedgerOverviewResponseDto {
   period: string;
   apartmentCount: number;
+  received: number;
+  paid: number;
+  remaining: number;
   receivable: number;
   expectedReceivable: number;
   expectedPayable: number;

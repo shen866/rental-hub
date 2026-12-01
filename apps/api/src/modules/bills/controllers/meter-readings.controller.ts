@@ -49,7 +49,7 @@ export class MeterReadingsController {
   @Get()
   @RequireAny(PERMISSIONS.BILL_VIEW, PERMISSIONS.EXPENSE_VIEW)
   @ApiOperation({
-    summary: '抄表记录列表（bill:view 可查全部，expense:view 仅查公寓总表）',
+    summary: '抄表记录列表（分表需账单查看权限，总表需应付查看权限）',
   })
   @ApiOkResponse({ type: PaginatedResponse(MeterReadingResponseDto) })
   list(@Query() query: ListMeterReadingsQueryDto, @CurrentUser() user: User) {
@@ -57,10 +57,20 @@ export class MeterReadingsController {
       user.role?.permissions ?? [],
       PERMISSIONS.BILL_VIEW,
     );
+    const canViewApartmentReadings = hasPermission(
+      user.role?.permissions ?? [],
+      PERMISSIONS.EXPENSE_VIEW,
+    );
+    const meterScope =
+      canViewRoomReadings && canViewApartmentReadings
+        ? query.meterScope
+        : canViewRoomReadings
+          ? MeterScope.ROOM
+          : MeterScope.APARTMENT;
     return this.meterReadingsService.list(
       {
         ...query,
-        ...(canViewRoomReadings ? {} : { meterScope: MeterScope.APARTMENT }),
+        meterScope,
       },
       query.page,
       query.pageSize,

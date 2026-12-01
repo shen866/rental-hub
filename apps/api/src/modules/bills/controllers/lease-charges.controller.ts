@@ -1,3 +1,4 @@
+import { RequireAny } from '../../../common/decorators/require-any-permissions.decorator';
 import {
   Body,
   Controller,
@@ -65,7 +66,7 @@ export class LeaseChargesController {
   }
 
   @Post('recurring/:id/price')
-  @RequirePermissions(PERMISSIONS.BILL_ADJUST)
+  @RequireAny(PERMISSIONS.BILL_MANAGE, PERMISSIONS.BILL_ADJUST)
   @ApiCreatedResponse({ type: LeaseCharge })
   changePrice(
     @Param('leaseId', ParseUUIDPipe) leaseId: string,

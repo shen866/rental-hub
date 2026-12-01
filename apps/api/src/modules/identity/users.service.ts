@@ -41,7 +41,11 @@ export class UsersService {
       : {};
     return paginate(
       this.usersRepository,
-      { where, relations: { role: true }, order: { createdAt: 'DESC' } },
+      {
+        where,
+        relations: { role: true, additionalRoles: true },
+        order: { createdAt: 'DESC' },
+      },
       query.page,
       query.pageSize,
     );
@@ -59,7 +63,7 @@ export class UsersService {
   findById(id: string): Promise<User | null> {
     return this.usersRepository.findOne({
       where: { id },
-      relations: { role: true },
+      relations: { role: true, additionalRoles: true },
     });
   }
 
@@ -69,6 +73,7 @@ export class UsersService {
       .createQueryBuilder('user')
       .addSelect('user.passwordHash')
       .leftJoinAndSelect('user.role', 'role')
+      .leftJoinAndSelect('user.additionalRoles', 'additionalRoles')
       .where('user.account = :account', { account })
       .getOne();
   }
@@ -79,6 +84,7 @@ export class UsersService {
       .createQueryBuilder('user')
       .addSelect('user.passwordHash')
       .leftJoinAndSelect('user.role', 'role')
+      .leftJoinAndSelect('user.additionalRoles', 'additionalRoles')
       .where('user.id = :id', { id })
       .getOne();
   }
@@ -101,8 +107,13 @@ export class UsersService {
     actorId: string,
   ): Promise<UserResponseDto> {
     const passwordHash = await hashPassword(data.password, this.configService);
-    return this.withTeamManager(actorId, async (manager, actor) => {
-      const role = await this.assignableRole(manager, actor, data.roleId);
+    return this.withTeamManager(actorId, async (manager) => {
+      const role = await this.assignableRole(manager, data.roleId);
+      const additionalRoles = await this.additionalRoles(
+        manager,
+        role,
+        data.additionalRoleIds ?? [],
+      );
       if (await manager.existsBy(User, { account: data.account }))
         throw new ConflictException('该账号已注册');
       const user = await manager.save(
@@ -112,6 +123,7 @@ export class UsersService {
           phone: data.phone ?? null,
           username: data.username,
           passwordHash,
+          additionalRoles,
           roleId: role.id,
         }),
       );
@@ -121,7 +133,10 @@ export class UsersService {
           actorId,
           targetType: 'user',
           targetId: user.id,
-          details: { roleId: role.id },
+          details: {
+            roleId: role.id,
+            additionalRoleIds: additionalRoles.map((role) => role.id),
+          },
         },
         manager,
       );
@@ -131,12 +146,28 @@ export class UsersService {
 
   /** 在修改前同时校验现有岗位和拟分配岗位。 */
   async updateMember(actorId: string, id: string, data: UpdateMemberDto) {
-    return this.withTeamManager(actorId, async (manager, actor) => {
-      const member = await this.managedMember(manager, actor, id);
+    return this.withTeamManager(actorId, async (manager) => {
+      const member = await this.managedMember(manager, id);
+      const priorRoleIds = [
+        member.roleId,
+        ...(member.additionalRoles ?? []).map((role) => role.id),
+      ];
       const { disabled, roleId, username } = data;
-      if (roleId !== undefined)
-        await this.assignableRole(manager, actor, roleId);
-      await manager.update(User, id, {
+      if (roleId !== undefined || data.additionalRoleIds !== undefined) {
+        const role = await this.assignableRole(
+          manager,
+          roleId ?? member.roleId!,
+        );
+        member.role = role;
+        member.roleId = role.id;
+        member.additionalRoles = await this.additionalRoles(
+          manager,
+          role,
+          data.additionalRoleIds ?? [],
+        );
+      }
+      await manager.save(User, {
+        ...member,
         ...(username !== undefined && { username }),
         ...(roleId !== undefined && { roleId }),
         ...(disabled !== undefined && {
@@ -149,7 +180,14 @@ export class UsersService {
           actorId,
           targetType: 'user',
           targetId: id,
-          details: { priorRoleId: member.roleId, roleId, disabled },
+          details: {
+            priorRoleIds,
+            roleIds: [
+              member.roleId,
+              ...(member.additionalRoles ?? []).map((role) => role.id),
+            ],
+            disabled,
+          },
         },
         manager,
       );
@@ -158,13 +196,9 @@ export class UsersService {
 
   /** 删除账号时核验所有者身份及目标岗位，并与审计一并提交。 */
   async removeMember(actorId: string, id: string) {
-    return this.withTeamManager(actorId, async (manager, actor) => {
-      if (actor.role?.code !== 'owner')
-        throw new ForbiddenException(
-          '仅所有者可删除账号，管理员可停用运营人员',
-        );
+    return this.withTeamManager(actorId, async (manager) => {
       if (actorId === id) throw new BadRequestException('不能移除自己');
-      await this.managedMember(manager, actor, id);
+      await this.managedMember(manager, id);
       await manager.delete(User, id);
       await this.auditService.record(
         { action: 'member.remove', actorId, targetType: 'user', targetId: id },
@@ -176,8 +210,6 @@ export class UsersService {
   /** 两个岗位与交接审计原子提交。接任人必须为在职管理员。 */
   async transferOwnership(actorId: string, id: string, password: string) {
     return this.withTeamManager(actorId, async (manager, actor) => {
-      if (actor.role?.code !== 'owner')
-        throw new ForbiddenException('仅所有者可交接');
       const credential = await manager.findOne(User, {
         where: { id: actorId },
         select: { passwordHash: true },
@@ -185,11 +217,20 @@ export class UsersService {
       });
       if (!(await verifyPassword(password, credential?.passwordHash)))
         throw new ForbiddenException('当前密码不正确');
-      const successor = await this.managedMember(manager, actor, id);
-      if (successor.disabledAt || successor.role?.code !== 'administrator')
+      const successor = await this.managedMember(manager, id);
+      const administrator = [
+        successor.role,
+        ...(successor.additionalRoles ?? []),
+      ].find((role) => role?.code === 'administrator');
+      if (successor.disabledAt || !administrator)
         throw new BadRequestException('请选择启用的管理员接任');
-      await manager.update(User, actorId, { roleId: successor.role.id });
-      await manager.update(User, id, { roleId: actor.role.id });
+      await manager.update(User, actorId, { roleId: administrator.id });
+      await manager.save(User, {
+        ...successor,
+        role: actor.role!,
+        roleId: actor.role!.id,
+        additionalRoles: [],
+      });
       await this.auditService.record(
         {
           action: 'ownership.transfer',
@@ -214,43 +255,55 @@ export class UsersService {
       });
       const actor = await manager.findOne(User, {
         where: { id: actorId },
-        relations: { role: true },
+        relations: { role: true, additionalRoles: true },
       });
       if (
         actor?.disabledAt ||
         !actor?.role?.system ||
-        !['owner', 'administrator'].includes(actor.role.code)
+        actor.role.code !== 'owner'
       )
         throw new ForbiddenException('需要团队管理权限');
       return work(manager, actor);
     });
   }
 
-  private assertManageable(actor: User, role: Role | null | undefined) {
+  private assertManageable(role: Role | null | undefined) {
     if (role?.code === 'owner')
       throw new ForbiddenException('所有者仅可通过所有权转移变更');
-    if (actor.role?.code !== 'owner' && role?.code !== 'operator')
-      throw new ForbiddenException('管理员仅可管理运营人员');
   }
 
-  private async assignableRole(
+  /** 合伙人单独授权，所有者身份不可作为兼任岗位。 */
+  private async additionalRoles(
     manager: EntityManager,
-    actor: User,
-    roleId: string,
+    primary: Role,
+    ids: string[],
   ) {
+    const roles = await Promise.all(
+      ids.map((id) => this.assignableRole(manager, id)),
+    );
+    if (
+      ids.includes(primary.id) ||
+      (roles.length &&
+        [primary, ...roles].some((role) => role.code === 'partner'))
+    )
+      throw new BadRequestException('合伙人须单独授权，岗位不能重复');
+    return roles;
+  }
+
+  private async assignableRole(manager: EntityManager, roleId: string) {
     const role = await manager.findOneBy(Role, { id: roleId });
     if (!role) throw new NotFoundException('角色不存在');
-    this.assertManageable(actor, role);
+    this.assertManageable(role);
     return role;
   }
 
-  private async managedMember(manager: EntityManager, actor: User, id: string) {
+  private async managedMember(manager: EntityManager, id: string) {
     const user = await manager.findOne(User, {
       where: { id },
-      relations: { role: true },
+      relations: { role: true, additionalRoles: true },
     });
     if (!user) throw new NotFoundException('用户不存在');
-    this.assertManageable(actor, user.role);
+    this.assertManageable(user.role);
     return user;
   }
 }

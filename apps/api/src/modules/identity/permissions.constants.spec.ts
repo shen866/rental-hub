@@ -49,10 +49,10 @@ describe('系统身份保留权限', () => {
   };
   it('旧配置中的管理权限和通配符不生效', () =>
     expect(effectivePermissions(legacy)).toEqual(['bill:view']));
-  it('管理员可以管理运营人员', () =>
+  it('管理员不能授予成员角色', () =>
     expect(
       effectivePermissions({ ...legacy, code: 'administrator', system: true }),
-    ).toEqual(['user:manage', 'bill:view']));
+    ).toEqual(['bill:view']));
   it('唯一所有者自动获得全部权限', () =>
     expect(
       effectivePermissions({

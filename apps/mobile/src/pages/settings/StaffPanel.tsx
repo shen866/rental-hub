@@ -4,7 +4,7 @@ import useCardList from '../../hooks/useCardList';
 import CardListLoader from '../../components/CardListLoader';
 import { Form, Popup, Toast } from 'antd-mobile';
 import { Input } from '../../components/FieldControls';
-import EntityPicker from '../../components/EntityPicker';
+import { Selector } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -49,6 +49,7 @@ export default function StaffPanel() {
       owner ? role.code !== 'owner' : role.code === 'operator',
     )
     .map((role) => ({
+      code: role.code,
       label: role.name,
       value: role.id,
     }));
@@ -124,7 +125,9 @@ export default function StaffPanel() {
                 }
                 canTransfer={
                   owner &&
-                  member.role?.code === 'administrator' &&
+                  [member.role, ...(member.additionalRoles ?? [])].some(
+                    (role) => role?.code === 'administrator',
+                  ) &&
                   !member.disabledAt
                 }
                 current={member.id === currentUser?.id}
@@ -133,8 +136,11 @@ export default function StaffPanel() {
                 removing={
                   remove.isPending && remove.variables?.id === member.id
                 }
-                onRoleChange={(roleId) =>
-                  update.mutate({ id: member.id, data: { roleId } })
+                onRoleChange={([roleId, ...additionalRoleIds]) =>
+                  update.mutate({
+                    id: member.id,
+                    data: { roleId, additionalRoleIds },
+                  })
                 }
                 onDisabledChange={(disabled) =>
                   update.mutate({ id: member.id, data: { disabled } })
@@ -164,6 +170,7 @@ export default function StaffPanel() {
                   username: values.username,
                   password: values.password,
                   roleId: values.roleId[0],
+                  additionalRoleIds: values.roleId.slice(1),
                 },
               })
             }
@@ -212,13 +219,7 @@ export default function StaffPanel() {
               <Input type="password" />
             </Form.Item>
             <Form.Item name="roleId" label="角色" rules={[{ required: true }]}>
-              <EntityPicker
-                title="选择角色"
-                options={roleOptions}
-                loading={roles.isLoading}
-                error={roles.error}
-                onRetry={() => void roles.refetch()}
-              />
+              <Selector multiple options={roleOptions} />
             </Form.Item>
           </Form>
         </div>

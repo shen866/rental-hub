@@ -7,8 +7,10 @@ import { createTestApp, createUser, nextPhone } from './helpers';
 
 describe('团队权限与所有权交接', () => {
   let app: INestApplication;
+  let owner: Awaited<ReturnType<typeof createUser>>;
   beforeAll(async () => {
     app = await createTestApp();
+    owner = await createUser(app, 'owner');
   });
   afterAll(async () => {
     await app.close();
@@ -59,10 +61,57 @@ describe('团队权限与所有权交接', () => {
     }
   });
 
+  it('兼岗撤权后原令牌即时生效，合伙人只能查台账', async () => {
+    const db = app.get(DataSource);
+    const http = request(app.getHttpServer());
+    const staff = await createUser(app, 'operator');
+    const roles = db.getRepository(Role);
+    const partner = await roles.findOneByOrFail({ code: 'partner' });
+    const operator = await roles.findOneByOrFail({ code: 'operator' });
+    const reporting = await roles.save({
+      code: 'custom_report',
+      name: '查账',
+      system: false,
+      permissions: ['ledger:view'],
+    });
+    const path = `/api/v1/staff/users/members/${staff.userId}`;
+    const ledger = '/api/v1/staff/ledger/overview?period=2026-11';
+    await http
+      .patch(path)
+      .set(owner.headers)
+      .send({ roleId: operator.id, additionalRoleIds: [reporting.id] })
+      .expect(200);
+    await http.get(ledger).set(staff.headers).expect(200);
+    await http
+      .patch(path)
+      .set(owner.headers)
+      .send({ roleId: operator.id, additionalRoleIds: [] })
+      .expect(200);
+    await http.get(ledger).set(staff.headers).expect(403);
+    await http.get('/api/v1/staff/leases').set(staff.headers).expect(200);
+    await http
+      .patch(path)
+      .set(owner.headers)
+      .send({ roleId: partner.id, additionalRoleIds: [operator.id] })
+      .expect(400);
+    await http
+      .patch(path)
+      .set(owner.headers)
+      .send({ roleId: partner.id })
+      .expect(200);
+    await http.get(ledger).set(staff.headers).expect(200);
+    await http
+      .post('/api/v1/staff/bills/generate')
+      .set(staff.headers)
+      .expect(403);
+    await http
+      .get('/api/v1/staff/imports/migration/export')
+      .set(staff.headers)
+      .expect(403);
+  });
   it('限制普通分配并串行交接，原令牌使用新岗位', async () => {
     const db = app.get(DataSource);
     const http = request(app.getHttpServer());
-    const owner = await createUser(app, 'owner');
     const admin = await db
       .getRepository(Role)
       .findOneByOrFail({ code: 'administrator' });

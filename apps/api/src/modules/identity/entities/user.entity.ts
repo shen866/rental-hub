@@ -4,6 +4,8 @@ import {
   Entity,
   JoinColumn,
   ManyToOne,
+  ManyToMany,
+  JoinTable,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
@@ -35,6 +37,14 @@ export class User {
   @ManyToOne(() => Role, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'roleId' })
   role?: Role | null;
+
+  @ManyToMany(() => Role)
+  @JoinTable({
+    name: 'user_additional_roles',
+    joinColumn: { name: 'userId' },
+    inverseJoinColumn: { name: 'roleId' },
+  })
+  additionalRoles?: Role[];
 
   /** 密码最后修改时间，早于该时间签发的 JWT 一律失效 */
   @Column({ type: 'timestamptz', nullable: true })

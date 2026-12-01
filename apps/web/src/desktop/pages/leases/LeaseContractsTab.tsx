@@ -1,3 +1,4 @@
+import { usePermission } from '../../auth/AuthContext';
 import { Divider } from 'antd';
 import type { LeaseContractResponseDto } from '@rental-hub/api-client';
 import { LEASE_CONTRACT_SIDE } from '../../constants/enums';
@@ -17,24 +18,30 @@ export default function LeaseContractsTab({
   canManage,
   onChanged,
 }: LeaseContractsTabProps) {
+  const allowed = usePermission();
   const sides = Object.keys(LEASE_CONTRACT_SIDE) as Array<
     LeaseContractResponseDto['side']
   >;
 
   return (
     <div>
-      {sides.map((side, index) => (
-        <div key={side}>
-          {index > 0 && <Divider style={{ margin: '24px 0' }} />}
-          <ContractSideSection
-            leaseId={leaseId}
-            side={side}
-            contracts={contracts.filter((contract) => contract.side === side)}
-            canManage={canManage}
-            onChanged={onChanged}
-          />
-        </div>
-      ))}
+      {sides
+        .filter((side) => side === 'TENANT' || allowed('master_lease:view'))
+        .map((side, index) => (
+          <div key={side}>
+            {index > 0 && <Divider style={{ margin: '24px 0' }} />}
+            <ContractSideSection
+              leaseId={leaseId}
+              side={side}
+              contracts={contracts.filter((contract) => contract.side === side)}
+              canManage={
+                canManage &&
+                (side === 'TENANT' || allowed('master_lease:manage'))
+              }
+              onChanged={onChanged}
+            />
+          </div>
+        ))}
     </div>
   );
 }

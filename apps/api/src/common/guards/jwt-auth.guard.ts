@@ -1,4 +1,4 @@
-import { effectivePermissions } from '../../modules/identity/permissions.constants';
+import { memberPermissions } from '../../modules/identity/permissions.constants';
 import {
   CanActivate,
   ExecutionContext,
@@ -62,7 +62,7 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('密码已修改，请重新登录');
     }
 
-    if (user.role) user.role.permissions = effectivePermissions(user.role);
+    if (user.role) user.role.permissions = memberPermissions(user);
     request.user = user;
     return true;
   }

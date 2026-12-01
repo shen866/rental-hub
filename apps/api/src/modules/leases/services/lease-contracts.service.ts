@@ -66,10 +66,16 @@ export class LeaseContractsService {
   ) {}
 
   /** 租约合同照片列表（不含文件内容，按上传时间升序） */
-  async list(leaseId: string): Promise<LeaseContractResponseDto[]> {
+  async list(
+    leaseId: string,
+    includeLandlord = true,
+  ): Promise<LeaseContractResponseDto[]> {
     await this.assertLeaseExists(leaseId);
     const contracts = await this.contractsRepository.find({
-      where: { leaseId },
+      where: {
+        leaseId,
+        ...(!includeLandlord && { side: LeaseContractSide.TENANT }),
+      },
       order: { createdAt: 'ASC' },
     });
     return contracts.map((contract) => this.toResponseDto(contract));
@@ -116,24 +122,34 @@ export class LeaseContractsService {
   async getFile(
     leaseId: string,
     contractId: string,
+    includeLandlord = true,
   ): Promise<
     Pick<LeaseContract, 'contentType' | 'originalName' | 'size' | 'data'>
   > {
-    const contract = await this.contractsRepository
+    const query = this.contractsRepository
       .createQueryBuilder('contract')
       .addSelect('contract.data')
       .where('contract.id = :contractId', { contractId })
-      .andWhere('contract.leaseId = :leaseId', { leaseId })
-      .getOne();
+      .andWhere('contract.leaseId = :leaseId', { leaseId });
+    if (!includeLandlord)
+      query.andWhere('contract.side = :side', {
+        side: LeaseContractSide.TENANT,
+      });
+    const contract = await query.getOne();
     if (!contract) throw new NotFoundException('合同照片不存在');
     return contract;
   }
 
   /** 删除照片 */
-  async remove(leaseId: string, contractId: string): Promise<void> {
+  async remove(
+    leaseId: string,
+    contractId: string,
+    includeLandlord = true,
+  ): Promise<void> {
     const result = await this.contractsRepository.delete({
       id: contractId,
       leaseId,
+      ...(!includeLandlord && { side: LeaseContractSide.TENANT }),
     });
     if (!result.affected) throw new NotFoundException('合同照片不存在');
   }

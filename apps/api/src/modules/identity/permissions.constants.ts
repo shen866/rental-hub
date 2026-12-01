@@ -1,3 +1,4 @@
+import type { User } from './entities/user.entity';
 /** 独立部署模式下的系统 RBAC 权限串常量 */
 export const PERMISSIONS = {
   BILL_ADJUST: 'bill:adjust',
@@ -11,7 +12,7 @@ export const PERMISSIONS = {
   WORK_ORDER_ACCEPT: 'work_order:accept',
   MASTER_LEASE_EXIT: 'master_lease:exit',
   OWNERSHIP_TRANSFER: 'ownership:transfer',
-  LEASE_CORRECT: 'lease:correct',
+  CONTRACT_PHOTO_DELETE: 'contract_photo:delete',
   APARTMENT_VIEW: 'apartment:view',
   APARTMENT_MANAGE: 'apartment:manage',
   ROOM_VIEW: 'room:view',
@@ -46,7 +47,7 @@ export const permissionRequirements: Record<string, string[]> = {
   'room:manage': ['room:view'],
   'apartment:manage': ['apartment:view'],
   'lease:manage': ['lease:view'],
-  'lease:correct': ['lease:view'],
+  'contract_photo:delete': ['lease:view'],
   'contract:void': ['lease:view'],
   'checkout:void': ['lease:view'],
   'landlord:manage': ['landlord:view'],
@@ -72,11 +73,9 @@ const reservedPermissions = new Set<string>([
   PERMISSIONS.USER_MANAGE,
   PERMISSIONS.SETTINGS_MANAGE,
   PERMISSIONS.ROLE_MANAGE,
-  PERMISSIONS.IMPORT_MANAGE,
   PERMISSIONS.DATA_EXPORT,
   PERMISSIONS.OUTBOX_REPLAY,
   PERMISSIONS.OWNERSHIP_TRANSFER,
-  PERMISSIONS.MASTER_LEASE_EXIT,
 ]);
 export const employeePermissionCatalog = Object.values(PERMISSIONS).filter(
   (permission) => !reservedPermissions.has(permission),
@@ -93,10 +92,22 @@ export function effectivePermissions(role: {
   return role.permissions.filter(
     (permission) =>
       (employeePermissionCatalog as readonly string[]).includes(permission) ||
-      (administrator &&
-        (permission === PERMISSIONS.USER_MANAGE ||
-          permission === PERMISSIONS.SETTINGS_MANAGE)),
+      (administrator && permission === PERMISSIONS.SETTINGS_MANAGE),
   );
+}
+
+/** 已分配岗位按各自的授权边界合并，同一权限只返回一次。 */
+export function memberPermissions(
+  user: Pick<User, 'role' | 'additionalRoles'>,
+) {
+  if (!user.role) return [];
+  return [
+    ...new Set(
+      [user.role, ...(user.additionalRoles ?? [])].flatMap(
+        effectivePermissions,
+      ),
+    ),
+  ];
 }
 
 /** 判断权限集合是否满足要求（'*' 为通配） */

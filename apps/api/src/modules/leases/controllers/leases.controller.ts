@@ -1,10 +1,10 @@
+import { LeaseContractSide } from '../entities/lease-contract.entity';
 import {
   Body,
   Controller,
   Get,
   Param,
   ParseUUIDPipe,
-  Patch,
   Post,
   Query,
 } from '@nestjs/common';
@@ -20,7 +20,10 @@ import { presentLease } from '../services/lease-presentation';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
-import { PERMISSIONS } from '../../identity/permissions.constants';
+import {
+  hasPermission,
+  PERMISSIONS,
+} from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
 import { CreateLeaseDto } from '../dto/create-lease.dto';
 import {
@@ -30,7 +33,6 @@ import {
 import { ListLeasesQueryDto } from '../dto/list-leases-query.dto';
 import { RenewLeaseResultDto } from '../dto/renew-lease-result.dto';
 import { RenewLeaseDto } from '../dto/renew-lease.dto';
-import { UpdateLeaseDto } from '../dto/update-lease.dto';
 import { LeasesService } from '../services/leases.service';
 import { RenewLeaseService } from '../services/renew-lease.service';
 import { SignLeaseService } from '../services/sign-lease.service';
@@ -65,19 +67,21 @@ export class LeasesController {
   @RequirePermissions(PERMISSIONS.LEASE_VIEW)
   @ApiOkResponse({ type: LeaseDetailResponseDto })
   @ApiNotFoundResponse({ description: '租约不存在' })
-  async getById(@Param('id', ParseUUIDPipe) id: string) {
-    return presentLease(await this.leasesService.getById(id));
-  }
-
-  @Patch(':id')
-  @RequirePermissions(PERMISSIONS.LEASE_CORRECT)
-  @ApiOkResponse({ type: LeaseDetailResponseDto })
-  async update(
+  async getById(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: User,
-    @Body() dto: UpdateLeaseDto,
   ) {
-    return presentLease(await this.leasesService.update(id, dto, user.id));
+    const lease = await this.leasesService.getById(id);
+    if (
+      !hasPermission(
+        user.role?.permissions ?? [],
+        PERMISSIONS.MASTER_LEASE_VIEW,
+      )
+    )
+      lease.contracts = lease.contracts?.filter(
+        (item) => item.side === LeaseContractSide.TENANT,
+      );
+    return presentLease(lease);
   }
 
   @Post(':id/void')

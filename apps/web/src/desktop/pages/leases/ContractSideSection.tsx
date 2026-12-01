@@ -32,7 +32,7 @@ export default function ContractSideSection({
   canManage,
   onChanged,
 }: ContractSideSectionProps) {
-  const canDelete = usePermission()('lease:correct');
+  const canDelete = usePermission()('contract_photo:delete');
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const sideLabel = enumLabel(LEASE_CONTRACT_SIDE, side);

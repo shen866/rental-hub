@@ -52,9 +52,9 @@ const permissionDetails: Record<
     label: '工单验收与支出确认',
     description: '验收已完成的工单，并确认相关支出。',
   },
-  'lease:correct': {
-    label: '合同纠错',
-    description: '更正已录入的租约资料，删除有误的合同照片。',
+  'contract_photo:delete': {
+    label: '删除合同照片',
+    description: '删除有误的合同照片。',
   },
   'apartment:view': {
     label: '公寓查看',

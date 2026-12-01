@@ -51,7 +51,40 @@ export class LedgerService {
       where: { id: apartmentId },
     });
     if (!apartment) throw new NotFoundException('公寓不存在');
-    return this.snapshot({ apartmentId, period });
+    const snapshot = await this.snapshot({ apartmentId, period });
+    const { start, end } = this.resolvePeriod(period);
+    const [cash] = await this.dataSource.query<
+      Array<{ received: string; paid: string; remaining: string }>
+    >(
+      `WITH tenant_leases AS (
+        SELECT l.id FROM leases l JOIN rooms r ON r.id=l."roomId" WHERE r."apartmentId"=$1 AND (l."importHandover" IS NULL OR l."importHandover" @> '{"managementStatus":"MANAGED"}'::jsonb)
+      )
+      SELECT
+        (SELECT COALESCE(SUM(p.amount),0) FROM payments p JOIN tenant_leases l ON l.id=p."leaseId"
+          WHERE p."paidAt">=$2 AND p."paidAt"<$3)
+        - (SELECT COALESCE(SUM(f.amount),0) FROM payment_refunds f JOIN payments p ON p.id=f."paymentId"
+          JOIN tenant_leases l ON l.id=p."leaseId" WHERE f."refundedAt">=$2 AND f."refundedAt"<$3) AS received,
+        (SELECT COALESCE(SUM(d.amount),0) FROM disbursements d JOIN expenses e ON e.id=d."expenseId"
+          LEFT JOIN master_leases m ON m.id=e."masterLeaseId"
+          WHERE COALESCE(e."apartmentId",m."apartmentId")=$1 AND d."paidAt">=$2 AND d."paidAt"<$3) AS paid,
+        (SELECT COALESCE(SUM(GREATEST(b."confirmedAmount"-b."paidAmount",0)),0) FROM bills b
+          JOIN tenant_leases l ON l.id=b."leaseId" WHERE b.status IN ('UNPAID','PARTIAL','PENDING')
+          AND b."periodStart">=$4 AND b."periodStart"<$5) AS remaining`,
+      [
+        apartmentId,
+        dayjs.utc(start).subtract(8, 'hour').toDate(),
+        dayjs.utc(end).subtract(8, 'hour').toDate(),
+        start,
+        end,
+      ],
+    );
+    return {
+      ...snapshot,
+      apartmentName: apartment.name,
+      received: Number(cash.received),
+      paid: Number(cash.paid),
+      remaining: Number(cash.remaining),
+    };
   }
 
   /** 单元级经营下钻；上游费用按房间分摊比例计算。 */
@@ -72,6 +105,9 @@ export class LedgerService {
     return {
       period,
       apartmentCount: rows.length,
+      received: addMoney(...rows.map((row) => row.received)),
+      paid: addMoney(...rows.map((row) => row.paid)),
+      remaining: addMoney(...rows.map((row) => row.remaining)),
       receivable: addMoney(...rows.map((row) => row.receivable)),
       expectedReceivable: addMoney(
         ...rows.map((row) => row.expectedReceivable),

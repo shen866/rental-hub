@@ -8,7 +8,7 @@ const userWithPermissions = (permissions: string[]) =>
   ({ role: { permissions } }) as User;
 
 describe('MeterReadingsController', () => {
-  it('允许应收查看权限按原始条件查询读数', () => {
+  it('仅有应收查看权限时只查房间分表', () => {
     const list = jest.fn();
     const controller = new MeterReadingsController({
       list,
@@ -20,7 +20,7 @@ describe('MeterReadingsController', () => {
     );
 
     expect(list).toHaveBeenCalledWith(
-      { apartmentId: 'a1' },
+      { apartmentId: 'a1', meterScope: MeterScope.ROOM },
       undefined,
       undefined,
     );

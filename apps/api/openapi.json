@@ -443,7 +443,7 @@
           "room:manage": ["room:view"],
           "apartment:manage": ["apartment:view"],
           "lease:manage": ["lease:view"],
-          "lease:correct": ["lease:view"],
+          "contract_photo:delete": ["lease:view"],
           "contract:void": ["lease:view"],
           "checkout:void": ["lease:view"],
           "landlord:manage": ["landlord:view"],
@@ -3049,7 +3049,7 @@
             }
           }
         },
-        "summary": "抄表记录列表（bill:view 可查全部，expense:view 仅查公寓总表）",
+        "summary": "抄表记录列表（分表需账单查看权限，总表需应付查看权限）",
         "tags": ["MeterReadings"]
       },
       "post": {
@@ -3718,42 +3718,6 @@
           },
           "404": {
             "description": "租约不存在"
-          }
-        },
-        "tags": ["Leases"]
-      },
-      "patch": {
-        "operationId": "LeasesController_update",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateLeaseDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LeaseDetailResponseDto"
-                }
-              }
-            }
           }
         },
         "tags": ["Leases"]
@@ -7157,6 +7121,12 @@
               }
             ]
           },
+          "additionalRoles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Role"
+            }
+          },
           "passwordChangedAt": {
             "format": "date-time",
             "type": "string",
@@ -7233,6 +7203,14 @@
           "roleId": {
             "type": "string"
           },
+          "additionalRoleIds": {
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           "account": {
             "type": "string",
             "description": "创建时自定义的唯一登录账号",
@@ -7261,6 +7239,12 @@
           "roleId": {
             "type": "string",
             "nullable": true
+          },
+          "additionalRoleIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "role": {
             "type": "object",
@@ -7300,6 +7284,14 @@
           },
           "roleId": {
             "type": "string"
+          },
+          "additionalRoleIds": {
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           "disabled": {
             "type": "boolean"
@@ -12334,46 +12326,6 @@
           "amendments"
         ]
       },
-      "UpdateLeaseDto": {
-        "type": "object",
-        "properties": {
-          "rentCycle": {
-            "type": "string",
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
-          },
-          "endDate": {
-            "type": "string"
-          },
-          "autoRenew": {
-            "type": "boolean"
-          },
-          "paymentDay": {
-            "type": "number",
-            "minimum": 1,
-            "maximum": 31
-          },
-          "rentAmount": {
-            "type": "number",
-            "minimum": 1
-          },
-          "waterUnitPrice": {
-            "type": "number",
-            "minimum": 1
-          },
-          "powerUnitPrice": {
-            "type": "number",
-            "minimum": 1
-          },
-          "fees": {
-            "description": "附加费（管理费、网费等）；传空数组即清空，未传则保持原值",
-            "maxItems": 20,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LeaseFeeInputDto"
-            }
-          }
-        }
-      },
       "RenewLeaseDto": {
         "type": "object",
         "properties": {
@@ -14892,6 +14844,18 @@
           "apartmentId": {
             "type": "string"
           },
+          "apartmentName": {
+            "type": "string"
+          },
+          "received": {
+            "type": "number"
+          },
+          "paid": {
+            "type": "number"
+          },
+          "remaining": {
+            "type": "number"
+          },
           "roomId": {
             "type": "string"
           },
@@ -14989,6 +14953,15 @@
           "apartmentCount": {
             "type": "number"
           },
+          "received": {
+            "type": "number"
+          },
+          "paid": {
+            "type": "number"
+          },
+          "remaining": {
+            "type": "number"
+          },
           "receivable": {
             "type": "number"
           },
@@ -15040,6 +15013,9 @@
         "required": [
           "period",
           "apartmentCount",
+          "received",
+          "paid",
+          "remaining",
           "receivable",
           "expectedReceivable",
           "expectedPayable",

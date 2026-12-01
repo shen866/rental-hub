@@ -1,3 +1,4 @@
+import { LeaseContractSide } from '../entities/lease-contract.entity';
 import {
   BadRequestException,
   Controller,
@@ -24,7 +25,13 @@ import {
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
-import { PERMISSIONS } from '../../identity/permissions.constants';
+import { CurrentUser } from '../../../common/decorators/current-user.decorator';
+import { User } from '../../identity/entities/user.entity';
+import { ForbiddenException } from '@nestjs/common';
+import {
+  hasPermission,
+  PERMISSIONS,
+} from '../../identity/permissions.constants';
 import {
   LeaseContractResponseDto,
   UploadLeaseContractQueryDto,
@@ -45,8 +52,17 @@ export class LeaseContractsController {
   @ApiOperation({ summary: '租约合同照片列表（不含文件内容）' })
   @ApiOkResponse({ type: [LeaseContractResponseDto] })
   @ApiNotFoundResponse({ description: '租约不存在' })
-  list(@Param('leaseId', ParseUUIDPipe) leaseId: string) {
-    return this.leaseContractsService.list(leaseId);
+  list(
+    @Param('leaseId', ParseUUIDPipe) leaseId: string,
+    @CurrentUser() user: User,
+  ) {
+    return this.leaseContractsService.list(
+      leaseId,
+      hasPermission(
+        user.role?.permissions ?? [],
+        PERMISSIONS.MASTER_LEASE_VIEW,
+      ),
+    );
   }
 
   @Post()
@@ -79,8 +95,17 @@ export class LeaseContractsController {
   upload(
     @Param('leaseId', ParseUUIDPipe) leaseId: string,
     @Query() query: UploadLeaseContractQueryDto,
+    @CurrentUser() user: User,
     @UploadedFile() file: Express.Multer.File,
   ) {
+    if (
+      query.side === LeaseContractSide.LANDLORD &&
+      !hasPermission(
+        user.role?.permissions ?? [],
+        PERMISSIONS.MASTER_LEASE_MANAGE,
+      )
+    )
+      throw new ForbiddenException('需要拿房合同管理权限');
     if (!file) throw new BadRequestException('请选择要上传的合同照片');
     return this.leaseContractsService.upload(leaseId, query.side, file);
   }
@@ -93,9 +118,17 @@ export class LeaseContractsController {
   async getFile(
     @Param('leaseId', ParseUUIDPipe) leaseId: string,
     @Param('contractId', ParseUUIDPipe) contractId: string,
+    @CurrentUser() user: User,
     @Res() res: Response,
   ): Promise<void> {
-    const file = await this.leaseContractsService.getFile(leaseId, contractId);
+    const file = await this.leaseContractsService.getFile(
+      leaseId,
+      contractId,
+      hasPermission(
+        user.role?.permissions ?? [],
+        PERMISSIONS.MASTER_LEASE_VIEW,
+      ),
+    );
     res.setHeader('Content-Type', file.contentType);
     res.setHeader('Content-Length', file.size);
     // inline = 浏览器直接预览；下载时浏览器按 originalName 建议文件名
@@ -107,14 +140,22 @@ export class LeaseContractsController {
   }
 
   @Delete(':contractId')
-  @RequirePermissions(PERMISSIONS.LEASE_CORRECT)
+  @RequirePermissions(PERMISSIONS.CONTRACT_PHOTO_DELETE)
   @ApiOperation({ summary: '删除合同照片' })
   @ApiOkResponse({ description: '删除成功（无返回体）' })
   @ApiNotFoundResponse({ description: '合同照片不存在' })
   async remove(
     @Param('leaseId', ParseUUIDPipe) leaseId: string,
     @Param('contractId', ParseUUIDPipe) contractId: string,
+    @CurrentUser() user: User,
   ): Promise<void> {
-    await this.leaseContractsService.remove(leaseId, contractId);
+    await this.leaseContractsService.remove(
+      leaseId,
+      contractId,
+      hasPermission(
+        user.role?.permissions ?? [],
+        PERMISSIONS.MASTER_LEASE_MANAGE,
+      ),
+    );
   }
 }

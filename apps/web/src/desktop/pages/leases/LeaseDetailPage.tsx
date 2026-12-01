@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  Alert,
   App,
   Button,
   Card,
@@ -13,13 +12,12 @@ import {
   Select,
   Space,
   Spin,
-  Switch,
   Tabs,
   Typography,
 } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import dayjs, { type Dayjs } from 'dayjs';
+import { type Dayjs } from 'dayjs';
 import {
   billClassification,
   billBillingPeriodName,
@@ -30,12 +28,11 @@ import {
   useBillsControllerList,
   useLeasesControllerGetById,
   useLeasesControllerRenew,
-  useLeasesControllerUpdate,
+  useLeasesControllerVoid,
   type Bill,
   type Deposit,
   type LeaseFee,
   type RenewLeaseDto,
-  type UpdateLeaseDto,
 } from '@rental-hub/api-client';
 import {
   DetailHeader,
@@ -67,16 +64,7 @@ import LeaseMeterReadingsTab from './LeaseMeterReadingsTab';
 import LeaseContractsTab from './LeaseContractsTab';
 import { LeaseFeeFields } from './LeaseFeeFields';
 
-type ActionModal = 'update' | 'renew' | null;
-
-interface UpdateForm {
-  rentAmount: number;
-  paymentDay: number;
-  waterUnitPrice: number;
-  powerUnitPrice: number;
-  endDate?: Dayjs;
-  fees?: { name?: string; amount?: number }[];
-}
+type ActionModal = 'renew' | null;
 
 interface RenewForm {
   fees?: { name?: string; amount?: number }[];
@@ -96,7 +84,7 @@ function periodText(
   return `${formatDate(start)} ~ ${end ? formatDate(end) : '不定期'}`;
 }
 
-/** 查看租约与费用，按当前权限办理续租、变更和退租。 */
+/** 查看租约与费用，按当前权限办理续租、作废和退租。 */
 export default function LeaseDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -105,7 +93,6 @@ export default function LeaseDetailPage() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
-  const [updateForm] = Form.useForm<UpdateForm>();
   const [renewForm] = Form.useForm<RenewForm>();
 
   const [tenantModalOpen, setTenantModalOpen] = useState(false);
@@ -138,25 +125,8 @@ export default function LeaseDetailPage() {
     });
   };
 
-  const updateMutation = useLeasesControllerUpdate({
-    mutation: { onSuccess: onSuccess('租约已变更'), onError: showError },
-  });
-  // 独立的到期自动续租开关：仅传 autoRenew 单字段（后端 update 支持部分更新）
-  const autoRenewMutation = useLeasesControllerUpdate({
-    mutation: {
-      onSuccess: (_data, variables) => {
-        message.success(
-          variables.data.autoRenew
-            ? '已开启到期自动续租'
-            : '已关闭到期自动续租',
-        );
-        void refetch();
-        void queryClient.invalidateQueries({
-          queryKey: getLeasesControllerListQueryKey(),
-        });
-      },
-      onError: showError,
-    },
+  const voidMutation = useLeasesControllerVoid({
+    mutation: { onSuccess: onSuccess('租约已作废'), onError: showError },
   });
   const renewMutation = useLeasesControllerRenew({
     mutation: {
@@ -188,9 +158,6 @@ export default function LeaseDetailPage() {
   }
 
   const { status } = lease;
-  const canUpdate =
-    (permissions.includes('*') || permissions.includes('lease:correct')) &&
-    (status === 'ACTIVE' || status === 'RENEWING');
   const canRenewOrTerminate = [
     'ACTIVE',
     'PENDING_CHECKOUT',
@@ -201,22 +168,6 @@ export default function LeaseDetailPage() {
   const autoRenewText = lease.autoRenew
     ? '开启（到期未退自动转不定期）'
     : '关闭（到期后显示到期未退房）';
-
-  /** 以当前合同值初始化变更表单。 */
-  const openUpdate = () => {
-    updateForm.setFieldsValue({
-      rentAmount: lease.rentAmount,
-      paymentDay: lease.paymentDay,
-      waterUnitPrice: lease.waterUnitPrice,
-      powerUnitPrice: lease.powerUnitPrice,
-      fees: (lease.fees ?? []).map((fee) => ({
-        name: fee.name,
-        amount: fee.amount,
-      })),
-      ...(lease.endDate ? { endDate: dayjs(lease.endDate) } : {}),
-    });
-    setActiveModal('update');
-  };
 
   /** 以当前合同条款初始化续租表单。 */
   const openRenew = () => {
@@ -229,23 +180,6 @@ export default function LeaseDetailPage() {
       powerUnitPrice: lease.powerUnitPrice,
     });
     setActiveModal('renew');
-  };
-
-  /** 按变更表单提交当前租约。 */
-  const onUpdate = (values: UpdateForm) => {
-    const dto: UpdateLeaseDto = {
-      rentAmount: values.rentAmount,
-      paymentDay: values.paymentDay,
-      waterUnitPrice: values.waterUnitPrice,
-      powerUnitPrice: values.powerUnitPrice,
-      ...(values.endDate
-        ? { endDate: values.endDate.format('YYYY-MM-DD') }
-        : {}),
-      fees: (values.fees ?? [])
-        .filter((fee) => fee.name?.trim() && fee.amount != null)
-        .map((fee) => ({ name: fee.name.trim(), amount: fee.amount })),
-    };
-    updateMutation.mutate({ id, data: dto });
   };
 
   /** 按续租表单提交当前租约。 */
@@ -311,6 +245,22 @@ export default function LeaseDetailPage() {
         }
         actions={
           <Space wrap>
+            {['DRAFT', 'PENDING_PAYMENT'].includes(status) &&
+              (permissions.includes('*') ||
+                permissions.includes('contract:void')) && (
+                <Button
+                  danger
+                  loading={voidMutation.isPending}
+                  onClick={() =>
+                    Modal.confirm({
+                      title: '作废这份租约？',
+                      onOk: () => voidMutation.mutateAsync({ id }),
+                    })
+                  }
+                >
+                  作废租约
+                </Button>
+              )}
             {lease.checkoutPlan && canManageLease && (
               <LeaseCheckoutPlanActions
                 lease={lease}
@@ -322,7 +272,6 @@ export default function LeaseDetailPage() {
                 补录租客信息
               </Button>
             )}
-            {canUpdate && <Button onClick={openUpdate}>变更</Button>}
             {canRenewOrTerminate && (
               <Button onClick={openRenew}>原合同续约</Button>
             )}
@@ -414,20 +363,7 @@ export default function LeaseDetailPage() {
                         ` · 上次固定期到期日 ${formatDate(lease.originalEndDate)}`}
                     </span>
                   ) : (
-                    <Space>
-                      <Switch
-                        checked={lease.autoRenew ?? false}
-                        disabled={!canUpdate}
-                        loading={autoRenewMutation.isPending}
-                        onChange={(checked) =>
-                          autoRenewMutation.mutate({
-                            id,
-                            data: { autoRenew: checked },
-                          })
-                        }
-                      />
-                      <span>{autoRenewText}</span>
-                    </Space>
+                    autoRenewText
                   )}
                 </Descriptions.Item>
                 <Descriptions.Item label="支付周期">
@@ -642,81 +578,6 @@ export default function LeaseDetailPage() {
           },
         ]}
       />
-
-      <Modal
-        title="变更租约"
-        open={activeModal === 'update'}
-        onCancel={() => setActiveModal(null)}
-        onOk={() => updateForm.submit()}
-        confirmLoading={updateMutation.isPending}
-        destroyOnHidden
-        width={640}
-      >
-        <Form<UpdateForm>
-          form={updateForm}
-          layout="vertical"
-          preserve={false}
-          onFinish={onUpdate}
-        >
-          <Space size={16} wrap>
-            <Form.Item
-              name="rentAmount"
-              label="每期租金（元）"
-              rules={[{ required: true, message: '请输入租金' }]}
-            >
-              <InputNumber min={1} precision={2} style={{ width: 140 }} />
-            </Form.Item>
-            <Form.Item
-              name="paymentDay"
-              label="每期付款日"
-              rules={[{ required: true, message: '请输入付款日' }]}
-            >
-              <InputNumber
-                min={1}
-                max={31}
-                precision={0}
-                style={{ width: 140 }}
-              />
-            </Form.Item>
-            <Form.Item
-              name="waterUnitPrice"
-              label="水费单价（元/吨）"
-              rules={[{ required: true, message: '请输入水费单价' }]}
-            >
-              <InputNumber min={0.01} precision={2} style={{ width: 140 }} />
-            </Form.Item>
-            <Form.Item
-              name="powerUnitPrice"
-              label="电费单价（元/度）"
-              rules={[{ required: true, message: '请输入电费单价' }]}
-            >
-              <InputNumber min={0.01} precision={2} style={{ width: 140 }} />
-            </Form.Item>
-          </Space>
-          {isOpenEnded && (
-            <Alert
-              type="info"
-              showIcon
-              style={{ marginBottom: 12 }}
-              message="当前为自动续租中的不定期租约"
-              description="填写「结束日期」可将不定期租约转回固定期限（如谈妥退房日或准备续租）。"
-            />
-          )}
-          <Form.Item
-            name="endDate"
-            label="结束日期（可选，补定/延长）"
-            extra="不填则维持现状；自动续租中的不定期租约填写后转回固定期限"
-          >
-            <DatePicker
-              style={{ width: 220 }}
-              disabledDate={(d) => d.isBefore(dayjs().startOf('day'))}
-            />
-          </Form.Item>
-          <Form.Item label="附加费（可选）">
-            <LeaseFeeFields />
-          </Form.Item>
-        </Form>
-      </Modal>
 
       <Modal
         title="续租"

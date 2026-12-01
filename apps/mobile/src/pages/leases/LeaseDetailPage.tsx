@@ -1,16 +1,19 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { useLeasesControllerGetById } from '@rental-hub/api-client';
+import { Button, Dialog, Toast } from 'antd-mobile';
+import {
+  useLeasesControllerVoid,
+  useLeasesControllerGetById,
+} from '@rental-hub/api-client';
 import ContractCheckouts from '../checkouts/ContractCheckouts';
 import AsyncContent from '../../components/AsyncContent';
 import DetailPageLayout from '../../components/DetailPageLayout';
 import DetailListSection from '../../components/DetailListSection';
 import Section from '../../components/Section';
-import { formatDate } from '../../lib/format';
+import { formatDate, getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import LeaseChargesSection from './LeaseChargesSection';
-import LeaseEditPopup from './LeaseEditPopup';
 import LeaseRenewPopup from './LeaseRenewPopup';
 import LeaseTerminatePopup from './LeaseTerminatePopup';
 import LeaseTransferPopup from './LeaseTransferPopup';
@@ -27,7 +30,7 @@ const tabs = [
   { key: 'bills', title: '账单流水' },
 ];
 
-type Action = 'edit' | 'renew' | 'terminate' | 'transfer' | null;
+type Action = 'renew' | 'terminate' | 'transfer' | null;
 
 /** 租约详情按信息与账单流水分栏，保留合同办理的状态约束。 */
 export default function LeaseDetailPage() {
@@ -43,15 +46,21 @@ export default function LeaseDetailPage() {
     query: { enabled: canView },
   });
 
+  const voidMutation = useLeasesControllerVoid({
+    mutation: {
+      onSuccess: () => {
+        void query.refetch();
+        Toast.show('租约已作废');
+      },
+      onError: (error) => Toast.show(getErrorMessage(error)),
+    },
+  });
   const canManage = hasPermission(user, 'lease:manage');
   const canViewRooms = hasPermission(user, 'room:view');
   const canViewBills = hasPermission(user, 'bill:view');
   const canViewDeposits = hasPermission(user, 'deposit:view');
   const lease = query.data?.data as
     import('@rental-hub/api-client').LeaseDetailResponseDto | undefined;
-  const canUpdate =
-    hasPermission(user, 'lease:correct') &&
-    (lease?.status === 'ACTIVE' || lease?.status === 'RENEWING');
   const canRenewOrTerminate = [
     'ACTIVE',
     'PENDING_CHECKOUT',
@@ -100,6 +109,19 @@ export default function LeaseDetailPage() {
                   />
                 )}
                 <ContractCheckouts contract={{ leaseId: lease.id }} />
+                {['DRAFT', 'PENDING_PAYMENT'].includes(lease.status) &&
+                  hasPermission(user, 'contract:void') && (
+                    <Button
+                      color="danger"
+                      loading={voidMutation.isPending}
+                      onClick={async () => {
+                        if (await Dialog.confirm({ content: '作废这份租约？' }))
+                          voidMutation.mutate({ id: lease.id });
+                      }}
+                    >
+                      作废租约
+                    </Button>
+                  )}
                 <LeaseQuickActions
                   lease={lease}
                   canManage={canManage}
@@ -108,7 +130,6 @@ export default function LeaseDetailPage() {
                     canViewBills && hasPermission(user, 'bill:manage')
                   }
                   active={Boolean(canRenewOrTerminate)}
-                  canUpdate={canUpdate}
                   onAction={setAction}
                 />
                 <LeaseContractInfoSection
@@ -122,7 +143,10 @@ export default function LeaseDetailPage() {
                 />
                 {canViewBills && (
                   <LeaseChargesSection
-                    canAdjustBills={hasPermission(user, 'bill:adjust')}
+                    canAdjustBills={
+                      hasPermission(user, 'bill:manage') ||
+                      hasPermission(user, 'bill:adjust')
+                    }
                     leaseId={lease.id}
                     startDate={lease.startDate}
                     canManageBills={hasPermission(user, 'bill:manage')}
@@ -160,11 +184,6 @@ export default function LeaseDetailPage() {
       </AsyncContent>
       {lease && canManage && (
         <>
-          <LeaseEditPopup
-            lease={lease}
-            visible={action === 'edit'}
-            onClose={() => setAction(null)}
-          />
           <LeaseRenewPopup
             lease={lease}
             visible={action === 'renew'}

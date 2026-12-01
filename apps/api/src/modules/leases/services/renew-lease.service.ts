@@ -57,7 +57,7 @@ export class RenewLeaseService {
       throw new BadRequestException(
         '原合同续约保留原押金，请通过押金业务办理差额',
       );
-    await this.leasesService.update(
+    await this.leasesService.applyRenewal(
       lease.id,
       {
         endDate: dto.endDate,
@@ -70,7 +70,6 @@ export class RenewLeaseService {
         autoRenew: dto.autoRenew,
       },
       operatorId,
-      { renewal: true },
     );
     return { leaseId: lease.id, carried: [] };
   }

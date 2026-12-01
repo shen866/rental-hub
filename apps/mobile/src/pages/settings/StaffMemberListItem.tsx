@@ -24,27 +24,47 @@ export default function StaffMemberListItem({
   current: boolean;
   manageable: boolean;
   canTransfer: boolean;
-  roleOptions: { label: string; value: string }[];
+  roleOptions: { code: string; label: string; value: string }[];
   updating: boolean;
   removing: boolean;
-  onRoleChange: (roleId: string) => void;
+  onRoleChange: (ids: string[]) => void;
   onDisabledChange: (disabled: boolean) => void;
   onRemove: () => void;
 }) {
   const transferOwnership = useTransferOwnership(member);
-  const currentRole = member.role?.name ?? '未分配角色';
+  const currentRole =
+    [member.role, ...(member.additionalRoles ?? [])]
+      .filter((role) => role != null)
+      .map((role) => role.name)
+      .join('、') || '未分配角色';
 
   const openRoleActions = () => {
     if (updating || !roleOptions.length) return;
+    const ids = [
+      member.role?.id,
+      ...(member.additionalRoles ?? []).map((role) => role.id),
+    ].filter((id): id is string => !!id);
     ActionSheet.show({
-      extra: `${member.username} · 当前角色：${currentRole}`,
+      extra: '点选岗位以添加或移除',
       cancelText: '取消',
       closeOnAction: true,
       actions: roleOptions.map((role) => ({
         key: role.value,
-        text: role.label,
+        text: (ids.includes(role.value) ? '✓ ' : '') + role.label,
       })),
-      onAction: ({ key }) => onRoleChange(String(key)),
+      onAction: ({ key }) => {
+        const id = String(key);
+        const next = ids.includes(id)
+          ? ids.filter((item) => item !== id)
+          : [...ids, id];
+        const exclusive = roleOptions.find(
+          (role) => role.code === 'partner',
+        )?.value;
+        if (next.length)
+          onRoleChange(
+            id === exclusive ? [id] : next.filter((item) => item !== exclusive),
+          );
+      },
     });
   };
 

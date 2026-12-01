@@ -2,7 +2,6 @@ import { Button, Card } from 'antd-mobile';
 import {
   AddOutline,
   BillOutline,
-  EditSOutline,
   FileOutline,
   RedoOutline,
   LoopOutline,
@@ -26,7 +25,6 @@ export default function LeaseQuickActions({
   canViewRooms,
   canManageBills,
   active,
-  canUpdate,
   onAction,
 }: {
   lease: LeaseDetailResponseDto;
@@ -34,8 +32,7 @@ export default function LeaseQuickActions({
   canViewRooms: boolean;
   canManageBills: boolean;
   active: boolean;
-  canUpdate: boolean;
-  onAction: (action: 'edit' | 'renew' | 'transfer' | 'terminate') => void;
+  onAction: (action: 'renew' | 'transfer' | 'terminate') => void;
 }) {
   const [chargeType, setChargeType] = useState<
     'recurring' | 'incidental' | null
@@ -47,12 +44,6 @@ export default function LeaseQuickActions({
   });
   const keyData = keySummary.data?.data;
   const actions = [
-    {
-      title: '变更合同',
-      icon: <EditSOutline />,
-      visible: canManage && canUpdate,
-      onClick: () => onAction('edit'),
-    },
     {
       title: '原合同续约',
       icon: <RedoOutline />,

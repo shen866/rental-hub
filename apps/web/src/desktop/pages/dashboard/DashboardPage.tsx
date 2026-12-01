@@ -46,7 +46,9 @@ export default function DashboardPage() {
     reminders,
   } = data;
   const selectedName = selected
-    ? (apartmentNames.get(selected.apartmentId) ?? selected.apartmentId)
+    ? (selected.apartmentName ??
+      apartmentNames.get(selected.apartmentId) ??
+      selected.apartmentId)
     : '';
   const hour = dayjs().hour();
   const greeting = hour < 11 ? '早上好' : hour < 18 ? '下午好' : '晚上好';

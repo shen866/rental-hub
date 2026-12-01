@@ -151,7 +151,7 @@ export const PERMISSION: Record<string, EnumMeta> = {
   'work_order:accept': meta('工单验收与支出确认'),
   'master_lease:exit': meta('经营交割与强制清退'),
   'ownership:transfer': meta('转移所有权'),
-  'lease:correct': meta('合同纠错'),
+  'contract_photo:delete': meta('删除合同照片'),
   'bill:manage': meta('出账与登记收费项目'),
   'deposit:view': meta('押金查看'),
   'landlord:view': meta('房东查看'),

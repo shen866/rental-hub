@@ -48,7 +48,7 @@ export default function DashboardPage() {
   const data = overview.data?.data;
   const pendingData = pending.data?.data;
   const overdueData = overdue.data?.data;
-  const monthCollected = payments.data?.data.amount ?? 0;
+  const monthCollected = data?.received ?? payments.data?.data.amount ?? 0;
   const loading =
     (canViewLedger && overview.isLoading) ||
     (canViewBills &&

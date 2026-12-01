@@ -22,7 +22,7 @@ import {
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import { CreateLeaseDto, LeaseFeeInputDto } from '../dto/create-lease.dto';
 import { ListLeasesQueryDto } from '../dto/list-leases-query.dto';
-import { UpdateLeaseDto } from '../dto/update-lease.dto';
+import { RenewLeaseDto } from '../dto/renew-lease.dto';
 import { LeaseFee } from '../entities/lease-fee.entity';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
 import { allocateLeaseRef } from './lease-ref';
@@ -281,11 +281,10 @@ export class LeasesService {
   }
 
   /** 生效租约变更仍受拿房合同期限约束。 */
-  async update(
+  async applyRenewal(
     id: string,
-    dto: UpdateLeaseDto,
+    dto: RenewLeaseDto,
     operatorId: string,
-    options?: { renewal?: boolean },
   ): Promise<LeaseWithExpiredFlag<Lease>> {
     const lease = await this.getById(id);
     if (
@@ -350,7 +349,6 @@ export class LeasesService {
         throw new BadRequestException('仅生效租约可以变更');
       }
       if (
-        options?.renewal &&
         currentLease.endDate &&
         endDate &&
         !endDate.isAfter(startOfDay(currentLease.endDate), 'day')

@@ -112,8 +112,8 @@ export default function OverviewBanner({
         </div>
         <div className="h-sub">
           {grossMargin !== null
-            ? `毛利率 ${formatPercent(grossMargin)} · 应收 − 应付`
-            : '应收 − 应付'}
+            ? `毛利率 ${formatPercent(grossMargin)} · 应收 − 核销损失 − 应付`
+            : '应收 − 核销损失 − 应付'}
         </div>
       </div>
 
@@ -132,13 +132,18 @@ export default function OverviewBanner({
           />
           <HeroStat
             label="本月已收"
-            value={formatAmount(monthCollected)}
+            value={formatAmount(overview?.received ?? monthCollected)}
             sub={
               collectedRate !== null
                 ? `收款率 ${formatPercent(collectedRate)}`
                 : undefined
             }
             gain
+          />
+          <HeroStat label="所选月实付" value={formatAmount(overview?.paid)} />
+          <HeroStat
+            label="本账期剩余待收"
+            value={formatAmount(overview?.remaining)}
           />
           <HeroStat
             label="当前待收"

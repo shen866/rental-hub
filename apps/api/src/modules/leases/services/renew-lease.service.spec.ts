@@ -28,7 +28,7 @@ describe('RenewLeaseService', () => {
   };
   let manager: EntityManager;
   let leasesService: {
-    update: jest.Mock;
+    applyRenewal: jest.Mock;
     assertSignable: jest.Mock;
     assertWithinMasterLease: jest.Mock;
     resolveLeaseTerms: jest.Mock;
@@ -81,7 +81,7 @@ describe('RenewLeaseService', () => {
       query: jest.fn().mockResolvedValue([]),
     } as unknown as EntityManager;
     leasesService = {
-      update: jest.fn().mockResolvedValue(undefined),
+      applyRenewal: jest.fn().mockResolvedValue(undefined),
       assertSignable: jest.fn().mockResolvedValue({
         room: { id: 'room-2' },
         masterLease: { id: 'master-2' } as MasterLease,
@@ -232,11 +232,10 @@ describe('RenewLeaseService', () => {
       'operator-1',
     );
     expect(result).toEqual({ leaseId: 'lease-1', carried: [] });
-    expect(leasesService.update).toHaveBeenCalledWith(
+    expect(leasesService.applyRenewal).toHaveBeenCalledWith(
       'lease-1',
       expect.objectContaining({ endDate: '2026-12-31' }),
       'operator-1',
-      { renewal: true },
     );
     expect(leaseRepo.save).not.toHaveBeenCalled();
     expect(depositService.recordTransaction).not.toHaveBeenCalled();
@@ -264,7 +263,7 @@ describe('RenewLeaseService', () => {
 
   it('原合同续约失败时不生成新合同或押金流水', async () => {
     oldLease.status = LeaseStatus.ACTIVE;
-    leasesService.update.mockRejectedValue(
+    leasesService.applyRenewal.mockRejectedValue(
       new Error('租约状态已变化，请刷新后重试'),
     );
     await expect(

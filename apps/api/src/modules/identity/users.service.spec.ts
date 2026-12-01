@@ -58,7 +58,7 @@ describe('UsersService', () => {
       const user = await service.findById('u1');
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { id: 'u1' },
-        relations: { role: true },
+        relations: { role: true, additionalRoles: true },
       });
       expect(user?.role?.code).toBe('owner');
     });

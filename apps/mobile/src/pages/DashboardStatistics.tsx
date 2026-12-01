@@ -74,13 +74,25 @@ export default function DashboardStatistics({
             </strong>
           </div>
         )}
-        {canViewLedger && canViewBills && (
+        {canViewLedger && (
           <div className={metricStyles.metric}>
             <span className={metricStyles.metricLabel}>所选月已收</span>
             <strong className={metricStyles.metricValue}>
-              {formatMoney(monthCollected)}
+              {formatMoney(data?.received ?? monthCollected)}
             </strong>
           </div>
+        )}
+        {canViewLedger && (
+          <>
+            <div className={metricStyles.metric}>
+              <span>所选月实付</span>
+              <strong>{formatMoney(data?.paid)}</strong>
+            </div>
+            <div className={metricStyles.metric}>
+              <span>本账期剩余待收</span>
+              <strong>{formatMoney(data?.remaining)}</strong>
+            </div>
+          </>
         )}
         {canViewBills && (
           <div className={metricStyles.metric}>

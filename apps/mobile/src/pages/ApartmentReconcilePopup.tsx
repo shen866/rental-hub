@@ -54,6 +54,13 @@ export default function ApartmentReconcilePopup({
                   value: formatMoney(detail.expectedReceivable),
                 },
                 { label: '应付', value: formatMoney(detail.payable) },
+                { label: '当月实收', value: formatMoney(detail.received) },
+                { label: '当月实付', value: formatMoney(detail.paid) },
+                {
+                  label: '本账期剩余待收',
+                  value: formatMoney(detail.remaining),
+                },
+                { label: '核销损失', value: formatMoney(detail.writeOffLoss) },
                 { label: '经营毛利', value: formatMoney(detail.grossProfit) },
                 { label: '水电差价', value: formatMoney(detail.utilityDiff) },
                 {

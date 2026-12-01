@@ -24,7 +24,8 @@ export default function LeaseChargesCard({
   active: boolean;
   canManageBills: boolean;
 }) {
-  const canAdjust = usePermission()('bill:adjust');
+  const mayAdjustBills = usePermission()('bill:adjust');
+  const canAdjust = canManageBills || mayAdjustBills;
   const summary = useLeaseChargesControllerSummary(leaseId);
   const client = useQueryClient();
   const { message } = App.useApp();

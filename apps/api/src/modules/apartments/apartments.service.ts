@@ -132,7 +132,7 @@ export class ApartmentsService {
   }
 
   /** 按 ID 获取公寓 */
-  async getById(id: string): Promise<Apartment> {
+  async getById(id: string, includeLandlord = true): Promise<Apartment> {
     const apartment = await this.apartmentsRepository.findOne({
       where: { id },
       relations: { rooms: true },
@@ -141,7 +141,7 @@ export class ApartmentsService {
     apartment.rooms = (apartment.rooms ?? []).filter(
       (room) => !room.importBatchId || room.managedAt,
     );
-    if (apartment.currentMasterLeaseId) {
+    if (includeLandlord && apartment.currentMasterLeaseId) {
       const lease = await this.apartmentsRepository.manager.findOne(
         MasterLease,
         {

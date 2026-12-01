@@ -43,7 +43,10 @@ export default function ApartmentTable({
       width: 200,
       minWidth: 140,
       render: (_: unknown, row: ApartmentPeriodResultDto) => {
-        const name = apartmentNames.get(row.apartmentId) ?? row.apartmentId;
+        const name =
+          row.apartmentName ??
+          apartmentNames.get(row.apartmentId) ??
+          row.apartmentId;
         return (
           <div>
             <b style={{ color: 'var(--text-1)' }}>{name}</b>
@@ -80,20 +83,20 @@ export default function ApartmentTable({
       align: 'right',
       width: 120,
       minWidth: 100,
-      render: (_: unknown, row: ApartmentPeriodResultDto) => {
-        // tenantReceivableRemaining 由服务端在行内返回，生成模型尚未包含该字段
-        const remaining = (row as unknown as Record<string, number | undefined>)
-          .tenantReceivableRemaining;
-        return (
-          <span className="num">
-            {formatAmount((row.receivable ?? 0) - (remaining ?? 0))}
-          </span>
-        );
-      },
+      dataIndex: 'received',
+      render: (value: number) => (
+        <span className="num">{formatAmount(value)}</span>
+      ),
+    },
+    {
+      title: '实付',
+      dataIndex: 'paid',
+      align: 'right',
+      render: (value: number) => formatAmount(value),
     },
     {
       title: '待收',
-      dataIndex: 'tenantReceivableRemaining',
+      dataIndex: 'remaining',
       align: 'right',
       width: 120,
       minWidth: 100,

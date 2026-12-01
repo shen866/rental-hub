@@ -58,6 +58,26 @@ export default function ReconcileDrawer({
               children: formatAmount(detail?.payable),
             },
             {
+              key: 'received',
+              label: '当月实收',
+              children: formatAmount(detail?.received),
+            },
+            {
+              key: 'paid',
+              label: '当月实付',
+              children: formatAmount(detail?.paid),
+            },
+            {
+              key: 'remaining',
+              label: '本账期剩余待收',
+              children: formatAmount(detail?.remaining),
+            },
+            {
+              key: 'writeOffLoss',
+              label: '核销损失',
+              children: formatAmount(detail?.writeOffLoss),
+            },
+            {
               key: 'grossProfit',
               label: '毛利',
               children: (

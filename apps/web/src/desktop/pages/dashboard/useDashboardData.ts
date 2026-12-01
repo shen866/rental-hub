@@ -70,7 +70,7 @@ export function useDashboardData() {
 
   // 本月已收：按收款记录的实收时间归集（含押金实收）
   const paymentsQuery = usePaymentsControllerSummary({ period }, billQuery);
-  const monthCollected = paymentsQuery.data?.data.amount;
+  const monthCollected = overview?.received ?? paymentsQuery.data?.data.amount;
   const remindersQuery = useRemindersControllerList({
     query: {
       enabled: [

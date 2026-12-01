@@ -26,7 +26,7 @@ type SystemRolePreset = Pick<
   'code' | 'name' | 'description' | 'permissions' | 'system'
 >;
 
-/** 两种员工岗位均显式授予业务权限，新权限由所有者默认持有。 */
+/** 租房管家的下游租赁权限也是管理员运营权限的基础。 */
 const operationsPermissions = [
   PERMISSIONS.APARTMENT_VIEW,
   PERMISSIONS.ROOM_VIEW,
@@ -36,8 +36,7 @@ const operationsPermissions = [
   PERMISSIONS.PAYMENT_COLLECT,
   PERMISSIONS.METER_RECORD,
   PERMISSIONS.DEPOSIT_VIEW,
-  PERMISSIONS.WORK_ORDER_VIEW,
-  PERMISSIONS.WORK_ORDER_MANAGE,
+  PERMISSIONS.BILL_MANAGE,
 ];
 const SYSTEM_ROLE_PRESETS: SystemRolePreset[] = [
   {
@@ -50,14 +49,14 @@ const SYSTEM_ROLE_PRESETS: SystemRolePreset[] = [
   {
     code: 'administrator',
     name: '管理员',
-    description: '经营、财务与运营人员管理',
+    description: '经营、财务与现场作业管理',
     system: true,
     permissions: [
       ...operationsPermissions,
       PERMISSIONS.APARTMENT_MANAGE,
       PERMISSIONS.ROOM_MANAGE,
-      PERMISSIONS.LEASE_CORRECT,
-      PERMISSIONS.BILL_MANAGE,
+      PERMISSIONS.CONTRACT_PHOTO_DELETE,
+
       PERMISSIONS.PAYMENT_REFUND,
       PERMISSIONS.CHECKOUT_VOID,
       PERMISSIONS.BILL_VOID,
@@ -71,7 +70,10 @@ const SYSTEM_ROLE_PRESETS: SystemRolePreset[] = [
       PERMISSIONS.EXPENSE_VIEW,
       PERMISSIONS.EXPENSE_MANAGE,
       PERMISSIONS.LEDGER_VIEW,
-      PERMISSIONS.USER_MANAGE,
+      PERMISSIONS.IMPORT_MANAGE,
+      PERMISSIONS.MASTER_LEASE_EXIT,
+      PERMISSIONS.WORK_ORDER_MANAGE,
+      PERMISSIONS.WORK_ORDER_VIEW,
       PERMISSIONS.SETTINGS_MANAGE,
       PERMISSIONS.BILL_ADJUST,
       PERMISSIONS.EXPENSE_ADJUST,
@@ -82,10 +84,17 @@ const SYSTEM_ROLE_PRESETS: SystemRolePreset[] = [
   },
   {
     code: 'operator',
-    name: '运营人员',
-    description: '签约、抄表、实收登记、现场验收和工单处理',
+    name: '租房管家',
+    description: '租客签约、抄表、出账与收款',
     system: true,
     permissions: operationsPermissions,
+  },
+  {
+    code: 'partner',
+    name: '合伙人',
+    description: '只读查看经营报表',
+    system: true,
+    permissions: [PERMISSIONS.LEDGER_VIEW],
   },
 ];
 
@@ -220,7 +229,7 @@ export class RolesService implements OnApplicationBootstrap {
   ): Promise<void> {
     const role = await this.assertCustomRole(id, '删除');
     const activeUsers = await this.usersRepository.count({
-      where: { roleId: role.id },
+      where: [{ roleId: role.id }, { additionalRoles: { id: role.id } }],
     });
     if (activeUsers > 0) {
       throw new BadRequestException('该角色下仍有活跃用户，无法删除');

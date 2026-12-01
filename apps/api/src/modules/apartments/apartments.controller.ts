@@ -1,3 +1,5 @@
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { User } from '../identity/entities/user.entity';
 import {
   Body,
   Controller,
@@ -24,7 +26,7 @@ import {
 } from '../../common/dto/list-option.dto';
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
-import { PERMISSIONS } from '../identity/permissions.constants';
+import { hasPermission, PERMISSIONS } from '../identity/permissions.constants';
 import { ApartmentsService } from './apartments.service';
 import { BatchCreateRoomsDto } from './dto/batch-create-rooms.dto';
 import { CreateApartmentDto } from './dto/create-apartment.dto';
@@ -71,8 +73,11 @@ export class ApartmentsController {
   @RequirePermissions(PERMISSIONS.APARTMENT_VIEW)
   @ApiOperation({ summary: '公寓详情' })
   @ApiNotFoundResponse({ description: '公寓不存在' })
-  getById(@Param('id', ParseUUIDPipe) id: string) {
-    return this.apartmentsService.getById(id);
+  getById(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
+    return this.apartmentsService.getById(
+      id,
+      hasPermission(user.role?.permissions ?? [], PERMISSIONS.LANDLORD_VIEW),
+    );
   }
 
   @Patch(':id')

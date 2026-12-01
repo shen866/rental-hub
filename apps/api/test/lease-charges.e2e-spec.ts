@@ -1,3 +1,5 @@
+import { User } from '../src/modules/identity/entities/user.entity';
+import { Role } from '../src/modules/identity/entities/role.entity';
 import { MeterType } from '../src/modules/apartments/entities/meter.entity';
 import { requireBillAmount } from '../src/modules/bills/entities/bill.entity';
 import { ExpenseEngineService } from '../src/modules/expenses';
@@ -65,6 +67,27 @@ describe('合同外收费 (e2e)', () => {
       fees,
     });
   }
+
+  it('仅授予台账权限即可核对当月实收与剩余应收', async () => {
+    const { req, apartmentId } = await fixture(date, 600);
+    const account = await createUser(app, 'operator');
+    const role = await db
+      .getRepository(Role)
+      .findOneByOrFail({ code: 'partner' });
+    await db.getRepository(User).update(account.userId, { roleId: role.id });
+    const result = await req
+      .get(`/api/v1/staff/ledger/apartments/${apartmentId}`)
+      .query({ period: date.slice(0, 7) })
+      .set(account.headers)
+      .expect(200);
+    expect(result.body.data).toMatchObject({
+      received: 600,
+      remaining: 1400,
+      paid: 0,
+      writeOffLoss: 0,
+    });
+    await req.get('/api/v1/staff/bills').set(account.headers).expect(403);
+  });
 
   /** 等待后台异步提交，并在失败时直接展示实际错误。 */
   async function waitForStep(taskId: string, stage: string) {
@@ -491,10 +514,10 @@ describe('合同外收费 (e2e)', () => {
       .patch(`/api/v1/staff/leases/${f.id}`)
       .set(headers)
       .send({ fees: [{ name: '网费', amount: 20 }] })
-      .expect(200);
-    expect(await db.getRepository(LeaseFee).findBy({ leaseId: f.id })).toEqual([
-      expect.objectContaining({ name: '网费', amount: 20 }),
-    ]);
+      .expect(404);
+    expect(await db.getRepository(LeaseFee).findBy({ leaseId: f.id })).toEqual(
+      expect.arrayContaining(fees.map((fee) => expect.objectContaining(fee))),
+    );
     expect(
       (await db.getRepository(Bill).findOneByOrFail({ id: bill.id }))
         .totalAmount,

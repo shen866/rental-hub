@@ -53,7 +53,9 @@ export default function OrganizationPage() {
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
 
-  const [memberForm] = Form.useForm<AddMemberDto>();
+  const [memberForm] = Form.useForm<
+    Omit<AddMemberDto, 'roleId'> & { roleIds: string[] }
+  >();
   const [roleForm] = Form.useForm<CreateRoleDto>();
 
   const [memberOpen, setMemberOpen] = useState(false);
@@ -68,7 +70,7 @@ export default function OrganizationPage() {
   const rolesPagination = usePagination();
 
   const owner = currentUser?.role?.code === 'owner';
-  const canManageTeam = owner || currentUser?.role?.code === 'administrator';
+  const canManageTeam = owner;
 
   const usersQuery = useUsersControllerListUsers(
     {
@@ -109,6 +111,7 @@ export default function OrganizationPage() {
           owner ? role.code !== 'owner' : role.code === 'operator',
         )
         .map((role) => ({
+          code: role.code,
           label: role.name,
           value: role.id,
         })),
@@ -204,7 +207,11 @@ export default function OrganizationPage() {
       minWidth: 90,
       render: (_, record) =>
         record.role ? (
-          <Tag color="blue">{record.role.name}</Tag>
+          <Tag color="blue">
+            {[record.role, ...(record.additionalRoles ?? [])]
+              .map((role) => role.name)
+              .join('、')}
+          </Tag>
         ) : (
           <Typography.Text type="secondary">未分配</Typography.Text>
         ),
@@ -230,7 +237,9 @@ export default function OrganizationPage() {
           (!owner && record.role?.code !== 'operator') ? null : (
           <Space size="small">
             {owner &&
-              record.role?.code === 'administrator' &&
+              [record.role, ...(record.additionalRoles ?? [])].some(
+                (role) => role?.code === 'administrator',
+              ) &&
               !record.disabledAt && <TransferOwnershipButton member={record} />}
             <Button
               type="link"
@@ -247,14 +256,29 @@ export default function OrganizationPage() {
               placeholder="请选择角色"
               style={{ width: 140 }}
               options={roleOptions}
-              value={record.role?.id ?? undefined}
+              mode="multiple"
+              value={[
+                ...(record.role ? [record.role.id] : []),
+                ...(record.additionalRoles ?? []).map((role) => role.id),
+              ]}
               disabled={pendingMemberId === record.id}
-              onChange={(roleId) => {
+              onChange={(ids: string[]) => {
+                if (!ids.length) return;
+                const partnerId = roleOptions.find(
+                  (role) => role.code === 'partner',
+                )?.value;
+                const selected =
+                  partnerId && ids.includes(partnerId)
+                    ? record.role?.code === 'partner'
+                      ? ids.filter((id) => id !== partnerId)
+                      : [partnerId]
+                    : ids;
+                const [roleId, ...additionalRoleIds] = selected;
                 if (pendingMemberId === record.id) return;
                 setPendingMemberId(record.id);
                 updateMemberMutation.mutate({
                   id: record.id,
-                  data: { roleId },
+                  data: { roleId, additionalRoleIds },
                 });
               }}
             />
@@ -274,7 +298,9 @@ export default function OrganizationPage() {
   ];
 
   const handleAddMember = async () => {
-    const values = await memberForm.validateFields();
+    const { roleIds, ...fields } = await memberForm.validateFields();
+    const [roleId, ...additionalRoleIds] = roleIds;
+    const values = { ...fields, roleId, additionalRoleIds };
     addMemberMutation.mutate({ data: values });
   };
   const handleSaveRole = async () => {
@@ -547,11 +573,15 @@ export default function OrganizationPage() {
             <Input.Password placeholder="首次登录后建议自行修改" />
           </Form.Item>
           <Form.Item
-            name="roleId"
+            name="roleIds"
             label="角色"
             rules={[{ required: true, message: '请选择角色' }]}
           >
-            <Select options={roleOptions} placeholder="选择角色" />
+            <Select
+              mode="multiple"
+              options={roleOptions}
+              placeholder="选择角色"
+            />
           </Form.Item>
         </Form>
       </Modal>
