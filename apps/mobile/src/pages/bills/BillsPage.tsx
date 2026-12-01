@@ -9,9 +9,9 @@ import {
   useBillsControllerStatusCounts,
 } from '@rental-hub/api-client';
 import type { BillsControllerListStatus } from '@rental-hub/api-client';
-import MonthlyFinanceStats from '../../components/MonthlyFinanceStats';
+import MonthlyFinanceStats from '../ledger/MonthlyFinanceStats';
 import ActionButton from '../../components/ActionButton';
-import FinanceSummaryAction from '../../components/FinanceSummaryAction';
+import FinanceSummaryAction from '../ledger/FinanceSummaryAction';
 import ModuleHeader from '../../components/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
 import useListStatusCounts from '../../hooks/useListStatusCounts';

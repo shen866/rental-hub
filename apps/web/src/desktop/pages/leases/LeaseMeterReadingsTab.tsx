@@ -9,7 +9,7 @@ import {
   mergeReadingsByMonth,
   readingHistoryColumns,
   type MergedReadingRow,
-} from '../../lib/meter-reading';
+} from '../meter-readings/meter-reading';
 import { ResizableTable, type ResizableColumnType } from '../../components';
 
 interface LeaseMeterReadingsTabProps {

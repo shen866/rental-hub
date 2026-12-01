@@ -10,11 +10,7 @@ import {
   type Tenant,
 } from '@rental-hub/api-client';
 import { formatDate } from '../../lib/format';
-import {
-  isExpiring,
-  LEASE_SEGMENT_LABELS,
-  type LeaseSegment,
-} from '../../lib/lease';
+import { isExpiring, LEASE_SEGMENT_LABELS, type LeaseSegment } from './lease';
 import { LEASE_STATUS } from '../../constants/enums';
 import {
   EmptyState,
@@ -23,20 +19,20 @@ import {
   PageCard,
   PageHeader,
   ResizableTable,
-  RoomTenantCell,
   SearchInput,
   SegmentedFilter,
   StatusTag,
 } from '../../components';
+import RoomTenantCell from '../apartments/RoomTenantCell';
 import type { ResizableColumnType } from '../../components';
-import { useLeaseFilters } from '../../hooks/useLeaseFilters';
+import { useLeaseFilters } from './useLeaseFilters';
 import {
   DEFAULT_PAGE_SIZE,
   DICTIONARY_PAGE_SIZE,
 } from '../../constants/pagination';
 import { buildPagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
-import { TenantFormModal } from '../../components/TenantFormModal';
+import { TenantFormModal } from '../tenants/TenantFormModal';
 
 /** 租约列表与租客信息补录；收款不在本页执行——「去收款」深链到账单·收款页自动弹出一次收齐。 */
 export default function LeaseListPage() {

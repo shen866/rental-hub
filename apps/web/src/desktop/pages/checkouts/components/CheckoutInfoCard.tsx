@@ -1,6 +1,6 @@
 import { Descriptions, Space } from 'antd';
 import { StatusTag } from '../../../components';
-import { terminationReasonLabel } from '../../../lib/checkout';
+import { terminationReasonLabel } from '../checkout';
 import { formatAmount, formatDate, formatDateTime } from '../../../lib/format';
 
 interface CheckoutInfoCardProps {

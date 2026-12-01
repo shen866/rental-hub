@@ -1,6 +1,6 @@
 import { Space } from 'antd-mobile';
 import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
-import ContractDepositRecords from '../../components/ContractDepositRecords';
+import ContractDepositRecords from '../deposits/ContractDepositRecords';
 import DescriptionList from '../../components/DescriptionList';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';

@@ -8,7 +8,7 @@ import { useSearchParams } from 'react-router-dom';
 import ActionButton from '../../components/ActionButton';
 import Section from '../../components/Section';
 import { formatDate, getErrorMessage } from '../../lib/format';
-import CheckoutSettleForm from './CheckoutSettleForm';
+import CheckoutSettleForm from '../checkouts/CheckoutSettleForm';
 import popupStyles from '../../styles/popup.module.css';
 
 /** 展示退租计划并提供取消、到期结算入口。 */

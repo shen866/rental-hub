@@ -18,7 +18,7 @@ import AsyncContent from '../../components/AsyncContent';
 import LeaseBillGroupCard from './LeaseBillGroupCard';
 import { formatMoney, getErrorMessage } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
-import { buildBillShareText } from '../../lib/bill-share';
+import { buildBillShareText } from './bill-share';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 

@@ -1,4 +1,4 @@
-import { billPeriodLabel } from '../../lib/bill-period';
+import { billPeriodLabel } from './bill-period';
 import { Card } from 'antd-mobile';
 import { BillOutline, RightOutline } from 'antd-mobile-icons';
 import { billName, type LeaseBillGroupDto } from '@rental-hub/api-client';

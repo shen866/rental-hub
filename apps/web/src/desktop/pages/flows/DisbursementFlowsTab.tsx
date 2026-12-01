@@ -18,17 +18,17 @@ import {
   type DisbursementsControllerListMethod,
 } from '@rental-hub/api-client';
 import { PAYMENT_METHOD, enumLabel, enumOptions } from '../../constants/enums';
-import { flowAmountTone, isReversibleFlow, joinSubject } from '../../lib/flow';
+import { flowAmountTone, isReversibleFlow, joinSubject } from './flow';
 import { formatDate, formatDateTime } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import {
   EmptyState,
   EnumStatusTag,
-  FlowReversalTag,
   MoneyText,
   ResizableTable,
-  ReverseFlowModal,
 } from '../../components';
+import FlowReversalTag from './FlowReversalTag';
+import ReverseFlowModal from './ReverseFlowModal';
 import type { ResizableColumnType } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';

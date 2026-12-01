@@ -1,4 +1,4 @@
-import RoomStateTags from '../../components/RoomStateTags';
+import RoomStateTags from './RoomStateTags';
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import {
   App,

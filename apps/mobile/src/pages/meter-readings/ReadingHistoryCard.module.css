@@ -1,0 +1,118 @@
+.readingCard {
+  composes: card from '../../styles/card.module.css';
+  container-type: inline-size;
+  overflow: hidden;
+}
+
+.readingCardBody {
+  padding: 14px 16px;
+}
+
+.readingHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.readingIdentity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.readingIdentity h3 {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 24px;
+}
+
+.readingLocation {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.readingTime {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.readingValues {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.utility {
+  min-width: 0;
+}
+
+.utilityHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.utilityType {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.utilityValue {
+  display: block;
+  margin-top: 2px;
+  font-size: 22px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 29px;
+}
+
+.utilityUnit {
+  margin-left: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.meterCode {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.readingDetail {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+@container (max-width: 280px) {
+  .readingHeader {
+    display: grid;
+    gap: 4px;
+  }
+
+  .readingValues {
+    gap: 10px;
+  }
+
+  .utilityValue {
+    font-size: 19px;
+  }
+}

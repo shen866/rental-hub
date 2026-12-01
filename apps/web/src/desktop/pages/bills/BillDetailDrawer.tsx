@@ -30,13 +30,13 @@ import type { Bill, Payment } from '@rental-hub/api-client';
 import {
   ConfirmButton,
   EnumStatusTag,
-  FlowReversalTag,
   MoneyText,
   ResizableTable,
   StatusTag,
   type ResizableColumnType,
 } from '../../components';
-import RefundButton from '../../components/RefundButton';
+import FlowReversalTag from '../flows/FlowReversalTag';
+import RefundButton from './RefundButton';
 import {
   BILL_SOURCE,
   BILL_STATUS,
@@ -51,8 +51,8 @@ import {
   isUnsettled,
   overdueDays,
   pendingReadingReason,
-} from '../../lib/bill';
-import { flowAmountTone, isReversibleFlow } from '../../lib/flow';
+} from './bill';
+import { flowAmountTone, isReversibleFlow } from '../flows/flow';
 import { formatAmount, formatDate, formatDateTime } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 

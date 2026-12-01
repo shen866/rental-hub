@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, Spin, Typography } from 'antd';
 import type { LeaseContractResponseDto } from '@rental-hub/api-client';
-import { fetchLeaseContractImage } from '../../lib/lease-contract';
+import { fetchLeaseContractImage } from './lease-contract';
 
 interface ContractImageProps {
   leaseId: string;

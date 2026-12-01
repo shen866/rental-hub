@@ -7,7 +7,7 @@ import {
   useTenantsControllerRemove,
 } from '@rental-hub/api-client';
 import type { Tenant, TenantListItemDto } from '@rental-hub/api-client';
-import { TenantFormModal } from '../../components/TenantFormModal';
+import { TenantFormModal } from './TenantFormModal';
 import {
   EmptyState,
   PageCard,

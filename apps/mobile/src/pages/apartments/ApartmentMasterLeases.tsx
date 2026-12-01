@@ -19,8 +19,8 @@ import { formatDate } from '../../lib/format';
 import { masterLeaseStatusLabels } from '../../lib/labels';
 import { hasPermission } from '../../lib/permissions';
 import layoutStyles from '../../styles/layout.module.css';
-import MasterLeaseDetails from './MasterLeaseDetails';
-import MasterLeaseSignForm from './MasterLeaseSignForm';
+import MasterLeaseDetails from '../master-leases/MasterLeaseDetails';
+import MasterLeaseSignForm from '../master-leases/MasterLeaseSignForm';
 import PageHeader from '../../components/PageHeader';
 
 const PAGE_SIZE = 20;

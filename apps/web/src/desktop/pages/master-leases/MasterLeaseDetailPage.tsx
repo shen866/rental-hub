@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMasterLeasesControllerGetById } from '@rental-hub/api-client';
 import type { MasterLeaseEscalation } from '@rental-hub/api-client';
-import MasterLeaseStatusTag from '../../components/MasterLeaseStatusTag';
+import MasterLeaseStatusTag from './MasterLeaseStatusTag';
 import { DetailHeader, PageCard } from '../../components';
 import { enumLabel, RENT_CYCLE } from '../../constants/enums';
 import { formatAmount, formatDate, formatPercent } from '../../lib/format';

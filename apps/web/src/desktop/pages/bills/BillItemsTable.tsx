@@ -17,7 +17,7 @@ import {
   StatusTag,
   type ResizableColumnType,
 } from '../../components';
-import RefundButton from '../../components/RefundButton';
+import RefundButton from './RefundButton';
 import { BILL_STATUS } from '../../constants/enums';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 import {
@@ -27,7 +27,7 @@ import {
   isRefundDueBill,
   overdueDays,
   pendingReadingReason,
-} from '../../lib/bill';
+} from './bill';
 import { formatAmount } from '../../lib/format';
 
 /** 逐笔展示应收并提供该账单允许的操作。 */

@@ -1,0 +1,9 @@
+.dashboardProgressLine {
+  display: grid;
+  gap: 8px;
+}
+
+.actions {
+  composes: inlineActions from '../../styles/layout.module.css';
+  justify-content: space-between;
+}

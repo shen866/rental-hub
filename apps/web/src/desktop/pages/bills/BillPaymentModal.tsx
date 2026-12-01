@@ -6,7 +6,8 @@ import {
   type Bill,
   type RecordPaymentDtoMethod,
 } from '@rental-hub/api-client';
-import { PaymentModal, StatusTag } from '../../components';
+import { StatusTag } from '../../components';
+import PaymentModal from '../flows/PaymentModal';
 import { useErrorMessage } from '../../lib/http';
 import {
   billName,
@@ -14,7 +15,7 @@ import {
   isOverdueBill,
   overdueDays,
   renderBillContent,
-} from '../../lib/bill';
+} from './bill';
 import { formatAmount } from '../../lib/format';
 
 /** 登记单张账单的收款，成功后刷新账单和流水。 */

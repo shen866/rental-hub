@@ -15,29 +15,29 @@ import type {
   LeaseBillGroupDto,
   RecordPaymentDtoMethod,
 } from '@rental-hub/api-client';
-import type { PaymentFormValues } from '../../components/PaymentModal';
+import type { PaymentFormValues } from '../flows/PaymentModal';
 import { usePermission } from '../../auth/AuthContext';
 import {
   DICTIONARY_PAGE_SIZE,
   DEFAULT_PAGE_SIZE,
 } from '../../constants/pagination';
 import { buildPagination } from '../../hooks/usePagination';
-import { buildBillShareText } from '../../lib/bill-share';
+import { buildBillShareText } from './bill-share';
 import {
-  LeaseCollectSummary,
   PageCard,
   PageHeader,
-  PaymentModal,
   SearchInput,
   SegmentedFilter,
 } from '../../components';
+import LeaseCollectSummary from './LeaseCollectSummary';
+import PaymentModal from '../flows/PaymentModal';
 import { useErrorMessage } from '../../lib/http';
 import {
   BILL_SEGMENT_LABELS,
   useBillFilters,
   type BillSegment,
-} from '../../hooks/useBillFilters';
-import { BillingFailuresBanner } from '../../components/BillingFailures';
+} from './useBillFilters';
+import { BillingFailuresBanner } from './BillingFailures';
 import BillPaymentModal from './BillPaymentModal';
 import BillingPeriods from './BillingPeriods';
 import { BillItemsTable } from './BillItemsTable';

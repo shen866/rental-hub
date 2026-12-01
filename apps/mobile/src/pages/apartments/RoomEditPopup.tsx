@@ -10,7 +10,7 @@ import RoomCountFields, {
   getRoomCountInputs,
   toRoomCounts,
   type RoomCountInputs,
-} from '../../components/RoomCountFields';
+} from './RoomCountFields';
 
 interface RoomFormValues extends RoomCountInputs {
   roomNo: string;

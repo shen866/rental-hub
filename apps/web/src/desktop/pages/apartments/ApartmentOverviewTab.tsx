@@ -1,4 +1,4 @@
-import MasterLeaseStatusTag from '../../components/MasterLeaseStatusTag';
+import MasterLeaseStatusTag from '../master-leases/MasterLeaseStatusTag';
 import { usePermission } from '../../auth/AuthContext';
 import { Descriptions, Space } from 'antd';
 import { Link } from 'react-router-dom';

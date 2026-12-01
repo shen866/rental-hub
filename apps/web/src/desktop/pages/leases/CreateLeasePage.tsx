@@ -31,7 +31,7 @@ import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { formatAmount } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import { DetailHeader, PageCard } from '../../components';
-import { TenantFormModal } from '../../components/TenantFormModal';
+import { TenantFormModal } from '../tenants/TenantFormModal';
 import RoomPicker from './RoomPicker';
 import { LeaseFeeFields } from './LeaseFeeFields';
 

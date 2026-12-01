@@ -14,13 +14,13 @@ import {
   useRoomsControllerGetById,
 } from '@rental-hub/api-client';
 import ActionButton from '../../components/ActionButton';
-import RoomStateTags from '../../components/RoomStateTags';
+import RoomStateTags from '../apartments/RoomStateTags';
 import LeaseBillCard from '../leases/LeaseBillCard';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import PageHeader from '../../components/PageHeader';
 import DetailListSection from '../../components/DetailListSection';
-import ReadingHistoryPopup from '../../components/ReadingHistoryPopup';
+import ReadingHistoryPopup from '../meter-readings/ReadingHistoryPopup';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
 import { leaseStatusLabels } from '../../lib/labels';

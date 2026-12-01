@@ -4,22 +4,22 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useCheckoutsControllerList } from '@rental-hub/api-client';
 import type { CheckoutDetailDto as CheckoutRow } from '@rental-hub/api-client';
 import { formatAmount, formatDate } from '../../lib/format';
-import RefundButton from '../../components/RefundButton';
+import RefundButton from '../bills/RefundButton';
 import {
   EmptyState,
   MoneyText,
   PageCard,
   PageHeader,
   ResizableTable,
-  RoomTenantCell,
   SearchInput,
   SegmentedFilter,
   StatusTag,
   type ResizableColumnType,
 } from '../../components';
+import RoomTenantCell from '../apartments/RoomTenantCell';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
-import { settlementProgress } from '../../lib/checkout';
+import { settlementProgress } from './checkout';
 
 type Segment = 'all' | 'INSPECTED' | 'SETTLED' | 'VOID';
 

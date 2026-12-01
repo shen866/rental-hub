@@ -6,7 +6,7 @@ import { useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ApartmentPeriodResultDto } from '@rental-hub/api-client';
-import { BillingFailureAlerts } from '../../components/BillingFailures';
+import { BillingFailureAlerts } from '../bills/BillingFailures';
 import { PageHeader } from '../../components';
 import { formatAmount } from '../../lib/format';
 import { useStickyTable } from '../../hooks/useStickyScroll';

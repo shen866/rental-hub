@@ -8,7 +8,7 @@ import {
 } from '@rental-hub/api-client';
 import { usePermission } from '../../auth/AuthContext';
 import { DetailHeader, PageCard, StatusTag } from '../../components';
-import { isEarlyTermination, leaseLiabilityEndDate } from '../../lib/checkout';
+import { isEarlyTermination, leaseLiabilityEndDate } from './checkout';
 import { formatAmount, formatDate } from '../../lib/format';
 import { ManualExpenseModal } from '../expenses/ManualExpenseModal';
 import SettlementOverviewCard from './components/SettlementOverviewCard';

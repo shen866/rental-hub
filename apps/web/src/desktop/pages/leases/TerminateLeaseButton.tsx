@@ -11,7 +11,7 @@ import {
   leaseLiabilityEndDate,
   TERMINATION_REASON_OPTIONS,
   terminationLiabilityDescription,
-} from '../../lib/checkout';
+} from '../checkouts/checkout';
 
 type PlanForm = Omit<LeaseCheckoutPlanDto, 'terminateDate'> & {
   terminateDate: Dayjs;

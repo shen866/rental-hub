@@ -1,7 +1,7 @@
 import { Alert, Flex, Typography } from 'antd';
 import type { Bill, Settlement } from '@rental-hub/api-client';
 import StatusTag from '../../../components/StatusTag';
-import { settlementProgress } from '../../../lib/checkout';
+import { settlementProgress } from '../checkout';
 import { formatAmount, formatDateTime } from '../../../lib/format';
 
 interface SettlementOverviewCardProps {

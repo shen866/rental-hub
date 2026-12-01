@@ -1,4 +1,4 @@
-import ReadingHistoryPopup from '../../components/ReadingHistoryPopup';
+import ReadingHistoryPopup from '../meter-readings/ReadingHistoryPopup';
 
 /** 展示该租约的全部历史水电读数。 */
 export default function LeaseReadingHistoryPopup({

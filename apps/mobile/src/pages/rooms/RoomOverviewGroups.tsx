@@ -1,5 +1,5 @@
 import type { Room } from '@rental-hub/api-client';
-import RoomMatrixFloors from '../../components/RoomMatrixFloors';
+import RoomMatrixFloors from '../apartments/RoomMatrixFloors';
 import roomOverviewStyles from './room-overview.module.css';
 
 type RoomGroup = { apartment: Room['apartment']; rooms: Room[] };

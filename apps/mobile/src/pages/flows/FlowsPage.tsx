@@ -1,0 +1,191 @@
+import { UndoOutline } from 'antd-mobile-icons';
+import { Dialog, Form, Popup, Toast } from 'antd-mobile';
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  invalidateBillQueries,
+  useDisbursementsControllerReverse,
+  usePaymentsControllerReverse,
+  type Disbursement,
+  type Payment,
+} from '@rental-hub/api-client';
+import ActionButton from '../../components/ActionButton';
+import PickerField from '../../components/PickerField';
+import ModuleHeader from '../../components/ModuleHeader';
+import CardListLoader from '../../components/CardListLoader';
+import { Input } from '../../components/FieldControls';
+import AsyncContent from '../../components/AsyncContent';
+import Section from '../../components/Section';
+import { getErrorMessage } from '../../lib/format';
+import { useAuth } from '../../auth/AuthContext';
+import { hasPermission } from '../../lib/permissions';
+import FlowFilterPanel, { type FlowFilters } from './FlowFilterPanel';
+import FlowRecord from './FlowRecord';
+import useFlowList, { type FlowKind } from './useFlowList';
+import layoutStyles from '../../styles/layout.module.css';
+import metricStyles from '../../styles/metric.module.css';
+import popupStyles from '../../styles/popup.module.css';
+import recordStyles from '../../styles/record.module.css';
+
+/** 查询收支流水并对允许的流水执行整笔冲正。 */
+export default function FlowsPage() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+
+  const [kind, setKind] = useState<FlowKind>();
+  const [filters, setFilters] = useState<FlowFilters>({});
+  const [target, setTarget] = useState<Payment | Disbursement | null>(null);
+
+  const canViewPayments = hasPermission(user, 'bill:view');
+  const canViewDisbursements = hasPermission(user, 'expense:view');
+
+  const list = useFlowList(
+    filters,
+    kind,
+    canViewPayments,
+    canViewDisbursements,
+  );
+
+  const reversePayment = usePaymentsControllerReverse({
+    mutation: {
+      onSuccess: async () => {
+        Toast.show({ icon: 'success', content: '收款记录已撤销' });
+        setTarget(null);
+        await invalidateBillQueries(queryClient, 'payment');
+      },
+      onError: (error) =>
+        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
+    },
+  });
+  const reverseDisbursement = useDisbursementsControllerReverse({
+    mutation: {
+      onSuccess: async () => {
+        Toast.show({ icon: 'success', content: '付款记录已撤销' });
+        setTarget(null);
+        await queryClient.invalidateQueries();
+      },
+      onError: (error) =>
+        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
+    },
+  });
+
+  const canReversePayments = hasPermission(user, 'payment:refund');
+  const canReverseDisbursements = hasPermission(user, 'disbursement:correct');
+  const pending = reversePayment.isPending || reverseDisbursement.isPending;
+
+  const submit = (values: { note: string }) => {
+    if (!target) return;
+    if ('lease' in target) {
+      reversePayment.mutate({ id: target.id, data: values });
+    } else {
+      reverseDisbursement.mutate({ id: target.id, data: values });
+    }
+  };
+
+  if (!canViewPayments && !canViewDisbursements) {
+    return (
+      <div className={layoutStyles.page}>
+        <ModuleHeader module="finance" />
+        <Section>
+          <p className={layoutStyles.emptyHint}>
+            当前账号没有查看资金流水的权限。
+          </p>
+        </Section>
+      </div>
+    );
+  }
+
+  return (
+    <div className={layoutStyles.page}>
+      <ModuleHeader module="finance" />
+      <div className={layoutStyles.listContent}>
+        <div className={layoutStyles.listFilters}>
+          {canViewPayments && canViewDisbursements && (
+            <PickerField
+              title="收支类型"
+              triggerVariant="text"
+              options={[
+                { label: '全部收支', value: 'all' },
+                { label: '只看收款', value: 'payments' },
+                { label: '只看付款', value: 'disbursements' },
+              ]}
+              value={[kind ?? 'all']}
+              onChange={([value]) =>
+                setKind(value === 'all' ? undefined : value)
+              }
+            />
+          )}
+          <FlowFilterPanel filters={filters} onApply={setFilters} />
+          <span className={metricStyles.metricLabel}>共 {list.total} 笔</span>
+        </div>
+        <AsyncContent
+          loading={list.loading}
+          error={list.error}
+          empty={!list.items.length}
+          onRetry={() => void list.refetch()}
+        >
+          <div className={recordStyles.recordList}>
+            {list.items.map((item) => (
+              <FlowRecord
+                key={`${'lease' in item ? 'payments' : 'disbursements'}:${item.id}`}
+                item={item}
+                canReverse={
+                  'lease' in item ? canReversePayments : canReverseDisbursements
+                }
+                onReverse={() => setTarget(item)}
+              />
+            ))}
+          </div>
+        </AsyncContent>
+        {!list.loading && !list.error && <CardListLoader query={list.loader} />}
+      </div>
+      {target && (
+        <Popup
+          visible
+          onClose={() => setTarget(null)}
+          onMaskClick={() => setTarget(null)}
+          showCloseButton
+          bodyClassName={`${popupStyles.bottomSheetBody}`}
+          destroyOnClose
+        >
+          <div className={popupStyles.formPopup}>
+            <h2 className={popupStyles.popupTitle}>撤销记录</h2>
+            <p className={popupStyles.popupSubtitle}>
+              系统会保留原记录，并新增一笔同金额的负数记录来抵消它。
+            </p>
+            <Form
+              onFinish={(values: { note: string }) => {
+                void Dialog.confirm({
+                  content: '确定撤销整笔记录？',
+                  confirmText: '撤销记录',
+                }).then((confirmed) => {
+                  if (confirmed) submit(values);
+                });
+              }}
+              footer={
+                <ActionButton
+                  icon={<UndoOutline />}
+                  block
+                  color="danger"
+                  type="submit"
+                  loading={pending}
+                  disabled={pending}
+                >
+                  确认撤销
+                </ActionButton>
+              }
+            >
+              <Form.Item
+                name="note"
+                label="撤销原因"
+                rules={[{ required: true }, { max: 200 }]}
+              >
+                <Input placeholder="请填写原因" />
+              </Form.Item>
+            </Form>
+          </div>
+        </Popup>
+      )}
+    </div>
+  );
+}

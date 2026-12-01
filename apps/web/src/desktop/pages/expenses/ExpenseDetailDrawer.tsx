@@ -9,12 +9,8 @@ import {
   type Disbursement,
   type ExpenseItem,
 } from '@rental-hub/api-client';
-import {
-  EnumStatusTag,
-  FlowReversalTag,
-  MoneyText,
-  ResizableTable,
-} from '../../components';
+import { EnumStatusTag, MoneyText, ResizableTable } from '../../components';
+import FlowReversalTag from '../flows/FlowReversalTag';
 import type { ResizableColumnType } from '../../components';
 import {
   EXPENSE_CATEGORY,
@@ -22,7 +18,7 @@ import {
   EXPENSE_STATUS,
   PAYMENT_METHOD,
 } from '../../constants/enums';
-import { flowAmountTone } from '../../lib/flow';
+import { flowAmountTone } from '../flows/flow';
 import { formatAmount, formatDate, formatDateTime } from '../../lib/format';
 
 const itemColumns: ResizableColumnType<ExpenseItem>[] = [

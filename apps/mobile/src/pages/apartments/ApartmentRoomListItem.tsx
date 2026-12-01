@@ -1,7 +1,7 @@
 import { ActionSheet, Button, Card } from 'antd-mobile';
 import { MoreOutline, RightOutline } from 'antd-mobile-icons';
 import { formatRoomLayout, type Room } from '@rental-hub/api-client';
-import RoomStateTags from '../../components/RoomStateTags';
+import RoomStateTags from './RoomStateTags';
 import { formatMoney, formatPercent } from '../../lib/format';
 import styles from './apartment-room-card.module.css';
 

@@ -28,7 +28,7 @@ import type {
   MasterLeasesControllerListStatus,
   SignMasterLeaseDtoRentCycle,
 } from '@rental-hub/api-client';
-import MasterLeaseStatusTag from '../../components/MasterLeaseStatusTag';
+import MasterLeaseStatusTag from './MasterLeaseStatusTag';
 import {
   enumLabel,
   enumOptions,

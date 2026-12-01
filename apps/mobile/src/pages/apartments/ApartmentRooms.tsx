@@ -10,10 +10,10 @@ import {
 } from '@rental-hub/api-client';
 import PageHeader from '../../components/PageHeader';
 import AsyncContent from '../../components/AsyncContent';
-import RoomMatrixFloors from '../../components/RoomMatrixFloors';
+import RoomMatrixFloors from './RoomMatrixFloors';
 import ViewSwitch from '../../components/ViewSwitch';
 import { getErrorMessage } from '../../lib/format';
-import { compareRoomsByFloorAndNumber } from '../../lib/room';
+import { compareRoomsByFloorAndNumber } from './room';
 import ApartmentRoomListItem from './ApartmentRoomListItem';
 import RoomEditPopup from './RoomEditPopup';
 import BatchRoomsEditor from './BatchRoomsEditor';

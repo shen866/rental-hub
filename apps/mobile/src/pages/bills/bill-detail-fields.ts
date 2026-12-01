@@ -6,7 +6,7 @@ import {
   type BillDetailResponseDto,
 } from '@rental-hub/api-client';
 import type { DescriptionItem } from '../../components/DescriptionList';
-import { billPeriodLabel } from '../../lib/bill-period';
+import { billPeriodLabel } from './bill-period';
 import { formatDate, formatMoney } from '../../lib/format';
 
 /** 仅实际按时段计费的费用展示区间，导入快照和一次性费用不使用占位日期。 */

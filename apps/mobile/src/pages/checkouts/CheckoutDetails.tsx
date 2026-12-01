@@ -1,6 +1,6 @@
 import ActionButton from '../../components/ActionButton';
 import { BillOutline, StopOutline } from 'antd-mobile-icons';
-import { leaseLiabilityEndDate } from '../../lib/lease';
+import { leaseLiabilityEndDate } from '../leases/lease';
 import { Form, Popup, Toast } from 'antd-mobile';
 import { Input } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';

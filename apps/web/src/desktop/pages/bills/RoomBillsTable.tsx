@@ -5,16 +5,12 @@ import {
   EmptyState,
   MoneyText,
   ResizableTable,
-  RoomTenantCell,
   StatusTag,
   type ResizableColumnType,
 } from '../../components';
+import RoomTenantCell from '../apartments/RoomTenantCell';
 import { useStickyTable } from '../../hooks/useStickyScroll';
-import {
-  billName,
-  isBackfillablePendingBill,
-  isRefundDueBill,
-} from '../../lib/bill';
+import { billName, isBackfillablePendingBill, isRefundDueBill } from './bill';
 import { formatDate } from '../../lib/format';
 
 /** 按房间展示未结账单和合并收款入口。 */

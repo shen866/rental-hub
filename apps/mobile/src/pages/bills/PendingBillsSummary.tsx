@@ -6,7 +6,7 @@ import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import Section from '../../components/Section';
 import { formatMoney } from '../../lib/format';
-import financeSummaryStyles from '../../components/FinanceSummaryCard.module.css';
+import financeSummaryStyles from '../ledger/FinanceSummaryCard.module.css';
 import metricStyles from '../../styles/metric.module.css';
 
 /** 展示全部账期的未结应收、当日到期和逾期金额。 */

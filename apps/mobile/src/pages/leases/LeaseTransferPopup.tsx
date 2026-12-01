@@ -1,15 +1,12 @@
 import { CheckOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
 import ActionButton from '../../components/ActionButton';
-import LeaseFeeFields from '../../components/LeaseFeeFields';
+import LeaseFeeFields from './LeaseFeeFields';
 import {
   toLeaseFeeInputs,
   toLeaseFeeFormValues,
   type LeaseFeeFormValue,
-} from '../../lib/lease-fees';
-import {
-  isRentalPeriodEnd,
-  nextRentalPeriodEnd,
-} from '../../lib/rental-period';
+} from './lease-fees';
+import { isRentalPeriodEnd, nextRentalPeriodEnd } from './rental-period';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { Form, Popup, Toast } from 'antd-mobile';
@@ -24,12 +21,12 @@ import {
 import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
 import DateField from '../../components/DateField';
 import EntityPicker from '../../components/EntityPicker';
-import CheckoutSettlementFields from '../../components/CheckoutSettlementFields';
+import CheckoutSettlementFields from '../checkouts/CheckoutSettlementFields';
 import {
   createCheckoutSettlementInitialValues,
   toCheckoutSettlementDto,
   type CheckoutSettlementFormValues,
-} from '../../lib/checkout-settlement';
+} from '../checkouts/checkout-settlement';
 import { getErrorMessage, today } from '../../lib/format';
 import popupStyles from '../../styles/popup.module.css';
 import workflowStyles from '../../styles/workflow.module.css';

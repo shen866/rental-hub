@@ -1,8 +1,5 @@
 import { LeaseFeeFields } from './LeaseFeeFields';
-import {
-  isRentalPeriodEnd,
-  nextRentalPeriodEnd,
-} from '../../lib/rental-period';
+import { isRentalPeriodEnd, nextRentalPeriodEnd } from './rental-period';
 import { useState } from 'react';
 import {
   Alert,

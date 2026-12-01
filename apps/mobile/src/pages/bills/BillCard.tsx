@@ -1,6 +1,6 @@
 import { List } from 'antd-mobile';
 import { billTitle, type Bill } from '@rental-hub/api-client';
-import { billPeriodLabel } from '../../lib/bill-period';
+import { billPeriodLabel } from './bill-period';
 import { formatMoney } from '../../lib/format';
 import { billStatusLabels } from '../../lib/labels';
 import StatusTag from '../../components/StatusTag';

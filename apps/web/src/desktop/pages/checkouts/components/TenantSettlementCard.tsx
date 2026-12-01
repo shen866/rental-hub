@@ -2,7 +2,7 @@ import { Alert, Card, Descriptions, Flex } from 'antd';
 import type { Bill, Settlement } from '@rental-hub/api-client';
 import { EnumStatusTag, StatusTag } from '../../../components';
 import { BILL_STATUS } from '../../../constants/enums';
-import { terminationReasonLabel } from '../../../lib/checkout';
+import { terminationReasonLabel } from '../checkout';
 import { formatAmount, formatDate } from '../../../lib/format';
 
 interface TenantSettlementCardProps {

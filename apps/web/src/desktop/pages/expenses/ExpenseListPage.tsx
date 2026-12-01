@@ -14,7 +14,7 @@ import {
   type ExpensesControllerListView,
   type RecordDisbursementDtoMethod,
 } from '@rental-hub/api-client';
-import type { PaymentFormValues } from '../../components/PaymentModal';
+import type { PaymentFormValues } from '../flows/PaymentModal';
 import {
   enumOptions,
   EXPENSE_SOURCE,
@@ -23,22 +23,22 @@ import {
 } from '../../constants/enums';
 import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { formatDate } from '../../lib/format';
-import { expensePeriodText } from '../../lib/expense';
+import { expensePeriodText } from './expense';
 import { useErrorMessage } from '../../lib/http';
 import {
   ConfirmButton,
   EmptyState,
   EnumStatusTag,
-  ExpensePaySummary,
   MoneyText,
   PageCard,
   PageHeader,
-  PaymentModal,
   ResizableTable,
   SegmentedFilter,
 } from '../../components';
+import ExpensePaySummary from './ExpensePaySummary';
+import PaymentModal from '../flows/PaymentModal';
 import type { ResizableColumnType } from '../../components';
-import { BillingFailuresBanner } from '../../components/BillingFailures';
+import { BillingFailuresBanner } from '../bills/BillingFailures';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 import { ManualExpenseModal } from './ManualExpenseModal';

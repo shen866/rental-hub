@@ -1,11 +1,11 @@
 import ActionButton from '../../components/ActionButton';
 import { CheckOutline } from 'antd-mobile-icons';
-import LeaseFeeFields from '../../components/LeaseFeeFields';
+import LeaseFeeFields from './LeaseFeeFields';
 import {
   toLeaseFeeInputs,
   toLeaseFeeFormValues,
   type LeaseFeeFormValue,
-} from '../../lib/lease-fees';
+} from './lease-fees';
 import { Form, Popup, Switch, Toast } from 'antd-mobile';
 import { Input, Selector } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';

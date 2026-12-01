@@ -1,0 +1,179 @@
+import CheckoutBillList from './CheckoutBillList';
+import type { CheckoutInspectionDto } from '@rental-hub/api-client';
+import { CheckOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
+import ActionButton from '../../components/ActionButton';
+import { Form, Toast } from 'antd-mobile';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import {
+  getLeasesControllerPrepareCheckoutBillsUrl,
+  leasesControllerPrepareCheckoutBills,
+  useLeasesControllerSaveInspection,
+  useLeasesControllerSettleCheckoutPlan,
+} from '@rental-hub/api-client';
+import CheckoutSettlementFields from './CheckoutSettlementFields';
+import {
+  createCheckoutSettlementInitialValues,
+  toCheckoutInspection,
+  toCheckoutSettlementDto,
+  type CheckoutSettlementFormValues,
+} from './checkout-settlement';
+import { getErrorMessage } from '../../lib/format';
+import workflowStyles from '../../styles/workflow.module.css';
+
+/** 提交现场退租结算；失败时保留表单。 */
+export default function CheckoutSettleForm({
+  leaseId,
+  inspection,
+  onFinished,
+}: {
+  leaseId: string;
+  inspection?: CheckoutInspectionDto;
+  onFinished: (checkoutId: string) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [form] = Form.useForm<CheckoutSettlementFormValues>();
+  const [step, setStep] = useState<0 | 1>(0);
+  const billsUrl = getLeasesControllerPrepareCheckoutBillsUrl(leaseId);
+  const bills = useQuery({
+    queryKey: [billsUrl],
+    queryFn: ({ signal }) =>
+      leasesControllerPrepareCheckoutBills(leaseId, { signal }),
+    enabled: step === 1,
+    staleTime: 0,
+  });
+  const canSettle =
+    bills.isSuccess && !bills.isFetching && bills.data.data.length === 0;
+  const save = useLeasesControllerSaveInspection({
+    mutation: {
+      onSuccess: async () => {
+        Toast.show('验收记录已保存');
+        await queryClient.invalidateQueries();
+      },
+      onError: (error) => {
+        Toast.show(getErrorMessage(error));
+      },
+    },
+  });
+  const saveInspection = async () => {
+    const fields = await form.validateFields([
+      'inspectionNote',
+      'damageDeduction',
+      'finalWaterReading',
+      'finalPowerReading',
+    ]);
+    save.mutate({ id: leaseId, data: toCheckoutInspection(fields) });
+  };
+  const mutation = useLeasesControllerSettleCheckoutPlan({
+    mutation: {
+      onSuccess: async (result) => {
+        Toast.show({
+          icon: 'success',
+          content: '结算完成，合同与房间状态已更新',
+        });
+        onFinished(result.data.checkoutId);
+        await queryClient.invalidateQueries({
+          predicate: ({ queryKey }) => queryKey[0] !== billsUrl,
+        });
+      },
+      onError: (error) => {
+        Toast.show({ icon: 'fail', content: getErrorMessage(error) });
+        void bills.refetch();
+      },
+    },
+  });
+
+  const submit = (values: CheckoutSettlementFormValues) => {
+    if (!canSettle || mutation.isPending) return;
+    mutation.mutate({
+      id: leaseId,
+      data: toCheckoutSettlementDto(values),
+    });
+  };
+
+  const continueToSettlement = async () => {
+    const rentMode = (
+      form.getFieldValue('rentSettlementMode') as
+        CheckoutSettlementFormValues['rentSettlementMode'] | undefined
+    )?.[0];
+    try {
+      await form.validateFields([
+        'rentSettlementMode',
+        ...(rentMode === 'DAILY' ? ['dailyRent'] : []),
+      ]);
+      setStep(1);
+    } catch {
+      return;
+    }
+  };
+
+  return (
+    <>
+      {step === 1 && (
+        <CheckoutBillList
+          bills={bills.data?.data}
+          loading={bills.isFetching}
+          error={bills.error}
+          onRetry={() => void bills.refetch()}
+        />
+      )}
+      <Form
+        form={form}
+        initialValues={createCheckoutSettlementInitialValues(inspection)}
+        onFinish={submit}
+        footer={
+          <div className={workflowStyles.workflowFooter}>
+            {step === 0 && (
+              <ActionButton
+                icon={<CheckOutline />}
+                loading={save.isPending}
+                onClick={() => void saveInspection()}
+              >
+                保存验收
+              </ActionButton>
+            )}
+            {step === 1 && (
+              <ActionButton
+                icon={<LeftOutline />}
+                fill="outline"
+                disabled={mutation.isPending}
+                onClick={() => setStep(0)}
+              >
+                上一步
+              </ActionButton>
+            )}
+            <ActionButton
+              icon={step === 0 ? <RightOutline /> : <CheckOutline />}
+              block
+              color="primary"
+              loading={mutation.isPending}
+              disabled={mutation.isPending || (step === 1 && !canSettle)}
+              onClick={() =>
+                step === 0 ? void continueToSettlement() : form.submit()
+              }
+            >
+              {step === 0 ? '下一步：结算方式' : '确认结算并完成退租'}
+            </ActionButton>
+          </div>
+        }
+      >
+        <div
+          className={workflowStyles.workflowStepIndicator}
+          aria-label="退房结算步骤"
+        >
+          <span
+            className={`${workflowStyles.workflowStep}${step === 0 ? ` ${workflowStyles.isCurrent}` : ` ${workflowStyles.isComplete}`}`}
+          >
+            <span>1</span>验收与租金
+          </span>
+          <span
+            className={`${workflowStyles.workflowStep}${step === 1 ? ` ${workflowStyles.isCurrent}` : ''}`}
+          >
+            <span>2</span>收付与确认
+          </span>
+        </div>
+        <CheckoutSettlementFields step={step} leaseId={leaseId} />
+      </Form>
+    </>
+  );
+}

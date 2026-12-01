@@ -25,17 +25,14 @@ import {
   previousReadingText,
   type MergedReadingRow,
   type ReadingCorrectionItem,
-} from '../../lib/meter-reading';
-import {
-  BatchMeterReadingModal,
-  BillingCountdownCell,
-  EmptyState,
-  MeterReadingCorrectModal,
-  MeterReadingHistoryModal,
-  MeterReadingRecordModal,
-  MeterReadingTaskStatusTag,
-  ResizableTable,
-} from '../../components';
+} from './meter-reading';
+import { EmptyState, ResizableTable } from '../../components';
+import { BatchMeterReadingModal } from './BatchMeterReadingModal';
+import { BillingCountdownCell } from './MeterReadingTaskStatusTag';
+import { MeterReadingCorrectModal } from './MeterReadingCorrectModal';
+import { MeterReadingHistoryModal } from './MeterReadingHistoryModal';
+import { MeterReadingRecordModal } from './MeterReadingRecordModal';
+import { MeterReadingTaskStatusTag } from './MeterReadingTaskStatusTag';
 import type { ResizableColumnType } from '../../components';
 import {
   DEFAULT_UPCOMING_DAYS,

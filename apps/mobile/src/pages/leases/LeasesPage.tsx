@@ -13,11 +13,7 @@ import StatusFilter from '../../components/StatusFilter';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import Section from '../../components/Section';
-import {
-  leaseSegments,
-  matchesLeaseSegment,
-  type LeaseSegment,
-} from '../../lib/lease';
+import { leaseSegments, matchesLeaseSegment, type LeaseSegment } from './lease';
 import LeaseListCard from './LeaseListCard';
 import layoutStyles from '../../styles/layout.module.css';
 import styles from './LeasesPage.module.css';

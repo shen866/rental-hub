@@ -1,6 +1,6 @@
 import ActionButton from '../../components/ActionButton';
 import { SendOutline } from 'antd-mobile-icons';
-import { leaseLiabilityEndDate } from '../../lib/lease';
+import { leaseLiabilityEndDate } from './lease';
 import dayjs from 'dayjs';
 import DescriptionList from '../../components/DescriptionList';
 import { Form, NoticeBar, Popup, Toast } from 'antd-mobile';

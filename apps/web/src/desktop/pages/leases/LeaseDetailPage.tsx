@@ -40,7 +40,7 @@ import {
   ResizableTable,
   StatusTag,
 } from '../../components';
-import { TenantFormModal } from '../../components/TenantFormModal';
+import { TenantFormModal } from '../tenants/TenantFormModal';
 import { useAuth } from '../../auth/AuthContext';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
