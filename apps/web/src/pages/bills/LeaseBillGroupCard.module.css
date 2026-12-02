@@ -4,10 +4,6 @@
   overflow: hidden;
 }
 
-.clickable {
-  cursor: pointer;
-}
-
 .groupCardBody {
   padding: 12px 16px;
 }

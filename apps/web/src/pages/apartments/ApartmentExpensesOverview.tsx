@@ -8,6 +8,7 @@ import {
   type Apartment,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
+import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import ExpenseDetailPopup from '../expenses/ExpenseDetailPopup';
@@ -29,6 +30,7 @@ export default function ApartmentExpensesOverview({
   const [expenseId, setExpenseId] = useState<string>();
   const [manualOpen, setManualOpen] = useState(false);
   const { user } = useAuth();
+  const desktop = useDesktopLayout();
   const canView = hasPermission(user, 'expense:view');
   const canManage = hasPermission(user, 'expense:manage');
   const query = useExpensesControllerList(
@@ -69,14 +71,18 @@ export default function ApartmentExpensesOverview({
           )}
         </div>
       </div>
-      <section className={`${layoutStyles.entityList} ${cardListStyles.list}`}>
+      <section className={`${layoutStyles.listContent} ${cardListStyles.list}`}>
         {canManage && (
-          <Button
-            className={cardListStyles.create}
-            onClick={() => setManualOpen(true)}
-          >
-            <AddOutline aria-hidden="true" /> 登记支出
-          </Button>
+          <div className={cardListStyles.create}>
+            <Button
+              size={desktop ? 'small' : 'middle'}
+              shape={desktop ? 'default' : 'rounded'}
+              color="primary"
+              onClick={() => setManualOpen(true)}
+            >
+              <AddOutline aria-hidden="true" /> 登记支出
+            </Button>
+          </div>
         )}
         {canView && (
           <AsyncContent

@@ -141,6 +141,7 @@ export default function CheckoutSettleForm({
           <div className={workflowStyles.workflowFooter}>
             {step === 0 && (
               <Button
+                size="small"
                 loading={save.isPending}
                 onClick={() => void saveInspection()}
               >
@@ -150,6 +151,7 @@ export default function CheckoutSettleForm({
             )}
             {step === 1 && (
               <Button
+                size="small"
                 fill="outline"
                 disabled={mutation.isPending}
                 onClick={() => setStep(0)}

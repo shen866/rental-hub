@@ -1,6 +1,6 @@
 import { Card, Button } from 'antd-mobile';
 import { RightOutline } from 'antd-mobile-icons';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useRemindersControllerList } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import { useAuth } from '../../auth/AuthContext';
@@ -59,25 +59,26 @@ export default function DashboardReminders() {
               ? reminder.metadata.conflicts.length
               : 0;
             return (
-              <button
-                type="button"
-                className={recordStyles.recordRow}
+              <Link
+                className={cardStyles.cardLink}
                 key={reminder.id}
-                onClick={() => void navigate(reminderPath(reminder))}
+                to={reminderPath(reminder)}
               >
-                <div className={recordStyles.recordRowMain}>
-                  <div>
-                    <div className={recordStyles.recordRowTitle}>
-                      {reminder.title}
+                <Card>
+                  <div className={recordStyles.recordRowMain}>
+                    <div>
+                      <div className={recordStyles.recordRowTitle}>
+                        {reminder.title}
+                      </div>
+                      <p className={recordStyles.recordRowDescription}>
+                        {reminder.description}
+                        {conflicts ? ` · ${conflicts} 项下游冲突` : ''}
+                      </p>
                     </div>
-                    <p className={recordStyles.recordRowDescription}>
-                      {reminder.description}
-                      {conflicts ? ` · ${conflicts} 项下游冲突` : ''}
-                    </p>
+                    <RightOutline aria-hidden="true" />
                   </div>
-                  <RightOutline aria-hidden="true" />
-                </div>
-              </button>
+                </Card>
+              </Link>
             );
           })}
         </div>

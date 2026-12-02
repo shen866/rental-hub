@@ -55,11 +55,3 @@
   color: #c9ead9;
   font-size: 12px;
 }
-
-.editButton {
-  --adm-button-text-color: var(--brand-dark);
-  --adm-button-background-color: #c9ead9;
-  --adm-button-border-width: 0px;
-  min-height: 36px;
-  padding-inline: 12px;
-}

@@ -111,7 +111,9 @@ export default function TenantListPage() {
     <>
       {rows.map((row) => (
         <Card key={row.id} title={row.name}>
-          <Button onClick={() => handleEdit(row)}>编辑</Button>
+          <Button size="small" onClick={() => handleEdit(row)}>
+            编辑
+          </Button>
         </Card>
       ))}
       <InfiniteScroll
@@ -123,6 +125,7 @@ export default function TenantListPage() {
         <Form form={form} onFinish={handleSubmit}>
           {/* 编辑字段 */}
           <Button
+            size="small"
             type="submit"
             loading={update.isPending}
             disabled={update.isPending}

@@ -212,8 +212,8 @@ export default function BatchRoomReadingsPopup({
           </div>
         )}
         <Button
+          size="middle"
           block
-          className={popupStyles.popupSection}
           disabled={
             busy || !source.trim() || tasks.isFetching || Boolean(tasks.error)
           }

@@ -193,7 +193,7 @@ export default function FlowFilterPanel({
             </label>
           </div>
           <div className={popupStyles.filterActions}>
-            <Button fill="none" onClick={() => setDraft({})}>
+            <Button size="small" fill="none" onClick={() => setDraft({})}>
               <UndoOutline aria-hidden="true" />
               重置
             </Button>

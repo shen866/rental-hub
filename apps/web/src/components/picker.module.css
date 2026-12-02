@@ -17,14 +17,3 @@
   overscroll-behavior: contain;
   outline: none;
 }
-
-:root .compactTrigger.compactTrigger {
-  --trigger-content-gap: 4px;
-  --trigger-icon-color: currentColor;
-  width: auto;
-  padding-inline: 4px;
-  border: 0;
-  background-color: transparent;
-  color: var(--adm-color-primary);
-  margin-inline-end: var(--field-trigger-text-margin-inline-end, 0);
-}

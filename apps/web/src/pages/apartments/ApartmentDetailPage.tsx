@@ -11,6 +11,7 @@ import DetailPageLayout from '../../components/DetailPageLayout';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { getErrorMessage } from '../../lib/format';
+import ApartmentLandlordProfile from './ApartmentLandlordProfile';
 import ApartmentMasterLeases from './ApartmentMasterLeases';
 import ApartmentEditPopup from './ApartmentEditPopup';
 import ApartmentRooms from './ApartmentRooms';
@@ -19,6 +20,7 @@ import layoutStyles from '../../styles/layout.module.css';
 
 const workbenchTab = { key: 'workbench', title: '概览' };
 const roomsTab = { key: 'rooms', title: '房间' };
+const landlordsTab = { key: 'landlords', title: '房东档案' };
 const contractsTab = { key: 'contracts', title: '拿房合同' };
 
 /** 公寓详情按合同生效、到期和终止阶段组合信息。 */
@@ -41,11 +43,13 @@ export default function ApartmentDetailPage() {
     hasPermission(user, 'master_lease:view') ||
     (hasPermission(user, 'master_lease:manage') &&
       hasPermission(user, 'landlord:view'));
+  const showLandlords = hasPermission(user, 'landlord:view');
+  const tabs = [workbenchTab, roomsTab];
+  if (showContracts) tabs.push(contractsTab);
+  if (showLandlords) tabs.push(landlordsTab);
   const requestedTab = searchParams.get('tab');
   const activeTab =
-    requestedTab === 'rooms' || (requestedTab === 'contracts' && showContracts)
-      ? requestedTab
-      : 'workbench';
+    tabs.find(({ key }) => key === requestedTab)?.key ?? workbenchTab.key;
 
   const [visitedTabs, setVisitedTabs] = useState(() => new Set([activeTab]));
 
@@ -70,20 +74,19 @@ export default function ApartmentDetailPage() {
   const evaluating = apartment?.status === 'PREPARING';
   const terminated = apartment?.status === 'CLOSED';
   const expired = apartment?.status === 'PENDING';
-  const tabs = [workbenchTab, roomsTab];
 
-  /** 删除前确认，并保留后端合同与结算状态约束。 */
+  /** 当前拿房合同在到期后仍保留关联，解约后才允许进入删除确认。 */
   const deleteApartment = async () => {
-    if (remove.isPending) return;
+    if (!apartment || remove.isPending) return;
+    if (apartment.currentMasterLeaseId) {
+      Toast.show({ content: '有未解约的合同，无法删除公寓。' });
+      return;
+    }
     if (
-      await Dialog.confirm({
-        content:
-          '确认删除该公寓？存在未解约的合同或尚未完成的退房结算时，不能删除。',
-      })
+      await Dialog.confirm({ content: `确认删除公寓「${apartment.name}」？` })
     )
       remove.mutate({ id });
   };
-  if (showContracts) tabs.push(contractsTab);
   const roomMode = evaluating
     ? 'evaluating'
     : expired || terminated
@@ -149,11 +152,11 @@ export default function ApartmentDetailPage() {
                     />
                   )}
                 </div>
-                {activeTab === 'workbench' && apartment.landlordContact && (
-                  <p>
-                    业主联系：{apartment.landlordContact.name} ·{' '}
-                    {apartment.landlordContact.phone}
-                  </p>
+                {activeTab === 'landlords' && (
+                  <ApartmentLandlordProfile
+                    key={apartment.landlordContact?.id ?? id}
+                    landlordId={apartment.landlordContact?.id}
+                  />
                 )}
                 {activeTab === 'contracts' && (
                   <ApartmentMasterLeases

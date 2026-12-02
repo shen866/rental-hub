@@ -46,9 +46,9 @@ export default function MatrixRoomButton({
   };
   return (
     <Button
+      size="middle"
       block
       fill="none"
-      className={batchRoomsStyles.batchMatrixRoomButton}
       disabled={pending}
       onClick={open}
       aria-label={`管理新增房间 ${roomNo}`}

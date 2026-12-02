@@ -115,6 +115,7 @@ export default function LeaseDetailPage() {
                 {['DRAFT', 'PENDING_PAYMENT'].includes(lease.status) &&
                   hasPermission(user, 'contract:void') && (
                     <Button
+                      size="small"
                       color="danger"
                       loading={voidMutation.isPending}
                       onClick={async () => {

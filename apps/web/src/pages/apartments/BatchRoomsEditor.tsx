@@ -105,6 +105,7 @@ export default function BatchRoomsEditor({
         )}
         <div className={editorStyles.batchRoomsFooter}>
           <Button
+            size="middle"
             block
             color="primary"
             loading={mutation.isPending}

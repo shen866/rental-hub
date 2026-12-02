@@ -1,29 +1,36 @@
-.clickable {
-  composes: clickable from '../../styles/card.module.css';
-}
-
 .expenseCard {
   composes: card from '../../styles/card.module.css';
-  inline-size: 100%;
-  overflow: hidden;
+  --adm-card-body-padding-block: 0px;
+  min-width: 0;
 }
-
-.cardBody {
-  padding: 12px 16px;
+.entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 48%);
+  align-items: start;
+  gap: 6px 16px;
+  padding-block: 10px;
+  text-align: start;
 }
-
-.cardHeader {
-  composes: headerRow from '../../styles/card.module.css';
+.subject,
+.amounts {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  overflow-wrap: anywhere;
 }
-
-.expenseIcon {
-  composes: headerIcon from '../../styles/card.module.css';
+.amounts {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
-
-.expenseIdentity {
-  composes: identity from '../../styles/card.module.css';
+.name,
+.amount {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 22px;
 }
-
-.headerSide {
-  composes: headerAside from '../../styles/card.module.css';
+.meta {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
 }

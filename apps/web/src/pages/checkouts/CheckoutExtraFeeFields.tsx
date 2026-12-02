@@ -11,7 +11,6 @@ import SheetFormLayout from '../../components/SheetFormLayout';
 import { formatMoney } from '../../lib/format';
 import listStyles from '../../styles/editable-list.module.css';
 import fieldStyles from '../../styles/fields.module.css';
-import iconStyles from '../../styles/icon-button.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
@@ -50,9 +49,10 @@ export default function CheckoutExtraFeeFields({
   return (
     <>
       <Button
+        size="middle"
         onClick={() => setFees(value)}
         aria-expanded={Boolean(fees)}
-        className={fieldStyles.fieldTrigger}
+        block
         aria-haspopup="dialog"
       >
         <span className={fieldStyles.fieldTriggerContent}>
@@ -152,7 +152,6 @@ export default function CheckoutExtraFeeFields({
                     {fees.map((item, index) => (
                       <div className={listStyles.row} key={index}>
                         <Button
-                          className={listStyles.editButton}
                           size="small"
                           fill="none"
                           onClick={() => setEditing({ index, fee: item })}
@@ -167,7 +166,6 @@ export default function CheckoutExtraFeeFields({
                             )
                           }
                           aria-label={`删除${item.name}`}
-                          className={iconStyles.iconActionButton}
                           size="small"
                           fill="none"
                         >

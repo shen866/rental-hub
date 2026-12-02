@@ -11,6 +11,7 @@ import PickerField from '../../components/PickerField';
 import EntityPicker from '../../components/EntityPicker';
 import ModuleHeader from '../../layout/ModuleHeader';
 import AsyncContent from '../../components/AsyncContent';
+import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { leaseSegments, matchesLeaseSegment, type LeaseSegment } from './lease';
@@ -24,6 +25,7 @@ import styles from './LeasesPage.module.css';
 /** 合同列表支持按公寓和履约状态组合筛选。 */
 export default function LeasesPage() {
   const { user } = useAuth();
+  const desktop = useDesktopLayout();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
@@ -167,12 +169,16 @@ export default function LeasesPage() {
       )}
       <section className={`${styles.grid} ${cardListStyles.list}`}>
         {canCreateLease && (
-          <Button
-            className={cardListStyles.create}
-            onClick={() => void navigate('/rooms')}
-          >
-            <AddOutline aria-hidden="true" /> 创建租约
-          </Button>
+          <div className={cardListStyles.create}>
+            <Button
+              size={desktop ? 'small' : 'middle'}
+              shape={desktop ? 'default' : 'rounded'}
+              color="primary"
+              onClick={() => void navigate('/rooms')}
+            >
+              <AddOutline aria-hidden="true" /> 创建租约
+            </Button>
+          </div>
         )}
         {canView && (
           <AsyncContent

@@ -3,7 +3,6 @@ import { DeleteOutline, EditSOutline } from 'antd-mobile-icons';
 import type { MigrationSheetKey } from '@rental-hub/api-client';
 import RecordActions from '../../components/RecordActions';
 import { formatMoney } from '../../lib/format';
-import iconStyles from '../../styles/icon-button.module.css';
 import styles from './MigrationRecord.module.css';
 
 type Detail = { label: string; value: string; wide?: boolean };
@@ -116,7 +115,6 @@ export default function MigrationRecord({
             <Button
               onClick={onEdit}
               aria-label={`编辑第 ${rowNumber} 行`}
-              className={iconStyles.iconActionButton}
               size="small"
               fill="none"
               color="primary"
@@ -128,7 +126,6 @@ export default function MigrationRecord({
               disabled={deleting}
               onClick={onDelete}
               aria-label={`删除第 ${rowNumber} 行`}
-              className={iconStyles.iconActionButton}
               size="small"
               fill="none"
             >

@@ -1,7 +1,8 @@
 import { RightOutline } from 'antd-mobile-icons';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useRemindersControllerList } from '@rental-hub/api-client';
-import { NavBar } from 'antd-mobile';
+import { Card, NavBar } from 'antd-mobile';
+import cardStyles from '../../styles/card.module.css';
 import AsyncContent from '../../components/AsyncContent';
 import usePageBack from '../../hooks/usePageBack';
 import { formatDate } from '../../lib/format';
@@ -15,7 +16,6 @@ import recordStyles from '../../styles/record.module.css';
 export default function RemindersPage() {
   const goBack = usePageBack();
   const [params] = useSearchParams();
-  const navigate = useNavigate();
   const { user } = useAuth();
 
   const allowed = canViewReminders(user);
@@ -55,29 +55,30 @@ export default function RemindersPage() {
           >
             <div className={recordStyles.recordList}>
               {reminders.map((reminder) => (
-                <button
-                  type="button"
-                  className={recordStyles.recordRow}
+                <Link
+                  className={cardStyles.cardLink}
                   key={reminder.id}
-                  onClick={() => void navigate(reminderPath(reminder))}
+                  to={reminderPath(reminder)}
                 >
-                  <div className={recordStyles.recordRowMain}>
-                    <div>
-                      <div className={recordStyles.recordRowTitle}>
-                        {reminder.title}
+                  <Card>
+                    <div className={recordStyles.recordRowMain}>
+                      <div>
+                        <div className={recordStyles.recordRowTitle}>
+                          {reminder.title}
+                        </div>
+                        <p className={recordStyles.recordRowDescription}>
+                          {reminder.description}
+                        </p>
+                        <p className={recordStyles.recordRowDescription}>
+                          {reminder.dueDate
+                            ? `截止 ${formatDate(reminder.dueDate)}`
+                            : '无截止日期'}
+                        </p>
                       </div>
-                      <p className={recordStyles.recordRowDescription}>
-                        {reminder.description}
-                      </p>
-                      <p className={recordStyles.recordRowDescription}>
-                        {reminder.dueDate
-                          ? `截止 ${formatDate(reminder.dueDate)}`
-                          : '无截止日期'}
-                      </p>
+                      <RightOutline aria-hidden="true" />
                     </div>
-                    <RightOutline aria-hidden="true" />
-                  </div>
-                </button>
+                  </Card>
+                </Link>
               ))}
             </div>
           </AsyncContent>

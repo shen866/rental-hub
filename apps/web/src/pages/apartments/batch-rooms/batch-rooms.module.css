@@ -33,24 +33,6 @@
 .batchMatrixTable td {
   position: relative;
 }
-.batchMatrixTable .batchMatrixRoomButton {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  border-radius: 0;
-  padding: 0;
-}
-.batchMatrixTable th > button {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  border-radius: 0;
-  padding: 0 2px;
-}
 .batchMatrixTable tr > :first-child {
   position: sticky;
   left: 0;

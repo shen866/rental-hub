@@ -33,9 +33,3 @@
 .pageHeaderNav {
   --height: var(--page-header-nav-height);
 }
-
-.pageHeader button {
-  flex-shrink: 0;
-  font-size: 0.8125rem;
-  min-height: 44px;
-}

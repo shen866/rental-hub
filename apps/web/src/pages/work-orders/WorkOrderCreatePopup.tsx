@@ -179,11 +179,8 @@ export default function WorkOrderCreatePopup({
             >
               {(date) => (
                 <Button
-                  className={
-                    date
-                      ? fieldStyles.fieldTrigger
-                      : `${fieldStyles.fieldTrigger} ${fieldStyles.isPlaceholder}`
-                  }
+                  size="middle"
+                  block
                   aria-haspopup="dialog"
                   aria-expanded={selectingTime}
                   aria-label={

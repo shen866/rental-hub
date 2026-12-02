@@ -5,8 +5,3 @@
   gap: 8px;
   border-bottom: 1px solid var(--line);
 }
-.row .editButton {
-  text-align: start;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}

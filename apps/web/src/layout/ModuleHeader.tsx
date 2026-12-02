@@ -22,7 +22,8 @@ export default function ModuleHeader({
   const { user } = useAuth();
   const headerRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
-  const navAboveHeader = useScrolledPastHeader(headerRef, navRef);
+  const showTabs = module !== 'property';
+  const navAboveHeader = useScrolledPastHeader(headerRef, navRef, showTabs);
   const links = availablePages(module, user);
   const active = links.find(
     ({ path }) =>
@@ -37,7 +38,7 @@ export default function ModuleHeader({
       >
         <div className={moduleHeaderStyles.pageHeaderHeading}>
           <h1>{moduleLabels[module]}</h1>
-          {active && (
+          {showTabs && active && (
             <span
               className={moduleHeaderStyles.moduleHeaderCurrent}
               data-visible={navAboveHeader}
@@ -49,22 +50,24 @@ export default function ModuleHeader({
           {right}
         </div>
       </header>
-      <nav
-        ref={navRef}
-        aria-label={`${moduleLabels[module]}业务导航`}
-        className={moduleHeaderStyles.tabs}
-      >
-        {links.map(({ path, label }) => (
-          <NavLink
-            className={moduleHeaderStyles.tab}
-            key={path}
-            to={path}
-            title={label}
-          >
-            {label}
-          </NavLink>
-        ))}
-      </nav>
+      {showTabs && (
+        <nav
+          ref={navRef}
+          aria-label={`${moduleLabels[module]}业务导航`}
+          className={moduleHeaderStyles.tabs}
+        >
+          {links.map(({ path, label }) => (
+            <NavLink
+              className={moduleHeaderStyles.tab}
+              key={path}
+              to={path}
+              title={label}
+            >
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+      )}
     </>
   );
 }

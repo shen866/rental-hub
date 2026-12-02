@@ -73,14 +73,6 @@
   grid-column: auto;
 }
 
-.dashboardOperationsEntry {
-  --text-color: #fff;
-  --border-color: rgba(255, 255, 255, 0.6);
-  --background-color: rgba(255, 255, 255, 0.12);
-
-  margin-top: 20px;
-}
-
 .dashboardMoreMetrics {
   margin-top: 14px;
   border-top: 1px solid rgba(255, 255, 255, 0.17);

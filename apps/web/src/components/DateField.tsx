@@ -26,15 +26,12 @@ export default function DateField({
   return (
     <>
       <Button
+        size="middle"
         aria-labelledby={labelledBy}
         aria-expanded={visible}
         aria-label={value ? `选择日期，当前 ${value}` : placeholder}
         onClick={() => setVisible(true)}
-        className={
-          value
-            ? fieldStyles.fieldTrigger
-            : `${fieldStyles.fieldTrigger} ${fieldStyles.isPlaceholder}`
-        }
+        block
         aria-haspopup="dialog"
       >
         <span className={fieldStyles.fieldTriggerContent}>

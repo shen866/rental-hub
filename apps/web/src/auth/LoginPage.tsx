@@ -51,7 +51,7 @@ export default function LoginPage() {
             <Button
               block
               color="primary"
-              size="large"
+              size="middle"
               type="submit"
               disabled={login.isPending}
               loading={login.isPending}

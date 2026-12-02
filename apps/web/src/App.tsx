@@ -19,7 +19,6 @@ import LeaseDetailPage from './pages/leases/LeaseDetailPage';
 import TeamPage from './pages/settings/TeamPage';
 import SystemSettingsPage from './pages/settings/SystemSettingsPage';
 import ChangePasswordPage from './pages/settings/ChangePasswordPage';
-import LandlordsPage from './pages/people/LandlordsPage';
 import TenantsPage from './pages/people/TenantsPage';
 import SetupGate from './auth/SetupGate';
 import SetupPage from './auth/SetupPage';
@@ -68,7 +67,10 @@ export default function App() {
                     path="/master-leases"
                     element={<Navigate to="/apartments" replace />}
                   />
-                  <Route path="/landlords" element={<LandlordsPage />} />
+                  <Route
+                    path="/landlords"
+                    element={<Navigate to="/apartments" replace />}
+                  />
                   <Route path="/tenants" element={<TenantsPage />} />
                   <Route path="/work-orders" element={<WorkOrdersPage />} />
                   <Route path="/deposits" element={<DepositsPage />} />

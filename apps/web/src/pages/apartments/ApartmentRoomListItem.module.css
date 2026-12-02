@@ -1,34 +1,14 @@
-.roomCard {
+.card {
   composes: card from '../../styles/card.module.css';
-  --radius-card: 12px;
-  --adm-card-border-radius: var(--radius-card);
-  --adm-card-body-padding-block: 8px;
-  --adm-card-padding-inline: 12px;
 }
-.roomCardLayout {
+.content {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 4px;
-}
-.roomOpen {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-  min-height: 52px;
   gap: 8px;
-  padding: 2px 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ink);
   text-align: start;
-  cursor: pointer;
 }
-.roomOpen:has(.roomMetrics) {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 38%) auto;
-}
+
 .roomInfo {
   display: grid;
   min-width: 0;
@@ -67,18 +47,4 @@
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
-}
-.roomChevron {
-  color: var(--adm-color-light);
-  font-size: 12px;
-}
-.roomMenu {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 40px;
-  height: 44px;
-  padding: 0;
-  color: var(--muted);
-  font-size: 19px;
 }

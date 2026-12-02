@@ -11,6 +11,7 @@ import {
   type Apartment,
 } from '@rental-hub/api-client';
 import PickerField from '../../components/PickerField';
+import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import ModuleHeader from '../../layout/ModuleHeader';
@@ -39,6 +40,7 @@ export default function ApartmentsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const desktop = useDesktopLayout();
   const [params, setParams] = useSearchParams();
 
   const [keyword, setKeyword] = useState('');
@@ -133,12 +135,16 @@ export default function ApartmentsPage() {
         className={`${layoutStyles.entityList} ${cardListStyles.list}`}
       >
         {canManage && (
-          <Button
-            className={cardListStyles.create}
-            onClick={() => setCreating(true)}
-          >
-            <AddOutline aria-hidden="true" /> 新增公寓
-          </Button>
+          <div className={cardListStyles.create}>
+            <Button
+              size={desktop ? 'small' : 'middle'}
+              shape={desktop ? 'default' : 'rounded'}
+              color="primary"
+              onClick={() => setCreating(true)}
+            >
+              <AddOutline aria-hidden="true" /> 新增公寓
+            </Button>
+          </div>
         )}
         {canView && (
           <AsyncContent

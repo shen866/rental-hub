@@ -323,12 +323,13 @@ export default function MigrationBatchPage() {
             <h2>台账记录</h2>
             <div className={layoutStyles.inlineActions}>
               {(sheet !== 'apartments' || rows.length === 0) && (
-                <Button onClick={() => setAdding(true)}>
+                <Button size="small" onClick={() => setAdding(true)}>
                   <AddOutline aria-hidden="true" />
                   新增一行
                 </Button>
               )}
               <Button
+                size="small"
                 color="primary"
                 disabled={batch.totalRows === 0 || batch.failedRows > 0}
                 loading={confirmBatch.isPending}
@@ -338,6 +339,7 @@ export default function MigrationBatchPage() {
                 确认迁入
               </Button>
               <Button
+                size="small"
                 color="danger"
                 fill="outline"
                 loading={removeBatch.isPending}

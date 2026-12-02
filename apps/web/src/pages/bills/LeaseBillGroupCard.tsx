@@ -1,6 +1,7 @@
-import { Tag, Card } from 'antd-mobile';
+import { Tag } from 'antd-mobile';
 import { BillOutline, RightOutline } from 'antd-mobile-icons';
 import { billName, type LeaseBillGroupDto } from '@rental-hub/api-client';
+import ActionCard from '../../components/ActionCard';
 import { mobileStatusColor } from '../../lib/status-color';
 import { formatDate, formatMoney } from '../../lib/format';
 import { billStatusLabels } from '../../lib/labels';
@@ -18,8 +19,14 @@ export default function LeaseBillGroupCard({
   group: LeaseBillGroupDto;
   onOpen?: () => void;
 }) {
-  const card = (
-    <Card className={styles.groupCard} bodyClassName={styles.groupCardBody}>
+  return (
+    <ActionCard
+      className={styles.groupCard}
+      bodyClassName={styles.groupCardBody}
+      aria-label={`处理 ${group.apartmentName} ${group.roomNo} ${group.tenantName} 的未结账单`}
+      aria-haspopup="dialog"
+      onOpen={onOpen}
+    >
       <article>
         <header className={styles.groupHeader}>
           <span className={styles.groupIcon}>
@@ -83,28 +90,6 @@ export default function LeaseBillGroupCard({
           ))}
         </div>
       </article>
-    </Card>
-  );
-
-  if (!onOpen) return card;
-
-  return (
-    <div
-      className={styles.clickable}
-      role="button"
-      tabIndex={0}
-      aria-label={`处理 ${group.apartmentName} ${group.roomNo} ${group.tenantName} 的未结账单`}
-      aria-haspopup="dialog"
-      onClick={onOpen}
-      onKeyDown={(event) => {
-        if (event.target !== event.currentTarget) return;
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onOpen();
-        }
-      }}
-    >
-      {card}
-    </div>
+    </ActionCard>
   );
 }

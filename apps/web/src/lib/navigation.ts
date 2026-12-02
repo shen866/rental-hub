@@ -23,11 +23,6 @@ const destinations: Record<'property' | 'rental' | 'finance', Destination[]> = {
       label: '公寓',
       access: [['apartment:view'], ['apartment:manage']],
     },
-    {
-      path: '/landlords',
-      label: '房东档案',
-      access: [['landlord:view'], ['landlord:manage']],
-    },
   ],
   rental: [
     {

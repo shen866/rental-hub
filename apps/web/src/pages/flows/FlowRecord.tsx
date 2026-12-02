@@ -7,6 +7,7 @@ import {
   type Disbursement,
   type Payment,
 } from '@rental-hub/api-client';
+import ActionCard from '../../components/ActionCard';
 import { mobileStatusColor } from '../../lib/status-color';
 import RecordActions from '../../components/RecordActions';
 import { formatDateTime, formatMoney } from '../../lib/format';
@@ -122,15 +123,12 @@ export default function FlowRecord({
             : []
         }
       >
-        <div className={flowRecordStyles.flowRecord}>
-          <button
-            type="button"
-            className={flowRecordStyles.flowRecordDetails}
-            aria-label={`查看流水详情 ${subject}`}
-            aria-haspopup="dialog"
-            onClick={() => setDetailsOpen(true)}
-          />
-
+        <ActionCard
+          bodyClassName={flowRecordStyles.flowRecord}
+          aria-label={`查看流水详情 ${subject}`}
+          aria-haspopup="dialog"
+          onOpen={() => setDetailsOpen(true)}
+        >
           <div className={flowRecordStyles.flowRecordHeading}>
             <strong className={amountClassName}>{amount}</strong>
             <time
@@ -141,7 +139,7 @@ export default function FlowRecord({
             </time>
           </div>
           <p className={flowRecordStyles.flowRecordText}>{listSubject}</p>
-        </div>
+        </ActionCard>
       </RecordActions>
       <Popup
         visible={detailsOpen}
@@ -160,12 +158,13 @@ export default function FlowRecord({
           <h2 className={popupStyles.popupTitle}>流水详情</h2>
           {details}
           <div className={flowRecordStyles.flowRecordDetailActions}>
-            <Button fill="none" block onClick={closeDetails}>
+            <Button size="middle" fill="none" block onClick={closeDetails}>
               <CloseOutline aria-hidden="true" />
               关闭
             </Button>
             {reversible && (
               <Button
+                size="middle"
                 block
                 color="danger"
                 onClick={() => {

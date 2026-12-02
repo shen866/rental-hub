@@ -182,6 +182,7 @@ export default function LeaseTransferPopup({
           footer={
             step === 1 && (
               <Button
+                size="small"
                 fill="outline"
                 disabled={mutation.isPending}
                 onClick={() => setStep(0)}

@@ -263,6 +263,7 @@ export default function LeaseCreateForm({
           <div className={workflowStyles.workflowFooter}>
             {step > 0 && (
               <Button
+                size="small"
                 fill="outline"
                 disabled={
                   mutation.isPending ||
@@ -277,6 +278,7 @@ export default function LeaseCreateForm({
               </Button>
             )}
             <Button
+              size="middle"
               block
               color="primary"
               loading={mutation.isPending}

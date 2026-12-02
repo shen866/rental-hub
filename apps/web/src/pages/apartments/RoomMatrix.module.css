@@ -1,71 +1,11 @@
 .roomMatrix {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
   gap: 6px;
-}
-
-.roomCell {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  min-width: 0;
-  min-height: 48px;
-  gap: 2px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.roomCellHeading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  max-width: 100%;
-  font-size: 14px;
-  line-height: 18px;
-}
-
-.roomCellHeading strong {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.roomCellHeading svg {
-  flex-shrink: 0;
-  color: var(--adm-color-warning);
-  font-size: 12px;
-}
-
-.roomCellStatus {
-  font-size: 11px;
-  line-height: 15px;
-}
-
-.roomCell[data-rented='true'] {
-  border-color: #b9dfc8;
-  background: light-dark(#edf9f1, #193629);
-}
-
-.roomCell[data-maintaining='true'] {
-  border-color: #f2d49a;
 }
 
 .roomMatrix[data-listing-info='true'] {
   grid-template-columns: none;
   grid-auto-flow: column;
   grid-auto-columns: 80px;
-}
-
-.roomCellRent {
-  min-width: 0;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 15px;
-  overflow-wrap: anywhere;
 }

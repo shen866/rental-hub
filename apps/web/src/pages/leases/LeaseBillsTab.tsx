@@ -41,7 +41,12 @@ export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
         <p className={layoutStyles.emptyHint}>
           查看该租约的历史水电读数与更正信息。
         </p>
-        <Button block fill="outline" onClick={() => setHistoryVisible(true)}>
+        <Button
+          size="middle"
+          block
+          fill="outline"
+          onClick={() => setHistoryVisible(true)}
+        >
           <UnorderedListOutline aria-hidden="true" />
           查看该租约抄表记录
         </Button>

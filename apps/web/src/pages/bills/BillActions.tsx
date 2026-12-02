@@ -127,13 +127,18 @@ export default function BillActions({
         className={`${layoutStyles.inlineActions} ${popupStyles.popupSection}`}
       >
         {canMeter && bill.status === 'PENDING' && (
-          <Button color="primary" onClick={() => onAction('meter')}>
+          <Button
+            size="small"
+            color="primary"
+            onClick={() => onAction('meter')}
+          >
             <UnorderedListOutline aria-hidden="true" />
             录入水电读数
           </Button>
         )}
         {canRetryBilling && (
           <Button
+            size="small"
             color="primary"
             fill="outline"
             loading={retryBilling.isPending}
@@ -154,6 +159,7 @@ export default function BillActions({
         )}
         {adjustable && (
           <Button
+            size="small"
             color="primary"
             fill="outline"
             onClick={() => setAdjusting(true)}
@@ -164,6 +170,7 @@ export default function BillActions({
         )}
         {canCollect && collectible && (
           <Button
+            size="small"
             color="primary"
             fill={bill.status === 'PENDING' ? 'outline' : 'solid'}
             onClick={() => onAction('payment')}
@@ -173,13 +180,18 @@ export default function BillActions({
           </Button>
         )}
         {canRefund && refundable && (
-          <Button color="danger" onClick={() => onAction('refund')}>
+          <Button
+            size="small"
+            color="danger"
+            onClick={() => onAction('refund')}
+          >
             <UndoOutline aria-hidden="true" />
             登记退付
           </Button>
         )}
         {canVoid && voidable && (
           <Button
+            size="small"
             color="danger"
             fill="outline"
             loading={voidMutation.isPending}
@@ -208,6 +220,7 @@ export default function BillActions({
         )}
         {canWriteOff && writeOffable && (
           <Button
+            size="small"
             color="danger"
             fill="outline"
             onClick={() => setWritingOff(true)}

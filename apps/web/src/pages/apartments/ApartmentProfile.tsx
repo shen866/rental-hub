@@ -6,7 +6,7 @@ import { apartmentStatusLabels } from '../../lib/labels';
 import statusStyles from '../../styles/status-tag.module.css';
 import styles from './ApartmentProfile.module.css';
 
-/** 在概览顶部展示地址、房间数、状态和管理操作。 */
+/** 在概览卡片标题展示公寓名称和状态，下一行显示地址与房间数。 */
 export default function ApartmentProfile({
   apartment,
   actions,
@@ -19,8 +19,8 @@ export default function ApartmentProfile({
   return (
     <div className={styles.apartmentProfile}>
       <div className={styles.apartmentProfileInfo}>
-        <p className={styles.apartmentAddress}>{apartment.address}</p>
-        <div className={styles.apartmentProfileMeta}>
+        <div className={styles.apartmentHeading}>
+          <h2>{apartment.name}</h2>
           <Tag
             className={statusStyles.statusTag}
             color={mobileStatusColor(apartment.status)}
@@ -28,8 +28,10 @@ export default function ApartmentProfile({
           >
             {apartmentStatusLabels[apartment.status] ?? apartment.status}
           </Tag>
-          <span>{roomCount} 间房</span>
         </div>
+        <p className={styles.apartmentProfileMeta}>
+          {apartment.address} · {roomCount} 间房
+        </p>
       </div>
       {actions}
     </div>

@@ -50,7 +50,12 @@ export default function ExpenseStatementAttachment({
             用量 {statement.usage}
             {statement.kind === 'WATER' ? '立方米' : '千瓦时'}
           </p>
-          <Button fill="none" color="primary" onClick={() => void download()}>
+          <Button
+            size="small"
+            fill="none"
+            color="primary"
+            onClick={() => void download()}
+          >
             <DownlandOutline aria-hidden="true" />
             下载原件
           </Button>

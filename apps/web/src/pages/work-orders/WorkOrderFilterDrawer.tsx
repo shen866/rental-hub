@@ -146,7 +146,7 @@ export default function WorkOrderFilterDrawer({
           ))}
       </div>
       <div className={styles.filterActions}>
-        <Button fill="none" onClick={() => setDraft({})}>
+        <Button size="small" fill="none" onClick={() => setDraft({})}>
           <UndoOutline aria-hidden="true" />
           重置
         </Button>

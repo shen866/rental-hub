@@ -15,12 +15,10 @@ export default function MonthField({
   value,
   onChange,
   help,
-  variant,
 }: {
   help?: ReactNode;
   value: string;
   onChange: (value: string) => void;
-  variant?: 'inverse';
 }) {
   const desktop = useDesktopLayout();
   const [visible, setVisible] = useState(false);
@@ -41,10 +39,10 @@ export default function MonthField({
 
   const trigger = (
     <Button
+      size="small"
       aria-expanded={visible}
       aria-label={`选择月份，当前 ${value}`}
       onClick={desktop ? undefined : () => changeVisibility(true)}
-      className={`${fieldStyles.fieldTrigger} ${monthFieldStyles.monthField}${variant === 'inverse' ? ` ${monthFieldStyles.inverse}` : ''}`}
       aria-haspopup="dialog"
     >
       <span className={fieldStyles.fieldTriggerContent}>
@@ -80,6 +78,7 @@ export default function MonthField({
             <div className={monthFieldStyles.monthPickerPanel}>
               <div className={monthFieldStyles.monthPickerHeading}>
                 <Button
+                  size="small"
                   fill="none"
                   disabled={year <= earliest.year()}
                   onClick={() =>
@@ -90,6 +89,7 @@ export default function MonthField({
                 </Button>
                 <strong aria-live="polite">{year} 年</strong>
                 <Button
+                  size="small"
                   fill="none"
                   disabled={year >= latest.year()}
                   onClick={() => setDraft(dayjs(draft).add(1, 'year').toDate())}
@@ -146,11 +146,16 @@ export default function MonthField({
           className={`${popupStyles.formPopup} ${monthFieldStyles.monthPickerPanel}`}
         >
           <div className={monthFieldStyles.monthPickerHeading}>
-            <Button fill="none" onClick={() => setVisible(false)}>
+            <Button size="small" fill="none" onClick={() => setVisible(false)}>
               取消
             </Button>
             <strong>{help ? '选择统计月份' : '选择月份'}</strong>
-            <Button fill="none" color="primary" onClick={() => confirm(draft)}>
+            <Button
+              size="small"
+              fill="none"
+              color="primary"
+              onClick={() => confirm(draft)}
+            >
               确定
             </Button>
           </div>

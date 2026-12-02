@@ -7,7 +7,6 @@ import {
   type ReactNode,
 } from 'react';
 import sheetStyles from './SheetFormLayout.module.css';
-import iconStyles from '../styles/icon-button.module.css';
 import styles from '../styles/popup.module.css';
 
 export const SheetActionTarget = createContext<HTMLDivElement | null>(null);
@@ -32,7 +31,6 @@ export default function SheetFormLayout({
           <Button
             onClick={onClose}
             aria-label={typeof title === 'string' ? `关闭${title}` : '关闭'}
-            className={iconStyles.iconActionButton}
             size="small"
             fill="none"
             color="primary"

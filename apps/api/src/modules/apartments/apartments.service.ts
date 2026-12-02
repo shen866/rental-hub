@@ -131,7 +131,7 @@ export class ApartmentsService {
     return manager.getRepository(Apartment).update(id, { code });
   }
 
-  /** 按 ID 获取公寓 */
+  /** 读取公寓详情，有房东查看权限时附上当前拿房合同的房东标识和联系方式。 */
   async getById(id: string, includeLandlord = true): Promise<Apartment> {
     const apartment = await this.apartmentsRepository.findOne({
       where: { id },
@@ -152,6 +152,7 @@ export class ApartmentsService {
       );
       if (lease?.landlord)
         apartment.landlordContact = {
+          id: lease.landlord.id,
           name: lease.landlord.name,
           phone: lease.landlord.phone,
         };

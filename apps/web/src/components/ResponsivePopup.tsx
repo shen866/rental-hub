@@ -10,7 +10,6 @@ import {
 import useDesktopLayout from '../hooks/useDesktopLayout';
 import SheetFormLayout from './SheetFormLayout';
 import panelStyles from './ResponsivePopup.module.css';
-import iconStyles from '../styles/icon-button.module.css';
 import styles from '../styles/popup.module.css';
 
 const focusable = 'button, input, select, textarea, a[href], [tabindex]';
@@ -116,16 +115,17 @@ export default function ResponsivePopup({
         onKeyDown={handleKeyDown}
       >
         {!formLayout && onClose && (
-          <Button
-            onClick={onClose}
-            aria-label={`关闭${label}`}
-            className={`${iconStyles.iconActionButton} ${panelStyles.closePanel}`}
-            size="small"
-            fill="none"
-            color="primary"
-          >
-            <CloseOutline />
-          </Button>
+          <div className={panelStyles.closePanel}>
+            <Button
+              onClick={onClose}
+              aria-label={`关闭${label}`}
+              size="small"
+              fill="none"
+              color="primary"
+            >
+              <CloseOutline />
+            </Button>
+          </div>
         )}
         {formLayout ? (
           <SheetFormLayout title={label} onClose={onClose}>

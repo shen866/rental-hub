@@ -7,6 +7,7 @@ import {
   useMeterReadingsControllerListTasks,
   type MeterReadingTaskDto,
 } from '@rental-hub/api-client';
+import ActionCard from '../../components/ActionCard';
 import { mobileStatusColor } from '../../lib/status-color';
 import ModuleHeader from '../../layout/ModuleHeader';
 import AsyncContent from '../../components/AsyncContent';
@@ -151,14 +152,11 @@ export default function MeterReadingsPage() {
             {tasks.map((item) => {
               const canRecord = canManageRooms;
               return (
-                <button
-                  type="button"
-                  className={recordStyles.recordRow}
+                <ActionCard
                   key={item.taskId}
-                  disabled={!canRecord}
                   aria-label={`${taskName(item)} ${item.month} 抄表任务`}
                   aria-haspopup={canRecord ? 'dialog' : undefined}
-                  onClick={() => setTask(item)}
+                  onOpen={canRecord ? () => setTask(item) : undefined}
                 >
                   <div className={recordStyles.recordRowMain}>
                     <div>
@@ -181,7 +179,7 @@ export default function MeterReadingsPage() {
                       {canRecord && <RightOutline aria-hidden="true" />}
                     </div>
                   </div>
-                </button>
+                </ActionCard>
               );
             })}
           </div>

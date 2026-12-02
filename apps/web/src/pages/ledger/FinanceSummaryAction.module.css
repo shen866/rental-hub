@@ -1,6 +1,3 @@
-.summaryButton {
-  min-height: var(--field-height);
-}
 .summaryPanel {
   padding: 44px var(--page-gutter) calc(16px + env(safe-area-inset-bottom, 0px));
 }

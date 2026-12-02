@@ -29,12 +29,7 @@ export default function ProfileHeader() {
       </div>
       {user && (
         <>
-          <Button
-            className={profileStyles.editButton}
-            size="small"
-            shape="rounded"
-            onClick={() => setEditing(true)}
-          >
+          <Button size="small" shape="rounded" onClick={() => setEditing(true)}>
             <EditSOutline aria-hidden="true" />
             编辑信息
           </Button>

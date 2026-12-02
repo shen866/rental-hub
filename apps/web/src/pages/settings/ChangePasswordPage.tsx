@@ -69,6 +69,7 @@ export default function ChangePasswordPage() {
           onFinish={submit}
           footer={
             <Button
+              size="middle"
               block
               color="primary"
               type="submit"

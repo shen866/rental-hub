@@ -104,7 +104,7 @@ export default function WorkOrderDetailsPopup({
             <div className={layoutStyles.inlineActions}>
               <span>工单支出：{formatMoney(order.cost)}</span>
               {order.expenseId && canViewExpenses && (
-                <Button fill="outline" size="mini" onClick={onOpenExpense}>
+                <Button fill="outline" size="small" onClick={onOpenExpense}>
                   <BillOutline aria-hidden="true" />
                   应付费用
                 </Button>
@@ -174,6 +174,7 @@ export default function WorkOrderDetailsPopup({
           <>
             {action === 'complete' && (
               <Button
+                size="middle"
                 color="primary"
                 block
                 disabled={pending}
@@ -185,6 +186,7 @@ export default function WorkOrderDetailsPopup({
             )}
             {action === 'accept' && (
               <Button
+                size="middle"
                 color="primary"
                 block
                 disabled={pending}
@@ -197,6 +199,7 @@ export default function WorkOrderDetailsPopup({
             )}
             {canManage && canTransferWorkOrder(order.status) && (
               <Button
+                size="middle"
                 fill="outline"
                 block
                 disabled={pending}

@@ -84,6 +84,7 @@ export default function MasterLeaseSignForm({
         onFinish={submit}
         footer={
           <Button
+            size="middle"
             block
             color="primary"
             type="submit"

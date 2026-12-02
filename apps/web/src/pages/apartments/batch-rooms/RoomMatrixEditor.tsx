@@ -94,7 +94,7 @@ export default function RoomMatrixEditor({
   const renderHeader = (value: number, isFloor: boolean) => (
     <Button
       block
-      size="small"
+      size="middle"
       fill="none"
       color="primary"
       disabled={pending}

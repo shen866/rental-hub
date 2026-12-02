@@ -6,7 +6,12 @@ import {
 } from 'antd-mobile-icons';
 import { Button, Card, Tag, List, NavBar } from 'antd-mobile';
 import { useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 import {
   formatRoomLayout,
   useBillsControllerList,
@@ -129,7 +134,7 @@ export default function RoomDetailPage() {
               canManageLease && (
                 <Button
                   block
-                  size="large"
+                  size="middle"
                   color="primary"
                   onClick={() =>
                     void navigate({
@@ -183,6 +188,7 @@ export default function RoomDetailPage() {
                   ]}
                 />
                 <Button
+                  size="middle"
                   block
                   fill="none"
                   color="primary"
@@ -263,41 +269,45 @@ export default function RoomDetailPage() {
                 </div>
                 <div className={recordStyles.recordList}>
                   {history.map((lease) => (
-                    <button
-                      type="button"
-                      className={recordStyles.recordRow}
+                    <Link
+                      className={cardStyles.cardLink}
                       key={lease.id}
-                      onClick={() => void navigate(`/leases/${lease.id}`)}
+                      to={`/leases/${lease.id}`}
                       aria-label={`查看合同 ${lease.ref}`}
                     >
-                      <div className={recordStyles.recordRowMain}>
-                        <div>
-                          <div className={recordStyles.recordRowTitle}>
-                            {lease.tenant?.name ?? lease.ref}
+                      <Card>
+                        <div className={recordStyles.recordRowMain}>
+                          <div>
+                            <div className={recordStyles.recordRowTitle}>
+                              {lease.tenant?.name ?? lease.ref}
+                            </div>
+                            <div className={recordStyles.recordRowDescription}>
+                              {formatDate(lease.startDate)} 至
+                              {formatDate(lease.endDate)}
+                            </div>
                           </div>
-                          <div className={recordStyles.recordRowDescription}>
-                            {formatDate(lease.startDate)} 至
-                            {formatDate(lease.endDate)}
+                          <div className={layoutStyles.inlineActions}>
+                            <Tag
+                              className={statusStyles.statusTag}
+                              color={mobileStatusColor(lease.status)}
+                              fill="outline"
+                            >
+                              {leaseStatusLabels[lease.status] ?? lease.status}
+                            </Tag>
+                            <RightOutline aria-hidden="true" />
                           </div>
                         </div>
-                        <div className={layoutStyles.inlineActions}>
-                          <Tag
-                            className={statusStyles.statusTag}
-                            color={mobileStatusColor(lease.status)}
-                            fill="outline"
-                          >
-                            {leaseStatusLabels[lease.status] ?? lease.status}
-                          </Tag>
-                          <RightOutline aria-hidden="true" />
-                        </div>
-                      </div>
-                      <p className={recordStyles.recordRowDescription}>
-                        每期租金 {formatMoney(lease.rentAmount)} · 附加费
-                        {formatMoney(
-                          lease.fees.reduce((sum, fee) => sum + fee.amount, 0),
-                        )}
-                      </p>
-                    </button>
+                        <p className={recordStyles.recordRowDescription}>
+                          每期租金 {formatMoney(lease.rentAmount)} · 附加费
+                          {formatMoney(
+                            lease.fees.reduce(
+                              (sum, fee) => sum + fee.amount,
+                              0,
+                            ),
+                          )}
+                        </p>
+                      </Card>
+                    </Link>
                   ))}
                 </div>
               </section>

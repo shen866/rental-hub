@@ -20,7 +20,6 @@ export default function FinanceSummaryAction({
         size="small"
         fill="none"
         color="primary"
-        className={styles.summaryButton}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}

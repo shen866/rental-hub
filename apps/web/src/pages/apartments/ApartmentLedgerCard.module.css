@@ -1,7 +1,3 @@
-.clickable {
-  composes: clickable from '../../styles/card.module.css';
-}
-
 .ledgerCard {
   composes: card from '../../styles/card.module.css';
   inline-size: 100%;

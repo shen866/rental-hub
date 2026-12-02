@@ -12,7 +12,6 @@ import type { EscalationStepDto } from '@rental-hub/api-client';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import { formatMoney } from '../../lib/format';
 import fieldStyles from '../../styles/fields.module.css';
-import iconStyles from '../../styles/icon-button.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 import styles from './MasterLeaseEscalationFields.module.css';
@@ -70,9 +69,10 @@ export default function MasterLeaseEscalationFields({
   return (
     <>
       <Button
+        size="middle"
         onClick={() => setSteps(value)}
         aria-expanded={Boolean(steps)}
-        className={fieldStyles.fieldTrigger}
+        block
         aria-haspopup="dialog"
       >
         <span className={fieldStyles.fieldTriggerContent}>
@@ -199,7 +199,6 @@ export default function MasterLeaseEscalationFields({
                         })
                       }
                       aria-label={`编辑第 ${step.startCycle} 期档位`}
-                      className={iconStyles.iconActionButton}
                       size="small"
                       fill="none"
                       color="primary"
@@ -214,7 +213,6 @@ export default function MasterLeaseEscalationFields({
                         )
                       }
                       aria-label={`移除第 ${step.startCycle} 期档位`}
-                      className={iconStyles.iconActionButton}
                       size="small"
                       fill="none"
                     >
@@ -224,6 +222,7 @@ export default function MasterLeaseEscalationFields({
                 ))}
                 <div className={styles.actions}>
                   <Button
+                    size="small"
                     fill="outline"
                     onClick={() =>
                       setDraft({

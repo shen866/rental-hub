@@ -60,7 +60,7 @@ export default function ReadingHistoryCard({ pair }: { pair: ReadingPair }) {
               </strong>
               {canCorrect && reading?.meterScope === 'ROOM' && (
                 <Button
-                  size="mini"
+                  size="small"
                   fill="none"
                   color="primary"
                   onClick={() => setCorrecting(reading)}

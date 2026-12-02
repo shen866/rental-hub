@@ -114,12 +114,15 @@ export default function EntityPicker({
           ? value.includes(option.value)
           : !value.length;
         return (
-          <button
+          <Button
+            size="middle"
             key={option.value}
             type="button"
             disabled={option.disabled}
             aria-pressed={checked}
-            className={entityPickerStyles.choice}
+            block
+            color={checked ? 'primary' : 'default'}
+            fill={checked ? 'outline' : 'none'}
             onClick={() => {
               if (!multiple) select([option.value]);
               else
@@ -135,7 +138,7 @@ export default function EntityPicker({
               {option.description && <small>{option.description}</small>}
             </span>
             {checked && <CheckOutline aria-hidden="true" />}
-          </button>
+          </Button>
         );
       });
     }
@@ -171,18 +174,12 @@ export default function EntityPicker({
 
   const trigger = (
     <Button
+      size="small"
       aria-label={`${title}：${triggerLabel ?? placeholder}`}
       aria-expanded={visible}
       onClick={desktop ? undefined : () => changeVisibility(true)}
-      className={[
-        fieldStyles.fieldTrigger,
-        triggerVariant === 'text' ? pickerControlStyles.compactTrigger : '',
-        triggerVariant !== 'text' && triggerLabel == null
-          ? fieldStyles.isPlaceholder
-          : '',
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      fill={triggerVariant === 'text' ? 'none' : 'outline'}
+      color={triggerVariant === 'text' ? 'primary' : 'default'}
       aria-haspopup="dialog"
     >
       <span className={fieldStyles.fieldTriggerContent}>
@@ -259,7 +256,12 @@ export default function EntityPicker({
         {listFooter}
       </div>
       {multiple && (
-        <Button block color="primary" onClick={() => setVisible(false)}>
+        <Button
+          size="middle"
+          block
+          color="primary"
+          onClick={() => setVisible(false)}
+        >
           <CheckOutline aria-hidden="true" />
           完成（已选 {value.length} 项）
         </Button>

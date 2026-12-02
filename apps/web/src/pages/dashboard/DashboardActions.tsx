@@ -1,4 +1,4 @@
-import { Badge, Card } from 'antd-mobile';
+import { Button, Badge, Card } from 'antd-mobile';
 import { useState } from 'react';
 import {
   AppstoreOutline,
@@ -22,7 +22,6 @@ import { workOrderCreate } from '../../lib/navigation';
 import { canViewReminders, canOpenReminder } from '../reminders/reminders';
 import cardStyles from '../../styles/card.module.css';
 import dashboardActionsStyles from './DashboardActions.module.css';
-import quickActionStyles from '../../styles/quick-actions.module.css';
 
 const PRIMARY_ACTION_COUNT = 4;
 
@@ -60,12 +59,6 @@ const shortcuts = [
     path: '/tenants',
     icon: <TeamOutline />,
     permissions: ['lease:view', 'lease:manage'],
-  },
-  {
-    title: '房东档案',
-    path: '/landlords',
-    icon: <TeamOutline />,
-    permissions: ['landlord:view', 'landlord:manage'],
   },
 ];
 
@@ -145,14 +138,15 @@ export default function DashboardActions({
       >
         <h2>快捷办理</h2>
         {visibleShortcuts.length > PRIMARY_ACTION_COUNT && (
-          <button
+          <Button
+            size="small"
             type="button"
-            className={dashboardActionsStyles.toggle}
+            fill="none"
             aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
           >
             {expanded ? '收起' : '更多办理'}
-          </button>
+          </Button>
         )}
       </div>
       <div className={dashboardActionsStyles.grid}>
@@ -160,17 +154,16 @@ export default function DashboardActions({
           ? visibleShortcuts
           : visibleShortcuts.slice(0, PRIMARY_ACTION_COUNT)
         ).map((item) => (
-          <button
-            className={quickActionStyles.quickEntry}
+          <Button
+            size="small"
+            fill="none"
             key={item.title}
             aria-label={`${item.title}${counts[item.title] ? `，${counts[item.title]} 项待办` : ''}`}
             onClick={() => void navigate(item.path)}
           >
-            <Badge content={counts[item.title] || null}>
-              <span className={quickActionStyles.quickIcon}>{item.icon}</span>
-            </Badge>
+            <Badge content={counts[item.title] || null}>{item.icon}</Badge>
             <span>{item.title}</span>
-          </button>
+          </Button>
         ))}
       </div>
     </Card>

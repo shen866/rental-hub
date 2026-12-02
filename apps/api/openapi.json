@@ -7722,6 +7722,9 @@
           "landlordContact": {
             "type": "object",
             "properties": {
+              "id": {
+                "type": "string"
+              },
               "name": {
                 "type": "string"
               },
@@ -7730,7 +7733,7 @@
                 "nullable": true
               }
             },
-            "required": ["name", "phone"]
+            "required": ["id", "name", "phone"]
           },
           "id": {
             "type": "string"

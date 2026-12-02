@@ -8,6 +8,7 @@ import {
   useBookingsControllerClose,
   useBookingsControllerCreate,
 } from '@rental-hub/api-client';
+import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import ModuleHeader from '../../layout/ModuleHeader';
@@ -24,6 +25,7 @@ const PAGE_SIZE = 24;
 /** 查看和维护独立的预订记录。 */
 export default function BookingsPage() {
   const { user } = useAuth();
+  const desktop = useDesktopLayout();
   const queryClient = useQueryClient();
 
   const [creating, setCreating] = useState(false);
@@ -69,12 +71,16 @@ export default function BookingsPage() {
       )}
       <section className={`${layoutStyles.entityList} ${cardListStyles.list}`}>
         {canManage && (
-          <Button
-            className={cardListStyles.create}
-            onClick={() => setCreating(true)}
-          >
-            <AddOutline aria-hidden="true" /> 新增预订
-          </Button>
+          <div className={cardListStyles.create}>
+            <Button
+              size={desktop ? 'small' : 'middle'}
+              shape={desktop ? 'default' : 'rounded'}
+              color="primary"
+              onClick={() => setCreating(true)}
+            >
+              <AddOutline aria-hidden="true" /> 新增预订
+            </Button>
+          </div>
         )}
         {canView && (
           <AsyncContent

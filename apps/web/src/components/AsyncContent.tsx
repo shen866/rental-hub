@@ -44,7 +44,12 @@ export default function AsyncContent({
           description="请检查网络后重试"
         >
           {onRetry && (
-            <Button color="primary" fill="outline" onClick={onRetry}>
+            <Button
+              size="small"
+              color="primary"
+              fill="outline"
+              onClick={onRetry}
+            >
               <RedoOutline aria-hidden="true" />
               重新加载
             </Button>

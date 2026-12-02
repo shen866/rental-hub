@@ -9,6 +9,7 @@ import {
   workOrdersControllerList,
   type WorkOrderDto,
 } from '@rental-hub/api-client';
+import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import ModuleHeader from '../../layout/ModuleHeader';
@@ -33,6 +34,7 @@ const PAGE_SIZE = 20;
 export default function WorkOrdersPage() {
   const [params, setParams] = useSearchParams();
   const { user } = useAuth();
+  const desktop = useDesktopLayout();
 
   const [editor, setEditor] = useState<'create' | WorkOrderDto | null>(null);
   const [expenseId, setExpenseId] = useState<string | null>(null);
@@ -127,12 +129,16 @@ export default function WorkOrdersPage() {
       )}
       <section className={`${layoutStyles.entityList} ${cardListStyles.list}`}>
         {canCreate && (
-          <Button
-            className={cardListStyles.create}
-            onClick={() => openEditor('create')}
-          >
-            <AddOutline aria-hidden="true" /> 登记工单
-          </Button>
+          <div className={cardListStyles.create}>
+            <Button
+              size={desktop ? 'small' : 'middle'}
+              shape={desktop ? 'default' : 'rounded'}
+              color="primary"
+              onClick={() => openEditor('create')}
+            >
+              <AddOutline aria-hidden="true" /> 登记工单
+            </Button>
+          </div>
         )}
         {canView && (
           <AsyncContent

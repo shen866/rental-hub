@@ -1,15 +1,3 @@
-:root .monthField {
-  width: auto;
-}
-
-.monthField.inverse {
-  --field-surface: transparent;
-  --field-border: rgba(255, 255, 255, 0.55);
-  --field-placeholder: #fff;
-  --field-focus: #fff;
-  --ink: #fff;
-}
-
 .monthPickerPanel {
   padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px));
 }

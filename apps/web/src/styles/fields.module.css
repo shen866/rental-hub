@@ -1,11 +1,4 @@
-:root
-  :is(
-    .fieldInput,
-    .fieldTextarea,
-    .fieldTrigger,
-    .mobileSelect,
-    .mobileDateInput
-  ) {
+:root :is(.fieldInput, .fieldTextarea, .mobileSelect, .mobileDateInput) {
   width: 100%;
   min-width: 0;
   min-height: var(--field-height);
@@ -47,24 +40,16 @@
 }
 
 :root :is(.fieldInput, .fieldTextarea, .fieldSearch):focus-within,
-:root :is(.fieldTrigger, .mobileSelect, .mobileDateInput):focus-visible {
+:root :is(.mobileSelect, .mobileDateInput):focus-visible {
   outline: 2px solid var(--field-focus);
   outline-offset: 1px;
-}
-
-:root .fieldTrigger {
-  text-align: start;
-}
-
-:root .fieldTrigger.isPlaceholder {
-  color: var(--field-placeholder);
 }
 
 .fieldTriggerContent {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--trigger-content-gap, 8px);
+  gap: 8px;
 }
 
 .fieldTriggerValue {
@@ -75,7 +60,6 @@
 
 .fieldTriggerContent svg {
   flex-shrink: 0;
-  color: var(--trigger-icon-color, var(--field-placeholder));
 }
 
 :root .fieldSelector {

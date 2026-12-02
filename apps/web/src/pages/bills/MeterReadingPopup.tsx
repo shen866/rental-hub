@@ -89,6 +89,7 @@ export default function MeterReadingPopup({
               上期读数加载失败：{getErrorMessage(contextQuery.error)}
             </p>
             <Button
+              size="small"
               color="primary"
               fill="outline"
               loading={contextQuery.isFetching}

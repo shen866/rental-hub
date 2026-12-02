@@ -7,6 +7,7 @@ import {
   useRoomsControllerRemove,
   type Room,
 } from '@rental-hub/api-client';
+import RoomActionSheet from './RoomActionSheet';
 import AsyncContent from '../../components/AsyncContent';
 import { getErrorMessage } from '../../lib/format';
 import RoomMatrixFloors from './RoomMatrixFloors';
@@ -33,7 +34,8 @@ export default function ApartmentRooms({
   canManage: boolean;
 }) {
   const navigate = useNavigate();
-  const [view, setView] = useState<'list' | 'matrix'>('list');
+  const [view, setView] = useState<'matrix' | 'list'>('matrix');
+  const [actionRoomId, setActionRoomId] = useState<string | null>(null);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
   const query = useRoomsControllerList(
     { apartmentId, pageSize: 1000 },
@@ -56,6 +58,7 @@ export default function ApartmentRooms({
   const rooms = [...(query.data?.data.items ?? [])].sort(
     compareRoomsByFloorAndNumber,
   );
+  const actionRoom = rooms.find((room) => room.id === actionRoomId);
   const evaluating = mode === 'evaluating';
   const editable = canManage && mode !== 'terminated';
   const selectRoom = (room: Room) => {
@@ -84,8 +87,8 @@ export default function ApartmentRooms({
         <Segmented
           aria-label="房间显示方式"
           options={[
-            { value: 'list', label: '列表' },
             { value: 'matrix', label: '速览' },
+            { value: 'list', label: '列表' },
           ]}
           value={view}
           onChange={(value) => setView(value as typeof view)}
@@ -126,11 +129,7 @@ export default function ApartmentRooms({
                   key={room.id}
                   room={room}
                   evaluating={evaluating}
-                  editable={editable}
-                  deleting={remove.isPending}
-                  onOpen={() => selectRoom(room)}
-                  onEdit={() => setEditingRoom(room)}
-                  onDelete={() => void deleteRoom(room)}
+                  onOpen={() => setActionRoomId(room.id)}
                 />
               ))}
             </div>
@@ -143,6 +142,17 @@ export default function ApartmentRooms({
             />
           )}
         </AsyncContent>
+      )}
+      {canView && actionRoom && (
+        <RoomActionSheet
+          room={actionRoom}
+          operating={mode === 'operating'}
+          editable={editable}
+          deleting={remove.isPending}
+          onClose={() => setActionRoomId(null)}
+          onEdit={() => setEditingRoom(actionRoom)}
+          onDelete={() => void deleteRoom(actionRoom)}
+        />
       )}
       {canView && (
         <RoomEditPopup

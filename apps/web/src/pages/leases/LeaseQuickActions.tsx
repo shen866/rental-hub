@@ -17,7 +17,6 @@ import KeyDepositForm from './KeyDepositForm';
 import LeaseChargeForm from './LeaseChargeForm';
 import cardStyles from '../../styles/card.module.css';
 import styles from './LeaseQuickActions.module.css';
-import quickActionStyles from '../../styles/quick-actions.module.css';
 
 /** 复用工作台快捷入口样式，按权限和租约状态展示合同、收费和钥匙操作。 */
 export default function LeaseQuickActions({
@@ -100,17 +99,17 @@ export default function LeaseQuickActions({
       <Card className={cardStyles.card}>
         <div className={styles.quickGrid} aria-label="租约快捷操作">
           {actions.map((action) => (
-            <button
+            <Button
+              size="small"
               type="button"
-              className={quickActionStyles.quickEntry}
+              fill="none"
               key={action.title}
               onClick={action.onClick}
               disabled={action.disabled}
-              style={action.disabled ? { opacity: 0.45 } : undefined}
             >
-              <span className={quickActionStyles.quickIcon}>{action.icon}</span>
+              {action.icon}
               <span>{action.title}</span>
-            </button>
+            </Button>
           ))}
         </div>
         {keySummary.isError && canManageKeys && (

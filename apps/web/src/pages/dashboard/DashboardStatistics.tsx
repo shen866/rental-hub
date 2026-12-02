@@ -41,7 +41,6 @@ export default function DashboardStatistics({
           </div>
         </div>
         <MonthField
-          variant="inverse"
           value={month}
           onChange={onMonthChange}
           help={
@@ -136,10 +135,9 @@ export default function DashboardStatistics({
           </div>
           <DashboardProgress overview={data} />
           <Button
-            className={dashboardStatsStyles.dashboardOperationsEntry}
+            size="middle"
             block
             color="primary"
-            fill="outline"
             onClick={() =>
               void navigate(`/apartment-operations?period=${month}`)
             }

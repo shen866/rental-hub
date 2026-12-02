@@ -61,23 +61,15 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
-
-button,
 input,
 textarea,
 select {
   font: inherit;
 }
-
-button,
-[role='button'],
 [role='link'] {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
-
-:root button:focus-visible,
-:root [role='button']:focus-visible,
 :root [role='link']:focus-visible {
   outline: 3px solid rgba(18, 104, 216, 0.45);
   outline-offset: 3px;

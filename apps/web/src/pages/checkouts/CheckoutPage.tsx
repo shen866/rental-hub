@@ -199,6 +199,7 @@ export default function CheckoutPage() {
                 {canViewBills &&
                   (checkout.settlementBillIds ?? []).map((id, index) => (
                     <Button
+                      size="middle"
                       key={id}
                       block
                       fill="outline"
@@ -210,6 +211,7 @@ export default function CheckoutPage() {
                   ))}
                 {canVoid && (
                   <Button
+                    size="middle"
                     block
                     color="danger"
                     fill="outline"

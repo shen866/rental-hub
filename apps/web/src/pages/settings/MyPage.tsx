@@ -41,7 +41,7 @@ export default function MyPage() {
         </section>
       )}
       <Button
-        className={myPageStyles.dangerZone}
+        size="middle"
         block
         color="danger"
         fill="outline"

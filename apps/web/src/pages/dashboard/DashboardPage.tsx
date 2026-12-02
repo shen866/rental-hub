@@ -1,3 +1,4 @@
+import { Button } from 'antd-mobile';
 import { BillOutline, RightOutline, UserOutline } from 'antd-mobile-icons';
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
@@ -75,19 +76,20 @@ export default function DashboardPage() {
           <span className={dashboardPageStyles.brand}>Rental Hub</span>
           <h1>运营工作台</h1>
         </div>
-        <button
+        <Button
+          size="small"
           aria-label="进入我的账号"
           onClick={() => void navigate('/more')}
         >
           <UserOutline />
-        </button>
+        </Button>
       </header>
       <div className={dashboardPageStyles.activity}>
         <DashboardActions pendingCount={pendingData?.pendingCount} />
         <DashboardBillingFailures />
         {canViewBills && (overdueData?.totalCount ?? 0) > 0 && (
-          <button
-            className={dashboardPageStyles.noticeCard}
+          <Button
+            size="small"
             onClick={() => void navigate('/bills?overdue=1')}
           >
             <BillOutline />
@@ -97,7 +99,7 @@ export default function DashboardPage() {
               合计 {formatMoney(overdueData?.totalAmount)}，点击前往处理
             </span>
             <RightOutline />
-          </button>
+          </Button>
         )}
         <DashboardReminders />
       </div>

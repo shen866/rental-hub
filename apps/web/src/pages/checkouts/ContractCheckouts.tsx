@@ -1,6 +1,6 @@
 import { Card, InfiniteScroll, Tag } from 'antd-mobile';
 import { RightOutline } from 'antd-mobile-icons';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   checkoutsControllerList,
   getCheckoutsControllerListQueryKey,
@@ -27,7 +27,6 @@ export default function ContractCheckouts({
 }: {
   contract: CheckoutContract;
 }) {
-  const navigate = useNavigate();
   const list = useCardList(
     checkoutsControllerList,
     getCheckoutsControllerListQueryKey,
@@ -52,34 +51,37 @@ export default function ContractCheckouts({
       >
         <div className={recordStyles.recordList}>
           {checkouts.map((checkout) => (
-            <button
-              type="button"
-              className={recordStyles.recordRow}
+            <Link
+              className={cardStyles.cardLink}
               key={checkout.id}
               aria-label={`查看 ${formatDate(checkout.terminateDate)} 退房验收单`}
-              onClick={() => void navigate(`/checkouts/${checkout.id}`)}
+              to={`/checkouts/${checkout.id}`}
             >
-              <div className={recordStyles.recordRowMain}>
-                <div>
-                  <div className={recordStyles.recordRowTitle}>
-                    {checkout.status === 'INSPECTED' ? '退房验收' : '退房结算'}
+              <Card>
+                <div className={recordStyles.recordRowMain}>
+                  <div>
+                    <div className={recordStyles.recordRowTitle}>
+                      {checkout.status === 'INSPECTED'
+                        ? '退房验收'
+                        : '退房结算'}
+                    </div>
+                    <div className={recordStyles.recordRowDescription}>
+                      {formatDate(checkout.terminateDate)}
+                    </div>
                   </div>
-                  <div className={recordStyles.recordRowDescription}>
-                    {formatDate(checkout.terminateDate)}
+                  <div className={layoutStyles.inlineActions}>
+                    <Tag
+                      className={statusStyles.statusTag}
+                      color={mobileStatusColor(checkout.status)}
+                      fill="outline"
+                    >
+                      {checkoutStatusLabels[checkout.status] ?? checkout.status}
+                    </Tag>
+                    <RightOutline aria-hidden="true" />
                   </div>
                 </div>
-                <div className={layoutStyles.inlineActions}>
-                  <Tag
-                    className={statusStyles.statusTag}
-                    color={mobileStatusColor(checkout.status)}
-                    fill="outline"
-                  >
-                    {checkoutStatusLabels[checkout.status] ?? checkout.status}
-                  </Tag>
-                  <RightOutline aria-hidden="true" />
-                </div>
-              </div>
-            </button>
+              </Card>
+            </Link>
           ))}
         </div>
         {list.hasNextPage && !!list.data?.data.items.length && (

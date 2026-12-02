@@ -19,11 +19,13 @@ import {
   useTenantsControllerUpdate,
   type TenantListItemDto,
 } from '@rental-hub/api-client';
+import ActionCard from '../../components/ActionCard';
 import { mobileStatusColor } from '../../lib/status-color';
 import useCardList from '../../hooks/useCardList';
 import ModuleHeader from '../../layout/ModuleHeader';
 import AsyncContent from '../../components/AsyncContent';
 import { formatDate, getErrorMessage } from '../../lib/format';
+import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import PersonFormPopup, { type PersonFields } from './PersonFormPopup';
@@ -38,6 +40,7 @@ import recordStyles from '../../styles/record.module.css';
 /** 查询租客档案并办理资料补录。 */
 export default function TenantsPage() {
   const { user } = useAuth();
+  const desktop = useDesktopLayout();
   const queryClient = useQueryClient();
 
   const [keyword, setKeyword] = useState('');
@@ -157,9 +160,16 @@ export default function TenantsPage() {
           className={`${recordStyles.recordList} ${cardListStyles.list}`}
         >
           {canManage && (
-            <Button className={cardListStyles.create} onClick={openCreate}>
-              <AddOutline aria-hidden="true" /> {`新增${title}`}
-            </Button>
+            <div className={cardListStyles.create}>
+              <Button
+                size={desktop ? 'small' : 'middle'}
+                shape={desktop ? 'default' : 'rounded'}
+                color="primary"
+                onClick={openCreate}
+              >
+                <AddOutline aria-hidden="true" /> {`新增${title}`}
+              </Button>
+            </div>
           )}
           {canView && (
             <AsyncContent
@@ -169,13 +179,11 @@ export default function TenantsPage() {
               onRetry={() => void refetch()}
             >
               {items.map((person) => (
-                <button
-                  type="button"
-                  className={recordStyles.recordRow}
+                <ActionCard
                   key={person.id}
                   aria-label={`查看${title} ${person.name || '未填写姓名'}`}
                   aria-haspopup="dialog"
-                  onClick={() => openEdit(person)}
+                  onOpen={() => openEdit(person)}
                 >
                   <div className={recordStyles.recordRowMain}>
                     <div>
@@ -206,7 +214,7 @@ export default function TenantsPage() {
                     </div>
                     <RightOutline aria-hidden="true" />
                   </div>
-                </button>
+                </ActionCard>
               ))}
             </AsyncContent>
           )}

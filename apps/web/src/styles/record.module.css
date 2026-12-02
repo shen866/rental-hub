@@ -38,22 +38,6 @@
   padding-top: 0;
 }
 
-button.recordRow {
-  appearance: none;
-  border-right: 0;
-  border-bottom: 0;
-  border-left: 0;
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-button.recordRow:active {
-  background: var(--page-bg);
-}
-
 .recordRowMain {
   display: flex;
   align-items: flex-start;

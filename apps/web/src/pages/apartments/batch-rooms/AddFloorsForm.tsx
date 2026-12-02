@@ -46,11 +46,12 @@ export default function AddFloorsForm({
         disabled={pending}
       />
       <div className={batchRoomsStyles.batchAddFormActions}>
-        <Button fill="none" disabled={pending} onClick={onClose}>
+        <Button size="small" fill="none" disabled={pending} onClick={onClose}>
           <CloseOutline aria-hidden="true" />
           取消
         </Button>
         <Button
+          size="small"
           color="primary"
           disabled={pending || !floors.length || !numbers.length}
           onClick={() => {

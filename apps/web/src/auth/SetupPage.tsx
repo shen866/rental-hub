@@ -67,6 +67,7 @@ export default function SetupPage() {
           onFinish={submit}
           footer={
             <Button
+              size="middle"
               block
               color="primary"
               type="submit"

@@ -118,9 +118,10 @@ export default function MigrationImportPage() {
               <FileOutline />
             </span>
             <h2>迁入公寓</h2>
-            <button
+            <Button
+              size="small"
               type="button"
-              className={localStyles.help}
+              fill="none"
               onClick={() =>
                 void Dialog.alert({
                   title: '填写说明',
@@ -148,13 +149,14 @@ export default function MigrationImportPage() {
               }
             >
               填写说明
-            </button>
+            </Button>
           </div>
           <p className={styles.fileHint}>
             每套公寓一个 Excel 文件 · .xlsx · 上限 5 MB
           </p>
           <div className={localStyles.actions}>
             <Button
+              size="small"
               color="primary"
               loading={createBatch.isPending}
               onClick={() => inputRef.current?.click()}
@@ -162,7 +164,11 @@ export default function MigrationImportPage() {
               <UploadOutline aria-hidden="true" />
               上传工作簿
             </Button>
-            <Button loading={templatePending} onClick={downloadTemplate}>
+            <Button
+              size="small"
+              loading={templatePending}
+              onClick={downloadTemplate}
+            >
               <DownlandOutline aria-hidden="true" />
               下载模板
             </Button>
@@ -182,7 +188,11 @@ export default function MigrationImportPage() {
             <h2>导出公寓</h2>
             <p>每套公寓独立成表，打包下载</p>
           </div>
-          <Button loading={exportPending} onClick={exportSystemData}>
+          <Button
+            size="small"
+            loading={exportPending}
+            onClick={exportSystemData}
+          >
             <DownlandOutline aria-hidden="true" />
             导出 ZIP
           </Button>

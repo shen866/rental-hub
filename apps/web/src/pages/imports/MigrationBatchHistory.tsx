@@ -1,11 +1,12 @@
-import { InfiniteScroll, Tag, Tabs } from 'antd-mobile';
+import { Card, InfiniteScroll, Tag, Tabs } from 'antd-mobile';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { RightOutline } from 'antd-mobile-icons';
 import {
   getMigrationImportsControllerListBatchesQueryKey,
   migrationImportsControllerListBatches,
 } from '@rental-hub/api-client';
+import cardStyles from '../../styles/card.module.css';
 import { mobileStatusColor } from '../../lib/status-color';
 import AsyncContent from '../../components/AsyncContent';
 import useCardList from '../../hooks/useCardList';
@@ -29,7 +30,6 @@ const filters = (Object.keys(statuses) as Filter[]).map((key) => ({
 
 /** 按状态浏览迁入批次，滚动到底部继续加载。 */
 export default function MigrationBatchHistory() {
-  const navigate = useNavigate();
   const [filter, setFilter] = useState<Filter>('ALL');
   const batches = useCardList(
     migrationImportsControllerListBatches,
@@ -61,28 +61,32 @@ export default function MigrationBatchHistory() {
           onRetry={() => void batches.refetch()}
         >
           {items.map((item) => (
-            <button
-              type="button"
+            <Link
+              className={cardStyles.cardLink}
               key={item.id}
-              className={localStyles.batchRow}
-              onClick={() => void navigate(`/imports/migration/${item.id}`)}
+              to={`/imports/migration/${item.id}`}
             >
-              <strong>{item.fileName}</strong>
-              <Tag
-                className={statusStyles.statusTag}
-                color={mobileStatusColor(item.status)}
-                fill="outline"
-              >
-                {statuses[item.status] ?? item.status}
-              </Tag>
-              <small>
-                {formatDateTime(item.createdAt)} · {item.totalRows} 行
-                {item.failedRows > 0 && (
-                  <em> · {item.failedRows} 行校验失败</em>
-                )}
-              </small>
-              <RightOutline aria-hidden="true" className={localStyles.arrow} />
-            </button>
+              <Card bodyClassName={localStyles.batch}>
+                <strong>{item.fileName}</strong>
+                <Tag
+                  className={statusStyles.statusTag}
+                  color={mobileStatusColor(item.status)}
+                  fill="outline"
+                >
+                  {statuses[item.status] ?? item.status}
+                </Tag>
+                <small>
+                  {formatDateTime(item.createdAt)} · {item.totalRows} 行
+                  {item.failedRows > 0 && (
+                    <em> · {item.failedRows} 行校验失败</em>
+                  )}
+                </small>
+                <RightOutline
+                  aria-hidden="true"
+                  className={localStyles.arrow}
+                />
+              </Card>
+            </Link>
           ))}
         </AsyncContent>
         {!!batches.data?.data.items.length && (

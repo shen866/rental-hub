@@ -9,16 +9,19 @@
   min-width: 0;
   gap: 4px;
 }
-.apartmentAddress {
-  color: var(--ink);
-  font-size: 14px;
-  overflow-wrap: anywhere;
-}
-.apartmentProfileMeta {
+.apartmentHeading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
+}
+.apartmentHeading h2 {
+  color: var(--ink);
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.apartmentProfileMeta {
   color: var(--muted);
   font-size: 13px;
+  overflow-wrap: anywhere;
 }

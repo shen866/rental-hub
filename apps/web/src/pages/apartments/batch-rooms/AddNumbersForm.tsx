@@ -55,11 +55,12 @@ export default function AddNumbersForm({
         所选楼层中已存在的编号不可选；切换楼层会清除不再适用的编号选择。
       </p>
       <div className={batchRoomsStyles.batchAddFormActions}>
-        <Button fill="none" disabled={pending} onClick={onClose}>
+        <Button size="small" fill="none" disabled={pending} onClick={onClose}>
           <CloseOutline aria-hidden="true" />
           取消
         </Button>
         <Button
+          size="small"
           color="primary"
           disabled={pending || !floors.length || !numbers.length}
           onClick={() => {

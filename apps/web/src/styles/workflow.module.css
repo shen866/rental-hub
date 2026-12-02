@@ -44,8 +44,3 @@
   display: flex;
   gap: 10px;
 }
-
-.workflowFooter > button:first-child:not(:only-child) {
-  width: 112px;
-  flex-shrink: 0;
-}

@@ -63,6 +63,7 @@ export default function LeaseCheckoutPlanSection({
       {canManage && (
         <>
           <Button
+            size="middle"
             block
             color="primary"
             disabled={terminateDate > businessToday || cancel.isPending}
@@ -72,6 +73,7 @@ export default function LeaseCheckoutPlanSection({
             办理退租结算
           </Button>
           <Button
+            size="middle"
             block
             color="danger"
             fill="outline"

@@ -24,13 +24,6 @@
   min-height: 44px;
 }
 
-.pageActions > button {
-  flex-shrink: 0;
-  min-height: 44px;
-  font-size: 0.8125rem;
-  white-space: nowrap;
-}
-
 .entityList {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
@@ -122,21 +115,10 @@
   border-top: 1px solid var(--line);
 }
 
-.inlineActions button,
-.cardActions button {
-  flex-shrink: 0;
-  font-size: 0.8125rem;
-  min-height: 44px;
-}
-
 .emptyHint {
   color: var(--muted);
   font-size: 0.875rem;
   line-height: 22px;
-}
-
-.emptyHint + button {
-  margin-top: 12px;
 }
 
 .personPickerField {
@@ -149,20 +131,12 @@
   flex: 1;
 }
 
-.personPickerField > button:last-of-type {
-  flex-shrink: 0;
-}
-
 .listFilters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
   min-width: 0;
-}
-
-.listFilters > button {
-  max-width: 100%;
 }
 
 .listSearch {

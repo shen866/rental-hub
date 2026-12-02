@@ -96,6 +96,7 @@ export default function PersonFormPopup({
             canManage &&
             onRemove && (
               <Button
+                size="small"
                 color="danger"
                 fill="outline"
                 loading={pending}

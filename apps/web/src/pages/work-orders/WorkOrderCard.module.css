@@ -1,9 +1,3 @@
-.clickable {
-  display: block;
-  border-radius: 14px;
-  cursor: pointer;
-}
-
 .workOrderCard {
   composes: card from '../../styles/card.module.css';
   inline-size: 100%;
