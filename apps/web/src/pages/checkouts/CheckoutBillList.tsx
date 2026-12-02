@@ -1,11 +1,9 @@
-import { useState } from 'react';
 import { Card, Button, List } from 'antd-mobile';
 import { billName, type Bill } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { formatDate, formatMoney } from '../../lib/format';
 import AsyncContent from '../../components/AsyncContent';
-import PaymentActionPopup from '../bills/PaymentActionPopup';
 import cardStyles from '../../styles/card.module.css';
 
 const balance = (bill: Bill) => bill.totalAmount - bill.paidAmount;
@@ -16,15 +14,16 @@ export default function CheckoutBillList({
   loading,
   error,
   onRetry,
+  onCollect,
 }: {
   bills?: Bill[];
   loading: boolean;
   error: unknown;
   onRetry: () => void;
+  onCollect: (billId: string) => void;
 }) {
   const { user } = useAuth();
   const canCollect = hasPermission(user, 'payment:collect');
-  const [selected, setSelected] = useState<Bill | null>(null);
   return (
     <Card
       extra={
@@ -57,7 +56,7 @@ export default function CheckoutBillList({
                       color="primary"
                       fill="outline"
                       disabled={loading}
-                      onClick={() => setSelected(bill)}
+                      onClick={() => onCollect(bill.id)}
                     >
                       收款
                     </Button>
@@ -74,14 +73,6 @@ export default function CheckoutBillList({
           <p>历史账单已结清</p>
         )}
       </AsyncContent>
-      {selected && (
-        <PaymentActionPopup
-          visible
-          mode="payment"
-          bill={{ ...selected, collectibleAmount: balance(selected) }}
-          onClose={() => setSelected(null)}
-        />
-      )}
     </Card>
   );
 }

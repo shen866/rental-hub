@@ -173,6 +173,62 @@ describe('合同外收费 (e2e)', () => {
     ]);
   });
 
+  it('指定较新的账单优先收款，再核销其他账单并保留预付款；并发重试只产生一笔实收', async () => {
+    const f = await fixture(date);
+    const addFee = async (name: string, amount: number) => {
+      const response = await f.req
+        .post(`${f.path}/incidental`)
+        .set(headers)
+        .send({ requestId: randomUUID(), name, amount, date })
+        .expect(201);
+      return response.body.data.id as string;
+    };
+    const other = await addFee('维修费', 70);
+    const preferred = await addFee('临时服务费', 100);
+    const url = `/api/v1/staff/leases/${f.id}/payments`;
+    const input = {
+      requestId: randomUUID(),
+      billIds: [preferred, other],
+      amount: 130,
+      method: 'WECHAT',
+      note: '按指定账单收款',
+    };
+    const pay = () => f.req.post(url).set(headers).send(input).expect(201);
+    const [first, replay] = await Promise.all([pay(), pay()]);
+    expect(first.body.data[0].id).toBe(replay.body.data[0].id);
+    const bills = db.getRepository(Bill);
+    expect((await bills.findOneByOrFail({ id: preferred })).paidAmount).toBe(
+      100,
+    );
+    expect((await bills.findOneByOrFail({ id: other })).paidAmount).toBe(30);
+    const payments = db.getRepository(Payment);
+    expect(await payments.countBy({ requestId: input.requestId })).toBe(1);
+    await f.req
+      .post(url)
+      .set(headers)
+      .send({ ...input, billIds: [other, preferred] })
+      .expect(409);
+    const rest = await f.req
+      .post(url)
+      .set(headers)
+      .send({ ...input, requestId: randomUUID(), billIds: [other], amount: 60 })
+      .expect(201);
+    expect(rest.body.data[0]).toMatchObject({
+      amount: 60,
+      unallocatedAmount: 20,
+    });
+    const advance = await f.req
+      .post(url)
+      .set(headers)
+      .send({ requestId: randomUUID(), amount: 15, method: 'CASH' })
+      .expect(201);
+    expect(advance.body.data[0]).toMatchObject({
+      amount: 15,
+      unallocatedAmount: 15,
+      billId: null,
+    });
+  });
+
   it('单项收款直接核销费用，其他费用和账期同步保持正确', async () => {
     const f = await fixture(date, 1, [{ name: '管理费', amount: 50 }]);
     const rentBefore = await db
@@ -1158,53 +1214,60 @@ describe('合同外收费 (e2e)', () => {
     },
   );
 
-  it('定损超过押金时仅补收差额，少收一分时保留押金并允许重试', async () => {
-    const f = await fixture();
-    const settlePath = await startCheckout(f);
-    const settle = (paymentAmount: number) =>
-      f.req.post(settlePath).set(headers).send({
-        finalWaterReading: 0,
-        finalPowerReading: 0,
-        damageDeduction: 1250,
-        paymentMethod: 'CASH',
-        paymentAmount,
+  it.each([250, 280])(
+    '退租应补收 250 元，少收可重试，实际收 %i 元时超额记预付款',
+    async (actualAmount) => {
+      const f = await fixture();
+      const settlePath = await startCheckout(f);
+      const settle = (paymentAmount: number) =>
+        f.req.post(settlePath).set(headers).send({
+          finalWaterReading: 0,
+          finalPowerReading: 0,
+          damageDeduction: 1250,
+          paymentMethod: 'CASH',
+          paymentAmount,
+        });
+      await settle(249.99).expect(400);
+      const deposits = db.getRepository(Deposit);
+      expect(await deposits.findOneByOrFail({ leaseId: f.id })).toMatchObject({
+        paidAmount: 1000,
+        refundedAmount: 0,
+        deductedAmount: 0,
       });
-    await settle(249.99).expect(400);
-    const deposits = db.getRepository(Deposit);
-    expect(await deposits.findOneByOrFail({ leaseId: f.id })).toMatchObject({
-      paidAmount: 1000,
-      refundedAmount: 0,
-      deductedAmount: 0,
-    });
-    const result = await settle(250).expect(201);
-    expect(result.body.data).toMatchObject({
-      settlementNetAmount: 250,
-      depositReturnedAmount: 1000,
-    });
-    const fees = await db
-      .getRepository(Bill)
-      .findBy({ leaseId: f.id, source: BillSource.SETTLEMENT });
-    expect(fees.filter((bill) => bill.totalAmount !== 0)).toEqual(
-      expect.arrayContaining([
+      const result = await settle(actualAmount).expect(201);
+      expect(result.body.data).toMatchObject({
+        settlementNetAmount: 250,
+        depositReturnedAmount: 1000,
+      });
+      const fees = await db
+        .getRepository(Bill)
+        .findBy({ leaseId: f.id, source: BillSource.SETTLEMENT });
+      expect(fees.filter((bill) => bill.totalAmount !== 0)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            totalAmount: -1000,
+            settlementOffsetAmount: -1000,
+            status: BillStatus.PAID,
+          }),
+          expect.objectContaining({
+            totalAmount: 1250,
+            settlementOffsetAmount: 1000,
+            status: BillStatus.PAID,
+          }),
+        ]),
+      );
+      const payments = await db
+        .getRepository(Payment)
+        .findBy({ billId: In(fees.map((bill) => bill.id)) });
+      expect(payments).toEqual([
         expect.objectContaining({
-          totalAmount: -1000,
-          settlementOffsetAmount: -1000,
-          status: BillStatus.PAID,
+          amount: actualAmount,
+          method: 'CASH',
+          unallocatedAmount: actualAmount - 250,
         }),
-        expect.objectContaining({
-          totalAmount: 1250,
-          settlementOffsetAmount: 1000,
-          status: BillStatus.PAID,
-        }),
-      ]),
-    );
-    const payments = await db
-      .getRepository(Payment)
-      .findBy({ billId: In(fees.map((bill) => bill.id)) });
-    expect(payments).toEqual([
-      expect.objectContaining({ amount: 250, method: 'CASH' }),
-    ]);
-  });
+      ]);
+    },
+  );
 
   it('净退付缺方式时撤销整笔结算，补齐后释放房间，重复提交不再支付', async () => {
     const f = await fixture();

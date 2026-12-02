@@ -8,6 +8,7 @@ import type { CheckoutInspectionDto } from '@rental-hub/api-client';
 import { CheckOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
 import { Button, Form, Toast } from 'antd-mobile';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import SheetForm from '../../components/SheetForm';
 import { getErrorMessage } from '../../lib/format';
@@ -25,15 +26,19 @@ import workflowStyles from '../../styles/workflow.module.css';
 export default function CheckoutSettleForm({
   leaseId,
   inspection,
+  resume,
   onFinished,
 }: {
   leaseId: string;
   inspection?: CheckoutInspectionDto;
+  resume?: CheckoutSettlementFormValues;
   onFinished: (checkoutId: string) => void;
 }) {
+  const location = useLocation();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<CheckoutSettlementFormValues>();
-  const [step, setStep] = useState<0 | 1>(0);
+  const [step, setStep] = useState<0 | 1>(resume ? 1 : 0);
   const billsUrl = getLeasesControllerPrepareCheckoutBillsUrl(leaseId);
   const bills = useQuery({
     queryKey: [billsUrl],
@@ -85,10 +90,14 @@ export default function CheckoutSettleForm({
 
   const submit = (values: CheckoutSettlementFormValues) => {
     if (!canSettle || mutation.isPending) return;
-    mutation.mutate({
-      id: leaseId,
-      data: toCheckoutSettlementDto(values),
-    });
+    const data = toCheckoutSettlementDto(values);
+    if (values.settlementDirection?.[0] === 'COLLECT') {
+      void navigate(`/leases/${leaseId}/collect?purpose=checkout`, {
+        state: { leaseId, kind: 'checkout', data },
+      });
+      return;
+    }
+    mutation.mutate({ id: leaseId, data });
   };
 
   const continueToSettlement = async () => {
@@ -111,6 +120,15 @@ export default function CheckoutSettleForm({
     <>
       {step === 1 && (
         <CheckoutBillList
+          onCollect={(billId) => {
+            void navigate(location.pathname + location.search, {
+              replace: true,
+              state: { checkoutForm: form.getFieldsValue(), leaseId },
+            });
+            void navigate(`/leases/${leaseId}/collect?billId=${billId}`, {
+              state: { returnToCheckout: true },
+            });
+          }}
           bills={bills.data?.data}
           loading={bills.isFetching}
           error={bills.error}
@@ -119,7 +137,9 @@ export default function CheckoutSettleForm({
       )}
       <SheetForm
         form={form}
-        initialValues={createCheckoutSettlementInitialValues(inspection)}
+        initialValues={
+          resume ?? createCheckoutSettlementInitialValues(inspection)
+        }
         onFinish={submit}
         submitAction={
           <Button

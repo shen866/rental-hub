@@ -10,7 +10,6 @@ import { Link } from 'react-router-dom';
 import { mobileStatusColor } from '../../lib/status-color';
 import { formatDate, formatMoney } from '../../lib/format';
 import { leaseStatusLabels, rentCycleLabels } from '../../lib/labels';
-import type { LeaseCollectionTarget } from '../bills/LeaseCollectionPopup';
 import statusStyles from '../../styles/status-tag.module.css';
 import styles from './LeaseListCard.module.css';
 
@@ -25,7 +24,7 @@ export default function LeaseListCard({
   lease: LeaseListItemResponseDto;
   charges?: RecurringLeaseChargeDto[];
   billMessage: string;
-  onCollect?: (target: LeaseCollectionTarget) => void;
+  onCollect?: () => void;
   pending?: LeasePendingSummaryDto;
 }) {
   const roomNo = lease.room?.roomNo ?? '未知房间';
@@ -58,13 +57,7 @@ export default function LeaseListCard({
   const BalanceRow = showCollection ? 'button' : 'div';
   function openCollection() {
     if (!showCollection) return;
-    onCollect({
-      leaseId: lease.id,
-      apartmentName: apartment,
-      roomNo,
-      tenantName: tenant,
-      collectibleRemaining: pending.collectible,
-    });
+    onCollect();
   }
   return (
     <article className={styles.card}>

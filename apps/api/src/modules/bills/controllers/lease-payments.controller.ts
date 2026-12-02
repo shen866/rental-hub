@@ -9,7 +9,7 @@ import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PERMISSIONS } from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
-import { RecordPaymentDto } from '../dto/record-payment.dto';
+import { RecordLeasePaymentDto } from '../dto/record-payment.dto';
 import { PaymentsService } from '../services/payments.service';
 
 /** 租约级收款接口（按账期从旧到新自动分摊销账） */
@@ -20,13 +20,15 @@ export class LeasePaymentsController {
 
   @Post(':id/payments')
   @RequirePermissions(PERMISSIONS.PAYMENT_COLLECT)
-  @ApiOperation({ summary: '租约收款（按账期从旧到新自动分摊销账）' })
+  @ApiOperation({
+    summary: '统一收款：指定账单优先，其余按账期分摊，余款转预付款',
+  })
   @ApiNotFoundResponse({ description: '租约不存在' })
   @ApiBadRequestResponse({ description: '收款金额必须大于 0' })
   recordLeasePayment(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: User,
-    @Body() dto: RecordPaymentDto,
+    @Body() dto: RecordLeasePaymentDto,
   ) {
     return this.paymentsService.recordLeasePayment(id, user.id, dto);
   }

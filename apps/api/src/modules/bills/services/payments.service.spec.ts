@@ -10,11 +10,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { DepositStatus } from '../../leases/entities/deposit.entity';
 import { Lease } from '../../leases/entities/lease.entity';
-import {
-  DepositService,
-  LeaseLifecycleService,
-  LeaseQueryService,
-} from '../../leases';
+import { DepositService, LeaseLifecycleService } from '../../leases';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { Payment } from '../entities/payment.entity';
 import { PaymentAllocation } from '../entities/payment-allocation.entity';
@@ -149,7 +145,7 @@ describe('PaymentsService', () => {
   let paymentsRepo: RepoMock;
   let allocationsRepo: RepoMock;
   let refundsRepo: RepoMock;
-  let leaseQueryService: { findById: jest.Mock };
+  let leasesRepo: RepoMock;
   let depositService: {
     listByBillId: jest.Mock;
     syncChargeFromBill: jest.Mock;
@@ -162,7 +158,7 @@ describe('PaymentsService', () => {
     paymentsRepo = createRepoMock();
     allocationsRepo = createRepoMock();
     refundsRepo = createRepoMock();
-    leaseQueryService = { findById: jest.fn() };
+    leasesRepo = createRepoMock();
     depositService = {
       listByBillId: jest.fn().mockResolvedValue([]),
       syncChargeFromBill: jest.fn(),
@@ -173,7 +169,7 @@ describe('PaymentsService', () => {
     const repoMap = new Map<unknown, RepoMock>([
       [BillRefund, { ...createRepoMock(), findOneBy: jest.fn() } as RepoMock],
       [Deposit, createRepoMock()],
-      [Lease, createRepoMock()],
+      [Lease, leasesRepo],
       [Bill, billsRepo],
 
       [Payment, paymentsRepo],
@@ -196,7 +192,6 @@ describe('PaymentsService', () => {
       providers: [
         PaymentsService,
         { provide: DataSource, useValue: dataSource },
-        { provide: LeaseQueryService, useValue: leaseQueryService },
         { provide: DepositService, useValue: depositService },
         { provide: OutboxPublisher, useValue: outbox },
         {
@@ -402,6 +397,7 @@ describe('PaymentsService', () => {
   });
 
   describe('recordBillPayment', () => {
+    beforeEach(() => leasesRepo.findOne.mockResolvedValue({ id: 'l1' }));
     const input = {
       amount: 500,
       method: PaymentMethod.CASH,
@@ -417,6 +413,7 @@ describe('PaymentsService', () => {
 
     it('PENDING 账单的减免不能超过已确认余额', async () => {
       billsRepo.findOne.mockResolvedValue({
+        leaseId: 'l1',
         id: 'b1',
         status: BillStatus.PENDING,
         confirmedAmount: 0,
@@ -433,22 +430,21 @@ describe('PaymentsService', () => {
 
     it('创建收款记录并刷新账单总额', async () => {
       const billStub = {
+        leaseId: 'l1',
         id: 'b1',
         status: BillStatus.UNPAID,
         totalAmount: 1000,
         paidAmount: 0,
       };
-      billsRepo.findOne
-        // 第一次为锁行查询，第二次为带租约关系的加载
-        .mockResolvedValueOnce(billStub)
-        .mockResolvedValueOnce(billStub)
-        .mockResolvedValue({
-          id: 'b1',
-          status: BillStatus.UNPAID,
-          totalAmount: 1000,
-          confirmation: 'CONFIRMED',
-          payments: [{ amount: 500, discountAmount: 0 }],
-        });
+      billsRepo.find.mockResolvedValue([billStub]);
+      billsRepo.findOne.mockResolvedValueOnce(billStub).mockResolvedValue({
+        leaseId: 'l1',
+        id: 'b1',
+        status: BillStatus.UNPAID,
+        totalAmount: 1000,
+        confirmation: 'CONFIRMED',
+        payments: [{ amount: 500, discountAmount: 0 }],
+      });
       depositService.listByBillId.mockResolvedValue([]);
       const payment = await service.recordBillPayment('b1', 'u1', {
         ...input,
@@ -473,22 +469,21 @@ describe('PaymentsService', () => {
 
     it('减免结清尾差后账单为 PAID', async () => {
       const billStub = {
+        leaseId: 'l1',
         id: 'b1',
         status: BillStatus.UNPAID,
         totalAmount: 1000,
         paidAmount: 0,
       };
-      billsRepo.findOne
-        // 第一次为锁行查询，第二次为带租约关系的加载
-        .mockResolvedValueOnce(billStub)
-        .mockResolvedValueOnce(billStub)
-        .mockResolvedValue({
-          id: 'b1',
-          status: BillStatus.UNPAID,
-          totalAmount: 1000,
-          confirmation: 'CONFIRMED',
-          payments: [{ amount: 999.5, discountAmount: 0.5 }],
-        });
+      billsRepo.find.mockResolvedValue([billStub]);
+      billsRepo.findOne.mockResolvedValueOnce(billStub).mockResolvedValue({
+        leaseId: 'l1',
+        id: 'b1',
+        status: BillStatus.UNPAID,
+        totalAmount: 1000,
+        confirmation: 'CONFIRMED',
+        payments: [{ amount: 999.5, discountAmount: 0.5 }],
+      });
       depositService.listByBillId.mockResolvedValue([]);
       await service.recordBillPayment('b1', 'u1', {
         amount: 999.5,
@@ -642,7 +637,7 @@ describe('PaymentsService', () => {
     };
 
     it('租约不存在时抛出 404', async () => {
-      leaseQueryService.findById.mockResolvedValue(null);
+      leasesRepo.findOne.mockResolvedValue(null);
       await expect(
         service.recordLeasePayment('l9', 'u1', {
           amount: 100,
@@ -652,7 +647,7 @@ describe('PaymentsService', () => {
     });
 
     it('同一 requestId 重放整个收款组，不重新分摊或新增流水', async () => {
-      leaseQueryService.findById.mockResolvedValue(lease);
+      leasesRepo.findOne.mockResolvedValue(lease);
       const previous = [
         {
           id: 'p1',
@@ -689,7 +684,7 @@ describe('PaymentsService', () => {
     });
 
     it('同一 requestId 更改合同级收款金额时返回 409', async () => {
-      leaseQueryService.findById.mockResolvedValue(lease);
+      leasesRepo.findOne.mockResolvedValue(lease);
       paymentsRepo.find.mockResolvedValue([
         {
           id: 'p1',
@@ -713,7 +708,7 @@ describe('PaymentsService', () => {
     });
 
     it('第三方交易号重复回调直接返回原收款', async () => {
-      leaseQueryService.findById.mockResolvedValue(lease);
+      leasesRepo.findOne.mockResolvedValue(lease);
       const existing = { id: 'p1', transactionId: 'txn-1', amount: 800 };
       paymentsRepo.findOne.mockResolvedValue(existing);
       const result = await service.recordLeasePayment('l1', 'u1', {
@@ -729,7 +724,7 @@ describe('PaymentsService', () => {
     });
 
     it('多付部分进入未分配余额，不超过账单核销上限', async () => {
-      leaseQueryService.findById.mockResolvedValue(lease);
+      leasesRepo.findOne.mockResolvedValue(lease);
       setupBills([
         {
           id: 'b1',
@@ -757,7 +752,7 @@ describe('PaymentsService', () => {
     });
 
     it('按账期从旧到新分摊到各未结清账单', async () => {
-      leaseQueryService.findById.mockResolvedValue(lease);
+      leasesRepo.findOne.mockResolvedValue(lease);
       setupBills([
         {
           id: 'b2',
@@ -821,7 +816,7 @@ describe('PaymentsService', () => {
     });
 
     it('连续 PARTIAL 收款会继续分摊同一账单的剩余应收', async () => {
-      leaseQueryService.findById.mockResolvedValue(lease);
+      leasesRepo.findOne.mockResolvedValue(lease);
       const bill = {
         id: 'b1',
         totalAmount: 1000,
@@ -886,7 +881,7 @@ describe('PaymentsService', () => {
     });
 
     it('减免分摊到最后一笔尾差', async () => {
-      leaseQueryService.findById.mockResolvedValue(lease);
+      leasesRepo.findOne.mockResolvedValue(lease);
       setupBills([
         {
           id: 'b1',
@@ -912,7 +907,7 @@ describe('PaymentsService', () => {
     });
 
     it('剩余应收为 0 但状态未结清的账单会被修正为 PAID', async () => {
-      leaseQueryService.findById.mockResolvedValue(lease);
+      leasesRepo.findOne.mockResolvedValue(lease);
       setupBills([
         {
           id: 'b1',
@@ -943,7 +938,7 @@ describe('PaymentsService', () => {
     });
 
     it('分摊到押金账单时联动押金状态', async () => {
-      leaseQueryService.findById.mockResolvedValue(lease);
+      leasesRepo.findOne.mockResolvedValue(lease);
       setupBills([
         {
           id: 'b1',
@@ -982,7 +977,7 @@ describe('PaymentsService', () => {
     });
 
     it('负总额的退付单不参与分摊，也不会被修正为 PAID', async () => {
-      leaseQueryService.findById.mockResolvedValue(lease);
+      leasesRepo.findOne.mockResolvedValue(lease);
       setupBills([
         {
           id: 'b1',

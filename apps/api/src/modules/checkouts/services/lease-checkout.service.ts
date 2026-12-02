@@ -313,7 +313,13 @@ export class LeaseCheckoutService {
       amounts,
       manager,
     );
-    await this.settleCashMovement(collected, dto, operatorId, manager);
+    await this.settleCashMovement(
+      context.lease.id,
+      collected,
+      dto,
+      operatorId,
+      manager,
+    );
     const settlement = await this.saveSettlementSnapshot(
       { context, dto, amounts, collected },
       manager,
@@ -480,6 +486,7 @@ export class LeaseCheckoutService {
 
   /** 本次轧差净额必须当场收讫或退付，随后账单须处于已结清状态。 */
   private async settleCashMovement(
+    leaseId: string,
     collected: CollectedSettlement,
     dto: LeaseSettlementInput,
     operatorId: string,
@@ -494,7 +501,11 @@ export class LeaseCheckoutService {
       throw new ForbiddenException(
         '本次结算需要退付，请保存验收记录并交管理员办结',
       );
-    if (net > 0 && (!dto.paymentMethod || dto.paymentAmount !== net))
+    if (dto.paymentAmount && net <= 0)
+      throw new ManualSettlementRequiredException(
+        '本次结算无需补收，请返回核对结算方向',
+      );
+    if (net > 0 && (!dto.paymentMethod || (dto.paymentAmount ?? 0) < net))
       throw new ManualSettlementRequiredException(
         `本次结算须现场补收 ¥${net.toFixed(2)} 并登记收款方式`,
       );
@@ -502,22 +513,24 @@ export class LeaseCheckoutService {
       throw new ManualSettlementRequiredException(
         '本次结算存在净退付，请登记退付方式',
       );
+    if (net > 0) {
+      await this.payments.recordLeasePayment(
+        leaseId,
+        operatorId,
+        {
+          amount: dto.paymentAmount!,
+          method: dto.paymentMethod!,
+          note: dto.paymentNote?.trim() || '退租现场结清',
+        },
+        manager,
+        collected.settlementBillIds,
+      );
+    }
     for (const billId of collected.settlementBillIds) {
       const bill = await manager
         .getRepository(Bill)
         .findOneByOrFail({ id: billId });
       const remaining = subMoney(requireBillAmount(bill), bill.paidAmount);
-      if (remaining > 0)
-        await this.payments.recordBillPayment(
-          billId,
-          operatorId,
-          {
-            amount: remaining,
-            method: dto.paymentMethod!,
-            note: '退租现场结清',
-          },
-          manager,
-        );
       if (remaining < 0)
         await this.payments.recordRefund(
           billId,

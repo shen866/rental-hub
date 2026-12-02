@@ -103,6 +103,11 @@ export class SettleCheckoutDto {
   @IsEnum(PaymentMethod)
   paymentMethod?: PaymentMethod;
 
+  /** 记录到现场补收流水的备注。 */
+  @IsOptional()
+  @IsString()
+  paymentNote?: string;
+
   /** 实际退付方式，结算净额为负时必填。 */
   @IsOptional()
   @IsEnum(PaymentMethod)

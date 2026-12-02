@@ -12,6 +12,7 @@ import LeaseCreatePage from './pages/leases/LeaseCreatePage';
 import RoomDetailPage from './pages/rooms/RoomDetailPage';
 import RoomOverviewPage from './pages/rooms/RoomOverviewPage';
 import BookingsPage from './pages/bookings/BookingsPage';
+import CollectionPage from './pages/bills/CollectionPage';
 import BillsPage from './pages/bills/BillsPage';
 import BillDetailPage from './pages/bills/BillDetailPage';
 import LeasesPage from './pages/leases/LeasesPage';
@@ -62,6 +63,10 @@ export default function App() {
                   <Route path="/leases" element={<LeasesPage />} />
                 </Route>
                 <Route element={<AppShell hideBottomNav />}>
+                  <Route
+                    path="/leases/:id/collect"
+                    element={<CollectionPage />}
+                  />
                   <Route path="/bills" element={<BillsPage />} />
                   <Route path="/expenses" element={<ExpensesPage />} />
                   <Route path="/payments" element={<FlowsPage />} />

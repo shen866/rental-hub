@@ -21,6 +21,7 @@ describe('RenewLeaseService', () => {
   let leaseRepo: {
     findOne: jest.Mock;
     findOneBy: jest.Mock;
+    findBy: jest.Mock;
     find: jest.Mock;
     create: jest.Mock;
     save: jest.Mock;
@@ -63,6 +64,7 @@ describe('RenewLeaseService', () => {
     leaseRepo = {
       findOne: jest.fn().mockResolvedValue(oldLease),
       findOneBy: jest.fn().mockResolvedValue(oldLease),
+      findBy: jest.fn().mockResolvedValue([]),
       find: jest.fn().mockResolvedValue([]),
       create: jest.fn((value) => value),
       save: jest.fn((value) => Promise.resolve({ id: 'lease-2', ...value })),

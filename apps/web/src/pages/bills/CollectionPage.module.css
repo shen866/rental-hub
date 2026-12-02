@@ -1,0 +1,96 @@
+.leaseTitle {
+  font-size: 1.125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.receivableSummary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-block: 10px 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: light-dark(#eff5fc, #182a3a);
+  font-size: 0.875rem;
+}
+
+.receivable,
+.overpayment {
+  color: light-dark(#245c94, #9bcaff);
+}
+
+.receivable {
+  font-size: 1.375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.unavailable,
+.billIdentity small {
+  color: var(--muted);
+}
+
+.instructions {
+  margin-block: 8px 12px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.specifiedBills h3 {
+  font-size: 0.875rem;
+}
+
+.specifiedBills ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.specifiedBills li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 8px;
+}
+
+.specifiedBills li + li {
+  border-top: 1px solid var(--line);
+}
+
+.billIdentity,
+.billBalance {
+  display: grid;
+  font-size: 0.9375rem;
+}
+
+.billIdentity {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.billBalance {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.billBalance[data-status='pending'],
+.shortfall {
+  color: light-dark(#87530b, #ffd083);
+}
+
+.billBalance[data-status='overdue'],
+.error {
+  color: light-dark(#ae3040, #ffa1ac);
+}
+
+.receiptInput {
+  --color: light-dark(#087f4e, #71dca5);
+  --font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

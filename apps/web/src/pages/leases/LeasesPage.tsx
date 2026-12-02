@@ -17,9 +17,6 @@ import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import useCardList from '../../hooks/useCardList';
-import LeaseCollectionPopup, {
-  type LeaseCollectionTarget,
-} from '../bills/LeaseCollectionPopup';
 import LeaseListCard from './LeaseListCard';
 import cardStyles from '../../styles/card.module.css';
 import fieldStyles from '../../styles/fields.module.css';
@@ -34,8 +31,6 @@ export default function LeasesPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
-  const [collectionTarget, setCollectionTarget] =
-    useState<LeaseCollectionTarget | null>(null);
   const [keyword, setKeyword] = useState('');
   const [apartmentId, setApartmentId] = useState<string[]>([]);
 
@@ -216,7 +211,7 @@ export default function LeasesPage() {
                   canViewBills &&
                   hasPermission(user, 'payment:collect') &&
                   pending.isSuccess
-                    ? setCollectionTarget
+                    ? () => void navigate(`/leases/${lease.id}/collect`)
                     : undefined
                 }
                 billMessage={
@@ -233,12 +228,7 @@ export default function LeasesPage() {
           </AsyncContent>
         )}
       </section>
-      {collectionTarget && (
-        <LeaseCollectionPopup
-          target={collectionTarget}
-          onClose={() => setCollectionTarget(null)}
-        />
-      )}
+
       {canView && leaseList.hasNextPage && (
         <InfiniteScroll
           key={leaseList.listKey}

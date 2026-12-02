@@ -1,7 +1,6 @@
 import { CollectMoneyOutline } from 'antd-mobile-icons';
 import {
   billName,
-  billsControllerRecordPayment,
   billsControllerRecordRefund,
   invalidateBillQueries,
   paymentsControllerRefund,
@@ -25,38 +24,26 @@ import popupStyles from '../../styles/popup.module.css';
 interface PaymentForm {
   amount: string;
   method: RecordPaymentDtoMethod[];
-  note?: string;
 }
 
-type CollectibleBill = Pick<
-  BillDetailResponseDto,
-  'id' | 'name' | 'category' | 'source' | 'totalAmount' | 'collectibleAmount'
->;
-
-type PaymentActionProps = {
-  visible: boolean;
-  onClose: () => void;
-} & (
-  | { mode: 'payment'; bill: CollectibleBill }
-  | { mode: 'refund'; bill: BillDetailResponseDto }
-);
-
-/** 收款与退款共用弹层，requestId 在失败重试间保持稳定。 */
-export default function PaymentActionPopup({
+/** 按账单及原收款的可退余额登记退款。 */
+export default function BillRefundPopup({
   bill,
-  mode,
   visible,
   onClose,
-}: PaymentActionProps) {
+}: {
+  bill: BillDetailResponseDto;
+  visible: boolean;
+  onClose: () => void;
+}) {
   const queryClient = useQueryClient();
   const requestId = useRef(crypto.randomUUID());
-  const refund = mode === 'refund';
-  const usesPaymentRefund =
-    refund &&
-    !(['SETTLEMENT', 'EXTRA'].includes(bill.source) && bill.totalAmount < 0);
+  const usesPaymentRefund = !(
+    ['SETTLEMENT', 'EXTRA'].includes(bill.source) && bill.totalAmount < 0
+  );
   const refundablePayments = [
     ...new Map(
-      (refund ? bill.payments : [])
+      bill.payments
         .filter(
           (payment) =>
             payment.amount > 0 &&
@@ -74,14 +61,6 @@ export default function PaymentActionPopup({
     refundablePayments[0];
   const mutation = useMutation<unknown, Error, PaymentForm>({
     mutationFn: (values: PaymentForm) => {
-      if (!refund) {
-        return billsControllerRecordPayment(bill.id, {
-          requestId: requestId.current,
-          amount: Number(values.amount),
-          method: values.method[0],
-          note: values.note,
-        });
-      }
       if (
         ['SETTLEMENT', 'EXTRA'].includes(bill.source) &&
         bill.totalAmount < 0
@@ -107,7 +86,7 @@ export default function PaymentActionPopup({
     onSuccess: async () => {
       Toast.show({
         icon: 'success',
-        content: refund ? '退款成功' : '收款成功',
+        content: '退款成功',
       });
       requestId.current = crypto.randomUUID();
       onClose();
@@ -121,21 +100,19 @@ export default function PaymentActionPopup({
     value,
     label,
   }));
-  const maxAmount = refund
-    ? usesPaymentRefund
-      ? Math.min(bill.refundAvailable, selectedPayment?.refundableAmount ?? 0)
-      : bill.refundAvailable
-    : bill.collectibleAmount;
+  const maxAmount = usesPaymentRefund
+    ? Math.min(bill.refundAvailable, selectedPayment?.refundableAmount ?? 0)
+    : bill.refundAvailable;
 
   return (
     <ResponsivePopup
       formLayout
       visible={visible}
-      label={refund ? '账单退款' : '账单收款'}
+      label="账单退款"
       onClose={mutation.isPending ? undefined : onClose}
     >
       <p className={popupStyles.popupSubtitle}>
-        {refund ? '可退' : '可收'} {formatMoney(maxAmount)} · {billName(bill)}
+        可退 {formatMoney(maxAmount)} · {billName(bill)}
       </p>
       {usesPaymentRefund && (
         <div className={popupStyles.popupSection}>
@@ -156,7 +133,7 @@ export default function PaymentActionPopup({
         </div>
       )}
       <SheetForm
-        key={`${mode}-${selectedPayment?.id ?? 'none'}`}
+        key={selectedPayment?.id ?? 'none'}
         initialValues={{
           amount: String(maxAmount),
           method: ['BANK_TRANSFER'],
@@ -165,7 +142,7 @@ export default function PaymentActionPopup({
         submitAction={
           <Button
             size="small"
-            color={refund ? 'danger' : 'primary'}
+            color="danger"
             type="submit"
             loading={mutation.isPending}
             disabled={
@@ -175,7 +152,7 @@ export default function PaymentActionPopup({
             }
           >
             <CollectMoneyOutline aria-hidden="true" />
-            确认{refund ? '退款' : '收款'}
+            确认退款
           </Button>
         }
       >
@@ -200,11 +177,6 @@ export default function PaymentActionPopup({
             columns={3}
           />
         </Form.Item>
-        {!refund && (
-          <Form.Item name="note" label="备注">
-            <Input className={fieldStyles.fieldInput} placeholder="可选" />
-          </Form.Item>
-        )}
       </SheetForm>
     </ResponsivePopup>
   );

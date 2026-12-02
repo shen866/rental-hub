@@ -197,7 +197,7 @@ export class LeaseChargesService {
         {
           amount: record.amount,
           method: record.method!,
-          note: `发放钥匙 ${record.quantity} 把`,
+          note: record.note || `发放钥匙 ${record.quantity} 把`,
         },
         manager,
       );

@@ -146,45 +146,10 @@ export default function CheckoutSettlementFields({
               form.getFieldValue('settlementDirection') as
                 CheckoutSettlementFormValues['settlementDirection'] | undefined
             )?.[0];
-            const collect = direction === 'COLLECT';
             const refund = direction === 'REFUND';
             return (
               <>
-                <Form.Item
-                  name="paymentAmount"
-                  label="净补收金额（元）"
-                  rules={[
-                    {
-                      required: collect,
-                      message: '净补收时必须填写后端轧差净额',
-                    },
-                  ]}
-                  extra="净补收时须与后端计算净额完全一致"
-                >
-                  <Input
-                    className={fieldStyles.fieldInput}
-                    type="number"
-                    inputMode="decimal"
-                    min={0.01}
-                    step={0.01}
-                    placeholder={
-                      collect ? '请输入全额补收金额' : '非净补收无需填写'
-                    }
-                  />
-                </Form.Item>
-                <Form.Item
-                  name="paymentMethod"
-                  label="净补收方式"
-                  rules={[
-                    { required: collect, message: '净补收时必须选择收款方式' },
-                  ]}
-                >
-                  <Selector
-                    className={fieldStyles.fieldSelector}
-                    options={paymentOptions}
-                    columns={3}
-                  />
-                </Form.Item>
+                {direction === 'COLLECT' && <p>下一步在收款页登记结算净额。</p>}
                 <Form.Item
                   name="refundMethod"
                   label="净退付 / 押金退付方式"

@@ -11,11 +11,10 @@ import {
 } from 'antd-mobile-icons';
 import { useState } from 'react';
 import {
-  useBillsControllerLeaseGroups,
   useLeaseChargesControllerSummary,
   type LeaseDetailResponseDto,
 } from '@rental-hub/api-client';
-import LeaseCollectionPopup from '../bills/LeaseCollectionPopup';
+import { useNavigate } from 'react-router-dom';
 import KeyDepositForm from './KeyDepositForm';
 import LeaseChargeForm from './LeaseChargeForm';
 import cardStyles from '../../styles/card.module.css';
@@ -42,15 +41,8 @@ export default function LeaseQuickActions({
   const [chargeType, setChargeType] = useState<
     'recurring' | 'incidental' | null
   >(null);
-  const [keyMode, setKeyMode] = useState<'issue' | 'return' | null>(null);
-  const [collecting, setCollecting] = useState(false);
-  const receivables = useBillsControllerLeaseGroups(
-    { leaseId: lease.id, pageSize: 1 },
-    { query: { enabled: canCollect && active } },
-  );
-  const group = receivables.data?.data.items.find(
-    (item) => item.leaseId === lease.id,
-  );
+  const [returningKeys, setReturningKeys] = useState(false);
+  const navigate = useNavigate();
   const canManageKeys = canManage && canManageBills;
   const keySummary = useLeaseChargesControllerSummary(lease.id, {
     query: { enabled: active && canManageKeys },
@@ -98,8 +90,7 @@ export default function LeaseQuickActions({
       title: '收款',
       icon: <CollectMoneyOutline />,
       visible: canCollect,
-      disabled: !group || group.collectibleRemaining <= 0,
-      onClick: () => setCollecting(true),
+      onClick: () => void navigate(`/leases/${lease.id}/collect`),
     },
     {
       group: '钥匙管理',
@@ -107,7 +98,7 @@ export default function LeaseQuickActions({
       icon: <KeyOutline />,
       visible: canManageKeys,
       disabled: !keySummary.isSuccess,
-      onClick: () => setKeyMode('issue'),
+      onClick: () => void navigate(`/leases/${lease.id}/collect?purpose=keys`),
     },
     {
       group: '钥匙管理',
@@ -118,7 +109,7 @@ export default function LeaseQuickActions({
         !keySummary.isSuccess ||
         !keyData ||
         (keyData.keyHolding === 0 && keyData.keyDepositBalance === 0),
-      onClick: () => setKeyMode('return'),
+      onClick: () => setReturningKeys(true),
     },
   ].filter((action) => active && action.visible);
 
@@ -153,15 +144,7 @@ export default function LeaseQuickActions({
             </section>
           );
         })}
-        {receivables.isError && canCollect && (
-          <Button
-            size="small"
-            fill="none"
-            onClick={() => void receivables.refetch()}
-          >
-            可收金额加载失败，点击重试
-          </Button>
-        )}
+
         {keySummary.isError && canManageKeys && (
           <Button
             size="small"
@@ -172,19 +155,13 @@ export default function LeaseQuickActions({
           </Button>
         )}
       </Card>
-      {collecting && group && (
-        <LeaseCollectionPopup
-          target={group}
-          onClose={() => setCollecting(false)}
-        />
-      )}
-      {keyMode && keyData && (
+
+      {returningKeys && keyData && (
         <KeyDepositForm
           leaseId={lease.id}
-          mode={keyMode}
           holding={keyData.keyHolding ?? null}
           balance={keyData.keyDepositBalance}
-          onClose={() => setKeyMode(null)}
+          onClose={() => setReturningKeys(false)}
         />
       )}
       {chargeType && (

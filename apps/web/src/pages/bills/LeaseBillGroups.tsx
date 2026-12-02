@@ -1,5 +1,5 @@
 import { InfiniteScroll, Toast } from 'antd-mobile';
-import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   getBillsControllerLeaseGroupsQueryKey,
   billsControllerLeaseGroups,
@@ -7,7 +7,6 @@ import {
 } from '@rental-hub/api-client';
 import useCardList from '../../hooks/useCardList';
 import AsyncContent from '../../components/AsyncContent';
-import LeaseCollectionPopup from './LeaseCollectionPopup';
 import LeaseBillGroupCard from './LeaseBillGroupCard';
 import { buildBillShareText } from './bill-share';
 import layoutStyles from '../../styles/layout.module.css';
@@ -16,7 +15,7 @@ const PAGE_SIZE = 20;
 
 /** 按租约合并展示未结账单，并支持收款后按账期自动分摊。 */
 export default function LeaseBillGroups({ canManage }: { canManage: boolean }) {
-  const [target, setTarget] = useState<LeaseBillGroupDto | null>(null);
+  const navigate = useNavigate();
   const query = useCardList(
     billsControllerLeaseGroups,
     getBillsControllerLeaseGroupsQueryKey,
@@ -27,6 +26,17 @@ export default function LeaseBillGroups({ canManage }: { canManage: boolean }) {
   );
   const groups = query.data?.data.items ?? [];
   const total = query.data?.data.total ?? 0;
+  function collectBills(group: LeaseBillGroupDto) {
+    const params = new URLSearchParams();
+    for (const bill of group.unsettled) {
+      if ((bill.confirmedAmount ?? bill.totalAmount ?? 0) > bill.paidAmount)
+        params.append('billId', bill.id);
+    }
+    void navigate({
+      pathname: `/leases/${group.leaseId}/collect`,
+      search: params.toString(),
+    });
+  }
   const shareBill = async (group: LeaseBillGroupDto) => {
     const text = buildBillShareText(group);
     try {
@@ -57,7 +67,7 @@ export default function LeaseBillGroups({ canManage }: { canManage: boolean }) {
                 key={group.leaseId}
                 group={group}
                 onShare={canManage ? shareBill : undefined}
-                onCollect={canManage ? setTarget : undefined}
+                onCollect={canManage ? collectBills : undefined}
               />
             ))}
           </div>
@@ -70,9 +80,6 @@ export default function LeaseBillGroups({ canManage }: { canManage: boolean }) {
           />
         )}
       </div>
-      {target && (
-        <LeaseCollectionPopup target={target} onClose={() => setTarget(null)} />
-      )}
     </>
   );
 }

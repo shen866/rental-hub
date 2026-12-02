@@ -29,9 +29,7 @@ export default function BillDetailPage() {
   const canManage = hasPermission(user, 'bill:manage');
   const canVoid = hasPermission(user, 'bill:void');
   const canWriteOff = hasPermission(user, 'bill:write_off');
-  const [action, setAction] = useState<'meter' | 'payment' | 'refund' | null>(
-    null,
-  );
+  const [action, setAction] = useState<'meter' | 'refund' | null>(null);
   const detail = useBillsControllerGetById(billId, {
     query: { enabled: canView && Boolean(billId) },
   });

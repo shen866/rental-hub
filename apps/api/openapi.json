@@ -3278,7 +3278,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RecordPaymentDto"
+                "$ref": "#/components/schemas/RecordLeasePaymentDto"
               }
             }
           }
@@ -3304,7 +3304,7 @@
             "description": "租约不存在"
           }
         },
-        "summary": "租约收款（按账期从旧到新自动分摊销账）",
+        "summary": "统一收款：指定账单优先，其余按账期分摊，余款转预付款",
         "tags": ["LeasePayments"]
       }
     },
@@ -11025,8 +11025,8 @@
             "minimum": 0
           },
           "method": {
-            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
-            "type": "string"
+            "type": "string",
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
           },
           "note": {
             "type": "string"
@@ -11662,6 +11662,44 @@
           }
         },
         "required": ["reading", "recalculatedBillIds"]
+      },
+      "RecordLeasePaymentDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "一次收款意图的稳定请求 ID，重试时原样使用。",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 1
+          },
+          "discountAmount": {
+            "type": "number",
+            "description": "减免/抹零金额；上限由剩余应收决定，不再限制固定金额",
+            "minimum": 0
+          },
+          "method": {
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "paidAt": {
+            "type": "string"
+          },
+          "billIds": {
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": ["requestId", "amount", "method"]
       },
       "PaginatedPayment": {
         "type": "object",
@@ -12662,6 +12700,10 @@
             "type": "string",
             "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
           },
+          "paymentNote": {
+            "type": "string",
+            "description": "记录到现场补收流水的备注。"
+          },
           "refundMethod": {
             "type": "string",
             "description": "实际退付方式，结算净额为负时必填。",
@@ -13460,6 +13502,10 @@
           "paymentMethod": {
             "type": "string",
             "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
+          },
+          "paymentNote": {
+            "type": "string",
+            "description": "记录到现场补收流水的备注。"
           },
           "refundMethod": {
             "type": "string",

@@ -4,7 +4,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import {
   type PaymentMethod,
-  leaseChargesControllerIssue,
   leaseChargesControllerReturnKeys,
 } from '@rental-hub/api-client';
 import SheetFormLayout from '../../components/SheetFormLayout';
@@ -21,16 +20,14 @@ type KeyFormValues = {
   note?: string;
 };
 
-/** 发放、退还只登记实际数量和押金总额，零金额也保留记录。 */
+/** 退还钥匙时登记实际数量和退还押金，零金额也保留记录。 */
 export default function KeyDepositForm({
   leaseId,
-  mode,
   holding,
   balance,
   onClose,
 }: {
   leaseId: string;
-  mode: 'issue' | 'return';
   holding: number | null;
   balance: number;
   onClose: () => void;
@@ -39,7 +36,6 @@ export default function KeyDepositForm({
   const amount = Number(Form.useWatch('amount', form));
   const client = useQueryClient();
   const requestId = useRef(crypto.randomUUID());
-  const issuing = mode === 'issue';
   const mutation = useMutation({
     mutationFn: (values: KeyFormValues) => {
       const data = {
@@ -49,14 +45,12 @@ export default function KeyDepositForm({
         method: Number(values.amount) > 0 ? values.method?.[0] : undefined,
         note: values.note?.trim(),
       };
-      return issuing
-        ? leaseChargesControllerIssue(leaseId, data)
-        : leaseChargesControllerReturnKeys(leaseId, data);
+      return leaseChargesControllerReturnKeys(leaseId, data);
     },
     onSuccess: async () => {
       Toast.show({
         icon: 'success',
-        content: issuing ? '发放已记录' : '退还已记录',
+        content: '退还已记录',
       });
       onClose();
       await client.invalidateQueries();
@@ -73,19 +67,17 @@ export default function KeyDepositForm({
       bodyClassName={`${popupStyles.bottomSheetBody}`}
     >
       <SheetFormLayout
-        title={issuing ? '发放钥匙' : '退还钥匙'}
+        title="退还钥匙"
         onClose={mutation.isPending ? undefined : onClose}
       >
-        {!issuing && (
-          <p className={popupStyles.popupSubtitle}>
-            {holding == null ? '历史钥匙数量未记录' : `未退回 ${holding} 把`}
-            ，未退押金 {formatMoney(balance)}
-          </p>
-        )}
+        <p className={popupStyles.popupSubtitle}>
+          {holding == null ? '历史钥匙数量未记录' : `未退回 ${holding} 把`}
+          ，未退押金 {formatMoney(balance)}
+        </p>
         <SheetForm
           form={form}
           initialValues={{
-            quantity: issuing || holding !== 0 ? '1' : '0',
+            quantity: holding !== 0 ? '1' : '0',
             amount: '',
           }}
           onFinish={(values: KeyFormValues) => mutation.mutate(values)}
@@ -98,26 +90,26 @@ export default function KeyDepositForm({
               disabled={mutation.isPending}
             >
               <CheckOutline aria-hidden="true" />
-              {issuing ? '确认发放' : '确认退还'}
+              确认退还
             </Button>
           }
         >
           <Form.Item
             name="quantity"
-            label={issuing ? '发放数量（把）' : '退还数量（把）'}
+            label="退还数量（把）"
             rules={[{ required: true }]}
           >
             <Input
               className={fieldStyles.fieldInput}
               type="number"
-              min={issuing ? 1 : 0}
+              min={0}
               step={1}
               inputMode="numeric"
             />
           </Form.Item>
           <Form.Item
             name="amount"
-            label={issuing ? '本次收取押金（元）' : '本次退还押金（元）'}
+            label="本次退还押金（元）"
             rules={[{ required: true }]}
           >
             <Input

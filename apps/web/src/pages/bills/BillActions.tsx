@@ -25,7 +25,8 @@ import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import { getErrorMessage } from '../../lib/format';
 import MeterReadingPopup from './MeterReadingPopup';
-import PaymentActionPopup from './PaymentActionPopup';
+import BillRefundPopup from './BillRefundPopup';
+import { useNavigate } from 'react-router-dom';
 import BillAdjustmentPopup from './BillAdjustmentPopup';
 import fieldStyles from '../../styles/fields.module.css';
 import layoutStyles from '../../styles/layout.module.css';
@@ -42,8 +43,8 @@ interface Props {
   canRefund: boolean;
   canVoid: boolean;
   canWriteOff: boolean;
-  action: 'meter' | 'payment' | 'refund' | null;
-  onAction: (action: 'meter' | 'payment' | 'refund' | null) => void;
+  action: 'meter' | 'refund' | null;
+  onAction: (action: 'meter' | 'refund' | null) => void;
 }
 
 /** 仅展示当前账单状态允许的操作。 */
@@ -59,6 +60,7 @@ export default function BillActions({
   action,
   onAction,
 }: Props) {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [moreOpen, setMoreOpen] = useState(false);
   const [writingOff, setWritingOff] = useState(false);
@@ -225,7 +227,11 @@ export default function BillActions({
               size="small"
               color="primary"
               fill={meter ? 'outline' : 'solid'}
-              onClick={() => onAction('payment')}
+              onClick={() =>
+                void navigate(
+                  `/leases/${bill.leaseId}/collect?billId=${bill.id}`,
+                )
+              }
             >
               登记收款
             </Button>
@@ -305,14 +311,8 @@ export default function BillActions({
           </SheetFormLayout>
         </Popup>
       )}
-      {((action === 'refund' && canRefund) ||
-        (action === 'payment' && canCollect)) && (
-        <PaymentActionPopup
-          bill={bill}
-          mode={action === 'refund' ? 'refund' : 'payment'}
-          visible={action === 'payment' || action === 'refund'}
-          onClose={() => onAction(null)}
-        />
+      {action === 'refund' && canRefund && (
+        <BillRefundPopup bill={bill} visible onClose={() => onAction(null)} />
       )}
       {adjustable && (
         <BillAdjustmentPopup

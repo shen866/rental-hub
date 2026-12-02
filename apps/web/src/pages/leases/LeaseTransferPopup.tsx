@@ -9,7 +9,10 @@ import {
   leaseTransferControllerTransfer,
   useRoomsControllerList,
 } from '@rental-hub/api-client';
-import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
+import type {
+  LeaseDetailResponseDto,
+  TransferLeaseDto,
+} from '@rental-hub/api-client';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import DateField from '../../components/DateField';
@@ -73,24 +76,8 @@ export default function LeaseTransferPopup({
     { query: { enabled: visible } },
   );
   const mutation = useMutation({
-    mutationFn: (values: TransferForm) => {
-      return leaseTransferControllerTransfer(lease.id, {
-        ...toCheckoutSettlementDto(values),
-        targetRoomId: values.targetRoomId[0],
-        newEndDate: values.newEndDate,
-        terminateDate: values.terminateDate,
-        transferFeeAmount: values.transferFeeAmount?.trim()
-          ? Number(values.transferFeeAmount)
-          : undefined,
-        rentCycle: lease.rentCycle,
-        rentAmount: Number(values.rentAmount),
-        fees: toLeaseFeeInputs(values.fees),
-        paymentDay: lease.paymentDay,
-        waterUnitPrice: lease.waterUnitPrice,
-        powerUnitPrice: lease.powerUnitPrice,
-        roomDepositAmount: lease.depositAmount,
-      });
-    },
+    mutationFn: (data: TransferLeaseDto) =>
+      leaseTransferControllerTransfer(lease.id, data),
     onSuccess: async ({ data }) => {
       Toast.show({ icon: 'success', content: '换房完成' });
       onClose();
@@ -127,6 +114,32 @@ export default function LeaseTransferPopup({
       return;
     }
   };
+  /** 补收时把新房与结算条件交给收款页，一次提交换房事务。 */
+  function submit(values: TransferForm) {
+    const data = {
+      ...toCheckoutSettlementDto(values),
+      targetRoomId: values.targetRoomId[0],
+      newEndDate: values.newEndDate,
+      terminateDate: values.terminateDate,
+      transferFeeAmount: values.transferFeeAmount?.trim()
+        ? Number(values.transferFeeAmount)
+        : undefined,
+      rentCycle: lease.rentCycle,
+      rentAmount: Number(values.rentAmount),
+      fees: toLeaseFeeInputs(values.fees),
+      paymentDay: lease.paymentDay,
+      waterUnitPrice: lease.waterUnitPrice,
+      powerUnitPrice: lease.powerUnitPrice,
+      roomDepositAmount: lease.depositAmount,
+    };
+    if (values.settlementDirection?.[0] === 'COLLECT') {
+      void navigate(`/leases/${lease.id}/collect?purpose=transfer`, {
+        state: { leaseId: lease.id, kind: 'transfer', data },
+      });
+      return;
+    }
+    mutation.mutate(data);
+  }
   return (
     <Popup
       visible={visible}
@@ -163,7 +176,7 @@ export default function LeaseTransferPopup({
             rentAmount: String(lease.rentAmount),
             fees: toLeaseFeeFormValues(lease.fees),
           }}
-          onFinish={(values: TransferForm) => void mutation.mutateAsync(values)}
+          onFinish={submit}
           submitAction={
             <Button
               size="small"

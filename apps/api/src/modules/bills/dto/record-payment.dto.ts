@@ -1,4 +1,6 @@
 import {
+  IsArray,
+  ArrayUnique,
   IsDateString,
   IsEnum,
   IsNumber,
@@ -36,4 +38,13 @@ export class RecordPaymentDto {
   @IsOptional()
   @IsDateString()
   paidAt?: string;
+}
+
+/** 租约收款可按列表顺序优先核销指定账单。 */
+export class RecordLeasePaymentDto extends RecordPaymentDto {
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  billIds?: string[];
 }

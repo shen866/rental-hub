@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { Button, Card, Dialog, Popup, Toast } from 'antd-mobile';
 import { CheckOutline, CloseOutline } from 'antd-mobile-icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import { formatDate, getErrorMessage } from '../../lib/format';
+import type { CheckoutSettlementFormValues } from '../checkouts/checkout-settlement';
 import CheckoutSettleForm from '../checkouts/CheckoutSettleForm';
 import cardStyles from '../../styles/card.module.css';
 import popupStyles from '../../styles/popup.module.css';
@@ -23,7 +24,21 @@ export default function LeaseCheckoutPlanSection({
   terminateDate: string;
   canManage: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const location = useLocation();
+  const state = location.state as {
+    checkoutForm?: CheckoutSettlementFormValues;
+    leaseId?: string;
+  } | null;
+  const resume = state?.leaseId === leaseId ? state.checkoutForm : undefined;
+  const [open, setOpen] = useState(Boolean(resume));
+  function close() {
+    setOpen(false);
+    if (resume)
+      void navigate(location.pathname + location.search, {
+        replace: true,
+        state: null,
+      });
+  }
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const businessToday = new Date().toLocaleDateString('en-CA', {
@@ -85,17 +100,15 @@ export default function LeaseCheckoutPlanSection({
           </Button>
           <Popup
             visible={open}
-            onClose={() => setOpen(false)}
+            onClose={close}
             onMaskClick={() => setOpen(false)}
             bodyClassName={popupStyles.bottomSheetBody}
             destroyOnClose
           >
-            <SheetFormLayout
-              title="办理退租结算"
-              onClose={() => setOpen(false)}
-            >
+            <SheetFormLayout title="办理退租结算" onClose={close}>
               <p>登记现场验收后，可在下一步逐笔收清历史账单并办理结算。</p>
               <CheckoutSettleForm
+                resume={resume}
                 inspection={inspection}
                 leaseId={leaseId}
                 onFinished={(id) => {

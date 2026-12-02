@@ -1,6 +1,5 @@
 import type {
   SettleCheckoutDto,
-  SettleCheckoutDtoPaymentMethod,
   SettleCheckoutDtoRefundMethod,
   SettleCheckoutDtoRentSettlementMode,
 } from '@rental-hub/api-client';
@@ -19,8 +18,6 @@ export interface CheckoutSettlementFormValues {
   damageDeduction?: string;
   inspectionNote?: string;
   settlementDirection?: SettlementDirection[];
-  paymentAmount?: string;
-  paymentMethod?: SettleCheckoutDtoPaymentMethod[];
   refundMethod?: SettleCheckoutDtoRefundMethod[];
 }
 
@@ -46,7 +43,6 @@ export function createCheckoutSettlementInitialValues(
   return {
     rentSettlementMode: ['MONTHLY'],
     settlementDirection: [],
-    paymentMethod: ['BANK_TRANSFER'],
     refundMethod: ['BANK_TRANSFER'],
     damageDeduction: String(values?.damageDeduction ?? 0),
     finalWaterReading: toInputNumber(values?.finalWaterReading),
@@ -71,7 +67,6 @@ export function toCheckoutSettlementDto(
 ): SettleCheckoutDto {
   const inspection = toCheckoutInspection(values);
   const daily = values.rentSettlementMode?.[0] === 'DAILY';
-  const collect = values.settlementDirection?.[0] === 'COLLECT';
   return {
     extraFees: values.extraFees?.map((fee) => ({
       name: fee.name.trim(),
@@ -91,12 +86,6 @@ export function toCheckoutSettlementDto(
     finalPowerReading: inspection.finalPowerReading ?? null,
     damageDeduction: inspection.damageDeduction ?? null,
     inspectionNote: inspection.inspectionNote ?? null,
-    ...(collect
-      ? {
-          paymentAmount: toOptionalNumber(values.paymentAmount),
-          paymentMethod: values.paymentMethod?.[0],
-        }
-      : {}),
     refundMethod: values.refundMethod?.[0],
   };
 }
