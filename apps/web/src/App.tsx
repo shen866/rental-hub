@@ -17,6 +17,7 @@ import BillDetailPage from './pages/bills/BillDetailPage';
 import LeasesPage from './pages/leases/LeasesPage';
 import LeaseDetailPage from './pages/leases/LeaseDetailPage';
 import TeamPage from './pages/settings/TeamPage';
+import FeeTypesPage from './pages/settings/FeeTypesPage';
 import SystemSettingsPage from './pages/settings/SystemSettingsPage';
 import ChangePasswordPage from './pages/settings/ChangePasswordPage';
 import SetupGate from './auth/SetupGate';
@@ -127,6 +128,10 @@ export default function App() {
                   />
                   <Route path="/rooms/:id" element={<RoomDetailPage />} />
                   <Route path="/leases/:id" element={<LeaseDetailPage />} />
+                  <Route
+                    path="/settings/fee-types"
+                    element={<FeeTypesPage />}
+                  />
                   <Route path="/settings/team" element={<TeamPage />} />
                   <Route
                     path="/settings/system"

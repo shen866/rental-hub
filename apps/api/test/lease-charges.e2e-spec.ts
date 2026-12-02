@@ -538,7 +538,7 @@ describe('合同外收费 (e2e)', () => {
         fees: [{ name: '未配置', amount: 1 }],
       })
       .expect(400)
-      .expect(/请选择系统设置/);
+      .expect(/请选择已配置的租约附加费类型/);
     const detail = await f.req
       .get(`/api/v1/staff/leases/${f.id}`)
       .set(headers)

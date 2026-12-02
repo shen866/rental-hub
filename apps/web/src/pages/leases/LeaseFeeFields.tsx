@@ -106,7 +106,9 @@ export default function LeaseFeeFields({
           >
             <AddOutline aria-hidden="true" /> 添加费用
           </Button>
-          {types.length === 0 && <p>暂无可选类型，可在系统设置中添加。</p>}
+          {types.length === 0 && (
+            <p>暂无可选类型，可由管理员在「我的 → 租约附加费类型」中添加。</p>
+          )}
         </div>
       </div>
     </AsyncContent>

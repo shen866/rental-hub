@@ -2,7 +2,6 @@ import { Card, NavBar } from 'antd-mobile';
 import usePageBack from '../../hooks/usePageBack';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
-import FeeTypeSettings from './FeeTypeSettings';
 import SystemSettingsForm from './SystemSettingsForm';
 import cardStyles from '../../styles/card.module.css';
 import headerStyles from '../../styles/page-header.module.css';
@@ -24,10 +23,7 @@ export default function SystemSettingsPage() {
         </NavBar>
       </header>
       {canManage ? (
-        <>
-          <SystemSettingsForm />
-          <FeeTypeSettings />
-        </>
+        <SystemSettingsForm />
       ) : (
         <Card
           className={cardStyles.card}

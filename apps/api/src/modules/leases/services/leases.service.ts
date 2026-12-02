@@ -95,9 +95,7 @@ export async function replaceLeaseFees(
       await repo.update(matched.id, { amount: fee.amount });
     } else {
       if (!prior && !feeTypeId)
-        throw new BadRequestException(
-          `请选择系统设置中已有的附加费类型：${name}`,
-        );
+        throw new BadRequestException(`请选择已配置的租约附加费类型：${name}`);
       await repo.save({
         leaseId,
         name,

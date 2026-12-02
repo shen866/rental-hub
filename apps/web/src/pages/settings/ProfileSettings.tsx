@@ -1,6 +1,11 @@
 import { List } from 'antd-mobile';
-import { LockOutline, SetOutline, TeamOutline } from 'antd-mobile-icons';
-import { useNavigate } from 'react-router-dom';
+import {
+  BillOutline,
+  LockOutline,
+  SetOutline,
+  TeamOutline,
+} from 'antd-mobile-icons';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import styles from './MyPage.module.css';
 import { hasPermission } from '../../lib/permissions';
@@ -48,6 +53,17 @@ export default function ProfileSettings() {
               >
                 系统设置
               </List.Item>
+            )}
+            {canManageSettings && (
+              <Link to="/settings/fee-types" className={styles.flowLink}>
+                <List.Item
+                  className={styles.settingCard}
+                  prefix={<BillOutline className={styles.menuIcon} />}
+                  arrow
+                >
+                  租约附加费类型
+                </List.Item>
+              </Link>
             )}
           </List>
         </>

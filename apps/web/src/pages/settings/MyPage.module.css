@@ -32,6 +32,7 @@
 }
 
 .flowLink + .settingCard,
+.settingCard + .flowLink,
 .settingCard + .settingCard {
   margin-top: 8px;
 }
