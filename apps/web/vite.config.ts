@@ -12,8 +12,7 @@ export default defineConfig(({ mode }) => {
   // 部署基路径：子路径部署（如 /rental-hub/）时由 Dockerfile 的 VITE_BASE_PATH 注入；
   // 本地开发不设置，保持根路径。
   const base = process.env.VITE_BASE_PATH ?? env.VITE_BASE_PATH ?? '/';
-  // Docker 热更新开发（docker-compose.dev.yml 的 web 服务）注入 DOCKERIZED=true：
-  // 需监听 0.0.0.0 供宿主机访问、开启轮询监听（bind mount 下 inotify 事件不可靠）
+  // Compose Watch 将源码同步到容器本地文件系统，Vite 可直接监听文件事件。
   const dockerized = process.env.DOCKERIZED === 'true';
 
   return {
@@ -21,6 +20,8 @@ export default defineConfig(({ mode }) => {
     envDir: rootDir,
     plugins: [react()],
     server: {
+      // 共享客户端导出数百个模块，按浏览器请求转换，避免保存时并行预处理整棵依赖树。
+      preTransformRequests: false,
       host: dockerized,
       port: Number(env.WEB_HTTP_PORT ?? 5178),
       // 容器内端口固定，避免被占用时悄悄换端口导致 compose 端口映射失效
@@ -30,9 +31,6 @@ export default defineConfig(({ mode }) => {
           target: apiTarget,
           changeOrigin: true,
         },
-      },
-      watch: {
-        usePolling: dockerized,
       },
     },
   };

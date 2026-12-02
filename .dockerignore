@@ -10,6 +10,7 @@
 !packages/**
 **/node_modules
 **/dist
+**/.temp
 **/.env*
 **/coverage
 **/*.tsbuildinfo

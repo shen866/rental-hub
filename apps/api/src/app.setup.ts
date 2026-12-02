@@ -32,8 +32,7 @@ export function applyAppConfig(app: INestApplication): void {
 }
 
 /**
- * 构建 Swagger 文档并挂载 Swagger UI（/api/api-docs）与原始 JSON（/api/api-docs-json）。
- * 挂载路径显式带 /api 基础设施前缀（不带版本号，ADR-003），main.ts 与 generate-openapi 脚本共用。
+ * 生成开发文档和客户端契约共用的 OpenAPI 描述。
  */
 export function buildSwaggerDocument(app: INestApplication) {
   const config = new DocumentBuilder()
@@ -46,9 +45,5 @@ export function buildSwaggerDocument(app: INestApplication) {
     .setVersion('2.0（独立部署）')
     .addBearerAuth()
     .build();
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/api-docs', app, document, {
-    jsonDocumentUrl: 'api/api-docs-json',
-  });
-  return document;
+  return SwaggerModule.createDocument(app, config);
 }

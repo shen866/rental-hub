@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -13,10 +14,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
         url: config.get<string>('database.url'),
         autoLoadEntities: true,
         synchronize: config.get<boolean>('database.synchronize'),
-        // 运行时迁移挂载编译产物（dist）；开发/CI 用 CLI 的 src 路径跑迁移，
-        // 二者同目录同名（见 src/database/data-source.ts 注释）。
-        // 迁移执行由部署脚本显式调用 `migration:run`，此处不自动运行。
-        migrations: ['dist/database/migrations/*.js'],
+        // 随当前 API 加载同一编译目录中的迁移，执行仍由 migration:run 负责。
+        migrations: [resolve(__dirname, '../../database/migrations/*.js')],
         migrationsTableName: 'migrations',
         // 与 src/database/data-source.ts 保持一致：每迁移独立事务，
         // 避免「事务内加枚举值后同批使用」在全新库首次部署时失败
