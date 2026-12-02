@@ -1,36 +1,8 @@
-.flowRecord {
-  position: relative;
-  min-height: 48px;
-  padding-block: 14px;
-  padding-inline: 12px;
-}
-.flowRecordText {
-  min-width: 0;
-  margin-top: 4px;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 20px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.flowRecordHeading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
 .flowRecordAmount {
   flex-shrink: 0;
   font-size: 18px;
   font-weight: 700;
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.flowRecordDate {
-  flex-shrink: 0;
-  color: var(--muted);
-  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 .incomeAmount {
@@ -112,4 +84,135 @@
 }
 .table tbody tr:last-child td {
   border-bottom: 0;
+}
+
+.mobileToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mobileToolbar > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.mobileToolbar h2 {
+  font-size: 1rem;
+}
+.journal {
+  display: grid;
+  gap: 0;
+}
+.dayHeading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 8px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  letter-spacing: 0.025em;
+  font-variant-numeric: tabular-nums;
+}
+.dayHeading:first-child {
+  margin-top: 2px;
+}
+.dayHeading::after {
+  content: '';
+  height: 1px;
+  background: var(--line);
+  flex: 1;
+}
+.entry {
+  background: var(--surface);
+  overflow: hidden;
+}
+.dayHeading + .entry {
+  border-start-start-radius: var(--radius-card);
+  border-start-end-radius: var(--radius-card);
+}
+.entry:has(+ .dayHeading),
+.entry:last-child {
+  border-end-start-radius: var(--radius-card);
+  border-end-end-radius: var(--radius-card);
+}
+.entry + .entry {
+  border-top: 1px solid var(--line);
+}
+.entryBody {
+  display: grid;
+  gap: 6px;
+  padding: 13px 16px;
+}
+.entryHeading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.entryHeading strong {
+  margin-inline-start: auto;
+}
+.received,
+.paid {
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+.received {
+  background: light-dark(#e2f3ec, #1a392c);
+  color: light-dark(#116342, #93dbb8);
+}
+.paid {
+  background: light-dark(#fff0e8, #412e24);
+  color: light-dark(#8f441d, #f5b795);
+}
+.entrySubject {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.entryMeta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.entryMeta svg {
+  align-self: center;
+  margin-inline-start: auto;
+  flex: none;
+}
+@media (width < 900px) {
+  .flowRecordDetailPopup {
+    max-height: 75dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .flowRecordDetailHeader {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 16px;
+    background: var(--page-bg);
+    border-radius: var(--radius-card);
+  }
+  .flowRecordDetailHeader strong {
+    font-size: 1.75rem;
+  }
+  .flowRecordDetailFields {
+    gap: 0;
+  }
+  .flowRecordDetailFields > div {
+    display: grid;
+    grid-template-columns: minmax(5em, auto) minmax(0, 1fr);
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .flowRecordDetailFields dd {
+    text-align: end;
+  }
 }

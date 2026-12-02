@@ -1,4 +1,5 @@
-import { CloseOutline, UndoOutline } from 'antd-mobile-icons';
+import dayjs from 'dayjs';
+import { CloseOutline, RightOutline, UndoOutline } from 'antd-mobile-icons';
 import { Button, Popup, Tag } from 'antd-mobile';
 import { useState } from 'react';
 import {
@@ -16,7 +17,6 @@ import DescriptionList from '../../components/DescriptionList';
 import statusStyles from '../../styles/status-tag.module.css';
 import flowRecordStyles from './FlowRecord.module.css';
 import popupStyles from '../../styles/popup.module.css';
-import recordStyles from '../../styles/record.module.css';
 
 /** 展示流水金额和状态，并提供详情与滑动撤销入口。 */
 export default function FlowRecord({
@@ -42,9 +42,8 @@ export default function FlowRecord({
   const subject = isPayment
     ? [location, tenant].filter(Boolean).join(' · ')
     : `${item.expense.apartment?.name ?? item.expense.masterLease?.apartment?.name ?? item.expense.payee ?? '公寓'} · ${expenseName(item.expense)}`;
-  const listSubject = isPayment
-    ? [location, receipt?.source].filter(Boolean).join(' · ')
-    : subject;
+  const direction = isPayment ? '收款' : '付款';
+  const method = paymentMethodLabels[item.method] ?? item.method;
   const amount = formatMoney(item.amount);
   const amountClassName = `${flowRecordStyles.flowRecordAmount} ${
     isPayment ? flowRecordStyles.incomeAmount : flowRecordStyles.expenseAmount
@@ -70,7 +69,7 @@ export default function FlowRecord({
     { label: '支付时间', value: formatDateTime(item.paidAt) },
     {
       label: '支付方式',
-      value: paymentMethodLabels[item.method] ?? item.method,
+      value: method,
     },
     ...(item.note ? [{ label: '备注', value: item.note }] : []),
     ...(item.reversedAt
@@ -138,7 +137,7 @@ export default function FlowRecord({
         </tr>
       ) : (
         <RecordActions
-          className={recordStyles.swipeRecord}
+          className={flowRecordStyles.entry}
           rightActions={
             reversible
               ? [
@@ -153,21 +152,38 @@ export default function FlowRecord({
           }
         >
           <ActionCard
-            bodyClassName={flowRecordStyles.flowRecord}
-            aria-label={`查看流水详情 ${subject}`}
+            bodyClassName={flowRecordStyles.entryBody}
+            aria-label={`查看流水详情 ${direction} ${amount} ${subject} ${status ?? ''}`}
             aria-haspopup="dialog"
             onOpen={() => setDetailsOpen(true)}
           >
-            <div className={flowRecordStyles.flowRecordHeading}>
-              <strong className={amountClassName}>{amount}</strong>
-              <time
-                className={flowRecordStyles.flowRecordDate}
-                dateTime={item.paidAt}
+            <span className={flowRecordStyles.entryHeading}>
+              <span
+                className={
+                  isPayment ? flowRecordStyles.received : flowRecordStyles.paid
+                }
               >
-                {formatDateTime(item.paidAt)}
+                {direction}
+              </span>
+              {status && (
+                <Tag fill="outline" color={mobileStatusColor('REVERSED')}>
+                  {status}
+                </Tag>
+              )}
+              <strong className={amountClassName}>{amount}</strong>
+            </span>
+            <span className={flowRecordStyles.entrySubject}>
+              {subject || receipt?.name || '—'}
+            </span>
+            <span className={flowRecordStyles.entryMeta}>
+              <time dateTime={item.paidAt}>
+                {dayjs(item.paidAt).format('HH:mm')}
               </time>
-            </div>
-            <p className={flowRecordStyles.flowRecordText}>{listSubject}</p>
+              <span>
+                {[method, receipt?.source].filter(Boolean).join(' · ')}
+              </span>
+              <RightOutline aria-hidden="true" />
+            </span>
           </ActionCard>
         </RecordActions>
       )}

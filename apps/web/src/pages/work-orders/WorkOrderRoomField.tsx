@@ -1,5 +1,6 @@
 import { Button } from 'antd-mobile';
 import { useRoomsControllerListOptions } from '@rental-hub/api-client';
+import { roomStatusLabels } from '../../lib/labels';
 import EntityPicker from '../../components/EntityPicker';
 import layoutStyles from '../../styles/layout.module.css';
 
@@ -30,6 +31,7 @@ export default function WorkOrderRoomField({
       label: apartmentId
         ? room.roomNo
         : `${room.apartmentName} · ${room.roomNo}`,
+      description: roomStatusLabels[room.status],
       value: room.id,
       roomNo: room.roomNo,
     }),

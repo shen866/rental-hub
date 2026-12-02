@@ -11,7 +11,7 @@ import {
   Toast,
 } from 'antd-mobile';
 import { useSearchParams } from 'react-router-dom';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   invalidateBillQueries,
@@ -25,7 +25,12 @@ import SheetForm from '../../components/SheetForm';
 import tabStyles from '../../styles/page-tabs.module.css';
 import DetailPageLayout from '../../components/DetailPageLayout';
 import AsyncContent from '../../components/AsyncContent';
-import { getErrorMessage, formatDateTime, formatMoney } from '../../lib/format';
+import {
+  getErrorMessage,
+  formatDateTime,
+  formatDate,
+  formatMoney,
+} from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import FlowFilterPanel, { type FlowFilters } from './FlowFilterPanel';
@@ -38,7 +43,6 @@ import fieldStyles from '../../styles/fields.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import metricStyles from '../../styles/metric.module.css';
 import popupStyles from '../../styles/popup.module.css';
-import recordStyles from '../../styles/record.module.css';
 
 /** 查询收支流水并对允许的流水执行整笔冲正。 */
 export default function FlowsPage() {
@@ -103,17 +107,29 @@ export default function FlowsPage() {
     }
   };
 
-  const records = list.items.map((item) => (
-    <FlowRecord
-      key={`${'lease' in item ? 'payments' : 'disbursements'}:${item.id}`}
-      item={item}
-      desktop={desktop}
-      canReverse={
-        'lease' in item ? canReversePayments : canReverseDisbursements
-      }
-      onReverse={() => setTarget(item)}
-    />
-  ));
+  const records = list.items.map((item, index) => {
+    const previous = list.items[index - 1];
+    const date = formatDate(item.paidAt);
+    return (
+      <Fragment
+        key={`${'lease' in item ? 'payments' : 'disbursements'}:${item.id}`}
+      >
+        {!desktop && (!previous || date !== formatDate(previous.paidAt)) && (
+          <h3 className={styles.dayHeading}>
+            <time dateTime={date}>{date}</time>
+          </h3>
+        )}
+        <FlowRecord
+          item={item}
+          desktop={desktop}
+          canReverse={
+            'lease' in item ? canReversePayments : canReverseDisbursements
+          }
+          onReverse={() => setTarget(item)}
+        />
+      </Fragment>
+    );
+  });
   if (!canViewPayments && !canViewDisbursements) {
     return (
       <DetailPageLayout title="收支流水" back="/more">
@@ -129,9 +145,11 @@ export default function FlowsPage() {
   return (
     <DetailPageLayout title="收支流水" back="/more">
       <div className={layoutStyles.listContent}>
-        <div className={cardStyles.sectionHeading}>
+        <div
+          className={desktop ? cardStyles.sectionHeading : styles.mobileToolbar}
+        >
           <div>
-            <h2>流水明细</h2>
+            <h2>{desktop ? '流水明细' : '交易记录'}</h2>
             {!list.loading && !list.error && (
               <span className={metricStyles.metricLabel}>
                 共 {list.total} 笔
@@ -193,7 +211,7 @@ export default function FlowsPage() {
               </table>
             </div>
           ) : (
-            <div className={recordStyles.recordList}>{records}</div>
+            <div className={styles.journal}>{records}</div>
           )}
         </AsyncContent>
         {!list.loading && !list.error && list.items.length > 0 && (
