@@ -17,9 +17,10 @@
   color: var(--muted);
   font-size: 10px;
   line-height: 16px;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .contractLabel svg {
+  flex: none;
   color: var(--adm-color-primary);
   font-size: 13px;
 }

@@ -1,6 +1,6 @@
 import { Badge } from 'antd-mobile';
 import {
-  AppstoreOutline,
+  FileOutline,
   CalendarOutline,
   SetOutline,
   HistogramOutline,
@@ -31,6 +31,7 @@ export default function DashboardActions() {
       title: '工单处理',
       path: '/work-orders',
       icon: <SetOutline />,
+      tone: dashboardActionsStyles.workOrder,
       visible:
         canViewWorkOrders ||
         workOrderCreate.every((permission) => hasPermission(user, permission)),
@@ -39,7 +40,8 @@ export default function DashboardActions() {
     {
       title: '创建租约',
       path: '/rooms',
-      icon: <AppstoreOutline />,
+      icon: <FileOutline />,
+      tone: dashboardActionsStyles.lease,
       visible:
         hasPermission(user, 'lease:manage') && hasPermission(user, 'room:view'),
     },
@@ -47,12 +49,14 @@ export default function DashboardActions() {
       title: '新增预订',
       path: '/bookings?action=create',
       icon: <CalendarOutline />,
+      tone: dashboardActionsStyles.booking,
       visible: hasPermission(user, 'lease:manage'),
     },
     {
       title: '水电抄表',
       path: '/meter-readings',
       icon: <HistogramOutline />,
+      tone: dashboardActionsStyles.reading,
       visible: hasPermission(user, 'bill:view'),
     },
   ].filter((item) => item.visible);
@@ -71,7 +75,12 @@ export default function DashboardActions() {
             aria-label={`${item.title}${item.count ? `，${item.count} 项待办` : ''}`}
           >
             <Badge content={item.count || null}>
-              <span className={dashboardActionsStyles.icon}>{item.icon}</span>
+              <span
+                aria-hidden="true"
+                className={`${dashboardActionsStyles.icon} ${item.tone}`}
+              >
+                {item.icon}
+              </span>
             </Badge>
             <span>{item.title}</span>
           </Link>

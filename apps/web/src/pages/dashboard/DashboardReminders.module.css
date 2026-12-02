@@ -33,6 +33,9 @@
 }
 
 .collection {
+  color: var(--adm-color-danger);
+}
+.expense {
   color: var(--adm-color-warning);
 }
 .reading {

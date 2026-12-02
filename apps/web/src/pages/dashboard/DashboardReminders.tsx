@@ -77,7 +77,7 @@ export default function DashboardReminders() {
       visible: canViewExpenses,
       title: '应付支出',
       icon: <HandPayCircleOutline />,
-      tone: styles.collection,
+      tone: styles.expense,
       count: unpaidExpenses.data ?? 0,
       detail: `${unpaidExpenses.data ?? 0} 笔待付款`,
       path: '/expenses?view=TODO',

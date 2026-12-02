@@ -1,6 +1,7 @@
 .grid {
+  container-type: inline-size;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4rem), 1fr));
   gap: 8px;
 }
 
@@ -24,6 +25,28 @@
   place-items: center;
   width: 34px;
   height: 34px;
-  font-size: 30px;
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: 22px;
+}
+
+.workOrder {
+  color: var(--adm-color-warning);
+}
+.lease {
+  color: var(--adm-color-success);
+}
+.booking {
+  color: #9062ca;
+}
+.reading {
   color: var(--adm-color-primary);
+}
+
+@container (min-width: 34rem) {
+  .shortcut {
+    flex-direction: row;
+    justify-content: center;
+    gap: 10px;
+  }
 }

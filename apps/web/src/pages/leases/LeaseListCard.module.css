@@ -51,27 +51,45 @@ a.card {
 }
 
 .fees .feeTag {
+  /* 从蓝色开始，按黄金角分散相邻标签的色相。 */
+  --fee-hue: calc(215 + var(--fee-index) * 137.5);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   max-width: 100%;
   padding: 4px 8px;
-  border-color: var(--line);
+  border-color: color-mix(in srgb, currentColor 20%, transparent);
   border-radius: 6px;
-  background: var(--adm-color-fill-content);
-  color: var(--ink);
+  background: color-mix(in srgb, currentColor 9%, var(--surface));
+  color: light-dark(hsl(var(--fee-hue) 60% 31%), hsl(var(--fee-hue) 70% 76%));
   font-size: 0.8125rem;
   line-height: 1.4;
   white-space: normal;
 }
 
-.cycle,
+.feeTag strong {
+  border-inline-start: 1px solid
+    color-mix(in srgb, currentColor 40%, transparent);
+  padding-inline-start: 6px;
+}
+
 .tenant,
 .period {
   color: var(--muted);
 }
 
 .balance {
+  align-items: center;
   padding: 8px 10px;
   border-radius: 8px;
   background: var(--adm-color-fill-content);
+}
+
+.fieldLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
 }
 
 .overdue {
@@ -88,4 +106,10 @@ a.card {
   margin-top: auto;
   padding-top: 10px;
   border-top: 1px solid var(--line);
+}
+
+.cycle {
+  margin-inline-start: auto;
+  align-self: flex-end;
+  white-space: nowrap;
 }

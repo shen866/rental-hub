@@ -1,5 +1,9 @@
 import type { MasterLease } from '@rental-hub/api-client';
-import { BillOutline } from 'antd-mobile-icons';
+import {
+  BillOutline,
+  CalendarOutline,
+  PayCircleOutline,
+} from 'antd-mobile-icons';
 import { formatDate, formatMoney } from '../../lib/format';
 import { masterLeaseStatusLabels, rentCycleLabels } from '../../lib/labels';
 import { mobileStatusColor } from '../../lib/status-color';
@@ -15,7 +19,7 @@ export default function ApartmentContractSummary({
   if (!masterLease) {
     return (
       <footer className={styles.emptyContract}>
-        <BillOutline />
+        <BillOutline aria-hidden="true" />
         <span>尚未录入拿房合同</span>
       </footer>
     );
@@ -33,7 +37,7 @@ export default function ApartmentContractSummary({
     <footer className={styles.contractStrip} aria-label="拿房合同摘要">
       <div className={styles.contractItem}>
         <span className={styles.contractLabel}>
-          <BillOutline /> 拿房合同
+          <BillOutline aria-hidden="true" /> 拿房合同
         </span>
         <strong
           className={styles.contractStatus}
@@ -44,11 +48,15 @@ export default function ApartmentContractSummary({
         </strong>
       </div>
       <div className={styles.contractItem}>
-        <span className={styles.contractLabel}>合同到期</span>
+        <span className={styles.contractLabel}>
+          <CalendarOutline aria-hidden="true" /> 合同到期
+        </span>
         <strong>{formatDate(masterLease.endDate)}</strong>
       </div>
       <div className={styles.contractItem}>
-        <span className={styles.contractLabel}>每期租金 · {rentCycle}</span>
+        <span className={styles.contractLabel}>
+          <PayCircleOutline aria-hidden="true" /> 每期租金 · {rentCycle}
+        </span>
         <strong>{formatMoney(masterLease.rentAmount)}</strong>
       </div>
     </footer>

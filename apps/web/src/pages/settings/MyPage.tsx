@@ -2,7 +2,7 @@ import {
   BillOutline,
   LockOutline,
   PayCircleOutline,
-  UnorderedListOutline,
+  UploadOutline,
 } from 'antd-mobile-icons';
 import { Button, Dialog, List } from 'antd-mobile';
 import { Link, useNavigate } from 'react-router-dom';
@@ -37,7 +37,9 @@ export default function MyPage() {
       {(canViewFlows || canViewDeposits || canMigrate) && (
         <section>
           <h2 className={myPageStyles.groupTitle}>数据管理</h2>
-          <List className={myPageStyles.settingsList}>
+          <List
+            className={`${myPageStyles.settingsList} ${myPageStyles.dataList}`}
+          >
             {canViewFlows && (
               <Link to="/payments" className={myPageStyles.flowLink}>
                 <List.Item
@@ -64,9 +66,7 @@ export default function MyPage() {
             {canMigrate && (
               <List.Item
                 className={myPageStyles.settingCard}
-                prefix={
-                  <UnorderedListOutline className={myPageStyles.menuIcon} />
-                }
+                prefix={<UploadOutline className={myPageStyles.menuIcon} />}
                 onClick={() => void navigate('/imports/migration')}
               >
                 数据迁移

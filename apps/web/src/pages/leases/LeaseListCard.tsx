@@ -1,9 +1,11 @@
+import { BillOutline, CalendarOutline } from 'antd-mobile-icons';
 import { Tag } from 'antd-mobile';
 import type {
   LeaseListItemResponseDto,
   LeasePendingSummaryDto,
   RecurringLeaseChargeDto,
 } from '@rental-hub/api-client';
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { mobileStatusColor } from '../../lib/status-color';
 import { formatDate, formatMoney } from '../../lib/format';
@@ -27,6 +29,22 @@ export default function LeaseListCard({
   const apartment = lease.room?.apartment?.name ?? '未知公寓';
   const tenant = lease.tenant?.name ?? '未知租客';
 
+  const feeTags = [
+    { key: 'rent', name: '租金', amount: lease.rentAmount, unit: '' },
+    ...lease.fees.map((fee) => ({
+      key: `fee-${fee.id}`,
+      name: fee.name,
+      amount: fee.amount,
+      unit: '',
+    })),
+    ...charges.map((charge) => ({
+      key: `charge-${charge.id}`,
+      name: charge.name,
+      amount: charge.monthlyAmount,
+      unit: ' / 月',
+    })),
+  ];
+
   return (
     <Link className={styles.card} to={`/leases/${lease.id}`}>
       <div className={styles.heading}>
@@ -44,26 +62,25 @@ export default function LeaseListCard({
         </Tag>
       </div>
       <div className={styles.fees} aria-label="周期费用">
-        <span className={styles.cycle}>
-          {rentCycleLabels[lease.rentCycle] ?? '每期'}
-        </span>
-        <Tag className={styles.feeTag}>
-          租金 <strong>{formatMoney(lease.rentAmount)}</strong>
-        </Tag>
-        {lease.fees.map((fee) => (
-          <Tag className={styles.feeTag} key={fee.id}>
-            {fee.name} <strong>{formatMoney(fee.amount)}</strong>
-          </Tag>
-        ))}
-        {charges.map((charge) => (
-          <Tag className={styles.feeTag} key={charge.id}>
-            {charge.name} <strong>{formatMoney(charge.monthlyAmount)}</strong> /
-            月
+        {feeTags.map(({ key, name, amount, unit }, index) => (
+          <Tag
+            key={key}
+            className={styles.feeTag}
+            style={{ '--fee-index': index } as CSSProperties}
+          >
+            <span>{name}</span>
+            <strong>
+              {formatMoney(amount)}
+              {unit}
+            </strong>
           </Tag>
         ))}
       </div>
       <div className={styles.balance}>
-        <span>账单</span>
+        <span className={styles.fieldLabel}>
+          <BillOutline aria-hidden="true" />
+          账单
+        </span>
         {pending && pending.pending > 0 ? (
           <>
             <span>
@@ -80,10 +97,16 @@ export default function LeaseListCard({
         )}
       </div>
       <p className={styles.period}>
-        <span>租期</span>
+        <span className={styles.fieldLabel}>
+          <CalendarOutline aria-hidden="true" />
+          租期
+        </span>
         <span>{formatDate(lease.startDate)}</span>
         <span>
           {lease.endDate ? `至 ${formatDate(lease.endDate)}` : '起 · 不定期'}
+        </span>
+        <span className={styles.cycle}>
+          {rentCycleLabels[lease.rentCycle] ?? '每期'}
         </span>
       </p>
     </Link>

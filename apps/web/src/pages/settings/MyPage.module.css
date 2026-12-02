@@ -41,7 +41,11 @@
   box-sizing: content-box;
   padding: 8px;
   border-radius: 10px;
-  background: var(--adm-color-wathet);
+  background: color-mix(in srgb, currentColor 12%, transparent);
   color: var(--adm-color-primary);
   font-size: 18px;
+}
+
+.dataList .menuIcon {
+  color: light-dark(#176b59, #71d9b5);
 }
