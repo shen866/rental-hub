@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { AuthProvider, RequireAuth } from './auth/AuthContext';
 import LoginPage from './auth/LoginPage';
 import AppShell from './layout/AppShell';
@@ -60,18 +60,6 @@ export default function App() {
                   <Route path="/more" element={<MyPage />} />
                   <Route path="/apartments" element={<ApartmentsPage />} />
                   <Route path="/leases" element={<LeasesPage />} />
-                  <Route
-                    path="/master-leases"
-                    element={<Navigate to="/apartments" replace />}
-                  />
-                  <Route
-                    path="/landlords"
-                    element={<Navigate to="/apartments" replace />}
-                  />
-                  <Route
-                    path="/tenants"
-                    element={<Navigate to="/leases" replace />}
-                  />
                 </Route>
                 <Route element={<AppShell hideBottomNav />}>
                   <Route path="/bills" element={<BillsPage />} />
@@ -89,12 +77,6 @@ export default function App() {
                   <Route
                     path="/imports/migration"
                     element={<MigrationImportPage />}
-                  />
-                  <Route
-                    path="/reminders"
-                    element={
-                      <Navigate to="/checkouts?view=CHECKOUT_PENDING" replace />
-                    }
                   />
                   <Route
                     path="/apartment-operations"

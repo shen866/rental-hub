@@ -4,16 +4,6 @@
   gap: var(--section-gap);
 }
 
-.pageTitle {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 36px;
-  padding: 0;
-}
-
 .pageActions {
   --field-trigger-text-margin-inline-end: auto;
   --metric-label-margin-inline-end: auto;
