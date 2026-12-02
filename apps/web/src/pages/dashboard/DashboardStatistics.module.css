@@ -1,50 +1,7 @@
-.summaryHeroLabel {
-  color: var(--summary-label-color, #f8faff);
-  font-size: 0.8125rem;
-  line-height: 20px;
-}
-
-.summaryHeroValue {
-  font-size: var(--summary-value-font-size, 32px);
-  line-height: var(--summary-value-line-height, 40px);
-  font-weight: 700;
-  margin: var(--summary-value-margin, 8px 0 20px);
-  letter-spacing: var(--summary-value-letter-spacing, -0.5px);
-  overflow-wrap: anywhere;
-}
-
-.summaryHeroGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  --metric-label-color: #f8faff;
-  --metric-value-font-size: 0.875rem;
-}
-
-@media (max-width: 360px) {
-  .summaryHeroGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .summaryHeroGrid > :last-child {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (max-width: 380px) {
-  .summaryHeroGrid {
-    gap: 8px;
-  }
-}
-
 .dashboardFinance {
   color: #fff;
   --metric-label-color: rgba(255, 255, 255, 0.68);
   --metric-value-color: #fff;
-  --summary-label-color: rgba(255, 255, 255, 0.68);
-  --summary-value-font-size: 34px;
-  --summary-value-line-height: 42px;
-  --summary-value-margin: 5px 0 0;
-  --summary-value-letter-spacing: -0.7px;
   padding: 20px;
   padding-left: calc(20px + env(safe-area-inset-left, 0px));
   padding-right: calc(20px + env(safe-area-inset-right, 0px));
@@ -56,65 +13,40 @@
   box-shadow: none;
 }
 
-.dashboardFinanceHeading {
+.heading {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
-.dashboardFinancePrimary {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+.month {
+  margin-inline-start: auto;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 14px 12px;
   margin-top: 16px;
 }
 
-.dashboardFinancePrimary > :last-child {
-  grid-column: auto;
+.profit {
+  min-width: 0;
 }
 
-.dashboardMoreMetrics {
-  margin-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.17);
-}
-
-.dashboardMoreMetrics > div {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 10px;
-  padding: 12px 0 4px;
-}
-
-.dashboardPeriodHelp {
-  margin-top: 16px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.7;
-}
-
-.dashboardPeriodHelp p {
-  margin-top: 8px;
-}
-
-.dashboardPeriodHelp h3 {
-  margin: 0;
-  font-size: 14px;
-  color: var(--ink);
-}
-
-.details {
-  margin-top: 16px;
-  border-top: 1px solid #ffffff38;
-}
-.details summary {
-  cursor: pointer;
-  padding-top: 14px;
-  min-height: 44px;
-  color: #d7eee4;
-  font-size: 13px;
+.profit strong {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .detailLink {
   composes: detailLink from '../../styles/layout.module.css';
+  display: flex;
+  margin-top: 16px;
+  border-top: 1px solid #ffffff38;
   color: inherit;
-  text-decoration: underline;
 }

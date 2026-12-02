@@ -1,0 +1,52 @@
+.stats {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 18px 8px;
+  border: 1px solid light-dark(#cedfd9, #344d46);
+  border-radius: var(--radius-card);
+  background: linear-gradient(
+    115deg,
+    light-dark(#fcfffe, #1b2523),
+    light-dark(#e0f1eb, #203b33)
+  );
+  box-shadow: var(--shadow-card);
+}
+
+.stat {
+  min-width: 0;
+  text-align: center;
+  color: light-dark(#4d6860, #bdd3ca);
+  font-size: 0.8125rem;
+}
+
+.stat + .stat {
+  border-inline-start: 1px solid light-dark(#cbded6, #425d53);
+}
+
+.stat dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.stat dt svg {
+  color: light-dark(#367a66, #96cfb9);
+  font-size: 1rem;
+}
+
+.stat dd {
+  margin: 6px 0 0;
+}
+
+.stat strong {
+  color: light-dark(#153e32, #edfff6);
+  font-size: clamp(1.625rem, 5vw, 2rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}

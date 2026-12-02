@@ -13,6 +13,7 @@ import { currentMonth, formatMoney } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import DashboardStatistics from './DashboardStatistics';
+import DashboardRoomStatistics from './DashboardRoomStatistics';
 import DashboardActions from './DashboardActions';
 import DashboardReminders from './DashboardReminders';
 import DashboardBillingFailures from './DashboardBillingFailures';
@@ -43,29 +44,11 @@ export default function DashboardPage() {
   });
   const payments = usePaymentsControllerSummary(
     { period: month },
-    { query: { enabled: canViewBills } },
+    { query: { enabled: canViewBills && !canViewLedger } },
   );
 
-  const data = overview.data?.data;
-  const pendingData = pending.data?.data;
   const overdueData = overdue.data?.data;
-  const monthCollected = data?.received ?? payments.data?.data.amount ?? 0;
-  const loading =
-    (canViewLedger && overview.isLoading) ||
-    (canViewBills &&
-      (pending.isLoading || overdue.isLoading || payments.isLoading));
-  const summaryError =
-    (canViewLedger ? overview.error : null) ??
-    (canViewBills ? (pending.error ?? overdue.error ?? payments.error) : null);
-
-  const retrySummary = () => {
-    if (canViewLedger) void overview.refetch();
-    if (canViewBills) {
-      void pending.refetch();
-      void overdue.refetch();
-      void payments.refetch();
-    }
-  };
+  const statistics = canViewLedger ? overview : payments;
 
   return (
     <div
@@ -85,7 +68,8 @@ export default function DashboardPage() {
         </Link>
       </header>
       <div className={dashboardPageStyles.activity}>
-        <DashboardActions pendingCount={pendingData?.pendingCount} />
+        <DashboardRoomStatistics />
+        <DashboardActions pendingCount={pending.data?.data.pendingCount} />
         <DashboardBillingFailures />
         {canViewBills && (overdueData?.totalCount ?? 0) > 0 && (
           <Button
@@ -105,18 +89,16 @@ export default function DashboardPage() {
       </div>
       {(canViewBills || canViewLedger) && (
         <AsyncContent
-          loading={loading}
-          error={summaryError}
-          onRetry={retrySummary}
+          loading={statistics.isLoading}
+          error={statistics.error}
+          onRetry={() => void statistics.refetch()}
         >
           <DashboardStatistics
             month={month}
             onMonthChange={setMonth}
-            data={data}
-            monthCollected={monthCollected}
-            pendingAmount={pendingData?.pendingAmount}
+            data={overview.data?.data}
+            monthCollected={payments.data?.data.amount}
             canViewLedger={canViewLedger}
-            canViewBills={canViewBills}
           />
         </AsyncContent>
       )}

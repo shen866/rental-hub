@@ -2,7 +2,6 @@ import { CalendarOutline } from 'antd-mobile-icons';
 import { Button, DatePickerView, Popover, Popup } from 'antd-mobile';
 import dayjs from 'dayjs';
 import { useState } from 'react';
-import type { ReactNode } from 'react';
 import useDesktopLayout from '../hooks/useDesktopLayout';
 import usePopoverFocus from '../hooks/usePopoverFocus';
 import fieldStyles from '../styles/fields.module.css';
@@ -14,9 +13,7 @@ import monthFieldStyles from './MonthField.module.css';
 export default function MonthField({
   value,
   onChange,
-  help,
 }: {
-  help?: ReactNode;
   value: string;
   onChange: (value: string) => void;
 }) {
@@ -117,7 +114,6 @@ export default function MonthField({
                   );
                 })}
               </div>
-              {help}
             </div>
           </div>
         }
@@ -147,7 +143,7 @@ export default function MonthField({
             <Button size="small" fill="none" onClick={() => setVisible(false)}>
               取消
             </Button>
-            <strong>{help ? '选择统计月份' : '选择月份'}</strong>
+            <strong>选择月份</strong>
             <Button
               size="small"
               fill="none"
@@ -158,7 +154,6 @@ export default function MonthField({
             </Button>
           </div>
           <DatePickerView precision="month" value={draft} onChange={setDraft} />
-          {help}
         </div>
       </Popup>
     </>
