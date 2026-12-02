@@ -2446,6 +2446,15 @@
             }
           },
           {
+            "name": "unsettled",
+            "required": false,
+            "in": "query",
+            "description": "仅未结清账单（UNPAID 待收 + PENDING 待抄表）",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "excludeSource",
             "required": false,
             "in": "query",

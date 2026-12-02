@@ -41,12 +41,10 @@ const PAGE_SIZE = 20;
 
 /** 按租约合并展示未结账单，并支持收款后按账期自动分摊。 */
 export default function LeaseBillGroups({
-  overdue,
   canManage,
   leaseId,
   autoCollect,
 }: {
-  overdue: boolean;
   canManage: boolean;
   leaseId?: string;
   autoCollect: boolean;
@@ -60,7 +58,6 @@ export default function LeaseBillGroups({
     getBillsControllerLeaseGroupsQueryKey,
     {
       leaseId,
-      overdue: overdue || undefined,
       pageSize: PAGE_SIZE,
     },
     { query: { enabled: true } },
@@ -70,7 +67,6 @@ export default function LeaseBillGroups({
   useEffect(() => {
     if (
       !autoCollect ||
-      overdue ||
       autoCollectHandled.current ||
       query.isLoading ||
       !leaseId
@@ -82,7 +78,7 @@ export default function LeaseBillGroups({
       requestId.current = crypto.randomUUID();
       setTarget(group);
     }
-  }, [autoCollect, canManage, groups, leaseId, overdue, query.isLoading]);
+  }, [autoCollect, canManage, groups, leaseId, query.isLoading]);
   const mutation = useLeasePaymentsControllerRecordLeasePayment({
     mutation: {
       onSuccess: async () => {
@@ -124,7 +120,7 @@ export default function LeaseBillGroups({
   };
 
   const openGroupActions = (group: LeaseBillGroupDto) => {
-    const canCollect = !overdue && group.collectibleRemaining > 0;
+    const canCollect = group.collectibleRemaining > 0;
     let nextAction: (() => void) | undefined;
     ActionSheet.show({
       extra: `${group.apartmentName} ${group.roomNo} · ${group.tenantName}`,
@@ -154,11 +150,6 @@ export default function LeaseBillGroups({
   return (
     <>
       <div className={layoutStyles.listContent}>
-        {overdue && (
-          <p className={layoutStyles.emptyHint}>
-            当前只汇总逾期账单。租约收款会按该租约全部账单的账期分摊，因此逾期筛选下暂不提供合并收款。
-          </p>
-        )}
         <AsyncContent
           loading={query.isLoading}
           error={query.isFetchNextPageError ? null : query.error}

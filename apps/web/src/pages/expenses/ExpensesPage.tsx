@@ -32,7 +32,7 @@ import tabStyles from '../../styles/page-tabs.module.css';
 import SheetForm from '../../components/SheetForm';
 import ResponsivePopup from '../../components/ResponsivePopup';
 import MonthlyExpenseStats from './MonthlyExpenseStats';
-import ModuleHeader from '../../layout/ModuleHeader';
+import DetailPageLayout from '../../components/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
 import AsyncContent from '../../components/AsyncContent';
 import EntityPicker from '../../components/EntityPicker';
@@ -244,20 +244,18 @@ export default function ExpensesPage() {
 
   if (!canView) {
     return (
-      <div className={layoutStyles.page}>
-        <ModuleHeader module="finance" />
+      <DetailPageLayout title="应付支出" back="/">
         <Card className={cardStyles.card}>
           <p className={layoutStyles.emptyHint}>
             当前账号没有查看应付记录的权限。
           </p>
         </Card>
-      </div>
+      </DetailPageLayout>
     );
   }
 
   return (
-    <div className={layoutStyles.page}>
-      <ModuleHeader module="finance" />
+    <DetailPageLayout title="应付支出" back="/">
       <MonthlyExpenseStats apartmentId={apartmentId} />
       <div className={layoutStyles.listContent}>
         <div className={tabStyles.tabGroup}>
@@ -489,6 +487,6 @@ export default function ExpensesPage() {
           </div>
         </ResponsivePopup>
       )}
-    </div>
+    </DetailPageLayout>
   );
 }

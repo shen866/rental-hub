@@ -59,7 +59,6 @@ export default function App() {
                   <Route index element={<DashboardPage />} />
                   <Route path="/more" element={<MyPage />} />
                   <Route path="/apartments" element={<ApartmentsPage />} />
-                  <Route path="/bills" element={<BillsPage />} />
                   <Route path="/leases" element={<LeasesPage />} />
                   <Route
                     path="/master-leases"
@@ -73,10 +72,11 @@ export default function App() {
                     path="/tenants"
                     element={<Navigate to="/leases" replace />}
                   />
-                  <Route path="/payments" element={<FlowsPage />} />
-                  <Route path="/expenses" element={<ExpensesPage />} />
                 </Route>
                 <Route element={<AppShell hideBottomNav />}>
+                  <Route path="/bills" element={<BillsPage />} />
+                  <Route path="/expenses" element={<ExpensesPage />} />
+                  <Route path="/payments" element={<FlowsPage />} />
                   <Route path="/deposits" element={<DepositsPage />} />
                   <Route
                     path="/meter-readings"

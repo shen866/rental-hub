@@ -1,10 +1,11 @@
 import {
   BillOutline,
   LockOutline,
+  PayCircleOutline,
   UnorderedListOutline,
 } from 'antd-mobile-icons';
 import { Button, Dialog, List } from 'antd-mobile';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import ProfileHeader from './ProfileHeader';
@@ -16,6 +17,8 @@ import myPageStyles from './MyPage.module.css';
 export default function MyPage() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
+  const canViewFlows =
+    hasPermission(user, 'bill:view') || hasPermission(user, 'expense:view');
   const canViewDeposits =
     hasPermission(user, 'deposit:view') ||
     hasPermission(user, 'master_lease:view');
@@ -31,10 +34,23 @@ export default function MyPage() {
     <div className={layoutStyles.page}>
       <ProfileHeader />
       <ProfileSettings />
-      {(canViewDeposits || canMigrate) && (
+      {(canViewFlows || canViewDeposits || canMigrate) && (
         <section>
           <h2 className={myPageStyles.groupTitle}>数据管理</h2>
           <List className={myPageStyles.settingsList}>
+            {canViewFlows && (
+              <Link to="/payments" className={myPageStyles.flowLink}>
+                <List.Item
+                  className={myPageStyles.settingCard}
+                  prefix={
+                    <PayCircleOutline className={myPageStyles.menuIcon} />
+                  }
+                  arrow
+                >
+                  收支流水
+                </List.Item>
+              </Link>
+            )}
             {canViewDeposits && (
               <List.Item
                 className={myPageStyles.settingCard}

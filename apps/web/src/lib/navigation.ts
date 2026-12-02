@@ -8,7 +8,6 @@ type Destination = {
   access: string[][];
 };
 
-const financeRead = [['bill:view'], ['expense:view']];
 const leaseRecords = [['lease:view'], ['lease:manage']];
 export const workOrderCreate = [
   'work_order:manage',
@@ -16,7 +15,7 @@ export const workOrderCreate = [
   'apartment:view',
 ];
 
-const destinations: Record<'property' | 'rental' | 'finance', Destination[]> = {
+const destinations: Record<'property' | 'rental', Destination[]> = {
   property: [
     {
       path: '/apartments',
@@ -31,22 +30,12 @@ const destinations: Record<'property' | 'rental' | 'finance', Destination[]> = {
       access: leaseRecords,
     },
   ],
-  finance: [
-    { path: '/bills', label: '应收账单', access: [['bill:view']] },
-    {
-      path: '/expenses',
-      label: '应付支出',
-      access: [['expense:view']],
-    },
-    { path: '/payments', label: '收支流水', access: financeRead },
-  ],
 };
 
 export type BusinessModule = keyof typeof destinations;
 export const moduleLabels = {
   property: '房源',
   rental: '租约',
-  finance: '账务',
 };
 
 export function availablePages(module: BusinessModule, user: User) {

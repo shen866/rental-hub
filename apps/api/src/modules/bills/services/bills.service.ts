@@ -350,6 +350,7 @@ export class BillsService {
   ): Promise<PaginatedResult<BillingPeriodDto>> {
     const qb = this.baseBillQuery();
     this.applyBillFilters(qb, query);
+    this.applyStatusFilters(qb, query);
     qb.andWhere('bill.status != :voidStatus', { voidStatus: BillStatus.VOID });
     const billingMonthSql = `to_char(COALESCE(bill."dueDate", bill."billingCycleStart"), 'YYYY-MM')`;
     const groups = qb
@@ -373,14 +374,12 @@ export class BillsService {
       .getRawMany<{ leaseId: string; billingMonth: string }>();
     const billingPeriods: BillingPeriodDto[] = [];
     for (const row of rows) {
-      const detailQuery = this.baseBillQuery();
-      this.applyBillFilters(detailQuery, query);
+      const detailQuery = qb.clone();
       const bills = await detailQuery
         .andWhere('bill."leaseId" = :leaseId', { leaseId: row.leaseId })
         .andWhere(`${billingMonthSql} = :billingMonth`, {
           billingMonth: row.billingMonth,
         })
-        .andWhere('bill.status != :voidStatus', { voidStatus: BillStatus.VOID })
         .orderBy('bill."createdAt"', 'ASC')
         .addOrderBy('bill.id', 'ASC')
         .getMany();

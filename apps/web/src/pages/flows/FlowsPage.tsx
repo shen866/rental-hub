@@ -23,7 +23,7 @@ import {
 import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import tabStyles from '../../styles/page-tabs.module.css';
-import ModuleHeader from '../../layout/ModuleHeader';
+import DetailPageLayout from '../../components/DetailPageLayout';
 import AsyncContent from '../../components/AsyncContent';
 import { getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
@@ -102,20 +102,18 @@ export default function FlowsPage() {
 
   if (!canViewPayments && !canViewDisbursements) {
     return (
-      <div className={layoutStyles.page}>
-        <ModuleHeader module="finance" />
+      <DetailPageLayout title="收支流水" back="/more">
         <Card className={cardStyles.card}>
           <p className={layoutStyles.emptyHint}>
             当前账号没有查看资金流水的权限。
           </p>
         </Card>
-      </div>
+      </DetailPageLayout>
     );
   }
 
   return (
-    <div className={layoutStyles.page}>
-      <ModuleHeader module="finance" />
+    <DetailPageLayout title="收支流水" back="/more">
       <div className={layoutStyles.listContent}>
         <div className={cardStyles.sectionHeading}>
           <div>
@@ -231,6 +229,6 @@ export default function FlowsPage() {
           </SheetFormLayout>
         </Popup>
       )}
-    </div>
+    </DetailPageLayout>
   );
 }

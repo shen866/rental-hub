@@ -10,13 +10,7 @@ import cardStyles from '../../styles/card.module.css';
 import styles from '../../styles/record-card.module.css';
 
 /** 展示账单归属、应收日期与结清进度，整张卡片链接到明细。 */
-export default function BillCard({
-  bill,
-  showContext = true,
-}: {
-  bill: Bill;
-  showContext?: boolean;
-}) {
+export default function BillCard({ bill }: { bill: Bill }) {
   const title = billTitle(bill);
   const remaining =
     bill.confirmedAmount === null ? 0 : bill.confirmedAmount - bill.paidAmount;
@@ -48,9 +42,7 @@ export default function BillCard({
         <div className={styles.entry}>
           <div className={styles.subject}>
             <strong className={styles.name}>{title}</strong>
-            {showContext && context && (
-              <span className={styles.meta}>{context}</span>
-            )}
+            {context && <span className={styles.meta}>{context}</span>}
             {bill.dueDate && (
               <span className={styles.meta}>
                 应收日期 {formatDate(bill.dueDate)}

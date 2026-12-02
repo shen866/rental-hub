@@ -1,5 +1,5 @@
-import { CloseOutline, UnorderedListOutline } from 'antd-mobile-icons';
-import { Button, Card, InfiniteScroll, Segmented, Tabs } from 'antd-mobile';
+import { UnorderedListOutline } from 'antd-mobile-icons';
+import { Button, Card, InfiniteScroll, Segmented } from 'antd-mobile';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -7,16 +7,12 @@ import {
   billBillingMonth,
   billsControllerList,
   getBillsControllerListQueryKey,
-  useBillsControllerStatusCounts,
 } from '@rental-hub/api-client';
-import type { BillsControllerListStatus } from '@rental-hub/api-client';
-import ModuleHeader from '../../layout/ModuleHeader';
+import DetailPageLayout from '../../components/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
-import useListStatusCounts from '../../hooks/useListStatusCounts';
 import AsyncContent from '../../components/AsyncContent';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
-import BillingPeriods from './BillingPeriods';
 import BillCard from './BillCard';
 import BatchMeterReadingPopup from './BatchMeterReadingPopup';
 import LeaseBillGroups from './LeaseBillGroups';
@@ -25,64 +21,28 @@ import cardStyles from '../../styles/card.module.css';
 import tabStyles from '../../styles/page-tabs.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
-const tabs = [
-  { key: 'UNPAID', title: '未结清' },
-  { key: 'PENDING', title: '待抄表' },
-  { key: 'REFUND_PENDING', title: '待退款' },
-];
-const DEFAULT_STATUS = 'UNPAID';
 const BILLS_PAGE_SIZE = 20;
 
-/** 按收款状态浏览全部账期账单。 */
+/** 按租约或账单查看未结清账单。 */
 export default function BillsPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
-
-  const [viewMode, setViewMode] = useState<'bill' | 'lease' | 'billingPeriod'>(
-    params.get('collect') === '1' || params.get('view') === 'lease'
-      ? 'lease'
-      : 'bill',
-  );
+  const viewMode =
+    params.get('view') === 'bill' && params.get('collect') !== '1'
+      ? 'bill'
+      : 'lease';
   const [batchMeterOpen, setBatchMeterOpen] = useState(false);
 
   const canView = hasPermission(user, 'bill:view');
-  const overdue = params.get('overdue') === '1';
-  const requestedStatus = params.get('status');
-  const status =
-    tabs.find((tab) => tab.key === requestedStatus)?.key ??
-    (overdue ? 'ALL' : DEFAULT_STATUS);
-  const leaseIdFilter = params.get('leaseId') ?? undefined;
-
   const query = useCardList(
     billsControllerList,
     getBillsControllerListQueryKey,
     {
       pageSize: BILLS_PAGE_SIZE,
-      leaseId: leaseIdFilter,
-      status:
-        status === 'ALL' ? undefined : (status as BillsControllerListStatus),
-      unsettled: status === 'REFUND_PENDING' ? undefined : true,
-      overdue: overdue || undefined,
+      unsettled: true,
     },
     { query: { enabled: canView && viewMode === 'bill' } },
   );
-  const counts = useBillsControllerStatusCounts(
-    { leaseId: leaseIdFilter },
-    { query: { enabled: canView && viewMode === 'bill' } },
-  );
-  const statusCounts = useListStatusCounts(
-    tabs.map((tab) => tab.key),
-    (value) => ({
-      leaseId: leaseIdFilter,
-      status:
-        value === 'ALL' ? undefined : (value as BillsControllerListStatus),
-      unsettled: value === 'REFUND_PENDING' ? undefined : true,
-    }),
-    billsControllerList,
-    getBillsControllerListQueryKey,
-    canView && viewMode === 'bill',
-  );
-
   const canCollect = hasPermission(user, 'payment:collect');
   const collectLeaseId = params.get('leaseId') ?? undefined;
   const autoCollect = params.get('collect') === '1';
@@ -100,28 +60,12 @@ export default function BillsPage() {
         `${bill.lease?.room?.apartment?.name ?? ''} ${bill.lease?.room?.roomNo ?? ''}`.trim(),
     }));
 
-  /** 切换账单状态筛选并同步页面查询条件。 */
-  const changeStatus = (key: string) => {
-    const next = new URLSearchParams(params);
-    if (key === 'overdue') {
-      next.set('overdue', '1');
-      next.delete('status');
-    } else {
-      next.set('status', key);
-      next.delete('overdue');
-    }
-    setParams(next, { replace: true });
-  };
-  const clearLeaseFilter = () => {
-    const next = new URLSearchParams(params);
-    next.delete('leaseId');
-    next.delete('collect');
-    setParams(next, { replace: true });
-  };
+  function changeView(value: string | number) {
+    setParams(value === 'bill' ? { view: 'bill' } : {}, { replace: true });
+  }
 
   return (
-    <div className={layoutStyles.page}>
-      <ModuleHeader module="finance" />
+    <DetailPageLayout title="应收账单" back="/">
       {!canView ? (
         <Card className={cardStyles.card}>
           <p className={layoutStyles.emptyHint}>当前账号没有查看账单的权限。</p>
@@ -136,32 +80,14 @@ export default function BillsPage() {
                 <Segmented
                   aria-label="账单显示方式"
                   options={[
-                    { value: 'bill', label: '按账单' },
-                    { value: 'billingPeriod', label: '按账期' },
                     { value: 'lease', label: '按租约' },
+                    { value: 'bill', label: '按账单' },
                   ]}
                   value={viewMode}
-                  onChange={(value) => setViewMode(value as typeof viewMode)}
+                  onChange={changeView}
                 />
-                {leaseIdFilter && (
-                  <Button fill="none" size="small" onClick={clearLeaseFilter}>
-                    <CloseOutline aria-hidden="true" />
-                    清除租约筛选
-                  </Button>
-                )}
-                {overdue && viewMode === 'lease' && (
-                  <Button
-                    fill="none"
-                    size="small"
-                    onClick={() => changeStatus(DEFAULT_STATUS)}
-                  >
-                    <CloseOutline aria-hidden="true" />
-                    逾期租约 · 清除筛选
-                  </Button>
-                )}
                 {hasPermission(user, 'meter:record') &&
                   viewMode === 'bill' &&
-                  status === 'PENDING' &&
                   pendingMeterBills.length > 0 && (
                     <Button
                       size="small"
@@ -173,37 +99,11 @@ export default function BillsPage() {
                   )}
               </div>
             </div>
-            {viewMode === 'bill' && (
-              <Tabs
-                className={tabStyles.contentTabs}
-                activeKey={overdue ? 'overdue' : status}
-                onChange={changeStatus}
-                aria-label="账单状态"
-              >
-                {tabs.map(({ key, title }) => (
-                  <Tabs.Tab
-                    className={tabStyles.tabItem}
-                    key={key}
-                    title={`${title} ${statusCounts.get(key) ?? ''}`.trim()}
-                  />
-                ))}
-                {(overdue || (counts.data?.data.overdue ?? 0) > 0) && (
-                  <Tabs.Tab
-                    className={tabStyles.tabItem}
-                    key="overdue"
-                    title={`逾期 ${counts.data?.data.overdue ?? ''}`.trim()}
-                  />
-                )}
-              </Tabs>
-            )}
           </div>
-          {viewMode === 'billingPeriod' ? (
-            <BillingPeriods leaseId={leaseIdFilter} />
-          ) : viewMode === 'lease' ? (
+          {viewMode === 'lease' ? (
             <LeaseBillGroups
-              overdue={overdue}
               canManage={canCollect}
-              leaseId={collectLeaseId}
+              leaseId={autoCollect ? collectLeaseId : undefined}
               autoCollect={autoCollect}
             />
           ) : (
@@ -236,6 +136,6 @@ export default function BillsPage() {
           )}
         </>
       )}
-    </div>
+    </DetailPageLayout>
   );
 }

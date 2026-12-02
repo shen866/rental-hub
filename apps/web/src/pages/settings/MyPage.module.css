@@ -25,6 +25,13 @@
   padding-block: 4px;
 }
 
+.flowLink {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.flowLink + .settingCard,
 .settingCard + .settingCard {
   margin-top: 8px;
 }

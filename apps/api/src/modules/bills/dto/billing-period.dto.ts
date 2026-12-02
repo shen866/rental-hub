@@ -14,7 +14,7 @@ export class BillingPeriodDto {
   bills: Bill[];
 }
 
-/** 汇总只按房间、租约及交租月份筛选，不赋予汇总独立收款状态。 */
+/** 按账单范围汇总账期，可限定为未结清账单。 */
 export class BillingPeriodQueryDto extends PickType(ListBillsQueryDto, [
   'page',
   'pageSize',
@@ -22,5 +22,6 @@ export class BillingPeriodQueryDto extends PickType(ListBillsQueryDto, [
   'apartmentId',
   'leaseId',
   'billingMonth',
+  'unsettled',
   'excludeSource',
 ] as const) {}

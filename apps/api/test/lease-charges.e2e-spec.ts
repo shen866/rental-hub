@@ -296,6 +296,26 @@ describe('合同外收费 (e2e)', () => {
       .expect(200);
     expect(filteredPeriods.body.data.items).toHaveLength(1);
     expect(filteredPeriods.body.data.items[0].billingMonth).toBe('2027-11');
+    await db.getRepository(Bill).update([second.id, nextYear.id], {
+      status: BillStatus.PAID,
+      paidAmount: 10,
+    });
+    const openPeriods = await f.req
+      .get('/api/v1/staff/bills/billing-periods')
+      .query({ leaseId: f.id, unsettled: true })
+      .set(headers)
+      .expect(200);
+    const openItems = openPeriods.body.data.items as typeof periods;
+    expect(
+      openItems.find((period) => period.billingMonth === '2026-11'),
+    ).toMatchObject({
+      bills: [{ id: first.id }],
+      totalAmount: 10,
+      collectibleAmount: 10,
+    });
+    expect(openItems.some((period) => period.billingMonth === '2027-11')).toBe(
+      false,
+    );
   });
 
   it('并发补出同一账期仅增加一次租金；缺读数仍推进到下一期', async () => {

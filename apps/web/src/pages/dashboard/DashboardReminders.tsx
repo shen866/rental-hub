@@ -22,20 +22,18 @@ import { DEFAULT_READING_TASK_QUERY } from '../meter-readings/reading-task-query
 import styles from './DashboardReminders.module.css';
 import cardStyles from '../../styles/card.module.css';
 
-/** 按业务权限展示当前待办统计，每项打开同一筛选范围的列表。 */
+/** 按业务权限展示当前待办统计，每项打开对应业务列表。 */
 export default function DashboardReminders() {
   const { user } = useAuth();
   const canViewBills = hasPermission(user, 'bill:view');
   const canViewLeases = hasPermission(user, 'lease:view');
   const canViewBookings = canViewLeases || hasPermission(user, 'lease:manage');
 
-  const canPay =
-    hasPermission(user, 'expense:view') &&
-    hasPermission(user, 'disbursement:pay');
+  const canViewExpenses = hasPermission(user, 'expense:view');
 
   const unpaidExpenses = useExpensesControllerList(
     { view: 'TODO', pageSize: 1 },
-    { query: { enabled: canPay, select: ({ data }) => data.total } },
+    { query: { enabled: canViewExpenses, select: ({ data }) => data.total } },
   );
   const overdue = useBillsControllerOverdueSummary({
     query: { enabled: canViewBills },
@@ -72,12 +70,12 @@ export default function DashboardReminders() {
       tone: styles.collection,
       count: overdue.data?.data.leaseCount ?? 0,
       detail: `${overdue.data?.data.leaseCount ?? 0} 份租约 · 待催收 ${formatMoney(overdue.data?.data.totalAmount)}`,
-      path: '/bills?overdue=1&view=lease',
+      path: '/bills',
       query: overdue,
     },
     {
-      visible: canPay,
-      title: '账单支付',
+      visible: canViewExpenses,
+      title: '应付支出',
       icon: <HandPayCircleOutline />,
       tone: styles.collection,
       count: unpaidExpenses.data ?? 0,
