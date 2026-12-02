@@ -479,7 +479,8 @@ describe('BillsService', () => {
           tenantName: '张三',
           apartmentId: 'a1',
           apartmentName: '阳光公寓',
-          count: '1',
+          count: '2',
+          leaseCount: '1',
           amount: '70',
         },
         {
@@ -488,18 +489,20 @@ describe('BillsService', () => {
           apartmentId: 'a1',
           apartmentName: '阳光公寓',
           count: '1',
+          leaseCount: '1',
           amount: '50',
         },
       ]);
       const summary = await service.overdueSummary();
-      expect(summary.totalCount).toBe(2);
+      expect(summary.totalCount).toBe(3);
+      expect(summary.leaseCount).toBe(2);
       expect(summary.totalAmount).toBe(120); // 70 + 50
       expect(summary.byTenant).toHaveLength(2);
       expect(summary.byApartment).toHaveLength(1);
       expect(summary.byApartment[0]).toMatchObject({
         apartmentId: 'a1',
         apartmentName: '阳光公寓',
-        count: 2,
+        count: 3,
         amount: 120,
       });
     });

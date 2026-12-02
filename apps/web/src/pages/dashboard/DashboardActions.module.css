@@ -1,17 +1,29 @@
-.dashboardActions {
-  composes: card from '../../styles/card.module.css';
-}
-
-.sectionHeading {
-  margin-bottom: 12px;
-}
-
-.sectionHeading h2 {
-  margin-top: 2px;
-}
-
 .grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px 4px;
+  gap: 8px;
+}
+
+.shortcut {
+  composes: card from '../../styles/card.module.css';
+  background: var(--adm-color-background);
+  padding: 12px 4px;
+  color: inherit;
+  text-decoration: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  font-size: 30px;
+  color: var(--adm-color-primary);
 }

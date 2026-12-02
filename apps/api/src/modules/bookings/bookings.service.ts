@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
-import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import { ListBookingsQueryDto } from './dto/list-bookings-query.dto';
 import { paginate } from '../../common/utils/paginate';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { Booking } from './entities/booking.entity';
@@ -13,10 +13,13 @@ export class BookingsService {
     private readonly bookings: Repository<Booking>,
   ) {}
 
-  list({ page, pageSize }: PaginationQueryDto) {
+  list({ page, pageSize, status }: ListBookingsQueryDto) {
     return paginate(
       this.bookings,
-      { order: { createdAt: 'DESC', id: 'DESC' } },
+      {
+        where: status === 'OPEN' ? { closedAt: IsNull() } : {},
+        order: { createdAt: 'DESC', id: 'DESC' },
+      },
       page,
       pageSize,
     );

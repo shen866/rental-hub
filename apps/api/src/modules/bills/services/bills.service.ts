@@ -555,6 +555,7 @@ export class BillsService {
    */
   async overdueSummary(): Promise<{
     totalCount: number;
+    leaseCount: number;
     totalAmount: number;
     byTenant: Array<{
       tenantId: string;
@@ -581,6 +582,7 @@ export class BillsService {
       .addSelect('room.apartmentId', 'apartmentId')
       .addSelect('apartment.name', 'apartmentName')
       .addSelect('COUNT(bill.id)', 'count')
+      .addSelect('COUNT(DISTINCT bill."leaseId")', 'leaseCount')
       .addSelect('SUM(bill."confirmedAmount" - bill."paidAmount")', 'amount')
       .where(condition.sql, condition.params)
       .andWhere(
@@ -596,6 +598,7 @@ export class BillsService {
         apartmentId: string;
         apartmentName: string | null;
         count: string;
+        leaseCount: string;
         amount: string;
       }>();
     const tenants = new Map<
@@ -637,6 +640,7 @@ export class BillsService {
       apartments.set(row.apartmentId, apartment);
     }
     return {
+      leaseCount: rows.reduce((sum, row) => sum + Number(row.leaseCount), 0),
       totalCount: rows.reduce((sum, row) => sum + Number(row.count), 0),
       totalAmount: addMoney(...rows.map((row) => Number(row.amount))),
       byTenant: [...tenants.values()],

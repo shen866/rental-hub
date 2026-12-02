@@ -44,7 +44,9 @@ export default function BillsPage() {
   const [params, setParams] = useSearchParams();
 
   const [viewMode, setViewMode] = useState<'bill' | 'lease' | 'billingPeriod'>(
-    params.get('collect') === '1' ? 'lease' : 'bill',
+    params.get('collect') === '1' || params.get('view') === 'lease'
+      ? 'lease'
+      : 'bill',
   );
   const [keyword, setKeyword] = useState('');
   const [batchMeterOpen, setBatchMeterOpen] = useState(false);

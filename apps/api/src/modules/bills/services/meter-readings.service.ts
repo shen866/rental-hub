@@ -51,7 +51,7 @@ import {
   type FindOptionsWhere,
 } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
-import { MAX_PAGE_SIZE, paginate } from '../../../common/utils/paginate';
+import { paginate } from '../../../common/utils/paginate';
 import { addMoney } from '../../../common/utils/money.util';
 import {
   MeterScope,
@@ -498,14 +498,10 @@ export class MeterReadingsService {
   ): Promise<PaginatedResult<MeterReadingTaskDto>> {
     const activeLeases = query.leaseId
       ? await this.findFocusLeases(query.leaseId)
-      : (
-          await this.leaseQueries.findActivePaginated({
-            page: 1,
-            pageSize: MAX_PAGE_SIZE,
-            apartmentId: query.apartmentId,
-            keyword: query.keyword,
-          })
-        ).items;
+      : await this.leaseQueries.findActive(
+          { room: { apartment: true } },
+          query,
+        );
 
     // 待抄表账单反查：把非生效租约、出账日历外的缺读数月份也纳入任务，并识别读数异常
     const relevantBills = (

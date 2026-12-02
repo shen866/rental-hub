@@ -10,8 +10,6 @@ import {
   Raw,
   Repository,
 } from 'typeorm';
-import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
-import { paginate } from '../../../common/utils/paginate';
 import {
   EFFECTIVE_LEASE_STATUSES,
   OCCUPYING_LEASE_STATUSES,
@@ -59,49 +57,27 @@ export class LeaseQueryService {
     });
   }
 
-  findActive(relations?: FindOptionsRelations<Lease>): Promise<Lease[]> {
+  /** 查询全部在管的生效租约，可按公寓和房间号缩小抄表范围。 */
+  findActive(
+    relations?: FindOptionsRelations<Lease>,
+    filter?: { apartmentId?: string; keyword?: string },
+  ): Promise<Lease[]> {
+    const room = {
+      ...(filter?.apartmentId ? { apartmentId: filter.apartmentId } : {}),
+      ...(filter?.keyword ? { roomNo: ILike(`%${filter.keyword}%`) } : {}),
+    };
     return this.leasesRepository.find({
-      where: EFFECTIVE_LEASE_STATUSES.map((status) => ({
-        status,
+      where: {
+        ...(Object.keys(room).length ? { room } : {}),
+        status: In(EFFECTIVE_LEASE_STATUSES),
         importHandover: Raw(
           (alias) =>
             `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
         ),
-      })),
+      },
       relations,
       order: { startDate: 'DESC' },
     });
-  }
-
-  /** 分页查询生效中租约（可按公寓/房间号筛选），用于抄表等待办列表 */
-  findActivePaginated(query: {
-    page?: number;
-    pageSize?: number;
-    apartmentId?: string;
-    keyword?: string;
-  }): Promise<PaginatedResult<Lease>> {
-    // 公寓与房间号条件需合并到同一个 room 对象，避免互相覆盖
-    const room = {
-      ...(query.apartmentId ? { apartmentId: query.apartmentId } : {}),
-      ...(query.keyword ? { roomNo: ILike(`%${query.keyword}%`) } : {}),
-    };
-    return paginate(
-      this.leasesRepository,
-      {
-        where: EFFECTIVE_LEASE_STATUSES.map((status) => ({
-          ...(Object.keys(room).length > 0 ? { room } : {}),
-          status,
-          importHandover: Raw(
-            (alias) =>
-              `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
-          ),
-        })),
-        relations: { room: { apartment: true } },
-        order: { startDate: 'DESC' },
-      },
-      query.page,
-      query.pageSize,
-    );
   }
 
   findEffectiveByApartment(apartmentId: string): Promise<Lease[]> {

@@ -1,4 +1,4 @@
-import { CalendarOutline } from 'antd-mobile-icons';
+import { CalendarOutline, DownOutline } from 'antd-mobile-icons';
 import { Button, DatePickerView, Popover, Popup } from 'antd-mobile';
 import dayjs from 'dayjs';
 import { useState } from 'react';
@@ -13,7 +13,9 @@ import monthFieldStyles from './MonthField.module.css';
 export default function MonthField({
   value,
   onChange,
+  appearance = 'field',
 }: {
+  appearance?: 'field' | 'pill';
   value: string;
   onChange: (value: string) => void;
 }) {
@@ -37,14 +39,28 @@ export default function MonthField({
   const trigger = (
     <button
       type="button"
-      className={fieldStyles.fieldTriggerContent}
+      className={
+        appearance === 'pill'
+          ? monthFieldStyles.pill
+          : fieldStyles.fieldTriggerContent
+      }
       aria-expanded={visible}
       aria-label={`选择月份，当前 ${value}`}
       onClick={desktop ? undefined : () => changeVisibility(true)}
       aria-haspopup="dialog"
     >
-      <span className={fieldStyles.fieldTriggerValue}>{value}</span>
-      <CalendarOutline aria-hidden="true" />
+      {appearance === 'pill' ? (
+        <>
+          <CalendarOutline aria-hidden="true" />
+          <span>{dayjs(value).format('YYYY年M月')}</span>
+          <DownOutline aria-hidden="true" />
+        </>
+      ) : (
+        <>
+          <span className={fieldStyles.fieldTriggerValue}>{value}</span>
+          <CalendarOutline aria-hidden="true" />
+        </>
+      )}
     </button>
   );
 

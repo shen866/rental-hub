@@ -3522,6 +3522,16 @@
               "default": 20,
               "type": "number"
             }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "OPEN 仅返回尚未结束的预订。",
+            "schema": {
+              "type": "string",
+              "enum": ["OPEN"]
+            }
           }
         ],
         "responses": {
@@ -9796,6 +9806,10 @@
           "totalCount": {
             "type": "number"
           },
+          "leaseCount": {
+            "type": "number",
+            "description": "有逾期余额的不同租约数量"
+          },
           "totalAmount": {
             "type": "number"
           },
@@ -9812,7 +9826,13 @@
             }
           }
         },
-        "required": ["totalCount", "totalAmount", "byTenant", "byApartment"]
+        "required": [
+          "totalCount",
+          "leaseCount",
+          "totalAmount",
+          "byTenant",
+          "byApartment"
+        ]
       },
       "GenerateBillsDto": {
         "type": "object",

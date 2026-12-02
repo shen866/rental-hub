@@ -24,6 +24,9 @@ export class OverdueByApartmentDto {
 export class OverdueSummaryResponseDto {
   totalCount: number;
 
+  /** 有逾期余额的不同租约数量 */
+  leaseCount: number;
+
   totalAmount: number;
 
   byTenant: OverdueByTenantDto[];

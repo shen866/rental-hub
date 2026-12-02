@@ -44,9 +44,32 @@
 }
 
 .detailLink {
-  composes: detailLink from '../../styles/layout.module.css';
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
   margin-top: 16px;
-  border-top: 1px solid #ffffff38;
+  padding: 6px 12px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 12px;
+  background-color: rgb(255 255 255 / 9%);
   color: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.detailLink svg:first-child {
+  font-size: 20px;
+  color: #a8ead7;
+}
+
+.detailLink:active {
+  background-color: rgb(255 255 255 / 18%);
+}
+
+.detailLink:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
 }

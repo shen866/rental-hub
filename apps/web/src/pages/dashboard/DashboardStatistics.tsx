@@ -1,4 +1,4 @@
-import { HistogramOutline } from 'antd-mobile-icons';
+import { HistogramOutline, RightOutline } from 'antd-mobile-icons';
 import { Link } from 'react-router-dom';
 import type { LedgerOverviewResponseDto } from '@rental-hub/api-client';
 import MonthField from '../../components/MonthField';
@@ -42,7 +42,11 @@ export default function DashboardStatistics({
           </div>
         )}
         <div className={dashboardStatsStyles.month}>
-          <MonthField value={month} onChange={onMonthChange} />
+          <MonthField
+            appearance="pill"
+            value={month}
+            onChange={onMonthChange}
+          />
         </div>
       </div>
       <div className={dashboardStatsStyles.metrics}>
@@ -61,7 +65,8 @@ export default function DashboardStatistics({
           to={`/apartment-operations?period=${month}`}
         >
           <HistogramOutline aria-hidden="true" />
-          各公寓经营明细
+          <span>各公寓经营明细</span>
+          <RightOutline aria-hidden="true" />
         </Link>
       )}
     </section>

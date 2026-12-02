@@ -59,7 +59,7 @@ describe('MeterReadingsService', () => {
   };
   let leaseQueryService: {
     findByRoomOnDate: jest.Mock;
-    findActivePaginated: jest.Mock;
+    findActive: jest.Mock;
     findById: jest.Mock;
   };
   let metersService: { findOrCreateRoomMeter: jest.Mock };
@@ -95,7 +95,7 @@ describe('MeterReadingsService', () => {
     };
     leaseQueryService = {
       findByRoomOnDate: jest.fn(),
-      findActivePaginated: jest.fn(),
+      findActive: jest.fn(),
       findById: jest.fn().mockResolvedValue({
         id: 'l1',
         roomId: 'r1',
@@ -577,9 +577,6 @@ describe('MeterReadingsService', () => {
   });
 
   describe('listTasks', () => {
-    /** listTasks 内部仍走 findActivePaginated，统一包装为 { items, total } */
-    const paged = <T>(items: T[]) => ({ items, total: items.length });
-
     const makeLease = (id: string, roomNo: string) => ({
       id,
       roomId: `room-${id}`,
@@ -627,9 +624,7 @@ describe('MeterReadingsService', () => {
     };
 
     it('每个应抄月份一条任务，已抄月份不再出现', async () => {
-      leaseQueryService.findActivePaginated.mockResolvedValue(
-        paged([makeLease('l1', '101')]),
-      );
+      leaseQueryService.findActive.mockResolvedValue([makeLease('l1', '101')]);
       meterReadingsRepo.find.mockResolvedValue([
         reading('l1', MeterType.WATER, monthAt(-1), 130),
         reading('l1', MeterType.POWER, monthAt(-1), 260),
@@ -637,8 +632,9 @@ describe('MeterReadingsService', () => {
       mockRequired({ l1: [requiredAt(-2), requiredAt(-1)] });
 
       const result = await service.listTasks({});
-      expect(leaseQueryService.findActivePaginated).toHaveBeenCalledWith(
-        expect.objectContaining({ page: 1 }),
+      expect(leaseQueryService.findActive).toHaveBeenCalledWith(
+        { room: { apartment: true } },
+        {},
       );
       expect(result.items).toHaveLength(1);
       expect(result.total).toBe(1);
@@ -654,9 +650,7 @@ describe('MeterReadingsService', () => {
     });
 
     it('无任何读数时首条为缺初始读数，其后按出账日分逾期/待抄（当天出账不逾期）', async () => {
-      leaseQueryService.findActivePaginated.mockResolvedValue(
-        paged([makeLease('l1', '101')]),
-      );
+      leaseQueryService.findActive.mockResolvedValue([makeLease('l1', '101')]);
       meterReadingsRepo.find.mockResolvedValue([]);
       const dueToday = {
         month: startOfThisMonth.toDate(),
@@ -678,9 +672,7 @@ describe('MeterReadingsService', () => {
     });
 
     it('任务展示应抄序列上一期的本租约读数作录入参考', async () => {
-      leaseQueryService.findActivePaginated.mockResolvedValue(
-        paged([makeLease('l1', '101')]),
-      );
+      leaseQueryService.findActive.mockResolvedValue([makeLease('l1', '101')]);
       meterReadingsRepo.find.mockResolvedValue([
         reading('l1', MeterType.WATER, monthAt(-2), 100),
         reading('l1', MeterType.POWER, monthAt(-2), 200),
@@ -701,9 +693,7 @@ describe('MeterReadingsService', () => {
     });
 
     it('连续两期缺抄时，后一期的上一期参照指向未录的前一期而非更早旧读数', async () => {
-      leaseQueryService.findActivePaginated.mockResolvedValue(
-        paged([makeLease('l1', '101')]),
-      );
+      leaseQueryService.findActive.mockResolvedValue([makeLease('l1', '101')]);
       // 仅更早的 -3 有读数；-2、-1 两期均缺抄
       meterReadingsRepo.find.mockResolvedValue([
         reading('l1', MeterType.WATER, monthAt(-3), 100),
@@ -734,9 +724,7 @@ describe('MeterReadingsService', () => {
     });
 
     it('默认只列已到期任务，upcomingDays 额外列入未到期任务', async () => {
-      leaseQueryService.findActivePaginated.mockResolvedValue(
-        paged([makeLease('l1', '101')]),
-      );
+      leaseQueryService.findActive.mockResolvedValue([makeLease('l1', '101')]);
       meterReadingsRepo.find.mockResolvedValue([]);
       mockRequired({ l1: [requiredAt(-1), requiredAt(1)] });
 
@@ -751,17 +739,15 @@ describe('MeterReadingsService', () => {
     });
 
     it('导入租约非按表计费的表不参与抄表判定', async () => {
-      leaseQueryService.findActivePaginated.mockResolvedValue(
-        paged([
-          {
-            ...makeLease('l1', '101'),
-            importHandover: {
-              waterBillingMode: 'METERED',
-              powerBillingMode: 'INCLUDED',
-            },
+      leaseQueryService.findActive.mockResolvedValue([
+        {
+          ...makeLease('l1', '101'),
+          importHandover: {
+            waterBillingMode: 'METERED',
+            powerBillingMode: 'INCLUDED',
           },
-        ]),
-      );
+        },
+      ]);
       meterReadingsRepo.find.mockResolvedValue([
         reading('l1', MeterType.WATER, monthAt(-1), 12),
       ]);
@@ -774,17 +760,15 @@ describe('MeterReadingsService', () => {
     });
 
     it('水电均非按表计费的租约不产生任务', async () => {
-      leaseQueryService.findActivePaginated.mockResolvedValue(
-        paged([
-          {
-            ...makeLease('l1', '101'),
-            importHandover: {
-              waterBillingMode: 'INCLUDED',
-              powerBillingMode: 'FIXED',
-            },
+      leaseQueryService.findActive.mockResolvedValue([
+        {
+          ...makeLease('l1', '101'),
+          importHandover: {
+            waterBillingMode: 'INCLUDED',
+            powerBillingMode: 'FIXED',
           },
-        ]),
-      );
+        },
+      ]);
       meterReadingsRepo.find.mockResolvedValue([]);
       mockRequired({ l1: [requiredAt(-1)] });
 
@@ -809,7 +793,7 @@ describe('MeterReadingsService', () => {
     });
 
     it('待抄表账单反查：出账日历外的缺失月份也生成补录任务', async () => {
-      leaseQueryService.findActivePaginated.mockResolvedValue(paged([]));
+      leaseQueryService.findActive.mockResolvedValue([]);
       const lease = makeLease('l1', '101');
       billsRepo.find.mockResolvedValue([
         {
@@ -832,7 +816,7 @@ describe('MeterReadingsService', () => {
     });
 
     it('待抄表账单读数齐全但条目读数异常时生成 INVALID 任务', async () => {
-      leaseQueryService.findActivePaginated.mockResolvedValue(paged([]));
+      leaseQueryService.findActive.mockResolvedValue([]);
       const lease = makeLease('l1', '101');
       billsRepo.find.mockResolvedValue([
         {
@@ -863,7 +847,7 @@ describe('MeterReadingsService', () => {
     });
 
     it('待抄表账单读数齐全且条目正常时不额外生成任务', async () => {
-      leaseQueryService.findActivePaginated.mockResolvedValue(paged([]));
+      leaseQueryService.findActive.mockResolvedValue([]);
       const lease = makeLease('l1', '101');
       billsRepo.find.mockResolvedValue([
         {
@@ -889,10 +873,7 @@ describe('MeterReadingsService', () => {
     });
 
     it('无活跃租约时返回空列表', async () => {
-      leaseQueryService.findActivePaginated.mockResolvedValue({
-        items: [],
-        total: 0,
-      });
+      leaseQueryService.findActive.mockResolvedValue([]);
       await expect(service.listTasks({})).resolves.toEqual({
         items: [],
         total: 0,

@@ -1,6 +1,6 @@
 import { AddOutline } from 'antd-mobile-icons';
 import { Button, InfiniteScroll, Toast } from 'antd-mobile';
-import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   bookingsControllerList,
@@ -24,11 +24,11 @@ const PAGE_SIZE = 24;
 
 /** 查看和维护独立的预订记录。 */
 export default function BookingsPage() {
+  const [params, setParams] = useSearchParams();
+  const openOnly = params.get('status') === 'OPEN';
   const { user } = useAuth();
   const desktop = useDesktopLayout();
   const queryClient = useQueryClient();
-
-  const [creating, setCreating] = useState(false);
 
   const canManage = hasPermission(user, 'lease:manage');
   const canView = canManage || hasPermission(user, 'lease:view');
@@ -36,7 +36,7 @@ export default function BookingsPage() {
   const query = useCardList(
     bookingsControllerList,
     getBookingsControllerListQueryKey,
-    { pageSize: PAGE_SIZE },
+    { pageSize: PAGE_SIZE, status: openOnly ? 'OPEN' : undefined },
     { query: { enabled: canView } },
   );
 
@@ -61,11 +61,19 @@ export default function BookingsPage() {
     mutation: { onError, onSuccess: refresh },
   });
 
+  function setCreating(open: boolean) {
+    const next = new URLSearchParams(params);
+    if (open) next.set('action', 'create');
+    else next.delete('action');
+    setParams(next, { replace: true });
+  }
+
   const items = query.data?.data.items ?? [];
 
   return (
     <div className={layoutStyles.page}>
       <ModuleHeader module="rental" />
+      {openOnly && <h2>已预订待签约</h2>}
       {!canView && (
         <p className={layoutStyles.emptyHint}>当前账号没有查看预订的权限。</p>
       )}
@@ -108,7 +116,7 @@ export default function BookingsPage() {
           loadMore={query.loadMore}
         />
       )}
-      {creating && (
+      {canManage && params.get('action') === 'create' && (
         <BookingFormPopup
           pending={create.isPending}
           onClose={() => setCreating(false)}

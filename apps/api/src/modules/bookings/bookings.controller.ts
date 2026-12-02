@@ -12,7 +12,7 @@ import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { RequireAny } from '../../common/decorators/require-any-permissions.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
-import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import { ListBookingsQueryDto } from './dto/list-bookings-query.dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { PERMISSIONS } from '../identity/permissions.constants';
 import { BookingsService } from './bookings.service';
@@ -27,7 +27,7 @@ export class BookingsController {
   @Get()
   @RequireAny(PERMISSIONS.LEASE_VIEW, PERMISSIONS.LEASE_MANAGE)
   @ApiOkResponse({ type: PaginatedResponse(Booking) })
-  list(@Query() query: PaginationQueryDto) {
+  list(@Query() query: ListBookingsQueryDto) {
     return this.bookings.list(query);
   }
 

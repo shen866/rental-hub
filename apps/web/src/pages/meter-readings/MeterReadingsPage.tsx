@@ -17,6 +17,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import BatchRoomReadingsPopup from './BatchRoomReadingsPopup';
 import RecordReadingPopup from './RecordReadingPopup';
+import { DEFAULT_READING_TASK_QUERY } from './reading-task-query';
 import ReadingTaskFilter from './ReadingTaskFilter';
 import cardStyles from '../../styles/card.module.css';
 import statusStyles from '../../styles/status-tag.module.css';
@@ -36,7 +37,9 @@ export default function MeterReadingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [focusConsumed, setFocusConsumed] = useState(false);
-  const [taskFilter, setTaskFilter] = useState(5);
+  const [taskFilter, setTaskFilter] = useState(
+    DEFAULT_READING_TASK_QUERY.upcomingDays,
+  );
   const [apartmentId, setApartmentId] = useState<string[]>([]);
   const [task, setTask] = useState<MeterReadingTaskDto | null>(null);
   const [importVisible, setImportVisible] = useState(false);
@@ -54,7 +57,7 @@ export default function MeterReadingsPage() {
   );
   const rooms = useMeterReadingsControllerListTasks(
     {
-      pageSize: 1000,
+      ...DEFAULT_READING_TASK_QUERY,
       upcomingDays: taskFilter,
       leaseId: focusLeaseId,
       apartmentId: apartmentId[0],
