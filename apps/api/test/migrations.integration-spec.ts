@@ -9,15 +9,15 @@ describe('首次安装和重复迁移', () => {
       "SELECT initialized FROM system_state WHERE key = 'default'",
     );
     expect(state).toEqual([{ initialized: false }]);
-    const fees = await AppDataSource.query('SELECT name FROM fee_types');
+    const fees = await AppDataSource.query(
+      'SELECT name FROM fee_types WHERE "deletedAt" IS NULL',
+    );
+    expect(fees).toHaveLength(3);
     expect(fees).toEqual(
       expect.arrayContaining([
         { name: '管理费' },
         { name: '卫生费' },
-        { name: '电梯费' },
-        { name: '物业费' },
-        { name: '网络费' },
-        { name: '其他' },
+        { name: '网费' },
       ]),
     );
   });

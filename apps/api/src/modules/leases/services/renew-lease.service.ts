@@ -164,12 +164,15 @@ export class RenewLeaseService {
         autoRenew: dto.autoRenew ?? current.autoRenew,
       }),
     );
-    const fees =
-      dto.fees ??
-      (await manager
-        .getRepository(LeaseFee)
-        .find({ where: { leaseId: oldLease.id } }));
-    await replaceLeaseFees(manager, successor.id, fees);
+    const inherited = await manager
+      .getRepository(LeaseFee)
+      .findBy({ leaseId: oldLease.id });
+    await replaceLeaseFees(
+      manager,
+      successor.id,
+      dto.fees ?? inherited,
+      inherited,
+    );
     await this.roomLifecycle.occupyRoomForLease(
       manager,
       roomId,

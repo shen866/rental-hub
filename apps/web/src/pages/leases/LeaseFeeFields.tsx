@@ -1,5 +1,8 @@
 import { Button, Input } from 'antd-mobile';
 import { AddOutline, DeleteOutline } from 'antd-mobile-icons';
+import { useFeeTypesControllerList } from '@rental-hub/api-client';
+import AsyncContent from '../../components/AsyncContent';
+import PickerField from '../../components/PickerField';
 import fieldStyles from '../../styles/fields.module.css';
 import type { LeaseFeeFormValue } from './lease-fees';
 import styles from './LeaseFeeFields.module.css';
@@ -16,6 +19,11 @@ export default function LeaseFeeFields({
   value?: LeaseFeeFormValue[];
   onChange?: (fees: LeaseFeeFormValue[]) => void;
 }) {
+  const query = useFeeTypesControllerList();
+  const types = query.data?.data ?? [];
+  const available = types.filter(
+    (type) => !value.some((fee) => fee.name === type.name),
+  );
   function updateFee(index: number, patch: Partial<LeaseFeeFormValue>) {
     onChange?.(
       value.map((fee, i) => (i === index ? { ...fee, ...patch } : fee)),
@@ -23,64 +31,84 @@ export default function LeaseFeeFields({
   }
 
   return (
-    <div
-      className={styles.editor}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) onBlur?.();
-      }}
+    <AsyncContent
+      loading={query.isLoading}
+      error={query.error}
+      onRetry={() => void query.refetch()}
     >
-      {value.map((fee, index) => (
-        <div className={styles.row} key={index}>
-          <label>
-            费用名称
-            <Input
-              className={fieldStyles.fieldInput}
-              value={fee.name}
-              placeholder="输入名称"
-              maxLength={50}
-              onChange={(name) => updateFee(index, { name })}
-            />
-          </label>
-          <label>
-            每期金额
-            <span className={styles.amountInput}>
-              <Input
-                className={fieldStyles.fieldInput}
-                value={fee.amount}
-                placeholder="0.00"
-                inputMode="decimal"
-                type="number"
-                min={0.01}
-                step={0.01}
-                onChange={(amount) => updateFee(index, { amount })}
+      <div
+        className={styles.editor}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) onBlur?.();
+        }}
+      >
+        {value.map((fee, index) => (
+          <div className={styles.row} key={index}>
+            <label>
+              费用类型
+              <PickerField
+                title="请选择费用类型"
+                value={fee.name ? [fee.name] : []}
+                options={[
+                  ...(fee.name && !types.some((type) => type.name === fee.name)
+                    ? [{ value: fee.name, label: `${fee.name}（原合同）` }]
+                    : []),
+                  ...types
+                    .filter(
+                      (type) =>
+                        type.name === fee.name || available.includes(type),
+                    )
+                    .map(({ name }) => ({ value: name, label: name })),
+                ]}
+                onChange={([name]) => updateFee(index, { name })}
               />
-              元
-            </span>
-          </label>
+            </label>
+            <label>
+              每期金额
+              <span className={styles.amountInput}>
+                <Input
+                  className={fieldStyles.fieldInput}
+                  value={fee.amount}
+                  placeholder="0.00"
+                  inputMode="decimal"
+                  type="number"
+                  min={0.01}
+                  step={0.01}
+                  onChange={(amount) => updateFee(index, { amount })}
+                />
+                元
+              </span>
+            </label>
+            <Button
+              type="button"
+              size="small"
+              color="danger"
+              fill="none"
+              aria-label={`移除第 ${index + 1} 项附加费`}
+              onClick={() => onChange?.(value.filter((_, i) => i !== index))}
+            >
+              <DeleteOutline aria-hidden="true" />
+            </Button>
+          </div>
+        ))}
+        <div>
           <Button
             type="button"
             size="small"
-            color="danger"
-            fill="none"
-            aria-label={`移除第 ${index + 1} 项附加费`}
-            onClick={() => onChange?.(value.filter((_, i) => i !== index))}
+            color="primary"
+            fill="outline"
+            disabled={
+              value.length >= maxLeaseFees ||
+              available.length === 0 ||
+              value.some((fee) => !fee.name)
+            }
+            onClick={() => onChange?.([...value, { name: '', amount: '' }])}
           >
-            <DeleteOutline aria-hidden="true" />
+            <AddOutline aria-hidden="true" /> 添加费用
           </Button>
+          {types.length === 0 && <p>暂无可选类型，可在系统设置中添加。</p>}
         </div>
-      ))}
-      <div>
-        <Button
-          type="button"
-          size="small"
-          color="primary"
-          fill="outline"
-          disabled={value.length >= maxLeaseFees}
-          onClick={() => onChange?.([...value, { name: '', amount: '' }])}
-        >
-          <AddOutline aria-hidden="true" /> 添加费用
-        </Button>
       </div>
-    </div>
+    </AsyncContent>
   );
 }

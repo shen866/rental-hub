@@ -32,6 +32,7 @@ import { Tenant } from '../../tenants/entities/tenant.entity';
 import { CreateLeaseDto, LeaseFeeInputDto } from '../dto/create-lease.dto';
 import { ListLeasesQueryDto } from '../dto/list-leases-query.dto';
 import { RenewLeaseDto } from '../dto/renew-lease.dto';
+import { FeeType } from '../entities/fee-type.entity';
 import { LeaseFee } from '../entities/lease-fee.entity';
 import {
   Lease,
@@ -61,6 +62,7 @@ export async function replaceLeaseFees(
   manager: EntityManager,
   leaseId: string,
   fees: LeaseFeeInputDto[],
+  inherited: LeaseFee[] = [],
 ): Promise<void> {
   const names = new Set(fees.map((fee) => fee.name.trim().toLowerCase()));
   if (names.size !== fees.length)
@@ -70,15 +72,39 @@ export async function replaceLeaseFees(
   const byName = new Map(
     existing.map((fee) => [fee.name.trim().toLowerCase(), fee]),
   );
+  const inheritedByName = new Map(inherited.map((fee) => [fee.name, fee]));
+  const types = fees.length
+    ? await manager.getRepository(FeeType).find({
+        where: { name: In(fees.map((fee) => fee.name.trim())) },
+        lock: { mode: 'pessimistic_read' },
+      })
+    : [];
+  const typesByName = new Map(types.map((type) => [type.name, type]));
   const kept = new Set<string>();
+  const selectedTypeIds = new Set<string>();
   for (const fee of fees) {
     const name = fee.name.trim();
     const key = name.toLowerCase();
     const matched = byName.get(key);
+    const prior = matched ?? inheritedByName.get(name);
+    const feeTypeId = prior?.feeTypeId ?? typesByName.get(name)?.id;
+    if (feeTypeId && selectedTypeIds.has(feeTypeId))
+      throw new BadRequestException('附加费类型不能重复');
+    if (feeTypeId) selectedTypeIds.add(feeTypeId);
     if (matched) {
-      await repo.update(matched.id, { name, amount: fee.amount });
+      await repo.update(matched.id, { amount: fee.amount });
     } else {
-      await repo.save({ leaseId, name, amount: fee.amount });
+      if (!prior && !feeTypeId)
+        throw new BadRequestException(
+          `请选择系统设置中已有的附加费类型：${name}`,
+        );
+      await repo.save({
+        leaseId,
+        name,
+        feeTypeId,
+        type: prior?.type,
+        amount: fee.amount,
+      });
     }
     kept.add(key);
   }

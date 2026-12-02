@@ -1,3 +1,4 @@
+import request from 'supertest';
 import { User } from '../src/modules/identity/entities/user.entity';
 import { Role } from '../src/modules/identity/entities/role.entity';
 import { MeterType } from '../src/modules/apartments/entities/meter.entity';
@@ -502,12 +503,42 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('管理费、网费、其他附加费统一存储及出账，变更不改写历史账单', async () => {
+    const catalog = '/api/v1/staff/fee-types';
+    const api = request(app.getHttpServer());
+    const custom = await api
+      .post(catalog)
+      .set(headers)
+      .send({ name: '其他附加费' })
+      .expect(201);
+    await api
+      .post(catalog)
+      .set(headers)
+      .send({ name: '其他附加费' })
+      .expect(409);
     const fees = [
       { name: '管理费', amount: 50 },
       { name: '网费', amount: 30 },
       { name: '其他附加费', amount: 7 },
     ];
     const f = await fixture(date, undefined, fees);
+    await api
+      .patch(`${catalog}/${custom.body.data.id}`)
+      .set(headers)
+      .send({ name: '新类型名' })
+      .expect(200);
+    await api
+      .delete(`${catalog}/${custom.body.data.id}`)
+      .set(headers)
+      .expect(200);
+    await api
+      .post(`/api/v1/staff/leases/${f.id}/renew`)
+      .set(headers)
+      .send({
+        endDate: now.add(2, 'year').format('YYYY-MM-DD'),
+        fees: [{ name: '未配置', amount: 1 }],
+      })
+      .expect(400)
+      .expect(/请选择系统设置/);
     const detail = await f.req
       .get(`/api/v1/staff/leases/${f.id}`)
       .set(headers)

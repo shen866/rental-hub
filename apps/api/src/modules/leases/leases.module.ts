@@ -1,3 +1,5 @@
+import { FeeTypesController } from './controllers/fee-types.controller';
+import { FeeTypesService } from './services/fee-types.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApartmentsModule } from '../apartments/apartments.module';
@@ -44,12 +46,14 @@ import { LeaseTransferController } from './controllers/lease-transfer.controller
     ]),
   ],
   controllers: [
+    FeeTypesController,
     LeasesController,
     LeaseContractsController,
     DepositsController,
     LeaseTransferController,
   ],
   providers: [
+    FeeTypesService,
     LeasesService,
     SignLeaseService,
     RenewLeaseService,

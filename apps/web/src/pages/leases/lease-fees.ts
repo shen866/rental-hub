@@ -8,8 +8,8 @@ export function validateLeaseFees(_: unknown, fees: LeaseFeeFormValue[] = []) {
   for (const [index, fee] of fees.entries()) {
     const name = fee.name.trim().toLowerCase();
     const item = `第 ${index + 1} 项附加费`;
-    if (!name) return Promise.reject(new Error(`${item}请填写名称`));
-    if (names.has(name)) return Promise.reject(new Error(`${item}名称重复`));
+    if (!name) return Promise.reject(new Error(`${item}请选择类型`));
+    if (names.has(name)) return Promise.reject(new Error(`${item}类型重复`));
     names.add(name);
     const amount = Number(fee.amount);
     if (

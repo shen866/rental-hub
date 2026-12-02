@@ -3625,6 +3625,120 @@
         "tags": ["Bookings"]
       }
     },
+    "/api/v1/staff/fee-types": {
+      "get": {
+        "operationId": "FeeTypesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ListOptionDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "查询可选租约附加费类型",
+        "tags": ["FeeTypes"]
+      },
+      "post": {
+        "operationId": "FeeTypesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeeTypeNameDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOptionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["FeeTypes"]
+      }
+    },
+    "/api/v1/staff/fee-types/{id}": {
+      "patch": {
+        "operationId": "FeeTypesController_rename",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeeTypeNameDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOptionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["FeeTypes"]
+      },
+      "delete": {
+        "operationId": "FeeTypesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["FeeTypes"]
+      }
+    },
     "/api/v1/staff/leases": {
       "get": {
         "operationId": "LeasesController_list",
@@ -11732,6 +11846,16 @@
           }
         },
         "required": ["contactName", "phone", "roomId", "checkInDate"]
+      },
+      "FeeTypeNameDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 50
+          }
+        },
+        "required": ["name"]
       },
       "LeaseListItemResponseDto": {
         "type": "object",
