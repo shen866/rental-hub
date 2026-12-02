@@ -32,7 +32,6 @@ function billPeriodFields(bill: BillDetailResponseDto): DescriptionItem[] {
 /** 按费用类别、来源和收退方向生成账单详情字段。 */
 export function billDetailFields(bill: BillDetailResponseDto) {
   const fields: DescriptionItem[] = [
-    { label: '账单编号', value: bill.ref },
     { label: '费用类别', value: billCategoryLabels[bill.category] },
     {
       label: '账单来源',
@@ -99,25 +98,6 @@ export function billDetailFields(bill: BillDetailResponseDto) {
     fields.push({
       label: '结算抵扣',
       value: formatMoney(bill.settlementOffsetAmount),
-    });
-  }
-  const refund = bill.totalAmount < 0;
-  if (bill.dueDate) {
-    fields.push({
-      label: refund ? '应退截止' : '应收截止',
-      value: formatDate(bill.dueDate),
-    });
-  }
-  fields.push({
-    label: '已结金额',
-    value: formatMoney(Math.abs(bill.paidAmount)),
-  });
-  if (!['VOID', 'PAID', 'WRITTEN_OFF'].includes(bill.status)) {
-    fields.push({
-      label: refund ? '可退金额' : '可收金额',
-      value: formatMoney(
-        refund ? bill.refundAvailable : bill.collectibleAmount,
-      ),
     });
   }
   return fields;

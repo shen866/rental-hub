@@ -90,6 +90,8 @@ export class RoomsService {
       .innerJoinAndSelect('room.apartment', 'apartment')
       .where('(room."importBatchId" IS NULL OR room."managedAt" IS NOT NULL)')
       .orderBy('room.createdAt', 'DESC');
+    if (query.roomId)
+      qb.andWhere('room.id = :roomId', { roomId: query.roomId });
     if (query.apartmentId)
       qb.andWhere('room."apartmentId" = :apartmentId', {
         apartmentId: query.apartmentId,

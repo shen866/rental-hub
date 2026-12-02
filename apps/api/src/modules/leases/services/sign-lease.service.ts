@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { RoomLifecycleService } from '../../apartments';
 import { BillingEngineService } from '../../bills';
+import { BookingsService } from '../../bookings';
 import { CreateLeaseDto } from '../dto/create-lease.dto';
 import { Lease } from '../entities/lease.entity';
 import { LeaseWithExpiredFlag } from './lease-lifecycle.service';
@@ -21,6 +22,7 @@ export class SignLeaseService {
     private readonly roomLifecycle: RoomLifecycleService,
     private readonly billingEngine: BillingEngineService,
     private readonly outbox: OutboxPublisher,
+    private readonly bookings: BookingsService,
   ) {}
 
   /** 签约即生效，锁定房间并生成账单，收款状态独立维护。 */
@@ -29,6 +31,8 @@ export class SignLeaseService {
       throw new BadRequestException('请填写入住当天的水表、电表底数');
     const { room, masterLease } = await this.leasesService.assertSignable(dto);
     const leaseId = await this.dataSource.transaction(async (manager) => {
+      if (dto.bookingId)
+        await this.bookings.closeForSigning(manager, dto.bookingId, room);
       // 与拿房终止/续租共用父合同锁，禁止基于失效上游合同建立新占用。
       const currentMasterLease = await manager
         .getRepository(MasterLease)

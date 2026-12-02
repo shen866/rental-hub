@@ -40,6 +40,11 @@ export class RoomOptionDto {
 
 /** 房间字典列表查询参数 */
 export class ListRoomOptionsQueryDto extends PaginationQueryDto {
+  /** 校验指定房间时按 ID 筛选，避免受列表分页影响。 */
+  @IsOptional()
+  @IsUUID()
+  roomId?: string;
+
   @IsOptional()
   @IsUUID()
   apartmentId?: string;

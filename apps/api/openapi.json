@@ -1299,6 +1299,16 @@
             }
           },
           {
+            "name": "roomId",
+            "required": false,
+            "in": "query",
+            "description": "校验指定房间时按 ID 筛选，避免受列表分页影响。",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "apartmentId",
             "required": false,
             "in": "query",
@@ -11648,6 +11658,19 @@
             "nullable": true,
             "format": "date-time"
           },
+          "roomId": {
+            "type": "string",
+            "nullable": true
+          },
+          "roomLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "checkInDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
           "id": {
             "type": "string"
           },
@@ -11661,6 +11684,9 @@
           "phone",
           "note",
           "closedAt",
+          "roomId",
+          "roomLabel",
+          "checkInDate",
           "id",
           "createdAt"
         ]
@@ -11689,14 +11715,23 @@
           },
           "phone": {
             "type": "string",
-            "maxLength": 40
+            "pattern": "^1\\d{10}$"
+          },
+          "roomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "checkInDate": {
+            "type": "string",
+            "description": "计划入住日期（YYYY-MM-DD），入住日结束后自动取消。",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
           "note": {
             "type": "string",
             "maxLength": 500
           }
         },
-        "required": ["contactName"]
+        "required": ["contactName", "phone", "roomId", "checkInDate"]
       },
       "LeaseListItemResponseDto": {
         "type": "object",
@@ -11908,6 +11943,11 @@
       "CreateLeaseDto": {
         "type": "object",
         "properties": {
+          "bookingId": {
+            "type": "string",
+            "description": "从预订签约时，在签约事务中结束该预订。",
+            "format": "uuid"
+          },
           "roomId": {
             "type": "string",
             "format": "uuid"

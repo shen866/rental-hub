@@ -6,7 +6,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-/** 独立的租赁预订记录。意向房源可以写入备注。 */
+/** 预订保留登记时的房间名称，历史记录可缺少房间和入住时间。 */
 @Entity('bookings')
 export class Booking {
   @PrimaryGeneratedColumn('uuid')
@@ -27,6 +27,18 @@ export class Booking {
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   @Column({ type: 'timestamptz', nullable: true })
   closedAt: Date | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  @Column({ type: 'uuid', nullable: true })
+  roomId: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  @Column({ type: 'text', nullable: true })
+  roomLabel: string | null;
+
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  @Column({ type: 'date', nullable: true })
+  checkInDate: string | null;
 
   @CreateDateColumn()
   createdAt: Date;

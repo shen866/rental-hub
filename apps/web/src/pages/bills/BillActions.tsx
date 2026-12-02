@@ -1,12 +1,13 @@
+import { CollectMoneyOutline } from 'antd-mobile-icons';
 import {
-  UnorderedListOutline,
-  RedoOutline,
-  EditSOutline,
-  CollectMoneyOutline,
-  UndoOutline,
-  StopOutline,
-} from 'antd-mobile-icons';
-import { Input, Button, Dialog, Form, Popup, Toast } from 'antd-mobile';
+  ActionSheet,
+  Input,
+  Button,
+  Dialog,
+  Form,
+  Popup,
+  Toast,
+} from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   canAdjustBillAmount,
@@ -29,6 +30,8 @@ import BillAdjustmentPopup from './BillAdjustmentPopup';
 import fieldStyles from '../../styles/fields.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
+
+import styles from './BillDetailPage.module.css';
 
 interface Props {
   bill: BillDetailResponseDto;
@@ -56,9 +59,10 @@ export default function BillActions({
   action,
   onAction,
 }: Props) {
+  const queryClient = useQueryClient();
+  const [moreOpen, setMoreOpen] = useState(false);
   const [writingOff, setWritingOff] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
-  const queryClient = useQueryClient();
   const retryBilling = useBillsControllerRetryBilling({
     mutation: {
       onSuccess: async () => {
@@ -121,115 +125,129 @@ export default function BillActions({
     canAdjust && (canAdjustBillAmount(bill) || canCreateBillDifference(bill));
   const voidConfirmation = billVoidConfirmation(bill);
 
+  const meter = canMeter && bill.status === 'PENDING';
+  const collect = canCollect && collectible;
+  const refund = canRefund && refundable;
+
+  async function handleRetry() {
+    if (
+      await Dialog.confirm({
+        content: '按已有抄表读数重新计算这张账单的水电金额？',
+      })
+    ) {
+      retryBilling.mutate({ id: bill.id });
+    }
+  }
+
+  /** 作废前列明对当前账单的影响，并等待服务端完成操作。 */
+  function handleVoid() {
+    void Dialog.confirm({
+      title: voidConfirmation.title,
+      content: (
+        <div className={layoutStyles.listContent}>
+          {voidConfirmation.effects.map((effect) => (
+            <p key={effect}>{effect}</p>
+          ))}
+        </div>
+      ),
+      confirmText: '确认作废',
+      cancelText: '取消',
+      onConfirm: async () => {
+        await voidMutation.mutateAsync({ id: bill.id });
+      },
+    });
+  }
+
+  const moreActions = [
+    ...(adjustable
+      ? [
+          {
+            key: 'adjust',
+            text: canCreateBillDifference(bill)
+              ? '开具差额调整单'
+              : '调整账单金额',
+            onClick: () => setAdjusting(true),
+          },
+        ]
+      : []),
+    ...(canRetryBilling
+      ? [
+          {
+            key: 'retry',
+            text: '重新出账',
+            disabled: retryBilling.isPending,
+            onClick: () => void handleRetry(),
+          },
+        ]
+      : []),
+    ...(canWriteOff && writeOffable
+      ? [
+          {
+            key: 'writeOff',
+            text: '核销尾款',
+            danger: true,
+            onClick: () => setWritingOff(true),
+          },
+        ]
+      : []),
+    ...(canVoid && voidable
+      ? [
+          {
+            key: 'void',
+            text: '作废账单',
+            danger: true,
+            disabled: voidMutation.isPending,
+            onClick: handleVoid,
+          },
+        ]
+      : []),
+  ];
   return (
     <>
-      <div
-        className={`${layoutStyles.inlineActions} ${popupStyles.popupSection}`}
-      >
-        {canMeter && bill.status === 'PENDING' && (
-          <Button
-            size="small"
-            color="primary"
-            onClick={() => onAction('meter')}
-          >
-            <UnorderedListOutline aria-hidden="true" />
-            录入水电读数
-          </Button>
-        )}
-        {canRetryBilling && (
-          <Button
-            size="small"
-            color="primary"
-            fill="outline"
-            loading={retryBilling.isPending}
-            disabled={retryBilling.isPending}
-            onClick={async () => {
-              if (
-                await Dialog.confirm({
-                  content: '按已有抄表读数重新计算这张账单的水电金额？',
-                })
-              ) {
-                retryBilling.mutate({ id: bill.id });
-              }
-            }}
-          >
-            <RedoOutline aria-hidden="true" />
-            重新出账
-          </Button>
-        )}
-        {adjustable && (
-          <Button
-            size="small"
-            color="primary"
-            fill="outline"
-            onClick={() => setAdjusting(true)}
-          >
-            <EditSOutline aria-hidden="true" />
-            {canCreateBillDifference(bill) ? '开具差额调整单' : '调整账单金额'}
-          </Button>
-        )}
-        {canCollect && collectible && (
-          <Button
-            size="small"
-            color="primary"
-            fill={bill.status === 'PENDING' ? 'outline' : 'solid'}
-            onClick={() => onAction('payment')}
-          >
-            <CollectMoneyOutline aria-hidden="true" />
-            收款
-          </Button>
-        )}
-        {canRefund && refundable && (
-          <Button
-            size="small"
-            color="danger"
-            onClick={() => onAction('refund')}
-          >
-            <UndoOutline aria-hidden="true" />
-            登记退付
-          </Button>
-        )}
-        {canVoid && voidable && (
-          <Button
-            size="small"
-            color="danger"
-            fill="outline"
-            loading={voidMutation.isPending}
-            disabled={voidMutation.isPending}
-            onClick={async () => {
-              await Dialog.confirm({
-                title: voidConfirmation.title,
-                content: (
-                  <div className={layoutStyles.listContent}>
-                    {voidConfirmation.effects.map((effect) => (
-                      <p key={effect}>{effect}</p>
-                    ))}
-                  </div>
-                ),
-                confirmText: '确认作废',
-                cancelText: '取消',
-                onConfirm: async () => {
-                  await voidMutation.mutateAsync({ id: bill.id });
-                },
-              });
-            }}
-          >
-            <StopOutline aria-hidden="true" />
-            作废账单
-          </Button>
-        )}
-        {canWriteOff && writeOffable && (
-          <Button
-            size="small"
-            color="danger"
-            fill="outline"
-            onClick={() => setWritingOff(true)}
-          >
-            <CollectMoneyOutline aria-hidden="true" />
-            核销尾款
-          </Button>
-        )}
-      </div>
+      {(moreActions.length > 0 || meter || collect || refund) && (
+        <div className={styles.billActions}>
+          {moreActions.length > 0 && (
+            <Button size="small" onClick={() => setMoreOpen(true)}>
+              更多操作
+            </Button>
+          )}
+          {meter && (
+            <Button
+              size="small"
+              color="primary"
+              onClick={() => onAction('meter')}
+            >
+              录入水电读数
+            </Button>
+          )}
+          {collect && (
+            <Button
+              size="small"
+              color="primary"
+              fill={meter ? 'outline' : 'solid'}
+              onClick={() => onAction('payment')}
+            >
+              登记收款
+            </Button>
+          )}
+          {refund && (
+            <Button
+              size="small"
+              color="primary"
+              onClick={() => onAction('refund')}
+            >
+              登记退付
+            </Button>
+          )}
+        </div>
+      )}
+      <ActionSheet
+        visible={moreOpen}
+        actions={moreActions}
+        cancelText="取消"
+        closeOnAction
+        onClose={() => setMoreOpen(false)}
+      />
       {canMeter && (
         <MeterReadingPopup
           bill={bill}

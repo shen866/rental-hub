@@ -133,6 +133,9 @@ export default function LeaseDetailPage() {
                   lease={lease}
                   canManage={canManage}
                   canViewRooms={canViewRooms}
+                  canCollect={
+                    canViewBills && hasPermission(user, 'payment:collect')
+                  }
                   canManageBills={
                     canViewBills && hasPermission(user, 'bill:manage')
                   }

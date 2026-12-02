@@ -25,6 +25,11 @@ import { RoomLifecycleService } from './services/room-lifecycle.service';
     MetersService,
     RoomLifecycleService,
   ],
-  exports: [ApartmentsService, MetersService, RoomLifecycleService],
+  exports: [
+    RoomsService,
+    ApartmentsService,
+    MetersService,
+    RoomLifecycleService,
+  ],
 })
 export class ApartmentsModule {}

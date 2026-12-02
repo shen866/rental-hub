@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { AddOutline } from 'antd-mobile-icons';
 import { Button, InfiniteScroll, Toast } from 'antd-mobile';
 import { useSearchParams } from 'react-router-dom';
@@ -36,7 +37,7 @@ export default function BookingsPage() {
   const query = useCardList(
     bookingsControllerList,
     getBookingsControllerListQueryKey,
-    { pageSize: PAGE_SIZE, status: openOnly ? 'OPEN' : undefined },
+    { pageSize: PAGE_SIZE, status: 'OPEN' },
     { query: { enabled: canView } },
   );
 
@@ -70,6 +71,31 @@ export default function BookingsPage() {
 
   const items = query.data?.data.items ?? [];
 
+  const nextExpiry = items.reduce(
+    (first, booking) =>
+      booking.checkInDate
+        ? Math.min(
+            first,
+            Date.parse(`${booking.checkInDate}T00:00:00+08:00`) + 86_400_000,
+          )
+        : first,
+    Infinity,
+  );
+  useEffect(() => {
+    if (!Number.isFinite(nextExpiry)) return;
+    // 长期预订分段等待，避免超出浏览器定时器的最大延时。
+    const delay = Math.max(
+      1000,
+      Math.min(nextExpiry - Date.now(), 2_147_483_647),
+    );
+    const timer = window.setTimeout(() => {
+      void queryClient.invalidateQueries({
+        queryKey: getBookingsControllerListQueryKey(),
+      });
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [nextExpiry, query.dataUpdatedAt, queryClient]);
+
   return (
     <DetailPageLayout title="预订" back="/">
       {openOnly && <h2>已预订待签约</h2>}
@@ -102,6 +128,11 @@ export default function BookingsPage() {
                 key={booking.id}
                 booking={booking}
                 canManage={canManage && !close.isPending}
+                canSign={
+                  canManage &&
+                  hasPermission(user, 'room:view') &&
+                  !close.isPending
+                }
                 onClose={() => close.mutate({ id: booking.id })}
               />
             ))}

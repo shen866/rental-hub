@@ -1,9 +1,3 @@
-.apartmentProfile {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
 .apartmentProfileInfo {
   display: grid;
   min-width: 0;

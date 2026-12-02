@@ -1,5 +1,6 @@
 .apartmentIconActions {
   display: flex;
   align-items: center;
-  flex-shrink: 0;
+  justify-content: flex-end;
+  gap: 8px;
 }

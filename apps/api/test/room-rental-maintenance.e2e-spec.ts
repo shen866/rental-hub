@@ -1,10 +1,15 @@
+import { BookingsService } from '../src/modules/bookings';
 import { BillingEngineService } from '../src/modules/bills';
 import { Checkout } from '../src/modules/checkouts/entities/checkout.entity';
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
+import {
+  businessToday,
+  businessDateStart,
+  startOfDay,
+} from '../src/common/utils/date.util';
 import {
   Room,
   RoomStatus,
@@ -611,12 +616,116 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     expect(await bills.countBy({ leaseId: id })).toBe(afterBilling);
   });
 
+  it('预订要求完整的联系人、手机号、房间和当天或未来的入住日期，到期后退出待签列表并自动取消', async () => {
+    const f = await fixture();
+    const path = '/api/v1/staff/bookings';
+    const data = {
+      contactName: '预订测试',
+      phone: '18800001234',
+      roomId: f.rooms[0].id,
+      checkInDate: businessToday(),
+    };
+    for (const field of Object.keys(data)) {
+      await f.req
+        .post(path)
+        .set(headers)
+        .send({ ...data, [field]: undefined })
+        .expect(400);
+    }
+    await f.req
+      .post(path)
+      .set(headers)
+      .send({ ...data, checkInDate: '1970-01-01' })
+      .expect(400);
+    const created = await f.req.post(path).set(headers).send(data).expect(201);
+    const id = created.body.data.id as string;
+    const bookings = dataSource.getRepository(Booking);
+    await app.get(BookingsService).cancelExpired();
+    expect(await bookings.findOneByOrFail({ id })).toMatchObject({
+      checkInDate: businessToday(),
+      closedAt: null,
+    });
+    await bookings.update(id, { checkInDate: key(-1) });
+    const open = await f.req
+      .get(path)
+      .query({ status: 'OPEN', keyword: data.contactName })
+      .set(headers)
+      .expect(200);
+    expect(open.body.data.total).toBe(0);
+    await f.req
+      .post('/api/v1/staff/leases')
+      .set(headers)
+      .send({ ...f.lease, bookingId: id })
+      .expect(409);
+    await app.get(BookingsService).cancelExpired();
+    expect((await bookings.findOneByOrFail({ id })).closedAt).toEqual(
+      new Date(`${key(0)}T00:00:00+08:00`),
+    );
+  });
+
+  it('从预订签约时仅结束来源预订，失败回滚，重复签约被拒绝', async () => {
+    const f = await fixture();
+    const bookings = dataSource.getRepository(Booking);
+    const [source, other] = await bookings.save([
+      { contactName: '同名联系人', roomId: f.rooms[1].id },
+      { contactName: '同名联系人' },
+    ]);
+    const sign = (roomId: string) =>
+      f.req
+        .post('/api/v1/staff/leases')
+        .set(headers)
+        .send({
+          ...f.lease,
+          roomId,
+          bookingId: source.id,
+        });
+    const billing = jest.spyOn(app.get(BillingEngineService), 'billUpTo');
+    try {
+      billing.mockRejectedValueOnce(new Error('测试出账失败'));
+      await sign(f.rooms[0].id).expect(500);
+      expect(
+        (await bookings.findOneByOrFail({ id: source.id })).closedAt,
+      ).toBeNull();
+    } finally {
+      billing.mockRestore();
+    }
+    await sign(f.rooms[0].id).expect(201);
+    expect((await bookings.findOneByOrFail({ id: source.id })).roomId).toBe(
+      f.rooms[0].id,
+    );
+    await f.req
+      .post('/api/v1/staff/bookings')
+      .set(headers)
+      .send({
+        contactName: '预订测试',
+        phone: '18800001234',
+        roomId: f.rooms[0].id,
+        checkInDate: businessToday(),
+      })
+      .expect(400);
+    await sign(f.rooms[1].id).expect(409);
+    const open = await f.req
+      .get('/api/v1/staff/bookings')
+      .query({ status: 'OPEN', keyword: '同名联系人' })
+      .set(headers)
+      .expect(200);
+    expect(open.body.data.items).toEqual([
+      expect.objectContaining({ id: other.id }),
+    ]);
+  });
+
   it('新增和结束独立预订不会占用房间或阻止签约', async () => {
     const f = await fixture();
     const created = await f.req
       .post('/api/v1/staff/bookings')
       .set(headers)
-      .send({ contactName: '看房租客', phone: '18800001111', note: '意向 101' })
+      .send({
+        contactName: '看房租客',
+        phone: '18800001111',
+        roomId: f.rooms[0].id,
+        checkInDate: businessToday(),
+        note: '意向 101',
+      })
       .expect(201);
     const id = created.body.data.id as string;
     expect(created.body.data).toMatchObject({

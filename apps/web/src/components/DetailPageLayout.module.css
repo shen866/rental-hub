@@ -23,6 +23,18 @@
 
 .titleOnLeft {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 0 0;
+  height: auto;
+  min-height: var(--page-header-nav-height);
   padding-inline: 0;
+}
+
+.titleOnLeft.withCurrentTab {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+.titleOnLeft .detailTitle {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

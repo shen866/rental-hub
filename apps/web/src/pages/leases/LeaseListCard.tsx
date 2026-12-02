@@ -1,4 +1,4 @@
-import { BillOutline, CalendarOutline } from 'antd-mobile-icons';
+import { BillOutline, CalendarOutline, RightOutline } from 'antd-mobile-icons';
 import { Tag } from 'antd-mobile';
 import type {
   LeaseListItemResponseDto,
@@ -10,6 +10,7 @@ import { Link } from 'react-router-dom';
 import { mobileStatusColor } from '../../lib/status-color';
 import { formatDate, formatMoney } from '../../lib/format';
 import { leaseStatusLabels, rentCycleLabels } from '../../lib/labels';
+import type { LeaseCollectionTarget } from '../bills/LeaseCollectionPopup';
 import statusStyles from '../../styles/status-tag.module.css';
 import styles from './LeaseListCard.module.css';
 
@@ -19,10 +20,12 @@ export default function LeaseListCard({
   pending,
   charges = [],
   billMessage,
+  onCollect,
 }: {
   lease: LeaseListItemResponseDto;
   charges?: RecurringLeaseChargeDto[];
   billMessage: string;
+  onCollect?: (target: LeaseCollectionTarget) => void;
   pending?: LeasePendingSummaryDto;
 }) {
   const roomNo = lease.room?.roomNo ?? '未知房间';
@@ -45,11 +48,35 @@ export default function LeaseListCard({
     })),
   ];
 
+  const hasPending = pending && pending.pending > 0;
+  const balanceTone = hasPending
+    ? pending.hasOverdue
+      ? styles.overdueBalance
+      : styles.pendingBalance
+    : '';
+  const showCollection = hasPending && onCollect && pending.collectible > 0;
+  const BalanceRow = showCollection ? 'button' : 'div';
+  function openCollection() {
+    if (!showCollection) return;
+    onCollect({
+      leaseId: lease.id,
+      apartmentName: apartment,
+      roomNo,
+      tenantName: tenant,
+      collectibleRemaining: pending.collectible,
+    });
+  }
   return (
-    <Link className={styles.card} to={`/leases/${lease.id}`}>
+    <article className={styles.card}>
       <div className={styles.heading}>
         <h3 className={styles.identity}>
-          <span>{apartment}</span>
+          <Link
+            className={styles.detailLink}
+            to={`/leases/${lease.id}`}
+            aria-label={`查看 ${apartment} ${roomNo} · ${tenant} 的租约`}
+          >
+            {apartment}
+          </Link>
           <span>{roomNo}</span>
           <span className={styles.tenant}>租客：{tenant}</span>
         </h3>
@@ -76,12 +103,21 @@ export default function LeaseListCard({
           </Tag>
         ))}
       </div>
-      <div className={styles.balance}>
+      <BalanceRow
+        className={`${styles.balance} ${balanceTone}`}
+        type={showCollection ? 'button' : undefined}
+        onClick={showCollection ? openCollection : undefined}
+        aria-label={
+          showCollection
+            ? `为 ${apartment} ${roomNo} · ${tenant} 收款，待收 ${formatMoney(pending.pending)}`
+            : undefined
+        }
+      >
         <span className={styles.fieldLabel}>
           <BillOutline aria-hidden="true" />
           账单
         </span>
-        {pending && pending.pending > 0 ? (
+        {hasPending ? (
           <>
             <span>
               待收 <strong>{formatMoney(pending.pending)}</strong>
@@ -95,7 +131,12 @@ export default function LeaseListCard({
         ) : (
           <span>{billMessage}</span>
         )}
-      </div>
+        {showCollection && (
+          <span className={styles.collectionAction}>
+            收款 <RightOutline aria-hidden="true" />
+          </span>
+        )}
+      </BalanceRow>
       <p className={styles.period}>
         <span className={styles.fieldLabel}>
           <CalendarOutline aria-hidden="true" />
@@ -109,6 +150,6 @@ export default function LeaseListCard({
           {rentCycleLabels[lease.rentCycle] ?? '每期'}
         </span>
       </p>
-    </Link>
+    </article>
   );
 }

@@ -3,7 +3,7 @@ import dayjs from 'dayjs';
 import { Input, Button, Form, Switch, Toast, NavBar } from 'antd-mobile';
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   leasesControllerCreate,
   useRoomsControllerListOptions,
@@ -80,16 +80,28 @@ export default function LeaseCreateForm({
 }) {
   const goBack = usePageBack();
   const roomId = room.id;
+  const state: unknown = useLocation().state;
+  const contact = (
+    state as {
+      bookingContact?: {
+        id?: string;
+        name?: string | null;
+        phone?: string | null;
+      };
+    } | null
+  )?.bookingContact;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<LeaseForm>();
+  const tenantName = Form.useWatch('tenantName', form);
+  const tenantPhone = Form.useWatch('tenantPhone', form);
   const leaseStart = Form.useWatch('startDate', form);
   const leaseEnd = Form.useWatch('endDate', form);
   const availability = useRoomsControllerListOptions(
     {
-      apartmentId: room?.apartmentId,
+      roomId,
       status: 'VACANT',
-      pageSize: 1000,
+      pageSize: 1,
       availableFrom: leaseStart || today(),
       availableTo: leaseEnd || leaseStart || today(),
     },
@@ -109,8 +121,8 @@ export default function LeaseCreateForm({
     setStep(0);
     setSelectedTenant(undefined);
     form.setFieldsValue({
-      tenantName: '',
-      tenantPhone: '',
+      tenantName: contact?.name ?? '',
+      tenantPhone: contact?.phone ?? '',
       startDate: initialStartDate || today(),
       endDate: initialEndDate || '',
       paymentDay: String(dayjs(initialStartDate || today()).date()),
@@ -124,7 +136,7 @@ export default function LeaseCreateForm({
       note: '',
       fees: [],
     });
-  }, [form, initialStartDate, initialEndDate]);
+  }, [form, initialStartDate, initialEndDate, contact]);
   const { user } = useAuth();
   const canViewTenants = hasPermission(user, 'lease:view');
   const tenants = useTenantsControllerList(
@@ -160,6 +172,7 @@ export default function LeaseCreateForm({
         });
       }
       return leasesControllerCreate({
+        bookingId: contact?.id,
         roomId,
         tenantId,
         startDate: values.startDate,
@@ -266,7 +279,31 @@ export default function LeaseCreateForm({
       </div>
       {unavailable && (
         <p className={layoutStyles.emptyHint}>
-          该房间在所选租期内不可出租，请调整租期或更换房间。
+          {room.status === 'OCCUPIED'
+            ? '该房间已出租。'
+            : '该房间在所选租期内不可出租。'}{' '}
+          <Link
+            to={{
+              pathname: '/rooms',
+              search: new URLSearchParams({
+                ...(leaseStart ? { availableFrom: leaseStart } : {}),
+                ...(leaseEnd ? { availableTo: leaseEnd } : {}),
+              }).toString(),
+            }}
+            state={
+              contact
+                ? {
+                    bookingContact: {
+                      ...contact,
+                      name: tenantName ?? contact.name,
+                      phone: tenantPhone ?? contact.phone,
+                    },
+                  }
+                : undefined
+            }
+          >
+            重新选择空房
+          </Link>
         </p>
       )}
       {availability.isError && (

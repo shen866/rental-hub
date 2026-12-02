@@ -27,10 +27,7 @@ const BILLS_PAGE_SIZE = 20;
 export default function BillsPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const viewMode =
-    params.get('view') === 'bill' && params.get('collect') !== '1'
-      ? 'bill'
-      : 'lease';
+  const viewMode = params.get('view') === 'bill' ? 'bill' : 'lease';
   const [batchMeterOpen, setBatchMeterOpen] = useState(false);
 
   const canView = hasPermission(user, 'bill:view');
@@ -44,8 +41,6 @@ export default function BillsPage() {
     { query: { enabled: canView && viewMode === 'bill' } },
   );
   const canCollect = hasPermission(user, 'payment:collect');
-  const collectLeaseId = params.get('leaseId') ?? undefined;
-  const autoCollect = params.get('collect') === '1';
   const bills = query.data?.data.items ?? [];
   const total = query.data?.data.total ?? 0;
   const pendingMeterBills = bills
@@ -101,11 +96,7 @@ export default function BillsPage() {
             </div>
           </div>
           {viewMode === 'lease' ? (
-            <LeaseBillGroups
-              canManage={canCollect}
-              leaseId={autoCollect ? collectLeaseId : undefined}
-              autoCollect={autoCollect}
-            />
+            <LeaseBillGroups canManage={canCollect} />
           ) : (
             <>
               <AsyncContent

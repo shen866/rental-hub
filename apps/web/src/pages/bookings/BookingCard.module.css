@@ -30,3 +30,14 @@
 .bookingNote {
   margin-block-start: 10px;
 }
+
+.signLink {
+  display: inline-block;
+  padding: 3px 12px;
+  border: 1px solid currentColor;
+  border-radius: var(--adm-radius-s);
+  color: var(--adm-color-primary);
+  font-size: var(--adm-font-size-7);
+  line-height: 1.4;
+  text-decoration: none;
+}

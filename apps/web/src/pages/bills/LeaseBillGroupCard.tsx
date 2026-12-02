@@ -8,13 +8,15 @@ import BillCard from './BillCard';
 import statusStyles from '../../styles/status-tag.module.css';
 import styles from './BillGroups.module.css';
 
-/** 按房间和租客展示未结账单，可展开逐笔查看或打开授权的账单操作。 */
+/** 按房间和租客展示未结账单，可展开逐笔查看、转发账单或登记收款。 */
 export default function LeaseBillGroupCard({
   group,
-  onOpen,
+  onShare,
+  onCollect,
 }: {
   group: LeaseBillGroupDto;
-  onOpen?: () => void;
+  onShare?: (group: LeaseBillGroupDto) => Promise<void>;
+  onCollect?: (group: LeaseBillGroupDto) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const detailId = useId();
@@ -73,11 +75,30 @@ export default function LeaseBillGroupCard({
           {expanded ? '收起明细' : '查看明细'}{' '}
           {expanded ? <UpOutline /> : <DownOutline />}
         </Button>
-        {onOpen && (
-          <Button size="small" fill="outline" color="primary" onClick={onOpen}>
-            账单操作
-          </Button>
-        )}
+        <div className={styles.actions}>
+          {onShare && (
+            <Button
+              size="small"
+              fill="outline"
+              color="primary"
+              disabled={
+                group.pendingCount > 0 || group.collectibleRemaining <= 0
+              }
+              onClick={() => void onShare(group)}
+            >
+              转发收款
+            </Button>
+          )}
+          {onCollect && group.collectibleRemaining > 0 && (
+            <Button
+              size="small"
+              color="primary"
+              onClick={() => onCollect(group)}
+            >
+              账单收款
+            </Button>
+          )}
+        </div>
       </div>
       <div id={detailId} hidden={!expanded}>
         {expanded && (

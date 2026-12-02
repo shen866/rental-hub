@@ -1,5 +1,6 @@
-import { CalendarOutline, StopOutline } from 'antd-mobile-icons';
+import { CalendarOutline, EditSOutline, StopOutline } from 'antd-mobile-icons';
 import { Button, Tag, Card, Dialog } from 'antd-mobile';
+import { Link } from 'react-router-dom';
 import type { Booking } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../lib/status-color';
 import statusStyles from '../../styles/status-tag.module.css';
@@ -10,10 +11,12 @@ import styles from './BookingCard.module.css';
 export default function BookingCard({
   booking,
   canManage,
+  canSign,
   onClose,
 }: {
   booking: Booking;
   canManage: boolean;
+  canSign: boolean;
   onClose: () => void;
 }) {
   const canClose = canManage && !booking.closedAt;
@@ -47,6 +50,12 @@ export default function BookingCard({
             {booking.closedAt ? '已结束' : '跟进中'}
           </Tag>
         </header>
+        {booking.roomLabel && (
+          <p className={styles.bookingNote}>房间：{booking.roomLabel}</p>
+        )}
+        {booking.checkInDate && (
+          <p className={styles.bookingNote}>入住日期：{booking.checkInDate}</p>
+        )}
         {booking.note && <p className={styles.bookingNote}>{booking.note}</p>}
         {canClose && (
           <div className={layoutStyles.cardActions}>
@@ -59,6 +68,31 @@ export default function BookingCard({
               <StopOutline aria-hidden="true" />
               结束预订
             </Button>
+            {canSign && (
+              <Link
+                className={styles.signLink}
+                to={
+                  booking.roomId
+                    ? {
+                        pathname: `/rooms/${booking.roomId}/lease/new`,
+                        search: booking.checkInDate
+                          ? `?availableFrom=${booking.checkInDate}`
+                          : '',
+                      }
+                    : '/rooms'
+                }
+                state={{
+                  bookingContact: {
+                    id: booking.id,
+                    name: booking.contactName,
+                    phone: booking.phone,
+                  },
+                }}
+              >
+                <EditSOutline aria-hidden="true" />
+                签约
+              </Link>
+            )}
           </div>
         )}
       </article>

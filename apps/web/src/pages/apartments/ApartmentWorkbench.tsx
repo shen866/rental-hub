@@ -30,19 +30,15 @@ export default function ApartmentWorkbench({
   const active = apartment.status === 'OPERATING';
   return (
     <div className={apartmentStyles.apartmentWorkbench}>
-      <Card className={cardStyles.card}>
-        <ApartmentProfile
-          apartment={apartment}
-          actions={
-            canManage && (
-              <ApartmentActions
-                onEdit={onEdit}
-                onDelete={onDelete}
-                deleting={deleting}
-              />
-            )
-          }
+      {canManage && (
+        <ApartmentActions
+          onEdit={onEdit}
+          onDelete={onDelete}
+          deleting={deleting}
         />
+      )}
+      <Card className={cardStyles.card}>
+        <ApartmentProfile apartment={apartment} />
         {active && canViewLedger && (
           <ApartmentOverview
             apartmentId={apartment.id}

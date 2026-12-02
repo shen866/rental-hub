@@ -24,8 +24,7 @@
 .heading p {
   margin-top: 3px;
 }
-.heading > :last-child:not(:first-child),
-.footer > button {
+.heading > :last-child:not(:first-child) {
   flex: none;
 }
 .metrics {
@@ -43,7 +42,13 @@
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .footer {
+  flex-wrap: wrap;
   border-top: 1px solid var(--line);
   padding-top: 8px;
 }

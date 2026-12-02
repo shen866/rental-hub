@@ -9,9 +9,8 @@ import { useState } from 'react';
 import { mobileStatusColor } from '../../lib/status-color';
 import DetailPageLayout from '../../components/DetailPageLayout';
 import AsyncContent from '../../components/AsyncContent';
-import DescriptionList from '../../components/DescriptionList';
 import { billStatusLabels } from '../../lib/labels';
-import { formatMoney } from '../../lib/format';
+import { formatDate, formatMoney } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import BillRelatedBills from './BillRelatedBills';
@@ -19,8 +18,6 @@ import { billDetailFields } from './bill-detail-fields';
 import BillActions from './BillActions';
 import BillDetailRecords from './BillDetailRecords';
 import statusStyles from '../../styles/status-tag.module.css';
-import layoutStyles from '../../styles/layout.module.css';
-import metricStyles from '../../styles/metric.module.css';
 import styles from './BillDetailPage.module.css';
 
 /** 展示指定账单的明细、收款记录及当前可办理的操作。 */
@@ -43,8 +40,11 @@ export default function BillDetailPage() {
   });
   const bill = detail.data?.data as
     import('@rental-hub/api-client').BillDetailResponseDto | undefined;
+  const refund = bill && bill.totalAmount < 0;
+  const showAvailable =
+    bill && !['VOID', 'PAID', 'WRITTEN_OFF'].includes(bill.status);
   return (
-    <DetailPageLayout title={bill ? billTitle(bill) : '账单详情'} back="/bills">
+    <DetailPageLayout title="账单详情" back="/bills">
       {canView ? (
         <>
           <AsyncContent
@@ -55,17 +55,9 @@ export default function BillDetailPage() {
           >
             {bill && (
               <>
-                <div className={styles.billSummary}>
-                  <div
-                    className={`${layoutStyles.inlineActions} ${styles.billAmountRow}`}
-                  >
-                    <strong
-                      className={`${metricStyles.metricValue} ${styles.large}`}
-                    >
-                      {bill.totalAmount === null
-                        ? '待确认'
-                        : formatMoney(bill.totalAmount)}
-                    </strong>
+                <section className={styles.summary}>
+                  <div className={styles.heading}>
+                    <h2>{billTitle(bill)}</h2>
                     <Tag
                       className={statusStyles.statusTag}
                       color={mobileStatusColor(bill.status)}
@@ -74,43 +66,99 @@ export default function BillDetailPage() {
                       {billStatusLabels[bill.status] ?? bill.status}
                     </Tag>
                   </div>
-                  <DescriptionList items={billDetailFields(bill)} />
+                  <p className={styles.reference}>账单编号 {bill.ref}</p>
+                  <div className={styles.balance}>
+                    <span>
+                      {showAvailable
+                        ? refund
+                          ? '可退金额'
+                          : '可收金额'
+                        : '账单金额'}
+                    </span>
+                    <strong>
+                      {bill.confirmation !== 'CONFIRMED' ||
+                      bill.totalAmount === null
+                        ? '待确认'
+                        : formatMoney(
+                            showAvailable
+                              ? refund
+                                ? bill.refundAvailable
+                                : bill.collectibleAmount
+                              : bill.totalAmount,
+                          )}
+                    </strong>
+                  </div>
+                  <dl className={styles.totals}>
+                    {showAvailable && (
+                      <div>
+                        <dt>账单金额</dt>
+                        <dd>
+                          {bill.totalAmount === null
+                            ? '待确认'
+                            : formatMoney(bill.totalAmount)}
+                        </dd>
+                      </div>
+                    )}
+                    <div>
+                      <dt>已结金额</dt>
+                      <dd>{formatMoney(Math.abs(bill.paidAmount))}</dd>
+                    </div>
+                    {bill.dueDate && (
+                      <div>
+                        <dt>{refund ? '应退截止' : '应收截止'}</dt>
+                        <dd>{formatDate(bill.dueDate)}</dd>
+                      </div>
+                    )}
+                  </dl>
+                </section>
+                <div className={styles.columns}>
+                  <section className={styles.panel}>
+                    <h2>账单明细</h2>
+                    <dl className={styles.fields}>
+                      {billDetailFields(bill).map(({ label, value }) => (
+                        <div key={label}>
+                          <dt>{label}</dt>
+                          <dd>{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </section>
+                  <div className={styles.activity}>
+                    <BillRelatedBills
+                      bill={bill}
+                      onSelect={(id) => {
+                        setAction(null);
+                        void navigate(`/bills/${id}`);
+                      }}
+                    />
+                    <BillDetailRecords
+                      bill={bill}
+                      history={{
+                        data: history.data?.data,
+                        isLoading: history.isLoading,
+                        error: history.error,
+                        refetch: () => void history.refetch(),
+                      }}
+                    />
+                  </div>
                 </div>
-                <BillRelatedBills
-                  bill={bill}
-                  onSelect={(id) => {
-                    setAction(null);
-                    void navigate(`/bills/${id}`);
-                  }}
-                />
-                <BillDetailRecords
-                  bill={bill}
-                  history={{
-                    data: history.data?.data,
-                    isLoading: history.isLoading,
-                    error: history.error,
-                    refetch: () => void history.refetch(),
-                  }}
-                />
               </>
             )}
           </AsyncContent>
           {bill && (
-            <div className={styles.billActions}>
-              <BillActions
-                key={bill.id}
-                bill={bill}
-                canManage={canManage}
-                canAdjust={hasPermission(user, 'bill:adjust')}
-                canCollect={hasPermission(user, 'payment:collect')}
-                canMeter={hasPermission(user, 'meter:record')}
-                canRefund={hasPermission(user, 'payment:refund')}
-                canVoid={canVoid}
-                canWriteOff={canWriteOff}
-                action={action}
-                onAction={setAction}
-              />
-            </div>
+            <BillActions
+              key={bill.id}
+              bill={bill}
+              canManage={canManage}
+              canAdjust={hasPermission(user, 'bill:adjust')}
+              canCollect={hasPermission(user, 'payment:collect')}
+              canMeter={hasPermission(user, 'meter:record')}
+              canRefund={hasPermission(user, 'payment:refund')}
+              canVoid={canVoid}
+              canWriteOff={canWriteOff}
+              action={action}
+              onAction={setAction}
+            />
           )}
         </>
       ) : (

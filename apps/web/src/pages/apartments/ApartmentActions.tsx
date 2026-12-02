@@ -19,10 +19,10 @@ export default function ApartmentActions({
         disabled={deleting}
         aria-label="编辑公寓资料"
         size="small"
-        fill="none"
+        fill="solid"
         color="primary"
       >
-        <EditSOutline />
+        <EditSOutline aria-hidden="true" /> 编辑
       </Button>
       <Button
         onClick={onDelete}
@@ -30,9 +30,9 @@ export default function ApartmentActions({
         loading={deleting}
         aria-label="删除公寓"
         size="small"
-        fill="none"
+        fill="solid"
       >
-        <DeleteOutline />
+        <DeleteOutline aria-hidden="true" /> 删除
       </Button>
     </div>
   );

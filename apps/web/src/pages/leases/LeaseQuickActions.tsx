@@ -2,6 +2,7 @@ import { Button, Card } from 'antd-mobile';
 import {
   AddOutline,
   BillOutline,
+  CollectMoneyOutline,
   FileOutline,
   RedoOutline,
   LoopOutline,
@@ -10,9 +11,11 @@ import {
 } from 'antd-mobile-icons';
 import { useState } from 'react';
 import {
+  useBillsControllerLeaseGroups,
   useLeaseChargesControllerSummary,
   type LeaseDetailResponseDto,
 } from '@rental-hub/api-client';
+import LeaseCollectionPopup from '../bills/LeaseCollectionPopup';
 import KeyDepositForm from './KeyDepositForm';
 import LeaseChargeForm from './LeaseChargeForm';
 import cardStyles from '../../styles/card.module.css';
@@ -24,6 +27,7 @@ export default function LeaseQuickActions({
   canManage,
   canViewRooms,
   canManageBills,
+  canCollect,
   active,
   onAction,
 }: {
@@ -31,6 +35,7 @@ export default function LeaseQuickActions({
   canManage: boolean;
   canViewRooms: boolean;
   canManageBills: boolean;
+  canCollect: boolean;
   active: boolean;
   onAction: (action: 'renew' | 'transfer' | 'terminate') => void;
 }) {
@@ -38,6 +43,14 @@ export default function LeaseQuickActions({
     'recurring' | 'incidental' | null
   >(null);
   const [keyMode, setKeyMode] = useState<'issue' | 'return' | null>(null);
+  const [collecting, setCollecting] = useState(false);
+  const receivables = useBillsControllerLeaseGroups(
+    { leaseId: lease.id, pageSize: 1 },
+    { query: { enabled: canCollect && active } },
+  );
+  const group = receivables.data?.data.items.find(
+    (item) => item.leaseId === lease.id,
+  );
   const canManageKeys = canManage && canManageBills;
   const keySummary = useLeaseChargesControllerSummary(lease.id, {
     query: { enabled: active && canManageKeys },
@@ -79,6 +92,14 @@ export default function LeaseQuickActions({
       icon: <BillOutline />,
       visible: canManageBills,
       onClick: () => setChargeType('incidental'),
+    },
+    {
+      group: '服务与费用',
+      title: '收款',
+      icon: <CollectMoneyOutline />,
+      visible: canCollect,
+      disabled: !group || group.collectibleRemaining <= 0,
+      onClick: () => setCollecting(true),
     },
     {
       group: '钥匙管理',
@@ -132,6 +153,15 @@ export default function LeaseQuickActions({
             </section>
           );
         })}
+        {receivables.isError && canCollect && (
+          <Button
+            size="small"
+            fill="none"
+            onClick={() => void receivables.refetch()}
+          >
+            可收金额加载失败，点击重试
+          </Button>
+        )}
         {keySummary.isError && canManageKeys && (
           <Button
             size="small"
@@ -142,6 +172,12 @@ export default function LeaseQuickActions({
           </Button>
         )}
       </Card>
+      {collecting && group && (
+        <LeaseCollectionPopup
+          target={group}
+          onClose={() => setCollecting(false)}
+        />
+      )}
       {keyMode && keyData && (
         <KeyDepositForm
           leaseId={lease.id}

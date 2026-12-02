@@ -1,5 +1,5 @@
 import { InfiniteScroll, NavBar } from 'antd-mobile';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   getRoomsControllerListQueryKey,
   roomsControllerList,
@@ -23,6 +23,7 @@ const PAGE_SIZE = 24;
 export default function RoomOverviewPage() {
   const goBack = usePageBack();
   const { user } = useAuth();
+  const state: unknown = useLocation().state;
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
@@ -61,7 +62,7 @@ export default function RoomOverviewPage() {
     for (const [key, value] of Object.entries(filters)) {
       if (value) next.set(key, value);
     }
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, state });
   };
 
   return (
@@ -95,10 +96,13 @@ export default function RoomOverviewPage() {
             <RoomOverviewGroups
               rooms={items}
               onOpen={(room) =>
-                void navigate({
-                  pathname: `/rooms/${room.id}/lease/new`,
-                  search: params.toString(),
-                })
+                void navigate(
+                  {
+                    pathname: `/rooms/${room.id}/lease/new`,
+                    search: params.toString(),
+                  },
+                  { state },
+                )
               }
             />
           </AsyncContent>

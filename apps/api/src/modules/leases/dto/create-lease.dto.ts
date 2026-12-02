@@ -32,6 +32,11 @@ export class LeaseFeeInputDto {
 }
 
 export class CreateLeaseDto {
+  /** 从预订签约时，在签约事务中结束该预订。 */
+  @IsOptional()
+  @IsUUID()
+  bookingId?: string;
+
   @IsUUID()
   roomId: string;
 

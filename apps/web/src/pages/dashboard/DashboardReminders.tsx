@@ -9,7 +9,7 @@ import {
 } from 'antd-mobile-icons';
 import { Link } from 'react-router-dom';
 import {
-  useBillsControllerOverdueSummary,
+  useBillsControllerPendingByLease,
   useBookingsControllerList,
   useExpensesControllerList,
   useMeterReadingsControllerListTasks,
@@ -35,8 +35,18 @@ export default function DashboardReminders() {
     { view: 'TODO', pageSize: 1 },
     { query: { enabled: canViewExpenses, select: ({ data }) => data.total } },
   );
-  const overdue = useBillsControllerOverdueSummary({
-    query: { enabled: canViewBills },
+  const receivables = useBillsControllerPendingByLease({
+    query: {
+      enabled: canViewBills,
+      select: ({ data }) => ({
+        leaseCount: data.length,
+        amount:
+          data.reduce(
+            (cents, lease) => cents + Math.round(lease.pending * 100),
+            0,
+          ) / 100,
+      }),
+    },
   });
   const readings = useMeterReadingsControllerListTasks(
     DEFAULT_READING_TASK_QUERY,
@@ -58,20 +68,24 @@ export default function DashboardReminders() {
   const bookings = useBookingsControllerList(
     { status: 'OPEN', pageSize: 1 },
     {
-      query: { enabled: canViewBookings, select: ({ data }) => data.total },
+      query: {
+        enabled: canViewBookings,
+        refetchInterval: 60_000,
+        select: ({ data }) => data.total,
+      },
     },
   );
 
   const rows = [
     {
       visible: canViewBills,
-      title: '账单催收',
+      title: '账单收款',
       icon: <PayCircleOutline />,
       tone: styles.collection,
-      count: overdue.data?.data.leaseCount ?? 0,
-      detail: `${overdue.data?.data.leaseCount ?? 0} 份租约 · 待催收 ${formatMoney(overdue.data?.data.totalAmount)}`,
+      count: receivables.data?.leaseCount ?? 0,
+      detail: `待收 ${formatMoney(receivables.data?.amount)} · ${receivables.data?.leaseCount ?? 0} 份租约未结清`,
       path: '/bills',
-      query: overdue,
+      query: receivables,
     },
     {
       visible: canViewExpenses,

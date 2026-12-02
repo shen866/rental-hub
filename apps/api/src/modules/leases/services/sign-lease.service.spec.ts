@@ -64,6 +64,7 @@ describe('SignLeaseService', () => {
       roomLifecycle as never,
       billing as never,
       outbox as never,
+      {} as never,
     );
 
     const result = await service.execute(dto as never);
@@ -83,6 +84,7 @@ describe('SignLeaseService', () => {
     const service = new SignLeaseService(
       { transaction: jest.fn() } as unknown as DataSource,
       { assertSignable: jest.fn() } as never,
+      {} as never,
       {} as never,
       {} as never,
       {} as never,
