@@ -130,7 +130,9 @@ export default function ApartmentsPage() {
         {canManage && (
           <div className={cardListStyles.create}>
             <Button
-              size={desktop ? 'small' : 'middle'}
+              size="middle"
+              block={desktop}
+              fill={desktop ? 'none' : 'solid'}
               shape={desktop ? 'default' : 'rounded'}
               color="primary"
               onClick={() => setCreating(true)}

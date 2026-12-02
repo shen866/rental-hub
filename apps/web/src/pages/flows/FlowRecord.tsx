@@ -21,9 +21,11 @@ import recordStyles from '../../styles/record.module.css';
 /** 展示流水金额和状态，并提供详情与滑动撤销入口。 */
 export default function FlowRecord({
   item,
+  desktop,
   canReverse,
   onReverse,
 }: {
+  desktop: boolean;
   item: Payment | Disbursement;
   canReverse: boolean;
   onReverse: () => void;
@@ -108,39 +110,67 @@ export default function FlowRecord({
 
   return (
     <>
-      <RecordActions
-        className={recordStyles.swipeRecord}
-        rightActions={
-          reversible
-            ? [
-                {
-                  key: 'reverse',
-                  text: '撤销',
-                  color: 'danger',
-                  onClick: onReverse,
-                },
-              ]
-            : []
-        }
-      >
-        <ActionCard
-          bodyClassName={flowRecordStyles.flowRecord}
-          aria-label={`查看流水详情 ${subject}`}
-          aria-haspopup="dialog"
-          onOpen={() => setDetailsOpen(true)}
-        >
-          <div className={flowRecordStyles.flowRecordHeading}>
-            <strong className={amountClassName}>{amount}</strong>
-            <time
-              className={flowRecordStyles.flowRecordDate}
-              dateTime={item.paidAt}
+      {desktop ? (
+        <tr>
+          <td>
+            <Tag color={isPayment ? 'success' : 'primary'} fill="outline">
+              {isPayment ? '收款' : '付款'}
+            </Tag>
+            {status && <small>{status}</small>}
+          </td>
+          <td>
+            <strong>{subject}</strong>
+            {receipt && <small>{receipt.source}</small>}
+          </td>
+          <td>
+            <time dateTime={item.paidAt}>{formatDateTime(item.paidAt)}</time>
+          </td>
+          <td className={amountClassName}>{amount}</td>
+          <td>
+            <Button
+              size="small"
+              aria-label={`查看流水详情 ${subject}`}
+              onClick={() => setDetailsOpen(true)}
             >
-              {formatDateTime(item.paidAt)}
-            </time>
-          </div>
-          <p className={flowRecordStyles.flowRecordText}>{listSubject}</p>
-        </ActionCard>
-      </RecordActions>
+              详情
+            </Button>
+          </td>
+        </tr>
+      ) : (
+        <RecordActions
+          className={recordStyles.swipeRecord}
+          rightActions={
+            reversible
+              ? [
+                  {
+                    key: 'reverse',
+                    text: '撤销',
+                    color: 'danger',
+                    onClick: onReverse,
+                  },
+                ]
+              : []
+          }
+        >
+          <ActionCard
+            bodyClassName={flowRecordStyles.flowRecord}
+            aria-label={`查看流水详情 ${subject}`}
+            aria-haspopup="dialog"
+            onOpen={() => setDetailsOpen(true)}
+          >
+            <div className={flowRecordStyles.flowRecordHeading}>
+              <strong className={amountClassName}>{amount}</strong>
+              <time
+                className={flowRecordStyles.flowRecordDate}
+                dateTime={item.paidAt}
+              >
+                {formatDateTime(item.paidAt)}
+              </time>
+            </div>
+            <p className={flowRecordStyles.flowRecordText}>{listSubject}</p>
+          </ActionCard>
+        </RecordActions>
+      )}
       <Popup
         visible={detailsOpen}
         onClose={closeDetails}

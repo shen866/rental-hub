@@ -1,0 +1,46 @@
+.summary {
+  background: light-dark(#e1f1ec, #15352d);
+  color: light-dark(#163b32, #dcefe8);
+  padding: 18px;
+  border-radius: var(--radius-card);
+}
+.month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.month h2 {
+  font-size: 1rem;
+}
+.summary p,
+.summary dt {
+  font-size: 0.8125rem;
+}
+.profit {
+  font-size: clamp(1.6rem, 7vw, 2.2rem);
+  font-variant-numeric: tabular-nums;
+}
+.summary dl {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  gap: 8px;
+}
+.summary dd {
+  margin: 3px 0 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.listTitle {
+  font-size: 1rem;
+  margin-bottom: 10px;
+}
+
+.monthPicker {
+  width: 8.25rem;
+  max-width: 60%;
+}

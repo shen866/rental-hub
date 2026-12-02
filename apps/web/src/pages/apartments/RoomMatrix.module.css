@@ -1,6 +1,6 @@
 .roomMatrix {
   display: grid;
-  grid-template-columns: repeat(auto-fill, min(100%, 86px));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 76px), 1fr));
   gap: 8px;
 }
 
@@ -96,4 +96,10 @@
   .room:hover {
     background: color-mix(in srgb, var(--ink) 4%, var(--surface));
   }
+}
+
+.floorLabel {
+  margin: 6px 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
 }

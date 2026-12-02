@@ -28,6 +28,7 @@
   --matrix-cell-width: 74px;
   --matrix-header-height: 36px;
   --matrix-row-height: 52px;
+  width: fit-content;
   max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--matrix-border);

@@ -45,3 +45,15 @@
 .workOrderMeta > :last-child {
   text-align: right;
 }
+
+@media (min-width: 900px) {
+  .workOrderMeta {
+    grid-template-columns: 1fr;
+    gap: 3px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .workOrderMeta > :last-child {
+    text-align: start;
+  }
+}

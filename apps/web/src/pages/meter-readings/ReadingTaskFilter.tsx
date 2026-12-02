@@ -1,9 +1,10 @@
 import { CheckOutline } from 'antd-mobile-icons';
-import { Input, Button, Form, Popup } from 'antd-mobile';
+import { Selector, Input, Button, Form, Popup } from 'antd-mobile';
 import { useId, useState } from 'react';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import fieldStyles from '../../styles/fields.module.css';
+import useDesktopLayout from '../../hooks/useDesktopLayout';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
@@ -28,6 +29,7 @@ export default function ReadingTaskFilter({
   value: number;
   onChange: (days: number) => void;
 }) {
+  const desktop = useDesktopLayout();
   const groupId = useId();
   const [visible, setVisible] = useState(false);
   const [form] = Form.useForm();
@@ -45,17 +47,32 @@ export default function ReadingTaskFilter({
   return (
     <>
       <div className={layoutStyles.inlineActions}>
-        {quickFilters.map(({ label, days }) => (
-          <label key={days} className={styles.dayOption}>
-            <input
-              type="radio"
-              name={groupId}
-              checked={value === days}
-              onChange={() => onChange(days)}
-            />
-            {label}
-          </label>
-        ))}
+        {desktop ? (
+          quickFilters.map(({ label, days }) => (
+            <label key={days} className={styles.dayOption}>
+              <input
+                type="radio"
+                name={groupId}
+                checked={value === days}
+                onChange={() => onChange(days)}
+              />
+              {label}
+            </label>
+          ))
+        ) : (
+          <Selector
+            aria-label="未来几天到期"
+            columns={3}
+            value={isCustom ? [] : [value]}
+            options={quickFilters.map(({ label, days }) => ({
+              label,
+              value: days,
+            }))}
+            onChange={([days]) => {
+              if (days !== undefined) onChange(days);
+            }}
+          />
+        )}
         <Button
           size="small"
           color={isCustom ? 'primary' : 'default'}
@@ -63,7 +80,7 @@ export default function ReadingTaskFilter({
           aria-expanded={visible}
           onClick={open}
         >
-          {isCustom ? `更多（${value} 天）` : '更多'}
+          {isCustom ? `自定义（${value} 天）` : '自定义'}
         </Button>
       </div>
       <Popup

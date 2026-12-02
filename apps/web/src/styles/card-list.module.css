@@ -21,3 +21,17 @@
     right: calc(var(--page-gutter) + env(safe-area-inset-right, 0px));
   }
 }
+
+@media (min-width: 900px) {
+  .list > .create {
+    display: grid;
+    min-height: 92px;
+    border: 1px dashed var(--field-border);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+  }
+  .list > .create:focus-within,
+  .list > .create:hover {
+    border-color: var(--adm-color-primary);
+  }
+}

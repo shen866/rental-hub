@@ -39,7 +39,7 @@ export default function ApartmentLedgerCard({
           </div>
           <RightOutline aria-hidden="true" />
         </header>
-        <div className={metricStyles.entityMetrics}>
+        <div className={styles.metrics}>
           {[
             { label: '应收', value: formatMoney(row.receivable) },
             { label: '应付', value: formatMoney(row.payable) },

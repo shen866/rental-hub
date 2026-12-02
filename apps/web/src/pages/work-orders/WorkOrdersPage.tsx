@@ -6,6 +6,8 @@ import {
   getWorkOrdersControllerListQueryKey,
   useWorkOrderMutations,
   workOrderTypeOptions,
+  workOrderStatusLabels,
+  WorkOrderDtoStatus,
   workOrdersControllerList,
   type WorkOrderDto,
 } from '@rental-hub/api-client';
@@ -24,6 +26,7 @@ import WorkOrderDetailsPopup from './WorkOrderDetailsPopup';
 import WorkOrderFilterDrawer, {
   type WorkOrderFilters,
 } from './WorkOrderFilterDrawer';
+import styles from './WorkOrdersPage.module.css';
 import cardStyles from '../../styles/card.module.css';
 import cardListStyles from '../../styles/card-list.module.css';
 import layoutStyles from '../../styles/layout.module.css';
@@ -106,6 +109,27 @@ export default function WorkOrdersPage() {
     else if (action === 'accept') mutations.accept.mutate({ id });
   };
 
+  const stages = Object.values(WorkOrderDtoStatus).filter((stage) =>
+    scope === 'OPEN'
+      ? stage !== 'COMPLETED'
+      : scope === 'CLOSED'
+        ? stage === 'COMPLETED'
+        : true,
+  );
+  const createCard = canCreate && (
+    <div className={cardListStyles.create}>
+      <Button
+        size="middle"
+        block={desktop}
+        fill={desktop ? 'none' : 'solid'}
+        shape={desktop ? 'default' : 'rounded'}
+        color="primary"
+        onClick={() => openEditor('create')}
+      >
+        <AddOutline aria-hidden="true" /> 登记工单
+      </Button>
+    </div>
+  );
   return (
     <DetailPageLayout title="工单" back="/">
       {canView && (
@@ -126,37 +150,70 @@ export default function WorkOrdersPage() {
           </p>
         </Card>
       )}
-      <section className={`${layoutStyles.entityList} ${cardListStyles.list}`}>
-        {canCreate && (
-          <div className={cardListStyles.create}>
-            <Button
-              size={desktop ? 'small' : 'middle'}
-              shape={desktop ? 'default' : 'rounded'}
-              color="primary"
-              onClick={() => openEditor('create')}
-            >
-              <AddOutline aria-hidden="true" /> 登记工单
-            </Button>
+      {desktop && canView ? (
+        <>
+          <div className={styles.boardTitle}>
+            <h2>工单看板</h2>
+            {list.data && <span>共 {list.data.data.total} 项</span>}
           </div>
-        )}
-        {canView && (
+          <div className={styles.board}>
+            {stages.map((stage, index) => {
+              const items = orders.filter((order) => order.status === stage);
+              return (
+                <section className={styles.lane} key={stage} data-stage={stage}>
+                  <h3>{workOrderStatusLabels[stage]}</h3>
+                  <div className={`${styles.laneItems} ${cardListStyles.list}`}>
+                    {index === 0 && createCard}
+                    {items.map((order) => (
+                      <WorkOrderCard
+                        key={order.id}
+                        order={order}
+                        onOpen={() => openEditor(order)}
+                      />
+                    ))}
+                    {list.isSuccess && !list.hasNextPage && !items.length && (
+                      <p className={styles.laneEmpty}>
+                        暂无{workOrderStatusLabels[stage]}工单
+                      </p>
+                    )}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
           <AsyncContent
             loading={list.isLoading}
             error={list.data ? null : list.error}
-            empty={!orders.length}
-            emptyDescription="没有符合条件的工单。"
             onRetry={() => void list.refetch()}
           >
-            {orders.map((order) => (
-              <WorkOrderCard
-                key={order.id}
-                order={order}
-                onOpen={() => openEditor(order)}
-              />
-            ))}
+            {null}
           </AsyncContent>
-        )}
-      </section>
+        </>
+      ) : (
+        <section
+          className={`${layoutStyles.entityList} ${cardListStyles.list}`}
+        >
+          {createCard}
+          {canView && (
+            <AsyncContent
+              loading={list.isLoading}
+              error={list.data ? null : list.error}
+              empty={!orders.length}
+              emptyDescription="没有符合条件的工单。"
+              onRetry={() => void list.refetch()}
+            >
+              {orders.map((order) => (
+                <WorkOrderCard
+                  key={order.id}
+                  order={order}
+                  onOpen={() => openEditor(order)}
+                />
+              ))}
+            </AsyncContent>
+          )}
+        </section>
+      )}
+
       {canView && !!list.data?.data.items.length && (
         <InfiniteScroll
           key={list.listKey}

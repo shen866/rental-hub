@@ -12,6 +12,7 @@ import {
   useTenantsControllerList,
   type Room,
 } from '@rental-hub/api-client';
+import useDesktopLayout from '../../hooks/useDesktopLayout';
 import usePageBack from '../../hooks/usePageBack';
 import DateField from '../../components/DateField';
 import { getErrorMessage, today } from '../../lib/format';
@@ -78,6 +79,7 @@ export default function LeaseCreateForm({
   initialEndDate?: string;
   room: Room;
 }) {
+  const desktop = useDesktopLayout();
   const goBack = usePageBack();
   const roomId = room.id;
   const state: unknown = useLocation().state;
@@ -313,7 +315,7 @@ export default function LeaseCreateForm({
       )}
       <Form
         form={form}
-        layout="horizontal"
+        layout={desktop ? 'horizontal' : 'vertical'}
         style={{ '--prefix-width': 'clamp(4.5rem, 20vw, 7rem)' }}
         initialValues={{
           startDate: today(),
@@ -392,7 +394,8 @@ export default function LeaseCreateForm({
               <Form.Item
                 name="tenantName"
                 label="租客姓名"
-                extra={tenantPicker}
+                extra={desktop ? tenantPicker : undefined}
+                description={!desktop && tenantPicker}
                 rules={[
                   {
                     required: true,

@@ -14,6 +14,7 @@ import useDesktopLayout from '../../hooks/useDesktopLayout';
 import PickerField from '../../components/PickerField';
 import WorkOrderApartmentPicker from './WorkOrderApartmentPicker';
 import styles from '../../styles/popup.module.css';
+import boardStyles from './WorkOrdersPage.module.css';
 import fieldStyles from '../../styles/fields.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
@@ -82,7 +83,7 @@ export default function WorkOrderFilterDrawer({
   );
   const form = (
     <form
-      className={desktop ? styles.inlineFilterForm : styles.filterForm}
+      className={desktop ? boardStyles.filterBar : styles.filterForm}
       role={desktop ? 'search' : 'dialog'}
       aria-modal={desktop ? undefined : true}
       aria-label={desktop ? '工单筛选' : undefined}
@@ -103,7 +104,7 @@ export default function WorkOrderFilterDrawer({
           {applyButton}
         </div>
       )}
-      <div className={styles.filterFields}>
+      <div className={desktop ? boardStyles.filterFields : styles.filterFields}>
         <div className={layoutStyles.dateFilterField}>
           <span className={layoutStyles.formFieldLabel}>工单类型</span>
           <PickerField
@@ -121,6 +122,7 @@ export default function WorkOrderFilterDrawer({
         <div className={layoutStyles.dateFilterField}>
           <span className={layoutStyles.formFieldLabel}>工单状态</span>
           <Selector
+            columns={desktop ? 3 : undefined}
             className={fieldStyles.fieldSelector}
             options={scopeOptions}
             value={[draft.scope ?? 'ALL']}
@@ -145,7 +147,9 @@ export default function WorkOrderFilterDrawer({
             advancedFields
           ))}
       </div>
-      <div className={styles.filterActions}>
+      <div
+        className={desktop ? boardStyles.filterActions : styles.filterActions}
+      >
         <Button size="small" fill="none" onClick={() => setDraft({})}>
           <UndoOutline aria-hidden="true" />
           重置

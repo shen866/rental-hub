@@ -66,3 +66,50 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
+
+.tableFrame {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  overflow: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.table caption {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.table th,
+.table td {
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.table th {
+  font-size: 0.8125rem;
+  background: var(--page-bg);
+  color: var(--muted);
+}
+.table td:nth-child(4),
+.table th:nth-child(4) {
+  text-align: right;
+  white-space: nowrap;
+}
+.table small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.table td:last-child,
+.table th:last-child {
+  text-align: center;
+}
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}

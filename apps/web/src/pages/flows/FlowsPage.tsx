@@ -25,10 +25,12 @@ import SheetForm from '../../components/SheetForm';
 import tabStyles from '../../styles/page-tabs.module.css';
 import DetailPageLayout from '../../components/DetailPageLayout';
 import AsyncContent from '../../components/AsyncContent';
-import { getErrorMessage } from '../../lib/format';
+import { getErrorMessage, formatDateTime, formatMoney } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import FlowFilterPanel, { type FlowFilters } from './FlowFilterPanel';
+import useDesktopLayout from '../../hooks/useDesktopLayout';
+import styles from './FlowRecord.module.css';
 import FlowRecord from './FlowRecord';
 import useFlowList, { type FlowKind } from './useFlowList';
 import cardStyles from '../../styles/card.module.css';
@@ -40,6 +42,7 @@ import recordStyles from '../../styles/record.module.css';
 
 /** 查询收支流水并对允许的流水执行整笔冲正。 */
 export default function FlowsPage() {
+  const desktop = useDesktopLayout();
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
@@ -100,6 +103,17 @@ export default function FlowsPage() {
     }
   };
 
+  const records = list.items.map((item) => (
+    <FlowRecord
+      key={`${'lease' in item ? 'payments' : 'disbursements'}:${item.id}`}
+      item={item}
+      desktop={desktop}
+      canReverse={
+        'lease' in item ? canReversePayments : canReverseDisbursements
+      }
+      onReverse={() => setTarget(item)}
+    />
+  ));
   if (!canViewPayments && !canViewDisbursements) {
     return (
       <DetailPageLayout title="收支流水" back="/more">
@@ -160,18 +174,27 @@ export default function FlowsPage() {
           empty={!list.items.length}
           onRetry={() => void list.refetch()}
         >
-          <div className={recordStyles.recordList}>
-            {list.items.map((item) => (
-              <FlowRecord
-                key={`${'lease' in item ? 'payments' : 'disbursements'}:${item.id}`}
-                item={item}
-                canReverse={
-                  'lease' in item ? canReversePayments : canReverseDisbursements
-                }
-                onReverse={() => setTarget(item)}
-              />
-            ))}
-          </div>
+          {desktop ? (
+            <div className={styles.tableFrame}>
+              <table className={styles.table}>
+                <caption>收支流水明细</caption>
+                <thead>
+                  <tr>
+                    {['收支类型', '关联业务', '支付时间', '金额', '操作'].map(
+                      (label) => (
+                        <th key={label} scope="col">
+                          {label}
+                        </th>
+                      ),
+                    )}
+                  </tr>
+                </thead>
+                <tbody>{records}</tbody>
+              </table>
+            </div>
+          ) : (
+            <div className={recordStyles.recordList}>{records}</div>
+          )}
         </AsyncContent>
         {!list.loading && !list.error && list.items.length > 0 && (
           <InfiniteScroll
@@ -191,7 +214,9 @@ export default function FlowsPage() {
         >
           <SheetFormLayout title="撤销记录" onClose={() => setTarget(null)}>
             <p className={popupStyles.popupSubtitle}>
-              系统会保留原记录，并新增一笔同金额的负数记录来抵消它。
+              将撤销 {formatDateTime(target.paidAt)} 的
+              {'lease' in target ? '收款' : '付款'} {formatMoney(target.amount)}
+              。系统会保留原记录，并新增一笔同金额的负数记录来抵消它。
             </p>
             <SheetForm
               onFinish={(values: { note: string }) => {

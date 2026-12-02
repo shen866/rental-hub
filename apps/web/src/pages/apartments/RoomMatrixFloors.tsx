@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 import type { Room } from '@rental-hub/api-client';
 import { compareRoomsByFloorAndNumber } from './room';
+import styles from './RoomMatrix.module.css';
 import RoomMatrix from './RoomMatrix';
 
 /** 按楼层和房号排列，未填写楼层的房间集中在最后一组。 */
@@ -29,6 +30,9 @@ export default function RoomMatrixFloors({
           role="group"
           aria-label={floor === null ? '楼层未填' : `${floor} 层`}
         >
+          <h3 className={styles.floorLabel}>
+            {floor === null ? '楼层未填' : `${floor} 层`}
+          </h3>
           <RoomMatrix rooms={floorRooms} {...matrixProps} />
         </div>
       ))}

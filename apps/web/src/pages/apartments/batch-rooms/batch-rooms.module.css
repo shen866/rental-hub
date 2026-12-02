@@ -39,14 +39,7 @@
   z-index: 1;
 }
 .batchMatrixTable tr > :last-child {
-  padding: 0;
   border-right: 0;
-  background-image: repeating-linear-gradient(
-    to right,
-    transparent 0 calc(var(--matrix-cell-width) - 1px),
-    var(--matrix-border) calc(var(--matrix-cell-width) - 1px)
-      var(--matrix-cell-width)
-  );
 }
 .batchMatrixTable tr:last-child td,
 .batchMatrixTable tbody tr:last-child th {

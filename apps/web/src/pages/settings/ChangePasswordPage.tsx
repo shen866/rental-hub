@@ -58,7 +58,7 @@ export default function ChangePasswordPage() {
     });
   };
   return (
-    <div className={layoutStyles.page}>
+    <div className={layoutStyles.formPage}>
       {pageHeader}
       <Card
         className={cardStyles.card}

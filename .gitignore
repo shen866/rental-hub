@@ -63,3 +63,7 @@ pids
 
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# 页面巡检截图与改版对照报告
+/artifacts/页面巡检-*/
+/artifacts/页面改版-*/

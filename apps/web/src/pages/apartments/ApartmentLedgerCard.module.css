@@ -22,3 +22,19 @@
   composes: identity from '../../styles/card.module.css';
   color: var(--ink);
 }
+
+.metrics {
+  composes: entityMetrics from '../../styles/metric.module.css';
+}
+@media (width < 900px) {
+  .metrics {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
+  }
+  .metrics > :nth-child(3) {
+    grid-column: 1/-1;
+    grid-row: 1;
+  }
+  .metrics > :nth-child(3) strong {
+    font-size: 1.2rem;
+  }
+}

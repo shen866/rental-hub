@@ -20,3 +20,9 @@
   grid-auto-columns: minmax(0, 1fr);
   gap: 10px;
 }
+
+@media (width < 900px) {
+  .termOptions > span {
+    flex-basis: 100%;
+  }
+}
