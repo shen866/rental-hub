@@ -5,6 +5,7 @@ import {
   useLedgerControllerOverview,
   usePaymentsControllerSummary,
 } from '@rental-hub/api-client';
+import ModuleHeader from '../../layout/ModuleHeader';
 import AsyncContent from '../../components/AsyncContent';
 import { currentMonth } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
@@ -42,37 +43,41 @@ export default function DashboardPage() {
     <div
       className={`${layoutStyles.page} ${dashboardPageStyles.dashboardPage}`}
     >
-      <header className={dashboardPageStyles.masthead}>
-        <h1>工作台</h1>
-        <Link
-          className={dashboardPageStyles.accountLink}
-          aria-label="进入我的账号"
-          to="/more"
-        >
-          <UserOutline aria-hidden="true" />
-        </Link>
-      </header>
-      <div className={dashboardPageStyles.activity}>
-        <DashboardRoomStatistics />
-        <DashboardActions />
-        <DashboardBillingFailures />
-        <DashboardReminders />
+      <ModuleHeader
+        module="dashboard"
+        right={
+          <Link
+            className={dashboardPageStyles.accountLink}
+            aria-label="进入我的账号"
+            to="/more"
+          >
+            <UserOutline aria-hidden="true" />
+          </Link>
+        }
+      />
+      <div className={dashboardPageStyles.content}>
+        <div className={dashboardPageStyles.activity}>
+          <DashboardRoomStatistics />
+          <DashboardActions />
+          <DashboardBillingFailures />
+          <DashboardReminders />
+        </div>
+        {(canViewBills || canViewLedger) && (
+          <AsyncContent
+            loading={statistics.isLoading}
+            error={statistics.error}
+            onRetry={() => void statistics.refetch()}
+          >
+            <DashboardStatistics
+              month={month}
+              onMonthChange={setMonth}
+              data={overview.data?.data}
+              monthCollected={payments.data?.data.amount}
+              canViewLedger={canViewLedger}
+            />
+          </AsyncContent>
+        )}
       </div>
-      {(canViewBills || canViewLedger) && (
-        <AsyncContent
-          loading={statistics.isLoading}
-          error={statistics.error}
-          onRetry={() => void statistics.refetch()}
-        >
-          <DashboardStatistics
-            month={month}
-            onMonthChange={setMonth}
-            data={overview.data?.data}
-            monthCollected={payments.data?.data.amount}
-            canViewLedger={canViewLedger}
-          />
-        </AsyncContent>
-      )}
     </div>
   );
 }

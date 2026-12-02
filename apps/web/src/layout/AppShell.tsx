@@ -45,7 +45,7 @@ export default function AppShell({
   const visibleTabs = [
     {
       key: '/',
-      title: '工作台',
+      title: moduleLabels.dashboard,
       icon: <AppOutline />,
       active: currentPage === '/',
     },
@@ -65,7 +65,7 @@ export default function AppShell({
     }),
     {
       key: '/more',
-      title: '我的',
+      title: moduleLabels.profile,
       icon: <UserOutline />,
       active: currentPage === '/more',
     },
@@ -75,7 +75,6 @@ export default function AppShell({
   const contentClassName = [
     appShellStyles.appContent,
     showBottomNav && appShellStyles.withBottomNav,
-    location.pathname === '/' && appShellStyles.dashboardContent,
   ]
     .filter(Boolean)
     .join(' ');

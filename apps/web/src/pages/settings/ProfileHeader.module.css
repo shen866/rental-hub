@@ -1,8 +1,4 @@
 .profileHeader {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
   padding: 20px;
   border-radius: var(--radius-card);
   background: var(--brand-gradient);
@@ -46,7 +42,7 @@
   gap: 8px;
 }
 
-.profileName h1 {
+.profileName h2 {
   margin: 0;
   font-size: 20px;
 }

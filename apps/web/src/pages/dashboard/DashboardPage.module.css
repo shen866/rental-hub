@@ -1,19 +1,9 @@
 .dashboardPage {
-  gap: 20px;
+  --section-gap: 20px;
   overflow-anchor: none;
 }
 
-.masthead {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-top: calc(20px + env(safe-area-inset-top, 0px));
-}
-.masthead h1 {
-  font-size: 2rem;
-  letter-spacing: -0.04em;
-}
-
+.content,
 .activity {
   display: grid;
   min-width: 0;
@@ -24,12 +14,10 @@
 }
 
 @media (min-width: 1050px) {
-  .dashboardPage:has(.activity:not(:empty)) {
-    display: grid;
+  .content:has(.activity:not(:empty)) {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     align-items: start;
   }
-  .masthead,
   .activity:last-child {
     grid-column: 1 / -1;
   }

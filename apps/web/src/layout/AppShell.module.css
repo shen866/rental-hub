@@ -4,9 +4,7 @@
   --nav-height: 48px;
   --nav-padding: 6px;
   --nav-border-width: 1px;
-  --nav-safe-area-bottom: calc(
-    env(safe-area-inset-bottom, 0px) + 12px
-  );
+  --nav-safe-area-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
   --nav-total-height: calc(
     var(--nav-height) + 2 * (var(--nav-padding) + var(--nav-border-width)) +
       var(--nav-safe-area-bottom)
@@ -24,10 +22,6 @@
     calc(var(--page-gutter) + env(safe-area-inset-right, 0px))
     calc(env(safe-area-inset-bottom, 0px) + 24px)
     calc(var(--page-gutter) + env(safe-area-inset-left, 0px));
-}
-
-.appContent.dashboardContent {
-  padding-top: 0;
 }
 
 .appContent.withBottomNav {

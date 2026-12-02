@@ -1,30 +1,19 @@
-.pageHeaderHeading {
+.moduleHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: var(--page-header-nav-height);
-}
-
-.moduleHeader.moduleHeader {
-  --module-header-height: 52px;
-  --module-header-block-padding: 4px;
-  margin-bottom: -6px;
-  padding-top: calc(
-    var(--module-header-block-padding) + env(safe-area-inset-top, 0px)
+  margin-top: calc(
+    0px - var(--page-header-block-padding) - env(safe-area-inset-top, 0px)
   );
-  padding-bottom: var(--module-header-block-padding);
-  background: var(--page-bg);
-}
-
-.moduleHeader.moduleHeader .pageHeaderHeading {
-  position: relative;
-  min-height: calc(
-    var(--module-header-height) - 2 * var(--module-header-block-padding)
-  );
+  margin-bottom: calc(20px - var(--section-gap));
+  padding-top: calc(20px + env(safe-area-inset-top, 0px));
 }
 
 .moduleHeader h1 {
-  font-size: 1.75rem;
-  line-height: 1.2;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 2rem;
+  letter-spacing: -0.04em;
 }

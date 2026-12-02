@@ -34,6 +34,8 @@ const destinations: Record<'property' | 'rental', Destination[]> = {
 
 export type BusinessModule = keyof typeof destinations;
 export const moduleLabels = {
+  dashboard: '工作台',
+  profile: '我的',
   property: '房源',
   rental: '租约',
 };
