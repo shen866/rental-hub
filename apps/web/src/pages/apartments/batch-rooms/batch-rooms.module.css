@@ -15,8 +15,8 @@
   box-sizing: border-box;
   height: var(--matrix-row-height);
   padding: 4px;
-  border-bottom: 1px solid var(--line);
-  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--matrix-border);
+  border-right: 1px solid var(--matrix-border);
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
@@ -39,7 +39,14 @@
   z-index: 1;
 }
 .batchMatrixTable tr > :last-child {
+  padding: 0;
   border-right: 0;
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(var(--matrix-cell-width) - 1px),
+    var(--matrix-border) calc(var(--matrix-cell-width) - 1px)
+      var(--matrix-cell-width)
+  );
 }
 .batchMatrixTable tr:last-child td,
 .batchMatrixTable tbody tr:last-child th {

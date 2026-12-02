@@ -1,4 +1,3 @@
-import { AddOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import { Button, Dialog, Toast, NavBar } from 'antd-mobile';
 import { useApartmentsControllerBatchCreateRooms } from '@rental-hub/api-client';
@@ -112,8 +111,7 @@ export default function BatchRoomsEditor({
             disabled={mutation.isPending || adding || !rooms.length || !!error}
             onClick={submit}
           >
-            <AddOutline aria-hidden="true" />
-            创建 {rooms.length} 间房间
+            保存（新增{rooms.length}间/删除0间）
           </Button>
         </div>
       </div>

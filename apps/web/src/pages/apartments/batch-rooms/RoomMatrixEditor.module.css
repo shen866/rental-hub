@@ -23,13 +23,14 @@
   margin-left: 6px;
 }
 .batchMatrixScroll {
+  --matrix-border: color-mix(in srgb, var(--ink) 35%, var(--line));
   --matrix-axis-width: 56px;
   --matrix-cell-width: 74px;
   --matrix-header-height: 36px;
   --matrix-row-height: 52px;
   max-width: 100%;
   overflow-x: auto;
-  border: 1px solid var(--line);
+  border: 1px solid var(--matrix-border);
   border-radius: 12px;
   overscroll-behavior-x: contain;
 }

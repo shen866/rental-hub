@@ -4,6 +4,7 @@ import type { Room } from '@rental-hub/api-client';
 import { isRoomRented } from './room';
 import { formatMoney } from '../../lib/format';
 import { roomStatusLabels } from '../../lib/labels';
+import { mobileStatusColor } from '../../lib/status-color';
 import roomMatrixStyles from './RoomMatrix.module.css';
 
 /** 用紧凑网格展示房号、出租状态和需要关注的维护状态。 */
@@ -36,26 +37,29 @@ export default function RoomMatrix({
             ? formatMoney(room.targetRent)
             : undefined;
         const label = `${actionLabel}房间 ${room.roomNo}，${statusLabel}${maintaining ? '，维护中' : ''}${rent ? `，目标月租 ${rent}` : ''}`;
-        const className = [
-          roomMatrixStyles.room,
-          maintaining
-            ? roomMatrixStyles.maintenance
-            : rented
-              ? roomMatrixStyles.rented
-              : '',
-        ].join(' ');
+        const statusColor = mobileStatusColor(
+          showListingInfo ? room.status : rented ? 'RENTED' : 'UNRENTED',
+        );
         const content = (
           <>
-            <span title={maintaining ? '维护中' : undefined}>
-              <strong>{room.roomNo}</strong>
-              {maintaining && <SetOutline aria-hidden="true" />}
+            <strong className={roomMatrixStyles.number}>{room.roomNo}</strong>
+            <span
+              className={roomMatrixStyles.status}
+              style={{ color: statusColor }}
+            >
+              <span aria-hidden="true" className={roomMatrixStyles.dot} />
+              {statusLabel}
             </span>
-            <br />
-            <span>{statusLabel}</span>
+            {maintaining && (
+              <span className={roomMatrixStyles.maintenance}>
+                <SetOutline aria-hidden="true" />
+                维护中
+              </span>
+            )}
             {rent && (
-              <span>
-                <br />
-                {rent}/月
+              <span className={roomMatrixStyles.rent}>
+                <small>目标月租</small>
+                <b>{rent}</b>
               </span>
             )}
           </>
@@ -64,7 +68,8 @@ export default function RoomMatrix({
           <Link
             key={room.id}
             to={`/rooms/${room.id}`}
-            className={className}
+            className={roomMatrixStyles.room}
+            style={{ borderColor: statusColor }}
             aria-label={label}
           >
             {content}
@@ -73,7 +78,8 @@ export default function RoomMatrix({
           <button
             key={room.id}
             type="button"
-            className={className}
+            className={roomMatrixStyles.room}
+            style={{ borderColor: statusColor }}
             aria-label={label}
             aria-haspopup="dialog"
             onClick={() => onOpen(room)}

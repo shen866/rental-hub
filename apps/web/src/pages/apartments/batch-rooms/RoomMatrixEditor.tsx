@@ -155,7 +155,7 @@ export default function RoomMatrixEditor({
         <table
           className={batchRoomsStyles.batchMatrixTable}
           style={{
-            width: `calc(var(--matrix-axis-width) + ${columns.length} * var(--matrix-cell-width))`,
+            width: `max(100%, var(--matrix-axis-width) + ${columns.length} * var(--matrix-cell-width))`,
           }}
         >
           <colgroup>
@@ -172,6 +172,7 @@ export default function RoomMatrixEditor({
                   {renderHeader(column, transposed)}
                 </th>
               ))}
+              <th aria-hidden="true" />
             </tr>
           </thead>
           <tbody>
@@ -199,6 +200,7 @@ export default function RoomMatrixEditor({
                     )}
                   </td>
                 ))}
+                <td aria-hidden="true" />
               </tr>
             ))}
           </tbody>

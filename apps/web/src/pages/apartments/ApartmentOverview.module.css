@@ -6,9 +6,9 @@
   border-top: 1px solid var(--line);
 }
 .apartmentOperationsHeading {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 8rem);
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
 }
 .apartmentOperationsHeading h2 {
