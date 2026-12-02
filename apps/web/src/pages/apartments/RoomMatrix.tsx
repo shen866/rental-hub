@@ -1,4 +1,4 @@
-import { Button } from 'antd-mobile';
+import { Link } from 'react-router-dom';
 import { SetOutline } from 'antd-mobile-icons';
 import type { Room } from '@rental-hub/api-client';
 import { isRoomRented } from './room';
@@ -35,17 +35,17 @@ export default function RoomMatrix({
           showListingInfo && room.targetRent != null
             ? formatMoney(room.targetRent)
             : undefined;
-        return (
-          <Button
-            size="small"
-            key={room.id}
-            type="button"
-            color={maintaining ? 'warning' : rented ? 'success' : 'default'}
-            fill="outline"
-            aria-haspopup={action === 'view' ? undefined : 'dialog'}
-            aria-label={`${actionLabel}房间 ${room.roomNo}，${statusLabel}${maintaining ? '，维护中' : ''}${rent ? `，目标月租 ${rent}` : ''}`}
-            onClick={() => onOpen(room)}
-          >
+        const label = `${actionLabel}房间 ${room.roomNo}，${statusLabel}${maintaining ? '，维护中' : ''}${rent ? `，目标月租 ${rent}` : ''}`;
+        const className = [
+          roomMatrixStyles.room,
+          maintaining
+            ? roomMatrixStyles.maintenance
+            : rented
+              ? roomMatrixStyles.rented
+              : '',
+        ].join(' ');
+        const content = (
+          <>
             <span title={maintaining ? '维护中' : undefined}>
               <strong>{room.roomNo}</strong>
               {maintaining && <SetOutline aria-hidden="true" />}
@@ -58,7 +58,28 @@ export default function RoomMatrix({
                 {rent}/月
               </span>
             )}
-          </Button>
+          </>
+        );
+        return action === 'view' ? (
+          <Link
+            key={room.id}
+            to={`/rooms/${room.id}`}
+            className={className}
+            aria-label={label}
+          >
+            {content}
+          </Link>
+        ) : (
+          <button
+            key={room.id}
+            type="button"
+            className={className}
+            aria-label={label}
+            aria-haspopup="dialog"
+            onClick={() => onOpen(room)}
+          >
+            {content}
+          </button>
         );
       })}
     </div>

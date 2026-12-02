@@ -1,11 +1,13 @@
 import { CheckOutline } from 'antd-mobile-icons';
 import { Input, Button, Form, Popup } from 'antd-mobile';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import fieldStyles from '../../styles/fields.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
+
+import styles from './ReadingTaskFilter.module.css';
 
 const quickFilters = [
   { label: '三天', days: 3 },
@@ -26,6 +28,7 @@ export default function ReadingTaskFilter({
   value: number;
   onChange: (days: number) => void;
 }) {
+  const groupId = useId();
   const [visible, setVisible] = useState(false);
   const [form] = Form.useForm();
   const isCustom = !quickFilters.some((filter) => filter.days === value);
@@ -42,15 +45,16 @@ export default function ReadingTaskFilter({
   return (
     <>
       <div className={layoutStyles.inlineActions}>
-        {quickFilters.map((filter) => (
-          <Button
-            key={filter.days}
-            size="small"
-            color={value === filter.days ? 'primary' : 'default'}
-            onClick={() => onChange(filter.days)}
-          >
-            {filter.label}
-          </Button>
+        {quickFilters.map(({ label, days }) => (
+          <label key={days} className={styles.dayOption}>
+            <input
+              type="radio"
+              name={groupId}
+              checked={value === days}
+              onChange={() => onChange(days)}
+            />
+            {label}
+          </label>
         ))}
         <Button
           size="small"

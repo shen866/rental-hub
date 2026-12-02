@@ -68,20 +68,18 @@ export default function MasterLeaseEscalationFields({
 
   return (
     <>
-      <Button
-        size="middle"
+      <button
+        type="button"
+        className={fieldStyles.fieldTriggerContent}
         onClick={() => setSteps(value)}
         aria-expanded={Boolean(steps)}
-        block
         aria-haspopup="dialog"
       >
-        <span className={fieldStyles.fieldTriggerContent}>
-          <span className={fieldStyles.fieldTriggerValue}>
-            租金递增 · {value.length ? `已配置 ${value.length} 档` : '选填'}
-          </span>
-          <DownOutline aria-hidden="true" />
+        <span className={fieldStyles.fieldTriggerValue}>
+          租金递增 · {value.length ? `已配置 ${value.length} 档` : '选填'}
         </span>
-      </Button>
+        <DownOutline aria-hidden="true" />
+      </button>
       {steps && (
         <Popup
           visible

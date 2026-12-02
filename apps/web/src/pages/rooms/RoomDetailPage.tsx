@@ -187,16 +187,13 @@ export default function RoomDetailPage() {
                     },
                   ]}
                 />
-                <Button
-                  size="middle"
-                  block
-                  fill="none"
-                  color="primary"
-                  onClick={() => void navigate(`/leases/${current.id}`)}
+                <Link
+                  className={layoutStyles.detailLink}
+                  to={`/leases/${current.id}`}
                 >
                   <FileOutline aria-hidden="true" />
                   查看合同详情
-                </Button>
+                </Link>
               </Card>
             )}
             <Card

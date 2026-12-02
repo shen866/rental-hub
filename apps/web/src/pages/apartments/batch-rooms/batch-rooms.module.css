@@ -101,3 +101,18 @@
 .batchMatrixTable col:first-child {
   width: var(--matrix-axis-width);
 }
+
+.cellTrigger {
+  width: 100%;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  color: var(--adm-color-primary);
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+.cellTrigger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

@@ -1,4 +1,11 @@
-:root :is(.fieldInput, .fieldTextarea, .mobileSelect, .mobileDateInput) {
+:root
+  :is(
+    .fieldInput,
+    .fieldTextarea,
+    .mobileSelect,
+    .mobileDateInput,
+    .fieldTriggerContent
+  ) {
   width: 100%;
   min-width: 0;
   min-height: var(--field-height);
@@ -21,7 +28,7 @@
 }
 
 :root .fieldTextarea:has(textarea:disabled),
-:root :is(.mobileSelect, .mobileDateInput):disabled {
+:root :is(.mobileSelect, .mobileDateInput, .fieldTriggerContent):disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
@@ -40,12 +47,14 @@
 }
 
 :root :is(.fieldInput, .fieldTextarea, .fieldSearch):focus-within,
-:root :is(.mobileSelect, .mobileDateInput):focus-visible {
+:root :is(.mobileSelect, .mobileDateInput, .fieldTriggerContent):focus-visible {
   outline: 2px solid var(--field-focus);
   outline-offset: 1px;
 }
 
 .fieldTriggerContent {
+  font-family: inherit;
+  cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -76,4 +85,14 @@
 
 :root .wheelPicker {
   height: min(300px, calc(75dvh - env(safe-area-inset-bottom, 0px)));
+}
+
+.textTrigger {
+  composes: fieldTriggerContent;
+}
+:root .textTrigger {
+  width: auto;
+  border: 0;
+  background: transparent;
+  color: var(--adm-color-primary);
 }

@@ -2,7 +2,7 @@ import { Button } from 'antd-mobile';
 import { AddOutline, BillOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   useExpensesControllerList,
   type Apartment,
@@ -25,7 +25,6 @@ export default function ApartmentExpensesOverview({
   apartment: Pick<Apartment, 'id' | 'name'>;
 }) {
   const apartmentId = apartment.id;
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [expenseId, setExpenseId] = useState<string>();
   const [manualOpen, setManualOpen] = useState(false);
@@ -57,17 +56,13 @@ export default function ApartmentExpensesOverview({
         </h2>
         <div className={layoutStyles.inlineActions}>
           {canView && (
-            <Button
-              size="small"
-              fill="none"
-              color="primary"
-              onClick={() =>
-                void navigate(`/expenses?apartmentId=${apartmentId}`)
-              }
+            <Link
+              className={layoutStyles.detailLink}
+              to={`/expenses?apartmentId=${apartmentId}`}
             >
               <BillOutline aria-hidden="true" />
               查看全部费用
-            </Button>
+            </Link>
           )}
         </div>
       </div>

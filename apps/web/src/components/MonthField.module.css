@@ -13,3 +13,21 @@
   grid-template-columns: repeat(4, 1fr);
   gap: 4px;
 }
+
+.month {
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--field-radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.month[aria-pressed='true'] {
+  background: var(--adm-color-primary);
+  color: var(--adm-color-white);
+}
+.month:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

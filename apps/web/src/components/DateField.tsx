@@ -1,5 +1,5 @@
 import { CalendarOutline } from 'antd-mobile-icons';
-import { Button, DatePicker, type DatePickerProps } from 'antd-mobile';
+import { DatePicker, type DatePickerProps } from 'antd-mobile';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import fieldStyles from '../styles/fields.module.css';
@@ -25,22 +25,20 @@ export default function DateField({
   const [visible, setVisible] = useState(false);
   return (
     <>
-      <Button
-        size="middle"
+      <button
+        type="button"
+        className={fieldStyles.fieldTriggerContent}
         aria-labelledby={labelledBy}
         aria-expanded={visible}
         aria-label={value ? `选择日期，当前 ${value}` : placeholder}
         onClick={() => setVisible(true)}
-        block
         aria-haspopup="dialog"
       >
-        <span className={fieldStyles.fieldTriggerContent}>
-          <span className={fieldStyles.fieldTriggerValue}>
-            {value || placeholder}
-          </span>
-          <CalendarOutline aria-hidden="true" />
+        <span className={fieldStyles.fieldTriggerValue}>
+          {value || placeholder}
         </span>
-      </Button>
+        <CalendarOutline aria-hidden="true" />
+      </button>
       <DatePicker
         className={fieldStyles.wheelPicker}
         filter={filter}

@@ -38,18 +38,17 @@ export default function MonthField({
   }
 
   const trigger = (
-    <Button
-      size="small"
+    <button
+      type="button"
+      className={fieldStyles.fieldTriggerContent}
       aria-expanded={visible}
       aria-label={`选择月份，当前 ${value}`}
       onClick={desktop ? undefined : () => changeVisibility(true)}
       aria-haspopup="dialog"
     >
-      <span className={fieldStyles.fieldTriggerContent}>
-        <span className={fieldStyles.fieldTriggerValue}>{value}</span>
-        <CalendarOutline aria-hidden="true" />
-      </span>
-    </Button>
+      <span className={fieldStyles.fieldTriggerValue}>{value}</span>
+      <CalendarOutline aria-hidden="true" />
+    </button>
   );
 
   if (desktop)
@@ -102,11 +101,10 @@ export default function MonthField({
                   const date = new Date(year, month, 1);
                   const selected = dayjs(date).format('YYYY-MM') === value;
                   return (
-                    <Button
+                    <button
+                      type="button"
                       key={month}
-                      size="small"
-                      fill={selected ? 'solid' : 'none'}
-                      color={selected ? 'primary' : 'default'}
+                      className={monthFieldStyles.month}
                       aria-pressed={selected}
                       disabled={
                         dayjs(date).isBefore(earliest) ||
@@ -115,7 +113,7 @@ export default function MonthField({
                       onClick={() => confirm(date)}
                     >
                       {month + 1} 月
-                    </Button>
+                    </button>
                   );
                 })}
               </div>

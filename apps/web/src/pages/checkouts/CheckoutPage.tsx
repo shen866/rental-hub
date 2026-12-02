@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { BillOutline, StopOutline } from 'antd-mobile-icons';
 import { Input, Button, Card, Tag, Form, Popup, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
@@ -34,7 +34,6 @@ function formatSettlementNet(value?: number | null) {
 /** 展示退房验收及结算记录。 */
 export default function CheckoutPage() {
   const { id = '' } = useParams();
-  const navigate = useNavigate();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [voidVisible, setVoidVisible] = useState(false);
@@ -198,16 +197,14 @@ export default function CheckoutPage() {
                 </Card>
                 {canViewBills &&
                   (checkout.settlementBillIds ?? []).map((id, index) => (
-                    <Button
-                      size="middle"
+                    <Link
+                      className={layoutStyles.detailLink}
                       key={id}
-                      block
-                      fill="outline"
-                      onClick={() => void navigate(`/bills/${id}`)}
+                      to={`/bills/${id}`}
                     >
                       <BillOutline aria-hidden="true" />
                       查看结算费用 {index + 1}
-                    </Button>
+                    </Link>
                   ))}
                 {canVoid && (
                   <Button

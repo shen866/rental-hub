@@ -1,6 +1,5 @@
-import { Button } from 'antd-mobile';
 import { HistogramOutline } from 'antd-mobile-icons';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import type { LedgerOverviewResponseDto } from '@rental-hub/api-client';
 import MonthField from '../../components/MonthField';
 import { formatMoney } from '../../lib/format';
@@ -26,7 +25,6 @@ export default function DashboardStatistics({
   canViewLedger: boolean;
   canViewBills: boolean;
 }) {
-  const navigate = useNavigate();
   return (
     <section className={dashboardStatsStyles.dashboardFinance}>
       <div className={dashboardStatsStyles.dashboardFinanceHeading}>
@@ -134,17 +132,13 @@ export default function DashboardStatistics({
             </div>
           </div>
           <DashboardProgress overview={data} />
-          <Button
-            size="middle"
-            block
-            color="primary"
-            onClick={() =>
-              void navigate(`/apartment-operations?period=${month}`)
-            }
+          <Link
+            className={dashboardStatsStyles.detailLink}
+            to={`/apartment-operations?period=${month}`}
           >
             <HistogramOutline aria-hidden="true" />
             各公寓经营明细
-          </Button>
+          </Link>
         </details>
       )}
     </section>

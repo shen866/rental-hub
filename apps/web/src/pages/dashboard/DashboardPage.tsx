@@ -1,6 +1,6 @@
 import { Button } from 'antd-mobile';
 import { BillOutline, RightOutline, UserOutline } from 'antd-mobile-icons';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import {
   useBillsControllerOverdueSummary,
@@ -76,13 +76,13 @@ export default function DashboardPage() {
           <span className={dashboardPageStyles.brand}>Rental Hub</span>
           <h1>运营工作台</h1>
         </div>
-        <Button
-          size="small"
+        <Link
+          className={dashboardPageStyles.accountLink}
           aria-label="进入我的账号"
-          onClick={() => void navigate('/more')}
+          to="/more"
         >
-          <UserOutline />
-        </Button>
+          <UserOutline aria-hidden="true" />
+        </Link>
       </header>
       <div className={dashboardPageStyles.activity}>
         <DashboardActions pendingCount={pendingData?.pendingCount} />

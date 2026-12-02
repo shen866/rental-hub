@@ -61,13 +61,6 @@ export default function ApartmentRooms({
   const actionRoom = rooms.find((room) => room.id === actionRoomId);
   const evaluating = mode === 'evaluating';
   const editable = canManage && mode !== 'terminated';
-  const selectRoom = (room: Room) => {
-    if (evaluating && canManage) {
-      setEditingRoom(room);
-      return;
-    }
-    void navigate(`/rooms/${room.id}`);
-  };
   /** 仅在确认后调用删除接口，由服务端校验合同和退房结算。 */
   const deleteRoom = async (room: Room) => {
     if (remove.isPending) return;
@@ -138,7 +131,7 @@ export default function ApartmentRooms({
               className={layoutStyles.entityList}
               rooms={rooms}
               action={evaluating && editable ? 'edit' : 'view'}
-              onOpen={selectRoom}
+              onOpen={setEditingRoom}
             />
           )}
         </AsyncContent>

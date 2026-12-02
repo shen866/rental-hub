@@ -112,3 +112,9 @@
   color: #d7eee4;
   font-size: 13px;
 }
+
+.detailLink {
+  composes: detailLink from '../../styles/layout.module.css';
+  color: inherit;
+  text-decoration: underline;
+}

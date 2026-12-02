@@ -178,9 +178,9 @@ export default function WorkOrderCreatePopup({
               onClose={() => setSelectingTime(false)}
             >
               {(date) => (
-                <Button
-                  size="middle"
-                  block
+                <button
+                  type="button"
+                  className={fieldStyles.fieldTriggerContent}
                   aria-haspopup="dialog"
                   aria-expanded={selectingTime}
                   aria-label={
@@ -190,15 +190,13 @@ export default function WorkOrderCreatePopup({
                   }
                   onClick={() => setSelectingTime(true)}
                 >
-                  <span className={fieldStyles.fieldTriggerContent}>
-                    <span className={fieldStyles.fieldTriggerValue}>
-                      {date
-                        ? dayjs(date).format('YYYY-MM-DD HH:mm')
-                        : '请选择时间'}
-                    </span>
-                    <CalendarOutline aria-hidden="true" />
+                  <span className={fieldStyles.fieldTriggerValue}>
+                    {date
+                      ? dayjs(date).format('YYYY-MM-DD HH:mm')
+                      : '请选择时间'}
                   </span>
-                </Button>
+                  <CalendarOutline aria-hidden="true" />
+                </button>
               )}
             </DatePicker>
           </Form.Item>

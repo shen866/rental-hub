@@ -114,31 +114,29 @@ export default function EntityPicker({
           ? value.includes(option.value)
           : !value.length;
         return (
-          <Button
-            size="middle"
-            key={option.value}
-            type="button"
-            disabled={option.disabled}
-            aria-pressed={checked}
-            block
-            color={checked ? 'primary' : 'default'}
-            fill={checked ? 'outline' : 'none'}
-            onClick={() => {
-              if (!multiple) select([option.value]);
-              else
-                select(
-                  checked
-                    ? value.filter((id) => id !== option.value)
-                    : [...value, option.value],
-                );
-            }}
-          >
+          <label key={option.value} className={entityPickerStyles.option}>
+            <input
+              type={multiple ? 'checkbox' : 'radio'}
+              name={multiple ? undefined : titleId}
+              checked={checked}
+              disabled={option.disabled}
+              onClick={() => {
+                if (!multiple) select([option.value]);
+              }}
+              onChange={() => {
+                if (multiple)
+                  select(
+                    checked
+                      ? value.filter((id) => id !== option.value)
+                      : [...value, option.value],
+                  );
+              }}
+            />
             <span>
               {option.label}
               {option.description && <small>{option.description}</small>}
             </span>
-            {checked && <CheckOutline aria-hidden="true" />}
-          </Button>
+          </label>
         );
       });
     }
@@ -173,22 +171,23 @@ export default function EntityPicker({
   }
 
   const trigger = (
-    <Button
-      size="small"
+    <button
+      type="button"
+      className={
+        triggerVariant === 'text'
+          ? fieldStyles.textTrigger
+          : fieldStyles.fieldTriggerContent
+      }
       aria-label={`${title}：${triggerLabel ?? placeholder}`}
       aria-expanded={visible}
       onClick={desktop ? undefined : () => changeVisibility(true)}
-      fill={triggerVariant === 'text' ? 'none' : 'outline'}
-      color={triggerVariant === 'text' ? 'primary' : 'default'}
       aria-haspopup="dialog"
     >
-      <span className={fieldStyles.fieldTriggerContent}>
-        <span className={fieldStyles.fieldTriggerValue}>
-          {triggerLabel ?? placeholder}
-        </span>
-        <DownOutline aria-hidden="true" />
+      <span className={fieldStyles.fieldTriggerValue}>
+        {triggerLabel ?? placeholder}
       </span>
-    </Button>
+      <DownOutline aria-hidden="true" />
+    </button>
   );
   const content = (
     <div

@@ -1,5 +1,5 @@
 import { DownOutline } from 'antd-mobile-icons';
-import { Button, Picker } from 'antd-mobile';
+import { Picker } from 'antd-mobile';
 import useDesktopLayout from '../hooks/useDesktopLayout';
 import pickerStyles from './PickerField.module.css';
 import styles from '../styles/fields.module.css';
@@ -65,22 +65,23 @@ export default function PickerField<Value extends string>({
       }}
     >
       {(_, { open }) => (
-        <Button
-          size="small"
+        <button
+          type="button"
+          className={
+            triggerVariant === 'text'
+              ? styles.textTrigger
+              : styles.fieldTriggerContent
+          }
           aria-label={selected ? `${title}：${selected.label}` : title}
           disabled={!options.length}
           onClick={open}
-          fill={triggerVariant === 'text' ? 'none' : 'outline'}
-          color={triggerVariant === 'text' ? 'primary' : 'default'}
           aria-haspopup="dialog"
         >
-          <span className={styles.fieldTriggerContent}>
-            <span className={styles.fieldTriggerValue}>
-              {selected?.label ?? title}
-            </span>
-            <DownOutline aria-hidden="true" />
+          <span className={styles.fieldTriggerValue}>
+            {selected?.label ?? title}
           </span>
-        </Button>
+          <DownOutline aria-hidden="true" />
+        </button>
       )}
     </Picker>
   );

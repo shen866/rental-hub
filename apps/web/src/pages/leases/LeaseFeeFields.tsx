@@ -48,20 +48,18 @@ export default function LeaseFeeFields({
 
   return (
     <>
-      <Button
-        size="middle"
+      <button
+        type="button"
+        className={fieldStyles.fieldTriggerContent}
         onClick={() => setFees(value)}
         aria-expanded={Boolean(fees)}
-        block
         aria-haspopup="dialog"
       >
-        <span className={fieldStyles.fieldTriggerContent}>
-          <span className={fieldStyles.fieldTriggerValue}>
-            附加费 · {value.length ? `已添加 ${value.length} 项` : '选填'}
-          </span>
-          <DownOutline aria-hidden="true" />
+        <span className={fieldStyles.fieldTriggerValue}>
+          附加费 · {value.length ? `已添加 ${value.length} 项` : '选填'}
         </span>
-      </Button>
+        <DownOutline aria-hidden="true" />
+      </button>
       {fees && (
         <Popup
           visible

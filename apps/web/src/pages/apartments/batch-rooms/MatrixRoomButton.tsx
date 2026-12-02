@@ -1,4 +1,4 @@
-import { ActionSheet, Button } from 'antd-mobile';
+import { ActionSheet } from 'antd-mobile';
 import {
   formatRoomNumber,
   type RoomCell,
@@ -45,21 +45,16 @@ export default function MatrixRoomButton({
     });
   };
   return (
-    <Button
-      size="middle"
-      block
-      fill="none"
+    <button
+      type="button"
+      className={`${batchRoomsStyles.cellTrigger} ${batchRoomsStyles.batchMatrixRoom} ${batchRoomsStyles.isNew}`}
+      title={roomNo}
       disabled={pending}
       onClick={open}
       aria-label={`管理新增房间 ${roomNo}`}
     >
-      <span
-        className={`${batchRoomsStyles.batchMatrixRoom} ${batchRoomsStyles.isNew}`}
-        title={roomNo}
-      >
-        <span className={styles.batchMatrixRoomNumber}>{roomNo}</span>
-        <span className={styles.batchMatrixExistingLabel}>新增</span>
-      </span>
-    </Button>
+      <span className={styles.batchMatrixRoomNumber}>{roomNo}</span>
+      <span className={styles.batchMatrixExistingLabel}>新增</span>
+    </button>
   );
 }

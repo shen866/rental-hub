@@ -92,17 +92,15 @@ export default function RoomMatrixEditor({
   };
   /** 根据轴含义渲染管理入口，显示转置不修改矩阵数据。 */
   const renderHeader = (value: number, isFloor: boolean) => (
-    <Button
-      block
-      size="middle"
-      fill="none"
-      color="primary"
+    <button
+      type="button"
+      className={batchRoomsStyles.cellTrigger}
       disabled={pending}
       aria-label={`管理${isFloor ? '楼层' : '编号'} ${value}`}
       onClick={() => (isFloor ? openFloor(value) : openColumn(value))}
     >
       {isFloor ? `${value} 层` : String(value).padStart(ROOM_NUMBER_WIDTH, '0')}
-    </Button>
+    </button>
   );
   const renderRoom = (floor: number, column: number) => {
     const cell = occupied.get(`${floor}:${column}`);
