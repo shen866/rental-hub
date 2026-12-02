@@ -1,14 +1,13 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
-import ActionButton from '../../components/ActionButton';
 import { CheckOutline } from 'antd-mobile-icons';
-import { Form, Popup, Toast } from 'antd-mobile';
-import { Input } from '../../components/FieldControls';
+import { Input, Button, Form, Popup, Toast } from 'antd-mobile';
 import {
   useApartmentsControllerUpdate,
   type Apartment,
 } from '@rental-hub/api-client';
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import { getErrorMessage } from '../../lib/format';
+import fieldStyles from '../../styles/fields.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
 interface ApartmentFormValues {
@@ -67,15 +66,15 @@ export default function ApartmentEditPopup({
           }}
           onFinish={submit}
           submitAction={
-            <ActionButton
+            <Button
               size="small"
-              icon={<CheckOutline />}
               color="primary"
               type="submit"
               loading={mutation.isPending}
             >
+              <CheckOutline aria-hidden="true" />
               保存
-            </ActionButton>
+            </Button>
           }
         >
           <Form.Item
@@ -85,7 +84,7 @@ export default function ApartmentEditPopup({
               { required: true, whitespace: true, message: '请输入公寓名称' },
             ]}
           >
-            <Input maxLength={100} />
+            <Input className={fieldStyles.fieldInput} maxLength={100} />
           </Form.Item>
           <Form.Item
             name="address"
@@ -94,7 +93,7 @@ export default function ApartmentEditPopup({
               { required: true, whitespace: true, message: '请输入地址' },
             ]}
           >
-            <Input maxLength={200} />
+            <Input className={fieldStyles.fieldInput} maxLength={200} />
           </Form.Item>
         </SheetForm>
       </SheetFormLayout>

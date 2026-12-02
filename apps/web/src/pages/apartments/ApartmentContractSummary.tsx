@@ -3,7 +3,7 @@ import { BillOutline } from 'antd-mobile-icons';
 import { formatDate, formatMoney } from '../../lib/format';
 import { masterLeaseStatusLabels, rentCycleLabels } from '../../lib/labels';
 import { mobileStatusColor } from '../../lib/status-color';
-import styles from './apartment-card.module.css';
+import styles from './ApartmentContractSummary.module.css';
 
 /** 卡片底部的贯通合同信息带，集中呈现状态、期限与租金。 */
 export default function ApartmentContractSummary({

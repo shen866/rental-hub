@@ -2,8 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, RequireAuth } from './auth/AuthContext';
 import LoginPage from './auth/LoginPage';
-import AppShell from './components/AppShell';
-import ScrollIndicator from './components/ScrollIndicator';
+import AppShell from './layout/AppShell';
+import ScrollIndicator from './layout/ScrollIndicator';
 import DashboardPage from './pages/dashboard/DashboardPage';
 import ApartmentOperationsPage from './pages/ledger/ApartmentOperationsPage';
 import ApartmentsPage from './pages/apartments/ApartmentsPage';
@@ -36,8 +36,8 @@ import DepositsPage from './pages/deposits/DepositsPage';
 import MigrationBatchPage from './pages/imports/MigrationBatchPage';
 import BatchRoomsPage from './pages/apartments/BatchRoomsPage';
 import MasterLeaseCreatePage from './pages/master-leases/MasterLeaseCreatePage';
-import layout from './styles/layout.module.css';
 import MyPage from './pages/settings/MyPage';
+import layout from './styles/layout.module.css';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },

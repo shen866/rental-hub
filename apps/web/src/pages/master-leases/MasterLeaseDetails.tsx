@@ -1,19 +1,16 @@
-import ReturnApartmentButton from './ReturnApartmentButton';
-import HandoverArchive from './HandoverArchive';
-import ActionButton from '../../components/ActionButton';
+import { Button, Card, Tag } from 'antd-mobile';
 import { StopOutline } from 'antd-mobile-icons';
-import ContractCheckouts from '../checkouts/ContractCheckouts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
   useMasterLeasesControllerGetDeposit,
   type MasterLease,
 } from '@rental-hub/api-client';
+import { mobileStatusColor } from '../../lib/status-color';
+import ContractCheckouts from '../checkouts/ContractCheckouts';
 import { useAuth } from '../../auth/AuthContext';
 import ContractDepositRecords from '../deposits/ContractDepositRecords';
 import DescriptionList from '../../components/DescriptionList';
-import Section from '../../components/Section';
-import StatusTag from '../../components/StatusTag';
 import { formatDate, formatMoney } from '../../lib/format';
 import {
   landlordDepositStatusLabels,
@@ -21,9 +18,13 @@ import {
   rentCycleLabels,
 } from '../../lib/labels';
 import { hasPermission } from '../../lib/permissions';
-import layoutStyles from '../../styles/layout.module.css';
-import styles from '../apartments/apartment-detail.module.css';
+import ReturnApartmentButton from './ReturnApartmentButton';
+import HandoverArchive from './HandoverArchive';
 import MasterLeaseTerminationPopup from './MasterLeaseTerminationPopup';
+import detailStyles from './MasterLeaseDetails.module.css';
+import cardStyles from '../../styles/card.module.css';
+import statusStyles from '../../styles/status-tag.module.css';
+import layoutStyles from '../../styles/layout.module.css';
 
 /** 按生效周期展示合同约定的租金递增档位。 */
 function formatEscalations(lease: MasterLease) {
@@ -66,17 +67,27 @@ export default function MasterLeaseDetails({
   const status = lease.isTerminating ? 'TERMINATING' : lease.status;
   const statusLabel = lease.isTerminating
     ? '清退中'
-    : masterLeaseStatusLabels[lease.status];
+    : (masterLeaseStatusLabels[lease.status] ?? lease.status);
   const terminationLabel = lease.isTerminating ? '查看清退进度' : '办理交割';
 
   return (
     <>
-      <Section
-        title={isCurrent ? '当前合同' : '历史合同'}
-        extra={<StatusTag status={status} label={statusLabel} />}
+      <Card
+        extra={
+          <Tag
+            className={statusStyles.statusTag}
+            color={mobileStatusColor(status)}
+            fill="outline"
+          >
+            {statusLabel ?? status}
+          </Tag>
+        }
+        className={cardStyles.card}
+        headerClassName={cardStyles.sectionHeading}
+        title={<h2>{isCurrent ? '当前合同' : '历史合同'}</h2>}
       >
         <DescriptionList
-          className={styles.contractTerms}
+          className={detailStyles.contractTerms}
           items={[
             {
               label: '合同起止',
@@ -95,14 +106,15 @@ export default function MasterLeaseDetails({
                 <span className={layoutStyles.inlineActions}>
                   {formatMoney(lease.depositAmount)}
                   {hasDeposit && (
-                    <StatusTag
-                      status={depositStatus ?? ''}
-                      label={
-                        (depositStatus &&
-                          landlordDepositStatusLabels[depositStatus]) ||
-                        (depositQuery.isPending ? '读取中' : '状态未知')
-                      }
-                    />
+                    <Tag
+                      className={statusStyles.statusTag}
+                      color={mobileStatusColor(depositStatus ?? '')}
+                      fill="outline"
+                    >
+                      {(depositStatus &&
+                        landlordDepositStatusLabels[depositStatus]) ||
+                        (depositQuery.isPending ? '读取中' : '状态未知')}
+                    </Tag>
                   )}
                 </span>
               ),
@@ -126,19 +138,19 @@ export default function MasterLeaseDetails({
             )}
             {canReturn && <ReturnApartmentButton id={lease.id} />}
             {canTerminate && (
-              <ActionButton
-                icon={<StopOutline />}
+              <Button
                 size="small"
                 color="danger"
                 fill="outline"
                 onClick={() => setTerminateVisible(true)}
               >
+                <StopOutline aria-hidden="true" />
                 {terminationLabel}
-              </ActionButton>
+              </Button>
             )}
           </div>
         )}
-      </Section>
+      </Card>
       {lease.status === 'TERMINATED' && <HandoverArchive id={lease.id} />}
       <ContractCheckouts contract={{ masterLeaseId: lease.id }} />
       {canTerminate && (

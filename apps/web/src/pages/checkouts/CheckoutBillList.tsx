@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Button, List } from 'antd-mobile';
+import { Card, Button, List } from 'antd-mobile';
 import { billName, type Bill } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { formatDate, formatMoney } from '../../lib/format';
 import AsyncContent from '../../components/AsyncContent';
-import Section from '../../components/Section';
 import PaymentActionPopup from '../bills/PaymentActionPopup';
+import cardStyles from '../../styles/card.module.css';
 
 const balance = (bill: Bill) => bill.totalAmount - bill.paidAmount;
 
@@ -26,14 +26,16 @@ export default function CheckoutBillList({
   const canCollect = hasPermission(user, 'payment:collect');
   const [selected, setSelected] = useState<Bill | null>(null);
   return (
-    <Section
-      title="历史未结清账单"
+    <Card
       extra={
         bills && !error
           ? '待收 ' +
             formatMoney(bills.reduce((sum, bill) => sum + balance(bill), 0))
           : undefined
       }
+      className={cardStyles.card}
+      headerClassName={cardStyles.sectionHeading}
+      title={<h2>历史未结清账单</h2>}
     >
       <AsyncContent loading={!bills && loading} error={error} onRetry={onRetry}>
         {bills?.length ? (
@@ -43,8 +45,8 @@ export default function CheckoutBillList({
                 key={bill.id}
                 description={
                   <>
-                    {formatDate(bill.dueDate)} 到期 · 应收{' '}
-                    {formatMoney(bill.totalAmount)} · 已收{' '}
+                    {formatDate(bill.dueDate)} 到期 · 应收
+                    {formatMoney(bill.totalAmount)} · 已收
                     {formatMoney(bill.paidAmount)}
                   </>
                 }
@@ -80,6 +82,6 @@ export default function CheckoutBillList({
           onClose={() => setSelected(null)}
         />
       )}
-    </Section>
+    </Card>
   );
 }

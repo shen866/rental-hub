@@ -5,51 +5,6 @@
   margin: 8px 0 12px;
   overflow-wrap: anywhere;
 }
-.batchRoomsFooter {
-  padding: 14px 0;
-}
-.batchRoomsError {
-  padding: 12px;
-  background: var(--page-bg);
-  color: var(--adm-color-danger);
-  border-radius: 10px;
-  font-size: 14px;
-}
-.batchMatrixSection {
-  --matrix-existing-background: #eef2ff;
-  --matrix-existing-color: #4338ca;
-  --matrix-new-background: #ecfdf5;
-  --matrix-new-color: #146c55;
-  margin-top: 20px;
-}
-.batchMatrixHeading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.batchMatrixHeading h3 {
-  margin: 0;
-  font-size: 16px;
-}
-.batchMatrixHeading h3 span {
-  font-size: 13px;
-  color: var(--muted);
-  font-weight: 400;
-  margin-left: 6px;
-}
-.batchMatrixScroll {
-  --matrix-axis-width: 56px;
-  --matrix-cell-width: 74px;
-  --matrix-header-height: 36px;
-  --matrix-row-height: 52px;
-  max-width: 100%;
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  overscroll-behavior-x: contain;
-}
 .batchMatrixTable {
   border-spacing: 0;
   table-layout: fixed;
@@ -77,12 +32,6 @@
 }
 .batchMatrixTable td {
   position: relative;
-}
-.batchMatrixExistingCell {
-  background: var(--matrix-existing-background);
-}
-.batchMatrixNewCell {
-  background: var(--matrix-new-background);
 }
 .batchMatrixTable .batchMatrixRoomButton {
   position: absolute;
@@ -121,40 +70,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.batchMatrixRoomNumber {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .batchMatrixRoom.isExisting {
   color: var(--matrix-existing-color);
 }
 .batchMatrixRoom.isNew {
   color: var(--matrix-new-color);
-}
-.batchMatrixExistingLabel {
-  display: block;
-  font-size: 10px;
-  font-weight: 400;
-  line-height: 16px;
-}
-.batchExistingRooms h4 {
-  margin: 16px 0 8px;
-  font-size: 14px;
-}
-.batchExistingRooms > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.batchExistingRooms > div > span {
-  padding: 8px 10px;
-  background: var(--matrix-existing-background);
-  border: 0;
-  border-radius: 6px;
-  color: var(--matrix-existing-color);
-  font-size: 13px;
-  overflow-wrap: anywhere;
 }
 .batchMatrixLegend {
   display: flex;
@@ -181,19 +101,6 @@
 .batchMatrixLegend .isNew {
   color: var(--matrix-new-color);
 }
-.batchMatrixAddButtons {
-  display: flex;
-  gap: 12px;
-}
-.batchPrefixField {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  margin: 16px 0;
-  color: var(--muted);
-  font-size: 14px;
-}
 .batchAddForm {
   padding: 14px 12px;
   border: 1px solid var(--line);
@@ -205,39 +112,10 @@
   gap: 12px;
   margin-top: 16px;
 }
-.batchNumberPicker + .batchNumberPicker {
-  margin-top: 20px;
-}
-.batchNumberPickerHeading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-  gap: 8px;
-  font-size: 14px;
-}
-.batchNumberPickerHeading span {
-  color: var(--muted);
-  font-size: 12px;
-}
-.batchNumberPickerNavigation {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  font-size: 13px;
-  color: var(--muted);
-}
-.batchNumberPickerAll {
-  margin-bottom: 12px;
-}
-.batchMatrixEmpty {
-  color: var(--adm-color-light);
-}
 
-.batchNumberGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
-  gap: 8px;
+.batchMatrixTable col {
+  width: var(--matrix-cell-width);
+}
+.batchMatrixTable col:first-child {
+  width: var(--matrix-axis-width);
 }

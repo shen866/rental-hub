@@ -1,15 +1,16 @@
-import { Space } from 'antd-mobile';
+import { Card, Tag, Space } from 'antd-mobile';
 import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
+import { mobileStatusColor } from '../../lib/status-color';
 import ContractDepositRecords from '../deposits/ContractDepositRecords';
 import DescriptionList from '../../components/DescriptionList';
-import Section from '../../components/Section';
-import StatusTag from '../../components/StatusTag';
 import {
   leaseStatusLabels,
   rentCycleLabels,
   tenantDepositStatusLabels,
 } from '../../lib/labels';
 import { formatDate, formatMoney } from '../../lib/format';
+import cardStyles from '../../styles/card.module.css';
+import statusStyles from '../../styles/status-tag.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 import recordStyles from '../../styles/record.module.css';
@@ -27,14 +28,19 @@ export default function LeaseContractInfoSection({
     lease.signedEndDate ?? lease.originalEndDate ?? lease.endDate;
   const isAutoRenewing = lease.status === 'RENEWING' && lease.endDate === null;
   return (
-    <Section
-      title="合同信息"
+    <Card
       extra={
-        <StatusTag
-          status={lease.status}
-          label={leaseStatusLabels[lease.status]}
-        />
+        <Tag
+          className={statusStyles.statusTag}
+          color={mobileStatusColor(lease.status)}
+          fill="outline"
+        >
+          {leaseStatusLabels[lease.status] ?? lease.status}
+        </Tag>
       }
+      className={cardStyles.card}
+      headerClassName={cardStyles.sectionHeading}
+      title={<h2>合同信息</h2>}
     >
       <DescriptionList
         items={[
@@ -62,14 +68,17 @@ export default function LeaseContractInfoSection({
             value: (
               <Space wrap align="center">
                 <span>{formatMoney(lease.depositAmount)}</span>
-                <StatusTag
-                  status={roomDeposit?.status ?? 'UNVERIFIED'}
-                  label={
-                    roomDeposit
-                      ? tenantDepositStatusLabels[roomDeposit.status]
-                      : '未记录'
-                  }
-                />
+                <Tag
+                  className={statusStyles.statusTag}
+                  color={mobileStatusColor(roomDeposit?.status ?? 'UNVERIFIED')}
+                  fill="outline"
+                >
+                  {(roomDeposit
+                    ? tenantDepositStatusLabels[roomDeposit.status]
+                    : '未记录') ??
+                    roomDeposit?.status ??
+                    'UNVERIFIED'}
+                </Tag>
               </Space>
             ),
           },
@@ -83,7 +92,13 @@ export default function LeaseContractInfoSection({
               <Space wrap align="center">
                 <span>{lease.autoRenew ? '开启' : '关闭'}</span>
                 {isAutoRenewing && (
-                  <StatusTag status="RENEWING" label="自动续期中" />
+                  <Tag
+                    className={statusStyles.statusTag}
+                    color={mobileStatusColor('RENEWING')}
+                    fill="outline"
+                  >
+                    自动续期中
+                  </Tag>
                 )}
               </Space>
             ),
@@ -117,6 +132,6 @@ export default function LeaseContractInfoSection({
           </div>
         </div>
       )}
-    </Section>
+    </Card>
   );
 }

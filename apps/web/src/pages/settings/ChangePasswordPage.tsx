@@ -1,14 +1,14 @@
 import { CheckOutline } from 'antd-mobile-icons';
-import { Form, Toast } from 'antd-mobile';
+import { Input, Button, Card, Form, Toast, NavBar } from 'antd-mobile';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { authControllerChangePassword } from '@rental-hub/api-client';
-import ActionButton from '../../components/ActionButton';
-import { Input } from '../../components/FieldControls';
 import { useAuth } from '../../auth/AuthContext';
-import PageHeader from '../../components/PageHeader';
-import Section from '../../components/Section';
+import usePageBack from '../../hooks/usePageBack';
 import { getErrorMessage } from '../../lib/format';
+import cardStyles from '../../styles/card.module.css';
+import fieldStyles from '../../styles/fields.module.css';
+import headerStyles from '../../styles/page-header.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
 interface PasswordForm {
@@ -19,6 +19,7 @@ interface PasswordForm {
 
 /** 修改当前用户密码，成功后要求重新登录。 */
 export default function ChangePasswordPage() {
+  const goBack = usePageBack();
   const navigate = useNavigate();
   const { signOut } = useAuth();
 
@@ -35,7 +36,16 @@ export default function ChangePasswordPage() {
     },
   });
 
-  const pageHeader = <PageHeader title={'修改密码'} back={'/more'} />;
+  const pageHeader = (
+    <header className={headerStyles.pageHeader}>
+      <NavBar
+        className={headerStyles.pageHeaderNav}
+        onBack={() => goBack('/more')}
+      >
+        <h1>修改密码</h1>
+      </NavBar>
+    </header>
+  );
 
   const submit = (values: PasswordForm) => {
     if (values.newPassword !== values.confirmation) {
@@ -50,19 +60,23 @@ export default function ChangePasswordPage() {
   return (
     <div className={layoutStyles.page}>
       {pageHeader}
-      <Section title="账号安全">
+      <Card
+        className={cardStyles.card}
+        headerClassName={cardStyles.sectionHeading}
+        title={<h2>账号安全</h2>}
+      >
         <Form
           onFinish={submit}
           footer={
-            <ActionButton
-              icon={<CheckOutline />}
+            <Button
               block
               color="primary"
               type="submit"
               loading={mutation.isPending}
             >
+              <CheckOutline aria-hidden="true" />
               确认修改
-            </ActionButton>
+            </Button>
           }
         >
           <Form.Item
@@ -70,24 +84,36 @@ export default function ChangePasswordPage() {
             label="当前密码"
             rules={[{ required: true }]}
           >
-            <Input type="password" autoComplete="current-password" />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="password"
+              autoComplete="current-password"
+            />
           </Form.Item>
           <Form.Item
             name="newPassword"
             label="新密码"
             rules={[{ required: true }]}
           >
-            <Input type="password" autoComplete="new-password" />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="password"
+              autoComplete="new-password"
+            />
           </Form.Item>
           <Form.Item
             name="confirmation"
             label="确认新密码"
             rules={[{ required: true }]}
           >
-            <Input type="password" autoComplete="new-password" />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="password"
+              autoComplete="new-password"
+            />
           </Form.Item>
         </Form>
-      </Section>
+      </Card>
     </div>
   );
 }

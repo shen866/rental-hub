@@ -1,10 +1,11 @@
 import { ActionSheet, Button } from 'antd-mobile';
-import batchRoomsStyles from './batch-rooms.module.css';
 import {
   formatRoomNumber,
   type RoomCell,
   type RoomMatrix,
 } from './room-drafts';
+import styles from './MatrixRoomButton.module.css';
+import batchRoomsStyles from './batch-rooms.module.css';
 
 /** 已有房间仅展示，新增房间可打开删除操作。 */
 export default function MatrixRoomButton({
@@ -26,10 +27,8 @@ export default function MatrixRoomButton({
         className={`${batchRoomsStyles.batchMatrixRoom} ${batchRoomsStyles.isExisting}`}
         title={roomNo}
       >
-        <span className={batchRoomsStyles.batchMatrixRoomNumber}>{roomNo}</span>
-        <span className={batchRoomsStyles.batchMatrixExistingLabel}>
-          已存在
-        </span>
+        <span className={styles.batchMatrixRoomNumber}>{roomNo}</span>
+        <span className={styles.batchMatrixExistingLabel}>已存在</span>
       </span>
     );
   }
@@ -58,8 +57,8 @@ export default function MatrixRoomButton({
         className={`${batchRoomsStyles.batchMatrixRoom} ${batchRoomsStyles.isNew}`}
         title={roomNo}
       >
-        <span className={batchRoomsStyles.batchMatrixRoomNumber}>{roomNo}</span>
-        <span className={batchRoomsStyles.batchMatrixExistingLabel}>新增</span>
+        <span className={styles.batchMatrixRoomNumber}>{roomNo}</span>
+        <span className={styles.batchMatrixExistingLabel}>新增</span>
       </span>
     </Button>
   );

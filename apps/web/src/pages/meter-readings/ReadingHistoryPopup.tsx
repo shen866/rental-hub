@@ -1,13 +1,12 @@
-import { Popup } from 'antd-mobile';
+import { InfiniteScroll, Popup } from 'antd-mobile';
 import {
   getMeterReadingsControllerListQueryKey,
   meterReadingsControllerList,
   type MeterReadingsControllerListParams,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import CardListLoader from '../../components/CardListLoader';
-import ReadingHistoryCard from './ReadingHistoryCard';
 import useCardList from '../../hooks/useCardList';
+import ReadingHistoryCard from './ReadingHistoryCard';
 import { pairReadings } from './reading-history';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
@@ -55,7 +54,13 @@ export default function ReadingHistoryPopup({
             ))}
           </div>
         </AsyncContent>
-        <CardListLoader query={history} />
+        {!!history.data?.data.items.length && (
+          <InfiniteScroll
+            key={history.listKey}
+            hasMore={history.hasNextPage}
+            loadMore={history.loadMore}
+          />
+        )}
       </div>
     </Popup>
   );

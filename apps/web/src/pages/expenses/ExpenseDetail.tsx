@@ -1,7 +1,4 @@
-import ExpenseStatementAttachment from './ExpenseStatementAttachment';
-import { useAuth } from '../../auth/AuthContext';
-import { hasPermission } from '../../lib/permissions';
-import ActionButton from '../../components/ActionButton';
+import { Button, Tag } from 'antd-mobile';
 import {
   EditSOutline,
   CollectMoneyOutline,
@@ -16,11 +13,15 @@ import {
   useExpensesControllerHistory,
   type Expense,
 } from '@rental-hub/api-client';
+import { mobileStatusColor } from '../../lib/status-color';
+import { useAuth } from '../../auth/AuthContext';
+import { hasPermission } from '../../lib/permissions';
 import DescriptionList from '../../components/DescriptionList';
-import DetailListSection from '../../components/DetailListSection';
-import StatusTag from '../../components/StatusTag';
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
+import ExpenseStatementAttachment from './ExpenseStatementAttachment';
+import detailStyles from './ExpenseDetail.module.css';
+import statusStyles from '../../styles/status-tag.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 import recordStyles from '../../styles/record.module.css';
@@ -73,10 +74,13 @@ export default function ExpenseDetail({
       </h2>
       <div className={popupStyles.popupSection}>
         <div className={recordStyles.recordRowMain}>
-          <StatusTag
-            status={expense.status}
-            label={statusLabels[expense.status] ?? expense.status}
-          />
+          <Tag
+            className={statusStyles.statusTag}
+            color={mobileStatusColor(expense.status)}
+            fill="outline"
+          >
+            {statusLabels[expense.status] ?? expense.status}
+          </Tag>
         </div>
         <DescriptionList
           items={[
@@ -131,51 +135,45 @@ export default function ExpenseDetail({
       {hasActions && (
         <div className={layoutStyles.cardActions}>
           {onAdjust && canAdjust && (
-            <ActionButton
-              icon={<EditSOutline />}
-              size="small"
-              fill="outline"
-              onClick={onAdjust}
-            >
+            <Button size="small" fill="outline" onClick={onAdjust}>
+              <EditSOutline aria-hidden="true" />
               调整手工支出
-            </ActionButton>
+            </Button>
           )}
           {onAction && canPay && (
-            <ActionButton
-              icon={<CollectMoneyOutline />}
+            <Button
               size="small"
               color="primary"
               onClick={() => onAction('pay')}
             >
+              <CollectMoneyOutline aria-hidden="true" />
               付款
-            </ActionButton>
+            </Button>
           )}
           {onAction && canRecover && (
-            <ActionButton
-              icon={<UndoOutline />}
+            <Button
               size="small"
               color="primary"
               onClick={() => onAction('recover')}
             >
+              <UndoOutline aria-hidden="true" />
               登记追回
-            </ActionButton>
+            </Button>
           )}
           {onVoid && canVoid && (
-            <ActionButton
-              icon={<StopOutline />}
-              size="small"
-              color="danger"
-              fill="outline"
-              onClick={onVoid}
-            >
+            <Button size="small" color="danger" fill="outline" onClick={onVoid}>
+              <StopOutline aria-hidden="true" />
               作废
-            </ActionButton>
+            </Button>
           )}
         </div>
       )}
-      <div className={popupStyles.detailLists}>
+      <div className={detailStyles.detailLists}>
         {history.data?.data.length ? (
-          <DetailListSection title="调整历史">
+          <section>
+            <div className={layoutStyles.detailListHeading}>
+              <h2>调整历史</h2>
+            </div>
             <div className={recordStyles.recordList}>
               {history.data.data.map((item) => (
                 <div className={recordStyles.recordRow} key={item.id}>
@@ -193,9 +191,12 @@ export default function ExpenseDetail({
                 </div>
               ))}
             </div>
-          </DetailListSection>
+          </section>
         ) : null}
-        <DetailListSection title="费用明细">
+        <section>
+          <div className={layoutStyles.detailListHeading}>
+            <h2>费用明细</h2>
+          </div>
           <div className={recordStyles.recordList}>
             {expense.items.map((item) => (
               <div className={recordStyles.recordRow} key={item.id}>
@@ -204,9 +205,12 @@ export default function ExpenseDetail({
               </div>
             ))}
           </div>
-        </DetailListSection>
+        </section>
         {expense.disbursements.length > 0 && (
-          <DetailListSection title="付款记录">
+          <section>
+            <div className={layoutStyles.detailListHeading}>
+              <h2>付款记录</h2>
+            </div>
             <div className={recordStyles.recordList}>
               {expense.disbursements.map((item) => (
                 <div className={recordStyles.recordRow} key={item.id}>
@@ -231,7 +235,7 @@ export default function ExpenseDetail({
                 </div>
               ))}
             </div>
-          </DetailListSection>
+          </section>
         )}
       </div>
     </>

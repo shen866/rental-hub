@@ -30,95 +30,12 @@
   overflow-wrap: break-word;
 }
 
-.metricValue.large {
-  font-size: 1.5rem;
-  line-height: 30px;
-}
-
-.inlineMetrics {
-  gap: 6px 8px;
-  margin-top: 6px;
-  padding-top: 0;
-  border-top: 0;
-}
-
-.inlineMetrics .metric {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 4px;
-}
-
-.inlineMetrics .metricLabel {
-  margin-bottom: 0;
-  font-size: 0.75rem;
-}
-
-.inlineMetrics .metricValue {
-  min-width: 0;
-  font-size: 0.875rem;
-  line-height: 20px;
-}
-
-.metricValue.income {
-  color: var(--adm-color-primary);
-}
-
-.metricValue.danger {
-  color: var(--adm-color-danger);
-}
-
-.summaryHero {
-  color: #fff;
-  border-radius: 20px;
-  padding: 24px 20px;
-  background: var(--brand-gradient);
-  box-shadow: 0 12px 28px rgba(38, 84, 160, 0.18);
-}
-
-.summaryHeroLabel {
-  color: var(--summary-label-color, #f8faff);
-  font-size: 0.8125rem;
-  line-height: 20px;
-}
-
-.summaryHeroValue {
-  font-size: var(--summary-value-font-size, 32px);
-  line-height: var(--summary-value-line-height, 40px);
-  font-weight: 700;
-  margin: var(--summary-value-margin, 8px 0 20px);
-  letter-spacing: var(--summary-value-letter-spacing, -0.5px);
-  overflow-wrap: anywhere;
-}
-
-.summaryHeroGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  --metric-label-color: #f8faff;
-  --metric-value-font-size: 0.875rem;
-}
-
 @media (max-width: 360px) {
-  .entityMetrics:not(.compactMetrics) {
+  .entityMetrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .entityMetrics:not(.compactMetrics) > :last-child:nth-child(odd) {
+  .entityMetrics > :last-child:nth-child(odd) {
     grid-column: 1 / -1;
-  }
-
-  .summaryHeroGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .summaryHeroGrid > :last-child {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (max-width: 380px) {
-  .summaryHeroGrid {
-    gap: 8px;
   }
 }

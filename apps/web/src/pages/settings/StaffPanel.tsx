@@ -1,12 +1,13 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
-import ActionButton from '../../components/ActionButton';
 import { AddOutline, UserAddOutline } from 'antd-mobile-icons';
-import useCardList from '../../hooks/useCardList';
-import CardListLoader from '../../components/CardListLoader';
-import { Form, Popup, Toast } from 'antd-mobile';
-import { Input } from '../../components/FieldControls';
-import { Selector } from 'antd-mobile';
+import {
+  Input,
+  Button,
+  InfiniteScroll,
+  Form,
+  Popup,
+  Toast,
+  Selector,
+} from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -17,11 +18,15 @@ import {
   usersControllerListUsers,
   getUsersControllerListUsersQueryKey,
 } from '@rental-hub/api-client';
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
+import useCardList from '../../hooks/useCardList';
 import AsyncContent from '../../components/AsyncContent';
-import styles from './StaffPanel.module.css';
-import StaffMemberListItem from './StaffMemberListItem';
 import { getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
+import StaffMemberListItem from './StaffMemberListItem';
+import fieldStyles from '../../styles/fields.module.css';
+import styles from './StaffPanel.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
@@ -99,15 +104,15 @@ export default function StaffPanel() {
     <>
       <div className={layoutStyles.listContent}>
         <div className={layoutStyles.pageActions}>
-          <ActionButton
-            icon={<AddOutline />}
+          <Button
             size="small"
             fill="none"
             color="primary"
             onClick={() => setVisible(true)}
           >
+            <AddOutline aria-hidden="true" />
             添加
-          </ActionButton>
+          </Button>
         </div>
         <AsyncContent
           loading={users.isLoading}
@@ -152,7 +157,13 @@ export default function StaffPanel() {
             ))}
           </div>
         </AsyncContent>
-        {total > PAGE_SIZE && <CardListLoader query={users} />}
+        {total > PAGE_SIZE && !!users.data?.data.items.length && (
+          <InfiniteScroll
+            key={users.listKey}
+            hasMore={users.hasNextPage}
+            loadMore={users.loadMore}
+          />
+        )}
       </div>
       <Popup
         visible={visible}
@@ -175,16 +186,16 @@ export default function StaffPanel() {
               })
             }
             submitAction={
-              <ActionButton
+              <Button
                 size="small"
-                icon={<UserAddOutline />}
                 color="primary"
                 type="submit"
                 loading={add.isPending}
                 disabled={add.isPending}
               >
+                <UserAddOutline aria-hidden="true" />
                 添加成员
-              </ActionButton>
+              </Button>
             }
           >
             <Form.Item
@@ -199,6 +210,7 @@ export default function StaffPanel() {
               ]}
             >
               <Input
+                className={fieldStyles.fieldInput}
                 maxLength={100}
                 autoComplete="username"
                 placeholder="自定义登录账号"
@@ -209,14 +221,14 @@ export default function StaffPanel() {
               label="姓名"
               rules={[{ required: true }]}
             >
-              <Input />
+              <Input className={fieldStyles.fieldInput} />
             </Form.Item>
             <Form.Item
               name="password"
               label="初始密码"
               rules={[{ required: true }]}
             >
-              <Input type="password" />
+              <Input className={fieldStyles.fieldInput} type="password" />
             </Form.Item>
             <Form.Item name="roleId" label="角色" rules={[{ required: true }]}>
               <Selector multiple options={roleOptions} />

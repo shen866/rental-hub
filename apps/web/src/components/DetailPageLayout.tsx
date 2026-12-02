@@ -1,8 +1,10 @@
 import { useRef, type ReactNode } from 'react';
+import { Tabs, NavBar } from 'antd-mobile';
 import { useScrolledPastHeader } from '../hooks/useScrolledPastHeader';
+import usePageBack from '../hooks/usePageBack';
 import layoutStyles from '../styles/layout.module.css';
-import PageTabs from './PageTabs';
-import PageHeader from './PageHeader';
+import tabStyles from '../styles/page-tabs.module.css';
+import headerStyles from '../styles/page-header.module.css';
 import styles from './DetailPageLayout.module.css';
 
 /** 详情页页签随内容滚动，完全移出视野后在标题栏显示当前页签。 */
@@ -21,8 +23,9 @@ export default function DetailPageLayout({
   };
   children: ReactNode;
 }) {
+  const goBack = usePageBack();
   const headerRef = useRef<HTMLElement>(null);
-  const tabsRef = useRef<HTMLElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
   const tabsAboveHeader = useScrolledPastHeader(headerRef, tabsRef, !!tabs);
   const currentTitle = tabs?.items.find(
     (item) => item.key === tabs.activeKey,
@@ -30,20 +33,31 @@ export default function DetailPageLayout({
 
   return (
     <div className={`${layoutStyles.page} ${styles.detailPage}`}>
-      <PageHeader
-        ref={headerRef}
-        title={title}
-        titleAlign="left"
-        back={back}
-        center={
-          tabsAboveHeader && (
-            <span className={layoutStyles.currentDetailTab}>
-              {currentTitle}
-            </span>
-          )
-        }
-      />
-      {tabs && <PageTabs ref={tabsRef} label={`${title}页签`} {...tabs} />}
+      <header ref={headerRef} className={headerStyles.pageHeader}>
+        <NavBar
+          className={`${headerStyles.pageHeaderNav} ${styles.titleOnLeft}`}
+          onBack={() => goBack(back)}
+          left={<h1>{title}</h1>}
+        >
+          {tabsAboveHeader && (
+            <span className={styles.currentDetailTab}>{currentTitle}</span>
+          )}
+        </NavBar>
+      </header>
+      {tabs && (
+        <div ref={tabsRef}>
+          <Tabs
+            className={tabStyles.contentTabs}
+            aria-label={`${title}页签`}
+            activeKey={tabs.activeKey}
+            onChange={tabs.onChange}
+          >
+            {tabs.items.map(({ key, title }) => (
+              <Tabs.Tab className={tabStyles.tabItem} key={key} title={title} />
+            ))}
+          </Tabs>
+        </div>
+      )}
       <div className={styles.detailBody}>{children}</div>
     </div>
   );

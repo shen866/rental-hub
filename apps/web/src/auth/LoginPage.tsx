@@ -1,12 +1,11 @@
 import { LockOutline } from 'antd-mobile-icons';
-import { Form, Toast } from 'antd-mobile';
+import { Input, Button, Form, Toast } from 'antd-mobile';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthControllerLogin } from '@rental-hub/api-client';
 import type { AuthResponseDto } from '@rental-hub/api-client';
-import ActionButton from '../components/ActionButton';
-import { Input } from '../components/FieldControls';
 import { getErrorMessage } from '../lib/format';
 import { useAuth } from './AuthContext';
+import fieldStyles from '../styles/fields.module.css';
 import loginStyles from './LoginPage.module.css';
 
 /** 登录后返回原业务页面。 */
@@ -49,8 +48,7 @@ export default function LoginPage() {
             login.mutate({ data: values })
           }
           footer={
-            <ActionButton
-              icon={<LockOutline />}
+            <Button
               block
               color="primary"
               size="large"
@@ -58,8 +56,9 @@ export default function LoginPage() {
               disabled={login.isPending}
               loading={login.isPending}
             >
+              <LockOutline aria-hidden="true" />
               登录
-            </ActionButton>
+            </Button>
           }
         >
           <Form.Item
@@ -67,7 +66,11 @@ export default function LoginPage() {
             label="账号"
             rules={[{ required: true, message: '请输入账号' }]}
           >
-            <Input autoComplete="username" placeholder="请输入账号" />
+            <Input
+              className={fieldStyles.fieldInput}
+              autoComplete="username"
+              placeholder="请输入账号"
+            />
           </Form.Item>
           <Form.Item
             name="password"
@@ -75,6 +78,7 @@ export default function LoginPage() {
             rules={[{ required: true, message: '请输入密码' }]}
           >
             <Input
+              className={fieldStyles.fieldInput}
               type="password"
               autoComplete="current-password"
               placeholder="请输入密码"

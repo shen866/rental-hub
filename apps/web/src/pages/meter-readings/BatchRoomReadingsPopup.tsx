@@ -1,5 +1,3 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import ActionButton from '../../components/ActionButton';
 import {
   DownlandOutline,
   UploadOutline,
@@ -7,8 +5,7 @@ import {
   SearchOutline,
   CheckOutline,
 } from 'antd-mobile-icons';
-import { Popup, Toast } from 'antd-mobile';
-import { TextArea } from '../../components/FieldControls';
+import { TextArea, Button, Popup, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import {
@@ -16,15 +13,17 @@ import {
   useMeterReadingsControllerListTasks,
   useMeterReadingsControllerRecordBatch,
 } from '@rental-hub/api-client';
+import SheetFormLayout from '../../components/SheetFormLayout';
 import { getErrorMessage } from '../../lib/format';
-import layoutStyles from '../../styles/layout.module.css';
-import popupStyles from '../../styles/popup.module.css';
-import recordStyles from '../../styles/record.module.css';
 import {
   downloadReadingTemplate,
   IMPORT_COLUMNS,
   matchReadingImport,
 } from './reading-import';
+import fieldStyles from '../../styles/fields.module.css';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
+import recordStyles from '../../styles/record.module.css';
 
 const MAX_IMPORT_FILE_BYTES = 1024 * 1024;
 
@@ -146,16 +145,16 @@ export default function BatchRoomReadingsPopup({
         onClose={!busy ? close : undefined}
         action={
           preview.length > 0 && (
-            <ActionButton
+            <Button
               size="small"
-              icon={<CheckOutline />}
               color="primary"
               loading={mutation.isPending}
               disabled={busy || errorCount > 0 || !pendingRows.length}
               onClick={submit}
             >
+              <CheckOutline aria-hidden="true" />
               确认导入 {pendingRows.length} 条读数
-            </ActionButton>
+            </Button>
           )
         }
       >
@@ -167,22 +166,19 @@ export default function BatchRoomReadingsPopup({
         <div
           className={`${layoutStyles.inlineActions} ${popupStyles.popupSection}`}
         >
-          <ActionButton
-            icon={<DownlandOutline />}
-            size="small"
-            onClick={downloadReadingTemplate}
-          >
+          <Button size="small" onClick={downloadReadingTemplate}>
+            <DownlandOutline aria-hidden="true" />
             下载模板
-          </ActionButton>
-          <ActionButton
-            icon={<UploadOutline />}
+          </Button>
+          <Button
             size="small"
             disabled={busy}
             loading={readingFile}
             onClick={() => fileInput.current?.click()}
           >
+            <UploadOutline aria-hidden="true" />
             选择文件
-          </ActionButton>
+          </Button>
           <input
             ref={fileInput}
             type="file"
@@ -198,6 +194,7 @@ export default function BatchRoomReadingsPopup({
           固定表头：{IMPORT_COLUMNS.join('、')}。房间号需保留前导零。
         </p>
         <TextArea
+          className={fieldStyles.fieldTextarea}
           aria-label="抄表导入内容"
           placeholder="粘贴含表头的记录，列之间用逗号或制表符分隔"
           value={source}
@@ -208,17 +205,13 @@ export default function BatchRoomReadingsPopup({
         {tasks.error && (
           <div className={popupStyles.popupSection}>
             <p role="alert">任务加载失败，请重试</p>
-            <ActionButton
-              icon={<RedoOutline />}
-              size="small"
-              onClick={() => void tasks.refetch()}
-            >
+            <Button size="small" onClick={() => void tasks.refetch()}>
+              <RedoOutline aria-hidden="true" />
               重新加载
-            </ActionButton>
+            </Button>
           </div>
         )}
-        <ActionButton
-          icon={<SearchOutline />}
+        <Button
           block
           className={popupStyles.popupSection}
           disabled={
@@ -226,12 +219,13 @@ export default function BatchRoomReadingsPopup({
           }
           onClick={parse}
         >
+          <SearchOutline aria-hidden="true" />
           解析并匹配任务
-        </ActionButton>
+        </Button>
         {preview.length > 0 && (
           <>
             <p role="status">
-              共 {preview.length} 条，可提交 {pendingRows.length}{' '}
+              共 {preview.length} 条，可提交 {pendingRows.length}
               条，格式或匹配异常 {errorCount} 条
             </p>
             <div

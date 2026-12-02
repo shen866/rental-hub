@@ -1,4 +1,4 @@
-import { Popup } from 'antd-mobile';
+import { Button, Popup } from 'antd-mobile';
 import { CloseOutline } from 'antd-mobile-icons';
 import {
   useCallback,
@@ -8,8 +8,9 @@ import {
   type ReactNode,
 } from 'react';
 import useDesktopLayout from '../hooks/useDesktopLayout';
-import IconActionButton from './IconActionButton';
 import SheetFormLayout from './SheetFormLayout';
+import panelStyles from './ResponsivePopup.module.css';
+import iconStyles from '../styles/icon-button.module.css';
 import styles from '../styles/popup.module.css';
 
 const focusable = 'button, input, select, textarea, a[href], [tabindex]';
@@ -102,7 +103,7 @@ export default function ResponsivePopup({
       mask={!side}
       disableBodyScroll={!side}
       onMaskClick={onClose}
-      bodyClassName={`${styles.bottomSheetBody} ${side ? styles.sidePanel : styles.taskDialog}`}
+      bodyClassName={`${styles.bottomSheetBody} ${side ? panelStyles.sidePanel : panelStyles.taskDialog}`}
     >
       <div
         ref={focusPanel}
@@ -111,16 +112,20 @@ export default function ResponsivePopup({
         aria-modal={side ? undefined : true}
         aria-label={label}
         data-detail-panel={side ? '' : undefined}
-        className={styles.dialogContent}
+        className={panelStyles.dialogContent}
         onKeyDown={handleKeyDown}
       >
         {!formLayout && onClose && (
-          <IconActionButton
-            className={styles.closePanel}
-            label={`关闭${label}`}
-            icon={<CloseOutline />}
+          <Button
             onClick={onClose}
-          />
+            aria-label={`关闭${label}`}
+            className={`${iconStyles.iconActionButton} ${panelStyles.closePanel}`}
+            size="small"
+            fill="none"
+            color="primary"
+          >
+            <CloseOutline />
+          </Button>
         )}
         {formLayout ? (
           <SheetFormLayout title={label} onClose={onClose}>

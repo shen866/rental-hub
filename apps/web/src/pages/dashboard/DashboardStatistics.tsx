@@ -1,10 +1,10 @@
-import ActionButton from '../../components/ActionButton';
+import { Button } from 'antd-mobile';
 import { HistogramOutline } from 'antd-mobile-icons';
 import { useNavigate } from 'react-router-dom';
 import type { LedgerOverviewResponseDto } from '@rental-hub/api-client';
 import MonthField from '../../components/MonthField';
-import DashboardProgress from './DashboardProgress';
 import { formatMoney } from '../../lib/format';
+import DashboardProgress from './DashboardProgress';
 import dashboardStatsStyles from './DashboardStatistics.module.css';
 import metricStyles from '../../styles/metric.module.css';
 
@@ -31,10 +31,10 @@ export default function DashboardStatistics({
     <section className={dashboardStatsStyles.dashboardFinance}>
       <div className={dashboardStatsStyles.dashboardFinanceHeading}>
         <div>
-          <div className={metricStyles.summaryHeroLabel}>
+          <div className={dashboardStatsStyles.summaryHeroLabel}>
             {canViewLedger ? '经营毛利' : '所选月已收'}
           </div>
-          <div className={metricStyles.summaryHeroValue}>
+          <div className={dashboardStatsStyles.summaryHeroValue}>
             {canViewLedger
               ? formatMoney(data?.grossProfit)
               : formatMoney(monthCollected)}
@@ -64,7 +64,7 @@ export default function DashboardStatistics({
         />
       </div>
       <div
-        className={`${metricStyles.summaryHeroGrid} ${dashboardStatsStyles.dashboardFinancePrimary}`}
+        className={`${dashboardStatsStyles.summaryHeroGrid} ${dashboardStatsStyles.dashboardFinancePrimary}`}
       >
         {canViewLedger && (
           <div className={metricStyles.metric}>
@@ -107,7 +107,7 @@ export default function DashboardStatistics({
         <details className={dashboardStatsStyles.details}>
           <summary>经营明细</summary>
           <div className={dashboardStatsStyles.dashboardMoreMetrics}>
-            <div className={metricStyles.summaryHeroGrid}>
+            <div className={dashboardStatsStyles.summaryHeroGrid}>
               <div className={metricStyles.metric}>
                 <span className={metricStyles.metricLabel}>所选月应付</span>
                 <strong className={metricStyles.metricValue}>
@@ -135,23 +135,18 @@ export default function DashboardStatistics({
             </div>
           </div>
           <DashboardProgress overview={data} />
-          <ActionButton
-            icon={<HistogramOutline />}
+          <Button
             className={dashboardStatsStyles.dashboardOperationsEntry}
             block
             color="primary"
             fill="outline"
-            style={{
-              '--text-color': '#fff',
-              '--border-color': 'rgba(255, 255, 255, 0.6)',
-              '--background-color': 'rgba(255, 255, 255, 0.12)',
-            }}
             onClick={() =>
               void navigate(`/apartment-operations?period=${month}`)
             }
           >
+            <HistogramOutline aria-hidden="true" />
             各公寓经营明细
-          </ActionButton>
+          </Button>
         </details>
       )}
     </section>

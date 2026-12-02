@@ -1,7 +1,5 @@
-import ActionButton from '../../components/ActionButton';
 import { FileOutline } from 'antd-mobile-icons';
-import { Form, Toast } from 'antd-mobile';
-import { Input, Selector } from '../../components/FieldControls';
+import { Input, Selector, Button, Form, Toast, NavBar } from 'antd-mobile';
 import { useState } from 'react';
 import {
   useMasterLeasesControllerSign,
@@ -12,7 +10,8 @@ import DateField from '../../components/DateField';
 import { getErrorMessage } from '../../lib/format';
 import MasterLeaseLandlordField from './MasterLeaseLandlordField';
 import MasterLeaseEscalationFields from './MasterLeaseEscalationFields';
-import PageHeader from '../../components/PageHeader';
+import fieldStyles from '../../styles/fields.module.css';
+import headerStyles from '../../styles/page-header.module.css';
 
 const rentCycles = [
   { label: '月付', value: 'MONTHLY' },
@@ -22,12 +21,10 @@ const rentCycles = [
 /** 录入拿房合同条款并提交签约，仅递增条款可选。 */
 export default function MasterLeaseSignForm({
   apartmentId,
-  back,
   onClose,
   onSuccess,
 }: {
   apartmentId: string;
-  back: string;
   onClose: () => void;
   onSuccess: () => Promise<void>;
 }) {
@@ -73,26 +70,29 @@ export default function MasterLeaseSignForm({
 
   return (
     <>
-      <PageHeader
-        title="录入拿房合同"
-        back={back}
-        onBack={() => {
-          if (!sign.isPending) onClose();
-        }}
-      />
+      <header className={headerStyles.pageHeader}>
+        <NavBar
+          className={headerStyles.pageHeaderNav}
+          onBack={() => {
+            if (!sign.isPending) onClose();
+          }}
+        >
+          <h1>录入拿房合同</h1>
+        </NavBar>
+      </header>
       <Form
         onFinish={submit}
         footer={
-          <ActionButton
-            icon={<FileOutline />}
+          <Button
             block
             color="primary"
             type="submit"
             loading={sign.isPending}
             disabled={sign.isPending}
           >
+            <FileOutline aria-hidden="true" />
             录入合同
-          </ActionButton>
+          </Button>
         }
       >
         <Form.Item name="landlordId" label="房东" rules={[{ required: true }]}>
@@ -117,7 +117,12 @@ export default function MasterLeaseSignForm({
           label="每期租金"
           rules={[{ required: true }]}
         >
-          <Input type="number" inputMode="decimal" min={1} />
+          <Input
+            className={fieldStyles.fieldInput}
+            type="number"
+            inputMode="decimal"
+            min={1}
+          />
         </Form.Item>
         <Form.Item
           name="rentCycle"
@@ -125,21 +130,36 @@ export default function MasterLeaseSignForm({
           initialValue={['MONTHLY']}
           rules={[{ required: true }]}
         >
-          <Selector options={rentCycles} columns={3} />
+          <Selector
+            className={fieldStyles.fieldSelector}
+            options={rentCycles}
+            columns={3}
+          />
         </Form.Item>
         <Form.Item
           name="paymentDay"
           label="每月付款日（1–31）"
           rules={[{ required: true }]}
         >
-          <Input type="number" inputMode="numeric" min={1} max={31} />
+          <Input
+            className={fieldStyles.fieldInput}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={31}
+          />
         </Form.Item>
         <Form.Item
           name="depositAmount"
           label="付房东押金"
           rules={[{ required: true }]}
         >
-          <Input type="number" inputMode="decimal" min={0} />
+          <Input
+            className={fieldStyles.fieldInput}
+            type="number"
+            inputMode="decimal"
+            min={0}
+          />
         </Form.Item>
         <Form.Item
           name="rentStartDate"

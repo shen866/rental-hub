@@ -1,10 +1,5 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
-import ActionButton from '../../components/ActionButton';
 import { CheckOutline } from 'antd-mobile-icons';
-import { Form, Popup, Toast } from 'antd-mobile';
-import { expensePaymentMethods } from '../expenses/expense-payment-methods';
-import { Input, Selector } from '../../components/FieldControls';
+import { Input, Selector, Button, Form, Popup, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import {
@@ -12,7 +7,11 @@ import {
   leaseChargesControllerIssue,
   leaseChargesControllerReturnKeys,
 } from '@rental-hub/api-client';
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
+import { expensePaymentMethods } from '../expenses/expense-payment-methods';
 import { formatMoney, getErrorMessage } from '../../lib/format';
+import fieldStyles from '../../styles/fields.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
 type KeyFormValues = {
@@ -91,16 +90,16 @@ export default function KeyDepositForm({
           }}
           onFinish={(values: KeyFormValues) => mutation.mutate(values)}
           submitAction={
-            <ActionButton
+            <Button
               size="small"
-              icon={<CheckOutline />}
               color="primary"
               type="submit"
               loading={mutation.isPending}
               disabled={mutation.isPending}
             >
+              <CheckOutline aria-hidden="true" />
               {issuing ? '确认发放' : '确认退还'}
-            </ActionButton>
+            </Button>
           }
         >
           <Form.Item
@@ -109,6 +108,7 @@ export default function KeyDepositForm({
             rules={[{ required: true }]}
           >
             <Input
+              className={fieldStyles.fieldInput}
               type="number"
               min={issuing ? 1 : 0}
               step={1}
@@ -121,6 +121,7 @@ export default function KeyDepositForm({
             rules={[{ required: true }]}
           >
             <Input
+              className={fieldStyles.fieldInput}
               type="number"
               min={0}
               step={0.01}
@@ -134,11 +135,15 @@ export default function KeyDepositForm({
               label="收付款方式"
               rules={[{ required: true }]}
             >
-              <Selector options={expensePaymentMethods} columns={3} />
+              <Selector
+                className={fieldStyles.fieldSelector}
+                options={expensePaymentMethods}
+                columns={3}
+              />
             </Form.Item>
           )}
           <Form.Item name="note" label="备注（可选）">
-            <Input maxLength={500} />
+            <Input className={fieldStyles.fieldInput} maxLength={500} />
           </Form.Item>
         </SheetForm>
       </SheetFormLayout>

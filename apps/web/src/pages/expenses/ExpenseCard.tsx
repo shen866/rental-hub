@@ -1,14 +1,15 @@
-import { Card } from 'antd-mobile';
+import { Tag, Card } from 'antd-mobile';
 import { ContentOutline, FileOutline, RightOutline } from 'antd-mobile-icons';
 import {
   expenseName,
   expenseSourceLabels,
   type Expense,
 } from '@rental-hub/api-client';
-import EntityMetrics from '../../components/EntityMetrics';
-import StatusTag from '../../components/StatusTag';
+import { mobileStatusColor } from '../../lib/status-color';
 import { formatDate, formatMoney } from '../../lib/format';
 import { expenseStatusLabels } from '../../lib/labels';
+import metricStyles from '../../styles/metric.module.css';
+import statusStyles from '../../styles/status-tag.module.css';
 import styles from './ExpenseCard.module.css';
 
 /** 全宽应付账单卡片，突出付款对象、计费区间金额和付款状态。 */
@@ -53,20 +54,23 @@ export default function ExpenseCard({
             <div className={styles.expenseIdentity}>
               <h3>{name}</h3>
               <p>
-                {origin} ·{' '}
+                {origin} ·
                 {formatDate(expense.occurredDate ?? expense.billingDate)}
               </p>
             </div>
             <div className={styles.headerSide}>
-              <StatusTag
-                status={expense.status}
-                label={expenseStatusLabels[expense.status] ?? expense.status}
-              />
+              <Tag
+                className={statusStyles.statusTag}
+                color={mobileStatusColor(expense.status)}
+                fill="outline"
+              >
+                {expenseStatusLabels[expense.status] ?? expense.status}
+              </Tag>
               <RightOutline aria-hidden="true" />
             </div>
           </header>
-          <EntityMetrics
-            items={[
+          <div className={metricStyles.entityMetrics}>
+            {[
               { label: '应付金额', value: formatMoney(expense.totalAmount) },
               { label: '已付金额', value: formatMoney(expense.paidAmount) },
               showBalance
@@ -77,8 +81,13 @@ export default function ExpenseCard({
                     ),
                   }
                 : { label: '应付日期', value: formatDate(expense.dueDate) },
-            ]}
-          />
+            ].map(({ label, value }) => (
+              <div className={metricStyles.metric} key={label}>
+                <span className={metricStyles.metricLabel}>{label}</span>
+                <strong className={metricStyles.metricValue}>{value}</strong>
+              </div>
+            ))}
+          </div>
         </article>
       </Card>
     </div>

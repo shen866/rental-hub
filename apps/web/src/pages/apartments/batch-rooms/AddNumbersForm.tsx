@@ -1,8 +1,7 @@
+import { Button } from 'antd-mobile';
 import { AddOutline, CloseOutline } from 'antd-mobile-icons';
-import ActionButton from '../../../components/ActionButton';
 import { useState } from 'react';
 import NumberMatrixPicker from './NumberMatrixPicker';
-import batchRoomsStyles from './batch-rooms.module.css';
 import {
   addMatrixRooms,
   getMatrixAxes,
@@ -10,6 +9,7 @@ import {
   MAX_ROOM_NUMBER,
   type RoomMatrix,
 } from './room-drafts';
+import batchRoomsStyles from './batch-rooms.module.css';
 
 /** 给指定楼层添加新编号，应用范围内已有的编号不可再次选择。 */
 export default function AddNumbersForm({
@@ -55,24 +55,20 @@ export default function AddNumbersForm({
         所选楼层中已存在的编号不可选；切换楼层会清除不再适用的编号选择。
       </p>
       <div className={batchRoomsStyles.batchAddFormActions}>
-        <ActionButton
-          icon={<CloseOutline />}
-          fill="none"
-          disabled={pending}
-          onClick={onClose}
-        >
+        <Button fill="none" disabled={pending} onClick={onClose}>
+          <CloseOutline aria-hidden="true" />
           取消
-        </ActionButton>
-        <ActionButton
-          icon={<AddOutline />}
+        </Button>
+        <Button
           color="primary"
           disabled={pending || !floors.length || !numbers.length}
           onClick={() => {
             if (onChange(addMatrixRooms(matrix, floors, numbers))) onClose();
           }}
         >
+          <AddOutline aria-hidden="true" />
           添加 {floors.length * numbers.length} 间房间
-        </ActionButton>
+        </Button>
       </div>
     </div>
   );

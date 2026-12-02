@@ -1,0 +1,7 @@
+.detailLists {
+  --detail-list-sticky-top: 60px;
+  --detail-list-inset-left: var(--form-popup-gutter);
+  --detail-list-inset-right: var(--form-popup-gutter);
+  --detail-list-z-index: 1;
+  --detail-list-background: var(--detail-popup-background, var(--surface));
+}

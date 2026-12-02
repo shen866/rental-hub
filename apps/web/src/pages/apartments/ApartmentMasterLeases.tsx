@@ -1,3 +1,4 @@
+import { Button, InfiniteScroll } from 'antd-mobile';
 import { FileOutline } from 'antd-mobile-icons';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -7,11 +8,9 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
-import CardListLoader from '../../components/CardListLoader';
-import ActionButton from '../../components/ActionButton';
 import useCardList from '../../hooks/useCardList';
-import ApartmentMasterLeaseCard from './ApartmentMasterLeaseCard';
 import { hasPermission } from '../../lib/permissions';
+import ApartmentMasterLeaseCard from './ApartmentMasterLeaseCard';
 import layoutStyles from '../../styles/layout.module.css';
 
 const PAGE_SIZE = 20;
@@ -48,16 +47,16 @@ export default function ApartmentMasterLeases({
     <section aria-label="拿房合同" className={layoutStyles.listContent}>
       {canRecord && (
         <div className={layoutStyles.pageActions}>
-          <ActionButton
-            icon={<FileOutline />}
+          <Button
             size="small"
             color="primary"
             onClick={() =>
               void navigate(`/apartments/${apartment.id}/contracts/new`)
             }
           >
+            <FileOutline aria-hidden="true" />
             录入合同
-          </ActionButton>
+          </Button>
         </div>
       )}
       {canView ? (
@@ -77,7 +76,13 @@ export default function ApartmentMasterLeases({
               />
             ))}
           </div>
-          {list.hasNextPage && <CardListLoader query={list} />}
+          {list.hasNextPage && !!list.data?.data.items.length && (
+            <InfiniteScroll
+              key={list.listKey}
+              hasMore={list.hasNextPage}
+              loadMore={list.loadMore}
+            />
+          )}
         </AsyncContent>
       ) : (
         <p>当前账号没有查看拿房合同的权限。</p>

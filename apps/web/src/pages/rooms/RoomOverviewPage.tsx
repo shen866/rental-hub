@@ -1,3 +1,4 @@
+import { InfiniteScroll, NavBar } from 'antd-mobile';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   getRoomsControllerListQueryKey,
@@ -5,8 +6,7 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
-import CardListLoader from '../../components/CardListLoader';
-import PageHeader from '../../components/PageHeader';
+import usePageBack from '../../hooks/usePageBack';
 import useCardList from '../../hooks/useCardList';
 import { today } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
@@ -14,12 +14,14 @@ import RoomOverviewFilterDrawer, {
   type RoomOverviewFilters,
 } from './RoomOverviewFilterDrawer';
 import RoomOverviewGroups from './RoomOverviewGroups';
+import headerStyles from '../../styles/page-header.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
 const PAGE_SIZE = 24;
 
 /** 按计划租期选择可出租房间，直接打开签约表单。 */
 export default function RoomOverviewPage() {
+  const goBack = usePageBack();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -64,7 +66,14 @@ export default function RoomOverviewPage() {
 
   return (
     <div className={layoutStyles.page}>
-      <PageHeader title="创建租约" back="/" />
+      <header className={headerStyles.pageHeader}>
+        <NavBar
+          className={headerStyles.pageHeaderNav}
+          onBack={() => goBack('/')}
+        >
+          <h1>创建租约</h1>
+        </NavBar>
+      </header>
       {!canCreateLease ? (
         <p className={layoutStyles.emptyHint}>当前账号没有创建租约的权限。</p>
       ) : (
@@ -93,7 +102,13 @@ export default function RoomOverviewPage() {
               }
             />
           </AsyncContent>
-          <CardListLoader query={rooms} />
+          {!!rooms.data?.data.items.length && (
+            <InfiniteScroll
+              key={rooms.listKey}
+              hasMore={rooms.hasNextPage}
+              loadMore={rooms.loadMore}
+            />
+          )}
         </>
       )}
     </div>

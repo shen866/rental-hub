@@ -1,5 +1,3 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getAuthControllerGetProfileQueryKey,
@@ -7,11 +5,12 @@ import {
   type AuthUserDto,
   type UpdateProfileDto,
 } from '@rental-hub/api-client';
-import { Form, Popup, Toast } from 'antd-mobile';
+import { Input, Button, Form, Popup, Toast } from 'antd-mobile';
 import { CheckOutline, LockOutline } from 'antd-mobile-icons';
-import ActionButton from '../../components/ActionButton';
-import { Input } from '../../components/FieldControls';
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import { getErrorMessage } from '../../lib/format';
+import fieldStyles from '../../styles/fields.module.css';
 import popupStyles from '../../styles/popup.module.css';
 import styles from './ProfileEditorPopup.module.css';
 
@@ -67,16 +66,16 @@ export default function ProfileEditorPopup({
             })
           }
           submitAction={
-            <ActionButton
+            <Button
               size="small"
-              icon={<CheckOutline />}
               type="submit"
               color="primary"
               loading={update.isPending}
               disabled={update.isPending}
             >
+              <CheckOutline aria-hidden="true" />
               保存资料
-            </ActionButton>
+            </Button>
           }
         >
           <Form.Item
@@ -87,6 +86,7 @@ export default function ProfileEditorPopup({
             ]}
           >
             <Input
+              className={fieldStyles.fieldInput}
               autoComplete="name"
               maxLength={100}
               placeholder="请输入姓名"

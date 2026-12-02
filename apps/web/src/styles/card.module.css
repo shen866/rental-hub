@@ -3,3 +3,83 @@
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
+
+.sectionHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: var(--section-heading-margin-bottom, 14px);
+}
+
+.sectionHeading h2 {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 24px;
+  letter-spacing: -0.15px;
+}
+
+.sectionHeading button {
+  flex-shrink: 0;
+  font-size: 13px;
+  min-height: 44px;
+}
+
+.headerIcon {
+  display: grid;
+  flex: none;
+  inline-size: 32px;
+  block-size: 32px;
+  place-items: center;
+  border-radius: 11px;
+  background: rgba(18, 104, 216, 0.08);
+  color: var(--adm-color-primary);
+  font-size: 18px;
+}
+
+.headerRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.headerAside {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.identity {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.identity h3 {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 23px;
+}
+
+.identity p {
+  margin-block-start: 3px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.card > .sectionHeading {
+  --adm-card-header-border-width: 0;
+  padding-block: var(--adm-card-body-padding-block, 12px) 0;
+  margin-bottom: calc(
+    var(--section-heading-margin-bottom, 14px) -
+      var(--adm-card-body-padding-block, 12px)
+  );
+}
+
+.clickable {
+  display: block;
+  border-radius: 16px;
+  cursor: pointer;
+}

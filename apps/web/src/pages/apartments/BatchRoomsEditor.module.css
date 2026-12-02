@@ -1,0 +1,10 @@
+.batchRoomsFooter {
+  padding: 14px 0;
+}
+.batchRoomsError {
+  padding: 12px;
+  background: var(--page-bg);
+  color: var(--adm-color-danger);
+  border-radius: 10px;
+  font-size: 14px;
+}

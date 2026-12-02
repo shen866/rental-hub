@@ -1,13 +1,14 @@
+import { Card } from 'antd-mobile';
 import { useMemo, useState } from 'react';
 import {
   useApartmentsControllerListOptions,
   type ApartmentPeriodResultDto,
 } from '@rental-hub/api-client';
 import ApartmentLedgerCard from '../apartments/ApartmentLedgerCard';
-import Section from '../../components/Section';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import ApartmentReconcilePopup from './ApartmentReconcilePopup';
+import cardStyles from '../../styles/card.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
 /** 逐公寓经营月份经营卡片及对账入口。 */
@@ -40,7 +41,12 @@ export default function ApartmentLedgerRows({
 
   return (
     <>
-      <Section title="各公寓经营明细" extra={<span>{period} 经营月份</span>}>
+      <Card
+        extra={<span>{period} 经营月份</span>}
+        className={cardStyles.card}
+        headerClassName={cardStyles.sectionHeading}
+        title={<h2>各公寓经营明细</h2>}
+      >
         <div className={layoutStyles.entityList}>
           {rows.map((row) => {
             const name =
@@ -58,7 +64,7 @@ export default function ApartmentLedgerRows({
             );
           })}
         </div>
-      </Section>
+      </Card>
       <ApartmentReconcilePopup
         apartmentId={selected?.apartmentId ?? null}
         apartmentName={

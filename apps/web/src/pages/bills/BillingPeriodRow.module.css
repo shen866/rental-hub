@@ -1,0 +1,29 @@
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.identity {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.names {
+  composes: name from './BillCard.module.css';
+}
+.context {
+  composes: context from './BillCard.module.css';
+  color: var(--adm-color-weak);
+}
+.amounts {
+  flex: none;
+}
+.amount {
+  composes: amount from './BillCard.module.css';
+}
+.progress {
+  composes: progress from './BillCard.module.css';
+}

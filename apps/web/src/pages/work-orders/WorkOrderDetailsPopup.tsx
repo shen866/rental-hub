@@ -1,9 +1,5 @@
-import SheetForm from '../../components/SheetForm';
-import ResponsivePopup from '../../components/ResponsivePopup';
-import ActionButton from '../../components/ActionButton';
 import { BillOutline, CheckOutline, SendOutline } from 'antd-mobile-icons';
-import PickerField from '../../components/PickerField';
-import { Dialog, Form } from 'antd-mobile';
+import { Input, Button, Tag, Dialog, Form } from 'antd-mobile';
 import { useState } from 'react';
 import {
   canTransferWorkOrder,
@@ -16,9 +12,13 @@ import {
   type WorkOrderAction,
   type WorkOrderDto,
 } from '@rental-hub/api-client';
-import { Input } from '../../components/FieldControls';
-import StatusTag from '../../components/StatusTag';
+import { mobileStatusColor } from '../../lib/status-color';
+import SheetForm from '../../components/SheetForm';
+import ResponsivePopup from '../../components/ResponsivePopup';
+import PickerField from '../../components/PickerField';
 import { formatDateTime, formatMoney } from '../../lib/format';
+import fieldStyles from '../../styles/fields.module.css';
+import statusStyles from '../../styles/status-tag.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
 type Values = {
@@ -79,10 +79,13 @@ export default function WorkOrderDetailsPopup({
       <div className={layoutStyles.listContent}>
         <div className={layoutStyles.inlineActions}>
           <strong>{workOrderTypeLabels[order.type]}工单</strong>
-          <StatusTag
-            status={order.status}
-            label={workOrderStatusLabels[order.status]}
-          />
+          <Tag
+            className={statusStyles.statusTag}
+            color={mobileStatusColor(order.status)}
+            fill="outline"
+          >
+            {workOrderStatusLabels[order.status] ?? order.status}
+          </Tag>
         </div>
         <p>{order.description}</p>
         <div className={layoutStyles.emptyHint}>
@@ -101,14 +104,10 @@ export default function WorkOrderDetailsPopup({
             <div className={layoutStyles.inlineActions}>
               <span>工单支出：{formatMoney(order.cost)}</span>
               {order.expenseId && canViewExpenses && (
-                <ActionButton
-                  icon={<BillOutline />}
-                  fill="outline"
-                  size="mini"
-                  onClick={onOpenExpense}
-                >
+                <Button fill="outline" size="mini" onClick={onOpenExpense}>
+                  <BillOutline aria-hidden="true" />
                   应付费用
-                </ActionButton>
+                </Button>
               )}
             </div>
           )}
@@ -130,16 +129,16 @@ export default function WorkOrderDetailsPopup({
                 });
             }}
             submitAction={
-              <ActionButton
+              <Button
                 size="small"
-                icon={<CheckOutline />}
                 type="submit"
                 color="primary"
                 loading={pending}
                 disabled={pending}
               >
+                <CheckOutline aria-hidden="true" />
                 {workOrderActions[formMode]}
-              </ActionButton>
+              </Button>
             }
           >
             {formMode === 'transfer' ? (
@@ -167,45 +166,45 @@ export default function WorkOrderDetailsPopup({
                   },
                 ]}
               >
-                <Input inputMode="decimal" />
+                <Input className={fieldStyles.fieldInput} inputMode="decimal" />
               </Form.Item>
             )}
           </SheetForm>
         ) : (
           <>
             {action === 'complete' && (
-              <ActionButton
-                icon={<CheckOutline />}
+              <Button
                 color="primary"
                 block
                 disabled={pending}
                 onClick={() => setFormMode('complete')}
               >
+                <CheckOutline aria-hidden="true" />
                 标记完成
-              </ActionButton>
+              </Button>
             )}
             {action === 'accept' && (
-              <ActionButton
-                icon={<CheckOutline />}
+              <Button
                 color="primary"
                 block
                 disabled={pending}
                 loading={pending}
                 onClick={() => void accept()}
               >
+                <CheckOutline aria-hidden="true" />
                 验收通过
-              </ActionButton>
+              </Button>
             )}
             {canManage && canTransferWorkOrder(order.status) && (
-              <ActionButton
-                icon={<SendOutline />}
+              <Button
                 fill="outline"
                 block
                 disabled={pending}
                 onClick={() => setFormMode('transfer')}
               >
+                <SendOutline aria-hidden="true" />
                 流转负责人
-              </ActionButton>
+              </Button>
             )}
           </>
         )}

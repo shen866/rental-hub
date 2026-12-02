@@ -1,12 +1,12 @@
+import { Input, Selector, TextArea, Form } from 'antd-mobile';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
-import CheckoutKeyCountField from './CheckoutKeyCountField';
-import CheckoutExtraFeeFields from './CheckoutExtraFeeFields';
-import { Form } from 'antd-mobile';
-import { Input, Selector, TextArea } from '../../components/FieldControls';
-import type { CheckoutSettlementFormValues } from './checkout-settlement';
 import { paymentMethodLabels } from '../../lib/labels';
 import DateField from '../../components/DateField';
+import CheckoutKeyCountField from './CheckoutKeyCountField';
+import CheckoutExtraFeeFields from './CheckoutExtraFeeFields';
+import type { CheckoutSettlementFormValues } from './checkout-settlement';
+import fieldStyles from '../../styles/fields.module.css';
 
 const paymentOptions = Object.entries(paymentMethodLabels).map(
   ([value, label]) => ({ value, label }),
@@ -33,13 +33,14 @@ export default function CheckoutSettlementFields({
   const canCollect = hasPermission(user, 'payment:collect');
   return (
     <>
-      <div style={{ display: step === 0 ? 'block' : 'none' }}>
+      <div hidden={step !== 0}>
         <Form.Item
           name="rentSettlementMode"
           label="租金结算方式"
           rules={[{ required: true, message: '请选择租金结算方式' }]}
         >
           <Selector
+            className={fieldStyles.fieldSelector}
             options={[
               { label: '按月结算（当月不退）', value: 'MONTHLY' },
               ...(allowDaily ? [{ label: '转日租结算', value: 'DAILY' }] : []),
@@ -63,6 +64,7 @@ export default function CheckoutSettlementFields({
                   ]}
                 >
                   <Input
+                    className={fieldStyles.fieldInput}
                     type="number"
                     inputMode="decimal"
                     min={0.01}
@@ -83,6 +85,7 @@ export default function CheckoutSettlementFields({
         </Form.Subscribe>
         <Form.Item name="finalWaterReading" label="终表水表读数（可选）">
           <Input
+            className={fieldStyles.fieldInput}
             type="number"
             inputMode="decimal"
             min={0}
@@ -92,6 +95,7 @@ export default function CheckoutSettlementFields({
         </Form.Item>
         <Form.Item name="finalPowerReading" label="终表电表读数（可选）">
           <Input
+            className={fieldStyles.fieldInput}
             type="number"
             inputMode="decimal"
             min={0}
@@ -100,18 +104,27 @@ export default function CheckoutSettlementFields({
           />
         </Form.Item>
         <Form.Item name="damageDeduction" label="损坏扣款（元）">
-          <Input type="number" inputMode="decimal" min={0} step={0.01} />
+          <Input
+            className={fieldStyles.fieldInput}
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step={0.01}
+          />
         </Form.Item>
         <CheckoutKeyCountField leaseId={leaseId} />
-        <CheckoutExtraFeeFields />
+        <Form.Item name="extraFees" noStyle>
+          <CheckoutExtraFeeFields />
+        </Form.Item>
         <Form.Item name="inspectionNote" label="验收说明（可选）">
           <TextArea
+            className={fieldStyles.fieldTextarea}
             placeholder="请输入房屋验收情况"
             autoSize={{ minRows: 2 }}
           />
         </Form.Item>
       </div>
-      <div style={{ display: step === 1 ? 'block' : 'none' }}>
+      <div hidden={step !== 1}>
         <Form.Item
           name="settlementDirection"
           label="本次轧差结果"
@@ -119,6 +132,7 @@ export default function CheckoutSettlementFields({
           extra="最终净额由后端计算并复核；历史周期欠款须先结清"
         >
           <Selector
+            className={fieldStyles.fieldSelector}
             options={directionOptions.filter(
               (option) =>
                 (canRefund || option.value !== 'REFUND') &&
@@ -148,6 +162,7 @@ export default function CheckoutSettlementFields({
                   extra="净补收时须与后端计算净额完全一致"
                 >
                   <Input
+                    className={fieldStyles.fieldInput}
                     type="number"
                     inputMode="decimal"
                     min={0.01}
@@ -164,7 +179,11 @@ export default function CheckoutSettlementFields({
                     { required: collect, message: '净补收时必须选择收款方式' },
                   ]}
                 >
-                  <Selector options={paymentOptions} columns={3} />
+                  <Selector
+                    className={fieldStyles.fieldSelector}
+                    options={paymentOptions}
+                    columns={3}
+                  />
                 </Form.Item>
                 <Form.Item
                   name="refundMethod"
@@ -173,7 +192,11 @@ export default function CheckoutSettlementFields({
                     { required: refund, message: '净退付时必须选择退付方式' },
                   ]}
                 >
-                  <Selector options={paymentOptions} columns={3} />
+                  <Selector
+                    className={fieldStyles.fieldSelector}
+                    options={paymentOptions}
+                    columns={3}
+                  />
                 </Form.Item>
               </>
             );

@@ -4,8 +4,7 @@ import {
   FilterOutline,
   UndoOutline,
 } from 'antd-mobile-icons';
-import ActionButton from '../../components/ActionButton';
-import { Popup } from 'antd-mobile';
+import { Button, InfiniteScroll, Popup } from 'antd-mobile';
 import {
   apartmentsControllerListOptions,
   getApartmentsControllerListOptionsQueryKey,
@@ -13,12 +12,11 @@ import {
 } from '@rental-hub/api-client';
 import { useId, useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
-import CardListLoader from '../../components/CardListLoader';
 import EntityPicker from '../../components/EntityPicker';
 import useCardList from '../../hooks/useCardList';
 import { paymentMethodLabels } from '../../lib/labels';
 import { hasPermission } from '../../lib/permissions';
-import fieldStyles from '../../components/FieldControls.module.css';
+import fieldStyles from '../../styles/fields.module.css';
 import popupStyles from '../../styles/popup.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
@@ -63,8 +61,7 @@ export default function FlowFilterPanel({
 
   return (
     <>
-      <ActionButton
-        icon={<FilterOutline />}
+      <Button
         size="small"
         color={count ? 'primary' : 'default'}
         fill="outline"
@@ -76,8 +73,9 @@ export default function FlowFilterPanel({
           setVisible(true);
         }}
       >
+        <FilterOutline aria-hidden="true" />
         {count ? `筛选 (${count})` : '筛选'}
-      </ActionButton>
+      </Button>
       <Popup
         visible={visible}
         onClose={close}
@@ -97,23 +95,15 @@ export default function FlowFilterPanel({
           }}
         >
           <div className={popupStyles.filterHeading}>
-            <ActionButton
-              icon={<CloseOutline />}
-              size="small"
-              fill="none"
-              onClick={close}
-            >
+            <Button size="small" fill="none" onClick={close}>
+              <CloseOutline aria-hidden="true" />
               关闭
-            </ActionButton>
+            </Button>
             <h2 id={titleId}>流水筛选</h2>
-            <ActionButton
-              size="small"
-              icon={<CheckOutline />}
-              color="primary"
-              type="submit"
-            >
+            <Button size="small" color="primary" type="submit">
+              <CheckOutline aria-hidden="true" />
               应用筛选
-            </ActionButton>
+            </Button>
           </div>
           <div className={popupStyles.filterFields}>
             {canViewApartments && (
@@ -138,7 +128,15 @@ export default function FlowFilterPanel({
                     apartments.isFetchNextPageError ? null : apartments.error
                   }
                   onRetry={() => void apartments.refetch()}
-                  listFooter={<CardListLoader query={apartments} />}
+                  listFooter={
+                    !!apartments.data?.data.items.length && (
+                      <InfiniteScroll
+                        key={apartments.listKey}
+                        hasMore={apartments.hasNextPage}
+                        loadMore={apartments.loadMore}
+                      />
+                    )
+                  }
                 />
               </div>
             )}
@@ -195,13 +193,10 @@ export default function FlowFilterPanel({
             </label>
           </div>
           <div className={popupStyles.filterActions}>
-            <ActionButton
-              icon={<UndoOutline />}
-              fill="none"
-              onClick={() => setDraft({})}
-            >
+            <Button fill="none" onClick={() => setDraft({})}>
+              <UndoOutline aria-hidden="true" />
               重置
-            </ActionButton>
+            </Button>
           </div>
         </form>
       </Popup>

@@ -1,7 +1,14 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
 import { UndoOutline } from 'antd-mobile-icons';
-import { Dialog, Form, Popup, Toast } from 'antd-mobile';
+import {
+  Input,
+  Button,
+  Card,
+  InfiniteScroll,
+  Dialog,
+  Form,
+  Popup,
+  Toast,
+} from 'antd-mobile';
 import { useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -12,19 +19,19 @@ import {
   type Disbursement,
   type Payment,
 } from '@rental-hub/api-client';
-import ActionButton from '../../components/ActionButton';
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import PickerField from '../../components/PickerField';
-import ModuleHeader from '../../components/ModuleHeader';
-import CardListLoader from '../../components/CardListLoader';
-import { Input } from '../../components/FieldControls';
+import ModuleHeader from '../../layout/ModuleHeader';
 import AsyncContent from '../../components/AsyncContent';
-import Section from '../../components/Section';
 import { getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import FlowFilterPanel, { type FlowFilters } from './FlowFilterPanel';
 import FlowRecord from './FlowRecord';
 import useFlowList, { type FlowKind } from './useFlowList';
+import cardStyles from '../../styles/card.module.css';
+import fieldStyles from '../../styles/fields.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import metricStyles from '../../styles/metric.module.css';
 import popupStyles from '../../styles/popup.module.css';
@@ -96,11 +103,11 @@ export default function FlowsPage() {
     return (
       <div className={layoutStyles.page}>
         <ModuleHeader module="finance" />
-        <Section>
+        <Card className={cardStyles.card}>
           <p className={layoutStyles.emptyHint}>
             当前账号没有查看资金流水的权限。
           </p>
-        </Section>
+        </Card>
       </div>
     );
   }
@@ -149,7 +156,13 @@ export default function FlowsPage() {
             ))}
           </div>
         </AsyncContent>
-        {!list.loading && !list.error && <CardListLoader query={list.loader} />}
+        {!list.loading && !list.error && list.items.length > 0 && (
+          <InfiniteScroll
+            key={list.loader.listKey}
+            hasMore={list.loader.hasNextPage}
+            loadMore={list.loader.loadMore}
+          />
+        )}
       </div>
       {target && (
         <Popup
@@ -173,16 +186,16 @@ export default function FlowsPage() {
                 });
               }}
               submitAction={
-                <ActionButton
+                <Button
                   size="small"
-                  icon={<UndoOutline />}
                   color="danger"
                   type="submit"
                   loading={pending}
                   disabled={pending}
                 >
+                  <UndoOutline aria-hidden="true" />
                   确认撤销
-                </ActionButton>
+                </Button>
               }
             >
               <Form.Item
@@ -190,7 +203,10 @@ export default function FlowsPage() {
                 label="撤销原因"
                 rules={[{ required: true }, { max: 200 }]}
               >
-                <Input placeholder="请填写原因" />
+                <Input
+                  className={fieldStyles.fieldInput}
+                  placeholder="请填写原因"
+                />
               </Form.Item>
             </SheetForm>
           </SheetFormLayout>

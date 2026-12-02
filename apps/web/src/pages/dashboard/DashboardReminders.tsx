@@ -1,15 +1,15 @@
-import { Button } from 'antd-mobile';
+import { Card, Button } from 'antd-mobile';
 import { RightOutline } from 'antd-mobile-icons';
 import { useNavigate } from 'react-router-dom';
 import { useRemindersControllerList } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import Section from '../../components/Section';
 import { useAuth } from '../../auth/AuthContext';
 import {
   canViewReminders,
   canOpenReminder,
   reminderPath,
 } from '../reminders/reminders';
+import cardStyles from '../../styles/card.module.css';
 import recordStyles from '../../styles/record.module.css';
 
 const REMINDER_LIMIT = 3;
@@ -27,8 +27,7 @@ export default function DashboardReminders() {
   if (!allowed) return null;
 
   return (
-    <Section
-      title="待办事项"
+    <Card
       extra={
         <Button
           size="small"
@@ -39,6 +38,9 @@ export default function DashboardReminders() {
           全部
         </Button>
       }
+      className={cardStyles.card}
+      headerClassName={cardStyles.sectionHeading}
+      title={<h2>待办事项</h2>}
     >
       <AsyncContent
         loading={query.isLoading}
@@ -80,6 +82,6 @@ export default function DashboardReminders() {
           })}
         </div>
       </AsyncContent>
-    </Section>
+    </Card>
   );
 }

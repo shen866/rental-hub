@@ -2,7 +2,7 @@ import { useLedgerControllerApartmentPeriod } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import MonthField from '../../components/MonthField';
 import { formatMoney } from '../../lib/format';
-import styles from './apartment-detail.module.css';
+import styles from './ApartmentOverview.module.css';
 import metricStyles from '../../styles/metric.module.css';
 
 /** 经营中公寓的月度台账摘要。 */
@@ -31,9 +31,7 @@ export default function ApartmentOverview({
         <div className={styles.apartmentOperationsMetrics}>
           <div className={metricStyles.metric}>
             <span className={metricStyles.metricLabel}>应收</span>
-            <strong
-              className={`${metricStyles.metricValue} ${metricStyles.income}`}
-            >
+            <strong className={`${metricStyles.metricValue} ${styles.income}`}>
               {formatMoney(data?.receivable)}
             </strong>
           </div>

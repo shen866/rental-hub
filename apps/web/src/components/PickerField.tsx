@@ -1,8 +1,9 @@
-import { wheelPickerStyle } from './FieldControls';
-import { Picker } from 'antd-mobile';
+import { DownOutline } from 'antd-mobile-icons';
+import { Button, Picker } from 'antd-mobile';
 import useDesktopLayout from '../hooks/useDesktopLayout';
-import styles from './FieldControls.module.css';
-import FieldTrigger from './FieldTrigger';
+import pickerStyles from './PickerField.module.css';
+import pickerControlStyles from './picker.module.css';
+import styles from '../styles/fields.module.css';
 
 type PickerOption<Value extends string> = { label: string; value: Value };
 
@@ -27,7 +28,9 @@ export default function PickerField<Value extends string>({
     return (
       <select
         className={
-          triggerVariant === 'text' ? styles.compactSelect : styles.mobileSelect
+          triggerVariant === 'text'
+            ? pickerStyles.compactSelect
+            : styles.mobileSelect
         }
         aria-label={title}
         value={selected?.value ?? ''}
@@ -53,7 +56,7 @@ export default function PickerField<Value extends string>({
     );
   return (
     <Picker
-      style={wheelPickerStyle}
+      className={styles.wheelPicker}
       title={title}
       columns={[options]}
       value={value}
@@ -63,15 +66,26 @@ export default function PickerField<Value extends string>({
       }}
     >
       {(_, { open }) => (
-        <FieldTrigger
-          variant={triggerVariant}
-          placeholder={title}
+        <Button
           aria-label={selected ? `${title}：${selected.label}` : title}
           disabled={!options.length}
           onClick={open}
+          className={[
+            styles.fieldTrigger,
+            triggerVariant === 'text' ? pickerControlStyles.compactTrigger : '',
+            triggerVariant !== 'text' && !selected ? styles.isPlaceholder : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          aria-haspopup="dialog"
         >
-          {selected?.label}
-        </FieldTrigger>
+          <span className={styles.fieldTriggerContent}>
+            <span className={styles.fieldTriggerValue}>
+              {selected?.label ?? title}
+            </span>
+            <DownOutline aria-hidden="true" />
+          </span>
+        </Button>
       )}
     </Picker>
   );

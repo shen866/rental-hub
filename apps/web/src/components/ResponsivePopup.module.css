@@ -1,0 +1,28 @@
+.dialogContent {
+  max-height: inherit;
+  outline: none;
+}
+
+.dialogContent .closePanel {
+  position: absolute;
+  z-index: 4;
+  top: 4px;
+  right: 6px;
+}
+
+@media (min-width: 900px) {
+  .taskDialog.taskDialog {
+    max-width: 560px;
+  }
+  .sidePanel.sidePanel {
+    inset: 0 0 0 auto;
+    margin: 0;
+    height: 100dvh;
+    max-height: 100dvh;
+    width: var(--detail-panel-width);
+    border-radius: 0;
+    border-left: 1px solid var(--line);
+    box-shadow: -6px 0 24px rgb(23 32 51 / 8%);
+    translate: none;
+  }
+}

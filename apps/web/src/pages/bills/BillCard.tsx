@@ -1,9 +1,10 @@
-import { List } from 'antd-mobile';
+import { Tag, List } from 'antd-mobile';
 import { billTitle, type Bill } from '@rental-hub/api-client';
-import { billPeriodLabel } from './bill-period';
+import { mobileStatusColor } from '../../lib/status-color';
 import { formatMoney } from '../../lib/format';
 import { billStatusLabels } from '../../lib/labels';
-import StatusTag from '../../components/StatusTag';
+import { billPeriodLabel } from './bill-period';
+import statusStyles from '../../styles/status-tag.module.css';
 import styles from './BillCard.module.css';
 
 /** 两行账单：首行展示房间、费用与金额，次行展示租客、账期和结清进度。 */
@@ -60,11 +61,13 @@ export default function BillCard({
               {context}
             </span>
           )}
-          <StatusTag
-            className={styles.status}
-            status={bill.status}
-            label={billStatusLabels[bill.status]}
-          />
+          <Tag
+            className={`${statusStyles.statusTag} ${styles.status}`}
+            color={mobileStatusColor(bill.status)}
+            fill="outline"
+          >
+            {billStatusLabels[bill.status] ?? bill.status}
+          </Tag>
         </div>
         {showRemaining && <span className={styles.progress}>{progress}</span>}
       </div>

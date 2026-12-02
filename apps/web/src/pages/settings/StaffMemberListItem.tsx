@@ -1,9 +1,10 @@
-import StatusTag from '../../components/StatusTag';
-import useTransferOwnership from './useTransferOwnership';
-import { ActionSheet, Button, Dialog } from 'antd-mobile';
+import { Tag, ActionSheet, Button, Dialog } from 'antd-mobile';
 import { UserOutline } from 'antd-mobile-icons';
 import type { User } from '@rental-hub/api-client';
-import styles from './StaffPanel.module.css';
+import { mobileStatusColor } from '../../lib/status-color';
+import useTransferOwnership from './useTransferOwnership';
+import statusStyles from '../../styles/status-tag.module.css';
+import styles from './StaffMemberListItem.module.css';
 
 /** 员工管理列表项，展示账号与当前角色，管理操作集中在操作面板中。 */
 export default function StaffMemberListItem({
@@ -126,10 +127,15 @@ export default function StaffMemberListItem({
           {current ? (
             <span className={styles.currentBadge}>当前用户</span>
           ) : (
-            <StatusTag
-              status={member.disabledAt ? 'DISABLED' : 'ENABLED'}
-              label={member.disabledAt ? '已停用' : '已启用'}
-            />
+            <Tag
+              className={statusStyles.statusTag}
+              color={mobileStatusColor(
+                member.disabledAt ? 'DISABLED' : 'ENABLED',
+              )}
+              fill="outline"
+            >
+              {member.disabledAt ? '已停用' : '已启用'}
+            </Tag>
           )}
         </div>
         <p>{member.account}</p>

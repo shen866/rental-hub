@@ -1,0 +1,59 @@
+.contractStrip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 8px 16px;
+  border-top: 1px solid rgba(23, 37, 54, 0.045);
+  background: var(--page-bg);
+}
+.contractItem {
+  min-width: 0;
+}
+.contractLabel {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 3px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.contractLabel svg {
+  color: var(--adm-color-primary);
+  font-size: 13px;
+}
+.contractItem > strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 19px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.contractStatus i {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+.emptyContract {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-top: 1px solid rgba(23, 37, 54, 0.045);
+  background: var(--page-bg);
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (max-width: 380px) {
+  .contractStrip {
+    gap: 8px;
+    padding-inline: 14px;
+  }
+}

@@ -1,4 +1,4 @@
-import { Card } from 'antd-mobile';
+import { Tag, Card } from 'antd-mobile';
 import type {
   Deposit,
   DepositTransaction,
@@ -7,14 +7,15 @@ import type {
   LandlordDepositTransaction,
   LandlordDepositTransactionType,
 } from '@rental-hub/api-client';
-import EntityMetrics from '../../components/EntityMetrics';
-import StatusTag from '../../components/StatusTag';
+import { mobileStatusColor } from '../../lib/status-color';
 import { formatDateTime, formatMoney } from '../../lib/format';
 import {
   landlordDepositStatusLabels,
   paymentMethodLabels,
   tenantDepositStatusLabels,
 } from '../../lib/labels';
+import metricStyles from '../../styles/metric.module.css';
+import statusStyles from '../../styles/status-tag.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 import recordStyles from '../../styles/record.module.css';
@@ -56,10 +57,16 @@ export default function DepositCard({
       <article>
         <header className={styles.cardHeader}>
           <h3>{subject ? `${subject} · ${title}` : title}</h3>
-          <StatusTag status={deposit.status} label={statusLabel} />
+          <Tag
+            className={statusStyles.statusTag}
+            color={mobileStatusColor(deposit.status)}
+            fill="outline"
+          >
+            {statusLabel}
+          </Tag>
         </header>
-        <EntityMetrics
-          items={[
+        <div className={metricStyles.entityMetrics}>
+          {[
             { label: '押金金额', value: formatMoney(deposit.amount) },
             {
               label: tenantDeposit ? '已收' : '已付',
@@ -78,8 +85,13 @@ export default function DepositCard({
                   deposit.refundedAmount,
               ),
             },
-          ]}
-        />
+          ].map(({ label, value }) => (
+            <div className={metricStyles.metric} key={label}>
+              <span className={metricStyles.metricLabel}>{label}</span>
+              <strong className={metricStyles.metricValue}>{value}</strong>
+            </div>
+          ))}
+        </div>
         <div
           className={`${popupStyles.popupSection} ${recordStyles.recordList}`}
         >

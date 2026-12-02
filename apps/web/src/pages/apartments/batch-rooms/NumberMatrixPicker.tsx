@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Button, Checkbox, Toast } from 'antd-mobile';
-import batchRoomsStyles from './batch-rooms.module.css';
 import {
   MAX_BATCH_ROOMS,
   MAX_ROOM_NUMBER,
   ROOM_NUMBER_WIDTH,
 } from './room-drafts';
+import styles from './NumberMatrixPicker.module.css';
+import batchRoomsStyles from './batch-rooms.module.css';
 
 const NUMBER_GROUP_SIZE = 20;
 
@@ -56,14 +57,14 @@ export default function NumberMatrixPicker({
     onChange(next);
   };
   return (
-    <section className={batchRoomsStyles.batchNumberPicker} aria-label={label}>
-      <div className={batchRoomsStyles.batchNumberPickerHeading}>
+    <section className={styles.batchNumberPicker} aria-label={label}>
+      <div className={styles.batchNumberPickerHeading}>
         <strong>{label}</strong>
         <span>已选 {value.length} 项</span>
       </div>
       {allowAll && (
         <Checkbox
-          className={batchRoomsStyles.batchNumberPickerAll}
+          className={styles.batchNumberPickerAll}
           disabled={disabled || !available.length}
           checked={allSelected}
           onChange={(checked) => changeVisible(checked ? available : [])}
@@ -71,7 +72,7 @@ export default function NumberMatrixPicker({
           全部楼层
         </Checkbox>
       )}
-      <div className={batchRoomsStyles.batchNumberGrid}>
+      <div className={styles.batchNumberGrid}>
         {visible.map((number) => (
           <Checkbox
             key={number}
@@ -92,7 +93,7 @@ export default function NumberMatrixPicker({
         ))}
       </div>
       {!numbers && (
-        <div className={batchRoomsStyles.batchNumberPickerNavigation}>
+        <div className={styles.batchNumberPickerNavigation}>
           <Button
             size="small"
             disabled={disabled || start <= min}

@@ -1,10 +1,9 @@
+import { CheckOutline } from 'antd-mobile-icons';
+import { Input, Button, Form, Popup } from 'antd-mobile';
+import { useState } from 'react';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
-import ActionButton from '../../components/ActionButton';
-import { CheckOutline } from 'antd-mobile-icons';
-import { Button, Form, Popup } from 'antd-mobile';
-import { useState } from 'react';
-import { Input } from '../../components/FieldControls';
+import fieldStyles from '../../styles/fields.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
@@ -77,14 +76,10 @@ export default function ReadingTaskFilter({
             initialValues={{ days: String(value) }}
             onFinish={submit}
             submitAction={
-              <ActionButton
-                size="small"
-                icon={<CheckOutline />}
-                color="primary"
-                type="submit"
-              >
+              <Button size="small" color="primary" type="submit">
+                <CheckOutline aria-hidden="true" />
                 确定
-              </ActionButton>
+              </Button>
             }
           >
             <Form.Item
@@ -111,6 +106,7 @@ export default function ReadingTaskFilter({
               ]}
             >
               <Input
+                className={fieldStyles.fieldInput}
                 type="number"
                 inputMode="numeric"
                 min={0}

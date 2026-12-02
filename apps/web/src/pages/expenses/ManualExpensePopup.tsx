@@ -1,17 +1,10 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
-import ActionButton from '../../components/ActionButton';
 import { ReceiptOutline } from 'antd-mobile-icons';
-import PickerField from '../../components/PickerField';
 import {
   expenseName,
   manualExpenseCategories,
   suggestedExpenseCategory,
   manualExpenseCategory,
   manualExpenseName,
-} from '@rental-hub/api-client';
-import { Form, Popup, Toast } from 'antd-mobile';
-import {
   useApartmentsControllerListOptions,
   useExpensesControllerAdjustManual,
   useExpensesControllerCreateManual,
@@ -20,14 +13,18 @@ import {
   type ManualExpenseDto,
   type ManualExpenseDtoExpenseType,
 } from '@rental-hub/api-client';
+import { Input, Selector, Button, Form, Popup, Toast } from 'antd-mobile';
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
+import PickerField from '../../components/PickerField';
 import { useAuth } from '../../auth/AuthContext';
 import DateField from '../../components/DateField';
 import EntityPicker from '../../components/EntityPicker';
-import { Input, Selector } from '../../components/FieldControls';
 import { getErrorMessage, today } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
-import popupStyles from '../../styles/popup.module.css';
 import { expensePaymentMethods } from './expense-payment-methods';
+import fieldStyles from '../../styles/fields.module.css';
+import popupStyles from '../../styles/popup.module.css';
 
 type ManualExpenseFields = {
   apartmentId?: string[];
@@ -145,16 +142,16 @@ export default function ManualExpensePopup({
             initialValues={initialValues}
             onFinish={submit}
             submitAction={
-              <ActionButton
+              <Button
                 size="small"
-                icon={<ReceiptOutline />}
                 color="primary"
                 type="submit"
                 loading={pending}
                 disabled={pending}
               >
+                <ReceiptOutline aria-hidden="true" />
                 {expense ? '保存调整' : title}
-              </ActionButton>
+              </Button>
             }
           >
             {fixedApartment ? (
@@ -196,14 +193,22 @@ export default function ManualExpensePopup({
               label="费用名称"
               rules={[{ required: true }]}
             >
-              <Input placeholder="如：装修改造费、保洁费、中介服务费" />
+              <Input
+                className={fieldStyles.fieldInput}
+                placeholder="如：装修改造费、保洁费、中介服务费"
+              />
             </Form.Item>
             <Form.Item name="amount" label="金额" rules={[{ required: true }]}>
-              <Input type="number" inputMode="decimal" />
+              <Input
+                className={fieldStyles.fieldInput}
+                type="number"
+                inputMode="decimal"
+              />
             </Form.Item>
             {!expense && (
               <Form.Item name="paid" label="付款状态">
                 <Selector
+                  className={fieldStyles.fieldSelector}
                   options={[
                     { label: '待付款', value: 'unpaid' },
                     {
@@ -222,7 +227,11 @@ export default function ManualExpensePopup({
                 label="付款方式"
                 rules={[{ required: true }]}
               >
-                <Selector options={expensePaymentMethods} columns={3} />
+                <Selector
+                  className={fieldStyles.fieldSelector}
+                  options={expensePaymentMethods}
+                  columns={3}
+                />
               </Form.Item>
             )}
             <Form.Item
@@ -233,7 +242,7 @@ export default function ManualExpensePopup({
               <DateField />
             </Form.Item>
             <Form.Item name="note" label="备注">
-              <Input />
+              <Input className={fieldStyles.fieldInput} />
             </Form.Item>
             {expense && (
               <Form.Item
@@ -241,7 +250,7 @@ export default function ManualExpensePopup({
                 label="调整原因"
                 rules={[{ required: true }]}
               >
-                <Input />
+                <Input className={fieldStyles.fieldInput} />
               </Form.Item>
             )}
           </SheetForm>

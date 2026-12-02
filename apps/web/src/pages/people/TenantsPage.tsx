@@ -1,5 +1,14 @@
-import { RightOutline } from 'antd-mobile-icons';
-import { Dialog, Switch, Toast } from 'antd-mobile';
+import { AddOutline, RightOutline } from 'antd-mobile-icons';
+import {
+  SearchBar,
+  Card,
+  Button,
+  InfiniteScroll,
+  Tag,
+  Dialog,
+  Switch,
+  Toast,
+} from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -10,18 +19,18 @@ import {
   useTenantsControllerUpdate,
   type TenantListItemDto,
 } from '@rental-hub/api-client';
-import StatusTag from '../../components/StatusTag';
-import CardList from '../../components/CardList';
+import { mobileStatusColor } from '../../lib/status-color';
 import useCardList from '../../hooks/useCardList';
-import CardListLoader from '../../components/CardListLoader';
-import { SearchBar } from '../../components/FieldControls';
-import ModuleHeader from '../../components/ModuleHeader';
+import ModuleHeader from '../../layout/ModuleHeader';
 import AsyncContent from '../../components/AsyncContent';
-import Section from '../../components/Section';
 import { formatDate, getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import PersonFormPopup, { type PersonFields } from './PersonFormPopup';
+import cardStyles from '../../styles/card.module.css';
+import fieldStyles from '../../styles/fields.module.css';
+import statusStyles from '../../styles/status-tag.module.css';
+import cardListStyles from '../../styles/card-list.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import metricStyles from '../../styles/metric.module.css';
 import recordStyles from '../../styles/record.module.css';
@@ -111,11 +120,15 @@ export default function TenantsPage() {
     return (
       <div className={layoutStyles.page}>
         <ModuleHeader module="rental" />
-        <Section title={`${title}档案`}>
+        <Card
+          className={cardStyles.card}
+          headerClassName={cardStyles.sectionHeading}
+          title={<h2>{`${title}档案`}</h2>}
+        >
           <p className={layoutStyles.emptyHint}>
             当前账号没有查看{title}档案的权限。
           </p>
-        </Section>
+        </Card>
       </div>
     );
   }
@@ -127,7 +140,7 @@ export default function TenantsPage() {
         {canView && (
           <div className={layoutStyles.listFilters}>
             <SearchBar
-              className={layoutStyles.listSearch}
+              className={`${fieldStyles.fieldSearch} ${layoutStyles.listSearch}`}
               placeholder={`搜索${title}姓名或手机号`}
               value={keyword}
               onChange={setKeyword}
@@ -140,11 +153,14 @@ export default function TenantsPage() {
             <span className={metricStyles.metricLabel}>共 {total} 位</span>
           </div>
         )}
-        <CardList
-          className={recordStyles.recordList}
-          createLabel={`新增${title}`}
-          onCreate={canManage ? openCreate : undefined}
+        <section
+          className={`${recordStyles.recordList} ${cardListStyles.list}`}
         >
+          {canManage && (
+            <Button className={cardListStyles.create} onClick={openCreate}>
+              <AddOutline aria-hidden="true" /> {`新增${title}`}
+            </Button>
+          )}
           {canView && (
             <AsyncContent
               loading={loading}
@@ -169,7 +185,13 @@ export default function TenantsPage() {
                       <p className={recordStyles.recordRowDescription}>
                         {person.phone}
                         {person.profileStatus === 'PENDING' && (
-                          <StatusTag status="PENDING" label="待补录" />
+                          <Tag
+                            className={statusStyles.statusTag}
+                            color={mobileStatusColor('PENDING')}
+                            fill="outline"
+                          >
+                            待补录
+                          </Tag>
                         )}
                       </p>
                       <p className={recordStyles.recordRowDescription}>
@@ -188,8 +210,14 @@ export default function TenantsPage() {
               ))}
             </AsyncContent>
           )}
-        </CardList>
-        {canView && <CardListLoader query={tenants} />}
+        </section>
+        {canView && !!tenants.data?.data.items.length && (
+          <InfiniteScroll
+            key={tenants.listKey}
+            hasMore={tenants.hasNextPage}
+            loadMore={tenants.loadMore}
+          />
+        )}
       </div>
       <PersonFormPopup
         kind="tenants"

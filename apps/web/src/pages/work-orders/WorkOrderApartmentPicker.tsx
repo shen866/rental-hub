@@ -1,10 +1,10 @@
+import { InfiniteScroll } from 'antd-mobile';
 import {
   apartmentsControllerListOptions,
   getApartmentsControllerListOptionsQueryKey,
   useApartmentsControllerGetById,
 } from '@rental-hub/api-client';
 import { useState } from 'react';
-import CardListLoader from '../../components/CardListLoader';
 import EntityPicker from '../../components/EntityPicker';
 import useCardList from '../../hooks/useCardList';
 
@@ -53,7 +53,15 @@ export default function WorkOrderApartmentPicker({
       loading={list.isLoading}
       error={list.isFetchNextPageError ? null : list.error}
       onRetry={() => void list.refetch()}
-      listFooter={<CardListLoader query={list} />}
+      listFooter={
+        !!list.data?.data.items.length && (
+          <InfiniteScroll
+            key={list.listKey}
+            hasMore={list.hasNextPage}
+            loadMore={list.loadMore}
+          />
+        )
+      }
     />
   );
 }

@@ -1,14 +1,6 @@
-import SheetForm from '../../components/SheetForm';
-import ResponsivePopup from '../../components/ResponsivePopup';
-import ActionButton from '../../components/ActionButton';
 import { CollectMoneyOutline } from 'antd-mobile-icons';
-import PickerField from '../../components/PickerField';
-import { billName } from '@rental-hub/api-client';
-import { Form, Toast } from 'antd-mobile';
-import { Input, Selector } from '../../components/FieldControls';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
 import {
+  billName,
   billsControllerRecordPayment,
   billsControllerRecordRefund,
   invalidateBillQueries,
@@ -18,8 +10,15 @@ import type {
   BillDetailResponseDto,
   RecordPaymentDtoMethod,
 } from '@rental-hub/api-client';
+import { Input, Selector, Button, Form, Toast } from 'antd-mobile';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import SheetForm from '../../components/SheetForm';
+import ResponsivePopup from '../../components/ResponsivePopup';
+import PickerField from '../../components/PickerField';
 import { formatDate, formatMoney, getErrorMessage } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
+import fieldStyles from '../../styles/fields.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
@@ -164,9 +163,8 @@ export default function PaymentActionPopup({
         }}
         onFinish={(values: PaymentForm) => mutation.mutate(values)}
         submitAction={
-          <ActionButton
+          <Button
             size="small"
-            icon={<CollectMoneyOutline />}
             color={refund ? 'danger' : 'primary'}
             type="submit"
             loading={mutation.isPending}
@@ -176,8 +174,9 @@ export default function PaymentActionPopup({
               (usesPaymentRefund && !selectedPayment)
             }
           >
+            <CollectMoneyOutline aria-hidden="true" />
             确认{refund ? '退款' : '收款'}
-          </ActionButton>
+          </Button>
         }
       >
         <Form.Item
@@ -186,6 +185,7 @@ export default function PaymentActionPopup({
           rules={[{ required: true }]}
         >
           <Input
+            className={fieldStyles.fieldInput}
             type="number"
             inputMode="decimal"
             min={0.01}
@@ -194,11 +194,15 @@ export default function PaymentActionPopup({
           />
         </Form.Item>
         <Form.Item name="method" label="支付方式">
-          <Selector options={options} columns={3} />
+          <Selector
+            className={fieldStyles.fieldSelector}
+            options={options}
+            columns={3}
+          />
         </Form.Item>
         {!refund && (
           <Form.Item name="note" label="备注">
-            <Input placeholder="可选" />
+            <Input className={fieldStyles.fieldInput} placeholder="可选" />
           </Form.Item>
         )}
       </SheetForm>

@@ -1,11 +1,13 @@
-import { Button, DatePickerView, Popup } from 'antd-mobile';
+import { CalendarOutline } from 'antd-mobile-icons';
+import { Button, DatePickerView, Popover, Popup } from 'antd-mobile';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import popupStyles from '../styles/popup.module.css';
 import useDesktopLayout from '../hooks/useDesktopLayout';
-import FieldPopover from './FieldPopover';
-import FieldTrigger from './FieldTrigger';
+import usePopoverFocus from '../hooks/usePopoverFocus';
+import fieldStyles from '../styles/fields.module.css';
+import popupStyles from '../styles/popup.module.css';
+import pickerControlStyles from './picker.module.css';
 import monthFieldStyles from './MonthField.module.css';
 
 /** 月份选择控件，值使用月份格式 YYYY-MM。 */
@@ -22,6 +24,7 @@ export default function MonthField({
 }) {
   const desktop = useDesktopLayout();
   const [visible, setVisible] = useState(false);
+  const { panel, anchor } = usePopoverFocus(visible && desktop);
   const [draft, setDraft] = useState(dayjs(value).toDate());
   const earliest = dayjs().subtract(10, 'year').startOf('month');
   const latest = dayjs().add(10, 'year').startOf('month');
@@ -37,71 +40,97 @@ export default function MonthField({
   }
 
   const trigger = (
-    <FieldTrigger
-      calendar
-      className={`${monthFieldStyles.monthField}${variant === 'inverse' ? ` ${monthFieldStyles.inverse}` : ''}`}
+    <Button
       aria-expanded={visible}
       aria-label={`选择月份，当前 ${value}`}
       onClick={desktop ? undefined : () => changeVisibility(true)}
+      className={`${fieldStyles.fieldTrigger} ${monthFieldStyles.monthField}${variant === 'inverse' ? ` ${monthFieldStyles.inverse}` : ''}`}
+      aria-haspopup="dialog"
     >
-      {value}
-    </FieldTrigger>
+      <span className={fieldStyles.fieldTriggerContent}>
+        <span className={fieldStyles.fieldTriggerValue}>{value}</span>
+        <CalendarOutline aria-hidden="true" />
+      </span>
+    </Button>
   );
 
   if (desktop)
     return (
-      <FieldPopover
-        trigger={trigger}
-        label="选择月份"
+      <Popover
+        trigger="click"
+        placement="bottom-start"
         visible={visible}
         onVisibleChange={changeVisibility}
-        compact
-      >
-        <div className={monthFieldStyles.monthPickerPanel}>
-          <div className={monthFieldStyles.monthPickerHeading}>
-            <Button
-              fill="none"
-              disabled={year <= earliest.year()}
-              onClick={() =>
-                setDraft(dayjs(draft).subtract(1, 'year').toDate())
+        destroyOnHide
+        className={pickerControlStyles.popover}
+        content={
+          <div
+            ref={panel}
+            tabIndex={-1}
+            role="dialog"
+            aria-label="选择月份"
+            className={pickerControlStyles.panel}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.stopPropagation();
+                changeVisibility(false);
               }
-            >
-              上一年
-            </Button>
-            <strong aria-live="polite">{year} 年</strong>
-            <Button
-              fill="none"
-              disabled={year >= latest.year()}
-              onClick={() => setDraft(dayjs(draft).add(1, 'year').toDate())}
-            >
-              下一年
-            </Button>
-          </div>
-          <div className={monthFieldStyles.monthGrid}>
-            {Array.from({ length: 12 }, (_, month) => {
-              const date = new Date(year, month, 1);
-              const selected = dayjs(date).format('YYYY-MM') === value;
-              return (
+            }}
+          >
+            <div className={monthFieldStyles.monthPickerPanel}>
+              <div className={monthFieldStyles.monthPickerHeading}>
                 <Button
-                  key={month}
-                  size="small"
-                  fill={selected ? 'solid' : 'none'}
-                  color={selected ? 'primary' : 'default'}
-                  aria-pressed={selected}
-                  disabled={
-                    dayjs(date).isBefore(earliest) ||
-                    dayjs(date).isAfter(latest)
+                  fill="none"
+                  disabled={year <= earliest.year()}
+                  onClick={() =>
+                    setDraft(dayjs(draft).subtract(1, 'year').toDate())
                   }
-                  onClick={() => confirm(date)}
                 >
-                  {month + 1} 月
+                  上一年
                 </Button>
-              );
-            })}
+                <strong aria-live="polite">{year} 年</strong>
+                <Button
+                  fill="none"
+                  disabled={year >= latest.year()}
+                  onClick={() => setDraft(dayjs(draft).add(1, 'year').toDate())}
+                >
+                  下一年
+                </Button>
+              </div>
+              <div className={monthFieldStyles.monthGrid}>
+                {Array.from({ length: 12 }, (_, month) => {
+                  const date = new Date(year, month, 1);
+                  const selected = dayjs(date).format('YYYY-MM') === value;
+                  return (
+                    <Button
+                      key={month}
+                      size="small"
+                      fill={selected ? 'solid' : 'none'}
+                      color={selected ? 'primary' : 'default'}
+                      aria-pressed={selected}
+                      disabled={
+                        dayjs(date).isBefore(earliest) ||
+                        dayjs(date).isAfter(latest)
+                      }
+                      onClick={() => confirm(date)}
+                    >
+                      {month + 1} 月
+                    </Button>
+                  );
+                })}
+              </div>
+              {help}
+            </div>
           </div>
-          {help}
-        </div>
-      </FieldPopover>
+        }
+      >
+        <span
+          ref={anchor}
+          className={`${pickerControlStyles.trigger} ${pickerControlStyles.compact}`}
+        >
+          {trigger}
+        </span>
+      </Popover>
     );
 
   return (

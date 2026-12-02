@@ -1,9 +1,7 @@
-import ActionButton from '../../../components/ActionButton';
 import { LoopOutline } from 'antd-mobile-icons';
-import MatrixRoomButton from './MatrixRoomButton';
 import { useState } from 'react';
 import { ActionSheet, Button } from 'antd-mobile';
-import batchRoomsStyles from './batch-rooms.module.css';
+import MatrixRoomButton from './MatrixRoomButton';
 import {
   getMatrixAxes,
   ROOM_NUMBER_WIDTH,
@@ -11,6 +9,8 @@ import {
   removeMatrixDrafts,
   type RoomMatrix,
 } from './room-drafts';
+import styles from './RoomMatrixEditor.module.css';
+import batchRoomsStyles from './batch-rooms.module.css';
 
 /** 将行列操作应用到整张矩阵，始终按楼层和编号对齐。 */
 export default function RoomMatrixEditor({
@@ -114,25 +114,21 @@ export default function RoomMatrixEditor({
         onRemove={() => onChange(removeMatrixDraft(matrix, cell))}
       />
     ) : (
-      <span
-        className={batchRoomsStyles.batchMatrixEmpty}
-        aria-label="未添加房间"
-      >
+      <span className={styles.batchMatrixEmpty} aria-label="未添加房间">
         —
       </span>
     );
   };
   return (
-    <section className={batchRoomsStyles.batchMatrixSection}>
-      <div className={batchRoomsStyles.batchMatrixHeading}>
+    <section className={styles.batchMatrixSection}>
+      <div className={styles.batchMatrixHeading}>
         <h3>
-          房间矩阵{' '}
+          房间矩阵
           <span>
             已有 {existingCount} 间 · 新增 {newCount} 间
           </span>
         </h3>
-        <ActionButton
-          icon={<LoopOutline />}
+        <Button
           size="small"
           fill="none"
           color="primary"
@@ -141,8 +137,9 @@ export default function RoomMatrixEditor({
           aria-pressed={transposed}
           onClick={() => setTransposed((value) => !value)}
         >
+          <LoopOutline aria-hidden="true" />
           交换行列
-        </ActionButton>
+        </Button>
       </div>
       <div className={batchRoomsStyles.batchMatrixLegend}>
         <span className={batchRoomsStyles.isExisting}>已有房间</span>
@@ -152,7 +149,7 @@ export default function RoomMatrixEditor({
         点击新增房间、楼层或编号可移除本次新增的房间。
       </p>
       <div
-        className={batchRoomsStyles.batchMatrixScroll}
+        className={styles.batchMatrixScroll}
         tabIndex={0}
         role="region"
         aria-label="房间矩阵，可横向滚动"
@@ -164,9 +161,9 @@ export default function RoomMatrixEditor({
           }}
         >
           <colgroup>
-            <col style={{ width: 'var(--matrix-axis-width)' }} />
+            <col />
             {columns.map((column) => (
-              <col key={column} style={{ width: 'var(--matrix-cell-width)' }} />
+              <col key={column} />
             ))}
           </colgroup>
           <thead>
@@ -190,11 +187,11 @@ export default function RoomMatrixEditor({
                       occupied.get(
                         `${transposed ? column : row}:${transposed ? row : column}`,
                       )?.existingRooms?.length
-                        ? `${batchRoomsStyles.batchMatrixExistingCell}`
+                        ? `${styles.batchMatrixExistingCell}`
                         : occupied.has(
                               `${transposed ? column : row}:${transposed ? row : column}`,
                             )
-                          ? `${batchRoomsStyles.batchMatrixNewCell}`
+                          ? `${styles.batchMatrixNewCell}`
                           : undefined
                     }
                   >
@@ -211,7 +208,7 @@ export default function RoomMatrixEditor({
       </div>
       {!!matrix.unmappedRooms.length && (
         <section
-          className={batchRoomsStyles.batchExistingRooms}
+          className={styles.batchExistingRooms}
           aria-label="其他已有房间"
         >
           <h4>其他已有房间</h4>

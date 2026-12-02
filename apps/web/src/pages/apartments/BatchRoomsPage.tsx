@@ -4,15 +4,18 @@ import {
   useApartmentsControllerGetById,
   useRoomsControllerList,
 } from '@rental-hub/api-client';
+import { NavBar } from 'antd-mobile';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
-import PageHeader from '../../components/PageHeader';
+import usePageBack from '../../hooks/usePageBack';
 import { hasPermission } from '../../lib/permissions';
-import styles from '../../styles/layout.module.css';
 import BatchRoomsEditor from './BatchRoomsEditor';
+import headerStyles from '../../styles/page-header.module.css';
+import styles from '../../styles/layout.module.css';
 
 /** 确认公寓状态并加载已有房号后才允许编辑矩阵。 */
 export default function BatchRoomsPage() {
+  const goBack = usePageBack();
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -38,13 +41,19 @@ export default function BatchRoomsPage() {
           key={id}
           apartmentId={id}
           existingRooms={rooms.data.data.items}
-          back={back}
           onClose={close}
           onSaved={() => void cache.invalidateQueries()}
         />
       ) : (
         <>
-          <PageHeader title="批量添加房间" back={back} />
+          <header className={headerStyles.pageHeader}>
+            <NavBar
+              className={headerStyles.pageHeaderNav}
+              onBack={() => goBack(back)}
+            >
+              <h1>批量添加房间</h1>
+            </NavBar>
+          </header>
           <AsyncContent
             loading={apartment.isLoading || rooms.isLoading}
             error={apartment.error ?? rooms.error}

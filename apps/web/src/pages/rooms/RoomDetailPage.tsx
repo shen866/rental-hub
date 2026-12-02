@@ -4,7 +4,7 @@ import {
   RightOutline,
   UnorderedListOutline,
 } from 'antd-mobile-icons';
-import { List } from 'antd-mobile';
+import { Button, Card, Tag, List, NavBar } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -13,21 +13,21 @@ import {
   useLeasesControllerList,
   useRoomsControllerGetById,
 } from '@rental-hub/api-client';
-import ActionButton from '../../components/ActionButton';
+import { mobileStatusColor } from '../../lib/status-color';
 import RoomStateTags from '../apartments/RoomStateTags';
 import LeaseBillCard from '../leases/LeaseBillCard';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
-import PageHeader from '../../components/PageHeader';
-import DetailListSection from '../../components/DetailListSection';
+import usePageBack from '../../hooks/usePageBack';
 import ReadingHistoryPopup from '../meter-readings/ReadingHistoryPopup';
-import Section from '../../components/Section';
-import StatusTag from '../../components/StatusTag';
 import { leaseStatusLabels } from '../../lib/labels';
 import { formatDate, formatMoney, formatPercent } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import RoomProfitSection from './RoomProfitSection';
+import cardStyles from '../../styles/card.module.css';
+import statusStyles from '../../styles/status-tag.module.css';
+import headerStyles from '../../styles/page-header.module.css';
 import recordStyles from '../../styles/record.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import metricStyles from '../../styles/metric.module.css';
@@ -36,6 +36,7 @@ const currentLeaseStatuses = ['ACTIVE', 'RENEWING', 'PENDING_CHECKOUT'];
 
 /** 房间详情汇总经营、当前账单、租约、基础资料和历史记录。 */
 export default function RoomDetailPage() {
+  const goBack = usePageBack();
   const { id = '' } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -74,21 +75,35 @@ export default function RoomDetailPage() {
   const history = leases.filter((lease) => lease.id !== current?.id);
   const bills = billsQuery.data?.data.items ?? [];
   const pageHeader = (
-    <PageHeader
-      title={room ? `${room.apartment?.name ?? ''} ${room.roomNo}` : '房间详情'}
-      back={
-        room?.apartmentId ? `/apartments/${room.apartmentId}` : '/apartments'
-      }
-    />
+    <header className={headerStyles.pageHeader}>
+      <NavBar
+        className={headerStyles.pageHeaderNav}
+        onBack={() =>
+          goBack(
+            room?.apartmentId
+              ? `/apartments/${room.apartmentId}`
+              : '/apartments',
+          )
+        }
+      >
+        <h1>
+          {room ? `${room.apartment?.name ?? ''} ${room.roomNo}` : '房间详情'}
+        </h1>
+      </NavBar>
+    </header>
   );
 
   if (!canViewRoom) {
     return (
       <div className={layoutStyles.page}>
         {pageHeader}
-        <Section title="房间详情">
+        <Card
+          className={cardStyles.card}
+          headerClassName={cardStyles.sectionHeading}
+          title={<h2>房间详情</h2>}
+        >
           <p className={layoutStyles.emptyHint}>当前账号没有查看房间的权限。</p>
-        </Section>
+        </Card>
       </div>
     );
   }
@@ -112,8 +127,7 @@ export default function RoomDetailPage() {
             {room.status === 'VACANT' &&
               room.apartment?.status === 'OPERATING' &&
               canManageLease && (
-                <ActionButton
-                  icon={<AddOutline />}
+                <Button
                   block
                   size="large"
                   color="primary"
@@ -124,19 +138,25 @@ export default function RoomDetailPage() {
                     })
                   }
                 >
+                  <AddOutline aria-hidden="true" />
                   立即签约
-                </ActionButton>
+                </Button>
               )}
             {canViewLedger && <RoomProfitSection roomId={room.id} />}
             {canViewLease && current && (
-              <Section
-                title="当前租约合同"
+              <Card
                 extra={
-                  <StatusTag
-                    status={current.status}
-                    label={leaseStatusLabels[current.status]}
-                  />
+                  <Tag
+                    className={statusStyles.statusTag}
+                    color={mobileStatusColor(current.status)}
+                    fill="outline"
+                  >
+                    {leaseStatusLabels[current.status] ?? current.status}
+                  </Tag>
                 }
+                className={cardStyles.card}
+                headerClassName={cardStyles.sectionHeading}
+                title={<h2>当前租约合同</h2>}
               >
                 <DescriptionList
                   items={[
@@ -162,18 +182,23 @@ export default function RoomDetailPage() {
                     },
                   ]}
                 />
-                <ActionButton
-                  icon={<FileOutline />}
+                <Button
                   block
                   fill="none"
                   color="primary"
                   onClick={() => void navigate(`/leases/${current.id}`)}
                 >
+                  <FileOutline aria-hidden="true" />
                   查看合同详情
-                </ActionButton>
-              </Section>
+                </Button>
+              </Card>
             )}
-            <Section title="房间基本信息" extra={<RoomStateTags room={room} />}>
+            <Card
+              extra={<RoomStateTags room={room} />}
+              className={cardStyles.card}
+              headerClassName={cardStyles.sectionHeading}
+              title={<h2>房间基本信息</h2>}
+            >
               <DescriptionList
                 items={[
                   { label: '所属公寓', value: room.apartment?.name ?? '—' },
@@ -194,26 +219,25 @@ export default function RoomDetailPage() {
               />
               {canViewBills && (
                 <div className={layoutStyles.cardActions}>
-                  <ActionButton
-                    icon={<UnorderedListOutline />}
+                  <Button
                     size="small"
                     fill="outline"
                     onClick={() => setReadingsVisible(true)}
                   >
+                    <UnorderedListOutline aria-hidden="true" />
                     查看水电记录
-                  </ActionButton>
+                  </Button>
                 </div>
               )}
-            </Section>
+            </Card>
             {canViewBills && current && (
-              <DetailListSection
-                title="当前租约账单"
-                extra={
+              <section>
+                <div className={layoutStyles.detailListHeading}>
+                  <h2>当前租约账单</h2>
                   <span className={metricStyles.metricLabel}>
                     {bills.length} 张
                   </span>
-                }
-              >
+                </div>
                 <AsyncContent
                   loading={billsQuery.isLoading}
                   error={billsQuery.error}
@@ -230,10 +254,13 @@ export default function RoomDetailPage() {
                     ))}
                   </List>
                 </AsyncContent>
-              </DetailListSection>
+              </section>
             )}
             {canViewLease && history.length > 0 && (
-              <DetailListSection title="历史租约记录">
+              <section>
+                <div className={layoutStyles.detailListHeading}>
+                  <h2>历史租约记录</h2>
+                </div>
                 <div className={recordStyles.recordList}>
                   {history.map((lease) => (
                     <button
@@ -249,20 +276,23 @@ export default function RoomDetailPage() {
                             {lease.tenant?.name ?? lease.ref}
                           </div>
                           <div className={recordStyles.recordRowDescription}>
-                            {formatDate(lease.startDate)} 至{' '}
+                            {formatDate(lease.startDate)} 至
                             {formatDate(lease.endDate)}
                           </div>
                         </div>
                         <div className={layoutStyles.inlineActions}>
-                          <StatusTag
-                            status={lease.status}
-                            label={leaseStatusLabels[lease.status]}
-                          />
+                          <Tag
+                            className={statusStyles.statusTag}
+                            color={mobileStatusColor(lease.status)}
+                            fill="outline"
+                          >
+                            {leaseStatusLabels[lease.status] ?? lease.status}
+                          </Tag>
                           <RightOutline aria-hidden="true" />
                         </div>
                       </div>
                       <p className={recordStyles.recordRowDescription}>
-                        每期租金 {formatMoney(lease.rentAmount)} · 附加费{' '}
+                        每期租金 {formatMoney(lease.rentAmount)} · 附加费
                         {formatMoney(
                           lease.fees.reduce((sum, fee) => sum + fee.amount, 0),
                         )}
@@ -270,7 +300,7 @@ export default function RoomDetailPage() {
                     </button>
                   ))}
                 </div>
-              </DetailListSection>
+              </section>
             )}
           </>
         )}

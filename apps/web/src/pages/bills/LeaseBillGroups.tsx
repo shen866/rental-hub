@@ -1,11 +1,14 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
-import ActionButton from '../../components/ActionButton';
 import { CollectMoneyOutline } from 'antd-mobile-icons';
-import useCardList from '../../hooks/useCardList';
-import CardListLoader from '../../components/CardListLoader';
-import { ActionSheet, Form, Popup, Toast } from 'antd-mobile';
-import { Input, Selector } from '../../components/FieldControls';
+import {
+  Input,
+  Selector,
+  Button,
+  InfiniteScroll,
+  ActionSheet,
+  Form,
+  Popup,
+  Toast,
+} from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -16,11 +19,15 @@ import {
   type LeaseBillGroupDto,
   type RecordPaymentDtoMethod,
 } from '@rental-hub/api-client';
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
+import useCardList from '../../hooks/useCardList';
 import AsyncContent from '../../components/AsyncContent';
-import LeaseBillGroupCard from './LeaseBillGroupCard';
 import { formatMoney, getErrorMessage } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
+import LeaseBillGroupCard from './LeaseBillGroupCard';
 import { buildBillShareText } from './bill-share';
+import fieldStyles from '../../styles/fields.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
@@ -181,7 +188,13 @@ export default function LeaseBillGroups({
             ))}
           </div>
         </AsyncContent>
-        {total > 0 && <CardListLoader query={query} />}
+        {total > 0 && !!query.data?.data.items.length && (
+          <InfiniteScroll
+            key={query.listKey}
+            hasMore={query.hasNextPage}
+            loadMore={query.loadMore}
+          />
+        )}
       </div>
       <Popup
         visible={target !== null}
@@ -206,16 +219,16 @@ export default function LeaseBillGroups({
               }}
               onFinish={submit}
               submitAction={
-                <ActionButton
+                <Button
                   size="small"
-                  icon={<CollectMoneyOutline />}
                   color="primary"
                   type="submit"
                   loading={mutation.isPending}
                   disabled={mutation.isPending}
                 >
+                  <CollectMoneyOutline aria-hidden="true" />
                   确认收款
-                </ActionButton>
+                </Button>
               }
             >
               <Form.Item
@@ -224,6 +237,7 @@ export default function LeaseBillGroups({
                 rules={[{ required: true }]}
               >
                 <Input
+                  className={fieldStyles.fieldInput}
                   type="number"
                   inputMode="decimal"
                   min={0.01}
@@ -236,6 +250,7 @@ export default function LeaseBillGroups({
                 rules={[{ required: true }]}
               >
                 <Selector
+                  className={fieldStyles.fieldSelector}
                   columns={3}
                   options={Object.entries(paymentMethodLabels).map(
                     ([value, label]) => ({ value, label }),
@@ -243,7 +258,7 @@ export default function LeaseBillGroups({
                 />
               </Form.Item>
               <Form.Item name="note" label="备注">
-                <Input placeholder="可选" />
+                <Input className={fieldStyles.fieldInput} placeholder="可选" />
               </Form.Item>
             </SheetForm>
           </SheetFormLayout>

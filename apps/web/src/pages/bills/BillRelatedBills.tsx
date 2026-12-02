@@ -1,8 +1,9 @@
-import StatusTag from '../../components/StatusTag';
-import { List } from 'antd-mobile';
+import { Tag, List } from 'antd-mobile';
 import type { BillDetailResponseDto } from '@rental-hub/api-client';
+import { mobileStatusColor } from '../../lib/status-color';
 import { billStatusLabels } from '../../lib/labels';
 import { formatMoney } from '../../lib/format';
+import statusStyles from '../../styles/status-tag.module.css';
 
 /** 从原单查看差额单，也能返回关联原单。 */
 export default function BillRelatedBills({
@@ -25,13 +26,16 @@ export default function BillRelatedBills({
           onClick={() => onSelect(item.id)}
           description={`${item.ref} · ${item.note ?? ''}`}
           extra={
-            <StatusTag
-              status={item.status}
-              label={billStatusLabels[item.status]}
-            />
+            <Tag
+              className={statusStyles.statusTag}
+              color={mobileStatusColor(item.status)}
+              fill="outline"
+            >
+              {billStatusLabels[item.status] ?? item.status}
+            </Tag>
           }
         >
-          {item.id === bill.originalBill?.id ? '原账单' : item.name} ·{' '}
+          {item.id === bill.originalBill?.id ? '原账单' : item.name} ·
           {formatMoney(item.totalAmount)}
         </List.Item>
       ))}

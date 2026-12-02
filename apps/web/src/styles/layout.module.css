@@ -65,6 +65,7 @@
 }
 
 .detailListHeading {
+  composes: detailListToolbar;
   display: var(--detail-list-heading-display, flex);
   justify-content: space-between;
   flex-wrap: wrap;
@@ -75,29 +76,6 @@
   font-size: 1rem;
   font-weight: 650;
   line-height: 24px;
-}
-
-.detailListSummary {
-  cursor: pointer;
-  font-size: 1rem;
-  font-weight: 650;
-  line-height: 28px;
-}
-
-.currentDetailTab {
-  display: block;
-  overflow: hidden;
-  color: var(--ink);
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.filterPanel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
 }
 
 .listContent {

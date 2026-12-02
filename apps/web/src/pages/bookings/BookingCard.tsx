@@ -1,8 +1,8 @@
-import ActionButton from '../../components/ActionButton';
 import { CalendarOutline, StopOutline } from 'antd-mobile-icons';
-import StatusTag from '../../components/StatusTag';
-import { Card, Dialog } from 'antd-mobile';
+import { Button, Tag, Card, Dialog } from 'antd-mobile';
 import type { Booking } from '@rental-hub/api-client';
+import { mobileStatusColor } from '../../lib/status-color';
+import statusStyles from '../../styles/status-tag.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import styles from './BookingCard.module.css';
 
@@ -39,23 +39,26 @@ export default function BookingCard({
             <h3>{booking.contactName ?? '历史预订'}</h3>
             <p>{booking.phone ?? '未填写手机号'}</p>
           </div>
-          <StatusTag
-            status={booking.closedAt ? 'CLOSED' : 'FOLLOWING'}
-            label={booking.closedAt ? '已结束' : '跟进中'}
-          />
+          <Tag
+            className={statusStyles.statusTag}
+            color={mobileStatusColor(booking.closedAt ? 'CLOSED' : 'FOLLOWING')}
+            fill="outline"
+          >
+            {booking.closedAt ? '已结束' : '跟进中'}
+          </Tag>
         </header>
         {booking.note && <p className={styles.bookingNote}>{booking.note}</p>}
         {canClose && (
           <div className={layoutStyles.cardActions}>
-            <ActionButton
-              icon={<StopOutline />}
+            <Button
               size="small"
               fill="outline"
               color="danger"
               onClick={() => void confirmClose()}
             >
+              <StopOutline aria-hidden="true" />
               结束预订
-            </ActionButton>
+            </Button>
           </div>
         )}
       </article>

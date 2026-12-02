@@ -1,9 +1,9 @@
-import RecordActions from '../../components/RecordActions';
-import { Card } from 'antd-mobile';
+import { Button, Card } from 'antd-mobile';
 import { DeleteOutline, EditSOutline } from 'antd-mobile-icons';
 import type { MigrationSheetKey } from '@rental-hub/api-client';
-import IconActionButton from '../../components/IconActionButton';
+import RecordActions from '../../components/RecordActions';
 import { formatMoney } from '../../lib/format';
+import iconStyles from '../../styles/icon-button.module.css';
 import styles from './MigrationRecord.module.css';
 
 type Detail = { label: string; value: string; wide?: boolean };
@@ -113,19 +113,27 @@ export default function MigrationRecord({
         <small>第 {rowNumber} 行</small>
         {!compact && (
           <>
-            {' '}
-            <IconActionButton
-              label={`编辑第 ${rowNumber} 行`}
-              icon={<EditSOutline />}
+            <Button
               onClick={onEdit}
-            />
-            <IconActionButton
-              label={`删除第 ${rowNumber} 行`}
-              icon={<DeleteOutline />}
+              aria-label={`编辑第 ${rowNumber} 行`}
+              className={iconStyles.iconActionButton}
+              size="small"
+              fill="none"
+              color="primary"
+            >
+              <EditSOutline />
+            </Button>
+            <Button
               color="danger"
               disabled={deleting}
               onClick={onDelete}
-            />
+              aria-label={`删除第 ${rowNumber} 行`}
+              className={iconStyles.iconActionButton}
+              size="small"
+              fill="none"
+            >
+              <DeleteOutline />
+            </Button>
           </>
         )}
       </header>

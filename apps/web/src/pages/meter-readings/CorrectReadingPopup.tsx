@@ -1,15 +1,14 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
-import { Form, Popup, Toast } from 'antd-mobile';
+import { Input, Button, Form, Popup, Toast } from 'antd-mobile';
 import { CheckOutline } from 'antd-mobile-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useMeterReadingsControllerCorrect,
   type MeterReadingResponseDto,
 } from '@rental-hub/api-client';
-import ActionButton from '../../components/ActionButton';
-import { Input } from '../../components/FieldControls';
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import { getErrorMessage } from '../../lib/format';
+import fieldStyles from '../../styles/fields.module.css';
 import styles from '../../styles/popup.module.css';
 
 /** 只提交有变化的月份与读数，更正原因随变更一并记录。 */
@@ -78,30 +77,35 @@ export default function CorrectReadingPopup({
           initialValues={{ value: String(reading.value), month }}
           onFinish={submit}
           submitAction={
-            <ActionButton
+            <Button
               size="small"
               type="submit"
-              icon={<CheckOutline />}
               color="primary"
               loading={correct.isPending}
               disabled={correct.isPending}
             >
+              <CheckOutline aria-hidden="true" />
               确认更正
-            </ActionButton>
+            </Button>
           }
         >
           <Form.Item label="抄表月份" name="month" rules={[{ required: true }]}>
-            <Input type="month" />
+            <Input className={fieldStyles.fieldInput} type="month" />
           </Form.Item>
           <Form.Item label="表盘读数" name="value" rules={[{ required: true }]}>
-            <Input type="number" min={0} step="any" />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="number"
+              min={0}
+              step="any"
+            />
           </Form.Item>
           <Form.Item
             label="更正原因"
             name="reason"
             rules={[{ required: true }]}
           >
-            <Input maxLength={200} />
+            <Input className={fieldStyles.fieldInput} maxLength={200} />
           </Form.Item>
         </SheetForm>
       </SheetFormLayout>

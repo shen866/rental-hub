@@ -1,7 +1,5 @@
 .clickable {
-  display: block;
-  border-radius: 16px;
-  cursor: pointer;
+  composes: clickable from '../../styles/card.module.css';
 }
 
 .ledgerCard {
@@ -21,32 +19,10 @@
 }
 
 .apartmentIcon {
-  display: grid;
-  flex: none;
-  inline-size: 32px;
-  block-size: 32px;
-  place-items: center;
-  border-radius: 11px;
-  background: rgba(18, 104, 216, 0.08);
-  color: var(--adm-color-primary);
-  font-size: 18px;
+  composes: headerIcon from '../../styles/card.module.css';
 }
 
 .apartmentIdentity {
-  flex: 1;
-  min-inline-size: 0;
+  composes: identity from '../../styles/card.module.css';
   color: var(--ink);
-}
-
-.apartmentIdentity h3 {
-  font-size: 16px;
-  font-weight: 650;
-  line-height: 23px;
-}
-
-.apartmentIdentity p {
-  margin-block-start: 3px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 18px;
 }

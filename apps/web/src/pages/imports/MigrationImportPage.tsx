@@ -1,8 +1,8 @@
+import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { DownlandOutline, FileOutline, UploadOutline } from 'antd-mobile-icons';
-import { Dialog, Toast } from 'antd-mobile';
+import { Button, Card, Dialog, Toast, NavBar } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   getMigrationImportsControllerDownloadTemplateUrl,
@@ -10,19 +10,21 @@ import {
   getMigrationImportsControllerListBatchesQueryKey,
   useMigrationImportsControllerCreateBatch,
 } from '@rental-hub/api-client';
-import ActionButton from '../../components/ActionButton';
 import { useAuth } from '../../auth/AuthContext';
-import Section from '../../components/Section';
-import PageHeader from '../../components/PageHeader';
+import usePageBack from '../../hooks/usePageBack';
 import { getErrorMessage } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import MigrationBatchHistory from './MigrationBatchHistory';
+import { downloadFile, readWorkbook } from './migration-file';
+import localStyles from './MigrationImportPage.module.css';
+import cardStyles from '../../styles/card.module.css';
+import headerStyles from '../../styles/page-header.module.css';
 import styles from './MigrationHome.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
-import { downloadFile, readWorkbook } from './migration-file';
 /** 上传迁入工作簿、下载模板并查看批次历史。 */
 export default function MigrationImportPage() {
+  const goBack = usePageBack();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -80,16 +82,29 @@ export default function MigrationImportPage() {
     const file = readWorkbook(event);
     if (file) createBatch.mutate({ data: { file } });
   };
-  const pageHeader = <PageHeader title="数据迁移" back="/more" />;
+  const pageHeader = (
+    <header className={headerStyles.pageHeader}>
+      <NavBar
+        className={headerStyles.pageHeaderNav}
+        onBack={() => goBack('/more')}
+      >
+        <h1>数据迁移</h1>
+      </NavBar>
+    </header>
+  );
   if (!canManage && !canExport) {
     return (
       <div className={layoutStyles.page}>
         {pageHeader}
-        <Section title="数据迁移">
+        <Card
+          className={cardStyles.card}
+          headerClassName={cardStyles.sectionHeading}
+          title={<h2>数据迁移</h2>}
+        >
           <p className={layoutStyles.emptyHint}>
             当前账号没有访问此功能的权限。
           </p>
-        </Section>
+        </Card>
       </div>
     );
   }
@@ -99,18 +114,18 @@ export default function MigrationImportPage() {
       {canManage && (
         <section className={styles.importPanel}>
           <div className={styles.heading}>
-            <span className={styles.fileIcon}>
+            <span className={localStyles.fileIcon}>
               <FileOutline />
             </span>
             <h2>迁入公寓</h2>
             <button
               type="button"
-              className={styles.help}
+              className={localStyles.help}
               onClick={() =>
                 void Dialog.alert({
                   title: '填写说明',
                   content: (
-                    <div className={styles.guide}>
+                    <div className={localStyles.guide}>
                       <p>
                         <strong>公寓台账</strong>
                         填写房东、拿房合同及通用费用。公寓和租约编号由系统生成。
@@ -138,22 +153,19 @@ export default function MigrationImportPage() {
           <p className={styles.fileHint}>
             每套公寓一个 Excel 文件 · .xlsx · 上限 5 MB
           </p>
-          <div className={styles.actions}>
-            <ActionButton
-              icon={<UploadOutline />}
+          <div className={localStyles.actions}>
+            <Button
               color="primary"
               loading={createBatch.isPending}
               onClick={() => inputRef.current?.click()}
             >
+              <UploadOutline aria-hidden="true" />
               上传工作簿
-            </ActionButton>
-            <ActionButton
-              icon={<DownlandOutline />}
-              loading={templatePending}
-              onClick={downloadTemplate}
-            >
+            </Button>
+            <Button loading={templatePending} onClick={downloadTemplate}>
+              <DownlandOutline aria-hidden="true" />
               下载模板
-            </ActionButton>
+            </Button>
           </div>
           <input
             ref={inputRef}
@@ -170,13 +182,10 @@ export default function MigrationImportPage() {
             <h2>导出公寓</h2>
             <p>每套公寓独立成表，打包下载</p>
           </div>
-          <ActionButton
-            icon={<DownlandOutline />}
-            loading={exportPending}
-            onClick={exportSystemData}
-          >
+          <Button loading={exportPending} onClick={exportSystemData}>
+            <DownlandOutline aria-hidden="true" />
             导出 ZIP
-          </ActionButton>
+          </Button>
         </section>
       )}
       {canManage && <MigrationBatchHistory />}

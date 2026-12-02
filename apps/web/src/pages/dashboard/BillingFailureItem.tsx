@@ -1,18 +1,18 @@
-import RecordActions from '../../components/RecordActions';
 import { Toast } from 'antd-mobile';
-import dashboardBillingStyles from './DashboardBillingFailures.module.css';
-import recordStyles from '../../styles/record.module.css';
 import {
   useBillsControllerRetryFailure,
   useExpensesControllerRetryFailure,
   type BillingAttempt,
 } from '@rental-hub/api-client';
+import RecordActions from '../../components/RecordActions';
 import {
   formatBillingFailureReason,
   formatDate,
   formatDateTime,
   getErrorMessage,
 } from '../../lib/format';
+import dashboardBillingStyles from './BillingFailureItem.module.css';
+import recordStyles from '../../styles/record.module.css';
 
 /** 展示单笔出账失败原因，并通过滑动操作执行幂等重试。 */
 export default function BillingFailureItem({

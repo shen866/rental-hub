@@ -1,3 +1,4 @@
+import { Button } from 'antd-mobile';
 import { CloseOutline } from 'antd-mobile-icons';
 import {
   createContext,
@@ -5,7 +6,8 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import IconActionButton from './IconActionButton';
+import sheetStyles from './SheetFormLayout.module.css';
+import iconStyles from '../styles/icon-button.module.css';
 import styles from '../styles/popup.module.css';
 
 export const SheetActionTarget = createContext<HTMLDivElement | null>(null);
@@ -25,16 +27,21 @@ export default function SheetFormLayout({
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
   return (
     <div {...props} className={styles.formPopup}>
-      <header className={styles.sheetHeader}>
+      <header className={sheetStyles.sheetHeader}>
         {onClose && (
-          <IconActionButton
-            label={typeof title === 'string' ? `关闭${title}` : '关闭'}
-            icon={<CloseOutline />}
+          <Button
             onClick={onClose}
-          />
+            aria-label={typeof title === 'string' ? `关闭${title}` : '关闭'}
+            className={iconStyles.iconActionButton}
+            size="small"
+            fill="none"
+            color="primary"
+          >
+            <CloseOutline />
+          </Button>
         )}
         <h2>{title}</h2>
-        <div className={styles.sheetAction} ref={setTarget}>
+        <div className={sheetStyles.sheetAction} ref={setTarget}>
           {action}
         </div>
       </header>

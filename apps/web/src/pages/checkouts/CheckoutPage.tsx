@@ -1,26 +1,26 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
 import { useNavigate, useParams } from 'react-router-dom';
-import DetailPageLayout from '../../components/DetailPageLayout';
-import ActionButton from '../../components/ActionButton';
 import { BillOutline, StopOutline } from 'antd-mobile-icons';
-import { leaseLiabilityEndDate } from '../leases/lease';
-import { Form, Popup, Toast } from 'antd-mobile';
-import { Input } from '../../components/FieldControls';
+import { Input, Button, Card, Tag, Form, Popup, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
   useCheckoutsControllerGetById,
   useCheckoutsControllerVoid,
 } from '@rental-hub/api-client';
+import { mobileStatusColor } from '../../lib/status-color';
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
+import DetailPageLayout from '../../components/DetailPageLayout';
+import { leaseLiabilityEndDate } from '../leases/lease';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
-import Section from '../../components/Section';
-import StatusTag from '../../components/StatusTag';
 import { checkoutStatusLabels } from '../../lib/labels';
 import { formatDate, formatMoney, getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
+import cardStyles from '../../styles/card.module.css';
+import fieldStyles from '../../styles/fields.module.css';
+import statusStyles from '../../styles/status-tag.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
@@ -84,16 +84,19 @@ export default function CheckoutPage() {
           >
             {checkout && (
               <>
-                <Section
-                  title="验收单信息"
+                <Card
                   extra={
-                    <StatusTag
-                      status={checkout.status}
-                      label={
-                        checkoutStatusLabels[checkout.status] ?? checkout.status
-                      }
-                    />
+                    <Tag
+                      className={statusStyles.statusTag}
+                      color={mobileStatusColor(checkout.status)}
+                      fill="outline"
+                    >
+                      {checkoutStatusLabels[checkout.status] ?? checkout.status}
+                    </Tag>
                   }
+                  className={cardStyles.card}
+                  headerClassName={cardStyles.sectionHeading}
+                  title={<h2>验收单信息</h2>}
                 >
                   <DescriptionList
                     items={[
@@ -127,8 +130,12 @@ export default function CheckoutPage() {
                       },
                     ]}
                   />
-                </Section>
-                <Section title="结算结果">
+                </Card>
+                <Card
+                  className={cardStyles.card}
+                  headerClassName={cardStyles.sectionHeading}
+                  title={<h2>结算结果</h2>}
+                >
                   {checkout.status === 'INSPECTED' && !checkout.leaseId ? (
                     <p className={layoutStyles.emptyHint}>
                       房东侧退房在拿房合同终止时一步完成结算，无需在此办理租客退租结算。
@@ -139,10 +146,14 @@ export default function CheckoutPage() {
                         {
                           label: '验收单状态',
                           value: (
-                            <StatusTag
-                              status={checkout.status}
-                              label={checkoutStatusLabels[checkout.status]}
-                            />
+                            <Tag
+                              className={statusStyles.statusTag}
+                              color={mobileStatusColor(checkout.status)}
+                              fill="outline"
+                            >
+                              {checkoutStatusLabels[checkout.status] ??
+                                checkout.status}
+                            </Tag>
                           ),
                         },
                         {
@@ -184,30 +195,30 @@ export default function CheckoutPage() {
                       ]}
                     />
                   )}
-                </Section>
+                </Card>
                 {canViewBills &&
                   (checkout.settlementBillIds ?? []).map((id, index) => (
-                    <ActionButton
-                      icon={<BillOutline />}
+                    <Button
                       key={id}
                       block
                       fill="outline"
                       onClick={() => void navigate(`/bills/${id}`)}
                     >
+                      <BillOutline aria-hidden="true" />
                       查看结算费用 {index + 1}
-                    </ActionButton>
+                    </Button>
                   ))}
                 {canVoid && (
-                  <ActionButton
-                    icon={<StopOutline />}
+                  <Button
                     block
                     color="danger"
                     fill="outline"
                     loading={voidMutation.isPending}
                     onClick={() => setVoidVisible(true)}
                   >
+                    <StopOutline aria-hidden="true" />
                     作废结算
-                  </ActionButton>
+                  </Button>
                 )}
               </>
             )}
@@ -234,15 +245,15 @@ export default function CheckoutPage() {
                   })
                 }
                 submitAction={
-                  <ActionButton
+                  <Button
                     size="small"
-                    icon={<StopOutline />}
                     color="danger"
                     type="submit"
                     loading={voidMutation.isPending}
                   >
+                    <StopOutline aria-hidden="true" />
                     确认作废
-                  </ActionButton>
+                  </Button>
                 }
               >
                 <Form.Item
@@ -250,7 +261,10 @@ export default function CheckoutPage() {
                   label="作废原因"
                   rules={[{ required: true, message: '请填写作废原因' }]}
                 >
-                  <Input placeholder="请输入原因" />
+                  <Input
+                    className={fieldStyles.fieldInput}
+                    placeholder="请输入原因"
+                  />
                 </Form.Item>
               </SheetForm>
             </SheetFormLayout>

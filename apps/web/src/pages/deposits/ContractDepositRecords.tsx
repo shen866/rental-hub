@@ -1,6 +1,5 @@
-import ActionButton from '../../components/ActionButton';
 import { CollectMoneyOutline } from 'antd-mobile-icons';
-import { Popup } from 'antd-mobile';
+import { Button, Popup } from 'antd-mobile';
 import type { Deposit, LandlordDepositDetailDto } from '@rental-hub/api-client';
 import { useId, useState } from 'react';
 import AsyncContent from '../../components/AsyncContent';
@@ -26,16 +25,16 @@ export default function ContractDepositRecords({
 
   return (
     <>
-      <ActionButton
-        icon={<CollectMoneyOutline />}
+      <Button
         size="small"
         fill="outline"
         aria-haspopup="dialog"
         aria-expanded={visible}
         onClick={() => setVisible(true)}
       >
+        <CollectMoneyOutline aria-hidden="true" />
         查看押金记录
-      </ActionButton>
+      </Button>
       <Popup
         visible={visible}
         onClose={close}

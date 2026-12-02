@@ -1,5 +1,43 @@
+.summaryHeroLabel {
+  color: var(--summary-label-color, #f8faff);
+  font-size: 0.8125rem;
+  line-height: 20px;
+}
+
+.summaryHeroValue {
+  font-size: var(--summary-value-font-size, 32px);
+  line-height: var(--summary-value-line-height, 40px);
+  font-weight: 700;
+  margin: var(--summary-value-margin, 8px 0 20px);
+  letter-spacing: var(--summary-value-letter-spacing, -0.5px);
+  overflow-wrap: anywhere;
+}
+
+.summaryHeroGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  --metric-label-color: #f8faff;
+  --metric-value-font-size: 0.875rem;
+}
+
+@media (max-width: 360px) {
+  .summaryHeroGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .summaryHeroGrid > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 380px) {
+  .summaryHeroGrid {
+    gap: 8px;
+  }
+}
+
 .dashboardFinance {
-  composes: summaryHero from '../../styles/metric.module.css';
+  color: #fff;
   --metric-label-color: rgba(255, 255, 255, 0.68);
   --metric-value-color: #fff;
   --summary-label-color: rgba(255, 255, 255, 0.68);
@@ -36,6 +74,10 @@
 }
 
 .dashboardOperationsEntry {
+  --text-color: #fff;
+  --border-color: rgba(255, 255, 255, 0.6);
+  --background-color: rgba(255, 255, 255, 0.12);
+
   margin-top: 20px;
 }
 

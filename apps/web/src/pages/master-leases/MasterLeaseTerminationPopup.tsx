@@ -1,11 +1,6 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
 import { Link } from 'react-router-dom';
 import { RedoOutline, StopOutline } from 'antd-mobile-icons';
-import StatusTag from '../../components/StatusTag';
-import ActionButton from '../../components/ActionButton';
-import { Form, Popup, Toast } from 'antd-mobile';
-import { Input } from '../../components/FieldControls';
+import { Input, Button, Tag, Form, Popup, Toast } from 'antd-mobile';
 import { useEffect, useState } from 'react';
 import {
   useMasterLeasesControllerHandover,
@@ -16,7 +11,12 @@ import {
   type MasterLeaseTerminationTaskDto,
   type MasterLease,
 } from '@rental-hub/api-client';
+import { mobileStatusColor } from '../../lib/status-color';
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import { getErrorMessage } from '../../lib/format';
+import fieldStyles from '../../styles/fields.module.css';
+import statusStyles from '../../styles/status-tag.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 import recordStyles from '../../styles/record.module.css';
@@ -103,16 +103,16 @@ export default function MasterLeaseTerminationPopup({
               terminate.mutate({ id: lease.id, data })
             }
             submitAction={
-              <ActionButton
+              <Button
                 size="small"
-                icon={<StopOutline />}
                 color="primary"
                 type="submit"
                 loading={terminate.isPending}
                 disabled={terminate.isPending}
               >
+                <StopOutline aria-hidden="true" />
                 确认交割并停止出账
-              </ActionButton>
+              </Button>
             }
           >
             <Form.Item
@@ -120,10 +120,11 @@ export default function MasterLeaseTerminationPopup({
               label="接手房东"
               rules={[{ required: true, whitespace: true }]}
             >
-              <Input maxLength={100} />
+              <Input className={fieldStyles.fieldInput} maxLength={100} />
             </Form.Item>
             <Form.Item name="note" label="交割约定">
               <Input
+                className={fieldStyles.fieldInput}
                 maxLength={2000}
                 placeholder="欠租、预收租金和押金的承接约定"
               />
@@ -138,10 +139,13 @@ export default function MasterLeaseTerminationPopup({
             <div className={recordStyles.recordList}>
               <strong>
                 任务状态：
-                <StatusTag
-                  status={taskResponse.status}
-                  label={taskLabels[taskResponse.status]}
-                />
+                <Tag
+                  className={statusStyles.statusTag}
+                  color={mobileStatusColor(taskResponse.status)}
+                  fill="outline"
+                >
+                  {taskLabels[taskResponse.status] ?? taskResponse.status}
+                </Tag>
               </strong>
               {taskResponse.currentStep && (
                 <span>
@@ -158,11 +162,14 @@ export default function MasterLeaseTerminationPopup({
               {taskResponse.steps.map((step) => (
                 <div className={recordStyles.recordRow} key={step.stepKey}>
                   <span>
-                    {step.roomNo ?? '房东合同'} ·{' '}
-                    <StatusTag
-                      status={step.status}
-                      label={taskLabels[step.status]}
-                    />
+                    {step.roomNo ?? '房东合同'} ·
+                    <Tag
+                      className={statusStyles.statusTag}
+                      color={mobileStatusColor(step.status)}
+                      fill="outline"
+                    >
+                      {taskLabels[step.status] ?? step.status}
+                    </Tag>
                   </span>
                   {taskResponse.currentStep === 'WAITING_FOR_SETTLEMENT' &&
                     step.status === 'RUNNING' &&
@@ -177,15 +184,15 @@ export default function MasterLeaseTerminationPopup({
                 </div>
               ))}
               {taskResponse.status === 'FAILED' && (
-                <ActionButton
-                  icon={<RedoOutline />}
+                <Button
                   size="small"
                   loading={retry.isPending}
                   disabled={retry.isPending}
                   onClick={() => retry.mutate({ taskId })}
                 >
+                  <RedoOutline aria-hidden="true" />
                   重试清退任务
-                </ActionButton>
+                </Button>
               )}
             </div>
           )}

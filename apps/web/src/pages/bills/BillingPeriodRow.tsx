@@ -6,7 +6,7 @@ import {
 } from '@rental-hub/api-client';
 import { formatMoney } from '../../lib/format';
 import BillCard from './BillCard';
-import styles from './billing-periods.module.css';
+import styles from './BillingPeriodRow.module.css';
 
 /** 账期默认只占两行，展开后按需查看和操作其中的账单。 */
 export default function BillingPeriodRow({

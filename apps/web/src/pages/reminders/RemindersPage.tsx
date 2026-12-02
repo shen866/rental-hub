@@ -1,16 +1,19 @@
 import { RightOutline } from 'antd-mobile-icons';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useRemindersControllerList } from '@rental-hub/api-client';
+import { NavBar } from 'antd-mobile';
 import AsyncContent from '../../components/AsyncContent';
-import PageHeader from '../../components/PageHeader';
+import usePageBack from '../../hooks/usePageBack';
 import { formatDate } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { canViewReminders, canOpenReminder, reminderPath } from './reminders';
+import headerStyles from '../../styles/page-header.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import recordStyles from '../../styles/record.module.css';
 
 /** 汇总后端生成的到期、逾期及运营提醒。 */
 export default function RemindersPage() {
+  const goBack = usePageBack();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -22,7 +25,11 @@ export default function RemindersPage() {
   const checkoutOnly = params.get('type') === 'CHECKOUT_PENDING';
   const title = checkoutOnly ? '待退租结算' : '业务提醒';
   const pageHeader = (
-    <PageHeader title={checkoutOnly ? title : '提醒'} back="/" />
+    <header className={headerStyles.pageHeader}>
+      <NavBar className={headerStyles.pageHeaderNav} onBack={() => goBack('/')}>
+        <h1>{checkoutOnly ? title : '提醒'}</h1>
+      </NavBar>
+    </header>
   );
   const reminders = (query.data?.data ?? []).filter(
     (reminder) =>

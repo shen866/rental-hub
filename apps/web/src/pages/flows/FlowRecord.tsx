@@ -1,7 +1,5 @@
-import RecordActions from '../../components/RecordActions';
 import { CloseOutline, UndoOutline } from 'antd-mobile-icons';
-import ActionButton from '../../components/ActionButton';
-import { Popup, Tag } from 'antd-mobile';
+import { Button, Popup, Tag } from 'antd-mobile';
 import { useState } from 'react';
 import {
   expenseName,
@@ -9,11 +7,13 @@ import {
   type Disbursement,
   type Payment,
 } from '@rental-hub/api-client';
+import { mobileStatusColor } from '../../lib/status-color';
+import RecordActions from '../../components/RecordActions';
 import { formatDateTime, formatMoney } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
 import DescriptionList from '../../components/DescriptionList';
-import StatusTag from '../../components/StatusTag';
-import flowRecordStyles from './flow-record.module.css';
+import statusStyles from '../../styles/status-tag.module.css';
+import flowRecordStyles from './FlowRecord.module.css';
 import popupStyles from '../../styles/popup.module.css';
 import recordStyles from '../../styles/record.module.css';
 
@@ -86,7 +86,15 @@ export default function FlowRecord({
           <Tag color={isPayment ? 'success' : 'danger'} fill="outline">
             {isPayment ? '收款' : '付款'}
           </Tag>
-          {status && <StatusTag status="REVERSED" label={status} />}
+          {status && (
+            <Tag
+              className={statusStyles.statusTag}
+              color={mobileStatusColor('REVERSED')}
+              fill="outline"
+            >
+              {status}
+            </Tag>
+          )}
         </div>
       </div>
       <DescriptionList
@@ -122,18 +130,17 @@ export default function FlowRecord({
             aria-haspopup="dialog"
             onClick={() => setDetailsOpen(true)}
           />
-          <div className={flowRecordStyles.flowRecordLayout}>
-            <div className={flowRecordStyles.flowRecordHeading}>
-              <strong className={amountClassName}>{amount}</strong>
-              <time
-                className={flowRecordStyles.flowRecordDate}
-                dateTime={item.paidAt}
-              >
-                {formatDateTime(item.paidAt)}
-              </time>
-            </div>
-            <p className={flowRecordStyles.flowRecordText}>{listSubject}</p>
+
+          <div className={flowRecordStyles.flowRecordHeading}>
+            <strong className={amountClassName}>{amount}</strong>
+            <time
+              className={flowRecordStyles.flowRecordDate}
+              dateTime={item.paidAt}
+            >
+              {formatDateTime(item.paidAt)}
+            </time>
           </div>
+          <p className={flowRecordStyles.flowRecordText}>{listSubject}</p>
         </div>
       </RecordActions>
       <Popup
@@ -153,17 +160,12 @@ export default function FlowRecord({
           <h2 className={popupStyles.popupTitle}>流水详情</h2>
           {details}
           <div className={flowRecordStyles.flowRecordDetailActions}>
-            <ActionButton
-              icon={<CloseOutline />}
-              fill="none"
-              block
-              onClick={closeDetails}
-            >
+            <Button fill="none" block onClick={closeDetails}>
+              <CloseOutline aria-hidden="true" />
               关闭
-            </ActionButton>
+            </Button>
             {reversible && (
-              <ActionButton
-                icon={<UndoOutline />}
+              <Button
                 block
                 color="danger"
                 onClick={() => {
@@ -171,8 +173,9 @@ export default function FlowRecord({
                   onReverse();
                 }}
               >
+                <UndoOutline aria-hidden="true" />
                 撤销记录
-              </ActionButton>
+              </Button>
             )}
           </div>
         </div>

@@ -1,5 +1,5 @@
-import ActionButton from '../../components/ActionButton';
-import { BillOutline } from 'antd-mobile-icons';
+import { Button } from 'antd-mobile';
+import { AddOutline, BillOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -8,14 +8,13 @@ import {
   type Apartment,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import DetailListSection from '../../components/DetailListSection';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import ExpenseDetailPopup from '../expenses/ExpenseDetailPopup';
 import ManualExpensePopup from '../expenses/ManualExpensePopup';
 import ExpenseCard from '../expenses/ExpenseCard';
-import CardList from '../../components/CardList';
-import apartmentStyles from './apartment-detail.module.css';
+import cardListStyles from '../../styles/card-list.module.css';
+import apartmentStyles from './ApartmentExpensesOverview.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
 /** 展示当前公寓的费用记录并提供就地登记入口。 */
@@ -42,22 +41,21 @@ export default function ApartmentExpensesOverview({
   if (!canView && !canManage) return null;
 
   return (
-    <DetailListSection
-      title={
-        <span className={apartmentStyles.apartmentExpensesTitle}>
-          费用记录
-          {canView && query.isSuccess && (
-            <span className={apartmentStyles.apartmentExpenseCount}>
-              {total} 笔
-            </span>
-          )}
-        </span>
-      }
-      extra={
+    <section>
+      <div className={layoutStyles.detailListHeading}>
+        <h2>
+          <span className={apartmentStyles.apartmentExpensesTitle}>
+            费用记录
+            {canView && query.isSuccess && (
+              <span className={apartmentStyles.apartmentExpenseCount}>
+                {total} 笔
+              </span>
+            )}
+          </span>
+        </h2>
         <div className={layoutStyles.inlineActions}>
           {canView && (
-            <ActionButton
-              icon={<BillOutline />}
+            <Button
               size="small"
               fill="none"
               color="primary"
@@ -65,16 +63,21 @@ export default function ApartmentExpensesOverview({
                 void navigate(`/expenses?apartmentId=${apartmentId}`)
               }
             >
+              <BillOutline aria-hidden="true" />
               查看全部费用
-            </ActionButton>
+            </Button>
           )}
         </div>
-      }
-    >
-      <CardList
-        createLabel="登记支出"
-        onCreate={canManage ? () => setManualOpen(true) : undefined}
-      >
+      </div>
+      <section className={`${layoutStyles.entityList} ${cardListStyles.list}`}>
+        {canManage && (
+          <Button
+            className={cardListStyles.create}
+            onClick={() => setManualOpen(true)}
+          >
+            <AddOutline aria-hidden="true" /> 登记支出
+          </Button>
+        )}
         {canView && (
           <AsyncContent
             loading={query.isLoading}
@@ -92,7 +95,7 @@ export default function ApartmentExpensesOverview({
             ))}
           </AsyncContent>
         )}
-      </CardList>
+      </section>
       {canView && expenseId && (
         <ExpenseDetailPopup
           key={expenseId}
@@ -111,6 +114,6 @@ export default function ApartmentExpensesOverview({
           }}
         />
       )}
-    </DetailListSection>
+    </section>
   );
 }

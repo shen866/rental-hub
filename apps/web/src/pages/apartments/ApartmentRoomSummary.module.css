@@ -1,0 +1,40 @@
+.roomPanel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 8px;
+}
+.roomMetric {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  min-width: 0;
+}
+.heroLabel,
+.heroMeta {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 17px;
+}
+.heroMeta {
+  margin-left: auto;
+}
+.heroValue,
+.planningValue {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.heroValue {
+  color: var(--adm-color-primary);
+}
+:root .occupancyProgress {
+  --track-width: 5px;
+  --track-color: var(--adm-color-border);
+  --fill-color: var(--adm-color-primary);
+  flex: 1 0 32px;
+}

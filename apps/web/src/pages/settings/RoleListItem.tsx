@@ -1,8 +1,8 @@
-import RecordActions from '../../components/RecordActions';
 import { Dialog } from 'antd-mobile';
 import { LockOutline, TeamOutline } from 'antd-mobile-icons';
 import type { Role } from '@rental-hub/api-client';
-import styles from './RolePanel.module.css';
+import RecordActions from '../../components/RecordActions';
+import styles from './RoleListItem.module.css';
 
 /** 角色管理列表项，突出角色类型、权限规模和滑动维护操作。 */
 export default function RoleListItem({

@@ -1,14 +1,17 @@
 import { useParams } from 'react-router-dom';
 import { useMasterLeasesControllerGetById } from '@rental-hub/api-client';
+import { NavBar } from 'antd-mobile';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
-import MasterLeaseDetails from './MasterLeaseDetails';
-import PageHeader from '../../components/PageHeader';
+import usePageBack from '../../hooks/usePageBack';
 import { hasPermission } from '../../lib/permissions';
+import MasterLeaseDetails from './MasterLeaseDetails';
+import headerStyles from '../../styles/page-header.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
 /** 查看指定拿房合同及其交割记录。 */
 export default function MasterLeasePage() {
+  const goBack = usePageBack();
   const { id = '' } = useParams();
   const { user } = useAuth();
   const canOpen = hasPermission(user, 'master_lease:view');
@@ -19,14 +22,20 @@ export default function MasterLeasePage() {
 
   return (
     <div className={layoutStyles.page}>
-      <PageHeader
-        title="拿房合同"
-        back={
-          lease && hasPermission(user, 'apartment:view')
-            ? `/apartments/${lease.apartmentId}?tab=contracts`
-            : '/'
-        }
-      />
+      <header className={headerStyles.pageHeader}>
+        <NavBar
+          className={headerStyles.pageHeaderNav}
+          onBack={() =>
+            goBack(
+              lease && hasPermission(user, 'apartment:view')
+                ? `/apartments/${lease.apartmentId}?tab=contracts`
+                : '/',
+            )
+          }
+        >
+          <h1>拿房合同</h1>
+        </NavBar>
+      </header>
       {canOpen ? (
         <AsyncContent
           loading={query.isLoading}

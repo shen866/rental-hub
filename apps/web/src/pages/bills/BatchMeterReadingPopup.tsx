@@ -1,10 +1,5 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
-import ActionButton from '../../components/ActionButton';
 import { UnorderedListOutline } from 'antd-mobile-icons';
-import PickerField from '../../components/PickerField';
-import { Form, Popup, Toast } from 'antd-mobile';
-import { Input } from '../../components/FieldControls';
+import { Input, Button, Form, Popup, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   billingPeriodName,
@@ -13,7 +8,11 @@ import {
   type UtilityReadingBatchItemResultDto,
 } from '@rental-hub/api-client';
 import { useState } from 'react';
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
+import PickerField from '../../components/PickerField';
 import { getErrorMessage } from '../../lib/format';
+import fieldStyles from '../../styles/fields.module.css';
 import popupStyles from '../../styles/popup.module.css';
 import recordStyles from '../../styles/record.module.css';
 
@@ -104,7 +103,7 @@ export default function BatchMeterReadingPopup({
                   {billingPeriodName(
                     leaseBills.find((bill) => bill.id === result.billId)
                       ?.billingMonth ?? '',
-                  )}{' '}
+                  )}
                   · {result.success ? '补录成功' : '补录失败'}
                 </strong>
                 {result.error && (
@@ -121,16 +120,16 @@ export default function BatchMeterReadingPopup({
             key={leaseId}
             onFinish={submit}
             submitAction={
-              <ActionButton
+              <Button
                 size="small"
-                icon={<UnorderedListOutline />}
                 color="primary"
                 type="submit"
                 loading={batch.isPending}
                 disabled={batch.isPending}
               >
+                <UnorderedListOutline aria-hidden="true" />
                 提交批量读数
-              </ActionButton>
+              </Button>
             }
           >
             {leaseBills.map((bill) => (
@@ -139,7 +138,12 @@ export default function BatchMeterReadingPopup({
                   {billingPeriodName(bill.billingMonth)} · {bill.name}
                 </strong>
                 <Form.Item name={bill.id} label={`${bill.name}本期读数`}>
-                  <Input type="number" inputMode="decimal" min={0} />
+                  <Input
+                    className={fieldStyles.fieldInput}
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                  />
                 </Form.Item>
               </div>
             ))}

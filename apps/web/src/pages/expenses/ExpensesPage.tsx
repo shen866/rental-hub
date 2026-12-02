@@ -1,11 +1,18 @@
-import SheetForm from '../../components/SheetForm';
-import ResponsivePopup from '../../components/ResponsivePopup';
 import {
   CheckOutline,
   CloseOutline,
   CollectMoneyOutline,
 } from 'antd-mobile-icons';
-import { Dialog, Form, Toast } from 'antd-mobile';
+import {
+  Input,
+  Selector,
+  Button,
+  Card,
+  InfiniteScroll,
+  Dialog,
+  Form,
+  Toast,
+} from 'antd-mobile';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
@@ -20,16 +27,14 @@ import {
   type Expense,
   type ExpensesControllerListView,
 } from '@rental-hub/api-client';
-import ActionButton from '../../components/ActionButton';
+import PickerField from '../../components/PickerField';
+import SheetForm from '../../components/SheetForm';
+import ResponsivePopup from '../../components/ResponsivePopup';
 import MonthlyFinanceStats from '../ledger/MonthlyFinanceStats';
-import ModuleHeader from '../../components/ModuleHeader';
+import ModuleHeader from '../../layout/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
-import CardListLoader from '../../components/CardListLoader';
-import { Input, Selector } from '../../components/FieldControls';
 import AsyncContent from '../../components/AsyncContent';
 import EntityPicker from '../../components/EntityPicker';
-import Section from '../../components/Section';
-import StatusFilter from '../../components/StatusFilter';
 import useListStatusCounts from '../../hooks/useListStatusCounts';
 import { formatMoney, getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
@@ -38,6 +43,8 @@ import ExpenseCard from './ExpenseCard';
 import ExpenseDetail from './ExpenseDetail';
 import ManualExpensePopup from './ManualExpensePopup';
 import { expensePaymentMethods } from './expense-payment-methods';
+import cardStyles from '../../styles/card.module.css';
+import fieldStyles from '../../styles/fields.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
@@ -238,11 +245,11 @@ export default function ExpensesPage() {
     return (
       <div className={layoutStyles.page}>
         <ModuleHeader module="finance" />
-        <Section>
+        <Card className={cardStyles.card}>
           <p className={layoutStyles.emptyHint}>
             当前账号没有查看应付记录的权限。
           </p>
-        </Section>
+        </Card>
       </div>
     );
   }
@@ -257,15 +264,17 @@ export default function ExpensesPage() {
       />
       <div className={layoutStyles.listContent}>
         <div className={layoutStyles.listFilters}>
-          <StatusFilter
+          <PickerField
+            title="筛选状态"
+            triggerVariant="text"
             options={views.map((item) => ({
               value: item.key,
               label: [item.title, statusCounts.get(item.key) || undefined]
                 .filter(Boolean)
                 .join(' '),
             }))}
-            value={view}
-            onChange={changeView}
+            value={[view]}
+            onChange={([next]) => changeView(next)}
           />
           {(canViewApartments || masterLeaseId) && (
             <>
@@ -284,14 +293,14 @@ export default function ExpensesPage() {
                 />
               )}
               {(apartmentId || masterLeaseId) && (
-                <ActionButton
-                  icon={<CloseOutline />}
+                <Button
                   fill="none"
                   size="small"
                   onClick={() => changeApartment()}
                 >
+                  <CloseOutline aria-hidden="true" />
                   清除筛选
-                </ActionButton>
+                </Button>
               )}
             </>
           )}
@@ -312,7 +321,13 @@ export default function ExpensesPage() {
             ))}
           </div>
         </AsyncContent>
-        <CardListLoader query={query} />
+        {!!query.data?.data.items.length && (
+          <InfiniteScroll
+            key={query.listKey}
+            hasMore={query.hasNextPage}
+            loadMore={query.loadMore}
+          />
+        )}
       </div>
 
       {action === 'adjust' && selected && (
@@ -339,8 +354,8 @@ export default function ExpensesPage() {
               {selected.payee ??
                 selected.masterLease?.landlord?.name ??
                 selected.expenseCategory ??
-                '应付费用'}{' '}
-              · 尚待支付{' '}
+                '应付费用'}
+              · 尚待支付
               {formatMoney(selected.totalAmount - selected.paidAmount)}
             </p>
             <SheetForm
@@ -350,16 +365,16 @@ export default function ExpensesPage() {
               }}
               onFinish={submitPay}
               submitAction={
-                <ActionButton
+                <Button
                   size="small"
-                  icon={<CollectMoneyOutline />}
                   color="primary"
                   type="submit"
                   loading={pay.isPending}
                   disabled={pay.isPending}
                 >
+                  <CollectMoneyOutline aria-hidden="true" />
                   确认付款
-                </ActionButton>
+                </Button>
               }
             >
               <Form.Item
@@ -367,17 +382,25 @@ export default function ExpensesPage() {
                 label="付款金额"
                 rules={[{ required: true }]}
               >
-                <Input type="number" inputMode="decimal" />
+                <Input
+                  className={fieldStyles.fieldInput}
+                  type="number"
+                  inputMode="decimal"
+                />
               </Form.Item>
               <Form.Item
                 name="method"
                 label="付款方式"
                 rules={[{ required: true }]}
               >
-                <Selector options={expensePaymentMethods} columns={3} />
+                <Selector
+                  className={fieldStyles.fieldSelector}
+                  options={expensePaymentMethods}
+                  columns={3}
+                />
               </Form.Item>
               <Form.Item name="note" label="备注">
-                <Input />
+                <Input className={fieldStyles.fieldInput} />
               </Form.Item>
             </SheetForm>
           </>
@@ -385,7 +408,7 @@ export default function ExpensesPage() {
         {action === 'recover' && selected && (
           <>
             <p className={popupStyles.popupSubtitle}>
-              待追回金额{' '}
+              待追回金额
               {formatMoney(selected.paidAmount - selected.totalAmount)}
               。只有服务端标记为待追回的应付可以登记负向付款流水。
             </p>
@@ -396,16 +419,16 @@ export default function ExpensesPage() {
               }}
               onFinish={submitRecovery}
               submitAction={
-                <ActionButton
+                <Button
                   size="small"
-                  icon={<CheckOutline />}
                   color="primary"
                   type="submit"
                   loading={recover.isPending}
                   disabled={recover.isPending}
                 >
+                  <CheckOutline aria-hidden="true" />
                   确认追回
-                </ActionButton>
+                </Button>
               }
             >
               <Form.Item
@@ -414,6 +437,7 @@ export default function ExpensesPage() {
                 rules={[{ required: true }]}
               >
                 <Input
+                  className={fieldStyles.fieldInput}
                   type="number"
                   inputMode="decimal"
                   min={0.01}
@@ -425,10 +449,14 @@ export default function ExpensesPage() {
                 label="追回方式"
                 rules={[{ required: true }]}
               >
-                <Selector options={expensePaymentMethods} columns={3} />
+                <Selector
+                  className={fieldStyles.fieldSelector}
+                  options={expensePaymentMethods}
+                  columns={3}
+                />
               </Form.Item>
               <Form.Item name="note" label="备注">
-                <Input />
+                <Input className={fieldStyles.fieldInput} />
               </Form.Item>
             </SheetForm>
           </>

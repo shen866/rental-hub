@@ -12,40 +12,11 @@
     var(--surface) 68%
   );
 }
-.state {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 13px;
-  font-weight: 600;
-}
-.state svg {
-  font-size: 17px;
-}
-.issue {
-  color: var(--adm-color-danger);
-}
 .summary h2 {
   margin: 8px 0 4px;
   font-size: 22px;
   line-height: 1.4;
   overflow-wrap: anywhere;
-}
-.time,
-.count,
-.issue {
-  margin: 4px 0 0;
-  font-size: 13px;
-}
-.time,
-.count {
-  color: var(--muted);
-}
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
 }
 .results {
   padding: 0 18px;

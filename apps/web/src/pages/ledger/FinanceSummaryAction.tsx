@@ -1,9 +1,8 @@
 import { PieOutline } from 'antd-mobile-icons';
-import ActionButton from '../../components/ActionButton';
-import { Popup } from 'antd-mobile';
+import { Button, Popup } from 'antd-mobile';
 import { useState, type ReactNode } from 'react';
 import popupStyles from '../../styles/popup.module.css';
-import styles from './FinanceSummaryCard.module.css';
+import styles from './FinanceSummaryAction.module.css';
 
 /** 打开当前账务汇总面板。 */
 export default function FinanceSummaryAction({
@@ -17,8 +16,7 @@ export default function FinanceSummaryAction({
   const close = () => setOpen(false);
   return (
     <>
-      <ActionButton
-        icon={<PieOutline />}
+      <Button
         size="small"
         fill="none"
         color="primary"
@@ -27,8 +25,9 @@ export default function FinanceSummaryAction({
         aria-expanded={open}
         onClick={() => setOpen(true)}
       >
+        <PieOutline aria-hidden="true" />
         {label}
-      </ActionButton>
+      </Button>
       <Popup
         visible={open}
         aria-label={label}

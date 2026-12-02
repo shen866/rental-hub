@@ -1,5 +1,5 @@
 import { RightOutline, UploadOutline } from 'antd-mobile-icons';
-import { Toast } from 'antd-mobile';
+import { Button, Card, Tag, Toast } from 'antd-mobile';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -7,18 +7,18 @@ import {
   useMeterReadingsControllerListTasks,
   type MeterReadingTaskDto,
 } from '@rental-hub/api-client';
-import ActionButton from '../../components/ActionButton';
-import ModuleHeader from '../../components/ModuleHeader';
+import { mobileStatusColor } from '../../lib/status-color';
+import ModuleHeader from '../../layout/ModuleHeader';
 import AsyncContent from '../../components/AsyncContent';
 import EntityPicker from '../../components/EntityPicker';
-import Section from '../../components/Section';
-import StatusTag from '../../components/StatusTag';
 import { formatDate } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import BatchRoomReadingsPopup from './BatchRoomReadingsPopup';
 import RecordReadingPopup from './RecordReadingPopup';
 import ReadingTaskFilter from './ReadingTaskFilter';
+import cardStyles from '../../styles/card.module.css';
+import statusStyles from '../../styles/status-tag.module.css';
 import recordStyles from '../../styles/record.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
@@ -99,11 +99,11 @@ export default function MeterReadingsPage() {
     return (
       <div className={layoutStyles.page}>
         <ModuleHeader module="rental" />
-        <Section>
+        <Card className={cardStyles.card}>
           <p className={layoutStyles.emptyHint}>
             当前账号没有查看抄表任务的权限。
           </p>
-        </Section>
+        </Card>
       </div>
     );
   }
@@ -134,13 +134,10 @@ export default function MeterReadingsPage() {
           )}
           <ReadingTaskFilter value={taskFilter} onChange={setTaskFilter} />
           {canManageRooms && (
-            <ActionButton
-              icon={<UploadOutline />}
-              size="small"
-              onClick={() => setImportVisible(true)}
-            >
+            <Button size="small" onClick={() => setImportVisible(true)}>
+              <UploadOutline aria-hidden="true" />
               导入抄表记录
-            </ActionButton>
+            </Button>
           )}
         </div>
         <AsyncContent
@@ -173,13 +170,14 @@ export default function MeterReadingsPage() {
                       </div>
                     </div>
                     <div className={layoutStyles.inlineActions}>
-                      <StatusTag
-                        status={item.readingStatus}
-                        label={
-                          readingLabels[item.readingStatus] ??
-                          item.readingStatus
-                        }
-                      />
+                      <Tag
+                        className={statusStyles.statusTag}
+                        color={mobileStatusColor(item.readingStatus)}
+                        fill="outline"
+                      >
+                        {readingLabels[item.readingStatus] ??
+                          item.readingStatus}
+                      </Tag>
                       {canRecord && <RightOutline aria-hidden="true" />}
                     </div>
                   </div>

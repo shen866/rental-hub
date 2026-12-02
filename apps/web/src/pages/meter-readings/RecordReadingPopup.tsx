@@ -1,9 +1,5 @@
-import SheetForm from '../../components/SheetForm';
-import ResponsivePopup from '../../components/ResponsivePopup';
-import ActionButton from '../../components/ActionButton';
 import { CheckOutline } from 'antd-mobile-icons';
-import { Form, Toast } from 'antd-mobile';
-import { Input, Selector } from '../../components/FieldControls';
+import { Input, Selector, Button, Form, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -11,10 +7,14 @@ import {
   useMeterReadingsControllerRecord,
   type MeterReadingTaskDto,
 } from '@rental-hub/api-client';
+import SheetForm from '../../components/SheetForm';
+import ResponsivePopup from '../../components/ResponsivePopup';
 import { getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
+import fieldStyles from '../../styles/fields.module.css';
 import popupStyles from '../../styles/popup.module.css';
+
 type ReadingTask = MeterReadingTaskDto;
 type ReadingForm = {
   waterValue: string;
@@ -113,8 +113,8 @@ export default function RecordReadingPopup({
       onClose={isPending ? undefined : onClose}
     >
       <p className={popupStyles.popupSubtitle}>
-        {`${task.apartmentName} · ${task.roomNo}`} · 上期水{' '}
-        {task.previousWaterValue ?? '未记录'} · 电{' '}
+        {`${task.apartmentName} · ${task.roomNo}`} · 上期水
+        {task.previousWaterValue ?? '未记录'} · 电
         {task.previousPowerValue ?? '未记录'}
       </p>
       <SheetForm
@@ -127,16 +127,16 @@ export default function RecordReadingPopup({
         }}
         onFinish={save}
         submitAction={
-          <ActionButton
+          <Button
             size="small"
-            icon={<CheckOutline />}
             color="primary"
             type="submit"
             loading={isPending}
             disabled={isPending}
           >
+            <CheckOutline aria-hidden="true" />
             保存并重算
-          </ActionButton>
+          </Button>
         }
       >
         <Form.Item label="抄表月份">
@@ -147,12 +147,18 @@ export default function RecordReadingPopup({
           label="本期水表读数"
           rules={[{ required: true }]}
         >
-          <Input type="number" inputMode="decimal" min={0} />
+          <Input
+            className={fieldStyles.fieldInput}
+            type="number"
+            inputMode="decimal"
+            min={0}
+          />
         </Form.Item>
         {canConfirmTransition && (
           <>
             <Form.Item name="waterTransitionKind" label="水表读数衔接">
               <Selector
+                className={fieldStyles.fieldSelector}
                 options={transitionOptions}
                 value={[waterTransitionKind]}
                 onChange={(value) =>
@@ -168,21 +174,31 @@ export default function RecordReadingPopup({
                   label="旧水表终值 / 回零边界"
                   rules={[{ required: true, message: '请填写旧表终值' }]}
                 >
-                  <Input type="number" inputMode="decimal" min={0} />
+                  <Input
+                    className={fieldStyles.fieldInput}
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                  />
                 </Form.Item>
                 <Form.Item
                   name="waterNewInitialValue"
                   label="新水表起值（回零填 0）"
                   rules={[{ required: true, message: '请填写新表起值' }]}
                 >
-                  <Input type="number" inputMode="decimal" min={0} />
+                  <Input
+                    className={fieldStyles.fieldInput}
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                  />
                 </Form.Item>
                 <Form.Item
                   name="waterTransitionReason"
                   label="水表换表 / 回零原因"
                   rules={[{ required: true, message: '请填写原因' }]}
                 >
-                  <Input maxLength={500} />
+                  <Input className={fieldStyles.fieldInput} maxLength={500} />
                 </Form.Item>
               </>
             )}
@@ -193,12 +209,18 @@ export default function RecordReadingPopup({
           label="本期电表读数"
           rules={[{ required: true }]}
         >
-          <Input type="number" inputMode="decimal" min={0} />
+          <Input
+            className={fieldStyles.fieldInput}
+            type="number"
+            inputMode="decimal"
+            min={0}
+          />
         </Form.Item>
         {canConfirmTransition && (
           <>
             <Form.Item name="powerTransitionKind" label="电表读数衔接">
               <Selector
+                className={fieldStyles.fieldSelector}
                 options={transitionOptions}
                 value={[powerTransitionKind]}
                 onChange={(value) =>
@@ -214,28 +236,38 @@ export default function RecordReadingPopup({
                   label="旧电表终值 / 回零边界"
                   rules={[{ required: true, message: '请填写旧表终值' }]}
                 >
-                  <Input type="number" inputMode="decimal" min={0} />
+                  <Input
+                    className={fieldStyles.fieldInput}
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                  />
                 </Form.Item>
                 <Form.Item
                   name="powerNewInitialValue"
                   label="新电表起值（回零填 0）"
                   rules={[{ required: true, message: '请填写新表起值' }]}
                 >
-                  <Input type="number" inputMode="decimal" min={0} />
+                  <Input
+                    className={fieldStyles.fieldInput}
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                  />
                 </Form.Item>
                 <Form.Item
                   name="powerTransitionReason"
                   label="电表换表 / 回零原因"
                   rules={[{ required: true, message: '请填写原因' }]}
                 >
-                  <Input maxLength={500} />
+                  <Input className={fieldStyles.fieldInput} maxLength={500} />
                 </Form.Item>
               </>
             )}
           </>
         )}
         <Form.Item name="note" label="备注">
-          <Input />
+          <Input className={fieldStyles.fieldInput} />
         </Form.Item>
       </SheetForm>
     </ResponsivePopup>

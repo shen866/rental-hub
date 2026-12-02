@@ -1,0 +1,13 @@
+.batchMatrixAddButtons {
+  display: flex;
+  gap: 12px;
+}
+.batchPrefixField {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  color: var(--muted);
+  font-size: 14px;
+}

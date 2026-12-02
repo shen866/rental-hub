@@ -1,10 +1,6 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
-import ActionButton from '../../components/ActionButton';
 import { CheckOutline } from 'antd-mobile-icons';
 import { useRef } from 'react';
-import { Form, Popup, Toast } from 'antd-mobile';
-import { Input } from '../../components/FieldControls';
+import { Input, Button, Form, Popup, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   leaseChargesControllerChangePrice,
@@ -12,8 +8,11 @@ import {
   leaseChargesControllerCreate,
   leaseChargesControllerIncidental,
 } from '@rental-hub/api-client';
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import DateField from '../../components/DateField';
 import { getErrorMessage, today } from '../../lib/format';
+import fieldStyles from '../../styles/fields.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
 type ChargeFormValues = {
@@ -107,16 +106,16 @@ export default function LeaseChargeForm({
           }}
           onFinish={(values: ChargeFormValues) => mutation.mutate(values)}
           submitAction={
-            <ActionButton
+            <Button
               size="small"
-              icon={<CheckOutline />}
               color="primary"
               type="submit"
               loading={mutation.isPending}
               disabled={mutation.isPending}
             >
+              <CheckOutline aria-hidden="true" />
               {charge ? '保存后续月费' : '确认并生成账单'}
-            </ActionButton>
+            </Button>
           }
         >
           <Form.Item
@@ -124,14 +123,24 @@ export default function LeaseChargeForm({
             label="费用名称"
             rules={[{ required: true, whitespace: true }]}
           >
-            <Input maxLength={50} readOnly={Boolean(charge)} />
+            <Input
+              className={fieldStyles.fieldInput}
+              maxLength={50}
+              readOnly={Boolean(charge)}
+            />
           </Form.Item>
           <Form.Item
             name="amount"
             label={recurring ? '每月金额（元）' : '金额（元）'}
             rules={[{ required: true }]}
           >
-            <Input type="number" min={0.01} step={0.01} inputMode="decimal" />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="number"
+              min={0.01}
+              step={0.01}
+              inputMode="decimal"
+            />
           </Form.Item>
           {!charge && (
             <>
@@ -143,7 +152,7 @@ export default function LeaseChargeForm({
                 <DateField minDate={startDate.slice(0, 10)} maxDate={today()} />
               </Form.Item>
               <Form.Item name="note" label="说明">
-                <Input maxLength={500} />
+                <Input className={fieldStyles.fieldInput} maxLength={500} />
               </Form.Item>
             </>
           )}

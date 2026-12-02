@@ -1,0 +1,12 @@
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.row .editButton {
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

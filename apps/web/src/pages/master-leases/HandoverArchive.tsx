@@ -1,7 +1,7 @@
-import { Collapse, ErrorBlock } from 'antd-mobile';
+import { Card, Collapse, ErrorBlock } from 'antd-mobile';
 import { useMasterLeasesControllerGetHandover } from '@rental-hub/api-client';
-import Section from '../../components/Section';
 import { formatDate, formatMoney, getErrorMessage } from '../../lib/format';
+import cardStyles from '../../styles/card.module.css';
 
 /** 逐户展示接手房东确认时的租约和资金明细。 */
 export default function HandoverArchive({ id }: { id: string }) {
@@ -11,7 +11,11 @@ export default function HandoverArchive({ id }: { id: string }) {
   const record = query.data?.data;
   if (!record) return null;
   return (
-    <Section title="交割档案">
+    <Card
+      className={cardStyles.card}
+      headerClassName={cardStyles.sectionHeading}
+      title={<h2>交割档案</h2>}
+    >
       <p>
         {formatDate(record.handedOverAt)} · 接手房东 {record.recipient} ·
         在住租约 {record.leases.length} 份
@@ -24,20 +28,20 @@ export default function HandoverArchive({ id }: { id: string }) {
             title={`${lease.roomNo} · ${lease.tenantName} · ${lease.leaseRef}`}
           >
             <p>
-              房租押金 {formatMoney(lease.roomDeposit)} · 钥匙押金{' '}
-              {formatMoney(lease.keyDeposit)} · 未分配实收{' '}
+              房租押金 {formatMoney(lease.roomDeposit)} · 钥匙押金
+              {formatMoney(lease.keyDeposit)} · 未分配实收
               {formatMoney(lease.unallocatedAmount)}
             </p>
             {lease.bills.map((bill) => (
               <p key={bill.ref}>
-                {bill.ref} · {bill.name} · {bill.periodStart} 至{' '}
-                {bill.periodEnd} · 应收 {formatMoney(bill.amount)} · 已核销{' '}
+                {bill.ref} · {bill.name} · {bill.periodStart} 至{bill.periodEnd}{' '}
+                · 应收 {formatMoney(bill.amount)} · 已核销
                 {formatMoney(bill.paidAmount)}
               </p>
             ))}
           </Collapse.Panel>
         ))}
       </Collapse>
-    </Section>
+    </Card>
   );
 }

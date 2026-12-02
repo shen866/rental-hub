@@ -1,10 +1,6 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
-import ActionButton from '../../components/ActionButton';
 import { BillOutline } from 'antd-mobile-icons';
 import { useRef } from 'react';
-import { Form, Popup, Toast } from 'antd-mobile';
-import { Input, Selector } from '../../components/FieldControls';
+import { Input, Selector, Button, Form, Popup, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useBillsControllerAdjust,
@@ -15,7 +11,10 @@ import {
   type CreateBillDifferenceDtoType,
   type BillDetailResponseDto,
 } from '@rental-hub/api-client';
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import { getErrorMessage } from '../../lib/format';
+import fieldStyles from '../../styles/fields.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
 /** 未结清单调整原额，已结清单追加关联差额单。 */
@@ -104,16 +103,16 @@ export default function BillAdjustmentPopup({
           }}
           onFinish={submit}
           submitAction={
-            <ActionButton
+            <Button
               size="small"
-              icon={<BillOutline />}
               color="primary"
               type="submit"
               loading={pending}
               disabled={pending}
             >
+              <BillOutline aria-hidden="true" />
               {differenceMode ? '确认开具差额单' : '保存调整'}
-            </ActionButton>
+            </Button>
           }
         >
           {differenceMode && (
@@ -122,7 +121,10 @@ export default function BillAdjustmentPopup({
               label="调整类型"
               rules={[{ required: true }]}
             >
-              <Selector options={billDifferenceOptions} />
+              <Selector
+                className={fieldStyles.fieldSelector}
+                options={billDifferenceOptions}
+              />
             </Form.Item>
           )}
           <Form.Item
@@ -131,6 +133,7 @@ export default function BillAdjustmentPopup({
             rules={[{ required: true }]}
           >
             <Input
+              className={fieldStyles.fieldInput}
               type="number"
               inputMode="decimal"
               min={differenceMode ? 0.01 : 0}
@@ -141,7 +144,11 @@ export default function BillAdjustmentPopup({
             label="调整原因"
             rules={[{ required: true, whitespace: true }]}
           >
-            <Input placeholder="说明调整原因" maxLength={1000} />
+            <Input
+              className={fieldStyles.fieldInput}
+              placeholder="说明调整原因"
+              maxLength={1000}
+            />
           </Form.Item>
         </SheetForm>
       </SheetFormLayout>

@@ -1,4 +1,12 @@
-import { Dialog, Toast } from 'antd-mobile';
+import { AddOutline } from 'antd-mobile-icons';
+import {
+  SearchBar,
+  Card,
+  Button,
+  InfiniteScroll,
+  Dialog,
+  Toast,
+} from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -9,19 +17,18 @@ import {
   useLandlordsControllerUpdate,
   type Landlord,
 } from '@rental-hub/api-client';
-import CardList from '../../components/CardList';
 import useCardList from '../../hooks/useCardList';
-import CardListLoader from '../../components/CardListLoader';
-import { SearchBar } from '../../components/FieldControls';
-import ModuleHeader from '../../components/ModuleHeader';
+import ModuleHeader from '../../layout/ModuleHeader';
 import AsyncContent from '../../components/AsyncContent';
-import Section from '../../components/Section';
 import { getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import LandlordCard from './LandlordCard';
 import PersonFormPopup, { type PersonFields } from './PersonFormPopup';
-import styles from './LandlordCard.module.css';
+import cardStyles from '../../styles/card.module.css';
+import fieldStyles from '../../styles/fields.module.css';
+import cardListStyles from '../../styles/card-list.module.css';
+import styles from './LandlordsPage.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import metricStyles from '../../styles/metric.module.css';
 
@@ -104,11 +111,15 @@ export default function LandlordsPage() {
     return (
       <div className={layoutStyles.page}>
         <ModuleHeader module="property" />
-        <Section title={`${title}档案`}>
+        <Card
+          className={cardStyles.card}
+          headerClassName={cardStyles.sectionHeading}
+          title={<h2>{`${title}档案`}</h2>}
+        >
           <p className={layoutStyles.emptyHint}>
             当前账号没有查看{title}档案的权限。
           </p>
-        </Section>
+        </Card>
       </div>
     );
   }
@@ -120,7 +131,7 @@ export default function LandlordsPage() {
         {canView && (
           <div className={layoutStyles.listFilters}>
             <SearchBar
-              className={layoutStyles.listSearch}
+              className={`${fieldStyles.fieldSearch} ${layoutStyles.listSearch}`}
               placeholder={`搜索${title}姓名或手机号`}
               value={keyword}
               onChange={setKeyword}
@@ -129,11 +140,12 @@ export default function LandlordsPage() {
             <span className={metricStyles.metricLabel}>共 {total} 位</span>
           </div>
         )}
-        <CardList
-          className={styles.list}
-          createLabel={`新增${title}`}
-          onCreate={canManage ? openCreate : undefined}
-        >
+        <section className={`${styles.list} ${cardListStyles.list}`}>
+          {canManage && (
+            <Button className={cardListStyles.create} onClick={openCreate}>
+              <AddOutline aria-hidden="true" /> {`新增${title}`}
+            </Button>
+          )}
           {canView && (
             <AsyncContent
               loading={loading}
@@ -150,8 +162,14 @@ export default function LandlordsPage() {
               ))}
             </AsyncContent>
           )}
-        </CardList>
-        {canView && <CardListLoader query={landlords} />}
+        </section>
+        {canView && !!landlords.data?.data.items.length && (
+          <InfiniteScroll
+            key={landlords.listKey}
+            hasMore={landlords.hasNextPage}
+            loadMore={landlords.loadMore}
+          />
+        )}
       </div>
       <PersonFormPopup
         kind="landlords"

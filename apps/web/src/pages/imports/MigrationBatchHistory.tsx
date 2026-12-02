@@ -1,16 +1,18 @@
+import { InfiniteScroll, Tag, Tabs } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import PageTabs from '../../components/PageTabs';
 import { RightOutline } from 'antd-mobile-icons';
 import {
   getMigrationImportsControllerListBatchesQueryKey,
   migrationImportsControllerListBatches,
 } from '@rental-hub/api-client';
-import StatusTag from '../../components/StatusTag';
+import { mobileStatusColor } from '../../lib/status-color';
 import AsyncContent from '../../components/AsyncContent';
-import CardListLoader from '../../components/CardListLoader';
 import useCardList from '../../hooks/useCardList';
 import { formatDateTime } from '../../lib/format';
+import localStyles from './MigrationBatchHistory.module.css';
+import statusStyles from '../../styles/status-tag.module.css';
+import tabStyles from '../../styles/page-tabs.module.css';
 import styles from './MigrationHome.module.css';
 
 const statuses = {
@@ -42,12 +44,16 @@ export default function MigrationBatchHistory() {
     <section className={styles.history}>
       <h2>迁入批次</h2>
       <div className={styles.historyPanel}>
-        <PageTabs
-          label="迁入批次状态"
-          items={filters}
+        <Tabs
+          className={tabStyles.contentTabs}
+          aria-label="迁入批次状态"
           activeKey={filter}
-          onChange={setFilter}
-        />
+          onChange={(key) => setFilter(key as Filter)}
+        >
+          {filters.map(({ key, title }) => (
+            <Tabs.Tab className={tabStyles.tabItem} key={key} title={title} />
+          ))}
+        </Tabs>
         <AsyncContent
           loading={batches.isLoading}
           error={batches.isFetchNextPageError ? null : batches.error}
@@ -58,22 +64,34 @@ export default function MigrationBatchHistory() {
             <button
               type="button"
               key={item.id}
-              className={styles.batchRow}
+              className={localStyles.batchRow}
               onClick={() => void navigate(`/imports/migration/${item.id}`)}
             >
               <strong>{item.fileName}</strong>
-              <StatusTag status={item.status} label={statuses[item.status]} />
+              <Tag
+                className={statusStyles.statusTag}
+                color={mobileStatusColor(item.status)}
+                fill="outline"
+              >
+                {statuses[item.status] ?? item.status}
+              </Tag>
               <small>
                 {formatDateTime(item.createdAt)} · {item.totalRows} 行
                 {item.failedRows > 0 && (
                   <em> · {item.failedRows} 行校验失败</em>
                 )}
               </small>
-              <RightOutline aria-hidden="true" className={styles.arrow} />
+              <RightOutline aria-hidden="true" className={localStyles.arrow} />
             </button>
           ))}
         </AsyncContent>
-        <CardListLoader query={batches} />
+        {!!batches.data?.data.items.length && (
+          <InfiniteScroll
+            key={batches.listKey}
+            hasMore={batches.hasNextPage}
+            loadMore={batches.loadMore}
+          />
+        )}
       </div>
     </section>
   );

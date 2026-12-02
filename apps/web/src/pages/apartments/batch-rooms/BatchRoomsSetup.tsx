@@ -1,11 +1,11 @@
-import ActionButton from '../../../components/ActionButton';
+import { Input, Button } from 'antd-mobile';
 import { AddOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
-import { Input } from '../../../components/FieldControls';
 import AddFloorsForm from './AddFloorsForm';
 import AddNumbersForm from './AddNumbersForm';
 import { getMatrixAxes, type RoomMatrix } from './room-drafts';
-import batchRoomsStyles from './batch-rooms.module.css';
+import fieldStyles from '../../../styles/fields.module.css';
+import batchRoomsStyles from './BatchRoomsSetup.module.css';
 
 /** 在矩阵上方提供追加房间入口和统一前缀。 */
 export default function BatchRoomsSetup({
@@ -27,30 +27,31 @@ export default function BatchRoomsSetup({
   return (
     <section>
       <div className={batchRoomsStyles.batchMatrixAddButtons}>
-        <ActionButton
-          icon={<AddOutline />}
+        <Button
           size="small"
           color="primary"
           fill={mode === 'floors' ? 'solid' : 'outline'}
           disabled={pending}
           onClick={() => openForm('floors')}
         >
+          <AddOutline aria-hidden="true" />
           添加层
-        </ActionButton>
-        <ActionButton
-          icon={<AddOutline />}
+        </Button>
+        <Button
           size="small"
           color="primary"
           fill={mode === 'numbers' ? 'solid' : 'outline'}
           disabled={pending || !getMatrixAxes(matrix).floors.length}
           onClick={() => openForm('numbers')}
         >
+          <AddOutline aria-hidden="true" />
           添加编号
-        </ActionButton>
+        </Button>
       </div>
       <label className={batchRoomsStyles.batchPrefixField}>
         前缀（选填）
         <Input
+          className={fieldStyles.fieldInput}
           aria-label="前缀"
           maxLength={20}
           disabled={pending}

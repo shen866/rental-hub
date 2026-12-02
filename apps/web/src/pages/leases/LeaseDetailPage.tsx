@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Button, Dialog, Toast } from 'antd-mobile';
+import { Card, Button, Dialog, Toast } from 'antd-mobile';
 import {
   useLeasesControllerVoid,
   useLeasesControllerGetById,
@@ -8,8 +8,6 @@ import {
 import ContractCheckouts from '../checkouts/ContractCheckouts';
 import AsyncContent from '../../components/AsyncContent';
 import DetailPageLayout from '../../components/DetailPageLayout';
-import DetailListSection from '../../components/DetailListSection';
-import Section from '../../components/Section';
 import { formatDate, getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -22,6 +20,7 @@ import LeaseQuickActions from './LeaseQuickActions';
 import LeaseContractInfoSection from './LeaseContractInfoSection';
 import LeaseBillsTab from './LeaseBillsTab';
 import LeaseCheckoutPlanSection from './LeaseCheckoutPlanSection';
+import cardStyles from '../../styles/card.module.css';
 import recordStyles from '../../styles/record.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
@@ -73,9 +72,13 @@ export default function LeaseDetailPage() {
   if (!canView) {
     return (
       <DetailPageLayout title={title} back="/leases">
-        <Section title="合同详情">
+        <Card
+          className={cardStyles.card}
+          headerClassName={cardStyles.sectionHeading}
+          title={<h2>合同详情</h2>}
+        >
           <p className={layoutStyles.emptyHint}>当前账号没有查看租约的权限。</p>
-        </Section>
+        </Card>
       </DetailPageLayout>
     );
   }
@@ -154,7 +157,10 @@ export default function LeaseDetailPage() {
                   />
                 )}
                 {lease.amendments.length > 0 && (
-                  <DetailListSection title="合同变更记录">
+                  <section>
+                    <div className={layoutStyles.detailListHeading}>
+                      <h2>合同变更记录</h2>
+                    </div>
                     <div className={recordStyles.recordList}>
                       {lease.amendments.map((item) => (
                         <div className={recordStyles.recordRow} key={item.id}>
@@ -167,17 +173,17 @@ export default function LeaseDetailPage() {
                         </div>
                       ))}
                     </div>
-                  </DetailListSection>
+                  </section>
                 )}
               </div>
             ) : canViewBills ? (
               <LeaseBillsTab leaseId={lease.id} />
             ) : (
-              <Section>
+              <Card className={cardStyles.card}>
                 <p className={layoutStyles.emptyHint}>
                   当前账号没有查看账单流水的权限。
                 </p>
-              </Section>
+              </Card>
             )}
           </>
         )}

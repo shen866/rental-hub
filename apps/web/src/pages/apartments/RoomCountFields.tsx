@@ -1,6 +1,6 @@
 import { roomCountFields, type RoomCountField } from '@rental-hub/api-client';
-import { Form } from 'antd-mobile';
-import { Selector } from '../../components/FieldControls';
+import { Selector, Form } from 'antd-mobile';
+import fieldStyles from '../../styles/fields.module.css';
 
 type RoomCountInput = number[] | string;
 
@@ -54,6 +54,7 @@ export default function RoomCountFields({ disabled }: { disabled: boolean }) {
       getValueProps={getSelectionProps}
     >
       <Selector
+        className={fieldStyles.fieldSelector}
         columns={4}
         aria-label={label}
         options={roomCountOptions}

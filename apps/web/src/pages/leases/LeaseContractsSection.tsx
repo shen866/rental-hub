@@ -1,4 +1,5 @@
 import {
+  Card,
   Button,
   Dialog,
   ImageUploader,
@@ -13,9 +14,9 @@ import {
   useLeaseContractsControllerUpload,
   type LeaseContractResponseDto,
 } from '@rental-hub/api-client';
-import Section from '../../components/Section';
 import { getErrorMessage } from '../../lib/format';
 import { loadContractPhoto, readPhoto } from './contract-photo';
+import cardStyles from '../../styles/card.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import metricStyles from '../../styles/metric.module.css';
 
@@ -114,7 +115,11 @@ export default function LeaseContractsSection({
   };
 
   return (
-    <Section title="合同照片">
+    <Card
+      className={cardStyles.card}
+      headerClassName={cardStyles.sectionHeading}
+      title={<h2>合同照片</h2>}
+    >
       <ImageUploader
         value={files}
         columns={3}
@@ -148,6 +153,6 @@ export default function LeaseContractsSection({
           照片加载失败，点击重试
         </Button>
       )}
-    </Section>
+    </Card>
   );
 }

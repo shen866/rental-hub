@@ -1,8 +1,6 @@
 import { CheckOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
-import ActionButton from '../../components/ActionButton';
 import dayjs from 'dayjs';
-import { Form, Switch, Toast } from 'antd-mobile';
-import { Input } from '../../components/FieldControls';
+import { Input, Button, Form, Switch, Toast, NavBar } from 'antd-mobile';
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -14,7 +12,7 @@ import {
   type Room,
   type Tenant,
 } from '@rental-hub/api-client';
-import PageHeader from '../../components/PageHeader';
+import usePageBack from '../../hooks/usePageBack';
 import DateField from '../../components/DateField';
 import { getErrorMessage, today } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
@@ -23,6 +21,8 @@ import LeaseFeeFields from './LeaseFeeFields';
 import { toLeaseFeeInputs, type LeaseFeeFormValue } from './lease-fees';
 import LeaseTenantCreatePopup from './LeaseTenantCreatePopup';
 import TenantPickerField from './TenantPickerField';
+import fieldStyles from '../../styles/fields.module.css';
+import headerStyles from '../../styles/page-header.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import workflowStyles from '../../styles/workflow.module.css';
 
@@ -66,6 +66,7 @@ export default function LeaseCreateForm({
   initialEndDate?: string;
   room: Room;
 }) {
+  const goBack = usePageBack();
   const roomId = room.id;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -212,7 +213,14 @@ export default function LeaseCreateForm({
 
   return (
     <>
-      <PageHeader title="创建租约" back={`/rooms/${roomId}`} />
+      <header className={headerStyles.pageHeader}>
+        <NavBar
+          className={headerStyles.pageHeaderNav}
+          onBack={() => goBack(`/rooms/${roomId}`)}
+        >
+          <h1>创建租约</h1>
+        </NavBar>
+      </header>
       <p className={layoutStyles.emptyHint}>
         {room.apartment?.name} {room.roomNo}
       </p>
@@ -254,8 +262,7 @@ export default function LeaseCreateForm({
         footer={
           <div className={workflowStyles.workflowFooter}>
             {step > 0 && (
-              <ActionButton
-                icon={<LeftOutline />}
+              <Button
                 fill="outline"
                 disabled={
                   mutation.isPending ||
@@ -265,17 +272,11 @@ export default function LeaseCreateForm({
                 }
                 onClick={() => setStep((current) => current - 1)}
               >
+                <LeftOutline aria-hidden="true" />
                 上一步
-              </ActionButton>
+              </Button>
             )}
-            <ActionButton
-              icon={
-                step < leaseStepTitles.length - 1 ? (
-                  <RightOutline />
-                ) : (
-                  <CheckOutline />
-                )
-              }
+            <Button
               block
               color="primary"
               loading={mutation.isPending}
@@ -291,12 +292,19 @@ export default function LeaseCreateForm({
                   : void continueToNextStep()
               }
             >
+              <span aria-hidden="true">
+                {step < leaseStepTitles.length - 1 ? (
+                  <RightOutline />
+                ) : (
+                  <CheckOutline />
+                )}
+              </span>
               {step === leaseStepTitles.length - 1 ? '确认签约' : '下一步'}
-            </ActionButton>
+            </Button>
           </div>
         }
       >
-        <div style={{ display: step === 0 ? 'block' : 'none' }}>
+        <div hidden={step !== 0}>
           <Form.Item
             name="tenantId"
             label="租客"
@@ -362,7 +370,7 @@ export default function LeaseCreateForm({
             <Switch />
           </Form.Item>
         </div>
-        <div style={{ display: step === 1 ? 'block' : 'none' }}>
+        <div hidden={step !== 1}>
           <Form.Item label="付款周期">月付</Form.Item>
           <Form.Item
             name="paymentDay"
@@ -370,54 +378,88 @@ export default function LeaseCreateForm({
             extra="默认与起租日相同"
             rules={[{ required: true, message: '请输入每期付款日' }]}
           >
-            <Input type="number" inputMode="numeric" min={1} max={31} />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={31}
+            />
           </Form.Item>
           <Form.Item
             name="rentAmount"
             label="每期租金"
             rules={[{ required: true }]}
           >
-            <Input type="number" inputMode="decimal" />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="number"
+              inputMode="decimal"
+            />
           </Form.Item>
           <Form.Item
             name="roomDepositAmount"
             label="押金总额（留空按 2 个月租金）"
           >
-            <Input type="number" inputMode="decimal" />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="number"
+              inputMode="decimal"
+            />
           </Form.Item>
           <Form.Item
             name="waterUnitPrice"
             label="水费单价（元/吨）"
             rules={[{ required: true, message: '请输入水费单价' }]}
           >
-            <Input type="number" inputMode="decimal" min={0.01} />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="number"
+              inputMode="decimal"
+              min={0.01}
+            />
           </Form.Item>
           <Form.Item
             name="powerUnitPrice"
             label="电费单价（元/度）"
             rules={[{ required: true, message: '请输入电费单价' }]}
           >
-            <Input type="number" inputMode="decimal" min={0.01} />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="number"
+              inputMode="decimal"
+              min={0.01}
+            />
           </Form.Item>
-          <LeaseFeeFields />
+          <Form.Item name="fees" noStyle>
+            <LeaseFeeFields />
+          </Form.Item>
         </div>
-        <div style={{ display: step === 2 ? 'block' : 'none' }}>
+        <div hidden={step !== 2}>
           <Form.Item
             name="initialWaterReading"
             label="入住当天水表底数（吨）"
             rules={[{ required: true, message: '请填写水表底数' }]}
           >
-            <Input type="number" inputMode="decimal" />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="number"
+              inputMode="decimal"
+            />
           </Form.Item>
           <Form.Item
             name="initialPowerReading"
             label="入住当天电表底数（度）"
             rules={[{ required: true, message: '请填写电表底数' }]}
           >
-            <Input type="number" inputMode="decimal" />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="number"
+              inputMode="decimal"
+            />
           </Form.Item>
           <Form.Item name="note" label="备注（可选）">
-            <Input maxLength={200} />
+            <Input className={fieldStyles.fieldInput} maxLength={200} />
           </Form.Item>
         </div>
       </Form>

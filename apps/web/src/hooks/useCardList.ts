@@ -39,5 +39,9 @@ export default function useCardList<
     };
   }, [query.data]);
 
-  return { ...query, data, listKey };
+  async function loadMore() {
+    await query.fetchNextPage({ throwOnError: true });
+  }
+
+  return { ...query, data, listKey, loadMore };
 }

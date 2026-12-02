@@ -1,8 +1,10 @@
+import { Tag } from 'antd-mobile';
 import type { Apartment } from '@rental-hub/api-client';
 import type { ReactNode } from 'react';
-import StatusTag from '../../components/StatusTag';
+import { mobileStatusColor } from '../../lib/status-color';
 import { apartmentStatusLabels } from '../../lib/labels';
-import styles from './apartment-detail.module.css';
+import statusStyles from '../../styles/status-tag.module.css';
+import styles from './ApartmentProfile.module.css';
 
 /** 在概览顶部展示地址、房间数、状态和管理操作。 */
 export default function ApartmentProfile({
@@ -19,10 +21,13 @@ export default function ApartmentProfile({
       <div className={styles.apartmentProfileInfo}>
         <p className={styles.apartmentAddress}>{apartment.address}</p>
         <div className={styles.apartmentProfileMeta}>
-          <StatusTag
-            status={apartment.status}
-            label={apartmentStatusLabels[apartment.status]}
-          />
+          <Tag
+            className={statusStyles.statusTag}
+            color={mobileStatusColor(apartment.status)}
+            fill="outline"
+          >
+            {apartmentStatusLabels[apartment.status] ?? apartment.status}
+          </Tag>
           <span>{roomCount} 间房</span>
         </div>
       </div>

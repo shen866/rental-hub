@@ -1,7 +1,6 @@
-import ActionButton from '../../components/ActionButton';
 import { AddOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
-import { Dialog, Toast } from 'antd-mobile';
+import { Button, Dialog, Toast, NavBar } from 'antd-mobile';
 import { useApartmentsControllerBatchCreateRooms } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../lib/format';
 import BatchRoomsSetup from './batch-rooms/BatchRoomsSetup';
@@ -14,19 +13,17 @@ import {
   type ExistingRoom,
 } from './batch-rooms/room-drafts';
 import { createRoomMatrix } from './batch-rooms/existing-room-matrix';
-import batchRoomsStyles from './batch-rooms/batch-rooms.module.css';
-import PageHeader from '../../components/PageHeader';
+import editorStyles from './BatchRoomsEditor.module.css';
+import headerStyles from '../../styles/page-header.module.css';
 
 /** 在独立页面生成、调整并提交房间矩阵。 */
 export default function BatchRoomsEditor({
   apartmentId,
-  back,
   existingRooms,
   onClose,
   onSaved,
 }: {
   apartmentId: string;
-  back: string;
   existingRooms: ExistingRoom[];
   onClose: () => void;
   onSaved: () => void;
@@ -81,11 +78,14 @@ export default function BatchRoomsEditor({
   };
   return (
     <>
-      <PageHeader
-        title="批量添加房间"
-        back={back}
-        onBack={() => void close()}
-      />
+      <header className={headerStyles.pageHeader}>
+        <NavBar
+          className={headerStyles.pageHeaderNav}
+          onBack={() => void close()}
+        >
+          <h1>批量添加房间</h1>
+        </NavBar>
+      </header>
       <div>
         <BatchRoomsSetup
           matrix={matrix}
@@ -99,21 +99,21 @@ export default function BatchRoomsEditor({
           onChange={changeMatrix}
         />
         {error && (
-          <p className={batchRoomsStyles.batchRoomsError} role="alert">
+          <p className={editorStyles.batchRoomsError} role="alert">
             {error}
           </p>
         )}
-        <div className={batchRoomsStyles.batchRoomsFooter}>
-          <ActionButton
-            icon={<AddOutline />}
+        <div className={editorStyles.batchRoomsFooter}>
+          <Button
             block
             color="primary"
             loading={mutation.isPending}
             disabled={mutation.isPending || adding || !rooms.length || !!error}
             onClick={submit}
           >
+            <AddOutline aria-hidden="true" />
             创建 {rooms.length} 间房间
-          </ActionButton>
+          </Button>
         </div>
       </div>
     </>

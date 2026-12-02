@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import {
   AddOutline,
@@ -6,9 +7,8 @@ import {
   SendOutline,
   UploadOutline,
 } from 'antd-mobile-icons';
-import { Dialog, Toast } from 'antd-mobile';
+import { Button, Card, Dialog, Toast, NavBar } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   migrationSheets,
@@ -24,23 +24,21 @@ import {
   useMigrationImportsControllerUpdateBatchRow,
   useMigrationImportsControllerUploadBatchFile,
 } from '@rental-hub/api-client';
-import ActionButton from '../../components/ActionButton';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
-import Section from '../../components/Section';
-import PageHeader from '../../components/PageHeader';
+import usePageBack from '../../hooks/usePageBack';
 import DetailPageLayout from '../../components/DetailPageLayout';
-import DetailListSection from '../../components/DetailListSection';
 import { getErrorMessage } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import MigrationRecord from './MigrationRecord';
 import MigrationRowEditor from './MigrationRowEditor';
 import MigrationBatchSummary from './MigrationBatchSummary';
-import migrationRecordStyles from './MigrationRecord.module.css';
+import { downloadFile, readWorkbook } from './migration-file';
+import cardStyles from '../../styles/card.module.css';
+import headerStyles from '../../styles/page-header.module.css';
+import migrationRecordStyles from './MigrationBatchPage.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import detailStyles from './MigrationBatchDetail.module.css';
-
-import { downloadFile, readWorkbook } from './migration-file';
 
 type BatchRow = Record<string, unknown> & { rowNumber: number };
 
@@ -93,6 +91,7 @@ function rowMessages(
 
 /** 编辑指定迁入批次的工作表并提交校验通过的数据。 */
 export default function MigrationBatchPage() {
+  const goBack = usePageBack();
   const { batchId = '' } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -220,16 +219,29 @@ export default function MigrationBatchPage() {
     const file = readWorkbook(event);
     if (file) uploadFile.mutate({ batchId, data: { file } });
   };
-  const pageHeader = <PageHeader title="迁入详情" back="/imports/migration" />;
+  const pageHeader = (
+    <header className={headerStyles.pageHeader}>
+      <NavBar
+        className={headerStyles.pageHeaderNav}
+        onBack={() => goBack('/imports/migration')}
+      >
+        <h1>迁入详情</h1>
+      </NavBar>
+    </header>
+  );
   if (!canManage) {
     return (
       <div className={layoutStyles.page}>
         {pageHeader}
-        <Section title="数据迁移">
+        <Card
+          className={cardStyles.card}
+          headerClassName={cardStyles.sectionHeading}
+          title={<h2>数据迁移</h2>}
+        >
           <p className={layoutStyles.emptyHint}>
             当前账号没有访问此功能的权限。
           </p>
-        </Section>
+        </Card>
       </div>
     );
   }
@@ -263,16 +275,12 @@ export default function MigrationBatchPage() {
         {batch && (
           <MigrationBatchSummary batch={batch}>
             {editable && (
-              <ActionButton
-                icon={<UploadOutline />}
-                size="small"
-                onClick={() => inputRef.current?.click()}
-              >
+              <Button size="small" onClick={() => inputRef.current?.click()}>
+                <UploadOutline aria-hidden="true" />
                 替换 Excel
-              </ActionButton>
+              </Button>
             )}
-            <ActionButton
-              icon={<DownlandOutline />}
+            <Button
               size="small"
               loading={downloadPending}
               onClick={() =>
@@ -282,8 +290,9 @@ export default function MigrationBatchPage() {
                 )
               }
             >
+              <DownlandOutline aria-hidden="true" />
               下载批次
-            </ActionButton>
+            </Button>
           </MigrationBatchSummary>
         )}
       </AsyncContent>
@@ -309,29 +318,26 @@ export default function MigrationBatchPage() {
         </section>
       )}
       {batch && editable && batchReady && (
-        <DetailListSection
-          title="台账记录"
-          extra={
+        <section>
+          <div className={layoutStyles.detailListHeading}>
+            <h2>台账记录</h2>
             <div className={layoutStyles.inlineActions}>
               {(sheet !== 'apartments' || rows.length === 0) && (
-                <ActionButton
-                  icon={<AddOutline />}
-                  onClick={() => setAdding(true)}
-                >
+                <Button onClick={() => setAdding(true)}>
+                  <AddOutline aria-hidden="true" />
                   新增一行
-                </ActionButton>
+                </Button>
               )}
-              <ActionButton
-                icon={<SendOutline />}
+              <Button
                 color="primary"
                 disabled={batch.totalRows === 0 || batch.failedRows > 0}
                 loading={confirmBatch.isPending}
                 onClick={() => void confirm()}
               >
+                <SendOutline aria-hidden="true" />
                 确认迁入
-              </ActionButton>
-              <ActionButton
-                icon={<DeleteOutline />}
+              </Button>
+              <Button
                 color="danger"
                 fill="outline"
                 loading={removeBatch.isPending}
@@ -344,11 +350,11 @@ export default function MigrationBatchPage() {
                     removeBatch.mutate({ batchId });
                 }}
               >
+                <DeleteOutline aria-hidden="true" />
                 删除批次
-              </ActionButton>
+              </Button>
             </div>
-          }
-        >
+          </div>
           <div
             className={
               compact
@@ -383,7 +389,7 @@ export default function MigrationBatchPage() {
               />
             ))}
           </div>
-        </DetailListSection>
+        </section>
       )}
       <input
         ref={inputRef}

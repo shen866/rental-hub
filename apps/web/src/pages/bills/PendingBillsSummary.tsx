@@ -1,12 +1,13 @@
+import { Card } from 'antd-mobile';
 import {
   useBillsControllerOverdueSummary,
   useBillsControllerPendingSummary,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
-import Section from '../../components/Section';
 import { formatMoney } from '../../lib/format';
-import financeSummaryStyles from '../ledger/FinanceSummaryCard.module.css';
+import summaryStyles from './PendingBillsSummary.module.css';
+import cardStyles from '../../styles/card.module.css';
 import metricStyles from '../../styles/metric.module.css';
 
 /** 展示全部账期的未结应收、当日到期和逾期金额。 */
@@ -17,13 +18,14 @@ export default function PendingBillsSummary() {
   const overdueData = overdue.data?.data;
 
   return (
-    <Section
-      title="应收汇总"
-      className={financeSummaryStyles.financeSummaryCard}
+    <Card
       extra={<span className={metricStyles.metricLabel}>全部账期</span>}
+      className={`${cardStyles.card} ${summaryStyles.financeSummaryCard}`}
+      headerClassName={cardStyles.sectionHeading}
+      title={<h2>应收汇总</h2>}
     >
       <AsyncContent
-        className={financeSummaryStyles.stateContainer}
+        className={summaryStyles.stateContainer}
         loading={pending.isLoading || overdue.isLoading}
         error={pending.error ?? overdue.error}
         empty={!pendingData || !overdueData}
@@ -34,7 +36,7 @@ export default function PendingBillsSummary() {
       >
         {pendingData && overdueData && (
           <DescriptionList
-            className={financeSummaryStyles.descriptionGrid}
+            className={summaryStyles.descriptionGrid}
             items={[
               {
                 label: '未结净应收',
@@ -56,6 +58,6 @@ export default function PendingBillsSummary() {
           />
         )}
       </AsyncContent>
-    </Section>
+    </Card>
   );
 }

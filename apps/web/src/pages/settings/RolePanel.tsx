@@ -1,12 +1,5 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
-import ActionButton from '../../components/ActionButton';
 import { AddOutline, CheckOutline } from 'antd-mobile-icons';
-import EntityPicker from '../../components/EntityPicker';
-import useCardList from '../../hooks/useCardList';
-import CardListLoader from '../../components/CardListLoader';
-import { Form, Popup, Toast } from 'antd-mobile';
-import { Input } from '../../components/FieldControls';
+import { Input, Button, InfiniteScroll, Form, Popup, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -21,10 +14,15 @@ import {
   useRolesControllerUpdateRole,
 } from '@rental-hub/api-client';
 import type { Role } from '@rental-hub/api-client';
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
+import EntityPicker from '../../components/EntityPicker';
+import useCardList from '../../hooks/useCardList';
 import AsyncContent from '../../components/AsyncContent';
-import RoleListItem from './RoleListItem';
 import { getErrorMessage } from '../../lib/format';
+import RoleListItem from './RoleListItem';
 import RolePermissionHistoryPopup from './RolePermissionHistoryPopup';
+import fieldStyles from '../../styles/fields.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 import styles from './RolePanel.module.css';
@@ -263,19 +261,19 @@ export default function RolePanel() {
     <>
       <div className={layoutStyles.listContent}>
         <div className={layoutStyles.pageActions}>
-          <ActionButton
-            icon={<AddOutline />}
+          <Button
             size="small"
             fill="none"
             color="primary"
             onClick={() => open(null)}
           >
+            <AddOutline aria-hidden="true" />
             新建
-          </ActionButton>
+          </Button>
         </div>
         {invalidRoles.data?.data.length ? (
           <p className={layoutStyles.emptyHint}>
-            检测到 {invalidRoles.data.data.length}{' '}
+            检测到 {invalidRoles.data.data.length}
             个角色含无效权限，请逐个修复并填写原因。
           </p>
         ) : null}
@@ -302,7 +300,13 @@ export default function RolePanel() {
             ))}
           </div>
         </AsyncContent>
-        {total > PAGE_SIZE && <CardListLoader query={roles} />}
+        {total > PAGE_SIZE && !!roles.data?.data.items.length && (
+          <InfiniteScroll
+            key={roles.listKey}
+            hasMore={roles.hasNextPage}
+            loadMore={roles.loadMore}
+          />
+        )}
       </div>
       <Popup
         visible={visible}
@@ -323,16 +327,16 @@ export default function RolePanel() {
             }}
             onFinish={submitRole}
             submitAction={
-              <ActionButton
+              <Button
                 size="small"
-                icon={<CheckOutline />}
                 color="primary"
                 type="submit"
                 loading={createRole.isPending || updateRole.isPending}
                 disabled={createRole.isPending || updateRole.isPending}
               >
+                <CheckOutline aria-hidden="true" />
                 保存角色
-              </ActionButton>
+              </Button>
             }
           >
             <Form.Item
@@ -340,10 +344,10 @@ export default function RolePanel() {
               label="角色名称"
               rules={[{ required: true }]}
             >
-              <Input />
+              <Input className={fieldStyles.fieldInput} />
             </Form.Item>
             <Form.Item name="description" label="角色说明">
-              <Input />
+              <Input className={fieldStyles.fieldInput} />
             </Form.Item>
             <Form.Item
               name="permissions"
@@ -373,7 +377,7 @@ export default function RolePanel() {
           onClose={() => setRepairing(null)}
         >
           <p className={popupStyles.popupSubtitle}>
-            {repairing?.name}{' '}
+            {repairing?.name}
             含已失效的权限标识。请从后端权限目录重新选择，并记录修复原因。
           </p>
           {repairing && (
@@ -394,16 +398,16 @@ export default function RolePanel() {
                 })
               }
               submitAction={
-                <ActionButton
+                <Button
                   size="small"
-                  icon={<CheckOutline />}
                   color="primary"
                   type="submit"
                   loading={repairPermissions.isPending}
                   disabled={repairPermissions.isPending}
                 >
+                  <CheckOutline aria-hidden="true" />
                   保存修复
-                </ActionButton>
+                </Button>
               }
             >
               <Form.Item
@@ -424,7 +428,7 @@ export default function RolePanel() {
                 label="修复原因"
                 rules={[{ required: true, whitespace: true }]}
               >
-                <Input maxLength={500} />
+                <Input className={fieldStyles.fieldInput} maxLength={500} />
               </Form.Item>
             </SheetForm>
           )}

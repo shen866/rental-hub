@@ -10,8 +10,9 @@ import {
   workOrderTypeLabels,
   type WorkOrderDto,
 } from '@rental-hub/api-client';
-import StatusTag from '../../components/StatusTag';
+import { mobileStatusColor } from '../../lib/status-color';
 import { formatDateTime } from '../../lib/format';
+import statusStyles from '../../styles/status-tag.module.css';
 import recordStyles from '../../styles/record.module.css';
 import styles from './WorkOrderCard.module.css';
 
@@ -55,7 +56,7 @@ export default function WorkOrderCard({
             <div className={styles.orderIdentity}>
               <h3>{order.description}</h3>
               <p>
-                {workOrderTypeLabels[order.type]} · {order.apartment.name} ·{' '}
+                {workOrderTypeLabels[order.type]} · {order.apartment.name} ·
                 {order.rooms.length} 间房
                 {order.affectsRental && (
                   <Tag
@@ -69,10 +70,13 @@ export default function WorkOrderCard({
               </p>
             </div>
             <div className={styles.headerSide}>
-              <StatusTag
-                status={order.status}
-                label={workOrderStatusLabels[order.status]}
-              />
+              <Tag
+                className={statusStyles.statusTag}
+                color={mobileStatusColor(order.status)}
+                fill="outline"
+              >
+                {workOrderStatusLabels[order.status] ?? order.status}
+              </Tag>
               <RightOutline aria-hidden="true" />
             </div>
           </header>

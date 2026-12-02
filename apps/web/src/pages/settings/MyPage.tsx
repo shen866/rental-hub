@@ -1,7 +1,6 @@
 import { LockOutline, UnorderedListOutline } from 'antd-mobile-icons';
-import { Dialog, List } from 'antd-mobile';
+import { Button, Dialog, List } from 'antd-mobile';
 import { useNavigate } from 'react-router-dom';
-import ActionButton from '../../components/ActionButton';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import ProfileHeader from './ProfileHeader';
@@ -41,16 +40,16 @@ export default function MyPage() {
           </List>
         </section>
       )}
-      <ActionButton
-        icon={<LockOutline />}
+      <Button
         className={myPageStyles.dangerZone}
         block
         color="danger"
         fill="outline"
         onClick={() => void logout()}
       >
+        <LockOutline aria-hidden="true" />
         退出登录
-      </ActionButton>
+      </Button>
     </div>
   );
 }

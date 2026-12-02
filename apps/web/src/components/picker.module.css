@@ -1,0 +1,30 @@
+.trigger {
+  display: inline-grid;
+  min-width: 0;
+  max-width: 100%;
+}
+.compact {
+  margin-inline-end: var(--field-trigger-text-margin-inline-end, 0);
+}
+.popover.popover {
+  --background: var(--surface);
+  --content-padding: 0;
+}
+.panel {
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(50dvh, 440px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+}
+
+:root .compactTrigger.compactTrigger {
+  --trigger-content-gap: 4px;
+  --trigger-icon-color: currentColor;
+  width: auto;
+  padding-inline: 4px;
+  border: 0;
+  background-color: transparent;
+  color: var(--adm-color-primary);
+  margin-inline-end: var(--field-trigger-text-margin-inline-end, 0);
+}

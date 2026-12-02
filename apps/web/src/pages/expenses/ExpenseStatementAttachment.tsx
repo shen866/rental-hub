@@ -1,10 +1,9 @@
-import { Toast } from 'antd-mobile';
+import { Button, Toast } from 'antd-mobile';
 import { DownlandOutline } from 'antd-mobile-icons';
 import {
   useUtilityStatementsControllerList,
   utilityStatementsControllerFile,
 } from '@rental-hub/api-client';
-import ActionButton from '../../components/ActionButton';
 import AsyncContent from '../../components/AsyncContent';
 import { getErrorMessage } from '../../lib/format';
 
@@ -48,17 +47,13 @@ export default function ExpenseStatementAttachment({
       {statement && (
         <div>
           <p>
-            用量 {statement.usage}{' '}
+            用量 {statement.usage}
             {statement.kind === 'WATER' ? '立方米' : '千瓦时'}
           </p>
-          <ActionButton
-            icon={<DownlandOutline />}
-            fill="none"
-            color="primary"
-            onClick={() => void download()}
-          >
+          <Button fill="none" color="primary" onClick={() => void download()}>
+            <DownlandOutline aria-hidden="true" />
             下载原件
-          </ActionButton>
+          </Button>
         </div>
       )}
     </AsyncContent>

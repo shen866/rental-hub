@@ -1,18 +1,17 @@
+import { CheckOutline } from 'antd-mobile-icons';
+import { Input, Button, Form, Popup, Toast } from 'antd-mobile';
+import { useRoomsControllerUpdate, type Room } from '@rental-hub/api-client';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
-import ActionButton from '../../components/ActionButton';
-import { CheckOutline } from 'antd-mobile-icons';
 import EntityPicker from '../../components/EntityPicker';
-import { Form, Popup, Toast } from 'antd-mobile';
-import { Input } from '../../components/FieldControls';
-import { useRoomsControllerUpdate, type Room } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../lib/format';
-import popupStyles from '../../styles/popup.module.css';
 import RoomCountFields, {
   getRoomCountInputs,
   toRoomCounts,
   type RoomCountInputs,
 } from './RoomCountFields';
+import fieldStyles from '../../styles/fields.module.css';
+import popupStyles from '../../styles/popup.module.css';
 
 interface RoomFormValues extends RoomCountInputs {
   roomNo: string;
@@ -93,16 +92,16 @@ export default function RoomEditPopup({
             }}
             onFinish={submit}
             submitAction={
-              <ActionButton
+              <Button
                 size="small"
-                icon={<CheckOutline />}
                 color="primary"
                 type="submit"
                 loading={mutation.isPending}
                 disabled={mutation.isPending}
               >
+                <CheckOutline aria-hidden="true" />
                 保存
-              </ActionButton>
+              </Button>
             }
           >
             <Form.Item
@@ -112,11 +111,16 @@ export default function RoomEditPopup({
                 { required: true, whitespace: true, message: '请输入房间号' },
               ]}
             >
-              <Input maxLength={30} />
+              <Input className={fieldStyles.fieldInput} maxLength={30} />
             </Form.Item>
             <RoomCountFields disabled={mutation.isPending} />
             <Form.Item name="area" label="面积（㎡）">
-              <Input type="number" inputMode="decimal" min={0} />
+              <Input
+                className={fieldStyles.fieldInput}
+                type="number"
+                inputMode="decimal"
+                min={0}
+              />
             </Form.Item>
             <Form.Item label="楼层">
               {room.floor == null ? '未填写' : `${room.floor} 层`}
@@ -130,7 +134,12 @@ export default function RoomEditPopup({
             </Form.Item>
             {!hardwareOnly && (
               <Form.Item name="targetRent" label="目标租金（元/月）">
-                <Input type="number" inputMode="decimal" min={0} />
+                <Input
+                  className={fieldStyles.fieldInput}
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                />
               </Form.Item>
             )}
           </SheetForm>

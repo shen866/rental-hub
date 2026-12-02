@@ -1,6 +1,3 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
-import ActionButton from '../../components/ActionButton';
 import {
   UnorderedListOutline,
   RedoOutline,
@@ -9,8 +6,7 @@ import {
   UndoOutline,
   StopOutline,
 } from 'antd-mobile-icons';
-import { Dialog, Form, Popup, Toast } from 'antd-mobile';
-import { Input } from '../../components/FieldControls';
+import { Input, Button, Dialog, Form, Popup, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   canAdjustBillAmount,
@@ -22,15 +18,17 @@ import {
   useBillsControllerVoid,
   useBillsControllerWriteOff,
 } from '@rental-hub/api-client';
-import { useState } from 'react';
 import type { BillDetailResponseDto } from '@rental-hub/api-client';
+import { useState } from 'react';
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import { getErrorMessage } from '../../lib/format';
 import MeterReadingPopup from './MeterReadingPopup';
 import PaymentActionPopup from './PaymentActionPopup';
 import BillAdjustmentPopup from './BillAdjustmentPopup';
+import fieldStyles from '../../styles/fields.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
-import styles from './BillActions.module.css';
 
 interface Props {
   bill: BillDetailResponseDto;
@@ -129,17 +127,13 @@ export default function BillActions({
         className={`${layoutStyles.inlineActions} ${popupStyles.popupSection}`}
       >
         {canMeter && bill.status === 'PENDING' && (
-          <ActionButton
-            icon={<UnorderedListOutline />}
-            color="primary"
-            onClick={() => onAction('meter')}
-          >
+          <Button color="primary" onClick={() => onAction('meter')}>
+            <UnorderedListOutline aria-hidden="true" />
             录入水电读数
-          </ActionButton>
+          </Button>
         )}
         {canRetryBilling && (
-          <ActionButton
-            icon={<RedoOutline />}
+          <Button
             color="primary"
             fill="outline"
             loading={retryBilling.isPending}
@@ -154,41 +148,38 @@ export default function BillActions({
               }
             }}
           >
+            <RedoOutline aria-hidden="true" />
             重新出账
-          </ActionButton>
+          </Button>
         )}
         {adjustable && (
-          <ActionButton
-            icon={<EditSOutline />}
+          <Button
             color="primary"
             fill="outline"
             onClick={() => setAdjusting(true)}
           >
+            <EditSOutline aria-hidden="true" />
             {canCreateBillDifference(bill) ? '开具差额调整单' : '调整账单金额'}
-          </ActionButton>
+          </Button>
         )}
         {canCollect && collectible && (
-          <ActionButton
-            icon={<CollectMoneyOutline />}
+          <Button
             color="primary"
             fill={bill.status === 'PENDING' ? 'outline' : 'solid'}
             onClick={() => onAction('payment')}
           >
+            <CollectMoneyOutline aria-hidden="true" />
             收款
-          </ActionButton>
+          </Button>
         )}
         {canRefund && refundable && (
-          <ActionButton
-            icon={<UndoOutline />}
-            color="danger"
-            onClick={() => onAction('refund')}
-          >
+          <Button color="danger" onClick={() => onAction('refund')}>
+            <UndoOutline aria-hidden="true" />
             登记退付
-          </ActionButton>
+          </Button>
         )}
         {canVoid && voidable && (
-          <ActionButton
-            icon={<StopOutline />}
+          <Button
             color="danger"
             fill="outline"
             loading={voidMutation.isPending}
@@ -197,7 +188,7 @@ export default function BillActions({
               await Dialog.confirm({
                 title: voidConfirmation.title,
                 content: (
-                  <div className={styles.voidConfirmation}>
+                  <div className={layoutStyles.listContent}>
                     {voidConfirmation.effects.map((effect) => (
                       <p key={effect}>{effect}</p>
                     ))}
@@ -211,18 +202,19 @@ export default function BillActions({
               });
             }}
           >
+            <StopOutline aria-hidden="true" />
             作废账单
-          </ActionButton>
+          </Button>
         )}
         {canWriteOff && writeOffable && (
-          <ActionButton
-            icon={<CollectMoneyOutline />}
+          <Button
             color="danger"
             fill="outline"
             onClick={() => setWritingOff(true)}
           >
+            <CollectMoneyOutline aria-hidden="true" />
             核销尾款
-          </ActionButton>
+          </Button>
         )}
       </div>
       {canMeter && (
@@ -255,16 +247,16 @@ export default function BillActions({
                 })
               }
               submitAction={
-                <ActionButton
+                <Button
                   size="small"
-                  icon={<CollectMoneyOutline />}
                   color="danger"
                   type="submit"
                   loading={writeOffMutation.isPending}
                   disabled={writeOffMutation.isPending}
                 >
+                  <CollectMoneyOutline aria-hidden="true" />
                   确认核销
-                </ActionButton>
+                </Button>
               }
             >
               <Form.Item
@@ -272,7 +264,11 @@ export default function BillActions({
                 label="核销原因"
                 rules={[{ required: true, whitespace: true }]}
               >
-                <Input placeholder="请说明尾款无法收回的原因" maxLength={500} />
+                <Input
+                  className={fieldStyles.fieldInput}
+                  placeholder="请说明尾款无法收回的原因"
+                  maxLength={500}
+                />
               </Form.Item>
             </SheetForm>
           </SheetFormLayout>

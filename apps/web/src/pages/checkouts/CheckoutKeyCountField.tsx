@@ -1,7 +1,7 @@
-import { Form } from 'antd-mobile';
-import { Input } from '../../components/FieldControls';
+import { Input, Form } from 'antd-mobile';
 import { useLeaseChargesControllerSummary } from '@rental-hub/api-client';
 import { formatMoney } from '../../lib/format';
+import fieldStyles from '../../styles/fields.module.css';
 
 /** 结算登记实际退还钥匙数量和押金总额，均可填 0。 */
 export default function CheckoutKeyCountField({
@@ -32,7 +32,13 @@ export default function CheckoutKeyCountField({
             : `${data?.keyHolding == null ? '历史钥匙数量未记录' : `未退回 ${data.keyHolding} 把`}，未退押金 ${formatMoney(data?.keyDepositBalance)}`
         }
       >
-        <Input type="number" inputMode="numeric" min={0} step={1} />
+        <Input
+          className={fieldStyles.fieldInput}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          step={1}
+        />
       </Form.Item>
       <Form.Item
         name="keyRefundAmount"
@@ -46,6 +52,7 @@ export default function CheckoutKeyCountField({
         extra="填写实际退还总额，未退部分在本次结算中扣除"
       >
         <Input
+          className={fieldStyles.fieldInput}
           type="number"
           inputMode="decimal"
           min={0}

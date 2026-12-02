@@ -1,11 +1,10 @@
+import { AddOutline } from 'antd-mobile-icons';
+import { Input, Button, Form, Popup, Toast } from 'antd-mobile';
+import { useApartmentsControllerCreate } from '@rental-hub/api-client';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
-import ActionButton from '../../components/ActionButton';
-import { AddOutline } from 'antd-mobile-icons';
-import { Form, Popup, Toast } from 'antd-mobile';
-import { Input } from '../../components/FieldControls';
-import { useApartmentsControllerCreate } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../lib/format';
+import fieldStyles from '../../styles/fields.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
 type ApartmentFormValues = {
@@ -54,23 +53,23 @@ export default function ApartmentCreatePopup({
             })
           }
           submitAction={
-            <ActionButton
+            <Button
               size="small"
-              icon={<AddOutline />}
               color="primary"
               type="submit"
               loading={mutation.isPending}
               disabled={mutation.isPending}
             >
+              <AddOutline aria-hidden="true" />
               创建
-            </ActionButton>
+            </Button>
           }
         >
           <Form.Item name="name" label="公寓名称" rules={[{ required: true }]}>
-            <Input maxLength={100} />
+            <Input className={fieldStyles.fieldInput} maxLength={100} />
           </Form.Item>
           <Form.Item name="address" label="地址" rules={[{ required: true }]}>
-            <Input maxLength={200} />
+            <Input className={fieldStyles.fieldInput} maxLength={200} />
           </Form.Item>
         </SheetForm>
       </SheetFormLayout>

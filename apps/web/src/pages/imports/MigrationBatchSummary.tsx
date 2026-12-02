@@ -7,6 +7,7 @@ import {
 } from 'antd-mobile-icons';
 import { formatDateTime } from '../../lib/format';
 import { mobileStatusColor } from '../../lib/status-color';
+import localStyles from './MigrationBatchSummary.module.css';
 import styles from './MigrationBatchDetail.module.css';
 
 const states = {
@@ -27,26 +28,28 @@ export default function MigrationBatchSummary({
   return (
     <section className={styles.summary}>
       <span
-        className={styles.state}
+        className={localStyles.state}
         style={{ color: mobileStatusColor(batch.status) }}
       >
         <Icon aria-hidden="true" />
         {label}
       </span>
       <h2>{batch.fileName}</h2>
-      <p className={styles.time}>更新于 {formatDateTime(batch.updatedAt)}</p>
+      <p className={localStyles.time}>
+        更新于 {formatDateTime(batch.updatedAt)}
+      </p>
       {batch.status !== 'COMPLETED' && (
-        <p className={styles.count}>共 {batch.totalRows} 行</p>
+        <p className={localStyles.count}>共 {batch.totalRows} 行</p>
       )}
       {(batch.failedRows > 0 || (batch.errors?.length ?? 0) > 0) && (
-        <p className={styles.issue}>
+        <p className={localStyles.issue}>
           {batch.failedRows > 0
             ? `${batch.failedRows} 行校验失败`
             : '批次校验失败'}
           {batch.status === 'PENDING' && '，请核对后提交。'}
         </p>
       )}
-      <div className={styles.actions}>{children}</div>
+      <div className={localStyles.actions}>{children}</div>
     </section>
   );
 }

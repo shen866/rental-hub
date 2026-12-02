@@ -1,17 +1,20 @@
+import { Card, NavBar } from 'antd-mobile';
 import { useSearchParams } from 'react-router-dom';
 import { useLedgerControllerOverview } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
-import PageHeader from '../../components/PageHeader';
+import usePageBack from '../../hooks/usePageBack';
 import AsyncContent from '../../components/AsyncContent';
 import MonthField from '../../components/MonthField';
-import Section from '../../components/Section';
 import { currentMonth } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import ApartmentLedgerRows from './ApartmentLedgerRows';
+import cardStyles from '../../styles/card.module.css';
+import headerStyles from '../../styles/page-header.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
 /** 独立展示所选经营月份的各公寓经营明细及对账入口。 */
 export default function ApartmentOperationsPage() {
+  const goBack = usePageBack();
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -26,14 +29,19 @@ export default function ApartmentOperationsPage() {
     { query: { enabled: canViewLedger } },
   );
 
-  const pageHeader = <PageHeader title={'各公寓经营明细'} back={'/'} />;
+  const pageHeader = (
+    <header className={headerStyles.pageHeader}>
+      <NavBar className={headerStyles.pageHeaderNav} onBack={() => goBack('/')}>
+        <h1>各公寓经营明细</h1>
+      </NavBar>
+    </header>
+  );
   const rows = overview.data?.data.rows ?? [];
 
   return (
     <div className={layoutStyles.page}>
       {pageHeader}
-      <Section
-        title="统计月份"
+      <Card
         extra={
           canViewLedger && (
             <MonthField
@@ -44,13 +52,16 @@ export default function ApartmentOperationsPage() {
             />
           )
         }
+        className={cardStyles.card}
+        headerClassName={cardStyles.sectionHeading}
+        title={<h2>统计月份</h2>}
       >
         <p className={layoutStyles.emptyHint}>
           {canViewLedger
             ? '按所选经营月份查看各公寓经营数据，点击公寓查看对账明细。'
             : '当前账号没有查看经营明细的权限。'}
         </p>
-      </Section>
+      </Card>
       {canViewLedger && (
         <AsyncContent
           loading={overview.isLoading}

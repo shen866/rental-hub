@@ -1,4 +1,5 @@
-import { Toast } from 'antd-mobile';
+import { AddOutline } from 'antd-mobile-icons';
+import { Button, InfiniteScroll, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -7,16 +8,15 @@ import {
   useBookingsControllerClose,
   useBookingsControllerCreate,
 } from '@rental-hub/api-client';
-import CardList from '../../components/CardList';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
-import CardListLoader from '../../components/CardListLoader';
-import ModuleHeader from '../../components/ModuleHeader';
+import ModuleHeader from '../../layout/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
 import { getErrorMessage } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import BookingCard from './BookingCard';
 import BookingFormPopup from './BookingFormPopup';
+import cardListStyles from '../../styles/card-list.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
 const PAGE_SIZE = 24;
@@ -67,10 +67,15 @@ export default function BookingsPage() {
       {!canView && (
         <p className={layoutStyles.emptyHint}>当前账号没有查看预订的权限。</p>
       )}
-      <CardList
-        createLabel="新增预订"
-        onCreate={canManage ? () => setCreating(true) : undefined}
-      >
+      <section className={`${layoutStyles.entityList} ${cardListStyles.list}`}>
+        {canManage && (
+          <Button
+            className={cardListStyles.create}
+            onClick={() => setCreating(true)}
+          >
+            <AddOutline aria-hidden="true" /> 新增预订
+          </Button>
+        )}
         {canView && (
           <AsyncContent
             loading={query.isLoading}
@@ -89,8 +94,14 @@ export default function BookingsPage() {
             ))}
           </AsyncContent>
         )}
-      </CardList>
-      {canView && <CardListLoader query={query} />}
+      </section>
+      {canView && !!query.data?.data.items.length && (
+        <InfiniteScroll
+          key={query.listKey}
+          hasMore={query.hasNextPage}
+          loadMore={query.loadMore}
+        />
+      )}
       {creating && (
         <BookingFormPopup
           pending={create.isPending}

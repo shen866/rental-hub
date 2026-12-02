@@ -1,6 +1,5 @@
-import ActionButton from '../../components/ActionButton';
 import { AddOutline } from 'antd-mobile-icons';
-import { Dialog, Toast } from 'antd-mobile';
+import { Button, Segmented, Dialog, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -9,13 +8,12 @@ import {
   type Room,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import RoomMatrixFloors from './RoomMatrixFloors';
-import ViewSwitch from '../../components/ViewSwitch';
 import { getErrorMessage } from '../../lib/format';
+import RoomMatrixFloors from './RoomMatrixFloors';
 import { compareRoomsByFloorAndNumber } from './room';
 import ApartmentRoomListItem from './ApartmentRoomListItem';
 import RoomEditPopup from './RoomEditPopup';
-import apartmentStyles from './apartment-detail.module.css';
+import apartmentStyles from './ApartmentRooms.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
 type ApartmentRoomMode = 'operating' | 'evaluating' | 'terminated';
@@ -83,22 +81,21 @@ export default function ApartmentRooms({
       <div
         className={`${layoutStyles.detailListToolbar} ${apartmentStyles.apartmentRoomsToolbar}`}
       >
-        <ViewSwitch<typeof view>
-          label="房间显示方式"
-          value={view}
-          onChange={setView}
+        <Segmented
+          aria-label="房间显示方式"
           options={[
             { value: 'list', label: '列表' },
             { value: 'matrix', label: '速览' },
           ]}
+          value={view}
+          onChange={(value) => setView(value as typeof view)}
         />
         <span className={apartmentStyles.apartmentRoomCount}>
           {canView ? `共 ${query.data?.data.total ?? rooms.length} 间` : '房间'}
         </span>
         <div className={apartmentStyles.apartmentRoomBatchAction}>
           {editable && (
-            <ActionButton
-              icon={<AddOutline />}
+            <Button
               size="small"
               color="primary"
               fill="outline"
@@ -107,8 +104,9 @@ export default function ApartmentRooms({
                 void navigate(`/apartments/${apartmentId}/rooms/batch`)
               }
             >
+              <AddOutline aria-hidden="true" />
               批量添加
-            </ActionButton>
+            </Button>
           )}
         </div>
       </div>

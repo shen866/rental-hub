@@ -1,12 +1,12 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
 import {
   migrationFieldChoices,
   type ImportFieldDef,
 } from '@rental-hub/api-client';
-import { Button, Form, Popup } from 'antd-mobile';
-import { Input, TextArea } from '../../components/FieldControls';
+import { Input, TextArea, Button, Form, Popup } from 'antd-mobile';
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import PickerField from '../../components/PickerField';
+import fieldStyles from '../../styles/fields.module.css';
 import styles from '../../styles/popup.module.css';
 
 /** 编辑当前工作表的一行，按收付方向标记关联字段，保存后由服务端重新核对。 */
@@ -139,9 +139,17 @@ export default function MigrationRowEditor({
                         ]}
                       />
                     ) : ['escalations', 'additionalFees'].includes(field) ? (
-                      <TextArea rows={3} placeholder={label} />
+                      <TextArea
+                        className={fieldStyles.fieldTextarea}
+                        rows={3}
+                        placeholder={label}
+                      />
                     ) : (
-                      <Input type={kind} placeholder={label} />
+                      <Input
+                        className={fieldStyles.fieldInput}
+                        type={kind}
+                        placeholder={label}
+                      />
                     )}
                   </Form.Item>
                 );

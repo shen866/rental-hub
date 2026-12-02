@@ -1,15 +1,14 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
+import { useLeasesControllerCancelCheckout } from '@rental-hub/api-client';
 import type { CheckoutInspectionDto } from '@rental-hub/api-client';
 import { useState } from 'react';
-import { Dialog, Popup, Toast } from 'antd-mobile';
+import { Button, Card, Dialog, Popup, Toast } from 'antd-mobile';
 import { CheckOutline, CloseOutline } from 'antd-mobile-icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { useLeasesControllerCancelCheckout } from '@rental-hub/api-client';
 import { useNavigate } from 'react-router-dom';
-import ActionButton from '../../components/ActionButton';
-import Section from '../../components/Section';
+import SheetFormLayout from '../../components/SheetFormLayout';
 import { formatDate, getErrorMessage } from '../../lib/format';
 import CheckoutSettleForm from '../checkouts/CheckoutSettleForm';
+import cardStyles from '../../styles/card.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
 /** 展示退租计划并提供取消、到期结算入口。 */
@@ -55,29 +54,33 @@ export default function LeaseCheckoutPlanSection({
   };
 
   return (
-    <Section title="退租计划">
+    <Card
+      className={cardStyles.card}
+      headerClassName={cardStyles.sectionHeading}
+      title={<h2>退租计划</h2>}
+    >
       <p>约定退租日 {formatDate(terminateDate)}</p>
       {canManage && (
         <>
-          <ActionButton
-            icon={<CheckOutline />}
+          <Button
             block
             color="primary"
             disabled={terminateDate > businessToday || cancel.isPending}
             onClick={() => setOpen(true)}
           >
+            <CheckOutline aria-hidden="true" />
             办理退租结算
-          </ActionButton>
-          <ActionButton
-            icon={<CloseOutline />}
+          </Button>
+          <Button
             block
             color="danger"
             fill="outline"
             loading={cancel.isPending}
             onClick={() => void confirmCancel()}
           >
+            <CloseOutline aria-hidden="true" />
             取消退租
-          </ActionButton>
+          </Button>
           <Popup
             visible={open}
             onClose={() => setOpen(false)}
@@ -102,6 +105,6 @@ export default function LeaseCheckoutPlanSection({
           </Popup>
         </>
       )}
-    </Section>
+    </Card>
   );
 }

@@ -1,34 +1,32 @@
-import GenerateBillsButton from './GenerateBillsButton';
 import { CloseOutline, UnorderedListOutline } from 'antd-mobile-icons';
-import { List } from 'antd-mobile';
+import { SearchBar, Button, Card, InfiniteScroll, List } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { billName, billBillingMonth } from '@rental-hub/api-client';
 import {
+  billName,
+  billBillingMonth,
   billsControllerList,
   getBillsControllerListQueryKey,
   useBillsControllerStatusCounts,
 } from '@rental-hub/api-client';
 import type { BillsControllerListStatus } from '@rental-hub/api-client';
 import MonthlyFinanceStats from '../ledger/MonthlyFinanceStats';
-import ActionButton from '../../components/ActionButton';
 import FinanceSummaryAction from '../ledger/FinanceSummaryAction';
-import ModuleHeader from '../../components/ModuleHeader';
+import ModuleHeader from '../../layout/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
 import useListStatusCounts from '../../hooks/useListStatusCounts';
-import StatusFilter from '../../components/StatusFilter';
-import CardListLoader from '../../components/CardListLoader';
-import { SearchBar } from '../../components/FieldControls';
 import AsyncContent from '../../components/AsyncContent';
 import PickerField from '../../components/PickerField';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
-import Section from '../../components/Section';
+import GenerateBillsButton from './GenerateBillsButton';
 import BillingPeriods from './BillingPeriods';
 import BillCard from './BillCard';
 import BatchMeterReadingPopup from './BatchMeterReadingPopup';
 import LeaseBillGroups from './LeaseBillGroups';
 import PendingBillsSummary from './PendingBillsSummary';
+import cardStyles from '../../styles/card.module.css';
+import fieldStyles from '../../styles/fields.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
 const tabs = [
@@ -134,9 +132,9 @@ export default function BillsPage() {
         right={canView && <MonthlyFinanceStats kind="bills" />}
       />
       {!canView ? (
-        <Section>
+        <Card className={cardStyles.card}>
           <p className={layoutStyles.emptyHint}>当前账号没有查看账单的权限。</p>
-        </Section>
+        </Card>
       ) : (
         <>
           <div className={layoutStyles.listFilters}>
@@ -147,7 +145,7 @@ export default function BillsPage() {
               <PendingBillsSummary />
             </FinanceSummaryAction>
             <SearchBar
-              className={layoutStyles.listSearch}
+              className={`${fieldStyles.fieldSearch} ${layoutStyles.listSearch}`}
               placeholder="搜索房间号或租客"
               value={keyword}
               onChange={setKeyword}
@@ -164,39 +162,34 @@ export default function BillsPage() {
               onChange={([next]) => setViewMode(next)}
             />
             {leaseIdFilter && (
-              <ActionButton
-                icon={<CloseOutline />}
-                fill="none"
-                size="small"
-                onClick={clearLeaseFilter}
-              >
+              <Button fill="none" size="small" onClick={clearLeaseFilter}>
+                <CloseOutline aria-hidden="true" />
                 清除租约筛选
-              </ActionButton>
+              </Button>
             )}
             {overdue && viewMode === 'lease' && (
-              <ActionButton
-                icon={<CloseOutline />}
+              <Button
                 fill="none"
                 size="small"
                 onClick={() => changeStatus(DEFAULT_STATUS)}
               >
+                <CloseOutline aria-hidden="true" />
                 逾期租约 · 清除筛选
-              </ActionButton>
+              </Button>
             )}
             {hasPermission(user, 'meter:record') &&
               viewMode === 'bill' &&
               status === 'PENDING' &&
               pendingMeterBills.length > 0 && (
-                <ActionButton
-                  icon={<UnorderedListOutline />}
-                  size="small"
-                  onClick={() => setBatchMeterOpen(true)}
-                >
+                <Button size="small" onClick={() => setBatchMeterOpen(true)}>
+                  <UnorderedListOutline aria-hidden="true" />
                   批量补录已加载账单读数
-                </ActionButton>
+                </Button>
               )}
             {viewMode === 'bill' && (
-              <StatusFilter
+              <PickerField
+                title="筛选状态"
+                triggerVariant="text"
                 options={[
                   ...tabs.map(({ key, title }) => ({
                     value: key,
@@ -212,8 +205,8 @@ export default function BillsPage() {
                       ]
                     : []),
                 ]}
-                value={overdue ? 'overdue' : status}
-                onChange={changeStatus}
+                value={[overdue ? 'overdue' : status]}
+                onChange={([next]) => changeStatus(next)}
               />
             )}
           </div>
@@ -249,7 +242,13 @@ export default function BillsPage() {
                   ))}
                 </List>
               </AsyncContent>
-              {total > 0 && <CardListLoader query={query} />}
+              {total > 0 && !!query.data?.data.items.length && (
+                <InfiniteScroll
+                  key={query.listKey}
+                  hasMore={query.hasNextPage}
+                  loadMore={query.loadMore}
+                />
+              )}
               <BatchMeterReadingPopup
                 bills={pendingMeterBills}
                 visible={batchMeterOpen}

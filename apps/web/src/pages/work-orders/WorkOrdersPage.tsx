@@ -1,4 +1,5 @@
-import { Toast } from 'antd-mobile';
+import { AddOutline } from 'antd-mobile-icons';
+import { Card, Button, InfiniteScroll, Toast } from 'antd-mobile';
 import { useState, type ComponentProps } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -10,15 +11,11 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
-import CardListLoader from '../../components/CardListLoader';
-import CardList from '../../components/CardList';
-import ModuleHeader from '../../components/ModuleHeader';
-import Section from '../../components/Section';
+import ModuleHeader from '../../layout/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
 import { getErrorMessage } from '../../lib/format';
 import { workOrderCreate } from '../../lib/navigation';
 import { hasPermission } from '../../lib/permissions';
-import layoutStyles from '../../styles/layout.module.css';
 import ExpenseDetailPopup from '../expenses/ExpenseDetailPopup';
 import WorkOrderCard from './WorkOrderCard';
 import WorkOrderCreatePopup from './WorkOrderCreatePopup';
@@ -26,6 +23,9 @@ import WorkOrderDetailsPopup from './WorkOrderDetailsPopup';
 import WorkOrderFilterDrawer, {
   type WorkOrderFilters,
 } from './WorkOrderFilterDrawer';
+import cardStyles from '../../styles/card.module.css';
+import cardListStyles from '../../styles/card-list.module.css';
+import layoutStyles from '../../styles/layout.module.css';
 
 const PAGE_SIZE = 20;
 
@@ -117,18 +117,23 @@ export default function WorkOrdersPage() {
         </div>
       )}
       {!canView && (
-        <Section>
+        <Card className={cardStyles.card}>
           <p className={layoutStyles.emptyHint}>
             {canCreate
               ? '当前账号可以登记工单，无法查看记录。'
               : '当前账号没有查看工单的权限。'}
           </p>
-        </Section>
+        </Card>
       )}
-      <CardList
-        createLabel="登记工单"
-        onCreate={canCreate ? () => openEditor('create') : undefined}
-      >
+      <section className={`${layoutStyles.entityList} ${cardListStyles.list}`}>
+        {canCreate && (
+          <Button
+            className={cardListStyles.create}
+            onClick={() => openEditor('create')}
+          >
+            <AddOutline aria-hidden="true" /> 登记工单
+          </Button>
+        )}
         {canView && (
           <AsyncContent
             loading={list.isLoading}
@@ -146,8 +151,14 @@ export default function WorkOrdersPage() {
             ))}
           </AsyncContent>
         )}
-      </CardList>
-      {canView && <CardListLoader query={list} />}
+      </section>
+      {canView && !!list.data?.data.items.length && (
+        <InfiniteScroll
+          key={list.listKey}
+          hasMore={list.hasNextPage}
+          loadMore={list.loadMore}
+        />
+      )}
       {editor === 'create' && (
         <WorkOrderCreatePopup
           initialType={type ?? 'REPAIR'}

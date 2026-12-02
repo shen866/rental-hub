@@ -1,0 +1,24 @@
+.roomOverviewFilterSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.roomOverviewFilterSummary ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.roomOverviewFilterSummary li {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}

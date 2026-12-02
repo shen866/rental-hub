@@ -1,7 +1,7 @@
 import type { Apartment } from '@rental-hub/api-client';
 import { ProgressBar } from 'antd-mobile';
 import { formatMoney, formatPercent } from '../../lib/format';
-import styles from './apartment-card.module.css';
+import styles from './ApartmentRoomSummary.module.css';
 
 const PERCENT_BASE = 100;
 

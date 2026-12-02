@@ -1,5 +1,5 @@
 import { CheckOutline } from 'antd-mobile-icons';
-import { Form, Toast } from 'antd-mobile';
+import { Input, Button, Card, Form, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -7,10 +7,9 @@ import {
   useSetupControllerGetStatus,
   useSetupControllerInitialize,
 } from '@rental-hub/api-client';
-import ActionButton from '../components/ActionButton';
-import { Input } from '../components/FieldControls';
-import Section from '../components/Section';
 import { getErrorMessage } from '../lib/format';
+import cardStyles from '../styles/card.module.css';
+import fieldStyles from '../styles/fields.module.css';
 import layoutStyles from '../styles/layout.module.css';
 
 type SetupFields = {
@@ -56,23 +55,27 @@ export default function SetupPage() {
 
   return (
     <div className={`${layoutStyles.page} ${layoutStyles.setupPage}`}>
-      <Section title="首次使用设置">
+      <Card
+        className={cardStyles.card}
+        headerClassName={cardStyles.sectionHeading}
+        title={<h2>首次使用设置</h2>}
+      >
         <p className={layoutStyles.emptyHint}>
           创建组织信息与首个管理员账号。初始化仅可执行一次。
         </p>
         <Form
           onFinish={submit}
           footer={
-            <ActionButton
-              icon={<CheckOutline />}
+            <Button
               block
               color="primary"
               type="submit"
               loading={initialize.isPending}
               disabled={initialize.isPending}
             >
+              <CheckOutline aria-hidden="true" />
               完成初始化
-            </ActionButton>
+            </Button>
           }
         >
           <Form.Item
@@ -80,7 +83,10 @@ export default function SetupPage() {
             label="组织名称"
             rules={[{ required: true }, { max: 100 }]}
           >
-            <Input placeholder="请输入组织名称" />
+            <Input
+              className={fieldStyles.fieldInput}
+              placeholder="请输入组织名称"
+            />
           </Form.Item>
           <Form.Item
             name="account"
@@ -94,6 +100,7 @@ export default function SetupPage() {
             ]}
           >
             <Input
+              className={fieldStyles.fieldInput}
               maxLength={100}
               autoComplete="username"
               placeholder="自定义登录账号"
@@ -104,7 +111,10 @@ export default function SetupPage() {
             label="管理员姓名"
             rules={[{ required: true }, { max: 50 }]}
           >
-            <Input placeholder="请输入姓名" />
+            <Input
+              className={fieldStyles.fieldInput}
+              placeholder="请输入姓名"
+            />
           </Form.Item>
           <Form.Item
             name="password"
@@ -115,14 +125,22 @@ export default function SetupPage() {
               { pattern: /^(?=.*[A-Za-z])(?=.*\d).+$/ },
             ]}
           >
-            <Input type="password" placeholder="8–72 位，包含字母和数字" />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="password"
+              placeholder="8–72 位，包含字母和数字"
+            />
           </Form.Item>
           <Form.Item
             name="confirmPassword"
             label="确认密码"
             rules={[{ required: true }]}
           >
-            <Input type="password" placeholder="再次输入密码" />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="password"
+              placeholder="再次输入密码"
+            />
           </Form.Item>
           {setupTokenRequired && (
             <Form.Item
@@ -130,11 +148,14 @@ export default function SetupPage() {
               label="初始化令牌"
               rules={[{ required: true }]}
             >
-              <Input placeholder="请输入部署方提供的初始化令牌" />
+              <Input
+                className={fieldStyles.fieldInput}
+                placeholder="请输入部署方提供的初始化令牌"
+              />
             </Form.Item>
           )}
         </Form>
-      </Section>
+      </Card>
     </div>
   );
 }

@@ -1,0 +1,16 @@
+.billActions {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0 env(safe-area-inset-bottom, 0px);
+  background: var(--surface);
+}
+.billSummary {
+  padding-block: 16px;
+}
+.billAmountRow {
+  margin-bottom: 8px;
+}
+.large {
+  font-size: 1.5rem;
+  line-height: 30px;
+}

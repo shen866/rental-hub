@@ -1,9 +1,9 @@
+import { Button } from 'antd-mobile';
 import { useState } from 'react';
 import { EditSOutline } from 'antd-mobile-icons';
-import ActionButton from '../../components/ActionButton';
-import ProfileEditorPopup from './ProfileEditorPopup';
 import { useSetupControllerGetStatus } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
+import ProfileEditorPopup from './ProfileEditorPopup';
 import profileStyles from './ProfileHeader.module.css';
 
 /** 个人中心集中展示当前账号、所属组织与角色。 */
@@ -29,15 +29,15 @@ export default function ProfileHeader() {
       </div>
       {user && (
         <>
-          <ActionButton
+          <Button
             className={profileStyles.editButton}
             size="small"
             shape="rounded"
-            icon={<EditSOutline />}
             onClick={() => setEditing(true)}
           >
+            <EditSOutline aria-hidden="true" />
             编辑信息
-          </ActionButton>
+          </Button>
           <ProfileEditorPopup
             user={user}
             visible={editing}

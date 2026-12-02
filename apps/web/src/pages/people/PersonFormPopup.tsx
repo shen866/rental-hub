@@ -1,10 +1,9 @@
+import { DeleteOutline, CheckOutline } from 'antd-mobile-icons';
+import { Input, Button, Form, Popup } from 'antd-mobile';
+import type { Landlord, TenantListItemDto } from '@rental-hub/api-client';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
-import ActionButton from '../../components/ActionButton';
-import { DeleteOutline, CheckOutline } from 'antd-mobile-icons';
-import { Form, Popup } from 'antd-mobile';
-import { Input } from '../../components/FieldControls';
-import type { Landlord, TenantListItemDto } from '@rental-hub/api-client';
+import fieldStyles from '../../styles/fields.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
 export type PersonFields = {
@@ -81,31 +80,31 @@ export default function PersonFormPopup({
           }
           submitAction={
             canManage && (
-              <ActionButton
+              <Button
                 size="small"
-                icon={<CheckOutline />}
                 color="primary"
                 type="submit"
                 loading={pending}
                 disabled={pending}
               >
+                <CheckOutline aria-hidden="true" />
                 保存
-              </ActionButton>
+              </Button>
             )
           }
           footer={
             canManage &&
             onRemove && (
-              <ActionButton
-                icon={<DeleteOutline />}
+              <Button
                 color="danger"
                 fill="outline"
                 loading={pending}
                 disabled={pending}
                 onClick={onRemove}
               >
+                <DeleteOutline aria-hidden="true" />
                 删除档案
-              </ActionButton>
+              </Button>
             )
           }
         >
@@ -120,34 +119,44 @@ export default function PersonFormPopup({
               },
             ]}
           >
-            <Input readOnly={!canManage} />
+            <Input className={fieldStyles.fieldInput} readOnly={!canManage} />
           </Form.Item>
           <Form.Item
             name="phone"
             label="手机号"
             rules={[{ required: canManage, pattern: /^1\d{10}$/ }]}
           >
-            <Input type="tel" readOnly={!canManage} />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="tel"
+              readOnly={!canManage}
+            />
           </Form.Item>
           <Form.Item name="idNumber" label="身份证号">
-            <Input readOnly={!canManage} />
+            <Input className={fieldStyles.fieldInput} readOnly={!canManage} />
           </Form.Item>
           {isLandlord ? (
             <>
               <Form.Item name="bankName" label="开户行">
-                <Input readOnly={!canManage} />
+                <Input
+                  className={fieldStyles.fieldInput}
+                  readOnly={!canManage}
+                />
               </Form.Item>
               <Form.Item name="bankAccount" label="收款账户">
-                <Input readOnly={!canManage} />
+                <Input
+                  className={fieldStyles.fieldInput}
+                  readOnly={!canManage}
+                />
               </Form.Item>
             </>
           ) : (
             <Form.Item name="emergencyContact" label="紧急联系人">
-              <Input readOnly={!canManage} />
+              <Input className={fieldStyles.fieldInput} readOnly={!canManage} />
             </Form.Item>
           )}
           <Form.Item name="note" label="备注">
-            <Input readOnly={!canManage} />
+            <Input className={fieldStyles.fieldInput} readOnly={!canManage} />
           </Form.Item>
         </SheetForm>
       </SheetFormLayout>

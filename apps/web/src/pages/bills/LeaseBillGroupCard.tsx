@@ -1,11 +1,12 @@
-import { billPeriodLabel } from './bill-period';
-import { Card } from 'antd-mobile';
+import { Tag, Card } from 'antd-mobile';
 import { BillOutline, RightOutline } from 'antd-mobile-icons';
 import { billName, type LeaseBillGroupDto } from '@rental-hub/api-client';
-import EntityMetrics from '../../components/EntityMetrics';
-import StatusTag from '../../components/StatusTag';
+import { mobileStatusColor } from '../../lib/status-color';
 import { formatDate, formatMoney } from '../../lib/format';
 import { billStatusLabels } from '../../lib/labels';
+import { billPeriodLabel } from './bill-period';
+import metricStyles from '../../styles/metric.module.css';
+import statusStyles from '../../styles/status-tag.module.css';
 import recordStyles from '../../styles/record.module.css';
 import styles from './LeaseBillGroupCard.module.css';
 
@@ -34,21 +35,27 @@ export default function LeaseBillGroupCard({
           </div>
           <div className={styles.groupSide}>
             {group.hasOverdue && (
-              <StatusTag
-                status="OVERDUE"
-                label={`逾期 ${group.maxOverdueDays} 天`}
-              />
+              <Tag
+                className={statusStyles.statusTag}
+                color={mobileStatusColor('OVERDUE')}
+                fill="outline"
+              >{`逾期 ${group.maxOverdueDays} 天`}</Tag>
             )}
             {onOpen && <RightOutline aria-hidden="true" />}
           </div>
         </header>
-        <EntityMetrics
-          items={[
+        <div className={metricStyles.entityMetrics}>
+          {[
             { label: '待收', value: formatMoney(group.totalRemaining) },
             { label: '可收', value: formatMoney(group.collectibleRemaining) },
             { label: '最早截止', value: formatDate(group.earliestDueDate) },
-          ]}
-        />
+          ].map(({ label, value }) => (
+            <div className={metricStyles.metric} key={label}>
+              <span className={metricStyles.metricLabel}>{label}</span>
+              <strong className={metricStyles.metricValue}>{value}</strong>
+            </div>
+          ))}
+        </div>
         {group.pendingCount > 0 && (
           <p className={recordStyles.recordRowDescription}>
             {group.pendingCount} 张待抄表
@@ -59,13 +66,16 @@ export default function LeaseBillGroupCard({
             <div className={recordStyles.recordRowDescription} key={bill.id}>
               {[billName(bill), billPeriodLabel(bill)]
                 .filter(Boolean)
-                .join(' · ')}{' '}
-              ·{' '}
-              <StatusTag
-                status={bill.status}
-                label={billStatusLabels[bill.status]}
-              />{' '}
-              ·{' '}
+                .join(' · ')}
+              ·
+              <Tag
+                className={statusStyles.statusTag}
+                color={mobileStatusColor(bill.status)}
+                fill="outline"
+              >
+                {billStatusLabels[bill.status] ?? bill.status}
+              </Tag>
+              ·
               {bill.confirmedAmount === null
                 ? '待确认'
                 : formatMoney(bill.confirmedAmount - bill.paidAmount)}

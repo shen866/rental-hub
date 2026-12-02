@@ -1,0 +1,4 @@
+.apartmentWorkbench {
+  display: grid;
+  gap: var(--section-gap);
+}

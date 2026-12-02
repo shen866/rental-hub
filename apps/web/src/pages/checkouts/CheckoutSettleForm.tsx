@@ -1,17 +1,17 @@
-import SheetForm from '../../components/SheetForm';
-import CheckoutBillList from './CheckoutBillList';
-import type { CheckoutInspectionDto } from '@rental-hub/api-client';
-import { CheckOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
-import ActionButton from '../../components/ActionButton';
-import { Form, Toast } from 'antd-mobile';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 import {
   getLeasesControllerPrepareCheckoutBillsUrl,
   leasesControllerPrepareCheckoutBills,
   useLeasesControllerSaveInspection,
   useLeasesControllerSettleCheckoutPlan,
 } from '@rental-hub/api-client';
+import type { CheckoutInspectionDto } from '@rental-hub/api-client';
+import { CheckOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
+import { Button, Form, Toast } from 'antd-mobile';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import SheetForm from '../../components/SheetForm';
+import { getErrorMessage } from '../../lib/format';
+import CheckoutBillList from './CheckoutBillList';
 import CheckoutSettlementFields from './CheckoutSettlementFields';
 import {
   createCheckoutSettlementInitialValues,
@@ -19,7 +19,6 @@ import {
   toCheckoutSettlementDto,
   type CheckoutSettlementFormValues,
 } from './checkout-settlement';
-import { getErrorMessage } from '../../lib/format';
 import workflowStyles from '../../styles/workflow.module.css';
 
 /** 提交现场退租结算；失败时保留表单。 */
@@ -123,9 +122,8 @@ export default function CheckoutSettleForm({
         initialValues={createCheckoutSettlementInitialValues(inspection)}
         onFinish={submit}
         submitAction={
-          <ActionButton
+          <Button
             size="small"
-            icon={step === 0 ? <RightOutline /> : <CheckOutline />}
             color="primary"
             loading={mutation.isPending}
             disabled={mutation.isPending || (step === 1 && !canSettle)}
@@ -133,29 +131,32 @@ export default function CheckoutSettleForm({
               step === 0 ? void continueToSettlement() : form.submit()
             }
           >
+            <span aria-hidden="true">
+              {step === 0 ? <RightOutline /> : <CheckOutline />}
+            </span>
             {step === 0 ? '下一步：结算方式' : '确认结算并完成退租'}
-          </ActionButton>
+          </Button>
         }
         footer={
           <div className={workflowStyles.workflowFooter}>
             {step === 0 && (
-              <ActionButton
-                icon={<CheckOutline />}
+              <Button
                 loading={save.isPending}
                 onClick={() => void saveInspection()}
               >
+                <CheckOutline aria-hidden="true" />
                 保存验收
-              </ActionButton>
+              </Button>
             )}
             {step === 1 && (
-              <ActionButton
-                icon={<LeftOutline />}
+              <Button
                 fill="outline"
                 disabled={mutation.isPending}
                 onClick={() => setStep(0)}
               >
+                <LeftOutline aria-hidden="true" />
                 上一步
-              </ActionButton>
+              </Button>
             )}
           </div>
         }

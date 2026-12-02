@@ -1,13 +1,21 @@
-import ResponsiveFilters from '../../components/ResponsiveFilters';
-import PickerField from '../../components/PickerField';
-import { useState } from 'react';
+import { Selector, Button, Popup } from 'antd-mobile';
+import { useState, useId } from 'react';
 import {
   workOrderTypeOptions,
   type WorkOrderDto,
 } from '@rental-hub/api-client';
-import { Selector } from '../../components/FieldControls';
-import layoutStyles from '../../styles/layout.module.css';
+import {
+  CheckOutline,
+  CloseOutline,
+  FilterOutline,
+  UndoOutline,
+} from 'antd-mobile-icons';
+import useDesktopLayout from '../../hooks/useDesktopLayout';
+import PickerField from '../../components/PickerField';
 import WorkOrderApartmentPicker from './WorkOrderApartmentPicker';
+import styles from '../../styles/popup.module.css';
+import fieldStyles from '../../styles/fields.module.css';
+import layoutStyles from '../../styles/layout.module.css';
 
 export type WorkOrderFilters = {
   type?: WorkOrderDto['type'];
@@ -38,6 +46,9 @@ export default function WorkOrderFilterDrawer({
   canViewApartments: boolean;
   onApply: (filters: WorkOrderFilters) => void;
 }) {
+  const desktop = useDesktopLayout();
+  const [open, setOpen] = useState(false);
+  const titleId = useId();
   const [edits, setDraft] = useState<WorkOrderFilters | null>(null);
   const draft = edits ?? filters;
   const count = [filters.type, filters.scope, filters.apartmentId].filter(
@@ -58,47 +69,121 @@ export default function WorkOrderFilterDrawer({
       />
     </div>
   );
-  return (
-    <ResponsiveFilters
-      title="工单筛选"
-      activeCount={count}
 
-      more={canViewApartments && advancedFields}
-      moreLabel={draft.apartmentId ? '更多筛选（已选公寓）' : '更多筛选'}
-      onReset={() => setDraft({})}
-      onCancel={() => setDraft(null)}
-      onApply={() => {
+  function close() {
+    setOpen(false);
+    setDraft(null);
+  }
+  const applyButton = (
+    <Button size="small" color="primary" type="submit">
+      <CheckOutline aria-hidden="true" />
+      应用筛选
+    </Button>
+  );
+  const form = (
+    <form
+      className={desktop ? styles.inlineFilterForm : styles.filterForm}
+      role={desktop ? 'search' : 'dialog'}
+      aria-modal={desktop ? undefined : true}
+      aria-label={desktop ? '工单筛选' : undefined}
+      aria-labelledby={desktop ? undefined : titleId}
+      onSubmit={(event) => {
+        event.preventDefault();
         onApply(draft);
-        setDraft(null);
+        close();
       }}
     >
-      <div className={layoutStyles.dateFilterField}>
-        <span className={layoutStyles.formFieldLabel}>工单类型</span>
-        <PickerField
-          title="选择工单类型"
-          options={typeOptions}
-          value={[draft.type ?? 'ALL']}
-          onChange={([type]) =>
-            setDraft({
-              ...draft,
-              type: type === 'ALL' ? undefined : type,
-            })
-          }
-        />
+      {!desktop && (
+        <div className={styles.filterHeading}>
+          <Button size="small" fill="none" onClick={close}>
+            <CloseOutline aria-hidden="true" />
+            关闭
+          </Button>
+          <h2 id={titleId}>工单筛选</h2>
+          {applyButton}
+        </div>
+      )}
+      <div className={styles.filterFields}>
+        <div className={layoutStyles.dateFilterField}>
+          <span className={layoutStyles.formFieldLabel}>工单类型</span>
+          <PickerField
+            title="选择工单类型"
+            options={typeOptions}
+            value={[draft.type ?? 'ALL']}
+            onChange={([type]) =>
+              setDraft({
+                ...draft,
+                type: type === 'ALL' ? undefined : type,
+              })
+            }
+          />
+        </div>
+        <div className={layoutStyles.dateFilterField}>
+          <span className={layoutStyles.formFieldLabel}>工单状态</span>
+          <Selector
+            className={fieldStyles.fieldSelector}
+            options={scopeOptions}
+            value={[draft.scope ?? 'ALL']}
+            onChange={([scope]) =>
+              setDraft({
+                ...draft,
+                scope: scope === 'ALL' ? undefined : scope,
+              })
+            }
+          />
+        </div>
+
+        {canViewApartments &&
+          (desktop ? (
+            <details className={styles.moreFilters}>
+              <summary>
+                {draft.apartmentId ? '更多筛选（已选公寓）' : '更多筛选'}
+              </summary>
+              <div className={styles.advancedFields}>{advancedFields}</div>
+            </details>
+          ) : (
+            advancedFields
+          ))}
       </div>
-      <div className={layoutStyles.dateFilterField}>
-        <span className={layoutStyles.formFieldLabel}>工单状态</span>
-        <Selector
-          options={scopeOptions}
-          value={[draft.scope ?? 'ALL']}
-          onChange={([scope]) =>
-            setDraft({
-              ...draft,
-              scope: scope === 'ALL' ? undefined : scope,
-            })
-          }
-        />
+      <div className={styles.filterActions}>
+        <Button fill="none" onClick={() => setDraft({})}>
+          <UndoOutline aria-hidden="true" />
+          重置
+        </Button>
+        {desktop && applyButton}
       </div>
-    </ResponsiveFilters>
+    </form>
+  );
+  const toggle = !desktop && (
+    <Button
+      size="small"
+      color={count ? 'primary' : 'default'}
+      fill="outline"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      onClick={() => setOpen(true)}
+    >
+      <FilterOutline aria-hidden="true" />
+      {count ? `筛选 (${count})` : '筛选'}
+    </Button>
+  );
+
+  return (
+    <>
+      {toggle}
+      {desktop ? (
+        form
+      ) : (
+        <Popup
+          visible={open}
+          onClose={close}
+          onMaskClick={close}
+          bodyClassName={styles.bottomSheetBody}
+          destroyOnClose
+        >
+          {form}
+        </Popup>
+      )}
+    </>
   );
 }

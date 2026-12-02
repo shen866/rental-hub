@@ -1,0 +1,10 @@
+.cards {
+  display: grid;
+  gap: 10px;
+}
+
+.continuous {
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--adm-color-background);
+}

@@ -1,3 +1,5 @@
+import { AddOutline } from 'antd-mobile-icons';
+import { SearchBar, Card, Button } from 'antd-mobile';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -5,17 +7,17 @@ import {
   useLeasesControllerList,
   useBillsControllerPendingByLease,
 } from '@rental-hub/api-client';
-import CardList from '../../components/CardList';
+import PickerField from '../../components/PickerField';
 import EntityPicker from '../../components/EntityPicker';
-import ModuleHeader from '../../components/ModuleHeader';
-import { SearchBar } from '../../components/FieldControls';
+import ModuleHeader from '../../layout/ModuleHeader';
 import AsyncContent from '../../components/AsyncContent';
-import StatusFilter from '../../components/StatusFilter';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
-import Section from '../../components/Section';
 import { leaseSegments, matchesLeaseSegment, type LeaseSegment } from './lease';
 import LeaseListCard from './LeaseListCard';
+import cardStyles from '../../styles/card.module.css';
+import fieldStyles from '../../styles/fields.module.css';
+import cardListStyles from '../../styles/card-list.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import styles from './LeasesPage.module.css';
 
@@ -114,7 +116,7 @@ export default function LeasesPage() {
         }
       />
       {!canView && (
-        <Section>
+        <Card className={cardStyles.card}>
           {canCreateLease ? (
             <p className={layoutStyles.emptyHint}>
               当前账号可新建租约，但没有查看现有租约的权限。
@@ -124,13 +126,13 @@ export default function LeasesPage() {
               当前账号没有查看租约的权限。
             </p>
           )}
-        </Section>
+        </Card>
       )}
       {canView && (
         <>
           <div className={layoutStyles.listFilters}>
             <SearchBar
-              className={layoutStyles.listSearch}
+              className={`${fieldStyles.fieldSearch} ${layoutStyles.listSearch}`}
               placeholder="搜索房间号、公寓或租客"
               value={keyword}
               onChange={setKeyword}
@@ -149,23 +151,29 @@ export default function LeasesPage() {
                 onChange={setApartmentId}
               />
             )}
-            <StatusFilter
+            <PickerField
+              title="筛选状态"
+              triggerVariant="text"
               options={leaseSegments.map((tab) => ({
                 value: tab.key,
                 label: `${tab.label} ${segmentCounts.get(tab.key) ?? 0}`,
               }))}
-              value={segment}
-              onChange={handleSegmentChange}
+              value={[segment]}
+              onChange={([next]) => handleSegmentChange(next)}
             />
           </div>
           {pending.isError && <p role="alert">待收金额加载失败。</p>}
         </>
       )}
-      <CardList
-        className={styles.grid}
-        createLabel="创建租约"
-        onCreate={canCreateLease ? () => void navigate('/rooms') : undefined}
-      >
+      <section className={`${styles.grid} ${cardListStyles.list}`}>
+        {canCreateLease && (
+          <Button
+            className={cardListStyles.create}
+            onClick={() => void navigate('/rooms')}
+          >
+            <AddOutline aria-hidden="true" /> 创建租约
+          </Button>
+        )}
         {canView && (
           <AsyncContent
             loading={query.isLoading}
@@ -182,7 +190,7 @@ export default function LeasesPage() {
             ))}
           </AsyncContent>
         )}
-      </CardList>
+      </section>
     </div>
   );
 }

@@ -1,23 +1,30 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
-import ActionButton from '../../components/ActionButton';
 import { CheckOutline } from 'antd-mobile-icons';
-import LeaseFeeFields from './LeaseFeeFields';
 import {
-  toLeaseFeeInputs,
-  toLeaseFeeFormValues,
-  type LeaseFeeFormValue,
-} from './lease-fees';
-import { Form, Popup, Switch, Toast } from 'antd-mobile';
-import { Input, Selector } from '../../components/FieldControls';
+  Input,
+  Selector,
+  Button,
+  Form,
+  Popup,
+  Switch,
+  Toast,
+} from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useLeasesControllerRenew,
   type LeaseDetailResponseDto,
   type RenewLeaseDto,
 } from '@rental-hub/api-client';
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import DateField from '../../components/DateField';
 import { getErrorMessage } from '../../lib/format';
+import LeaseFeeFields from './LeaseFeeFields';
+import {
+  toLeaseFeeInputs,
+  toLeaseFeeFormValues,
+  type LeaseFeeFormValue,
+} from './lease-fees';
+import fieldStyles from '../../styles/fields.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
 const rentCycles = [{ label: '月付', value: 'MONTHLY' }];
@@ -94,16 +101,16 @@ export default function LeaseRenewPopup({
           }}
           onFinish={submit}
           submitAction={
-            <ActionButton
+            <Button
               size="small"
-              icon={<CheckOutline />}
               color="primary"
               type="submit"
               loading={renew.isPending}
               disabled={renew.isPending}
             >
+              <CheckOutline aria-hidden="true" />
               确认续签
-            </ActionButton>
+            </Button>
           }
         >
           <Form.Item
@@ -114,27 +121,50 @@ export default function LeaseRenewPopup({
             <DateField />
           </Form.Item>
           <Form.Item name="rentCycle" label="付款周期">
-            <Selector options={rentCycles} columns={2} />
+            <Selector
+              className={fieldStyles.fieldSelector}
+              options={rentCycles}
+              columns={2}
+            />
           </Form.Item>
           <Form.Item name="rentAmount" label="每期租金">
-            <Input type="number" inputMode="decimal" />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="number"
+              inputMode="decimal"
+            />
           </Form.Item>
           <Form.Item
             name="waterUnitPrice"
             label="水费单价"
             rules={[{ required: true, message: '请输入水费单价' }]}
           >
-            <Input type="number" inputMode="decimal" min={0.01} />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="number"
+              inputMode="decimal"
+              min={0.01}
+            />
           </Form.Item>
           <Form.Item
             name="powerUnitPrice"
             label="电费单价"
             rules={[{ required: true, message: '请输入电费单价' }]}
           >
-            <Input type="number" inputMode="decimal" min={0.01} />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="number"
+              inputMode="decimal"
+              min={0.01}
+            />
           </Form.Item>
           <Form.Item name="paymentDay" label="每月付款日">
-            <Input type="number" min={1} max={31} />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="number"
+              min={1}
+              max={31}
+            />
           </Form.Item>
           <Form.Item
             name="autoRenew"
@@ -143,7 +173,9 @@ export default function LeaseRenewPopup({
           >
             <Switch />
           </Form.Item>
-          <LeaseFeeFields />
+          <Form.Item name="fees" noStyle>
+            <LeaseFeeFields />
+          </Form.Item>
         </SheetForm>
       </SheetFormLayout>
     </Popup>

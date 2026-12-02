@@ -20,9 +20,9 @@ import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { workOrderCreate } from '../../lib/navigation';
 import { canViewReminders, canOpenReminder } from '../reminders/reminders';
+import cardStyles from '../../styles/card.module.css';
 import dashboardActionsStyles from './DashboardActions.module.css';
 import quickActionStyles from '../../styles/quick-actions.module.css';
-import sectionStyles from '../../components/Section.module.css';
 
 const PRIMARY_ACTION_COUNT = 4;
 
@@ -141,7 +141,7 @@ export default function DashboardActions({
   return (
     <Card className={dashboardActionsStyles.dashboardActions}>
       <div
-        className={`${sectionStyles.sectionHeading} ${dashboardActionsStyles.sectionHeading}`}
+        className={`${cardStyles.sectionHeading} ${dashboardActionsStyles.sectionHeading}`}
       >
         <h2>快捷办理</h2>
         {visibleShortcuts.length > PRIMARY_ACTION_COUNT && (

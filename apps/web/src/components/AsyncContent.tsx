@@ -1,6 +1,5 @@
-import ActionButton from './ActionButton';
 import { RedoOutline } from 'antd-mobile-icons';
-import { ErrorBlock, Skeleton } from 'antd-mobile';
+import { Button, ErrorBlock, Skeleton } from 'antd-mobile';
 import type { ReactNode } from 'react';
 import asyncContentStyles from './AsyncContent.module.css';
 
@@ -45,14 +44,10 @@ export default function AsyncContent({
           description="请检查网络后重试"
         >
           {onRetry && (
-            <ActionButton
-              icon={<RedoOutline />}
-              color="primary"
-              fill="outline"
-              onClick={onRetry}
-            >
+            <Button color="primary" fill="outline" onClick={onRetry}>
+              <RedoOutline aria-hidden="true" />
               重新加载
-            </ActionButton>
+            </Button>
           )}
         </ErrorBlock>
       </div>

@@ -2,12 +2,12 @@ import {
   useBillsControllerFailures,
   useExpensesControllerFailures,
 } from '@rental-hub/api-client';
-import { Collapse } from 'antd-mobile';
+import { Card, Collapse } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';
-import Section from '../../components/Section';
 import { hasPermission } from '../../lib/permissions';
 import BillingFailureItem from './BillingFailureItem';
+import cardStyles from '../../styles/card.module.css';
 import dashboardBillingStyles from './DashboardBillingFailures.module.css';
 import recordStyles from '../../styles/record.module.css';
 
@@ -59,9 +59,10 @@ export default function DashboardBillingFailures() {
   if (!groups.length) return null;
 
   return (
-    <Section
-      title="出账失败"
-      className={dashboardBillingStyles.dashboardBillingFailures}
+    <Card
+      className={`${cardStyles.card} ${dashboardBillingStyles.dashboardBillingFailures}`}
+      headerClassName={cardStyles.sectionHeading}
+      title={<h2>出账失败</h2>}
     >
       <Collapse accordion>
         {groups.map(
@@ -86,6 +87,6 @@ export default function DashboardBillingFailures() {
           ),
         )}
       </Collapse>
-    </Section>
+    </Card>
   );
 }

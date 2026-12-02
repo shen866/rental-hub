@@ -1,20 +1,19 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
-import ActionButton from '../../components/ActionButton';
 import { SendOutline } from 'antd-mobile-icons';
-import { leaseLiabilityEndDate } from './lease';
 import dayjs from 'dayjs';
-import DescriptionList from '../../components/DescriptionList';
-import { Form, NoticeBar, Popup, Toast } from 'antd-mobile';
-import { Selector } from '../../components/FieldControls';
+import { Selector, Button, Form, NoticeBar, Popup, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLeasesControllerScheduleCheckout } from '@rental-hub/api-client';
 import type {
   LeaseDetailResponseDto,
   LeaseCheckoutPlanDtoTerminationReason,
 } from '@rental-hub/api-client';
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
+import DescriptionList from '../../components/DescriptionList';
 import DateField from '../../components/DateField';
 import { getErrorMessage, today } from '../../lib/format';
+import { leaseLiabilityEndDate } from './lease';
+import fieldStyles from '../../styles/fields.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
 interface TerminateForm {
@@ -100,15 +99,15 @@ export default function LeaseTerminatePopup({
             })
           }
           submitAction={
-            <ActionButton
+            <Button
               size="small"
-              icon={<SendOutline />}
               color="danger"
               type="submit"
               loading={mutation.isPending}
             >
+              <SendOutline aria-hidden="true" />
               确认发起退租
-            </ActionButton>
+            </Button>
           }
         >
           <Form.Item
@@ -124,6 +123,7 @@ export default function LeaseTerminatePopup({
             rules={[{ required: early, message: '提前退租请选择退租发起方式' }]}
           >
             <Selector
+              className={fieldStyles.fieldSelector}
               options={[
                 { label: '双方协商', value: 'MUTUAL' },
                 { label: '租客提出', value: 'TENANT' },

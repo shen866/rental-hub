@@ -62,11 +62,11 @@ export default function useFlowList(
       ?.error,
     refetch: () => Promise.all(queries.map((query) => query.refetch())),
     loader: {
-      data: { data: { items: visible } },
       hasNextPage: Boolean(next),
       listKey: JSON.stringify(queries.map((query) => query.listKey)),
-      fetchNextPage: async () =>
-        next?.fetchNextPage() ?? { isError: false, error: null },
+      loadMore: async () => {
+        await next?.loadMore();
+      },
     },
   };
 }

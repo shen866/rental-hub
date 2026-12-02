@@ -1,0 +1,12 @@
+.list {
+  display: grid;
+  gap: 12px;
+}
+
+@media (min-width: 750px) {
+  .list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    align-items: start;
+  }
+}

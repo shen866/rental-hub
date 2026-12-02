@@ -1,14 +1,17 @@
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useRoomsControllerGetById } from '@rental-hub/api-client';
+import { NavBar } from 'antd-mobile';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import AsyncContent from '../../components/AsyncContent';
-import PageHeader from '../../components/PageHeader';
+import usePageBack from '../../hooks/usePageBack';
 import LeaseCreateForm from './LeaseCreateForm';
+import headerStyles from '../../styles/page-header.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
 /** 从指定房间进入完整签约流程，并保留选房时输入的租期。 */
 export default function LeaseCreatePage() {
+  const goBack = usePageBack();
   const { id = '' } = useParams();
   const [params] = useSearchParams();
   const { user } = useAuth();
@@ -29,7 +32,14 @@ export default function LeaseCreatePage() {
         />
       ) : (
         <>
-          <PageHeader title="创建租约" back="/rooms" />
+          <header className={headerStyles.pageHeader}>
+            <NavBar
+              className={headerStyles.pageHeaderNav}
+              onBack={() => goBack('/rooms')}
+            >
+              <h1>创建租约</h1>
+            </NavBar>
+          </header>
           <AsyncContent
             loading={query.isLoading}
             error={query.error}

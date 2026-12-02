@@ -1,3 +1,4 @@
+import { InfiniteScroll, Segmented } from 'antd-mobile';
 import { useState } from 'react';
 import {
   type Deposit,
@@ -8,13 +9,10 @@ import {
   getLandlordDepositsControllerListQueryKey,
   DepositsControllerListStatus,
 } from '@rental-hub/api-client';
+import PickerField from '../../components/PickerField';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
-import CardListLoader from '../../components/CardListLoader';
-import ModuleHeader from '../../components/ModuleHeader';
-import EntityMetrics from '../../components/EntityMetrics';
-import StatusFilter from '../../components/StatusFilter';
-import ViewSwitch from '../../components/ViewSwitch';
+import ModuleHeader from '../../layout/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
 import { formatMoney } from '../../lib/format';
 import {
@@ -22,8 +20,9 @@ import {
   tenantDepositStatusLabels,
 } from '../../lib/labels';
 import { hasPermission } from '../../lib/permissions';
-import styles from '../../styles/layout.module.css';
 import DepositCard from './DepositCard';
+import metricStyles from '../../styles/metric.module.css';
+import styles from '../../styles/layout.module.css';
 
 /** 汇总已加载记录的押金可用额，分页追加时同步更新。 */
 function balance(
@@ -78,8 +77,8 @@ export default function DepositsPage() {
       <ModuleHeader module="finance" />
       {canTenant || canLandlord ? (
         <>
-          <EntityMetrics
-            items={[
+          <div className={metricStyles.entityMetrics}>
+            {[
               ...(canTenant
                 ? [
                     {
@@ -109,23 +108,28 @@ export default function DepositsPage() {
                     },
                   ]
                 : []),
-            ]}
-          />
+            ].map(({ label, value }) => (
+              <div className={metricStyles.metric} key={label}>
+                <span className={metricStyles.metricLabel}>{label}</span>
+                <strong className={metricStyles.metricValue}>{value}</strong>
+              </div>
+            ))}
+          </div>
           <div className={styles.listFilters}>
             {canTenant && canLandlord && (
-              <ViewSwitch
-                label="押金方向"
-                value={side}
+              <Segmented
+                aria-label="押金方向"
                 options={[
                   { value: 'tenant', label: '租客押金' },
                   { value: 'landlord', label: '房东押金' },
                 ]}
-                onChange={setSide}
+                value={side}
+                onChange={(value) => setSide(value as typeof side)}
               />
             )}
-            <StatusFilter<typeof status>
-              value={status}
-              onChange={setStatus}
+            <PickerField<typeof status>
+              title="筛选状态"
+              triggerVariant="text"
               options={[
                 { value: '', label: '全部状态' },
                 ...Object.values(DepositsControllerListStatus).map((value) => ({
@@ -133,6 +137,8 @@ export default function DepositsPage() {
                   label: labels[value],
                 })),
               ]}
+              value={[status]}
+              onChange={([next]) => setStatus(next)}
             />
           </div>
           <AsyncContent
@@ -162,7 +168,13 @@ export default function DepositsPage() {
               ))}
             </div>
           </AsyncContent>
-          <CardListLoader query={list} />
+          {!!list.data?.data.items.length && (
+            <InfiniteScroll
+              key={list.listKey}
+              hasMore={list.hasNextPage}
+              loadMore={list.loadMore}
+            />
+          )}
         </>
       ) : (
         <p>当前账号没有查看押金的权限。</p>

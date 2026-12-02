@@ -1,11 +1,12 @@
+import { Card } from 'antd-mobile';
 import { useState } from 'react';
 import type { Apartment } from '@rental-hub/api-client';
-import Section from '../../components/Section';
 import ApartmentProfile from './ApartmentProfile';
 import ApartmentActions from './ApartmentActions';
 import ApartmentOverview from './ApartmentOverview';
 import ApartmentExpensesOverview from './ApartmentExpensesOverview';
-import apartmentStyles from './apartment-detail.module.css';
+import cardStyles from '../../styles/card.module.css';
+import apartmentStyles from './ApartmentWorkbench.module.css';
 
 /** 汇总公寓资料、经营和费用信息。 */
 export default function ApartmentWorkbench({
@@ -29,7 +30,7 @@ export default function ApartmentWorkbench({
   const active = apartment.status === 'OPERATING';
   return (
     <div className={apartmentStyles.apartmentWorkbench}>
-      <Section>
+      <Card className={cardStyles.card}>
         <ApartmentProfile
           apartment={apartment}
           actions={
@@ -49,7 +50,7 @@ export default function ApartmentWorkbench({
             onPeriodChange={setPeriod}
           />
         )}
-      </Section>
+      </Card>
       <ApartmentExpensesOverview key={apartment.id} apartment={apartment} />
     </div>
   );

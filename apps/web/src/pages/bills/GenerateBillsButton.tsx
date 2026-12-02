@@ -1,8 +1,7 @@
-import { Dialog, Toast } from 'antd-mobile';
+import { Button, Dialog, Toast } from 'antd-mobile';
 import { FileOutline } from 'antd-mobile-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useBillsControllerGenerate } from '@rental-hub/api-client';
-import ActionButton from '../../components/ActionButton';
 import { getErrorMessage } from '../../lib/format';
 
 /** 按指定合同或全部生效合同补出已到出账日的单据。 */
@@ -28,15 +27,15 @@ export default function GenerateBillsButton({ leaseId }: { leaseId?: string }) {
       mutation.mutate({ data: { leaseId } });
   };
   return (
-    <ActionButton
-      icon={<FileOutline />}
+    <Button
       size="small"
       fill="outline"
       onClick={() => void generate()}
       loading={mutation.isPending}
       disabled={mutation.isPending}
     >
+      <FileOutline aria-hidden="true" />
       生成账单
-    </ActionButton>
+    </Button>
   );
 }

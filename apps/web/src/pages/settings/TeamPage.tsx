@@ -1,20 +1,32 @@
+import { Card, Tabs, NavBar } from 'antd-mobile';
 import { useState } from 'react';
-import PageTabs from '../../components/PageTabs';
-import PageHeader from '../../components/PageHeader';
+import usePageBack from '../../hooks/usePageBack';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
-import Section from '../../components/Section';
 import StaffPanel from './StaffPanel';
 import RolePanel from './RolePanel';
+import cardStyles from '../../styles/card.module.css';
+import tabStyles from '../../styles/page-tabs.module.css';
+import headerStyles from '../../styles/page-header.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
 /** 员工和角色权限配置入口。 */
 export default function TeamPage() {
+  const goBack = usePageBack();
   const { user } = useAuth();
 
   const [selected, setSelected] = useState('staff');
   const [visited, setVisited] = useState<string[]>([]);
-  const pageHeader = <PageHeader title={'员工与角色'} back={'/more'} />;
+  const pageHeader = (
+    <header className={headerStyles.pageHeader}>
+      <NavBar
+        className={headerStyles.pageHeaderNav}
+        onBack={() => goBack('/more')}
+      >
+        <h1>员工与角色</h1>
+      </NavBar>
+    </header>
+  );
   const canManageUsers = hasPermission(user, 'user:manage');
   const canManageRoles = hasPermission(user, 'role:manage');
   const items = [
@@ -33,23 +45,31 @@ export default function TeamPage() {
     return (
       <div className={layoutStyles.page}>
         {pageHeader}
-        <Section title="员工与角色">
+        <Card
+          className={cardStyles.card}
+          headerClassName={cardStyles.sectionHeading}
+          title={<h2>员工与角色</h2>}
+        >
           <p className={layoutStyles.emptyHint}>
             当前账号没有管理成员或角色的权限。
           </p>
-        </Section>
+        </Card>
       </div>
     );
   }
   return (
     <div className={layoutStyles.page}>
       {pageHeader}
-      <PageTabs
-        label="员工与角色"
-        items={items}
+      <Tabs
+        className={tabStyles.contentTabs}
+        aria-label="员工与角色"
         activeKey={active}
         onChange={changeTab}
-      />
+      >
+        {items.map(({ key, title }) => (
+          <Tabs.Tab className={tabStyles.tabItem} key={key} title={title} />
+        ))}
+      </Tabs>
       {canManageUsers && (active === 'staff' || visited.includes('staff')) && (
         <div hidden={active !== 'staff'}>
           <StaffPanel />

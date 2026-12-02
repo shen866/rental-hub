@@ -1,12 +1,18 @@
-import ActionButton from './ActionButton';
-import { CheckOutline } from 'antd-mobile-icons';
-import { CheckList, Collapse, Popup } from 'antd-mobile';
-import { SearchBar } from './FieldControls';
+import { DownOutline, CheckOutline } from 'antd-mobile-icons';
+import {
+  SearchBar,
+  Button,
+  CheckList,
+  Collapse,
+  Popover,
+  Popup,
+} from 'antd-mobile';
 import { useId, useRef, useState, type ReactNode } from 'react';
-import AsyncContent from './AsyncContent';
 import useDesktopLayout from '../hooks/useDesktopLayout';
-import FieldPopover from './FieldPopover';
-import FieldTrigger from './FieldTrigger';
+import usePopoverFocus from '../hooks/usePopoverFocus';
+import AsyncContent from './AsyncContent';
+import fieldStyles from '../styles/fields.module.css';
+import pickerControlStyles from './picker.module.css';
 import entityPickerStyles from './EntityPicker.module.css';
 import layoutStyles from '../styles/layout.module.css';
 import popupStyles from '../styles/popup.module.css';
@@ -56,6 +62,7 @@ export default function EntityPicker({
 }) {
   const desktop = useDesktopLayout();
   const [visible, setVisible] = useState(false);
+  const { panel, anchor } = usePopoverFocus(visible && desktop);
   const [keyword, setKeyword] = useState('');
   const [expanded, setExpanded] = useState<string[]>([]);
   const titleId = useId();
@@ -163,15 +170,28 @@ export default function EntityPicker({
   }
 
   const trigger = (
-    <FieldTrigger
-      variant={triggerVariant}
-      placeholder={placeholder}
+    <Button
       aria-label={`${title}：${triggerLabel ?? placeholder}`}
       aria-expanded={visible}
       onClick={desktop ? undefined : () => changeVisibility(true)}
+      className={[
+        fieldStyles.fieldTrigger,
+        triggerVariant === 'text' ? pickerControlStyles.compactTrigger : '',
+        triggerVariant !== 'text' && triggerLabel == null
+          ? fieldStyles.isPlaceholder
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      aria-haspopup="dialog"
     >
-      {triggerLabel}
-    </FieldTrigger>
+      <span className={fieldStyles.fieldTriggerContent}>
+        <span className={fieldStyles.fieldTriggerValue}>
+          {triggerLabel ?? placeholder}
+        </span>
+        <DownOutline aria-hidden="true" />
+      </span>
+    </Button>
   );
   const content = (
     <div
@@ -184,6 +204,7 @@ export default function EntityPicker({
         {title}
       </h2>
       <SearchBar
+        className={fieldStyles.fieldSearch}
         placeholder={searchPlaceholder}
         value={keyword}
         onChange={search}
@@ -238,29 +259,48 @@ export default function EntityPicker({
         {listFooter}
       </div>
       {multiple && (
-        <ActionButton
-          icon={<CheckOutline />}
-          block
-          color="primary"
-          onClick={() => setVisible(false)}
-        >
+        <Button block color="primary" onClick={() => setVisible(false)}>
+          <CheckOutline aria-hidden="true" />
           完成（已选 {value.length} 项）
-        </ActionButton>
+        </Button>
       )}
     </div>
   );
 
   if (desktop)
     return (
-      <FieldPopover
-        trigger={trigger}
-        label={title}
-        compact={triggerVariant === 'text'}
+      <Popover
+        trigger="click"
+        placement="bottom-start"
         visible={visible}
         onVisibleChange={changeVisibility}
+        destroyOnHide
+        className={pickerControlStyles.popover}
+        content={
+          <div
+            ref={panel}
+            tabIndex={-1}
+            role="dialog"
+            aria-label={title}
+            className={pickerControlStyles.panel}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.stopPropagation();
+                changeVisibility(false);
+              }
+            }}
+          >
+            {content}
+          </div>
+        }
       >
-        {content}
-      </FieldPopover>
+        <span
+          ref={anchor}
+          className={`${pickerControlStyles.trigger} ${triggerVariant === 'text' ? pickerControlStyles.compact : entityPickerStyles.anchor}`}
+        >
+          {trigger}
+        </span>
+      </Popover>
     );
   return (
     <>

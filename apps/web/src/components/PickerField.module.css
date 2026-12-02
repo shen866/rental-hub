@@ -1,0 +1,7 @@
+.compactSelect {
+  max-width: 100%;
+  min-height: var(--field-height);
+  color: var(--adm-color-primary);
+  background: transparent;
+  border: 0;
+}

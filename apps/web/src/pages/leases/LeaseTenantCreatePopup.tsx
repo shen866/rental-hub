@@ -1,9 +1,8 @@
+import { UserAddOutline } from 'antd-mobile-icons';
+import { Input, Button, Form, Popup } from 'antd-mobile';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
-import ActionButton from '../../components/ActionButton';
-import { UserAddOutline } from 'antd-mobile-icons';
-import { Form, Popup } from 'antd-mobile';
-import { Input } from '../../components/FieldControls';
+import fieldStyles from '../../styles/fields.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
 /** 在签约流程内录入并选中新租客。 */
@@ -30,20 +29,20 @@ export default function LeaseTenantCreatePopup({
         <SheetForm
           onFinish={onCreate}
           submitAction={
-            <ActionButton
+            <Button
               size="small"
-              icon={<UserAddOutline />}
               color="primary"
               type="submit"
               loading={pending}
               disabled={pending}
             >
+              <UserAddOutline aria-hidden="true" />
               创建并用于签约
-            </ActionButton>
+            </Button>
           }
         >
           <Form.Item name="name" label="姓名" rules={[{ required: true }]}>
-            <Input maxLength={50} />
+            <Input className={fieldStyles.fieldInput} maxLength={50} />
           </Form.Item>
           <Form.Item
             name="phone"
@@ -53,7 +52,11 @@ export default function LeaseTenantCreatePopup({
               { pattern: /^1\d{10}$/, message: '请输入有效的手机号' },
             ]}
           >
-            <Input inputMode="tel" maxLength={11} />
+            <Input
+              className={fieldStyles.fieldInput}
+              inputMode="tel"
+              maxLength={11}
+            />
           </Form.Item>
         </SheetForm>
       </SheetFormLayout>

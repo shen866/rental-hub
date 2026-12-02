@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Form, Switch, Toast } from 'antd-mobile';
+import { Input, Button, Form, Switch, Toast } from 'antd-mobile';
 import { CheckOutline } from 'antd-mobile-icons';
 import {
   getRemindersControllerListQueryKey,
@@ -8,10 +8,9 @@ import {
   useSystemSettingsControllerGet,
   useSystemSettingsControllerUpdate,
 } from '@rental-hub/api-client';
-import ActionButton from '../../components/ActionButton';
 import AsyncContent from '../../components/AsyncContent';
-import { Input } from '../../components/FieldControls';
 import { getErrorMessage } from '../../lib/format';
+import fieldStyles from '../../styles/fields.module.css';
 
 interface SettingsValues {
   meterReadingReminderDays: string;
@@ -82,16 +81,16 @@ export default function SystemSettingsForm() {
           }}
           onFinish={submit}
           footer={
-            <ActionButton
-              icon={<CheckOutline />}
+            <Button
               block
               color="primary"
               type="submit"
               loading={update.isPending}
               disabled={update.isPending}
             >
+              <CheckOutline aria-hidden="true" />
               保存配置
-            </ActionButton>
+            </Button>
           }
         >
           <Form.Header>抄表提醒</Form.Header>
@@ -111,7 +110,13 @@ export default function SystemSettingsForm() {
               },
             ]}
           >
-            <Input type="number" inputMode="numeric" min={0} max={30} />
+            <Input
+              className={fieldStyles.fieldInput}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={30}
+            />
           </Form.Item>
           <Form.Header>工单流程</Form.Header>
           <Form.Item

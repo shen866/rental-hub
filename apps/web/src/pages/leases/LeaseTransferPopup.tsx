@@ -1,18 +1,7 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
 import { CheckOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
-import ActionButton from '../../components/ActionButton';
-import LeaseFeeFields from './LeaseFeeFields';
-import {
-  toLeaseFeeInputs,
-  toLeaseFeeFormValues,
-  type LeaseFeeFormValue,
-} from './lease-fees';
-import { isRentalPeriodEnd, nextRentalPeriodEnd } from './rental-period';
 import dayjs from 'dayjs';
 import { useState } from 'react';
-import { Form, Popup, Toast } from 'antd-mobile';
-import { Input } from '../../components/FieldControls';
+import { Input, Button, Form, Popup, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -21,6 +10,8 @@ import {
   useRoomsControllerList,
 } from '@rental-hub/api-client';
 import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
+import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetForm from '../../components/SheetForm';
 import DateField from '../../components/DateField';
 import EntityPicker from '../../components/EntityPicker';
 import CheckoutSettlementFields from '../checkouts/CheckoutSettlementFields';
@@ -30,6 +21,14 @@ import {
   type CheckoutSettlementFormValues,
 } from '../checkouts/checkout-settlement';
 import { getErrorMessage, today } from '../../lib/format';
+import LeaseFeeFields from './LeaseFeeFields';
+import {
+  toLeaseFeeInputs,
+  toLeaseFeeFormValues,
+  type LeaseFeeFormValue,
+} from './lease-fees';
+import { isRentalPeriodEnd, nextRentalPeriodEnd } from './rental-period';
+import fieldStyles from '../../styles/fields.module.css';
 import popupStyles from '../../styles/popup.module.css';
 import workflowStyles from '../../styles/workflow.module.css';
 
@@ -165,9 +164,8 @@ export default function LeaseTransferPopup({
           }}
           onFinish={(values: TransferForm) => void mutation.mutateAsync(values)}
           submitAction={
-            <ActionButton
+            <Button
               size="small"
-              icon={step === 0 ? <RightOutline /> : <CheckOutline />}
               color="primary"
               loading={mutation.isPending}
               disabled={mutation.isPending}
@@ -175,23 +173,26 @@ export default function LeaseTransferPopup({
                 step === 0 ? void continueToSettlement() : form.submit()
               }
             >
+              <span aria-hidden="true">
+                {step === 0 ? <RightOutline /> : <CheckOutline />}
+              </span>
               {step === 0 ? '下一步：结算方式' : '确认换房并结算'}
-            </ActionButton>
+            </Button>
           }
           footer={
             step === 1 && (
-              <ActionButton
-                icon={<LeftOutline />}
+              <Button
                 fill="outline"
                 disabled={mutation.isPending}
                 onClick={() => setStep(0)}
               >
+                <LeftOutline aria-hidden="true" />
                 上一步
-              </ActionButton>
+              </Button>
             )
           }
         >
-          <div style={{ display: step === 0 ? 'block' : 'none' }}>
+          <div hidden={step !== 0}>
             <Form.Item
               name="targetRoomId"
               label="目标房间"
@@ -239,14 +240,24 @@ export default function LeaseTransferPopup({
                 },
               ]}
             >
-              <Input type="number" inputMode="decimal" min={0} step={0.01} />
+              <Input
+                className={fieldStyles.fieldInput}
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step={0.01}
+              />
             </Form.Item>
             <Form.Item
               name="rentAmount"
               label="新租约每期租金"
               rules={[{ required: true, message: '请输入新租约租金' }]}
             >
-              <Input type="number" inputMode="decimal" />
+              <Input
+                className={fieldStyles.fieldInput}
+                type="number"
+                inputMode="decimal"
+              />
             </Form.Item>
             <CheckoutSettlementFields
               step={0}
@@ -259,7 +270,9 @@ export default function LeaseTransferPopup({
             allowDaily={false}
             leaseId={lease.id}
           />
-          <LeaseFeeFields />
+          <Form.Item name="fees" noStyle>
+            <LeaseFeeFields />
+          </Form.Item>
         </SheetForm>
       </SheetFormLayout>
     </Popup>

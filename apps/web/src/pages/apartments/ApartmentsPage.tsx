@@ -1,3 +1,5 @@
+import { AddOutline } from 'antd-mobile-icons';
+import { SearchBar, Button, InfiniteScroll } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -8,18 +10,17 @@ import {
   type ApartmentsControllerListStatus,
   type Apartment,
 } from '@rental-hub/api-client';
-import CardList from '../../components/CardList';
+import PickerField from '../../components/PickerField';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
-import CardListLoader from '../../components/CardListLoader';
-import { SearchBar } from '../../components/FieldControls';
-import ModuleHeader from '../../components/ModuleHeader';
-import StatusFilter from '../../components/StatusFilter';
+import ModuleHeader from '../../layout/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
 import useListStatusCounts from '../../hooks/useListStatusCounts';
 import { hasPermission } from '../../lib/permissions';
 import ApartmentCard from './ApartmentCard';
 import ApartmentCreatePopup from './ApartmentCreatePopup';
+import fieldStyles from '../../styles/fields.module.css';
+import cardListStyles from '../../styles/card-list.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
 const statusOptions = [
@@ -110,26 +111,35 @@ export default function ApartmentsPage() {
       {canView && (
         <div className={layoutStyles.listFilters}>
           <SearchBar
-            className={layoutStyles.listSearch}
+            className={`${fieldStyles.fieldSearch} ${layoutStyles.listSearch}`}
             placeholder="搜索公寓名称或地址"
             value={keyword}
             onChange={setKeyword}
           />
-          <StatusFilter
+          <PickerField
+            title="筛选状态"
+            triggerVariant="text"
             options={statusOptions.map((option) => ({
               ...option,
               label: `${option.label} ${statusCounts.get(option.value) ?? 0}`,
             }))}
-            value={status}
-            onChange={changeStatus}
+            value={[status]}
+            onChange={([next]) => changeStatus(next)}
           />
         </div>
       )}
-      <CardList
+      <section
         aria-label="公寓列表"
-        createLabel="新增公寓"
-        onCreate={canManage ? () => setCreating(true) : undefined}
+        className={`${layoutStyles.entityList} ${cardListStyles.list}`}
       >
+        {canManage && (
+          <Button
+            className={cardListStyles.create}
+            onClick={() => setCreating(true)}
+          >
+            <AddOutline aria-hidden="true" /> 新增公寓
+          </Button>
+        )}
         {canView && (
           <AsyncContent
             loading={list.isLoading}
@@ -152,8 +162,14 @@ export default function ApartmentsPage() {
             ))}
           </AsyncContent>
         )}
-      </CardList>
-      {canView && <CardListLoader query={list} />}
+      </section>
+      {canView && !!list.data?.data.items.length && (
+        <InfiniteScroll
+          key={list.listKey}
+          hasMore={list.hasNextPage}
+          loadMore={list.loadMore}
+        />
+      )}
       {canManage && (
         <ApartmentCreatePopup
           visible={creating}

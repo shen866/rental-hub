@@ -1,26 +1,27 @@
-import BillRelatedBills from './BillRelatedBills';
-import { billTitle } from '@rental-hub/api-client';
-import { billDetailFields } from './bill-detail-fields';
-import { useNavigate, useParams } from 'react-router-dom';
-import DetailPageLayout from '../../components/DetailPageLayout';
-import { useState } from 'react';
+import { Tag } from 'antd-mobile';
 import {
+  billTitle,
   useBillsControllerGetById,
   useBillsControllerHistory,
 } from '@rental-hub/api-client';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { mobileStatusColor } from '../../lib/status-color';
+import DetailPageLayout from '../../components/DetailPageLayout';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
-import StatusTag from '../../components/StatusTag';
 import { billStatusLabels } from '../../lib/labels';
 import { formatMoney } from '../../lib/format';
-import BillActions from './BillActions';
-import BillDetailRecords from './BillDetailRecords';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
+import BillRelatedBills from './BillRelatedBills';
+import { billDetailFields } from './bill-detail-fields';
+import BillActions from './BillActions';
+import BillDetailRecords from './BillDetailRecords';
+import statusStyles from '../../styles/status-tag.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import metricStyles from '../../styles/metric.module.css';
-
-import styles from './bill-detail.module.css';
+import styles from './BillDetailPage.module.css';
 
 /** 展示指定账单的明细、收款记录及当前可办理的操作。 */
 export default function BillDetailPage() {
@@ -59,16 +60,19 @@ export default function BillDetailPage() {
                     className={`${layoutStyles.inlineActions} ${styles.billAmountRow}`}
                   >
                     <strong
-                      className={`${metricStyles.metricValue} ${metricStyles.large}`}
+                      className={`${metricStyles.metricValue} ${styles.large}`}
                     >
                       {bill.totalAmount === null
                         ? '待确认'
                         : formatMoney(bill.totalAmount)}
                     </strong>
-                    <StatusTag
-                      status={bill.status}
-                      label={billStatusLabels[bill.status]}
-                    />
+                    <Tag
+                      className={statusStyles.statusTag}
+                      color={mobileStatusColor(bill.status)}
+                      fill="outline"
+                    >
+                      {billStatusLabels[bill.status] ?? bill.status}
+                    </Tag>
                   </div>
                   <DescriptionList items={billDetailFields(bill)} />
                 </div>

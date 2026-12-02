@@ -1,0 +1,17 @@
+.apartmentRoomsToolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.apartmentRoomCount {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.apartmentRoomBatchAction {
+  justify-self: end;
+}
+.apartmentRoomBatchAction > button {
+  padding: 8px 0;
+  font-size: 12px;
+  white-space: nowrap;
+}

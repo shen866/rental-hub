@@ -4,15 +4,18 @@ import {
   useApartmentsControllerGetById,
   useMasterLeasesControllerList,
 } from '@rental-hub/api-client';
+import { NavBar } from 'antd-mobile';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
-import PageHeader from '../../components/PageHeader';
+import usePageBack from '../../hooks/usePageBack';
 import { hasPermission } from '../../lib/permissions';
-import styles from '../../styles/layout.module.css';
 import MasterLeaseSignForm from './MasterLeaseSignForm';
+import headerStyles from '../../styles/page-header.module.css';
+import styles from '../../styles/layout.module.css';
 
 /** 从公寓录入拿房合同，签约前检查已有合同及权限。 */
 export default function MasterLeaseCreatePage() {
+  const goBack = usePageBack();
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -48,7 +51,6 @@ export default function MasterLeaseCreatePage() {
         <MasterLeaseSignForm
           key={id}
           apartmentId={id}
-          back={back}
           onClose={close}
           onSuccess={async () => {
             await cache.invalidateQueries();
@@ -57,7 +59,14 @@ export default function MasterLeaseCreatePage() {
         />
       ) : (
         <>
-          <PageHeader title="录入拿房合同" back={back} />
+          <header className={headerStyles.pageHeader}>
+            <NavBar
+              className={headerStyles.pageHeaderNav}
+              onBack={() => goBack(back)}
+            >
+              <h1>录入拿房合同</h1>
+            </NavBar>
+          </header>
           <AsyncContent
             loading={apartment.isLoading || contracts.isLoading}
             error={apartment.error ?? contracts.error}

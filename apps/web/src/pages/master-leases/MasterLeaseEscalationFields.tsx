@@ -1,19 +1,18 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
 import {
+  DownOutline,
   AddOutline,
   CheckOutline,
   CloseOutline,
   DeleteOutline,
   EditSOutline,
 } from 'antd-mobile-icons';
-import ActionButton from '../../components/ActionButton';
-import FieldTrigger from '../../components/FieldTrigger';
-import { Popup } from 'antd-mobile';
+import { Input, Selector, Button, Popup } from 'antd-mobile';
 import { useState } from 'react';
 import type { EscalationStepDto } from '@rental-hub/api-client';
-import IconActionButton from '../../components/IconActionButton';
-import { Input, Selector } from '../../components/FieldControls';
+import SheetFormLayout from '../../components/SheetFormLayout';
 import { formatMoney } from '../../lib/format';
+import fieldStyles from '../../styles/fields.module.css';
+import iconStyles from '../../styles/icon-button.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 import styles from './MasterLeaseEscalationFields.module.css';
@@ -70,12 +69,19 @@ export default function MasterLeaseEscalationFields({
 
   return (
     <>
-      <FieldTrigger
+      <Button
         onClick={() => setSteps(value)}
         aria-expanded={Boolean(steps)}
+        className={fieldStyles.fieldTrigger}
+        aria-haspopup="dialog"
       >
-        租金递增 · {value.length ? `已配置 ${value.length} 档` : '选填'}
-      </FieldTrigger>
+        <span className={fieldStyles.fieldTriggerContent}>
+          <span className={fieldStyles.fieldTriggerValue}>
+            租金递增 · {value.length ? `已配置 ${value.length} 档` : '选填'}
+          </span>
+          <DownOutline aria-hidden="true" />
+        </span>
+      </Button>
       {steps && (
         <Popup
           visible
@@ -88,33 +94,34 @@ export default function MasterLeaseEscalationFields({
             onClose={close}
             action={
               draft ? (
-                <ActionButton
+                <Button
                   size="small"
-                  icon={<CheckOutline />}
                   color="primary"
                   disabled={!valid}
                   onClick={saveStep}
                 >
+                  <CheckOutline aria-hidden="true" />
                   确认档位
-                </ActionButton>
+                </Button>
               ) : (
-                <ActionButton
+                <Button
                   size="small"
-                  icon={<CheckOutline />}
                   color="primary"
                   onClick={() => {
                     onChange(steps);
                     close();
                   }}
                 >
+                  <CheckOutline aria-hidden="true" />
                   完成配置
-                </ActionButton>
+                </Button>
               )
             }
           >
             {draft ? (
               <div className={styles.editor}>
                 <Selector
+                  className={fieldStyles.fieldSelector}
                   columns={2}
                   value={[draft.type]}
                   options={escalationTypes}
@@ -128,6 +135,7 @@ export default function MasterLeaseEscalationFields({
                       起始期数
                     </span>
                     <Input
+                      className={fieldStyles.fieldInput}
                       type="number"
                       inputMode="numeric"
                       min={1}
@@ -142,6 +150,7 @@ export default function MasterLeaseEscalationFields({
                         : '递增金额（元）'}
                     </span>
                     <Input
+                      className={fieldStyles.fieldInput}
                       inputMode="decimal"
                       type="number"
                       min={0}
@@ -152,14 +161,14 @@ export default function MasterLeaseEscalationFields({
                   </label>
                 </div>
                 <div className={layoutStyles.inlineActions}>
-                  <ActionButton
-                    icon={<CloseOutline />}
+                  <Button
                     size="small"
                     fill="none"
                     onClick={() => setDraft(undefined)}
                   >
+                    <CloseOutline aria-hidden="true" />
                     取消
-                  </ActionButton>
+                  </Button>
                 </div>
               </div>
             ) : (
@@ -175,9 +184,7 @@ export default function MasterLeaseEscalationFields({
                         ? `+${percent.format(step.value * 100)}%`
                         : `+${formatMoney(step.value)}`}
                     </strong>
-                    <IconActionButton
-                      label={`编辑第 ${step.startCycle} 期档位`}
-                      icon={<EditSOutline />}
+                    <Button
                       onClick={() =>
                         setDraft({
                           index,
@@ -191,22 +198,32 @@ export default function MasterLeaseEscalationFields({
                               : String(step.value),
                         })
                       }
-                    />
-                    <IconActionButton
-                      label={`移除第 ${step.startCycle} 期档位`}
-                      icon={<DeleteOutline />}
+                      aria-label={`编辑第 ${step.startCycle} 期档位`}
+                      className={iconStyles.iconActionButton}
+                      size="small"
+                      fill="none"
+                      color="primary"
+                    >
+                      <EditSOutline />
+                    </Button>
+                    <Button
                       color="danger"
                       onClick={() =>
                         setSteps(
                           steps.filter((_, stepIndex) => stepIndex !== index),
                         )
                       }
-                    />
+                      aria-label={`移除第 ${step.startCycle} 期档位`}
+                      className={iconStyles.iconActionButton}
+                      size="small"
+                      fill="none"
+                    >
+                      <DeleteOutline />
+                    </Button>
                   </div>
                 ))}
                 <div className={styles.actions}>
-                  <ActionButton
-                    icon={<AddOutline />}
+                  <Button
                     fill="outline"
                     onClick={() =>
                       setDraft({
@@ -222,8 +239,9 @@ export default function MasterLeaseEscalationFields({
                       })
                     }
                   >
+                    <AddOutline aria-hidden="true" />
                     添加档位
-                  </ActionButton>
+                  </Button>
                 </div>
               </>
             )}

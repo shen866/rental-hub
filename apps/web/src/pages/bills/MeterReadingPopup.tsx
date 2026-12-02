@@ -1,9 +1,5 @@
-import SheetForm from '../../components/SheetForm';
-import ResponsivePopup from '../../components/ResponsivePopup';
-import ActionButton from '../../components/ActionButton';
 import { RedoOutline, CheckOutline } from 'antd-mobile-icons';
-import { Form, SpinLoading, Toast } from 'antd-mobile';
-import { Input } from '../../components/FieldControls';
+import { Input, Button, Form, SpinLoading, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   billName,
@@ -15,7 +11,11 @@ import type {
   BillDetailResponseDto,
   UtilityReadingContextDto,
 } from '@rental-hub/api-client';
+import SheetForm from '../../components/SheetForm';
+import ResponsivePopup from '../../components/ResponsivePopup';
 import { getErrorMessage } from '../../lib/format';
+import readingStyles from './MeterReadingPopup.module.css';
+import fieldStyles from '../../styles/fields.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
@@ -84,23 +84,23 @@ export default function MeterReadingPopup({
         ) : contextQuery.isError ? (
           <div className={layoutStyles.inlineActions}>
             <p
-              className={`${popupStyles.popupSubtitle} ${popupStyles.popupSubtitleFlat}`}
+              className={`${popupStyles.popupSubtitle} ${readingStyles.popupSubtitleFlat}`}
             >
               上期读数加载失败：{getErrorMessage(contextQuery.error)}
             </p>
-            <ActionButton
-              icon={<RedoOutline />}
+            <Button
               color="primary"
               fill="outline"
               loading={contextQuery.isFetching}
               onClick={() => void contextQuery.refetch()}
             >
+              <RedoOutline aria-hidden="true" />
               重新加载
-            </ActionButton>
+            </Button>
           </div>
         ) : (
           <p
-            className={`${popupStyles.popupSubtitle} ${popupStyles.popupSubtitleFlat}`}
+            className={`${popupStyles.popupSubtitle} ${readingStyles.popupSubtitleFlat}`}
           >
             上期{context?.meterType === 'WATER' ? '水表' : '电表'}（
             {context?.previousMonth}）：
@@ -114,9 +114,8 @@ export default function MeterReadingPopup({
       <SheetForm
         onFinish={submit}
         submitAction={
-          <ActionButton
+          <Button
             size="small"
-            icon={<CheckOutline />}
             color="primary"
             type="submit"
             disabled={
@@ -126,8 +125,9 @@ export default function MeterReadingPopup({
             }
             loading={mutation.isPending}
           >
+            <CheckOutline aria-hidden="true" />
             确认抄表
-          </ActionButton>
+          </Button>
         }
       >
         <Form.Item
@@ -135,7 +135,12 @@ export default function MeterReadingPopup({
           label={`本期${context?.meterType === 'WATER' ? '水表' : '电表'}读数`}
           rules={[{ required: true }]}
         >
-          <Input type="number" inputMode="decimal" min={0} />
+          <Input
+            className={fieldStyles.fieldInput}
+            type="number"
+            inputMode="decimal"
+            min={0}
+          />
         </Form.Item>
       </SheetForm>
     </ResponsivePopup>

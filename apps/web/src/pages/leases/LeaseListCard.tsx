@@ -1,11 +1,13 @@
+import { Tag } from 'antd-mobile';
 import type {
   LeaseListItemResponseDto,
   LeasePendingSummaryDto,
 } from '@rental-hub/api-client';
 import { Link } from 'react-router-dom';
-import StatusTag from '../../components/StatusTag';
+import { mobileStatusColor } from '../../lib/status-color';
 import { formatDate, formatMoney } from '../../lib/format';
 import { leaseStatusLabels } from '../../lib/labels';
+import statusStyles from '../../styles/status-tag.module.css';
 import styles from './LeaseListCard.module.css';
 
 /** 用房号和状态定位租约，保留租客、租金与完整租期。 */
@@ -26,10 +28,13 @@ export default function LeaseListCard({
         <h3 className={styles.roomNo} title={roomNo}>
           {roomNo}
         </h3>
-        <StatusTag
-          status={lease.status}
-          label={leaseStatusLabels[lease.status]}
-        />
+        <Tag
+          className={statusStyles.statusTag}
+          color={mobileStatusColor(lease.status)}
+          fill="outline"
+        >
+          {leaseStatusLabels[lease.status] ?? lease.status}
+        </Tag>
       </div>
       {apartment && (
         <p className={styles.apartment} title={apartment}>
@@ -50,7 +55,7 @@ export default function LeaseListCard({
           </p>
         )}
         <p className={styles.period}>
-          <span>{formatDate(lease.startDate)}</span>{' '}
+          <span>{formatDate(lease.startDate)}</span>
           {lease.endDate ? (
             <span>至 {formatDate(lease.endDate)}</span>
           ) : (

@@ -6,11 +6,11 @@ import {
   useLeaseChargesControllerSummary,
   type LeaseCharge,
 } from '@rental-hub/api-client';
-import DetailListSection from '../../components/DetailListSection';
 import AsyncContent from '../../components/AsyncContent';
 import { getErrorMessage, today } from '../../lib/format';
 import LeaseChargeForm from './LeaseChargeForm';
 import LeaseChargeListItem from './LeaseChargeListItem';
+import layoutStyles from '../../styles/layout.module.css';
 import recordStyles from '../../styles/record.module.css';
 
 /** 展示已关联的周期服务并提供调价、停用操作。 */
@@ -44,7 +44,10 @@ export default function LeaseChargesSection({
   if (summary.isSuccess && !summary.data.data.charges.length) return null;
 
   return (
-    <DetailListSection title="关联费用">
+    <section>
+      <div className={layoutStyles.detailListHeading}>
+        <h2>关联费用</h2>
+      </div>
       <AsyncContent
         loading={summary.isLoading}
         error={summary.error}
@@ -73,6 +76,6 @@ export default function LeaseChargesSection({
           onClose={() => setEditingCharge(undefined)}
         />
       )}
-    </DetailListSection>
+    </section>
   );
 }

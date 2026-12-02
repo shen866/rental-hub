@@ -1,18 +1,20 @@
+import { Card, InfiniteScroll, Tag } from 'antd-mobile';
 import { RightOutline } from 'antd-mobile-icons';
 import { useNavigate } from 'react-router-dom';
 import {
   checkoutsControllerList,
   getCheckoutsControllerListQueryKey,
 } from '@rental-hub/api-client';
+import { mobileStatusColor } from '../../lib/status-color';
 import AsyncContent from '../../components/AsyncContent';
-import CardListLoader from '../../components/CardListLoader';
-import recordStyles from '../../styles/record.module.css';
-import Section from '../../components/Section';
-import StatusTag from '../../components/StatusTag';
 import useCardList from '../../hooks/useCardList';
 import { formatDate } from '../../lib/format';
 import { checkoutStatusLabels } from '../../lib/labels';
+import cardStyles from '../../styles/card.module.css';
+import statusStyles from '../../styles/status-tag.module.css';
+import recordStyles from '../../styles/record.module.css';
 import layoutStyles from '../../styles/layout.module.css';
+
 type CheckoutContract =
   | { leaseId: string; masterLeaseId?: never }
   | { masterLeaseId: string; leaseId?: never };
@@ -36,7 +38,11 @@ export default function ContractCheckouts({
   if (list.isSuccess && !checkouts.length) return null;
 
   return (
-    <Section title="退房记录">
+    <Card
+      className={cardStyles.card}
+      headerClassName={cardStyles.sectionHeading}
+      title={<h2>退房记录</h2>}
+    >
       <AsyncContent
         loading={list.isLoading}
         error={list.isFetchNextPageError ? null : list.error}
@@ -63,20 +69,27 @@ export default function ContractCheckouts({
                   </div>
                 </div>
                 <div className={layoutStyles.inlineActions}>
-                  <StatusTag
-                    status={checkout.status}
-                    label={
-                      checkoutStatusLabels[checkout.status] ?? checkout.status
-                    }
-                  />
+                  <Tag
+                    className={statusStyles.statusTag}
+                    color={mobileStatusColor(checkout.status)}
+                    fill="outline"
+                  >
+                    {checkoutStatusLabels[checkout.status] ?? checkout.status}
+                  </Tag>
                   <RightOutline aria-hidden="true" />
                 </div>
               </div>
             </button>
           ))}
         </div>
-        {list.hasNextPage && <CardListLoader query={list} />}
+        {list.hasNextPage && !!list.data?.data.items.length && (
+          <InfiniteScroll
+            key={list.listKey}
+            hasMore={list.hasNextPage}
+            loadMore={list.loadMore}
+          />
+        )}
       </AsyncContent>
-    </Section>
+    </Card>
   );
 }
