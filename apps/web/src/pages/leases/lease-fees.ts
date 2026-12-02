@@ -2,6 +2,26 @@ import type { LeaseFeeInputDto } from '@rental-hub/api-client';
 
 export type LeaseFeeFormValue = { name: string; amount: string };
 
+/** 标出第一项不完整、重名或金额不符合租约契约的附加费。 */
+export function validateLeaseFees(_: unknown, fees: LeaseFeeFormValue[] = []) {
+  const names = new Set<string>();
+  for (const [index, fee] of fees.entries()) {
+    const name = fee.name.trim().toLowerCase();
+    const item = `第 ${index + 1} 项附加费`;
+    if (!name) return Promise.reject(new Error(`${item}请填写名称`));
+    if (names.has(name)) return Promise.reject(new Error(`${item}名称重复`));
+    names.add(name);
+    const amount = Number(fee.amount);
+    if (
+      !Number.isFinite(amount) ||
+      amount <= 0 ||
+      Number(amount.toFixed(2)) !== amount
+    )
+      return Promise.reject(new Error(`${item}金额须大于 0，最多两位小数`));
+  }
+  return Promise.resolve();
+}
+
 export function toLeaseFeeInputs(
   fees: LeaseFeeFormValue[] = [],
 ): LeaseFeeInputDto[] {

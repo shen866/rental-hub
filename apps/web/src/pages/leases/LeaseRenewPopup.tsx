@@ -20,6 +20,7 @@ import DateField from '../../components/DateField';
 import { getErrorMessage } from '../../lib/format';
 import LeaseFeeFields from './LeaseFeeFields';
 import {
+  validateLeaseFees,
   toLeaseFeeInputs,
   toLeaseFeeFormValues,
   type LeaseFeeFormValue,
@@ -173,7 +174,12 @@ export default function LeaseRenewPopup({
           >
             <Switch />
           </Form.Item>
-          <Form.Item name="fees" noStyle>
+          <Form.Item
+            name="fees"
+            label="附加费（选填）"
+            rules={[{ validator: validateLeaseFees }]}
+            validateTrigger="onBlur"
+          >
             <LeaseFeeFields />
           </Form.Item>
         </SheetForm>

@@ -1,186 +1,86 @@
-import {
-  DownOutline,
-  AddOutline,
-  CheckOutline,
-  CloseOutline,
-  DeleteOutline,
-} from 'antd-mobile-icons';
-import { Input, Button, Popup } from 'antd-mobile';
-import { useState } from 'react';
-import SheetFormLayout from '../../components/SheetFormLayout';
-import { formatMoney } from '../../lib/format';
-import listStyles from '../../styles/editable-list.module.css';
+import { Button, Input } from 'antd-mobile';
+import { AddOutline, DeleteOutline } from 'antd-mobile-icons';
 import fieldStyles from '../../styles/fields.module.css';
-import layoutStyles from '../../styles/layout.module.css';
-import popupStyles from '../../styles/popup.module.css';
+import type { LeaseFeeFormValue } from './lease-fees';
+import styles from './LeaseFeeFields.module.css';
 
-type Fee = { name: string; amount: string };
-const emptyFee: Fee = { name: '', amount: '' };
+const maxLeaseFees = 20;
 
-/** 以汇总入口编辑任意数量的费用，单项通过校验后才回填外层表单。 */
+/** 直接编辑表单内的每期附加费，空列表表示租约不收取附加费。 */
 export default function LeaseFeeFields({
   value = [],
   onChange,
+  onBlur,
 }: {
-  value?: Fee[];
-  onChange?: (value: Fee[]) => void;
+  onBlur?: () => void;
+  value?: LeaseFeeFormValue[];
+  onChange?: (fees: LeaseFeeFormValue[]) => void;
 }) {
-  const [fees, setFees] = useState<Fee[]>();
-  const [editing, setEditing] = useState<{ index: number; fee: Fee }>();
-  const fee = editing?.fee;
-  const amount = Number(fee?.amount);
-  const close = () => {
-    setFees(undefined);
-    setEditing(undefined);
-  };
-  const updateFee = (patch: Partial<Fee>) => {
-    setEditing(
-      (current) => current && { ...current, fee: { ...current.fee, ...patch } },
+  function updateFee(index: number, patch: Partial<LeaseFeeFormValue>) {
+    onChange?.(
+      value.map((fee, i) => (i === index ? { ...fee, ...patch } : fee)),
     );
-  };
-  const saveFee = () => {
-    if (!fees || !editing) return;
-    const next = fees.slice();
-    next[editing.index] = { ...editing.fee, name: editing.fee.name.trim() };
-    setFees(next);
-    setEditing(undefined);
-  };
+  }
 
   return (
-    <>
-      <button
-        type="button"
-        className={fieldStyles.fieldTriggerContent}
-        onClick={() => setFees(value)}
-        aria-expanded={Boolean(fees)}
-        aria-haspopup="dialog"
-      >
-        <span className={fieldStyles.fieldTriggerValue}>
-          附加费 · {value.length ? `已添加 ${value.length} 项` : '选填'}
-        </span>
-        <DownOutline aria-hidden="true" />
-      </button>
-      {fees && (
-        <Popup
-          visible
-          onMaskClick={close}
-          onClose={close}
-          bodyClassName={popupStyles.bottomSheetBody}
-        >
-          <SheetFormLayout
-            title="附加费"
-            onClose={close}
-            action={
-              fee ? (
-                <Button
-                  size="small"
-                  color="primary"
-                  disabled={
-                    !fee.name.trim() || !Number.isFinite(amount) || amount <= 0
-                  }
-                  onClick={saveFee}
-                >
-                  <CheckOutline aria-hidden="true" />
-                  确认费用
-                </Button>
-              ) : (
-                <Button
-                  size="small"
-                  color="primary"
-                  onClick={() => {
-                    onChange?.(fees);
-                    close();
-                  }}
-                >
-                  <CheckOutline aria-hidden="true" />
-                  完成配置
-                </Button>
-              )
-            }
+    <div
+      className={styles.editor}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) onBlur?.();
+      }}
+    >
+      {value.map((fee, index) => (
+        <div className={styles.row} key={index}>
+          <label>
+            费用名称
+            <Input
+              className={fieldStyles.fieldInput}
+              value={fee.name}
+              placeholder="输入名称"
+              maxLength={50}
+              onChange={(name) => updateFee(index, { name })}
+            />
+          </label>
+          <label>
+            每期金额
+            <span className={styles.amountInput}>
+              <Input
+                className={fieldStyles.fieldInput}
+                value={fee.amount}
+                placeholder="0.00"
+                inputMode="decimal"
+                type="number"
+                min={0.01}
+                step={0.01}
+                onChange={(amount) => updateFee(index, { amount })}
+              />
+              元
+            </span>
+          </label>
+          <Button
+            type="button"
+            size="small"
+            color="danger"
+            fill="none"
+            aria-label={`移除第 ${index + 1} 项附加费`}
+            onClick={() => onChange?.(value.filter((_, i) => i !== index))}
           >
-            {fee ? (
-              <div className={layoutStyles.listContent}>
-                <label className={layoutStyles.dateFilterField}>
-                  <span className={layoutStyles.formFieldLabel}>费用名称</span>
-                  <Input
-                    className={fieldStyles.fieldInput}
-                    value={fee.name}
-                    maxLength={50}
-                    onChange={(name) => updateFee({ name })}
-                  />
-                </label>
-                <label className={layoutStyles.dateFilterField}>
-                  <span className={layoutStyles.formFieldLabel}>
-                    每期金额（元）
-                  </span>
-                  <Input
-                    className={fieldStyles.fieldInput}
-                    value={fee.amount}
-                    type="number"
-                    inputMode="decimal"
-                    min={0.01}
-                    onChange={(amount) => updateFee({ amount })}
-                  />
-                </label>
-
-                <div className={layoutStyles.inlineActions}>
-                  <Button
-                    size="small"
-                    fill="none"
-                    onClick={() => setEditing(undefined)}
-                  >
-                    <CloseOutline aria-hidden="true" />
-                    取消
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className={layoutStyles.listContent}>
-                {fees.length > 0 && (
-                  <div className={layoutStyles.listContent}>
-                    {fees.map((item, index) => (
-                      <div className={listStyles.row} key={index}>
-                        <Button
-                          size="small"
-                          fill="none"
-                          onClick={() => setEditing({ index, fee: item })}
-                        >
-                          {item.name} · {formatMoney(Number(item.amount))}
-                        </Button>
-                        <Button
-                          color="danger"
-                          onClick={() =>
-                            setFees(
-                              fees.filter((_, feeIndex) => index !== feeIndex),
-                            )
-                          }
-                          aria-label={`删除${item.name}`}
-                          size="small"
-                          fill="none"
-                        >
-                          <DeleteOutline />
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className={layoutStyles.inlineActions}>
-                  <Button
-                    size="small"
-                    fill="outline"
-                    onClick={() =>
-                      setEditing({ index: fees.length, fee: emptyFee })
-                    }
-                  >
-                    <AddOutline aria-hidden="true" />
-                    添加费用
-                  </Button>
-                </div>
-              </div>
-            )}
-          </SheetFormLayout>
-        </Popup>
-      )}
-    </>
+            <DeleteOutline aria-hidden="true" />
+          </Button>
+        </div>
+      ))}
+      <div>
+        <Button
+          type="button"
+          size="small"
+          color="primary"
+          fill="outline"
+          disabled={value.length >= maxLeaseFees}
+          onClick={() => onChange?.([...value, { name: '', amount: '' }])}
+        >
+          <AddOutline aria-hidden="true" /> 添加费用
+        </Button>
+      </div>
+    </div>
   );
 }

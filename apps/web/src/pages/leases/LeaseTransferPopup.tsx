@@ -23,6 +23,7 @@ import {
 import { getErrorMessage, today } from '../../lib/format';
 import LeaseFeeFields from './LeaseFeeFields';
 import {
+  validateLeaseFees,
   toLeaseFeeInputs,
   toLeaseFeeFormValues,
   type LeaseFeeFormValue,
@@ -271,7 +272,12 @@ export default function LeaseTransferPopup({
             allowDaily={false}
             leaseId={lease.id}
           />
-          <Form.Item name="fees" noStyle>
+          <Form.Item
+            name="fees"
+            label="附加费（选填）"
+            rules={[{ validator: validateLeaseFees }]}
+            validateTrigger="onBlur"
+          >
             <LeaseFeeFields />
           </Form.Item>
         </SheetForm>
