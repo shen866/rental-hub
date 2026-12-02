@@ -18,7 +18,7 @@ import LeaseChargeForm from './LeaseChargeForm';
 import cardStyles from '../../styles/card.module.css';
 import styles from './LeaseQuickActions.module.css';
 
-/** 复用工作台快捷入口样式，按权限和租约状态展示合同、收费和钥匙操作。 */
+/** 按权限和租约状态分组展示合同办理、收费和钥匙操作。 */
 export default function LeaseQuickActions({
   lease,
   canManage,
@@ -45,36 +45,43 @@ export default function LeaseQuickActions({
   const keyData = keySummary.data?.data;
   const actions = [
     {
+      group: '合同办理',
       title: '原合同续约',
       icon: <RedoOutline />,
       visible: canManage,
       onClick: () => onAction('renew'),
     },
     {
+      group: '合同办理',
       title: '换房',
       icon: <LoopOutline />,
       visible: canManage && canViewRooms && !lease.checkoutPlan,
       onClick: () => onAction('transfer'),
     },
     {
+      group: '合同办理',
       title: '发起退租',
+      danger: true,
       icon: <FileOutline />,
       visible: canManage && !lease.checkoutPlan,
       onClick: () => onAction('terminate'),
     },
     {
+      group: '服务与费用',
       title: '开通服务',
       icon: <AddOutline />,
       visible: canManageBills,
       onClick: () => setChargeType('recurring'),
     },
     {
+      group: '服务与费用',
       title: '临时收费',
       icon: <BillOutline />,
       visible: canManageBills,
       onClick: () => setChargeType('incidental'),
     },
     {
+      group: '钥匙管理',
       title: '发放钥匙',
       icon: <KeyOutline />,
       visible: canManageKeys,
@@ -82,6 +89,7 @@ export default function LeaseQuickActions({
       onClick: () => setKeyMode('issue'),
     },
     {
+      group: '钥匙管理',
       title: '退还钥匙',
       icon: <UndoOutline />,
       visible: canManageKeys,
@@ -97,21 +105,33 @@ export default function LeaseQuickActions({
   return (
     <>
       <Card className={cardStyles.card}>
-        <div className={styles.quickGrid} aria-label="租约快捷操作">
-          {actions.map((action) => (
-            <Button
-              size="small"
-              type="button"
-              fill="none"
-              key={action.title}
-              onClick={action.onClick}
-              disabled={action.disabled}
-            >
-              {action.icon}
-              <span>{action.title}</span>
-            </Button>
-          ))}
-        </div>
+        {['合同办理', '服务与费用', '钥匙管理'].map((group) => {
+          const entries = actions.filter((action) => action.group === group);
+          if (!entries.length) return null;
+          return (
+            <section key={group} className={styles.section} aria-label={group}>
+              <h3 className={styles.heading}>{group}</h3>
+              <div className={styles.quickGrid}>
+                {entries.map((action) => (
+                  <Button
+                    key={action.title}
+                    size="small"
+                    type="button"
+                    fill={action.danger ? 'outline' : 'solid'}
+                    color={action.danger ? 'danger' : 'default'}
+                    onClick={action.onClick}
+                    disabled={action.disabled}
+                  >
+                    <span className={styles.actionContent}>
+                      <span aria-hidden="true">{action.icon}</span>
+                      {action.title}
+                    </span>
+                  </Button>
+                ))}
+              </div>
+            </section>
+          );
+        })}
         {keySummary.isError && canManageKeys && (
           <Button
             size="small"

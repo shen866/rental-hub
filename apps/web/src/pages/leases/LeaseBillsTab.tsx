@@ -1,21 +1,16 @@
-import { UnorderedListOutline } from 'antd-mobile-icons';
-import { Button, Card, InfiniteScroll } from 'antd-mobile';
-import { useState } from 'react';
+import { InfiniteScroll } from 'antd-mobile';
 import {
   billsControllerList,
   getBillsControllerListQueryKey,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import useCardList from '../../hooks/useCardList';
-import LeaseReadingHistoryPopup from './LeaseReadingHistoryPopup';
 import BillCard from '../bills/BillCard';
-import cardStyles from '../../styles/card.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import metricStyles from '../../styles/metric.module.css';
 
 /** 按租约滚动加载所有账单，点击查看明细、收款核销与变更历史。 */
 export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
-  const [historyVisible, setHistoryVisible] = useState(false);
   const billsQuery = useCardList(
     billsControllerList,
     getBillsControllerListQueryKey,
@@ -24,24 +19,6 @@ export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
   const bills = billsQuery.data?.data.items ?? [];
   return (
     <div className={layoutStyles.page}>
-      <Card
-        className={cardStyles.card}
-        headerClassName={cardStyles.sectionHeading}
-        title={<h2>抄表记录</h2>}
-      >
-        <p className={layoutStyles.emptyHint}>
-          查看该租约的历史水电读数与更正信息。
-        </p>
-        <Button
-          size="middle"
-          block
-          fill="outline"
-          onClick={() => setHistoryVisible(true)}
-        >
-          <UnorderedListOutline aria-hidden="true" />
-          查看该租约抄表记录
-        </Button>
-      </Card>
       <section>
         <div className={layoutStyles.detailListHeading}>
           <h2>租约账单</h2>
@@ -69,12 +46,6 @@ export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
           />
         )}
       </section>
-      {historyVisible && (
-        <LeaseReadingHistoryPopup
-          leaseId={leaseId}
-          onClose={() => setHistoryVisible(false)}
-        />
-      )}
     </div>
   );
 }

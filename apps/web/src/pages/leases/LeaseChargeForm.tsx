@@ -36,6 +36,7 @@ export default function LeaseChargeForm({
   charge?: LeaseCharge;
   onClose: () => void;
 }) {
+  const openingService = recurring && !charge;
   const requestId = useRef(crypto.randomUUID());
   const client = useQueryClient();
   const mutation = useMutation({
@@ -109,12 +110,17 @@ export default function LeaseChargeForm({
             <Button
               size="small"
               color="primary"
+              fill={openingService ? 'none' : 'solid'}
               type="submit"
               loading={mutation.isPending}
               disabled={mutation.isPending}
             >
-              <CheckOutline aria-hidden="true" />
-              {charge ? '保存后续月费' : '确认并生成账单'}
+              {!openingService && <CheckOutline aria-hidden="true" />}
+              {charge
+                ? '保存后续月费'
+                : openingService
+                  ? '确认'
+                  : '确认并生成账单'}
             </Button>
           }
         >

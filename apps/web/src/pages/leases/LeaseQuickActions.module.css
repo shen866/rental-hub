@@ -1,5 +1,59 @@
+.section {
+  display: grid;
+  grid-template-columns: 5em minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+}
+
+.section + .section {
+  margin-block-start: 10px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--adm-color-border);
+}
+
+.heading {
+  margin: 0;
+  padding-block-start: 13px;
+  color: var(--adm-color-weak);
+  font-size: 13px;
+  font-weight: 500;
+}
+
 .quickGrid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px 4px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(124px, 8em)), 1fr));
+  gap: 8px;
+}
+
+.actionContent {
+  display: inline-flex;
+  min-block-size: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.actionContent > span {
+  display: inline-flex;
+  font-size: 16px;
+}
+
+@media (max-width: 560px) {
+  .section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .heading {
+    padding-block-start: 0;
+  }
+}
+
+@media (max-width: 435px) {
+  .quickGrid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 102px), 1fr));
+  }
+
+  .actionContent > span {
+    display: none;
+  }
 }

@@ -19,6 +19,7 @@ import LeaseContractsSection from './LeaseContractsSection';
 import LeaseQuickActions from './LeaseQuickActions';
 import LeaseContractInfoSection from './LeaseContractInfoSection';
 import LeaseTenantProfile from './LeaseTenantProfile';
+import ReadingHistoryList from '../meter-readings/ReadingHistoryList';
 import LeaseBillsTab from './LeaseBillsTab';
 import LeaseCheckoutPlanSection from './LeaseCheckoutPlanSection';
 import cardStyles from '../../styles/card.module.css';
@@ -28,11 +29,12 @@ import layoutStyles from '../../styles/layout.module.css';
 const tabs = [
   { key: 'info', title: '租约信息' },
   { key: 'bills', title: '账单流水' },
+  { key: 'readings', title: '抄表记录' },
 ];
 
 type Action = 'renew' | 'terminate' | 'transfer' | null;
 
-/** 租约详情按信息与账单流水分栏，保留合同办理的状态约束。 */
+/** 租约详情分栏展示合同信息、账单流水与抄表记录，保留合同办理的状态约束。 */
 export default function LeaseDetailPage() {
   const { id = '' } = useParams();
   const { user } = useAuth();
@@ -184,12 +186,18 @@ export default function LeaseDetailPage() {
                   </section>
                 )}
               </div>
+            ) : canViewBills && activeTab === 'readings' ? (
+              <ReadingHistoryList
+                filters={{ leaseId: lease.id }}
+                emptyDescription="该租约暂无历史抄表记录"
+              />
             ) : canViewBills ? (
               <LeaseBillsTab leaseId={lease.id} />
             ) : (
               <Card className={cardStyles.card}>
                 <p className={layoutStyles.emptyHint}>
-                  当前账号没有查看账单流水的权限。
+                  当前账号没有查看
+                  {activeTab === 'readings' ? '抄表记录' : '账单流水'}的权限。
                 </p>
               </Card>
             )}

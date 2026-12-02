@@ -1,6 +1,5 @@
 .card {
   composes: card cardLink from '../../styles/card.module.css';
-  display: flex;
   flex-direction: column;
   gap: 10px;
   min-width: 0;
@@ -9,6 +8,10 @@
   color: var(--ink);
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
+}
+
+a.card {
+  display: flex;
 }
 
 .heading {
