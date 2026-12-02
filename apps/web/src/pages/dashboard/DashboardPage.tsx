@@ -55,10 +55,7 @@ export default function DashboardPage() {
       className={`${layoutStyles.page} ${dashboardPageStyles.dashboardPage}`}
     >
       <header className={dashboardPageStyles.masthead}>
-        <div>
-          <span className={dashboardPageStyles.brand}>Rental Hub</span>
-          <h1>运营工作台</h1>
-        </div>
+        <h1>运营工作台</h1>
         <Link
           className={dashboardPageStyles.accountLink}
           aria-label="进入我的账号"
