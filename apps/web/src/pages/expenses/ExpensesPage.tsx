@@ -6,6 +6,7 @@ import {
 import {
   Input,
   Selector,
+  Tabs,
   Button,
   Card,
   InfiniteScroll,
@@ -27,10 +28,10 @@ import {
   type Expense,
   type ExpensesControllerListView,
 } from '@rental-hub/api-client';
-import PickerField from '../../components/PickerField';
+import tabStyles from '../../styles/page-tabs.module.css';
 import SheetForm from '../../components/SheetForm';
 import ResponsivePopup from '../../components/ResponsivePopup';
-import MonthlyFinanceStats from '../ledger/MonthlyFinanceStats';
+import MonthlyExpenseStats from './MonthlyExpenseStats';
 import ModuleHeader from '../../layout/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
 import AsyncContent from '../../components/AsyncContent';
@@ -256,28 +257,13 @@ export default function ExpensesPage() {
 
   return (
     <div className={layoutStyles.page}>
-      <ModuleHeader
-        module="finance"
-        right={
-          <MonthlyFinanceStats kind="expenses" apartmentId={apartmentId} />
-        }
-      />
+      <ModuleHeader module="finance" />
+      <MonthlyExpenseStats apartmentId={apartmentId} />
       <div className={layoutStyles.listContent}>
-        <div className={layoutStyles.listFilters}>
-          <PickerField
-            title="筛选状态"
-            triggerVariant="text"
-            options={views.map((item) => ({
-              value: item.key,
-              label: [item.title, statusCounts.get(item.key) || undefined]
-                .filter(Boolean)
-                .join(' '),
-            }))}
-            value={[view]}
-            onChange={([next]) => changeView(next)}
-          />
-          {(canViewApartments || masterLeaseId) && (
-            <>
+        <div className={tabStyles.tabGroup}>
+          <div className={tabStyles.tabHeading}>
+            <h2>支出明细</h2>
+            <div className={layoutStyles.inlineActions}>
               {canViewApartments && (
                 <EntityPicker
                   title="筛选公寓"
@@ -302,8 +288,22 @@ export default function ExpensesPage() {
                   清除筛选
                 </Button>
               )}
-            </>
-          )}
+            </div>
+          </div>
+          <Tabs
+            className={tabStyles.contentTabs}
+            activeKey={view}
+            onChange={changeView}
+            aria-label="支出状态"
+          >
+            {views.map(({ key, title }) => (
+              <Tabs.Tab
+                className={tabStyles.tabItem}
+                key={key}
+                title={`${title} ${statusCounts.get(key) ?? ''}`.trim()}
+              />
+            ))}
+          </Tabs>
         </div>
         <AsyncContent
           loading={query.isLoading}

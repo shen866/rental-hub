@@ -1,13 +1,14 @@
-import { Button } from 'antd-mobile';
-import { AddOutline, BillOutline } from 'antd-mobile-icons';
+import { Button, InfiniteScroll } from 'antd-mobile';
+import { AddOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
 import {
-  useExpensesControllerList,
+  expensesControllerList,
+  getExpensesControllerListQueryKey,
   type Apartment,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
+import useCardList from '../../hooks/useCardList';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -32,8 +33,10 @@ export default function ApartmentExpensesOverview({
   const desktop = useDesktopLayout();
   const canView = hasPermission(user, 'expense:view');
   const canManage = hasPermission(user, 'expense:manage');
-  const query = useExpensesControllerList(
-    { apartmentId, pageSize: 5 },
+  const query = useCardList(
+    expensesControllerList,
+    getExpensesControllerListQueryKey,
+    { apartmentId, pageSize: 20 },
     { query: { enabled: canView } },
   );
   const expenses = query.data?.data.items ?? [];
@@ -47,24 +50,13 @@ export default function ApartmentExpensesOverview({
         <h2>
           <span className={apartmentStyles.apartmentExpensesTitle}>
             费用记录
-            {canView && query.isSuccess && (
+            {canView && query.data && (
               <span className={apartmentStyles.apartmentExpenseCount}>
                 {total} 笔
               </span>
             )}
           </span>
         </h2>
-        <div className={layoutStyles.inlineActions}>
-          {canView && (
-            <Link
-              className={layoutStyles.detailLink}
-              to={`/expenses?apartmentId=${apartmentId}`}
-            >
-              <BillOutline aria-hidden="true" />
-              查看全部费用
-            </Link>
-          )}
-        </div>
       </div>
       <section className={`${layoutStyles.listContent} ${cardListStyles.list}`}>
         {canManage && (
@@ -82,7 +74,7 @@ export default function ApartmentExpensesOverview({
         {canView && (
           <AsyncContent
             loading={query.isLoading}
-            error={query.error}
+            error={query.isFetchNextPageError ? null : query.error}
             empty={!expenses.length}
             onRetry={() => void query.refetch()}
           >
@@ -94,6 +86,13 @@ export default function ApartmentExpensesOverview({
                 onOpen={() => setExpenseId(expense.id)}
               />
             ))}
+            {query.hasNextPage && (
+              <InfiniteScroll
+                key={query.listKey}
+                hasMore={query.hasNextPage}
+                loadMore={query.loadMore}
+              />
+            )}
           </AsyncContent>
         )}
       </section>

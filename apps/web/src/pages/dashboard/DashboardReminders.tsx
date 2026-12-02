@@ -112,7 +112,7 @@ export default function DashboardReminders() {
       tone: styles.booking,
       count: bookings.data ?? 0,
       detail: `${bookings.data ?? 0} 笔已预订待签约`,
-      path: '/bookings?status=OPEN',
+      path: '/leases?status=BOOKINGS',
       query: bookings,
     },
   ].filter((row) => row.visible);

@@ -5,7 +5,16 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, Not, Raw, Repository } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  ILike,
+  IsNull,
+  In,
+  Not,
+  Raw,
+  Repository,
+} from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { paginate } from '../../../common/utils/paginate';
@@ -24,7 +33,11 @@ import { CreateLeaseDto, LeaseFeeInputDto } from '../dto/create-lease.dto';
 import { ListLeasesQueryDto } from '../dto/list-leases-query.dto';
 import { RenewLeaseDto } from '../dto/renew-lease.dto';
 import { LeaseFee } from '../entities/lease-fee.entity';
-import { Lease, LeaseStatus } from '../entities/lease.entity';
+import {
+  Lease,
+  LeaseStatus,
+  OCCUPYING_LEASE_STATUSES,
+} from '../entities/lease.entity';
 import { allocateLeaseRef } from './lease-ref';
 import {
   LeaseLifecycleService,
@@ -94,21 +107,41 @@ export class LeasesService {
   async list(
     filters?: ListLeasesQueryDto,
   ): Promise<PaginatedResult<LeaseWithExpiredFlag<Lease>>> {
+    const status = filters?.status;
+    const room = filters?.apartmentId
+      ? { apartmentId: filters.apartmentId }
+      : {};
+    const where = {
+      ...(status
+        ? {
+            status:
+              status === 'OCCUPIED' || status === 'CHECKOUT_PLANNED'
+                ? In(OCCUPYING_LEASE_STATUSES)
+                : leaseStatusFilter(status),
+          }
+        : {}),
+      ...(status === 'CHECKOUT_PLANNED' ? { checkoutPlan: Not(IsNull()) } : {}),
+      ...(filters?.roomId ? { roomId: filters.roomId } : {}),
+      ...(filters?.apartmentId ? { room } : {}),
+      importHandover: Raw(
+        (alias) =>
+          `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+      ),
+    };
+    const term = filters?.keyword?.trim();
+    const match = ILike(`%${term}%`);
     const result = await paginate(
       this.leasesRepository,
       {
-        where: {
-          ...(filters?.status
-            ? { status: leaseStatusFilter(filters.status) }
-            : {}),
-          ...(filters?.roomId ? { roomId: filters.roomId } : {}),
-          importHandover: Raw(
-            (alias) =>
-              `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
-          ),
-        },
+        where: term
+          ? [
+              { ...where, room: { ...room, roomNo: match } },
+              { ...where, room: { ...room, apartment: { name: match } } },
+              { ...where, tenant: { name: match } },
+            ]
+          : where,
         relations: { room: { apartment: true }, tenant: true, fees: true },
-        order: { createdAt: 'DESC' },
+        order: { createdAt: 'DESC', id: 'DESC' },
       },
       filters?.page,
       filters?.pageSize,

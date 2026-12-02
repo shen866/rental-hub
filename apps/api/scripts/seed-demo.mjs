@@ -219,7 +219,7 @@ async function main() {
   const signLease = (label, body) => step(label, () => api('/leases', 'POST', body));
 
   // 场景 1：逾期重灾区（押金 + 4 期房租全部未付）
-  const leaseChen = await signLease('签约（陈晓雨/阳光花园 201，4 个月前起租）', {
+  await signLease('签约（陈晓雨/阳光花园 201，4 个月前起租）', {
     roomId: room(roomsSunshine, '201').id,
     tenantId: tenants['陈晓雨'].id,
     startDate: addMonths(today, -4),
@@ -233,9 +233,6 @@ async function main() {
     initialPowerReading: 3400,
     status: 'ACTIVE',
   });
-  await step('为陈晓雨补生成历史账单（逾期场景）', () =>
-    api('/bills/generate', 'POST', { leaseId: leaseChen.id }),
-  );
 
   // 场景 2：正常租客（历史账单全部付清）
   const leaseZhang = await signLease('签约（张伟/阳光花园 202，2 个月前起租）', {
@@ -252,9 +249,6 @@ async function main() {
     initialPowerReading: 3600,
     status: 'ACTIVE',
   });
-  await step('为张伟生成账单', () =>
-    api('/bills/generate', 'POST', { leaseId: leaseZhang.id }),
-  );
   await softStep('张伟补录水电读数并全额缴清（微信）', async () => {
     const bills = (await api('/bills?pageSize=1000')).items;
     const mine = bills.filter((b) => b.lease?.id === leaseZhang.id);
@@ -308,9 +302,6 @@ async function main() {
     initialPowerReading: 2800,
     status: 'ACTIVE',
   });
-  await step('为刘洋生成账单', () =>
-    api('/bills/generate', 'POST', { leaseId: leaseLiu.id }),
-  );
   await softStep('刘洋首期部分收款 5000（银行转账）', async () => {
     const bills = (await api('/bills?pageSize=1000')).items;
     const first = bills.find(
@@ -331,7 +322,6 @@ async function main() {
       powerValue: 3560,
       note: '演示数据：季度止读',
     });
-    await api('/bills/generate', 'POST', { leaseId: leaseLiu.id });
   });
 
   // 场景 4：上月起租、当期已付清 + 抄表读数记录
@@ -350,9 +340,6 @@ async function main() {
     initialPowerReading: 1500,
     status: 'ACTIVE',
   });
-  await step('为赵敏生成账单', () =>
-    api('/bills/generate', 'POST', { leaseId: leaseZhao.id }),
-  );
   await softStep('赵敏补录水电读数并全额缴清（现金）', async () => {
     const bills = (await api('/bills?pageSize=1000')).items;
     const mine = bills.filter((b) => b.lease?.id === leaseZhao.id);
@@ -427,9 +414,6 @@ async function main() {
     initialPowerReading: 2600,
     status: 'ACTIVE',
   });
-  await step('为周婷生成历史账单', () =>
-    api('/bills/generate', 'POST', { leaseId: leaseZhou.id }),
-  );
   const checkoutPlan = `/leases/${leaseZhou.id}/checkout-plan`;
   await step('登记周婷退租意向', () =>
     api(checkoutPlan, 'POST', {

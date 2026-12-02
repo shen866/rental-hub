@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { ILike, IsNull, Repository } from 'typeorm';
 import { ListBookingsQueryDto } from './dto/list-bookings-query.dto';
 import { paginate } from '../../common/utils/paginate';
 import { CreateBookingDto } from './dto/create-booking.dto';
@@ -13,11 +13,21 @@ export class BookingsService {
     private readonly bookings: Repository<Booking>,
   ) {}
 
-  list({ page, pageSize, status }: ListBookingsQueryDto) {
+  /** 按预订状态与联系人信息筛选后分页。 */
+  list({ page, pageSize, status, keyword }: ListBookingsQueryDto) {
+    const where = status === 'OPEN' ? { closedAt: IsNull() } : {};
+    const term = keyword?.trim();
+    const match = ILike(`%${term}%`);
     return paginate(
       this.bookings,
       {
-        where: status === 'OPEN' ? { closedAt: IsNull() } : {},
+        where: term
+          ? [
+              { ...where, contactName: match },
+              { ...where, phone: match },
+              { ...where, note: match },
+            ]
+          : where,
         order: { createdAt: 'DESC', id: 'DESC' },
       },
       page,

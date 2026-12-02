@@ -1,4 +1,6 @@
-import { Collapse, List } from 'antd-mobile';
+import { Button, Card } from 'antd-mobile';
+import { DownOutline, UpOutline } from 'antd-mobile-icons';
+import { useId, useState } from 'react';
 import {
   billingPeriodTitle,
   billName,
@@ -6,66 +8,72 @@ import {
 } from '@rental-hub/api-client';
 import { formatMoney } from '../../lib/format';
 import BillCard from './BillCard';
-import styles from './BillingPeriodRow.module.css';
+import styles from './BillGroups.module.css';
 
-/** 账期默认只占两行，展开后按需查看和操作其中的账单。 */
+/** 汇总同一租约在该账期的应收、已收和可收金额，展开后可进入单张账单。 */
 export default function BillingPeriodRow({
   billingPeriod,
-  onSelect,
 }: {
   billingPeriod: BillingPeriodDto;
-  onSelect: (id: string) => void;
 }) {
-  const lease = billingPeriod.bills[0]?.lease;
-  const title = billingPeriodTitle(billingPeriod);
-  const names = [...new Set(billingPeriod.bills.map(billName))].join(' / ');
-  const context = [
-    names,
-    lease?.tenant?.name,
-    `${billingPeriod.billingMonth.slice(0, 4)}年`,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const progress =
-    billingPeriod.collectibleAmount > 0
-      ? `待收 ${formatMoney(billingPeriod.collectibleAmount)}`
-      : billingPeriod.pendingCount > 0
-        ? `${billingPeriod.pendingCount} 张待抄表`
-        : `${billingPeriod.bills.length} 张账单`;
+  const [expanded, setExpanded] = useState(false);
+  const detailId = useId();
+  const { bills, billingMonth, pendingCount } = billingPeriod;
+  const tenant = bills[0]?.lease?.tenant?.name;
+  const names = [...new Set(bills.map(billName))].join('、');
   return (
-    <Collapse>
-      <Collapse.Panel
-        key={billingPeriod.billingMonth}
-        title={
-          <div className={styles.heading}>
-            <div className={styles.identity}>
-              <strong className={styles.names} title={title}>
-                {title}
-              </strong>
-              <span className={styles.context} title={context}>
-                {context}
-              </span>
-            </div>
-            <div className={styles.amounts}>
-              <strong className={styles.amount}>
-                {formatMoney(billingPeriod.totalAmount)}
-              </strong>
-              <span className={styles.progress}>{progress}</span>
-            </div>
+    <Card className={styles.card}>
+      <header className={styles.heading}>
+        <div>
+          <h3>{billingPeriodTitle(billingPeriod)}</h3>
+          <p>
+            {[billingMonth.slice(0, 4) + ' 年', tenant && `租客：${tenant}`]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </div>
+        <span className={styles.count}>{bills.length} 张账单</span>
+      </header>
+      <dl className={styles.metrics}>
+        <div>
+          <dt>账期应收</dt>
+          <dd>{formatMoney(billingPeriod.totalAmount)}</dd>
+        </div>
+        <div>
+          <dt>已收</dt>
+          <dd>{formatMoney(billingPeriod.paidAmount)}</dd>
+        </div>
+        <div>
+          <dt>可收</dt>
+          <dd>{formatMoney(billingPeriod.collectibleAmount)}</dd>
+        </div>
+      </dl>
+      <div className={styles.footer}>
+        <span>
+          {names}
+          {pendingCount > 0 && ` · ${pendingCount} 张待抄表`}
+        </span>
+        <Button
+          size="small"
+          fill="none"
+          color="primary"
+          aria-expanded={expanded}
+          aria-controls={detailId}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? '收起明细' : '查看明细'}{' '}
+          {expanded ? <UpOutline /> : <DownOutline />}
+        </Button>
+      </div>
+      <div id={detailId} hidden={!expanded}>
+        {expanded && (
+          <div className={styles.details}>
+            {bills.map((bill) => (
+              <BillCard key={bill.id} bill={bill} showContext={false} />
+            ))}
           </div>
-        }
-      >
-        <List>
-          {billingPeriod.bills.map((bill) => (
-            <BillCard
-              key={bill.id}
-              bill={bill}
-              showContext={false}
-              onClick={() => onSelect(bill.id)}
-            />
-          ))}
-        </List>
-      </Collapse.Panel>
-    </Collapse>
+        )}
+      </div>
+    </Card>
   );
 }

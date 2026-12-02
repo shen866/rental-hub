@@ -46,10 +46,6 @@ export default function LeaseContractInfoSection({
         items={[
           { label: '租约编号', value: lease.ref },
           {
-            label: '租客',
-            value: `${lease.tenant?.name ?? '—'} ${lease.tenant?.phone ?? ''}`,
-          },
-          {
             label: '房间',
             value: `${lease.room?.apartment?.name ?? ''} ${lease.room?.roomNo ?? ''}`,
           },

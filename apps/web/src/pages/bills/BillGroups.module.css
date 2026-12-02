@@ -1,0 +1,59 @@
+.card {
+  composes: card from '../../styles/card.module.css';
+  min-width: 0;
+  align-self: start;
+  overflow-wrap: anywhere;
+}
+.heading,
+.footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.heading h3 {
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.heading p,
+.count,
+.footer > span,
+.note,
+.metrics dt {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.heading p {
+  margin-top: 3px;
+}
+.heading > :last-child:not(:first-child),
+.footer > button {
+  flex: none;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 10px 12px;
+  margin: 12px 0;
+  border-radius: 8px;
+  background: var(--adm-color-fill-content);
+}
+.metrics dd {
+  margin: 3px 0 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.footer {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.note {
+  margin-bottom: 8px;
+}
+.details {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}

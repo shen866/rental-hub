@@ -11,7 +11,7 @@ import {
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
-import ModuleHeader from '../../layout/ModuleHeader';
+import DetailPageLayout from '../../components/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
 import { getErrorMessage } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
@@ -71,8 +71,7 @@ export default function BookingsPage() {
   const items = query.data?.data.items ?? [];
 
   return (
-    <div className={layoutStyles.page}>
-      <ModuleHeader module="rental" />
+    <DetailPageLayout title="预订" back="/">
       {openOnly && <h2>已预订待签约</h2>}
       {!canView && (
         <p className={layoutStyles.emptyHint}>当前账号没有查看预订的权限。</p>
@@ -123,6 +122,6 @@ export default function BookingsPage() {
           onSubmit={(data) => create.mutate({ data })}
         />
       )}
-    </div>
+    </DetailPageLayout>
   );
 }

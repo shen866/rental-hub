@@ -101,7 +101,9 @@ describe('团队权限与所有权交接', () => {
       .expect(200);
     await http.get(ledger).set(staff.headers).expect(200);
     await http
-      .post('/api/v1/staff/bills/generate')
+      .post(
+        '/api/v1/staff/bills/00000000-0000-4000-8000-000000000001/adjustments',
+      )
       .set(staff.headers)
       .expect(403);
     await http

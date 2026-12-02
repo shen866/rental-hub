@@ -4,7 +4,7 @@ import {
   RightOutline,
   UnorderedListOutline,
 } from 'antd-mobile-icons';
-import { Button, Card, Tag, List, NavBar } from 'antd-mobile';
+import { Button, Card, Tag, NavBar } from 'antd-mobile';
 import { useState } from 'react';
 import {
   Link,
@@ -20,7 +20,7 @@ import {
 } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../lib/status-color';
 import RoomStateTags from '../apartments/RoomStateTags';
-import LeaseBillCard from '../leases/LeaseBillCard';
+import BillCard from '../bills/BillCard';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import usePageBack from '../../hooks/usePageBack';
@@ -247,15 +247,11 @@ export default function RoomDetailPage() {
                   empty={!bills.length}
                   onRetry={() => void billsQuery.refetch()}
                 >
-                  <List>
+                  <div className={layoutStyles.entityList}>
                     {bills.map((bill) => (
-                      <LeaseBillCard
-                        key={bill.id}
-                        bill={bill}
-                        onClick={() => void navigate(`/bills/${bill.id}`)}
-                      />
+                      <BillCard key={bill.id} bill={bill} />
                     ))}
-                  </List>
+                  </div>
                 </AsyncContent>
               </section>
             )}

@@ -1,17 +1,14 @@
-import { Tag } from 'antd-mobile';
-import { BillOutline, RightOutline } from 'antd-mobile-icons';
-import { billName, type LeaseBillGroupDto } from '@rental-hub/api-client';
-import ActionCard from '../../components/ActionCard';
+import { Button, Card, Tag } from 'antd-mobile';
+import { DownOutline, UpOutline } from 'antd-mobile-icons';
+import { useId, useState } from 'react';
+import type { LeaseBillGroupDto } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../lib/status-color';
 import { formatDate, formatMoney } from '../../lib/format';
-import { billStatusLabels } from '../../lib/labels';
-import { billPeriodLabel } from './bill-period';
-import metricStyles from '../../styles/metric.module.css';
+import BillCard from './BillCard';
 import statusStyles from '../../styles/status-tag.module.css';
-import recordStyles from '../../styles/record.module.css';
-import styles from './LeaseBillGroupCard.module.css';
+import styles from './BillGroups.module.css';
 
-/** 以租约为单位汇总未结账单，点击后提供转发和合并收款操作。 */
+/** 按房间和租客展示未结账单，可展开逐笔查看或打开授权的账单操作。 */
 export default function LeaseBillGroupCard({
   group,
   onOpen,
@@ -19,77 +16,78 @@ export default function LeaseBillGroupCard({
   group: LeaseBillGroupDto;
   onOpen?: () => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const detailId = useId();
   return (
-    <ActionCard
-      className={styles.groupCard}
-      bodyClassName={styles.groupCardBody}
-      aria-label={`处理 ${group.apartmentName} ${group.roomNo} ${group.tenantName} 的未结账单`}
-      aria-haspopup="dialog"
-      onOpen={onOpen}
-    >
-      <article>
-        <header className={styles.groupHeader}>
-          <span className={styles.groupIcon}>
-            <BillOutline aria-hidden="true" />
-          </span>
-          <div className={styles.groupIdentity}>
-            <h3>
-              {group.apartmentName} · {group.roomNo}
-            </h3>
-            <p>
-              {group.tenantName} · {group.unsettled.length} 张未结账单
-            </p>
-          </div>
-          <div className={styles.groupSide}>
-            {group.hasOverdue && (
-              <Tag
-                className={statusStyles.statusTag}
-                color={mobileStatusColor('OVERDUE')}
-                fill="outline"
-              >{`逾期 ${group.maxOverdueDays} 天`}</Tag>
-            )}
-            {onOpen && <RightOutline aria-hidden="true" />}
-          </div>
-        </header>
-        <div className={metricStyles.entityMetrics}>
-          {[
-            { label: '待收', value: formatMoney(group.totalRemaining) },
-            { label: '可收', value: formatMoney(group.collectibleRemaining) },
-            { label: '最早截止', value: formatDate(group.earliestDueDate) },
-          ].map(({ label, value }) => (
-            <div className={metricStyles.metric} key={label}>
-              <span className={metricStyles.metricLabel}>{label}</span>
-              <strong className={metricStyles.metricValue}>{value}</strong>
-            </div>
-          ))}
-        </div>
-        {group.pendingCount > 0 && (
-          <p className={recordStyles.recordRowDescription}>
-            {group.pendingCount} 张待抄表
+    <Card className={styles.card}>
+      <header className={styles.heading}>
+        <div>
+          <h3>
+            {group.apartmentName} {group.roomNo}
+          </h3>
+          <p>
+            租客：{group.tenantName ?? '未填写'} · {group.unsettled.length}{' '}
+            张未结账单
           </p>
-        )}
-        <div className={recordStyles.recordList}>
-          {group.unsettled.map((bill) => (
-            <div className={recordStyles.recordRowDescription} key={bill.id}>
-              {[billName(bill), billPeriodLabel(bill)]
-                .filter(Boolean)
-                .join(' · ')}
-              ·
-              <Tag
-                className={statusStyles.statusTag}
-                color={mobileStatusColor(bill.status)}
-                fill="outline"
-              >
-                {billStatusLabels[bill.status] ?? bill.status}
-              </Tag>
-              ·
-              {bill.confirmedAmount === null
-                ? '待确认'
-                : formatMoney(bill.confirmedAmount - bill.paidAmount)}
-            </div>
-          ))}
         </div>
-      </article>
-    </ActionCard>
+        {group.hasOverdue && (
+          <Tag
+            className={statusStyles.statusTag}
+            fill="outline"
+            color={mobileStatusColor('OVERDUE')}
+          >
+            逾期 {group.maxOverdueDays} 天
+          </Tag>
+        )}
+      </header>
+      <dl className={styles.metrics}>
+        <div>
+          <dt>待收</dt>
+          <dd>{formatMoney(group.totalRemaining)}</dd>
+        </div>
+        <div>
+          <dt>可收</dt>
+          <dd>{formatMoney(group.collectibleRemaining)}</dd>
+        </div>
+        <div>
+          <dt>最早应收日期</dt>
+          <dd>
+            {group.earliestDueDate ? formatDate(group.earliestDueDate) : '—'}
+          </dd>
+        </div>
+      </dl>
+      {group.pendingCount > 0 && (
+        <p className={styles.note}>
+          {group.pendingCount} 张待抄表，暂不计入可收金额
+        </p>
+      )}
+      <div className={styles.footer}>
+        <Button
+          size="small"
+          fill="none"
+          color="primary"
+          aria-expanded={expanded}
+          aria-controls={detailId}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? '收起明细' : '查看明细'}{' '}
+          {expanded ? <UpOutline /> : <DownOutline />}
+        </Button>
+        {onOpen && (
+          <Button size="small" fill="outline" color="primary" onClick={onOpen}>
+            账单操作
+          </Button>
+        )}
+      </div>
+      <div id={detailId} hidden={!expanded}>
+        {expanded && (
+          <div className={styles.details}>
+            {group.unsettled.map((bill) => (
+              <BillCard key={bill.id} bill={bill} />
+            ))}
+          </div>
+        )}
+      </div>
+    </Card>
   );
 }

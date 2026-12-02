@@ -1,0 +1,38 @@
+.summary {
+  composes: summarySurface from '../../styles/card.module.css';
+}
+
+.period {
+  display: block;
+  margin-bottom: 10px;
+  color: #c8e3db;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 14px;
+  margin: 0;
+}
+
+.stats > div + div {
+  padding-inline-start: clamp(14px, 3vw, 32px);
+  border-inline-start: 1px solid #ffffff40;
+}
+
+.stats dt {
+  color: #dbede7;
+  font-size: 0.8125rem;
+}
+
+.stats dd {
+  margin: 4px 0 0;
+  font-size: clamp(1.2rem, 4vw, 1.75rem);
+  line-height: 1.2;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}

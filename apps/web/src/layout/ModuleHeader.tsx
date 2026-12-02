@@ -22,7 +22,7 @@ export default function ModuleHeader({
   const { user } = useAuth();
   const headerRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
-  const showTabs = module !== 'property';
+  const showTabs = module === 'finance';
   const navAboveHeader = useScrolledPastHeader(headerRef, navRef, showTabs);
   const links = availablePages(module, user);
   const active = links.find(

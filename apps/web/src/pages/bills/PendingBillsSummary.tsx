@@ -1,4 +1,3 @@
-import { Card } from 'antd-mobile';
 import {
   useBillsControllerOverdueSummary,
   useBillsControllerPendingSummary,
@@ -7,8 +6,6 @@ import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import { formatMoney } from '../../lib/format';
 import summaryStyles from './PendingBillsSummary.module.css';
-import cardStyles from '../../styles/card.module.css';
-import metricStyles from '../../styles/metric.module.css';
 
 /** 展示全部账期的未结应收、当日到期和逾期金额。 */
 export default function PendingBillsSummary() {
@@ -18,14 +15,8 @@ export default function PendingBillsSummary() {
   const overdueData = overdue.data?.data;
 
   return (
-    <Card
-      extra={<span className={metricStyles.metricLabel}>全部账期</span>}
-      className={`${cardStyles.card} ${summaryStyles.financeSummaryCard}`}
-      headerClassName={cardStyles.sectionHeading}
-      title={<h2>应收汇总</h2>}
-    >
+    <section className={summaryStyles.summary} aria-label="应收概览">
       <AsyncContent
-        className={summaryStyles.stateContainer}
         loading={pending.isLoading || overdue.isLoading}
         error={pending.error ?? overdue.error}
         empty={!pendingData || !overdueData}
@@ -58,6 +49,6 @@ export default function PendingBillsSummary() {
           />
         )}
       </AsyncContent>
-    </Card>
+    </section>
   );
 }

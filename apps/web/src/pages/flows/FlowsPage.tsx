@@ -1,5 +1,6 @@
 import { UndoOutline } from 'antd-mobile-icons';
 import {
+  Tabs,
   Input,
   Button,
   Card,
@@ -21,7 +22,7 @@ import {
 } from '@rental-hub/api-client';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
-import PickerField from '../../components/PickerField';
+import tabStyles from '../../styles/page-tabs.module.css';
 import ModuleHeader from '../../layout/ModuleHeader';
 import AsyncContent from '../../components/AsyncContent';
 import { getErrorMessage } from '../../lib/format';
@@ -116,27 +117,45 @@ export default function FlowsPage() {
     <div className={layoutStyles.page}>
       <ModuleHeader module="finance" />
       <div className={layoutStyles.listContent}>
-        <div className={layoutStyles.listFilters}>
-          {canViewPayments && canViewDisbursements && (
-            <PickerField
-              title="收支类型"
-              triggerVariant="text"
-              options={[
-                { label: '全部收支', value: 'all' },
-                { label: '只看收款', value: 'payments' },
-                { label: '只看付款', value: 'disbursements' },
-              ]}
-              value={[kind ?? 'all']}
-              onChange={([value]) =>
-                setParams(value === 'all' ? {} : { tab: value }, {
-                  replace: true,
-                })
-              }
-            />
-          )}
+        <div className={cardStyles.sectionHeading}>
+          <div>
+            <h2>流水明细</h2>
+            {!list.loading && !list.error && (
+              <span className={metricStyles.metricLabel}>
+                共 {list.total} 笔
+              </span>
+            )}
+          </div>
           <FlowFilterPanel filters={filters} onApply={setFilters} />
-          <span className={metricStyles.metricLabel}>共 {list.total} 笔</span>
         </div>
+        {canViewPayments && canViewDisbursements && (
+          <Tabs
+            className={tabStyles.contentTabs}
+            activeKey={kind ?? 'all'}
+            aria-label="收支类型"
+            onChange={(value) =>
+              setParams(value === 'all' ? {} : { tab: value }, {
+                replace: true,
+              })
+            }
+          >
+            <Tabs.Tab
+              className={tabStyles.tabItem}
+              key="all"
+              title="全部收支"
+            />
+            <Tabs.Tab
+              className={tabStyles.tabItem}
+              key="payments"
+              title="收款"
+            />
+            <Tabs.Tab
+              className={tabStyles.tabItem}
+              key="disbursements"
+              title="付款"
+            />
+          </Tabs>
+        )}
         <AsyncContent
           loading={list.loading}
           error={list.error}

@@ -1,3 +1,4 @@
+import { Tag } from 'antd-mobile';
 import {
   expenseName,
   expenseSourceLabels,
@@ -6,7 +7,9 @@ import {
 import ActionCard from '../../components/ActionCard';
 import { formatDate, formatMoney } from '../../lib/format';
 import { expenseStatusLabels } from '../../lib/labels';
-import styles from './ExpenseCard.module.css';
+import { mobileStatusColor } from '../../lib/status-color';
+import statusStyles from '../../styles/status-tag.module.css';
+import styles from '../../styles/record-card.module.css';
 
 /** 以一笔应付为单位展示金额、发生日期和付款进度。 */
 export default function ExpenseCard({
@@ -30,8 +33,12 @@ export default function ExpenseCard({
           .join(' · ') || expenseSourceLabels[expense.source];
   const amount = formatMoney(expense.totalAmount);
   const balance = expense.totalAmount - expense.paidAmount;
-  let progress = expenseStatusLabels[expense.status] ?? expense.status;
-  if (expense.status === 'UNPAID' && expense.paidAmount > 0) {
+  const partiallyPaid = expense.status === 'UNPAID' && expense.paidAmount > 0;
+  const statusLabel = partiallyPaid
+    ? '部分付款'
+    : (expenseStatusLabels[expense.status] ?? expense.status);
+  let progress = '';
+  if (partiallyPaid) {
     progress = `已付 ${formatMoney(expense.paidAmount)}`;
     if (showBalance) progress += ` · 待付 ${formatMoney(balance)}`;
   } else if (expense.status === 'REFUND_PENDING') {
@@ -40,10 +47,10 @@ export default function ExpenseCard({
 
   return (
     <ActionCard
-      className={styles.expenseCard}
+      className={styles.card}
       onOpen={onOpen}
       aria-haspopup="dialog"
-      aria-label={`查看应付 ${name}，${origin}，应付金额 ${amount}，${progress}`}
+      aria-label={`查看应付 ${name}，${origin}，应付金额 ${amount}，${statusLabel}${progress ? `，${progress}` : ''}`}
     >
       <span className={styles.entry}>
         <span className={styles.subject}>
@@ -61,7 +68,14 @@ export default function ExpenseCard({
           <span className={styles.amount}>
             <span className={styles.meta}>应付</span> {amount}
           </span>
-          <span className={styles.meta}>{progress}</span>
+          <Tag
+            className={statusStyles.statusTag}
+            color={mobileStatusColor(expense.status)}
+            fill="outline"
+          >
+            {statusLabel}
+          </Tag>
+          {progress && <span className={styles.meta}>{progress}</span>}
         </span>
       </span>
     </ActionCard>

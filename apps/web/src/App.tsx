@@ -19,7 +19,6 @@ import LeaseDetailPage from './pages/leases/LeaseDetailPage';
 import TeamPage from './pages/settings/TeamPage';
 import SystemSettingsPage from './pages/settings/SystemSettingsPage';
 import ChangePasswordPage from './pages/settings/ChangePasswordPage';
-import TenantsPage from './pages/people/TenantsPage';
 import SetupGate from './auth/SetupGate';
 import SetupPage from './auth/SetupPage';
 import WorkOrdersPage from './pages/work-orders/WorkOrdersPage';
@@ -61,7 +60,6 @@ export default function App() {
                   <Route path="/more" element={<MyPage />} />
                   <Route path="/apartments" element={<ApartmentsPage />} />
                   <Route path="/bills" element={<BillsPage />} />
-                  <Route path="/bookings" element={<BookingsPage />} />
                   <Route path="/leases" element={<LeasesPage />} />
                   <Route
                     path="/master-leases"
@@ -71,18 +69,22 @@ export default function App() {
                     path="/landlords"
                     element={<Navigate to="/apartments" replace />}
                   />
-                  <Route path="/tenants" element={<TenantsPage />} />
-                  <Route path="/work-orders" element={<WorkOrdersPage />} />
-                  <Route path="/deposits" element={<DepositsPage />} />
-                  <Route path="/checkouts" element={<CheckoutsPage />} />
+                  <Route
+                    path="/tenants"
+                    element={<Navigate to="/leases" replace />}
+                  />
                   <Route path="/payments" element={<FlowsPage />} />
                   <Route path="/expenses" element={<ExpensesPage />} />
+                </Route>
+                <Route element={<AppShell hideBottomNav />}>
+                  <Route path="/deposits" element={<DepositsPage />} />
                   <Route
                     path="/meter-readings"
                     element={<MeterReadingsPage />}
                   />
-                </Route>
-                <Route element={<AppShell hideBottomNav />}>
+                  <Route path="/checkouts" element={<CheckoutsPage />} />
+                  <Route path="/bookings" element={<BookingsPage />} />
+                  <Route path="/work-orders" element={<WorkOrdersPage />} />
                   <Route path="/checkouts/:id" element={<CheckoutPage />} />
                   <Route
                     path="/imports/migration"

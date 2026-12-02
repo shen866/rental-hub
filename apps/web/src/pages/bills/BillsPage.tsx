@@ -1,7 +1,7 @@
 import { CloseOutline, UnorderedListOutline } from 'antd-mobile-icons';
-import { SearchBar, Button, Card, InfiniteScroll, List } from 'antd-mobile';
+import { Button, Card, InfiniteScroll, Segmented, Tabs } from 'antd-mobile';
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   billName,
   billBillingMonth,
@@ -10,23 +10,19 @@ import {
   useBillsControllerStatusCounts,
 } from '@rental-hub/api-client';
 import type { BillsControllerListStatus } from '@rental-hub/api-client';
-import MonthlyFinanceStats from '../ledger/MonthlyFinanceStats';
-import FinanceSummaryAction from '../ledger/FinanceSummaryAction';
 import ModuleHeader from '../../layout/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
 import useListStatusCounts from '../../hooks/useListStatusCounts';
 import AsyncContent from '../../components/AsyncContent';
-import PickerField from '../../components/PickerField';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
-import GenerateBillsButton from './GenerateBillsButton';
 import BillingPeriods from './BillingPeriods';
 import BillCard from './BillCard';
 import BatchMeterReadingPopup from './BatchMeterReadingPopup';
 import LeaseBillGroups from './LeaseBillGroups';
 import PendingBillsSummary from './PendingBillsSummary';
 import cardStyles from '../../styles/card.module.css';
-import fieldStyles from '../../styles/fields.module.css';
+import tabStyles from '../../styles/page-tabs.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
 const tabs = [
@@ -40,7 +36,6 @@ const BILLS_PAGE_SIZE = 20;
 /** 按收款状态浏览全部账期账单。 */
 export default function BillsPage() {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
   const [viewMode, setViewMode] = useState<'bill' | 'lease' | 'billingPeriod'>(
@@ -48,7 +43,6 @@ export default function BillsPage() {
       ? 'lease'
       : 'bill',
   );
-  const [keyword, setKeyword] = useState('');
   const [batchMeterOpen, setBatchMeterOpen] = useState(false);
 
   const canView = hasPermission(user, 'bill:view');
@@ -68,13 +62,12 @@ export default function BillsPage() {
       status:
         status === 'ALL' ? undefined : (status as BillsControllerListStatus),
       unsettled: status === 'REFUND_PENDING' ? undefined : true,
-      keyword: keyword || undefined,
       overdue: overdue || undefined,
     },
     { query: { enabled: canView && viewMode === 'bill' } },
   );
   const counts = useBillsControllerStatusCounts(
-    { keyword: keyword || undefined, leaseId: leaseIdFilter },
+    { leaseId: leaseIdFilter },
     { query: { enabled: canView && viewMode === 'bill' } },
   );
   const statusCounts = useListStatusCounts(
@@ -84,7 +77,6 @@ export default function BillsPage() {
       status:
         value === 'ALL' ? undefined : (value as BillsControllerListStatus),
       unsettled: value === 'REFUND_PENDING' ? undefined : true,
-      keyword: keyword || undefined,
     }),
     billsControllerList,
     getBillsControllerListQueryKey,
@@ -129,98 +121,86 @@ export default function BillsPage() {
 
   return (
     <div className={layoutStyles.page}>
-      <ModuleHeader
-        module="finance"
-        right={canView && <MonthlyFinanceStats kind="bills" />}
-      />
+      <ModuleHeader module="finance" />
       {!canView ? (
         <Card className={cardStyles.card}>
           <p className={layoutStyles.emptyHint}>当前账号没有查看账单的权限。</p>
         </Card>
       ) : (
         <>
-          <div className={layoutStyles.listFilters}>
-            {hasPermission(user, 'bill:manage') && (
-              <GenerateBillsButton leaseId={leaseIdFilter} />
-            )}
-            <FinanceSummaryAction label="应收汇总">
-              <PendingBillsSummary />
-            </FinanceSummaryAction>
-            <SearchBar
-              className={`${fieldStyles.fieldSearch} ${layoutStyles.listSearch}`}
-              placeholder="搜索房间号或租客"
-              value={keyword}
-              onChange={setKeyword}
-            />
-            <PickerField<typeof viewMode>
-              title="账单显示方式"
-              triggerVariant="text"
-              options={[
-                { value: 'bill', label: '按账单' },
-                { value: 'billingPeriod', label: '按账期' },
-                { value: 'lease', label: '按租约' },
-              ]}
-              value={[viewMode]}
-              onChange={([next]) => setViewMode(next)}
-            />
-            {leaseIdFilter && (
-              <Button fill="none" size="small" onClick={clearLeaseFilter}>
-                <CloseOutline aria-hidden="true" />
-                清除租约筛选
-              </Button>
-            )}
-            {overdue && viewMode === 'lease' && (
-              <Button
-                fill="none"
-                size="small"
-                onClick={() => changeStatus(DEFAULT_STATUS)}
-              >
-                <CloseOutline aria-hidden="true" />
-                逾期租约 · 清除筛选
-              </Button>
-            )}
-            {hasPermission(user, 'meter:record') &&
-              viewMode === 'bill' &&
-              status === 'PENDING' &&
-              pendingMeterBills.length > 0 && (
-                <Button size="small" onClick={() => setBatchMeterOpen(true)}>
-                  <UnorderedListOutline aria-hidden="true" />
-                  批量补录已加载账单读数
-                </Button>
-              )}
+          <PendingBillsSummary />
+          <div className={tabStyles.tabGroup}>
+            <div className={tabStyles.tabHeading}>
+              <h2>应收明细</h2>
+              <div className={layoutStyles.inlineActions}>
+                <Segmented
+                  aria-label="账单显示方式"
+                  options={[
+                    { value: 'bill', label: '按账单' },
+                    { value: 'billingPeriod', label: '按账期' },
+                    { value: 'lease', label: '按租约' },
+                  ]}
+                  value={viewMode}
+                  onChange={(value) => setViewMode(value as typeof viewMode)}
+                />
+                {leaseIdFilter && (
+                  <Button fill="none" size="small" onClick={clearLeaseFilter}>
+                    <CloseOutline aria-hidden="true" />
+                    清除租约筛选
+                  </Button>
+                )}
+                {overdue && viewMode === 'lease' && (
+                  <Button
+                    fill="none"
+                    size="small"
+                    onClick={() => changeStatus(DEFAULT_STATUS)}
+                  >
+                    <CloseOutline aria-hidden="true" />
+                    逾期租约 · 清除筛选
+                  </Button>
+                )}
+                {hasPermission(user, 'meter:record') &&
+                  viewMode === 'bill' &&
+                  status === 'PENDING' &&
+                  pendingMeterBills.length > 0 && (
+                    <Button
+                      size="small"
+                      onClick={() => setBatchMeterOpen(true)}
+                    >
+                      <UnorderedListOutline aria-hidden="true" />
+                      批量补录已加载账单读数
+                    </Button>
+                  )}
+              </div>
+            </div>
             {viewMode === 'bill' && (
-              <PickerField
-                title="筛选状态"
-                triggerVariant="text"
-                options={[
-                  ...tabs.map(({ key, title }) => ({
-                    value: key,
-                    label: `${title} ${statusCounts.get(key) ?? ''}`.trim(),
-                  })),
-                  ...(overdue || (counts.data?.data.overdue ?? 0) > 0
-                    ? [
-                        {
-                          value: 'overdue',
-                          label:
-                            `逾期 ${counts.data?.data.overdue ?? ''}`.trim(),
-                        },
-                      ]
-                    : []),
-                ]}
-                value={[overdue ? 'overdue' : status]}
-                onChange={([next]) => changeStatus(next)}
-              />
+              <Tabs
+                className={tabStyles.contentTabs}
+                activeKey={overdue ? 'overdue' : status}
+                onChange={changeStatus}
+                aria-label="账单状态"
+              >
+                {tabs.map(({ key, title }) => (
+                  <Tabs.Tab
+                    className={tabStyles.tabItem}
+                    key={key}
+                    title={`${title} ${statusCounts.get(key) ?? ''}`.trim()}
+                  />
+                ))}
+                {(overdue || (counts.data?.data.overdue ?? 0) > 0) && (
+                  <Tabs.Tab
+                    className={tabStyles.tabItem}
+                    key="overdue"
+                    title={`逾期 ${counts.data?.data.overdue ?? ''}`.trim()}
+                  />
+                )}
+              </Tabs>
             )}
           </div>
           {viewMode === 'billingPeriod' ? (
-            <BillingPeriods
-              keyword={keyword || undefined}
-              leaseId={leaseIdFilter}
-              onSelect={(id) => void navigate(`/bills/${id}`)}
-            />
+            <BillingPeriods leaseId={leaseIdFilter} />
           ) : viewMode === 'lease' ? (
             <LeaseBillGroups
-              keyword={keyword}
               overdue={overdue}
               canManage={canCollect}
               leaseId={collectLeaseId}
@@ -234,15 +214,11 @@ export default function BillsPage() {
                 empty={!bills.length}
                 onRetry={() => void query.refetch()}
               >
-                <List>
+                <div className={layoutStyles.entityList}>
                   {bills.map((bill) => (
-                    <BillCard
-                      key={bill.id}
-                      bill={bill}
-                      onClick={() => void navigate(`/bills/${bill.id}`)}
-                    />
+                    <BillCard key={bill.id} bill={bill} />
                   ))}
-                </List>
+                </div>
               </AsyncContent>
               {total > 0 && !!query.data?.data.items.length && (
                 <InfiniteScroll

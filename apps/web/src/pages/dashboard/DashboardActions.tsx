@@ -3,7 +3,7 @@ import {
   AppstoreOutline,
   CalendarOutline,
   SetOutline,
-  TeamOutline,
+  HistogramOutline,
 } from 'antd-mobile-icons';
 import { Link } from 'react-router-dom';
 import { useWorkOrdersControllerList } from '@rental-hub/api-client';
@@ -26,8 +26,6 @@ export default function DashboardActions() {
       },
     },
   );
-  const canViewLeases =
-    hasPermission(user, 'lease:view') || hasPermission(user, 'lease:manage');
   const visibleShortcuts = [
     {
       title: '工单处理',
@@ -52,10 +50,10 @@ export default function DashboardActions() {
       visible: hasPermission(user, 'lease:manage'),
     },
     {
-      title: '租客档案',
-      path: '/tenants',
-      icon: <TeamOutline />,
-      visible: canViewLeases,
+      title: '水电抄表',
+      path: '/meter-readings',
+      icon: <HistogramOutline />,
+      visible: hasPermission(user, 'bill:view'),
     },
   ].filter((item) => item.visible);
   if (!visibleShortcuts.length) return null;

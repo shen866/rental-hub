@@ -388,20 +388,6 @@ export class BillingEngineService {
     return bill;
   }
 
-  /** 生成账单入口：指定租约或全部生效（ACTIVE + EXPIRED）租约 */
-  async generateBills(options?: {
-    leaseId?: string;
-    today?: Date;
-  }): Promise<{ leaseCount: number; billIds: string[] }> {
-    if (!options?.leaseId) {
-      return this.generateCurrentBills(options?.today);
-    }
-    const { billIds } = await this.billUpTo(options.leaseId, {
-      horizon: options.today,
-    });
-    return { leaseCount: 1, billIds };
-  }
-
   /** 为所有生效（ACTIVE + EXPIRED 占用中）租约把出账推进到 today */
   async generateCurrentBills(
     today: Date = businessDateStart(),

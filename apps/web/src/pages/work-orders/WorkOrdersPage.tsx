@@ -12,7 +12,7 @@ import {
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
-import ModuleHeader from '../../layout/ModuleHeader';
+import DetailPageLayout from '../../components/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
 import { getErrorMessage } from '../../lib/format';
 import { workOrderCreate } from '../../lib/navigation';
@@ -107,8 +107,7 @@ export default function WorkOrdersPage() {
   };
 
   return (
-    <div className={layoutStyles.page}>
-      <ModuleHeader module="rental" />
+    <DetailPageLayout title="工单" back="/">
       {canView && (
         <div className={layoutStyles.listFilters}>
           <WorkOrderFilterDrawer
@@ -193,6 +192,6 @@ export default function WorkOrdersPage() {
           onClose={() => setExpenseId(null)}
         />
       )}
-    </div>
+    </DetailPageLayout>
   );
 }

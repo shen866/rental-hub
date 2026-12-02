@@ -1,3 +1,15 @@
+.tabGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tabHeading {
+  composes: sectionHeading from './card.module.css';
+  flex-wrap: wrap;
+  --section-heading-margin-bottom: 0px;
+}
+
 .contentTabs {
   --active-line-height: 0px;
   --title-font-size: 0.875rem;

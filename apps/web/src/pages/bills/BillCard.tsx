@@ -1,20 +1,20 @@
-import { Tag, List } from 'antd-mobile';
+import { Tag, Card } from 'antd-mobile';
+import { Link } from 'react-router-dom';
 import { billTitle, type Bill } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../lib/status-color';
-import { formatMoney } from '../../lib/format';
+import { formatDate, formatMoney } from '../../lib/format';
 import { billStatusLabels } from '../../lib/labels';
 import { billPeriodLabel } from './bill-period';
 import statusStyles from '../../styles/status-tag.module.css';
-import styles from './BillCard.module.css';
+import cardStyles from '../../styles/card.module.css';
+import styles from '../../styles/record-card.module.css';
 
-/** 两行账单：首行展示房间、费用与金额，次行展示租客、账期和结清进度。 */
+/** 展示账单归属、应收日期与结清进度，整张卡片链接到明细。 */
 export default function BillCard({
   bill,
-  onClick,
   showContext = true,
 }: {
   bill: Bill;
-  onClick: () => void;
   showContext?: boolean;
 }) {
   const title = billTitle(bill);
@@ -39,38 +39,42 @@ export default function BillCard({
     .filter(Boolean)
     .join(' · ');
   return (
-    <List.Item
-      onClick={onClick}
-      arrowIcon={false}
+    <Link
+      className={cardStyles.cardLink}
+      to={`/bills/${bill.id}`}
       aria-label={`${title}，账单金额 ${bill.confirmation === 'CONFIRMED' ? formatMoney(bill.totalAmount) : '待确认'}，${progress}`}
     >
-      <div className={styles.line}>
-        <strong className={styles.name} title={title}>
-          {title}
-        </strong>
-        <strong className={styles.amount}>
-          {bill.confirmation === 'CONFIRMED'
-            ? formatMoney(bill.totalAmount)
-            : '待确认'}
-        </strong>
-      </div>
-      <div className={styles.line}>
-        <div className={styles.metadata}>
-          {showContext && (
-            <span className={styles.context} title={context}>
-              {context}
+      <Card className={styles.card}>
+        <div className={styles.entry}>
+          <div className={styles.subject}>
+            <strong className={styles.name}>{title}</strong>
+            {showContext && context && (
+              <span className={styles.meta}>{context}</span>
+            )}
+            {bill.dueDate && (
+              <span className={styles.meta}>
+                应收日期 {formatDate(bill.dueDate)}
+              </span>
+            )}
+          </div>
+          <div className={styles.amounts}>
+            <span className={styles.amount}>
+              <span className={styles.meta}>应收</span>{' '}
+              {bill.confirmation === 'CONFIRMED'
+                ? formatMoney(bill.totalAmount)
+                : '待确认'}
             </span>
-          )}
-          <Tag
-            className={`${statusStyles.statusTag} ${styles.status}`}
-            color={mobileStatusColor(bill.status)}
-            fill="outline"
-          >
-            {billStatusLabels[bill.status] ?? bill.status}
-          </Tag>
+            <Tag
+              className={statusStyles.statusTag}
+              color={mobileStatusColor(bill.status)}
+              fill="outline"
+            >
+              {billStatusLabels[bill.status] ?? bill.status}
+            </Tag>
+            {showRemaining && <span className={styles.meta}>{progress}</span>}
+          </div>
         </div>
-        {showRemaining && <span className={styles.progress}>{progress}</span>}
-      </div>
-    </List.Item>
+      </Card>
+    </Link>
   );
 }

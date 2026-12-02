@@ -12,7 +12,7 @@ import {
 import PickerField from '../../components/PickerField';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
-import ModuleHeader from '../../layout/ModuleHeader';
+import DetailPageLayout from '../../components/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
 import { formatMoney } from '../../lib/format';
 import {
@@ -73,8 +73,7 @@ export default function DepositsPage() {
   const landlordComplete =
     canLandlord && landlords.isSuccess && !landlords.hasNextPage;
   return (
-    <div className={styles.page}>
-      <ModuleHeader module="finance" />
+    <DetailPageLayout title="押金台账" back="/more">
       {canTenant || canLandlord ? (
         <>
           <div className={metricStyles.entityMetrics}>
@@ -179,6 +178,6 @@ export default function DepositsPage() {
       ) : (
         <p>当前账号没有查看押金的权限。</p>
       )}
-    </div>
+    </DetailPageLayout>
   );
 }

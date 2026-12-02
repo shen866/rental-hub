@@ -2269,6 +2269,29 @@
         "tags": ["Bills"]
       }
     },
+    "/api/v1/staff/bills/current-lease-charges": {
+      "get": {
+        "operationId": "BillsController_currentLeaseCharges",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecurringLeaseChargeDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "租约列表的生效周期服务月费",
+        "tags": ["Bills"]
+      }
+    },
     "/api/v1/staff/bills/pending-by-lease": {
       "get": {
         "operationId": "BillsController_pendingByLease",
@@ -2309,36 +2332,6 @@
           }
         },
         "summary": "逾期汇总（逾期单数 + 金额合计，支持按租客/公寓分组）",
-        "tags": ["Bills"]
-      }
-    },
-    "/api/v1/staff/bills/generate": {
-      "post": {
-        "operationId": "BillsController_generate",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GenerateBillsDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GenerateBillsResultDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "按租约生成到期账单",
         "tags": ["Bills"]
       }
     },
@@ -3532,6 +3525,15 @@
               "type": "string",
               "enum": ["OPEN"]
             }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "搜索联系人、手机号或备注。",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3642,8 +3644,28 @@
                 "ACTIVE",
                 "PENDING_CHECKOUT",
                 "TERMINATED",
-                "RENEWING"
+                "RENEWING",
+                "OCCUPIED",
+                "CHECKOUT_PLANNED"
               ]
+            }
+          },
+          {
+            "name": "apartmentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "匹配房间号、公寓名称或租客姓名。",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -9730,6 +9752,24 @@
           "dueTodayAmount"
         ]
       },
+      "RecurringLeaseChargeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "leaseId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "monthlyAmount": {
+            "type": "number"
+          }
+        },
+        "required": ["id", "leaseId", "name", "monthlyAmount"]
+      },
       "LeasePendingSummaryDto": {
         "type": "object",
         "properties": {
@@ -9833,32 +9873,6 @@
           "byTenant",
           "byApartment"
         ]
-      },
-      "GenerateBillsDto": {
-        "type": "object",
-        "properties": {
-          "leaseId": {
-            "type": "string",
-            "format": "uuid"
-          }
-        }
-      },
-      "GenerateBillsResultDto": {
-        "type": "object",
-        "properties": {
-          "leaseCount": {
-            "type": "number",
-            "description": "参与生成的租约数"
-          },
-          "billIds": {
-            "description": "新生成的账单 id 列表",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": ["leaseCount", "billIds"]
       },
       "BillingAttempt": {
         "type": "object",

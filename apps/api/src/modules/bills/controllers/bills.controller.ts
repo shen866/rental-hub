@@ -33,9 +33,9 @@ import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
 import { PERMISSIONS } from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
 import { BillingEngineService } from '../services/billing-engine.service';
+import { LeaseChargesService } from '../services/lease-charges.service';
+import { RecurringLeaseChargeDto } from '../dto/lease-charges.dto';
 import { BillsService } from '../services/bills.service';
-import { GenerateBillsResultDto } from '../dto/generate-bills-result.dto';
-import { GenerateBillsDto } from '../dto/generate-bills.dto';
 import {
   BillStatusCountsDto,
   BillStatusCountsQueryDto,
@@ -73,6 +73,7 @@ import { PaymentsService } from '../services/payments.service';
 @Controller('staff/bills')
 export class BillsController {
   constructor(
+    private readonly leaseCharges: LeaseChargesService,
     private readonly differences: BillDifferencesService,
     private readonly adjustments: BillAdjustmentsService,
     private readonly billsService: BillsService,
@@ -122,6 +123,14 @@ export class BillsController {
     return this.billsService.pendingSummary();
   }
 
+  @Get('current-lease-charges')
+  @RequirePermissions(PERMISSIONS.LEASE_VIEW, PERMISSIONS.BILL_VIEW)
+  @ApiOperation({ summary: '租约列表的生效周期服务月费' })
+  @ApiOkResponse({ type: [RecurringLeaseChargeDto] })
+  currentLeaseCharges() {
+    return this.leaseCharges.listCurrentCharges();
+  }
+
   @Get('pending-by-lease')
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
   @ApiOperation({
@@ -140,16 +149,6 @@ export class BillsController {
   @ApiOkResponse({ type: OverdueSummaryResponseDto })
   overdueSummary(): Promise<OverdueSummaryResponseDto> {
     return this.billsService.overdueSummary();
-  }
-
-  @Post('generate')
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
-  @ApiOperation({ summary: '按租约生成到期账单' })
-  @ApiCreatedResponse({ type: GenerateBillsResultDto })
-  generate(@Body() dto: GenerateBillsDto) {
-    return this.billingEngine.generateBills({
-      leaseId: dto.leaseId,
-    });
   }
 
   @Get('failures')

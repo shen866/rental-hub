@@ -1,5 +1,5 @@
-.expenseCard {
-  composes: card from '../../styles/card.module.css';
+.card {
+  composes: card from './card.module.css';
   --adm-card-body-padding-block: 0px;
   min-width: 0;
 }
@@ -19,6 +19,7 @@
   overflow-wrap: anywhere;
 }
 .amounts {
+  justify-items: end;
   text-align: end;
   font-variant-numeric: tabular-nums;
 }

@@ -1,83 +1,88 @@
 .card {
-  composes: card from '../../styles/card.module.css';
+  composes: card cardLink from '../../styles/card.module.css';
   display: flex;
   flex-direction: column;
+  gap: 10px;
   min-width: 0;
-  min-height: 128px;
-  padding: 9px 10px;
-  border-radius: 12px;
+  padding: 16px;
   background: var(--surface);
   color: var(--ink);
-  text-decoration: none;
-}
-
-.card:active {
-  border-color: var(--adm-color-primary);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
 .heading {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  align-items: center;
-  gap: 4px;
+  gap: 10px;
 }
 
 .heading > :last-child {
   flex: none;
-  white-space: nowrap;
 }
 
-.roomNo,
-.apartment,
-.tenant {
+.identity,
+.fees,
+.balance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.identity {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.roomNo {
-  font-size: 17px;
-  font-weight: 650;
-  line-height: 24px;
-}
-
-.apartment {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 17px;
+  font-size: 1rem;
+  line-height: 1.45;
 }
 
 .tenant {
-  margin-top: 3px;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 
-.summary {
-  margin-top: auto;
-  padding-top: 6px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
+.fees,
+.balance {
+  font-size: 0.875rem;
 }
 
-.rent {
-  font-size: 11px;
-  line-height: 20px;
-  overflow-wrap: anywhere;
-}
-
-.rent strong {
+.fees .feeTag {
+  max-width: 100%;
+  padding: 4px 8px;
+  border-color: var(--line);
+  border-radius: 6px;
+  background: var(--adm-color-fill-content);
   color: var(--ink);
-  font-size: 15px;
-  font-weight: 650;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.cycle,
+.tenant,
+.period {
+  color: var(--muted);
+}
+
+.balance {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--adm-color-fill-content);
+}
+
+.overdue {
+  margin-inline-start: auto;
+  color: var(--adm-color-danger);
+  font-weight: 600;
 }
 
 .period {
-  font-size: 11px;
-  line-height: 16px;
-}
-
-.period span {
-  white-space: nowrap;
+  font-size: 0.8125rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }

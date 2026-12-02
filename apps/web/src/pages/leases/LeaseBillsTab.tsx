@@ -1,26 +1,20 @@
 import { UnorderedListOutline } from 'antd-mobile-icons';
-import { Button, Card, InfiniteScroll, List } from 'antd-mobile';
-import { useNavigate } from 'react-router-dom';
+import { Button, Card, InfiniteScroll } from 'antd-mobile';
 import { useState } from 'react';
 import {
   billsControllerList,
   getBillsControllerListQueryKey,
 } from '@rental-hub/api-client';
-import GenerateBillsButton from '../bills/GenerateBillsButton';
-import { useAuth } from '../../auth/AuthContext';
-import { hasPermission } from '../../lib/permissions';
 import AsyncContent from '../../components/AsyncContent';
 import useCardList from '../../hooks/useCardList';
 import LeaseReadingHistoryPopup from './LeaseReadingHistoryPopup';
-import LeaseBillCard from './LeaseBillCard';
+import BillCard from '../bills/BillCard';
 import cardStyles from '../../styles/card.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import metricStyles from '../../styles/metric.module.css';
 
 /** 按租约滚动加载所有账单，点击查看明细、收款核销与变更历史。 */
 export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
-  const { user } = useAuth();
-  const navigate = useNavigate();
   const [historyVisible, setHistoryVisible] = useState(false);
   const billsQuery = useCardList(
     billsControllerList,
@@ -30,9 +24,6 @@ export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
   const bills = billsQuery.data?.data.items ?? [];
   return (
     <div className={layoutStyles.page}>
-      {hasPermission(user, 'bill:manage') && (
-        <GenerateBillsButton leaseId={leaseId} />
-      )}
       <Card
         className={cardStyles.card}
         headerClassName={cardStyles.sectionHeading}
@@ -64,15 +55,11 @@ export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
           empty={!bills.length}
           onRetry={() => void billsQuery.refetch()}
         >
-          <List>
+          <div className={layoutStyles.entityList}>
             {bills.map((bill) => (
-              <LeaseBillCard
-                key={bill.id}
-                bill={bill}
-                onClick={() => void navigate(`/bills/${bill.id}`)}
-              />
+              <BillCard key={bill.id} bill={bill} />
             ))}
-          </List>
+          </div>
         </AsyncContent>
         {!!billsQuery.data?.data.items.length && (
           <InfiniteScroll

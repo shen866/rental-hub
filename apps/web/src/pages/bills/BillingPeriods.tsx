@@ -5,22 +5,15 @@ import {
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import useCardList from '../../hooks/useCardList';
+import layoutStyles from '../../styles/layout.module.css';
 import BillingPeriodRow from './BillingPeriodRow';
 
 /** 账期按租约和交租月份滚动加载，账单详情仍直接打开账单。 */
-export default function BillingPeriods({
-  keyword,
-  leaseId,
-  onSelect,
-}: {
-  keyword?: string;
-  leaseId?: string;
-  onSelect: (id: string) => void;
-}) {
+export default function BillingPeriods({ leaseId }: { leaseId?: string }) {
   const query = useCardList(
     billsControllerBillingPeriods,
     getBillsControllerBillingPeriodsQueryKey,
-    { keyword, leaseId, pageSize: 20 },
+    { leaseId, pageSize: 20 },
   );
   const billingPeriods = query.data?.data.items ?? [];
   return (
@@ -31,12 +24,11 @@ export default function BillingPeriods({
         empty={!billingPeriods.length}
         onRetry={() => void query.refetch()}
       >
-        <div>
+        <div className={layoutStyles.entityList}>
           {billingPeriods.map((billingPeriod) => (
             <BillingPeriodRow
               key={`${billingPeriod.leaseId}-${billingPeriod.billingMonth}`}
               billingPeriod={billingPeriod}
-              onSelect={onSelect}
             />
           ))}
         </div>

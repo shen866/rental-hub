@@ -28,20 +28,7 @@ const destinations: Record<'property' | 'rental' | 'finance', Destination[]> = {
     {
       path: '/leases',
       label: '租约',
-      access: [['lease:view'], ['lease:manage', 'room:view']],
-    },
-    {
-      path: '/checkouts',
-      label: '退房结算',
-      access: [['lease:view'], ['master_lease:view']],
-    },
-    { path: '/bookings', label: '预订', access: leaseRecords },
-    { path: '/tenants', label: '租客', access: leaseRecords },
-    { path: '/meter-readings', label: '抄表', access: financeRead },
-    {
-      path: '/work-orders',
-      label: '工单',
-      access: [['work_order:view'], workOrderCreate],
+      access: leaseRecords,
     },
   ],
   finance: [
@@ -51,11 +38,6 @@ const destinations: Record<'property' | 'rental' | 'finance', Destination[]> = {
       label: '应付支出',
       access: [['expense:view']],
     },
-    {
-      path: '/deposits',
-      label: '押金台账',
-      access: [['deposit:view'], ['master_lease:view']],
-    },
     { path: '/payments', label: '收支流水', access: financeRead },
   ],
 };
@@ -63,7 +45,7 @@ const destinations: Record<'property' | 'rental' | 'finance', Destination[]> = {
 export type BusinessModule = keyof typeof destinations;
 export const moduleLabels = {
   property: '房源',
-  rental: '租务',
+  rental: '租约',
   finance: '账务',
 };
 

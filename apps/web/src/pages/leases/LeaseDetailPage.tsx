@@ -18,6 +18,7 @@ import LeaseTransferPopup from './LeaseTransferPopup';
 import LeaseContractsSection from './LeaseContractsSection';
 import LeaseQuickActions from './LeaseQuickActions';
 import LeaseContractInfoSection from './LeaseContractInfoSection';
+import LeaseTenantProfile from './LeaseTenantProfile';
 import LeaseBillsTab from './LeaseBillsTab';
 import LeaseCheckoutPlanSection from './LeaseCheckoutPlanSection';
 import cardStyles from '../../styles/card.module.css';
@@ -136,6 +137,12 @@ export default function LeaseDetailPage() {
                   active={Boolean(canRenewOrTerminate)}
                   onAction={setAction}
                 />
+                {lease.tenant && (
+                  <LeaseTenantProfile
+                    tenant={lease.tenant}
+                    canManage={canManage}
+                  />
+                )}
                 <LeaseContractInfoSection
                   lease={lease}
                   canViewDeposits={canViewDeposits}

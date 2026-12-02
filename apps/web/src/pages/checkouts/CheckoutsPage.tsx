@@ -8,7 +8,7 @@ import {
 import PickerField from '../../components/PickerField';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
-import ModuleHeader from '../../layout/ModuleHeader';
+import DetailPageLayout from '../../components/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
 import { formatDate, formatMoney } from '../../lib/format';
 import { checkoutStatusLabels } from '../../lib/labels';
@@ -34,8 +34,7 @@ export default function CheckoutsPage() {
   );
   const rows = list.data?.data.items ?? [];
   return (
-    <div className={styles.page}>
-      <ModuleHeader module="rental" />
+    <DetailPageLayout title="退房结算" back="/">
       {canView ? (
         <>
           <div className={styles.listFilters}>
@@ -104,6 +103,6 @@ export default function CheckoutsPage() {
       ) : (
         <p>当前账号没有查看退房记录的权限。</p>
       )}
-    </div>
+    </DetailPageLayout>
   );
 }

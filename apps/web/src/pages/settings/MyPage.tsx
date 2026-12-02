@@ -1,4 +1,8 @@
-import { LockOutline, UnorderedListOutline } from 'antd-mobile-icons';
+import {
+  BillOutline,
+  LockOutline,
+  UnorderedListOutline,
+} from 'antd-mobile-icons';
 import { Button, Dialog, List } from 'antd-mobile';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
@@ -12,6 +16,9 @@ import myPageStyles from './MyPage.module.css';
 export default function MyPage() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
+  const canViewDeposits =
+    hasPermission(user, 'deposit:view') ||
+    hasPermission(user, 'master_lease:view');
   const canMigrate =
     hasPermission(user, 'import:manage') || hasPermission(user, 'data:export');
   const logout = async () => {
@@ -24,19 +31,31 @@ export default function MyPage() {
     <div className={layoutStyles.page}>
       <ProfileHeader />
       <ProfileSettings />
-      {canMigrate && (
+      {(canViewDeposits || canMigrate) && (
         <section>
           <h2 className={myPageStyles.groupTitle}>数据管理</h2>
           <List className={myPageStyles.settingsList}>
-            <List.Item
-              className={myPageStyles.settingCard}
-              prefix={
-                <UnorderedListOutline className={myPageStyles.menuIcon} />
-              }
-              onClick={() => void navigate('/imports/migration')}
-            >
-              数据迁移
-            </List.Item>
+            {canViewDeposits && (
+              <List.Item
+                className={myPageStyles.settingCard}
+                prefix={<BillOutline className={myPageStyles.menuIcon} />}
+                onClick={() => void navigate('/deposits')}
+                arrow
+              >
+                押金台账
+              </List.Item>
+            )}
+            {canMigrate && (
+              <List.Item
+                className={myPageStyles.settingCard}
+                prefix={
+                  <UnorderedListOutline className={myPageStyles.menuIcon} />
+                }
+                onClick={() => void navigate('/imports/migration')}
+              >
+                数据迁移
+              </List.Item>
+            )}
           </List>
         </section>
       )}

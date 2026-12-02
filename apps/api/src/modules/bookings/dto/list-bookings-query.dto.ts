@@ -1,4 +1,4 @@
-import { IsIn, IsOptional } from 'class-validator';
+import { IsIn, IsOptional, IsString } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 
 export class ListBookingsQueryDto extends PaginationQueryDto {
@@ -6,4 +6,9 @@ export class ListBookingsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsIn(['OPEN'])
   status?: 'OPEN';
+
+  /** 搜索联系人、手机号或备注。 */
+  @IsOptional()
+  @IsString()
+  keyword?: string;
 }

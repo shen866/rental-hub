@@ -1,6 +1,6 @@
 import { DeleteOutline, CheckOutline } from 'antd-mobile-icons';
 import { Input, Button, Form, Popup } from 'antd-mobile';
-import type { Landlord, TenantListItemDto } from '@rental-hub/api-client';
+import type { Landlord, Tenant } from '@rental-hub/api-client';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import fieldStyles from '../../styles/fields.module.css';
@@ -29,7 +29,7 @@ export default function PersonFormPopup({
 }: {
   kind: 'landlords' | 'tenants';
   canManage: boolean;
-  person: (Landlord | TenantListItemDto) | null;
+  person: (Landlord | Tenant) | null;
   visible: boolean;
   pending: boolean;
   onClose: () => void;

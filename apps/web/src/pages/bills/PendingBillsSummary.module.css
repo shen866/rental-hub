@@ -1,18 +1,23 @@
-.financeSummaryCard {
-  --adm-card-body-padding-block: 10px;
-  --section-heading-margin-bottom: 6px;
+.summary {
+  composes: summarySurface from '../../styles/card.module.css';
 }
-.financeSummaryCard .descriptionGrid {
+
+.summary .descriptionGrid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 8px 14px;
 }
-.financeSummaryCard .descriptionGrid dt {
-  margin-bottom: 0;
+
+.summary .descriptionGrid dt {
+  color: #dbede7;
 }
-.financeSummaryCard .descriptionGrid dd {
-  font-weight: 650;
+
+.descriptionGrid dd {
+  color: #fff;
   font-variant-numeric: tabular-nums;
 }
-.financeSummaryCard .stateContainer {
-  padding: 4px 0;
+
+@media (min-width: 900px) {
+  .summary .descriptionGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }

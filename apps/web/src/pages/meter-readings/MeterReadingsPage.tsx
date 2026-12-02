@@ -9,7 +9,7 @@ import {
 } from '@rental-hub/api-client';
 import ActionCard from '../../components/ActionCard';
 import { mobileStatusColor } from '../../lib/status-color';
-import ModuleHeader from '../../layout/ModuleHeader';
+import DetailPageLayout from '../../components/DetailPageLayout';
 import AsyncContent from '../../components/AsyncContent';
 import EntityPicker from '../../components/EntityPicker';
 import { formatDate } from '../../lib/format';
@@ -101,14 +101,13 @@ export default function MeterReadingsPage() {
     `${item.apartmentName} · ${item.roomNo}`;
   if (!canViewRooms) {
     return (
-      <div className={layoutStyles.page}>
-        <ModuleHeader module="rental" />
+      <DetailPageLayout title="抄表" back="/">
         <Card className={cardStyles.card}>
           <p className={layoutStyles.emptyHint}>
             当前账号没有查看抄表任务的权限。
           </p>
         </Card>
-      </div>
+      </DetailPageLayout>
     );
   }
 
@@ -118,8 +117,7 @@ export default function MeterReadingsPage() {
   };
 
   return (
-    <div className={layoutStyles.page}>
-      <ModuleHeader module="rental" />
+    <DetailPageLayout title="抄表" back="/">
       <div className={layoutStyles.listContent}>
         <div className={layoutStyles.listFilters}>
           {canViewApartments && (
@@ -192,6 +190,6 @@ export default function MeterReadingsPage() {
         <RecordReadingPopup task={task} onClose={() => setTask(null)} />
       )}
       {importVisible && <BatchRoomReadingsPopup onClose={handleCloseImport} />}
-    </div>
+    </DetailPageLayout>
   );
 }

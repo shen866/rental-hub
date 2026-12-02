@@ -41,13 +41,11 @@ const PAGE_SIZE = 20;
 
 /** 按租约合并展示未结账单，并支持收款后按账期自动分摊。 */
 export default function LeaseBillGroups({
-  keyword,
   overdue,
   canManage,
   leaseId,
   autoCollect,
 }: {
-  keyword: string;
   overdue: boolean;
   canManage: boolean;
   leaseId?: string;
@@ -61,7 +59,6 @@ export default function LeaseBillGroups({
     billsControllerLeaseGroups,
     getBillsControllerLeaseGroupsQueryKey,
     {
-      keyword: keyword || undefined,
       leaseId,
       overdue: overdue || undefined,
       pageSize: PAGE_SIZE,
@@ -157,12 +154,6 @@ export default function LeaseBillGroups({
   return (
     <>
       <div className={layoutStyles.listContent}>
-        <div className={layoutStyles.pageTitle}>
-          <strong>按租约汇总</strong>
-        </div>
-        <p className={layoutStyles.emptyHint}>
-          汇总所有未结账单；待抄表账单暂不计入可收金额，收款按账期从早到晚自动分摊。
-        </p>
         {overdue && (
           <p className={layoutStyles.emptyHint}>
             当前只汇总逾期账单。租约收款会按该租约全部账单的账期分摊，因此逾期筛选下暂不提供合并收款。

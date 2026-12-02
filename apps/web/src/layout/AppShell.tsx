@@ -17,8 +17,13 @@ const businessTabs = [
 ] as const;
 
 const parentPath: Record<string, string> = {
+  'meter-readings': '/',
+  'work-orders': '/',
+  bookings: '/',
+  checkouts: '/',
   rooms: '/apartments',
   'master-leases': '/apartments',
+  deposits: '/more',
   settings: '/more',
   imports: '/more',
   reminders: '/',
