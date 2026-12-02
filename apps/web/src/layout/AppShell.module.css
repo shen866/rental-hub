@@ -2,12 +2,13 @@
   --glass-fill: light-dark(rgb(255 255 255 / 50%), rgb(32 32 39 / 56%));
   --glass-edge: light-dark(rgb(255 255 255 / 94%), rgb(255 255 255 / 32%));
   --nav-height: 48px;
-  --nav-vertical-padding: 5px;
+  --nav-padding: 6px;
+  --nav-border-width: 1px;
   --nav-safe-area-bottom: calc(
     env(safe-area-inset-bottom, 0px) + 12px
   );
   --nav-total-height: calc(
-    var(--nav-height) + var(--nav-vertical-padding) +
+    var(--nav-height) + 2 * (var(--nav-padding) + var(--nav-border-width)) +
       var(--nav-safe-area-bottom)
   );
   min-height: 100vh;
@@ -47,8 +48,8 @@
   align-items: center;
   justify-content: space-around;
   max-width: 680px;
-  padding: 2px 6px;
-  border: 1px solid var(--glass-edge);
+  padding: var(--nav-padding);
+  border: var(--nav-border-width) solid var(--glass-edge);
   border-radius: 32px;
   background: var(--surface);
   box-shadow:
@@ -82,7 +83,26 @@
   display: none;
 }
 
+.activeIndicator {
+  position: absolute;
+  inset-block: var(--nav-padding);
+  left: var(--nav-padding);
+  border-radius: inherit;
+  background: var(--adm-color-wathet);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .activeIndicator {
+    transition: transform 220ms ease-out;
+  }
+  .navLink {
+    transition: color 180ms ease-out;
+  }
+}
+
 .navLink {
+  position: relative;
   flex: 1;
   min-width: 0;
   min-height: var(--nav-height);
@@ -90,11 +110,11 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: var(--muted);
-  font-size: 0.75rem;
+  color: var(--ink);
+  font-size: 0.6875rem;
   font-weight: 550;
   text-decoration: none;
-  border-radius: 14px;
+  border-radius: inherit;
 }
 .navLink[aria-current] {
   color: var(--adm-color-primary);
@@ -104,11 +124,7 @@
   place-items: center;
   width: 42px;
   height: 26px;
-  border-radius: 12px;
-  font-size: 1.375rem;
-}
-.navLink[aria-current] .navIcon {
-  background: var(--adm-color-wathet);
+  font-size: 1.5625rem;
 }
 
 @media (min-width: 900px) {
@@ -159,6 +175,12 @@
     backdrop-filter: none;
     box-shadow: none;
   }
+  .activeIndicator {
+    display: none;
+  }
+  .navLink[aria-current] {
+    background: var(--adm-color-wathet);
+  }
   .wordmark {
     display: block;
     margin: 0 12px 24px;
@@ -168,6 +190,7 @@
     text-decoration: none;
   }
   .navLink {
+    border-radius: 14px;
     flex: none;
     flex-direction: row;
     justify-content: flex-start;
@@ -177,11 +200,9 @@
   }
   .navIcon {
     width: 24px;
+    font-size: 1.375rem;
   }
-  .navLink:hover {
+  .navLink:not([aria-current]):hover {
     background: var(--page-bg);
-  }
-  .navLink[aria-current] {
-    background: var(--adm-color-wathet);
   }
 }

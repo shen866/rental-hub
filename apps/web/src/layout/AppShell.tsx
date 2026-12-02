@@ -64,6 +64,7 @@ export default function AppShell({
       active: currentPage === '/more',
     },
   ];
+  const activeIndex = visibleTabs.findIndex((tab) => tab.active);
   const showBottomNav = !hideBottomNav;
   const contentClassName = [
     appShellStyles.appContent,
@@ -82,6 +83,16 @@ export default function AppShell({
         <Link className={appShellStyles.wordmark} to="/">
           Rental Hub
         </Link>
+        {activeIndex >= 0 && (
+          <span
+            aria-hidden="true"
+            className={appShellStyles.activeIndicator}
+            style={{
+              width: `calc((100% - 2 * var(--nav-padding)) / ${visibleTabs.length})`,
+              transform: `translateX(${activeIndex * 100}%)`,
+            }}
+          />
+        )}
         {visibleTabs.map(({ key, active, title, icon }) => (
           <Link
             className={appShellStyles.navLink}
