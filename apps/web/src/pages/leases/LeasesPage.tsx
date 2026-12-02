@@ -1,23 +1,11 @@
 import { AddOutline } from 'antd-mobile-icons';
-import {
-  ActionSheet,
-  SearchBar,
-  Card,
-  Button,
-  Tabs,
-  InfiniteScroll,
-  Toast,
-} from 'antd-mobile';
-import { useQueryClient } from '@tanstack/react-query';
+import { SearchBar, Card, Button, Tabs, InfiniteScroll } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useApartmentsControllerListOptions,
   leasesControllerList,
   getLeasesControllerListQueryKey,
-  bookingsControllerList,
-  getBookingsControllerListQueryKey,
-  useBookingsControllerClose,
   useBillsControllerPendingByLease,
   useBillsControllerCurrentLeaseCharges,
   type RecurringLeaseChargeDto,
@@ -29,8 +17,6 @@ import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import useCardList from '../../hooks/useCardList';
-import { getErrorMessage } from '../../lib/format';
-import BookingCard from '../bookings/BookingCard';
 import LeaseListCard from './LeaseListCard';
 import cardStyles from '../../styles/card.module.css';
 import fieldStyles from '../../styles/fields.module.css';
@@ -45,25 +31,16 @@ export default function LeasesPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
-  const queryClient = useQueryClient();
   const [keyword, setKeyword] = useState('');
-  const [creating, setCreating] = useState(false);
   const [apartmentId, setApartmentId] = useState<string[]>([]);
 
   const canView = hasPermission(user, 'lease:view');
   const canManage = hasPermission(user, 'lease:manage');
-  const canViewBookings = canView || canManage;
   const selected = params.get('status');
   const segment =
-    selected === 'BOOKINGS' ||
-    (canView && (selected === 'OCCUPIED' || selected === 'CHECKOUT_PLANNED'))
+    selected === 'OCCUPIED' || selected === 'CHECKOUT_PLANNED'
       ? selected
       : 'ALL';
-  const includeLeases = canView && segment !== 'BOOKINGS';
-  const includeBookings =
-    canViewBookings &&
-    !apartmentId[0] &&
-    (segment === 'ALL' || segment === 'BOOKINGS');
   const leaseFilters = {
     apartmentId: apartmentId[0],
     keyword: keyword.trim() || undefined,
@@ -86,16 +63,6 @@ export default function LeasesPage() {
     getLeasesControllerListQueryKey,
     { ...leaseFilters, status: 'CHECKOUT_PLANNED' },
     { query: { enabled: canView } },
-  );
-  const bookings = useCardList(
-    bookingsControllerList,
-    getBookingsControllerListQueryKey,
-    {
-      status: 'OPEN',
-      keyword: leaseFilters.keyword,
-      pageSize: 24,
-    },
-    { query: { enabled: canViewBookings && !apartmentId[0] } },
   );
   const canViewBills = canView && hasPermission(user, 'bill:view');
   const charges = useBillsControllerCurrentLeaseCharges({
@@ -122,55 +89,25 @@ export default function LeasesPage() {
 
   const apartments = useApartmentsControllerListOptions(
     { pageSize: 1000 },
-    { query: { enabled: canViewApartments } },
+    { query: { enabled: canView && canViewApartments } },
   );
 
-  const closeBooking = useBookingsControllerClose({
-    mutation: {
-      onSuccess: () =>
-        queryClient.invalidateQueries({
-          queryKey: getBookingsControllerListQueryKey(),
-        }),
-      onError: (error) => Toast.show(getErrorMessage(error)),
-    },
-  });
   const leaseList =
     segment === 'OCCUPIED'
       ? occupied
       : segment === 'CHECKOUT_PLANNED'
         ? planned
         : allLeases;
-  const lists = [
-    ...(includeLeases ? [leaseList] : []),
-    ...(includeBookings ? [bookings] : []),
-  ];
-  const bookingCount = apartmentId[0] ? 0 : bookings.data?.data.total;
-  const leaseCount = canView ? allLeases.data?.data.total : 0;
   const tabs = [
+    { key: 'ALL', label: '全部', total: allLeases.data?.data.total },
+    { key: 'OCCUPIED', label: '在住', total: occupied.data?.data.total },
     {
-      key: 'ALL',
-      label: '全部',
-      total:
-        leaseCount !== undefined && bookingCount !== undefined
-          ? leaseCount + bookingCount
-          : undefined,
+      key: 'CHECKOUT_PLANNED',
+      label: '待退房',
+      total: planned.data?.data.total,
     },
-    ...(canView
-      ? [{ key: 'OCCUPIED', label: '在住', total: occupied.data?.data.total }]
-      : []),
-    { key: 'BOOKINGS', label: '待签约', total: bookingCount },
-    ...(canView
-      ? [
-          {
-            key: 'CHECKOUT_PLANNED',
-            label: '待退房',
-            total: planned.data?.data.total,
-          },
-        ]
-      : []),
   ];
   const canViewRooms = hasPermission(user, 'room:view');
-  const canFilterByApartment = canView && canViewApartments;
   const canCreateLease = canManage && canViewRooms;
   const options = (apartments.data?.data.items ?? []).map((item) => ({
     label: item.name,
@@ -192,21 +129,21 @@ export default function LeasesPage() {
   return (
     <div className={layoutStyles.page}>
       <ModuleHeader module="rental" />
-      {!canViewBookings && (
+      {!canView && (
         <Card className={cardStyles.card}>
           <p className={layoutStyles.emptyHint}>当前账号没有查看租约的权限。</p>
         </Card>
       )}
-      {canViewBookings && (
+      {canView && (
         <>
           <div className={layoutStyles.listFilters}>
             <SearchBar
               className={`${fieldStyles.fieldSearch} ${layoutStyles.listSearch}`}
-              placeholder="搜索租约或预订"
+              placeholder="搜索租约"
               value={keyword}
               onChange={setKeyword}
             />
-            {canFilterByApartment && (
+            {canViewApartments && (
               <EntityPicker
                 title="公寓"
                 placeholder="全部公寓"
@@ -239,105 +176,54 @@ export default function LeasesPage() {
               />
             ))}
           </Tabs>
-          {includeLeases && charges.isError && (
-            <p role="alert">周期服务费用加载失败。</p>
-          )}
+          {charges.isError && <p role="alert">周期服务费用加载失败。</p>}
         </>
       )}
       <section className={`${layoutStyles.entityList} ${cardListStyles.list}`}>
-        {canManage && (
+        {canCreateLease && (
           <div className={cardListStyles.create}>
             <Button
               size={desktop ? 'small' : 'middle'}
               shape={desktop ? 'default' : 'rounded'}
               color="primary"
-              onClick={() =>
-                canCreateLease
-                  ? setCreating(true)
-                  : void navigate('/bookings?action=create')
-              }
+              onClick={() => void navigate('/rooms')}
             >
-              <AddOutline aria-hidden="true" />{' '}
-              {canCreateLease ? '新增' : '新增预订'}
+              <AddOutline aria-hidden="true" /> 创建租约
             </Button>
           </div>
         )}
-        {canViewBookings && (
+        {canView && (
           <AsyncContent
-            loading={lists.some((list) => list.isLoading)}
-            error={
-              lists.find((list) => list.isError && !list.isFetchNextPageError)
-                ?.error
-            }
-            empty={!lists.some((list) => list.data?.data.items.length)}
-            onRetry={() =>
-              void Promise.all(lists.map((list) => list.refetch()))
-            }
+            loading={leaseList.isLoading}
+            error={leaseList.isFetchNextPageError ? null : leaseList.error}
+            empty={!leaseList.data?.data.items.length}
+            onRetry={() => void leaseList.refetch()}
           >
-            {includeLeases &&
-              leaseList.data?.data.items.map((lease) => (
-                <LeaseListCard
-                  key={lease.id}
-                  lease={lease}
-                  charges={
-                    canViewBills ? charges.data?.get(lease.id) : undefined
-                  }
-                  pending={
-                    canViewBills ? pending.data?.get(lease.id) : undefined
-                  }
-                  billMessage={
-                    !canViewBills
-                      ? '无账单查看权限'
-                      : pending.isError
-                        ? '账单加载失败'
-                        : pending.isPending
-                          ? '账单加载中'
-                          : '暂无待收'
-                  }
-                />
-              ))}
-            {includeBookings &&
-              bookings.data?.data.items.map((booking) => (
-                <BookingCard
-                  key={booking.id}
-                  booking={booking}
-                  canManage={canManage && !closeBooking.isPending}
-                  onClose={() => closeBooking.mutate({ id: booking.id })}
-                />
-              ))}
+            {leaseList.data?.data.items.map((lease) => (
+              <LeaseListCard
+                key={lease.id}
+                lease={lease}
+                charges={canViewBills ? charges.data?.get(lease.id) : undefined}
+                pending={canViewBills ? pending.data?.get(lease.id) : undefined}
+                billMessage={
+                  !canViewBills
+                    ? '无账单查看权限'
+                    : pending.isError
+                      ? '账单加载失败'
+                      : pending.isPending
+                        ? '账单加载中'
+                        : '暂无待收'
+                }
+              />
+            ))}
           </AsyncContent>
         )}
       </section>
-      {lists.some((list) => list.hasNextPage) && (
+      {canView && leaseList.hasNextPage && (
         <InfiniteScroll
-          key={lists.map((list) => list.listKey).join('|')}
+          key={leaseList.listKey}
           hasMore
-          loadMore={async () => {
-            await Promise.all(
-              lists
-                .filter((list) => list.hasNextPage)
-                .map((list) => list.loadMore()),
-            );
-          }}
-        />
-      )}
-      {creating && (
-        <ActionSheet
-          visible
-          actions={[
-            {
-              key: 'lease',
-              text: '创建租约',
-              onClick: () => void navigate('/rooms'),
-            },
-            {
-              key: 'booking',
-              text: '新增预订',
-              onClick: () => void navigate('/bookings?action=create'),
-            },
-          ]}
-          cancelText="取消"
-          onClose={() => setCreating(false)}
+          loadMore={leaseList.loadMore}
         />
       )}
     </div>

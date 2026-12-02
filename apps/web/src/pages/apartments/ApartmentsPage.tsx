@@ -1,5 +1,5 @@
 import { AddOutline } from 'antd-mobile-icons';
-import { SearchBar, Button, InfiniteScroll } from 'antd-mobile';
+import { Button, InfiniteScroll, Tabs } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -10,7 +10,6 @@ import {
   type ApartmentsControllerListStatus,
   type Apartment,
 } from '@rental-hub/api-client';
-import PickerField from '../../components/PickerField';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
@@ -20,7 +19,7 @@ import useListStatusCounts from '../../hooks/useListStatusCounts';
 import { hasPermission } from '../../lib/permissions';
 import ApartmentCard from './ApartmentCard';
 import ApartmentCreatePopup from './ApartmentCreatePopup';
-import fieldStyles from '../../styles/fields.module.css';
+import tabStyles from '../../styles/page-tabs.module.css';
 import cardListStyles from '../../styles/card-list.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
@@ -31,11 +30,10 @@ const statusOptions = [
   { value: 'PENDING', label: '待处理' },
   { value: 'CLOSED', label: '已结束' },
 ] satisfies { value: ApartmentsControllerListStatus | 'ALL'; label: string }[];
-type ApartmentStatusFilter = (typeof statusOptions)[number]['value'];
 const PAGE_SIZE = 20;
 const MASTER_LEASES_PAGE_SIZE = 1000;
 
-/** 统一展示公寓，并按经营阶段、名称或地址筛选。 */
+/** 按经营阶段筛选公寓，并展示各阶段的公寓数量。 */
 export default function ApartmentsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -43,7 +41,6 @@ export default function ApartmentsPage() {
   const desktop = useDesktopLayout();
   const [params, setParams] = useSearchParams();
 
-  const [keyword, setKeyword] = useState('');
   const [creating, setCreating] = useState(false);
 
   const canView = hasPermission(user, 'apartment:view');
@@ -57,7 +54,6 @@ export default function ApartmentsPage() {
     getApartmentsControllerListQueryKey,
     {
       status: status === 'ALL' ? undefined : status,
-      keyword: keyword.trim() || undefined,
       pageSize: PAGE_SIZE,
     },
     { query: { enabled: canView } },
@@ -70,7 +66,6 @@ export default function ApartmentsPage() {
     statusOptions.map((option) => option.value),
     (value) => ({
       status: value === 'ALL' ? undefined : value,
-      keyword: keyword.trim() || undefined,
     }),
     apartmentsControllerList,
     getApartmentsControllerListQueryKey,
@@ -88,11 +83,10 @@ export default function ApartmentsPage() {
       null
     );
   };
-  const changeStatus = (next: ApartmentStatusFilter) => {
+  const changeStatus = (next: string) => {
     setParams(next === 'ALL' ? {} : { status: next }, { replace: true });
   };
   const handleApartmentCreated = () => {
-    setKeyword('');
     changeStatus('PREPARING');
     void queryClient.invalidateQueries({
       queryKey: getApartmentsControllerListQueryKey(),
@@ -111,24 +105,23 @@ export default function ApartmentsPage() {
         <p className={layoutStyles.emptyHint}>当前账号没有查看公寓的权限。</p>
       )}
       {canView && (
-        <div className={layoutStyles.listFilters}>
-          <SearchBar
-            className={`${fieldStyles.fieldSearch} ${layoutStyles.listSearch}`}
-            placeholder="搜索公寓名称或地址"
-            value={keyword}
-            onChange={setKeyword}
-          />
-          <PickerField
-            title="筛选状态"
-            triggerVariant="text"
-            options={statusOptions.map((option) => ({
-              ...option,
-              label: `${option.label} ${statusCounts.get(option.value) ?? 0}`,
-            }))}
-            value={[status]}
-            onChange={([next]) => changeStatus(next)}
-          />
-        </div>
+        <Tabs
+          className={tabStyles.contentTabs}
+          aria-label="公寓状态"
+          activeKey={status}
+          onChange={changeStatus}
+        >
+          {statusOptions.map(({ value, label }) => {
+            const count = statusCounts.get(value);
+            return (
+              <Tabs.Tab
+                key={value}
+                className={tabStyles.tabItem}
+                title={count === undefined ? label : `${label} ${count}`}
+              />
+            );
+          })}
+        </Tabs>
       )}
       <section
         aria-label="公寓列表"

@@ -100,7 +100,7 @@ export default function DashboardReminders() {
       tone: styles.checkout,
       count: checkouts.data ?? 0,
       detail: `${checkouts.data ?? 0} 项待结算`,
-      path: '/reminders?type=CHECKOUT_PENDING',
+      path: '/checkouts?view=CHECKOUT_PENDING',
       query: checkouts,
     },
     {
@@ -110,7 +110,7 @@ export default function DashboardReminders() {
       tone: styles.booking,
       count: bookings.data ?? 0,
       detail: `${bookings.data ?? 0} 笔已预订待签约`,
-      path: '/leases?status=BOOKINGS',
+      path: '/bookings',
       query: bookings,
     },
   ].filter((row) => row.visible);

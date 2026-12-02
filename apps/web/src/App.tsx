@@ -25,7 +25,6 @@ import WorkOrdersPage from './pages/work-orders/WorkOrdersPage';
 import FlowsPage from './pages/flows/FlowsPage';
 import ExpensesPage from './pages/expenses/ExpensesPage';
 import MeterReadingsPage from './pages/meter-readings/MeterReadingsPage';
-import RemindersPage from './pages/reminders/RemindersPage';
 import MigrationImportPage from './pages/imports/MigrationImportPage';
 import MasterLeasePage from './pages/master-leases/MasterLeasePage';
 import CheckoutsPage from './pages/checkouts/CheckoutsPage';
@@ -90,7 +89,12 @@ export default function App() {
                     path="/imports/migration"
                     element={<MigrationImportPage />}
                   />
-                  <Route path="/reminders" element={<RemindersPage />} />
+                  <Route
+                    path="/reminders"
+                    element={
+                      <Navigate to="/checkouts?view=CHECKOUT_PENDING" replace />
+                    }
+                  />
                   <Route
                     path="/apartment-operations"
                     element={<ApartmentOperationsPage />}

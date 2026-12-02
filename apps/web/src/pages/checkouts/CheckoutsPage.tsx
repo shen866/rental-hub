@@ -4,6 +4,7 @@ import {
   checkoutsControllerList,
   getCheckoutsControllerListQueryKey,
   CheckoutsControllerListStatus,
+  useRemindersControllerList,
 } from '@rental-hub/api-client';
 import PickerField from '../../components/PickerField';
 import { useAuth } from '../../auth/AuthContext';
@@ -23,14 +24,22 @@ export default function CheckoutsPage() {
   const status = Object.values(CheckoutsControllerListStatus).find(
     (value) => value === params.get('status'),
   );
-  const canView =
-    hasPermission(user, 'lease:view') ||
-    hasPermission(user, 'master_lease:view');
+  const canViewLeases = hasPermission(user, 'lease:view');
+  const canView = canViewLeases || hasPermission(user, 'master_lease:view');
+  const pendingView =
+    canViewLeases && params.get('view') === 'CHECKOUT_PENDING';
+  const pending = useRemindersControllerList({
+    query: {
+      enabled: pendingView,
+      select: ({ data }) =>
+        data.filter((item) => item.type === 'CHECKOUT_PENDING'),
+    },
+  });
   const list = useCardList(
     checkoutsControllerList,
     getCheckoutsControllerListQueryKey,
     { status, pageSize: 30 },
-    { query: { enabled: canView } },
+    { query: { enabled: canView && !pendingView } },
   );
   const rows = list.data?.data.items ?? [];
   return (
@@ -43,56 +52,95 @@ export default function CheckoutsPage() {
               triggerVariant="text"
               options={[
                 { value: '', label: '全部状态' },
+                ...(canViewLeases
+                  ? [{ value: 'CHECKOUT_PENDING', label: '待退房' }]
+                  : []),
                 ...Object.entries(checkoutStatusLabels).map(
                   ([value, label]) => ({ value, label }),
                 ),
               ]}
-              value={[status ?? '']}
-              onChange={([value]) => setParams(value ? { status: value } : {})}
+              value={[pendingView ? 'CHECKOUT_PENDING' : (status ?? '')]}
+              onChange={([value]) =>
+                setParams(
+                  value === 'CHECKOUT_PENDING'
+                    ? { view: value }
+                    : value
+                      ? { status: value }
+                      : {},
+                )
+              }
             />
           </div>
-          <AsyncContent
-            loading={list.isLoading}
-            error={list.isFetchNextPageError ? null : list.error}
-            empty={!rows.length}
-            onRetry={() => void list.refetch()}
-          >
-            <div className={styles.entityList}>
-              {rows.map((row) => (
-                <Card
-                  key={row.id}
-                  className={cardStyles.card}
-                  headerClassName={cardStyles.sectionHeading}
-                  title={
-                    <h2>
-                      <Link to={`/checkouts/${row.id}`}>
-                        {row.lease
-                          ? [
-                              row.lease.room?.apartment?.name,
-                              row.lease.room?.roomNo,
-                              row.lease.tenant?.name,
-                            ]
-                              .filter(Boolean)
-                              .join(' · ') || '租客退租'
-                          : (row.masterLease?.apartment?.name ?? '房东退房')}
-                      </Link>
-                    </h2>
-                  }
-                >
-                  <p>
-                    {formatDate(row.terminateDate)} ·
-                    {checkoutStatusLabels[row.status]}
-                  </p>
-                  {row.settlement && (
+          {pendingView ? (
+            <AsyncContent
+              loading={pending.isLoading}
+              error={pending.error}
+              empty={!pending.data?.length}
+              emptyDescription="暂无待退房记录"
+              onRetry={() => void pending.refetch()}
+            >
+              <div className={styles.entityList}>
+                {pending.data?.map((item) => (
+                  <Card
+                    key={item.id}
+                    className={cardStyles.card}
+                    headerClassName={cardStyles.sectionHeading}
+                    title={
+                      <h2>
+                        <Link to={item.path}>{item.title}</Link>
+                      </h2>
+                    }
+                  >
+                    <p>约定退租日 {formatDate(item.dueDate)}</p>
+                  </Card>
+                ))}
+              </div>
+            </AsyncContent>
+          ) : (
+            <AsyncContent
+              loading={list.isLoading}
+              error={list.isFetchNextPageError ? null : list.error}
+              empty={!rows.length}
+              onRetry={() => void list.refetch()}
+            >
+              <div className={styles.entityList}>
+                {rows.map((row) => (
+                  <Card
+                    key={row.id}
+                    className={cardStyles.card}
+                    headerClassName={cardStyles.sectionHeading}
+                    title={
+                      <h2>
+                        <Link to={`/checkouts/${row.id}`}>
+                          {row.lease
+                            ? [
+                                row.lease.room?.apartment?.name,
+                                row.lease.room?.roomNo,
+                                row.lease.tenant?.name,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ') || '租客退租'
+                            : (row.masterLease?.apartment?.name ?? '房东退房')}
+                        </Link>
+                      </h2>
+                    }
+                  >
                     <p>
-                      结算净额 {formatMoney(row.settlement.settlementNetAmount)}
+                      {formatDate(row.terminateDate)} ·
+                      {checkoutStatusLabels[row.status]}
                     </p>
-                  )}
-                </Card>
-              ))}
-            </div>
-          </AsyncContent>
-          {!!list.data?.data.items.length && (
+                    {row.settlement && (
+                      <p>
+                        结算净额{' '}
+                        {formatMoney(row.settlement.settlementNetAmount)}
+                      </p>
+                    )}
+                  </Card>
+                ))}
+              </div>
+            </AsyncContent>
+          )}
+          {!pendingView && !!list.data?.data.items.length && (
             <InfiniteScroll
               key={list.listKey}
               hasMore={list.hasNextPage}

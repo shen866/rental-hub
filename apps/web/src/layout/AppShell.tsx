@@ -27,7 +27,6 @@ const parentPath: Record<string, string> = {
   deposits: '/more',
   settings: '/more',
   imports: '/more',
-  reminders: '/',
   'apartment-operations': '/',
 };
 
