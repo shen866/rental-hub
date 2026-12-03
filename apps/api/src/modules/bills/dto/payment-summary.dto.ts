@@ -6,6 +6,6 @@ export class PaymentSummaryQueryDto {
 }
 
 export class PaymentSummaryDto {
-  /** 上海业务月内的净实收，含负向流水，扣除当月发生的原收款退款。 */
+  /** 上海业务月的经营净实收，计入当月收款、冲正和退款中的非押金部分。 */
   amount: number;
 }

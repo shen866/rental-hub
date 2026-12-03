@@ -22,6 +22,7 @@ import {
 import type { ListPaymentsQueryDto } from '../dto/list-payments-query.dto';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { paginate } from '../../../common/utils/paginate';
+import { operatingReceiptEntriesSql } from '../utils/operating-receipts';
 import { startOfMonth } from '../../../common/utils/date.util';
 import {
   addMoney,
@@ -117,21 +118,15 @@ export class PaymentsService {
     private readonly outbox: OutboxPublisher,
   ) {}
 
-  /** 按上海自然月计入有符号收款流水，并在实际退款发生月扣减原收款退款。 */
+  /** 按上海自然月汇总经营净实收，押金收退按核销明细剔除。 */
   async monthSummary(period: string) {
     const start = startOfMonth(period).subtract(8, 'hour');
     const end = startOfMonth(period).add(1, 'month').subtract(8, 'hour');
     const [row] = await this.dataSource.query<Array<{ amount: string }>>(
       `SELECT COALESCE(SUM(cash.amount), 0) AS amount
-       FROM (
-         SELECT "leaseId", amount FROM payments
-         WHERE "paidAt" >= $1 AND "paidAt" < $2
-         UNION ALL
-         SELECT p."leaseId", -r.amount FROM payment_refunds r
-         JOIN payments p ON p.id = r."paymentId"
-         WHERE r."refundedAt" >= $1 AND r."refundedAt" < $2
-       ) cash JOIN leases l ON l.id = cash."leaseId"
-       WHERE l."importHandover" IS NULL OR l."importHandover" @> '{"managementStatus":"MANAGED"}'::jsonb`,
+       FROM (${operatingReceiptEntriesSql}) cash JOIN leases l ON l.id = cash."leaseId"
+       WHERE cash."occurredAt" >= $1 AND cash."occurredAt" < $2
+         AND (l."importHandover" IS NULL OR l."importHandover" @> '{"managementStatus":"MANAGED"}'::jsonb)`,
       [start.toDate(), end.toDate()],
     );
     return { amount: Number(row.amount) };

@@ -7,6 +7,7 @@ import { BillCategory } from '../src/modules/bills/entities/receivable.types';
 import { PaymentAllocation } from '../src/modules/bills/entities/payment-allocation.entity';
 import { PaymentsService } from '../src/modules/bills';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
+import { PaymentRefund } from '../src/modules/bills/entities/payment-refund.entity';
 import { createReceivable } from '../src/modules/bills/utils/create-receivable';
 import { Role } from '../src/modules/identity/entities/role.entity';
 import { User } from '../src/modules/identity/entities/user.entity';
@@ -114,6 +115,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
       remaining: 80,
       received: 0,
       utilityDiff: 80,
+      billProgress: { receivable: 80, received: 0 },
     });
     await f.req
       .post(billPath(power.id) + '/payments')
@@ -124,11 +126,13 @@ describe('账期、减免与核销追缴 (e2e)', () => {
       receivable: 80,
       remaining: 0,
       received: 0,
+      billProgress: { receivable: 80, received: 80 },
     });
     expect(await ledger(f, '2025-01')).toMatchObject({
       receivable: 0,
       remaining: 0,
       received: 80,
+      billProgress: { receivable: 0, received: 0 },
     });
   });
 
@@ -192,12 +196,96 @@ describe('账期、减免与核销追缴 (e2e)', () => {
       remaining: before.remaining - 100,
       receivable: before.receivable - 10,
       received: before.received + 90,
+      billProgress: {
+        receivable: before.billProgress.receivable - 10,
+        received: before.billProgress.received + 90,
+      },
     });
     await f.req
       .post(url)
       .set(headers)
       .send({ ...input, amount: 89 })
       .expect(409);
+  });
+
+  it('混合收款及次月原款退款只将各自发生月的经营部分计入实收', async () => {
+    const f = await createPaidLease(app, headers, {
+      startDate: date,
+      paymentAmount: 2100,
+    });
+    const payments = db.getRepository(Payment);
+    const payment = await payments.findOneByOrFail({ leaseId: f.id });
+    const refund = await f.req
+      .post('/api/v1/staff/payments/' + payment.id + '/refunds')
+      .set(headers)
+      .send(cash(2100))
+      .expect(201);
+    await payments.update(payment.id, {
+      paidAt: new Date('2091-01-31T15:59:00Z'),
+    });
+    await db.getRepository(PaymentRefund).update(refund.body.data.id, {
+      refundedAt: new Date('2091-01-31T16:01:00Z'),
+    });
+    for (const [period, amount] of [
+      ['2091-01', 1100],
+      ['2091-02', -1100],
+    ] as const) {
+      const summary = await f.req
+        .get('/api/v1/staff/payments/summary')
+        .set(headers)
+        .query({ period })
+        .expect(200);
+      expect(summary.body.data.amount).toBe(amount);
+      expect((await ledger(f, period)).received).toBe(amount);
+    }
+  });
+
+  it('工作台按到期月汇总租金和经营支出，剔除混收押金，区分预收款和跨月实付', async () => {
+    const f = await createPaidLease(app, headers, {
+      startDate: date,
+      paymentAmount: 2100,
+    });
+    expect(await ledger(f)).toMatchObject({
+      received: 1100,
+      billProgress: { receivable: 1000, received: 1000 },
+    });
+    const expense = await f.req
+      .post('/api/v1/staff/expenses/manual')
+      .set(headers)
+      .send({
+        apartmentId: f.apartmentId,
+        expenseCategory: '维修费',
+        amount: 100,
+        occurredDate: '2024-11-30',
+        dueDate: '2024-12-10',
+        paid: false,
+      })
+      .expect(201);
+    await f.req
+      .post('/api/v1/staff/expenses/' + expense.body.data.id + '/pay')
+      .set(headers)
+      .send({ ...cash(60), paidAt: '2025-01-01T00:15:00+08:00' })
+      .expect(201);
+    expect(await ledger(f, '2024-11')).toMatchObject({
+      billProgress: { payable: 0, paid: 0 },
+    });
+    expect(await ledger(f, '2024-12')).toMatchObject({
+      paid: 0,
+      billProgress: { payable: 100, paid: 60 },
+    });
+    expect(await ledger(f, '2025-01')).toMatchObject({
+      paid: 60,
+      billProgress: { payable: 0, paid: 0 },
+    });
+    const overview = await f.req
+      .get('/api/v1/staff/ledger/overview')
+      .set(headers)
+      .query({ period: '2024-12' })
+      .expect(200);
+    expect(overview.body.data.billProgress).toMatchObject({
+      payable: 100,
+      paid: 60,
+    });
   });
 
   it('不同租约并发误用同一减免请求编号时，只能入账一处', async () => {
@@ -226,6 +314,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
 
   it('历史减免保留原分摊记录，冲正后原单重新待收', async () => {
     const f = await fixture();
+    const base = (await ledger(f)).billProgress;
     const id = await fee(f);
     const { body } = await f.req
       .post(billPath(id) + '/payments')
@@ -243,6 +332,10 @@ describe('账期、减免与核销追缴 (e2e)', () => {
         .update({ paymentId, billId: id }, { discountAmount: 10 });
       await app.get(PaymentsService).refreshBillTotals(id, manager);
     });
+    expect((await ledger(f)).billProgress).toMatchObject({
+      received: base.received + 90,
+      receivable: base.receivable + 90,
+    });
     const detail = await f.req.get(billPath(id)).set(headers).expect(200);
     expect(detail.body.data).toMatchObject({
       paidAmount: 100,
@@ -255,6 +348,10 @@ describe('账期、减免与核销追缴 (e2e)', () => {
       .set(headers)
       .send({ note: '历史误收冲正' })
       .expect(201);
+    expect((await ledger(f)).billProgress).toMatchObject({
+      received: base.received,
+      receivable: base.receivable + 100,
+    });
     const reopened = await f.req.get(billPath(id)).set(headers).expect(200);
     expect(reopened.body.data).toMatchObject({
       paidAmount: 0,

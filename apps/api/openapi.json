@@ -12120,7 +12120,7 @@
         "properties": {
           "amount": {
             "type": "number",
-            "description": "上海业务月内的净实收，含负向流水，扣除当月发生的原收款退款。"
+            "description": "上海业务月的经营净实收，计入当月收款、冲正和退款中的非押金部分。"
           }
         },
         "required": ["amount"]
@@ -15732,6 +15732,24 @@
         },
         "required": ["note"]
       },
+      "BillProgressDto": {
+        "type": "object",
+        "properties": {
+          "receivable": {
+            "type": "number"
+          },
+          "received": {
+            "type": "number"
+          },
+          "payable": {
+            "type": "number"
+          },
+          "paid": {
+            "type": "number"
+          }
+        },
+        "required": ["receivable", "received", "payable", "paid"]
+      },
       "ApartmentPeriodResultDto": {
         "type": "object",
         "properties": {
@@ -15740,6 +15758,9 @@
           },
           "apartmentName": {
             "type": "string"
+          },
+          "billProgress": {
+            "$ref": "#/components/schemas/BillProgressDto"
           },
           "received": {
             "type": "number"
@@ -15847,6 +15868,9 @@
           "apartmentCount": {
             "type": "number"
           },
+          "billProgress": {
+            "$ref": "#/components/schemas/BillProgressDto"
+          },
           "received": {
             "type": "number"
           },
@@ -15907,6 +15931,7 @@
         "required": [
           "period",
           "apartmentCount",
+          "billProgress",
           "received",
           "paid",
           "remaining",

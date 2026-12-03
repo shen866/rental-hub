@@ -16,6 +16,7 @@ import {
   requireBillAmount,
 } from '../bills/entities/bill.entity';
 import {
+  operatingReceiptEntriesSql,
   paymentDateOf,
   recoverableAmount,
   rentMonthStart,
@@ -52,6 +53,7 @@ export class LedgerService {
     private readonly expenseEngine: ExpenseEngineService,
   ) {}
 
+  /** 毛利按经营费用归期，收付进度按到期单据归期，现金流水按上海发生月归期。 */
   async apartmentPeriod(apartmentId: string, period: string) {
     const apartment = await this.dataSource.getRepository(Apartment).findOne({
       where: { id: apartmentId },
@@ -59,23 +61,51 @@ export class LedgerService {
     if (!apartment) throw new NotFoundException('公寓不存在');
     const snapshot = await this.snapshot({ apartmentId, period });
     const { start, end } = this.resolvePeriod(period);
-    const [cash] = await this.dataSource.query<
-      Array<{ received: string; paid: string; remaining: string }>
+    const [totals] = await this.dataSource.query<
+      Array<{
+        received: string;
+        paid: string;
+        remaining: string;
+        billReceivable: string;
+        billReceived: string;
+        billPayable: string;
+        billPaid: string;
+      }>
     >(
       `WITH tenant_leases AS (
         SELECT l.id FROM leases l JOIN rooms r ON r.id=l."roomId" WHERE r."apartmentId"=$1 AND (l."importHandover" IS NULL OR l."importHandover" @> '{"managementStatus":"MANAGED"}'::jsonb)
+      ), period_bills AS (
+        SELECT b.id, b.status, b."confirmedAmount", b."paidAmount", b."settlementOffsetAmount"
+        FROM bills b JOIN tenant_leases l ON l.id=b."leaseId"
+        LEFT JOIN bill_statements s ON s.id=b."statementId"
+        WHERE b.category <> 'DEPOSIT' AND b."deletedAt" IS NULL AND b.status NOT IN ('VOID','UNVERIFIED') AND b."confirmedAmount" > 0
+          AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") >= $4
+          AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") < $5
+      ), bill_amounts AS (
+        SELECT b.status, b."confirmedAmount"-b."paidAmount" AS balance,
+          b."confirmedAmount" - b."settlementOffsetAmount" - COALESCE((
+            SELECT SUM(a."discountAmount") FROM payment_allocations a WHERE a."billId"=b.id
+          ),0) AS due
+        FROM period_bills b
+      ), period_expenses AS (
+        SELECT e."totalAmount", e."paidAmount" FROM expenses e
+        LEFT JOIN master_leases m ON m.id=e."masterLeaseId"
+        WHERE COALESCE(e."apartmentId",m."apartmentId")=$1 AND e.source <> 'DEPOSIT' AND e."deletedAt" IS NULL AND e.status <> 'VOID'
+          AND e."totalAmount">0 AND e."dueDate">=$4 AND e."dueDate"<$5
       )
       SELECT
-        (SELECT COALESCE(SUM(p.amount),0) FROM payments p JOIN tenant_leases l ON l.id=p."leaseId"
-          WHERE p."paidAt">=$2 AND p."paidAt"<$3)
-        - (SELECT COALESCE(SUM(f.amount),0) FROM payment_refunds f JOIN payments p ON p.id=f."paymentId"
-          JOIN tenant_leases l ON l.id=p."leaseId" WHERE f."refundedAt">=$2 AND f."refundedAt"<$3) AS received,
+        (SELECT COALESCE(SUM(cash.amount),0) FROM (${operatingReceiptEntriesSql}) cash
+          JOIN tenant_leases l ON l.id=cash."leaseId"
+          WHERE cash."occurredAt">=$2 AND cash."occurredAt"<$3) AS received,
         (SELECT COALESCE(SUM(d.amount),0) FROM disbursements d JOIN expenses e ON e.id=d."expenseId"
           LEFT JOIN master_leases m ON m.id=e."masterLeaseId"
-          WHERE COALESCE(e."apartmentId",m."apartmentId")=$1 AND d."paidAt">=$2 AND d."paidAt"<$3) AS paid,
-        (SELECT COALESCE(SUM(GREATEST(b."confirmedAmount"-b."paidAmount",0)),0) FROM bills b
-          JOIN tenant_leases l ON l.id=b."leaseId" LEFT JOIN bill_statements s ON s.id=b."statementId" WHERE b."deletedAt" IS NULL AND b.status IN ('UNPAID','PARTIAL','PENDING')
-          AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") >= $4 AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") < $5) AS remaining`,
+          WHERE COALESCE(e."apartmentId",m."apartmentId")=$1 AND e.source <> 'DEPOSIT' AND d."paidAt">=$2 AND d."paidAt"<$3) AS paid,
+        COALESCE(SUM(GREATEST(balance,0)) FILTER (WHERE status IN ('UNPAID','PARTIAL','PENDING')),0) AS remaining,
+        COALESCE(SUM(due),0) AS "billReceivable",
+        COALESCE(SUM(due - GREATEST(balance,0)),0) AS "billReceived",
+        (SELECT COALESCE(SUM("totalAmount"),0) FROM period_expenses) AS "billPayable",
+        (SELECT COALESCE(SUM(LEAST("paidAmount","totalAmount")),0) FROM period_expenses) AS "billPaid"
+      FROM bill_amounts`,
       [
         apartmentId,
         dayjs.utc(start).subtract(8, 'hour').toDate(),
@@ -87,9 +117,15 @@ export class LedgerService {
     return {
       ...snapshot,
       apartmentName: apartment.name,
-      received: Number(cash.received),
-      paid: Number(cash.paid),
-      remaining: Number(cash.remaining),
+      billProgress: {
+        receivable: Number(totals.billReceivable),
+        received: Number(totals.billReceived),
+        payable: Number(totals.billPayable),
+        paid: Number(totals.billPaid),
+      },
+      received: Number(totals.received),
+      paid: Number(totals.paid),
+      remaining: Number(totals.remaining),
     };
   }
 
@@ -111,6 +147,12 @@ export class LedgerService {
     return {
       period,
       apartmentCount: rows.length,
+      billProgress: {
+        receivable: addMoney(...rows.map((row) => row.billProgress.receivable)),
+        received: addMoney(...rows.map((row) => row.billProgress.received)),
+        payable: addMoney(...rows.map((row) => row.billProgress.payable)),
+        paid: addMoney(...rows.map((row) => row.billProgress.paid)),
+      },
       received: addMoney(...rows.map((row) => row.received)),
       paid: addMoney(...rows.map((row) => row.paid)),
       remaining: addMoney(...rows.map((row) => row.remaining)),

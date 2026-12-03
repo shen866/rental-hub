@@ -1,3 +1,4 @@
+export { operatingReceiptEntriesSql } from './utils/operating-receipts';
 export { recoverableAmount } from './utils/bill-amounts';
 export { ContractChargeCorrectionsService } from './services/contract-charge-corrections.service';
 export { BillingEngineService } from './services/billing-engine.service';

@@ -444,6 +444,16 @@ describe('租约变更和资金回退', () => {
     expect(after.room).toEqual(before.room);
     expect(after.lease.status).toBe('ACTIVE');
     expect(after.cash).toHaveLength(2);
+    const ledger = await f.req
+      .get('/api/v1/staff/ledger/apartments/' + f.apartmentId)
+      .set(headers)
+      .query({ period: date.slice(0, 7) })
+      .expect(200);
+    expect(ledger.body.data).toMatchObject({
+      received: 0,
+      remaining: 1000,
+      billProgress: { receivable: 1000, received: 0 },
+    });
     expect(after.cash).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

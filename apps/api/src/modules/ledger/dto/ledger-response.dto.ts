@@ -1,6 +1,15 @@
+/** 本账期正向经营应收和应付及其已收付部分，押金往来单列。 */
+export class BillProgressDto {
+  receivable: number;
+  received: number;
+  payable: number;
+  paid: number;
+}
+
 export class ApartmentPeriodResultDto {
   apartmentId: string;
   apartmentName?: string;
+  billProgress?: BillProgressDto;
   received?: number;
   paid?: number;
   remaining?: number;
@@ -30,6 +39,7 @@ export class ApartmentPeriodResultDto {
 export class LedgerOverviewResponseDto {
   period: string;
   apartmentCount: number;
+  billProgress: BillProgressDto;
   received: number;
   paid: number;
   remaining: number;

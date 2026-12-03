@@ -40,11 +40,13 @@ export default function ApartmentOperationsPage() {
   const rows = summary?.rows ?? [];
   const amounts = summary
     ? [
-        { label: '应收', value: summary.receivable },
-        { label: '应付', value: summary.payable },
-        { label: '实际已收', value: summary.received },
-        { label: '实际已付', value: summary.paid },
+        { label: '账期应收', value: summary.billProgress.receivable },
+        { label: '账期应付', value: summary.billProgress.payable },
+        { label: '账期已收', value: summary.billProgress.received },
+        { label: '账期已付', value: summary.billProgress.paid },
         { label: '剩余待收', value: summary.remaining },
+        { label: '当月实收', value: summary.received },
+        { label: '当月实付', value: summary.paid },
       ]
     : [];
   const largestAmount = Math.max(0, ...amounts.map(({ value }) => value));

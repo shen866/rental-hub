@@ -48,12 +48,26 @@ export default function ApartmentReconcilePopup({
             <DescriptionList
               items={[
                 { label: '经营月份', value: detail.period },
-                { label: '应收', value: formatMoney(detail.receivable) },
+                {
+                  label: '账期已收 / 应收',
+                  value:
+                    formatMoney(detail.billProgress?.received) +
+                    ' / ' +
+                    formatMoney(detail.billProgress?.receivable),
+                },
+                {
+                  label: '账期已付 / 应付',
+                  value:
+                    formatMoney(detail.billProgress?.paid) +
+                    ' / ' +
+                    formatMoney(detail.billProgress?.payable),
+                },
+                { label: '经营应收', value: formatMoney(detail.receivable) },
                 {
                   label: '预期应收（未出账计划）',
                   value: formatMoney(detail.expectedReceivable),
                 },
-                { label: '应付', value: formatMoney(detail.payable) },
+                { label: '经营应付', value: formatMoney(detail.payable) },
                 { label: '当月实收', value: formatMoney(detail.received) },
                 { label: '当月实付', value: formatMoney(detail.paid) },
                 {

@@ -85,7 +85,7 @@ describe('合同外收费 (e2e)', () => {
       .expect(200);
     expect(result.body.data).toMatchObject({
       received: 600,
-      remaining: 1400,
+      remaining: 400,
       paid: 0,
       writeOffLoss: 0,
     });
@@ -958,6 +958,15 @@ describe('合同外收费 (e2e)', () => {
 
   it('发放和退还手填数量、押金总额，重试不重复记账', async () => {
     const f = await fixture();
+    const operatingReceipts = async () => {
+      const result = await f.req
+        .get('/api/v1/staff/ledger/apartments/' + f.apartmentId)
+        .set(headers)
+        .query({ period: date.slice(0, 7) })
+        .expect(200);
+      return result.body.data.received;
+    };
+    const receiptsBeforeKeys = await operatingReceipts();
     const issueRequest = {
       quantity: 3,
       amount: 151,
@@ -982,6 +991,7 @@ describe('合同外收费 (e2e)', () => {
       note: '实际退40元',
       requestId: randomUUID(),
     };
+    expect(await operatingReceipts()).toBe(receiptsBeforeKeys);
     await f.req
       .post(`${f.path}/keys/return`)
       .set(headers)
@@ -1003,6 +1013,7 @@ describe('合同外收费 (e2e)', () => {
       keyDepositBalance: 111,
     });
     expect(chargeSummary.body.data.keyRecords).toHaveLength(3);
+    expect(await operatingReceipts()).toBe(receiptsBeforeKeys);
     expect(chargeSummary.body.data.keyRecords).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

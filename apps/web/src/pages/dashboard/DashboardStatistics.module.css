@@ -1,4 +1,5 @@
 .dashboardFinance {
+  container-type: inline-size;
   --metric-label-color: var(--summary-ink);
   padding: var(--space-20);
   color: var(--summary-ink);
@@ -20,11 +21,30 @@
 
 .metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
-  gap: var(--space-16) var(--space-12);
-  margin-top: var(--space-16);
+  grid-template-columns: repeat(2, minmax(max-content, 1fr));
+  gap: var(--space-12);
+  margin: var(--space-16) 0 0;
   border-top: 1px solid var(--summary-divider);
   padding-top: var(--space-12);
+  overflow-x: auto;
+}
+
+.amountPair {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+@container (max-width: 320px) {
+  .metrics {
+    gap: var(--space-8);
+    margin-inline: calc(-1 * var(--space-12));
+  }
+
+  .amountPair {
+    font-size: var(--text-meta);
+  }
 }
 
 .profit {

@@ -20,11 +20,17 @@ export default function DashboardStatistics({
   monthCollected?: number;
   canViewLedger: boolean;
 }) {
-  const metrics = [
-    { label: '应收', value: data?.receivable },
-    { label: '已收', value: data?.received },
-    { label: '应付', value: data?.payable },
-    { label: '已付', value: data?.paid },
+  const metricPairs = [
+    {
+      label: '已收/应收',
+      actual: data?.billProgress.received,
+      due: data?.billProgress.receivable,
+    },
+    {
+      label: '已付/应付',
+      actual: data?.billProgress.paid,
+      due: data?.billProgress.payable,
+    },
   ];
 
   return (
@@ -35,7 +41,7 @@ export default function DashboardStatistics({
       <div className={dashboardStatsStyles.heading}>
         <div className={dashboardStatsStyles.profit}>
           <span className={metricStyles.metricLabel}>
-            {canViewLedger ? '经营毛利' : '已收'}
+            {canViewLedger ? '经营毛利' : '当月实收'}
           </span>
           <strong>
             {formatMoney(canViewLedger ? data?.grossProfit : monthCollected)}
@@ -50,16 +56,16 @@ export default function DashboardStatistics({
         </div>
       </div>
       {canViewLedger && (
-        <div className={dashboardStatsStyles.metrics}>
-          {metrics.map(({ label, value }) => (
-            <div key={label} className={metricStyles.metric}>
-              <span className={metricStyles.metricLabel}>{label}</span>
-              <strong className={metricStyles.metricValue}>
-                {formatMoney(value)}
-              </strong>
+        <dl className={dashboardStatsStyles.metrics}>
+          {metricPairs.map(({ label, actual, due }) => (
+            <div key={label}>
+              <dt className={metricStyles.metricLabel}>{label}</dt>
+              <dd className={dashboardStatsStyles.amountPair}>
+                {formatMoney(actual)}/{formatMoney(due)}
+              </dd>
             </div>
           ))}
-        </div>
+        </dl>
       )}
       {canViewLedger && (
         <Link

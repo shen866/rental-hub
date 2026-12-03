@@ -36,7 +36,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   });
 
   /** 建立未经营公寓，直接录入线下已签合同。 */
-  async function recordContract() {
+  async function recordContract(depositAmount = 0) {
     const req = request(app.getHttpServer());
     const landlord = await req
       .post('/api/v1/staff/landlords')
@@ -62,7 +62,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
       rentStartDate: today.add(1, 'day').format('YYYY-MM-DD'),
       rentCycle: 'MONTHLY',
       rentAmount: 1000,
-      depositAmount: 0,
+      depositAmount,
     };
     const result = await req
       .post('/api/v1/staff/master-leases')
@@ -76,6 +76,50 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
       result: result.body.data as MasterLease,
     };
   }
+
+  it('房东押金应付与实付归入押金台账，经营收付不计押金', async () => {
+    const { id, apartmentId } = await recordContract(1000);
+    const req = request(app.getHttpServer());
+    const result = await req
+      .get('/api/v1/staff/expenses')
+      .query({ masterLeaseId: id, source: 'DEPOSIT' })
+      .set(headers)
+      .expect(200);
+    const deposit = result.body.data.items[0];
+    const period = deposit.dueDate.slice(0, 7);
+    const detail = () =>
+      req
+        .get('/api/v1/staff/ledger/apartments/' + apartmentId)
+        .query({ period })
+        .set(headers)
+        .expect(200);
+    const before = (await detail()).body.data;
+    expect(before.billProgress.payable).toBe(
+      before.payable - before.expectedPayable,
+    );
+    expect(before.billProgress.paid).toBe(0);
+    const payment = await req
+      .post('/api/v1/staff/expenses/' + deposit.id + '/pay')
+      .set(headers)
+      .send({ requestId: randomUUID(), method: 'CASH', amount: 600 })
+      .expect(201);
+    expect((await detail()).body.data).toMatchObject({
+      grossProfit: before.grossProfit,
+      paid: 0,
+      landlordDepositNet: before.landlordDepositNet + 600,
+      billProgress: { paid: 0, payable: before.billProgress.payable },
+    });
+    await req
+      .post('/api/v1/staff/disbursements/' + payment.body.data.id + '/reverse')
+      .set(headers)
+      .send({ note: '撤销房东押金付款' })
+      .expect(201);
+    expect((await detail()).body.data).toMatchObject({
+      paid: 0,
+      landlordDepositNet: before.landlordDepositNet,
+      billProgress: before.billProgress,
+    });
+  });
 
   it('公寓水费走手工应付，付款记录归入水电汇总', async () => {
     const { apartmentId, id } = await recordContract();
