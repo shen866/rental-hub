@@ -8,6 +8,7 @@ import {
   leaseChargesControllerCreate,
   leaseChargesControllerIncidental,
 } from '@rental-hub/api-client';
+import { amountRule } from '../../lib/amount-rule';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import DateField from '../../components/DateField';
@@ -147,15 +148,9 @@ export default function LeaseChargeForm({
           <Form.Item
             name="amount"
             label={recurring ? '每月金额（元）' : '金额（元）'}
-            rules={[{ required: true }]}
+            rules={[amountRule(0.01), { required: true }]}
           >
-            <Input
-              className={fieldStyles.fieldInput}
-              type="number"
-              min={0.01}
-              step={0.01}
-              inputMode="decimal"
-            />
+            <Input className={fieldStyles.fieldInput} inputMode="decimal" />
           </Form.Item>
           {!charge && (
             <>

@@ -1,6 +1,7 @@
 import { CheckOutline } from 'antd-mobile-icons';
 import { Input, Button, Form, Popup, Toast } from 'antd-mobile';
 import { useRoomsControllerUpdate, type Room } from '@rental-hub/api-client';
+import { amountRule } from '../../lib/amount-rule';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import EntityPicker from '../../components/EntityPicker';
@@ -144,12 +145,15 @@ export default function RoomEditPopup({
               />
             </Form.Item>
             {!hardwareOnly && (
-              <Form.Item name="targetRent" label="目标租金（元/月）">
+              <Form.Item
+                name="targetRent"
+                rules={[amountRule()]}
+                label="目标租金（元/月）"
+              >
                 <Input
                   className={fieldStyles.fieldInput}
-                  type="number"
+
                   inputMode="decimal"
-                  min={0}
                 />
               </Form.Item>
             )}

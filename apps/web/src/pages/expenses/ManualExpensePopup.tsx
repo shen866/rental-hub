@@ -13,6 +13,7 @@ import {
   type ManualExpenseDto,
   type ManualExpenseDtoExpenseType,
 } from '@rental-hub/api-client';
+import { amountRule } from '../../lib/amount-rule';
 import { Input, Selector, Button, Form, Popup, Toast } from 'antd-mobile';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
@@ -198,10 +199,14 @@ export default function ManualExpensePopup({
                 placeholder="如：装修改造费、保洁费、中介服务费"
               />
             </Form.Item>
-            <Form.Item name="amount" label="金额" rules={[{ required: true }]}>
+            <Form.Item
+              name="amount"
+              label="金额"
+              rules={[amountRule(0.01), { required: true }]}
+            >
               <Input
                 className={fieldStyles.fieldInput}
-                type="number"
+
                 inputMode="decimal"
               />
             </Form.Item>

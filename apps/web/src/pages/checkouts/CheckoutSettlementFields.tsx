@@ -1,3 +1,4 @@
+import { amountRule } from '../../lib/amount-rule';
 import { Input, Selector, TextArea, Form } from 'antd-mobile';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -60,15 +61,13 @@ export default function CheckoutSettlementFields({
                   name="dailyRent"
                   label="独立日租金（元/天）"
                   rules={[
+                    amountRule(0.01),
                     { required: true, message: '转日租必须填写独立日租金' },
                   ]}
                 >
                   <Input
                     className={fieldStyles.fieldInput}
-                    type="number"
                     inputMode="decimal"
-                    min={0.01}
-                    step={0.01}
                     placeholder="不使用月租金折算"
                   />
                 </Form.Item>
@@ -103,14 +102,12 @@ export default function CheckoutSettlementFields({
             placeholder="度"
           />
         </Form.Item>
-        <Form.Item name="damageDeduction" label="损坏扣款（元）">
-          <Input
-            className={fieldStyles.fieldInput}
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step={0.01}
-          />
+        <Form.Item
+          name="damageDeduction"
+          rules={[amountRule()]}
+          label="损坏扣款（元）"
+        >
+          <Input className={fieldStyles.fieldInput} inputMode="decimal" />
         </Form.Item>
         <CheckoutKeyCountField leaseId={leaseId} />
         <Form.Item name="extraFees" noStyle>

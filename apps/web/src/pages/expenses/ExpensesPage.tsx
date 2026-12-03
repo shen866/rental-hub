@@ -28,6 +28,7 @@ import {
   type Expense,
   type ExpensesControllerListView,
 } from '@rental-hub/api-client';
+import { amountRule } from '../../lib/amount-rule';
 import tabStyles from '../../styles/page-tabs.module.css';
 import SheetForm from '../../components/SheetForm';
 import ResponsivePopup from '../../components/ResponsivePopup';
@@ -358,7 +359,7 @@ export default function ExpensesPage() {
             </p>
             <SheetForm
               initialValues={{
-                amount: String(selected.totalAmount - selected.paidAmount),
+                amount: (selected.totalAmount - selected.paidAmount).toFixed(2),
                 method: ['BANK_TRANSFER'],
               }}
               onFinish={submitPay}
@@ -378,11 +379,11 @@ export default function ExpensesPage() {
               <Form.Item
                 name="amount"
                 label="付款金额"
-                rules={[{ required: true }]}
+                rules={[amountRule(0.01), { required: true }]}
               >
                 <Input
                   className={fieldStyles.fieldInput}
-                  type="number"
+
                   inputMode="decimal"
                 />
               </Form.Item>
@@ -412,7 +413,7 @@ export default function ExpensesPage() {
             </p>
             <SheetForm
               initialValues={{
-                amount: String(selected.paidAmount - selected.totalAmount),
+                amount: (selected.paidAmount - selected.totalAmount).toFixed(2),
                 method: ['BANK_TRANSFER'],
               }}
               onFinish={submitRecovery}
@@ -432,14 +433,20 @@ export default function ExpensesPage() {
               <Form.Item
                 name="amount"
                 label="实际追回金额"
-                rules={[{ required: true }]}
+                rules={[
+                  amountRule(
+                    0.01,
+                    Number(
+                      (selected.paidAmount - selected.totalAmount).toFixed(2),
+                    ),
+                  ),
+                  { required: true },
+                ]}
               >
                 <Input
                   className={fieldStyles.fieldInput}
-                  type="number"
+
                   inputMode="decimal"
-                  min={0.01}
-                  max={selected.paidAmount - selected.totalAmount}
                 />
               </Form.Item>
               <Form.Item

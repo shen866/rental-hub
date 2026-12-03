@@ -71,9 +71,6 @@ export default function LeaseFeeFields({
                   value={fee.amount}
                   placeholder="0.00"
                   inputMode="decimal"
-                  type="number"
-                  min={0.01}
-                  step={0.01}
                   onChange={(amount) => updateFee(index, { amount })}
                 />
                 元

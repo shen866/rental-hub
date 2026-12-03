@@ -1,3 +1,4 @@
+import { amountRule } from '../../lib/amount-rule';
 import { CheckOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
 import dayjs from 'dayjs';
 import { useState } from 'react';
@@ -255,24 +256,17 @@ export default function LeaseTransferPopup({
                 },
               ]}
             >
-              <Input
-                className={fieldStyles.fieldInput}
-                type="number"
-                inputMode="decimal"
-                min={0}
-                step={0.01}
-              />
+              <Input className={fieldStyles.fieldInput} inputMode="decimal" />
             </Form.Item>
             <Form.Item
               name="rentAmount"
               label="新租约每期租金"
-              rules={[{ required: true, message: '请输入新租约租金' }]}
+              rules={[
+                amountRule(),
+                { required: true, message: '请输入新租约租金' },
+              ]}
             >
-              <Input
-                className={fieldStyles.fieldInput}
-                type="number"
-                inputMode="decimal"
-              />
+              <Input className={fieldStyles.fieldInput} inputMode="decimal" />
             </Form.Item>
             <CheckoutSettlementFields
               step={0}

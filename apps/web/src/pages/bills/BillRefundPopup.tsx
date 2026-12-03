@@ -5,6 +5,7 @@ import {
   invalidateBillQueries,
   paymentsControllerRefund,
 } from '@rental-hub/api-client';
+import { amountRule } from '../../lib/amount-rule';
 import type {
   BillDetailResponseDto,
   RecordPaymentDtoMethod,
@@ -159,15 +160,12 @@ export default function BillRefundPopup({
         <Form.Item
           name="amount"
           label="金额（元）"
-          rules={[{ required: true }]}
+          rules={[amountRule(0.01, maxAmount), { required: true }]}
         >
           <Input
             className={fieldStyles.fieldInput}
-            type="number"
+
             inputMode="decimal"
-            min={0.01}
-            step={0.01}
-            max={maxAmount}
           />
         </Form.Item>
         <Form.Item name="method" label="支付方式">

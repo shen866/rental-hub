@@ -6,6 +6,7 @@ import {
   type EscalationStepDto,
   type SignMasterLeaseDto,
 } from '@rental-hub/api-client';
+import { amountRule } from '../../lib/amount-rule';
 import DateField from '../../components/DateField';
 import { getErrorMessage } from '../../lib/format';
 import MasterLeaseLandlordField from './MasterLeaseLandlordField';
@@ -116,13 +117,12 @@ export default function MasterLeaseSignForm({
         <Form.Item
           name="rentAmount"
           label="每期租金"
-          rules={[{ required: true }]}
+          rules={[amountRule(1), { required: true }]}
         >
           <Input
             className={fieldStyles.fieldInput}
-            type="number"
+
             inputMode="decimal"
-            min={1}
           />
         </Form.Item>
         <Form.Item
@@ -153,13 +153,12 @@ export default function MasterLeaseSignForm({
         <Form.Item
           name="depositAmount"
           label="付房东押金"
-          rules={[{ required: true }]}
+          rules={[amountRule(), { required: true }]}
         >
           <Input
             className={fieldStyles.fieldInput}
-            type="number"
+
             inputMode="decimal"
-            min={0}
           />
         </Form.Item>
         <Form.Item

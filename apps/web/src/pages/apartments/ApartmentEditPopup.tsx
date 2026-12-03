@@ -131,10 +131,8 @@ export default function ApartmentEditPopup({
             >
               <Input
                 className={fieldStyles.fieldInput}
-                type="number"
+
                 inputMode="decimal"
-                step={0.01}
-                min={0.01}
                 placeholder="未设置"
               />
             </Form.Item>

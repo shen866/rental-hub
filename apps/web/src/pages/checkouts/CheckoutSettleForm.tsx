@@ -107,6 +107,8 @@ export default function CheckoutSettleForm({
     )?.[0];
     try {
       await form.validateFields([
+        'damageDeduction',
+        'keyRefundAmount',
         'rentSettlementMode',
         ...(rentMode === 'DAILY' ? ['dailyRent'] : []),
       ]);

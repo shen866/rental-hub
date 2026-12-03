@@ -7,6 +7,7 @@ import {
   useMasterLeasesControllerTerminate,
   type TerminateMasterLeaseDto,
 } from '@rental-hub/api-client';
+import { amountRule } from '../../lib/amount-rule';
 import { getErrorMessage } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
 import styles from '../../styles/popup.module.css';
@@ -86,14 +87,22 @@ export default function ReturnApartmentButton({ id }: { id: string }) {
             <Form.Item label="验收说明" name="inspectionNote">
               <Input />
             </Form.Item>
-            <Form.Item label="损坏扣款（元）" name="damageDeduction">
-              <Input type="number" min={0} />
+            <Form.Item
+              label="损坏扣款（元）"
+              name="damageDeduction"
+              rules={[amountRule()]}
+            >
+              <Input inputMode="decimal" />
             </Form.Item>
             <Form.Item label="押金回收方式" name="recoverMethod">
               <Selector options={methods} />
             </Form.Item>
-            <Form.Item label="现场付款金额（元）" name="paymentAmount">
-              <Input type="number" min={0.01} />
+            <Form.Item
+              label="现场付款金额（元）"
+              name="paymentAmount"
+              rules={[amountRule(0.01)]}
+            >
+              <Input inputMode="decimal" />
             </Form.Item>
             <Form.Item label="付款方式" name="paymentMethod">
               <Selector options={methods} />

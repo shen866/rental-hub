@@ -11,6 +11,7 @@ import {
   type CreateBillDifferenceDtoType,
   type BillDetailResponseDto,
 } from '@rental-hub/api-client';
+import { amountRule } from '../../lib/amount-rule';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import { getErrorMessage } from '../../lib/format';
@@ -130,13 +131,12 @@ export default function BillAdjustmentPopup({
           <Form.Item
             name="amount"
             label={differenceMode ? '本次差额（元）' : bill.name}
-            rules={[{ required: true }]}
+            rules={[amountRule(differenceMode ? 0.01 : 0), { required: true }]}
           >
             <Input
               className={fieldStyles.fieldInput}
-              type="number"
+
               inputMode="decimal"
-              min={differenceMode ? 0.01 : 0}
             />
           </Form.Item>
           <Form.Item

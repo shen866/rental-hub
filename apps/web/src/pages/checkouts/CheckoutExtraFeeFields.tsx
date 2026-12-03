@@ -76,7 +76,10 @@ export default function CheckoutExtraFeeFields({
                   size="small"
                   color="primary"
                   disabled={
-                    !fee.name.trim() || !Number.isFinite(amount) || amount <= 0
+                    !fee.name.trim() ||
+                    !/^\d+(\.\d{1,2})?$/.test(fee.amount) ||
+                    !Number.isFinite(amount) ||
+                    amount <= 0
                   }
                   onClick={saveFee}
                 >
@@ -116,9 +119,7 @@ export default function CheckoutExtraFeeFields({
                   <Input
                     className={fieldStyles.fieldInput}
                     value={fee.amount}
-                    type="number"
                     inputMode="decimal"
-                    min={0.01}
                     onChange={(amount) => updateFee({ amount })}
                   />
                 </label>

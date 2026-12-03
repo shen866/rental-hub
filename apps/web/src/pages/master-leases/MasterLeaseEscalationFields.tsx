@@ -46,12 +46,9 @@ export default function MasterLeaseEscalationFields({
   };
   const cycle = Number(draft?.cycle);
   const amount = Number(draft?.amount);
-  const valid =
-    Number.isSafeInteger(cycle) &&
-    cycle >= 1 &&
-    Boolean(draft?.amount.trim()) &&
-    Number.isFinite(amount) &&
-    amount >= 0;
+  const validAmount =
+    !!draft && /^\d+(?:\.\d+)?$/.test(draft.amount) && Number.isFinite(amount);
+  const valid = Number.isSafeInteger(cycle) && cycle >= 1 && validAmount;
 
   /** 确认单档编辑后保留其他档位，合同表单仅接收已完成的配置。 */
   const saveStep = () => {
@@ -150,12 +147,12 @@ export default function MasterLeaseEscalationFields({
                     <Input
                       className={fieldStyles.fieldInput}
                       inputMode="decimal"
-                      type="number"
-                      min={0}
-                      step="any"
                       value={draft.amount}
                       onChange={(amount) => setDraft({ ...draft, amount })}
                     />
+                    {draft.amount && !validAmount && (
+                      <span role="alert">请输入非负数值，如 10 或 10.5</span>
+                    )}
                   </label>
                 </div>
                 <div className={layoutStyles.inlineActions}>

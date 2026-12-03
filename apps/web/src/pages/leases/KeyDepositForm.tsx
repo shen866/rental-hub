@@ -6,6 +6,7 @@ import {
   type PaymentMethod,
   leaseChargesControllerReturnKeys,
 } from '@rental-hub/api-client';
+import { amountRule } from '../../lib/amount-rule';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import { expensePaymentMethods } from '../expenses/expense-payment-methods';
@@ -110,13 +111,10 @@ export default function KeyDepositForm({
           <Form.Item
             name="amount"
             label="本次退还押金（元）"
-            rules={[{ required: true }]}
+            rules={[amountRule(), { required: true }]}
           >
             <Input
               className={fieldStyles.fieldInput}
-              type="number"
-              min={0}
-              step={0.01}
               inputMode="decimal"
               placeholder="可填 0"
             />

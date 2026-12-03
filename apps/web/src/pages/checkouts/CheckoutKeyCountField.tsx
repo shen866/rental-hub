@@ -1,5 +1,6 @@
 import { Input, Form } from 'antd-mobile';
 import { useLeaseChargesControllerSummary } from '@rental-hub/api-client';
+import { amountRule } from '../../lib/amount-rule';
 import { formatMoney } from '../../lib/format';
 import fieldStyles from '../../styles/fields.module.css';
 
@@ -44,6 +45,7 @@ export default function CheckoutKeyCountField({
         name="keyRefundAmount"
         label="本次退还钥匙押金（元）"
         rules={[
+          amountRule(),
           {
             required: (data?.keyDepositBalance ?? 0) > 0,
             message: '请填写本次退还的钥匙押金，未退填 0',
@@ -53,10 +55,8 @@ export default function CheckoutKeyCountField({
       >
         <Input
           className={fieldStyles.fieldInput}
-          type="number"
+
           inputMode="decimal"
-          min={0}
-          step={0.01}
           placeholder="可填 0"
         />
       </Form.Item>

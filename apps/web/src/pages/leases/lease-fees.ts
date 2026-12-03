@@ -15,7 +15,7 @@ export function validateLeaseFees(_: unknown, fees: LeaseFeeFormValue[] = []) {
     if (
       !Number.isFinite(amount) ||
       amount <= 0 ||
-      Number(amount.toFixed(2)) !== amount
+      !/^\d+(?:\.\d{1,2})?$/.test(fee.amount)
     )
       return Promise.reject(new Error(`${item}金额须大于 0，最多两位小数`));
   }

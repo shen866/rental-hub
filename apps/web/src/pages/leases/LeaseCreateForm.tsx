@@ -12,6 +12,7 @@ import {
   useTenantsControllerList,
   type Room,
 } from '@rental-hub/api-client';
+import { amountRule } from '../../lib/amount-rule';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import usePageBack from '../../hooks/usePageBack';
 import DateField from '../../components/DateField';
@@ -546,25 +547,27 @@ export default function LeaseCreateForm({
             name="rentAmount"
             label="每期租金"
             extra="元"
-            rules={[{ required: true }]}
+            rules={[amountRule(0.01), { required: true }]}
           >
             <Input
               className={fieldStyles.fieldInput}
-              type="number"
+
               inputMode="decimal"
             />
           </Form.Item>
           <Form.Item
             name="roomDepositAmount"
-            label="押金总额"
+            label="房租押金"
             extra="元"
-            description="留空按 2 个月租金"
+            description="留空按 2 个月租金计算。钥匙押金请在签约后通过「发放钥匙」登记。"
+            rules={[
+              {
+                pattern: /^\d+(\.\d{1,2})?$/,
+                message: '请输入单笔房租押金金额，如 2000 或 2000.50',
+              },
+            ]}
           >
-            <Input
-              className={fieldStyles.fieldInput}
-              type="number"
-              inputMode="decimal"
-            />
+            <Input className={fieldStyles.fieldInput} inputMode="decimal" />
           </Form.Item>
           <Form.Item
             name="paymentDay"
@@ -589,13 +592,15 @@ export default function LeaseCreateForm({
                 ? `公寓标准 ${room.apartment.defaultWaterUnitPrice} 元/吨，可按合同修改`
                 : undefined
             }
-            rules={[{ required: true, message: '请输入水费单价' }]}
+            rules={[
+              amountRule(0.01),
+              { required: true, message: '请输入水费单价' },
+            ]}
           >
             <Input
               className={fieldStyles.fieldInput}
-              type="number"
+
               inputMode="decimal"
-              min={0.01}
             />
           </Form.Item>
           <Form.Item
@@ -607,13 +612,15 @@ export default function LeaseCreateForm({
                 ? `公寓标准 ${room.apartment.defaultPowerUnitPrice} 元/度，可按合同修改`
                 : undefined
             }
-            rules={[{ required: true, message: '请输入电费单价' }]}
+            rules={[
+              amountRule(0.01),
+              { required: true, message: '请输入电费单价' },
+            ]}
           >
             <Input
               className={fieldStyles.fieldInput}
-              type="number"
+
               inputMode="decimal"
-              min={0.01}
             />
           </Form.Item>
           {feesExpanded ? (

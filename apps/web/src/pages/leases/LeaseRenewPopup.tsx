@@ -14,6 +14,7 @@ import {
   type LeaseDetailResponseDto,
   type RenewLeaseDto,
 } from '@rental-hub/api-client';
+import { amountRule } from '../../lib/amount-rule';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import DateField from '../../components/DateField';
@@ -68,7 +69,7 @@ export default function LeaseRenewPopup({
       endDate: values.endDate,
       rentCycle: values.rentCycle?.[0] as
         RenewLeaseDto['rentCycle'] | undefined,
-      rentAmount: Number(values.rentAmount),
+      ...(values.rentAmount ? { rentAmount: Number(values.rentAmount) } : {}),
       paymentDay: Number(values.paymentDay),
       waterUnitPrice: Number(values.waterUnitPrice),
       powerUnitPrice: Number(values.powerUnitPrice),
@@ -128,35 +129,39 @@ export default function LeaseRenewPopup({
               columns={2}
             />
           </Form.Item>
-          <Form.Item name="rentAmount" label="每期租金">
+          <Form.Item name="rentAmount" rules={[amountRule()]} label="每期租金">
             <Input
               className={fieldStyles.fieldInput}
-              type="number"
+
               inputMode="decimal"
             />
           </Form.Item>
           <Form.Item
             name="waterUnitPrice"
             label="水费单价"
-            rules={[{ required: true, message: '请输入水费单价' }]}
+            rules={[
+              amountRule(0.01),
+              { required: true, message: '请输入水费单价' },
+            ]}
           >
             <Input
               className={fieldStyles.fieldInput}
-              type="number"
+
               inputMode="decimal"
-              min={0.01}
             />
           </Form.Item>
           <Form.Item
             name="powerUnitPrice"
             label="电费单价"
-            rules={[{ required: true, message: '请输入电费单价' }]}
+            rules={[
+              amountRule(0.01),
+              { required: true, message: '请输入电费单价' },
+            ]}
           >
             <Input
               className={fieldStyles.fieldInput}
-              type="number"
+
               inputMode="decimal"
-              min={0.01}
             />
           </Form.Item>
           <Form.Item name="paymentDay" label="每月付款日">
