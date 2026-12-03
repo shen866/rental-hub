@@ -82,10 +82,3 @@
     align-self: stretch;
   }
 }
-
-.filterActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-8);
-  margin-top: var(--space-12);
-}
