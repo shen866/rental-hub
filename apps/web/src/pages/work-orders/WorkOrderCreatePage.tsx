@@ -81,6 +81,8 @@ export default function WorkOrderCreatePage() {
     <DetailPageLayout title="创建工单" back="/work-orders">
       {canCreate ? (
         <Form
+          layout="vertical"
+          mode="card"
           form={form}
           initialValues={{
             type: [initialType],
@@ -115,6 +117,7 @@ export default function WorkOrderCreatePage() {
             </Button>
           }
         >
+          <Form.Header>工单范围</Form.Header>
           <Form.Item name="type" label="工单类型" rules={[{ required: true }]}>
             <Selector
               className={fieldStyles.fieldSelector}
@@ -165,6 +168,7 @@ export default function WorkOrderCreatePage() {
           >
             <Switch />
           </Form.Item>
+          <Form.Header>办理要求</Form.Header>
           <Form.Item
             name="expectedCompletionAt"
             trigger="onConfirm"
@@ -210,6 +214,7 @@ export default function WorkOrderCreatePage() {
               className={fieldStyles.fieldTextarea}
               rows={3}
               maxLength={1000}
+              showCount
               placeholder="描述需要解决的问题和完成要求"
             />
           </Form.Item>
