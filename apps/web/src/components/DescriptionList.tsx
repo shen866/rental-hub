@@ -6,7 +6,7 @@ export interface DescriptionItem {
   value: ReactNode;
 }
 
-/** 详情字段双列展示，空值统一由调用方格式化。 */
+/** 详情字段按可用空间排列，空值统一由调用方格式化。 */
 export default function DescriptionList({
   items,
   className = '',

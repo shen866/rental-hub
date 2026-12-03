@@ -23,8 +23,25 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 360px) {
+@media (max-width: 767px) {
   .descriptionGrid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .descriptionItem {
+    display: grid;
+    grid-template-columns: minmax(5em, 1fr) minmax(0, 1.8fr);
+    align-items: baseline;
+    gap: var(--space-8);
+    padding-block: var(--space-8);
+  }
+  .descriptionItem + .descriptionItem {
+    border-top: 1px solid var(--line);
+  }
+  .descriptionItem dt {
+    margin: 0;
+  }
+  .descriptionItem dd {
+    text-align: end;
   }
 }

@@ -1,4 +1,4 @@
-import { Card, InfiniteScroll } from 'antd-mobile';
+import { Card, InfiniteScroll, Tag } from 'antd-mobile';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   checkoutsControllerList,
@@ -14,6 +14,8 @@ import useCardList from '../../hooks/useCardList';
 import { formatDate, formatMoney } from '../../lib/format';
 import { checkoutStatusLabels } from '../../lib/labels';
 import { hasPermission } from '../../lib/permissions';
+import { mobileStatusColor } from '../../lib/status-color';
+import statusStyles from '../../styles/status-tag.module.css';
 import cardStyles from '../../styles/card.module.css';
 import styles from '../../styles/layout.module.css';
 
@@ -107,6 +109,15 @@ export default function CheckoutsPage() {
                 {rows.map((row) => (
                   <Card
                     key={row.id}
+                    extra={
+                      <Tag
+                        className={statusStyles.statusTag}
+                        color={mobileStatusColor(row.status)}
+                        fill="outline"
+                      >
+                        {checkoutStatusLabels[row.status]}
+                      </Tag>
+                    }
                     className={cardStyles.card}
                     headerClassName={cardStyles.sectionHeading}
                     title={
@@ -125,10 +136,7 @@ export default function CheckoutsPage() {
                       </h2>
                     }
                   >
-                    <p>
-                      {formatDate(row.terminateDate)} ·
-                      {checkoutStatusLabels[row.status]}
-                    </p>
+                    <p>退租日期 {formatDate(row.terminateDate)}</p>
                     {row.settlement && (
                       <p>
                         结算净额{' '}
