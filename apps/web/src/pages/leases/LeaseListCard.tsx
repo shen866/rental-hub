@@ -13,16 +13,33 @@ import { leaseStatusLabels, rentCycleLabels } from '../../lib/labels';
 import statusStyles from '../../styles/status-tag.module.css';
 import styles from './LeaseListCard.module.css';
 
+/** 将命中的第一段原文标亮，保留其余文本和原始大小写。 */
+function highlightMatch(value: string, keyword?: string) {
+  if (!keyword) return value;
+  const start = value.toLowerCase().indexOf(keyword.toLowerCase());
+  if (start < 0) return value;
+  const end = start + keyword.length;
+  return (
+    <>
+      {value.slice(0, start)}
+      <mark className={styles.match}>{value.slice(start, end)}</mark>
+      {value.slice(end)}
+    </>
+  );
+}
+
 /** 用房号和状态定位租约，保留租客、租金与完整租期。 */
 export default function LeaseListCard({
   lease,
   pending,
   charges = [],
+  keyword,
   billMessage,
   onCollect,
 }: {
   lease: LeaseListItemResponseDto;
   charges?: RecurringLeaseChargeDto[];
+  keyword?: string;
   billMessage: string;
   onCollect?: () => void;
   pending?: LeasePendingSummaryDto;
@@ -68,10 +85,12 @@ export default function LeaseListCard({
             to={`/leases/${lease.id}`}
             aria-label={`查看 ${apartment} ${roomNo} · ${tenant} 的租约`}
           >
-            {apartment}
+            {highlightMatch(apartment, keyword)}
           </Link>
-          <span>{roomNo}</span>
-          <span className={styles.tenant}>租客：{tenant}</span>
+          <span>{highlightMatch(roomNo, keyword)}</span>
+          <span className={styles.tenant}>
+            租客：{highlightMatch(tenant, keyword)}
+          </span>
         </h3>
         <Tag
           className={statusStyles.statusTag}

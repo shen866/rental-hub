@@ -20,6 +20,8 @@
 }
 
 .bookingNote {
+  border-inline-start: 2px solid var(--line);
+  padding-inline-start: var(--space-8);
   margin-block-start: var(--space-8);
   color: var(--muted);
   font-size: var(--text-meta);
@@ -27,7 +29,9 @@
 }
 
 .signLink {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   padding: var(--space-4) var(--space-12);
   border: 1px solid currentColor;
   border-radius: var(--adm-radius-s);

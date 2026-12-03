@@ -187,6 +187,16 @@ export default function LeasesPage() {
               />
             ))}
           </Tabs>
+          {hasFilters && leaseList.data && !!leaseList.data.data.total && (
+            <div className={layoutStyles.filterRow}>
+              <span className={layoutStyles.emptyHint} role="status">
+                找到 {leaseList.data.data.total} 份租约
+              </span>
+              <Button size="small" fill="none" onClick={clearFilters}>
+                清除筛选
+              </Button>
+            </div>
+          )}
           {charges.isError && <p role="alert">周期服务费用加载失败。</p>}
         </>
       )}
@@ -220,6 +230,7 @@ export default function LeasesPage() {
               <LeaseListCard
                 key={lease.id}
                 lease={lease}
+                keyword={leaseFilters.keyword}
                 charges={canViewBills ? charges.data?.get(lease.id) : undefined}
                 pending={canViewBills ? pending.data?.get(lease.id) : undefined}
                 onCollect={
