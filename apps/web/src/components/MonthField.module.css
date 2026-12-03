@@ -37,37 +37,35 @@
   cursor: not-allowed;
 }
 
-.pill {
+.borderless {
   display: inline-flex;
   align-items: center;
   gap: var(--space-8);
   min-height: 44px;
   padding: 0 var(--space-12);
   color: inherit;
-  background: var(--adm-color-fill-content);
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  background: transparent;
+  border: 0;
   font: inherit;
   font-size: var(--text-secondary);
   font-weight: var(--weight-semibold);
   cursor: pointer;
 }
 
-.pill svg:first-child {
-  color: var(--muted);
+.borderless svg:first-child {
   font-size: 17px;
 }
 
-.pill svg:last-child {
+.borderless svg:last-child {
   font-size: 11px;
 }
 
-.pill[aria-expanded='true'],
-.pill:active {
-  background: var(--surface-info);
+.borderless[aria-expanded='true'],
+.borderless:active {
+  opacity: 0.8;
 }
 
-.pill:focus-visible {
+.borderless:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }

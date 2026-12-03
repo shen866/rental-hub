@@ -43,7 +43,7 @@ export default function DashboardStatistics({
         </div>
         <div className={dashboardStatsStyles.month}>
           <MonthField
-            appearance="pill"
+            appearance="borderless"
             value={month}
             onChange={onMonthChange}
           />

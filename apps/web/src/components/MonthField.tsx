@@ -15,7 +15,7 @@ export default function MonthField({
   onChange,
   appearance = 'field',
 }: {
-  appearance?: 'field' | 'pill';
+  appearance?: 'field' | 'borderless';
   value: string;
   onChange: (value: string) => void;
 }) {
@@ -40,8 +40,8 @@ export default function MonthField({
     <button
       type="button"
       className={
-        appearance === 'pill'
-          ? monthFieldStyles.pill
+        appearance === 'borderless'
+          ? monthFieldStyles.borderless
           : fieldStyles.fieldTriggerContent
       }
       aria-expanded={visible}
@@ -49,7 +49,7 @@ export default function MonthField({
       onClick={desktop ? undefined : () => changeVisibility(true)}
       aria-haspopup="dialog"
     >
-      {appearance === 'pill' ? (
+      {appearance === 'borderless' ? (
         <>
           <CalendarOutline aria-hidden="true" />
           <span>{dayjs(value).format('YYYY年M月')}</span>
