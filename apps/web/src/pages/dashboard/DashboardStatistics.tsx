@@ -2,7 +2,7 @@ import { HistogramOutline, RightOutline } from 'antd-mobile-icons';
 import { Link } from 'react-router-dom';
 import type { LedgerOverviewResponseDto } from '@rental-hub/api-client';
 import MonthField from '../../components/MonthField';
-import { formatMoney } from '../../lib/format';
+import { currentMonth, formatMoney } from '../../lib/format';
 import dashboardStatsStyles from './DashboardStatistics.module.css';
 import metricStyles from '../../styles/metric.module.css';
 
@@ -20,16 +20,17 @@ export default function DashboardStatistics({
   monthCollected?: number;
   canViewLedger: boolean;
 }) {
-  const metricPairs = [
+  const monthLabel = month === currentMonth() ? '本月' : '所选月';
+  const metrics = [
     {
-      label: '已收/应收',
-      actual: data?.billProgress.received,
-      due: data?.billProgress.receivable,
+      label: '经营收入',
+      amount: data?.receivable,
+      estimate: data?.expectedReceivable,
     },
     {
-      label: '已付/应付',
-      actual: data?.billProgress.paid,
-      due: data?.billProgress.payable,
+      label: '经营成本',
+      amount: data?.payable,
+      estimate: data?.expectedPayable,
     },
   ];
 
@@ -41,11 +42,16 @@ export default function DashboardStatistics({
       <div className={dashboardStatsStyles.heading}>
         <div className={dashboardStatsStyles.profit}>
           <span className={metricStyles.metricLabel}>
-            {canViewLedger ? '经营毛利' : '当月实收'}
+            {canViewLedger ? `${monthLabel}经营毛利` : '当月实收'}
           </span>
           <strong>
             {formatMoney(canViewLedger ? data?.grossProfit : monthCollected)}
           </strong>
+          {canViewLedger && data && data.writeOffLoss > 0 && (
+            <small className={dashboardStatsStyles.note}>
+              已扣核销损失 {formatMoney(data.writeOffLoss)}
+            </small>
+          )}
         </div>
         <div className={dashboardStatsStyles.month}>
           <MonthField
@@ -57,11 +63,21 @@ export default function DashboardStatistics({
       </div>
       {canViewLedger && (
         <dl className={dashboardStatsStyles.metrics}>
-          {metricPairs.map(({ label, actual, due }) => (
+          {metrics.map(({ label, amount, estimate }) => (
             <div key={label}>
-              <dt className={metricStyles.metricLabel}>{label}</dt>
-              <dd className={dashboardStatsStyles.amountPair}>
-                {formatMoney(actual)}/{formatMoney(due)}
+              <dt className={metricStyles.metricLabel}>
+                {monthLabel}
+                {label}
+              </dt>
+              <dd className={dashboardStatsStyles.amount}>
+                <span className={metricStyles.metricValue}>
+                  {formatMoney(amount)}
+                </span>
+                {estimate != null && estimate !== 0 && (
+                  <small className={dashboardStatsStyles.note}>
+                    含待出账预计额 {formatMoney(estimate)}
+                  </small>
+                )}
               </dd>
             </div>
           ))}
