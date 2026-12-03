@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -22,6 +22,7 @@ export default function LeaseContractInfoSection({
 }: {
   lease: LeaseDetailResponseDto;
 }) {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [editing, setEditing] = useState(false);
   const canCorrect =
@@ -158,9 +159,16 @@ export default function LeaseContractInfoSection({
                 </p>
                 {item.correction?.statementId &&
                   hasPermission(user, 'bill:view') && (
-                    <Link to={`/bills/${item.correction.statementId}`}>
+                    <Button
+                      size="small"
+                      fill="none"
+                      color="primary"
+                      onClick={() =>
+                        void navigate(`/bills/${item.correction?.statementId}`)
+                      }
+                    >
                       查看差额账单
-                    </Link>
+                    </Button>
                   )}
                 {item.correction && (
                   <DescriptionList

@@ -17,14 +17,6 @@
   font-size: var(--text-secondary);
 }
 
-.collection {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--adm-color-primary);
-  font-weight: var(--weight-semibold);
-}
-
 .actions {
   display: flex;
   align-items: center;

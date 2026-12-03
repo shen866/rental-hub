@@ -1,5 +1,6 @@
+import { Button } from 'antd-mobile';
 import { UserOutline } from 'antd-mobile-icons';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import {
   useLedgerControllerOverview,
@@ -21,6 +22,7 @@ import layoutStyles from '../../styles/layout.module.css';
 
 /** 工作台：本月经营概览、待办和快捷入口。 */
 export default function DashboardPage() {
+  const navigate = useNavigate();
   const { user } = useAuth();
 
   const [month, setMonth] = useState(currentMonth);
@@ -49,16 +51,20 @@ export default function DashboardPage() {
       <ModuleHeader
         module="dashboard"
         right={
-          <Link
-            className={dashboardPageStyles.accountLink}
+          <Button
+            fill="none"
+            size="small"
+            className={dashboardPageStyles.accountButton}
             aria-label="进入我的账号"
-            to="/more"
+            onClick={() => void navigate('/more')}
           >
-            <span>
-              {[organization, user?.role?.name].filter(Boolean).join(' · ')}
+            <span className={dashboardPageStyles.accountContent}>
+              <span>
+                {[organization, user?.role?.name].filter(Boolean).join(' · ')}
+              </span>
+              <UserOutline aria-hidden="true" />
             </span>
-            <UserOutline aria-hidden="true" />
-          </Link>
+          </Button>
         }
       />
       <div className={dashboardPageStyles.content}>

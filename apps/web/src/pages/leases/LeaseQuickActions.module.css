@@ -1,16 +1,3 @@
-.action {
-  composes: shortcut from '../../styles/shortcuts.module.css';
-  appearance: none;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.action:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-
 .danger {
   color: var(--adm-color-danger);
 }

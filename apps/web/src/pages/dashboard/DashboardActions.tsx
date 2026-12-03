@@ -1,3 +1,4 @@
+import { Button } from 'antd-mobile';
 import {
   FileOutline,
   CalendarOutline,
@@ -5,7 +6,7 @@ import {
   HistogramOutline,
   ReceiptOutline,
 } from 'antd-mobile-icons';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import usePopupTarget from '../../hooks/usePopupTarget';
 import ManualExpensePopup from '../expenses/ManualExpensePopup';
@@ -18,6 +19,7 @@ import shortcutStyles from '../../styles/shortcuts.module.css';
 
 /** 按办理权限直接进入各业务表单。 */
 export default function DashboardActions() {
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -82,19 +84,23 @@ export default function DashboardActions() {
       </div>
       <div className={dashboardStyles.shortcuts}>
         {visibleShortcuts.map((item) => (
-          <Link
+          <Button
+            size="small"
+            fill="none"
             className={shortcutStyles.shortcut}
-            to={item.path}
+            onClick={() => void navigate(item.path)}
             key={item.title}
           >
-            <span
-              aria-hidden="true"
-              className={`${shortcutStyles.icon} ${item.tone}`}
-            >
-              {item.icon}
+            <span className={shortcutStyles.content}>
+              <span
+                aria-hidden="true"
+                className={`${shortcutStyles.icon} ${item.tone}`}
+              >
+                {item.icon}
+              </span>
+              <span>{item.title}</span>
             </span>
-            <span>{item.title}</span>
-          </Link>
+          </Button>
         ))}
       </div>
       {canRegisterExpense && showExpense && (

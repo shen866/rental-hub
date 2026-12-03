@@ -1,5 +1,6 @@
+import { Button } from 'antd-mobile';
 import { HistogramOutline, RightOutline } from 'antd-mobile-icons';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import type { LedgerOverviewResponseDto } from '@rental-hub/api-client';
 import MonthField from '../../components/MonthField';
 import { currentMonth, formatMoney } from '../../lib/format';
@@ -20,6 +21,7 @@ export default function DashboardStatistics({
   monthCollected?: number;
   canViewLedger: boolean;
 }) {
+  const navigate = useNavigate();
   const monthLabel = month === currentMonth() ? '本月' : '所选月';
   const metrics = [
     {
@@ -84,14 +86,18 @@ export default function DashboardStatistics({
         </dl>
       )}
       {canViewLedger && (
-        <Link
-          className={dashboardStatsStyles.detailLink}
-          to={`/apartment-operations?period=${month}`}
+        <Button
+          size="small"
+          block
+          className={dashboardStatsStyles.detailButton}
+          onClick={() => void navigate(`/apartment-operations?period=${month}`)}
         >
-          <HistogramOutline aria-hidden="true" />
-          <span>各公寓经营明细</span>
-          <RightOutline aria-hidden="true" />
-        </Link>
+          <span className={dashboardStatsStyles.detailContent}>
+            <HistogramOutline aria-hidden="true" />
+            <span>各公寓经营明细</span>
+            <RightOutline aria-hidden="true" />
+          </span>
+        </Button>
       )}
     </section>
   );

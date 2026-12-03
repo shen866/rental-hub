@@ -73,11 +73,6 @@
 }
 
 .actions {
+  composes: compactActions from './StatementView.module.css';
   composes: cardActions from '../../styles/layout.module.css';
-}
-
-.actions > button {
-  position: relative;
-  z-index: 1;
-  min-height: 44px;
 }

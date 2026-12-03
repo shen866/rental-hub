@@ -27,16 +27,3 @@
   font-size: var(--text-meta);
   line-height: var(--leading-body);
 }
-
-.signLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: var(--space-4) var(--space-12);
-  border: 1px solid currentColor;
-  border-radius: var(--adm-radius-s);
-  color: var(--adm-color-primary);
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
-  text-decoration: none;
-}

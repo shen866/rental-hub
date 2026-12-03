@@ -1,6 +1,6 @@
 import { CalendarOutline, EditSOutline, StopOutline } from 'antd-mobile-icons';
 import { Button, Tag, Card, Dialog } from 'antd-mobile';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import type { Booking } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../lib/status-color';
 import statusStyles from '../../styles/status-tag.module.css';
@@ -19,6 +19,7 @@ export default function BookingCard({
   canSign: boolean;
   onClose: () => void;
 }) {
+  const navigate = useNavigate();
   const canClose = canManage && !booking.closedAt;
 
   const confirmClose = async () => {
@@ -30,6 +31,27 @@ export default function BookingCard({
     )
       onClose();
   };
+
+  /** 签约时携带预订联系人，已选房间时同时带入入住日期。 */
+  function openSigning() {
+    const target = booking.roomId
+      ? {
+          pathname: `/rooms/${booking.roomId}/lease/new`,
+          search: booking.checkInDate
+            ? `?availableFrom=${booking.checkInDate}`
+            : '',
+        }
+      : '/rooms';
+    void navigate(target, {
+      state: {
+        bookingContact: {
+          id: booking.id,
+          name: booking.contactName,
+          phone: booking.phone,
+        },
+      },
+    });
+  }
 
   return (
     <Card className={styles.bookingCard} bodyClassName={styles.cardBody}>
@@ -69,29 +91,15 @@ export default function BookingCard({
               结束预订
             </Button>
             {canSign && (
-              <Link
-                className={styles.signLink}
-                to={
-                  booking.roomId
-                    ? {
-                        pathname: `/rooms/${booking.roomId}/lease/new`,
-                        search: booking.checkInDate
-                          ? `?availableFrom=${booking.checkInDate}`
-                          : '',
-                      }
-                    : '/rooms'
-                }
-                state={{
-                  bookingContact: {
-                    id: booking.id,
-                    name: booking.contactName,
-                    phone: booking.phone,
-                  },
-                }}
+              <Button
+                size="small"
+                color="primary"
+                fill="outline"
+                onClick={openSigning}
               >
                 <EditSOutline aria-hidden="true" />
                 签约
-              </Link>
+              </Button>
             )}
           </div>
         )}

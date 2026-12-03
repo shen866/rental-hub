@@ -13,7 +13,7 @@ import {
   useLeaseChargesControllerSummary,
   type LeaseDetailResponseDto,
 } from '@rental-hub/api-client';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import usePopupTarget from '../../hooks/usePopupTarget';
 import KeyDepositForm from './KeyDepositForm';
 import LeaseChargeForm from './LeaseChargeForm';
@@ -39,6 +39,7 @@ export default function LeaseQuickActions({
   active: boolean;
   onAction: (action: 'renew' | 'terminate') => void;
 }) {
+  const navigate = useNavigate();
   const [incidentalOpen, setIncidentalOpen] = useState(false);
   const [returningKeys, setReturningKeys] = useState(false);
   const canManageKeys = canManage && canManageBills;
@@ -63,7 +64,10 @@ export default function LeaseQuickActions({
       icon: <LoopOutline />,
       tone: shortcutStyles.blue,
       visible: active && canManage && canViewRooms && !lease.checkoutPlan,
-      to: `/leases/transfer?leaseId=${encodeURIComponent(lease.id)}`,
+      onClick: () =>
+        void navigate(
+          `/leases/transfer?leaseId=${encodeURIComponent(lease.id)}`,
+        ),
     },
     {
       title: '发起退租',
@@ -88,7 +92,7 @@ export default function LeaseQuickActions({
       icon: <CollectMoneyOutline />,
       tone: shortcutStyles.green,
       visible: showCollectShortcut,
-      to: `/leases/${lease.id}/collect`,
+      onClick: () => void navigate(`/leases/${lease.id}/collect`),
     },
     {
       title: '发放钥匙',
@@ -96,7 +100,7 @@ export default function LeaseQuickActions({
       tone: shortcutStyles.purple,
       visible: active && canManageKeys,
       disabled: !keySummary.isSuccess,
-      to: `/leases/${lease.id}/collect?purpose=keys`,
+      onClick: () => void navigate(`/leases/${lease.id}/collect?purpose=keys`),
     },
     {
       title: '退还钥匙',
@@ -119,9 +123,16 @@ export default function LeaseQuickActions({
           <h2 id="lease-shortcuts-heading">租约操作</h2>
         </div>
         <div className={shortcutStyles.grid}>
-          {actions.map((action) => {
-            const content = (
-              <>
+          {actions.map((action) => (
+            <Button
+              size="small"
+              key={action.title}
+              fill="none"
+              className={shortcutStyles.shortcut}
+              disabled={action.disabled}
+              onClick={action.onClick}
+            >
+              <span className={shortcutStyles.content}>
                 <span
                   aria-hidden="true"
                   className={`${shortcutStyles.icon} ${action.tone}`}
@@ -129,28 +140,9 @@ export default function LeaseQuickActions({
                   {action.icon}
                 </span>
                 <span>{action.title}</span>
-              </>
-            );
-            return action.to && !action.disabled ? (
-              <Link
-                key={action.title}
-                className={shortcutStyles.shortcut}
-                to={action.to}
-              >
-                {content}
-              </Link>
-            ) : (
-              <button
-                key={action.title}
-                type="button"
-                className={styles.action}
-                onClick={action.onClick}
-                disabled={action.disabled}
-              >
-                {content}
-              </button>
-            );
-          })}
+              </span>
+            </Button>
+          ))}
         </div>
         {keySummary.isError && canManageKeys && (
           <Button

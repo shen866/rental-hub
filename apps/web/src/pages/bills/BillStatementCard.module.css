@@ -66,6 +66,7 @@
   color: var(--status-success);
 }
 .actions {
+  composes: compactActions from './StatementView.module.css';
   padding-top: 10px;
   border-top: 1px solid var(--line);
   margin-top: 12px;
@@ -95,10 +96,4 @@
     margin-top: var(--space-8);
     padding-top: var(--space-4);
   }
-}
-
-.actions > button {
-  position: relative;
-  z-index: 1;
-  min-height: 44px;
 }

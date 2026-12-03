@@ -41,7 +41,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-8);
-  min-height: 44px;
   padding: 0 var(--space-12);
   color: inherit;
   background: transparent;

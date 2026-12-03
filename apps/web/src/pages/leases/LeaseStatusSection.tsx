@@ -1,5 +1,5 @@
 import { Button, Card, Tag } from 'antd-mobile';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import type { LeaseListItemResponseDto } from '@rental-hub/api-client';
 import { businessToday, formatDate, formatMoney } from '../../lib/format';
 import { leaseStatusLabels } from '../../lib/labels';
@@ -78,6 +78,7 @@ export default function LeaseStatusSection({
   collectible?: number;
   onScheduleCheckout?: () => void;
 }) {
+  const navigate = useNavigate();
   const ended = lease.status === 'HANDED_OVER' || lease.status === 'TERMINATED';
   const staged = lease.importHandover?.managementStatus === 'STAGED';
   const plan = ended ? null : lease.checkoutPlan;
@@ -107,12 +108,14 @@ export default function LeaseStatusSection({
         {(collectible > 0 || canSchedule || managedPlan) && (
           <div className={styles.actions}>
             {collectible > 0 && (
-              <Link
-                className={styles.collection}
-                to={`/leases/${lease.id}/collect`}
+              <Button
+                size="small"
+                fill="none"
+                color="primary"
+                onClick={() => void navigate(`/leases/${lease.id}/collect`)}
               >
                 收款 {formatMoney(collectible)}
-              </Link>
+              </Button>
             )}
             {canSchedule && (
               <Button size="small" color="primary" onClick={onScheduleCheckout}>

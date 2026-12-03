@@ -18,15 +18,6 @@
 .content {
   composes: page from '../../styles/layout.module.css';
 }
-.transfer {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-4);
-  min-height: 44px;
-  color: var(--brand-ink);
-  text-decoration: none;
-  font-size: var(--text-secondary);
-}
 .chips,
 .periods,
 .resultRow {

@@ -1,5 +1,5 @@
 import ResponsivePopup from '../../components/ResponsivePopup';
-import { Link, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { BillOutline, StopOutline } from 'antd-mobile-icons';
 import { TextArea, Button, Card, Tag, Form, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
@@ -33,6 +33,7 @@ function formatSettlementNet(value?: number | null) {
 
 /** 展示退房验收及结算记录。 */
 export default function CheckoutPage() {
+  const navigate = useNavigate();
   const { id = '' } = useParams();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -204,14 +205,16 @@ export default function CheckoutPage() {
                 </Card>
                 {canViewBills &&
                   statementIds.map((id, index) => (
-                    <Link
-                      className={layoutStyles.detailLink}
+                    <Button
+                      size="small"
+                      fill="none"
+                      color="primary"
                       key={id}
-                      to={`/bills/${id}`}
+                      onClick={() => void navigate(`/bills/${id}`)}
                     >
                       <BillOutline aria-hidden="true" />
                       查看结算账单 {statementIds.length > 1 ? index + 1 : ''}
-                    </Link>
+                    </Button>
                   ))}
                 {canVoid && (
                   <Button

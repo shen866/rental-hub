@@ -1,8 +1,8 @@
 import RecordReadingPage from './pages/meter-readings/RecordReadingPage';
 import WorkOrderCreatePage from './pages/work-orders/WorkOrderCreatePage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Result } from 'antd-mobile';
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import NotFoundPage from './pages/NotFoundPage';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider, RequireAuth } from './auth/AuthContext';
 import LoginPage from './auth/LoginPage';
 import AppShell from './layout/AppShell';
@@ -40,7 +40,6 @@ import MigrationBatchPage from './pages/imports/MigrationBatchPage';
 import BatchRoomsPage from './pages/apartments/BatchRoomsPage';
 import MasterLeaseCreatePage from './pages/master-leases/MasterLeaseCreatePage';
 import MyPage from './pages/settings/MyPage';
-import layout from './styles/layout.module.css';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
@@ -149,22 +148,7 @@ export default function App() {
                   />
                 </Route>
               </Route>
-              <Route
-                path="*"
-                element={
-                  <main className={layout.setupPage}>
-                    <Result
-                      status="info"
-                      title={<h1>页面不存在</h1>}
-                      description={
-                        <Link className={layout.detailLink} to="/">
-                          返回工作台
-                        </Link>
-                      }
-                    />
-                  </main>
-                }
-              />
+              <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </SetupGate>
         </AuthProvider>

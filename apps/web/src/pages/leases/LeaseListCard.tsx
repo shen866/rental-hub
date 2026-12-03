@@ -1,10 +1,10 @@
-import { Tag } from 'antd-mobile';
+import { Button, Tag } from 'antd-mobile';
 import { RightOutline } from 'antd-mobile-icons';
 import type {
   LeaseListItemResponseDto,
   LeasePendingSummaryDto,
 } from '@rental-hub/api-client';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { mobileStatusColor } from '../../lib/status-color';
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
 import { leaseStatusLabels } from '../../lib/labels';
@@ -39,6 +39,7 @@ export default function LeaseListCard({
   canCollect: boolean;
   pending?: LeasePendingSummaryDto;
 }) {
+  const navigate = useNavigate();
   const room = lease.room?.roomNo ?? '未知房间';
   const apartment = lease.room?.apartment?.name ?? '未知公寓';
   const tenant = lease.tenant?.name ?? '未知租客';
@@ -92,9 +93,15 @@ export default function LeaseListCard({
           )}
         </div>
         {collect && (
-          <Link className={styles.action} to={`/leases/${lease.id}/collect`}>
+          <Button
+            size="small"
+            fill="outline"
+            color="primary"
+            className={styles.action}
+            onClick={() => void navigate(`/leases/${lease.id}/collect`)}
+          >
             收款
-          </Link>
+          </Button>
         )}
       </div>
       <footer className={styles.foot}>

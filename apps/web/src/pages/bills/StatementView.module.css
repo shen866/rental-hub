@@ -150,3 +150,18 @@
   content: '¥';
   font-size: 20px;
 }
+
+.compactActions > button {
+  position: relative;
+  z-index: 1;
+  margin-block: var(--space-8);
+}
+
+.compactActions > button::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: max(100%, 44px);
+}

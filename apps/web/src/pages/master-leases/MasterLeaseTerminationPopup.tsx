@@ -1,5 +1,5 @@
 import ResponsivePopup from '../../components/ResponsivePopup';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { RedoOutline, StopOutline } from 'antd-mobile-icons';
 import { TextArea, Input, Button, Tag, Form, Toast } from 'antd-mobile';
 import { useEffect, useState } from 'react';
@@ -43,6 +43,7 @@ export default function MasterLeaseTerminationPopup({
   onSuccess: () => Promise<void>;
   canView: boolean;
 }) {
+  const navigate = useNavigate();
   const [taskId, setTaskId] = useState('');
   const latestTask = useMasterLeasesControllerGetLatestTerminationTask(
     lease.id,
@@ -174,7 +175,14 @@ export default function MasterLeaseTerminationPopup({
                 {taskResponse.currentStep === 'WAITING_FOR_SETTLEMENT' &&
                   step.status === 'RUNNING' &&
                   step.leaseId && (
-                    <Link to={`/leases/${step.leaseId}`}>办理退租结算</Link>
+                    <Button
+                      size="small"
+                      fill="none"
+                      color="primary"
+                      onClick={() => void navigate(`/leases/${step.leaseId}`)}
+                    >
+                      办理退租结算
+                    </Button>
                   )}
                 {step.error && (
                   <span className={recordStyles.recordRowDescription}>

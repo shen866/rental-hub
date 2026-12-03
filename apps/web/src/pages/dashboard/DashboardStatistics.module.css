@@ -50,33 +50,35 @@
   line-height: var(--leading-display);
 }
 
-.detailLink {
+.detailButton {
+  --adm-button-background-color: transparent;
+  --adm-button-border-color: var(--summary-divider);
+  --adm-button-text-color: var(--summary-ink);
+  --adm-button-border-radius: var(--radius-card);
+  margin-top: var(--space-16);
+  padding: var(--space-4) var(--space-12);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+  text-align: start;
+}
+
+.detailContent {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: var(--space-8);
-  min-height: 44px;
-  margin-top: var(--space-16);
-  padding: var(--space-4) var(--space-12);
-  border: 1px solid var(--summary-divider);
-  border-radius: 12px;
-  background-color: transparent;
-  color: inherit;
-  font-size: var(--text-body);
-  font-weight: var(--weight-semibold);
-  text-decoration: none;
 }
 
-.detailLink svg:first-child {
+.detailContent svg:first-child {
   font-size: 20px;
   color: inherit;
 }
 
-.detailLink:active {
+.detailButton:active {
   background-color: rgb(255 255 255 / 12%);
 }
 
-.detailLink:focus-visible {
+.detailButton:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }

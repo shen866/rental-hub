@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import ResponsivePopup from '../../components/ResponsivePopup';
 import { AddOutline, LoopOutline } from 'antd-mobile-icons';
 import { SearchBar, Card, Button, Tabs, InfiniteScroll } from 'antd-mobile';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useApartmentsControllerListOptions,
   leasesControllerList,
@@ -191,9 +191,14 @@ export default function LeasesPage() {
         right={
           canView &&
           canCreateLease && (
-            <Link to="/leases/transfer" className={styles.transfer}>
+            <Button
+              fill="none"
+              color="primary"
+              size="small"
+              onClick={() => void navigate('/leases/transfer')}
+            >
               <LoopOutline aria-hidden="true" /> 换房
-            </Link>
+            </Button>
           )
         }
       />
