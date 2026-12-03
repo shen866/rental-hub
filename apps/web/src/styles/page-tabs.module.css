@@ -33,6 +33,13 @@
   .contentTabs {
     width: fit-content;
   }
+  .contentTabs [role='tablist'] {
+    overflow-x: auto;
+    scrollbar-width: auto;
+  }
+  .contentTabs [role='tablist']::-webkit-scrollbar {
+    display: revert;
+  }
   .tabItem [role='tab'] {
     max-width: 160px;
     align-content: center;

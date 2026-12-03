@@ -1,26 +1,38 @@
-.thumb {
+.overlay {
   position: fixed;
-  inset: 0 auto auto 0;
+  inset: 0;
   z-index: 10000;
-  width: 3px;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.vertical,
+.horizontal {
+  position: absolute;
+  top: 0;
+  left: 0;
   border-radius: 999px;
   background: light-dark(rgb(57 64 72 / 58%), rgb(229 233 240 / 62%));
   opacity: 0;
-  pointer-events: none;
   transition: opacity 160ms ease-out;
 }
-.thumb[data-visible] {
+
+.vertical {
+  width: 3px;
+}
+
+.horizontal {
+  height: 3px;
+}
+
+.overlay [data-visible] {
   opacity: 1;
   transition: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .thumb {
-    transition: none;
-  }
-}
 
-@media (hover: hover), (min-width: 900px) {
-  .thumb {
-    display: none;
+@media (prefers-reduced-motion: reduce) {
+  .vertical,
+  .horizontal {
+    transition: none;
   }
 }
