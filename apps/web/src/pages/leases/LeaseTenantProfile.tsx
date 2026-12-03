@@ -42,7 +42,7 @@ export default function LeaseTenantProfile({
             color="primary"
             onClick={() => setEditing(true)}
           >
-            编辑资料
+            编辑租客资料
           </Button>
         )
       }

@@ -60,10 +60,3 @@
     display: none;
   }
 }
-
-.summary {
-  min-height: 44px;
-  align-content: center;
-  cursor: pointer;
-  font-weight: var(--weight-semibold);
-}

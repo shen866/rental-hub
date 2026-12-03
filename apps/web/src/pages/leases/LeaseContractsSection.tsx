@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import {
-  Card,
   Button,
+  Card,
   Dialog,
   ImageUploader,
   Toast,
@@ -27,13 +28,16 @@ const ACCEPTED_CONTRACT_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
 export default function LeaseContractsSection({
   leaseId,
   contracts,
-  canManage,
+  canUpload,
+  canDelete,
 }: {
   leaseId: string;
   contracts: LeaseContractResponseDto[];
-  canManage: boolean;
+  canUpload: boolean;
+  canDelete: boolean;
 }) {
   const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
   const tenantContracts = contracts.filter(
     (contract) => contract.side === 'TENANT',
   );
@@ -73,7 +77,7 @@ export default function LeaseContractsSection({
       return null;
     }
     if (file.size > MAX_CONTRACT_FILE_SIZE) {
-      Toast.show({ icon: 'fail', content: '照片大小不能超过 10 MB' });
+      Toast.show({ icon: 'fail', content: '附件大小不能超过 10 MB' });
       return null;
     }
     return file;
@@ -87,7 +91,7 @@ export default function LeaseContractsSection({
       data: { file },
       params: { side: 'TENANT' },
     });
-    if (!result.data) throw new Error('上传未返回合同照片，请刷新后重试');
+    if (!result.data) throw new Error('上传未返回合同附件，请刷新后重试');
     queryClient.setQueryData(
       [
         ...getLeaseContractsControllerGetFileQueryKey(leaseId, result.data.id),
@@ -102,7 +106,7 @@ export default function LeaseContractsSection({
   /** 删除前确认，失败时保留照片并显示接口错误。 */
   const deletePhoto = async (item: ImageUploadItem) => {
     if (remove.isPending || upload.isPending) return false;
-    if (!(await Dialog.confirm({ content: '确认删除这张合同照片？' })))
+    if (!(await Dialog.confirm({ content: '确认删除这份合同附件？' })))
       return false;
     try {
       await remove.mutateAsync({ leaseId, contractId: String(item.key) });
@@ -118,25 +122,43 @@ export default function LeaseContractsSection({
     <Card
       className={cardStyles.card}
       headerClassName={cardStyles.sectionHeading}
-      title={<h2>合同照片</h2>}
+      title={<h2>合同附件</h2>}
+      extra={
+        (canUpload || canDelete) && (
+          <Button
+            size="small"
+            fill="none"
+            color="primary"
+            aria-pressed={editing}
+            disabled={upload.isPending || remove.isPending}
+            onClick={() => setEditing(!editing)}
+          >
+            {editing ? '完成' : '管理合同附件'}
+          </Button>
+        )
+      }
     >
       <ImageUploader
         value={files}
         columns={3}
         accept={ACCEPTED_CONTRACT_EXTENSIONS.join(',')}
-        showUpload={canManage}
-        disableUpload={upload.isPending || remove.isPending}
-        deletable={canManage && !upload.isPending && !remove.isPending}
+        showUpload={editing && canUpload}
+        disableUpload={
+          !editing || !canUpload || upload.isPending || remove.isPending
+        }
+        deletable={
+          editing && canDelete && !upload.isPending && !remove.isPending
+        }
         beforeUpload={beforeUpload}
         upload={uploadPhoto}
         onDelete={deletePhoto}
       />
       {!tenantContracts.length && (
         <p className={layoutStyles.emptyHint}>
-          暂无合同照片{canManage ? '，点击上方添加图片' : ''}
+          暂无合同附件{editing && canUpload ? '，点击上方添加图片' : ''}
         </p>
       )}
-      {canManage && (
+      {editing && canUpload && (
         <p className={metricStyles.metricLabel}>
           支持 JPG、PNG、WEBP，每张不超过 10 MB
         </p>
@@ -150,7 +172,7 @@ export default function LeaseContractsSection({
               .forEach((photo) => void photo.refetch());
           }}
         >
-          照片加载失败，点击重试
+          附件加载失败，点击重试
         </Button>
       )}
     </Card>

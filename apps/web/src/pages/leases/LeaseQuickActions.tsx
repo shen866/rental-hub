@@ -62,14 +62,14 @@ export default function LeaseQuickActions({
       group: '合同办理',
       title: '原合同续约',
       icon: <RedoOutline />,
-      visible: canManage,
+      visible: active && canManage,
       onClick: () => onAction('renew'),
     },
     {
       group: '合同办理',
       title: '换房',
       icon: <LoopOutline />,
-      visible: canManage && canViewRooms && !lease.checkoutPlan,
+      visible: active && canManage && canViewRooms && !lease.checkoutPlan,
       onClick: () => onAction('transfer'),
     },
     {
@@ -77,28 +77,28 @@ export default function LeaseQuickActions({
       title: '发起退租',
       danger: true,
       icon: <FileOutline />,
-      visible: canManage && !lease.checkoutPlan,
+      visible: active && canManage && !lease.checkoutPlan,
       onClick: () => onAction('terminate'),
     },
     {
       group: '服务与费用',
       title: '临时收费',
       icon: <BillOutline />,
-      visible: canManageBills,
+      visible: active && canManageBills,
       onClick: () => setIncidentalOpen(true),
     },
     {
       group: '服务与费用',
       title: '收款',
       icon: <CollectMoneyOutline />,
-      visible: canCollect && !showCollection,
+      visible: active && canCollect && !showCollection,
       onClick: () => void navigate(`/leases/${lease.id}/collect`),
     },
     {
       group: '钥匙管理',
       title: '发放钥匙',
       icon: <KeyOutline />,
-      visible: canManageKeys,
+      visible: active && canManageKeys,
       disabled: !keySummary.isSuccess,
       onClick: () => void navigate(`/leases/${lease.id}/collect?purpose=keys`),
     },
@@ -106,14 +106,14 @@ export default function LeaseQuickActions({
       group: '钥匙管理',
       title: '退还钥匙',
       icon: <UndoOutline />,
-      visible: canManageKeys,
+      visible: active && canManageKeys,
       disabled:
         !keySummary.isSuccess ||
         !keyData ||
         (keyData.keyHolding === 0 && keyData.keyDepositBalance === 0),
       onClick: () => setReturningKeys(true),
     },
-  ].filter((action) => active && action.visible);
+  ].filter((action) => action.visible);
 
   if (!actions.length && !showCollection) return null;
   return (
@@ -130,53 +130,52 @@ export default function LeaseQuickActions({
         </Button>
       )}
       {actions.length > 0 && (
-        <Card className={cardStyles.card}>
-          <details>
-            <summary className={styles.summary}>更多租约操作</summary>
-            {['合同办理', '服务与费用', '钥匙管理'].map((group) => {
-              const entries = actions.filter(
-                (action) => action.group === group,
-              );
-              if (!entries.length) return null;
-              return (
-                <section
-                  key={group}
-                  className={styles.section}
-                  aria-label={group}
-                >
-                  <h3 className={styles.heading}>{group}</h3>
-                  <div className={styles.quickGrid}>
-                    {entries.map((action) => (
-                      <Button
-                        key={action.title}
-                        size="small"
-                        type="button"
-                        fill={action.danger ? 'outline' : 'solid'}
-                        color={action.danger ? 'danger' : 'default'}
-                        onClick={action.onClick}
-                        disabled={action.disabled}
-                      >
-                        <span className={styles.actionContent}>
-                          <span aria-hidden="true">{action.icon}</span>
-                          {action.title}
-                        </span>
-                      </Button>
-                    ))}
-                  </div>
-                </section>
-              );
-            })}
-
-            {keySummary.isError && canManageKeys && (
-              <Button
-                size="small"
-                fill="none"
-                onClick={() => void keySummary.refetch()}
+        <Card
+          className={cardStyles.card}
+          headerClassName={cardStyles.sectionHeading}
+          title={<h2>租约操作</h2>}
+        >
+          {['合同办理', '服务与费用', '钥匙管理'].map((group) => {
+            const entries = actions.filter((action) => action.group === group);
+            if (!entries.length) return null;
+            return (
+              <section
+                key={group}
+                className={styles.section}
+                aria-label={group}
               >
-                钥匙信息加载失败，点击重试
-              </Button>
-            )}
-          </details>
+                <h3 className={styles.heading}>{group}</h3>
+                <div className={styles.quickGrid}>
+                  {entries.map((action) => (
+                    <Button
+                      key={action.title}
+                      size="small"
+                      type="button"
+                      fill={action.danger ? 'outline' : 'solid'}
+                      color={action.danger ? 'danger' : 'default'}
+                      onClick={action.onClick}
+                      disabled={action.disabled}
+                    >
+                      <span className={styles.actionContent}>
+                        <span aria-hidden="true">{action.icon}</span>
+                        {action.title}
+                      </span>
+                    </Button>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+
+          {keySummary.isError && canManageKeys && (
+            <Button
+              size="small"
+              fill="none"
+              onClick={() => void keySummary.refetch()}
+            >
+              钥匙信息加载失败，点击重试
+            </Button>
+          )}
         </Card>
       )}
 

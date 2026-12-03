@@ -53,8 +53,8 @@ const permissionDetails: Record<
     description: '验收已完成的工单，并确认相关支出。',
   },
   'contract_photo:delete': {
-    label: '删除合同照片',
-    description: '删除有误的合同照片。',
+    label: '删除合同附件',
+    description: '删除有误的合同附件。',
   },
   'apartment:view': {
     label: '公寓查看',
@@ -92,11 +92,11 @@ const permissionDetails: Record<
   },
   'lease:view': {
     label: '租约查看',
-    description: '查看租约详情、合同照片和租客资料。',
+    description: '查看租约详情、合同附件和租客资料。',
   },
   'lease:manage': {
     label: '租约管理',
-    description: '录入已签租约、维护租客资料和上传合同照片。',
+    description: '录入已签租约、维护租客资料和上传合同附件。',
   },
   'bill:view': {
     label: '账单查看',

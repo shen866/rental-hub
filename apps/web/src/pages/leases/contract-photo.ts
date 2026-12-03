@@ -6,9 +6,9 @@ export function readPhoto(file: Blob): Promise<string> {
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') resolve(reader.result);
-      else reject(new Error('合同照片读取失败'));
+      else reject(new Error('合同附件读取失败'));
     };
-    reader.onerror = () => reject(new Error('合同照片读取失败'));
+    reader.onerror = () => reject(new Error('合同附件读取失败'));
     reader.readAsDataURL(file);
   });
 }
@@ -31,6 +31,6 @@ export async function loadContractPhoto(
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     },
   );
-  if (!response.ok) throw new Error('合同照片加载失败');
+  if (!response.ok) throw new Error('合同附件加载失败');
   return readPhoto(await response.blob());
 }

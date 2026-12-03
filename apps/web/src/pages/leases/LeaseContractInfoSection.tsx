@@ -1,29 +1,21 @@
 import { Card, Tag, Space } from 'antd-mobile';
 import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../lib/status-color';
-import ContractDepositRecords from '../deposits/ContractDepositRecords';
 import DescriptionList from '../../components/DescriptionList';
-import {
-  leaseStatusLabels,
-  rentCycleLabels,
-  tenantDepositStatusLabels,
-} from '../../lib/labels';
-import { formatDate, formatMoney } from '../../lib/format';
+import { leaseStatusLabels, rentCycleLabels } from '../../lib/labels';
+import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
+import LeaseContractFeeRows from './LeaseContractFeeRows';
 import cardStyles from '../../styles/card.module.css';
 import statusStyles from '../../styles/status-tag.module.css';
-import layoutStyles from '../../styles/layout.module.css';
-import popupStyles from '../../styles/popup.module.css';
+import styles from './LeaseContractInfoSection.module.css';
 import recordStyles from '../../styles/record.module.css';
 
-/** 展示合同条款、房租押金状态和附加费，并提供押金记录入口。 */
+/** 展示租期、付款约定、合同费用与变更记录。 */
 export default function LeaseContractInfoSection({
   lease,
-  canViewDeposits,
 }: {
   lease: LeaseDetailResponseDto;
-  canViewDeposits: boolean;
 }) {
-  const roomDeposit = lease.deposits.find((deposit) => deposit.type === 'ROOM');
   const signedEndDate =
     lease.signedEndDate ?? lease.originalEndDate ?? lease.endDate;
   const isAutoRenewing = lease.status === 'RENEWING' && lease.endDate === null;
@@ -51,37 +43,27 @@ export default function LeaseContractInfoSection({
           },
           {
             label: '租期',
-            value: `${formatDate(lease.startDate)} 至 ${signedEndDate ? formatDate(signedEndDate) : '不定期'}`,
+            value: `${formatDate(lease.startDate)} 至 ${lease.endDate ? formatDate(lease.endDate) : '不定期'}`,
           },
+          ...(signedEndDate && signedEndDate !== lease.endDate
+            ? [{ label: '原始签约到期日', value: formatDate(signedEndDate) }]
+            : []),
+          ...(lease.originalEndDate &&
+          lease.originalEndDate !== signedEndDate &&
+          lease.originalEndDate !== lease.endDate
+            ? [
+                {
+                  label: '续租前到期日',
+                  value: formatDate(lease.originalEndDate),
+                },
+              ]
+            : []),
           {
             label: '付款周期',
             value: rentCycleLabels[lease.rentCycle] ?? lease.rentCycle,
           },
-          { label: '每期租金', value: formatMoney(lease.rentAmount) },
-          { label: '每月付款日', value: `${lease.paymentDay} 日` },
-          {
-            label: '房租押金',
-            value: (
-              <Space wrap align="center">
-                <span>{formatMoney(lease.depositAmount)}</span>
-                <Tag
-                  className={statusStyles.statusTag}
-                  color={mobileStatusColor(roomDeposit?.status ?? 'UNVERIFIED')}
-                  fill="outline"
-                >
-                  {(roomDeposit
-                    ? tenantDepositStatusLabels[roomDeposit.status]
-                    : '未记录') ??
-                    roomDeposit?.status ??
-                    'UNVERIFIED'}
-                </Tag>
-              </Space>
-            ),
-          },
-          {
-            label: '水费 / 电费单价',
-            value: `${formatMoney(lease.waterUnitPrice)} / ${formatMoney(lease.powerUnitPrice)}`,
-          },
+          { label: '付款日', value: `每月 ${lease.paymentDay} 日` },
+          { label: '约定房租押金', value: formatMoney(lease.depositAmount) },
           {
             label: '自动续租',
             value: (
@@ -99,30 +81,60 @@ export default function LeaseContractInfoSection({
               </Space>
             ),
           },
+          ...(lease.autoRenewedAt
+            ? [
+                {
+                  label: '最近自动续租日',
+                  value: formatDate(lease.autoRenewedAt),
+                },
+              ]
+            : []),
+          ...(lease.reservedUntil
+            ? [{ label: '预留截止日', value: formatDate(lease.reservedUntil) }]
+            : []),
+          ...(lease.checkoutPlan
+            ? [
+                {
+                  label: '约定退租日',
+                  value: formatDate(lease.checkoutPlan.terminateDate),
+                },
+              ]
+            : []),
           ...(lease.terminatedAt
             ? [{ label: '退租时间', value: formatDate(lease.terminatedAt) }]
             : []),
+          ...(lease.importHandover
+            ? [
+                { label: '来源台账', value: lease.importHandover.sourceName },
+                {
+                  label: '台账截止日',
+                  value: formatDate(lease.importHandover.cutoffDate),
+                },
+              ]
+            : []),
+          { label: '录入时间', value: formatDateTime(lease.createdAt) },
+          { label: '更新时间', value: formatDateTime(lease.updatedAt) },
           { label: '备注', value: lease.note || '—' },
         ]}
       />
-      {canViewDeposits && lease.deposits.length > 0 && (
-        <div
-          className={`${layoutStyles.inlineActions} ${popupStyles.popupSection}`}
-        >
-          <ContractDepositRecords deposits={lease.deposits} />
+      <section aria-label="合同约定费用">
+        <h3 className={styles.subheading}>合同约定费用</h3>
+        <div className={recordStyles.recordList}>
+          <LeaseContractFeeRows lease={lease} rowClassName={styles.feeRow} />
         </div>
-      )}
-      {lease.fees.length > 0 && (
+      </section>
+      {lease.amendments.length > 0 && (
         <div>
-          <h3>合同内附加费</h3>
+          <h3 className={styles.subheading}>合同变更记录</h3>
           <div className={recordStyles.recordList}>
-            {lease.fees.map((fee) => (
-              <div
-                className={`${recordStyles.recordRow} ${recordStyles.recordRowMain}`}
-                key={fee.id}
-              >
-                <span>{fee.name}</span>
-                <strong>{formatMoney(fee.amount)} / 期</strong>
+            {lease.amendments.map((item) => (
+              <div className={recordStyles.recordRow} key={item.id}>
+                <div className={recordStyles.recordRowTitle}>
+                  {formatDate(item.createdAt)}
+                </div>
+                <p className={recordStyles.recordRowDescription}>
+                  合同条款已变更，历史版本已保留。
+                </p>
               </div>
             ))}
           </div>
