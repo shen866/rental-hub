@@ -1,4 +1,5 @@
 import { Tag } from 'antd-mobile';
+import { RightOutline } from 'antd-mobile-icons';
 import type {
   LeaseListItemResponseDto,
   LeasePendingSummaryDto,
@@ -7,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { mobileStatusColor } from '../../lib/status-color';
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
 import { leaseStatusLabels } from '../../lib/labels';
+import cardStyles from '../../styles/card.module.css';
 import statusStyles from '../../styles/status-tag.module.css';
 import styles from './LeaseListCard.module.css';
 
@@ -53,7 +55,7 @@ export default function LeaseListCard({
         <div>
           <h2>
             <Link
-              className={styles.detail}
+              className={cardStyles.stretchedLink}
               to={`/leases/${lease.id}`}
               aria-label={`查看 ${apartment} ${room} · ${tenant} 的租约`}
             >
@@ -66,13 +68,16 @@ export default function LeaseListCard({
             {formatDateTime(lease.updatedAt)}
           </p>
         </div>
-        <Tag
-          className={statusStyles.statusTag}
-          color={mobileStatusColor(lease.status)}
-          fill="outline"
-        >
-          {leaseStatusLabels[lease.status] ?? lease.status}
-        </Tag>
+        <div className={cardStyles.headerAside}>
+          <Tag
+            className={statusStyles.statusTag}
+            color={mobileStatusColor(lease.status)}
+            fill="outline"
+          >
+            {leaseStatusLabels[lease.status] ?? lease.status}
+          </Tag>
+          <RightOutline aria-hidden="true" className={cardStyles.detailArrow} />
+        </div>
       </header>
       <div className={styles.body}>
         <div>

@@ -77,6 +77,36 @@
   outline-offset: 2px;
 }
 
+.linkedCard {
+  position: relative;
+  isolation: isolate;
+}
+
+.detailArrow {
+  flex: none;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.stretchedLink {
+  --keyboard-focus-outline: none;
+  color: inherit;
+  text-decoration: none;
+}
+.stretchedLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+}
+.stretchedLink:focus-visible::after {
+  outline: 2px solid var(--field-focus);
+  outline-offset: 2px;
+}
+.stretchedLink:hover {
+  color: var(--brand-ink);
+}
+
 .summarySurface {
   padding: var(--space-16);
   border: 1px solid var(--line);

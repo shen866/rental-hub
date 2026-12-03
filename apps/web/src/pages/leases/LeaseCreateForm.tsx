@@ -733,9 +733,12 @@ export default function LeaseCreateForm({
           </Form.Item>
         </div>
         {reviewGroups.map((items, index) => (
-          <section key={leaseStepTitles[index]}>
-            <h2>
-              {leaseStepTitles[index]}{' '}
+          <section
+            className={styles.reviewSection}
+            key={leaseStepTitles[index]}
+          >
+            <header className={styles.reviewHeading}>
+              <h2>{leaseStepTitles[index]}</h2>
               <Button
                 type="button"
                 size="small"
@@ -743,10 +746,11 @@ export default function LeaseCreateForm({
                 color="primary"
                 disabled={mutation.isPending}
                 onClick={() => setStep(index)}
+                aria-label={`修改${leaseStepTitles[index]}`}
               >
-                修改{leaseStepTitles[index]}
+                修改
               </Button>
-            </h2>
+            </header>
             <DescriptionList items={items} />
             {index === 0 && (
               <Button

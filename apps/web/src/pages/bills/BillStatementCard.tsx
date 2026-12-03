@@ -1,14 +1,14 @@
 import { Card, Tag } from 'antd-mobile';
+import { RightOutline } from 'antd-mobile-icons';
 import { Link } from 'react-router-dom';
 import { billName, type BillStatementDto } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
+import cardStyles from '../../styles/card.module.css';
 import { hasPermission } from '../../lib/permissions';
 import { formatDate, formatMoney } from '../../lib/format';
 import StatementCollectButton from './StatementCollectButton';
 import ShareBillButton from './ShareBillButton';
-import { RightOutline } from 'antd-mobile-icons';
 import { statementStatus, statementStatusColor } from './statement-status';
-import layoutStyles from '../../styles/layout.module.css';
 import feeStyles from './BillStatementCard.module.css';
 
 /** 按租客和房间展示当前待收余额及收款入口。 */
@@ -41,20 +41,22 @@ export default function BillStatementCard({
         </span>
         <div className={feeStyles.identity}>
           <div>
-            <strong>{tenant}</strong>{' '}
+            <strong>
+              <Link
+                className={cardStyles.stretchedLink}
+                aria-label={`查看账单 ${statement.ref} 明细`}
+                to={`/bills/${statement.id}`}
+              >
+                {tenant}
+              </Link>
+            </strong>{' '}
             <Tag fill="outline" color={statementStatusColor(status)}>
               {status}
             </Tag>
           </div>
           <span>{room}</span>
         </div>
-        <Link
-          className={feeStyles.open}
-          aria-label={`查看账单 ${statement.ref} 明细`}
-          to={`/bills/${statement.id}`}
-        >
-          <RightOutline />
-        </Link>
+        <RightOutline aria-hidden="true" className={cardStyles.detailArrow} />
       </header>
       <dl className={feeStyles.meta}>
         <div>
@@ -96,15 +98,8 @@ export default function BillStatementCard({
           )}
         </div>
         {canCollect && <ShareBillButton statement={statement} />}
-        {canCollect && statement.collectibleAmount > 0 ? (
+        {canCollect && statement.collectibleAmount > 0 && (
           <StatementCollectButton statement={statement} />
-        ) : (
-          <Link
-            className={layoutStyles.detailLink}
-            to={`/bills/${statement.id}`}
-          >
-            查看详情
-          </Link>
         )}
       </div>
     </Card>

@@ -1,5 +1,5 @@
 .summaryCard {
-  composes: card from '../../styles/card.module.css';
+  composes: card linkedCard from '../../styles/card.module.css';
   align-self: stretch;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -34,13 +34,6 @@
 .balance small {
   color: var(--muted);
   font-size: 12px;
-}
-.open {
-  display: grid;
-  place-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  color: var(--muted);
 }
 .meta {
   display: grid;
@@ -102,4 +95,10 @@
     margin-top: var(--space-8);
     padding-top: var(--space-4);
   }
+}
+
+.actions > button {
+  position: relative;
+  z-index: 1;
+  min-height: 44px;
 }

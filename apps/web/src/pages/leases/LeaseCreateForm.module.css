@@ -11,3 +11,25 @@
   grid-auto-columns: minmax(0, 1fr);
   gap: var(--space-8);
 }
+
+.reviewSection {
+  margin-inline: var(--space-16);
+  padding-block: var(--space-12) var(--space-16);
+}
+
+.reviewSection + .reviewSection {
+  border-top: 1px solid var(--line);
+}
+
+.reviewHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  margin-bottom: var(--space-8);
+}
+
+.reviewSection button {
+  min-height: 44px;
+  min-width: 44px;
+}

@@ -1,6 +1,5 @@
 .card {
-  position: relative;
-  isolation: isolate;
+  composes: linkedCard from '../../styles/card.module.css';
   min-width: 0;
   padding: var(--space-12) var(--space-16);
   background: var(--surface);
@@ -28,24 +27,6 @@
 }
 .heading h2 {
   font-size: var(--text-section);
-}
-.detail {
-  --keyboard-focus-outline: none;
-  color: inherit;
-  text-decoration: none;
-}
-.detail::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius-card);
-}
-.detail:focus-visible::after {
-  outline: 2px solid var(--field-focus);
-  outline-offset: 2px;
-}
-.detail:hover {
-  color: var(--brand-ink);
 }
 .match {
   color: var(--brand-ink);

@@ -1,11 +1,11 @@
 import { Card, Tag } from 'antd-mobile';
+import { RightOutline } from 'antd-mobile-icons';
 import { Link } from 'react-router-dom';
 import { billName, type BillStatementDto } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import cardStyles from '../../styles/card.module.css';
-import layout from '../../styles/layout.module.css';
 import ShareBillButton from './ShareBillButton';
 import StatementCollectButton from './StatementCollectButton';
 import { statementStatus, statementStatusColor } from './statement-status';
@@ -24,12 +24,23 @@ export default function LeaseStatementCard({
   const detailPath = `/bills/${statement.id}`;
 
   return (
-    <Card className={cardStyles.card}>
+    <Card className={`${cardStyles.card} ${cardStyles.linkedCard}`}>
       <header className={styles.header}>
-        <h3>{formatDateTime(statement.issuedAt)} 出账</h3>
-        <Tag fill="outline" color={statementStatusColor(status)}>
-          {status}
-        </Tag>
+        <h3>
+          <Link
+            className={cardStyles.stretchedLink}
+            to={detailPath}
+            aria-label={`查看账单 ${statement.ref} 明细`}
+          >
+            {formatDateTime(statement.issuedAt)} 出账
+          </Link>
+        </h3>
+        <div className={cardStyles.headerAside}>
+          <Tag fill="outline" color={statementStatusColor(status)}>
+            {status}
+          </Tag>
+          <RightOutline aria-hidden="true" className={cardStyles.detailArrow} />
+        </div>
       </header>
       <div className={styles.meta}>
         <span>
@@ -80,19 +91,14 @@ export default function LeaseStatementCard({
           </div>
         )}
       </dl>
-      <footer className={layout.cardActions}>
-        <Link
-          className={layout.detailLink}
-          to={detailPath}
-          aria-label={`查看账单 ${statement.ref} 明细`}
-        >
-          查看明细
-        </Link>
-        {canCollect && <ShareBillButton statement={statement} />}
-        {canCollect && statement.collectibleAmount > 0 && (
-          <StatementCollectButton statement={statement} fill="outline" />
-        )}
-      </footer>
+      {canCollect && (
+        <footer className={styles.actions}>
+          <ShareBillButton statement={statement} />
+          {statement.collectibleAmount > 0 && (
+            <StatementCollectButton statement={statement} fill="outline" />
+          )}
+        </footer>
+      )}
     </Card>
   );
 }
