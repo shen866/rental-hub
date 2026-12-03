@@ -55,6 +55,8 @@ import type {
 import { DepositSettlementService } from './deposit-settlement.service';
 import { RentSettlementService } from './rent-settlement.service';
 
+class TransferQuoteChangedException extends ManualSettlementRequiredException {}
+
 /**
  * 租客退租意向与现场结算。结算将租金差额、尾期水电、定损、
  * 违约金、赔偿及应退押金轧差，记录净收付后终止租约。
@@ -178,6 +180,19 @@ export class LeaseCheckoutService {
     return result;
   }
 
+  /** 读取原房结算预览，不登记验收、押金或现金流水。 */
+  previewTransfer(
+    leaseId: string,
+    date: string,
+    dto: SettleCheckoutDto & {
+      roomDepositAmount?: number;
+      finalWaterReading: number;
+      finalPowerReading: number;
+    },
+  ) {
+    return this.rentSettlement.previewTransfer(leaseId, date, dto);
+  }
+
   /** 换房与自动清退在同一租约锁内核对欠费并办理现场结算。 */
   async terminateInTransaction(
     leaseId: string,
@@ -238,14 +253,29 @@ export class LeaseCheckoutService {
       return new ManualSettlementRequiredException(
         `仍有周期账单未结清 ¥${outstanding.toFixed(2)}，请先现场收讫`,
       );
-    const context = await this.createTerminationContext(
-      lease,
-      dto,
-      terminateDate,
-      isEarly,
-      manager,
-    );
-    return this.processLeaseTermination(context, dto, operatorId, manager);
+    /** 补账后若净额发生变化，保留补出的账单供再次核对，撤销本次验收与结算。 */
+    const settle = async (settlementManager: EntityManager) => {
+      const context = await this.createTerminationContext(
+        lease,
+        dto,
+        terminateDate,
+        isEarly,
+        settlementManager,
+      );
+      return this.processLeaseTermination(
+        context,
+        dto,
+        operatorId,
+        settlementManager,
+      );
+    };
+    if (dto.expectedNetAmount == null) return settle(manager);
+    try {
+      return await manager.transaction(settle);
+    } catch (error) {
+      if (error instanceof TransferQuoteChangedException) return error;
+      throw error;
+    }
   }
 
   /** 迁入租约只有完成收费、押金和表计接续后才可以结算。 */
@@ -370,7 +400,7 @@ export class LeaseCheckoutService {
       operatorId,
       terminateDate,
       manager,
-      dto.deferDepositRefund,
+      dto.transferRoomDeposit,
     );
     const items = [
       ...(dto.extraFees ?? []).map((fee) => ({
@@ -493,6 +523,10 @@ export class LeaseCheckoutService {
     manager: EntityManager,
   ): Promise<void> {
     const net = collected.settlementNetAmount;
+    if (dto.expectedNetAmount != null && dto.expectedNetAmount !== net)
+      throw new TransferQuoteChangedException(
+        '换房结算金额已变化，请返回确认页重新核对',
+      );
     if (net > 0 && dto.canCollect === false)
       throw new ForbiddenException(
         '本次结算需要补收，请交有收款权限的人员办结',

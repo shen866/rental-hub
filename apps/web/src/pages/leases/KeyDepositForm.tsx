@@ -132,7 +132,7 @@ export default function KeyDepositForm({
               />
             </Form.Item>
           )}
-          <Form.Item name="note" label="备注（可选）">
+          <Form.Item name="note" label="备注">
             <Input className={fieldStyles.fieldInput} maxLength={500} />
           </Form.Item>
         </SheetForm>

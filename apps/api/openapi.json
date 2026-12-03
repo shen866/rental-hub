@@ -4172,6 +4172,45 @@
         "tags": ["Deposits"]
       }
     },
+    "/api/v1/staff/leases/{id}/transfer/preview": {
+      "post": {
+        "operationId": "LeaseTransferController_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferSettlementPreviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferSettlementQuoteDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "按原房租金、水电、其他费用及应退钥匙押金试算换房净额",
+        "tags": ["Leases"]
+      }
+    },
     "/api/v1/staff/leases/{id}/transfer": {
       "post": {
         "operationId": "LeaseTransferController_transfer",
@@ -4364,6 +4403,43 @@
         ],
         "summary": "作废无净现金的退房结算",
         "tags": ["Checkouts"]
+      }
+    },
+    "/api/v1/staff/leases/{id}/transfer/utility-context": {
+      "get": {
+        "operationId": "LeaseTerminationController_transferUtilityContext",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "terminateDate",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferUtilityContextDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "查询换房时原房水电试算依据",
+        "tags": ["Leases"]
       }
     },
     "/api/v1/staff/leases/{id}/checkout-plan": {
@@ -12646,6 +12722,76 @@
         },
         "required": ["name", "amount"]
       },
+      "TransferSettlementPreviewDto": {
+        "type": "object",
+        "properties": {
+          "damageDeduction": {
+            "type": "number",
+            "nullable": true,
+            "description": "退租结算时，省略沿用验收草稿，null 清除该项。",
+            "minimum": 0
+          },
+          "extraFees": {
+            "description": "卫生费等临时结算费用，与押金合并轧差。",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutExtraFeeDto"
+            }
+          },
+          "keyRefundAmount": {
+            "type": "number",
+            "description": "本次实际退还的钥匙押金总额，未退填 0。",
+            "minimum": 0
+          },
+          "terminateDate": {
+            "type": "string",
+            "description": "退租日（缺省今天，YYYY-MM-DD）。"
+          },
+          "roomDepositAmount": {
+            "type": "number",
+            "description": "房租押金，续约时须与原合同一致。",
+            "minimum": 0
+          },
+          "finalWaterReading": {
+            "type": "number",
+            "minimum": 0,
+            "description": "原房水表终读数（吨），用于尾期水费结算"
+          },
+          "finalPowerReading": {
+            "type": "number",
+            "minimum": 0,
+            "description": "原房电表终读数（度），用于尾期电费结算"
+          },
+          "transferFeeAmount": {
+            "type": "number",
+            "description": "双方协商的换房费用（元），计入原房结算。缺省或为零时不收费。",
+            "minimum": 0
+          }
+        },
+        "required": ["finalWaterReading", "finalPowerReading"]
+      },
+      "TransferSettlementQuoteDto": {
+        "type": "object",
+        "properties": {
+          "roomDepositDifference": {
+            "type": "number",
+            "description": "新约押金减去原房可用押金，正数补收、负数退回。"
+          },
+          "rentAdjustmentAmount": {
+            "type": "number",
+            "description": "原房租金按退租日折算的差额。"
+          },
+          "netAmount": {
+            "type": "number",
+            "description": "正数向租客补收，负数退给租客，零表示两清。"
+          }
+        },
+        "required": [
+          "roomDepositDifference",
+          "rentAdjustmentAmount",
+          "netAmount"
+        ]
+      },
       "TransferLeaseDto": {
         "type": "object",
         "properties": {
@@ -12660,17 +12806,64 @@
             "description": "退租结算时，省略沿用验收草稿，null 清除该项。",
             "minimum": 0
           },
-          "finalWaterReading": {
+          "extraFees": {
+            "description": "卫生费等临时结算费用，与押金合并轧差。",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutExtraFeeDto"
+            }
+          },
+          "returnedKeyCount": {
             "type": "number",
-            "nullable": true,
-            "description": "退租结算时，省略沿用验收草稿，null 清除该项。",
+            "description": "本次实际退还钥匙数量。",
             "minimum": 0
           },
-          "finalPowerReading": {
+          "keyRefundAmount": {
             "type": "number",
-            "nullable": true,
-            "description": "退租结算时，省略沿用验收草稿，null 清除该项。",
+            "description": "本次实际退还的钥匙押金总额，未退填 0。",
             "minimum": 0
+          },
+          "rentSettlementMode": {
+            "description": "租金结算模式，缺省 MONTHLY：完整月租不退；DAILY：转换区间按独立日价多退少补",
+            "enum": ["MONTHLY", "DAILY"],
+            "type": "string"
+          },
+          "dailyRent": {
+            "type": "number",
+            "description": "独立日租金（元/天），DAILY 必填，不由月租推算",
+            "minimum": 0.01
+          },
+          "dailyRentStartDate": {
+            "type": "string",
+            "description": "转日租起始日（须为起租日或后续租赁月边界；退租当天计费），缺省时按租约自动推导为最后一个完整租赁月起始日"
+          },
+          "paymentAmount": {
+            "type": "number",
+            "description": "本次结算补收金额；净额为正时必须全额现场收讫",
+            "minimum": 0.01
+          },
+          "paymentMethod": {
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
+            "type": "string"
+          },
+          "paymentNote": {
+            "type": "string",
+            "description": "记录到现场补收流水的备注。"
+          },
+          "refundMethod": {
+            "description": "实际退付方式，结算净额为负时必填。",
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
+            "type": "string"
+          },
+          "terminationReason": {
+            "nullable": true,
+            "description": "提前退租时用于判断违约金或赔偿。",
+            "enum": ["TENANT", "LANDLORD", "MUTUAL"],
+            "type": "string"
+          },
+          "terminateDate": {
+            "type": "string",
+            "description": "退租日（缺省今天，YYYY-MM-DD）。"
           },
           "fees": {
             "description": "附加费与新签、变更口径一致；不传沿用原约，空数组清空。",
@@ -12713,6 +12906,26 @@
             "type": "boolean",
             "description": "新租约到期是否自动续租（F-21，缺省沿用旧租约设置）"
           },
+          "finalWaterReading": {
+            "type": "number",
+            "minimum": 0,
+            "description": "原房水表终读数（吨），用于尾期水费结算"
+          },
+          "finalPowerReading": {
+            "type": "number",
+            "minimum": 0,
+            "description": "原房电表终读数（度），用于尾期电费结算"
+          },
+          "initialWaterReading": {
+            "type": "number",
+            "minimum": 0,
+            "description": "新房水表起始读数（吨）"
+          },
+          "initialPowerReading": {
+            "type": "number",
+            "minimum": 0,
+            "description": "新房电表起始读数（度）"
+          },
           "targetRoomId": {
             "type": "string",
             "format": "uuid"
@@ -12720,72 +12933,24 @@
           "newEndDate": {
             "type": "string"
           },
+          "expectedNetAmount": {
+            "type": "number",
+            "description": "经办人已核对的原房结算净额，正数补收，负数退付。"
+          },
           "transferFeeAmount": {
             "type": "number",
             "description": "双方协商的换房费用（元），计入原房结算。缺省或为零时不收费。",
             "minimum": 0
-          },
-          "extraFees": {
-            "description": "卫生费等临时结算费用，与押金合并轧差。",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CheckoutExtraFeeDto"
-            }
-          },
-          "returnedKeyCount": {
-            "type": "number",
-            "description": "本次实际退还钥匙数量。",
-            "minimum": 0
-          },
-          "keyRefundAmount": {
-            "type": "number",
-            "description": "本次实际退还的钥匙押金总额，未退填 0。",
-            "minimum": 0
-          },
-          "rentSettlementMode": {
-            "type": "string",
-            "description": "租金结算模式，缺省 MONTHLY：完整月租不退；DAILY：转换区间按独立日价多退少补",
-            "enum": ["MONTHLY", "DAILY"]
-          },
-          "dailyRent": {
-            "type": "number",
-            "description": "独立日租金（元/天），DAILY 必填，不由月租推算",
-            "minimum": 0.01
-          },
-          "dailyRentStartDate": {
-            "type": "string",
-            "description": "转日租起始日（须为起租日或后续租赁月边界；退租当天计费），缺省时按租约自动推导为最后一个完整租赁月起始日"
-          },
-          "paymentAmount": {
-            "type": "number",
-            "description": "本次结算补收金额；净额为正时必须全额现场收讫",
-            "minimum": 0.01
-          },
-          "paymentMethod": {
-            "type": "string",
-            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
-          },
-          "paymentNote": {
-            "type": "string",
-            "description": "记录到现场补收流水的备注。"
-          },
-          "refundMethod": {
-            "type": "string",
-            "description": "实际退付方式，结算净额为负时必填。",
-            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
-          },
-          "terminationReason": {
-            "type": "string",
-            "nullable": true,
-            "description": "提前退租时用于判断违约金或赔偿。",
-            "enum": ["TENANT", "LANDLORD", "MUTUAL"]
-          },
-          "terminateDate": {
-            "type": "string",
-            "description": "退租日（缺省今天，YYYY-MM-DD）。"
           }
         },
-        "required": ["targetRoomId", "newEndDate"]
+        "required": [
+          "finalWaterReading",
+          "finalPowerReading",
+          "initialWaterReading",
+          "initialPowerReading",
+          "targetRoomId",
+          "newEndDate"
+        ]
       },
       "TerminateLeaseResultDto": {
         "type": "object",
@@ -13501,6 +13666,46 @@
           }
         },
         "required": ["reason"]
+      },
+      "FinalMeterContextDto": {
+        "type": "object",
+        "properties": {
+          "previousValue": {
+            "type": "number",
+            "nullable": true,
+            "description": "当前租约最近的表盘读数，无历史记录时取表计初值。"
+          },
+          "previousMonth": {
+            "type": "string",
+            "nullable": true
+          },
+          "billingStartValue": {
+            "type": "number",
+            "nullable": true,
+            "description": "尾期计费用量等于终读数减去此值，已考虑出账月份和换表衔接量。"
+          },
+          "unitPrice": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "previousValue",
+          "previousMonth",
+          "billingStartValue",
+          "unitPrice"
+        ]
+      },
+      "TransferUtilityContextDto": {
+        "type": "object",
+        "properties": {
+          "water": {
+            "$ref": "#/components/schemas/FinalMeterContextDto"
+          },
+          "power": {
+            "$ref": "#/components/schemas/FinalMeterContextDto"
+          }
+        },
+        "required": ["water", "power"]
       },
       "SettleCheckoutDto": {
         "type": "object",

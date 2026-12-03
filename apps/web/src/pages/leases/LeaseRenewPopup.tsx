@@ -181,7 +181,7 @@ export default function LeaseRenewPopup({
           </Form.Item>
           <Form.Item
             name="fees"
-            label="合同内附加费（选填）"
+            label="合同内附加费"
             rules={[{ validator: validateLeaseFees }]}
             validateTrigger="onBlur"
           >

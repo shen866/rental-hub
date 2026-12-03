@@ -142,7 +142,6 @@ export default function BookingFormPopup({
               className={fieldStyles.fieldTextarea}
               rows={3}
               maxLength={500}
-              placeholder="选填"
             />
           </Form.Item>
         </SheetForm>

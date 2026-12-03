@@ -8,15 +8,14 @@ import { hasPermission } from '../../lib/permissions';
 import ContractCheckouts from '../checkouts/ContractCheckouts';
 import LeaseChargesSection from './LeaseChargesSection';
 import LeaseStatusSection from './LeaseStatusSection';
-import { isCheckoutSettlementDue } from './lease';
+import { canChangeLease, isCheckoutSettlementDue } from './lease';
 import LeaseQuickActions from './LeaseQuickActions';
 import LeaseFinancialSection from './LeaseFinancialSection';
 import LeaseRenewPopup from './LeaseRenewPopup';
 import LeaseTerminatePopup from './LeaseTerminatePopup';
-import LeaseTransferPopup from './LeaseTransferPopup';
 import layoutStyles from '../../styles/layout.module.css';
 
-type Action = 'renew' | 'terminate' | 'transfer';
+type Action = 'renew' | 'terminate';
 
 /** 集中办理当前租约的收费与合同办理操作。 */
 export default function LeaseWorkbench({
@@ -36,9 +35,7 @@ export default function LeaseWorkbench({
     canViewBills &&
     lease.status !== 'HANDED_OVER' &&
     hasPermission(user, 'payment:collect');
-  const canRenewOrTerminate =
-    managed &&
-    ['ACTIVE', 'PENDING_CHECKOUT', 'RENEWING'].includes(lease.status);
+  const canRenewOrTerminate = canChangeLease(lease);
   const settlementDue =
     canRenewOrTerminate &&
     canManage &&
@@ -93,11 +90,6 @@ export default function LeaseWorkbench({
           <LeaseTerminatePopup
             lease={lease}
             visible={action === 'terminate'}
-            onClose={() => setAction(null)}
-          />
-          <LeaseTransferPopup
-            lease={lease}
-            visible={action === 'transfer'}
             onClose={() => setAction(null)}
           />
         </>

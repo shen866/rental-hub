@@ -1635,14 +1635,39 @@ describe('合同外收费 (e2e)', () => {
       newEndDate: now.add(1, 'year').format('YYYY-MM-DD'),
       returnedKeyCount: 2,
       keyRefundAmount: 100,
-      finalWaterReading: 0,
-      finalPowerReading: 0,
+      finalWaterReading: 2.5,
+      finalPowerReading: 10,
+      initialWaterReading: 120.5,
+      initialPowerReading: 240,
       refundMethod: 'CASH',
       rentCycle: 'MONTHLY',
       rentAmount: 1000,
       waterUnitPrice: 4,
       powerUnitPrice: 0.8,
     };
+    const preview = await f.req
+      .get(`${transferPath}/utility-context`)
+      .query({ terminateDate: date })
+      .set(headers)
+      .expect(200);
+    expect(preview.body.data).toMatchObject({
+      water: { previousValue: 0, billingStartValue: 0, unitPrice: 4 },
+      power: { previousValue: 0, billingStartValue: 0, unitPrice: 0.8 },
+    });
+    for (const readings of [
+      { initialWaterReading: undefined },
+      { initialPowerReading: undefined },
+      { initialPowerReading: null },
+      { finalWaterReading: undefined },
+      { finalPowerReading: undefined },
+      { finalWaterReading: null, finalPowerReading: null },
+    ]) {
+      await f.req
+        .post(transferPath)
+        .set(headers)
+        .send({ ...transfer, ...readings })
+        .expect(400);
+    }
     await f.req
       .post(transferPath)
       .set(headers)
@@ -1662,13 +1687,14 @@ describe('合同外收费 (e2e)', () => {
       tenantPenaltyAmount: 0,
       landlordCompensationAmount: 0,
       depositReturnedAmount: 100,
+      utilityAmount: 18,
     });
     const { rentAdjustmentAmount, settlementNetAmount } = result.body.data
       .checkout as {
       rentAdjustmentAmount: number;
       settlementNetAmount: number;
     };
-    expect(settlementNetAmount).toBe(rentAdjustmentAmount - 64.5);
+    expect(settlementNetAmount).toBe(rentAdjustmentAmount + 35.5 + 18 - 100);
     expect(
       await db.getRepository(Bill).findOneByOrFail({
         leaseId: f.id,
@@ -1713,6 +1739,26 @@ describe('合同外收费 (e2e)', () => {
         }),
       ]),
     );
+    await app.get(BillingEngineService).billUpTo(newId, {
+      horizon: startOfDay(newLease.startDate).add(1, 'month').toDate(),
+    });
+    for (const [meterType, previousReading, currentReading, amount] of [
+      [MeterType.WATER, 120.5, 123, 10],
+      [MeterType.POWER, 240, 250, 8],
+    ] as const) {
+      const bill = await db.getRepository(Bill).findOneByOrFail({
+        leaseId: newId,
+        source: BillSource.PERIODIC,
+        meterType,
+      });
+      const path = `/api/v1/staff/bills/${bill.id}/utility-reading`;
+      const context = await f.req.get(path).set(headers).expect(200);
+      expect(context.body.data.previousReading).toBe(previousReading);
+      await f.req.post(path).set(headers).send({ currentReading }).expect(201);
+      expect(
+        await db.getRepository(Bill).findOneByOrFail({ id: bill.id }),
+      ).toMatchObject({ totalAmount: amount });
+    }
   });
   it('房租已部分收款时补开网费单，不重新分配已经收取的押金', async () => {
     const f = await fixture(undefined, 1050);

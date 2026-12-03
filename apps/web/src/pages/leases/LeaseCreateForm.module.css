@@ -5,24 +5,9 @@
   overflow-wrap: anywhere;
 }
 
-.termOptions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-8);
-  margin-top: var(--space-8);
-  color: var(--muted);
-}
-
 .stepActions {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   gap: var(--space-8);
-}
-
-@media (width < 900px) {
-  .termOptions > span {
-    flex-basis: 100%;
-  }
 }

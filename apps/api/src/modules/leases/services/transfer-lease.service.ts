@@ -15,7 +15,10 @@ import {
 import { DataSource } from 'typeorm';
 import { businessToday, startOfDay } from '../../../common/utils/date.util';
 import { LeaseCheckoutService, TerminationReason } from '../../checkouts';
-import { TransferLeaseDto } from '../dto/transfer-lease.dto';
+import {
+  TransferLeaseDto,
+  TransferSettlementPreviewDto,
+} from '../dto/transfer-lease.dto';
 import { RenewLeaseService } from './renew-lease.service';
 import { Room } from '../../apartments/entities/room.entity';
 import {
@@ -31,6 +34,17 @@ export class TransferLeaseService {
     private readonly renew: RenewLeaseService,
     private readonly charges: LeaseChargesService,
   ) {}
+
+  preview(leaseId: string, dto: TransferSettlementPreviewDto) {
+    return this.checkout.previewTransfer(
+      leaseId,
+      dto.terminateDate ?? businessToday(),
+      {
+        ...dto,
+        extraFees: transferSettlementFees(dto),
+      },
+    );
+  }
 
   /** 周期末换房共用事务：房租押金结转，钥匙押金单独结算。 */
   async execute(
@@ -66,6 +80,8 @@ export class TransferLeaseService {
         lock: { mode: 'pessimistic_write' },
       });
       if (!oldLease) throw new NotFoundException('原租约不存在');
+      if (oldLease.roomId === dto.targetRoomId)
+        throw new BadRequestException('新房间必须与旧房间不同');
       const transferDate = startOfDay(dto.terminateDate ?? businessToday());
       const month = rentalMonthIndex(oldLease.startDate, transferDate.toDate());
       const periodEnd = rentMonthStart(oldLease.startDate, month + 1).subtract(
@@ -84,7 +100,7 @@ export class TransferLeaseService {
           ...dto,
           terminationReason: TerminationReason.MUTUAL,
           extraFees: transferSettlementFees(dto),
-          deferDepositRefund: true,
+          transferRoomDeposit: dto.roomDepositAmount ?? oldLease.depositAmount,
           ...cashPermissions,
         },
         operatorId,
@@ -114,7 +130,7 @@ export class TransferLeaseService {
 function transferSettlementFees({
   transferFeeAmount,
   extraFees = [],
-}: TransferLeaseDto) {
+}: Pick<TransferLeaseDto, 'extraFees' | 'transferFeeAmount'>) {
   return transferFeeAmount
     ? [...extraFees, { name: '换房费', amount: transferFeeAmount }]
     : extraFees;

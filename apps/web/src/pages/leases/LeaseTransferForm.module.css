@@ -1,0 +1,163 @@
+.panel {
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+.intro {
+  display: grid;
+  gap: var(--space-12);
+  padding: var(--space-20) var(--space-16);
+}
+.intro p,
+.stepHeading span {
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.stepHeading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+.stepHeading h2 {
+  scroll-margin-top: calc(var(--page-header-nav-height) + var(--space-32));
+}
+.actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+}
+
+.utilityStatus {
+  padding: var(--space-8) var(--space-16);
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.review {
+  display: grid;
+  gap: var(--space-12);
+  padding: 0 var(--space-16) var(--space-16);
+}
+.contract,
+.utilityBill,
+.otherCharges {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  overflow-wrap: anywhere;
+}
+.rooms {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--space-12);
+  align-items: center;
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--page-bg);
+}
+.rooms div {
+  display: grid;
+  gap: var(--space-2);
+}
+.rooms span,
+.terms dt,
+.chargeList small {
+  color: var(--muted);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-regular);
+}
+.rooms svg {
+  color: var(--muted);
+}
+.rooms strong {
+  font-size: var(--text-body);
+}
+.terms {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-8) var(--space-12);
+  align-items: baseline;
+  padding: var(--space-12) var(--space-16);
+  margin: 0;
+  font-size: var(--text-secondary);
+}
+.terms dd,
+.chargeList dd {
+  margin: 0;
+  text-align: end;
+}
+.handover {
+  margin: 0 var(--space-16);
+  border-top: 1px solid var(--line);
+}
+.handover summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  color: var(--adm-color-primary);
+  font-size: var(--text-secondary);
+}
+.handover .terms {
+  padding: 0 0 var(--space-12);
+}
+.utilityBill header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-16);
+  background: var(--brand-tint);
+  color: var(--brand-ink);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+.utilityBill header strong {
+  font-size: var(--text-metric);
+}
+.chargeList {
+  margin: 0;
+  padding: 0 var(--space-16);
+}
+.chargeList > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-8);
+  padding: var(--space-12) 0;
+}
+.chargeList > div + div {
+  border-top: 1px solid var(--line);
+}
+.chargeList dd {
+  font-weight: var(--weight-semibold);
+}
+.chargeList small {
+  display: block;
+}
+.otherCharges h3 {
+  padding: var(--space-12) var(--space-16) 0;
+}
+
+.settlementResult {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-8);
+  padding: var(--space-16);
+  border-radius: var(--radius-card);
+  background: var(--brand-tint);
+  color: var(--brand-ink);
+  font-weight: var(--weight-semibold);
+}
+.settlementResult strong {
+  font-size: var(--text-metric);
+}
+.settlementResult small {
+  width: 100%;
+}

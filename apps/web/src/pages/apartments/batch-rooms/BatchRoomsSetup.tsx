@@ -49,7 +49,7 @@ export default function BatchRoomsSetup({
         </Button>
       </div>
       <label className={batchRoomsStyles.batchPrefixField}>
-        前缀（选填）
+        前缀
         <Input
           className={fieldStyles.fieldInput}
           aria-label="前缀"

@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
+  Query,
   HttpCode,
   Param,
   ParseUUIDPipe,
@@ -11,8 +13,14 @@ import {
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOperation,
+  ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import {
+  TransferUtilityContextDto,
+  TransferUtilityContextQueryDto,
+} from '../dto/transfer-utility-context.dto';
+import { RentSettlementService } from '../services/rent-settlement.service';
 import { Bill } from '../../bills/entities/bill.entity';
 import { CheckoutInspectionDto } from '../../../shared/checkout-inspection.dto';
 import { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
@@ -30,7 +38,21 @@ import { TerminateLeaseResultDto } from '../dto/terminate-lease-result.dto';
 @ApiTags('Leases')
 @Controller('staff/leases')
 export class LeaseTerminationController {
-  constructor(private readonly checkoutService: CheckoutService) {}
+  constructor(
+    private readonly checkoutService: CheckoutService,
+    private readonly rentSettlement: RentSettlementService,
+  ) {}
+
+  @Get(':id/transfer/utility-context')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE, PERMISSIONS.BILL_VIEW)
+  @ApiOperation({ summary: '查询换房时原房水电试算依据' })
+  @ApiOkResponse({ type: TransferUtilityContextDto })
+  transferUtilityContext(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: TransferUtilityContextQueryDto,
+  ) {
+    return this.rentSettlement.transferUtilityContext(id, query.terminateDate);
+  }
 
   @Post(':id/checkout-plan')
   @RequirePermissions(PERMISSIONS.LEASE_MANAGE)

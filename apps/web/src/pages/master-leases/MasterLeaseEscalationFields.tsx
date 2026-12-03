@@ -73,7 +73,7 @@ export default function MasterLeaseEscalationFields({
         aria-haspopup="dialog"
       >
         <span className={fieldStyles.fieldTriggerValue}>
-          租金递增 · {value.length ? `已配置 ${value.length} 档` : '选填'}
+          租金递增{value.length > 0 && ` · 已配置 ${value.length} 档`}
         </span>
         <DownOutline aria-hidden="true" />
       </button>

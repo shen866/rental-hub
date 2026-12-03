@@ -40,7 +40,7 @@ describe('RenewLeaseService', () => {
     create: jest.Mock;
   };
   let roomLifecycle: { occupyRoomForLease: jest.Mock };
-  let billingEngine: { billUpTo: jest.Mock };
+  let billingEngine: { billUpTo: jest.Mock; saveInitialReadings: jest.Mock };
   let oldLease: Lease;
 
   beforeEach(async () => {
@@ -124,7 +124,10 @@ describe('RenewLeaseService', () => {
     roomLifecycle = {
       occupyRoomForLease: jest.fn().mockResolvedValue(undefined),
     };
-    billingEngine = { billUpTo: jest.fn().mockResolvedValue([]) };
+    billingEngine = {
+      saveInitialReadings: jest.fn(),
+      billUpTo: jest.fn().mockResolvedValue([]),
+    };
     const dataSource = {
       manager: { getRepository: jest.fn(() => leaseRepo) },
       transaction: jest.fn((callback: (manager: EntityManager) => unknown) =>
@@ -150,6 +153,8 @@ describe('RenewLeaseService', () => {
       'lease-1',
       {
         targetRoomId: 'room-2',
+        initialWaterReading: 15.5,
+        initialPowerReading: 80,
         startDate: '2025-03-16',
         endDate: '2026-03-15',
       },
@@ -206,6 +211,8 @@ describe('RenewLeaseService', () => {
       'lease-1',
       {
         targetRoomId: 'room-2',
+        initialWaterReading: 15.5,
+        initialPowerReading: 80,
         startDate: '2025-03-16',
         endDate: '2026-03-15',
       },
@@ -253,6 +260,8 @@ describe('RenewLeaseService', () => {
         'lease-1',
         {
           targetRoomId: 'room-2',
+          initialWaterReading: 15.5,
+          initialPowerReading: 80,
           startDate: '2025-03-16',
           endDate: '2026-03-15',
         },

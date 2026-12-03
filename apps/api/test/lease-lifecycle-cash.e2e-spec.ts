@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
@@ -147,11 +148,93 @@ describe('租约变更和资金回退', () => {
   });
 
   it.each([
-    [600, 1000, 0],
-    [1500, 1500, 500],
+    [0, 25],
+    [25, 0],
+    [50, -25],
   ])(
-    '换房新押金约定 %i：失败回滚，成功只转一次并按差额出账',
-    async (requested, targetAmount, difference) => {
+    '换房退钥匙押金 %i 元时预览与实际收退净额均为 %i 元',
+    async (keyRefundAmount, netAmount) => {
+      const last = today.date(Math.min(today.date(), 26));
+      const first = last.add(1, 'day').subtract(1, 'month');
+      const f = await createPaidLease(app, headers, {
+        startDate: first.format('YYYY-MM-DD'),
+      });
+      if (keyRefundAmount > 0)
+        await f.req
+          .post(f.path + '/keys')
+          .set(headers)
+          .send({
+            quantity: 1,
+            amount: keyRefundAmount,
+            method: 'CASH',
+            requestId: randomUUID(),
+          })
+          .expect(201);
+      const before = await state(f.id);
+      const path = `/api/v1/staff/leases/${f.id}/transfer`;
+      const prepaidRent = before.bills
+        .filter(
+          (bill) =>
+            bill.category === BillCategory.RENT &&
+            startOfDay(bill.periodStart).isAfter(last, 'day'),
+        )
+        .reduce((sum, bill) => sum + Number(bill.totalAmount), 0);
+      const facts = {
+        terminateDate: last.format('YYYY-MM-DD'),
+        finalWaterReading: 1.25,
+        finalPowerReading: 12.5,
+        transferFeeAmount: prepaidRent + 5.5,
+        extraFees: [{ name: '卫生费', amount: 3.5 }],
+        damageDeduction: 1,
+        keyRefundAmount,
+      };
+      const quote = await f.req
+        .post(path + '/preview')
+        .set(headers)
+        .send(facts)
+        .expect(200);
+      expect(quote.body.data).toEqual({
+        netAmount,
+        rentAdjustmentAmount: prepaidRent ? -prepaidRent : 0,
+        roomDepositDifference: 0,
+      });
+      expect(await state(f.id)).toEqual(before);
+      const target = await db
+        .getRepository(Room)
+        .findOneByOrFail({ apartmentId: f.apartmentId, roomNo: '102' });
+      const data = {
+        ...facts,
+        returnedKeyCount: keyRefundAmount ? 1 : 0,
+        targetRoomId: target.id,
+        initialWaterReading: 0,
+        initialPowerReading: 0,
+        newEndDate: today.add(1, 'year').format('YYYY-MM-DD'),
+        ...(netAmount > 0
+          ? { paymentAmount: netAmount, paymentMethod: 'CASH' }
+          : netAmount < 0
+            ? { refundMethod: 'CASH' }
+            : {}),
+      };
+      const changed = await f.req
+        .post(path)
+        .set(headers)
+        .send({ ...data, expectedNetAmount: netAmount + 1 })
+        .expect(400);
+      expect(changed.body.message).toContain('结算金额已变化');
+      expect((await state(f.id)).cash).toEqual(before.cash);
+      expect((await state(f.id)).checkouts).toEqual(before.checkouts);
+      const settled = await f.req
+        .post(path)
+        .set(headers)
+        .send({ ...data, expectedNetAmount: netAmount })
+        .expect(201);
+      expect(settled.body.data.checkout.settlementNetAmount).toBe(netAmount);
+    },
+  );
+
+  it.each([0, 600, 2500])(
+    '换房新押金约定 %i：差额并入换房收退，新房不重复出押金账单',
+    async (requested) => {
       // 选最近且次日在各月都存在的周期边界，避免跨二月时倒推起租日漂移。
       const last = today.date(Math.min(today.date(), 26));
       const first = last.add(1, 'day').subtract(1, 'month');
@@ -163,6 +246,19 @@ describe('租约变更和资金回退', () => {
       const target = await db
         .getRepository(Room)
         .findOneByOrFail({ apartmentId: f.apartmentId, roomNo: '102' });
+      const preview = await f.req
+        .post(`/api/v1/staff/leases/${f.id}/transfer/preview`)
+        .set(headers)
+        .send({
+          terminateDate: last.format('YYYY-MM-DD'),
+          finalWaterReading: 0,
+          finalPowerReading: 0,
+          roomDepositAmount: requested,
+        })
+        .expect(200);
+      const { netAmount, roomDepositDifference } = preview.body.data;
+      expect(roomDepositDifference).toBe(requested - 1000);
+      expect(await state(f.id)).toEqual(old);
       const transfer = (newEndDate: string) =>
         f.req
           .post(`/api/v1/staff/leases/${f.id}/transfer`)
@@ -174,7 +270,13 @@ describe('租约变更和资金回退', () => {
             terminationReason: 'MUTUAL',
             finalWaterReading: 0,
             finalPowerReading: 0,
+            initialWaterReading: 0,
+            initialPowerReading: 0,
             roomDepositAmount: requested,
+            expectedNetAmount: netAmount,
+            ...(netAmount > 0
+              ? { paymentMethod: 'CASH', paymentAmount: netAmount }
+              : {}),
             refundMethod: 'CASH',
           });
       await transfer(last.format('YYYY-MM-DD')).expect(400);
@@ -195,24 +297,32 @@ describe('租约变更和资金回退', () => {
       expect(previous.deposits).toEqual([
         expect.objectContaining({
           paidAmount: 1000,
-          deductedAmount: 1000,
-          refundedAmount: 0,
+          deductedAmount: Math.min(requested, 1000),
+          refundedAmount: Math.max(0, 1000 - requested),
         }),
       ]);
       expect(next.room).toMatchObject({ id: target.id, status: 'OCCUPIED' });
-      expect(next.deposits).toEqual([
-        expect.objectContaining({ amount: targetAmount, paidAmount: 1000 }),
-      ]);
+      expect(next.deposits).toEqual(
+        requested
+          ? [
+              expect.objectContaining({
+                amount: requested,
+                paidAmount: requested,
+              }),
+            ]
+          : [],
+      );
       expect(next.lease).toMatchObject({
         status: 'ACTIVE',
-        depositAmount: targetAmount,
+        depositAmount: requested,
         autoRenew: false,
       });
       expect(
         next.bills
           .filter((bill) => bill.category === BillCategory.DEPOSIT)
           .map((bill) => bill.totalAmount),
-      ).toEqual(difference ? [difference] : []);
+      ).toEqual([]);
+      expect(result.body.data.checkout.settlementNetAmount).toBe(netAmount);
       expect(next.cash).toHaveLength(0);
       await transfer(end).expect(400);
       expect(await state(f.id)).toEqual(previous);

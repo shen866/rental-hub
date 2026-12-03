@@ -30,7 +30,8 @@ import styles from './LeaseCreateForm.module.css';
 import fieldStyles from '../../styles/fields.module.css';
 import headerStyles from '../../styles/page-header.module.css';
 import layoutStyles from '../../styles/layout.module.css';
-import workflowStyles from '../../styles/workflow.module.css';
+import LeaseAgreementSteps, { leaseStepTitles } from './LeaseAgreementSteps';
+import LeaseTermOptions from './LeaseTermOptions';
 
 interface LeaseForm {
   tenantName: string;
@@ -75,14 +76,6 @@ const leaseStepFields: Array<Array<keyof LeaseForm>> = [
   ],
   ['initialWaterReading', 'initialPowerReading'],
 ];
-
-const leaseTerms = [
-  { months: 3, label: '三个月' },
-  { months: 6, label: '六个月' },
-  { months: 12, label: '一年' },
-];
-
-const leaseStepTitles = ['租客与租期', '租金与押金', '入住情况'];
 
 /** 校验租期、租金和读数后提交签约。 */
 export default function LeaseCreateForm({
@@ -259,14 +252,6 @@ export default function LeaseCreateForm({
       mutation.mutate(values);
   };
 
-  const termOptions = leaseTerms.map(({ months, label }) => ({
-    label,
-    endDate: dayjs(leaseStart)
-      .add(months, 'month')
-      .subtract(1, 'day')
-      .format('YYYY-MM-DD'),
-  }));
-
   const continueToNextStep = async () => {
     try {
       const fields = leaseStepFields[step];
@@ -294,20 +279,7 @@ export default function LeaseCreateForm({
       <p className={styles.roomName}>
         {room.apartment?.name} {room.roomNo}
       </p>
-      <div
-        className={workflowStyles.workflowStepIndicator}
-        aria-label="签约步骤"
-      >
-        {leaseStepTitles.map((title, index) => (
-          <span
-            className={`${workflowStyles.workflowStep}${index === step ? ` ${workflowStyles.isCurrent}` : ''}${index < step ? ` ${workflowStyles.isComplete}` : ''}`}
-            key={title}
-          >
-            <span>{index + 1}</span>
-            {title}
-          </span>
-        ))}
-      </div>
+      <LeaseAgreementSteps step={step} />
       {unavailable && (
         <p className={layoutStyles.emptyHint}>
           {room.status === 'OCCUPIED'
@@ -489,27 +461,11 @@ export default function LeaseCreateForm({
               name="endDate"
               label="结束日期"
               description={
-                <div
-                  className={styles.termOptions}
-                  role="group"
-                  aria-label="快速选择租期"
-                >
-                  <span>快速选择租期：</span>
-                  {termOptions.map(({ label, endDate }) => (
-                    <Button
-                      key={label}
-                      type="button"
-                      size="small"
-                      fill={leaseEnd === endDate ? 'solid' : 'outline'}
-                      color={leaseEnd === endDate ? 'primary' : 'default'}
-                      aria-pressed={leaseEnd === endDate}
-                      disabled={!leaseStart}
-                      onClick={() => form.setFieldValue('endDate', endDate)}
-                    >
-                      {label}
-                    </Button>
-                  ))}
-                </div>
+                <LeaseTermOptions
+                  startDate={leaseStart}
+                  endDate={leaseEnd}
+                  onSelect={(endDate) => form.setFieldValue('endDate', endDate)}
+                />
               }
               dependencies={['startDate']}
               rules={[

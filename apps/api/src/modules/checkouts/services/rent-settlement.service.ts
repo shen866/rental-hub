@@ -1,9 +1,18 @@
 import { rentBillAmount } from './rent-bill-amount';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { EntityManager, In, Not, LessThanOrEqual } from 'typeorm';
-import { addMoney, subMoney } from '../../../common/utils/money.util';
+import { DataSource, EntityManager, In, Not, LessThanOrEqual } from 'typeorm';
+import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
+import {
+  addMoney,
+  subMoney,
+  depositAvailable,
+} from '../../../common/utils/money.util';
 import { MeterType } from '../../apartments/entities/meter.entity';
 import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
 import {
@@ -14,8 +23,10 @@ import {
   MeterReadingsService,
   calculateSettledRent,
   rentDay,
+  utilityAmount,
 } from '../../bills';
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
+import { startOfDay } from '../../../common/utils/date.util';
 import { SettleCheckoutDto } from '../dto/settle-checkout.dto';
 import { CYCLE_MONTHS, Lease } from '../../leases/entities/lease.entity';
 import { validateRentSettlement } from './rent-settlement-rules';
@@ -25,7 +36,99 @@ dayjs.extend(utc);
 
 @Injectable()
 export class RentSettlementService {
-  constructor(private readonly meterReadings: MeterReadingsService) {}
+  constructor(
+    private readonly meterReadings: MeterReadingsService,
+    private readonly dataSource: DataSource,
+  ) {}
+
+  /** 查询原租约两块表的尾期计费依据；试算不补账也不登记抄表。 */
+  async transferUtilityContext(leaseId: string, date: string) {
+    const manager = this.dataSource.manager;
+    const lease = await manager.getRepository(Lease).findOneBy({ id: leaseId });
+    if (!lease) throw new NotFoundException('租约不存在');
+    const terminateDate = startOfDay(date).toDate();
+    return this.utilityContext(lease, terminateDate, manager);
+  }
+
+  /** 换房只结清原房，房租押金结转到新房，钥匙押金按本次实际退还额冲减。 */
+  async previewTransfer(
+    leaseId: string,
+    date: string,
+    dto: SettleCheckoutDto & {
+      roomDepositAmount?: number;
+      finalWaterReading: number;
+      finalPowerReading: number;
+    },
+  ) {
+    return this.dataSource.transaction('REPEATABLE READ', async (manager) => {
+      const lease = await manager
+        .getRepository(Lease)
+        .findOneBy({ id: leaseId });
+      if (!lease) throw new NotFoundException('租约不存在');
+      const terminateDate = startOfDay(date).toDate();
+      const { water, power } = await this.utilityContext(
+        lease,
+        terminateDate,
+        manager,
+      );
+      const { rentAdjustmentAmount } = await this.rentAdjustments(
+        lease,
+        {},
+        terminateDate,
+        manager,
+      );
+      const roomDeposit = await manager
+        .getRepository(Deposit)
+        .findOneBy({ leaseId, type: DepositType.ROOM });
+      const roomDepositDifference = subMoney(
+        dto.roomDepositAmount ?? lease.depositAmount,
+        roomDeposit ? depositAvailable(roomDeposit) : 0,
+      );
+      const netAmount = addMoney(
+        roomDepositDifference,
+        rentAdjustmentAmount,
+        utilityAmount(
+          water.billingStartValue,
+          dto.finalWaterReading,
+          water.unitPrice,
+        ),
+        utilityAmount(
+          power.billingStartValue,
+          dto.finalPowerReading,
+          power.unitPrice,
+        ),
+        dto.damageDeduction ?? 0,
+        ...(dto.extraFees ?? []).map((fee) => fee.amount),
+        -(dto.keyRefundAmount ?? 0),
+      );
+      return { rentAdjustmentAmount, roomDepositDifference, netAmount };
+    });
+  }
+
+  /** 按结算日取同一租约的尾期水电依据。 */
+  private async utilityContext(
+    lease: Lease,
+    terminateDate: Date,
+    manager: EntityManager,
+  ) {
+    const tailStart = await this.resolveTailPeriodStart(
+      lease,
+      terminateDate,
+      manager,
+    );
+    const [water, power] = await Promise.all(
+      [MeterType.WATER, MeterType.POWER].map((type) =>
+        this.meterReadings.finalMeterContext(
+          lease,
+          type,
+          tailStart,
+          terminateDate,
+          manager,
+        ),
+      ),
+    );
+    return { water, power };
+  }
 
   /**
    * 按已补齐的账单逐期折算租金，并实算尾期水电，产出结算账单条目。
@@ -46,58 +149,13 @@ export class RentSettlementService {
     manager: EntityManager,
   ): Promise<SettlementItemsResult> {
     validateRentSettlement(lease, dto, terminateDate);
-    const bills = await manager.getRepository(Bill).find({
-      where: {
-        leaseId: lease.id,
-        status: Not(In([BillStatus.VOID, BillStatus.WRITTEN_OFF])),
-      },
-
-      order: { billingCycleStart: 'ASC' },
-    });
-
-    const rentItems: Array<Partial<ReceivableDraft>> = [];
-    let rentAdjustmentAmount = 0;
-    for (const bill of bills) {
-      for (const item of [bill].filter(
-        (entry) =>
-          entry.category === BillCategory.RENT &&
-          !entry.adjustmentCheckoutId &&
-          !entry.adjustmentType,
-      )) {
-        const periodAmount = rentBillAmount(item, bills);
-        const target = calculateSettledRent({
-          leaseStart: lease.startDate,
-          periodStart: item.periodStart,
-          cycleMonths: CYCLE_MONTHS[lease.rentCycle],
-          periodAmount,
-          terminateDate,
-          dailyStart:
-            dto.rentSettlementMode === RentSettlementMode.DAILY
-              ? dto.dailyRentStartDate
-              : undefined,
-          dailyRent: dto.dailyRent,
-        });
-        const delta = subMoney(target, periodAmount);
-        if (delta === 0) continue;
-        rentAdjustmentAmount = addMoney(rentAdjustmentAmount, delta);
-        rentItems.push({
-          category: BillCategory.RENT,
-          name:
-            dto.rentSettlementMode === RentSettlementMode.DAILY
-              ? '转日租租金调整'
-              : '按完整月结算调整',
-          amount: delta,
-          periodStart: item.periodStart,
-          periodEnd: terminateDate,
-          adjustmentCheckoutId: checkoutId,
-          adjustsBillId: item.id,
-          note:
-            dto.rentSettlementMode === RentSettlementMode.DAILY
-              ? `转换起日 ${dto.dailyRentStartDate}，独立日租 ${dto.dailyRent} 元，退租日计费；本期应收 ${target} 元`
-              : `已入住月份按完整月收租；本期应收 ${target} 元`,
-        });
-      }
-    }
+    const { rentItems, rentAdjustmentAmount } = await this.rentAdjustments(
+      lease,
+      dto,
+      terminateDate,
+      manager,
+      checkoutId,
+    );
 
     const periodStart = await this.resolveTailPeriodStart(
       lease,
@@ -161,6 +219,73 @@ export class RentSettlementService {
           1
         : 0,
     };
+  }
+
+  /** 按相同的原账单及调整单折算租金，预览与入账共用。 */
+  private async rentAdjustments(
+    lease: Lease,
+    dto: Pick<
+      SettleCheckoutDto,
+      'rentSettlementMode' | 'dailyRent' | 'dailyRentStartDate'
+    >,
+    terminateDate: Date,
+    manager: EntityManager,
+    checkoutId?: string,
+  ) {
+    const bills = await manager.getRepository(Bill).find({
+      where: {
+        leaseId: lease.id,
+        status: Not(In([BillStatus.VOID, BillStatus.WRITTEN_OFF])),
+      },
+
+      order: { billingCycleStart: 'ASC' },
+    });
+
+    const rentItems: Array<Partial<ReceivableDraft>> = [];
+    let rentAdjustmentAmount = 0;
+    for (const bill of bills) {
+      for (const item of [bill].filter(
+        (entry) =>
+          entry.category === BillCategory.RENT &&
+          !entry.adjustmentCheckoutId &&
+          !entry.adjustmentType,
+      )) {
+        const periodAmount = rentBillAmount(item, bills);
+        const target = calculateSettledRent({
+          leaseStart: lease.startDate,
+          periodStart: item.periodStart,
+          cycleMonths: CYCLE_MONTHS[lease.rentCycle],
+          periodAmount,
+          terminateDate,
+          dailyStart:
+            dto.rentSettlementMode === RentSettlementMode.DAILY
+              ? dto.dailyRentStartDate
+              : undefined,
+          dailyRent: dto.dailyRent,
+        });
+        const delta = subMoney(target, periodAmount);
+        if (delta === 0) continue;
+        rentAdjustmentAmount = addMoney(rentAdjustmentAmount, delta);
+        rentItems.push({
+          category: BillCategory.RENT,
+          name:
+            dto.rentSettlementMode === RentSettlementMode.DAILY
+              ? '转日租租金调整'
+              : '按完整月结算调整',
+          amount: delta,
+          periodStart: item.periodStart,
+          periodEnd: terminateDate,
+          adjustmentCheckoutId: checkoutId,
+          adjustsBillId: item.id,
+          note:
+            dto.rentSettlementMode === RentSettlementMode.DAILY
+              ? `转换起日 ${dto.dailyRentStartDate}，独立日租 ${dto.dailyRent} 元，退租日计费；本期应收 ${target} 元`
+              : `已入住月份按完整月收租；本期应收 ${target} 元`,
+        });
+      }
+    }
+
+    return { rentItems, rentAdjustmentAmount };
   }
 
   /** 确定尾期水电的起算：最近出账日（无账单时为起租日）。 */

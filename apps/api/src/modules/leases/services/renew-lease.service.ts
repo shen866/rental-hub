@@ -6,10 +6,11 @@ import {
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource, EntityManager } from 'typeorm';
-import { depositAvailable } from '../../../common/utils/money.util';
+import { depositAvailable, subMoney } from '../../../common/utils/money.util';
 import { LeaseFee } from '../entities/lease-fee.entity';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
 import { isImportedLeaseManaged } from '../entities/import-handover';
+import type { TransferLeaseDto } from '../dto/transfer-lease.dto';
 import { RenewLeaseDto } from '../dto/renew-lease.dto';
 import { Deposit, DepositType } from '../entities/deposit.entity';
 import { DepositTransactionType } from '../entities/deposit-transaction.entity';
@@ -77,7 +78,11 @@ export class RenewLeaseService {
   /** 在换房事务内签订新合同，并结转已经结清的原合同押金。 */
   async signTransferLease(
     leaseId: string,
-    dto: RenewLeaseDto & { targetRoomId: string; startDate: string },
+    dto: RenewLeaseDto &
+      Pick<
+        TransferLeaseDto,
+        'targetRoomId' | 'initialWaterReading' | 'initialPowerReading'
+      > & { startDate: string },
     operatorId: string,
     manager: EntityManager,
   ) {
@@ -140,10 +145,7 @@ export class RenewLeaseService {
     const roomDeposit = deposits.find(
       (deposit) => deposit.type === DepositType.ROOM,
     );
-    const depositAmount = Math.max(
-      dto.roomDepositAmount ?? current.depositAmount,
-      roomDeposit ? depositAvailable(roomDeposit) : 0,
-    );
+    const depositAmount = dto.roomDepositAmount ?? current.depositAmount;
     const successor = await repo.save(
       repo.create({
         ref: await allocateLeaseRef(manager),
@@ -185,6 +187,12 @@ export class RenewLeaseService {
       operatorId,
       manager,
     );
+    await this.billingEngine.saveInitialReadings(
+      successor,
+      dto.initialWaterReading,
+      dto.initialPowerReading,
+      manager,
+    );
     await this.billingEngine.billUpTo(successor.id, { manager });
     await this.outbox.record(
       {
@@ -213,20 +221,19 @@ export class RenewLeaseService {
     operatorId: string,
     manager: EntityManager,
   ) {
-    if (!oldDeposit) return [];
-    const available = depositAvailable(oldDeposit);
-    if (available <= 0) return [];
-
-    await this.depositService.recordTransaction(
-      {
-        depositId: oldDeposit.id,
-        type: DepositTransactionType.DEDUCT,
-        amount: available,
-        operatorId,
-        note: `押金结转至新合同 ${newLease.id}`,
-      },
-      manager,
-    );
+    if (!newLease.depositAmount) return [];
+    const available = oldDeposit ? depositAvailable(oldDeposit) : 0;
+    if (oldDeposit && available > 0)
+      await this.depositService.recordTransaction(
+        {
+          depositId: oldDeposit.id,
+          type: DepositTransactionType.DEDUCT,
+          amount: available,
+          operatorId,
+          note: `押金结转至新合同 ${newLease.id}`,
+        },
+        manager,
+      );
     const target = await this.depositService.create(
       {
         leaseId: newLease.id,
@@ -235,16 +242,29 @@ export class RenewLeaseService {
       },
       manager,
     );
-    await this.depositService.recordTransaction(
-      {
-        depositId: target.id,
-        type: DepositTransactionType.CHARGE,
-        amount: available,
-        operatorId,
-        note: `自旧合同 ${oldDeposit.leaseId} 结转`,
-      },
-      manager,
-    );
-    return [{ type: DepositType.ROOM, amount: available }];
+    if (oldDeposit && available > 0)
+      await this.depositService.recordTransaction(
+        {
+          depositId: target.id,
+          type: DepositTransactionType.CHARGE,
+          amount: available,
+          operatorId,
+          note: `自旧合同 ${oldDeposit.leaseId} 结转`,
+        },
+        manager,
+      );
+    const difference = subMoney(newLease.depositAmount, available);
+    if (difference > 0)
+      await this.depositService.recordTransaction(
+        {
+          depositId: target.id,
+          type: DepositTransactionType.CHARGE,
+          amount: difference,
+          operatorId,
+          note: '换房结算已补足押金差额',
+        },
+        manager,
+      );
+    return available > 0 ? [{ type: DepositType.ROOM, amount: available }] : [];
   }
 }

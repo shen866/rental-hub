@@ -12,6 +12,7 @@
 - 修改客户端页面与交互前，参阅[响应式 UI 规范](UI-GUIDELINES.md)。
 - 数据请求使用生成式 React Query hooks；生成层未提供 mutation hook 时，用 `useMutation` 调用生成的请求函数，不手写 URL。
 - 卡片列表不使用页码、上一页/下一页分页组件；数据较多时使用滚动加载，切换筛选条件后重新加载；滚动列表通过通用 Hook 组合 TanStack Query 的 useInfiniteQuery 与生成的请求函数、缓存键。
+- 表单必填项在 `Form.Item` 的校验规则中设置 `required: true`，由组件自动显示星号并校验。条件必填使用同一个业务条件控制 `required`。选填项省略该规则。标签、占位符和辅助说明均不写“必填”“选填”“可选”等提示。
 - 优先使用 antd-mobile 组件；禁止重造已有交互组件、使用 `.adm-*` 内部选择器或 `!important`。
 - 样式使用 Vite 原生 CSS Modules（`*.module.css`），归属见下文「样式抽取规则」。项目设计变量统一维护在 `src/styles/tokens.css`，由 `global.css` 引入。全局样式只负责基础重置与默认排版，不定义业务类名；antd-mobile 使用库默认主题，项目样式通过其公开 CSS 变量取色，不覆盖全局 `--adm-*` 变量。
 - CSS 类名使用 camelCase，通过 `styles.className` 引用；跨组件外观差异通过组件 props、修饰类或 CSS 变量表达，不依赖其他组件的类名、全局选择器或样式加载顺序。

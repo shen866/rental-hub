@@ -27,7 +27,7 @@ export default function CheckoutKeyCountField({
             message: '请填写实际退还数量，未退填 0',
           },
         ]}
-        extra={
+        description={
           summary.isError
             ? '钥匙记录加载失败，请核对后结算'
             : `${data?.keyHolding == null ? '历史钥匙数量未记录' : `未退回 ${data.keyHolding} 把`}，未退押金 ${formatMoney(data?.keyDepositBalance)}`
@@ -51,7 +51,7 @@ export default function CheckoutKeyCountField({
             message: '请填写本次退还的钥匙押金，未退填 0',
           },
         ]}
-        extra="填写实际退还总额，未退部分在本次结算中扣除"
+        description="填写实际退还总额，未退部分在本次结算中扣除"
       >
         <Input
           className={fieldStyles.fieldInput}

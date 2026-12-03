@@ -45,6 +45,7 @@ import {
   Between,
   MoreThanOrEqual,
   LessThanOrEqual,
+  LessThan,
   DataSource,
   EntityManager,
   In,
@@ -52,7 +53,7 @@ import {
 } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { paginate } from '../../../common/utils/paginate';
-import { addMoney } from '../../../common/utils/money.util';
+import { addMoney, subMoney } from '../../../common/utils/money.util';
 import {
   MeterScope,
   MeterType,
@@ -330,6 +331,98 @@ export class MeterReadingsService {
     };
   }
 
+  /** 只读获取终读试算依据，包括最近表盘值和按当期表盘口径折算的计费起点。 */
+  async finalMeterContext(
+    lease: Lease,
+    type: MeterType,
+    tailStart: Date,
+    terminateDate: Date,
+    manager: EntityManager,
+  ) {
+    const unitPrice =
+      type === MeterType.WATER ? lease.waterUnitPrice : lease.powerUnitPrice;
+    const meter = await this.metersService.findRoomMeter(
+      lease.roomId,
+      type,
+      manager,
+    );
+    if (!meter)
+      return {
+        unitPrice,
+        previousValue: null,
+        previousMonth: null,
+        billingStartValue: null,
+      };
+    const repo = manager.getRepository(MeterReading);
+    const finalMonth = monthOf(terminateDate);
+    const lastBilledMonth = monthOf(tailStart);
+    const latest = await repo.findOne({
+      where: {
+        meterId: meter.id,
+        leaseId: lease.id,
+        month: LessThanOrEqual(finalMonth),
+      },
+      order: { month: 'DESC', createdAt: 'DESC' },
+    });
+    const current =
+      latest && monthKeyOf(latest.month) === monthKeyOf(finalMonth)
+        ? latest
+        : null;
+    const sameMonth = finalMonth <= lastBilledMonth;
+    const base =
+      sameMonth && current
+        ? current
+        : await this.previousTailReading(
+            manager,
+            meter.id,
+            lease.id,
+            finalMonth,
+            lastBilledMonth,
+          );
+    const baseline = base ? billingValue(base) : meter.initialValue;
+    // 跨月新记录沿用物理表的衔接量，与 saveMeterReading 登记普通读数的规则一致。
+    const offsetSource =
+      current ??
+      (!sameMonth
+        ? await repo.findOne({
+            where: { meterId: meter.id, month: LessThan(finalMonth) },
+            order: { month: 'DESC', createdAt: 'DESC' },
+          })
+        : null);
+    return {
+      unitPrice,
+      previousValue: latest?.value ?? meter.initialValue,
+      previousMonth: latest ? monthKeyOf(latest.month) : null,
+      billingStartValue:
+        baseline == null
+          ? null
+          : subMoney(baseline, offsetSource?.usageOffset ?? 0),
+    };
+  }
+
+  /** 同月尚未抄表时从前次读数起算，跨月优先使用最近已出账月份的读数。 */
+  private async previousTailReading(
+    manager: EntityManager,
+    meterId: string,
+    leaseId: string,
+    finalMonth: Date,
+    lastBilledMonth: Date,
+  ) {
+    const repo = manager.getRepository(MeterReading);
+    if (finalMonth > lastBilledMonth) {
+      const billed = await findTenancyReadingAtMonth(
+        repo,
+        meterId,
+        lastBilledMonth,
+        { leaseId },
+      );
+      if (billed) return billed;
+    }
+    return findTenancyReadingBeforeMonth(repo, meterId, finalMonth, {
+      leaseId,
+    });
+  }
+
   /**
    * 退租终表读数：按退租日终读结算尾期水电并返回应计金额。
    * 终读月晚于最后出账月时，终读作为该月读数入账，尾期 = 终读月 − 最后出账月读数；
@@ -372,23 +465,6 @@ export class MeterReadingsService {
           addMoney(finalValue, monthReading.usageOffset ?? 0),
           unitPrice,
         );
-      await saveMeterReading(manager, {
-        meterId: meter.id,
-        leaseId: lease.id,
-        month: finalMonth,
-        value: finalValue,
-      });
-      const previous = await findTenancyReadingBeforeMonth(
-        repo,
-        meter.id,
-        finalMonth,
-        tenancy,
-      );
-      return utilityAmount(
-        previous ? billingValue(previous) : meter.initialValue,
-        finalValue,
-        unitPrice,
-      );
     }
 
     const current = await saveMeterReading(manager, {
@@ -397,22 +473,16 @@ export class MeterReadingsService {
       month: finalMonth,
       value: finalValue,
     });
-    const previous =
-      (await findTenancyReadingAtMonth(
-        repo,
-        meter.id,
-        lastBilledMonth,
-        tenancy,
-      )) ??
-      (await findTenancyReadingBeforeMonth(
-        repo,
-        meter.id,
-        finalMonth,
-        tenancy,
-      ));
+    const previous = await this.previousTailReading(
+      manager,
+      meter.id,
+      lease.id,
+      finalMonth,
+      lastBilledMonth,
+    );
     return utilityAmount(
       previous ? billingValue(previous) : meter.initialValue,
-      billingValue(current),
+      finalMonth <= lastBilledMonth ? finalValue : billingValue(current),
       unitPrice,
     );
   }

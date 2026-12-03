@@ -1,7 +1,7 @@
 import { AddOutline } from 'antd-mobile-icons';
 import { SearchBar, Card, Button, Tabs, InfiniteScroll } from 'antd-mobile';
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useApartmentsControllerListOptions,
   leasesControllerList,
@@ -156,6 +156,9 @@ export default function LeasesPage() {
                 value={apartmentId}
                 onChange={setApartmentId}
               />
+            )}
+            {canManage && canViewRooms && (
+              <Link to="/leases/transfer">同租客换房</Link>
             )}
           </div>
           <Tabs

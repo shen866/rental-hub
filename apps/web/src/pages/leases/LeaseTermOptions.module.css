@@ -1,0 +1,14 @@
+.termOptions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  margin-top: var(--space-8);
+  color: var(--muted);
+}
+
+@media (width < 900px) {
+  .termOptions > span {
+    flex-basis: 100%;
+  }
+}

@@ -62,7 +62,10 @@ describe('MeterReadingsService', () => {
     findActive: jest.Mock;
     findById: jest.Mock;
   };
-  let metersService: { findOrCreateRoomMeter: jest.Mock };
+  let metersService: {
+    findRoomMeter: jest.Mock;
+    findOrCreateRoomMeter: jest.Mock;
+  };
 
   const room = {
     id: 'r1',
@@ -104,6 +107,7 @@ describe('MeterReadingsService', () => {
       }),
     };
     metersService = {
+      findRoomMeter: jest.fn(),
       findOrCreateRoomMeter: jest.fn((_roomId, type: MeterType) =>
         Promise.resolve({
           id: type === MeterType.WATER ? 'mw1' : 'mp1',
@@ -255,6 +259,41 @@ describe('MeterReadingsService', () => {
         throw new Error('unexpected repository');
       },
     } as never;
+
+    it('试算从已出账读数起算，跨换表时保留最新表盘值和衔接量', async () => {
+      const beforeReset = {
+        month: new Date('2025-01-01T00:00:00Z'),
+        value: 100,
+        usageOffset: 0,
+      };
+      const afterReset = {
+        month: new Date('2025-02-01T00:00:00Z'),
+        value: 5,
+        usageOffset: 110,
+      };
+      metersService.findRoomMeter.mockResolvedValue({
+        id: 'mw1',
+        initialValue: 0,
+      });
+      meterReadingsRepo.findOne
+        .mockResolvedValueOnce(afterReset)
+        .mockResolvedValueOnce(beforeReset)
+        .mockResolvedValueOnce(afterReset);
+      const context = await service.finalMeterContext(
+        lease as never,
+        MeterType.WATER,
+        beforeReset.month,
+        new Date('2025-03-15T00:00:00Z'),
+        manager,
+      );
+      expect(context).toEqual({
+        previousValue: 5,
+        previousMonth: '2025-02',
+        billingStartValue: -10,
+        unitPrice: 4,
+      });
+      expect(meterReadingsRepo.save).not.toHaveBeenCalled();
+    });
 
     it('终读月晚于最后出账月：终读入账并计算尾期用量', async () => {
       meterRepo.findOneOrFail.mockResolvedValue({ initialValue: 0 });

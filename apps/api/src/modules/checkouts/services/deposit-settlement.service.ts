@@ -47,7 +47,7 @@ export class DepositSettlementService {
     operatorId: string,
     terminateDate: Date,
     manager: EntityManager,
-    deferRefund = false,
+    transferRoomDeposit?: number,
   ): Promise<DepositSettlementResult> {
     // 押金实收以账单收款为准同步 CHARGE 流水（流水是唯一事实源）
     const initialDeposits = await this.depositService.findByLeaseId(
@@ -55,7 +55,6 @@ export class DepositSettlementService {
       manager,
     );
     for (const deposit of initialDeposits) {
-      if (deferRefund && deposit.type === DepositType.ROOM) continue;
       if (
         [
           DepositStatus.UNPAID,
@@ -81,9 +80,9 @@ export class DepositSettlementService {
     const items: Array<Partial<ReceivableDraft>> = [];
     const snapshots = new Map<string, DepositBillSnapshot>();
     let refundedAmount = 0;
+    let remainingRoomDeposit = transferRoomDeposit ?? 0;
     for (const deposit of deposits) {
-      if (deferRefund && deposit.type === DepositType.ROOM) continue;
-      const available = depositAvailable({
+      let available = depositAvailable({
         ...deposit,
         deductedAmount: deposit.deductedAmount ?? 0,
         refundedAmount: deposit.refundedAmount ?? 0,
@@ -95,6 +94,14 @@ export class DepositSettlementService {
         );
       if (snapshot && !snapshots.has(snapshot.billId))
         snapshots.set(snapshot.billId, snapshot);
+      if (
+        deposit.type === DepositType.ROOM &&
+        transferRoomDeposit !== undefined
+      ) {
+        const carried = Math.min(remainingRoomDeposit, available);
+        remainingRoomDeposit = subMoney(remainingRoomDeposit, carried);
+        available = subMoney(available, carried);
+      }
       if (available <= 0) continue;
       items.push({
         category: BillCategory.DEPOSIT,
@@ -117,6 +124,15 @@ export class DepositSettlementService {
       );
       refundedAmount = addMoney(refundedAmount, available);
     }
+    if (remainingRoomDeposit > 0)
+      items.push({
+        category: BillCategory.DEPOSIT,
+        depositType: DepositType.ROOM,
+        name: '新房押金补差',
+        amount: remainingRoomDeposit,
+        periodStart: terminateDate,
+        periodEnd: terminateDate,
+      });
     if (snapshots.size)
       await manager
         .getRepository(Checkout)

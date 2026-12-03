@@ -36,7 +36,7 @@ export default function LeaseQuickActions({
   canManageBills: boolean;
   showCollectShortcut: boolean;
   active: boolean;
-  onAction: (action: 'renew' | 'transfer' | 'terminate') => void;
+  onAction: (action: 'renew' | 'terminate') => void;
 }) {
   const [incidentalOpen, setIncidentalOpen] = useState(false);
   const [returningKeys, setReturningKeys] = useState(false);
@@ -58,7 +58,7 @@ export default function LeaseQuickActions({
       icon: <LoopOutline />,
       tone: shortcutStyles.blue,
       visible: active && canManage && canViewRooms && !lease.checkoutPlan,
-      onClick: () => onAction('transfer'),
+      to: `/leases/transfer?leaseId=${encodeURIComponent(lease.id)}`,
     },
     {
       title: '发起退租',

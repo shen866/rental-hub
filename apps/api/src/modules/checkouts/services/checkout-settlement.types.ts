@@ -14,9 +14,10 @@ export type TerminationContext = {
 
 /** 一次性结算输入及换房使用的押金结转标记。 */
 export type LeaseSettlementInput = TerminateLeaseDto & {
+  expectedNetAmount?: number;
   canRefund?: boolean;
   canCollect?: boolean;
-  deferDepositRefund?: boolean;
+  transferRoomDeposit?: number;
 };
 
 /** 退租结算账单的租金与水电条目：原周期账单保持不变，差额与尾期水电在此轧差 */

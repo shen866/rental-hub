@@ -23,6 +23,10 @@ describe('TransferLeaseService', () => {
   const dto: TransferLeaseDto = {
     targetRoomId: 'target-room',
     newEndDate: '2026-03-15',
+    finalWaterReading: 0,
+    finalPowerReading: 0,
+    initialWaterReading: 0,
+    initialPowerReading: 0,
     terminateDate: '2025-03-15',
   };
 
@@ -30,17 +34,19 @@ describe('TransferLeaseService', () => {
     manager = {
       id: 'shared-transaction',
       getRepository: jest.fn((entity: unknown) => ({
-        findOne: jest
-          .fn()
-          .mockResolvedValue(
-            entity === Room
-              ? { apartment: { currentMasterLeaseId: 'master-2' } }
-              : entity === MasterLease
-                ? { id: 'master-2', status: MasterLeaseStatus.ACTIVE }
-                : entity === Lease
-                  ? { startDate: new Date('2025-02-16'), rentCycle: 'MONTHLY' }
-                  : null,
-          ),
+        findOne: jest.fn().mockResolvedValue(
+          entity === Room
+            ? { apartment: { currentMasterLeaseId: 'master-2' } }
+            : entity === MasterLease
+              ? { id: 'master-2', status: MasterLeaseStatus.ACTIVE }
+              : entity === Lease
+                ? {
+                    startDate: new Date('2025-02-16'),
+                    rentCycle: 'MONTHLY',
+                    depositAmount: 1000,
+                  }
+                : null,
+        ),
       })),
     } as unknown as EntityManager;
     checkout = {
@@ -80,7 +86,7 @@ describe('TransferLeaseService', () => {
     expect(checkout.terminateInTransaction).toHaveBeenCalledWith(
       'lease-1',
       expect.objectContaining({
-        deferDepositRefund: true,
+        transferRoomDeposit: 1000,
         canCollect: true,
         canRefund: false,
         terminationReason: TerminationReason.MUTUAL,

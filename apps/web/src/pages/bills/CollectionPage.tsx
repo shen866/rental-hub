@@ -108,9 +108,11 @@ export default function CollectionPage() {
         (cents, bill) => cents + Math.round(bill.collectibleAmount * 100),
         0,
       ) / 100
-    : purpose
-      ? undefined
-      : receivables.data?.data.items[0]?.collectibleRemaining;
+    : purpose === 'transfer' && draft?.kind === 'transfer'
+      ? draft.data.expectedNetAmount
+      : purpose
+        ? undefined
+        : receivables.data?.data.items[0]?.collectibleRemaining;
   const contract = lease.data?.data || undefined;
   const collection = useMutation({
     mutationFn: async (values: CollectionForm) => {
@@ -409,7 +411,7 @@ export default function CollectionPage() {
                   <Selector options={methods} columns={3} />
                 </Form.Item>
                 <Form.Item name="note" label="备注">
-                  <Input placeholder="选填" />
+                  <Input />
                 </Form.Item>
               </Form>
             </Card>

@@ -1,66 +1,75 @@
-import {
-  DownOutline,
-  AddOutline,
-  CheckOutline,
-  CloseOutline,
-  DeleteOutline,
-} from 'antd-mobile-icons';
-import { Input, Button, Popup } from 'antd-mobile';
+import { Button, Form, Input, Popup } from 'antd-mobile';
+import { AddOutline, DeleteOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
+import SheetForm from '../../components/SheetForm';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import { formatMoney } from '../../lib/format';
+import type { CheckoutSettlementFormValues } from './checkout-settlement';
 import listStyles from '../../styles/editable-list.module.css';
 import fieldStyles from '../../styles/fields.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
-type Fee = { name: string; amount: string; note?: string };
-const emptyFee: Fee = { name: '', amount: '' };
+type Fee = NonNullable<CheckoutSettlementFormValues['extraFees']>[number];
 
-/** 以汇总入口编辑任意数量的费用，单项通过校验后才回填外层表单。 */
+/** 每笔费用在独立小表单中编辑，保存后立即回填金额与说明。 */
 export default function CheckoutExtraFeeFields({
+  id,
   value = [],
   onChange,
 }: {
+  id?: string;
   value?: Fee[];
   onChange?: (value: Fee[]) => void;
 }) {
-  const [fees, setFees] = useState<Fee[]>();
-  const [editing, setEditing] = useState<{ index: number; fee: Fee }>();
-  const fee = editing?.fee;
-  const amount = Number(fee?.amount);
-  const close = () => {
-    setFees(undefined);
-    setEditing(undefined);
-  };
-  const updateFee = (patch: Partial<Fee>) => {
-    setEditing(
-      (current) => current && { ...current, fee: { ...current.fee, ...patch } },
-    );
-  };
-  const saveFee = () => {
-    if (!fees || !editing) return;
-    const next = fees.slice();
-    next[editing.index] = { ...editing.fee, name: editing.fee.name.trim() };
-    setFees(next);
-    setEditing(undefined);
-  };
+  const [index, setIndex] = useState<number | null>(null);
+  const close = () => setIndex(null);
+  function saveFee(fee: Fee) {
+    if (index === null) return;
+    const next = value.slice();
+    next[index] = { ...fee, name: fee.name.trim(), note: fee.note?.trim() };
+    onChange?.(next);
+    close();
+  }
 
   return (
     <>
-      <button
-        type="button"
-        className={fieldStyles.fieldTriggerContent}
-        onClick={() => setFees(value)}
-        aria-expanded={Boolean(fees)}
-        aria-haspopup="dialog"
-      >
-        <span className={fieldStyles.fieldTriggerValue}>
-          卫生费等费用 · {value.length ? `已添加 ${value.length} 项` : '选填'}
-        </span>
-        <DownOutline aria-hidden="true" />
-      </button>
-      {fees && (
+      <div className={layoutStyles.listContent}>
+        {value.map((fee, i) => (
+          <div className={listStyles.row} key={i}>
+            <Button
+              type="button"
+              size="small"
+              fill="none"
+              onClick={() => setIndex(i)}
+            >
+              {fee.name} · {formatMoney(Number(fee.amount))}
+            </Button>
+            <Button
+              type="button"
+              size="small"
+              color="danger"
+              fill="none"
+              aria-label={`删除${fee.name}`}
+              onClick={() => onChange?.(value.filter((_, j) => j !== i))}
+            >
+              <DeleteOutline />
+            </Button>
+          </div>
+        ))}
+        <div>
+          <Button
+            id={id}
+            size="small"
+            type="button"
+            fill="outline"
+            onClick={() => setIndex(value.length)}
+          >
+            <AddOutline aria-hidden /> 添加费用
+          </Button>
+        </div>
+      </div>
+      {index !== null && (
         <Popup
           visible
           onMaskClick={close}
@@ -68,126 +77,56 @@ export default function CheckoutExtraFeeFields({
           bodyClassName={popupStyles.bottomSheetBody}
         >
           <SheetFormLayout
-            title="卫生费等费用"
+            title={value[index] ? '编辑费用' : '添加费用'}
             onClose={close}
-            action={
-              fee ? (
-                <Button
-                  size="small"
-                  color="primary"
-                  disabled={
-                    !fee.name.trim() ||
-                    !/^\d+(\.\d{1,2})?$/.test(fee.amount) ||
-                    !Number.isFinite(amount) ||
-                    amount <= 0
-                  }
-                  onClick={saveFee}
-                >
-                  <CheckOutline aria-hidden="true" />
-                  确认费用
-                </Button>
-              ) : (
-                <Button
-                  size="small"
-                  color="primary"
-                  onClick={() => {
-                    onChange?.(fees);
-                    close();
-                  }}
-                >
-                  <CheckOutline aria-hidden="true" />
-                  完成配置
-                </Button>
-              )
-            }
           >
-            {fee ? (
-              <div className={layoutStyles.listContent}>
-                <label className={layoutStyles.dateFilterField}>
-                  <span className={layoutStyles.formFieldLabel}>费用名称</span>
-                  <Input
-                    className={fieldStyles.fieldInput}
-                    value={fee.name}
-                    maxLength={50}
-                    onChange={(name) => updateFee({ name })}
-                  />
-                </label>
-                <label className={layoutStyles.dateFilterField}>
-                  <span className={layoutStyles.formFieldLabel}>
-                    金额（元）
-                  </span>
-                  <Input
-                    className={fieldStyles.fieldInput}
-                    value={fee.amount}
-                    inputMode="decimal"
-                    onChange={(amount) => updateFee({ amount })}
-                  />
-                </label>
+            <SheetForm
+              initialValues={value[index]}
+              onFinish={saveFee}
+              submitAction={
+                <Button type="submit" size="small" color="primary">
+                  保存费用
+                </Button>
+              }
+            >
+              <Form.Item
+                name="name"
+                label="费用名称"
+                rules={[
+                  {
+                    required: true,
+                    whitespace: true,
+                    message: '请填写费用名称',
+                  },
+                ]}
+              >
+                <Input
+                  className={fieldStyles.fieldInput}
+                  maxLength={50}
+                  placeholder="如卫生费"
+                />
+              </Form.Item>
+              <Form.Item
+                name="amount"
+                label="金额（元）"
+                rules={[
+                  { required: true, message: '请填写金额' },
+                  {
+                    pattern: /^(?!0+(?:\.0+)?$)\d+(?:\.\d{1,2})?$/,
+                    message: '请输入大于零的金额，最多两位小数',
+                  },
+                ]}
+              >
+                <Input
+                  className={fieldStyles.fieldInput}
 
-                <label className={layoutStyles.dateFilterField}>
-                  <span className={layoutStyles.formFieldLabel}>说明</span>
-                  <Input
-                    className={fieldStyles.fieldInput}
-                    value={fee.note ?? ''}
-                    maxLength={500}
-                    onChange={(note) => updateFee({ note })}
-                  />
-                </label>
-                <div className={layoutStyles.inlineActions}>
-                  <Button
-                    size="small"
-                    fill="none"
-                    onClick={() => setEditing(undefined)}
-                  >
-                    <CloseOutline aria-hidden="true" />
-                    取消
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className={layoutStyles.listContent}>
-                {fees.length > 0 && (
-                  <div className={layoutStyles.listContent}>
-                    {fees.map((item, index) => (
-                      <div className={listStyles.row} key={index}>
-                        <Button
-                          size="small"
-                          fill="none"
-                          onClick={() => setEditing({ index, fee: item })}
-                        >
-                          {item.name} · {formatMoney(Number(item.amount))}
-                        </Button>
-                        <Button
-                          color="danger"
-                          onClick={() =>
-                            setFees(
-                              fees.filter((_, feeIndex) => index !== feeIndex),
-                            )
-                          }
-                          aria-label={`删除${item.name}`}
-                          size="small"
-                          fill="none"
-                        >
-                          <DeleteOutline />
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className={layoutStyles.inlineActions}>
-                  <Button
-                    size="small"
-                    fill="outline"
-                    onClick={() =>
-                      setEditing({ index: fees.length, fee: emptyFee })
-                    }
-                  >
-                    <AddOutline aria-hidden="true" />
-                    添加费用
-                  </Button>
-                </div>
-              </div>
-            )}
+                  inputMode="decimal"
+                />
+              </Form.Item>
+              <Form.Item name="note" label="说明">
+                <Input className={fieldStyles.fieldInput} maxLength={500} />
+              </Form.Item>
+            </SheetForm>
           </SheetFormLayout>
         </Popup>
       )}
