@@ -1,8 +1,9 @@
-import { Button, Input } from 'antd-mobile';
-import { AddOutline, DeleteOutline } from 'antd-mobile-icons';
+import { useState } from 'react';
+import { Button, Input, Selector } from 'antd-mobile';
+import { AddOutline, DeleteOutline, DownOutline } from 'antd-mobile-icons';
 import { useFeeTypesControllerList } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import PickerField from '../../components/PickerField';
+import ResponsivePopup from '../../components/ResponsivePopup';
 import fieldStyles from '../../styles/fields.module.css';
 import type { LeaseFeeFormValue } from './lease-fees';
 import styles from './LeaseFeeFields.module.css';
@@ -21,6 +22,7 @@ export default function LeaseFeeFields({
   showEmptyRow?: boolean;
   onChange?: (fees: LeaseFeeFormValue[]) => void;
 }) {
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const query = useFeeTypesControllerList();
   const types = query.data?.data ?? [];
   const rows =
@@ -28,6 +30,14 @@ export default function LeaseFeeFields({
   const available = types.filter(
     (type) => !value.some((fee) => fee.name === type.name),
   );
+
+  const currentName = editingIndex === null ? '' : rows[editingIndex]?.name;
+  const options = types
+    .filter((type) => type.name === currentName || available.includes(type))
+    .map(({ name }) => ({ value: name, label: name }));
+  if (currentName && !options.some(({ value }) => value === currentName)) {
+    options.unshift({ value: currentName, label: currentName + '（原合同）' });
+  }
 
   /** 首行常显时，清空唯一一行等同于不收附加费。 */
   function updateFee(index: number, patch: Partial<LeaseFeeFormValue>) {
@@ -40,6 +50,11 @@ export default function LeaseFeeFields({
         ? []
         : updated,
     );
+  }
+
+  function selectFeeType([name]: string[]) {
+    if (editingIndex !== null && name) updateFee(editingIndex, { name });
+    setEditingIndex(null);
   }
 
   return (
@@ -58,22 +73,21 @@ export default function LeaseFeeFields({
           <div className={styles.row} key={index}>
             <label>
               费用类型
-              <PickerField
-                title="请选择费用类型"
-                value={fee.name ? [fee.name] : []}
-                options={[
-                  ...(fee.name && !types.some((type) => type.name === fee.name)
-                    ? [{ value: fee.name, label: `${fee.name}（原合同）` }]
-                    : []),
-                  ...types
-                    .filter(
-                      (type) =>
-                        type.name === fee.name || available.includes(type),
-                    )
-                    .map(({ name }) => ({ value: name, label: name })),
-                ]}
-                onChange={([name]) => updateFee(index, { name })}
-              />
+              <button
+                type="button"
+                className={fieldStyles.fieldTriggerContent}
+                aria-label={
+                  fee.name ? '费用类型：' + fee.name : '请选择费用类型'
+                }
+                aria-haspopup="dialog"
+                disabled={!fee.name && available.length === 0}
+                onClick={() => setEditingIndex(index)}
+              >
+                <span className={fieldStyles.fieldTriggerValue}>
+                  {fee.name || '请选择费用类型'}
+                </span>
+                <DownOutline aria-hidden="true" />
+              </button>
             </label>
             <label>
               每期金额
@@ -121,6 +135,20 @@ export default function LeaseFeeFields({
           )}
         </div>
       </div>
+      <ResponsivePopup
+        visible={editingIndex !== null}
+        formLayout
+        label="请选择费用类型"
+        onClose={() => setEditingIndex(null)}
+      >
+        <Selector
+          className={fieldStyles.fieldSelector}
+          aria-label="费用类型"
+          options={options}
+          value={currentName ? [currentName] : []}
+          onChange={selectFeeType}
+        />
+      </ResponsivePopup>
     </AsyncContent>
   );
 }

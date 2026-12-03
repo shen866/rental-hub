@@ -23,7 +23,7 @@ const PAGE_SIZE = 24;
 export default function RoomOverviewPage() {
   const goBack = usePageBack();
   const { user } = useAuth();
-  const state: unknown = useLocation().state;
+  const state = useLocation().state as { signingStartIndex?: number } | null;
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
@@ -101,7 +101,14 @@ export default function RoomOverviewPage() {
                     pathname: `/rooms/${room.id}/lease/new`,
                     search: params.toString(),
                   },
-                  { state },
+                  {
+                    state: {
+                      ...state,
+                      signingStartIndex:
+                        state?.signingStartIndex ??
+                        (window.history.state as { idx?: number } | null)?.idx,
+                    },
+                  },
                 )
               }
             />
