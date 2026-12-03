@@ -47,7 +47,6 @@ import {
 } from './lease-lifecycle.service';
 
 const DEFAULT_DEPOSIT_MULTIPLIER = 2;
-export const MAX_LEASE_ADVANCE_DAYS = 7;
 
 type LeaseTermsInput = {
   rentAmount: number;
@@ -215,13 +214,6 @@ export class LeasesService {
     dto: CreateLeaseDto,
   ): Promise<{ room: Room; masterLease: MasterLease }> {
     this.assertDateOrder(dto.startDate, dto.endDate);
-    if (
-      startOfDay(dto.startDate).isAfter(
-        startOfDay(businessDateStart()).add(MAX_LEASE_ADVANCE_DAYS, 'day'),
-        'day',
-      )
-    )
-      throw new BadRequestException('租客合同最多只能提前 7 天创建');
     const room = await this.roomsRepository.findOne({
       where: { id: dto.roomId },
       relations: { apartment: true },

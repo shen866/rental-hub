@@ -419,17 +419,12 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     ]);
   });
 
-  it('创建合同最多提前 7 天，签约后立即出租且不依赖收款', async () => {
+  it('提前 30 天录入租约，签约后立即出租且不依赖收款', async () => {
     const f = await fixture();
-    await f.req
-      .post('/api/v1/staff/leases')
-      .set(headers)
-      .send({ ...f.lease, startDate: key(8) })
-      .expect(400);
     const result = await f.req
       .post('/api/v1/staff/leases')
       .set(headers)
-      .send({ ...f.lease, startDate: key(7) })
+      .send({ ...f.lease, startDate: key(30), endDate: key(60) })
       .expect(201);
     expect(result.body.data.status).toBe('ACTIVE');
     const room = await f.req
@@ -437,10 +432,16 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       .set(headers)
       .expect(200);
     expect(room.body.data.rentalStatus).toBe('RENTED');
+    const leaseId = result.body.data.id as string;
+    expect(await dataSource.getRepository(Bill).countBy({ leaseId })).toBe(0);
+    await app.get(BillingEngineService).billUpTo(leaseId, {
+      horizon: startOfDay(key(29)).toDate(),
+    });
     const detail = await f.req
-      .get(`/api/v1/staff/leases/${result.body.data.id}`)
+      .get(`/api/v1/staff/leases/${leaseId}`)
       .set(headers)
       .expect(200);
+    expect(detail.body.data.startDate.slice(0, 10)).toBe(key(30));
     expect(detail.body.data.deposits).not.toHaveLength(0);
     for (const deposit of detail.body.data.deposits) {
       expect(deposit.transactions).toEqual([]);

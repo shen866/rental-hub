@@ -445,7 +445,6 @@ export default function LeaseCreateForm({
               rules={[{ required: true }]}
             >
               <DateField
-                maxDate={dayjs().add(7, 'day').format('YYYY-MM-DD')}
                 onChange={(value) => {
                   form.setFieldValue('paymentDay', String(dayjs(value).date()));
                   if (

@@ -64,7 +64,6 @@ export default function RoomOverviewFilterDrawer({
           className={fieldStyles.mobileDateInput}
           type="date"
           value={draft.availableFrom ?? ''}
-          max={dayjs().add(7, 'day').format('YYYY-MM-DD')}
           onChange={(event) => {
             const availableFrom = event.currentTarget.value;
             setDraft({
