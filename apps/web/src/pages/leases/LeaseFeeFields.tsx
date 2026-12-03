@@ -12,21 +12,33 @@ const maxLeaseFees = 20;
 /** 直接编辑表单内的每期附加费，空列表表示租约不收取附加费。 */
 export default function LeaseFeeFields({
   value = [],
+  showEmptyRow = false,
   onChange,
   onBlur,
 }: {
   onBlur?: () => void;
   value?: LeaseFeeFormValue[];
+  showEmptyRow?: boolean;
   onChange?: (fees: LeaseFeeFormValue[]) => void;
 }) {
   const query = useFeeTypesControllerList();
   const types = query.data?.data ?? [];
+  const rows =
+    showEmptyRow && value.length === 0 ? [{ name: '', amount: '' }] : value;
   const available = types.filter(
     (type) => !value.some((fee) => fee.name === type.name),
   );
+
+  /** 首行常显时，清空唯一一行等同于不收附加费。 */
   function updateFee(index: number, patch: Partial<LeaseFeeFormValue>) {
+    const updated = rows.map((fee, i) =>
+      i === index ? { ...fee, ...patch } : fee,
+    );
+    const [first] = updated;
     onChange?.(
-      value.map((fee, i) => (i === index ? { ...fee, ...patch } : fee)),
+      showEmptyRow && updated.length === 1 && !first.name && !first.amount
+        ? []
+        : updated,
     );
   }
 
@@ -42,7 +54,7 @@ export default function LeaseFeeFields({
           if (!event.currentTarget.contains(event.relatedTarget)) onBlur?.();
         }}
       >
-        {value.map((fee, index) => (
+        {rows.map((fee, index) => (
           <div className={styles.row} key={index}>
             <label>
               费用类型
@@ -81,6 +93,7 @@ export default function LeaseFeeFields({
               size="small"
               color="danger"
               fill="none"
+              disabled={value.length === 0}
               aria-label={`移除第 ${index + 1} 项附加费`}
               onClick={() => onChange?.(value.filter((_, i) => i !== index))}
             >
@@ -97,7 +110,7 @@ export default function LeaseFeeFields({
             disabled={
               value.length >= maxLeaseFees ||
               available.length === 0 ||
-              value.some((fee) => !fee.name)
+              rows.some((fee) => !fee.name)
             }
             onClick={() => onChange?.([...value, { name: '', amount: '' }])}
           >

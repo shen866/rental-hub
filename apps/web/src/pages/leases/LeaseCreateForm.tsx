@@ -122,9 +122,6 @@ export default function LeaseCreateForm({
       : Math.min(draft?.step ?? 0, 2),
   );
   const [selectedTenant, setSelectedTenant] = useState(draft?.selectedTenant);
-  const [feesExpanded, setFeesExpanded] = useState(
-    Boolean(draft?.values.fees?.length),
-  );
   const termFields = useRef<HTMLDivElement>(null);
   const leaseStart = Form.useWatch('startDate', form);
   const selectedCycle = Form.useWatch('rentCycle', form);
@@ -674,29 +671,14 @@ export default function LeaseCreateForm({
               inputMode="decimal"
             />
           </Form.Item>
-          {feesExpanded ? (
-            <Form.Item
-              name="fees"
-              label="合同内附加费"
-              rules={[{ validator: validateLeaseFees }]}
-              validateTrigger="onBlur"
-            >
-              <LeaseFeeFields />
-            </Form.Item>
-          ) : (
-            <Button
-              type="button"
-              size="small"
-              fill="none"
-              color="primary"
-              onClick={() => {
-                form.setFieldValue('fees', [{ name: '', amount: '' }]);
-                setFeesExpanded(true);
-              }}
-            >
-              添加合同内附加费
-            </Button>
-          )}
+          <Form.Item
+            name="fees"
+            label="合同内附加费"
+            rules={[{ validator: validateLeaseFees }]}
+            validateTrigger="onBlur"
+          >
+            <LeaseFeeFields showEmptyRow />
+          </Form.Item>
         </div>
         <div hidden={step !== 2}>
           <Form.Item
