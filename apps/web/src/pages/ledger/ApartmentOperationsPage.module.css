@@ -1,6 +1,6 @@
 .summary {
-  background: var(--brand-tint);
-  color: var(--brand-ink);
+  background: var(--summary-gradient);
+  color: var(--summary-ink);
   padding: var(--space-16);
   border-radius: var(--radius-summary);
 }
@@ -12,7 +12,7 @@
   margin-bottom: var(--space-16);
 }
 .summary p,
-.summary dt {
+.amounts dt {
   font-size: var(--text-meta);
 }
 .profit {
@@ -20,15 +20,30 @@
   line-height: var(--leading-display);
   font-weight: var(--weight-bold);
 }
-.summary dl {
+.amounts {
   margin: var(--space-16) 0 0;
-  padding-top: var(--space-12);
-  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  padding: var(--space-16);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--line);
+  background: var(--surface);
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
   gap: var(--space-8);
 }
-.summary dd {
+.amounts dt,
+.note {
+  color: var(--muted);
+}
+.note {
+  font-size: var(--text-meta);
+  margin-top: var(--space-8);
+}
+.bar {
+  --track-width: 4px;
+  margin-top: var(--space-8);
+}
+.amounts dd {
+  overflow-wrap: anywhere;
   margin: var(--space-4) 0 0;
   font-weight: var(--weight-semibold);
 }

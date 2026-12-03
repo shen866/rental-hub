@@ -1,4 +1,4 @@
-import { NavBar } from 'antd-mobile';
+import { NavBar, ProgressBar } from 'antd-mobile';
 import { useSearchParams } from 'react-router-dom';
 import { useLedgerControllerOverview } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
@@ -38,6 +38,16 @@ export default function ApartmentOperationsPage() {
   );
   const summary = overview.data?.data;
   const rows = summary?.rows ?? [];
+  const amounts = summary
+    ? [
+        { label: '应收', value: summary.receivable },
+        { label: '应付', value: summary.payable },
+        { label: '实际已收', value: summary.received },
+        { label: '实际已付', value: summary.paid },
+        { label: '剩余待收', value: summary.remaining },
+      ]
+    : [];
+  const largestAmount = Math.max(0, ...amounts.map(({ value }) => value));
   const monthField = canViewLedger && (
     <MonthField
       value={period}
@@ -51,40 +61,39 @@ export default function ApartmentOperationsPage() {
     <div className={layoutStyles.page}>
       {pageHeader}
       {canViewLedger ? (
-        <section className={styles.summary}>
+        <section>
           <div className={styles.month}>
             <h2>月度经营</h2>
             <div className={styles.monthPicker}>{monthField}</div>
           </div>
           {summary && (
             <>
-              <p>经营毛利</p>
-              <strong className={styles.profit}>
-                {formatMoney(summary.grossProfit)}
-              </strong>
-              <dl>
-                <div>
-                  <dt>应收</dt>
-                  <dd>{formatMoney(summary.receivable)}</dd>
-                </div>
-                <div>
-                  <dt>应付</dt>
-                  <dd>{formatMoney(summary.payable)}</dd>
-                </div>
-                <div>
-                  <dt>实际已收</dt>
-                  <dd>{formatMoney(summary.received)}</dd>
-                </div>
-                <div>
-                  <dt>实际已付</dt>
-                  <dd>{formatMoney(summary.paid)}</dd>
-                </div>
-                <div>
-                  <dt>剩余待收</dt>
-                  <dd>{formatMoney(summary.remaining)}</dd>
-                </div>
+              <div className={styles.summary}>
+                <p>经营毛利</p>
+                <strong className={styles.profit}>
+                  {formatMoney(summary.grossProfit)}
+                </strong>
+              </div>
+              <dl className={styles.amounts} aria-label="月度金额对比">
+                {amounts.map(({ label, value }) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{formatMoney(value)}</dd>
+                    {value >= 0 && (
+                      <ProgressBar
+                        aria-hidden="true"
+                        className={styles.bar}
+                        percent={
+                          largestAmount > 0 ? (value / largestAmount) * 100 : 0
+                        }
+                      />
+                    )}
+                  </div>
+                ))}
               </dl>
-              <p>经营毛利按应收扣除核销损失与应付计算。</p>
+              <p className={styles.note}>
+                经营毛利按应收扣除核销损失与应付计算。
+              </p>
             </>
           )}
         </section>
