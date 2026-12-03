@@ -30,8 +30,7 @@
 .sharePreview,
 .sectionTitle,
 .fee > div,
-.footerButtons,
-.quick {
+.footerButtons {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -123,32 +122,6 @@
   border-radius: 12px;
   background: var(--surface-info);
   color: var(--adm-color-primary);
-}
-.amountInput {
-  border: 1px solid var(--field-border);
-  padding: 8px 12px;
-  border-radius: 9px;
-  --font-size: 26px;
-  font-weight: 700;
-}
-.quick {
-  padding: 4px 12px;
-}
-.amountInput {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.amountInput:has(input:focus) {
-  outline: 2px solid var(--field-focus);
-  outline-offset: -2px;
-}
-.amountInput input {
-  --keyboard-focus-outline: none;
-}
-.amountInput:before {
-  content: '¥';
-  font-size: 20px;
 }
 
 .compactActions > button {

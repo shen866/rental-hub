@@ -26,10 +26,6 @@
   line-height: var(--leading-display);
 }
 
-.unavailable {
-  color: var(--muted);
-}
-
 .instructions {
   margin-block: var(--space-8) var(--space-12);
   color: var(--muted);
@@ -43,11 +39,30 @@
   border: 1px solid var(--line);
 }
 
-.specifiedBills label {
-  display: flex;
+.billRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-8);
+  gap: var(--space-4) var(--space-8);
   padding: var(--space-8);
+  overflow-wrap: anywhere;
+}
+
+label.billRow {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+label.billRow small {
+  grid-column: 2;
+}
+
+.billRow + .billRow {
+  border-top: 1px solid var(--line);
+}
+
+.billRow small {
+  color: var(--muted);
+  font-size: var(--text-secondary);
 }
 
 .shortfall {

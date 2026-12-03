@@ -6,16 +6,12 @@ import {
   SearchBar,
   Tabs,
 } from 'antd-mobile';
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   useBillsControllerList,
   billName,
   billBillingMonth,
-  billsControllerStatements,
-  getBillsControllerStatementsQueryKey,
-  type BillStatementDto,
 } from '@rental-hub/api-client';
 import fieldStyles from '../../styles/fields.module.css';
 import tabStyles from '../../styles/page-tabs.module.css';
@@ -25,6 +21,7 @@ import AsyncContent from '../../components/AsyncContent';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { businessToday } from '../../lib/format';
+import useBillStatements from './useBillStatements';
 import BillMonthPicker from './BillMonthPicker';
 import BillStatementCard from './BillStatementCard';
 import BatchMeterReadingPopup from './BatchMeterReadingPopup';
@@ -40,25 +37,6 @@ const sortOptions = [
   { value: 'issued', label: '按出账时间排序' },
   { value: 'amount', label: '按金额排序' },
 ];
-
-/** 读取完整月份以计算票面、收退汇总，避免按已滚动的页数统计。 */
-async function loadMonth(
-  billingMonth: string,
-  dueToday: boolean,
-  signal: AbortSignal,
-) {
-  const bills = new Map<string, BillStatementDto>();
-  const pageSize = 100;
-  for (let page = 1; ; page++) {
-    const { data } = await billsControllerStatements(
-      { billingMonth, dueToday: dueToday || undefined, page, pageSize },
-      { signal },
-    );
-    for (const bill of data.items) bills.set(bill.id, bill);
-    if (!data.items.length || page * pageSize >= data.total) break;
-  }
-  return [...bills.values()];
-}
 
 /** 以应收截止月份浏览账单。 */
 export default function BillsPage() {
@@ -79,17 +57,10 @@ export default function BillsPage() {
   const [limit, setLimit] = useState(DISPLAY_BATCH);
   const [batchMeterOpen, setBatchMeterOpen] = useState(false);
   const canView = hasPermission(user, 'bill:view');
-  const query = useQuery({
-    queryKey: [
-      ...getBillsControllerStatementsQueryKey({
-        billingMonth: month,
-        dueToday: dueToday || undefined,
-      }),
-      'monthly-register',
-    ],
-    queryFn: ({ signal }) => loadMonth(month, dueToday, signal),
-    enabled: canView,
-  });
+  const query = useBillStatements(
+    { billingMonth: month, dueToday: dueToday || undefined },
+    canView,
+  );
   const pending = useBillsControllerList(
     { status: 'PENDING', pageSize: 100 },
     {
