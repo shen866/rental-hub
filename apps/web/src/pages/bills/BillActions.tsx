@@ -1,6 +1,13 @@
 import ResponsivePopup from '../../components/ResponsivePopup';
 import { CollectMoneyOutline } from 'antd-mobile-icons';
-import { ActionSheet, Input, Button, Dialog, Form, Toast } from 'antd-mobile';
+import {
+  TextArea,
+  ActionSheet,
+  Button,
+  Dialog,
+  Form,
+  Toast,
+} from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   invalidateBillQueries,
@@ -279,8 +286,10 @@ export default function BillActions({
               label="核销原因"
               rules={[{ required: true, whitespace: true }]}
             >
-              <Input
-                className={fieldStyles.fieldInput}
+              <TextArea
+                rows={3}
+                showCount
+                className={fieldStyles.fieldTextarea}
                 placeholder="请说明尾款无法收回的原因"
                 maxLength={500}
               />

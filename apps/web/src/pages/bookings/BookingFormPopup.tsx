@@ -125,6 +125,7 @@ export default function BookingFormPopup({
         </Form.Item>
         <Form.Item name="note" label="备注">
           <TextArea
+            showCount
             className={fieldStyles.fieldTextarea}
             rows={3}
             maxLength={500}

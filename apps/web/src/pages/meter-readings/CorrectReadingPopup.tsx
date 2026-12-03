@@ -1,4 +1,4 @@
-import { Input, Button, Form, Popup, Toast } from 'antd-mobile';
+import { TextArea, Input, Button, Form, Popup, Toast } from 'antd-mobile';
 import { CheckOutline } from 'antd-mobile-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -105,7 +105,12 @@ export default function CorrectReadingPopup({
             name="reason"
             rules={[{ required: true }]}
           >
-            <Input className={fieldStyles.fieldInput} maxLength={200} />
+            <TextArea
+              rows={3}
+              showCount
+              className={fieldStyles.fieldTextarea}
+              maxLength={200}
+            />
           </Form.Item>
         </SheetForm>
       </SheetFormLayout>

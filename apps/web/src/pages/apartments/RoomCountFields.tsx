@@ -1,16 +1,19 @@
 import { roomCountFields, type RoomCountField } from '@rental-hub/api-client';
-import { Selector, Form } from 'antd-mobile';
-import fieldStyles from '../../styles/fields.module.css';
+import { Form } from 'antd-mobile';
+import PickerField from '../../components/PickerField';
 
 type RoomCountInput = number[] | string;
 
 export type RoomCountInputs = Partial<Record<RoomCountField, RoomCountInput>>;
 
 const MAX_SELECTABLE_ROOM_COUNT = 7;
-const roomCountOptions = Array.from(
-  { length: MAX_SELECTABLE_ROOM_COUNT + 1 },
-  (_, value) => ({ label: String(value), value }),
-);
+const roomCountOptions = [
+  { label: '未设置', value: '' },
+  ...Array.from({ length: MAX_SELECTABLE_ROOM_COUNT + 1 }, (_, value) => ({
+    label: String(value),
+    value: String(value),
+  })),
+];
 
 function toSelection(count: number | null | undefined) {
   return count == null ? [] : [count];
@@ -23,7 +26,8 @@ function readRoomCount(value: RoomCountInput | undefined) {
 }
 
 function getSelectionProps(value: RoomCountInput | undefined) {
-  return { value: toSelection(readRoomCount(value)) };
+  const count = readRoomCount(value);
+  return { value: [count == null ? '' : String(count)] };
 }
 
 export function getRoomCountInputs(
@@ -52,11 +56,10 @@ export default function RoomCountFields({ disabled }: { disabled: boolean }) {
       name={name}
       label={label}
       getValueProps={getSelectionProps}
+      getValueFromEvent={([value]: string[]) => (value ? [Number(value)] : [])}
     >
-      <Selector
-        className={fieldStyles.fieldSelector}
-        columns={4}
-        aria-label={label}
+      <PickerField
+        title={label}
         options={roomCountOptions}
         disabled={disabled}
       />

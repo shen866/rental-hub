@@ -1,5 +1,5 @@
 import { CheckOutline } from 'antd-mobile-icons';
-import { Input, Selector, Button, Form, Toast } from 'antd-mobile';
+import { TextArea, Input, Selector, Button, Form, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -209,7 +209,12 @@ export default function RecordReadingForm({
                   label="水表换表 / 回零原因"
                   rules={[{ required: true, message: '请填写原因' }]}
                 >
-                  <Input className={fieldStyles.fieldInput} maxLength={500} />
+                  <TextArea
+                    rows={3}
+                    showCount
+                    className={fieldStyles.fieldTextarea}
+                    maxLength={500}
+                  />
                 </Form.Item>
               </>
             )}
@@ -271,14 +276,19 @@ export default function RecordReadingForm({
                   label="电表换表 / 回零原因"
                   rules={[{ required: true, message: '请填写原因' }]}
                 >
-                  <Input className={fieldStyles.fieldInput} maxLength={500} />
+                  <TextArea
+                    rows={3}
+                    showCount
+                    className={fieldStyles.fieldTextarea}
+                    maxLength={500}
+                  />
                 </Form.Item>
               </>
             )}
           </>
         )}
         <Form.Item name="note" label="备注">
-          <Input className={fieldStyles.fieldInput} />
+          <TextArea rows={3} showCount className={fieldStyles.fieldTextarea} />
         </Form.Item>
       </SheetForm>
     </>

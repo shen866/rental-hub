@@ -35,6 +35,7 @@ export default function CheckoutInspectionFeeFields({
         label="验收说明"
       >
         <TextArea
+          showCount
           className={fieldStyles.fieldTextarea}
           placeholder="请输入房屋验收情况"
           autoSize={{ minRows: 2 }}

@@ -133,6 +133,7 @@ export default function MigrationRowEditor({
                     />
                   ) : ['escalations', 'additionalFees'].includes(field) ? (
                     <TextArea
+                      showCount
                       className={fieldStyles.fieldTextarea}
                       rows={3}
                       placeholder={label}

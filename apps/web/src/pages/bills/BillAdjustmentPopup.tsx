@@ -1,7 +1,7 @@
 import ResponsivePopup from '../../components/ResponsivePopup';
 import { BillOutline } from 'antd-mobile-icons';
 import { useRef } from 'react';
-import { Input, Selector, Button, Form, Toast } from 'antd-mobile';
+import { TextArea, Input, Selector, Button, Form, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   invalidateBillQueries,
@@ -114,8 +114,10 @@ export default function BillAdjustmentPopup({
           label="调整原因"
           rules={[{ required: true, whitespace: true }]}
         >
-          <Input
-            className={fieldStyles.fieldInput}
+          <TextArea
+            rows={3}
+            showCount
+            className={fieldStyles.fieldTextarea}
             placeholder="说明调整原因"
             maxLength={1000}
           />

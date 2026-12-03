@@ -6,7 +6,8 @@ import {
   InfiniteScroll,
   Form,
   Toast,
-  Selector,
+  Checkbox,
+  Space,
 } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -223,7 +224,15 @@ export default function StaffPanel() {
             <Input className={fieldStyles.fieldInput} type="password" />
           </Form.Item>
           <Form.Item name="roleId" label="角色" rules={[{ required: true }]}>
-            <Selector multiple options={roleOptions} />
+            <Checkbox.Group>
+              <Space wrap>
+                {roleOptions.map(({ value, label }) => (
+                  <Checkbox key={value} value={value}>
+                    {label}
+                  </Checkbox>
+                ))}
+              </Space>
+            </Checkbox.Group>
           </Form.Item>
         </SheetForm>
       </ResponsivePopup>

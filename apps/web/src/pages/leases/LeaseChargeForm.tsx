@@ -1,7 +1,7 @@
 import ResponsivePopup from '../../components/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
 import { useRef } from 'react';
-import { Input, Button, Form, Toast } from 'antd-mobile';
+import { TextArea, Input, Button, Form, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   leaseChargesControllerChangePrice,
@@ -156,7 +156,12 @@ export default function LeaseChargeForm({
               />
             </Form.Item>
             <Form.Item name="note" label="说明">
-              <Input className={fieldStyles.fieldInput} maxLength={500} />
+              <TextArea
+                rows={3}
+                showCount
+                className={fieldStyles.fieldTextarea}
+                maxLength={500}
+              />
             </Form.Item>
           </>
         )}

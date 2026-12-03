@@ -12,6 +12,7 @@ import {
 } from '@rental-hub/api-client';
 import { useId, useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
+import PickerField from '../../components/PickerField';
 import EntityPicker from '../../components/EntityPicker';
 import useCardList from '../../hooks/useCardList';
 import { paymentMethodLabels } from '../../lib/labels';
@@ -140,25 +141,25 @@ export default function FlowFilterPanel({
                 />
               </div>
             )}
-            <label className={layoutStyles.dateFilterField}>
+            <div className={layoutStyles.dateFilterField}>
               <span className={layoutStyles.formFieldLabel}>付款方式</span>
-              <select
-                className={fieldStyles.mobileSelect}
-                value={draft.method ?? ''}
-                onChange={(event) => {
-                  const method = (event.target.value ||
-                    undefined) as FlowFilters['method'];
-                  setDraft((current) => ({ ...current, method }));
-                }}
-              >
-                <option value="">全部方式</option>
-                {Object.entries(paymentMethodLabels).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
+              <PickerField
+                title="付款方式"
+                options={[
+                  { value: '', label: '全部方式' },
+                  ...Object.entries(paymentMethodLabels).map(
+                    ([value, label]) => ({ value, label }),
+                  ),
+                ]}
+                value={[draft.method ?? '']}
+                onChange={([value]) =>
+                  setDraft((current) => ({
+                    ...current,
+                    method: (value || undefined) as FlowFilters['method'],
+                  }))
+                }
+              />
+            </div>
             <label className={layoutStyles.dateFilterField}>
               <span className={layoutStyles.formFieldLabel}>开始日期</span>
               <input

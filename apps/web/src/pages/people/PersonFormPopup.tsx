@@ -1,6 +1,6 @@
 import ResponsivePopup from '../../components/ResponsivePopup';
 import { DeleteOutline, CheckOutline } from 'antd-mobile-icons';
-import { Input, Button, Form } from 'antd-mobile';
+import { TextArea, Input, Button, Form } from 'antd-mobile';
 import type { Landlord, Tenant } from '@rental-hub/api-client';
 import SheetForm from '../../components/SheetForm';
 import fieldStyles from '../../styles/fields.module.css';
@@ -145,7 +145,12 @@ export default function PersonFormPopup({
           </Form.Item>
         )}
         <Form.Item name="note" label="备注">
-          <Input className={fieldStyles.fieldInput} readOnly={!canManage} />
+          <TextArea
+            rows={3}
+            showCount
+            className={fieldStyles.fieldTextarea}
+            readOnly={!canManage}
+          />
         </Form.Item>
       </SheetForm>
     </ResponsivePopup>

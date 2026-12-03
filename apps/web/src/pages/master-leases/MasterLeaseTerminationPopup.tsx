@@ -1,7 +1,7 @@
 import ResponsivePopup from '../../components/ResponsivePopup';
 import { Link } from 'react-router-dom';
 import { RedoOutline, StopOutline } from 'antd-mobile-icons';
-import { Input, Button, Tag, Form, Toast } from 'antd-mobile';
+import { TextArea, Input, Button, Tag, Form, Toast } from 'antd-mobile';
 import { useEffect, useState } from 'react';
 import {
   useMasterLeasesControllerHandover,
@@ -121,8 +121,10 @@ export default function MasterLeaseTerminationPopup({
             <Input className={fieldStyles.fieldInput} maxLength={100} />
           </Form.Item>
           <Form.Item name="note" label="交割约定">
-            <Input
-              className={fieldStyles.fieldInput}
+            <TextArea
+              rows={3}
+              showCount
+              className={fieldStyles.fieldTextarea}
               maxLength={2000}
               placeholder="欠租、预收租金和押金的承接约定"
             />

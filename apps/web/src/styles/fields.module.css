@@ -41,9 +41,13 @@
   --placeholder-color: var(--field-placeholder);
   --adm-font-size-7: var(--text-body);
   min-width: 0;
+  border-radius: var(--field-radius);
+}
+
+/* SearchBar 聚焦时由组件自身给搜索区域着色。 */
+.fieldSearch:not(:focus-within) {
   outline: 1px solid var(--field-border);
   outline-offset: -1px;
-  border-radius: var(--field-radius);
 }
 
 .listSearch {
@@ -52,10 +56,16 @@
   --field-border: var(--line);
 }
 
-:root :is(.fieldInput, .fieldTextarea, .fieldSearch):focus-within,
+/* 文本字段由外框显示焦点，内部清除按钮仍可单独获得键盘焦点。 */
+:is(.fieldInput input, .fieldTextarea textarea, .fieldSearch input) {
+  --keyboard-focus-outline: none;
+}
+
+:root .fieldInput:has(input:focus),
+:root .fieldTextarea:has(textarea:focus),
 :root :is(.mobileSelect, .mobileDateInput, .fieldTriggerContent):focus-visible {
   outline: 2px solid var(--field-focus);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 
 .fieldTriggerContent {

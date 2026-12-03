@@ -1,6 +1,14 @@
 import { CheckOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
 import dayjs from 'dayjs';
-import { Input, Button, Form, Switch, Toast, NavBar } from 'antd-mobile';
+import {
+  TextArea,
+  Input,
+  Button,
+  Form,
+  Switch,
+  Toast,
+  NavBar,
+} from 'antd-mobile';
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -628,7 +636,12 @@ export default function LeaseCreateForm({
             />
           </Form.Item>
           <Form.Item name="note" label="备注">
-            <Input className={fieldStyles.fieldInput} maxLength={200} />
+            <TextArea
+              rows={3}
+              showCount
+              className={fieldStyles.fieldTextarea}
+              maxLength={200}
+            />
           </Form.Item>
         </div>
       </Form>

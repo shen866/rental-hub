@@ -15,7 +15,7 @@ import {
   type ManualExpenseDtoExpenseType,
 } from '@rental-hub/api-client';
 import { amountRule } from '../../lib/amount-rule';
-import { Input, Selector, Button, Form, Toast } from 'antd-mobile';
+import { TextArea, Input, Selector, Button, Form, Toast } from 'antd-mobile';
 import SheetForm from '../../components/SheetForm';
 import PickerField from '../../components/PickerField';
 import { useAuth } from '../../auth/AuthContext';
@@ -244,7 +244,11 @@ export default function ManualExpensePopup({
             <DateField />
           </Form.Item>
           <Form.Item name="note" label="备注">
-            <Input className={fieldStyles.fieldInput} />
+            <TextArea
+              rows={3}
+              showCount
+              className={fieldStyles.fieldTextarea}
+            />
           </Form.Item>
           {expense && (
             <Form.Item
@@ -252,7 +256,11 @@ export default function ManualExpensePopup({
               label="调整原因"
               rules={[{ required: true }]}
             >
-              <Input className={fieldStyles.fieldInput} />
+              <TextArea
+                rows={3}
+                showCount
+                className={fieldStyles.fieldTextarea}
+              />
             </Form.Item>
           )}
         </SheetForm>

@@ -17,6 +17,7 @@ import {
   getBillsControllerStatementsQueryKey,
   type BillStatementDto,
 } from '@rental-hub/api-client';
+import fieldStyles from '../../styles/fields.module.css';
 import tabStyles from '../../styles/page-tabs.module.css';
 import PickerField from '../../components/PickerField';
 import ModuleHeader from '../../layout/ModuleHeader';
@@ -173,6 +174,7 @@ export default function BillsPage() {
           </div>
           {searchOpen && (
             <SearchBar
+              className={fieldStyles.listSearch}
               aria-label="搜索账单号、租客或房间"
               placeholder="搜索账单号、租客或房间"
               value={search}

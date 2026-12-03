@@ -1,7 +1,7 @@
 import ResponsivePopup from '../../components/ResponsivePopup';
 import { Link, useParams } from 'react-router-dom';
 import { BillOutline, StopOutline } from 'antd-mobile-icons';
-import { Input, Button, Card, Tag, Form, Toast } from 'antd-mobile';
+import { TextArea, Button, Card, Tag, Form, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
@@ -262,8 +262,10 @@ export default function CheckoutPage() {
                 label="作废原因"
                 rules={[{ required: true, message: '请填写作废原因' }]}
               >
-                <Input
-                  className={fieldStyles.fieldInput}
+                <TextArea
+                  rows={3}
+                  showCount
+                  className={fieldStyles.fieldTextarea}
                   placeholder="请输入原因"
                 />
               </Form.Item>

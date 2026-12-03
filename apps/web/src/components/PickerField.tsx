@@ -13,11 +13,13 @@ export default function PickerField<Value extends string>({
   value,
   onChange,
   triggerVariant,
+  disabled,
 }: {
   title: string;
   options: PickerOption<Value>[];
   value?: Value[];
   onChange?: (value: Value[]) => void;
+  disabled?: boolean;
   triggerVariant?: 'text' | 'inline';
 }) {
   const desktop = useDesktopLayout();
@@ -35,7 +37,7 @@ export default function PickerField<Value extends string>({
         }
         aria-label={title}
         value={selected?.value ?? ''}
-        disabled={!options.length}
+        disabled={disabled || !options.length}
         onChange={(event) => {
           const option = options.find(
             (item) => item.value === event.currentTarget.value,
@@ -77,7 +79,7 @@ export default function PickerField<Value extends string>({
                 : styles.fieldTriggerContent
           }
           aria-label={selected ? `${title}：${selected.label}` : title}
-          disabled={!options.length}
+          disabled={disabled || !options.length}
           onClick={open}
           aria-haspopup="dialog"
         >

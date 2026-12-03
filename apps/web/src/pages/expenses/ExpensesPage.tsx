@@ -4,6 +4,7 @@ import {
   CollectMoneyOutline,
 } from 'antd-mobile-icons';
 import {
+  TextArea,
   Input,
   Selector,
   Tabs,
@@ -399,7 +400,11 @@ export default function ExpensesPage() {
                 />
               </Form.Item>
               <Form.Item name="note" label="备注">
-                <Input className={fieldStyles.fieldInput} />
+                <TextArea
+                  rows={3}
+                  showCount
+                  className={fieldStyles.fieldTextarea}
+                />
               </Form.Item>
             </SheetForm>
           </>
@@ -461,7 +466,11 @@ export default function ExpensesPage() {
                 />
               </Form.Item>
               <Form.Item name="note" label="备注">
-                <Input className={fieldStyles.fieldInput} />
+                <TextArea
+                  rows={3}
+                  showCount
+                  className={fieldStyles.fieldTextarea}
+                />
               </Form.Item>
             </SheetForm>
           </>

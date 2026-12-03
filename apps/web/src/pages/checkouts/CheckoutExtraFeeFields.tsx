@@ -1,5 +1,5 @@
 import ResponsivePopup from '../../components/ResponsivePopup';
-import { Button, Form, Input } from 'antd-mobile';
+import { TextArea, Button, Form, Input } from 'antd-mobile';
 import { AddOutline, DeleteOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import SheetForm from '../../components/SheetForm';
@@ -118,7 +118,12 @@ export default function CheckoutExtraFeeFields({
               />
             </Form.Item>
             <Form.Item name="note" label="说明">
-              <Input className={fieldStyles.fieldInput} maxLength={500} />
+              <TextArea
+                rows={3}
+                showCount
+                className={fieldStyles.fieldTextarea}
+                maxLength={500}
+              />
             </Form.Item>
           </SheetForm>
         </ResponsivePopup>

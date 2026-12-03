@@ -1,6 +1,13 @@
 import ResponsivePopup from '../../components/ResponsivePopup';
 import { AddOutline, CheckOutline } from 'antd-mobile-icons';
-import { Input, Button, InfiniteScroll, Form, Toast } from 'antd-mobile';
+import {
+  TextArea,
+  Input,
+  Button,
+  InfiniteScroll,
+  Form,
+  Toast,
+} from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -341,7 +348,11 @@ export default function RolePanel() {
             <Input className={fieldStyles.fieldInput} />
           </Form.Item>
           <Form.Item name="description" label="角色说明">
-            <Input className={fieldStyles.fieldInput} />
+            <TextArea
+              rows={3}
+              showCount
+              className={fieldStyles.fieldTextarea}
+            />
           </Form.Item>
           <Form.Item
             name="permissions"
@@ -416,7 +427,12 @@ export default function RolePanel() {
               label="修复原因"
               rules={[{ required: true, whitespace: true }]}
             >
-              <Input className={fieldStyles.fieldInput} maxLength={500} />
+              <TextArea
+                rows={3}
+                showCount
+                className={fieldStyles.fieldTextarea}
+                maxLength={500}
+              />
             </Form.Item>
           </SheetForm>
         )}

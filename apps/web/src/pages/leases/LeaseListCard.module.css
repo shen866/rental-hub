@@ -30,6 +30,7 @@
   font-size: var(--text-section);
 }
 .detail {
+  --keyboard-focus-outline: none;
   color: inherit;
   text-decoration: none;
 }

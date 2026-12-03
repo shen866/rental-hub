@@ -1,6 +1,6 @@
 import ResponsivePopup from '../../components/ResponsivePopup';
 import SheetForm from '../../components/SheetForm';
-import { Button, Form, Input, Selector, Toast } from 'antd-mobile';
+import { TextArea, Button, Form, Input, Selector, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -83,7 +83,7 @@ export default function ReturnApartmentButton({ id }: { id: string }) {
           }
         >
           <Form.Item label="验收说明" name="inspectionNote">
-            <Input />
+            <TextArea rows={3} showCount />
           </Form.Item>
           <Form.Item
             label="损坏扣款（元）"

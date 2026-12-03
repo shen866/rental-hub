@@ -1,8 +1,8 @@
 import ResponsivePopup from '../../components/ResponsivePopup';
 import { UndoOutline } from 'antd-mobile-icons';
 import {
+  TextArea,
   Tabs,
-  Input,
   Button,
   Card,
   InfiniteScroll,
@@ -259,8 +259,10 @@ export default function FlowsPage() {
               label="撤销原因"
               rules={[{ required: true }, { max: 200 }]}
             >
-              <Input
-                className={fieldStyles.fieldInput}
+              <TextArea
+                rows={3}
+                showCount
+                className={fieldStyles.fieldTextarea}
                 placeholder="请填写原因"
               />
             </Form.Item>

@@ -1,4 +1,4 @@
-import { Input, Button, Popup } from 'antd-mobile';
+import { SearchBar, Button, Popup } from 'antd-mobile';
 import { useApartmentsControllerListOptions } from '@rental-hub/api-client';
 import dayjs from 'dayjs';
 import { useState, useId } from 'react';
@@ -157,8 +157,8 @@ export default function RoomOverviewFilterDrawer({
         )}
         <label className={layoutStyles.dateFilterField}>
           <span className={layoutStyles.formFieldLabel}>房号</span>
-          <Input
-            className={fieldStyles.fieldInput}
+          <SearchBar
+            className={fieldStyles.fieldSearch}
             placeholder="搜索房号"
             value={draft.keyword ?? ''}
             onChange={(keyword) => setDraft({ ...draft, keyword })}

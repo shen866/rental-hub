@@ -36,10 +36,7 @@ html body {
   line-height: var(--leading-body);
   -webkit-font-smoothing: antialiased;
 }
-button,
-input,
-textarea,
-select {
+:where(button, input, textarea, select) {
   font: inherit;
 }
 [role='link'] {
@@ -47,7 +44,7 @@ select {
   touch-action: manipulation;
 }
 :root :focus-visible {
-  outline: 2px solid var(--field-focus);
+  outline: var(--keyboard-focus-outline, 2px solid var(--field-focus));
   outline-offset: 2px;
 }
 

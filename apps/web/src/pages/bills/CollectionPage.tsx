@@ -1,4 +1,5 @@
 import {
+  TextArea,
   Button,
   Card,
   Dialog,
@@ -492,7 +493,7 @@ export default function CollectionPage({
                   <Selector options={methods} />
                 </Form.Item>
                 <Form.Item name="note" label="备注">
-                  <Input placeholder="添加收款备注" />
+                  <TextArea rows={3} showCount placeholder="添加收款备注" />
                 </Form.Item>
               </Form>
             </>
@@ -660,7 +661,7 @@ export default function CollectionPage({
                   <Selector options={methods} />
                 </Form.Item>
                 <Form.Item name="note" label="备注">
-                  <Input />
+                  <TextArea rows={3} showCount />
                 </Form.Item>
               </Form>
             </Card>
