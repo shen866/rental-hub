@@ -1,6 +1,7 @@
 import {
   IsArray,
   ArrayUnique,
+  IsEmpty,
   IsDateString,
   IsEnum,
   IsNumber,
@@ -10,6 +11,7 @@ import {
   IsUUID,
   Min,
 } from 'class-validator';
+import { ApiHideProperty } from '@nestjs/swagger';
 import { PaymentMethod } from '../entities/payment-method.enum';
 
 /** 收款请求（账单级与租约级共用） */
@@ -44,14 +46,24 @@ export class RecordPaymentDto extends CashReceiptDto {
 
 /** 租约收款可按列表顺序优先核销指定账单。 */
 export class RecordLeasePaymentDto extends RecordPaymentDto {
-  /** 本次优先核销的整张账单。 */
-  @IsOptional()
-  @IsUUID()
-  statementId?: string;
-
+  /** 按选择顺序优先核销整单，省略时按账期分摊。 */
   @IsOptional()
   @IsArray()
   @ArrayUnique()
   @IsUUID('all', { each: true })
-  billIds?: string[];
+  statementIds?: string[];
+
+  /** 减免并收款时对应的原费用。 */
+  @IsOptional()
+  @IsUUID()
+  reductionBillId?: string;
+
+  // 全局白名单默认忽略未知字段；旧客户端须明确失败，避免误走自动分摊。
+  @ApiHideProperty()
+  @IsEmpty({ message: '请用 statementIds 指定整张账单' })
+  billIds?: never;
+
+  @ApiHideProperty()
+  @IsEmpty({ message: '请用 statementIds 指定整张账单' })
+  statementId?: never;
 }

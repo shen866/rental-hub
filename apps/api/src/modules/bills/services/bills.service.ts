@@ -1,4 +1,3 @@
-import { BillStatement } from '../entities/bill-statement.entity';
 import { isHandedOver } from '../../leases/entities/lease.entity';
 import {
   BillStatementDto,
@@ -79,15 +78,18 @@ interface BillFilters {
 }
 
 export const isBillOverdue = (
-  bill: Pick<Bill, 'dueDate' | 'status' | 'paidAmount' | 'totalAmount'> & {
+  bill: Pick<
+    Bill,
+    'dueDate' | 'statement' | 'status' | 'paidAmount' | 'totalAmount'
+  > & {
     confirmedAmount?: number | null;
   },
   today: Date = businessDateStart(),
 ): boolean =>
-  bill.dueDate !== null &&
+  (bill.statement?.dueDate ?? bill.dueDate) != null &&
   OPEN_BILL_STATUSES.includes(bill.status) &&
   dayjs
-    .utc(bill.dueDate)
+    .utc(bill.statement?.dueDate ?? bill.dueDate)
     .startOf('day')
     .isBefore(dayjs.utc(today).startOf('day')) &&
   subMoney(bill.confirmedAmount ?? bill.totalAmount ?? 0, bill.paidAmount) > 0;
@@ -108,6 +110,7 @@ const summarizeLeaseGroup = (
     apartmentName: bills[0]?.lease?.room?.apartment?.name ?? '',
     tenantName: bills[0]?.lease?.tenant?.name ?? null,
     unsettled: bills,
+    collectibleStatements: [],
     pendingCount: 0,
     totalRemaining: 0,
     collectibleRemaining: 0,
@@ -115,7 +118,19 @@ const summarizeLeaseGroup = (
     maxOverdueDays: 0,
     earliestDueDate: null,
   };
+  const statements = new Map<
+    string,
+    LeaseBillGroupDto['collectibleStatements'][number]
+  >();
   for (const bill of bills) {
+    const dueDate = bill.statement?.dueDate ?? bill.dueDate;
+    const amount = collectibleAmount(bill);
+    if (bill.statement && amount > 0) {
+      const { id, ref } = bill.statement;
+      const statement = statements.get(id) ?? { id, ref, amount: 0 };
+      statement.amount = addMoney(statement.amount, amount);
+      statements.set(id, statement);
+    }
     const remaining = Math.max(
       0,
       subMoney(bill.confirmedAmount ?? bill.totalAmount ?? 0, bill.paidAmount),
@@ -132,17 +147,18 @@ const summarizeLeaseGroup = (
       group.hasOverdue = true;
       group.maxOverdueDays = Math.max(
         group.maxOverdueDays,
-        today.diff(dayjs.utc(bill.dueDate), 'day'),
+        today.diff(dayjs.utc(dueDate), 'day'),
       );
     }
     if (
-      bill.dueDate &&
+      dueDate &&
       (group.earliestDueDate === null ||
-        String(bill.dueDate) < group.earliestDueDate)
+        String(dueDate) < group.earliestDueDate)
     ) {
-      group.earliestDueDate = String(bill.dueDate);
+      group.earliestDueDate = String(dueDate);
     }
   }
+  group.collectibleStatements = [...statements.values()];
   return group;
 };
 
@@ -170,6 +186,7 @@ export class BillsService {
       const qb = this.bills()
         .createQueryBuilder('bill')
         .innerJoin('bill.lease', 'lease')
+        .leftJoin('bill.statement', 'statement')
         .leftJoin('lease.room', 'room')
         .leftJoin('lease.tenant', 'tenant')
         .where(
@@ -191,7 +208,7 @@ export class BillsService {
         .addSelect(`CASE WHEN ${order.sql} THEN 0 ELSE 1 END`, 'overdueRank')
         .setParameters(order.params)
         .orderBy('"overdueRank"', 'ASC')
-        .addOrderBy('bill.dueDate', 'ASC', 'NULLS LAST')
+        .addOrderBy('statement.dueDate', 'ASC', 'NULLS LAST')
         .addOrderBy('bill.id', 'ASC')
         .offset(skip)
         .limit(take)
@@ -222,6 +239,7 @@ export class BillsService {
       const qb = this.bills()
         .createQueryBuilder('bill')
         .innerJoin('bill.lease', 'lease')
+        .leftJoin('bill.statement', 'statement')
         .leftJoin('lease.room', 'room')
         .leftJoin('lease.tenant', 'tenant')
         .where(
@@ -263,12 +281,13 @@ export class BillsService {
     const today = dayjs.utc(businessToday()).startOf('day').toDate();
 
     /** 组内逾期判定（基础查询已限定未结清状态，只需截止日与余额条件） */
-    const groupOverdueSql = `bill."dueDate" < :groupToday AND (bill."confirmedAmount" - bill."paidAmount") > 0`;
+    const groupOverdueSql = `statement."dueDate" < :groupToday AND (bill."confirmedAmount" - bill."paidAmount") > 0`;
 
     const base = () => {
       const qb = this.bills()
         .createQueryBuilder('bill')
         .innerJoin('bill.lease', 'lease')
+        .leftJoin('bill.statement', 'statement')
         .leftJoin('lease.room', 'room')
         .leftJoin('lease.tenant', 'tenant')
         .where(
@@ -298,10 +317,10 @@ export class BillsService {
         'hasOverdue',
       )
       .addSelect(
-        `MIN(CASE WHEN ${groupOverdueSql} THEN bill."dueDate" END)`,
+        `MIN(CASE WHEN ${groupOverdueSql} THEN statement."dueDate" END)`,
         'overdueDue',
       )
-      .addSelect('MIN(bill."dueDate")', 'earliestDue')
+      .addSelect('MIN(statement."dueDate")', 'earliestDue')
       .setParameter('groupToday', today)
       .groupBy('bill."leaseId"')
       .orderBy('"hasOverdue"', 'DESC')
@@ -316,6 +335,7 @@ export class BillsService {
     const leaseIds = groupRows.map((row) => row.leaseId);
     const billsQb = this.bills()
       .createQueryBuilder('bill')
+      .leftJoinAndSelect('bill.statement', 'statement')
       .leftJoinAndSelect('bill.lease', 'lease')
       .leftJoinAndSelect('lease.room', 'room')
       .leftJoinAndSelect('room.apartment', 'apartment')
@@ -356,29 +376,31 @@ export class BillsService {
     query: BillStatementQueryDto,
     id?: string,
   ): Promise<PaginatedResult<BillStatementDto>> {
-    const match = this.baseBillQuery().innerJoin(
-      BillStatement,
-      's',
-      's.id = bill."statementId"',
-    );
+    const match = this.baseBillQuery().andWhere('statement.id IS NOT NULL');
     this.applyBillFilters(match, { ...query, billingMonth: undefined });
     if (query.billingMonth)
-      match.andWhere(`to_char(s."dueDate",'YYYY-MM') = :month`, {
+      match.andWhere(`to_char(statement."dueDate",'YYYY-MM') = :month`, {
         month: query.billingMonth,
       });
-    if (id) match.andWhere('s.id = :id', { id });
+    if (query.dueToday) {
+      this.filterCollectibleFees(match);
+      match.andWhere('statement."dueDate" = :today', {
+        today: businessToday(),
+      });
+    }
+    if (id) match.andWhere('statement.id = :id', { id });
     if (query.hasUnsettled)
       match.andWhere('bill.status IN (:...statuses)', {
         statuses: [...OPEN_BILL_STATUSES, BillStatus.REFUND_PENDING],
       });
     const groups = match
-      .select('s.id', 'id')
-      .addSelect('s.ref', 'ref')
-      .addSelect('s."leaseId"', 'leaseId')
-      .addSelect('s."dueDate"', 'dueDate')
-      .addSelect(`to_char(s."dueDate", 'YYYY-MM')`, 'billingMonth')
-      .addSelect('s."issuedAt"', 'issuedAt')
-      .groupBy('s.id');
+      .select('statement.id', 'id')
+      .addSelect('statement.ref', 'ref')
+      .addSelect('statement."leaseId"', 'leaseId')
+      .addSelect('statement."dueDate"', 'dueDate')
+      .addSelect(`to_char(statement."dueDate", 'YYYY-MM')`, 'billingMonth')
+      .addSelect('statement."issuedAt"', 'issuedAt')
+      .groupBy('statement.id');
     const count = await this.dataSource
       .createQueryBuilder()
       .select('COUNT(*)', 'total')
@@ -387,8 +409,8 @@ export class BillsService {
       .getRawOne<{ total: string }>();
     const { skip, take } = resolvePagination(query.page, query.pageSize);
     const rows = await groups
-      .orderBy('s."issuedAt"', 'DESC')
-      .addOrderBy('s.id', 'DESC')
+      .orderBy('statement."issuedAt"', 'DESC')
+      .addOrderBy('statement.id', 'DESC')
       .offset(skip)
       .limit(take)
       .getRawMany<
@@ -446,38 +468,23 @@ export class BillsService {
     return items[0];
   }
 
-  /**
-   * 待收汇总（仪表盘）：未结账单（UNPAID + PENDING）笔数与合计、今日到期笔数与合计。
-   * 金额沿用仪表盘原口径：直接轧差求和（净退付负值也计入）。
-   */
+  /** 按仍有正待收余额的整单统计总数、金额和上海业务日到期数。 */
   async pendingSummary(): Promise<PendingSummaryDto> {
-    const today = dayjs
-      .utc(businessToday())
-      .startOf('day')
-      .format('YYYY-MM-DD');
-    const row = await this.bills()
-      .createQueryBuilder('bill')
-      .innerJoin('bill.lease', 'lease')
-      .where(
-        `lease.status <> 'HANDED_OVER' AND (lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
-      )
-      .andWhere('bill.status IN (:...openStatuses)', {
-        openStatuses: OPEN_BILL_STATUSES,
-      })
-      .select('COUNT(bill.id)', 'pendingCount')
+    const row = await this.collectibleStatements()
+      .select('COUNT(DISTINCT s.id)', 'pendingCount')
       .addSelect(
         'COALESCE(SUM(bill."confirmedAmount" - bill."paidAmount"), 0)',
         'pendingAmount',
       )
       .addSelect(
-        `COUNT(bill.id) FILTER (WHERE bill."dueDate" = :today)`,
+        'COUNT(DISTINCT s.id) FILTER (WHERE s."dueDate" = :today)',
         'dueTodayCount',
       )
       .addSelect(
-        `COALESCE(SUM(bill."confirmedAmount" - bill."paidAmount") FILTER (WHERE bill."dueDate" = :today), 0)`,
+        'COALESCE(SUM(bill."confirmedAmount" - bill."paidAmount") FILTER (WHERE s."dueDate" = :today), 0)',
         'dueTodayAmount',
       )
-      .setParameter('today', today)
+      .setParameter('today', businessToday())
       .getRawOne<{
         pendingCount: string;
         pendingAmount: string;
@@ -498,10 +505,11 @@ export class BillsService {
    */
   async pendingByLease(): Promise<LeasePendingSummaryDto[]> {
     const today = dayjs.utc(businessToday()).startOf('day');
-    const overdueDueSql = `CASE WHEN bill."dueDate" < :today AND (bill."confirmedAmount" - bill."paidAmount") > 0 THEN bill."dueDate" END`;
+    const overdueDueSql = `CASE WHEN statement."dueDate" < :today AND (bill."confirmedAmount" - bill."paidAmount") > 0 THEN statement."dueDate" END`;
     const rows = await this.bills()
       .createQueryBuilder('bill')
       .innerJoin('bill.lease', 'lease')
+      .leftJoin('bill.statement', 'statement')
       .where(
         `lease.status <> 'HANDED_OVER' AND (lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
       )
@@ -518,7 +526,6 @@ export class BillsService {
         'collectible',
       )
       .addSelect(`MIN(${overdueDueSql})`, 'overdueDue')
-      .setParameter('unpaidStatus', BillStatus.UNPAID)
       .setParameter('today', today.toDate())
       .groupBy('bill."leaseId"')
       .getRawMany<{
@@ -604,6 +611,26 @@ export class BillsService {
     };
   }
 
+  /** 提醒按出具的整单返回，每项链接到同一张账单的详情。 */
+  async overdueReminders() {
+    return this.overdueStatements()
+      .select('s.id', 'id')
+      .addSelect('room.roomNo', 'roomNo')
+      .addSelect('tenant.name', 'tenantName')
+      .addSelect('to_char(s."dueDate", \'YYYY-MM-DD\')', 'dueDate')
+      .addSelect('SUM(bill."confirmedAmount" - bill."paidAmount")', 'amount')
+      .groupBy('s.id')
+      .addGroupBy('room.id')
+      .addGroupBy('tenant.id')
+      .getRawMany<{
+        id: string;
+        roomNo: string;
+        tenantName: string | null;
+        dueDate: string;
+        amount: string;
+      }>();
+  }
+
   /**
    * 逾期汇总（F-13 / B-4）：逾期单数 + 逾期金额合计，
    * 支持按租客、按公寓维度分组（均返回，前端按需取用）。
@@ -625,24 +652,14 @@ export class BillsService {
       amount: number;
     }>;
   }> {
-    const condition = this.overdueCondition('summary');
-    const rows = await this.bills()
-      .createQueryBuilder('bill')
-      .innerJoin('bill.lease', 'lease')
-      .leftJoin('lease.tenant', 'tenant')
-      .leftJoin('lease.room', 'room')
-      .leftJoin('room.apartment', 'apartment')
+    const rows = await this.overdueStatements()
       .select('lease.tenantId', 'tenantId')
       .addSelect('tenant.name', 'tenantName')
       .addSelect('room.apartmentId', 'apartmentId')
       .addSelect('apartment.name', 'apartmentName')
-      .addSelect('COUNT(bill.id)', 'count')
+      .addSelect('COUNT(DISTINCT s.id)', 'count')
       .addSelect('COUNT(DISTINCT bill."leaseId")', 'leaseCount')
       .addSelect('SUM(bill."confirmedAmount" - bill."paidAmount")', 'amount')
-      .where(condition.sql, condition.params)
-      .andWhere(
-        `lease.status <> 'HANDED_OVER' AND (lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
-      )
       .groupBy('lease.tenantId')
       .addGroupBy('tenant.name')
       .addGroupBy('room.apartmentId')
@@ -796,7 +813,7 @@ export class BillsService {
    */
   private overdueCondition(paramPrefix: string) {
     return {
-      sql: `bill.status IN (:...${paramPrefix}OpenStatuses) AND bill."dueDate" < :${paramPrefix}Today AND (bill."confirmedAmount" - bill."paidAmount") > 0`,
+      sql: `bill.status IN (:...${paramPrefix}OpenStatuses) AND statement."dueDate" < :${paramPrefix}Today AND (bill."confirmedAmount" - bill."paidAmount") > 0`,
       params: {
         [`${paramPrefix}OpenStatuses`]: OPEN_BILL_STATUSES,
         [`${paramPrefix}Today`]: dayjs
@@ -807,10 +824,41 @@ export class BillsService {
     };
   }
 
+  private filterCollectibleFees(query: SelectQueryBuilder<Bill>) {
+    return query
+      .andWhere('bill.status IN (:...openStatuses)', {
+        openStatuses: OPEN_BILL_STATUSES,
+      })
+      .andWhere(
+        'bill."confirmedAmount" > bill."paidAmount" AND bill."confirmedAmount" > 0',
+      );
+  }
+
+  private collectibleStatements() {
+    return this.filterCollectibleFees(
+      this.bills()
+        .createQueryBuilder('bill')
+        .innerJoin('bill.statement', 's')
+        .innerJoin('bill.lease', 'lease')
+        .where(
+          `lease.status <> 'HANDED_OVER' AND (lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
+        ),
+    );
+  }
+
+  private overdueStatements() {
+    return this.collectibleStatements()
+      .leftJoin('lease.tenant', 'tenant')
+      .leftJoin('lease.room', 'room')
+      .leftJoin('room.apartment', 'apartment')
+      .andWhere('s."dueDate" < :today', { today: businessToday() });
+  }
+
   /** 列表/分组共用的关联加载（含房间所属公寓，供展示与筛选） */
   private baseBillQuery() {
     return this.bills()
       .createQueryBuilder('bill')
+      .leftJoinAndSelect('bill.statement', 'statement')
       .leftJoinAndSelect('bill.lease', 'lease')
       .leftJoinAndSelect('lease.room', 'room')
       .leftJoinAndSelect('room.apartment', 'apartment')
@@ -845,8 +893,8 @@ export class BillsService {
     }
     if (filters.billingMonth) {
       const monthStart = dayjs.utc(`${filters.billingMonth}-01`);
-      qb.leftJoin('bill.statement', 'billing_statement').andWhere(
-        'COALESCE(billing_statement."dueDate", bill."dueDate", bill."billingCycleStart") >= :periodStart AND COALESCE(billing_statement."dueDate", bill."dueDate", bill."billingCycleStart") < :periodEnd',
+      qb.andWhere(
+        'COALESCE(statement."dueDate", bill."dueDate", bill."billingCycleStart") >= :periodStart AND COALESCE(statement."dueDate", bill."dueDate", bill."billingCycleStart") < :periodEnd',
         {
           periodStart: monthStart.toDate(),
           periodEnd: monthStart.add(1, 'month').toDate(),

@@ -19,6 +19,12 @@ export class BillStatementQueryDto extends PickType(ListBillsQueryDto, [
   @Transform(({ value }) => value === true || value === 'true')
   @IsBoolean()
   hasUnsettled?: boolean;
+
+  /** 仅显示上海业务日今日到期且仍可收款的整单。 */
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  dueToday?: boolean;
 }
 
 /** 一次出账的固定明细及当前收款情况。 */

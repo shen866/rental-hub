@@ -18,7 +18,7 @@ import { RequirePermissions } from '../../../common/decorators/require-permissio
 import { User } from '../../identity/entities/user.entity';
 import { PERMISSIONS } from '../../identity/permissions.constants';
 import { KeyRecord } from '../../leases/entities/key-record.entity';
-import { LeaseCharge } from '../entities/lease-charge.entity';
+import { LeaseCharge } from '../../leases/entities/lease-charge.entity';
 import { Bill } from '../entities/bill.entity';
 import {
   ChangeLeaseChargePriceDto,

@@ -11,6 +11,7 @@ import {
 import { Link } from 'react-router-dom';
 import {
   useBillsControllerPendingByLease,
+  useBillsControllerPendingSummary,
   useBookingsControllerList,
   useExpensesControllerList,
   useMeterReadingsControllerListTasks,
@@ -54,6 +55,9 @@ export default function DashboardReminders() {
           ) / 100,
       }),
     },
+  });
+  const dueToday = useBillsControllerPendingSummary({
+    query: { enabled: canViewBills },
   });
   const readings = useMeterReadingsControllerListTasks(
     DEFAULT_READING_TASK_QUERY,
@@ -102,6 +106,15 @@ export default function DashboardReminders() {
       description: `${receivables.data?.leaseCount ?? 0} 份租约未结清`,
       path: '/bills',
       query: receivables,
+    },
+    {
+      visible: canViewBills,
+      title: '今日到期',
+      icon: <CalendarOutline />,
+      count: dueToday.data?.data.dueTodayCount ?? 0,
+      detail: `${dueToday.data?.data.dueTodayCount ?? 0} 张 · 待收 ${formatMoney(dueToday.data?.data.dueTodayAmount)}`,
+      path: '/bills?due=today',
+      query: dueToday,
     },
     {
       visible: canViewExpenses,

@@ -8,10 +8,10 @@ import {
 } from '../../../shared/opening-bill-categories';
 import { rentCycleLabels } from '../rent-cycle';
 import { FEE_FIELDS } from '../lease-fees';
-import { LeaseCharge } from '../../bills/entities/lease-charge.entity';
-import { networkFeeNames } from '../../leases/entities/network-fee';
+import { LeaseCharge } from '../../leases/entities/lease-charge.entity';
+import { isNetworkFee } from '../../leases/entities/network-fee';
 import { rentMonthStart } from '../../bills';
-import { In, type EntityManager } from 'typeorm';
+import { In, IsNull, type EntityManager } from 'typeorm';
 import { businessToday, dateKeyOf } from '../../../common/utils/date.util';
 import {
   mulMoney,
@@ -19,7 +19,7 @@ import {
   depositAvailable,
 } from '../../../common/utils/money.util';
 import { MeterType } from '../../apartments/entities/meter.entity';
-import { Room } from '../../apartments/entities/room.entity';
+import { Room, RoomStatus } from '../../apartments/entities/room.entity';
 import { Bill, BillStatus } from '../../bills/entities/bill.entity';
 import { AmountConfirmation } from '../../bills/entities/receivable.types';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
@@ -32,6 +32,7 @@ import { DepositType } from '../../leases/entities/deposit.entity';
 import {
   Lease,
   EFFECTIVE_LEASE_STATUSES,
+  LeaseStatus,
   CYCLE_MONTHS,
 } from '../../leases/entities/lease.entity';
 import {
@@ -68,15 +69,27 @@ export async function loadMigrationRows(
   );
   const ids = contracts.map((c) => c.id);
   const apartments = contracts.map((c) => c.apartmentId);
-  const leases = await manager.find(Lease, {
-    where: { masterLeaseId: In(ids), status: In(EFFECTIVE_LEASE_STATUSES) },
-    relations: { room: true, tenant: true, fees: true, deposits: true },
-    order: { ref: 'ASC' },
-  });
+  const leases = (
+    await manager.find(Lease, {
+      where: [
+        { masterLeaseId: In(ids), status: In(EFFECTIVE_LEASE_STATUSES) },
+        {
+          masterLeaseId: In(ids),
+          status: In([LeaseStatus.TERMINATED, LeaseStatus.TERMINATED_EARLY]),
+          room: { status: RoomStatus.PENDING_MOVE_OUT },
+        },
+      ],
+      relations: { room: true, tenant: true, fees: true, deposits: true },
+      order: { ref: 'ASC' },
+    })
+  ).filter(
+    (l) =>
+      EFFECTIVE_LEASE_STATUSES.includes(l.status) ||
+      (!!l.occupiedUntil && l.occupiedUntil === l.room.handoverOn),
+  );
   const leaseIds = leases.map((l) => l.id);
-  const network = await manager.findBy(LeaseCharge, {
+  const charges = await manager.findBy(LeaseCharge, {
     leaseId: In(leaseIds),
-    name: In(networkFeeNames),
   });
   const keys = await manager.findBy(KeyRecord, { leaseId: In(leaseIds) });
   const rooms = await manager.find(Room, {
@@ -100,10 +113,18 @@ export async function loadMigrationRows(
     order: { id: 'ASC' },
   });
   const expenses = await manager.find(Expense, {
-    where: {
-      masterLeaseId: In(ids),
-      status: In([ExpenseStatus.UNPAID, ExpenseStatus.PAID]),
-    },
+    where: [
+      {
+        masterLeaseId: In(ids),
+        status: In([ExpenseStatus.UNPAID, ExpenseStatus.PAID]),
+      },
+      {
+        apartmentId: In(apartments),
+        masterLeaseId: IsNull(),
+        source: ExpenseSource.MANUAL,
+        status: In([ExpenseStatus.UNPAID, ExpenseStatus.PAID]),
+      },
+    ],
     relations: { items: true },
     order: { id: 'ASC' },
   });
@@ -114,7 +135,8 @@ export async function loadMigrationRows(
     .where('r.leaseId IN (:...leaseIds)', {
       leaseIds: leaseIds.length ? leaseIds : [null],
     })
-    .andWhere('r.month <= :today', { today })
+    .innerJoin('r.lease', 'readingLease')
+    .andWhere('r.month <= GREATEST(:today, readingLease.startDate)', { today })
     .distinctOn(['r.leaseId', 'meter.type'])
     .orderBy('r.leaseId')
     .addOrderBy('meter.type')
@@ -130,11 +152,8 @@ export async function loadMigrationRows(
     expenses,
     readings,
     keys,
-    network.filter(
-      (charge) =>
-        charge.startDate <= today &&
-        (!charge.stopDate || charge.stopDate > today),
-    ),
+    charges,
+    today,
   );
 }
 
@@ -148,7 +167,8 @@ export function migrationRows(
   expenses: Expense[],
   readings: MeterReading[],
   keys: KeyRecord[] = [],
-  network: LeaseCharge[] = [],
+  charges: LeaseCharge[] = [],
+  today = businessToday(),
 ): MigrationBatchRows {
   const codes = new Map(
     contracts.map((c) => [c.apartmentId, apartmentCode(c)]),
@@ -159,6 +179,13 @@ export function migrationRows(
   );
   const leaseCodes = new Map(
     leases.map((l) => [l.id, contractCodes.get(l.masterLeaseId)]),
+  );
+  const roomDepositBills = new Set(
+    leases.flatMap((l) =>
+      l.deposits
+        .filter((d) => d.type === DepositType.ROOM && d.billId)
+        .map((d) => d.billId),
+    ),
   );
   const roomNumbers = new Map(leases.map((l) => [l.id, l.room.roomNo]));
   const latest = new Map(
@@ -202,6 +229,7 @@ export function migrationRows(
       bathroomCount: r.bathroomCount,
       livingRoomCount: r.livingRoomCount,
       vacantSince: date(r.vacantSince),
+      handoverOn: r.handoverOn ?? undefined,
     })),
     leases: leases.map((l, i) => {
       const keySnapshot = summarizeKeys(
@@ -217,7 +245,13 @@ export function migrationRows(
           return [field, amounts.length ? addMoney(...amounts) : undefined];
         }),
       );
-      const service = network.find((charge) => charge.leaseId === l.id);
+      const agreements = charges.filter((c) => c.leaseId === l.id);
+      const service = agreements.find(
+        (c) =>
+          isNetworkFee(c.name) &&
+          c.startDate <= today &&
+          (!c.stopDate || c.stopDate >= today),
+      );
       const billedThrough =
         service &&
         rentMonthStart(l.startDate, service.nextMonth)
@@ -230,6 +264,48 @@ export function migrationRows(
         rowNumber: i + 2,
         apartmentCode: contractCodes.get(l.masterLeaseId),
         roomNo: l.room.roomNo,
+        sourceTenantId: l.tenantId,
+        newLeaseRef: l.ref,
+        settledStatus: l.occupiedUntil ? l.status : undefined,
+        handoverState:
+          l.room.status === RoomStatus.PENDING_MOVE_IN
+            ? '待入住'
+            : l.room.status === RoomStatus.PENDING_MOVE_OUT
+              ? l.checkoutPlan
+                ? '计划退租'
+                : '换房待交接'
+              : undefined,
+        checkoutPlan: l.checkoutPlan
+          ? JSON.stringify(l.checkoutPlan)
+          : undefined,
+        serviceAgreements: agreements.length
+          ? JSON.stringify(
+              agreements.map(
+                ({
+                  name,
+                  monthlyAmount,
+                  startDate,
+                  stopDate,
+                  prepaidThrough,
+                  nextMonth,
+                  note,
+                }) => ({
+                  name,
+                  monthlyAmount,
+                  startDate,
+                  stopDate,
+                  prepaidThrough,
+                  nextMonth,
+                  note,
+                }),
+              ),
+            )
+          : undefined,
+        depositPaidAmount: addMoney(
+          ...l.deposits
+            .filter((d) => d.type === DepositType.ROOM)
+            .map(depositAvailable),
+        ),
         tenantName: l.tenant.name ?? undefined,
         tenantPhone: l.tenant.phone ?? undefined,
         emergencyContact: l.tenant.emergencyContact ?? undefined,
@@ -276,6 +352,9 @@ export function migrationRows(
         .map((b) => ({
           sourceBillId: `bill-${b.id}`,
           direction: '应收',
+          depositType: roomDepositBills.has(b.id)
+            ? DepositType.ROOM
+            : undefined,
           roomNo: roomNumbers.get(b.leaseId),
           apartmentCode: leaseCodes.get(b.leaseId),
           billType: receivableCategoryLabels[b.category],
@@ -293,9 +372,15 @@ export function migrationRows(
             e.paidAmount >= 0,
         )
         .map((e) => ({
-          sourceBillId: `expense-${e.id}`,
+          sourceBillId: e.openingSourceId ?? `expense-${e.id}`,
+          payableSource:
+            e.source === ExpenseSource.MANUAL && !e.masterLeaseId
+              ? e.source
+              : undefined,
           direction: '应付',
-          apartmentCode: contractCodes.get(e.masterLeaseId!),
+          apartmentCode: e.masterLeaseId
+            ? contractCodes.get(e.masterLeaseId)
+            : codes.get(e.apartmentId!),
           billType: exportedPayableCategory(e),
           sourceBillName:
             e.expenseCategory ??

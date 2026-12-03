@@ -517,7 +517,12 @@ export class LeaseCheckoutService {
       terminationLiabilityEndDate(lease),
       checkout.terminateDate ?? startOfDay(businessDateStart()).toDate(),
     );
-    await this.leaseLifecycle.completeTermination(manager, lease.id, early);
+    await this.leaseLifecycle.completeTermination(
+      manager,
+      lease.id,
+      early,
+      moveOutOn,
+    );
     await this.outbox.record(
       {
         eventType: DomainEventType.CheckoutSettled,

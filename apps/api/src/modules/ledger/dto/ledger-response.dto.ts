@@ -25,7 +25,7 @@ export class ApartmentPeriodResultDto {
   /** 所有按期附加费及已出账服务费收入，按费用账期。 */
   feeIncome: number;
   vacancyCost: number | null;
-  vacancyDays: number;
+  vacancyDays: number | null;
   occupancy: number | null;
   rentCoverage: number | null;
   tenantDepositNet: number;
@@ -53,7 +53,7 @@ export class LedgerOverviewResponseDto {
   /** 所有按期附加费及已出账服务费收入，按费用账期。 */
   feeIncome: number;
   vacancyCost: number | null;
-  vacancyDays: number;
+  vacancyDays: number | null;
   depositNetPosition: number;
   totalRoomCount: number;
   occupiedRoomCount: number;

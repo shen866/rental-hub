@@ -58,7 +58,8 @@ export class ManualExpensesService {
   /** 创建切换日未结应付，历史已核销金额只作快照，不虚构付款流水。 */
   async createOpeningPayable(
     input: {
-      masterLeaseId: string;
+      masterLeaseId: string | null;
+      sourceBillId?: string;
       apartmentId: string;
       billType: string;
       name?: string;
@@ -76,18 +77,20 @@ export class ManualExpensesService {
       Object.values(ExpenseCategory).find(
         (key) => payableItemLabels[key] === input.billType,
       ) ?? ExpenseCategory.OTHER;
-    const manual = category === ExpenseCategory.OTHER;
+    const manual = !input.masterLeaseId || category === ExpenseCategory.OTHER;
     const name = input.name ?? input.billType;
     const expense = await manager.getRepository(Expense).save({
       masterLeaseId: input.masterLeaseId,
+      openingSourceId: input.sourceBillId,
       apartmentId: input.apartmentId,
       source: manual
         ? ExpenseSource.MANUAL
         : category === ExpenseCategory.DEPOSIT
           ? ExpenseSource.DEPOSIT
           : ExpenseSource.CONTRACT,
-      billKind:
-        category === ExpenseCategory.RENT
+      billKind: manual
+        ? null
+        : category === ExpenseCategory.RENT
           ? ExpenseBillKind.RENT
           : category === ExpenseCategory.UTILITY
             ? ExpenseBillKind.UTILITY

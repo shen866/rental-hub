@@ -1,4 +1,11 @@
-import { Body, Controller, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiCreatedResponse,
@@ -41,13 +48,11 @@ export class LeasePaymentsController {
     @Body() dto: RecordLeasePaymentDto,
   ) {
     if (dto.discountAmount) {
-      const feeId =
-        !dto.statementId && dto.billIds?.length === 1
-          ? dto.billIds[0]
-          : undefined;
+      if (dto.statementIds?.length)
+        throw new BadRequestException('减免收款须指定一项原费用');
       return [
         await this.differences.collectWithReduction(
-          feeId,
+          dto.reductionBillId,
           dto,
           user.id,
           hasPermission(user.role?.permissions ?? [], PERMISSIONS.BILL_ADJUST),
@@ -55,6 +60,7 @@ export class LeasePaymentsController {
         ),
       ];
     }
+    if (dto.reductionBillId) throw new BadRequestException('请填写减免金额');
     return this.paymentsService.recordLeasePayment(id, user.id, dto);
   }
 }

@@ -122,10 +122,8 @@ export default function CheckoutSettleForm({
     <>
       {step === 1 && (
         <CheckoutBillList
-          onCollect={(billIds) => {
-            const params = new URLSearchParams(
-              billIds.map((id) => ['billId', id]),
-            );
+          onCollect={(statementId) => {
+            const params = new URLSearchParams({ statementId });
             void navigate(location.pathname + location.search, {
               replace: true,
               state: { checkoutForm: form.getFieldsValue(), leaseId },

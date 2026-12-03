@@ -81,6 +81,9 @@ export class Expense {
   })
   apartment?: Apartment | null;
 
+  /** 正式交接保留原应付标识，供再次导出与接收方去重。 */
+  @Column({ type: 'varchar', nullable: true }) openingSourceId?: string | null;
+
   /** 实际出账日期 */
   @Column({ type: 'date' })
   billingDate: Date;

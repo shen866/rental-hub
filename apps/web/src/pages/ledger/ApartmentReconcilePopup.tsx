@@ -1,11 +1,11 @@
-import { Popup } from 'antd-mobile';
+import ResponsivePopup from '../../components/ResponsivePopup';
 import { useLedgerControllerApartmentPeriod } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import { formatMoney, formatPercent } from '../../lib/format';
 import popupStyles from '../../styles/popup.module.css';
 
-/** 移动端公寓经营月份对账明细。 */
+/** 随所选公寓和月份更新对账明细。 */
 export default function ApartmentReconcilePopup({
   apartmentId,
   apartmentName,
@@ -25,13 +25,11 @@ export default function ApartmentReconcilePopup({
   const detail = query.data?.data;
 
   return (
-    <Popup
+    <ResponsivePopup
+      detail
+      label="公寓经营月份对账"
       visible={Boolean(apartmentId)}
       onClose={onClose}
-      onMaskClick={onClose}
-      bodyClassName={`${popupStyles.bottomSheetBody} ${popupStyles.bottomSheetBodyList}`}
-      showCloseButton
-      destroyOnClose
     >
       <div className={popupStyles.formPopup}>
         <h2 className={popupStyles.popupTitle}>公寓经营月份对账</h2>
@@ -81,8 +79,20 @@ export default function ApartmentReconcilePopup({
                   label: '附加费收入',
                   value: formatMoney(detail.feeIncome),
                 },
-                { label: '空置成本', value: formatMoney(detail.vacancyCost) },
-                { label: '空置天数', value: `${detail.vacancyDays} 天` },
+                {
+                  label: '空置成本',
+                  value:
+                    detail.vacancyCost == null
+                      ? '不可用'
+                      : formatMoney(detail.vacancyCost),
+                },
+                {
+                  label: '空置天数',
+                  value:
+                    detail.vacancyDays == null
+                      ? '不可用'
+                      : `${detail.vacancyDays} 天`,
+                },
                 { label: '出租率', value: formatPercent(detail.occupancy) },
                 {
                   label: '租金覆盖度',
@@ -109,6 +119,6 @@ export default function ApartmentReconcilePopup({
           )}
         </AsyncContent>
       </div>
-    </Popup>
+    </ResponsivePopup>
   );
 }

@@ -1,3 +1,8 @@
+import {
+  readServiceAgreements,
+  readCheckoutPlan,
+} from '../formal-lease-snapshot';
+import { LeaseChargeAgreementsService } from '../../leases';
 import { firstImportedCycle } from '../billing-month';
 import { FEE_FIELDS, readAdditionalFees } from '../lease-fees';
 import { IMPORT_RENT_CYCLES } from '../rent-cycle';
@@ -41,12 +46,8 @@ import {
   networkFeeNames,
   isNetworkFee,
 } from '../../leases/entities/network-fee';
-import { LeaseCharge } from '../../bills/entities/lease-charge.entity';
-import {
-  LeaseChargesService,
-  saveMeterReading,
-  updateImportedBaselineReading,
-} from '../../bills';
+import { LeaseCharge } from '../../leases/entities/lease-charge.entity';
+import { saveMeterReading, updateImportedBaselineReading } from '../../bills';
 import type { ImportHandover } from '../../leases/entities/import-handover';
 import type {
   ImportBatchRow,
@@ -97,7 +98,7 @@ export class HistoryImporter {
     private readonly deposits: DepositService,
     private readonly tenants: TenantsService,
     private readonly meters: MetersService,
-    private readonly charges: LeaseChargesService,
+    private readonly charges: LeaseChargeAgreementsService,
   ) {}
 
   /**
@@ -563,11 +564,15 @@ export class HistoryImporter {
     const endKey = row.endDate ? normalizeHistoryDate(row.endDate) : null;
     const end = endKey && endKey >= today ? endKey : null;
     for (const lease of leases) {
-      const previousEnd = lease.terminatedAt
-        ? dateKeyOf(lease.terminatedAt)
-        : lease.status === LeaseStatus.RENEWED && lease.endDate
-          ? dateKeyOf(lease.endDate)
-          : null;
+      const previousEnd = lease.occupiedUntil
+        ? startOfDay(lease.occupiedUntil)
+            .subtract(1, 'day')
+            .format('YYYY-MM-DD')
+        : lease.terminatedAt
+          ? dateKeyOf(lease.terminatedAt)
+          : lease.status === LeaseStatus.RENEWED && lease.endDate
+            ? dateKeyOf(lease.endDate)
+            : null;
       if (
         (!previousEnd || start <= previousEnd) &&
         (!end || end >= dateKeyOf(lease.startDate))
@@ -645,7 +650,8 @@ export class HistoryImporter {
     const endKey = row.endDate ? normalizeHistoryDate(row.endDate) : null;
     const endDate = endKey ? new Date(`${endKey}T00:00:00Z`) : null;
     // 结束日期早于今天 = 与到期自动续租同形态：转为不定期，原结束日留痕、持续占用出账
-    const toOpenEnded = endKey !== null && endKey < today;
+    const toOpenEnded =
+      row.handoverState !== '换房待交接' && endKey !== null && endKey < today;
     const termType = endKey && !toOpenEnded ? '固定期限' : '不定期';
     const handover = this.buildHandover(
       row,
@@ -657,25 +663,38 @@ export class HistoryImporter {
     );
     if (!apartment.currentMasterLeaseId)
       throw new BadRequestException('迁入公寓缺少生效拿房合同');
-    const lease = await this.leases.createImportedLease(manager, {
-      ref: leaseRef,
-      autoRenew: row.autoRenew !== '否',
-      roomId: room.id,
-      masterLeaseId: apartment.currentMasterLeaseId,
-      tenantId: tenant.id,
-      startDate,
-      endDate: toOpenEnded ? null : endDate,
-      signedEndDate: endDate,
-      originalEndDate: toOpenEnded ? endDate : null,
-      autoRenewedAt: toOpenEnded ? new Date() : null,
-      rentAmount: row.rentAmount!,
-      rentCycle: IMPORT_RENT_CYCLES[row.rentCycle ?? '月付'],
-      paymentDay: row.paymentDay ?? startDate.getUTCDate(),
-      depositAmount: row.depositAmount ?? 0,
-      waterUnitPrice: row.waterUnitPrice!,
-      powerUnitPrice: row.powerUnitPrice!,
-      importHandover: handover,
-    });
+    const lease = await this.leases.createImportedLease(
+      manager,
+      {
+        ref: leaseRef,
+        autoRenew: row.autoRenew !== '否',
+        roomId: room.id,
+        masterLeaseId: apartment.currentMasterLeaseId,
+        tenantId: tenant.id,
+        startDate,
+        endDate: toOpenEnded ? null : endDate,
+        signedEndDate: endDate,
+        originalEndDate: toOpenEnded ? endDate : null,
+        autoRenewedAt: toOpenEnded ? new Date() : null,
+        rentAmount: row.rentAmount!,
+        rentCycle: IMPORT_RENT_CYCLES[row.rentCycle ?? '月付'],
+        paymentDay: row.paymentDay ?? startDate.getUTCDate(),
+        depositAmount: row.depositAmount ?? 0,
+        waterUnitPrice: row.waterUnitPrice!,
+        powerUnitPrice: row.powerUnitPrice!,
+        importHandover: handover,
+        checkoutPlan: row.checkoutPlan
+          ? readCheckoutPlan(row.checkoutPlan)
+          : undefined,
+        occupiedUntil:
+          row.handoverState === '换房待交接' ? room.handoverOn : null,
+      },
+      row.handoverState === '换房待交接'
+        ? row.settledStatus === LeaseStatus.TERMINATED_EARLY
+          ? LeaseStatus.TERMINATED_EARLY
+          : LeaseStatus.TERMINATED
+        : LeaseStatus.ACTIVE,
+    );
     for (const [field, type, name] of FEE_FIELDS)
       if (row[field] !== undefined)
         await this.leases.addImportedFee(manager, lease.id, {
@@ -694,7 +713,14 @@ export class HistoryImporter {
         type: fee.type ?? null,
       });
     }
-    if (networkAmount > 0)
+    const agreements =
+      row.serviceAgreements && readServiceAgreements(row.serviceAgreements);
+    if (agreements)
+      await this.charges.importAgreements(manager, lease.id, agreements);
+    if (
+      networkAmount > 0 &&
+      !(agreements && agreements.some((c) => isNetworkFee(c.name)))
+    )
       await this.charges.importNetworkFee(
         manager,
         lease,
@@ -733,7 +759,20 @@ export class HistoryImporter {
     await this.leases.updateImportedLease(manager, lease.id, {
       importHandover: handover,
     });
-    await this.roomLifecycle.occupyImportedRoom(manager, room.id);
+    if (row.handoverState !== '换房待交接') {
+      await this.roomLifecycle.occupyImportedRoom(
+        manager,
+        room.id,
+        row.handoverState ? startDate : undefined,
+      );
+      if (row.handoverState === '计划退租')
+        await this.roomLifecycle.setCheckoutPlanned(
+          manager,
+          room.id,
+          startDate,
+          true,
+        );
+    }
     await this.tenants.enableImportedTenant(manager, tenant.id);
     return {
       rowNumber: row.rowNumber,
@@ -768,13 +807,27 @@ export class HistoryImporter {
     return room;
   }
 
-  /** 每行建立独立租客档案；姓名或手机号缺失即为待补录租客，后续补录 */
-  private resolveTenant(
+  /** 正式工作簿按来源标识衔接同一租客；手工台账逐行建档。 */
+  private async resolveTenant(
     manager: EntityManager,
     row: ImportBatchRow,
     batchId: string,
   ) {
+    if (row.sourceTenantId) {
+      const existing = await manager.findOneBy(Tenant, {
+        id: row.sourceTenantId,
+      });
+      if (existing) {
+        if (
+          existing.name !== (row.tenantName?.trim() || null) ||
+          existing.phone !== (row.tenantPhone?.trim() || null)
+        )
+          throw new BadRequestException('同一来源租客的姓名或手机号不一致');
+        return existing;
+      }
+    }
     return this.tenants.createImportedTenant(manager, {
+      id: row.sourceTenantId,
       name: row.tenantName?.trim() || null,
       phone: row.tenantPhone?.trim() || null,
       emergencyContact: row.emergencyContact || null,
@@ -834,7 +887,7 @@ export class HistoryImporter {
       batchId,
       cutoffDate: today,
       termType,
-      occupancy: '在住',
+      occupancy: row.handoverState ?? '在住',
       rentKnown: true,
       cycleKnown: true,
       waterPriceKnown: true,

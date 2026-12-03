@@ -91,7 +91,6 @@ describe('租约变更和资金回退', () => {
     const [overdue, other] = candidates;
     const yesterday = today.subtract(1, 'day').toDate();
     await bills.update(overdue.id, { dueDate: yesterday });
-    const relatedIds = new Set(candidates.map((bill) => bill.id));
     for (const change of [
       { dueDate: today.toDate() },
       { dueDate: today.add(1, 'day').toDate() },
@@ -107,20 +106,25 @@ describe('租约变更和资金回退', () => {
         .get('/api/v1/staff/reminders')
         .set(headers)
         .expect(200);
-      const matching = (
-        reminders.body.data as { metadata?: { billId?: string } }[]
-      )
-        .map((item) => item.metadata?.billId)
-        .filter((id) => id && relatedIds.has(id));
-      expect(matching).toEqual([overdue.id]);
+      expect(
+        reminders.body.data.filter(
+          (item: { path: string }) =>
+            item.path === '/bills/' + overdue.statementId,
+        ),
+      ).toHaveLength(1);
       const result = await f.req
         .get('/api/v1/staff/bills')
         .query({ leaseId: f.id, overdue: true })
         .set(headers)
         .expect(200);
-      expect(result.body.data.items.map((item: Bill) => item.id)).toEqual([
-        overdue.id,
-      ]);
+      expect(
+        result.body.data.items.map((item: Bill) => item.id).sort(),
+      ).toEqual(
+        (change.confirmedAmount === 0
+          ? [overdue.id]
+          : [overdue.id, other.id]
+        ).sort(),
+      );
     }
   });
 

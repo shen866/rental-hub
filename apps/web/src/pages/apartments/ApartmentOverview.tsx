@@ -64,7 +64,7 @@ export default function ApartmentOverview({
           <div className={metricStyles.metric}>
             <span className={metricStyles.metricLabel}>空置天数</span>
             <strong className={metricStyles.metricValue}>
-              {data?.vacancyDays ?? 0} 天
+              {data?.vacancyDays == null ? '不可用' : `${data.vacancyDays} 天`}
             </strong>
           </div>
         </div>

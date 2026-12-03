@@ -22,7 +22,8 @@ import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { paginate } from '../../../common/utils/paginate';
 import { addMoney, mulMoney } from '../../../common/utils/money.util';
 import { ApartmentsService, RoomLifecycleService } from '../../apartments';
-import { BillsService, LeaseChargeQueryService } from '../../bills';
+import { LeaseChargeQueryService } from './lease-charge-query.service';
+import { BillsService } from '../../bills';
 import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
 import { LeaseAmendment } from '../entities/lease-amendment.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
@@ -348,7 +349,10 @@ export class LeasesService {
         rentAmount: dto.rentAmount,
         depositAmount:
           dto.roomDepositAmount ??
-          mulMoney(dto.rentAmount, DEFAULT_DEPOSIT_MULTIPLIER),
+          mulMoney(
+            dto.rentAmount / CYCLE_MONTHS[dto.rentCycle],
+            DEFAULT_DEPOSIT_MULTIPLIER,
+          ),
         waterUnitPrice: terms.waterUnitPrice,
         powerUnitPrice: terms.powerUnitPrice,
         note: dto.note ?? null,

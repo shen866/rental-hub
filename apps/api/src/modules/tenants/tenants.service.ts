@@ -71,7 +71,7 @@ export class TenantsService {
     tenant: Pick<
       Tenant,
       'name' | 'phone' | 'emergencyContact' | 'importBatchId'
-    >,
+    > & { id?: string },
   ) {
     return manager.getRepository(Tenant).save({
       ...tenant,

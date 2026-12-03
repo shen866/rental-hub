@@ -115,6 +115,15 @@ export const IMPORT_COLUMNS: ImportColumnDescriptor[] = [
     field: 'autoRenew',
     note: '新增时填写是或否，留空默认是。',
   },
+  {
+    header: '合同外月费约定JSON',
+    field: 'serviceAgreements',
+    note: '每项保留名称、月价、开停日期、预付截止日与下期序号。',
+  },
+  { header: '来源租客标识', field: 'sourceTenantId', systemManaged: true },
+  { header: '已结算租约状态', field: 'settledStatus', systemManaged: true },
+  { header: '租约交接状态', field: 'handoverState', systemManaged: true },
+  { header: '退租意向JSON', field: 'checkoutPlan', systemManaged: true },
   { header: '网费最后使用日', field: 'networkStopDate', date: true },
   {
     header: '网费已出账至日期',

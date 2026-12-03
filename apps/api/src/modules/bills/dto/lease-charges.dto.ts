@@ -12,7 +12,7 @@ import {
   MinLength,
   Matches,
 } from 'class-validator';
-import { LeaseCharge } from '../entities/lease-charge.entity';
+import { LeaseCharge } from '../../leases/entities/lease-charge.entity';
 import { PaymentMethod } from '../entities/payment-method.enum';
 
 export class CreateLeaseChargeDto {

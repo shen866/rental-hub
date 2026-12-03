@@ -195,6 +195,8 @@ export class Lease {
   @Column({ type: 'enum', enum: LeaseStatus, default: LeaseStatus.DRAFT })
   status: LeaseStatus;
 
+  /** 实际释放房间的首日，已结算的未来换房仍占用至交接日前一天。 */
+  @Column({ type: 'date', nullable: true }) occupiedUntil?: string | null;
   /** 退租时间 */
   @Column({ type: 'timestamptz', nullable: true })
   terminatedAt?: Date | null;

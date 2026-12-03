@@ -26,8 +26,7 @@
   line-height: var(--leading-display);
 }
 
-.unavailable,
-.billIdentity small {
+.unavailable {
   color: var(--muted);
 }
 
@@ -38,46 +37,23 @@
   line-height: var(--leading-body);
 }
 
-.specifiedBills ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.specifiedBills {
+  margin: var(--space-12) 0;
+  padding: var(--space-8);
+  border: 1px solid var(--line);
 }
 
-.specifiedBills li {
+.specifiedBills label {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-12);
-  padding-block: var(--space-8);
+  gap: var(--space-8);
+  padding: var(--space-8);
 }
 
-.specifiedBills li + li {
-  border-top: 1px solid var(--line);
-}
-
-.billIdentity,
-.billBalance {
-  display: grid;
-  font-size: var(--text-body);
-}
-
-.billIdentity {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.billBalance {
-  text-align: end;
-  color: var(--muted);
-}
-
-.billBalance[data-status='pending'],
 .shortfall {
   color: var(--status-warning);
 }
 
-.billBalance[data-status='overdue'],
 .error {
   color: var(--status-error);
 }

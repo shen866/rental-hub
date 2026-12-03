@@ -420,6 +420,29 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     ]);
   });
 
+  it('新签季付 6000 元按折算月租收取 4000 元押金', async () => {
+    const f = await fixture();
+    const signed = await f.req
+      .post('/api/v1/staff/leases')
+      .set(headers)
+      .send({
+        ...f.lease,
+        rentCycle: 'QUARTERLY',
+        rentAmount: 6000,
+        endDate: key(365),
+        roomDepositAmount: undefined,
+      })
+      .expect(201);
+    expect(signed.body.data).toMatchObject({
+      rentCycle: 'QUARTERLY',
+      depositAmount: 4000,
+    });
+    const rent = await dataSource
+      .getRepository(Bill)
+      .findOneByOrFail({ leaseId: signed.body.data.id, name: '房租' });
+    expect(rent.totalAmount).toBe(6000);
+  });
+
   it('提前 30 天录入租约，签约后立即出租且不依赖收款', async () => {
     const f = await fixture();
     const result = await f.req

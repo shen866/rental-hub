@@ -42,12 +42,16 @@ const sortOptions = [
 ];
 
 /** 读取完整月份以计算票面、收退汇总，避免按已滚动的页数统计。 */
-async function loadMonth(billingMonth: string, signal: AbortSignal) {
+async function loadMonth(
+  billingMonth: string,
+  dueToday: boolean,
+  signal: AbortSignal,
+) {
   const bills = new Map<string, BillStatementDto>();
   const pageSize = 100;
   for (let page = 1; ; page++) {
     const { data } = await billsControllerStatements(
-      { billingMonth, page, pageSize },
+      { billingMonth, dueToday: dueToday || undefined, page, pageSize },
       { signal },
     );
     for (const bill of data.items) bills.set(bill.id, bill);
@@ -61,7 +65,8 @@ export default function BillsPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const currentMonth = businessToday().slice(0, 7);
-  const requestedMonth = params.get('month');
+  const dueToday = params.get('due') === 'today';
+  const requestedMonth = dueToday ? currentMonth : params.get('month');
   const month =
     requestedMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth)
       ? requestedMonth
@@ -76,10 +81,13 @@ export default function BillsPage() {
   const canView = hasPermission(user, 'bill:view');
   const query = useQuery({
     queryKey: [
-      ...getBillsControllerStatementsQueryKey({ billingMonth: month }),
+      ...getBillsControllerStatementsQueryKey({
+        billingMonth: month,
+        dueToday: dueToday || undefined,
+      }),
       'monthly-register',
     ],
-    queryFn: ({ signal }) => loadMonth(month, signal),
+    queryFn: ({ signal }) => loadMonth(month, dueToday, signal),
     enabled: canView,
   });
   const pending = useBillsControllerList(
@@ -115,7 +123,8 @@ export default function BillsPage() {
       .join(' ')
       .toLocaleLowerCase();
     return (
-      (status === '全部' ||
+      (dueToday ||
+        status === '全部' ||
         (status === '未收齐'
           ? bill.collectibleAmount > 0
           : statementStatus(bill) === status)) &&
@@ -141,7 +150,9 @@ export default function BillsPage() {
         <p>当前账号没有查看账单的权限。</p>
       ) : (
         <>
-          {query.data && <PendingBillsSummary month={month} bills={all} />}
+          {query.data && !dueToday && (
+            <PendingBillsSummary month={month} bills={all} />
+          )}
           <div className={styles.toolbar}>
             <BillMonthPicker
               month={month}
@@ -191,15 +202,21 @@ export default function BillsPage() {
             className={tabStyles.contentTabs}
             style={{ '--content-padding': '0' }}
             aria-label="账单状态"
-            activeKey={status}
+            activeKey={dueToday ? '今日到期' : status}
             onChange={(value) => {
-              setStatus(value);
+              if (value === '今日到期') setParams({ due: 'today' });
+              else {
+                if (dueToday) setParams({ month: currentMonth });
+                setStatus(value);
+              }
               setLimit(DISPLAY_BATCH);
             }}
           >
-            {statuses.map((key) => (
-              <Tabs.Tab className={tabStyles.tabItem} key={key} title={key} />
-            ))}
+            {[...statuses, ...(month === currentMonth ? ['今日到期'] : [])].map(
+              (key) => (
+                <Tabs.Tab className={tabStyles.tabItem} key={key} title={key} />
+              ),
+            )}
           </Tabs>
           <div className={styles.heading}>
             <h2>账单明细{query.data && <small>{bills.length} 张</small>}</h2>

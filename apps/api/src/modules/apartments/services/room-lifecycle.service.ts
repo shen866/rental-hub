@@ -193,6 +193,7 @@ export class RoomLifecycleService {
       roomNo: string;
       status: RoomStatus;
       vacantSince: Date | null;
+      handoverOn?: string | null;
       importBatchId: string;
     } & RoomCounts,
   ): Promise<void> {
@@ -215,10 +216,13 @@ export class RoomLifecycleService {
       livingRoomCount: data.livingRoomCount,
       // 新入住由同一事务的租约占用，已有在住房间保留占用。
       status:
-        data.status === RoomStatus.OCCUPIED &&
-        existing?.status !== RoomStatus.OCCUPIED
+        (data.status === RoomStatus.OCCUPIED ||
+          data.status === RoomStatus.PENDING_MOVE_IN ||
+          (data.status === RoomStatus.PENDING_MOVE_OUT && !data.handoverOn)) &&
+        (!existing || !HELD_ROOM_STATUSES.includes(existing.status))
           ? RoomStatus.VACANT
           : data.status,
+      handoverOn: data.handoverOn ?? null,
       vacantSince: data.vacantSince,
       importBatchId: data.importBatchId,
       managedAt: new Date(),
@@ -230,8 +234,9 @@ export class RoomLifecycleService {
   async occupyImportedRoom(
     manager: EntityManager,
     roomId: string,
+    startDate?: Date,
   ): Promise<void> {
-    await this.occupyRoomForLease(manager, roomId);
+    await this.occupyRoomForLease(manager, roomId, startDate);
     await this.roomRepo(manager).update(roomId, { managedAt: new Date() });
   }
 

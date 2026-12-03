@@ -2,8 +2,12 @@ import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
+import { MeterType } from '../src/modules/apartments/entities/meter.entity';
 import { Bill, BillSource } from '../src/modules/bills/entities/bill.entity';
-import { BillCategory } from '../src/modules/bills/entities/receivable.types';
+import {
+  AmountConfirmation,
+  BillCategory,
+} from '../src/modules/bills/entities/receivable.types';
 import { PaymentAllocation } from '../src/modules/bills/entities/payment-allocation.entity';
 import { PaymentsService } from '../src/modules/bills';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
@@ -51,6 +55,159 @@ describe('账期、减免与核销追缴 (e2e)', () => {
     return result.body.data;
   }
   const billPath = (id: string) => '/api/v1/staff/bills/' + id;
+
+  it('催收和今日到期均按整单交租日统计，忽略待抄费用，收齐后同步移除', async () => {
+    const f = await fixture();
+    const today = startOfDay(date);
+    const yesterday = today.subtract(1, 'day').toDate();
+    const tomorrow = today.add(1, 'day').toDate();
+    const overdue = randomUUID();
+    const dueToday = randomUUID();
+    const summary = async () =>
+      (
+        await f.req
+          .get('/api/v1/staff/bills/pending-summary')
+          .set(headers)
+          .expect(200)
+      ).body.data;
+    const baseline = await summary();
+    await db.transaction(async (manager) => {
+      const header = {
+        leaseId: f.id,
+        source: BillSource.EXTRA,
+        billingCycleStart: today.toDate(),
+        billingDate: today.toDate(),
+      };
+      for (const [statementId, dueDate] of [
+        [overdue, yesterday],
+        [dueToday, today.toDate()],
+        [randomUUID(), tomorrow],
+      ] as const) {
+        await createReceivable(
+          manager,
+          { ...header, statementId, dueDate },
+          { category: BillCategory.RENT, name: '房租', amount: 2000 },
+        );
+        await createReceivable(
+          manager,
+          { ...header, statementId, dueDate: tomorrow },
+          { category: BillCategory.FEE, name: '管理费', amount: 100 },
+        );
+      }
+      await createReceivable(
+        manager,
+        { ...header, dueDate: yesterday },
+        {
+          category: BillCategory.UTILITY,
+          name: '待抄水费',
+          meterType: MeterType.WATER,
+          amount: null,
+          confirmation: AmountConfirmation.MISSING_READING,
+        },
+      );
+    });
+    const reminders = async () =>
+      (
+        await f.req.get('/api/v1/staff/reminders').set(headers).expect(200)
+      ).body.data.filter(
+        (item: { path: string }) => item.path === '/bills/' + overdue,
+      );
+    expect(await reminders()).toEqual([
+      expect.objectContaining({ description: '账单逾期 1 天，待收 ¥2100.00' }),
+    ]);
+    const overdueTotals = await f.req
+      .get('/api/v1/staff/bills/overdue-summary')
+      .set(headers)
+      .expect(200);
+    expect(overdueTotals.body.data.byApartment).toContainEqual(
+      expect.objectContaining({
+        apartmentId: f.apartmentId,
+        count: 1,
+        amount: 2100,
+      }),
+    );
+    await f.req
+      .get('/api/v1/staff/bills/statements/' + overdue)
+      .set(headers)
+      .expect(200);
+    const list = async () =>
+      (
+        await f.req
+          .get('/api/v1/staff/bills/statements')
+          .query({ leaseId: f.id, dueToday: true })
+          .set(headers)
+          .expect(200)
+      ).body.data;
+    expect(await list()).toMatchObject({
+      total: 1,
+      items: [{ id: dueToday, collectibleAmount: 2100 }],
+    });
+    expect(await summary()).toMatchObject({
+      dueTodayCount: baseline.dueTodayCount + 1,
+      dueTodayAmount: baseline.dueTodayAmount + 2100,
+    });
+    await f.req
+      .post('/api/v1/staff/leases/' + f.id + '/payments')
+      .set(headers)
+      .send({ ...cash(4200), statementIds: [dueToday, overdue] })
+      .expect(201);
+    expect(await list()).toMatchObject({ total: 0, items: [] });
+    expect(await reminders()).toHaveLength(0);
+    expect(await summary()).toMatchObject({
+      dueTodayCount: baseline.dueTodayCount,
+      dueTodayAmount: baseline.dueTodayAmount,
+    });
+  });
+
+  it.each([true, false])(
+    '两张账单按选中顺序分摊 150 元，B 单优先 %s',
+    async (bFirst) => {
+      const f = await fixture();
+      const a = randomUUID(),
+        b = randomUUID();
+      const header = {
+        leaseId: f.id,
+        source: BillSource.EXTRA,
+        billingCycleStart: new Date(date),
+        billingDate: new Date(date),
+        dueDate: new Date(date),
+      };
+      await db.transaction(async (manager) => {
+        for (const [statementId, amount] of [
+          [a, 100],
+          [b, 200],
+        ] as const) {
+          await createReceivable(
+            manager,
+            { ...header, statementId },
+            { category: BillCategory.FEE, name: '附加费', amount },
+          );
+        }
+      });
+      const url = '/api/v1/staff/leases/' + f.id + '/payments';
+      const input = { ...cash(150), statementIds: bFirst ? [b, a] : [a, b] };
+      const pay = () => f.req.post(url).set(headers).send(input).expect(201);
+      const [first, replay] = await Promise.all([pay(), pay()]);
+      expect(first.body.data[0].id).toBe(replay.body.data[0].id);
+      const bills = db.getRepository(Bill);
+      expect((await bills.findOneByOrFail({ statementId: a })).paidAmount).toBe(
+        bFirst ? 0 : 100,
+      );
+      expect((await bills.findOneByOrFail({ statementId: b })).paidAmount).toBe(
+        bFirst ? 150 : 50,
+      );
+      await f.req
+        .post(url)
+        .set(headers)
+        .send({ ...input, statementIds: [...input.statementIds].reverse() })
+        .expect(409);
+      await f.req
+        .post(url)
+        .set(headers)
+        .send({ ...cash(1), statementIds: [b, randomUUID()] })
+        .expect(400);
+    },
+  );
 
   it('十一月用电按所属十二月整单计应收，一月到账仅计一月实收', async () => {
     const f = await fixture();
@@ -154,7 +311,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
     await f.req
       .post(leaseUrl)
       .set(collector.headers)
-      .send({ ...input, billIds: [id] })
+      .send({ ...input, reductionBillId: id })
       .expect(403);
     await f.req.post(leaseUrl).set(headers).send(input).expect(400);
     const [single, group] = await Promise.all([
@@ -162,7 +319,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
       f.req
         .post(leaseUrl)
         .set(headers)
-        .send({ ...input, billIds: [id] })
+        .send({ ...input, reductionBillId: id })
         .expect(201),
     ]);
     expect(single.body.data.id).toBe(group.body.data[0].id);

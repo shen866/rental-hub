@@ -15,7 +15,11 @@ import {
   Repository,
   Raw,
 } from 'typeorm';
-import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
+import {
+  businessToday,
+  businessDateStart,
+  startOfDay,
+} from '../../../common/utils/date.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { RoomLifecycleService } from '../../apartments';
@@ -83,6 +87,7 @@ export class LeaseLifecycleService {
       {
         status: restored,
         terminatedAt: null,
+        occupiedUntil: null,
       },
     );
     if (result.affected !== 1) {
@@ -179,12 +184,14 @@ export class LeaseLifecycleService {
     manager: EntityManager,
     leaseId: string,
     early = false,
+    occupiedUntil = businessToday(),
   ): Promise<void> {
     const result = await manager.getRepository(Lease).update(
       { id: leaseId, status: In(EFFECTIVE_LEASE_STATUSES) },
       {
         status: early ? LeaseStatus.TERMINATED_EARLY : LeaseStatus.TERMINATED,
         terminatedAt: new Date(),
+        occupiedUntil,
         checkoutPlan: null,
       },
     );
@@ -206,11 +213,12 @@ export class LeaseLifecycleService {
   createImportedLease(
     manager: EntityManager,
     snapshot: Omit<DeepPartial<Lease>, 'id' | 'status'>,
+    status = LeaseStatus.ACTIVE,
   ) {
     return manager.getRepository(Lease).save({
       autoRenew: true,
       ...snapshot,
-      status: LeaseStatus.ACTIVE,
+      status,
     });
   }
 

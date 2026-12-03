@@ -125,7 +125,7 @@ export default function BillActions({
   const voidConfirmation = billVoidConfirmation(bill);
 
   const meter = canMeter && bill.status === 'PENDING';
-  const collect = canCollect && collectible;
+  const collect = canCollect && collectible && !!bill.statementId;
   const refund = canRefund && refundable;
 
   async function handleRetry() {
@@ -234,7 +234,7 @@ export default function BillActions({
               fill={meter ? 'outline' : 'solid'}
               onClick={() =>
                 void navigate(
-                  `/leases/${bill.leaseId}/collect?billId=${bill.id}`,
+                  `/leases/${bill.leaseId}/collect?statementId=${bill.statementId}`,
                 )
               }
             >

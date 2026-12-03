@@ -8,6 +8,8 @@ export const OPENING_BILLS_SHEET_NAME = '账单';
 const CURRENT_ROOM_STATUSES = [
   ['待生效', RoomStatus.PENDING_START],
   ['空置', RoomStatus.VACANT],
+  ['待入住', RoomStatus.PENDING_MOVE_IN],
+  ['待退房', RoomStatus.PENDING_MOVE_OUT],
   ['已租', RoomStatus.OCCUPIED],
   ['已退出', RoomStatus.EXITED],
 ] as const;
@@ -23,11 +25,14 @@ export interface RoomImportRow extends RoomCounts {
   roomNo?: string;
   status?: string;
   vacantSince?: string;
+  handoverOn?: string;
 }
 
 export interface OpeningBillImportRow {
   rowNumber: number;
   sourceBillId?: string;
+  depositType?: string;
+  payableSource?: string;
   roomNo?: string;
   direction?: string;
   leaseRef?: string;
@@ -56,6 +61,7 @@ export const ROOM_IMPORT_COLUMNS: ImportColumnDescriptor[] = [
     field: 'status',
     note: '留空时有在住租约为已租，否则为空置。待生效、已退出等其他房态请填写。',
   },
+  { header: '自动交接日', field: 'handoverOn', date: true },
   { header: '本次空置开始日', field: 'vacantSince', date: true },
 ];
 
@@ -84,6 +90,8 @@ export const OPENING_BILL_IMPORT_COLUMNS: ImportColumnDescriptor[] = [
     systemManaged: true,
     note: '默认使用本文件的公寓编号。',
   },
+  { header: '公寓直接应付来源', field: 'payableSource', systemManaged: true },
+  { header: '关联押金台账', field: 'depositType', systemManaged: true },
   { header: '来源费用名称', field: 'sourceBillName', systemManaged: true },
   { header: '费用类型', field: 'billType', required: true },
   { header: '费用账期', field: 'period', date: true, required: true },

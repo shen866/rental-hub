@@ -1,3 +1,7 @@
+import {
+  readServiceAgreements,
+  readCheckoutPlan,
+} from '../formal-lease-snapshot';
 import { validBillingMonth } from '../billing-month';
 import { importChoices } from '../import-choices';
 import { readAdditionalFees } from '../lease-fees';
@@ -78,6 +82,45 @@ export class HistoryRowValidator {
 
   /** 文本字段：必填列、非空白、长度受限 */
   private validateTexts(row: ImportBatchRow, errors: ImportRowError[]): void {
+    if (row.serviceAgreements && !readServiceAgreements(row.serviceAgreements))
+      errors.push(
+        this.error(
+          row.rowNumber,
+          'serviceAgreements',
+          '请核对月费名称、金额、有效期、覆盖日期和出账进度',
+        ),
+      );
+    if (
+      row.sourceTenantId &&
+      !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(row.sourceTenantId)
+    )
+      errors.push(
+        this.error(row.rowNumber, 'sourceTenantId', '来源租客标识须为 UUID'),
+      );
+    if (
+      row.settledStatus &&
+      (row.handoverState !== '换房待交接' ||
+        !['TERMINATED', 'TERMINATED_EARLY'].includes(row.settledStatus))
+    )
+      errors.push(
+        this.error(
+          row.rowNumber,
+          'settledStatus',
+          '已结算状态只适用于待交接旧约',
+        ),
+      );
+    if (
+      row.handoverState &&
+      !['待入住', '计划退租', '换房待交接'].includes(row.handoverState)
+    )
+      errors.push(this.error(row.rowNumber, 'handoverState', '交接状态无效'));
+    if (
+      (row.handoverState === '计划退租') !== !!row.checkoutPlan ||
+      (row.checkoutPlan && !readCheckoutPlan(row.checkoutPlan))
+    )
+      errors.push(
+        this.error(row.rowNumber, 'checkoutPlan', '计划退租须提供有效退租意向'),
+      );
     if (row.additionalFees && !readAdditionalFees(row.additionalFees))
       errors.push(
         this.error(
@@ -91,6 +134,9 @@ export class HistoryRowValidator {
     if (
       row.leaseRef &&
       (row.additionalFees ||
+        row.serviceAgreements ||
+        row.handoverState ||
+        row.checkoutPlan ||
         row.autoRenew ||
         row.nextBillingDate ||
         row.networkPrepaidThrough ||
@@ -203,7 +249,10 @@ export class HistoryRowValidator {
       return;
     }
     if (!start) return;
-    if (start > today)
+    if (
+      start > today &&
+      !['待入住', '计划退租'].includes(row.handoverState ?? '')
+    )
       errors.push(
         this.error(
           row.rowNumber,

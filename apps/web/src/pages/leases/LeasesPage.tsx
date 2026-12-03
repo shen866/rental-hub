@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import ResponsivePopup from '../../components/ResponsivePopup';
 import { AddOutline, LoopOutline } from 'antd-mobile-icons';
 import { SearchBar, Card, Button, Tabs, InfiniteScroll } from 'antd-mobile';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -48,6 +50,10 @@ export default function LeasesPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
+  const [draft, setDraft] = useState<{
+    period: string;
+    apartmentId?: string;
+  } | null>(null);
   const canView = hasPermission(user, 'lease:view');
   const canManage = hasPermission(user, 'lease:manage');
   const canViewApartments = hasPermission(user, 'apartment:view');
@@ -110,6 +116,10 @@ export default function LeasesPage() {
   const canCollect =
     canViewBills && hasPermission(user, 'payment:collect') && pending.isSuccess;
 
+  useEffect(() => {
+    if (desktop) setDraft(null);
+  }, [desktop]);
+
   function changeFilter(
     key: 'status' | 'keyword' | 'apartmentId' | 'startPeriod' | 'sortBy',
     value?: string,
@@ -120,6 +130,60 @@ export default function LeasesPage() {
     setParams(next, { replace: true });
   }
 
+  function applyFilters() {
+    if (!draft) return;
+    const next = new URLSearchParams(params);
+    if (draft.period === 'ALL') next.delete('startPeriod');
+    else next.set('startPeriod', draft.period);
+    if (draft.apartmentId) next.set('apartmentId', draft.apartmentId);
+    else next.delete('apartmentId');
+    setParams(next, { replace: true });
+    setDraft(null);
+  }
+  const filterApartment = draft ? draft.apartmentId : apartmentId;
+  const extraFilters = (
+    <div className={styles.chips}>
+      <div role="group" aria-label="起租时间" className={styles.periods}>
+        {startPeriods.map(({ value, label }) => (
+          <Button
+            key={value}
+            size="small"
+            className={styles.chip}
+            aria-pressed={(draft?.period ?? period) === value}
+            onClick={() =>
+              draft
+                ? setDraft({ ...draft, period: value })
+                : changeFilter(
+                    'startPeriod',
+                    value === 'ALL' ? undefined : value,
+                  )
+            }
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      {canViewApartments && (
+        <div className={styles.apartmentFilter}>
+          <EntityPicker
+            title="公寓"
+            placeholder="筛选公寓"
+            clearable
+            loading={apartments.isLoading}
+            error={apartments.error}
+            onRetry={() => void apartments.refetch()}
+            options={options}
+            value={filterApartment ? [filterApartment] : []}
+            onChange={([id]) =>
+              draft
+                ? setDraft({ ...draft, apartmentId: id })
+                : changeFilter('apartmentId', id)
+            }
+          />
+        </div>
+      )}
+    </div>
+  );
   return (
     <div className={styles.page}>
       <ModuleHeader
@@ -172,45 +236,36 @@ export default function LeasesPage() {
                 );
               })}
             </Tabs>
-            <div className={styles.chips}>
-              <div
-                role="group"
-                aria-label="起租时间"
-                className={styles.periods}
-              >
-                {startPeriods.map(({ value, label }) => (
-                  <Button
-                    key={value}
-                    size="small"
-                    className={styles.chip}
-                    aria-pressed={period === value}
-                    onClick={() =>
-                      changeFilter(
-                        'startPeriod',
-                        value === 'ALL' ? undefined : value,
-                      )
-                    }
-                  >
-                    {label}
-                  </Button>
-                ))}
-              </div>
-              {canViewApartments && (
-                <div className={styles.apartmentFilter}>
-                  <EntityPicker
-                    title="公寓"
-                    placeholder="筛选公寓"
-                    clearable
-                    loading={apartments.isLoading}
-                    error={apartments.error}
-                    onRetry={() => void apartments.refetch()}
-                    options={options}
-                    value={apartmentId ? [apartmentId] : []}
-                    onChange={([id]) => changeFilter('apartmentId', id)}
-                  />
-                </div>
-              )}
-            </div>
+            {desktop ? (
+              extraFilters
+            ) : (
+              <>
+                <Button
+                  size="small"
+                  onClick={() => setDraft({ period, apartmentId })}
+                >
+                  筛选{period !== 'ALL' || apartmentId ? '（已应用）' : ''}
+                </Button>
+                <ResponsivePopup
+                  formLayout
+                  visible={!!draft}
+                  label="筛选租约"
+                  onClose={() => setDraft(null)}
+                >
+                  {draft && (
+                    <>
+                      {extraFilters}
+                      <div className={styles.filterActions}>
+                        <Button onClick={() => setDraft(null)}>取消</Button>
+                        <Button color="primary" onClick={applyFilters}>
+                          应用
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </ResponsivePopup>
+              </>
+            )}
             <div className={styles.resultRow}>
               <span role="status">
                 {leaseList.data

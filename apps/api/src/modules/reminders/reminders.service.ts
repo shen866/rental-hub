@@ -1,10 +1,9 @@
 import { PERMISSIONS, hasPermission } from '../identity/permissions.constants';
 import { Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
-import { DataSource, In, LessThan, LessThanOrEqual, Not, Raw } from 'typeorm';
+import { DataSource, In, LessThanOrEqual, Not, Raw } from 'typeorm';
 import { businessDateStart, startOfDay } from '../../common/utils/date.util';
-import { Bill, BillStatus } from '../bills/entities/bill.entity';
-import { isBillOverdue, MeterReadingsService } from '../bills';
+import { BillsService, MeterReadingsService } from '../bills';
 import { ApartmentStatus } from '../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import {
@@ -25,6 +24,7 @@ export class RemindersService {
     private readonly dataSource: DataSource,
     private readonly settings: SystemSettingsService,
     private readonly meterReadings: MeterReadingsService,
+    private readonly billing: BillsService,
   ) {}
 
   /** 按调用者的查看权限查询对应业务待办，按紧急程度排序。 */
@@ -49,20 +49,7 @@ export class RemindersService {
             relations: { room: true, tenant: true },
           })
         : [],
-      allowed(PERMISSIONS.BILL_VIEW)
-        ? this.dataSource.getRepository(Bill).find({
-            where: {
-              status: In([
-                BillStatus.UNPAID,
-                BillStatus.PARTIAL,
-                BillStatus.PENDING,
-              ]),
-              dueDate: LessThan(today.toDate()),
-              lease: { status: Not(LeaseStatus.HANDED_OVER) },
-            },
-            relations: { lease: { room: true, tenant: true } },
-          })
-        : [],
+      allowed(PERMISSIONS.BILL_VIEW) ? this.billing.overdueReminders() : [],
       allowed(PERMISSIONS.LEASE_VIEW)
         ? this.dataSource.getRepository(Lease).find({
             where: {
@@ -127,7 +114,6 @@ export class RemindersService {
         metadata: { leaseId: lease.id },
       });
     for (const bill of bills) {
-      if (!bill.dueDate || !isBillOverdue(bill, today.toDate())) continue;
       const days = today.diff(startOfDay(bill.dueDate), 'day');
       const level = days >= 15 ? 3 : days >= 7 ? 2 : days >= 3 ? 1 : 0;
       items.push({
@@ -135,11 +121,11 @@ export class RemindersService {
         type: ReminderType.OVERDUE,
         level,
         windowDays: level === 3 ? 15 : level === 2 ? 7 : level === 1 ? 3 : null,
-        title: `${bill.lease.room.roomNo} · ${bill.lease.tenant.name ?? '待补录租客'}`,
-        description: `账单逾期 ${days} 天，待收 ¥${((bill.confirmedAmount ?? 0) - bill.paidAmount).toFixed(2)}`,
+        title: `${bill.roomNo} · ${bill.tenantName ?? '待补录租客'}`,
+        description: `账单逾期 ${days} 天，待收 ¥${Number(bill.amount).toFixed(2)}`,
         path: `/bills/${bill.id}`,
-        dueDate: bill.dueDate,
-        metadata: { billId: bill.id, overdueDays: days },
+        dueDate: startOfDay(bill.dueDate).toDate(),
+        metadata: { statementId: bill.id, overdueDays: days },
       });
     }
     for (const lease of leases) {

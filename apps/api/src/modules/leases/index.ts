@@ -10,3 +10,9 @@ export {
   keyDepositBalances,
 } from './services/key-deposits.service';
 export { KeyRecordViewDto } from './dto/key-record-view.dto';
+export { LeaseChargeAgreementsService } from './services/lease-charge-agreements.service';
+export {
+  rentDay,
+  rentMonthStart,
+  rentalMonthIndex,
+} from './entities/rental-month';

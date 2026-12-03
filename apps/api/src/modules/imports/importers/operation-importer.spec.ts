@@ -16,7 +16,7 @@ describe('出租单元迁入房态', () => {
           sheet: 'rooms',
           rowNumber: 2,
           field: 'status',
-          message: '当前房态须为待生效、空置、已租、已退出',
+          message: '当前房态须为待生效、空置、待入住、待退房、已租、已退出',
         },
       ]);
     },

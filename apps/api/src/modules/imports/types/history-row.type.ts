@@ -25,6 +25,11 @@ export interface ImportBatchRowFields {
   leaseRef: string;
   newLeaseRef: string;
   additionalFees: string;
+  serviceAgreements: string;
+  handoverState: string;
+  sourceTenantId: string;
+  settledStatus: string;
+  checkoutPlan: string;
   autoRenew: string;
   rentCycle: string;
   /** 公寓编号：优先匹配同文件公寓台账行，其次数据库 apartments.code */

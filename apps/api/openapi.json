@@ -2472,6 +2472,15 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "dueToday",
+            "required": false,
+            "in": "query",
+            "description": "仅显示上海业务日今日到期且仍可收款的整单。",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -6627,7 +6636,19 @@
                 "header": "当前房态",
                 "field": "status",
                 "note": "留空时有在住租约为已租，否则为空置。待生效、已退出等其他房态请填写。",
-                "choices": ["待生效", "空置", "已租", "已退出"]
+                "choices": [
+                  "待生效",
+                  "空置",
+                  "待入住",
+                  "待退房",
+                  "已租",
+                  "已退出"
+                ]
+              },
+              {
+                "header": "自动交接日",
+                "field": "handoverOn",
+                "date": true
               },
               {
                 "header": "本次空置开始日",
@@ -6763,6 +6784,11 @@
                 "field": "autoRenew",
                 "note": "新增时填写是或否，留空默认是。",
                 "choices": ["是", "否"]
+              },
+              {
+                "header": "合同外月费约定JSON",
+                "field": "serviceAgreements",
+                "note": "每项保留名称、月价、开停日期、预付截止日与下期序号。"
               },
               {
                 "header": "网费最后使用日",
@@ -9480,6 +9506,11 @@
               "VOID"
             ]
           },
+          "occupiedUntil": {
+            "type": "string",
+            "nullable": true,
+            "description": "实际释放房间的首日，已结算的未来换房仍占用至交接日前一天。"
+          },
           "terminatedAt": {
             "format": "date-time",
             "type": "string",
@@ -10120,6 +10151,21 @@
         },
         "required": ["all", "overdue", "unpaid", "unverified", "paid"]
       },
+      "CollectibleStatementDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          }
+        },
+        "required": ["id", "ref", "amount"]
+      },
       "LeaseBillGroupDto": {
         "type": "object",
         "properties": {
@@ -10145,6 +10191,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Bill"
+            }
+          },
+          "collectibleStatements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectibleStatementDto"
             }
           },
           "pendingCount": {
@@ -10179,6 +10231,7 @@
           "apartmentName",
           "tenantName",
           "unsettled",
+          "collectibleStatements",
           "pendingCount",
           "totalRemaining",
           "collectibleRemaining",
@@ -10211,7 +10264,7 @@
           },
           "pendingAmount": {
             "type": "number",
-            "description": "未结合计应收（含净退付负值的轧差口径）"
+            "description": "已确认费用的正待收余额合计"
           },
           "dueTodayCount": {
             "type": "number",
@@ -12084,18 +12137,19 @@
             "description": "同时对指定费用开具减免差额单，须有账单调整权限。",
             "minimum": 0
           },
-          "statementId": {
-            "type": "string",
-            "description": "本次优先核销的整张账单。",
-            "format": "uuid"
-          },
-          "billIds": {
+          "statementIds": {
+            "description": "按选择顺序优先核销整单，省略时按账期分摊。",
             "uniqueItems": true,
             "type": "array",
             "items": {
               "type": "string",
               "format": "uuid"
             }
+          },
+          "reductionBillId": {
+            "type": "string",
+            "description": "减免并收款时对应的原费用。",
+            "format": "uuid"
           }
         },
         "required": ["requestId", "amount", "method"]
@@ -15209,6 +15263,11 @@
               }
             ]
           },
+          "openingSourceId": {
+            "type": "string",
+            "nullable": true,
+            "description": "正式交接保留原应付标识，供再次导出与接收方去重。"
+          },
           "billingDate": {
             "format": "date-time",
             "type": "string",
@@ -15807,7 +15866,8 @@
             "nullable": true
           },
           "vacancyDays": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "occupancy": {
             "type": "number",
@@ -15910,7 +15970,8 @@
             "nullable": true
           },
           "vacancyDays": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "depositNetPosition": {
             "type": "number"

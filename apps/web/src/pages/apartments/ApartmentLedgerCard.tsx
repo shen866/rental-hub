@@ -45,7 +45,13 @@ export default function ApartmentLedgerCard({
             { label: '应付', value: formatMoney(row.payable) },
             { label: '毛利', value: formatMoney(row.grossProfit) },
             { label: '出租率', value: formatPercent(row.occupancy) },
-            { label: '空置成本', value: formatMoney(row.vacancyCost) },
+            {
+              label: '空置成本',
+              value:
+                row.vacancyCost == null
+                  ? '不可用'
+                  : formatMoney(row.vacancyCost),
+            },
           ].map(({ label, value }) => (
             <div className={metricStyles.metric} key={label}>
               <span className={metricStyles.metricLabel}>{label}</span>

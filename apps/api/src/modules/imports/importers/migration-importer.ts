@@ -69,7 +69,7 @@ export class MigrationImporter {
       rows.openingBills ?? [],
     );
     return [
-      ...this.checkOccupancy(rows),
+      ...(await this.checkOccupancy(manager, rows)),
       ...this.checkBillPeriods(rows),
       ...(await this.checkExistingPayableContract(manager, rows)),
       ...(await this.checkReceivableApartments(manager, rows)),
@@ -95,6 +95,8 @@ export class MigrationImporter {
     const errors: ImportRowError[] = [];
     const today = businessToday();
     for (const bill of rows.openingBills ?? []) {
+      if (bill.direction === '应付' && bill.payableSource === 'MANUAL')
+        continue;
       const contract =
         bill.direction === '应收'
           ? leases.get(bill.roomNo)
@@ -268,25 +270,91 @@ export class MigrationImporter {
   }
 
   /** 已租单元必须与在住租约成对迁移，避免导入后占用与合同不一致。 */
-  private checkOccupancy(rows: MigrationBatchRows): ImportRowError[] {
+  private async checkOccupancy(
+    manager: EntityManager,
+    rows: MigrationBatchRows,
+  ): Promise<ImportRowError[]> {
     const roomKey = (code?: string, roomNo?: string) =>
       JSON.stringify([code?.toLowerCase(), roomNo]);
-    const leased = new Set(
-      rows.leases.map((l) => roomKey(l.apartmentCode, l.roomNo)),
+    const leaseByRoom = new Map(
+      rows.leases.map((l) => [roomKey(l.apartmentCode, l.roomNo), l]),
     );
-    return (rows.rooms ?? [])
-      .filter((room) => {
-        const hasLease = leased.has(roomKey(room.apartmentCode, room.roomNo));
-        return room.status === '已租'
-          ? !hasLease
-          : hasLease && room.status !== '空置';
-      })
-      .map((room) => ({
-        sheet: 'rooms',
-        rowNumber: room.rowNumber,
-        field: 'status',
-        message: '已租房间与本文件的在住租约须按房间号对应',
-      }));
+    const rooms = rows.rooms ?? [];
+    const errors: ImportRowError[] = [];
+    for (const room of rooms) {
+      const lease = leaseByRoom.get(roomKey(room.apartmentCode, room.roomNo));
+      const state = lease?.handoverState;
+      const day = room.handoverOn && normalizeHistoryDate(room.handoverOn);
+      const valid =
+        room.status === '待入住'
+          ? state === '待入住' &&
+            !!day &&
+            day === normalizeHistoryDate(lease?.startDate ?? '')
+          : room.status === '待退房'
+            ? (state === '计划退租' && !room.handoverOn) ||
+              (state === '换房待交接' && !!day)
+            : !room.handoverOn &&
+              !state &&
+              (room.status === '已租'
+                ? !!lease
+                : !lease || room.status === '空置');
+      if (!valid)
+        errors.push({
+          sheet: 'rooms',
+          rowNumber: room.rowNumber,
+          field: 'status',
+          message:
+            '房态、自动交接日与对应租约须一致；普通退租意向不设自动交接日',
+        });
+    }
+    const handovers = rows.leases.filter((l) => l.handoverState);
+    const code = handovers[0]?.apartmentCode;
+    let master = rows.apartments[0];
+    if (code && !master) {
+      const apartment = await this.findApartmentByCode(manager, code);
+      const contract =
+        apartment?.currentMasterLeaseId &&
+        (await manager.findOneBy(MasterLease, {
+          id: apartment.currentMasterLeaseId,
+          status: MasterLeaseStatus.ACTIVE,
+          isTerminating: false,
+        }));
+      if (contract)
+        master = {
+          rowNumber: 0,
+          startDate: dateKeyOf(contract.startDate),
+          endDate: dateKeyOf(contract.endDate),
+        };
+    }
+    for (const lease of handovers) {
+      if (
+        !rooms.some(
+          (r) =>
+            roomKey(r.apartmentCode, r.roomNo) ===
+            roomKey(lease.apartmentCode, lease.roomNo),
+        )
+      )
+        errors.push({
+          sheet: 'leases',
+          rowNumber: lease.rowNumber,
+          field: 'handoverState',
+          message: '交接租约须提供对应房间及其房态',
+        });
+      if (
+        !master ||
+        (lease.startDate &&
+          ((master.startDate && lease.startDate < master.startDate) ||
+            (master.endDate &&
+              (lease.endDate ?? lease.startDate) > master.endDate)))
+      )
+        errors.push({
+          sheet: 'leases',
+          rowNumber: lease.rowNumber,
+          field: 'startDate',
+          message: '交接租期超出拿房合同期限',
+        });
+    }
+    return errors;
   }
 
   /** 同一事务内先公寓后租约落地；任一行失败由调用方整批回滚 */

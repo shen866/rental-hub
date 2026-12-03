@@ -119,7 +119,7 @@ describe('HistoryExcelParser（迁入工作簿）', () => {
     const sheets = unzipSync(parser.buildMigrationTemplate());
     const expected = [
       [['D14', '月付,季付,年付']],
-      [['E2:E1001', '待生效,空置,已租,已退出']],
+      [['E2:E1001', '待生效,空置,待入住,待退房,已租,已退出']],
       [
         ['A2:A1001', '月付,季付,年付'],
         ['V2:V1001', '是,否'],

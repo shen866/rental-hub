@@ -2,7 +2,11 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource, In, Not } from 'typeorm';
-import { businessDateStart, monthKeyOf } from '../../common/utils/date.util';
+import {
+  businessToday,
+  businessDateStart,
+  monthKeyOf,
+} from '../../common/utils/date.util';
 import { summarizeDepositTransactions } from '../../common/utils/deposit.util';
 import { addMoney, roundMoney, subMoney } from '../../common/utils/money.util';
 import { Apartment } from '../apartments/entities/apartment.entity';
@@ -166,10 +170,12 @@ export class LedgerService {
       grossProfit: addMoney(...rows.map((row) => row.grossProfit)),
       utilityDiff: addMoney(...rows.map((row) => row.utilityDiff)),
       feeIncome: addMoney(...rows.map((row) => row.feeIncome)),
-      vacancyCost: rows.some((row) => row.vacancyCost !== null)
+      vacancyCost: rows.every((row) => row.vacancyCost !== null)
         ? addMoney(...rows.map((row) => row.vacancyCost ?? 0))
         : null,
-      vacancyDays: rows.reduce((sum, row) => sum + row.vacancyDays, 0),
+      vacancyDays: rows.every((row) => row.vacancyDays !== null)
+        ? rows.reduce((sum, row) => sum + (row.vacancyDays ?? 0), 0)
+        : null,
       depositNetPosition: addMoney(
         ...rows.map((row) => row.depositNetPosition),
       ),
@@ -313,15 +319,14 @@ export class LedgerService {
       ),
     );
 
-    const vacancy = this.vacancyCost({
-      rooms,
-      masterLease,
+    const vacancy = await this.vacancyCost(
+      apartmentId,
+      roomId,
+      masterLeases,
       start,
       end,
       today,
-      currentPeriod,
-      roomId,
-    });
+    );
     const tenantDeposits = await this.dataSource.getRepository(Deposit).find({
       where: {
         lease: { room: { apartmentId, ...(roomId ? { id: roomId } : {}) } },
@@ -515,37 +520,67 @@ export class LedgerService {
     return expected;
   }
 
-  /** 仅对当前月按真实空置起算日累计；历史房态未知时返回 null。 */
-  private vacancyCost(input: {
-    rooms: Room[];
-    masterLease: MasterLease | null;
-    start: Date;
-    end: Date;
-    today: Date;
-    currentPeriod: boolean;
-    roomId?: string;
-  }) {
-    const { rooms, masterLease, start, end, today, currentPeriod } = input;
-    if (!currentPeriod || !masterLease) return { cost: null, days: 0 };
-    const dailyRent =
-      this.expenseEngine.calculateRentAmount(masterLease, today) /
-      CYCLE_MONTHS[masterLease.rentCycle] /
-      dayjs.utc(today).daysInMonth();
+  /** 按经营日取当日房态、有效拿房合同和分摊；未留存的历史区间返回未知。 */
+  private async vacancyCost(
+    apartmentId: string,
+    roomId: string | undefined,
+    contracts: MasterLease[],
+    start: Date,
+    end: Date,
+    today: Date,
+  ) {
+    if (start > today) return { days: null, cost: null };
+    if (!contracts.length) return { days: 0, cost: 0 };
+    const rows = await this.dataSource.query<
+      Array<{
+        day: string;
+        status: string | null;
+        vacant: boolean;
+        share: string | null;
+      }>
+    >(
+      `SELECT day::date::text AS day, h.status,h."shareRatio" AS share,
+        (h.status='VACANT' OR (h.status='PENDING_MOVE_IN' AND day::date<h."handoverOn") OR
+          (h.status='PENDING_MOVE_OUT' AND day::date>=h."handoverOn")) IS TRUE AS vacant
+       FROM rooms r CROSS JOIN generate_series($3::date,least($4::date-1,$5::date), interval '1 day') day
+       LEFT JOIN LATERAL (SELECT * FROM room_operating_history h WHERE h."roomId"=r.id AND h.since<=day::date ORDER BY since DESC LIMIT 1) h ON true
+       WHERE r."apartmentId"=$1 AND ($2::uuid IS NULL OR r.id=$2)
+       AND day::date >= (r."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Shanghai')::date
+       AND (r."deletedAt" IS NULL OR day::date<(r."deletedAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Shanghai')::date)`,
+      [
+        apartmentId,
+        roomId ?? null,
+        start.toISOString().slice(0, 10),
+        end.toISOString().slice(0, 10),
+        today.toISOString().slice(0, 10),
+      ],
+    );
     let days = 0;
-    let cost = 0;
-    for (const room of rooms) {
-      if (!room.vacantSince || room.status !== RoomStatus.VACANT) continue;
-      const vacantSince = dayjs.utc(room.vacantSince);
-      const from = vacantSince.isAfter(start, 'day')
-        ? vacantSince
-        : dayjs.utc(start);
-      const tomorrow = dayjs.utc(today).add(1, 'day');
-      const to = tomorrow.isBefore(end, 'day') ? tomorrow : dayjs.utc(end);
-      const vacantDays = Math.max(0, to.diff(from, 'day'));
-      days += vacantDays;
-      cost += dailyRent * room.shareRatio * vacantDays;
+    let cost: number | null = 0;
+    for (const row of rows) {
+      const date = dayjs.utc(row.day);
+      const contract = contracts.find(
+        (c) =>
+          !date.isBefore(c.startDate, 'day') &&
+          !date.isAfter(c.endDate, 'day') &&
+          (!c.terminatedAt || row.day < businessToday(c.terminatedAt)),
+      );
+      if (!contract) continue;
+      if (!row.status) return { days: null, cost: null };
+      if (!row.vacant) continue;
+      days++;
+      if (row.share === null) cost = null;
+      else if (
+        cost !== null &&
+        !date.isBefore(contract.rentStartDate ?? contract.startDate, 'day')
+      )
+        cost +=
+          (this.expenseEngine.calculateRentAmount(contract, date.toDate()) *
+            Number(row.share)) /
+          CYCLE_MONTHS[contract.rentCycle] /
+          date.daysInMonth();
     }
-    return { cost: roundMoney(cost), days };
+    return { days, cost: cost === null ? null : roundMoney(cost) };
   }
 
   private hasReceivableDraft(

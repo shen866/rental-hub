@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
-import { LeaseCharge } from '../src/modules/bills/entities/lease-charge.entity';
+import { LeaseCharge } from '../src/modules/leases/entities/lease-charge.entity';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
 import { createTestApp, createUser } from './helpers';
 import { createPaidLease } from './paid-lease.fixture';

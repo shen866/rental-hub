@@ -26,7 +26,7 @@ export default function CheckoutBillList({
   loading: boolean;
   error: unknown;
   onRetry: () => void;
-  onCollect: (billIds: string[]) => void;
+  onCollect: (statementId: string) => void;
 }) {
   const { user } = useAuth();
   const canCollect = hasPermission(user, 'payment:collect');
@@ -81,7 +81,7 @@ export default function CheckoutBillList({
                         color="primary"
                         fill="outline"
                         disabled={loading}
-                        onClick={() => onCollect(fees.map((fee) => fee.id))}
+                        onClick={() => onCollect(id)}
                       >
                         收款
                       </Button>

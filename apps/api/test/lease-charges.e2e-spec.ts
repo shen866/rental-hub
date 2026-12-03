@@ -7,7 +7,7 @@ import { MeterType } from '../src/modules/apartments/entities/meter.entity';
 import { requireBillAmount } from '../src/modules/bills/entities/bill.entity';
 import { ExpenseEngineService } from '../src/modules/expenses';
 import { Expense } from '../src/modules/expenses/entities/expense.entity';
-import { LeaseCharge } from '../src/modules/bills/entities/lease-charge.entity';
+import { LeaseCharge } from '../src/modules/leases/entities/lease-charge.entity';
 import { MasterLeaseTerminationTaskStatus } from '../src/modules/master-leases/entities/master-lease-termination-task.entity';
 import { setTimeout as delay } from 'node:timers/promises';
 import { MasterLeaseTerminationTaskService } from '../src/modules/master-leases/services/master-lease-termination-task.service';
@@ -188,9 +188,13 @@ describe('合同外收费 (e2e)', () => {
     const other = await addFee('维修费', 70);
     const preferred = await addFee('临时服务费', 100);
     const url = `/api/v1/staff/leases/${f.id}/payments`;
+    const statementOf = async (id: string) =>
+      (await db.getRepository(Bill).findOneByOrFail({ id })).statementId!;
+    const preferredStatement = await statementOf(preferred);
+    const otherStatement = await statementOf(other);
     const input = {
       requestId: randomUUID(),
-      billIds: [preferred, other],
+      statementIds: [preferredStatement, otherStatement],
       amount: 130,
       method: 'WECHAT',
       note: '按指定账单收款',
@@ -208,12 +212,17 @@ describe('合同外收费 (e2e)', () => {
     await f.req
       .post(url)
       .set(headers)
-      .send({ ...input, billIds: [other, preferred] })
+      .send({ ...input, statementIds: [otherStatement, preferredStatement] })
       .expect(409);
     const rest = await f.req
       .post(url)
       .set(headers)
-      .send({ ...input, requestId: randomUUID(), billIds: [other], amount: 60 })
+      .send({
+        ...input,
+        requestId: randomUUID(),
+        statementIds: [otherStatement],
+        amount: 60,
+      })
       .expect(201);
     expect(rest.body.data[0]).toMatchObject({
       amount: 60,
@@ -231,7 +240,7 @@ describe('合同外收费 (e2e)', () => {
     });
   });
 
-  it('单项收款直接核销费用，其他费用和账期同步保持正确', async () => {
+  it('费用详情收款优先整单，单项减免和整单收款同步更新', async () => {
     const f = await fixture(date, 1, [{ name: '管理费', amount: 50 }]);
     const rentBefore = await db
       .getRepository(Bill)
@@ -244,13 +253,13 @@ describe('合同外收费 (e2e)', () => {
       .set(headers)
       .send({ requestId: randomUUID(), amount: 20, method: 'CASH' })
       .expect(201);
-    expect(paid.body.data.billId).toBe(fee.id);
+    expect(paid.body.data.billId).toBe(rentBefore.id);
     expect(
       await db.getRepository(Bill).findOneByOrFail({ id: fee.id }),
-    ).toMatchObject({ paidAmount: 20, status: 'PARTIAL' });
+    ).toMatchObject({ paidAmount: 0, status: 'UNPAID' });
     expect(
       await db.getRepository(Bill).findOneByOrFail({ id: rentBefore.id }),
-    ).toMatchObject({ paidAmount: rentBefore.paidAmount });
+    ).toMatchObject({ paidAmount: rentBefore.paidAmount + 20 });
     const detail = await f.req
       .get(`/api/v1/staff/bills/${fee.id}`)
       .set(headers)
@@ -260,7 +269,7 @@ describe('合同外收费 (e2e)', () => {
       category: 'FEE',
       name: '管理费',
       totalAmount: 50,
-      collectibleAmount: 30,
+      collectibleAmount: 50,
     });
     const list = () =>
       f.req
@@ -308,7 +317,7 @@ describe('合同外收费 (e2e)', () => {
     );
     const receipt = {
       requestId: randomUUID(),
-      statementId: original.id,
+      statementIds: [original.id],
       amount: 2019,
       method: 'CASH',
     };
@@ -477,8 +486,10 @@ describe('合同外收费 (e2e)', () => {
       [expect.objectContaining({ amount: 8 })],
     );
     expect(
-      await db.getRepository(Bill).findOneByOrFail({ id: fee.id }),
-    ).toMatchObject({ paidAmount: 12, status: BillStatus.PARTIAL });
+      await db
+        .getRepository(Bill)
+        .findOneByOrFail({ leaseId: f.id, category: BillCategory.RENT }),
+    ).toMatchObject({ paidAmount: 13, status: BillStatus.PARTIAL });
   });
 
   it('水电各自补读数和结清，待抄表不阻塞租金出账，重出只补作废费用', async () => {

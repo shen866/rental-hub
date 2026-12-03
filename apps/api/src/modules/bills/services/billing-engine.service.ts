@@ -349,6 +349,7 @@ export class BillingEngineService {
   async createOpeningReceivable(
     input: {
       leaseId: string;
+      depositType?: DepositType.ROOM;
       billType: string;
       name?: string;
       period: Date;
@@ -380,6 +381,7 @@ export class BillingEngineService {
       periodStart: input.period,
       dueDate: input.dueDate,
       source: BillSource.HISTORY,
+      depositType: input.depositType,
       status,
       totalAmount: input.amount,
       confirmedAmount: input.amount,
@@ -389,6 +391,20 @@ export class BillingEngineService {
       historicalRef: `OPENING-${input.operatorId}-${Date.now()}`,
       note: '外部导入，导入前已核销金额非当日现金流水',
     });
+    if (input.depositType) {
+      const deposits = await this.depositService.findByLeaseId(
+        input.leaseId,
+        manager,
+      );
+      const deposit = deposits.find((d) => d.type === input.depositType);
+      if (!deposit || deposit.billId)
+        throw new BadRequestException('期初押金应收无法唯一关联房租押金台账');
+      await this.depositService.linkToBill(
+        deposit.id,
+        { billId: bill.id },
+        manager,
+      );
+    }
     return bill;
   }
 
@@ -979,10 +995,13 @@ export class BillingEngineService {
 
   /** 是否首期出账日：出账日等于序列首日（导入租约押金迁入时已收齐，不并押金条目） */
   private isFirstBillingDate(lease: Lease, billingDay: Date): boolean {
-    return (
-      !lease.importHandover &&
-      startOfDay(billingDay).isSame(startOfDay(this.firstBillingDate(lease)))
-    );
+    const handover = lease.importHandover;
+    const start = startOfDay(lease.startDate);
+    const signedBeforeMoveIn =
+      !handover ||
+      handover.occupancy === '待入住' ||
+      start.format('YYYY-MM-DD') > handover.cutoffDate;
+    return signedBeforeMoveIn && startOfDay(billingDay).isSame(start, 'day');
   }
 
   /** 计算本周期应收费用，逐项保存时各自确定确认状态。 */
@@ -1016,14 +1035,13 @@ export class BillingEngineService {
   /**
    * 首期账单的押金条目：签约/激活场景按租约押金字段建台账记录（金额 > 0 时），
    * 续租结转场景（已有未关联账单的台账记录）按「押金额 − 已收（结转）」差额出条目；
-   * 已关联账单的押金跳过（幂等），导入租约押金迁入时已视为收齐、不出条目。
+   * 已关联账单的押金跳过（幂等），既有迁入台账按期初快照接续，未出首期的提前签约补出押金差额。
    * 返回待关联的台账记录，供账单落库后回写 billId。
    */
   private async buildDepositItems(
     lease: Lease,
     manager: EntityManager,
   ): Promise<{ items: Array<Partial<ReceivableDraft>>; deposits: Deposit[] }> {
-    if (lease.importHandover) return { items: [], deposits: [] };
     const deposits = (
       await this.depositService.findByLeaseId(lease.id, manager)
     ).filter((deposit) => deposit.type === DepositType.ROOM);

@@ -40,6 +40,13 @@ export class LeaseBillGroupsQueryDto extends PaginationQueryDto {
   excludeSource?: BillSource;
 }
 
+/** 同一租约中可选作优先收款的整单。 */
+export class CollectibleStatementDto {
+  id: string;
+  ref: string;
+  amount: number;
+}
+
 /** 租约级未结账单分组（账单「按房间」视图与一次收齐的载体） */
 export class LeaseBillGroupDto {
   /** 租约 id */
@@ -56,6 +63,8 @@ export class LeaseBillGroupDto {
 
   /** 组内全部未结账单（含待抄表；overdue=true 时仅逾期账单），按账期从旧到新 */
   unsettled: Bill[];
+
+  collectibleStatements: CollectibleStatementDto[];
 
   /** 待抄表（PENDING）账单数，本次收款不参与 */
   pendingCount: number;

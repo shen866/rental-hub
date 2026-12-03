@@ -57,8 +57,7 @@ export type RecordPaymentInput = {
 };
 
 type PaymentReplayScope = {
-  statementId?: string;
-  billIds?: string[];
+  statementIds?: string[];
   billId?: string;
   leaseId?: string;
   paymentId?: string;
@@ -273,6 +272,22 @@ export class PaymentsService {
       );
   }
 
+  /** 费用详情的普通收款优先核销该费用所属整单。 */
+  async collectStatementForFee(
+    billId: string,
+    userId: string,
+    input: RecordPaymentInput,
+  ) {
+    const bill = await this.bills().findOneBy({ id: billId });
+    if (!bill) throw new NotFoundException('费用不存在');
+    if (!bill.statementId) throw new BadRequestException('该费用尚未出账');
+    const [payment] = await this.recordLeasePayment(bill.leaseId, userId, {
+      ...input,
+      statementIds: [bill.statementId],
+    });
+    return payment;
+  }
+
   /** 按账单定位租约，钥匙发放等业务沿用调用方事务。 */
   async recordBillPayment(
     billId: string,
@@ -286,7 +301,7 @@ export class PaymentsService {
     const [payment] = await this.recordLeasePayment(
       target.leaseId,
       userId,
-      { ...input, billIds: [billId] },
+      { ...input, billId },
       manager,
       [],
       purpose,
@@ -643,20 +658,17 @@ export class PaymentsService {
   async recordLeasePayment(
     leaseId: string,
     userId: string,
-    input: RecordPaymentInput & { billIds?: string[]; statementId?: string },
+    input: RecordPaymentInput & { billId?: string; statementIds?: string[] },
     transaction?: EntityManager,
     settlementBillIds: string[] = [],
     purpose?: PaymentReplayScope['purpose'],
   ): Promise<Payment[]> {
-    const billIds = input.billIds ?? [];
-    if (input.statementId && billIds.length)
-      throw new BadRequestException('请选择整张账单或指定费用');
+    const { billId, statementIds = [] } = input;
     const scope = {
       leaseId,
       purpose,
-      billIds,
-      billId: billIds[0],
-      statementId: input.statementId,
+      billId,
+      statementIds,
     };
     const request = { ...input, requestId: input.requestId ?? randomUUID() };
     const paymentAmount = roundMoney(request.amount);
@@ -687,7 +699,7 @@ export class PaymentsService {
       const bills = await this.bills(manager).find({
         where: {
           leaseId,
-          ...(purpose === 'recovery' && { id: billIds[0] }),
+          ...(purpose === 'recovery' && { id: billId }),
           status:
             purpose === 'recovery'
               ? BillStatus.WRITTEN_OFF
@@ -706,17 +718,19 @@ export class PaymentsService {
           compareReceivables(a, b),
       );
       const byId = new Map(ordered.map((bill) => [bill.id, bill]));
-      const selected = input.statementId
-        ? ordered
-            .filter(
+      const selected = statementIds.length
+        ? statementIds.flatMap((statementId) => {
+            const fees = ordered.filter(
               (bill) =>
-                bill.statementId === input.statementId &&
-                collectibleAmount(bill) > 0,
-            )
-            .map((bill) => bill.id)
-        : billIds;
-      if (input.statementId && !selected.length)
-        throw new BadRequestException('本租约下该账单没有可收费用');
+                bill.statementId === statementId && collectibleAmount(bill) > 0,
+            );
+            if (!fees.length)
+              throw new BadRequestException('本租约下所选账单没有可收费用');
+            return fees.map((fee) => fee.id);
+          })
+        : billId
+          ? [billId]
+          : [];
       const preferred = selected.map((id) => {
         const bill = byId.get(id);
         if (!bill)
@@ -735,7 +749,7 @@ export class PaymentsService {
       const result = allocatePayment(allocatable, paymentAmount);
       const payment = await this.payments(manager).save(
         this.payments(manager).create({
-          billId: billIds[0] ?? result.allocations[0]?.billId ?? null,
+          billId: billId ?? result.allocations[0]?.billId ?? null,
           leaseId,
           requestId: request.requestId,
           transactionId: request.transactionId ?? null,
@@ -909,10 +923,11 @@ export class PaymentsService {
 
   private requestDefinition(scope: PaymentReplayScope) {
     if (scope.purpose) return { kind: scope.purpose, targetId: scope.billId! };
-    if (scope.statementId)
-      return { kind: 'statement-payment', targetId: scope.statementId };
-    if (scope.billIds && scope.billIds.length > 1)
-      return { kind: 'multi-bill-payment', targetId: scope.billIds.join(',') };
+    if (scope.statementIds?.length)
+      return {
+        kind: 'statement-payment',
+        targetId: scope.statementIds.join(','),
+      };
 
     return {
       kind: scope.paymentId

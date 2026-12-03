@@ -1,5 +1,5 @@
 import { DataSource } from 'typeorm';
-import { MeterReadingsService } from '../bills';
+import { BillsService, MeterReadingsService } from '../bills';
 import { RemindersService } from './reminders.service';
 
 import { SystemSettingsService } from '../setup';
@@ -27,6 +27,9 @@ describe('RemindersService', () => {
     dataSource,
     settings as unknown as SystemSettingsService,
     meterReadings,
+    {
+      overdueReminders: jest.fn().mockResolvedValue([]),
+    } as unknown as BillsService,
   );
 
   beforeEach(() => {

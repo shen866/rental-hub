@@ -34,6 +34,7 @@ import {
   toLeaseFeeInputs,
   type LeaseFeeFormValue,
 } from './lease-fees';
+import PickerField from '../../components/PickerField';
 import EntityPicker from '../../components/EntityPicker';
 import styles from './LeaseCreateForm.module.css';
 import fieldStyles from '../../styles/fields.module.css';
@@ -42,7 +43,14 @@ import layoutStyles from '../../styles/layout.module.css';
 import LeaseAgreementSteps, { leaseStepTitles } from './LeaseAgreementSteps';
 import LeaseTermOptions from './LeaseTermOptions';
 
+const cycles = [
+  { value: 'MONTHLY', label: '月付', months: 1, rent: '每月租金' },
+  { value: 'QUARTERLY', label: '季付', months: 3, rent: '每季租金' },
+  { value: 'YEARLY', label: '年付', months: 12, rent: '每年租金' },
+] as const;
+
 interface LeaseForm {
+  rentCycle: Array<(typeof cycles)[number]['value']>;
   tenantName: string;
   tenantPhone: string;
   startDate: string;
@@ -76,6 +84,7 @@ type SigningState = {
 const leaseStepFields: Array<Array<keyof LeaseForm>> = [
   ['startDate', 'endDate', 'autoRenew'],
   [
+    'rentCycle',
     'paymentDay',
     'rentAmount',
     'roomDepositAmount',
@@ -118,6 +127,9 @@ export default function LeaseCreateForm({
   );
   const termFields = useRef<HTMLDivElement>(null);
   const leaseStart = Form.useWatch('startDate', form);
+  const selectedCycle = Form.useWatch('rentCycle', form);
+  const cycle =
+    cycles.find(({ value }) => value === selectedCycle?.[0]) ?? cycles[0];
   const leaseEnd = Form.useWatch('endDate', form);
   const availability = useRoomsControllerListOptions(
     {
@@ -164,7 +176,7 @@ export default function LeaseCreateForm({
         tenantId,
         startDate: values.startDate,
         endDate: values.endDate,
-        rentCycle: 'MONTHLY',
+        rentCycle: values.rentCycle[0],
         paymentDay: Number(values.paymentDay),
         rentAmount: Number(values.rentAmount),
         waterUnitPrice: Number(values.waterUnitPrice),
@@ -276,8 +288,13 @@ export default function LeaseCreateForm({
             },
           ],
           [
+            { label: '付款周期', value: cycle.label },
             {
-              label: '每月租金',
+              label: '折算月租',
+              value: formatMoney(Number(review.rentAmount) / cycle.months),
+            },
+            {
+              label: cycle.rent,
               value: formatMoney(Number(review.rentAmount)),
             },
             {
@@ -285,10 +302,10 @@ export default function LeaseCreateForm({
               value: formatMoney(
                 review.roomDepositAmount
                   ? Number(review.roomDepositAmount)
-                  : Number(review.rentAmount) * 2,
+                  : (Number(review.rentAmount) * 2) / cycle.months,
               ),
             },
-            { label: '付款日', value: `每月 ${review.paymentDay} 日` },
+            { label: '付款日', value: `每期 ${review.paymentDay} 日` },
             { label: '水费单价', value: `${review.waterUnitPrice} 元/吨` },
             { label: '电费单价', value: `${review.powerUnitPrice} 元/度` },
             {
@@ -381,11 +398,12 @@ export default function LeaseCreateForm({
         layout={desktop ? 'horizontal' : 'vertical'}
         style={{ '--prefix-width': 'clamp(4.5rem, 20vw, 7rem)' }}
         initialValues={{
+          rentCycle: ['MONTHLY'],
           autoRenew: true,
           tenantName: contact?.name ?? '',
           tenantPhone: contact?.phone ?? '',
           rentAmount: room.targetRent ? String(room.targetRent) : '',
-          roomDepositAmount: room.targetRent ? String(room.targetRent * 2) : '',
+          roomDepositAmount: '',
           ...draft?.values,
           startDate: initialStartDate || draft?.values.startDate || today(),
           endDate: initialEndDate || draft?.values.endDate || '',
@@ -570,8 +588,15 @@ export default function LeaseCreateForm({
         </div>
         <div hidden={step !== 1}>
           <Form.Item
+            name="rentCycle"
+            label="付款周期"
+            rules={[{ required: true }]}
+          >
+            <PickerField title="付款周期" options={[...cycles]} />
+          </Form.Item>
+          <Form.Item
             name="rentAmount"
-            label="每期租金"
+            label={cycle.rent}
             extra="元"
             rules={[amountRule(0.01), { required: true }]}
           >
@@ -598,7 +623,7 @@ export default function LeaseCreateForm({
           <Form.Item
             name="paymentDay"
             label="每期付款日"
-            description="月付，默认与起租日相同"
+            description="默认与起租日相同"
             rules={[{ required: true, message: '请输入每期付款日' }]}
           >
             <Input

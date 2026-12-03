@@ -7,6 +7,7 @@ import { Apartment } from '../../apartments/entities/apartment.entity';
 import { RoomLifecycleService } from '../../apartments';
 import { BillingEngineService } from '../../bills';
 import { ManualExpensesService } from '../../expenses';
+import { DepositType } from '../../leases/entities/deposit.entity';
 import { Lease } from '../../leases/entities/lease.entity';
 import {
   MasterLease,
@@ -53,6 +54,28 @@ export class OperationImporter {
       this.checkRoomCounts(row, errors);
     }
     for (const row of openingBills) {
+      if (
+        row.payableSource &&
+        (row.payableSource !== 'MANUAL' || row.direction !== '应付')
+      )
+        errors.push({
+          sheet: 'openingBills',
+          rowNumber: row.rowNumber,
+          field: 'payableSource',
+          message: '公寓直接应付须为手工或工单应付',
+        });
+      if (
+        row.depositType &&
+        (row.depositType !== 'ROOM' ||
+          row.direction !== '应收' ||
+          row.billType !== '押金')
+      )
+        errors.push({
+          sheet: 'openingBills',
+          rowNumber: row.rowNumber,
+          field: 'depositType',
+          message: '仅租客押金应收可关联房租押金台账',
+        });
       if (!importChoices.direction.includes(row.direction ?? ''))
         errors.push({
           rowNumber: row.rowNumber,
@@ -154,6 +177,9 @@ export class OperationImporter {
         bathroomCount,
         livingRoomCount,
         status,
+        handoverOn: row.handoverOn
+          ? normalizeHistoryDate(row.handoverOn)
+          : null,
         vacantSince: row.vacantSince
           ? new Date(`${row.vacantSince}T00:00:00Z`)
           : null,
@@ -193,6 +219,8 @@ export class OperationImporter {
       await this.billing.createOpeningReceivable(
         {
           leaseId: lease.id,
+          depositType:
+            row.depositType === 'ROOM' ? DepositType.ROOM : undefined,
           billType: row.billType!,
           name: row.sourceBillName,
           period,
@@ -220,7 +248,8 @@ export class OperationImporter {
       throw new BadRequestException('历史应付对应拿房合同不存在');
     await this.manualExpenses.createOpeningPayable(
       {
-        masterLeaseId: masterLease.id,
+        masterLeaseId: row.payableSource === 'MANUAL' ? null : masterLease.id,
+        sourceBillId: row.sourceBillId,
         apartmentId: apartment.id,
         billType: row.billType!,
         name: row.sourceBillName,

@@ -171,17 +171,20 @@ describe('LedgerService historical snapshots', () => {
     ]);
     const service = new LedgerService(
       {
-        query: jest.fn().mockResolvedValue([
-          {
-            received: '0',
-            paid: '0',
-            remaining: '0',
-            billReceivable: '0',
-            billReceived: '0',
-            billPayable: '0',
-            billPaid: '0',
-          },
-        ]),
+        query: jest
+          .fn()
+          .mockResolvedValueOnce([{ day: '2025-01-01', status: null }])
+          .mockResolvedValue([
+            {
+              received: '0',
+              paid: '0',
+              remaining: '0',
+              billReceivable: '0',
+              billReceived: '0',
+              billPayable: '0',
+              billPaid: '0',
+            },
+          ]),
         getRepository: (entity: unknown) => repos.get(entity),
       } as unknown as DataSource,
       {

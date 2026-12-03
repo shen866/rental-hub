@@ -318,6 +318,6 @@ export class BillsController {
         user.id,
         hasPermission(user.role?.permissions ?? [], PERMISSIONS.BILL_ADJUST),
       );
-    return this.paymentsService.recordBillPayment(id, user.id, dto);
+    return this.paymentsService.collectStatementForFee(id, user.id, dto);
   }
 }
