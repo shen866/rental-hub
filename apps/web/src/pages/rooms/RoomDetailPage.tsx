@@ -14,6 +14,7 @@ import {
 } from 'react-router-dom';
 import {
   formatRoomLayout,
+  useBillsControllerLeaseGroups,
   useBillsControllerList,
   useLeasesControllerList,
   useRoomsControllerGetById,
@@ -29,6 +30,8 @@ import { leaseStatusLabels } from '../../lib/labels';
 import { formatDate, formatMoney, formatPercent } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
+import { isCheckoutSettlementDue } from '../leases/lease';
+import LeaseCheckoutPlanSection from '../leases/LeaseCheckoutPlanSection';
 import RoomProfitSection from './RoomProfitSection';
 import cardStyles from '../../styles/card.module.css';
 import statusStyles from '../../styles/status-tag.module.css';
@@ -37,7 +40,12 @@ import recordStyles from '../../styles/record.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import metricStyles from '../../styles/metric.module.css';
 
-const currentLeaseStatuses = ['ACTIVE', 'RENEWING', 'PENDING_CHECKOUT'];
+const currentLeaseStatuses = [
+  'PENDING_PAYMENT',
+  'ACTIVE',
+  'RENEWING',
+  'PENDING_CHECKOUT',
+];
 
 /** 房间详情汇总经营、当前账单、租约、基础资料和历史记录。 */
 export default function RoomDetailPage() {
@@ -74,6 +82,16 @@ export default function RoomDetailPage() {
   );
 
   const canManageLease = hasPermission(user, 'lease:manage');
+  const settlementDue =
+    canManageLease &&
+    isCheckoutSettlementDue(current?.checkoutPlan?.terminateDate);
+  const canCollect = canViewBills && hasPermission(user, 'payment:collect');
+  const receivables = useBillsControllerLeaseGroups(
+    { leaseId: current?.id, pageSize: 1 },
+    { query: { enabled: !!current && canCollect && !settlementDue } },
+  );
+  const collectible =
+    receivables.data?.data.items[0]?.collectibleRemaining ?? 0;
   const canViewLedger = hasPermission(user, 'ledger:view');
   const room = roomQuery.data?.data as
     import('@rental-hub/api-client').Room | undefined;
@@ -147,6 +165,29 @@ export default function RoomDetailPage() {
                   立即签约
                 </Button>
               )}
+            {current &&
+              (settlementDue && current.checkoutPlan ? (
+                <LeaseCheckoutPlanSection
+                  leaseId={current.id}
+                  terminateDate={current.checkoutPlan.terminateDate}
+                  inspection={current.checkoutPlan.inspection}
+                  canManage={canManageLease}
+                />
+              ) : (
+                canCollect &&
+                collectible > 0 && (
+                  <Button
+                    size="middle"
+                    block
+                    color="primary"
+                    onClick={() =>
+                      void navigate(`/leases/${current.id}/collect`)
+                    }
+                  >
+                    收款 {formatMoney(collectible)}
+                  </Button>
+                )
+              ))}
             {canViewLedger && <RoomProfitSection roomId={room.id} />}
             {canViewLease && current && (
               <Card

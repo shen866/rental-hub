@@ -114,7 +114,6 @@ export default function LeaseDetailPage() {
                     canManage={canManage}
                   />
                 )}
-                <ContractCheckouts contract={{ leaseId: lease.id }} />
                 {['DRAFT', 'PENDING_PAYMENT'].includes(lease.status) &&
                   hasPermission(user, 'contract:void') && (
                     <Button
@@ -134,7 +133,10 @@ export default function LeaseDetailPage() {
                   canManage={canManage}
                   canViewRooms={canViewRooms}
                   canCollect={
-                    canViewBills && hasPermission(user, 'payment:collect')
+                    canViewBills &&
+                    lease.status !== 'HANDED_OVER' &&
+                    lease.importHandover?.managementStatus !== 'STAGED' &&
+                    hasPermission(user, 'payment:collect')
                   }
                   canManageBills={
                     canViewBills && hasPermission(user, 'bill:manage')
@@ -142,6 +144,7 @@ export default function LeaseDetailPage() {
                   active={Boolean(canRenewOrTerminate)}
                   onAction={setAction}
                 />
+                <ContractCheckouts contract={{ leaseId: lease.id }} />
                 {lease.tenant && (
                   <LeaseTenantProfile
                     tenant={lease.tenant}

@@ -1,4 +1,3 @@
-import { Badge } from 'antd-mobile';
 import {
   FileOutline,
   CalendarOutline,
@@ -6,36 +5,24 @@ import {
   HistogramOutline,
 } from 'antd-mobile-icons';
 import { Link } from 'react-router-dom';
-import { useWorkOrdersControllerList } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { workOrderCreate } from '../../lib/navigation';
 import cardStyles from '../../styles/card.module.css';
 import dashboardActionsStyles from './DashboardActions.module.css';
 
-/** 按权限展示快捷操作，并为工单入口显示未完成数量。 */
+/** 按办理权限直接进入各业务表单。 */
 export default function DashboardActions() {
   const { user } = useAuth();
-  const canViewWorkOrders = hasPermission(user, 'work_order:view');
-  const workOrders = useWorkOrdersControllerList(
-    { scope: 'OPEN', pageSize: 1 },
-    {
-      query: {
-        enabled: canViewWorkOrders,
-        select: ({ data }) => data.total,
-      },
-    },
-  );
   const visibleShortcuts = [
     {
-      title: '工单处理',
-      path: '/work-orders',
+      title: '创建工单',
+      path: '/work-orders/new',
       icon: <SetOutline />,
       tone: dashboardActionsStyles.workOrder,
-      visible:
-        canViewWorkOrders ||
-        workOrderCreate.every((permission) => hasPermission(user, permission)),
-      count: workOrders.data,
+      visible: workOrderCreate.every((permission) =>
+        hasPermission(user, permission),
+      ),
     },
     {
       title: '创建租约',
@@ -54,10 +41,11 @@ export default function DashboardActions() {
     },
     {
       title: '水电抄表',
-      path: '/meter-readings',
+      path: '/meter-readings/new',
       icon: <HistogramOutline />,
       tone: dashboardActionsStyles.reading,
-      visible: hasPermission(user, 'bill:view'),
+      visible:
+        hasPermission(user, 'bill:view') && hasPermission(user, 'meter:record'),
     },
   ].filter((item) => item.visible);
   if (!visibleShortcuts.length) return null;
@@ -72,16 +60,13 @@ export default function DashboardActions() {
             className={dashboardActionsStyles.shortcut}
             to={item.path}
             key={item.title}
-            aria-label={`${item.title}${item.count ? `，${item.count} 项待办` : ''}`}
           >
-            <Badge content={item.count || null}>
-              <span
-                aria-hidden="true"
-                className={`${dashboardActionsStyles.icon} ${item.tone}`}
-              >
-                {item.icon}
-              </span>
-            </Badge>
+            <span
+              aria-hidden="true"
+              className={`${dashboardActionsStyles.icon} ${item.tone}`}
+            >
+              {item.icon}
+            </span>
             <span>{item.title}</span>
           </Link>
         ))}

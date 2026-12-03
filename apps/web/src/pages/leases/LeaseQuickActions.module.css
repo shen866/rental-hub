@@ -21,7 +21,10 @@
 
 .quickGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(124px, 8em)), 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(124px, 8em)), 1fr)
+  );
   gap: 8px;
 }
 
@@ -56,4 +59,11 @@
   .actionContent > span {
     display: none;
   }
+}
+
+.summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 600;
 }

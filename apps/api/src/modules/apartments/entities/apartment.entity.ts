@@ -9,6 +9,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { Room } from './room.entity';
 
 /** 公寓使用权随拿房合同生效、到期和终止变化。 */
@@ -58,6 +59,26 @@ export class Apartment {
 
   @Column()
   address: string;
+
+  /** 新签租约默认水费（元/吨），未设置时由经办人填写。 */
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  @Column('decimal', {
+    precision: 10,
+    scale: 2,
+    nullable: true,
+    transformer: decimalTransformer,
+  })
+  defaultWaterUnitPrice?: number | null;
+
+  /** 新签租约默认电费（元/度），未设置时由经办人填写。 */
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  @Column('decimal', {
+    precision: 10,
+    scale: 2,
+    nullable: true,
+    transformer: decimalTransformer,
+  })
+  defaultPowerUnitPrice?: number | null;
 
   /** 当前生效的拿房合同（由 masterLease.activate 写入、terminate 清空） */
   @Column({ type: 'varchar', nullable: true })

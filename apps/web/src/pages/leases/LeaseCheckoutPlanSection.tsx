@@ -9,6 +9,7 @@ import SheetFormLayout from '../../components/SheetFormLayout';
 import { formatDate, getErrorMessage } from '../../lib/format';
 import type { CheckoutSettlementFormValues } from '../checkouts/checkout-settlement';
 import CheckoutSettleForm from '../checkouts/CheckoutSettleForm';
+import { isCheckoutSettlementDue } from './lease';
 import cardStyles from '../../styles/card.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
@@ -41,9 +42,6 @@ export default function LeaseCheckoutPlanSection({
   }
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const businessToday = new Date().toLocaleDateString('en-CA', {
-    timeZone: 'Asia/Shanghai',
-  });
   const cancel = useLeasesControllerCancelCheckout({
     mutation: {
       onSuccess: async () => {
@@ -81,11 +79,13 @@ export default function LeaseCheckoutPlanSection({
             size="middle"
             block
             color="primary"
-            disabled={terminateDate > businessToday || cancel.isPending}
+            disabled={
+              !isCheckoutSettlementDue(terminateDate) || cancel.isPending
+            }
             onClick={() => setOpen(true)}
           >
             <CheckOutline aria-hidden="true" />
-            办理退租结算
+            办理退房结算
           </Button>
           <Button
             size="middle"
@@ -105,7 +105,7 @@ export default function LeaseCheckoutPlanSection({
             bodyClassName={popupStyles.bottomSheetBody}
             destroyOnClose
           >
-            <SheetFormLayout title="办理退租结算" onClose={close}>
+            <SheetFormLayout title="办理退房结算" onClose={close}>
               <p>登记现场验收后，可在下一步逐笔收清历史账单并办理结算。</p>
               <CheckoutSettleForm
                 resume={resume}

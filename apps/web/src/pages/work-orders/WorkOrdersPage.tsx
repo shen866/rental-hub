@@ -1,7 +1,7 @@
 import { AddOutline } from 'antd-mobile-icons';
 import { Card, Button, InfiniteScroll, Toast } from 'antd-mobile';
 import { useState, type ComponentProps } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   getWorkOrdersControllerListQueryKey,
   useWorkOrderMutations,
@@ -21,7 +21,6 @@ import { workOrderCreate } from '../../lib/navigation';
 import { hasPermission } from '../../lib/permissions';
 import ExpenseDetailPopup from '../expenses/ExpenseDetailPopup';
 import WorkOrderCard from './WorkOrderCard';
-import WorkOrderCreatePopup from './WorkOrderCreatePopup';
 import WorkOrderDetailsPopup from './WorkOrderDetailsPopup';
 import WorkOrderFilterDrawer, {
   type WorkOrderFilters,
@@ -37,9 +36,10 @@ const PAGE_SIZE = 20;
 export default function WorkOrdersPage() {
   const [params, setParams] = useSearchParams();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const desktop = useDesktopLayout();
 
-  const [editor, setEditor] = useState<'create' | WorkOrderDto | null>(null);
+  const [editor, setEditor] = useState<WorkOrderDto | null>(null);
   const [expenseId, setExpenseId] = useState<string | null>(null);
 
   const canView = hasPermission(user, 'work_order:view');
@@ -87,7 +87,7 @@ export default function WorkOrdersPage() {
     if (filters.apartmentId) next.set('apartmentId', filters.apartmentId);
     setParams(next, { replace: true });
   };
-  function openEditor(next: WorkOrderDto | 'create') {
+  function openEditor(next: WorkOrderDto) {
     if (mutations.pending) return;
     setExpenseId(null);
     setEditor(next);
@@ -97,7 +97,7 @@ export default function WorkOrdersPage() {
   const handleAction: ComponentProps<
     typeof WorkOrderDetailsPopup
   >['onAction'] = (action, fields) => {
-    if (!editor || editor === 'create' || mutations.pending) return;
+    if (!editor || mutations.pending) return;
     const id = editor.id;
     if (action === 'transfer' && fields?.assigneeId)
       mutations.transfer.mutate({
@@ -124,9 +124,14 @@ export default function WorkOrdersPage() {
         fill={desktop ? 'none' : 'solid'}
         shape={desktop ? 'default' : 'rounded'}
         color="primary"
-        onClick={() => openEditor('create')}
+        onClick={() =>
+          void navigate({
+            pathname: '/work-orders/new',
+            search: params.toString(),
+          })
+        }
       >
-        <AddOutline aria-hidden="true" /> 登记工单
+        <AddOutline aria-hidden="true" /> 创建工单
       </Button>
     </div>
   );
@@ -145,7 +150,7 @@ export default function WorkOrdersPage() {
         <Card className={cardStyles.card}>
           <p className={layoutStyles.emptyHint}>
             {canCreate
-              ? '当前账号可以登记工单，无法查看记录。'
+              ? '当前账号可以创建工单，无法查看记录。'
               : '当前账号没有查看工单的权限。'}
           </p>
         </Card>
@@ -221,16 +226,7 @@ export default function WorkOrdersPage() {
           loadMore={list.loadMore}
         />
       )}
-      {editor === 'create' && (
-        <WorkOrderCreatePopup
-          initialType={type ?? 'REPAIR'}
-          initialApartmentId={apartmentId}
-          pending={mutations.pending}
-          onClose={() => setEditor(null)}
-          onSubmit={(data) => mutations.create.mutate({ data })}
-        />
-      )}
-      {editor && editor !== 'create' && !expenseId && (
+      {editor && !expenseId && (
         <WorkOrderDetailsPopup
           key={editor.id}
           order={editor}

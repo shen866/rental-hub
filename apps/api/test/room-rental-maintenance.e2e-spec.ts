@@ -151,6 +151,46 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     ]);
   });
 
+  it('新签取公寓默认水电单价，合同可以单独约定，清除标准不修改已签合同', async () => {
+    const { req, apartmentId, rooms, lease } = await fixture();
+    const path = `/api/v1/staff/apartments/${apartmentId}`;
+    const rates = { defaultWaterUnitPrice: 4.65, defaultPowerUnitPrice: 1.1 };
+    await req
+      .patch(path)
+      .set(headers)
+      .send({ defaultWaterUnitPrice: 0 })
+      .expect(400);
+    await req.patch(path).set(headers).send(rates).expect(200);
+    const room = await req
+      .get(`/api/v1/staff/rooms/${rooms[0].id}`)
+      .set(headers)
+      .expect(200);
+    expect(room.body.data.apartment).toMatchObject(rates);
+    const signed = await req
+      .post('/api/v1/staff/leases')
+      .set(headers)
+      .send(lease)
+      .expect(201);
+    await req
+      .patch(path)
+      .set(headers)
+      .send({ defaultWaterUnitPrice: null })
+      .expect(200);
+    const apartment = await req.get(path).set(headers).expect(200);
+    expect(apartment.body.data).toMatchObject({
+      defaultWaterUnitPrice: null,
+      defaultPowerUnitPrice: 1.1,
+    });
+    const contract = await req
+      .get(`/api/v1/staff/leases/${signed.body.data.id}`)
+      .set(headers)
+      .expect(200);
+    expect(contract.body.data).toMatchObject({
+      waterUnitPrice: lease.waterUnitPrice,
+      powerUnitPrice: lease.powerUnitPrice,
+    });
+  });
+
   it('房间接口以数量保存户型，区分零和未知并校验整数', async () => {
     const f = await fixture();
     const batchPath = `/api/v1/staff/apartments/${f.apartmentId}/rooms/batch`;

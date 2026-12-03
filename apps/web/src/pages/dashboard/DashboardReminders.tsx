@@ -6,6 +6,7 @@ import {
   HandPayCircleOutline,
   PayCircleOutline,
   RightOutline,
+  SetOutline,
 } from 'antd-mobile-icons';
 import { Link } from 'react-router-dom';
 import {
@@ -14,6 +15,7 @@ import {
   useExpensesControllerList,
   useMeterReadingsControllerListTasks,
   useRemindersControllerList,
+  useWorkOrdersControllerList,
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import { formatMoney } from '../../lib/format';
@@ -31,6 +33,11 @@ export default function DashboardReminders() {
 
   const canViewExpenses = hasPermission(user, 'expense:view');
 
+  const canViewWorkOrders = hasPermission(user, 'work_order:view');
+  const workOrders = useWorkOrdersControllerList(
+    { scope: 'OPEN', pageSize: 1 },
+    { query: { enabled: canViewWorkOrders, select: ({ data }) => data.total } },
+  );
   const unpaidExpenses = useExpensesControllerList(
     { view: 'TODO', pageSize: 1 },
     { query: { enabled: canViewExpenses, select: ({ data }) => data.total } },
@@ -76,7 +83,17 @@ export default function DashboardReminders() {
     },
   );
 
-  const rows = [
+  const pendingRows = [
+    {
+      visible: canViewWorkOrders,
+      title: '工单处理',
+      icon: <SetOutline />,
+      tone: styles.reading,
+      count: workOrders.data ?? 0,
+      detail: `${workOrders.data ?? 0} 项未完成`,
+      path: '/work-orders?scope=OPEN',
+      query: workOrders,
+    },
     {
       visible: canViewBills,
       title: '账单收款',
@@ -124,12 +141,12 @@ export default function DashboardReminders() {
       tone: styles.booking,
       count: bookings.data ?? 0,
       detail: `${bookings.data ?? 0} 笔已预订待签约`,
-      path: '/bookings',
+      path: '/bookings?status=OPEN',
       query: bookings,
     },
-  ].filter((row) => row.visible);
+  ].filter((row) => row.visible && (row.count > 0 || row.query.isError));
 
-  if (!rows.length) return null;
+  if (!pendingRows.length) return null;
   return (
     <Card
       title={<h2>待办事务统计</h2>}
@@ -137,24 +154,22 @@ export default function DashboardReminders() {
       headerClassName={cardStyles.sectionHeading}
     >
       <div className={styles.rows}>
-        {rows.map(({ title, detail, path, query, icon, tone, count }) => (
-          <Link key={path} to={path} className={styles.row}>
-            <span aria-hidden="true" className={`${styles.icon} ${tone}`}>
-              {icon}
-            </span>
-            <strong className={styles.label}>{title}</strong>
-            <span
-              className={`${styles.detail} ${query.isSuccess && count > 0 ? styles.pending : ''}`}
-            >
-              {query.isLoading
-                ? '加载中…'
-                : query.isError
-                  ? '统计暂不可用'
-                  : detail}
-            </span>
-            <RightOutline aria-hidden="true" className={styles.arrow} />
-          </Link>
-        ))}
+        {pendingRows.map(
+          ({ title, detail, path, query, icon, tone, count }) => (
+            <Link key={path} to={path} className={styles.row}>
+              <span aria-hidden="true" className={`${styles.icon} ${tone}`}>
+                {icon}
+              </span>
+              <strong className={styles.label}>{title}</strong>
+              <span
+                className={`${styles.detail} ${query.isSuccess && count > 0 ? styles.pending : ''}`}
+              >
+                {query.isError ? '统计暂不可用' : detail}
+              </span>
+              <RightOutline aria-hidden="true" className={styles.arrow} />
+            </Link>
+          ),
+        )}
       </div>
     </Card>
   );

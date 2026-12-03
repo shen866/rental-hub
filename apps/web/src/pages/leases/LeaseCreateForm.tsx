@@ -1,9 +1,9 @@
 import { CheckOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
 import dayjs from 'dayjs';
 import { Input, Button, Form, Switch, Toast, NavBar } from 'antd-mobile';
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   leasesControllerCreate,
   useRoomsControllerListOptions,
@@ -48,6 +48,20 @@ interface LeaseForm {
   fees?: LeaseFeeFormValue[];
 }
 
+type TenantOption = { value: string; label: string };
+type SigningState = {
+  bookingContact?: { id?: string; name?: string | null; phone?: string | null };
+  signingDraft?: {
+    roomId: string;
+    apartmentId: string;
+    waterPriceOverridden: boolean;
+    powerPriceOverridden: boolean;
+    values: Partial<LeaseForm>;
+    selectedTenant?: TenantOption;
+    step: number;
+  };
+};
+
 const leaseStepFields: Array<Array<keyof LeaseForm>> = [
   ['startDate', 'endDate', 'autoRenew'],
   [
@@ -82,21 +96,24 @@ export default function LeaseCreateForm({
   const desktop = useDesktopLayout();
   const goBack = usePageBack();
   const roomId = room.id;
-  const state: unknown = useLocation().state;
-  const contact = (
-    state as {
-      bookingContact?: {
-        id?: string;
-        name?: string | null;
-        phone?: string | null;
-      };
-    } | null
-  )?.bookingContact;
+  const location = useLocation();
+  const state = location.state as SigningState | null;
+  const contact = state?.bookingContact;
+  const draft = state?.signingDraft;
   const navigate = useNavigate();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<LeaseForm>();
-  const tenantName = Form.useWatch('tenantName', form);
-  const tenantPhone = Form.useWatch('tenantPhone', form);
+  const [step, setStep] = useState(
+    draft && draft.apartmentId !== room.apartmentId
+      ? Math.min(draft.step, 1)
+      : (draft?.step ?? 0),
+  );
+  const [selectedTenant, setSelectedTenant] = useState(draft?.selectedTenant);
+  const [feesExpanded, setFeesExpanded] = useState(
+    Boolean(draft?.values.fees?.length),
+  );
+  const termFields = useRef<HTMLDivElement>(null);
   const leaseStart = Form.useWatch('startDate', form);
   const leaseEnd = Form.useWatch('endDate', form);
   const availability = useRoomsControllerListOptions(
@@ -113,33 +130,6 @@ export default function LeaseCreateForm({
     availability.isSuccess &&
     !availability.data.data.items.some((item) => item.id === roomId);
 
-  const [step, setStep] = useState(0);
-  const [selectedTenant, setSelectedTenant] = useState<{
-    value: string;
-    label: string;
-  }>();
-
-  useEffect(() => {
-    setStep(0);
-    setSelectedTenant(undefined);
-    form.setFieldsValue({
-      tenantName: contact?.name ?? '',
-      tenantPhone: contact?.phone ?? '',
-      startDate: initialStartDate || today(),
-      endDate: initialEndDate || '',
-      paymentDay: String(dayjs(initialStartDate || today()).date()),
-      rentAmount: '',
-      waterUnitPrice: '',
-      powerUnitPrice: '',
-      roomDepositAmount: '',
-      initialWaterReading: '',
-      initialPowerReading: '',
-      autoRenew: true,
-      note: '',
-      fees: [],
-    });
-  }, [form, initialStartDate, initialEndDate, contact]);
-  const { user } = useAuth();
   const canViewTenants = hasPermission(user, 'lease:view');
   const tenants = useTenantsControllerList(
     { pageSize: 1000 },
@@ -147,14 +137,6 @@ export default function LeaseCreateForm({
       query: { enabled: canViewTenants },
     },
   );
-  useEffect(() => {
-    const rent = room.targetRent ?? 0;
-    if (!form.getFieldValue('rentAmount') && rent > 0) {
-      form.setFieldValue('rentAmount', String(rent));
-      form.setFieldValue('roomDepositAmount', String(rent * 2));
-    }
-  }, [form, room]);
-
   const mutation = useMutation({
     mutationFn: async (values: LeaseForm) => {
       let tenantId = selectedTenant?.value;
@@ -202,6 +184,7 @@ export default function LeaseCreateForm({
       void navigate(`/leases/${lease.id}`, { replace: true });
     },
     onError: (error) => {
+      void availability.refetch();
       Toast.show({ icon: 'fail', content: getErrorMessage(error) });
     },
   });
@@ -226,8 +209,53 @@ export default function LeaseCreateForm({
     />
   );
 
+  /** 把当前合同留在原历史记录，选房和浏览器返回均可恢复输入。 */
+  function changeRoom() {
+    const values = form.getFieldsValue(true) as Partial<LeaseForm>;
+    const nextState: SigningState = {
+      bookingContact: contact,
+      signingDraft: {
+        roomId,
+        apartmentId: room.apartmentId,
+        selectedTenant,
+        step,
+        values,
+        waterPriceOverridden:
+          !!values.waterUnitPrice &&
+          Number(values.waterUnitPrice) !==
+            room.apartment?.defaultWaterUnitPrice,
+        powerPriceOverridden:
+          !!values.powerUnitPrice &&
+          Number(values.powerUnitPrice) !==
+            room.apartment?.defaultPowerUnitPrice,
+      },
+    };
+    const search = new URLSearchParams();
+    if (leaseStart) search.set('availableFrom', leaseStart);
+    if (leaseEnd) search.set('availableTo', leaseEnd);
+    void navigate(
+      { pathname: location.pathname, search: search.toString() },
+      { replace: true, state: nextState },
+    );
+    void navigate(
+      { pathname: '/rooms', search: search.toString() },
+      { state: nextState },
+    );
+  }
+
+  function editTerm() {
+    setStep(0);
+    requestAnimationFrame(() => termFields.current?.focus());
+  }
+
   const submit = (values: LeaseForm) => {
-    if (!mutation.isPending) mutation.mutate(values);
+    if (
+      !mutation.isPending &&
+      availability.isSuccess &&
+      !availability.isFetching &&
+      !unavailable
+    )
+      mutation.mutate(values);
   };
 
   const termOptions = leaseTerms.map(({ months, label }) => ({
@@ -284,33 +312,24 @@ export default function LeaseCreateForm({
           {room.status === 'OCCUPIED'
             ? '该房间已出租。'
             : '该房间在所选租期内不可出租。'}{' '}
-          <Link
-            to={{
-              pathname: '/rooms',
-              search: new URLSearchParams({
-                ...(leaseStart ? { availableFrom: leaseStart } : {}),
-                ...(leaseEnd ? { availableTo: leaseEnd } : {}),
-              }).toString(),
-            }}
-            state={
-              contact
-                ? {
-                    bookingContact: {
-                      ...contact,
-                      name: tenantName ?? contact.name,
-                      phone: tenantPhone ?? contact.phone,
-                    },
-                  }
-                : undefined
-            }
-          >
-            重新选择空房
-          </Link>
+          <Button size="small" fill="outline" onClick={editTerm}>
+            修改租期
+          </Button>
+          <Button size="small" fill="none" onClick={changeRoom}>
+            更换房间
+          </Button>
         </p>
       )}
       {availability.isError && (
         <p className={layoutStyles.emptyHint}>
-          房间可用性加载失败，请稍后重试。
+          房间可用性加载失败。
+          <Button
+            size="small"
+            fill="none"
+            onClick={() => void availability.refetch()}
+          >
+            重试
+          </Button>
         </p>
       )}
       <Form
@@ -318,12 +337,35 @@ export default function LeaseCreateForm({
         layout={desktop ? 'horizontal' : 'vertical'}
         style={{ '--prefix-width': 'clamp(4.5rem, 20vw, 7rem)' }}
         initialValues={{
-          startDate: today(),
-          paymentDay: String(dayjs(initialStartDate || today()).date()),
-          waterUnitPrice: '',
-          powerUnitPrice: '',
-          roomDepositAmount: '',
           autoRenew: true,
+          tenantName: contact?.name ?? '',
+          tenantPhone: contact?.phone ?? '',
+          rentAmount: room.targetRent ? String(room.targetRent) : '',
+          roomDepositAmount: room.targetRent ? String(room.targetRent * 2) : '',
+          ...draft?.values,
+          startDate: initialStartDate || draft?.values.startDate || today(),
+          endDate: initialEndDate || draft?.values.endDate || '',
+          paymentDay:
+            draft?.values.paymentDay ??
+            String(dayjs(initialStartDate || today()).date()),
+          waterUnitPrice:
+            (draft?.apartmentId === room.apartmentId ||
+            draft?.waterPriceOverridden
+              ? draft.values.waterUnitPrice
+              : undefined) ??
+            room.apartment?.defaultWaterUnitPrice?.toString() ??
+            '',
+          powerUnitPrice:
+            (draft?.apartmentId === room.apartmentId ||
+            draft?.powerPriceOverridden
+              ? draft.values.powerUnitPrice
+              : undefined) ??
+            room.apartment?.defaultPowerUnitPrice?.toString() ??
+            '',
+          initialWaterReading:
+            draft?.roomId === roomId ? draft.values.initialWaterReading : '',
+          initialPowerReading:
+            draft?.roomId === roomId ? draft.values.initialPowerReading : '',
         }}
         onFinish={submit}
         footer={
@@ -333,12 +375,7 @@ export default function LeaseCreateForm({
                 size="middle"
                 block
                 fill="outline"
-                disabled={
-                  mutation.isPending ||
-                  availability.isFetching ||
-                  availability.isError ||
-                  unavailable
-                }
+                disabled={mutation.isPending}
                 onClick={() => setStep((current) => current - 1)}
               >
                 <LeftOutline aria-hidden="true" />
@@ -428,68 +465,73 @@ export default function LeaseCreateForm({
               </Form.Item>
             </>
           )}
-          <Form.Item
-            name="startDate"
-            label="起租日期"
-            rules={[{ required: true }]}
-          >
-            <DateField
-              maxDate={dayjs().add(7, 'day').format('YYYY-MM-DD')}
-              onChange={(value) => {
-                form.setFieldValue('paymentDay', String(dayjs(value).date()));
-                if (leaseEnd && !dayjs(leaseEnd).isAfter(dayjs(value), 'day')) {
-                  form.setFieldValue('endDate', '');
-                }
-              }}
-            />
-          </Form.Item>
-          <Form.Item
-            name="endDate"
-            label="结束日期"
-            description={
-              <div
-                className={styles.termOptions}
-                role="group"
-                aria-label="快速选择租期"
-              >
-                <span>快速选择租期：</span>
-                {termOptions.map(({ label, endDate }) => (
-                  <Button
-                    key={label}
-                    type="button"
-                    size="small"
-                    fill={leaseEnd === endDate ? 'solid' : 'outline'}
-                    color={leaseEnd === endDate ? 'primary' : 'default'}
-                    aria-pressed={leaseEnd === endDate}
-                    disabled={!leaseStart}
-                    onClick={() => form.setFieldValue('endDate', endDate)}
-                  >
-                    {label}
-                  </Button>
-                ))}
-              </div>
-            }
-            dependencies={['startDate']}
-            rules={[
-              { required: true, message: '请选择结束日期' },
-              {
-                validator: (_, value: string) =>
-                  !value ||
-                  dayjs(value).isAfter(
-                    dayjs(form.getFieldValue('startDate') as string),
-                    'day',
-                  )
-                    ? Promise.resolve()
-                    : Promise.reject(new Error('结束日期必须晚于起租日期')),
-              },
-            ]}
-          >
-            <DateField
-              minDate={dayjs(leaseStart || today())
-                .add(1, 'day')
-                .format('YYYY-MM-DD')}
-            />
-          </Form.Item>
+          <div ref={termFields} tabIndex={-1}>
+            <Form.Item
+              name="startDate"
+              label="起租日期"
+              rules={[{ required: true }]}
+            >
+              <DateField
+                maxDate={dayjs().add(7, 'day').format('YYYY-MM-DD')}
+                onChange={(value) => {
+                  form.setFieldValue('paymentDay', String(dayjs(value).date()));
+                  if (
+                    leaseEnd &&
+                    !dayjs(leaseEnd).isAfter(dayjs(value), 'day')
+                  ) {
+                    form.setFieldValue('endDate', '');
+                  }
+                }}
+              />
+            </Form.Item>
+            <Form.Item
+              name="endDate"
+              label="结束日期"
+              description={
+                <div
+                  className={styles.termOptions}
+                  role="group"
+                  aria-label="快速选择租期"
+                >
+                  <span>快速选择租期：</span>
+                  {termOptions.map(({ label, endDate }) => (
+                    <Button
+                      key={label}
+                      type="button"
+                      size="small"
+                      fill={leaseEnd === endDate ? 'solid' : 'outline'}
+                      color={leaseEnd === endDate ? 'primary' : 'default'}
+                      aria-pressed={leaseEnd === endDate}
+                      disabled={!leaseStart}
+                      onClick={() => form.setFieldValue('endDate', endDate)}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+              }
+              dependencies={['startDate']}
+              rules={[
+                { required: true, message: '请选择结束日期' },
+                {
+                  validator: (_, value: string) =>
+                    !value ||
+                    dayjs(value).isAfter(
+                      dayjs(form.getFieldValue('startDate') as string),
+                      'day',
+                    )
+                      ? Promise.resolve()
+                      : Promise.reject(new Error('结束日期必须晚于起租日期')),
+                },
+              ]}
+            >
+              <DateField
+                minDate={dayjs(leaseStart || today())
+                  .add(1, 'day')
+                  .format('YYYY-MM-DD')}
+              />
+            </Form.Item>
+          </div>
           <Form.Item
             name="autoRenew"
             label="自动续租"
@@ -500,21 +542,6 @@ export default function LeaseCreateForm({
           </Form.Item>
         </div>
         <div hidden={step !== 1}>
-          <Form.Item label="付款周期">月付</Form.Item>
-          <Form.Item
-            name="paymentDay"
-            label="每期付款日"
-            description="默认与起租日相同"
-            rules={[{ required: true, message: '请输入每期付款日' }]}
-          >
-            <Input
-              className={fieldStyles.fieldInput}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={31}
-            />
-          </Form.Item>
           <Form.Item
             name="rentAmount"
             label="每期租金"
@@ -540,9 +567,28 @@ export default function LeaseCreateForm({
             />
           </Form.Item>
           <Form.Item
+            name="paymentDay"
+            label="每期付款日"
+            description="月付，默认与起租日相同"
+            rules={[{ required: true, message: '请输入每期付款日' }]}
+          >
+            <Input
+              className={fieldStyles.fieldInput}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={31}
+            />
+          </Form.Item>
+          <Form.Item
             name="waterUnitPrice"
             label="水费单价"
             extra="元/吨"
+            description={
+              room.apartment?.defaultWaterUnitPrice
+                ? `公寓标准 ${room.apartment.defaultWaterUnitPrice} 元/吨，可按合同修改`
+                : undefined
+            }
             rules={[{ required: true, message: '请输入水费单价' }]}
           >
             <Input
@@ -556,6 +602,11 @@ export default function LeaseCreateForm({
             name="powerUnitPrice"
             label="电费单价"
             extra="元/度"
+            description={
+              room.apartment?.defaultPowerUnitPrice
+                ? `公寓标准 ${room.apartment.defaultPowerUnitPrice} 元/度，可按合同修改`
+                : undefined
+            }
             rules={[{ required: true, message: '请输入电费单价' }]}
           >
             <Input
@@ -565,14 +616,29 @@ export default function LeaseCreateForm({
               min={0.01}
             />
           </Form.Item>
-          <Form.Item
-            name="fees"
-            label="附加费"
-            rules={[{ validator: validateLeaseFees }]}
-            validateTrigger="onBlur"
-          >
-            <LeaseFeeFields />
-          </Form.Item>
+          {feesExpanded ? (
+            <Form.Item
+              name="fees"
+              label="附加费"
+              rules={[{ validator: validateLeaseFees }]}
+              validateTrigger="onBlur"
+            >
+              <LeaseFeeFields />
+            </Form.Item>
+          ) : (
+            <Button
+              type="button"
+              size="small"
+              fill="none"
+              color="primary"
+              onClick={() => {
+                form.setFieldValue('fees', [{ name: '', amount: '' }]);
+                setFeesExpanded(true);
+              }}
+            >
+              添加附加费
+            </Button>
+          )}
         </div>
         <div hidden={step !== 2}>
           <Form.Item

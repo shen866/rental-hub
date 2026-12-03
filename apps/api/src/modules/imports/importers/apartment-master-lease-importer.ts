@@ -324,6 +324,8 @@ export class ApartmentMasterLeaseImporter {
       {
         name: row.apartmentName!,
         address: row.address!,
+        defaultWaterUnitPrice: row.defaultWaterUnitPrice || null,
+        defaultPowerUnitPrice: row.defaultPowerUnitPrice || null,
         code: row.apartmentCode,
       },
     );

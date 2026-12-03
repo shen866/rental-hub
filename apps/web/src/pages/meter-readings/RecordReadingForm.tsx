@@ -15,7 +15,6 @@ import { hasPermission } from '../../lib/permissions';
 import fieldStyles from '../../styles/fields.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
-type ReadingTask = MeterReadingTaskDto;
 type ReadingForm = {
   waterValue: string;
   powerValue: string;
@@ -37,11 +36,13 @@ const transitionOptions = [
 ];
 
 /** 录入单个房间的水电读数及换表信息。 */
-export default function RecordReadingPopup({
+export default function RecordReadingForm({
   task,
   onClose,
+  standalone = false,
 }: {
-  task: ReadingTask;
+  task: MeterReadingTaskDto;
+  standalone?: boolean;
   onClose: () => void;
 }) {
   const { user } = useAuth();
@@ -50,12 +51,11 @@ export default function RecordReadingPopup({
   const [powerTransitionKind, setPowerTransitionKind] = useState('NORMAL');
   /** 保存后刷新房间分表任务。 */
   const afterRecord = async () => {
+    Toast.show({ icon: 'success', content: '水电读数已保存' });
     onClose();
-    await Promise.all([
-      client.invalidateQueries({
-        queryKey: getMeterReadingsControllerListTasksQueryKey(),
-      }),
-    ]);
+    await client.invalidateQueries({
+      queryKey: getMeterReadingsControllerListTasksQueryKey(),
+    });
   };
   const roomsMutation = useMeterReadingsControllerRecord({
     mutation: {
@@ -66,6 +66,7 @@ export default function RecordReadingPopup({
   });
   /** 将读数和衔接信息提交到房间抄表接口。 */
   const save = (values: ReadingForm) => {
+    if (roomsMutation.isPending) return;
     const transition = (
       kind: string,
       oldFinalValue?: string,
@@ -106,12 +107,21 @@ export default function RecordReadingPopup({
   const isPending = roomsMutation.isPending;
   const canConfirmTransition = hasPermission(user, 'meter:transition_confirm');
 
-  return (
-    <ResponsivePopup
-      formLayout
-      label="录入水电读数"
-      onClose={isPending ? undefined : onClose}
+  const submitButton = (
+    <Button
+      size={standalone ? 'middle' : 'small'}
+      block={standalone}
+      color="primary"
+      type="submit"
+      loading={isPending}
+      disabled={isPending}
     >
+      <CheckOutline aria-hidden="true" />
+      保存并重算
+    </Button>
+  );
+  const fields = (
+    <>
       <p className={popupStyles.popupSubtitle}>
         {`${task.apartmentName} · ${task.roomNo}`} · 上期水
         {task.previousWaterValue ?? '未记录'} · 电
@@ -126,18 +136,8 @@ export default function RecordReadingPopup({
           powerTransitionKind: ['NORMAL'],
         }}
         onFinish={save}
-        submitAction={
-          <Button
-            size="small"
-            color="primary"
-            type="submit"
-            loading={isPending}
-            disabled={isPending}
-          >
-            <CheckOutline aria-hidden="true" />
-            保存并重算
-          </Button>
-        }
+        footer={standalone && submitButton}
+        submitAction={!standalone && submitButton}
       >
         <Form.Item label="抄表月份">
           <span>{task.month}</span>
@@ -270,6 +270,17 @@ export default function RecordReadingPopup({
           <Input className={fieldStyles.fieldInput} />
         </Form.Item>
       </SheetForm>
+    </>
+  );
+  return standalone ? (
+    fields
+  ) : (
+    <ResponsivePopup
+      formLayout
+      label="录入水电读数"
+      onClose={isPending ? undefined : onClose}
+    >
+      {fields}
     </ResponsivePopup>
   );
 }

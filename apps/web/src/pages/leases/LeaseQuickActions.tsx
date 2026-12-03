@@ -12,9 +12,12 @@ import {
 import { useState } from 'react';
 import {
   useLeaseChargesControllerSummary,
+  useBillsControllerLeaseGroups,
   type LeaseDetailResponseDto,
 } from '@rental-hub/api-client';
 import { useNavigate } from 'react-router-dom';
+import { formatMoney } from '../../lib/format';
+import { isCheckoutSettlementDue } from './lease';
 import KeyDepositForm from './KeyDepositForm';
 import LeaseChargeForm from './LeaseChargeForm';
 import cardStyles from '../../styles/card.module.css';
@@ -47,6 +50,15 @@ export default function LeaseQuickActions({
   const keySummary = useLeaseChargesControllerSummary(lease.id, {
     query: { enabled: active && canManageKeys },
   });
+  const settlementDue =
+    canManage && isCheckoutSettlementDue(lease.checkoutPlan?.terminateDate);
+  const receivables = useBillsControllerLeaseGroups(
+    { leaseId: lease.id, pageSize: 1 },
+    { query: { enabled: canCollect && !settlementDue } },
+  );
+  const collectible =
+    receivables.data?.data.items[0]?.collectibleRemaining ?? 0;
+  const showCollection = canCollect && !settlementDue && collectible > 0;
   const keyData = keySummary.data?.data;
   const actions = [
     {
@@ -89,7 +101,7 @@ export default function LeaseQuickActions({
       group: '服务与费用',
       title: '收款',
       icon: <CollectMoneyOutline />,
-      visible: canCollect,
+      visible: canCollect && !showCollection,
       onClick: () => void navigate(`/leases/${lease.id}/collect`),
     },
     {
@@ -113,48 +125,70 @@ export default function LeaseQuickActions({
     },
   ].filter((action) => active && action.visible);
 
-  if (!actions.length) return null;
+  if (!actions.length && !showCollection) return null;
   return (
     <>
-      <Card className={cardStyles.card}>
-        {['合同办理', '服务与费用', '钥匙管理'].map((group) => {
-          const entries = actions.filter((action) => action.group === group);
-          if (!entries.length) return null;
-          return (
-            <section key={group} className={styles.section} aria-label={group}>
-              <h3 className={styles.heading}>{group}</h3>
-              <div className={styles.quickGrid}>
-                {entries.map((action) => (
-                  <Button
-                    key={action.title}
-                    size="small"
-                    type="button"
-                    fill={action.danger ? 'outline' : 'solid'}
-                    color={action.danger ? 'danger' : 'default'}
-                    onClick={action.onClick}
-                    disabled={action.disabled}
-                  >
-                    <span className={styles.actionContent}>
-                      <span aria-hidden="true">{action.icon}</span>
-                      {action.title}
-                    </span>
-                  </Button>
-                ))}
-              </div>
-            </section>
-          );
-        })}
+      {showCollection && (
+        <Button
+          block
+          size="middle"
+          color="primary"
+          onClick={() => void navigate(`/leases/${lease.id}/collect`)}
+        >
+          <CollectMoneyOutline aria-hidden="true" /> 收款{' '}
+          {formatMoney(collectible)}
+        </Button>
+      )}
+      {actions.length > 0 && (
+        <Card className={cardStyles.card}>
+          <details>
+            <summary className={styles.summary}>更多租约操作</summary>
+            {['合同办理', '服务与费用', '钥匙管理'].map((group) => {
+              const entries = actions.filter(
+                (action) => action.group === group,
+              );
+              if (!entries.length) return null;
+              return (
+                <section
+                  key={group}
+                  className={styles.section}
+                  aria-label={group}
+                >
+                  <h3 className={styles.heading}>{group}</h3>
+                  <div className={styles.quickGrid}>
+                    {entries.map((action) => (
+                      <Button
+                        key={action.title}
+                        size="small"
+                        type="button"
+                        fill={action.danger ? 'outline' : 'solid'}
+                        color={action.danger ? 'danger' : 'default'}
+                        onClick={action.onClick}
+                        disabled={action.disabled}
+                      >
+                        <span className={styles.actionContent}>
+                          <span aria-hidden="true">{action.icon}</span>
+                          {action.title}
+                        </span>
+                      </Button>
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
 
-        {keySummary.isError && canManageKeys && (
-          <Button
-            size="small"
-            fill="none"
-            onClick={() => void keySummary.refetch()}
-          >
-            钥匙信息加载失败，点击重试
-          </Button>
-        )}
-      </Card>
+            {keySummary.isError && canManageKeys && (
+              <Button
+                size="small"
+                fill="none"
+                onClick={() => void keySummary.refetch()}
+              >
+                钥匙信息加载失败，点击重试
+              </Button>
+            )}
+          </details>
+        </Card>
+      )}
 
       {returningKeys && keyData && (
         <KeyDepositForm

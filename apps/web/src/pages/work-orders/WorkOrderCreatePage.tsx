@@ -4,25 +4,30 @@ import {
   TextArea,
   Button,
   Form,
-  Popup,
+  Toast,
   Switch,
   DatePicker,
 } from 'antd-mobile';
 import { useRef, useState } from 'react';
 import {
+  useWorkOrderMutations,
   workOrderTypeLabels,
   workOrderTypeOptions,
   type CreateWorkOrderDto,
 } from '@rental-hub/api-client';
 import dayjs from 'dayjs';
-import SheetFormLayout from '../../components/SheetFormLayout';
-import SheetForm from '../../components/SheetForm';
+import DetailPageLayout from '../../components/DetailPageLayout';
+import { useSearchParams } from 'react-router-dom';
+import { workOrderCreate } from '../../lib/navigation';
+import { getErrorMessage } from '../../lib/format';
+import { hasPermission } from '../../lib/permissions';
+import { useAuth } from '../../auth/AuthContext';
+import usePageBack from '../../hooks/usePageBack';
 import WorkOrderApartmentPicker from './WorkOrderApartmentPicker';
 import WorkOrderRoomField, {
   type WorkOrderRoomOption,
 } from './WorkOrderRoomField';
 import fieldStyles from '../../styles/fields.module.css';
-import popupStyles from '../../styles/popup.module.css';
 
 type Values = Omit<CreateWorkOrderDto, 'type' | 'expectedCompletionAt'> & {
   type: CreateWorkOrderDto['type'][];
@@ -30,31 +35,34 @@ type Values = Omit<CreateWorkOrderDto, 'type' | 'expectedCompletionAt'> & {
 };
 
 /** 登记统一工单，并按类型和房间生成可编辑的默认事项。 */
-export default function WorkOrderCreatePopup({
-  initialType,
-  initialApartmentId,
-  pending,
-  onClose,
-  onSubmit,
-}: {
-  initialType: CreateWorkOrderDto['type'];
-  initialApartmentId?: string;
-  pending: boolean;
-  onClose: () => void;
-  onSubmit: (data: CreateWorkOrderDto) => void;
-}) {
+export default function WorkOrderCreatePage() {
+  const { user } = useAuth();
+  const [params] = useSearchParams();
+  const goBack = usePageBack();
   const [form] = Form.useForm<Values>();
   const [selectingTime, setSelectingTime] = useState(false);
   const [selectedRooms, setSelectedRooms] = useState<WorkOrderRoomOption[]>([]);
   const generatedDescription = useRef('');
+  const initialType =
+    workOrderTypeOptions.find(({ value }) => value === params.get('type'))
+      ?.value ?? 'REPAIR';
+  const initialApartmentId = params.get('apartmentId') ?? undefined;
+  const canCreate = workOrderCreate.every((permission) =>
+    hasPermission(user, permission),
+  );
+  const mutations = useWorkOrderMutations({
+    onSuccess: (message) => {
+      Toast.show({ icon: 'success', content: message });
+      goBack('/work-orders');
+    },
+    onError: (error) =>
+      Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
+  });
+  const pending = mutations.create.isPending;
   const types = Form.useWatch<Values['type']>('type', form);
   const selectedType = types?.[0] ?? initialType;
   const apartmentId =
     Form.useWatch<string>('apartmentId', form) ?? initialApartmentId;
-  const close = () => {
-    if (!pending) onClose();
-  };
-
   /** 只替换空白或仍由系统生成的事项，保留用户手动编辑的内容。 */
   const updateDefaultDescription = (
     type: CreateWorkOrderDto['type'],
@@ -70,20 +78,9 @@ export default function WorkOrderCreatePopup({
   };
 
   return (
-    <Popup
-      visible
-      onClose={close}
-      onMaskClick={close}
-      bodyClassName={popupStyles.bottomSheetBody}
-    >
-      <SheetFormLayout
-        title="登记工单"
-        onClose={!pending ? close : undefined}
-        role="dialog"
-        aria-modal="true"
-        aria-label="登记工单"
-      >
-        <SheetForm
+    <DetailPageLayout title="创建工单" back="/work-orders">
+      {canCreate ? (
+        <Form
           form={form}
           initialValues={{
             type: [initialType],
@@ -96,22 +93,25 @@ export default function WorkOrderCreatePopup({
             ...values
           }: Values) => {
             if (pending || !type) return;
-            onSubmit({
-              type,
-              ...values,
-              expectedCompletionAt: expectedCompletionAt.toISOString(),
+            mutations.create.mutate({
+              data: {
+                type,
+                ...values,
+                expectedCompletionAt: expectedCompletionAt.toISOString(),
+              },
             });
           }}
-          submitAction={
+          footer={
             <Button
-              size="small"
+              size="middle"
+              block
               type="submit"
               color="primary"
               loading={pending}
               disabled={pending}
             >
               <AddOutline aria-hidden="true" />
-              登记工单
+              创建工单
             </Button>
           }
         >
@@ -213,8 +213,10 @@ export default function WorkOrderCreatePopup({
               placeholder="描述需要解决的问题和完成要求"
             />
           </Form.Item>
-        </SheetForm>
-      </SheetFormLayout>
-    </Popup>
+        </Form>
+      ) : (
+        <p>当前账号没有创建工单的权限。</p>
+      )}
+    </DetailPageLayout>
   );
 }

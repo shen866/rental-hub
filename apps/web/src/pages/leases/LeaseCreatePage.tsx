@@ -21,11 +21,14 @@ export default function LeaseCreatePage() {
     query: { enabled: canCreate },
   });
   const room = query.data?.data;
+  // 表单首次挂载时读取最新的公寓费率，后台刷新期间保留已输入的合同。
+  const loadingRoom = query.isFetching && !query.isFetchedAfterMount;
 
   return (
     <div className={layoutStyles.formPage}>
-      {room && canCreate ? (
+      {room && !loadingRoom && canCreate ? (
         <LeaseCreateForm
+          key={room.id}
           room={room}
           initialStartDate={params.get('availableFrom') || undefined}
           initialEndDate={params.get('availableTo') || undefined}
@@ -41,7 +44,7 @@ export default function LeaseCreatePage() {
             </NavBar>
           </header>
           <AsyncContent
-            loading={query.isLoading}
+            loading={query.isLoading || loadingRoom}
             error={query.error}
             empty
             emptyDescription="房间不存在或当前账号没有创建租约的权限。"

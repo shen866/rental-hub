@@ -122,7 +122,14 @@ export class ApartmentsService {
 
   createImportedApartment(
     manager: EntityManager,
-    data: Pick<Apartment, 'name' | 'address' | 'code'>,
+    data: Pick<
+      Apartment,
+      | 'name'
+      | 'address'
+      | 'code'
+      | 'defaultWaterUnitPrice'
+      | 'defaultPowerUnitPrice'
+    >,
   ) {
     return manager.getRepository(Apartment).save(data);
   }

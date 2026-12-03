@@ -1,3 +1,5 @@
+import RecordReadingPage from './pages/meter-readings/RecordReadingPage';
+import WorkOrderCreatePage from './pages/work-orders/WorkOrderCreatePage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { AuthProvider, RequireAuth } from './auth/AuthContext';
@@ -66,6 +68,14 @@ export default function App() {
                   <Route
                     path="/leases/:id/collect"
                     element={<CollectionPage />}
+                  />
+                  <Route
+                    path="/work-orders/new"
+                    element={<WorkOrderCreatePage />}
+                  />
+                  <Route
+                    path="/meter-readings/new"
+                    element={<RecordReadingPage />}
                   />
                   <Route path="/bills" element={<BillsPage />} />
                   <Route path="/expenses" element={<ExpensesPage />} />

@@ -7884,6 +7884,16 @@
             "type": "boolean",
             "description": "当前存在影响出租的未完成工单，不改变经营状态；字段名保留兼容。"
           },
+          "defaultWaterUnitPrice": {
+            "type": "number",
+            "nullable": true,
+            "description": "新签租约默认水费（元/吨），未设置时由经办人填写。"
+          },
+          "defaultPowerUnitPrice": {
+            "type": "number",
+            "nullable": true,
+            "description": "新签租约默认电费（元/度），未设置时由经办人填写。"
+          },
           "landlordContact": {
             "type": "object",
             "properties": {
@@ -8016,6 +8026,20 @@
       "UpdateApartmentDto": {
         "type": "object",
         "properties": {
+          "defaultWaterUnitPrice": {
+            "type": "number",
+            "nullable": true,
+            "description": "新签租约默认水费单价，传 null 清除。",
+            "maximum": 99999999.99,
+            "minimum": 1
+          },
+          "defaultPowerUnitPrice": {
+            "type": "number",
+            "nullable": true,
+            "description": "新签租约默认电费单价，传 null 清除。",
+            "maximum": 99999999.99,
+            "minimum": 1
+          },
           "name": {
             "type": "string"
           },

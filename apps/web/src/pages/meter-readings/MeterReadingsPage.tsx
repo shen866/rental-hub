@@ -18,7 +18,7 @@ import { formatDate } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import BatchRoomReadingsPopup from './BatchRoomReadingsPopup';
-import RecordReadingPopup from './RecordReadingPopup';
+import RecordReadingForm from './RecordReadingForm';
 import { DEFAULT_READING_TASK_QUERY } from './reading-task-query';
 import ReadingTaskFilter from './ReadingTaskFilter';
 import cardStyles from '../../styles/card.module.css';
@@ -253,7 +253,7 @@ export default function MeterReadingsPage() {
         </AsyncContent>
       </div>
       {task && canManageRooms && (
-        <RecordReadingPopup task={task} onClose={() => setTask(null)} />
+        <RecordReadingForm task={task} onClose={() => setTask(null)} />
       )}
       {importVisible && <BatchRoomReadingsPopup onClose={handleCloseImport} />}
     </DetailPageLayout>
