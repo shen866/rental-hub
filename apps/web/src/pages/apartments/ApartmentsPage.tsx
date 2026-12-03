@@ -1,5 +1,5 @@
 import { AddOutline } from 'antd-mobile-icons';
-import { Button, InfiniteScroll, Tabs } from 'antd-mobile';
+import { Button, InfiniteScroll, SearchBar, Tabs } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -19,6 +19,7 @@ import useListStatusCounts from '../../hooks/useListStatusCounts';
 import { hasPermission } from '../../lib/permissions';
 import ApartmentCard from './ApartmentCard';
 import ApartmentCreatePopup from './ApartmentCreatePopup';
+import fieldStyles from '../../styles/fields.module.css';
 import tabStyles from '../../styles/page-tabs.module.css';
 import cardListStyles from '../../styles/card-list.module.css';
 import layoutStyles from '../../styles/layout.module.css';
@@ -45,6 +46,8 @@ export default function ApartmentsPage() {
 
   const canView = hasPermission(user, 'apartment:view');
   const canViewMasterLeases = hasPermission(user, 'master_lease:view');
+  const keyword = params.get('keyword') ?? '';
+  const search = keyword.trim() || undefined;
   const rawStatus = params.get('status') ?? 'ALL';
   const status =
     statusOptions.find(({ value }) => value === rawStatus)?.value ?? 'ALL';
@@ -54,6 +57,7 @@ export default function ApartmentsPage() {
     getApartmentsControllerListQueryKey,
     {
       status: status === 'ALL' ? undefined : status,
+      keyword: search,
       pageSize: PAGE_SIZE,
     },
     { query: { enabled: canView } },
@@ -65,6 +69,7 @@ export default function ApartmentsPage() {
   const statusCounts = useListStatusCounts(
     statusOptions.map((option) => option.value),
     (value) => ({
+      keyword: search,
       status: value === 'ALL' ? undefined : value,
     }),
     apartmentsControllerList,
@@ -84,10 +89,13 @@ export default function ApartmentsPage() {
     );
   };
   const changeStatus = (next: string) => {
-    setParams(next === 'ALL' ? {} : { status: next }, { replace: true });
+    const updated = new URLSearchParams(params);
+    if (next === 'ALL') updated.delete('status');
+    else updated.set('status', next);
+    setParams(updated, { replace: true });
   };
   const handleApartmentCreated = () => {
-    changeStatus('PREPARING');
+    setParams({ status: 'PREPARING' }, { replace: true });
     void queryClient.invalidateQueries({
       queryKey: getApartmentsControllerListQueryKey(),
     });
@@ -103,6 +111,19 @@ export default function ApartmentsPage() {
       />
       {!canView && (
         <p className={layoutStyles.emptyHint}>当前账号没有查看公寓的权限。</p>
+      )}
+      {canView && (
+        <SearchBar
+          className={fieldStyles.fieldSearch}
+          value={keyword}
+          placeholder="搜索公寓名称或地址"
+          onChange={(value) => {
+            const updated = new URLSearchParams(params);
+            if (value) updated.set('keyword', value);
+            else updated.delete('keyword');
+            setParams(updated, { replace: true });
+          }}
+        />
       )}
       {canView && (
         <Tabs
@@ -147,10 +168,16 @@ export default function ApartmentsPage() {
             error={list.isFetchNextPageError ? null : list.error}
             empty={!items.length}
             emptyDescription={
-              status === 'ALL' ? '尚无公寓记录' : '当前状态下没有公寓'
+              search
+                ? '没有符合搜索条件的公寓'
+                : status === 'ALL'
+                  ? '尚无公寓记录'
+                  : '当前状态下没有公寓'
             }
             onClearFilters={
-              status === 'ALL' ? undefined : () => changeStatus('ALL')
+              status === 'ALL' && !search
+                ? undefined
+                : () => setParams({}, { replace: true })
             }
             onRetry={() => void list.refetch()}
           >

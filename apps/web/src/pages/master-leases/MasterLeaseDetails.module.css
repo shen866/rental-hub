@@ -2,6 +2,11 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.contractTerms > div {
+  padding-block: var(--space-8);
+  border-bottom: 1px solid var(--line);
+}
+
 .contractTerms > :first-child,
 .contractTerms > :last-child {
   grid-column: 1 / -1;

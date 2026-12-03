@@ -4,9 +4,11 @@
   gap: var(--space-12);
   min-width: 0;
 }
-.roomOverviewGroup + .roomOverviewGroup {
-  padding-top: var(--space-12);
-  border-top: 1px solid var(--line);
+.roomOverviewGroup {
+  padding: var(--space-16);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }
 .roomOverviewGroupHeading {
   display: flex;
@@ -34,12 +36,5 @@
   .roomOverviewGroups {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 370px), 1fr));
     align-items: start;
-  }
-  .roomOverviewGroup,
-  .roomOverviewGroup + .roomOverviewGroup {
-    padding: var(--space-16);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-card);
-    background: var(--surface);
   }
 }
