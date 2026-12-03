@@ -17,8 +17,8 @@
   border-radius: 12px;
   display: grid;
   place-items: center;
-  background: var(--brand-tint);
-  color: var(--brand-ink);
+  background: var(--surface-warning);
+  color: var(--status-warning);
   font-weight: 700;
 }
 .identity {
@@ -48,7 +48,7 @@
   gap: 12px;
   margin: 12px 0;
   padding-top: 12px;
-  border-top: 1px solid var(--line);
+  border-top: 1px dashed var(--line);
 }
 .meta dd {
   margin: 3px 0 0;
