@@ -10,6 +10,7 @@ import {
 import { amountRule } from '../../lib/amount-rule';
 import { getErrorMessage } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
+import fieldStyles from '../../styles/fields.module.css';
 
 const methods = Object.entries(paymentMethodLabels).map(([value, label]) => ({
   value,
@@ -83,14 +84,18 @@ export default function ReturnApartmentButton({ id }: { id: string }) {
           }
         >
           <Form.Item label="验收说明" name="inspectionNote">
-            <TextArea rows={3} showCount />
+            <TextArea
+              className={fieldStyles.fieldTextarea}
+              rows={3}
+              showCount
+            />
           </Form.Item>
           <Form.Item
             label="损坏扣款（元）"
             name="damageDeduction"
             rules={[amountRule()]}
           >
-            <Input inputMode="decimal" />
+            <Input className={fieldStyles.fieldInput} inputMode="decimal" />
           </Form.Item>
           <Form.Item label="押金回收方式" name="recoverMethod">
             <Selector options={methods} />
@@ -100,7 +105,7 @@ export default function ReturnApartmentButton({ id }: { id: string }) {
             name="paymentAmount"
             rules={[amountRule(0.01)]}
           >
-            <Input inputMode="decimal" />
+            <Input className={fieldStyles.fieldInput} inputMode="decimal" />
           </Form.Item>
           <Form.Item label="付款方式" name="paymentMethod">
             <Selector options={methods} />

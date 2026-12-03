@@ -74,7 +74,8 @@ label.billRow small {
 }
 
 .receiptInput {
+  composes: fieldInput from '../../styles/fields.module.css';
   --color: var(--status-success);
-  --font-size: var(--text-title);
+  --text-body: var(--text-title);
   font-weight: var(--weight-semibold);
 }

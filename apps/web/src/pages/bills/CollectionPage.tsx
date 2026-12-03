@@ -38,6 +38,7 @@ import { formatMoney, getErrorMessage } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
 import styles from './CollectionPage.module.css';
 import cardStyles from '../../styles/card.module.css';
+import fieldStyles from '../../styles/fields.module.css';
 
 type SettlementDraft = { leaseId: string } & (
   | { kind: 'checkout'; data: SettleCheckoutDto }
@@ -508,7 +509,10 @@ export default function CollectionPage() {
                   label="发放数量（把）"
                   rules={[{ required: true, pattern: /^[1-9]\d*$/ }]}
                 >
-                  <Input inputMode="numeric" />
+                  <Input
+                    className={fieldStyles.fieldInput}
+                    inputMode="numeric"
+                  />
                 </Form.Item>
               )}
               <Form.Item
@@ -533,7 +537,11 @@ export default function CollectionPage() {
                 <Selector options={methods} />
               </Form.Item>
               <Form.Item name="note" label="备注">
-                <TextArea rows={3} showCount />
+                <TextArea
+                  className={fieldStyles.fieldTextarea}
+                  rows={3}
+                  showCount
+                />
               </Form.Item>
             </Form>
           </Card>

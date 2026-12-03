@@ -21,6 +21,7 @@ import SheetForm from '../../components/SheetForm';
 import { amountRule } from '../../lib/amount-rule';
 import { formatMoney, getErrorMessage } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
+import fieldStyles from '../../styles/fields.module.css';
 
 type ReceiptValues = {
   amount: string;
@@ -129,14 +130,17 @@ export default function FeeReceiptPopup({
                 ),
               ]}
             >
-              <Input inputMode="decimal" />
+              <Input className={fieldStyles.fieldInput} inputMode="decimal" />
             </Form.Item>
             <Form.Item
               name="reason"
               label="减免原因"
               rules={[{ required: true, whitespace: true }]}
             >
-              <TextArea maxLength={1000} />
+              <TextArea
+                className={fieldStyles.fieldTextarea}
+                maxLength={1000}
+              />
             </Form.Item>
           </>
         )}
@@ -148,7 +152,7 @@ export default function FeeReceiptPopup({
             amountRule(0.01, recovery ? bill.recoverableAmount : undefined),
           ]}
         >
-          <Input inputMode="decimal" />
+          <Input className={fieldStyles.fieldInput} inputMode="decimal" />
         </Form.Item>
         <Form.Item name="method" label="收款方式" rules={[{ required: true }]}>
           <Selector

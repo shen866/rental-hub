@@ -5,6 +5,7 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import { getErrorMessage } from '../../lib/format';
+import fieldStyles from '../../styles/fields.module.css';
 
 /** 指定在职管理员接任并重新验证所有者密码。 */
 export default function useTransferOwnership(member: User) {
@@ -18,6 +19,7 @@ export default function useTransferOwnership(member: User) {
         <>
           <p>交接后，你将成为管理员。</p>
           <Input
+            className={fieldStyles.fieldInput}
             type="password"
             placeholder="当前密码"
             onChange={(value) => {
