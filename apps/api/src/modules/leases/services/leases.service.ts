@@ -16,12 +16,11 @@ import {
   Raw,
   Repository,
 } from 'typeorm';
-import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { paginate } from '../../../common/utils/paginate';
-import { mulMoney } from '../../../common/utils/money.util';
+import { addMoney, mulMoney } from '../../../common/utils/money.util';
 import { ApartmentsService, RoomLifecycleService } from '../../apartments';
-import { BillsService } from '../../bills';
+import { BillsService, LeaseChargeQueryService } from '../../bills';
 import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
 import { LeaseAmendment } from '../entities/lease-amendment.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
@@ -38,6 +37,8 @@ import { LeaseFee } from '../entities/lease-fee.entity';
 import {
   Lease,
   LeaseStatus,
+  CYCLE_MONTHS,
+  EFFECTIVE_LEASE_STATUSES,
   OCCUPYING_LEASE_STATUSES,
 } from '../entities/lease.entity';
 import { allocateLeaseRef } from './lease-ref';
@@ -127,12 +128,11 @@ export class LeasesService {
     private readonly lifecycle: LeaseLifecycleService,
     private readonly roomLifecycle: RoomLifecycleService,
     private readonly billsService: BillsService,
+    private readonly chargeQuery: LeaseChargeQueryService,
   ) {}
 
   /** 按对外合同状态查询，同时保留结算过程与历史记录的内部分类。 */
-  async list(
-    filters?: ListLeasesQueryDto,
-  ): Promise<PaginatedResult<LeaseWithExpiredFlag<Lease>>> {
+  async list(filters?: ListLeasesQueryDto) {
     const status = filters?.status;
     const room = filters?.apartmentId
       ? { apartmentId: filters.apartmentId }
@@ -175,8 +175,20 @@ export class LeasesService {
       filters?.page,
       filters?.pageSize,
     );
+    const monthlyServiceTotals = await this.chargeQuery.currentMonthlyTotals(
+      result.items
+        .filter((lease) => EFFECTIVE_LEASE_STATUSES.includes(lease.status))
+        .map((lease) => lease.id),
+    );
     return {
-      items: this.lifecycle.withLeaseExpiredFlag(result.items),
+      items: this.lifecycle.withLeaseExpiredFlag(result.items).map((lease) => ({
+        ...lease,
+        monthlyFixedAmount: addMoney(
+          addMoney(lease.rentAmount, ...lease.fees.map((fee) => fee.amount)) /
+            CYCLE_MONTHS[lease.rentCycle],
+          monthlyServiceTotals.get(lease.id) ?? 0,
+        ),
+      })),
       total: result.total,
     };
   }

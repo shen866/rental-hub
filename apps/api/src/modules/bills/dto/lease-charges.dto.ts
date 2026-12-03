@@ -1,4 +1,3 @@
-import { PickType } from '@nestjs/swagger';
 import { KeyRecordViewDto } from '../../leases';
 import {
   IsDateString,
@@ -61,10 +60,3 @@ export class LeaseChargesSummaryDto {
   keyHolding: number | null;
   keyDepositBalance: number;
 }
-
-export class RecurringLeaseChargeDto extends PickType(LeaseCharge, [
-  'id',
-  'leaseId',
-  'name',
-  'monthlyAmount',
-] as const) {}

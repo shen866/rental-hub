@@ -3,7 +3,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { ApartmentsService, RoomLifecycleService } from '../../apartments';
 import { Room } from '../../apartments/entities/room.entity';
-import { BillsService } from '../../bills';
+import { BillsService, LeaseChargeQueryService } from '../../bills';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import { LeaseAmendment } from '../entities/lease-amendment.entity';
 import { Lease, LeaseStatus, RentCycle } from '../entities/lease.entity';
@@ -92,6 +92,7 @@ describe('LeasesService 合同变更历史', () => {
         { provide: ApartmentsService, useValue: {} },
         { provide: RoomLifecycleService, useValue: {} },
         { provide: BillsService, useValue: {} },
+        { provide: LeaseChargeQueryService, useValue: {} },
         {
           provide: LeaseLifecycleService,
           useValue: { hasExpired: jest.fn().mockReturnValue(false) },

@@ -76,6 +76,7 @@ export default function AppShell({
   const showBottomNav = !hideBottomNav;
   const contentClassName = [
     appShellStyles.appContent,
+    pathname === '/leases' && appShellStyles.fullWidth,
     showBottomNav && appShellStyles.withBottomNav,
   ]
     .filter(Boolean)

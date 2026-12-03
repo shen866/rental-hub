@@ -5,6 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApartmentsModule } from '../apartments/apartments.module';
 import { Room } from '../apartments/entities/room.entity';
 import { BookingsModule } from '../bookings/bookings.module';
+import { LeaseChargeDataModule } from '../bills/lease-charge-data.module';
 import { BillsModule } from '../bills/bills.module';
 import { Tenant } from '../tenants/entities/tenant.entity';
 import { LeasesService } from './services/leases.service';
@@ -29,6 +30,7 @@ import { LeaseTransferController } from './controllers/lease-transfer.controller
 @Module({
   imports: [
     BillsModule,
+    LeaseChargeDataModule,
     BookingsModule,
     LeaseDataModule,
     LeaseDepositModule,

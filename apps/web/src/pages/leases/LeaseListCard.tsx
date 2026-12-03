@@ -2,12 +2,11 @@ import { Tag } from 'antd-mobile';
 import type {
   LeaseListItemResponseDto,
   LeasePendingSummaryDto,
-  RecurringLeaseChargeDto,
 } from '@rental-hub/api-client';
 import { Link } from 'react-router-dom';
 import { mobileStatusColor } from '../../lib/status-color';
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
-import { leaseStatusLabels, rentCycleLabels } from '../../lib/labels';
+import { leaseStatusLabels } from '../../lib/labels';
 import statusStyles from '../../styles/status-tag.module.css';
 import styles from './LeaseListCard.module.css';
 
@@ -26,39 +25,21 @@ function highlightMatch(value: string, keyword?: string) {
   );
 }
 
-/** 租约默认展示房间、租客与收款情况，附加费用可独立展开核对。 */
+/** 整张卡片进入租约详情，可收款租约另有独立的收款入口。 */
 export default function LeaseListCard({
   lease,
   pending,
-  charges = [],
   keyword,
-  showBalance,
-  balanceMessage,
   canCollect,
 }: {
   lease: LeaseListItemResponseDto;
-  charges?: RecurringLeaseChargeDto[];
   keyword?: string;
-  showBalance: boolean;
-  balanceMessage?: string;
   canCollect: boolean;
   pending?: LeasePendingSummaryDto;
 }) {
   const room = lease.room?.roomNo ?? '未知房间';
   const apartment = lease.room?.apartment?.name ?? '未知公寓';
   const tenant = lease.tenant?.name ?? '未知租客';
-  const fees = [
-    ...lease.fees.map((fee) => ({
-      key: `lease-${fee.id}`,
-      name: fee.name,
-      value: formatMoney(fee.amount),
-    })),
-    ...charges.map((fee) => ({
-      key: `charge-${fee.id}`,
-      name: fee.name,
-      value: `${formatMoney(fee.monthlyAmount)} / 月`,
-    })),
-  ];
   const hasBalance = !!pending && pending.pending > 0;
   const overdue = hasBalance && pending.hasOverdue;
   const checkoutDate =
@@ -95,43 +76,22 @@ export default function LeaseListCard({
       </header>
       <div className={styles.body}>
         <div>
-          <span className={styles.meta}>
-            每期租金 · {rentCycleLabels[lease.rentCycle] ?? '每期'}
-          </span>
+          <span className={styles.meta}>每月固定费用</span>
           <strong className={styles.amount}>
-            {formatMoney(lease.rentAmount)}
+            {formatMoney(lease.monthlyFixedAmount)}
           </strong>
-          {showBalance && (
-            <small className={overdue ? styles.overdue : styles.meta}>
-              {balanceMessage
-                ? `待收金额${balanceMessage}`
-                : hasBalance
-                  ? `待收 ${formatMoney(pending.pending)}`
-                  : '暂无待收'}
-              {overdue && ` · 逾期 ${pending.overdueDays} 天`}
+          {overdue && (
+            <small className={styles.overdue}>
+              逾期 {pending.overdueDays} 天
             </small>
           )}
         </div>
-        <Link
-          className={styles.action}
-          to={collect ? `/leases/${lease.id}/collect` : `/leases/${lease.id}`}
-        >
-          {collect ? '收款' : '查看详情'}
-        </Link>
+        {collect && (
+          <Link className={styles.action} to={`/leases/${lease.id}/collect`}>
+            收款
+          </Link>
+        )}
       </div>
-      {!!fees.length && (
-        <details className={styles.fees}>
-          <summary>附加费用 · {fees.length} 项</summary>
-          <dl>
-            {fees.map((fee) => (
-              <div key={fee.key}>
-                <dt>{fee.name}</dt>
-                <dd>{fee.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </details>
-      )}
       <footer className={styles.foot}>
         <span>租客：{highlightMatch(tenant, keyword)}</span>
         <span>

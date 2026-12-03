@@ -47,31 +47,6 @@ export class LeaseChargesService {
     private readonly keys: KeyDepositsService,
   ) {}
 
-  /** 一次读取在管租约当前生效的合同外月费，供列表按租约展示。 */
-  listCurrentCharges() {
-    return this.dataSource
-      .getRepository(LeaseCharge)
-      .createQueryBuilder('charge')
-      .innerJoin(Lease, 'lease', 'lease.id = charge.leaseId')
-      .select([
-        'charge.id',
-        'charge.leaseId',
-        'charge.name',
-        'charge.monthlyAmount',
-      ])
-      .where('charge.startDate <= :today', { today: businessToday() })
-      .andWhere('(charge.stopDate IS NULL OR charge.stopDate > :today)')
-      .andWhere('lease.status IN (:...statuses)', {
-        statuses: EFFECTIVE_LEASE_STATUSES,
-      })
-      .andWhere(
-        `(lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
-      )
-      .orderBy('charge.createdAt', 'ASC')
-      .addOrderBy('charge.id', 'ASC')
-      .getMany();
-  }
-
   /** 费用和钥匙实际记录在同一详情查询，读取不产生收退款。 */
   async summary(leaseId: string) {
     const exists = await this.dataSource

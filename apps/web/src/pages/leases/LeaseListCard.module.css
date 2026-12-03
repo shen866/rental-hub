@@ -1,4 +1,6 @@
 .card {
+  position: relative;
+  isolation: isolate;
   min-width: 0;
   padding: var(--space-12) var(--space-16);
   background: var(--surface);
@@ -31,6 +33,16 @@
   color: inherit;
   text-decoration: none;
 }
+.detail::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+}
+.detail:focus-visible::after {
+  outline: 2px solid var(--field-focus);
+  outline-offset: 2px;
+}
 .detail:hover {
   color: var(--brand-ink);
 }
@@ -40,8 +52,7 @@
 }
 .meta,
 .overdue,
-.foot,
-.fees {
+.foot {
   color: var(--muted);
   font-size: var(--text-meta);
 }
@@ -62,6 +73,8 @@
   color: var(--status-error);
 }
 .action {
+  position: relative;
+  z-index: 1;
   padding: var(--space-4) var(--space-12);
   min-height: 32px;
   display: inline-flex;
@@ -71,27 +84,6 @@
   border-radius: var(--field-radius);
   text-decoration: none;
   font-weight: var(--weight-semibold);
-}
-.fees {
-  margin-top: var(--space-4);
-}
-.fees summary {
-  width: fit-content;
-  cursor: pointer;
-  color: var(--brand-ink);
-  padding-block: var(--space-4);
-}
-.fees dl {
-  margin: 0;
-}
-.fees dl > div {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-8);
-  padding-block: var(--space-4);
-}
-.fees dd {
-  margin: 0;
 }
 .foot {
   align-items: baseline;

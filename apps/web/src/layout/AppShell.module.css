@@ -163,3 +163,8 @@
     background: var(--page-bg);
   }
 }
+
+.appShell .appContent.fullWidth {
+  max-width: none;
+  padding-inline: 0;
+}

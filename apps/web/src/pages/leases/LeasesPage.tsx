@@ -1,24 +1,15 @@
 import { AddOutline, LoopOutline } from 'antd-mobile-icons';
-import {
-  SearchBar,
-  Card,
-  Button,
-  Tabs,
-  InfiniteScroll,
-  NavBar,
-} from 'antd-mobile';
+import { SearchBar, Card, Button, Tabs, InfiniteScroll } from 'antd-mobile';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useApartmentsControllerListOptions,
   leasesControllerList,
   getLeasesControllerListQueryKey,
   useBillsControllerPendingByLease,
-  useBillsControllerCurrentLeaseCharges,
-  type RecurringLeaseChargeDto,
 } from '@rental-hub/api-client';
 import EntityPicker from '../../components/EntityPicker';
 import PickerField from '../../components/PickerField';
-import headerStyles from '../../styles/page-header.module.css';
+import ModuleHeader from '../../layout/ModuleHeader';
 import AsyncContent from '../../components/AsyncContent';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
@@ -93,20 +84,6 @@ export default function LeasesPage() {
     canView,
   );
   const canViewBills = canView && hasPermission(user, 'bill:view');
-  const charges = useBillsControllerCurrentLeaseCharges({
-    query: {
-      enabled: canViewBills,
-      select: ({ data }) => {
-        const grouped = new Map<string, RecurringLeaseChargeDto[]>();
-        for (const charge of data) {
-          const items = grouped.get(charge.leaseId);
-          if (items) items.push(charge);
-          else grouped.set(charge.leaseId, [charge]);
-        }
-        return grouped;
-      },
-    },
-  });
   const pending = useBillsControllerPendingByLease({
     query: {
       enabled: canViewBills,
@@ -130,11 +107,6 @@ export default function LeasesPage() {
   );
   const canCollect =
     canViewBills && hasPermission(user, 'payment:collect') && pending.isSuccess;
-  const balanceMessage = pending.isError
-    ? '加载失败'
-    : pending.isPending
-      ? '加载中…'
-      : undefined;
 
   function changeFilter(
     key: 'status' | 'keyword' | 'apartmentId' | 'startPeriod' | 'sortBy',
@@ -154,185 +126,191 @@ export default function LeasesPage() {
 
   return (
     <div className={styles.page}>
-      <header className={styles.nav}>
-        <NavBar
-          back={null}
-          className={headerStyles.pageHeaderNav}
-          right={
-            canView &&
-            canCreateLease && (
-              <Link to="/leases/transfer" className={styles.transfer}>
-                <LoopOutline aria-hidden="true" /> 换房
-              </Link>
-            )
-          }
-        >
-          <h1>租约</h1>
-        </NavBar>
-      </header>
-      {!canView && (
-        <Card className={cardStyles.card}>
-          <p className={layoutStyles.emptyHint}>当前账号没有查看租约的权限。</p>
-        </Card>
-      )}
-      {canView && (
-        <>
-          <SearchBar
-            className={styles.search}
-            aria-label="搜索租约"
-            placeholder="搜索房号、公寓、租客或编号"
-            value={keyword}
-            onChange={(value) => changeFilter('keyword', value)}
-          />
-          <Tabs
-            className={styles.segments}
-            activeLineMode="fixed"
-            aria-label="租约状态"
-            activeKey={segment}
-            onChange={(key) =>
-              changeFilter('status', key === 'ALL' ? undefined : key)
-            }
-          >
-            {segments.map(({ key, label }) => {
-              const count =
-                key === segment ? leaseList.data?.data.total : counts.get(key);
-              return (
-                <Tabs.Tab
-                  key={key}
-                  className={styles.tab}
-                  title={
-                    <>
-                      {label}
-                      {count !== undefined && <small> {count}</small>}
-                    </>
-                  }
-                />
-              );
-            })}
-          </Tabs>
-          <div className={styles.chips}>
-            <div role="group" aria-label="起租时间" className={styles.periods}>
-              {startPeriods.map(({ value, label }) => (
-                <Button
-                  key={value}
-                  size="small"
-                  className={styles.chip}
-                  aria-pressed={period === value}
-                  onClick={() =>
-                    changeFilter(
-                      'startPeriod',
-                      value === 'ALL' ? undefined : value,
-                    )
-                  }
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
-            {canViewApartments && (
-              <div className={styles.apartmentFilter}>
-                <EntityPicker
-                  title="公寓"
-                  placeholder="筛选公寓"
-                  clearable
-                  loading={apartments.isLoading}
-                  error={apartments.error}
-                  onRetry={() => void apartments.refetch()}
-                  options={options}
-                  value={apartmentId ? [apartmentId] : []}
-                  onChange={([id]) => changeFilter('apartmentId', id)}
-                />
-              </div>
-            )}
-          </div>
-          <div className={styles.resultRow}>
-            <span role="status">
-              {leaseList.data
-                ? `共 ${leaseList.data.data.total} 份租约`
-                : leaseList.isLoading
-                  ? '正在加载…'
-                  : '数量暂不可用'}
-            </span>
-            {hasFilters && !!leaseList.data?.data.total && (
-              <Button size="small" fill="none" onClick={clearFilters}>
-                清除筛选
-              </Button>
-            )}
-            <div className={styles.sort}>
-              <PickerField
-                title="排序方式"
-                triggerVariant="inline"
-                options={sortOptions}
-                value={[sortBy]}
-                onChange={([value]) =>
-                  changeFilter(
-                    'sortBy',
-                    value === 'updatedAt' ? undefined : value,
-                  )
-                }
-              />
-            </div>
-          </div>
-          {canViewBills && charges.isError && (
-            <p role="alert">周期服务费用加载失败。</p>
-          )}
-        </>
-      )}
-      <section
-        aria-label="租约列表"
-        className={`${styles.register} ${cardListStyles.list}`}
-      >
-        {canCreateLease && (
-          <div className={`${cardListStyles.create} ${styles.create}`}>
-            <Button
-              size="middle"
-              block={desktop}
-              fill={desktop ? 'none' : 'solid'}
-              shape={desktop ? 'default' : 'rounded'}
-              color="primary"
-              onClick={() => void navigate('/rooms')}
-            >
-              <AddOutline aria-hidden="true" /> 创建租约
-            </Button>
-          </div>
+      <ModuleHeader
+        module="rental"
+        right={
+          canView &&
+          canCreateLease && (
+            <Link to="/leases/transfer" className={styles.transfer}>
+              <LoopOutline aria-hidden="true" /> 换房
+            </Link>
+          )
+        }
+      />
+      <div className={styles.content}>
+        {!canView && (
+          <Card className={cardStyles.card}>
+            <p className={layoutStyles.emptyHint}>
+              当前账号没有查看租约的权限。
+            </p>
+          </Card>
         )}
         {canView && (
-          <AsyncContent
-            loading={leaseList.isLoading}
-            error={leaseList.isFetchNextPageError ? null : leaseList.error}
-            empty={!leaseList.data?.data.items.length}
-            emptyDescription={
-              hasFilters ? '没有符合筛选条件的租约' : '尚无租约记录'
-            }
-            onClearFilters={hasFilters ? clearFilters : undefined}
-            onRetry={() => void leaseList.refetch()}
-          >
-            {leaseList.data?.data.items.map((lease) => (
-              <LeaseListCard
-                key={lease.id}
-                lease={lease}
-                keyword={filters.keyword}
-                charges={canViewBills ? charges.data?.get(lease.id) : undefined}
-                pending={canViewBills ? pending.data?.get(lease.id) : undefined}
-                showBalance={canViewBills}
-                balanceMessage={balanceMessage}
-                canCollect={canCollect}
-              />
-            ))}
-          </AsyncContent>
+          <>
+            <SearchBar
+              className={styles.search}
+              aria-label="搜索租约"
+              placeholder="搜索房号、公寓、租客或编号"
+              value={keyword}
+              onChange={(value) => changeFilter('keyword', value)}
+            />
+            <Tabs
+              className={styles.segments}
+              activeLineMode="fixed"
+              aria-label="租约状态"
+              activeKey={segment}
+              onChange={(key) =>
+                changeFilter('status', key === 'ALL' ? undefined : key)
+              }
+            >
+              {segments.map(({ key, label }) => {
+                const count =
+                  key === segment
+                    ? leaseList.data?.data.total
+                    : counts.get(key);
+                return (
+                  <Tabs.Tab
+                    key={key}
+                    className={styles.tab}
+                    title={
+                      <>
+                        {label}
+                        {count !== undefined && <small> {count}</small>}
+                      </>
+                    }
+                  />
+                );
+              })}
+            </Tabs>
+            <div className={styles.chips}>
+              <div
+                role="group"
+                aria-label="起租时间"
+                className={styles.periods}
+              >
+                {startPeriods.map(({ value, label }) => (
+                  <Button
+                    key={value}
+                    size="small"
+                    className={styles.chip}
+                    aria-pressed={period === value}
+                    onClick={() =>
+                      changeFilter(
+                        'startPeriod',
+                        value === 'ALL' ? undefined : value,
+                      )
+                    }
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+              {canViewApartments && (
+                <div className={styles.apartmentFilter}>
+                  <EntityPicker
+                    title="公寓"
+                    placeholder="筛选公寓"
+                    clearable
+                    loading={apartments.isLoading}
+                    error={apartments.error}
+                    onRetry={() => void apartments.refetch()}
+                    options={options}
+                    value={apartmentId ? [apartmentId] : []}
+                    onChange={([id]) => changeFilter('apartmentId', id)}
+                  />
+                </div>
+              )}
+            </div>
+            <div className={styles.resultRow}>
+              <span role="status">
+                {leaseList.data
+                  ? `共 ${leaseList.data.data.total} 份租约`
+                  : leaseList.isLoading
+                    ? '正在加载…'
+                    : '数量暂不可用'}
+              </span>
+              {hasFilters && !!leaseList.data?.data.total && (
+                <Button size="small" fill="none" onClick={clearFilters}>
+                  清除筛选
+                </Button>
+              )}
+              <div className={styles.sort}>
+                <PickerField
+                  title="排序方式"
+                  triggerVariant="inline"
+                  options={sortOptions}
+                  value={[sortBy]}
+                  onChange={([value]) =>
+                    changeFilter(
+                      'sortBy',
+                      value === 'updatedAt' ? undefined : value,
+                    )
+                  }
+                />
+              </div>
+            </div>
+            {canViewBills && pending.isError && (
+              <p role="alert">待收信息加载失败。</p>
+            )}
+          </>
         )}
-      </section>
+        <section
+          aria-label="租约列表"
+          className={`${styles.register} ${cardListStyles.list}`}
+        >
+          {canCreateLease && (
+            <div className={`${cardListStyles.create} ${styles.create}`}>
+              <Button
+                size="middle"
+                block={desktop}
+                fill={desktop ? 'none' : 'solid'}
+                shape={desktop ? 'default' : 'rounded'}
+                color="primary"
+                onClick={() => void navigate('/rooms')}
+              >
+                <AddOutline aria-hidden="true" /> 创建租约
+              </Button>
+            </div>
+          )}
+          {canView && (
+            <AsyncContent
+              loading={leaseList.isLoading}
+              error={leaseList.isFetchNextPageError ? null : leaseList.error}
+              empty={!leaseList.data?.data.items.length}
+              emptyDescription={
+                hasFilters ? '没有符合筛选条件的租约' : '尚无租约记录'
+              }
+              onClearFilters={hasFilters ? clearFilters : undefined}
+              onRetry={() => void leaseList.refetch()}
+            >
+              {leaseList.data?.data.items.map((lease) => (
+                <LeaseListCard
+                  key={lease.id}
+                  lease={lease}
+                  keyword={filters.keyword}
+                  pending={
+                    canViewBills ? pending.data?.get(lease.id) : undefined
+                  }
+                  canCollect={canCollect}
+                />
+              ))}
+            </AsyncContent>
+          )}
+        </section>
 
-      {canView &&
-        !!leaseList.data?.data.items.length &&
-        !leaseList.hasNextPage && <p className={styles.end}>已显示全部租约</p>}
-      {canView && leaseList.hasNextPage && (
-        <InfiniteScroll
-          key={leaseList.listKey}
-          hasMore
-          loadMore={leaseList.loadMore}
-        />
-      )}
+        {canView &&
+          !!leaseList.data?.data.items.length &&
+          !leaseList.hasNextPage && (
+            <p className={styles.end}>已显示全部租约</p>
+          )}
+        {canView && leaseList.hasNextPage && (
+          <InfiniteScroll
+            key={leaseList.listKey}
+            hasMore
+            loadMore={leaseList.loadMore}
+          />
+        )}
+      </div>
     </div>
   );
 }

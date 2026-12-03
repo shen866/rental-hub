@@ -2293,29 +2293,6 @@
         "tags": ["Bills"]
       }
     },
-    "/api/v1/staff/bills/current-lease-charges": {
-      "get": {
-        "operationId": "BillsController_currentLeaseCharges",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/RecurringLeaseChargeDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "summary": "租约列表的生效周期服务月费",
-        "tags": ["Bills"]
-      }
-    },
     "/api/v1/staff/bills/pending-by-lease": {
       "get": {
         "operationId": "BillsController_pendingByLease",
@@ -10080,24 +10057,6 @@
           "dueTodayAmount"
         ]
       },
-      "RecurringLeaseChargeDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "leaseId": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "monthlyAmount": {
-            "type": "number"
-          }
-        },
-        "required": ["id", "leaseId", "name", "monthlyAmount"]
-      },
       "LeasePendingSummaryDto": {
         "type": "object",
         "properties": {
@@ -12144,6 +12103,10 @@
               }
             ]
           },
+          "monthlyFixedAmount": {
+            "type": "number",
+            "description": "每月固定费用：每期租金与合同附加费折月，加上当前生效的合同外服务月费。"
+          },
           "room": {
             "$ref": "#/components/schemas/Room"
           },
@@ -12275,6 +12238,7 @@
           }
         },
         "required": [
+          "monthlyFixedAmount",
           "room",
           "tenant",
           "fees",
@@ -12512,6 +12476,25 @@
               }
             ]
           },
+          "deposits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Deposit"
+            }
+          },
+          "contracts": {
+            "description": "租约合同照片（租客侧/房东侧，不含文件内容，预览走 contracts/:id/file 端点）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseContractResponseDto"
+            }
+          },
+          "amendments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseAmendment"
+            }
+          },
           "room": {
             "$ref": "#/components/schemas/Room"
           },
@@ -12640,28 +12623,12 @@
             "format": "date-time",
             "type": "string",
             "nullable": true
-          },
-          "deposits": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Deposit"
-            }
-          },
-          "contracts": {
-            "description": "租约合同照片（租客侧/房东侧，不含文件内容，预览走 contracts/:id/file 端点）",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LeaseContractResponseDto"
-            }
-          },
-          "amendments": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LeaseAmendment"
-            }
           }
         },
         "required": [
+          "deposits",
+          "contracts",
+          "amendments",
           "room",
           "tenant",
           "fees",
@@ -12683,10 +12650,7 @@
           "status",
           "hasExpired",
           "createdAt",
-          "updatedAt",
-          "deposits",
-          "contracts",
-          "amendments"
+          "updatedAt"
         ]
       },
       "RenewLeaseDto": {

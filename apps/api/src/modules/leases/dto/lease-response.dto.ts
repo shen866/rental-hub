@@ -98,7 +98,7 @@ export class LeaseResponseDto {
 }
 
 /** 租约列表项（含房间、租客、费用，不含押金） */
-export class LeaseListItemResponseDto extends LeaseResponseDto {
+class LeaseWithRelationsDto extends LeaseResponseDto {
   room: Room;
 
   tenant: Tenant;
@@ -106,8 +106,13 @@ export class LeaseListItemResponseDto extends LeaseResponseDto {
   fees: LeaseFee[];
 }
 
+export class LeaseListItemResponseDto extends LeaseWithRelationsDto {
+  /** 每月固定费用：每期租金与合同附加费折月，加上当前生效的合同外服务月费。 */
+  monthlyFixedAmount: number;
+}
+
 /** 租约详情（含房间、租客、费用、押金、合同照片） */
-export class LeaseDetailResponseDto extends LeaseListItemResponseDto {
+export class LeaseDetailResponseDto extends LeaseWithRelationsDto {
   deposits: Deposit[];
 
   /** 租约合同照片（租客侧/房东侧，不含文件内容，预览走 contracts/:id/file 端点） */

@@ -2,10 +2,22 @@
   composes: page from '../../styles/layout.module.css';
   --section-gap: var(--space-12);
 }
-.nav {
-  composes: pageHeader from '../../styles/page-header.module.css';
-  --page-header-background: var(--surface);
-  border-bottom: 1px solid var(--line);
+/* 页头铺满主栏，标题、操作和正文沿用首页同一条对齐线。 */
+.page > header,
+.content {
+  --outer-space: max(
+    0px,
+    calc((100% - var(--content-width, var(--mobile-page-width))) / 2)
+  );
+  padding-inline: calc(
+      var(--outer-space) + var(--page-gutter) + env(safe-area-inset-left, 0px)
+    )
+    calc(
+      var(--outer-space) + var(--page-gutter) + env(safe-area-inset-right, 0px)
+    );
+}
+.content {
+  composes: page from '../../styles/layout.module.css';
 }
 .transfer {
   display: inline-flex;
