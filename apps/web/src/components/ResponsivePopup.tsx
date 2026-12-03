@@ -19,6 +19,7 @@ export default function ResponsivePopup({
   visible = true,
   detail = false,
   formLayout = false,
+  afterClose,
   label,
   onClose,
   children,
@@ -26,6 +27,7 @@ export default function ResponsivePopup({
   visible?: boolean;
   detail?: boolean;
   formLayout?: boolean;
+  afterClose?: () => void;
   label: string;
   onClose?: () => void;
   children: ReactNode;
@@ -94,14 +96,16 @@ export default function ResponsivePopup({
     }
   }
 
-  if (!visible) return null;
   return (
     <Popup
-      visible
+      visible={visible}
+      destroyOnClose
       position={side ? 'right' : 'bottom'}
       mask={!side}
       disableBodyScroll={!side}
-      onMaskClick={onClose}
+      closeOnMaskClick
+      afterClose={afterClose}
+      onClose={onClose}
       bodyClassName={`${styles.bottomSheetBody} ${side ? panelStyles.sidePanel : panelStyles.taskDialog}`}
     >
       <div

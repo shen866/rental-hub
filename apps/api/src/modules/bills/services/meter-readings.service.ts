@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   businessDateStart,
   monthKeyOf,
@@ -275,8 +276,8 @@ export class MeterReadingsService {
       month,
       note: input.note ?? null,
     };
-    const { waterReading, powerReading } = await this.dataSource.transaction(
-      async (manager) => {
+    const { waterReading, powerReading, pendingBillCount, completedBillIds } =
+      await this.dataSource.transaction(async (manager) => {
         const waterReading = await saveMeterReading(
           manager,
           { ...baseReading, meterId: waterMeter.id, value: input.waterValue },
@@ -287,30 +288,40 @@ export class MeterReadingsService {
           { ...baseReading, meterId: powerMeter.id, value: input.powerValue },
           input.powerTransition,
         );
-        return { waterReading, powerReading };
-      },
-    );
-
-    // 新读数可确认此前缺读数或读数异常的费用。
-    const pendingBills = await this.bills().find({
-      where: {
-        lease: { roomId: room.id },
-        status: In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
-        category: BillCategory.UTILITY,
-        confirmation: In([
-          AmountConfirmation.MISSING_READING,
-          AmountConfirmation.INVALID_READING,
-        ]),
-      },
-    });
-    const retried = await Promise.all(
-      pendingBills.map((bill) =>
-        this.billingEngine.retryBillBilling(bill.id).catch((error: unknown) => {
-          this.logger.warn(`重试账单 ${bill.id} 出账失败`, error as Error);
-          return null;
-        }),
-      ),
-    );
+        const pending = await manager.getRepository(Bill).find({
+          where: {
+            lease: { roomId: room.id },
+            category: BillCategory.UTILITY,
+            status: BillStatus.PENDING,
+            confirmation: In([
+              AmountConfirmation.MISSING_READING,
+              AmountConfirmation.INVALID_READING,
+            ]),
+          },
+          order: { leaseId: 'ASC', billingCycleStart: 'ASC', id: 'ASC' },
+        });
+        const statements = new Map<string, string>();
+        const completedBillIds: string[] = [];
+        for (const fee of pending) {
+          const key = `${fee.leaseId}/${String(fee.billingCycleStart)}`;
+          const id = statements.get(key) ?? randomUUID();
+          statements.set(key, id);
+          const result = await this.billingEngine.retryBillBilling(
+            fee.id,
+            manager,
+            undefined,
+            id,
+          );
+          if (result.confirmation === AmountConfirmation.CONFIRMED)
+            completedBillIds.push(result.id);
+        }
+        return {
+          waterReading,
+          powerReading,
+          pendingBillCount: pending.length,
+          completedBillIds,
+        };
+      });
 
     // 抄表后立即推进该租约出账（幂等）：读数补齐后，此前因「未完成抄表」未能出账的
     // 账单从这里自动续出（统一口径下水电随周期账单出账），不等每日定时任务
@@ -324,10 +335,8 @@ export class MeterReadingsService {
       powerReading,
       lease,
       room,
-      pendingBillCount: pendingBills.length,
-      completedBillIds: retried
-        .filter((bill): bill is Bill => !!bill)
-        .map((bill) => bill.id),
+      pendingBillCount,
+      completedBillIds,
     };
   }
 
@@ -517,10 +526,15 @@ export class MeterReadingsService {
         userId,
       });
       const recalculatedBillIds =
-        await this.billingEngine.recalculateRoomUtilityBills(roomId, manager, {
-          reason: input.reason,
-          userId,
-        });
+        await this.billingEngine.recalculateReadingCharges(
+          reading,
+          target.meter.type,
+          manager,
+          {
+            reason: input.reason,
+            userId,
+          },
+        );
       return { reading, recalculatedBillIds };
     });
   }

@@ -9,16 +9,16 @@ import {
 } from 'class-validator';
 import { UtilityReadingDto } from './utility-reading.dto';
 
-/** 批量补录单条：目标账单 + 该期上下期水电读数 */
+/** 批量补录单条：目标费用 + 该期上下期水电读数 */
 export class UtilityReadingBatchItemDto extends UtilityReadingDto {
-  /** 待补录的账单 id */
+  /** 待补录的费用 id */
   @IsUUID()
   billId: string;
 }
 
 /** 批量补录水电读数请求（按房间补录向导一次提交全部期次） */
 export class ApplyUtilityReadingsBatchDto {
-  /** 同一租约的待抄表账单，按账期从旧到新，最多 100 期 */
+  /** 同一租约的待抄水电费用，按账期从旧到新，最多 100 期 */
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(100)
@@ -30,10 +30,10 @@ export class ApplyUtilityReadingsBatchDto {
 
 /** 批量补录单条结果 */
 export class UtilityReadingBatchItemResultDto {
-  /** 账单 id */
+  /** 费用 id */
   billId: string;
 
-  /** 该账单是否补录成功 */
+  /** 该费用是否补录成功 */
   success: boolean;
 
   /** 失败原因（成功时为空） */

@@ -39,7 +39,7 @@ describe('团队权限与所有权交接', () => {
       `expenses/${id}/void`,
       `expenses/${id}/adjust`,
       `expenses/${id}/recover`,
-      `bills/${id}/adjustments`,
+      `bills/${id}/differences`,
     ]) {
       await http.post(`${base}/${path}`).set(staff.headers).expect(403);
     }
@@ -102,7 +102,7 @@ describe('团队权限与所有权交接', () => {
     await http.get(ledger).set(staff.headers).expect(200);
     await http
       .post(
-        '/api/v1/staff/bills/00000000-0000-4000-8000-000000000001/adjustments',
+        '/api/v1/staff/bills/00000000-0000-4000-8000-000000000001/differences',
       )
       .set(staff.headers)
       .expect(403);

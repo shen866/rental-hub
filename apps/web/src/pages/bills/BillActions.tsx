@@ -10,11 +10,9 @@ import {
 } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  canAdjustBillAmount,
   invalidateBillQueries,
   canCreateBillDifference,
   billVoidConfirmation,
-  isBillAmountLocked,
   useBillsControllerRetryBilling,
   useBillsControllerVoid,
   useBillsControllerWriteOff,
@@ -78,7 +76,7 @@ export default function BillActions({
   const voidMutation = useBillsControllerVoid({
     mutation: {
       onSuccess: async () => {
-        Toast.show({ icon: 'success', content: '账单已作废' });
+        Toast.show({ icon: 'success', content: '费用已作废' });
         await invalidateBillQueries(queryClient);
       },
       onError: (error) =>
@@ -88,7 +86,7 @@ export default function BillActions({
   const writeOffMutation = useBillsControllerWriteOff({
     mutation: {
       onSuccess: async () => {
-        Toast.show({ icon: 'success', content: '账单尾款已核销' });
+        Toast.show({ icon: 'success', content: '费用尾款已核销' });
         setWritingOff(false);
         await invalidateBillQueries(queryClient);
       },
@@ -119,12 +117,8 @@ export default function BillActions({
     canManage &&
     bill.source !== 'HISTORY' &&
     hasUtility &&
-    !isBillAmountLocked(bill) &&
-    ((bill.adjustmentType && bill.status === 'REFUND_PENDING') ||
-      bill.status === 'UNPAID' ||
-      bill.status === 'PENDING');
-  const adjustable =
-    canAdjust && (canAdjustBillAmount(bill) || canCreateBillDifference(bill));
+    bill.status === 'PENDING';
+  const adjustable = canAdjust && canCreateBillDifference(bill);
   const voidConfirmation = billVoidConfirmation(bill);
 
   const meter = canMeter && bill.status === 'PENDING';
@@ -134,7 +128,7 @@ export default function BillActions({
   async function handleRetry() {
     if (
       await Dialog.confirm({
-        content: '按已有抄表读数重新计算这张账单的水电金额？',
+        content: '按已有读数确认这项水电费用并出账？',
       })
     ) {
       retryBilling.mutate({ id: bill.id });
@@ -165,9 +159,7 @@ export default function BillActions({
       ? [
           {
             key: 'adjust',
-            text: canCreateBillDifference(bill)
-              ? '开具差额调整单'
-              : '调整账单金额',
+            text: '开具差额调整单',
             onClick: () => setAdjusting(true),
           },
         ]
@@ -196,7 +188,7 @@ export default function BillActions({
       ? [
           {
             key: 'void',
-            text: '作废账单',
+            text: '作废费用',
             danger: true,
             disabled: voidMutation.isPending,
             onClick: handleVoid,
@@ -270,7 +262,7 @@ export default function BillActions({
           destroyOnClose
         >
           <SheetFormLayout
-            title="核销账单尾款"
+            title="核销费用尾款"
             onClose={() => setWritingOff(false)}
           >
             <p className={popupStyles.popupSubtitle}>

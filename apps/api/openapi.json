@@ -2099,7 +2099,7 @@
             }
           }
         },
-        "summary": "账单列表（服务端分页；按状态/逾期/关键词/公寓/租约筛选，附派生 isOverdue）",
+        "summary": "应收费用明细列表（服务端分页；按状态/逾期/关键词/公寓/租约筛选，附派生 isOverdue）",
         "tags": ["Bills"]
       }
     },
@@ -2168,7 +2168,7 @@
             }
           }
         },
-        "summary": "账单分段计数（全部/逾期/待收/待核实/已结清，支持关键词/公寓/租约筛选）",
+        "summary": "费用明细分段计数（全部/逾期/待收/待核实/已结清，支持关键词/公寓/租约筛选）",
         "tags": ["Bills"]
       }
     },
@@ -2269,7 +2269,7 @@
             }
           }
         },
-        "summary": "按租约分组的未结账单（按房间视图，服务端分页，逾期分组置顶）",
+        "summary": "按租约分组的未结费用明细（按房间视图，服务端分页，逾期分组置顶）",
         "tags": ["Bills"]
       }
     },
@@ -2402,9 +2402,9 @@
         "tags": ["Bills"]
       }
     },
-    "/api/v1/staff/bills/billing-periods": {
+    "/api/v1/staff/bills/statements": {
       "get": {
-        "operationId": "BillsController_billingPeriods",
+        "operationId": "BillsController_statements",
         "parameters": [
           {
             "name": "page",
@@ -2470,15 +2470,6 @@
             }
           },
           {
-            "name": "unsettled",
-            "required": false,
-            "in": "query",
-            "description": "仅未结清账单（UNPAID 待收 + PENDING 待抄表）",
-            "schema": {
-              "type": "boolean"
-            }
-          },
-          {
             "name": "excludeSource",
             "required": false,
             "in": "query",
@@ -2500,7 +2491,7 @@
             "name": "hasUnsettled",
             "required": false,
             "in": "query",
-            "description": "只选仍有未结费用的账期，并保留其已结费用明细。",
+            "description": "只选仍有未结费用的账单，并保留其已结费用明细。",
             "schema": {
               "type": "boolean"
             }
@@ -2512,13 +2503,41 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedBillingPeriodDto"
+                  "$ref": "#/components/schemas/PaginatedBillStatementDto"
                 }
               }
             }
           }
         },
-        "summary": "按交租月份汇总账期；收款与调整直接操作账单",
+        "summary": "按出账单据查询完整费用明细和收款情况",
+        "tags": ["Bills"]
+      }
+    },
+    "/api/v1/staff/bills/statements/{id}": {
+      "get": {
+        "operationId": "BillsController_statement",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillStatementDto"
+                }
+              }
+            }
+          }
+        },
         "tags": ["Bills"]
       }
     },
@@ -2550,45 +2569,7 @@
             "description": "账单不存在"
           }
         },
-        "summary": "账单详情（附派生 isOverdue）",
-        "tags": ["Bills"]
-      }
-    },
-    "/api/v1/staff/bills/{id}/adjustments": {
-      "post": {
-        "operationId": "BillsController_adjust",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdjustBillDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Bill"
-                }
-              }
-            }
-          }
-        },
+        "summary": "单项费用详情及收款、差额记录",
         "tags": ["Bills"]
       }
     },
@@ -2627,7 +2608,7 @@
             }
           }
         },
-        "summary": "已结清账单开具关联补收、减免或退款差额单，原单金额不变",
+        "summary": "已出账费用开具关联补收、减免或退款差额单，原单金额不变",
         "tags": ["Bills"]
       }
     },
@@ -2771,7 +2752,7 @@
             }
           }
         },
-        "summary": "批量补录水电读数并计入账单（逐账单独立事务，部分成功）",
+        "summary": "批量补录分表读数，同一租约本次成功确认的费用合开新账单",
         "tags": ["Bills"]
       }
     },
@@ -9494,6 +9475,14 @@
             "nullable": true,
             "description": "本费用已确认的应收金额，未确认时为 NULL。"
           },
+          "statementId": {
+            "type": "string",
+            "nullable": true
+          },
+          "issuedAmount": {
+            "type": "number",
+            "nullable": true
+          },
           "openingPaidAmount": {
             "type": "number",
             "description": "历史累计已收：不创建虚构收款流水，不计入导入当日收入。"
@@ -10239,15 +10228,34 @@
           "createdAt"
         ]
       },
-      "BillingPeriodDto": {
+      "BillStatementDto": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
           "leaseId": {
             "type": "string"
           },
           "billingMonth": {
-            "type": "string",
-            "description": "交租日所在月份（YYYY-MM），年份是账期身份的一部分。"
+            "type": "string"
+          },
+          "issuedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "dueDate": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "refundAmount": {
+            "type": "number"
+          },
+          "offsetAmount": {
+            "type": "number"
           },
           "totalAmount": {
             "type": "number"
@@ -10258,10 +10266,7 @@
           "collectibleAmount": {
             "type": "number"
           },
-          "pendingCount": {
-            "type": "number"
-          },
-          "bills": {
+          "fees": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Bill"
@@ -10269,22 +10274,27 @@
           }
         },
         "required": [
+          "id",
+          "ref",
           "leaseId",
           "billingMonth",
+          "issuedAt",
+          "dueDate",
+          "refundAmount",
+          "offsetAmount",
           "totalAmount",
           "paidAmount",
           "collectibleAmount",
-          "pendingCount",
-          "bills"
+          "fees"
         ]
       },
-      "PaginatedBillingPeriodDto": {
+      "PaginatedBillStatementDto": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/BillingPeriodDto"
+              "$ref": "#/components/schemas/BillStatementDto"
             }
           },
           "total": {
@@ -10307,6 +10317,14 @@
             "nullable": true
           },
           "confirmedAmount": {
+            "type": "number",
+            "nullable": true
+          },
+          "statementId": {
+            "type": "string",
+            "nullable": true
+          },
+          "issuedAmount": {
             "type": "number",
             "nullable": true
           },
@@ -10636,6 +10654,14 @@
             "type": "boolean",
             "description": "派生字段：未结清且已过应收截止日期"
           },
+          "statementId": {
+            "type": "string",
+            "nullable": true
+          },
+          "issuedAmount": {
+            "type": "number",
+            "nullable": true
+          },
           "openingPaidAmount": {
             "type": "number"
           },
@@ -10799,25 +10825,6 @@
           "updatedAt"
         ]
       },
-      "AdjustBillDto": {
-        "type": "object",
-        "properties": {
-          "revision": {
-            "type": "number",
-            "minimum": 0
-          },
-          "reason": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 1000
-          },
-          "amount": {
-            "type": "number",
-            "minimum": 0
-          }
-        },
-        "required": ["revision", "reason", "amount"]
-      },
       "CreateBillDifferenceDto": {
         "type": "object",
         "properties": {
@@ -10903,6 +10910,14 @@
             "nullable": true
           },
           "confirmedAmount": {
+            "type": "number",
+            "nullable": true
+          },
+          "statementId": {
+            "type": "string",
+            "nullable": true
+          },
+          "issuedAmount": {
             "type": "number",
             "nullable": true
           },
@@ -11087,7 +11102,7 @@
         "properties": {
           "billId": {
             "type": "string",
-            "description": "待补录的账单 id",
+            "description": "待补录的费用 id",
             "format": "uuid"
           },
           "previousReading": {
@@ -11105,7 +11120,7 @@
         "type": "object",
         "properties": {
           "items": {
-            "description": "同一租约的待抄表账单，按账期从旧到新，最多 100 期",
+            "description": "同一租约的待抄水电费用，按账期从旧到新，最多 100 期",
             "uniqueItems": true,
             "minItems": 1,
             "maxItems": 100,
@@ -11122,11 +11137,11 @@
         "properties": {
           "billId": {
             "type": "string",
-            "description": "账单 id"
+            "description": "费用 id"
           },
           "success": {
             "type": "boolean",
-            "description": "该账单是否补录成功"
+            "description": "该费用是否补录成功"
           },
           "error": {
             "type": "string",
@@ -11875,6 +11890,11 @@
           },
           "paidAt": {
             "type": "string"
+          },
+          "statementId": {
+            "type": "string",
+            "description": "本次优先核销的整张账单。",
+            "format": "uuid"
           },
           "billIds": {
             "uniqueItems": true,

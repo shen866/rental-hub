@@ -49,6 +49,13 @@ export default function CheckoutPage() {
   const checkout = (record?.leaseId ? canViewLease : canViewMasterLease)
     ? record
     : undefined;
+  const statementIds = [
+    ...new Set(
+      (checkout?.settlementBills ?? []).flatMap((fee) =>
+        fee.statementId ? [fee.statementId] : [],
+      ),
+    ),
+  ];
   const lease = checkout?.lease;
   const canVoid =
     hasPermission(user, 'checkout:void') &&
@@ -196,14 +203,14 @@ export default function CheckoutPage() {
                   )}
                 </Card>
                 {canViewBills &&
-                  (checkout.settlementBillIds ?? []).map((id, index) => (
+                  statementIds.map((id, index) => (
                     <Link
                       className={layoutStyles.detailLink}
                       key={id}
                       to={`/bills/${id}`}
                     >
                       <BillOutline aria-hidden="true" />
-                      查看结算费用 {index + 1}
+                      查看结算账单 {statementIds.length > 1 ? index + 1 : ''}
                     </Link>
                   ))}
                 {canVoid && (

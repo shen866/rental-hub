@@ -1,3 +1,4 @@
+import { MeterReading } from '../src/modules/bills/entities/meter-reading.entity';
 import request from 'supertest';
 import { NetworkServiceBilling1796601600000 } from '../src/database/migrations/1796601600000-NetworkServiceBilling';
 import { User } from '../src/modules/identity/entities/user.entity';
@@ -261,39 +262,76 @@ describe('合同外收费 (e2e)', () => {
       totalAmount: 50,
       collectibleAmount: 30,
     });
-    const billingPeriods = await f.req
-      .get('/api/v1/staff/bills/billing-periods')
-      .query({ leaseId: f.id })
-      .set(headers)
-      .expect(200);
-    expect(billingPeriods.body.data.total).toBe(1);
-    expect(billingPeriods.body.data.items[0]).toMatchObject({
+    const list = () =>
+      f.req
+        .get('/api/v1/staff/bills/statements')
+        .query({ leaseId: f.id })
+        .set(headers)
+        .expect(200);
+    const original = (await list()).body.data.items[0];
+    expect(original).toMatchObject({
       totalAmount: 2050,
       paidAmount: 21,
       collectibleAmount: 2029,
-      pendingCount: 0,
     });
-    expect(billingPeriods.body.data.items[0].bills).toHaveLength(3);
-    const audit = await f.req
-      .post(`/api/v1/staff/bills/${fee.id}/adjustments`)
+    expect(original.fees).toHaveLength(3);
+    const adjustment = await f.req
+      .post(`/api/v1/staff/bills/${fee.id}/differences`)
       .set(headers)
       .send({
+        type: 'REDUCTION',
+        requestId: randomUUID(),
         revision: detail.body.data.revision,
-        reason: '调整管理费',
-        amount: 40,
+        reason: '减免管理费',
+        amount: 10,
       })
       .expect(201);
-    expect(audit.body.data).toMatchObject({
-      totalAmount: 40,
-      paidAmount: 20,
-      status: 'PARTIAL',
+    expect(adjustment.body.data).toMatchObject({
+      totalAmount: -10,
+      paidAmount: -10,
+      status: 'PAID',
+      adjustsBillId: fee.id,
     });
-    expect(
-      await db.query("SELECT to_regclass('public.bill_items') AS name"),
-    ).toEqual([{ name: null }]);
+    const after = await list();
+    expect(after.body.data.total).toBe(2);
+    expect(after.body.data.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: original.id,
+          ref: original.ref,
+          totalAmount: 2050,
+          paidAmount: 21,
+          collectibleAmount: 2019,
+        }),
+        expect.objectContaining({ totalAmount: -10, paidAmount: 0 }),
+      ]),
+    );
+    const receipt = {
+      requestId: randomUUID(),
+      statementId: original.id,
+      amount: 2019,
+      method: 'CASH',
+    };
+    const collect = () =>
+      f.req
+        .post(`/api/v1/staff/leases/${f.id}/payments`)
+        .set(headers)
+        .send(receipt)
+        .expect(201);
+    const [payment, replay] = await Promise.all([collect(), collect()]);
+    expect(replay.body.data[0].id).toBe(payment.body.data[0].id);
+    const settled = await f.req
+      .get(`/api/v1/staff/bills/statements/${original.id}`)
+      .set(headers)
+      .expect(200);
+    expect(settled.body.data).toMatchObject({
+      totalAmount: 2050,
+      paidAmount: 2040,
+      collectibleAmount: 0,
+    });
   });
 
-  it('账期按交租日月份聚合：同月不同计费日合并、跨年分开、提前出账不改归属', async () => {
+  it('按交租月份筛选整单，同月分次出账分别列示', async () => {
     const f = await fixture(date);
     const makeBill = (
       name: string,
@@ -318,82 +356,35 @@ describe('合同外收费 (e2e)', () => {
     const first = await makeBill('水费', '2026-10-01', '2026-11-05');
     const second = await makeBill('电费', '2026-10-23', '2026-11-25');
     const nextYear = await makeBill('水费', '2027-10-01', '2027-11-05');
-    const response = await f.req
-      .get('/api/v1/staff/bills/billing-periods')
-      .query({ leaseId: f.id })
-      .set(headers)
-      .expect(200);
-    const periods = response.body.data.items as Array<{
-      billingMonth: string;
-      bills: Array<{ id: string }>;
-    }>;
-    const november = periods.find(
-      (period) => period.billingMonth === '2026-11',
-    )!;
-    expect(november.bills.map((bill) => bill.id)).toEqual(
-      expect.arrayContaining([first.id, second.id]),
+    const list = (billingMonth: string, hasUnsettled = false) =>
+      f.req
+        .get('/api/v1/staff/bills/statements')
+        .query({ leaseId: f.id, billingMonth, hasUnsettled })
+        .set(headers)
+        .expect(200);
+    const november = (await list('2026-11')).body.data.items;
+    expect(november).toHaveLength(2);
+    expect(november).toEqual(
+      expect.arrayContaining(
+        [first, second].map((item) =>
+          expect.objectContaining({
+            billingMonth: '2026-11',
+            fees: [expect.objectContaining({ id: item.id })],
+          }),
+        ),
+      ),
     );
-    expect(november.bills.map((bill) => bill.id)).not.toContain(nextYear.id);
-    expect(
-      periods
-        .find((period) => period.billingMonth === '2027-11')!
-        .bills.map((bill) => bill.id),
-    ).toEqual([nextYear.id]);
-    const filtered = await f.req
-      .get('/api/v1/staff/bills')
-      .query({ leaseId: f.id, billingMonth: '2027-11' })
-      .set(headers)
-      .expect(200);
-    expect(
-      filtered.body.data.items.map((bill: { id: string }) => bill.id),
-    ).toEqual([nextYear.id]);
-    const filteredPeriods = await f.req
-      .get('/api/v1/staff/bills/billing-periods')
-      .query({ leaseId: f.id, billingMonth: '2027-11' })
-      .set(headers)
-      .expect(200);
-    expect(filteredPeriods.body.data.items).toHaveLength(1);
-    expect(filteredPeriods.body.data.items[0].billingMonth).toBe('2027-11');
+    expect((await list('2027-11')).body.data.items[0].fees[0].id).toBe(
+      nextYear.id,
+    );
     await db.getRepository(Bill).update([second.id, nextYear.id], {
       status: BillStatus.PAID,
       paidAmount: 10,
     });
-    const statements = await f.req
-      .get('/api/v1/staff/bills/billing-periods')
-      .query({ leaseId: f.id, hasUnsettled: true })
-      .set(headers)
-      .expect(200);
-    const statementItems = statements.body.data.items as typeof periods;
-    expect(
-      statementItems.find((period) => period.billingMonth === '2026-11'),
-    ).toMatchObject({
-      totalAmount: 20,
-      paidAmount: 10,
-      collectibleAmount: 10,
-      bills: expect.arrayContaining([
-        expect.objectContaining({ id: first.id }),
-        expect.objectContaining({ id: second.id }),
-      ]),
-    });
-    expect(
-      statementItems.some((period) => period.billingMonth === '2027-11'),
-    ).toBe(false);
-    const openPeriods = await f.req
-      .get('/api/v1/staff/bills/billing-periods')
-      .query({ leaseId: f.id, unsettled: true })
-      .set(headers)
-      .expect(200);
-    const openItems = openPeriods.body.data.items as typeof periods;
-    expect(
-      openItems.find((period) => period.billingMonth === '2026-11'),
-    ).toMatchObject({
-      bills: [{ id: first.id }],
-      totalAmount: 10,
-      collectibleAmount: 10,
-    });
-    expect(openItems.some((period) => period.billingMonth === '2027-11')).toBe(
-      false,
-    );
+    expect((await list('2026-11', true)).body.data.items).toMatchObject([
+      { fees: [{ id: first.id }] },
+    ]);
+    expect((await list('2027-11', true)).body.data.items).toEqual([]);
   });
 
   it('并发补出同一账期仅增加一次租金；缺读数仍推进到下一期', async () => {
@@ -520,6 +511,8 @@ describe('合同外收费 (e2e)', () => {
       db.getRepository(Bill).update(water.id, { totalAmount: 0 }),
     ).rejects.toMatchObject({ code: '23514' });
     await db.getRepository(Bill).update(water.id, { name: '更名后的用水费用' });
+    expect(water.statementId).toBeNull();
+    expect(rent.statementId).toBeTruthy();
     expect(power.status).toBe('PENDING');
     expect(rent).toMatchObject({ status: 'UNPAID', totalAmount: 1000 });
     const context = await f.req
@@ -554,6 +547,43 @@ describe('合同外收费 (e2e)', () => {
     expect(
       await db.getRepository(Bill).findOneByOrFail({ id: power.id }),
     ).toMatchObject({ totalAmount: 0, confirmedAmount: 0, status: 'PAID' });
+    const confirmedWater = await db
+      .getRepository(Bill)
+      .findOneByOrFail({ id: water.id });
+    expect(confirmedWater.statementId).toBeTruthy();
+    expect(confirmedWater.statementId).not.toBe(rent.statementId);
+    const statement = await f.req
+      .get(`/api/v1/staff/bills/statements/${rent.statementId}`)
+      .set(headers)
+      .expect(200);
+    expect(statement.body.data.totalAmount).toBe(1050);
+    expect(statement.body.data.fees).toHaveLength(2);
+    const reading = await db
+      .getRepository(MeterReading)
+      .findOneByOrFail({ leaseId: f.id, value: 10 });
+    const correct = (value: number) =>
+      f.req
+        .patch(`/api/v1/staff/meter-readings/${reading.id}`)
+        .set(headers)
+        .send({ value, reason: '复核水表' })
+        .expect(200);
+    await correct(12);
+    await correct(9);
+    expect(
+      await db.getRepository(Bill).findOneByOrFail({ id: water.id }),
+    ).toMatchObject({
+      totalAmount: 40,
+      issuedAmount: 40,
+      statementId: confirmedWater.statementId,
+    });
+    const corrections = await db
+      .getRepository(Bill)
+      .findBy({ adjustsBillId: water.id });
+    expect(
+      corrections.map((row) => row.totalAmount).sort((a, b) => a! - b!),
+    ).toEqual([-12, 8]);
+    expect(new Set(corrections.map((row) => row.statementId)).size).toBe(2);
+
     expect((await engine.billUpTo(f.id, { horizon })).billIds).toEqual([]);
     const fee = await db.getRepository(Bill).findOneByOrFail({
       leaseId: f.id,
@@ -577,6 +607,42 @@ describe('合同外收费 (e2e)', () => {
         category: BillCategory.RENT,
       }),
     ).toBe(1);
+  });
+
+  it('同次批量补录的水电共用新账单，失败项不影响已确认费用', async () => {
+    const f = await fixture(date);
+    await app
+      .get(BillingEngineService)
+      .billUpTo(f.id, { horizon: now.add(1, 'month').toDate() });
+    const repo = db.getRepository(Bill);
+    const pending = await repo.findBy({
+      leaseId: f.id,
+      status: BillStatus.PENDING,
+    });
+    expect(pending).toHaveLength(2);
+    const invalid = randomUUID();
+    const response = await f.req
+      .post('/api/v1/staff/bills/utility-readings/batch')
+      .set(headers)
+      .send({
+        items: [
+          ...pending.map((fee) => ({ billId: fee.id, currentReading: 10 })),
+          { billId: invalid, currentReading: 5 },
+        ],
+      })
+      .expect(201);
+    expect(
+      response.body.data.map((r: { success: boolean }) => r.success),
+    ).toEqual([true, true, false]);
+    const issued = await repo.findBy({ id: In(pending.map((fee) => fee.id)) });
+    expect(issued[0].statementId).toBeTruthy();
+    expect(issued[0].statementId).toEqual(issued[1].statementId);
+    const detail = await f.req
+      .get(`/api/v1/staff/bills/statements/${issued[0].statementId}`)
+      .set(headers)
+      .expect(200);
+    expect(detail.body.data.totalAmount).toBe(48);
+    expect(detail.body.data.fees).toHaveLength(2);
   });
 
   it('合同内附加费随租金存储及出账，变更不改写历史账单', async () => {
@@ -1000,7 +1066,7 @@ describe('合同外收费 (e2e)', () => {
       .post(`/api/v1/staff/bills/${original.id}/adjustments`)
       .set(headers)
       .send({ revision: original.revision, amount: 800, reason: '更正费用' })
-      .expect(400);
+      .expect(404);
     const input = {
       requestId: randomUUID(),
       revision: original.revision,
@@ -1031,7 +1097,7 @@ describe('合同外收费 (e2e)', () => {
       .post(`/api/v1/staff/bills/${supplementId}/adjustments`)
       .set(headers)
       .send({ revision: 0, amount: 300, reason: '改差额' })
-      .expect(400);
+      .expect(404);
     await f.req
       .post(`/api/v1/staff/bills/${supplementId}/payments`)
       .set(headers)
@@ -1239,7 +1305,7 @@ describe('合同外收费 (e2e)', () => {
       .post(`/api/v1/staff/bills/${bill.id}/adjustments`)
       .set(headers)
       .send({ revision: reopened.revision, amount: 800, reason: '改原额' })
-      .expect(400);
+      .expect(404);
     const utility = await db.getRepository(Bill).save({
       leaseId: f.id,
       ref: `UTILITY-${randomUUID()}`,

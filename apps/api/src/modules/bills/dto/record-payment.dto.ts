@@ -42,6 +42,11 @@ export class RecordPaymentDto {
 
 /** 租约收款可按列表顺序优先核销指定账单。 */
 export class RecordLeasePaymentDto extends RecordPaymentDto {
+  /** 本次优先核销的整张账单。 */
+  @IsOptional()
+  @IsUUID()
+  statementId?: string;
+
   @IsOptional()
   @IsArray()
   @ArrayUnique()

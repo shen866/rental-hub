@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { DepositType } from '../../leases/entities/deposit.entity';
 import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
 import { firstServiceMonthAmount } from '../utils/service-charge';
@@ -333,7 +334,7 @@ export class LeaseChargesService {
     lease: Lease,
     manager: EntityManager,
     horizon: Date,
-    options: { forCheckout?: boolean } = {},
+    options: { forCheckout?: boolean; statements?: Map<string, string> } = {},
   ) {
     const repo = manager.getRepository(LeaseCharge);
     const charges = await repo.find({
@@ -341,6 +342,7 @@ export class LeaseChargesService {
       order: { id: 'ASC' },
     });
     const billIds: string[] = [];
+    const statements = options.statements ?? new Map<string, string>();
     for (const charge of charges) {
       const stop = charge.stopDate ? startOfDay(charge.stopDate) : null;
       const uncovered = charge.prepaidThrough
@@ -372,6 +374,9 @@ export class LeaseChargesService {
               opening.toDate(),
             )
           : charge.monthlyAmount;
+        const key = start.format('YYYY-MM-DD');
+        const statementId = statements.get(key) ?? randomUUID();
+        statements.set(key, statementId);
         const bill = await this.extraBills.recurring(
           lease,
           {
@@ -384,6 +389,7 @@ export class LeaseChargesService {
           },
           start.toDate(),
           manager,
+          statementId,
         );
         billIds.push(bill.id);
         month += 1;

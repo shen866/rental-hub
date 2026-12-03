@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
@@ -27,7 +28,7 @@ export type CreateSettlementBillInput = {
 };
 export type SettlementBillResult = { billIds: string[]; totalAmount: number };
 
-/** 退租费用逐项开单，正负费用抵扣与净额现金流水分别记录。 */
+/** 退租费用合开结算账单，逐项抵扣并登记净额现金。 */
 @Injectable()
 export class SettlementBillService {
   constructor(
@@ -35,17 +36,19 @@ export class SettlementBillService {
     private readonly outbox: OutboxPublisher,
   ) {}
 
-  /** 每项结算费用各成应收/应退单，组内抵扣不生成现金流水。 */
+  /** 一次验收生成一张结算账单，所有明细与抵扣在调用方事务中提交。 */
   async createSettlementBill(
     input: CreateSettlementBillInput,
     manager: EntityManager,
   ): Promise<SettlementBillResult | null> {
     if (!input.items.length) return null;
+    const statementId = randomUUID();
     const bills: Bill[] = [];
     for (const item of input.items) {
       const bill = await createReceivable(
         manager,
         {
+          statementId,
           leaseId: input.lease.id,
           billingDate: input.terminateDate,
           billingCycleStart: input.terminateDate,

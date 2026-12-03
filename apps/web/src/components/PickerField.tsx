@@ -18,7 +18,7 @@ export default function PickerField<Value extends string>({
   options: PickerOption<Value>[];
   value?: Value[];
   onChange?: (value: Value[]) => void;
-  triggerVariant?: 'text';
+  triggerVariant?: 'text' | 'inline';
 }) {
   const desktop = useDesktopLayout();
   const selected = options.find((option) => option.value === value?.[0]);
@@ -27,9 +27,11 @@ export default function PickerField<Value extends string>({
     return (
       <select
         className={
-          triggerVariant === 'text'
-            ? pickerStyles.compactSelect
-            : styles.mobileSelect
+          triggerVariant === 'inline'
+            ? pickerStyles.inlineTrigger
+            : triggerVariant === 'text'
+              ? pickerStyles.compactSelect
+              : styles.mobileSelect
         }
         aria-label={title}
         value={selected?.value ?? ''}
@@ -68,9 +70,11 @@ export default function PickerField<Value extends string>({
         <button
           type="button"
           className={
-            triggerVariant === 'text'
-              ? styles.textTrigger
-              : styles.fieldTriggerContent
+            triggerVariant === 'inline'
+              ? pickerStyles.inlineTrigger
+              : triggerVariant === 'text'
+                ? styles.textTrigger
+                : styles.fieldTriggerContent
           }
           aria-label={selected ? `${title}：${selected.label}` : title}
           disabled={!options.length}

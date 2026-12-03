@@ -15,6 +15,8 @@ export class BillPaymentResponseDto extends Payment {
 
 /** 账单响应（标量字段，无关联对象） */
 export class BillResponseDto {
+  statementId?: string | null;
+  issuedAmount?: number | null;
   openingPaidAmount: number;
   openingReductionAmount: number;
   importBatchId?: string | null;

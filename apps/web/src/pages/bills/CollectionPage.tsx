@@ -8,7 +8,7 @@ import {
   Toast,
 } from 'antd-mobile';
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   useLocation,
   useNavigate,
@@ -23,12 +23,17 @@ import {
   leasesControllerSettleCheckoutPlan,
   getBillsControllerGetByIdQueryOptions,
   useBillsControllerLeaseGroups,
+  useBillsControllerStatement,
   useLeasesControllerGetById,
   type PaymentMethod,
+  type BillStatementDto,
   type SettleCheckoutDto,
   type TransferLeaseDto,
 } from '@rental-hub/api-client';
 import DetailPageLayout from '../../components/DetailPageLayout';
+import ResponsivePopup from '../../components/ResponsivePopup';
+import usePageBack from '../../hooks/usePageBack';
+import viewStyles from './StatementView.module.css';
 import AsyncContent from '../../components/AsyncContent';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -53,14 +58,22 @@ const methods = Object.entries(paymentMethodLabels).map(([value, label]) => ({
 }));
 
 /** 从租约、账单或现场业务进入同一收款表单，结算和钥匙随其所属事务入账。 */
-export default function CollectionPage() {
-  const { id = '' } = useParams();
+export default function CollectionPage({
+  target,
+  onClose,
+}: { target?: BillStatementDto; onClose?: () => void } = {}) {
+  const route = useParams();
+  const id = target?.leaseId ?? route.id ?? '';
+  const goBack = usePageBack();
+  const [form] = Form.useForm<CollectionForm>();
+  const amountInput = Form.useWatch('amount', form);
   const [params] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
   const client = useQueryClient();
   const { user } = useAuth();
   const requestId = useRef(crypto.randomUUID());
+  const [sheetVisible, setSheetVisible] = useState(false);
   const [checking, setChecking] = useState(false);
   const [confirmation, setConfirmation] = useState<{
     values: CollectionForm;
@@ -68,13 +81,14 @@ export default function CollectionPage() {
     difference?: 'over' | 'short';
     content: string;
   } | null>(null);
-  const billIds = [...new Set(params.getAll('billId'))];
-  const hasBills = billIds.length > 0;
-  const purpose = params.get('purpose');
+  const billIds = target ? [] : [...new Set(params.getAll('billId'))];
+  const statementId = target?.id ?? params.get('statementId') ?? '';
+  const hasBills = !!statementId || billIds.length > 0;
+  const purpose = target ? null : params.get('purpose');
   const draft = location.state as SettlementDraft | null;
   const keys = purpose === 'keys';
   const validContext =
-    !purpose ||
+    (!purpose && !(statementId && billIds.length)) ||
     (!hasBills &&
       (keys ||
         ((purpose === 'checkout' || purpose === 'transfer') &&
@@ -87,7 +101,7 @@ export default function CollectionPage() {
   const canReadBills = hasPermission(user, 'bill:view');
   const canReadLease = hasPermission(user, 'lease:view');
   const lease = useLeasesControllerGetById(id, {
-    query: { enabled: allowed && canReadLease },
+    query: { enabled: allowed && !statementId && canReadLease },
   });
   const details = useQueries({
     queries: billIds.map((billId) =>
@@ -99,20 +113,26 @@ export default function CollectionPage() {
   const receivables = useBillsControllerLeaseGroups(
     { leaseId: id, pageSize: 1 },
     {
-      query: { enabled: allowed && canReadBills },
+      query: { enabled: allowed && !statementId && canReadBills },
     },
   );
   const bills = details.flatMap(({ data }) => (data?.data ? [data.data] : []));
-  const suggestedAmount = hasBills
-    ? bills.reduce(
-        (cents, bill) => cents + Math.round(bill.collectibleAmount * 100),
-        0,
-      ) / 100
-    : purpose === 'transfer' && draft?.kind === 'transfer'
-      ? draft.data.expectedNetAmount
-      : purpose
-        ? undefined
-        : receivables.data?.data.items[0]?.collectibleRemaining;
+  const parentId = statementId || bills[0]?.statementId || '';
+  const statement = useBillsControllerStatement(parentId, {
+    query: { enabled: allowed && !!parentId && canReadBills },
+  });
+  const suggestedAmount = statementId
+    ? statement.data?.data.collectibleAmount
+    : hasBills
+      ? bills.reduce(
+          (cents, bill) => cents + Math.round(bill.collectibleAmount * 100),
+          0,
+        ) / 100
+      : purpose === 'transfer' && draft?.kind === 'transfer'
+        ? draft.data.expectedNetAmount
+        : purpose
+          ? undefined
+          : receivables.data?.data.items[0]?.collectibleRemaining;
   const contract = lease.data?.data || undefined;
   const collection = useMutation({
     mutationFn: async (values: CollectionForm) => {
@@ -155,22 +175,26 @@ export default function CollectionPage() {
         return `/checkouts/${result.data.checkoutId}`;
       } else {
         await leasePaymentsControllerRecordLeasePayment(id, {
-          billIds: hasBills ? billIds : undefined,
+          billIds: billIds.length ? billIds : undefined,
+          statementId: statementId || undefined,
           amount,
           method,
           note,
           requestId: requestId.current,
         });
       }
-      return billIds.length === 1
-        ? `/bills/${billIds[0]}`
-        : canReadLease
-          ? `/leases/${id}`
-          : '/bills';
+      return statementId
+        ? `/bills/${statementId}`
+        : bills.length === 1 && bills[0].statementId
+          ? `/bills/${bills[0].statementId}?fee=${bills[0].id}`
+          : canReadLease
+            ? `/leases/${id}`
+            : '/bills';
     },
     onSuccess: async (destination) => {
       Toast.show(keys ? '钥匙发放已登记' : '收款已登记');
-      if (
+      if (onClose) setSheetVisible(false);
+      else if (
         hasBills &&
         (location.state as { returnToCheckout?: boolean } | null)
           ?.returnToCheckout
@@ -197,6 +221,10 @@ export default function CollectionPage() {
       : purpose === 'checkout'
         ? '退租结算收款'
         : '登记收款';
+  useEffect(() => {
+    if (statementId) setSheetVisible(true);
+  }, [statementId]);
+
   /** 提交前核对最新待收额，差额及其去向经确认后才登记实收。 */
   async function submit(values: CollectionForm) {
     if (checking || confirmation || collection.isPending) return;
@@ -223,7 +251,13 @@ export default function CollectionPage() {
     setChecking(true);
     try {
       let dueCents: number;
-      if (hasBills) {
+      if (statementId) {
+        const latest = await statement.refetch({ throwOnError: true });
+        const target = latest.data?.data;
+        if (!target || target.leaseId !== id || target.collectibleAmount <= 0)
+          throw new Error('本租约下该账单没有可收费用');
+        dueCents = Math.round(target.collectibleAmount * 100);
+      } else if (hasBills) {
         const latest = await Promise.all(
           details.map((query) => query.refetch({ throwOnError: true })),
         );
@@ -273,6 +307,170 @@ export default function CollectionPage() {
       setChecking(false);
     }
   }
+  const confirmationDialog = (
+    <Dialog
+      visible={!!confirmation}
+      title={
+        <span
+          className={
+            confirmation?.difference === 'short'
+              ? styles.shortfall
+              : confirmation?.difference === 'over'
+                ? styles.overpayment
+                : undefined
+          }
+        >
+          {confirmation?.title}
+        </span>
+      }
+      content={confirmation?.content}
+      actions={[
+        [
+          {
+            key: 'cancel',
+            text: '返回修改',
+            onClick: () => setConfirmation(null),
+          },
+          {
+            key: 'confirm',
+            text: '确认登记',
+            bold: true,
+            onClick: () => {
+              if (!confirmation || collection.isPending) return;
+              collection.mutate(confirmation.values);
+              setConfirmation(null);
+            },
+          },
+        ],
+      ]}
+    />
+  );
+  if (statementId && validContext && allowed && canReadBills) {
+    const currentStatement = statement.data?.data ?? target;
+    const tenant = currentStatement?.fees[0]?.lease?.tenant?.name ?? '租客';
+    const busy = checking || collection.isPending || !!confirmation;
+    function dismiss() {
+      if (busy) return;
+      setSheetVisible(false);
+    }
+    function afterClose() {
+      if (onClose) onClose();
+      else goBack(`/bills/${statementId}`);
+    }
+    const due = currentStatement?.collectibleAmount ?? 0;
+    return (
+      <ResponsivePopup
+        formLayout
+        visible={sheetVisible}
+        afterClose={afterClose}
+        label="登记收款"
+        onClose={dismiss}
+      >
+        <AsyncContent
+          loading={!currentStatement && statement.isLoading}
+          error={statement.error}
+          empty={!currentStatement}
+          onRetry={() => void statement.refetch()}
+        >
+          {currentStatement && currentStatement.leaseId === id ? (
+            <>
+              <div className={viewStyles.person}>
+                <span className={viewStyles.avatar}>{tenant.slice(0, 1)}</span>
+                <div>
+                  <strong>{tenant}</strong>
+                  <small>
+                    {currentStatement.ref} ·{' '}
+                    {currentStatement.fees[0]?.lease?.room?.roomNo}
+                  </small>
+                </div>
+              </div>
+              <p className={styles.receivableSummary}>
+                本次应收 <strong>{formatMoney(due)}</strong>
+              </p>
+              <Form
+                form={form}
+                initialValues={{ amount: due.toFixed(2), method: ['CASH'] }}
+                onFinish={(values: CollectionForm) => void submit(values)}
+                footer={
+                  <div className={viewStyles.footerButtons}>
+                    <Button
+                      block
+                      size="middle"
+                      disabled={busy}
+                      onClick={dismiss}
+                    >
+                      取消
+                    </Button>
+                    <Button
+                      block
+                      size="middle"
+                      type="submit"
+                      color="primary"
+                      loading={checking || collection.isPending}
+                      disabled={busy || due <= 0}
+                    >
+                      确认收款 {formatMoney(Number(amountInput) || 0)}
+                    </Button>
+                  </div>
+                }
+              >
+                <Form.Item
+                  name="amount"
+                  label="收款金额"
+                  rules={[
+                    {
+                      required: true,
+                      pattern: /^\d+(\.\d{1,2})?$/,
+                      message: '请输入金额，最多两位小数',
+                    },
+                  ]}
+                >
+                  <Input
+                    className={viewStyles.amountInput}
+                    inputMode="decimal"
+                    aria-label="收款金额"
+                  />
+                </Form.Item>
+                <div className={viewStyles.quick}>
+                  <Button
+                    size="small"
+                    onClick={() => form.setFieldValue('amount', due.toFixed(2))}
+                  >
+                    全额收款
+                  </Button>
+                  <Button
+                    size="small"
+                    disabled={due < 0.02}
+                    onClick={() =>
+                      form.setFieldValue(
+                        'amount',
+                        (Math.round((due * 100) / 2) / 100).toFixed(2),
+                      )
+                    }
+                  >
+                    收一半
+                  </Button>
+                </div>
+                <Form.Item
+                  name="method"
+                  label="收款方式"
+                  rules={[{ required: true, type: 'array', min: 1 }]}
+                >
+                  <Selector options={methods} columns={4} />
+                </Form.Item>
+                <Form.Item name="note" label="备注">
+                  <Input placeholder="添加收款备注" />
+                </Form.Item>
+              </Form>
+            </>
+          ) : (
+            <p>本次账单与租约不符。</p>
+          )}
+        </AsyncContent>
+        {confirmationDialog}
+      </ResponsivePopup>
+    );
+  }
   return (
     <DetailPageLayout title={title} back={`/leases/${id}`}>
       {!allowed || !validContext ? (
@@ -282,18 +480,25 @@ export default function CollectionPage() {
       ) : (
         <AsyncContent
           loading={
+            statement.isLoading ||
             lease.isLoading ||
             details.some((query) => query.isLoading) ||
             receivables.isLoading
           }
-          error={lease.error ?? details.find((query) => query.isError)?.error}
+          error={
+            statement.error ??
+            lease.error ??
+            details.find((query) => query.isError)?.error
+          }
           onRetry={() => {
+            if (parentId && canReadBills) void statement.refetch();
             if (canReadLease) void lease.refetch();
             for (const query of details) void query.refetch();
           }}
         >
           {hasBills &&
-          (bills.length !== billIds.length ||
+          ((statementId && statement.data?.data.leaseId !== id) ||
+            bills.length !== billIds.length ||
             bills.some((bill) => bill.leaseId !== id)) ? (
             <p role="alert" className={styles.error}>
               本次结算账单与本次租约不符。
@@ -322,8 +527,15 @@ export default function CollectionPage() {
                   aria-label="本次结算账单"
                   className={styles.specifiedBills}
                 >
-                  <h3>本次结算账单</h3>
+                  <h3>本次结算账单 {statement.data?.data.ref}</h3>
                   <ul>
+                    {statementId &&
+                      statement.data?.data.fees.map((fee) => (
+                        <li key={fee.id}>
+                          <strong>{billName(fee)}</strong>
+                          <span>{formatMoney(fee.issuedAmount ?? 0)}</span>
+                        </li>
+                      ))}
                     {bills.map((bill) => (
                       <li key={bill.id}>
                         <div className={styles.billIdentity}>
@@ -360,6 +572,7 @@ export default function CollectionPage() {
                     : '优先核销本次结算账单，其余按租约账期从旧到新分配，剩余金额记为租约预付款。'}
               </p>
               <Form
+                form={form}
                 key={location.key}
                 initialValues={{
                   amount: suggestedAmount ? String(suggestedAmount) : undefined,
@@ -418,42 +631,7 @@ export default function CollectionPage() {
           )}
         </AsyncContent>
       )}
-      <Dialog
-        visible={!!confirmation}
-        title={
-          <span
-            className={
-              confirmation?.difference === 'short'
-                ? styles.shortfall
-                : confirmation?.difference === 'over'
-                  ? styles.overpayment
-                  : undefined
-            }
-          >
-            {confirmation?.title}
-          </span>
-        }
-        content={confirmation?.content}
-        actions={[
-          [
-            {
-              key: 'cancel',
-              text: '返回修改',
-              onClick: () => setConfirmation(null),
-            },
-            {
-              key: 'confirm',
-              text: '确认登记',
-              bold: true,
-              onClick: () => {
-                if (!confirmation || collection.isPending) return;
-                collection.mutate(confirmation.values);
-                setConfirmation(null);
-              },
-            },
-          ],
-        ]}
-      />
+      {confirmationDialog}
     </DetailPageLayout>
   );
 }

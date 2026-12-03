@@ -13,7 +13,7 @@ import { Room } from '../../apartments/entities/room.entity';
 import { LeaseStatus } from '../../leases/entities/lease.entity';
 import { LeaseQueryService } from '../../leases';
 import { BillingEngineService } from './billing-engine.service';
-import { Bill, BillStatus } from '../entities/bill.entity';
+import { Bill } from '../entities/bill.entity';
 import { MeterReading } from '../entities/meter-reading.entity';
 import { MeterReadingsService } from './meter-readings.service';
 
@@ -51,7 +51,7 @@ describe('MeterReadingsService', () => {
   let billsRepo: RepoMock;
   let billingEngine: {
     retryBillBilling: jest.Mock;
-    recalculateRoomUtilityBills: jest.Mock;
+    recalculateReadingCharges: jest.Mock;
     getPendingBillingDate: jest.Mock;
     getRequiredReadingMonths: jest.Mock;
     calculateBillingPeriods: jest.Mock;
@@ -90,7 +90,7 @@ describe('MeterReadingsService', () => {
     billsRepo.find.mockResolvedValue([]);
     billingEngine = {
       retryBillBilling: jest.fn(),
-      recalculateRoomUtilityBills: jest.fn().mockResolvedValue([]),
+      recalculateReadingCharges: jest.fn().mockResolvedValue([]),
       getPendingBillingDate: jest.fn().mockReturnValue(null),
       getRequiredReadingMonths: jest.fn().mockReturnValue([]),
       calculateBillingPeriods: jest.fn(),
@@ -222,11 +222,16 @@ describe('MeterReadingsService', () => {
       leaseQueryService.findByRoomOnDate.mockResolvedValue({ id: 'l1' });
       billsRepo.find.mockResolvedValue([{ id: 'b1' }, { id: 'b2' }]);
       billingEngine.retryBillBilling
-        .mockResolvedValueOnce({ id: 'b1', status: BillStatus.UNPAID })
-        .mockRejectedValueOnce(new Error('读数倒退'));
+        .mockResolvedValueOnce({ id: 'b1', confirmation: 'CONFIRMED' })
+        .mockResolvedValueOnce({ id: 'b2', confirmation: 'INVALID_READING' });
       const result = await service.record(input);
       expect(billingEngine.retryBillBilling).toHaveBeenCalledTimes(2);
-      expect(billingEngine.retryBillBilling).toHaveBeenCalledWith('b1');
+      expect(billingEngine.retryBillBilling).toHaveBeenCalledWith(
+        'b1',
+        expect.anything(),
+        undefined,
+        expect.any(String),
+      );
       expect(result.pendingBillCount).toBe(2);
       expect(result.completedBillIds).toEqual(['b1']);
       // 抄表后立即推进出账：读数补齐后，此前因缺读数未出的账单自动生成
@@ -378,7 +383,7 @@ describe('MeterReadingsService', () => {
     const reading = (overrides: Record<string, unknown> = {}) => ({
       id: 'mr1',
       meterId: 'mw1',
-      meter: { id: 'mw1', roomId: 'r1' },
+      meter: { id: 'mw1', roomId: 'r1', type: MeterType.WATER },
       leaseId: 'l1',
       masterLeaseId: null,
       month: new Date('2025-02-01T00:00:00Z'),
@@ -459,7 +464,7 @@ describe('MeterReadingsService', () => {
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce(null);
       meterReadingsRepo.findOneOrFail.mockResolvedValue(target);
-      billingEngine.recalculateRoomUtilityBills.mockResolvedValue(['b1', 'b2']);
+      billingEngine.recalculateReadingCharges.mockResolvedValue(['b1', 'b2']);
 
       const result = await service.correct(
         'mr1',
@@ -478,8 +483,9 @@ describe('MeterReadingsService', () => {
           previousMonth: new Date('2025-02-01T00:00:00Z'),
         }),
       );
-      expect(billingEngine.recalculateRoomUtilityBills).toHaveBeenCalledWith(
-        'r1',
+      expect(billingEngine.recalculateReadingCharges).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'mr1' }),
+        MeterType.WATER,
         expect.objectContaining({ getRepository: expect.any(Function) }),
         { reason: '末位多录一个 0', userId: 'u1' },
       );

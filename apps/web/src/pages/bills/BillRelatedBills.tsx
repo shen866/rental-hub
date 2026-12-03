@@ -11,7 +11,7 @@ export default function BillRelatedBills({
   onSelect,
 }: {
   bill: BillDetailResponseDto;
-  onSelect: (id: string) => void;
+  onSelect: (statementId: string, id: string) => void;
 }) {
   const related = [
     ...(bill.originalBill ? [bill.originalBill] : []),
@@ -23,7 +23,11 @@ export default function BillRelatedBills({
       {related.map((item) => (
         <List.Item
           key={item.id}
-          onClick={() => onSelect(item.id)}
+          onClick={
+            item.statementId
+              ? () => onSelect(item.statementId, item.id)
+              : undefined
+          }
           description={`${item.ref} · ${item.note ?? ''}`}
           extra={
             <Tag
@@ -35,7 +39,7 @@ export default function BillRelatedBills({
             </Tag>
           }
         >
-          {item.id === bill.originalBill?.id ? '原账单' : item.name} ·
+          {item.id === bill.originalBill?.id ? '原费用' : item.name} ·
           {formatMoney(item.totalAmount)}
         </List.Item>
       ))}

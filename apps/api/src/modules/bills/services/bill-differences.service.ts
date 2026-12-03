@@ -18,6 +18,7 @@ import {
 } from '../entities/bill.entity';
 import { AmountConfirmation, BillCategory } from '../entities/receivable.types';
 import { billSnapshot, recordBillAudit } from '../utils/bill-audit';
+import { PaymentsService } from './payments.service';
 import { ExtraBillsService } from './extra-bills.service';
 
 const differenceNames = {
@@ -26,11 +27,12 @@ const differenceNames = {
   [BillAdjustmentType.REFUND]: '退款',
 };
 
-/** 已结清原单不改金额、不改核销；差额由独立账单收退。 */
+/** 出账后通过关联差额账单办理补收、抵扣和退付。 */
 @Injectable()
 export class BillDifferencesService {
   constructor(
     private readonly dataSource: DataSource,
+    private readonly payments: PaymentsService,
     private readonly extraBills: ExtraBillsService,
   ) {}
 
@@ -48,38 +50,160 @@ export class BillDifferencesService {
         .findOneBy({ id: input.requestId });
       if (existing) return this.replay(existing, id, input, amount, reason);
       this.assertAllowed(bill, input, reason);
-      await this.assertReductionAvailable(bill, amount, manager);
-      const { bill: difference } = await this.extraBills.create(
-        bill.lease,
-        {
-          name: `${bill.name}（${differenceNames[input.type]}）`,
-          category: bill.category,
-          amount,
-          adjustmentType: input.type,
-          adjustsBillId: bill.id,
-          periodStart: bill.periodStart,
-          periodEnd: bill.periodEnd,
-          note: reason,
-        },
-        manager,
-        { id: input.requestId },
-      );
-      await recordBillAudit(
+      await this.assertReductionAvailable(bill, amount, input.type, manager);
+      return this.issueDifference(
         manager,
         bill,
-        'DIFFERENCE_CREATED',
+        input.type,
+        amount,
         reason,
         operatorId,
-        {
-          ...billSnapshot(bill),
-          adjustmentBillId: difference.id,
-          adjustmentBillRef: difference.ref,
-          adjustmentType: input.type,
-          differenceAmount: amount,
-        },
+        [bill],
+        input.requestId,
       );
-      return difference;
     });
+  }
+
+  /** 同一表计再次更正时只出与上一次有效计量结果之间的差额。 */
+  async correctMeterAmount(
+    manager: EntityManager,
+    bill: Bill,
+    measured: number,
+    correction: { reason: string; userId: string },
+    statementId?: string,
+  ) {
+    const adjustments = await manager
+      .getRepository(Bill)
+      .findBy({ adjustsBillId: bill.id });
+    const metered = adjustments.filter(
+      (item) =>
+        item.meterType === bill.meterType && item.status !== BillStatus.VOID,
+    );
+    const amount = addMoney(
+      measured,
+      -requireBillAmount(bill),
+      ...metered.map((item) => -requireBillAmount(item)),
+    );
+    if (!amount) return bill;
+    const net = addMoney(
+      requireBillAmount(bill),
+      ...adjustments
+        .filter((item) => item.status !== BillStatus.VOID)
+        .map(requireBillAmount),
+    );
+    if (amount < -net)
+      throw new BadRequestException(
+        '读数更正与已开差额合计超过原收费，请核对调整记录',
+      );
+
+    const debits = [
+      bill,
+      ...metered.filter((item) => requireBillAmount(item) > 0),
+    ];
+    if (amount < 0) {
+      const offsets = await manager.getRepository(Bill).find({
+        where: debits.map((item) => ({ id: item.id })),
+        relations: { allocations: true },
+      });
+      const available = addMoney(
+        ...offsets.map((item) =>
+          addMoney(
+            item.openingPaidAmount,
+            ...(item.allocations ?? []).map((allocation) => allocation.amount),
+            Math.max(0, addMoney(requireBillAmount(item), -item.paidAmount)),
+          ),
+        ),
+        ...adjustments
+          .filter(
+            (item) =>
+              item.status !== BillStatus.VOID && requireBillAmount(item) < 0,
+          )
+          .map((item) =>
+            addMoney(requireBillAmount(item), -item.settlementOffsetAmount),
+          ),
+      );
+      if (-amount > available)
+        throw new BadRequestException(
+          '水电调减超过剩余应收与可退实收，请核对减免记录',
+        );
+    }
+    return this.issueDifference(
+      manager,
+      bill,
+      amount > 0 ? BillAdjustmentType.SUPPLEMENT : BillAdjustmentType.REDUCTION,
+      amount,
+      correction.reason,
+      correction.userId,
+      debits,
+      undefined,
+      bill.meterType,
+      statementId,
+    );
+  }
+
+  /** 负差额先核销同项未收款，再按余额登记实际退付。 */
+  private async issueDifference(
+    manager: EntityManager,
+    bill: Bill,
+    type: BillAdjustmentType,
+    amount: number,
+    reason: string,
+    operatorId: string,
+    debits: Bill[],
+    requestId?: string,
+    meterType?: Bill['meterType'],
+    statementId?: string,
+  ) {
+    const repo = manager.getRepository(Bill);
+    const { bill: difference } = await this.extraBills.create(
+      bill.lease,
+      {
+        name: `${bill.name}（${differenceNames[type]}）`,
+        category: bill.category,
+        amount,
+        adjustmentType: type,
+        adjustsBillId: bill.id,
+        meterType: meterType ?? undefined,
+        periodStart: bill.periodStart,
+        periodEnd: bill.periodEnd,
+        note: reason,
+      },
+      manager,
+      { id: requestId, statementId },
+    );
+    let remaining = type === BillAdjustmentType.REDUCTION ? -amount : 0;
+    for (const debit of debits) {
+      if (remaining <= 0) break;
+      const offset = Math.min(
+        remaining,
+        Math.max(0, addMoney(requireBillAmount(debit), -debit.paidAmount)),
+      );
+      if (!offset) continue;
+      await repo.increment({ id: debit.id }, 'settlementOffsetAmount', offset);
+      await repo.decrement(
+        { id: difference.id },
+        'settlementOffsetAmount',
+        offset,
+      );
+      await this.payments.refreshBillTotals(debit.id, manager);
+      remaining = addMoney(remaining, -offset);
+    }
+    await this.payments.refreshBillTotals(difference.id, manager);
+    await recordBillAudit(
+      manager,
+      bill,
+      'DIFFERENCE_CREATED',
+      reason,
+      operatorId,
+      {
+        ...billSnapshot(bill),
+        adjustmentBillId: difference.id,
+        adjustmentBillRef: difference.ref,
+        adjustmentType: type,
+        differenceAmount: amount,
+      },
+    );
+    return repo.findOneByOrFail({ id: difference.id });
   }
 
   /** 与收退款一致，先锁租约再锁单据，避免交叉锁顺序。 */
@@ -111,8 +235,14 @@ export class BillDifferencesService {
       throw new BadRequestException('租约已交割，账单只供查阅');
     if (!isImportedLeaseManaged(bill.lease?.importHandover))
       throw new BadRequestException('该账单不允许经营金额调整');
-    if (bill.status !== BillStatus.PAID || requireBillAmount(bill) < 0)
-      throw new BadRequestException('仅已结清的非负应收账单可开具差额调整单');
+    if (
+      bill.adjustmentType ||
+      ![BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PAID].includes(
+        bill.status,
+      ) ||
+      requireBillAmount(bill) < 0
+    )
+      throw new BadRequestException('仅有效的已出账费用可开具差额调整单');
     if (
       [BillSource.DEPOSIT, BillSource.SETTLEMENT, BillSource.HISTORY].includes(
         bill.source,
@@ -133,6 +263,7 @@ export class BillDifferencesService {
   private async assertReductionAvailable(
     bill: Bill,
     amount: number,
+    type: BillAdjustmentType,
     manager: EntityManager,
   ) {
     if (amount > 0) return;
@@ -144,7 +275,7 @@ export class BillDifferencesService {
       ...(bill.allocations ?? []).map((item) => item.amount),
     );
     const remaining = addMoney(
-      Math.min(requireBillAmount(bill), cashReceived),
+      requireBillAmount(bill),
       ...differences
         .filter(
           (item) =>
@@ -154,9 +285,27 @@ export class BillDifferencesService {
         )
         .map((item) => requireBillAmount(item)),
     );
-    if (-amount > remaining)
+    const reservedCash = addMoney(
+      ...differences
+        .filter(
+          (item) =>
+            item.status !== BillStatus.VOID && (item.totalAmount ?? 0) < 0,
+        )
+        .map((item) =>
+          addMoney(-(item.totalAmount ?? 0), item.settlementOffsetAmount),
+        ),
+    );
+    const outstanding =
+      type === BillAdjustmentType.REDUCTION
+        ? Math.max(0, addMoney(requireBillAmount(bill), -bill.paidAmount))
+        : 0;
+    const limit = Math.min(
+      remaining,
+      addMoney(outstanding, cashReceived, -reservedCash),
+    );
+    if (-amount > limit)
       throw new BadRequestException(
-        `累计减免或退款不能超过原单实收金额，剩余可调减 ¥${remaining.toFixed(2)}`,
+        `本次差额超过可用额度 ¥${Math.max(0, limit).toFixed(2)}`,
       );
   }
 

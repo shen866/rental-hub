@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import {
-  getBillsControllerBillingPeriodsQueryKey,
+  getBillsControllerStatementQueryKey,
+  getBillsControllerStatementsQueryKey,
   getBillsControllerFailuresQueryKey,
   getBillsControllerGetByIdQueryKey,
   getBillsControllerGetUtilityReadingContextQueryKey,
@@ -37,7 +38,7 @@ import {
 } from './generated/payments/payments';
 
 const bills = [
-  getBillsControllerBillingPeriodsQueryKey(),
+  getBillsControllerStatementsQueryKey(),
   getBillsControllerFailuresQueryKey(),
   getBillsControllerLeaseGroupsQueryKey(),
   getBillsControllerListQueryKey(),
@@ -65,6 +66,7 @@ const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 const billDetailPaths = [
   getLeasesControllerPrepareCheckoutBillsUrl(idPlaceholder),
+  getBillsControllerStatementQueryKey(idPlaceholder)[0],
   getBillsControllerGetByIdQueryKey(idPlaceholder)[0],
   getBillsControllerHistoryQueryKey(idPlaceholder)[0],
   getBillsControllerGetUtilityReadingContextQueryKey(idPlaceholder)[0],

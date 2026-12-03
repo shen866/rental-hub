@@ -11,6 +11,7 @@ export async function createReceivable(
   manager: EntityManager,
   header: {
     id?: string;
+    statementId?: string;
     leaseId: string;
     source: BillSource;
     billingDate: Date;
@@ -27,6 +28,7 @@ export async function createReceivable(
     manager.getRepository(Bill).create({
       ...header,
       ...fee,
+      statementId: confirmed ? header.statementId : null,
       ref: await allocateBillRef(manager, header.billingDate),
       periodStart: fee.periodStart ?? header.billingCycleStart,
       periodEnd: fee.periodEnd ?? header.billingCycleStart,

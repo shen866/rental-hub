@@ -1,10 +1,10 @@
+import { BillStatement } from './entities/bill-statement.entity';
 import { BillDifferencesService } from './services/bill-differences.service';
 import { LeaseChargesController } from './controllers/lease-charges.controller';
 import { LeaseChargesService } from './services/lease-charges.service';
 import { ExtraBillsService } from './services/extra-bills.service';
 import { LeaseCharge } from './entities/lease-charge.entity';
 import { BillRefund } from './entities/bill-refund.entity';
-import { BillAdjustmentsService } from './services/bill-adjustments.service';
 import { BillAudit } from './entities/bill-audit.entity';
 import { BillingAttempt } from '../../shared/database/billing-attempt.entity';
 import { Module } from '@nestjs/common';
@@ -47,6 +47,7 @@ import { PaymentsController } from './controllers/payments.controller';
       BillingAttempt,
       BillRefund,
       BillAudit,
+      BillStatement,
       Bill,
       Payment,
       PaymentAllocation,
@@ -65,7 +66,6 @@ import { PaymentsController } from './controllers/payments.controller';
   providers: [
     LeaseChargesService,
     ExtraBillsService,
-    BillAdjustmentsService,
     BillDifferencesService,
     BillingEngineService,
     PaymentsService,

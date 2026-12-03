@@ -15,14 +15,14 @@ import {
 import {
   formatRoomLayout,
   useBillsControllerLeaseGroups,
-  useBillsControllerBillingPeriods,
+  useBillsControllerStatements,
   useLeasesControllerList,
   useRoomsControllerGetById,
 } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../lib/status-color';
 import RoomEditPopup from '../apartments/RoomEditPopup';
 import RoomStateTags from '../apartments/RoomStateTags';
-import BillingPeriodCard from '../bills/BillingPeriodCard';
+import BillStatementCard from '../bills/BillStatementCard';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import usePageBack from '../../hooks/usePageBack';
@@ -78,7 +78,7 @@ export default function RoomDetailPage() {
     currentLeaseStatuses.includes(lease.status),
   );
 
-  const billsQuery = useBillsControllerBillingPeriods(
+  const billsQuery = useBillsControllerStatements(
     { leaseId: current?.id, pageSize: 100 },
     { query: { enabled: canViewBills && Boolean(current) } },
   );
@@ -319,10 +319,7 @@ export default function RoomDetailPage() {
                 >
                   <div className={layoutStyles.entityList}>
                     {periods.map((period) => (
-                      <BillingPeriodCard
-                        key={period.billingMonth}
-                        period={period}
-                      />
+                      <BillStatementCard key={period.id} statement={period} />
                     ))}
                   </div>
                 </AsyncContent>

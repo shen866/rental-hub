@@ -1,10 +1,5 @@
 import { feeCategoryLabels } from './generated/migration-sheets';
-import type {
-  Bill,
-  BillCategory,
-  BillingPeriodDto,
-  Payment,
-} from './generated/models';
+import type { Bill, BillCategory, Payment } from './generated/models';
 
 export const billSourceLabels = {
   INITIAL: '首期账单',
@@ -111,16 +106,4 @@ export function billTitle(
   return [billRoomLabel(bill.lease, ''), billName(bill)]
     .filter(Boolean)
     .join('-');
-}
-
-/** 账期标题采用「公寓房间 · 月份」，年份作为辅助信息展示。 */
-export function billingPeriodTitle(
-  billingPeriod: Pick<BillingPeriodDto, 'billingMonth' | 'bills'>,
-): string {
-  return [
-    billRoomLabel(billingPeriod.bills[0]?.lease),
-    billingPeriodName(billingPeriod.billingMonth).replace(/账期$/, ''),
-  ]
-    .filter(Boolean)
-    .join(' · ');
 }

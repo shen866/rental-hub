@@ -45,7 +45,7 @@ export default function MeterReadingPopup({
         currentReading: Number(values.currentReading),
       }),
     onSuccess: async () => {
-      Toast.show({ icon: 'success', content: '抄表完成，账单已更新' });
+      Toast.show({ icon: 'success', content: '抄表完成，水电费用已出账' });
       onClose();
       await invalidateBillQueries(queryClient, 'meter-reading');
     },

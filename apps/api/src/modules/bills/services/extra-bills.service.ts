@@ -16,16 +16,18 @@ export class ExtraBillsService {
     private readonly outbox: OutboxPublisher,
   ) {}
 
-  /** 周期服务每项独立开具应收，不并入租金。 */
+  /** 周期服务按租赁月计费，与同次出账的当期费用共用单号。 */
   async recurring(
     lease: Lease,
     item: Partial<ReceivableDraft>,
     periodStart: Date,
     manager: EntityManager,
+    statementId: string,
   ) {
     return (
       await this.create(lease, item, manager, {
         billingCycleStart: periodStart,
+        statementId,
       })
     ).bill;
   }
@@ -38,6 +40,7 @@ export class ExtraBillsService {
     options: {
       source?: BillSource;
       id?: string;
+      statementId?: string;
       billingCycleStart?: Date;
     } = {},
   ) {
@@ -47,6 +50,7 @@ export class ExtraBillsService {
       manager,
       {
         id: options.id,
+        statementId: options.statementId,
         leaseId: lease.id,
         billingDate: date,
         billingCycleStart:

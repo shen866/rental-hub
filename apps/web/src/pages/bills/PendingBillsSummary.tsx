@@ -1,54 +1,46 @@
-import {
-  useBillsControllerOverdueSummary,
-  useBillsControllerPendingSummary,
-} from '@rental-hub/api-client';
-import AsyncContent from '../../components/AsyncContent';
-import DescriptionList from '../../components/DescriptionList';
+import type { BillStatementDto } from '@rental-hub/api-client';
+import { BillOutline } from 'antd-mobile-icons';
 import { formatMoney } from '../../lib/format';
-import summaryStyles from './PendingBillsSummary.module.css';
+import styles from './PendingBillsSummary.module.css';
 
-/** 展示全部账期的未结应收、当日到期和逾期金额。 */
-export default function PendingBillsSummary() {
-  const pending = useBillsControllerPendingSummary();
-  const overdue = useBillsControllerOverdueSummary();
-  const pendingData = pending.data?.data;
-  const overdueData = overdue.data?.data;
-
+/** 汇总选定月份的全部账单，搜索和状态筛选只改变下方列表。 */
+export default function PendingBillsSummary({
+  month,
+  bills,
+}: {
+  month: string;
+  bills: BillStatementDto[];
+}) {
+  function sum(
+    field: 'totalAmount' | 'collectibleAmount' | 'paidAmount' | 'refundAmount',
+  ) {
+    return formatMoney(
+      bills.reduce((cents, bill) => cents + Math.round(bill[field] * 100), 0) /
+        100,
+    );
+  }
   return (
-    <section className={summaryStyles.summary} aria-label="应收概览">
-      <AsyncContent
-        loading={pending.isLoading || overdue.isLoading}
-        error={pending.error ?? overdue.error}
-        empty={!pendingData || !overdueData}
-        onRetry={() => {
-          void pending.refetch();
-          void overdue.refetch();
-        }}
-      >
-        {pendingData && overdueData && (
-          <DescriptionList
-            className={summaryStyles.descriptionGrid}
-            items={[
-              {
-                label: '未结净应收',
-                value: formatMoney(pendingData.pendingAmount),
-              },
-              {
-                label: '未结账单',
-                value: `${pendingData.pendingCount} 笔`,
-              },
-              {
-                label: `今日到期 · ${pendingData.dueTodayCount} 笔`,
-                value: formatMoney(pendingData.dueTodayAmount),
-              },
-              {
-                label: `已逾期 · ${overdueData.totalCount} 笔`,
-                value: formatMoney(overdueData.totalAmount),
-              },
-            ]}
-          />
-        )}
-      </AsyncContent>
+    <section className={styles.summary} aria-label="月度应收概览">
+      <BillOutline className={styles.icon} aria-hidden="true" />
+      <div>{month.replace('-', ' 年 ')} 月应收</div>
+      <p>
+        本月待收 <span>（{bills.length} 张账单）</span>
+      </p>
+      <strong className={styles.amount}>{sum('collectibleAmount')}</strong>
+      <dl>
+        {(
+          [
+            ['账单票面', 'totalAmount'],
+            ['已收金额', 'paidAmount'],
+            ['待退款', 'refundAmount'],
+          ] as const
+        ).map(([label, field]) => (
+          <div key={field}>
+            <dt>{label}</dt>
+            <dd>{sum(field)}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }

@@ -50,7 +50,7 @@ export enum BillAdjustmentType {
   REFUND = 'REFUND',
 }
 
-/** 费用实例即账单；每张单据只记录一项费用，收款直接核销本单。 */
+/** 可独立核销的费用明细。确认出账后通过 statementId 归属整张账单。 */
 @Entity('bills')
 @Check('CHK_bill_deposit_type', `"depositType" IS NULL OR category='DEPOSIT'`)
 @Check(
@@ -99,6 +99,17 @@ export enum BillAdjustmentType {
 )
 @Index('uq_bills_ref', ['ref'], { unique: true, where: '"deletedAt" IS NULL' })
 export class Bill {
+  @Column({ type: 'uuid', nullable: true })
+  statementId?: string | null;
+
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    nullable: true,
+    transformer: decimalTransformer,
+  })
+  issuedAmount?: number | null;
+
   /** 历史累计已收：不创建虚构收款流水，不计入导入当日收入。 */
   @Column('decimal', {
     precision: 12,

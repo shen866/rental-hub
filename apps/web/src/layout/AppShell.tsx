@@ -1,5 +1,6 @@
 import {
   AppOutline,
+  BillOutline,
   FileOutline,
   UserOutline,
   UnorderedListOutline,
@@ -12,12 +13,12 @@ import appShellStyles from './AppShell.module.css';
 const businessTabs = [
   { module: 'property', icon: <UnorderedListOutline /> },
   { module: 'rental', icon: <FileOutline /> },
+  { module: 'billing', icon: <BillOutline /> },
 ] as const;
 
 const parentPath: Record<string, string> = {
   'meter-readings': '/',
   'work-orders': '/',
-  bills: '/',
   expenses: '/',
   payments: '/more',
   bookings: '/',

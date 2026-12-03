@@ -14,7 +14,7 @@ function billPeriodFields(bill: BillDetailResponseDto): DescriptionItem[] {
   const periodBill = bill.originalBill ?? bill;
   const period = billPeriodLabel(periodBill);
   const fields: DescriptionItem[] = period
-    ? [{ label: bill.adjustmentType ? '原账单账期' : '账期', value: period }]
+    ? [{ label: bill.adjustmentType ? '原费用账期' : '账期', value: period }]
     : [];
   if (
     ['RENT', 'UTILITY', 'FEE'].includes(bill.category) &&
@@ -34,7 +34,7 @@ export function billDetailFields(bill: BillDetailResponseDto) {
   const fields: DescriptionItem[] = [
     { label: '费用类别', value: billCategoryLabels[bill.category] },
     {
-      label: '账单来源',
+      label: '费用来源',
       value: bill.adjustmentType ? '差额调整单' : billSourceLabels[bill.source],
     },
     { label: '出账日期', value: formatDate(bill.billingDate) },

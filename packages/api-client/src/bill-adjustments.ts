@@ -24,7 +24,7 @@ export const billDifferenceOptions: {
 ];
 
 export const isBillAmountLocked = (bill: AdjustableBill) =>
-  Boolean(bill.amountLockedAt || bill.adjustmentType || bill.status === 'PAID');
+  bill.confirmation === 'CONFIRMED';
 
 const supportsBillAdjustment = (bill: AdjustableBill) =>
   ['INITIAL', 'PERIODIC', 'WORK_ORDER', 'EXTRA'].includes(bill.source) &&
@@ -32,10 +32,7 @@ const supportsBillAdjustment = (bill: AdjustableBill) =>
   bill.confirmation === 'CONFIRMED' &&
   bill.totalAmount >= 0;
 
-export const canAdjustBillAmount = (bill: AdjustableBill) =>
-  supportsBillAdjustment(bill) &&
-  !isBillAmountLocked(bill) &&
-  !['VOID', 'WRITTEN_OFF', 'UNVERIFIED'].includes(bill.status);
-
 export const canCreateBillDifference = (bill: AdjustableBill) =>
-  supportsBillAdjustment(bill) && bill.status === 'PAID';
+  supportsBillAdjustment(bill) &&
+  !bill.adjustmentType &&
+  ['UNPAID', 'PARTIAL', 'PAID'].includes(bill.status);

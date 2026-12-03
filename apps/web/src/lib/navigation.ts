@@ -15,7 +15,7 @@ export const workOrderCreate = [
   'apartment:view',
 ];
 
-const destinations: Record<'property' | 'rental', Destination[]> = {
+const destinations: Record<'property' | 'rental' | 'billing', Destination[]> = {
   property: [
     {
       path: '/apartments',
@@ -23,6 +23,7 @@ const destinations: Record<'property' | 'rental', Destination[]> = {
       access: [['apartment:view'], ['apartment:manage']],
     },
   ],
+  billing: [{ path: '/bills', label: '应收账单', access: [['bill:view']] }],
   rental: [
     {
       path: '/leases',
@@ -38,6 +39,7 @@ export const moduleLabels = {
   profile: '我的',
   property: '房源',
   rental: '租约',
+  billing: '账单',
 };
 
 export function availablePages(module: BusinessModule, user: User) {

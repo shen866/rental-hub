@@ -1,9 +1,10 @@
+import { BillStatement } from '../entities/bill-statement.entity';
 import { isHandedOver } from '../../leases/entities/lease.entity';
 import {
-  BillingPeriodDto,
-  BillingPeriodQueryDto,
-} from '../dto/billing-period.dto';
-import { collectibleAmount } from '../utils/bill-amounts';
+  BillStatementDto,
+  BillStatementQueryDto,
+} from '../dto/bill-statement.dto';
+import { collectibleAmount, refundAvailable } from '../utils/bill-amounts';
 import {
   businessToday,
   businessDateStart,
@@ -344,79 +345,99 @@ export class BillsService {
     };
   }
 
-  /** 账期只读取账单，分页按租约及交租月份执行。 */
-  async billingPeriods(
-    query: BillingPeriodQueryDto,
-  ): Promise<PaginatedResult<BillingPeriodDto>> {
-    const qb = this.baseBillQuery();
-    this.applyBillFilters(qb, query);
-    this.applyStatusFilters(qb, query);
-    qb.andWhere('bill.status != :voidStatus', { voidStatus: BillStatus.VOID });
-    const billingMonthSql = `to_char(COALESCE(bill."dueDate", bill."billingCycleStart"), 'YYYY-MM')`;
-    const groups = qb
-      .clone()
-      .select('bill."leaseId"', 'leaseId')
-      .addSelect(billingMonthSql, 'billingMonth')
-      .groupBy('bill."leaseId"')
-      .addGroupBy(billingMonthSql);
-    if (query.hasUnsettled)
-      groups.having('BOOL_OR(bill.status IN (:...openStatuses))', {
-        openStatuses: OPEN_BILL_STATUSES,
+  /** 按出账单据分页；筛选匹配任一费用后加载整单，以保留出具时的合计。 */
+  async statements(
+    query: BillStatementQueryDto,
+    id?: string,
+  ): Promise<PaginatedResult<BillStatementDto>> {
+    const match = this.baseBillQuery().innerJoin(
+      BillStatement,
+      's',
+      's.id = bill."statementId"',
+    );
+    this.applyBillFilters(match, { ...query, billingMonth: undefined });
+    if (query.billingMonth)
+      match.andWhere(`to_char(s."dueDate",'YYYY-MM') = :month`, {
+        month: query.billingMonth,
       });
+    if (id) match.andWhere('s.id = :id', { id });
+    if (query.hasUnsettled)
+      match.andWhere('bill.status IN (:...statuses)', {
+        statuses: [...OPEN_BILL_STATUSES, BillStatus.REFUND_PENDING],
+      });
+    const groups = match
+      .select('s.id', 'id')
+      .addSelect('s.ref', 'ref')
+      .addSelect('s."leaseId"', 'leaseId')
+      .addSelect('s."dueDate"', 'dueDate')
+      .addSelect(`to_char(s."dueDate", 'YYYY-MM')`, 'billingMonth')
+      .addSelect('s."issuedAt"', 'issuedAt')
+      .groupBy('s.id');
     const count = await this.dataSource
       .createQueryBuilder()
       .select('COUNT(*)', 'total')
-      .from(`(${groups.getQuery()})`, 'periods')
+      .from(`(${groups.getQuery()})`, 'statements')
       .setParameters(groups.getParameters())
       .getRawOne<{ total: string }>();
     const { skip, take } = resolvePagination(query.page, query.pageSize);
     const rows = await groups
-      .orderBy(billingMonthSql, 'DESC')
-      .addOrderBy('bill."leaseId"', 'ASC')
+      .orderBy('s."issuedAt"', 'DESC')
+      .addOrderBy('s.id', 'DESC')
       .offset(skip)
       .limit(take)
-      .getRawMany<{ leaseId: string; billingMonth: string }>();
-    const billsByPeriod = new Map<string, Bill[]>();
-    if (rows.length) {
-      const keys = rows.map((row) => `${row.leaseId}/${row.billingMonth}`);
-      const bills = await qb
-        .andWhere(
-          `concat(bill."leaseId", '/', ${billingMonthSql}) IN (:...keys)`,
-          { keys },
-        )
-        .andWhere('bill."leaseId" IN (:...leaseIds)', {
-          leaseIds: rows.map((row) => row.leaseId),
-        })
-        .orderBy('bill."createdAt"', 'ASC')
-        .addOrderBy('bill.id', 'ASC')
-        .getMany();
-      for (const bill of bills) {
-        const month = String(bill.dueDate ?? bill.billingCycleStart).slice(
-          0,
-          7,
-        );
-        const key = `${bill.leaseId}/${month}`;
-        const items = billsByPeriod.get(key) ?? [];
-        items.push(bill);
-        billsByPeriod.set(key, items);
-      }
+      .getRawMany<
+        Pick<
+          BillStatementDto,
+          'id' | 'ref' | 'leaseId' | 'issuedAt' | 'dueDate' | 'billingMonth'
+        >
+      >();
+    const details = rows.length
+      ? await this.baseBillQuery()
+          .leftJoinAndSelect('bill.allocations', 'allocation')
+          .andWhere('bill."statementId" IN (:...ids)', {
+            ids: rows.map((row) => row.id),
+          })
+          .orderBy('bill."createdAt"', 'ASC')
+          .addOrderBy('bill.ref', 'ASC')
+          .getMany()
+      : [];
+    const byStatement = new Map<string, Bill[]>();
+    for (const bill of details) {
+      const items = byStatement.get(bill.statementId!) ?? [];
+      items.push(bill);
+      byStatement.set(bill.statementId!, items);
     }
-    const billingPeriods = rows.map((row) => {
-      const bills =
-        billsByPeriod.get(`${row.leaseId}/${row.billingMonth}`) ?? [];
+    const items = rows.map((row) => {
+      const bills = byStatement.get(row.id) ?? [];
+      const offsetAmount = addMoney(
+        ...bills.map((bill) =>
+          addMoney(
+            bill.settlementOffsetAmount,
+            ...(bill.allocations ?? []).map((item) => item.discountAmount),
+          ),
+        ),
+      );
+
       return {
         ...row,
-        bills,
-        totalAmount: addMoney(
-          ...bills.flatMap((bill) => bill.totalAmount ?? []),
+        fees: bills,
+        totalAmount: addMoney(...bills.map((bill) => bill.issuedAmount ?? 0)),
+        paidAmount: subMoney(
+          addMoney(...bills.map((bill) => bill.paidAmount)),
+          offsetAmount,
         ),
-        paidAmount: addMoney(...bills.map((bill) => bill.paidAmount)),
+        offsetAmount,
+        refundAmount: addMoney(...bills.map(refundAvailable)),
         collectibleAmount: addMoney(...bills.map(collectibleAmount)),
-        pendingCount: bills.filter((bill) => bill.status === BillStatus.PENDING)
-          .length,
       };
     });
-    return { items: billingPeriods, total: Number(count?.total ?? 0) };
+    return { items, total: Number(count?.total ?? 0) };
+  }
+
+  async statement(id: string) {
+    const { items } = await this.statements({}, id);
+    if (!items[0]) throw new NotFoundException('账单不存在');
+    return items[0];
   }
 
   /**

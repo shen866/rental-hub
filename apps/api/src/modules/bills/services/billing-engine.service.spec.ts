@@ -1,3 +1,4 @@
+import { BillDifferencesService } from './bill-differences.service';
 import { LeaseChargesService } from './lease-charges.service';
 import { BillingAttempt } from '../../../shared/database/billing-attempt.entity';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -194,6 +195,7 @@ describe('BillingEngineService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         BillingEngineService,
+        { provide: BillDifferencesService, useValue: {} },
         {
           provide: LeaseChargesService,
           useValue: { generate: jest.fn().mockResolvedValue([]) },

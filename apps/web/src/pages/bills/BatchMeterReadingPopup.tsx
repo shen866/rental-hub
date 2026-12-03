@@ -66,7 +66,7 @@ export default function BatchMeterReadingPopup({
         : [{ billId: bill.id, currentReading: Number(value) }];
     });
     if (!items.length) {
-      Toast.show({ icon: 'fail', content: '至少填写一张账单的读数' });
+      Toast.show({ icon: 'fail', content: '至少填写一项水电读数' });
       return;
     }
     batch.mutate({ data: { items } });
@@ -82,7 +82,7 @@ export default function BatchMeterReadingPopup({
     >
       <SheetFormLayout title="批量补录水电读数" onClose={onClose}>
         <p className={popupStyles.popupSubtitle}>
-          一次选择同一租约的多个待抄表账单；每张独立校验，部分成功不会回滚其他账单。
+          同一租约本次确认的水电费用合开一张新账单。录入失败的项目可以单独重试。
         </p>
         <PickerField
           title="选择租约"

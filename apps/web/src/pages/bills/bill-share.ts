@@ -1,44 +1,25 @@
 import {
   billBillingMonth,
   billName,
-  BillStatus,
-  type LeaseBillGroupDto,
-  type BillingPeriodDto,
+  type BillStatementDto,
 } from '@rental-hub/api-client';
 import { formatDate, formatMoney } from '../../lib/format';
 
-/** 按账期从早到晚列出可收项目，末尾汇总当前分享范围的待付金额和最早截止日。 */
-function buildBillStatement(statement: LeaseBillGroupDto | BillingPeriodDto) {
-  const isPeriod = 'billingMonth' in statement;
-  const bills = isPeriod ? statement.bills : statement.unsettled;
+/** 按费用账期排版这张账单的出账明细、票面合计和到期日。 */
+function buildBillStatement(statement: BillStatementDto) {
+  const bills = statement.fees;
   const room = bills[0]?.lease?.room;
-  const apartment = isPeriod ? room?.apartment?.name : statement.apartmentName;
-  const roomNo = isPeriod ? room?.roomNo : statement.roomNo;
-  const total = isPeriod
-    ? statement.collectibleAmount
-    : statement.collectibleRemaining;
-  let earliestDueDate = isPeriod ? null : statement.earliestDueDate;
+  const apartment = room?.apartment?.name;
+  const roomNo = room?.roomNo;
+  const total = statement.totalAmount;
+  const deadline = statement.dueDate;
   const itemsByMonth = new Map<string, { name: string; amount: string }[]>();
   for (const bill of bills) {
-    if (
-      isPeriod &&
-      (!bill.totalAmount ||
-        bill.totalAmount < 0 ||
-        !['UNPAID', 'PARTIAL', 'WRITTEN_OFF'].includes(bill.status))
-    )
-      continue;
-    const remaining =
-      (bill.confirmedAmount ?? bill.totalAmount ?? 0) - bill.paidAmount;
-    if (bill.status === BillStatus.PENDING || remaining <= 0) continue;
-
-    if (
-      isPeriod &&
-      bill.dueDate &&
-      (!earliestDueDate || bill.dueDate < earliestDueDate)
-    )
-      earliestDueDate = bill.dueDate;
     const month = billBillingMonth(bill);
-    const item = { name: billName(bill), amount: formatMoney(remaining) };
+    const item = {
+      name: billName(bill),
+      amount: formatMoney(bill.issuedAmount),
+    };
     const items = itemsByMonth.get(month);
     if (items) items.push(item);
     else itemsByMonth.set(month, [item]);
@@ -54,7 +35,7 @@ function buildBillStatement(statement: LeaseBillGroupDto | BillingPeriodDto) {
     apartment,
     roomNo,
     total: formatMoney(total),
-    deadline: earliestDueDate ? formatDate(earliestDueDate) : '',
+    deadline: deadline ? formatDate(deadline) : '',
   };
 }
 
@@ -79,9 +60,7 @@ function wrapImageText(
 }
 
 /** 在本地生成整张 PNG，按排版后的行数确定图片高度。 */
-export async function createBillImage(
-  statement: LeaseBillGroupDto | BillingPeriodDto,
-) {
+export async function createBillImage(statement: BillStatementDto) {
   const { sections, apartment, roomNo, total, deadline } =
     buildBillStatement(statement);
   const canvas = document.createElement('canvas');
@@ -99,7 +78,7 @@ export async function createBillImage(
   ctx.font = headingFont;
   const headingLines = wrapImageText(ctx, title, width);
   ctx.font = itemFont;
-  const subtitle = [roomNo && `房号 ${roomNo}`, '待付账单']
+  const subtitle = [roomNo && `房号 ${roomNo}`, statement.ref]
     .filter(Boolean)
     .join('   /   ');
   const subtitleLines = wrapImageText(ctx, subtitle, width);
@@ -166,7 +145,7 @@ export async function createBillImage(
   y += 24;
   rule(y);
   print('费用项目', margin, y + 20, '26px sans-serif', 'left', muted);
-  print('待付金额', right, y + 20, '26px sans-serif', 'right', muted);
+  print('出账金额', right, y + 20, '26px sans-serif', 'right', muted);
   y += 70;
   for (const group of groups) {
     print(group.month, margin, y + 12, 'bold 30px sans-serif');
@@ -181,7 +160,7 @@ export async function createBillImage(
     }
   }
   rule(y + 16);
-  print('待付合计', margin, y + 48, 'bold 36px sans-serif');
+  print('账单合计', margin, y + 48, 'bold 36px sans-serif');
   print(total, right, y + 42, `bold 44px ${numericFont}`, 'right');
   if (deadline) {
     print('付款截止日期', margin, y + 110, '26px sans-serif', 'left', muted);
@@ -197,7 +176,7 @@ export async function createBillImage(
     apartment,
     roomNo,
     sections.length === 1 && sections[0].month,
-    '账单',
+    statement.ref,
   ]
     .filter(Boolean)
     .join(' ');

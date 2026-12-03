@@ -64,6 +64,7 @@ export default function App() {
                   <Route path="/more" element={<MyPage />} />
                   <Route path="/apartments" element={<ApartmentsPage />} />
                   <Route path="/leases" element={<LeasesPage />} />
+                  <Route path="/bills" element={<BillsPage />} />
                 </Route>
                 <Route element={<AppShell hideBottomNav />}>
                   <Route
@@ -82,7 +83,6 @@ export default function App() {
                     path="/meter-readings/new"
                     element={<RecordReadingPage />}
                   />
-                  <Route path="/bills" element={<BillsPage />} />
                   <Route path="/expenses" element={<ExpensesPage />} />
                   <Route path="/payments" element={<FlowsPage />} />
                   <Route path="/deposits" element={<DepositsPage />} />
@@ -102,7 +102,10 @@ export default function App() {
                     path="/apartment-operations"
                     element={<ApartmentOperationsPage />}
                   />
-                  <Route path="/bills/:billId" element={<BillDetailPage />} />
+                  <Route
+                    path="/bills/:statementId"
+                    element={<BillDetailPage />}
+                  />
                   <Route
                     path="/master-leases/:id"
                     element={<MasterLeasePage />}

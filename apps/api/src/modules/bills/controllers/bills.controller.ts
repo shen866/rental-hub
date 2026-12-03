@@ -18,12 +18,10 @@ import {
 import { BillDifferencesService } from '../services/bill-differences.service';
 import { CreateBillDifferenceDto } from '../dto/create-bill-difference.dto';
 import {
-  BillingPeriodDto,
-  BillingPeriodQueryDto,
-} from '../dto/billing-period.dto';
+  BillStatementDto,
+  BillStatementQueryDto,
+} from '../dto/bill-statement.dto';
 import { BillingAttempt } from '../../../shared/database/billing-attempt.entity';
-import { BillAdjustmentsService } from '../services/bill-adjustments.service';
-import { AdjustBillDto } from '../dto/adjust-bill.dto';
 import { BillAudit } from '../entities/bill-audit.entity';
 import { RecordRefundDto } from '../dto/record-refund.dto';
 import { Payment } from '../entities/payment.entity';
@@ -75,7 +73,6 @@ export class BillsController {
   constructor(
     private readonly leaseCharges: LeaseChargesService,
     private readonly differences: BillDifferencesService,
-    private readonly adjustments: BillAdjustmentsService,
     private readonly billsService: BillsService,
     private readonly billingEngine: BillingEngineService,
     private readonly paymentsService: PaymentsService,
@@ -85,7 +82,7 @@ export class BillsController {
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
   @ApiOperation({
     summary:
-      '账单列表（服务端分页；按状态/逾期/关键词/公寓/租约筛选，附派生 isOverdue）',
+      '应收费用明细列表（服务端分页；按状态/逾期/关键词/公寓/租约筛选，附派生 isOverdue）',
   })
   @ApiOkResponse({ type: PaginatedResponse(Bill) })
   list(@Query() query: ListBillsQueryDto) {
@@ -96,7 +93,7 @@ export class BillsController {
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
   @ApiOperation({
     summary:
-      '账单分段计数（全部/逾期/待收/待核实/已结清，支持关键词/公寓/租约筛选）',
+      '费用明细分段计数（全部/逾期/待收/待核实/已结清，支持关键词/公寓/租约筛选）',
   })
   @ApiOkResponse({ type: BillStatusCountsDto })
   statusCounts(@Query() query: BillStatusCountsQueryDto) {
@@ -106,7 +103,7 @@ export class BillsController {
   @Get('lease-groups')
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
   @ApiOperation({
-    summary: '按租约分组的未结账单（按房间视图，服务端分页，逾期分组置顶）',
+    summary: '按租约分组的未结费用明细（按房间视图，服务端分页，逾期分组置顶）',
   })
   @ApiOkResponse({ type: PaginatedResponse(LeaseBillGroupDto) })
   leaseGroups(@Query() query: LeaseBillGroupsQueryDto) {
@@ -164,17 +161,24 @@ export class BillsController {
     return this.billingEngine.retryFailure(id);
   }
 
-  @Get('billing-periods')
+  @Get('statements')
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
-  @ApiOperation({ summary: '按交租月份汇总账期；收款与调整直接操作账单' })
-  @ApiOkResponse({ type: PaginatedResponse(BillingPeriodDto) })
-  billingPeriods(@Query() query: BillingPeriodQueryDto) {
-    return this.billsService.billingPeriods(query);
+  @ApiOperation({ summary: '按出账单据查询完整费用明细和收款情况' })
+  @ApiOkResponse({ type: PaginatedResponse(BillStatementDto) })
+  statements(@Query() query: BillStatementQueryDto) {
+    return this.billsService.statements(query);
+  }
+
+  @Get('statements/:id')
+  @RequirePermissions(PERMISSIONS.BILL_VIEW)
+  @ApiOkResponse({ type: BillStatementDto })
+  statement(@Param('id', ParseUUIDPipe) id: string) {
+    return this.billsService.statement(id);
   }
 
   @Get(':id')
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
-  @ApiOperation({ summary: '账单详情（附派生 isOverdue）' })
+  @ApiOperation({ summary: '单项费用详情及收款、差额记录' })
   @ApiOkResponse({ type: BillDetailResponseDto })
   @ApiNotFoundResponse({ description: '账单不存在' })
   getById(
@@ -183,21 +187,10 @@ export class BillsController {
     return this.billsService.getById(id);
   }
 
-  @Post(':id/adjustments')
-  @RequirePermissions(PERMISSIONS.BILL_ADJUST)
-  @ApiOkResponse({ type: Bill })
-  adjust(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: AdjustBillDto,
-    @CurrentUser() user: User,
-  ) {
-    return this.adjustments.adjust(id, dto, user.id);
-  }
-
   @Post(':id/differences')
   @RequirePermissions(PERMISSIONS.BILL_ADJUST)
   @ApiOperation({
-    summary: '已结清账单开具关联补收、减免或退款差额单，原单金额不变',
+    summary: '已出账费用开具关联补收、减免或退款差额单，原单金额不变',
   })
   @ApiCreatedResponse({ type: BillResponseDto })
   createDifference(
@@ -242,7 +235,7 @@ export class BillsController {
   @Post('utility-readings/batch')
   @RequirePermissions(PERMISSIONS.METER_RECORD)
   @ApiOperation({
-    summary: '批量补录水电读数并计入账单（逐账单独立事务，部分成功）',
+    summary: '批量补录分表读数，同一租约本次成功确认的费用合开新账单',
   })
   @ApiOkResponse({ type: [UtilityReadingBatchItemResultDto] })
   applyUtilityReadingBatch(@Body() dto: ApplyUtilityReadingsBatchDto) {

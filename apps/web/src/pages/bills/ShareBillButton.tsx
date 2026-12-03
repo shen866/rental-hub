@@ -1,76 +1,111 @@
 import { Button, Toast } from 'antd-mobile';
+import { DownlandOutline, FileOutline, SendOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
-import type {
-  BillingPeriodDto,
-  LeaseBillGroupDto,
-} from '@rental-hub/api-client';
+import type { BillStatementDto } from '@rental-hub/api-client';
+import ResponsivePopup from '../../components/ResponsivePopup';
+import { formatMoney } from '../../lib/format';
 import { createBillImage } from './bill-share';
+import styles from './StatementView.module.css';
 
-/** 分享当前卡片内的可收费用，有待抄表项目时等待金额确认。 */
+/** 复制与下载使用同一份带编号的账单图片。 */
 export default function ShareBillButton({
   statement,
+  label = '分享',
+  block = false,
 }: {
-  statement: LeaseBillGroupDto | BillingPeriodDto;
+  statement: BillStatementDto;
+  label?: string;
+  block?: boolean;
 }) {
-  const [exporting, setExporting] = useState(false);
-  const amount =
-    'billingMonth' in statement
-      ? statement.collectibleAmount
-      : statement.collectibleRemaining;
-  /** 优先复制 PNG，剪贴板不可用时分享或下载同一张图片。 */
-  async function shareBill() {
-    setExporting(true);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const lease = statement.fees[0]?.lease;
+  const tenant = lease?.tenant?.name || '租客';
+  /** 复制失败时保留弹层，允许用户选择下载。 */
+  async function exportImage(mode: 'copy' | 'download') {
+    if (busy) return;
+    setBusy(true);
     try {
-      const image = createBillImage(statement);
-      if (navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
-        try {
-          // 在点击事件内发起写入，保留浏览器要求的用户激活状态。
-          await navigator.clipboard.write([
-            new ClipboardItem({ 'image/png': image }),
-          ]);
-          Toast.show({
-            icon: 'success',
-            content: '账单图片已复制，可直接粘贴',
-          });
-          return;
-        } catch {
-          // 无剪贴板权限时继续使用同一份图片。
-        }
+      if (mode === 'copy') {
+        if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined')
+          throw Error();
+        await navigator.clipboard.write([
+          new ClipboardItem({ 'image/png': createBillImage(statement) }),
+        ]);
+      } else {
+        const file = await createBillImage(statement);
+        const url = URL.createObjectURL(file);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = file.name;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
-      const file = await image;
-      const data = { files: [file] };
-      if (navigator.canShare?.(data)) {
-        try {
-          await navigator.share(data);
-          return;
-        } catch (error) {
-          if (error instanceof DOMException && error.name === 'AbortError')
-            return;
-        }
-      }
-      const url = URL.createObjectURL(file);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = file.name;
-      link.click();
-      Toast.show({ content: '已开始下载账单图片' });
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      Toast.show(mode === 'copy' ? '账单图片已复制' : '账单图片已下载');
+      setOpen(false);
     } catch {
-      Toast.show({ icon: 'fail', content: '账单图片导出失败，请重试' });
+      Toast.show(
+        mode === 'copy'
+          ? '无法写入剪贴板，请使用下载账单'
+          : '账单下载失败，请重试',
+      );
     } finally {
-      setExporting(false);
+      setBusy(false);
     }
   }
   return (
-    <Button
-      size="small"
-      fill="outline"
-      color="primary"
-      loading={exporting}
-      disabled={exporting || statement.pendingCount > 0 || amount <= 0}
-      onClick={() => void shareBill()}
-    >
-      分享账单
-    </Button>
+    <>
+      <Button
+        block={block}
+        size={block ? 'middle' : 'small'}
+        fill={block ? 'solid' : 'none'}
+        onClick={() => setOpen(true)}
+      >
+        <SendOutline /> {label}
+      </Button>
+      <ResponsivePopup
+        formLayout
+        visible={open}
+        label="分享账单"
+        onClose={() => {
+          if (!busy) setOpen(false);
+        }}
+      >
+        <div className={styles.sharePreview}>
+          <span className={styles.avatar}>{tenant.slice(0, 1)}</span>
+          <div>
+            <strong>
+              {tenant} · {lease?.room?.roomNo}
+            </strong>
+            <small>{statement.ref}</small>
+          </div>
+          <b>
+            {formatMoney(statement.refundAmount || statement.collectibleAmount)}
+          </b>
+        </div>
+        <div className={styles.shareOptions}>
+          {(['copy', 'download'] as const).map((mode) => (
+            <Button
+              key={mode}
+              size="small"
+              fill="none"
+              disabled={busy}
+              onClick={() => void exportImage(mode)}
+            >
+              {mode === 'copy' ? <FileOutline /> : <DownlandOutline />}
+              {mode === 'copy' ? '复制账单' : '下载账单'}
+            </Button>
+          ))}
+        </div>
+        <Button
+          block
+          size="middle"
+          disabled={busy}
+          onClick={() => setOpen(false)}
+        >
+          取消
+        </Button>
+      </ResponsivePopup>
+    </>
   );
 }

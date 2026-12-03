@@ -1,167 +1,110 @@
-import { Tag } from 'antd-mobile';
-import {
-  billTitle,
-  useBillsControllerGetById,
-  useBillsControllerHistory,
-} from '@rental-hub/api-client';
-import { useNavigate, useParams } from 'react-router-dom';
-import { useState } from 'react';
-import { mobileStatusColor } from '../../lib/status-color';
-import DetailPageLayout from '../../components/DetailPageLayout';
+import { Card, List, NavBar, Tag } from 'antd-mobile';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { useBillsControllerStatement } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import { billStatusLabels } from '../../lib/labels';
-import { formatDate, formatMoney } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
-import BillRelatedBills from './BillRelatedBills';
-import { billDetailFields } from './bill-detail-fields';
-import BillActions from './BillActions';
-import BillDetailRecords from './BillDetailRecords';
-import statusStyles from '../../styles/status-tag.module.css';
-import styles from './BillDetailPage.module.css';
+import usePageBack from '../../hooks/usePageBack';
+import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
+import StatementFees from './StatementFees';
+import StatementCollectButton from './StatementCollectButton';
+import ShareBillButton from './ShareBillButton';
+import BillFeeDetails from './BillFeeDetails';
+import { statementStatus } from './statement-status';
+import styles from './StatementView.module.css';
+import layout from '../../styles/layout.module.css';
+import header from '../../styles/page-header.module.css';
 
-/** 展示指定账单的明细、收款记录及当前可办理的操作。 */
+/** 整单详情显示固定票面及实时余额，费用操作只加载当前账单的明细。 */
 export default function BillDetailPage() {
-  const { billId = '' } = useParams();
-  const navigate = useNavigate();
+  const { statementId = '' } = useParams();
+  const [params] = useSearchParams();
   const { user } = useAuth();
+  const back = usePageBack();
   const canView = hasPermission(user, 'bill:view');
-  const canManage = hasPermission(user, 'bill:manage');
-  const canVoid = hasPermission(user, 'bill:void');
-  const canWriteOff = hasPermission(user, 'bill:write_off');
-  const [action, setAction] = useState<'meter' | 'refund' | null>(null);
-  const detail = useBillsControllerGetById(billId, {
-    query: { enabled: canView && Boolean(billId) },
+  const collect = hasPermission(user, 'payment:collect');
+  const query = useBillsControllerStatement(statementId, {
+    query: { enabled: canView && !!statementId },
   });
-  const history = useBillsControllerHistory(billId, {
-    query: { enabled: canView && Boolean(billId) },
-  });
-  const bill = detail.data?.data as
-    import('@rental-hub/api-client').BillDetailResponseDto | undefined;
-  const refund = bill && bill.totalAmount < 0;
-  const showAvailable =
-    bill && !['VOID', 'PAID', 'WRITTEN_OFF'].includes(bill.status);
+  const bill = query.data?.data;
+  const fee = bill?.fees.find((f) => f.id === params.get('fee'));
+  const lease = bill?.fees[0]?.lease;
+  const tenant = lease?.tenant?.name || '租客';
   return (
-    <DetailPageLayout title="账单详情" back="/bills">
+    <div className={layout.page}>
+      <header className={`${header.pageHeader} ${styles.nav}`}>
+        <NavBar
+          className={header.pageHeaderNav}
+          onBack={() => back('/bills')}
+          right={bill && collect && <ShareBillButton statement={bill} />}
+        >
+          <h1>账单详情</h1>
+        </NavBar>
+      </header>
       {canView ? (
-        <>
-          <AsyncContent
-            loading={detail.isLoading}
-            error={detail.error}
-            empty={!bill}
-            onRetry={() => void detail.refetch()}
-          >
-            {bill && (
-              <>
-                <section className={styles.summary}>
-                  <div className={styles.heading}>
-                    <h2>{billTitle(bill)}</h2>
-                    <Tag
-                      className={statusStyles.statusTag}
-                      color={mobileStatusColor(bill.status)}
-                      fill="outline"
-                    >
-                      {billStatusLabels[bill.status] ?? bill.status}
-                    </Tag>
-                  </div>
-                  <p className={styles.reference}>账单编号 {bill.ref}</p>
-                  <div className={styles.balance}>
-                    <span>
-                      {showAvailable
-                        ? refund
-                          ? '可退金额'
-                          : '可收金额'
-                        : '账单金额'}
-                    </span>
-                    <strong>
-                      {bill.confirmation !== 'CONFIRMED' ||
-                      bill.totalAmount === null
-                        ? '待确认'
-                        : formatMoney(
-                            showAvailable
-                              ? refund
-                                ? bill.refundAvailable
-                                : bill.collectibleAmount
-                              : bill.totalAmount,
-                          )}
-                    </strong>
-                  </div>
-                  <dl className={styles.totals}>
-                    {showAvailable && (
-                      <div>
-                        <dt>账单金额</dt>
-                        <dd>
-                          {bill.totalAmount === null
-                            ? '待确认'
-                            : formatMoney(bill.totalAmount)}
-                        </dd>
-                      </div>
-                    )}
-                    <div>
-                      <dt>已结金额</dt>
-                      <dd>{formatMoney(Math.abs(bill.paidAmount))}</dd>
-                    </div>
-                    {bill.dueDate && (
-                      <div>
-                        <dt>{refund ? '应退截止' : '应收截止'}</dt>
-                        <dd>{formatDate(bill.dueDate)}</dd>
-                      </div>
-                    )}
-                  </dl>
-                </section>
-                <div className={styles.columns}>
-                  <section className={styles.panel}>
-                    <h2>账单明细</h2>
-                    <dl className={styles.fields}>
-                      {billDetailFields(bill).map(({ label, value }) => (
-                        <div key={label}>
-                          <dt>{label}</dt>
-                          <dd>{value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </section>
-                  <div className={styles.activity}>
-                    <BillRelatedBills
-                      bill={bill}
-                      onSelect={(id) => {
-                        setAction(null);
-                        void navigate(`/bills/${id}`);
-                      }}
-                    />
-                    <BillDetailRecords
-                      bill={bill}
-                      history={{
-                        data: history.data?.data,
-                        isLoading: history.isLoading,
-                        error: history.error,
-                        refetch: () => void history.refetch(),
-                      }}
-                    />
+        <AsyncContent
+          loading={query.isLoading}
+          error={query.error}
+          empty={!bill}
+          onRetry={() => void query.refetch()}
+        >
+          {bill && (
+            <div className={styles.detail}>
+              <section className={styles.hero}>
+                <Tag color="primary">{statementStatus(bill)}</Tag>
+                <p>{bill.refundAmount > 0 ? '待退金额' : '当前待收金额'}</p>
+                <strong>
+                  {formatMoney(bill.refundAmount || bill.collectibleAmount)}
+                </strong>
+                <small>应收截止日 {formatDate(bill.dueDate)}</small>
+              </section>
+              <Card>
+                <div className={styles.person}>
+                  <span className={styles.avatar}>{tenant.slice(0, 1)}</span>
+                  <div>
+                    <strong>{tenant}</strong>
+                    <small>
+                      {[lease?.room?.apartment?.name, lease?.room?.roomNo]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </small>
                   </div>
                 </div>
-              </>
-            )}
-          </AsyncContent>
-          {bill && (
-            <BillActions
-              key={bill.id}
-              bill={bill}
-              canManage={canManage}
-              canAdjust={hasPermission(user, 'bill:adjust')}
-              canCollect={hasPermission(user, 'payment:collect')}
-              canMeter={hasPermission(user, 'meter:record')}
-              canRefund={hasPermission(user, 'payment:refund')}
-              canVoid={canVoid}
-              canWriteOff={canWriteOff}
-              action={action}
-              onAction={setAction}
-            />
+                <List>
+                  {[
+                    ['账单号', bill.ref],
+                    ['出账时间', formatDateTime(bill.issuedAt)],
+                    ['票面合计', formatMoney(bill.totalAmount)],
+                    ['已收金额', formatMoney(bill.paidAmount)],
+                    ...(bill.offsetAmount
+                      ? [['减免 / 抵扣', formatMoney(bill.offsetAmount)]]
+                      : []),
+                    ...(bill.refundAmount && bill.collectibleAmount
+                      ? [['当前待收', formatMoney(bill.collectibleAmount)]]
+                      : []),
+                  ].map(([label, value]) => (
+                    <List.Item key={label} extra={value}>
+                      {label}
+                    </List.Item>
+                  ))}
+                </List>
+              </Card>
+              <StatementFees statement={bill} />
+              {fee && <BillFeeDetails key={fee.id} billId={fee.id} />}
+              {collect && (
+                <footer className={styles.footerButtons}>
+                  <ShareBillButton statement={bill} label="分享账单" block />
+                  {bill.collectibleAmount > 0 && (
+                    <StatementCollectButton statement={bill} block />
+                  )}
+                </footer>
+              )}
+            </div>
           )}
-        </>
+        </AsyncContent>
       ) : (
         <p>当前账号没有查看账单的权限。</p>
       )}
-    </DetailPageLayout>
+    </div>
   );
 }

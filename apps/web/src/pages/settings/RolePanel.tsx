@@ -106,10 +106,13 @@ const permissionDetails: Record<
     label: '出账与登记收费项目',
     description: '生成到期账单、重试出账，登记或停用收费项目。',
   },
-  'bill:void': { label: '作废账单', description: '将符合条件的账单作废。' },
+  'bill:void': {
+    label: '作废费用',
+    description: '作废账单中符合条件的费用明细。',
+  },
   'bill:write_off': {
-    label: '核销账单',
-    description: '将确认无法收回的账单尾款核销。',
+    label: '核销费用尾款',
+    description: '核销单项费用中确认无法收回的余额。',
   },
   'contract:void': {
     label: '作废合同',
