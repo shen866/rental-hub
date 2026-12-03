@@ -82,6 +82,10 @@
 .table th:last-child {
   text-align: center;
 }
+.table tbody tr:focus-within,
+.table tbody tr:hover {
+  background: var(--adm-color-fill-content);
+}
 .table tbody tr:last-child td {
   border-bottom: 0;
 }
@@ -146,6 +150,7 @@
   gap: var(--space-4);
 }
 .entryHeading strong {
+  font-size: var(--text-title);
   margin-inline-start: auto;
 }
 .entrySubject {
@@ -173,7 +178,7 @@
   }
   .flowRecordDetailHeader {
     flex-direction: column-reverse;
-    align-items: flex-start;
+    align-items: center;
     gap: var(--space-8);
     padding: var(--space-16);
     background: var(--page-bg);

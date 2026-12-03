@@ -7,6 +7,22 @@
   padding: var(--space-12) var(--space-16);
 }
 
+.available {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12);
+  margin-top: var(--space-12);
+  border-radius: var(--field-radius);
+  background: var(--brand-tint);
+  color: var(--brand-ink);
+  font-size: var(--text-meta);
+}
+.available strong {
+  font-size: var(--text-metric);
+}
 .cardHeader {
   display: flex;
   align-items: center;

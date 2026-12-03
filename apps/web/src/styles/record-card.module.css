@@ -8,7 +8,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 48%);
   align-items: start;
   gap: var(--space-4) var(--space-16);
-  padding-block: var(--space-8);
+  padding-block: var(--space-12);
   text-align: start;
 }
 .subject,
@@ -27,6 +27,9 @@
   font-size: var(--text-body);
   font-weight: var(--weight-semibold);
   line-height: var(--leading-body);
+}
+.amount {
+  font-size: var(--text-title);
 }
 .meta {
   color: var(--muted);

@@ -65,6 +65,16 @@ export default function DepositCard({
             {statusLabel}
           </Tag>
         </header>
+        <div className={styles.available}>
+          <span>可用额</span>
+          <strong>
+            {formatMoney(
+              deposit.paidAmount -
+                deposit.deductedAmount -
+                deposit.refundedAmount,
+            )}
+          </strong>
+        </div>
         <div className={metricStyles.entityMetrics}>
           {[
             { label: '押金金额', value: formatMoney(deposit.amount) },
@@ -77,14 +87,6 @@ export default function DepositCard({
               value: formatMoney(deposit.refundedAmount),
             },
             { label: '已扣减', value: formatMoney(deposit.deductedAmount) },
-            {
-              label: '可用额',
-              value: formatMoney(
-                deposit.paidAmount -
-                  deposit.deductedAmount -
-                  deposit.refundedAmount,
-              ),
-            },
           ].map(({ label, value }) => (
             <div className={metricStyles.metric} key={label}>
               <span className={metricStyles.metricLabel}>{label}</span>
