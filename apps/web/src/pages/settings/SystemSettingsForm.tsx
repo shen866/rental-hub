@@ -69,6 +69,7 @@ export default function SystemSettingsForm() {
     >
       {settings && (
         <Form
+          layout="vertical"
           key={revision}
           onValuesChange={(changed: Partial<SettingsValues>) =>
             setChanges((previous) => ({ ...previous, ...changed }))

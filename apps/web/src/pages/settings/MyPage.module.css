@@ -1,6 +1,6 @@
 .groupTitle {
   margin: 0 0 var(--space-8);
-  color: var(--muted);
+  color: var(--ink);
 }
 
 .settingsList + .groupTitle {
@@ -8,8 +8,10 @@
 }
 
 .settingsList.settingsList {
-  --adm-color-background: var(--page-bg);
-  --border-inner: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  --border-inner: 1px solid var(--line);
   --border-top: none;
   --border-bottom: none;
   --padding-left: 14px;
@@ -19,7 +21,6 @@
 
 .settingsList .settingCard {
   --adm-color-background: var(--surface);
-  border-radius: var(--radius-card);
   padding-block: var(--space-4);
 }
 
@@ -29,18 +30,12 @@
   text-decoration: none;
 }
 
-.flowLink + .settingCard,
-.settingCard + .flowLink,
-.settingCard + .settingCard {
-  margin-top: var(--space-8);
-}
-
 .menuIcon {
   display: block;
   box-sizing: content-box;
   padding: var(--space-8);
   border-radius: 10px;
-  background: color-mix(in srgb, currentColor 12%, transparent);
+  background: var(--adm-color-fill-content);
   color: var(--adm-color-primary);
   font-size: 18px;
 }
