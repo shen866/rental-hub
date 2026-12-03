@@ -1,4 +1,4 @@
-import { InfiniteScroll, Toast } from 'antd-mobile';
+import { InfiniteScroll } from 'antd-mobile';
 import { useNavigate } from 'react-router-dom';
 import {
   getBillsControllerLeaseGroupsQueryKey,
@@ -8,7 +8,6 @@ import {
 import useCardList from '../../hooks/useCardList';
 import AsyncContent from '../../components/AsyncContent';
 import LeaseBillGroupCard from './LeaseBillGroupCard';
-import { buildBillShareText } from './bill-share';
 import layoutStyles from '../../styles/layout.module.css';
 
 const PAGE_SIZE = 20;
@@ -37,20 +36,6 @@ export default function LeaseBillGroups({ canManage }: { canManage: boolean }) {
       search: params.toString(),
     });
   }
-  const shareBill = async (group: LeaseBillGroupDto) => {
-    const text = buildBillShareText(group);
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: '租金账单', text });
-        return;
-      }
-      await navigator.clipboard.writeText(text);
-      Toast.show({ icon: 'success', content: '账单已复制，可粘贴到微信' });
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
-      Toast.show({ icon: 'fail', content: '分享失败，请检查浏览器权限' });
-    }
-  };
 
   return (
     <>
@@ -66,7 +51,7 @@ export default function LeaseBillGroups({ canManage }: { canManage: boolean }) {
               <LeaseBillGroupCard
                 key={group.leaseId}
                 group={group}
-                onShare={canManage ? shareBill : undefined}
+                canShare={canManage}
                 onCollect={canManage ? collectBills : undefined}
               />
             ))}

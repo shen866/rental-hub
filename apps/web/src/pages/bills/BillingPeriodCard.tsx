@@ -6,6 +6,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { formatMoney } from '../../lib/format';
 import { billStatusLabels } from '../../lib/labels';
+import ShareBillButton from './ShareBillButton';
 import ResponsivePopup from '../../components/ResponsivePopup';
 import popupStyles from '../../styles/popup.module.css';
 import styles from './BillGroups.module.css';
@@ -21,6 +22,7 @@ export default function BillingPeriodCard({
   const navigate = useNavigate();
   const { user } = useAuth();
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const canCollect = hasPermission(user, 'payment:collect');
   const lease = period.bills[0]?.lease;
   const title = [
     lease?.room?.apartment?.name,
@@ -72,12 +74,12 @@ export default function BillingPeriodCard({
         >
           查看明细
         </Button>
-        {period.collectibleAmount > 0 &&
-          hasPermission(user, 'payment:collect') && (
-            <Button size="small" color="primary" onClick={collect}>
-              本期收款
-            </Button>
-          )}
+        {canCollect && <ShareBillButton statement={period} />}
+        {canCollect && period.collectibleAmount > 0 && (
+          <Button size="small" color="primary" onClick={collect}>
+            本期收款
+          </Button>
+        )}
       </div>
       {detailsOpen && (
         <ResponsivePopup

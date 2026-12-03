@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import type { LeaseBillGroupDto } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../lib/status-color';
 import { formatDate, formatMoney } from '../../lib/format';
+import ShareBillButton from './ShareBillButton';
 import BillCard from './BillCard';
 import statusStyles from '../../styles/status-tag.module.css';
 import styles from './BillGroups.module.css';
@@ -11,11 +12,11 @@ import styles from './BillGroups.module.css';
 /** 按房间和租客展示未结账单，可展开逐笔查看、转发账单或登记收款。 */
 export default function LeaseBillGroupCard({
   group,
-  onShare,
+  canShare,
   onCollect,
 }: {
   group: LeaseBillGroupDto;
-  onShare?: (group: LeaseBillGroupDto) => Promise<void>;
+  canShare: boolean;
   onCollect?: (group: LeaseBillGroupDto) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -76,19 +77,7 @@ export default function LeaseBillGroupCard({
           {expanded ? <UpOutline /> : <DownOutline />}
         </Button>
         <div className={styles.actions}>
-          {onShare && (
-            <Button
-              size="small"
-              fill="outline"
-              color="primary"
-              disabled={
-                group.pendingCount > 0 || group.collectibleRemaining <= 0
-              }
-              onClick={() => void onShare(group)}
-            >
-              转发收款
-            </Button>
-          )}
+          {canShare && <ShareBillButton statement={group} />}
           {onCollect && group.collectibleRemaining > 0 && (
             <Button
               size="small"
