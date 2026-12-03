@@ -4,13 +4,20 @@ import {
   getBillsControllerListQueryKey,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
+import ResponsivePopup from '../../components/ResponsivePopup';
 import useCardList from '../../hooks/useCardList';
 import BillCard from '../bills/BillCard';
 import layoutStyles from '../../styles/layout.module.css';
-import metricStyles from '../../styles/metric.module.css';
+import popupStyles from '../../styles/popup.module.css';
 
 /** 按租约滚动加载所有账单，点击查看明细、收款核销与变更历史。 */
-export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
+export default function LeaseBillsDrawer({
+  leaseId,
+  onClose,
+}: {
+  leaseId: string;
+  onClose: () => void;
+}) {
   const billsQuery = useCardList(
     billsControllerList,
     getBillsControllerListQueryKey,
@@ -18,18 +25,19 @@ export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
   );
   const bills = billsQuery.data?.data.items ?? [];
   return (
-    <div className={layoutStyles.page}>
-      <section>
-        <div className={layoutStyles.detailListHeading}>
-          <h2>租约账单</h2>
-          <span className={metricStyles.metricLabel}>
-            {billsQuery.data?.data.total ?? 0} 张
-          </span>
-        </div>
+    <ResponsivePopup detail label="账单流水" onClose={onClose}>
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>账单流水</h2>
+        {billsQuery.data && (
+          <p className={popupStyles.popupSubtitle}>
+            共 {billsQuery.data.data.total} 张账单
+          </p>
+        )}
         <AsyncContent
           loading={billsQuery.isLoading}
           error={billsQuery.isFetchNextPageError ? null : billsQuery.error}
           empty={!bills.length}
+          emptyDescription="该租约暂无账单"
           onRetry={() => void billsQuery.refetch()}
         >
           <div className={layoutStyles.entityList}>
@@ -45,7 +53,7 @@ export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
             loadMore={billsQuery.loadMore}
           />
         )}
-      </section>
-    </div>
+      </div>
+    </ResponsivePopup>
   );
 }

@@ -1,12 +1,15 @@
 .grid {
   container-type: inline-size;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4rem), 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(4rem, calc(25% - var(--space-8)))), 1fr)
+  );
   gap: var(--space-8);
 }
 
 .shortcut {
-  composes: card from '../../styles/card.module.css';
+  composes: card from './card.module.css';
   background: var(--adm-color-background);
   padding: var(--space-12) var(--space-4);
   color: inherit;
@@ -30,16 +33,16 @@
   font-size: 22px;
 }
 
-.workOrder {
+.orange {
   color: var(--adm-color-warning);
 }
-.lease {
+.green {
   color: var(--adm-color-success);
 }
-.booking {
+.purple {
   color: var(--accent-purple);
 }
-.reading {
+.blue {
   color: var(--adm-color-primary);
 }
 

@@ -1,4 +1,4 @@
-import { Button, Card } from 'antd-mobile';
+import { Button } from 'antd-mobile';
 import {
   BillOutline,
   CollectMoneyOutline,
@@ -11,24 +11,22 @@ import {
 import { useState } from 'react';
 import {
   useLeaseChargesControllerSummary,
-  useBillsControllerLeaseGroups,
   type LeaseDetailResponseDto,
 } from '@rental-hub/api-client';
-import { useNavigate } from 'react-router-dom';
-import { formatMoney } from '../../lib/format';
-import { isCheckoutSettlementDue } from './lease';
+import { Link } from 'react-router-dom';
 import KeyDepositForm from './KeyDepositForm';
 import LeaseChargeForm from './LeaseChargeForm';
 import cardStyles from '../../styles/card.module.css';
+import shortcutStyles from '../../styles/shortcuts.module.css';
 import styles from './LeaseQuickActions.module.css';
 
-/** 按权限和租约状态分组展示合同办理、收费和钥匙操作。 */
+/** 按权限和租约状态展示合同办理、收费和钥匙操作。 */
 export default function LeaseQuickActions({
   lease,
   canManage,
   canViewRooms,
   canManageBills,
-  canCollect,
+  showCollectShortcut,
   active,
   onAction,
 }: {
@@ -36,76 +34,69 @@ export default function LeaseQuickActions({
   canManage: boolean;
   canViewRooms: boolean;
   canManageBills: boolean;
-  canCollect: boolean;
+  showCollectShortcut: boolean;
   active: boolean;
   onAction: (action: 'renew' | 'transfer' | 'terminate') => void;
 }) {
   const [incidentalOpen, setIncidentalOpen] = useState(false);
   const [returningKeys, setReturningKeys] = useState(false);
-  const navigate = useNavigate();
   const canManageKeys = canManage && canManageBills;
   const keySummary = useLeaseChargesControllerSummary(lease.id, {
     query: { enabled: active && canManageKeys },
   });
-  const settlementDue =
-    canManage && isCheckoutSettlementDue(lease.checkoutPlan?.terminateDate);
-  const receivables = useBillsControllerLeaseGroups(
-    { leaseId: lease.id, pageSize: 1 },
-    { query: { enabled: canCollect && !settlementDue } },
-  );
-  const collectible =
-    receivables.data?.data.items[0]?.collectibleRemaining ?? 0;
-  const showCollection = canCollect && !settlementDue && collectible > 0;
   const keyData = keySummary.data?.data;
   const actions = [
     {
-      group: '合同办理',
       title: '原合同续约',
       icon: <RedoOutline />,
+      tone: shortcutStyles.green,
       visible: active && canManage,
       onClick: () => onAction('renew'),
     },
     {
-      group: '合同办理',
       title: '换房',
       icon: <LoopOutline />,
+      tone: shortcutStyles.blue,
       visible: active && canManage && canViewRooms && !lease.checkoutPlan,
       onClick: () => onAction('transfer'),
     },
     {
-      group: '合同办理',
       title: '发起退租',
-      danger: true,
       icon: <FileOutline />,
-      visible: active && canManage && !lease.checkoutPlan,
+      tone: styles.danger,
+      visible:
+        active &&
+        canManage &&
+        !lease.checkoutPlan &&
+        lease.status !== 'PENDING_CHECKOUT',
       onClick: () => onAction('terminate'),
     },
     {
-      group: '服务与费用',
       title: '临时收费',
       icon: <BillOutline />,
+      tone: shortcutStyles.orange,
       visible: active && canManageBills,
       onClick: () => setIncidentalOpen(true),
     },
     {
-      group: '服务与费用',
       title: '收款',
       icon: <CollectMoneyOutline />,
-      visible: active && canCollect && !showCollection,
-      onClick: () => void navigate(`/leases/${lease.id}/collect`),
+      tone: shortcutStyles.green,
+      visible: showCollectShortcut,
+      to: `/leases/${lease.id}/collect`,
     },
     {
-      group: '钥匙管理',
       title: '发放钥匙',
       icon: <KeyOutline />,
+      tone: shortcutStyles.purple,
       visible: active && canManageKeys,
       disabled: !keySummary.isSuccess,
-      onClick: () => void navigate(`/leases/${lease.id}/collect?purpose=keys`),
+      to: `/leases/${lease.id}/collect?purpose=keys`,
     },
     {
-      group: '钥匙管理',
       title: '退还钥匙',
       icon: <UndoOutline />,
+      tone: shortcutStyles.purple,
       visible: active && canManageKeys,
       disabled:
         !keySummary.isSuccess ||
@@ -115,69 +106,57 @@ export default function LeaseQuickActions({
     },
   ].filter((action) => action.visible);
 
-  if (!actions.length && !showCollection) return null;
+  if (!actions.length) return null;
   return (
     <>
-      {showCollection && (
-        <Button
-          block
-          size="middle"
-          color="primary"
-          onClick={() => void navigate(`/leases/${lease.id}/collect`)}
-        >
-          <CollectMoneyOutline aria-hidden="true" /> 收款{' '}
-          {formatMoney(collectible)}
-        </Button>
-      )}
-      {actions.length > 0 && (
-        <Card
-          className={cardStyles.card}
-          headerClassName={cardStyles.sectionHeading}
-          title={<h2>租约操作</h2>}
-        >
-          {['合同办理', '服务与费用', '钥匙管理'].map((group) => {
-            const entries = actions.filter((action) => action.group === group);
-            if (!entries.length) return null;
-            return (
-              <section
-                key={group}
-                className={styles.section}
-                aria-label={group}
+      <section aria-labelledby="lease-shortcuts-heading">
+        <div className={cardStyles.sectionHeading}>
+          <h2 id="lease-shortcuts-heading">租约操作</h2>
+        </div>
+        <div className={shortcutStyles.grid}>
+          {actions.map((action) => {
+            const content = (
+              <>
+                <span
+                  aria-hidden="true"
+                  className={`${shortcutStyles.icon} ${action.tone}`}
+                >
+                  {action.icon}
+                </span>
+                <span>{action.title}</span>
+              </>
+            );
+            return action.to && !action.disabled ? (
+              <Link
+                key={action.title}
+                className={shortcutStyles.shortcut}
+                to={action.to}
               >
-                <h3 className={styles.heading}>{group}</h3>
-                <div className={styles.quickGrid}>
-                  {entries.map((action) => (
-                    <Button
-                      key={action.title}
-                      size="small"
-                      type="button"
-                      fill={action.danger ? 'outline' : 'solid'}
-                      color={action.danger ? 'danger' : 'default'}
-                      onClick={action.onClick}
-                      disabled={action.disabled}
-                    >
-                      <span className={styles.actionContent}>
-                        <span aria-hidden="true">{action.icon}</span>
-                        {action.title}
-                      </span>
-                    </Button>
-                  ))}
-                </div>
-              </section>
+                {content}
+              </Link>
+            ) : (
+              <button
+                key={action.title}
+                type="button"
+                className={styles.action}
+                onClick={action.onClick}
+                disabled={action.disabled}
+              >
+                {content}
+              </button>
             );
           })}
-
-          {keySummary.isError && canManageKeys && (
-            <Button
-              size="small"
-              fill="none"
-              onClick={() => void keySummary.refetch()}
-            >
-              钥匙信息加载失败，点击重试
-            </Button>
-          )}
-        </Card>
-      )}
+        </div>
+        {keySummary.isError && canManageKeys && (
+          <Button
+            size="small"
+            fill="none"
+            onClick={() => void keySummary.refetch()}
+          >
+            钥匙信息加载失败，点击重试
+          </Button>
+        )}
+      </section>
 
       {returningKeys && keyData && (
         <KeyDepositForm

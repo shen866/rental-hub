@@ -9,7 +9,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { workOrderCreate } from '../../lib/navigation';
 import cardStyles from '../../styles/card.module.css';
-import dashboardActionsStyles from './DashboardActions.module.css';
+import shortcutStyles from '../../styles/shortcuts.module.css';
 
 /** 按办理权限直接进入各业务表单。 */
 export default function DashboardActions() {
@@ -19,7 +19,7 @@ export default function DashboardActions() {
       title: '创建工单',
       path: '/work-orders/new',
       icon: <SetOutline />,
-      tone: dashboardActionsStyles.workOrder,
+      tone: shortcutStyles.orange,
       visible: workOrderCreate.every((permission) =>
         hasPermission(user, permission),
       ),
@@ -28,7 +28,7 @@ export default function DashboardActions() {
       title: '创建租约',
       path: '/rooms',
       icon: <FileOutline />,
-      tone: dashboardActionsStyles.lease,
+      tone: shortcutStyles.green,
       visible:
         hasPermission(user, 'lease:manage') && hasPermission(user, 'room:view'),
     },
@@ -36,14 +36,14 @@ export default function DashboardActions() {
       title: '新增预订',
       path: '/bookings?action=create',
       icon: <CalendarOutline />,
-      tone: dashboardActionsStyles.booking,
+      tone: shortcutStyles.purple,
       visible: hasPermission(user, 'lease:manage'),
     },
     {
       title: '水电抄表',
       path: '/meter-readings/new',
       icon: <HistogramOutline />,
-      tone: dashboardActionsStyles.reading,
+      tone: shortcutStyles.blue,
       visible:
         hasPermission(user, 'bill:view') && hasPermission(user, 'meter:record'),
     },
@@ -54,16 +54,16 @@ export default function DashboardActions() {
       <div className={cardStyles.sectionHeading}>
         <h2 id="dashboard-shortcuts-heading">快捷办理</h2>
       </div>
-      <div className={dashboardActionsStyles.grid}>
+      <div className={shortcutStyles.grid}>
         {visibleShortcuts.map((item) => (
           <Link
-            className={dashboardActionsStyles.shortcut}
+            className={shortcutStyles.shortcut}
             to={item.path}
             key={item.title}
           >
             <span
               aria-hidden="true"
-              className={`${dashboardActionsStyles.icon} ${item.tone}`}
+              className={`${shortcutStyles.icon} ${item.tone}`}
             >
               {item.icon}
             </span>

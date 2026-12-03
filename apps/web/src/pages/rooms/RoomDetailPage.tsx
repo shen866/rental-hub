@@ -31,7 +31,7 @@ import { formatDate, formatMoney, formatPercent } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { isCheckoutSettlementDue } from '../leases/lease';
-import LeaseCheckoutPlanSection from '../leases/LeaseCheckoutPlanSection';
+import LeaseStatusSection from '../leases/LeaseStatusSection';
 import RoomProfitSection from './RoomProfitSection';
 import cardStyles from '../../styles/card.module.css';
 import statusStyles from '../../styles/status-tag.module.css';
@@ -167,10 +167,8 @@ export default function RoomDetailPage() {
               )}
             {current &&
               (settlementDue && current.checkoutPlan ? (
-                <LeaseCheckoutPlanSection
-                  leaseId={current.id}
-                  terminateDate={current.checkoutPlan.terminateDate}
-                  inspection={current.checkoutPlan.inspection}
+                <LeaseStatusSection
+                  lease={current}
                   canManage={canManageLease}
                 />
               ) : (

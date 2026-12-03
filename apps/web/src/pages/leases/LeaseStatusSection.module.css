@@ -1,0 +1,33 @@
+.summary {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.detail {
+  color: var(--muted);
+  font-size: var(--text-secondary);
+}
+
+.collection {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--adm-color-primary);
+  font-weight: var(--weight-semibold);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-top: var(--space-4);
+}

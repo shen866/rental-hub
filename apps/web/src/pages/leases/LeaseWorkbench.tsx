@@ -1,17 +1,14 @@
 import { useState } from 'react';
-import { Button, Dialog, Toast } from 'antd-mobile';
-import { useQueryClient } from '@tanstack/react-query';
 import {
-  useLeasesControllerVoid,
+  useBillsControllerLeaseGroups,
   type LeaseDetailResponseDto,
-  getLeasesControllerGetByIdQueryKey,
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
-import { getErrorMessage } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import ContractCheckouts from '../checkouts/ContractCheckouts';
 import LeaseChargesSection from './LeaseChargesSection';
-import LeaseCheckoutPlanSection from './LeaseCheckoutPlanSection';
+import LeaseStatusSection from './LeaseStatusSection';
+import { isCheckoutSettlementDue } from './lease';
 import LeaseQuickActions from './LeaseQuickActions';
 import LeaseFinancialSection from './LeaseFinancialSection';
 import LeaseRenewPopup from './LeaseRenewPopup';
@@ -24,69 +21,51 @@ type Action = 'renew' | 'terminate' | 'transfer';
 /** 集中办理当前租约的收费与合同办理操作。 */
 export default function LeaseWorkbench({
   lease,
-  onViewBills,
 }: {
   lease: LeaseDetailResponseDto;
-  onViewBills: () => void;
 }) {
   const { user } = useAuth();
-  const client = useQueryClient();
   const [action, setAction] = useState<Action | null>(null);
-  const voidMutation = useLeasesControllerVoid({
-    mutation: {
-      onSuccess: () => {
-        void client.invalidateQueries({
-          queryKey: getLeasesControllerGetByIdQueryKey(lease.id),
-        });
-        Toast.show('租约已作废');
-      },
-      onError: (error) => Toast.show(getErrorMessage(error)),
-    },
-  });
   const canManage = hasPermission(user, 'lease:manage');
   const canViewRooms = hasPermission(user, 'room:view');
   const canViewBills = hasPermission(user, 'bill:view');
   const canViewDeposits = hasPermission(user, 'deposit:view');
-  const canRenewOrTerminate = [
-    'ACTIVE',
-    'PENDING_CHECKOUT',
-    'RENEWING',
-  ].includes(lease.status);
-  async function confirmVoid() {
-    if (await Dialog.confirm({ content: '作废这份租约？' }))
-      voidMutation.mutate({ id: lease.id });
-  }
+  const managed = lease.importHandover?.managementStatus !== 'STAGED';
+  const canCollect =
+    managed &&
+    canViewBills &&
+    lease.status !== 'HANDED_OVER' &&
+    hasPermission(user, 'payment:collect');
+  const canRenewOrTerminate =
+    managed &&
+    ['ACTIVE', 'PENDING_CHECKOUT', 'RENEWING'].includes(lease.status);
+  const settlementDue =
+    canRenewOrTerminate &&
+    canManage &&
+    isCheckoutSettlementDue(lease.checkoutPlan?.terminateDate);
+  const receivables = useBillsControllerLeaseGroups(
+    { leaseId: lease.id, pageSize: 1 },
+    { query: { enabled: canCollect && !settlementDue } },
+  );
+  const collectible =
+    canCollect && !settlementDue
+      ? (receivables.data?.data.items[0]?.collectibleRemaining ?? 0)
+      : 0;
   return (
     <div className={layoutStyles.page}>
-      {lease.checkoutPlan && (
-        <LeaseCheckoutPlanSection
-          leaseId={lease.id}
-          terminateDate={lease.checkoutPlan.terminateDate}
-          inspection={lease.checkoutPlan.inspection}
-          canManage={canManage}
-        />
-      )}
-      {['DRAFT', 'PENDING_PAYMENT'].includes(lease.status) &&
-        hasPermission(user, 'contract:void') && (
-          <Button
-            size="small"
-            color="danger"
-            loading={voidMutation.isPending}
-            disabled={voidMutation.isPending}
-            onClick={() => void confirmVoid()}
-          >
-            作废租约
-          </Button>
-        )}
+      <LeaseStatusSection
+        key={lease.id}
+        lease={lease}
+        canManage={canManage}
+        collectible={collectible}
+        onScheduleCheckout={() => setAction('terminate')}
+      />
       <LeaseQuickActions
         lease={lease}
         canManage={canManage}
         canViewRooms={canViewRooms}
-        canCollect={
-          canViewBills &&
-          lease.status !== 'HANDED_OVER' &&
-          lease.importHandover?.managementStatus !== 'STAGED' &&
-          hasPermission(user, 'payment:collect')
+        showCollectShortcut={
+          canCollect && canRenewOrTerminate && !settlementDue && !collectible
         }
         canManageBills={canViewBills && hasPermission(user, 'bill:manage')}
         active={canRenewOrTerminate}
@@ -101,7 +80,6 @@ export default function LeaseWorkbench({
           hasPermission(user, 'bill:adjust')
         }
         active={canRenewOrTerminate}
-        onViewBills={onViewBills}
       />
       <LeaseFinancialSection lease={lease} canViewDeposits={canViewDeposits} />
       <ContractCheckouts contract={{ leaseId: lease.id }} />

@@ -1,62 +1,13 @@
-.section {
-  display: grid;
-  grid-template-columns: 5em minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-8);
+.action {
+  composes: shortcut from '../../styles/shortcuts.module.css';
+  cursor: pointer;
 }
 
-.section + .section {
-  margin-block-start: var(--space-8);
-  padding-block-start: var(--space-8);
-  border-block-start: 1px solid var(--adm-color-border);
+.action:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
-.heading {
-  margin: 0;
-  padding-block-start: var(--space-12);
-  color: var(--adm-color-weak);
-  font-size: var(--text-meta);
-  font-weight: var(--weight-regular);
-}
-
-.quickGrid {
-  display: grid;
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(min(100%, max(124px, 8em)), 1fr)
-  );
-  gap: var(--space-8);
-}
-
-.actionContent {
-  display: inline-flex;
-  min-block-size: 36px;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
-}
-
-.actionContent > span {
-  display: inline-flex;
-  font-size: 16px;
-}
-
-@media (max-width: 560px) {
-  .section {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .heading {
-    padding-block-start: 0;
-  }
-}
-
-@media (max-width: 435px) {
-  .quickGrid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 102px), 1fr));
-  }
-
-  .actionContent > span {
-    display: none;
-  }
+.danger {
+  color: var(--adm-color-danger);
 }
