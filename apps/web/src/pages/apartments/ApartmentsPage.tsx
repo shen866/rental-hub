@@ -146,7 +146,12 @@ export default function ApartmentsPage() {
             loading={list.isLoading}
             error={list.isFetchNextPageError ? null : list.error}
             empty={!items.length}
-            emptyDescription="当前筛选条件下没有公寓。"
+            emptyDescription={
+              status === 'ALL' ? '尚无公寓记录' : '当前状态下没有公寓'
+            }
+            onClearFilters={
+              status === 'ALL' ? undefined : () => changeStatus('ALL')
+            }
             onRetry={() => void list.refetch()}
           >
             {items.map((apartment) => (

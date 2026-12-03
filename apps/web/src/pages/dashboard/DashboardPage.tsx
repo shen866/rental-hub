@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import {
   useLedgerControllerOverview,
+  useSetupControllerGetStatus,
   usePaymentsControllerSummary,
 } from '@rental-hub/api-client';
 import ModuleHeader from '../../layout/ModuleHeader';
@@ -27,6 +28,8 @@ export default function DashboardPage() {
   const canViewLedger = hasPermission(user, 'ledger:view');
 
   const canViewBills = hasPermission(user, 'bill:view');
+  const organization =
+    useSetupControllerGetStatus().data?.data.organizationName;
   const overview = useLedgerControllerOverview(
     { period: month },
     { query: { enabled: canViewLedger } },
@@ -51,17 +54,14 @@ export default function DashboardPage() {
             aria-label="进入我的账号"
             to="/more"
           >
+            <span>
+              {[organization, user?.role?.name].filter(Boolean).join(' · ')}
+            </span>
             <UserOutline aria-hidden="true" />
           </Link>
         }
       />
       <div className={dashboardPageStyles.content}>
-        <div className={dashboardPageStyles.activity}>
-          <DashboardRoomStatistics />
-          <DashboardActions />
-          <DashboardBillingFailures />
-          <DashboardReminders />
-        </div>
         {(canViewBills || canViewLedger) && (
           <AsyncContent
             loading={statistics.isLoading}
@@ -77,6 +77,12 @@ export default function DashboardPage() {
             />
           </AsyncContent>
         )}
+        <div className={dashboardPageStyles.activity}>
+          <DashboardRoomStatistics />
+          <DashboardReminders />
+          <DashboardBillingFailures />
+          <DashboardActions />
+        </div>
       </div>
     </div>
   );

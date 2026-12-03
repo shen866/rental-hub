@@ -1,5 +1,6 @@
+import ResponsivePopup from '../../components/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
-import { Input, Selector, Button, Form, Popup, Toast } from 'antd-mobile';
+import { Input, Selector, Button, Form, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import {
@@ -7,7 +8,6 @@ import {
   leaseChargesControllerReturnKeys,
 } from '@rental-hub/api-client';
 import { amountRule } from '../../lib/amount-rule';
-import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import { expensePaymentMethods } from '../expenses/expense-payment-methods';
 import { formatMoney, getErrorMessage } from '../../lib/format';
@@ -61,82 +61,76 @@ export default function KeyDepositForm({
     },
   });
   return (
-    <Popup
-      visible
+    <ResponsivePopup
+      formLayout
+      label="退还钥匙"
       onClose={mutation.isPending ? undefined : onClose}
-      onMaskClick={mutation.isPending ? undefined : onClose}
-      bodyClassName={`${popupStyles.bottomSheetBody}`}
     >
-      <SheetFormLayout
-        title="退还钥匙"
-        onClose={mutation.isPending ? undefined : onClose}
+      <p className={popupStyles.popupSubtitle}>
+        {holding == null ? '历史钥匙数量未记录' : `未退回 ${holding} 把`}
+        ，未退押金 {formatMoney(balance)}
+      </p>
+      <SheetForm
+        form={form}
+        initialValues={{
+          quantity: holding !== 0 ? '1' : '0',
+          amount: '',
+        }}
+        onFinish={(values: KeyFormValues) => mutation.mutate(values)}
+        submitAction={
+          <Button
+            size="small"
+            color="primary"
+            type="submit"
+            loading={mutation.isPending}
+            disabled={mutation.isPending}
+          >
+            <CheckOutline aria-hidden="true" />
+            确认退还
+          </Button>
+        }
       >
-        <p className={popupStyles.popupSubtitle}>
-          {holding == null ? '历史钥匙数量未记录' : `未退回 ${holding} 把`}
-          ，未退押金 {formatMoney(balance)}
-        </p>
-        <SheetForm
-          form={form}
-          initialValues={{
-            quantity: holding !== 0 ? '1' : '0',
-            amount: '',
-          }}
-          onFinish={(values: KeyFormValues) => mutation.mutate(values)}
-          submitAction={
-            <Button
-              size="small"
-              color="primary"
-              type="submit"
-              loading={mutation.isPending}
-              disabled={mutation.isPending}
-            >
-              <CheckOutline aria-hidden="true" />
-              确认退还
-            </Button>
-          }
+        <Form.Item
+          name="quantity"
+          label="退还数量（把）"
+          rules={[{ required: true }]}
         >
+          <Input
+            className={fieldStyles.fieldInput}
+            type="number"
+            min={0}
+            step={1}
+            inputMode="numeric"
+          />
+        </Form.Item>
+        <Form.Item
+          name="amount"
+          label="本次退还押金（元）"
+          rules={[amountRule(), { required: true }]}
+        >
+          <Input
+            className={fieldStyles.fieldInput}
+            inputMode="decimal"
+            placeholder="可填 0"
+          />
+        </Form.Item>
+        {amount > 0 && (
           <Form.Item
-            name="quantity"
-            label="退还数量（把）"
+            name="method"
+            label="收付款方式"
             rules={[{ required: true }]}
           >
-            <Input
-              className={fieldStyles.fieldInput}
-              type="number"
-              min={0}
-              step={1}
-              inputMode="numeric"
+            <Selector
+              className={fieldStyles.fieldSelector}
+              options={expensePaymentMethods}
+              columns={3}
             />
           </Form.Item>
-          <Form.Item
-            name="amount"
-            label="本次退还押金（元）"
-            rules={[amountRule(), { required: true }]}
-          >
-            <Input
-              className={fieldStyles.fieldInput}
-              inputMode="decimal"
-              placeholder="可填 0"
-            />
-          </Form.Item>
-          {amount > 0 && (
-            <Form.Item
-              name="method"
-              label="收付款方式"
-              rules={[{ required: true }]}
-            >
-              <Selector
-                className={fieldStyles.fieldSelector}
-                options={expensePaymentMethods}
-                columns={3}
-              />
-            </Form.Item>
-          )}
-          <Form.Item name="note" label="备注">
-            <Input className={fieldStyles.fieldInput} maxLength={500} />
-          </Form.Item>
-        </SheetForm>
-      </SheetFormLayout>
-    </Popup>
+        )}
+        <Form.Item name="note" label="备注">
+          <Input className={fieldStyles.fieldInput} maxLength={500} />
+        </Form.Item>
+      </SheetForm>
+    </ResponsivePopup>
   );
 }

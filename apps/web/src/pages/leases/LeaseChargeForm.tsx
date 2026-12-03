@@ -1,6 +1,7 @@
+import ResponsivePopup from '../../components/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
 import { useRef } from 'react';
-import { Input, Button, Form, Popup, Toast } from 'antd-mobile';
+import { Input, Button, Form, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   leaseChargesControllerChangePrice,
@@ -9,7 +10,6 @@ import {
   leaseChargesControllerIncidental,
 } from '@rental-hub/api-client';
 import { amountRule } from '../../lib/amount-rule';
-import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import DateField from '../../components/DateField';
 import { getErrorMessage, today } from '../../lib/format';
@@ -83,94 +83,84 @@ export default function LeaseChargeForm({
     },
   });
   return (
-    <Popup
-      visible
-      onClose={onClose}
-      onMaskClick={mutation.isPending ? undefined : onClose}
-      bodyClassName={`${popupStyles.bottomSheetBody}`}
+    <ResponsivePopup
+      formLayout
+      label={
+        charge ? '调整后续月费' : recurring ? '开通合同外月费' : '新增临时费用'
+      }
+      onClose={!mutation.isPending ? onClose : undefined}
     >
-      <SheetFormLayout
-        title={
-          charge
-            ? '调整后续月费'
-            : recurring
-              ? '开通合同外月费'
-              : '新增临时费用'
-        }
-        onClose={!mutation.isPending ? onClose : undefined}
-      >
-        {recurring && (
-          <p className={popupStyles.popupSubtitle}>
+      {recurring && (
+        <p className={popupStyles.popupSubtitle}>
+          {charge
+            ? '仅调整未出账月份，已有账单保持原金额。'
+            : '从开通日计费，首个租赁月按剩余天数折算，之后按月收取。'}
+        </p>
+      )}
+      <SheetForm
+        initialValues={{
+          name: charge?.name ?? (recurring ? '网费' : ''),
+          amount: charge ? String(charge.monthlyAmount) : '',
+          date:
+            recurring && startDate.slice(0, 10) > today()
+              ? startDate.slice(0, 10)
+              : today(),
+        }}
+        onFinish={(values: ChargeFormValues) => mutation.mutate(values)}
+        submitAction={
+          <Button
+            size="small"
+            color="primary"
+            fill={openingService ? 'none' : 'solid'}
+            type="submit"
+            loading={mutation.isPending}
+            disabled={mutation.isPending}
+          >
+            {!openingService && <CheckOutline aria-hidden="true" />}
             {charge
-              ? '仅调整未出账月份，已有账单保持原金额。'
-              : '从开通日计费，首个租赁月按剩余天数折算，之后按月收取。'}
-          </p>
-        )}
-        <SheetForm
-          initialValues={{
-            name: charge?.name ?? (recurring ? '网费' : ''),
-            amount: charge ? String(charge.monthlyAmount) : '',
-            date:
-              recurring && startDate.slice(0, 10) > today()
-                ? startDate.slice(0, 10)
-                : today(),
-          }}
-          onFinish={(values: ChargeFormValues) => mutation.mutate(values)}
-          submitAction={
-            <Button
-              size="small"
-              color="primary"
-              fill={openingService ? 'none' : 'solid'}
-              type="submit"
-              loading={mutation.isPending}
-              disabled={mutation.isPending}
-            >
-              {!openingService && <CheckOutline aria-hidden="true" />}
-              {charge
-                ? '保存后续月费'
-                : openingService
-                  ? '确认'
-                  : '确认并生成账单'}
-            </Button>
-          }
+              ? '保存后续月费'
+              : openingService
+                ? '确认'
+                : '确认并生成账单'}
+          </Button>
+        }
+      >
+        <Form.Item
+          name="name"
+          label="费用名称"
+          rules={[{ required: true, whitespace: true }]}
         >
-          <Form.Item
-            name="name"
-            label="费用名称"
-            rules={[{ required: true, whitespace: true }]}
-          >
-            <Input
-              className={fieldStyles.fieldInput}
-              maxLength={50}
-              readOnly={Boolean(charge)}
-            />
-          </Form.Item>
-          <Form.Item
-            name="amount"
-            label={recurring ? '每月金额（元）' : '金额（元）'}
-            rules={[amountRule(0.01), { required: true }]}
-          >
-            <Input className={fieldStyles.fieldInput} inputMode="decimal" />
-          </Form.Item>
-          {!charge && (
-            <>
-              <Form.Item
-                name="date"
-                label={recurring ? '开通日期' : '发生日期'}
-                rules={[{ required: true }]}
-              >
-                <DateField
-                  minDate={startDate.slice(0, 10)}
-                  maxDate={recurring ? endDate : today()}
-                />
-              </Form.Item>
-              <Form.Item name="note" label="说明">
-                <Input className={fieldStyles.fieldInput} maxLength={500} />
-              </Form.Item>
-            </>
-          )}
-        </SheetForm>
-      </SheetFormLayout>
-    </Popup>
+          <Input
+            className={fieldStyles.fieldInput}
+            maxLength={50}
+            readOnly={Boolean(charge)}
+          />
+        </Form.Item>
+        <Form.Item
+          name="amount"
+          label={recurring ? '每月金额（元）' : '金额（元）'}
+          rules={[amountRule(0.01), { required: true }]}
+        >
+          <Input className={fieldStyles.fieldInput} inputMode="decimal" />
+        </Form.Item>
+        {!charge && (
+          <>
+            <Form.Item
+              name="date"
+              label={recurring ? '开通日期' : '发生日期'}
+              rules={[{ required: true }]}
+            >
+              <DateField
+                minDate={startDate.slice(0, 10)}
+                maxDate={recurring ? endDate : today()}
+              />
+            </Form.Item>
+            <Form.Item name="note" label="说明">
+              <Input className={fieldStyles.fieldInput} maxLength={500} />
+            </Form.Item>
+          </>
+        )}
+      </SheetForm>
+    </ResponsivePopup>
   );
 }

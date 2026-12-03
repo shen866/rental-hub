@@ -1,14 +1,26 @@
 import dayjs from 'dayjs';
 
+export const BUSINESS_TIME_ZONE = 'Asia/Shanghai';
+const timestampFormat = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: BUSINESS_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
 export function formatMoney(value?: number | null) {
-  if (value === null) return '—';
-  return `¥${(value ?? 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (value == null) return '—';
+  return `¥${value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 /** 将后端 0~1 比例格式化为百分比。 */
 export function formatPercent(value?: number | null) {
-  const percent = (value ?? 0) * 100;
-  return `${percent.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}%`;
+  if (value == null) return '—';
+  const percent = value * 100;
+  return `${percent.toLocaleString('zh-CN', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 }
 
 export function formatDate(value?: string | null) {
@@ -16,19 +28,20 @@ export function formatDate(value?: string | null) {
 }
 
 export function formatDateTime(value?: string | null) {
-  return value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '—';
+  if (!value) return '—';
+  const date = dayjs(value);
+  if (!date.isValid()) return '—';
+  return /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)
+    ? timestampFormat.format(date.toDate())
+    : date.format('YYYY-MM-DD HH:mm');
 }
 
 /** 将常见出账异常转换为可操作的处理说明，保留其他业务异常原文。 */
 export function formatBillingFailureReason(error?: string | null) {
   const message = error?.trim();
   if (!message) return '任务未完成，可安全重试';
-  const missingColumn = message.match(
-    /column (?:[\w"]+\.)?([\w"]+) does not exist/i,
-  );
-  if (missingColumn) {
-    const column = missingColumn[1].replaceAll('"', '');
-    return `数据库结构未同步，缺少字段 ${column}。请执行数据库迁移后重试。`;
+  if (/column .* does not exist/i.test(message)) {
+    return '系统配置尚未同步，请联系管理员后重试。';
   }
   return message;
 }
@@ -43,7 +56,7 @@ export function today() {
 
 export function businessToday() {
   const parts = new Intl.DateTimeFormat('en', {
-    timeZone: 'Asia/Shanghai',
+    timeZone: BUSINESS_TIME_ZONE,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

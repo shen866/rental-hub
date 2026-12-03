@@ -18,7 +18,7 @@ html {
   background: var(--page-bg);
 }
 
-@media (width < 900px) {
+@media (width < 1024px) {
   * {
     scrollbar-width: none;
   }
@@ -46,9 +46,9 @@ select {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
-:root [role='link']:focus-visible {
-  outline: 3px solid var(--field-focus);
-  outline-offset: 3px;
+:root :focus-visible {
+  outline: 2px solid var(--field-focus);
+  outline-offset: 2px;
 }
 
 h1,

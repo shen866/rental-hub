@@ -1,6 +1,7 @@
+import ResponsivePopup from '../../components/ResponsivePopup';
 import { Link, useParams } from 'react-router-dom';
 import { BillOutline, StopOutline } from 'antd-mobile-icons';
-import { Input, Button, Card, Tag, Form, Popup, Toast } from 'antd-mobile';
+import { Input, Button, Card, Tag, Form, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
@@ -8,7 +9,6 @@ import {
   useCheckoutsControllerVoid,
 } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../lib/status-color';
-import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import DetailPageLayout from '../../components/DetailPageLayout';
 import { leaseLiabilityEndDate } from '../leases/lease';
@@ -229,52 +229,46 @@ export default function CheckoutPage() {
               </>
             )}
           </AsyncContent>
-          <Popup
+          <ResponsivePopup
+            formLayout
+            label="作废结算"
             visible={canVoid && voidVisible}
-            onMaskClick={() => setVoidVisible(false)}
             onClose={() => setVoidVisible(false)}
-            bodyClassName={`${popupStyles.bottomSheetBody}`}
-            destroyOnClose
           >
-            <SheetFormLayout
-              title="作废结算"
-              onClose={() => setVoidVisible(false)}
-            >
-              <p className={popupStyles.popupSubtitle}>
-                作废原因会留存在结算记录中，并允许重新办理。
-              </p>
-              <SheetForm
-                onFinish={(values: { reason: string }) =>
-                  voidMutation.mutate({
-                    id,
-                    data: { reason: values.reason.trim() },
-                  })
-                }
-                submitAction={
-                  <Button
-                    size="small"
-                    color="danger"
-                    type="submit"
-                    loading={voidMutation.isPending}
-                  >
-                    <StopOutline aria-hidden="true" />
-                    确认作废
-                  </Button>
-                }
-              >
-                <Form.Item
-                  name="reason"
-                  label="作废原因"
-                  rules={[{ required: true, message: '请填写作废原因' }]}
+            <p className={popupStyles.popupSubtitle}>
+              作废原因会留存在结算记录中，并允许重新办理。
+            </p>
+            <SheetForm
+              onFinish={(values: { reason: string }) =>
+                voidMutation.mutate({
+                  id,
+                  data: { reason: values.reason.trim() },
+                })
+              }
+              submitAction={
+                <Button
+                  size="small"
+                  color="danger"
+                  type="submit"
+                  loading={voidMutation.isPending}
                 >
-                  <Input
-                    className={fieldStyles.fieldInput}
-                    placeholder="请输入原因"
-                  />
-                </Form.Item>
-              </SheetForm>
-            </SheetFormLayout>
-          </Popup>
+                  <StopOutline aria-hidden="true" />
+                  确认作废
+                </Button>
+              }
+            >
+              <Form.Item
+                name="reason"
+                label="作废原因"
+                rules={[{ required: true, message: '请填写作废原因' }]}
+              >
+                <Input
+                  className={fieldStyles.fieldInput}
+                  placeholder="请输入原因"
+                />
+              </Form.Item>
+            </SheetForm>
+          </ResponsivePopup>
         </>
       ) : (
         <p>当前账号没有查看退房记录的权限。</p>

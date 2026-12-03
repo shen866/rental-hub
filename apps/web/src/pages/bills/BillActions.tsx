@@ -1,13 +1,6 @@
+import ResponsivePopup from '../../components/ResponsivePopup';
 import { CollectMoneyOutline } from 'antd-mobile-icons';
-import {
-  ActionSheet,
-  Input,
-  Button,
-  Dialog,
-  Form,
-  Popup,
-  Toast,
-} from 'antd-mobile';
+import { ActionSheet, Input, Button, Dialog, Form, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   invalidateBillQueries,
@@ -19,7 +12,6 @@ import {
 } from '@rental-hub/api-client';
 import type { BillDetailResponseDto } from '@rental-hub/api-client';
 import { useState } from 'react';
-import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import { getErrorMessage } from '../../lib/format';
 import MeterReadingPopup from './MeterReadingPopup';
@@ -254,54 +246,47 @@ export default function BillActions({
         />
       )}
       {writingOff && (
-        <Popup
-          visible
+        <ResponsivePopup
+          formLayout
+          label="核销费用尾款"
           onClose={() => setWritingOff(false)}
-          onMaskClick={() => setWritingOff(false)}
-          bodyClassName={`${popupStyles.bottomSheetBody}`}
-          destroyOnClose
         >
-          <SheetFormLayout
-            title="核销费用尾款"
-            onClose={() => setWritingOff(false)}
-          >
-            <p className={popupStyles.popupSubtitle}>
-              请确认这笔未收余额已无法收回，并填写原因。
-            </p>
-            <SheetForm
-              onFinish={(values: { note: string }) =>
-                writeOffMutation.mutate({
-                  id: bill.id,
-                  data: { note: values.note.trim() },
-                })
-              }
-              submitAction={
-                <Button
-                  size="small"
-                  color="danger"
-                  type="submit"
-                  loading={writeOffMutation.isPending}
-                  disabled={writeOffMutation.isPending}
-                >
-                  <CollectMoneyOutline aria-hidden="true" />
-                  确认核销
-                </Button>
-              }
-            >
-              <Form.Item
-                name="note"
-                label="核销原因"
-                rules={[{ required: true, whitespace: true }]}
+          <p className={popupStyles.popupSubtitle}>
+            请确认这笔未收余额已无法收回，并填写原因。
+          </p>
+          <SheetForm
+            onFinish={(values: { note: string }) =>
+              writeOffMutation.mutate({
+                id: bill.id,
+                data: { note: values.note.trim() },
+              })
+            }
+            submitAction={
+              <Button
+                size="small"
+                color="danger"
+                type="submit"
+                loading={writeOffMutation.isPending}
+                disabled={writeOffMutation.isPending}
               >
-                <Input
-                  className={fieldStyles.fieldInput}
-                  placeholder="请说明尾款无法收回的原因"
-                  maxLength={500}
-                />
-              </Form.Item>
-            </SheetForm>
-          </SheetFormLayout>
-        </Popup>
+                <CollectMoneyOutline aria-hidden="true" />
+                确认核销
+              </Button>
+            }
+          >
+            <Form.Item
+              name="note"
+              label="核销原因"
+              rules={[{ required: true, whitespace: true }]}
+            >
+              <Input
+                className={fieldStyles.fieldInput}
+                placeholder="请说明尾款无法收回的原因"
+                maxLength={500}
+              />
+            </Form.Item>
+          </SheetForm>
+        </ResponsivePopup>
       )}
       {action === 'refund' && canRefund && (
         <BillRefundPopup bill={bill} visible onClose={() => onAction(null)} />

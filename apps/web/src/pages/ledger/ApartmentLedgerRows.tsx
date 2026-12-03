@@ -42,9 +42,10 @@ export default function ApartmentLedgerRows({
     [apartments.data],
   );
 
+  const rankedRows = [...rows].sort((a, b) => b.grossProfit - a.grossProfit);
   const cards = (
     <div className={layoutStyles.entityList}>
-      {rows.map((row) => {
+      {rankedRows.map((row) => {
         const name =
           row.apartmentName ??
           apartmentNames.get(row.apartmentId) ??
@@ -68,13 +69,13 @@ export default function ApartmentLedgerRows({
           extra={<span>{period} 经营月份</span>}
           className={cardStyles.card}
           headerClassName={cardStyles.sectionHeading}
-          title={<h2>各公寓经营明细</h2>}
+          title={<h2>公寓毛利排行</h2>}
         >
           {cards}
         </Card>
       ) : (
         <section>
-          <h2 className={styles.listTitle}>公寓对账 · {rows.length} 处</h2>
+          <h2 className={styles.listTitle}>公寓毛利排行 · {rows.length} 处</h2>
           {cards}
         </section>
       )}

@@ -114,6 +114,14 @@ export default function LeasesPage() {
     value: item.id,
   }));
 
+  const hasFilters = Boolean(
+    keyword || apartmentId.length || segment !== 'ALL',
+  );
+  function clearFilters() {
+    setKeyword('');
+    setApartmentId([]);
+    handleSegmentChange('ALL');
+  }
   function handleSegmentChange(next: string) {
     setParams(
       (current) => {
@@ -202,6 +210,10 @@ export default function LeasesPage() {
             loading={leaseList.isLoading}
             error={leaseList.isFetchNextPageError ? null : leaseList.error}
             empty={!leaseList.data?.data.items.length}
+            emptyDescription={
+              hasFilters ? '没有符合筛选条件的租约' : '尚无租约记录'
+            }
+            onClearFilters={hasFilters ? clearFilters : undefined}
             onRetry={() => void leaseList.refetch()}
           >
             {leaseList.data?.data.items.map((lease) => (

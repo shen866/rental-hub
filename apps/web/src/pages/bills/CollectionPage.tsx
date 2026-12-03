@@ -113,7 +113,7 @@ export default function CollectionPage({
   const receivables = useBillsControllerLeaseGroups(
     { leaseId: id, pageSize: 1 },
     {
-      query: { enabled: allowed && !statementId && canReadBills },
+      query: { enabled: allowed && canReadBills && !purpose },
     },
   );
   const bills = details.flatMap(({ data }) => (data?.data ? [data.data] : []));
@@ -174,7 +174,7 @@ export default function CollectionPage({
         });
         return `/checkouts/${result.data.checkoutId}`;
       } else {
-        await leasePaymentsControllerRecordLeasePayment(id, {
+        const receipt = await leasePaymentsControllerRecordLeasePayment(id, {
           billIds: billIds.length ? billIds : undefined,
           statementId: statementId || undefined,
           amount,
@@ -182,6 +182,16 @@ export default function CollectionPage({
           note,
           requestId: requestId.current,
         });
+        if (receipt.data) {
+          const remaining = receipt.data.reduce(
+            (sum, row) => sum + Math.round(row.unallocatedAmount * 100),
+            0,
+          );
+          Toast.show({
+            icon: 'success',
+            content: `实收 ${formatMoney(amount)}，已分摊 ${formatMoney((Math.round(amount * 100) - remaining) / 100)}，转为预付款 ${formatMoney(remaining / 100)}`,
+          });
+        }
       }
       return statementId
         ? `/bills/${statementId}`
@@ -192,7 +202,7 @@ export default function CollectionPage({
             : '/bills';
     },
     onSuccess: async (destination) => {
-      Toast.show(keys ? '钥匙发放已登记' : '收款已登记');
+      if (purpose) Toast.show(keys ? '钥匙发放已登记' : '结算收款已登记');
       if (onClose) setSheetVisible(false);
       else if (
         hasBills &&
@@ -207,6 +217,18 @@ export default function CollectionPage({
       Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
   });
   const group = receivables.data?.data.items[0];
+  const receiptCents = Math.round(Number(amountInput) * 100);
+  const allocatableCents = Math.round((group?.collectibleRemaining ?? 0) * 100);
+  const preview = !purpose &&
+    receivables.isSuccess &&
+    receiptCents > 0 &&
+    Number.isFinite(receiptCents) && (
+      <p className={styles.instructions} aria-live="polite">
+        预计核销 {formatMoney(Math.min(receiptCents, allocatableCents) / 100)} ·
+        未分配转预付款{' '}
+        {formatMoney(Math.max(receiptCents - allocatableCents, 0) / 100)}
+      </p>
+    );
   const leaseLabel = [
     contract?.room?.apartment?.name ?? group?.apartmentName,
     contract?.room?.roomNo ?? group?.roomNo,
@@ -349,8 +371,18 @@ export default function CollectionPage({
     const currentStatement = statement.data?.data ?? target;
     const tenant = currentStatement?.fees[0]?.lease?.tenant?.name ?? '租客';
     const busy = checking || collection.isPending || !!confirmation;
-    function dismiss() {
+    async function dismiss() {
       if (busy) return;
+      if (
+        form.isFieldsTouched() &&
+        !(await Dialog.confirm({
+          title: '放弃本次收款登记？',
+          content: '已填写的金额和收款方式尚未提交。',
+          cancelText: '继续填写',
+          confirmText: '放弃登记',
+        }))
+      )
+        return;
       setSheetVisible(false);
     }
     function afterClose() {
@@ -364,7 +396,7 @@ export default function CollectionPage({
         visible={sheetVisible}
         afterClose={afterClose}
         label="登记收款"
-        onClose={dismiss}
+        onClose={() => void dismiss()}
       >
         <AsyncContent
           loading={!currentStatement && statement.isLoading}
@@ -397,7 +429,7 @@ export default function CollectionPage({
                       block
                       size="middle"
                       disabled={busy}
-                      onClick={dismiss}
+                      onClick={() => void dismiss()}
                     >
                       取消
                     </Button>
@@ -451,6 +483,7 @@ export default function CollectionPage({
                     收一半
                   </Button>
                 </div>
+                {preview}
                 <Form.Item
                   name="method"
                   label="收款方式"
@@ -488,9 +521,11 @@ export default function CollectionPage({
           error={
             statement.error ??
             lease.error ??
+            receivables.error ??
             details.find((query) => query.isError)?.error
           }
           onRetry={() => {
+            if (allowed && canReadBills && !purpose) void receivables.refetch();
             if (parentId && canReadBills) void statement.refetch();
             if (canReadLease) void lease.refetch();
             for (const query of details) void query.refetch();
@@ -533,7 +568,7 @@ export default function CollectionPage({
                       statement.data?.data.fees.map((fee) => (
                         <li key={fee.id}>
                           <strong>{billName(fee)}</strong>
-                          <span>{formatMoney(fee.issuedAmount ?? 0)}</span>
+                          <span>{formatMoney(fee.issuedAmount)}</span>
                         </li>
                       ))}
                     {bills.map((bill) => (
@@ -616,6 +651,7 @@ export default function CollectionPage({
                 >
                   <Input className={styles.receiptInput} inputMode="decimal" />
                 </Form.Item>
+                {preview}
                 <Form.Item
                   name="method"
                   label="支付方式"

@@ -78,8 +78,10 @@
 }
 
 .summarySurface {
-  padding: var(--space-16) clamp(var(--space-16), 3vw, var(--space-32));
-  border-radius: var(--radius-card);
-  background: var(--brand-gradient);
-  color: var(--on-brand);
+  padding: var(--space-16);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-summary);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-card);
 }

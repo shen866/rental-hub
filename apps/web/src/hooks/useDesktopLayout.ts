@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-const desktop = window.matchMedia('(min-width: 900px)');
+const desktop = window.matchMedia('(min-width: 1024px)');
 
 function subscribe(listener: () => void) {
   desktop.addEventListener('change', listener);

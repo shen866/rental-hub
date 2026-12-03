@@ -1,5 +1,6 @@
+import ResponsivePopup from '../../components/ResponsivePopup';
 import { UnorderedListOutline } from 'antd-mobile-icons';
-import { Input, Button, Form, Popup, Toast } from 'antd-mobile';
+import { Input, Button, Form, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   billingPeriodName,
@@ -8,7 +9,6 @@ import {
   type UtilityReadingBatchItemResultDto,
 } from '@rental-hub/api-client';
 import { useState } from 'react';
-import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import PickerField from '../../components/PickerField';
 import { getErrorMessage } from '../../lib/format';
@@ -73,83 +73,80 @@ export default function BatchMeterReadingPopup({
   };
 
   return (
-    <Popup
+    <ResponsivePopup
+      formLayout
+      label="批量补录水电读数"
       visible={visible}
       onClose={onClose}
-      onMaskClick={onClose}
-      bodyClassName={`${popupStyles.bottomSheetBody}`}
-      destroyOnClose
     >
-      <SheetFormLayout title="批量补录水电读数" onClose={onClose}>
-        <p className={popupStyles.popupSubtitle}>
-          同一租约本次确认的水电费用合开一张新账单。录入失败的项目可以单独重试。
-        </p>
-        <PickerField
-          title="选择租约"
-          options={leaseOptions}
-          value={leaseId ? [leaseId] : []}
-          onChange={(value) => {
-            setLeaseId(value[0] ?? '');
-            setResults([]);
-          }}
-        />
-        {results.length > 0 && (
-          <div
-            className={`${recordStyles.recordList} ${popupStyles.popupSection}`}
-          >
-            {results.map((result) => (
-              <div className={recordStyles.recordRow} key={result.billId}>
-                <strong>
-                  {billingPeriodName(
-                    leaseBills.find((bill) => bill.id === result.billId)
-                      ?.billingMonth ?? '',
-                  )}
-                  · {result.success ? '补录成功' : '补录失败'}
-                </strong>
-                {result.error && (
-                  <span className={recordStyles.recordRowDescription}>
-                    {result.error}
-                  </span>
+      <p className={popupStyles.popupSubtitle}>
+        同一租约本次确认的水电费用合开一张新账单。录入失败的项目可以单独重试。
+      </p>
+      <PickerField
+        title="选择租约"
+        options={leaseOptions}
+        value={leaseId ? [leaseId] : []}
+        onChange={(value) => {
+          setLeaseId(value[0] ?? '');
+          setResults([]);
+        }}
+      />
+      {results.length > 0 && (
+        <div
+          className={`${recordStyles.recordList} ${popupStyles.popupSection}`}
+        >
+          {results.map((result) => (
+            <div className={recordStyles.recordRow} key={result.billId}>
+              <strong>
+                {billingPeriodName(
+                  leaseBills.find((bill) => bill.id === result.billId)
+                    ?.billingMonth ?? '',
                 )}
-              </div>
-            ))}
-          </div>
-        )}
-        {leaseBills.length > 0 && (
-          <SheetForm
-            key={leaseId}
-            onFinish={submit}
-            submitAction={
-              <Button
-                size="small"
-                color="primary"
-                type="submit"
-                loading={batch.isPending}
-                disabled={batch.isPending}
-              >
-                <UnorderedListOutline aria-hidden="true" />
-                提交批量读数
-              </Button>
-            }
-          >
-            {leaseBills.map((bill) => (
-              <div className={popupStyles.popupSection} key={bill.id}>
-                <strong>
-                  {billingPeriodName(bill.billingMonth)} · {bill.name}
-                </strong>
-                <Form.Item name={bill.id} label={`${bill.name}本期读数`}>
-                  <Input
-                    className={fieldStyles.fieldInput}
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                  />
-                </Form.Item>
-              </div>
-            ))}
-          </SheetForm>
-        )}
-      </SheetFormLayout>
-    </Popup>
+                · {result.success ? '补录成功' : '补录失败'}
+              </strong>
+              {result.error && (
+                <span className={recordStyles.recordRowDescription}>
+                  {result.error}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {leaseBills.length > 0 && (
+        <SheetForm
+          key={leaseId}
+          onFinish={submit}
+          submitAction={
+            <Button
+              size="small"
+              color="primary"
+              type="submit"
+              loading={batch.isPending}
+              disabled={batch.isPending}
+            >
+              <UnorderedListOutline aria-hidden="true" />
+              提交批量读数
+            </Button>
+          }
+        >
+          {leaseBills.map((bill) => (
+            <div className={popupStyles.popupSection} key={bill.id}>
+              <strong>
+                {billingPeriodName(bill.billingMonth)} · {bill.name}
+              </strong>
+              <Form.Item name={bill.id} label={`${bill.name}本期读数`}>
+                <Input
+                  className={fieldStyles.fieldInput}
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                />
+              </Form.Item>
+            </div>
+          ))}
+        </SheetForm>
+      )}
+    </ResponsivePopup>
   );
 }

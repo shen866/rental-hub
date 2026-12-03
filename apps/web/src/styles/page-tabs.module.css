@@ -11,12 +11,12 @@
 }
 
 :root .contentTabs {
-  --active-line-height: 0px;
+  --active-line-height: 3px;
+  --active-title-color: var(--status-processing);
   --title-font-size: var(--text-secondary);
   max-width: 100%;
   border-radius: 12px;
-  padding: var(--space-4);
-  background: var(--page-bg);
+  background: var(--surface);
 }
 .tabItem [role='tab'] {
   display: grid;
@@ -24,12 +24,10 @@
   min-height: 44px;
   padding: 0 var(--space-4);
 }
-.tabItem:has([aria-selected='true']) {
-  background: var(--surface);
-  border-radius: 9px;
-  box-shadow: var(--shadow-low);
+.tabItem [aria-selected='true'] {
+  font-weight: var(--weight-semibold);
 }
-@media (min-width: 900px) {
+@media (min-width: 1024px) {
   .contentTabs {
     width: fit-content;
   }

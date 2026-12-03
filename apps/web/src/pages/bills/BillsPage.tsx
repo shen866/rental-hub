@@ -209,6 +209,20 @@ export default function BillsPage() {
               }}
             />
           </div>
+          {(status !== '全部' || search) && (
+            <Button
+              size="small"
+              fill="none"
+              color="primary"
+              onClick={() => {
+                setStatus('全部');
+                setSearch('');
+                setLimit(DISPLAY_BATCH);
+              }}
+            >
+              清除筛选
+            </Button>
+          )}
           <AsyncContent
             loading={query.isLoading}
             error={query.error}

@@ -40,7 +40,7 @@ export default function RecordReadingPage() {
           onRetry={() => void query.refetch()}
         >
           {tasks.length > 1 && (
-            <Form layout="horizontal">
+            <Form>
               <Form.Item label="抄表房间">
                 <EntityPicker
                   title="房间及月份"

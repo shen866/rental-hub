@@ -1,74 +1,57 @@
 .card {
   composes: card from '../../styles/card.module.css';
-  --section-heading-margin-bottom: var(--space-8);
-  --adm-card-body-padding-block: var(--space-8);
-}
-
-.rows {
-  border-top: 1px solid var(--adm-color-border);
+  --adm-card-header-border-width: 0;
+  --adm-card-header-padding-block: var(--space-12);
+  --adm-card-body-padding-block: 0;
+  --adm-card-padding-inline: var(--space-16);
+  padding-bottom: var(--space-8);
 }
 
 .row {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
-  gap: var(--space-8);
+  grid-template-columns: 32px minmax(0, 1fr);
   align-items: center;
-  min-height: 44px;
-  color: inherit;
+  gap: var(--space-12);
+  color: var(--ink);
   text-decoration: none;
 }
-
-.row + .row {
-  border-top: 1px solid var(--adm-color-border);
+.row:active {
+  background: var(--adm-color-fill-content);
 }
-
 .icon {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  height: 32px;
   border-radius: 8px;
-  background: color-mix(in srgb, currentColor 12%, transparent);
-  font-size: 16px;
+  background: var(--surface-info);
+  color: var(--status-processing);
+  font-size: 18px;
 }
-
-.collection {
-  color: var(--adm-color-danger);
+.content {
+  display: grid;
+  grid-template-columns: minmax(4em, 1fr) minmax(0, auto) auto;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 48px;
+  padding-block: var(--space-8);
 }
-.expense {
-  color: var(--adm-color-warning);
+.row + .row .content {
+  border-top: 1px solid var(--line);
 }
-.reading {
-  color: var(--adm-color-primary);
+.identity {
+  display: grid;
+  gap: var(--space-2);
 }
-.checkout {
-  color: var(--adm-color-success);
-}
-.booking {
-  color: var(--accent-purple);
-}
-
-.label {
-  font-size: var(--text-body);
-}
-
-.detail {
-  justify-self: end;
+.identity small,
+.value {
   color: var(--muted);
-  font-size: var(--text-meta);
-  text-align: end;
   overflow-wrap: anywhere;
 }
-
-.pending {
-  padding: var(--space-4) var(--space-8);
-  border-radius: 6px;
-  background: var(--surface-warning);
-  color: var(--adm-color-text);
-  font-weight: var(--weight-semibold);
+.value {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
-
 .arrow {
-  color: var(--adm-color-light);
+  color: var(--muted);
   font-size: 12px;
 }

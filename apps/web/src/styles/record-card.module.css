@@ -34,3 +34,10 @@
   font-weight: var(--weight-regular);
   line-height: var(--leading-body);
 }
+
+.name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

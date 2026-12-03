@@ -204,7 +204,12 @@ export default function WorkOrdersPage() {
               loading={list.isLoading}
               error={list.data ? null : list.error}
               empty={!orders.length}
-              emptyDescription="没有符合条件的工单。"
+              emptyDescription="没有符合条件的工单"
+              onClearFilters={
+                type || scope || apartmentId
+                  ? () => applyFilters({})
+                  : undefined
+              }
               onRetry={() => void list.refetch()}
             >
               {orders.map((order) => (

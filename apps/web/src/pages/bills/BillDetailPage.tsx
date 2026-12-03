@@ -10,7 +10,7 @@ import StatementFees from './StatementFees';
 import StatementCollectButton from './StatementCollectButton';
 import ShareBillButton from './ShareBillButton';
 import BillFeeDetails from './BillFeeDetails';
-import { statementStatus } from './statement-status';
+import { statementStatus, statementStatusColor } from './statement-status';
 import styles from './StatementView.module.css';
 import layout from '../../styles/layout.module.css';
 import header from '../../styles/page-header.module.css';
@@ -30,14 +30,11 @@ export default function BillDetailPage() {
   const fee = bill?.fees.find((f) => f.id === params.get('fee'));
   const lease = bill?.fees[0]?.lease;
   const tenant = lease?.tenant?.name || '租客';
+  const status = bill && statementStatus(bill);
   return (
     <div className={layout.page}>
       <header className={`${header.pageHeader} ${styles.nav}`}>
-        <NavBar
-          className={header.pageHeaderNav}
-          onBack={() => back('/bills')}
-          right={bill && collect && <ShareBillButton statement={bill} />}
-        >
+        <NavBar className={header.pageHeaderNav} onBack={() => back('/bills')}>
           <h1>账单详情</h1>
         </NavBar>
       </header>
@@ -51,7 +48,9 @@ export default function BillDetailPage() {
           {bill && (
             <div className={styles.detail}>
               <section className={styles.hero}>
-                <Tag color="primary">{statementStatus(bill)}</Tag>
+                {status && (
+                  <Tag color={statementStatusColor(status)}>{status}</Tag>
+                )}
                 <p>{bill.refundAmount > 0 ? '待退金额' : '当前待收金额'}</p>
                 <strong>
                   {formatMoney(bill.refundAmount || bill.collectibleAmount)}

@@ -1,3 +1,10 @@
-.statusTag {
+/* antd-mobile 的 Tag 公开变量提供当前状态色。 */
+:root .statusTag {
   --adm-font-size-3: var(--text-caption);
+  padding: 2px 6px;
+  min-height: 20px;
+  line-height: 14px;
+  background-color: color-mix(in srgb, var(--border-color) 9%, var(--surface));
+  color: var(--border-color);
+  border-color: color-mix(in srgb, var(--border-color) 24%, var(--surface));
 }

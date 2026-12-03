@@ -1,8 +1,5 @@
 .profileHeader {
-  padding: var(--space-20);
-  border-radius: var(--radius-card);
-  background: var(--brand-gradient);
-  color: var(--on-brand);
+  composes: summarySurface from '../../styles/card.module.css';
 }
 
 .profileIdentity {
@@ -13,7 +10,7 @@
 
 .profileIdentity p {
   margin-top: var(--space-4);
-  color: var(--on-brand-muted);
+  color: var(--muted);
   font-size: var(--text-meta);
 }
 
@@ -24,8 +21,8 @@
   place-items: center;
   border-radius: 16px;
   flex-shrink: 0;
-  color: var(--brand-dark);
-  background: var(--on-brand-muted);
+  color: var(--status-processing);
+  background: var(--surface-info);
   font-size: var(--text-title);
   font-weight: var(--weight-bold);
 }
@@ -48,6 +45,6 @@
 }
 
 .profileName span {
-  color: var(--on-brand-muted);
+  color: var(--muted);
   font-size: var(--text-caption);
 }

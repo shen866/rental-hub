@@ -1,6 +1,6 @@
-import SheetFormLayout from '../../components/SheetFormLayout';
+import ResponsivePopup from '../../components/ResponsivePopup';
 import SheetForm from '../../components/SheetForm';
-import { Button, Form, Input, Popup, Selector, Toast } from 'antd-mobile';
+import { Button, Form, Input, Selector, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -10,7 +10,6 @@ import {
 import { amountRule } from '../../lib/amount-rule';
 import { getErrorMessage } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
-import styles from '../../styles/popup.module.css';
 
 const methods = Object.entries(paymentMethodLabels).map(([value, label]) => ({
   value,
@@ -59,57 +58,55 @@ export default function ReturnApartmentButton({ id }: { id: string }) {
       <Button size="small" onClick={() => setOpen(true)}>
         普通退房
       </Button>
-      <Popup
+      <ResponsivePopup
+        formLayout
+        label="向业主退房"
         visible={open}
-        destroyOnClose
         onClose={() => setOpen(false)}
-        bodyClassName={styles.bottomSheetBody}
       >
-        <SheetFormLayout title="向业主退房" onClose={() => setOpen(false)}>
-          <p>请核对房源已腾空及实际收付款。确认后将终止拿房合同。</p>
-          <SheetForm
-            initialValues={{
-              recoverMethod: ['BANK_TRANSFER'],
-              paymentMethod: ['BANK_TRANSFER'],
-            }}
-            onFinish={submit}
-            submitAction={
-              <Button
-                size="small"
-                color="primary"
-                type="submit"
-                loading={mutation.isPending}
-              >
-                确认退房
-              </Button>
-            }
+        <p>请核对房源已腾空及实际收付款。确认后将终止拿房合同。</p>
+        <SheetForm
+          initialValues={{
+            recoverMethod: ['BANK_TRANSFER'],
+            paymentMethod: ['BANK_TRANSFER'],
+          }}
+          onFinish={submit}
+          submitAction={
+            <Button
+              size="small"
+              color="primary"
+              type="submit"
+              loading={mutation.isPending}
+            >
+              确认退房
+            </Button>
+          }
+        >
+          <Form.Item label="验收说明" name="inspectionNote">
+            <Input />
+          </Form.Item>
+          <Form.Item
+            label="损坏扣款（元）"
+            name="damageDeduction"
+            rules={[amountRule()]}
           >
-            <Form.Item label="验收说明" name="inspectionNote">
-              <Input />
-            </Form.Item>
-            <Form.Item
-              label="损坏扣款（元）"
-              name="damageDeduction"
-              rules={[amountRule()]}
-            >
-              <Input inputMode="decimal" />
-            </Form.Item>
-            <Form.Item label="押金回收方式" name="recoverMethod">
-              <Selector options={methods} />
-            </Form.Item>
-            <Form.Item
-              label="现场付款金额（元）"
-              name="paymentAmount"
-              rules={[amountRule(0.01)]}
-            >
-              <Input inputMode="decimal" />
-            </Form.Item>
-            <Form.Item label="付款方式" name="paymentMethod">
-              <Selector options={methods} />
-            </Form.Item>
-          </SheetForm>
-        </SheetFormLayout>
-      </Popup>
+            <Input inputMode="decimal" />
+          </Form.Item>
+          <Form.Item label="押金回收方式" name="recoverMethod">
+            <Selector options={methods} />
+          </Form.Item>
+          <Form.Item
+            label="现场付款金额（元）"
+            name="paymentAmount"
+            rules={[amountRule(0.01)]}
+          >
+            <Input inputMode="decimal" />
+          </Form.Item>
+          <Form.Item label="付款方式" name="paymentMethod">
+            <Selector options={methods} />
+          </Form.Item>
+        </SheetForm>
+      </ResponsivePopup>
     </>
   );
 }

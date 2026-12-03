@@ -1,6 +1,7 @@
+import ResponsivePopup from '../../components/ResponsivePopup';
 import { BillOutline } from 'antd-mobile-icons';
 import { useRef } from 'react';
-import { Input, Selector, Button, Form, Popup, Toast } from 'antd-mobile';
+import { Input, Selector, Button, Form, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   invalidateBillQueries,
@@ -10,7 +11,6 @@ import {
   type BillDetailResponseDto,
 } from '@rental-hub/api-client';
 import { amountRule } from '../../lib/amount-rule';
-import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import { getErrorMessage } from '../../lib/format';
 import fieldStyles from '../../styles/fields.module.css';
@@ -64,69 +64,63 @@ export default function BillAdjustmentPopup({
   };
 
   return (
-    <Popup
+    <ResponsivePopup
+      formLayout
+      label="开具差额调整单"
       visible={visible}
       onClose={pending ? undefined : onClose}
-      onMaskClick={pending ? undefined : onClose}
-      bodyClassName={`${popupStyles.bottomSheetBody}`}
-      destroyOnClose
     >
-      <SheetFormLayout
-        title="开具差额调整单"
-        onClose={pending ? undefined : onClose}
+      <p className={popupStyles.popupSubtitle}>
+        原费用 {bill.ref}。减免优先抵扣该项欠费，剩余应退金额可登记退付。
+      </p>
+      <SheetForm
+        initialValues={{
+          amount: '',
+          type: ['SUPPLEMENT'],
+        }}
+        onFinish={submit}
+        submitAction={
+          <Button
+            size="small"
+            color="primary"
+            type="submit"
+            loading={pending}
+            disabled={pending}
+          >
+            <BillOutline aria-hidden="true" />
+            确认开具差额单
+          </Button>
+        }
       >
-        <p className={popupStyles.popupSubtitle}>
-          原费用 {bill.ref}。减免优先抵扣该项欠费，剩余应退金额可登记退付。
-        </p>
-        <SheetForm
-          initialValues={{
-            amount: '',
-            type: ['SUPPLEMENT'],
-          }}
-          onFinish={submit}
-          submitAction={
-            <Button
-              size="small"
-              color="primary"
-              type="submit"
-              loading={pending}
-              disabled={pending}
-            >
-              <BillOutline aria-hidden="true" />
-              确认开具差额单
-            </Button>
-          }
+        <Form.Item name="type" label="调整类型" rules={[{ required: true }]}>
+          <Selector
+            className={fieldStyles.fieldSelector}
+            options={billDifferenceOptions}
+          />
+        </Form.Item>
+        <Form.Item
+          name="amount"
+          label="本次差额（元）"
+          rules={[amountRule(0.01), { required: true }]}
         >
-          <Form.Item name="type" label="调整类型" rules={[{ required: true }]}>
-            <Selector
-              className={fieldStyles.fieldSelector}
-              options={billDifferenceOptions}
-            />
-          </Form.Item>
-          <Form.Item
-            name="amount"
-            label="本次差额（元）"
-            rules={[amountRule(0.01), { required: true }]}
-          >
-            <Input
-              className={fieldStyles.fieldInput}
+          <Input
+            className={fieldStyles.fieldInput}
 
-              inputMode="decimal"
-            />
-          </Form.Item>
-          <Form.Item
-            name="reason"
-            label="调整原因"
-            rules={[{ required: true, whitespace: true }]}
-          >
-            <Input
-              className={fieldStyles.fieldInput}
-              placeholder="说明调整原因"
-              maxLength={1000}
-            />
-          </Form.Item>
-        </SheetForm>
-      </SheetFormLayout>
-    </Popup>
+            inputMode="decimal"
+          />
+        </Form.Item>
+        <Form.Item
+          name="reason"
+          label="调整原因"
+          rules={[{ required: true, whitespace: true }]}
+        >
+          <Input
+            className={fieldStyles.fieldInput}
+            placeholder="说明调整原因"
+            maxLength={1000}
+          />
+        </Form.Item>
+      </SheetForm>
+    </ResponsivePopup>
   );
 }

@@ -35,10 +35,10 @@ export default function DetailPageLayout({
     <div className={`${layoutStyles.page} ${styles.detailPage}`}>
       <header ref={headerRef} className={headerStyles.pageHeader}>
         <NavBar
-          className={`${headerStyles.pageHeaderNav} ${styles.titleOnLeft} ${tabsAboveHeader ? styles.withCurrentTab : ''}`}
+          className={headerStyles.pageHeaderNav}
           onBack={() => goBack(back)}
-          left={<h1 className={styles.detailTitle}>{title}</h1>}
         >
+          <h1 title={title}>{title}</h1>
           {tabsAboveHeader && (
             <span className={styles.currentDetailTab}>{currentTitle}</span>
           )}

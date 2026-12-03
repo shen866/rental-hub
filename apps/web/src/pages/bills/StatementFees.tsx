@@ -30,9 +30,11 @@ export default function StatementFees({
             fee.status,
           );
           const progress =
-            settled || !outstanding
-              ? `已核销 ${formatMoney(fee.paidAmount)}`
-              : `${outstanding < 0 ? '待退' : '待收'} ${formatMoney(Math.abs(outstanding))}`;
+            fee.confirmation !== 'CONFIRMED' || fee.totalAmount == null
+              ? '金额待确认'
+              : settled || !outstanding
+                ? `已核销 ${formatMoney(fee.paidAmount)}`
+                : `${outstanding < 0 ? '待退' : '待收'} ${formatMoney(Math.abs(outstanding))}`;
           return (
             <List.Item key={fee.id}>
               <Link

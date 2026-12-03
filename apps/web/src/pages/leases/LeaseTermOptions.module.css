@@ -7,7 +7,7 @@
   color: var(--muted);
 }
 
-@media (width < 900px) {
+@media (width < 1024px) {
   .termOptions > span {
     flex-basis: 100%;
   }

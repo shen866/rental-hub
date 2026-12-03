@@ -9,7 +9,7 @@ import {
   useSystemSettingsControllerUpdate,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import { getErrorMessage } from '../../lib/format';
+import { BUSINESS_TIME_ZONE, getErrorMessage } from '../../lib/format';
 import fieldStyles from '../../styles/fields.module.css';
 
 interface SettingsValues {
@@ -94,6 +94,10 @@ export default function SystemSettingsForm() {
             </Button>
           }
         >
+          <Form.Header>日期与时间</Form.Header>
+          <Form.Item label="业务时区">
+            {BUSINESS_TIME_ZONE}（北京时间）
+          </Form.Item>
           <Form.Header>抄表提醒</Form.Header>
           <Form.Item
             name="meterReadingReminderDays"

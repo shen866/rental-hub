@@ -134,7 +134,7 @@
   padding-inline: var(--page-gutter);
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1024px) {
   .listSearch {
     max-width: 460px;
   }

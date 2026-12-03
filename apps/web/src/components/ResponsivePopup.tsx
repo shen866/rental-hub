@@ -1,6 +1,7 @@
-import { Button, Popup } from 'antd-mobile';
+import { Button, Dialog, Popup } from 'antd-mobile';
 import { CloseOutline } from 'antd-mobile-icons';
 import {
+  createContext,
   useCallback,
   useLayoutEffect,
   useRef,
@@ -11,6 +12,10 @@ import useDesktopLayout from '../hooks/useDesktopLayout';
 import SheetFormLayout from './SheetFormLayout';
 import panelStyles from './ResponsivePopup.module.css';
 import styles from '../styles/popup.module.css';
+
+export const MarkPopupEdited = createContext<(() => void) | undefined>(
+  undefined,
+);
 
 const focusable = 'button, input, select, textarea, a[href], [tabindex]';
 
@@ -35,6 +40,33 @@ export default function ResponsivePopup({
   const desktop = useDesktopLayout();
   const side = desktop && detail;
   const panel = useRef<HTMLDivElement>(null);
+
+  const dirty = useRef(false);
+  const confirming = useRef(false);
+  const markEdited = useCallback(() => {
+    dirty.current = true;
+  }, []);
+  /** 关闭入口、遮罩和 Escape 共用放弃修改确认。成功提交由调用方直接关闭。 */
+  async function requestClose() {
+    if (!onClose || confirming.current) return;
+    if (dirty.current) {
+      confirming.current = true;
+      try {
+        if (
+          !(await Dialog.confirm({
+            title: '放弃本次修改？',
+            content: '已填写的内容尚未保存。',
+            cancelText: '继续填写',
+            confirmText: '放弃修改',
+          }))
+        )
+          return;
+      } finally {
+        confirming.current = false;
+      }
+    }
+    onClose();
+  }
 
   /** 等到 Popup 的内容实际挂载后接管焦点，关闭时返回仍在页面上的入口。 */
   const focusPanel = useCallback((content: HTMLDivElement | null) => {
@@ -71,7 +103,7 @@ export default function ResponsivePopup({
     if (!event.currentTarget.contains(event.target as Node)) return;
     if (event.key === 'Escape') {
       event.stopPropagation();
-      onClose?.();
+      void requestClose();
       return;
     }
     if (side || event.key !== 'Tab') return;
@@ -104,8 +136,11 @@ export default function ResponsivePopup({
       mask={!side}
       disableBodyScroll={!side}
       closeOnMaskClick
-      afterClose={afterClose}
-      onClose={onClose}
+      afterClose={() => {
+        dirty.current = false;
+        afterClose?.();
+      }}
+      onClose={onClose ? () => void requestClose() : undefined}
       bodyClassName={`${styles.bottomSheetBody} ${side ? panelStyles.sidePanel : panelStyles.taskDialog}`}
     >
       <div
@@ -121,7 +156,7 @@ export default function ResponsivePopup({
         {!formLayout && onClose && (
           <div className={panelStyles.closePanel}>
             <Button
-              onClick={onClose}
+              onClick={() => void requestClose()}
               aria-label={`关闭${label}`}
               size="small"
               fill="none"
@@ -131,13 +166,18 @@ export default function ResponsivePopup({
             </Button>
           </div>
         )}
-        {formLayout ? (
-          <SheetFormLayout title={label} onClose={onClose}>
-            {children}
-          </SheetFormLayout>
-        ) : (
-          children
-        )}
+        <MarkPopupEdited.Provider value={markEdited}>
+          {formLayout ? (
+            <SheetFormLayout
+              title={label}
+              onClose={onClose ? () => void requestClose() : undefined}
+            >
+              {children}
+            </SheetFormLayout>
+          ) : (
+            children
+          )}
+        </MarkPopupEdited.Provider>
       </div>
     </Popup>
   );

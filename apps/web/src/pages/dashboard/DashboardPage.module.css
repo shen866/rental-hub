@@ -18,16 +18,24 @@
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     align-items: start;
   }
-  .activity:last-child {
+  .activity:only-child {
     grid-column: 1 / -1;
   }
 }
 
 .accountLink {
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+  text-decoration: none;
   height: 44px;
   color: var(--ink);
   font-size: 22px;
+}
+
+.accountLink span {
+  color: var(--muted);
+  font-size: var(--text-meta);
+  overflow-wrap: anywhere;
 }

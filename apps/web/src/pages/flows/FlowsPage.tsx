@@ -1,3 +1,4 @@
+import ResponsivePopup from '../../components/ResponsivePopup';
 import { UndoOutline } from 'antd-mobile-icons';
 import {
   Tabs,
@@ -7,7 +8,6 @@ import {
   InfiniteScroll,
   Dialog,
   Form,
-  Popup,
   Toast,
 } from 'antd-mobile';
 import { useSearchParams } from 'react-router-dom';
@@ -20,7 +20,6 @@ import {
   type Disbursement,
   type Payment,
 } from '@rental-hub/api-client';
-import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import tabStyles from '../../styles/page-tabs.module.css';
 import DetailPageLayout from '../../components/DetailPageLayout';
@@ -223,54 +222,50 @@ export default function FlowsPage() {
         )}
       </div>
       {target && (
-        <Popup
-          visible
+        <ResponsivePopup
+          formLayout
+          label="撤销记录"
           onClose={() => setTarget(null)}
-          onMaskClick={() => setTarget(null)}
-          bodyClassName={`${popupStyles.bottomSheetBody}`}
-          destroyOnClose
         >
-          <SheetFormLayout title="撤销记录" onClose={() => setTarget(null)}>
-            <p className={popupStyles.popupSubtitle}>
-              将撤销 {formatDateTime(target.paidAt)} 的
-              {'lease' in target ? '收款' : '付款'} {formatMoney(target.amount)}
-              。系统会保留原记录，并新增一笔同金额的负数记录来抵消它。
-            </p>
-            <SheetForm
-              onFinish={(values: { note: string }) => {
-                void Dialog.confirm({
-                  content: '确定撤销整笔记录？',
-                  confirmText: '撤销记录',
-                }).then((confirmed) => {
-                  if (confirmed) submit(values);
-                });
-              }}
-              submitAction={
-                <Button
-                  size="small"
-                  color="danger"
-                  type="submit"
-                  loading={pending}
-                  disabled={pending}
-                >
-                  <UndoOutline aria-hidden="true" />
-                  确认撤销
-                </Button>
-              }
-            >
-              <Form.Item
-                name="note"
-                label="撤销原因"
-                rules={[{ required: true }, { max: 200 }]}
+          <p className={popupStyles.popupSubtitle}>
+            将撤销 {formatDateTime(target.paidAt)} 的
+            {'lease' in target ? '收款' : '付款'} {formatMoney(target.amount)}
+            。系统会保留原记录，并新增一笔同金额的负数记录来抵消它。
+          </p>
+          <SheetForm
+            onFinish={(values: { note: string }) => {
+              void Dialog.confirm({
+                content: '确定撤销整笔记录？',
+                confirmText: '撤销记录',
+              }).then((confirmed) => {
+                if (confirmed) submit(values);
+              });
+            }}
+            submitAction={
+              <Button
+                size="small"
+                color="danger"
+                type="submit"
+                loading={pending}
+                disabled={pending}
               >
-                <Input
-                  className={fieldStyles.fieldInput}
-                  placeholder="请填写原因"
-                />
-              </Form.Item>
-            </SheetForm>
-          </SheetFormLayout>
-        </Popup>
+                <UndoOutline aria-hidden="true" />
+                确认撤销
+              </Button>
+            }
+          >
+            <Form.Item
+              name="note"
+              label="撤销原因"
+              rules={[{ required: true }, { max: 200 }]}
+            >
+              <Input
+                className={fieldStyles.fieldInput}
+                placeholder="请填写原因"
+              />
+            </Form.Item>
+          </SheetForm>
+        </ResponsivePopup>
       )}
     </DetailPageLayout>
   );

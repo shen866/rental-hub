@@ -10,21 +10,14 @@
   gap: var(--space-16);
 }
 .hero {
-  padding: 24px 16px;
+  composes: summarySurface from '../../styles/card.module.css';
   text-align: center;
-  color: var(--adm-color-white);
-  background: linear-gradient(
-    115deg,
-    var(--adm-color-primary),
-    color-mix(in srgb, var(--adm-color-primary) 80%, var(--adm-color-white))
-  );
-  border-radius: 18px;
 }
 .hero p {
   margin: 14px 0 4px;
 }
 .hero strong {
-  font-size: clamp(32px, 5vw, 44px);
+  font-size: var(--text-total);
   letter-spacing: -0.035em;
 }
 .hero small,

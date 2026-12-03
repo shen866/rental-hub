@@ -2,7 +2,7 @@
   background: var(--brand-tint);
   color: var(--brand-ink);
   padding: var(--space-16);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-summary);
 }
 .month {
   display: flex;

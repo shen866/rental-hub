@@ -1,5 +1,7 @@
 # Rental Hub
 
+客户端设计依据见[移动端管理系统设计语言规范](docs/移动端管理系统设计语言规范.md)，开发约定见[响应式 UI 规范](apps/web/UI-GUIDELINES.md)。
+
 公寓租赁管理系统。手机和桌面共用一个响应式 React SPA，通过生成的 OpenAPI 客户端访问 NestJS API，业务数据保存在 PostgreSQL 16。
 
 ## 业务文档

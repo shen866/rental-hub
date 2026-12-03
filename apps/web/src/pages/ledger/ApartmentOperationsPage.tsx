@@ -1,22 +1,19 @@
-import { Card, NavBar } from 'antd-mobile';
+import { NavBar } from 'antd-mobile';
 import { useSearchParams } from 'react-router-dom';
 import { useLedgerControllerOverview } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import usePageBack from '../../hooks/usePageBack';
 import AsyncContent from '../../components/AsyncContent';
 import MonthField from '../../components/MonthField';
-import useDesktopLayout from '../../hooks/useDesktopLayout';
 import styles from './ApartmentOperationsPage.module.css';
 import { currentMonth, formatMoney } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import ApartmentLedgerRows from './ApartmentLedgerRows';
-import cardStyles from '../../styles/card.module.css';
 import headerStyles from '../../styles/page-header.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
 /** 独立展示所选经营月份的各公寓经营明细及对账入口。 */
 export default function ApartmentOperationsPage() {
-  const desktop = useDesktopLayout();
   const goBack = usePageBack();
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -53,7 +50,7 @@ export default function ApartmentOperationsPage() {
   return (
     <div className={layoutStyles.page}>
       {pageHeader}
-      {!desktop && canViewLedger ? (
+      {canViewLedger ? (
         <section className={styles.summary}>
           <div className={styles.month}>
             <h2>月度经营</h2>
@@ -74,23 +71,27 @@ export default function ApartmentOperationsPage() {
                   <dt>应付</dt>
                   <dd>{formatMoney(summary.payable)}</dd>
                 </div>
+                <div>
+                  <dt>实际已收</dt>
+                  <dd>{formatMoney(summary.received)}</dd>
+                </div>
+                <div>
+                  <dt>实际已付</dt>
+                  <dd>{formatMoney(summary.paid)}</dd>
+                </div>
+                <div>
+                  <dt>剩余待收</dt>
+                  <dd>{formatMoney(summary.remaining)}</dd>
+                </div>
               </dl>
+              <p>经营毛利按应收扣除核销损失与应付计算。</p>
             </>
           )}
         </section>
       ) : (
-        <Card
-          extra={monthField}
-          className={cardStyles.card}
-          headerClassName={cardStyles.sectionHeading}
-          title={<h2>统计月份</h2>}
-        >
-          <p className={layoutStyles.emptyHint}>
-            {canViewLedger
-              ? '按所选经营月份查看各公寓经营数据，点击公寓查看对账明细。'
-              : '当前账号没有查看经营明细的权限。'}
-          </p>
-        </Card>
+        <p className={layoutStyles.emptyHint}>
+          当前账号没有查看经营明细的权限。
+        </p>
       )}
       {canViewLedger && (
         <AsyncContent

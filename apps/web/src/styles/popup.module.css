@@ -3,7 +3,7 @@
   height: var(--sheet-height);
   max-height: 75dvh;
   overflow: hidden;
-  border-radius: 26px 26px 0 0;
+  border-radius: var(--radius-summary) var(--radius-summary) 0 0;
   box-shadow: var(--shadow-overlay);
   overscroll-behavior: contain;
 }
@@ -99,7 +99,7 @@
   }
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1024px) {
   .bottomSheetBody {
     inset: 50% auto auto 50%;
     translate: -50% -50%;

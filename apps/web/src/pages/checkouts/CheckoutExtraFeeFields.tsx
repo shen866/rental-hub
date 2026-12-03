@@ -1,14 +1,13 @@
-import { Button, Form, Input, Popup } from 'antd-mobile';
+import ResponsivePopup from '../../components/ResponsivePopup';
+import { Button, Form, Input } from 'antd-mobile';
 import { AddOutline, DeleteOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import SheetForm from '../../components/SheetForm';
-import SheetFormLayout from '../../components/SheetFormLayout';
 import { formatMoney } from '../../lib/format';
 import type { CheckoutSettlementFormValues } from './checkout-settlement';
 import listStyles from '../../styles/editable-list.module.css';
 import fieldStyles from '../../styles/fields.module.css';
 import layoutStyles from '../../styles/layout.module.css';
-import popupStyles from '../../styles/popup.module.css';
 
 type Fee = NonNullable<CheckoutSettlementFormValues['extraFees']>[number];
 
@@ -70,65 +69,59 @@ export default function CheckoutExtraFeeFields({
         </div>
       </div>
       {index !== null && (
-        <Popup
-          visible
-          onMaskClick={close}
+        <ResponsivePopup
+          formLayout
+          label={value[index] ? '编辑费用' : '添加费用'}
           onClose={close}
-          bodyClassName={popupStyles.bottomSheetBody}
         >
-          <SheetFormLayout
-            title={value[index] ? '编辑费用' : '添加费用'}
-            onClose={close}
+          <SheetForm
+            initialValues={value[index]}
+            onFinish={saveFee}
+            submitAction={
+              <Button type="submit" size="small" color="primary">
+                保存费用
+              </Button>
+            }
           >
-            <SheetForm
-              initialValues={value[index]}
-              onFinish={saveFee}
-              submitAction={
-                <Button type="submit" size="small" color="primary">
-                  保存费用
-                </Button>
-              }
+            <Form.Item
+              name="name"
+              label="费用名称"
+              rules={[
+                {
+                  required: true,
+                  whitespace: true,
+                  message: '请填写费用名称',
+                },
+              ]}
             >
-              <Form.Item
-                name="name"
-                label="费用名称"
-                rules={[
-                  {
-                    required: true,
-                    whitespace: true,
-                    message: '请填写费用名称',
-                  },
-                ]}
-              >
-                <Input
-                  className={fieldStyles.fieldInput}
-                  maxLength={50}
-                  placeholder="如卫生费"
-                />
-              </Form.Item>
-              <Form.Item
-                name="amount"
-                label="金额（元）"
-                rules={[
-                  { required: true, message: '请填写金额' },
-                  {
-                    pattern: /^(?!0+(?:\.0+)?$)\d+(?:\.\d{1,2})?$/,
-                    message: '请输入大于零的金额，最多两位小数',
-                  },
-                ]}
-              >
-                <Input
-                  className={fieldStyles.fieldInput}
+              <Input
+                className={fieldStyles.fieldInput}
+                maxLength={50}
+                placeholder="如卫生费"
+              />
+            </Form.Item>
+            <Form.Item
+              name="amount"
+              label="金额（元）"
+              rules={[
+                { required: true, message: '请填写金额' },
+                {
+                  pattern: /^(?!0+(?:\.0+)?$)\d+(?:\.\d{1,2})?$/,
+                  message: '请输入大于零的金额，最多两位小数',
+                },
+              ]}
+            >
+              <Input
+                className={fieldStyles.fieldInput}
 
-                  inputMode="decimal"
-                />
-              </Form.Item>
-              <Form.Item name="note" label="说明">
-                <Input className={fieldStyles.fieldInput} maxLength={500} />
-              </Form.Item>
-            </SheetForm>
-          </SheetFormLayout>
-        </Popup>
+                inputMode="decimal"
+              />
+            </Form.Item>
+            <Form.Item name="note" label="说明">
+              <Input className={fieldStyles.fieldInput} maxLength={500} />
+            </Form.Item>
+          </SheetForm>
+        </ResponsivePopup>
       )}
     </>
   );

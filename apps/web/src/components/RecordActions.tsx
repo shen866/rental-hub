@@ -3,7 +3,7 @@ import { useSyncExternalStore, type ReactNode } from 'react';
 import styles from './RecordActions.module.css';
 
 const inlineActions = window.matchMedia(
-  '(min-width: 900px), (hover: hover) and (pointer: fine)',
+  '(min-width: 1024px), (hover: hover) and (pointer: fine)',
 );
 function subscribe(listener: () => void) {
   inlineActions.addEventListener('change', listener);

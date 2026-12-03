@@ -10,7 +10,7 @@
   right: 6px;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1024px) {
   .taskDialog.taskDialog {
     max-width: 560px;
   }

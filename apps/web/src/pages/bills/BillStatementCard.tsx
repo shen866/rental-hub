@@ -7,7 +7,7 @@ import { formatDate, formatMoney } from '../../lib/format';
 import StatementCollectButton from './StatementCollectButton';
 import ShareBillButton from './ShareBillButton';
 import { RightOutline } from 'antd-mobile-icons';
-import { statementStatus } from './statement-status';
+import { statementStatus, statementStatusColor } from './statement-status';
 import layoutStyles from '../../styles/layout.module.css';
 import feeStyles from './BillStatementCard.module.css';
 
@@ -26,14 +26,6 @@ export default function BillStatementCard({
     .filter(Boolean)
     .join(' · ');
   const refund = statement.refundAmount > 0;
-  const tone =
-    status === '已结清'
-      ? 'success'
-      : refund
-        ? 'warning'
-        : statement.collectibleAmount > 0
-          ? 'primary'
-          : 'default';
   return (
     <Card className={feeStyles.summaryCard}>
       <header className={feeStyles.header}>
@@ -43,7 +35,7 @@ export default function BillStatementCard({
         <div className={feeStyles.identity}>
           <div>
             <strong>{tenant}</strong>{' '}
-            <Tag fill="outline" color={tone}>
+            <Tag fill="outline" color={statementStatusColor(status)}>
               {status}
             </Tag>
           </div>

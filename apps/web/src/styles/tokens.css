@@ -1,22 +1,33 @@
-/* 项目变量引用 antd-mobile 的公开主题，弹层通过根节点继承同一套外观。 */
-:root {
+/* 公开组件变量和页面变量共享同一主题，包括挂载到 body 的弹层。 */
+html:root {
+  --adm-card-border-radius: var(--radius-card);
+  --adm-tag-border-radius: 4px;
+  --adm-color-primary: #1677ff;
+  --adm-color-success: #2aaf7d;
+  --adm-color-warning: #e88a24;
+  --adm-color-danger: #ee4d4d;
+  --adm-color-text: light-dark(#1f2329, #eff2f6);
+  --adm-color-text-secondary: light-dark(#5d6570, #bcc3cd);
+  --adm-color-weak: light-dark(#8a9099, #a4abb6);
+  --adm-color-light: light-dark(#a0a6af, #919baa);
+  --adm-color-background: light-dark(#fff, #20242b);
+  --adm-color-border: light-dark(#ebedf0, #383e48);
+  --adm-color-fill-content: light-dark(#f7f8fa, #2b313a);
+  --adm-color-wathet: light-dark(#e8f1ff, #233751);
+  --adm-font-family:
+    Inter, -apple-system, 'Segoe UI', 'Noto Sans SC', 'PingFang SC',
+    'Microsoft YaHei', sans-serif;
+  --adm-font-size-main: 14px;
+  --adm-radius-m: 8px;
+  --adm-radius-l: 12px;
   --ink: var(--adm-color-text);
   --muted: var(--adm-color-text-secondary);
   --surface: var(--adm-color-background);
-  --page-bg: light-dark(#f2f2f7, #101014);
+  --page-bg: light-dark(#f5f6f8, #13171d);
   --line: var(--adm-color-border);
   --surface-info: var(--adm-color-wathet);
-  --surface-success: color-mix(
-    in srgb,
-    var(--adm-color-success) 10%,
-    var(--surface)
-  );
-  --surface-warning: color-mix(
-    in srgb,
-    var(--adm-color-warning) 14%,
-    var(--surface)
-  );
-
+  --surface-success: light-dark(#e5f7f1, #203b33);
+  --surface-warning: light-dark(#fff2e5, #3b3025);
   /* 描边和文字随背景切换；实心标签使用能承托白字的底色。 */
   --status-success-solid: color-mix(
     in srgb,
@@ -51,29 +62,12 @@
     var(--status-error-solid),
     var(--adm-color-danger)
   );
-  --status-occupied-solid: #336d23;
-  --status-occupied: light-dark(var(--status-occupied-solid), #8ed674);
-  --status-move-in-solid: #006c82;
-  --status-move-in: light-dark(var(--status-move-in-solid), #62d0e4);
-  --status-upcoming-solid: #4347a3;
-  --status-upcoming: light-dark(var(--status-upcoming-solid), #abb3ff);
-  --status-exited-solid: #794a35;
-  --status-exited: light-dark(var(--status-exited-solid), #e4ab8c);
   --status-default: var(--muted);
-  --status-move-out-solid: var(--accent-purple-solid);
-  --status-move-out: var(--accent-purple);
 
-  --brand-dark: #103f38;
-  --brand-gradient: linear-gradient(115deg, var(--brand-dark), #0b564b);
-  --brand-tint: light-dark(#e1f1ec, #203b33);
-  --brand-ink: light-dark(var(--brand-dark), #dcefe8);
-  --on-brand: var(--adm-color-white);
-  --on-brand-muted: #c9ead9;
-  --on-brand-line: rgb(255 255 255 / 25%);
-  --on-brand-fill: rgb(255 255 255 / 9%);
-  --on-brand-active: rgb(255 255 255 / 18%);
-  --accent-purple-solid: #7050a6;
-  --accent-purple: light-dark(var(--accent-purple-solid), #c7a7ff);
+  --brand-tint: var(--surface-info);
+  --brand-ink: var(--status-processing);
+  --accent-purple-solid: #6c6bd8;
+  --accent-purple: light-dark(var(--accent-purple-solid), #bbbcff);
 
   /* 以 4px 为基本单位，2px 用于短标签和紧邻的说明。 */
   --space-2: 2px;
@@ -84,43 +78,45 @@
   --space-20: 20px;
   --space-24: 24px;
   --space-32: 32px;
+  --space-40: 40px;
   --page-gutter: var(--space-16);
   --section-gap: var(--space-16);
-  --page-header-nav-height: 44px;
-  --page-header-block-padding: var(--space-8);
+  --page-header-nav-height: 48px;
+  --page-header-block-padding: 2px;
 
-  --radius-card: 16px;
+  --radius-summary: 16px;
+  --radius-card: 12px;
   --shadow-low: 0 1px 4px light-dark(rgb(23 32 51 / 8%), rgb(0 0 0 / 20%));
-  --shadow-card: 0 2px 10px light-dark(rgb(23 32 51 / 6%), rgb(0 0 0 / 24%));
-  --shadow-overlay: 0 4px 24px light-dark(rgb(23 32 51 / 16%), rgb(0 0 0 / 40%));
+  --shadow-card: 0 3px 12px light-dark(rgb(32 43 60 / 4%), rgb(0 0 0 / 24%));
+  --shadow-overlay: 0 8px 24px light-dark(rgb(31 35 41 / 12%), rgb(0 0 0 / 40%));
 
   --field-height: max(44px, 2.75rem);
   --field-radius: var(--adm-radius-m);
   --field-padding: var(--space-8);
-  --field-surface: var(--surface);
-  --field-border: color-mix(in srgb, var(--muted) 72%, var(--surface));
+  --field-surface: var(--adm-color-fill-content);
+  --field-border: light-dark(#d9dde3, #525c69);
   --field-placeholder: var(--adm-color-weak);
   --field-focus: var(--adm-color-primary);
 
-  --text-page: 2rem;
-  --text-title: 1.25rem;
-  --text-section: 1.125rem;
-  --text-body: 1rem;
-  --text-secondary: 0.875rem;
-  --text-meta: 0.8125rem;
+  --text-page: 1.125rem;
+  --text-title: 1.0625rem;
+  --text-section: 1rem;
+  --text-body: 0.875rem;
+  --text-secondary: 0.8125rem;
+  --text-meta: 0.75rem;
   --text-caption: 0.75rem;
   --text-metric: 1.5rem;
-  --text-total: clamp(1.75rem, 1.5rem + 1vw, 2rem);
+  --text-total: 2rem;
   --weight-regular: 400;
   --weight-semibold: 600;
   --weight-bold: 700;
-  --leading-body: 1.5;
+  --leading-body: 1.57;
   --leading-heading: 1.35;
-  --leading-display: 1.2;
+  --leading-display: 1.25;
 }
 
-@media (min-width: 900px) {
-  :root {
+@media (min-width: 1024px) {
+  html:root {
     --detail-panel-width: clamp(320px, 34vw, 480px);
     --page-gutter: clamp(var(--space-24), 3vw, 48px);
     --section-gap: var(--space-20);

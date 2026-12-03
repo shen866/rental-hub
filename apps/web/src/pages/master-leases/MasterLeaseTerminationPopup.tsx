@@ -1,6 +1,7 @@
+import ResponsivePopup from '../../components/ResponsivePopup';
 import { Link } from 'react-router-dom';
 import { RedoOutline, StopOutline } from 'antd-mobile-icons';
-import { Input, Button, Tag, Form, Popup, Toast } from 'antd-mobile';
+import { Input, Button, Tag, Form, Toast } from 'antd-mobile';
 import { useEffect, useState } from 'react';
 import {
   useMasterLeasesControllerHandover,
@@ -12,7 +13,6 @@ import {
   type MasterLease,
 } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../lib/status-color';
-import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import { getErrorMessage } from '../../lib/format';
 import fieldStyles from '../../styles/fields.module.css';
@@ -85,119 +85,116 @@ export default function MasterLeaseTerminationPopup({
   const taskResponse = task.data?.data ?? latestTask.data?.data;
 
   return (
-    <Popup
+    <ResponsivePopup
+      formLayout
+      label="公寓管理交割"
       visible={visible}
       onClose={onClose}
-      onMaskClick={onClose}
-      bodyClassName={`${popupStyles.bottomSheetBody}`}
-      destroyOnClose
     >
-      <SheetFormLayout title="公寓管理交割" onClose={onClose}>
-        <p className={popupStyles.popupSubtitle}>
-          确认后由接手房东自行管理，保留在住租约和押金、账期明细，并停止后续出账。
-        </p>
-        {!lease.isTerminating && (
-          <SheetForm
-            initialValues={{ recipient: lease.landlord?.name }}
-            onFinish={(data: ManagementHandoverDto) =>
-              terminate.mutate({ id: lease.id, data })
-            }
-            submitAction={
+      <p className={popupStyles.popupSubtitle}>
+        确认后由接手房东自行管理，保留在住租约和押金、账期明细，并停止后续出账。
+      </p>
+      {!lease.isTerminating && (
+        <SheetForm
+          initialValues={{ recipient: lease.landlord?.name }}
+          onFinish={(data: ManagementHandoverDto) =>
+            terminate.mutate({ id: lease.id, data })
+          }
+          submitAction={
+            <Button
+              size="small"
+              color="primary"
+              type="submit"
+              loading={terminate.isPending}
+              disabled={terminate.isPending}
+            >
+              <StopOutline aria-hidden="true" />
+              确认交割并停止出账
+            </Button>
+          }
+        >
+          <Form.Item
+            name="recipient"
+            label="接手房东"
+            rules={[{ required: true, whitespace: true }]}
+          >
+            <Input className={fieldStyles.fieldInput} maxLength={100} />
+          </Form.Item>
+          <Form.Item name="note" label="交割约定">
+            <Input
+              className={fieldStyles.fieldInput}
+              maxLength={2000}
+              placeholder="欠租、预收租金和押金的承接约定"
+            />
+          </Form.Item>
+        </SheetForm>
+      )}
+      <div className={popupStyles.popupSection}>
+        {lease.isTerminating && latestTask.isLoading && (
+          <p className={layoutStyles.emptyHint}>正在加载清退任务进度…</p>
+        )}
+        {taskResponse && (
+          <div className={recordStyles.recordList}>
+            <strong>
+              任务状态：
+              <Tag
+                className={statusStyles.statusTag}
+                color={mobileStatusColor(taskResponse.status)}
+                fill="outline"
+              >
+                {taskLabels[taskResponse.status] ?? taskResponse.status}
+              </Tag>
+            </strong>
+            {taskResponse.currentStep && (
+              <span>
+                {taskResponse.currentStep === 'WAITING_FOR_SETTLEMENT'
+                  ? '待人工结清'
+                  : taskResponse.currentStep}
+              </span>
+            )}
+            {taskResponse.error && (
+              <span className={recordStyles.recordRowDescription}>
+                {taskResponse.error}
+              </span>
+            )}
+            {taskResponse.steps.map((step) => (
+              <div className={recordStyles.recordRow} key={step.stepKey}>
+                <span>
+                  {step.roomNo ?? '房东合同'} ·
+                  <Tag
+                    className={statusStyles.statusTag}
+                    color={mobileStatusColor(step.status)}
+                    fill="outline"
+                  >
+                    {taskLabels[step.status] ?? step.status}
+                  </Tag>
+                </span>
+                {taskResponse.currentStep === 'WAITING_FOR_SETTLEMENT' &&
+                  step.status === 'RUNNING' &&
+                  step.leaseId && (
+                    <Link to={`/leases/${step.leaseId}`}>办理退租结算</Link>
+                  )}
+                {step.error && (
+                  <span className={recordStyles.recordRowDescription}>
+                    {step.error}
+                  </span>
+                )}
+              </div>
+            ))}
+            {taskResponse.status === 'FAILED' && (
               <Button
                 size="small"
-                color="primary"
-                type="submit"
-                loading={terminate.isPending}
-                disabled={terminate.isPending}
+                loading={retry.isPending}
+                disabled={retry.isPending}
+                onClick={() => retry.mutate({ taskId })}
               >
-                <StopOutline aria-hidden="true" />
-                确认交割并停止出账
+                <RedoOutline aria-hidden="true" />
+                重试清退任务
               </Button>
-            }
-          >
-            <Form.Item
-              name="recipient"
-              label="接手房东"
-              rules={[{ required: true, whitespace: true }]}
-            >
-              <Input className={fieldStyles.fieldInput} maxLength={100} />
-            </Form.Item>
-            <Form.Item name="note" label="交割约定">
-              <Input
-                className={fieldStyles.fieldInput}
-                maxLength={2000}
-                placeholder="欠租、预收租金和押金的承接约定"
-              />
-            </Form.Item>
-          </SheetForm>
+            )}
+          </div>
         )}
-        <div className={popupStyles.popupSection}>
-          {lease.isTerminating && latestTask.isLoading && (
-            <p className={layoutStyles.emptyHint}>正在加载清退任务进度…</p>
-          )}
-          {taskResponse && (
-            <div className={recordStyles.recordList}>
-              <strong>
-                任务状态：
-                <Tag
-                  className={statusStyles.statusTag}
-                  color={mobileStatusColor(taskResponse.status)}
-                  fill="outline"
-                >
-                  {taskLabels[taskResponse.status] ?? taskResponse.status}
-                </Tag>
-              </strong>
-              {taskResponse.currentStep && (
-                <span>
-                  {taskResponse.currentStep === 'WAITING_FOR_SETTLEMENT'
-                    ? '待人工结清'
-                    : taskResponse.currentStep}
-                </span>
-              )}
-              {taskResponse.error && (
-                <span className={recordStyles.recordRowDescription}>
-                  {taskResponse.error}
-                </span>
-              )}
-              {taskResponse.steps.map((step) => (
-                <div className={recordStyles.recordRow} key={step.stepKey}>
-                  <span>
-                    {step.roomNo ?? '房东合同'} ·
-                    <Tag
-                      className={statusStyles.statusTag}
-                      color={mobileStatusColor(step.status)}
-                      fill="outline"
-                    >
-                      {taskLabels[step.status] ?? step.status}
-                    </Tag>
-                  </span>
-                  {taskResponse.currentStep === 'WAITING_FOR_SETTLEMENT' &&
-                    step.status === 'RUNNING' &&
-                    step.leaseId && (
-                      <Link to={`/leases/${step.leaseId}`}>办理退租结算</Link>
-                    )}
-                  {step.error && (
-                    <span className={recordStyles.recordRowDescription}>
-                      {step.error}
-                    </span>
-                  )}
-                </div>
-              ))}
-              {taskResponse.status === 'FAILED' && (
-                <Button
-                  size="small"
-                  loading={retry.isPending}
-                  disabled={retry.isPending}
-                  onClick={() => retry.mutate({ taskId })}
-                >
-                  <RedoOutline aria-hidden="true" />
-                  重试清退任务
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
-      </SheetFormLayout>
-    </Popup>
+      </div>
+    </ResponsivePopup>
   );
 }

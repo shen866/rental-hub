@@ -34,11 +34,6 @@ export default function LoginPage() {
           <span className={loginStyles.brandMark}>R</span>Rental Hub
         </div>
         <h1>公寓运营工作台</h1>
-        <div className={loginStyles.skyline} aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </div>
       </section>
       <div className={loginStyles.panel}>
         <h2>账号登录</h2>

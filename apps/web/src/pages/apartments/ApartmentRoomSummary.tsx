@@ -42,6 +42,7 @@ export default function ApartmentRoomSummary({
   const occupied = rooms.filter(
     ({ status }) => status === 'OCCUPIED' || status === 'PENDING_MOVE_OUT',
   ).length;
+  const vacant = rooms.filter((room) => room.status === 'VACANT').length;
   const occupancy = total > 0 ? occupied / total : null;
   return (
     <section className={styles.roomPanel} aria-label="房间经营概览">
@@ -57,7 +58,7 @@ export default function ApartmentRoomSummary({
         rounded
       />
       <span className={styles.heroMeta}>
-        {occupied} / {total} 间已租
+        共 {total} 间 · 已租 {occupied} 间 · 空置 {vacant} 间
       </span>
     </section>
   );

@@ -11,3 +11,18 @@ export function statementStatus(bill: BillStatementDto) {
     return '待确认';
   return '已结清';
 }
+
+export function statementStatusColor(
+  status: ReturnType<typeof statementStatus>,
+) {
+  const colors = {
+    待退款: 'error',
+    部分收款: 'processing',
+    待收款: 'warning',
+    已作废: 'default',
+    已核销: 'default',
+    待确认: 'warning',
+    已结清: 'success',
+  };
+  return `var(--status-${colors[status]})`;
+}

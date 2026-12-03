@@ -1,13 +1,6 @@
+import ResponsivePopup from '../../components/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
-import {
-  Input,
-  Selector,
-  Button,
-  Form,
-  Popup,
-  Switch,
-  Toast,
-} from 'antd-mobile';
+import { Input, Selector, Button, Form, Switch, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useLeasesControllerRenew,
@@ -15,7 +8,6 @@ import {
   type RenewLeaseDto,
 } from '@rental-hub/api-client';
 import { amountRule } from '../../lib/amount-rule';
-import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import DateField from '../../components/DateField';
 import { getErrorMessage } from '../../lib/format';
@@ -80,115 +72,112 @@ export default function LeaseRenewPopup({
   };
 
   return (
-    <Popup
+    <ResponsivePopup
+      formLayout
+      label="续签合同"
       visible={visible}
-      onMaskClick={onClose}
       onClose={onClose}
-      bodyClassName={`${popupStyles.bottomSheetBody}`}
-      destroyOnClose
     >
-      <SheetFormLayout title="续签合同" onClose={onClose}>
-        <p className={popupStyles.popupSubtitle}>
-          续约沿用原合同、押金和历史账单；未约定退房时到期自动转为不定期租约
-        </p>
-        <SheetForm
-          initialValues={{
-            rentCycle: [lease.rentCycle],
-            rentAmount: String(lease.rentAmount),
-            paymentDay: String(lease.paymentDay),
-            waterUnitPrice: String(lease.waterUnitPrice),
-            powerUnitPrice: String(lease.powerUnitPrice),
-            autoRenew: lease.autoRenew,
-            fees: toLeaseFeeFormValues(lease.fees),
-          }}
-          onFinish={submit}
-          submitAction={
-            <Button
-              size="small"
-              color="primary"
-              type="submit"
-              loading={renew.isPending}
-              disabled={renew.isPending}
-            >
-              <CheckOutline aria-hidden="true" />
-              确认续签
-            </Button>
-          }
+      <p className={popupStyles.popupSubtitle}>
+        续约沿用原合同、押金和历史账单；未约定退房时到期自动转为不定期租约
+      </p>
+      <SheetForm
+        initialValues={{
+          rentCycle: [lease.rentCycle],
+          rentAmount: String(lease.rentAmount),
+          paymentDay: String(lease.paymentDay),
+          waterUnitPrice: String(lease.waterUnitPrice),
+          powerUnitPrice: String(lease.powerUnitPrice),
+          autoRenew: lease.autoRenew,
+          fees: toLeaseFeeFormValues(lease.fees),
+        }}
+        onFinish={submit}
+        submitAction={
+          <Button
+            size="small"
+            color="primary"
+            type="submit"
+            loading={renew.isPending}
+            disabled={renew.isPending}
+          >
+            <CheckOutline aria-hidden="true" />
+            确认续签
+          </Button>
+        }
+      >
+        <Form.Item
+          name="endDate"
+          label="续约后约定到期日"
+          rules={[{ required: true }]}
         >
-          <Form.Item
-            name="endDate"
-            label="续约后约定到期日"
-            rules={[{ required: true }]}
-          >
-            <DateField />
-          </Form.Item>
-          <Form.Item name="rentCycle" label="付款周期">
-            <Selector
-              className={fieldStyles.fieldSelector}
-              options={rentCycles}
-              columns={2}
-            />
-          </Form.Item>
-          <Form.Item name="rentAmount" rules={[amountRule()]} label="每期租金">
-            <Input
-              className={fieldStyles.fieldInput}
+          <DateField />
+        </Form.Item>
+        <Form.Item name="rentCycle" label="付款周期">
+          <Selector
+            className={fieldStyles.fieldSelector}
+            options={rentCycles}
+            columns={2}
+          />
+        </Form.Item>
+        <Form.Item name="rentAmount" rules={[amountRule()]} label="每期租金">
+          <Input
+            className={fieldStyles.fieldInput}
 
-              inputMode="decimal"
-            />
-          </Form.Item>
-          <Form.Item
-            name="waterUnitPrice"
-            label="水费单价"
-            rules={[
-              amountRule(0.01),
-              { required: true, message: '请输入水费单价' },
-            ]}
-          >
-            <Input
-              className={fieldStyles.fieldInput}
+            inputMode="decimal"
+          />
+        </Form.Item>
+        <Form.Item
+          name="waterUnitPrice"
+          label="水费单价"
+          rules={[
+            amountRule(0.01),
+            { required: true, message: '请输入水费单价' },
+          ]}
+        >
+          <Input
+            className={fieldStyles.fieldInput}
 
-              inputMode="decimal"
-            />
-          </Form.Item>
-          <Form.Item
-            name="powerUnitPrice"
-            label="电费单价"
-            rules={[
-              amountRule(0.01),
-              { required: true, message: '请输入电费单价' },
-            ]}
-          >
-            <Input
-              className={fieldStyles.fieldInput}
+            inputMode="decimal"
+          />
+        </Form.Item>
+        <Form.Item
+          name="powerUnitPrice"
+          label="电费单价"
+          rules={[
+            amountRule(0.01),
+            { required: true, message: '请输入电费单价' },
+          ]}
+        >
+          <Input
+            className={fieldStyles.fieldInput}
 
-              inputMode="decimal"
-            />
-          </Form.Item>
-          <Form.Item name="paymentDay" label="每月付款日">
-            <Input
-              className={fieldStyles.fieldInput}
-              type="number"
-              min={1}
-              max={31}
-            />
-          </Form.Item>
-          <Form.Item
-            name="autoRenew"
-            label="到期自动续租"
-            valuePropName="checked"
-          >
-            <Switch />
-          </Form.Item>
-          <Form.Item
-            name="fees"
-            label="合同内附加费"
-            rules={[{ validator: validateLeaseFees }]}
-            validateTrigger="onBlur"
-          >
-            <LeaseFeeFields />
-          </Form.Item>
-        </SheetForm>
-      </SheetFormLayout>
-    </Popup>
+            inputMode="decimal"
+          />
+        </Form.Item>
+        <Form.Item name="paymentDay" label="每月付款日">
+          <Input
+            className={fieldStyles.fieldInput}
+            type="number"
+            min={1}
+            max={31}
+          />
+        </Form.Item>
+        <Form.Item
+          name="autoRenew"
+          label="到期自动续租"
+          valuePropName="checked"
+        >
+          <Switch />
+        </Form.Item>
+        <Form.Item
+          name="fees"
+          label="合同内附加费"
+          rules={[{ validator: validateLeaseFees }]}
+          validateTrigger="onBlur"
+        >
+          <LeaseFeeFields />
+        </Form.Item>
+      </SheetForm>
+    </ResponsivePopup>
   );
 }

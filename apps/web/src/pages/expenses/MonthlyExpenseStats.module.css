@@ -5,7 +5,7 @@
 .period {
   display: block;
   margin-bottom: var(--space-8);
-  color: var(--on-brand-muted);
+  color: var(--muted);
   font-size: var(--text-meta);
 }
 
@@ -19,11 +19,11 @@
 
 .stats > div + div {
   padding-inline-start: clamp(var(--space-16), 3vw, var(--space-32));
-  border-inline-start: 1px solid var(--on-brand-line);
+  border-inline-start: 1px solid var(--line);
 }
 
 .stats dt {
-  color: var(--on-brand-muted);
+  color: var(--muted);
   font-size: var(--text-meta);
 }
 

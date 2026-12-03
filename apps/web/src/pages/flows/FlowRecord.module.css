@@ -165,7 +165,7 @@
   margin-inline-start: auto;
   flex: none;
 }
-@media (width < 900px) {
+@media (width < 1024px) {
   .flowRecordDetailPopup {
     max-height: 75dvh;
     overflow-y: auto;

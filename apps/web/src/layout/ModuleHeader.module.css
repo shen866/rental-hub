@@ -16,5 +16,5 @@
   min-height: 44px;
   font-size: var(--text-page);
   line-height: var(--leading-display);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-semibold);
 }

@@ -1,5 +1,6 @@
+import ResponsivePopup from '../../components/ResponsivePopup';
 import { AddOutline, CheckOutline } from 'antd-mobile-icons';
-import { Input, Button, InfiniteScroll, Form, Popup, Toast } from 'antd-mobile';
+import { Input, Button, InfiniteScroll, Form, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -14,7 +15,6 @@ import {
   useRolesControllerUpdateRole,
 } from '@rental-hub/api-client';
 import type { Role } from '@rental-hub/api-client';
-import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import EntityPicker from '../../components/EntityPicker';
 import useCardList from '../../hooks/useCardList';
@@ -311,51 +311,97 @@ export default function RolePanel() {
           />
         )}
       </div>
-      <Popup
+      <ResponsivePopup
+        formLayout
+        label={editing ? '编辑角色' : '新建角色'}
         visible={visible}
-        onMaskClick={() => setVisible(false)}
         onClose={() => setVisible(false)}
-        bodyClassName={`${popupStyles.bottomSheetBody}`}
-        destroyOnClose
       >
-        <SheetFormLayout
-          title={editing ? '编辑角色' : '新建角色'}
-          onClose={() => setVisible(false)}
+        <SheetForm
+          initialValues={{
+            name: editing?.name ?? '',
+            description: editing?.description ?? '',
+            permissions: editing?.permissions ?? [],
+          }}
+          onFinish={submitRole}
+          submitAction={
+            <Button
+              size="small"
+              color="primary"
+              type="submit"
+              loading={createRole.isPending || updateRole.isPending}
+              disabled={createRole.isPending || updateRole.isPending}
+            >
+              <CheckOutline aria-hidden="true" />
+              保存角色
+            </Button>
+          }
         >
+          <Form.Item name="name" label="角色名称" rules={[{ required: true }]}>
+            <Input className={fieldStyles.fieldInput} />
+          </Form.Item>
+          <Form.Item name="description" label="角色说明">
+            <Input className={fieldStyles.fieldInput} />
+          </Form.Item>
+          <Form.Item
+            name="permissions"
+            normalize={includePermissionRequirements}
+            label="权限配置"
+          >
+            <EntityPicker
+              title="选择权限"
+              multiple
+              options={options}
+              groupLabel={permissionModule}
+              searchPlaceholder="搜索模块或权限"
+            />
+          </Form.Item>
+        </SheetForm>
+      </ResponsivePopup>
+      <ResponsivePopup
+        formLayout
+        label="修复角色权限"
+        visible={repairing !== null}
+        onClose={() => setRepairing(null)}
+      >
+        <p className={popupStyles.popupSubtitle}>
+          {repairing?.name}
+          含已失效的权限标识。请从后端权限目录重新选择，并记录修复原因。
+        </p>
+        {repairing && (
           <SheetForm
+            key={repairing.id}
             initialValues={{
-              name: editing?.name ?? '',
-              description: editing?.description ?? '',
-              permissions: editing?.permissions ?? [],
+              permissions: repairing.permissions.filter((permission) =>
+                options.some((option) => option.value === permission),
+              ),
             }}
-            onFinish={submitRole}
+            onFinish={(values: { permissions: string[]; reason: string }) =>
+              repairPermissions.mutate({
+                id: repairing.id,
+                data: {
+                  permissions: values.permissions,
+                  reason: values.reason.trim(),
+                },
+              })
+            }
             submitAction={
               <Button
                 size="small"
                 color="primary"
                 type="submit"
-                loading={createRole.isPending || updateRole.isPending}
-                disabled={createRole.isPending || updateRole.isPending}
+                loading={repairPermissions.isPending}
+                disabled={repairPermissions.isPending}
               >
                 <CheckOutline aria-hidden="true" />
-                保存角色
+                保存修复
               </Button>
             }
           >
             <Form.Item
-              name="name"
-              label="角色名称"
-              rules={[{ required: true }]}
-            >
-              <Input className={fieldStyles.fieldInput} />
-            </Form.Item>
-            <Form.Item name="description" label="角色说明">
-              <Input className={fieldStyles.fieldInput} />
-            </Form.Item>
-            <Form.Item
               name="permissions"
               normalize={includePermissionRequirements}
-              label="权限配置"
+              label="有效权限"
             >
               <EntityPicker
                 title="选择权限"
@@ -365,78 +411,16 @@ export default function RolePanel() {
                 searchPlaceholder="搜索模块或权限"
               />
             </Form.Item>
-          </SheetForm>
-        </SheetFormLayout>
-      </Popup>
-      <Popup
-        visible={repairing !== null}
-        onMaskClick={() => setRepairing(null)}
-        onClose={() => setRepairing(null)}
-        bodyClassName={`${popupStyles.bottomSheetBody}`}
-        destroyOnClose
-      >
-        <SheetFormLayout
-          title="修复角色权限"
-          onClose={() => setRepairing(null)}
-        >
-          <p className={popupStyles.popupSubtitle}>
-            {repairing?.name}
-            含已失效的权限标识。请从后端权限目录重新选择，并记录修复原因。
-          </p>
-          {repairing && (
-            <SheetForm
-              key={repairing.id}
-              initialValues={{
-                permissions: repairing.permissions.filter((permission) =>
-                  options.some((option) => option.value === permission),
-                ),
-              }}
-              onFinish={(values: { permissions: string[]; reason: string }) =>
-                repairPermissions.mutate({
-                  id: repairing.id,
-                  data: {
-                    permissions: values.permissions,
-                    reason: values.reason.trim(),
-                  },
-                })
-              }
-              submitAction={
-                <Button
-                  size="small"
-                  color="primary"
-                  type="submit"
-                  loading={repairPermissions.isPending}
-                  disabled={repairPermissions.isPending}
-                >
-                  <CheckOutline aria-hidden="true" />
-                  保存修复
-                </Button>
-              }
+            <Form.Item
+              name="reason"
+              label="修复原因"
+              rules={[{ required: true, whitespace: true }]}
             >
-              <Form.Item
-                name="permissions"
-                normalize={includePermissionRequirements}
-                label="有效权限"
-              >
-                <EntityPicker
-                  title="选择权限"
-                  multiple
-                  options={options}
-                  groupLabel={permissionModule}
-                  searchPlaceholder="搜索模块或权限"
-                />
-              </Form.Item>
-              <Form.Item
-                name="reason"
-                label="修复原因"
-                rules={[{ required: true, whitespace: true }]}
-              >
-                <Input className={fieldStyles.fieldInput} maxLength={500} />
-              </Form.Item>
-            </SheetForm>
-          )}
-        </SheetFormLayout>
-      </Popup>
+              <Input className={fieldStyles.fieldInput} maxLength={500} />
+            </Form.Item>
+          </SheetForm>
+        )}
+      </ResponsivePopup>
       <RolePermissionHistoryPopup
         roleId={historyRoleId}
         visible={Boolean(historyRoleId)}

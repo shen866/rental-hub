@@ -1,10 +1,10 @@
+import ResponsivePopup from '../../components/ResponsivePopup';
 import { AddOutline, UserAddOutline } from 'antd-mobile-icons';
 import {
   Input,
   Button,
   InfiniteScroll,
   Form,
-  Popup,
   Toast,
   Selector,
 } from 'antd-mobile';
@@ -18,7 +18,6 @@ import {
   usersControllerListUsers,
   getUsersControllerListUsersQueryKey,
 } from '@rental-hub/api-client';
-import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import useCardList from '../../hooks/useCardList';
 import AsyncContent from '../../components/AsyncContent';
@@ -28,7 +27,6 @@ import StaffMemberListItem from './StaffMemberListItem';
 import fieldStyles from '../../styles/fields.module.css';
 import styles from './StaffPanel.module.css';
 import layoutStyles from '../../styles/layout.module.css';
-import popupStyles from '../../styles/popup.module.css';
 
 const PAGE_SIZE = 20;
 
@@ -165,77 +163,70 @@ export default function StaffPanel() {
           />
         )}
       </div>
-      <Popup
+      <ResponsivePopup
+        formLayout
+        label="添加系统成员"
         visible={visible}
-        onMaskClick={() => setVisible(false)}
         onClose={() => setVisible(false)}
-        bodyClassName={`${popupStyles.bottomSheetBody}`}
-        destroyOnClose
       >
-        <SheetFormLayout title="添加系统成员" onClose={() => setVisible(false)}>
-          <SheetForm
-            onFinish={(values: MemberForm) =>
-              add.mutate({
-                data: {
-                  account: values.account,
-                  username: values.username,
-                  password: values.password,
-                  roleId: values.roleId[0],
-                  additionalRoleIds: values.roleId.slice(1),
-                },
-              })
-            }
-            submitAction={
-              <Button
-                size="small"
-                color="primary"
-                type="submit"
-                loading={add.isPending}
-                disabled={add.isPending}
-              >
-                <UserAddOutline aria-hidden="true" />
-                添加成员
-              </Button>
-            }
+        <SheetForm
+          onFinish={(values: MemberForm) =>
+            add.mutate({
+              data: {
+                account: values.account,
+                username: values.username,
+                password: values.password,
+                roleId: values.roleId[0],
+                additionalRoleIds: values.roleId.slice(1),
+              },
+            })
+          }
+          submitAction={
+            <Button
+              size="small"
+              color="primary"
+              type="submit"
+              loading={add.isPending}
+              disabled={add.isPending}
+            >
+              <UserAddOutline aria-hidden="true" />
+              添加成员
+            </Button>
+          }
+        >
+          <Form.Item
+            name="account"
+            label="登录账号"
+            rules={[
+              {
+                required: true,
+                pattern: /^\S+$/,
+                message: '请输入不含空格的账号',
+              },
+            ]}
           >
-            <Form.Item
-              name="account"
-              label="登录账号"
-              rules={[
-                {
-                  required: true,
-                  pattern: /^\S+$/,
-                  message: '请输入不含空格的账号',
-                },
-              ]}
-            >
-              <Input
-                className={fieldStyles.fieldInput}
-                maxLength={100}
-                autoComplete="username"
-                placeholder="自定义登录账号"
-              />
-            </Form.Item>
-            <Form.Item
-              name="username"
-              label="姓名"
-              rules={[{ required: true }]}
-            >
-              <Input className={fieldStyles.fieldInput} />
-            </Form.Item>
-            <Form.Item
-              name="password"
-              label="初始密码"
-              rules={[{ required: true }]}
-            >
-              <Input className={fieldStyles.fieldInput} type="password" />
-            </Form.Item>
-            <Form.Item name="roleId" label="角色" rules={[{ required: true }]}>
-              <Selector multiple options={roleOptions} />
-            </Form.Item>
-          </SheetForm>
-        </SheetFormLayout>
-      </Popup>
+            <Input
+              className={fieldStyles.fieldInput}
+              maxLength={100}
+              autoComplete="username"
+              placeholder="自定义登录账号"
+            />
+          </Form.Item>
+          <Form.Item name="username" label="姓名" rules={[{ required: true }]}>
+            <Input className={fieldStyles.fieldInput} />
+          </Form.Item>
+          <Form.Item
+            name="password"
+            label="初始密码"
+            rules={[{ required: true }]}
+          >
+            <Input className={fieldStyles.fieldInput} type="password" />
+          </Form.Item>
+          <Form.Item name="roleId" label="角色" rules={[{ required: true }]}>
+            <Selector multiple options={roleOptions} />
+          </Form.Item>
+        </SheetForm>
+      </ResponsivePopup>
     </>
   );
 }

@@ -22,7 +22,6 @@ import { formatMoney } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import { DEFAULT_READING_TASK_QUERY } from '../meter-readings/reading-task-query';
 import styles from './DashboardReminders.module.css';
-import cardStyles from '../../styles/card.module.css';
 
 /** 按业务权限展示当前待办统计，每项打开对应业务列表。 */
 export default function DashboardReminders() {
@@ -88,7 +87,6 @@ export default function DashboardReminders() {
       visible: canViewWorkOrders,
       title: '工单处理',
       icon: <SetOutline />,
-      tone: styles.reading,
       count: workOrders.data ?? 0,
       detail: `${workOrders.data ?? 0} 项未完成`,
       path: '/work-orders?scope=OPEN',
@@ -98,9 +96,9 @@ export default function DashboardReminders() {
       visible: canViewBills,
       title: '账单收款',
       icon: <PayCircleOutline />,
-      tone: styles.collection,
       count: receivables.data?.leaseCount ?? 0,
-      detail: `待收 ${formatMoney(receivables.data?.amount)} · ${receivables.data?.leaseCount ?? 0} 份租约未结清`,
+      detail: `待收 ${formatMoney(receivables.data?.amount)}`,
+      description: `${receivables.data?.leaseCount ?? 0} 份租约未结清`,
       path: '/bills',
       query: receivables,
     },
@@ -108,7 +106,6 @@ export default function DashboardReminders() {
       visible: canViewExpenses,
       title: '应付支出',
       icon: <HandPayCircleOutline />,
-      tone: styles.expense,
       count: unpaidExpenses.data ?? 0,
       detail: `${unpaidExpenses.data ?? 0} 笔待付款`,
       path: '/expenses?view=TODO',
@@ -118,7 +115,6 @@ export default function DashboardReminders() {
       visible: canViewBills,
       title: '水电抄表',
       icon: <BillOutline />,
-      tone: styles.reading,
       count: readings.data ?? 0,
       detail: `${readings.data ?? 0} 间房待抄表`,
       path: '/meter-readings',
@@ -128,7 +124,6 @@ export default function DashboardReminders() {
       visible: canViewLeases,
       title: '退房结算',
       icon: <CheckCircleOutline />,
-      tone: styles.checkout,
       count: checkouts.data ?? 0,
       detail: `${checkouts.data ?? 0} 项待结算`,
       path: '/checkouts?view=CHECKOUT_PENDING',
@@ -138,7 +133,6 @@ export default function DashboardReminders() {
       visible: canViewBookings,
       title: '意向签约',
       icon: <CalendarOutline />,
-      tone: styles.booking,
       count: bookings.data ?? 0,
       detail: `${bookings.data ?? 0} 笔已预订待签约`,
       path: '/bookings?status=OPEN',
@@ -148,29 +142,24 @@ export default function DashboardReminders() {
 
   if (!pendingRows.length) return null;
   return (
-    <Card
-      title={<h2>待办事务统计</h2>}
-      className={styles.card}
-      headerClassName={cardStyles.sectionHeading}
-    >
-      <div className={styles.rows}>
-        {pendingRows.map(
-          ({ title, detail, path, query, icon, tone, count }) => (
-            <Link key={path} to={path} className={styles.row}>
-              <span aria-hidden="true" className={`${styles.icon} ${tone}`}>
-                {icon}
-              </span>
-              <strong className={styles.label}>{title}</strong>
-              <span
-                className={`${styles.detail} ${query.isSuccess && count > 0 ? styles.pending : ''}`}
-              >
-                {query.isError ? '统计暂不可用' : detail}
-              </span>
-              <RightOutline aria-hidden="true" className={styles.arrow} />
-            </Link>
-          ),
-        )}
-      </div>
+    <Card title={<h2>待办事务统计</h2>} className={styles.card}>
+      {pendingRows.map(({ title, detail, description, path, query, icon }) => (
+        <Link key={path} to={path} className={styles.row}>
+          <span aria-hidden="true" className={styles.icon}>
+            {icon}
+          </span>
+          <span className={styles.content}>
+            <span className={styles.identity}>
+              <strong>{title}</strong>
+              {description && !query.isError && <small>{description}</small>}
+            </span>
+            <span className={styles.value}>
+              {query.isError ? '统计暂不可用' : detail}
+            </span>
+            <RightOutline aria-hidden="true" className={styles.arrow} />
+          </span>
+        </Link>
+      ))}
     </Card>
   );
 }

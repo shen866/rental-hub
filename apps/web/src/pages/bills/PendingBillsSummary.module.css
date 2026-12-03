@@ -2,8 +2,8 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: 20px 24px;
-  border-radius: 18px;
+  padding: var(--space-16);
+  border-radius: var(--radius-summary);
   color: var(--adm-color-white);
   background: linear-gradient(
     120deg,
@@ -45,8 +45,8 @@
   font-size: 12px;
 }
 .amount {
-  font-size: clamp(32px, 5vw, 44px);
-  line-height: 1.15;
+  font-size: var(--text-total);
+  line-height: var(--leading-display);
   letter-spacing: -0.035em;
 }
 .summary dl {
@@ -64,7 +64,7 @@
   overflow-wrap: anywhere;
 }
 
-@media (width < 900px) {
+@media (width < 1024px) {
   .summary {
     padding: var(--space-12) var(--space-16);
   }

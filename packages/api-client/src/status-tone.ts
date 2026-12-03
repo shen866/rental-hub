@@ -51,10 +51,10 @@ type ObjectStatus =
 const tones = {
   ACTIVE: 'success',
   OPERATING: 'success',
-  OCCUPIED: 'occupied',
-  PENDING_MOVE_IN: 'move-in',
-  PENDING_MOVE_OUT: 'move-out',
-  RENTED: 'occupied',
+  OCCUPIED: 'success',
+  PENDING_MOVE_IN: 'warning',
+  PENDING_MOVE_OUT: 'warning',
+  RENTED: 'success',
   BOOKED: 'processing',
   PAID: 'success',
   READ: 'success',
@@ -76,13 +76,13 @@ const tones = {
   TERMINATING: 'processing',
   FOLLOWING: 'processing',
   PENDING: 'warning',
-  PENDING_START: 'upcoming',
+  PENDING_START: 'warning',
   PENDING_PAYMENT: 'warning',
   PENDING_ACCEPTANCE: 'warning',
   UNVERIFIED: 'warning',
   UNPAID: 'warning',
-  PARTIAL: 'warning',
-  REFUND_PENDING: 'warning',
+  PARTIAL: 'processing',
+  REFUND_PENDING: 'error',
   INSPECTED: 'warning',
   MAINTENANCE: 'error',
   EXPIRED: 'warning',
@@ -94,13 +94,13 @@ const tones = {
   FAILED: 'error',
   MISSING_INITIAL: 'error',
   PENDING_CHECKOUT: 'error',
-  WRITTEN_OFF: 'error',
+  WRITTEN_OFF: 'default',
   DRAFT: 'default',
   CLOSED: 'default',
   VOID: 'default',
   TERMINATED: 'default',
   TERMINATED_EARLY: 'default',
-  EXITED: 'exited',
+  EXITED: 'default',
   NONE: 'success',
   UNRENTED: 'warning',
   VACANT: 'warning',
@@ -109,16 +109,7 @@ const tones = {
   REVERSED: 'default',
 } as const satisfies Record<
   ObjectStatus,
-  | 'success'
-  | 'processing'
-  | 'warning'
-  | 'error'
-  | 'occupied'
-  | 'move-in'
-  | 'move-out'
-  | 'upcoming'
-  | 'exited'
-  | 'default'
+  'success' | 'processing' | 'warning' | 'error' | 'default'
 >;
 
 /** 未识别的状态保留原文，以中性色展示。 */

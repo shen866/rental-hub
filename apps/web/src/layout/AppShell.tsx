@@ -6,6 +6,7 @@ import {
   UnorderedListOutline,
 } from 'antd-mobile-icons';
 import { Link, Outlet, useLocation } from 'react-router-dom';
+import { useSetupControllerGetStatus } from '@rental-hub/api-client';
 import { useAuth } from '../auth/AuthContext';
 import { availablePages, moduleLabels } from '../lib/navigation';
 import appShellStyles from './AppShell.module.css';
@@ -39,6 +40,8 @@ export default function AppShell({
 }) {
   const location = useLocation();
   const { user } = useAuth();
+  const organization =
+    useSetupControllerGetStatus().data?.data.organizationName;
   const pathname = location.pathname.replace(/\/+$/, '') || '/';
   const sectionPath = pathname.split('/')[1];
   const currentPage = parentPath[sectionPath] ?? `/${sectionPath}`;
@@ -70,7 +73,6 @@ export default function AppShell({
       active: currentPage === '/more',
     },
   ];
-  const activeIndex = visibleTabs.findIndex((tab) => tab.active);
   const showBottomNav = !hideBottomNav;
   const contentClassName = [
     appShellStyles.appContent,
@@ -86,18 +88,8 @@ export default function AppShell({
         aria-label="主导航"
       >
         <Link className={appShellStyles.wordmark} to="/">
-          Rental Hub
+          {organization || 'Rental Hub'}
         </Link>
-        {activeIndex >= 0 && (
-          <span
-            aria-hidden="true"
-            className={appShellStyles.activeIndicator}
-            style={{
-              width: `calc((100% - 2 * var(--nav-padding)) / ${visibleTabs.length})`,
-              transform: `translateX(${activeIndex * 100}%)`,
-            }}
-          />
-        )}
         {visibleTabs.map(({ key, active, title, icon }) => (
           <Link
             className={appShellStyles.navLink}

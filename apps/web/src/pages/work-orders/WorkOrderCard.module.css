@@ -41,7 +41,7 @@
   text-align: right;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1024px) {
   .workOrderMeta {
     grid-template-columns: 1fr;
     gap: var(--space-4);

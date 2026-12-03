@@ -26,7 +26,7 @@
 .metrics {
   composes: entityMetrics from '../../styles/metric.module.css';
 }
-@media (width < 900px) {
+@media (width < 1024px) {
   .metrics {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
   }
