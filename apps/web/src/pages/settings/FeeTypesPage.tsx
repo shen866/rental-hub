@@ -1,7 +1,15 @@
 import { Navigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Input, List, Space, Toast } from 'antd-mobile';
+import {
+  Button,
+  Card,
+  Input,
+  List,
+  SearchBar,
+  Space,
+  Toast,
+} from 'antd-mobile';
 import {
   feeTypesControllerCreate,
   feeTypesControllerRemove,
@@ -23,6 +31,7 @@ export default function FeeTypesPage() {
   const canManage = hasPermission(user, 'settings:manage');
   const client = useQueryClient();
   const [editingId, setEditingId] = useState<string>();
+  const [keyword, setKeyword] = useState('');
   const [name, setName] = useState('');
   const query = useFeeTypesControllerList({ query: { enabled: canManage } });
   const mutation = useMutation({
@@ -45,9 +54,19 @@ export default function FeeTypesPage() {
     onError: (error) =>
       Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
   });
+  const search = keyword.trim().toLowerCase();
+  const types = (query.data?.data ?? []).filter((type) =>
+    type.name.toLowerCase().includes(search),
+  );
   if (!canManage) return <Navigate to="/more" replace />;
   return (
     <DetailPageLayout title="合同内附加费类型" back="/more">
+      <SearchBar
+        value={keyword}
+        onChange={setKeyword}
+        placeholder="搜索附加费类型"
+        className={fieldStyles.fieldSearch}
+      />
       <Card className={cardStyles.card}>
         <AsyncContent
           loading={query.isLoading}
@@ -55,13 +74,16 @@ export default function FeeTypesPage() {
           onRetry={() => void query.refetch()}
         >
           <List>
-            {query.data?.data.map((type) => (
+            {search && !types.length && (
+              <List.Item>没有匹配的附加费类型</List.Item>
+            )}
+            {types.map((type) => (
               <List.Item
                 key={type.id}
                 extra={
                   <Space>
                     <Button
-                      size="mini"
+                      size="small"
                       disabled={mutation.isPending}
                       onClick={() => {
                         setEditingId(type.id);
@@ -71,8 +93,10 @@ export default function FeeTypesPage() {
                       改名
                     </Button>
                     <Button
-                      size="mini"
+                      size="small"
                       disabled={mutation.isPending}
+                      color="danger"
+                      fill="outline"
                       onClick={() => mutation.mutate({ removeId: type.id })}
                     >
                       移除
@@ -87,7 +111,7 @@ export default function FeeTypesPage() {
               extra={
                 <Space>
                   <Button
-                    size="mini"
+                    size="small"
                     color="primary"
                     disabled={!name.trim() || mutation.isPending}
                     onClick={() =>
@@ -98,7 +122,7 @@ export default function FeeTypesPage() {
                   </Button>
                   {editingId && (
                     <Button
-                      size="mini"
+                      size="small"
                       disabled={mutation.isPending}
                       onClick={() => {
                         setEditingId(undefined);
@@ -114,7 +138,7 @@ export default function FeeTypesPage() {
               <Input
                 className={fieldStyles.fieldInput}
                 aria-label="附加费类型名称"
-                placeholder="输入类型名称"
+                placeholder={editingId ? '输入新名称' : '输入类型名称'}
                 value={name}
                 maxLength={50}
                 disabled={mutation.isPending}
