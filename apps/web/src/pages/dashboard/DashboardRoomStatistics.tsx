@@ -9,7 +9,6 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
-import cardStyles from '../../styles/card.module.css';
 import styles from './DashboardRoomStatistics.module.css';
 
 /** 按房源查看权限展示当前数量，空房沿用房间列表的空置状态。 */
@@ -55,31 +54,26 @@ export default function DashboardRoomStatistics() {
 
   if (!metrics.length) return null;
   return (
-    <section aria-labelledby="room-stats-heading">
-      <h2 id="room-stats-heading" className={cardStyles.sectionHeading}>
-        房间状态统计
-      </h2>
-      <dl className={styles.stats}>
-        {metrics.map(({ label, unit, query, icon: Icon }) => (
-          <div className={styles.stat} key={label}>
-            <dt>
-              <Icon aria-hidden="true" />
-              {label}
-            </dt>
-            <dd>
-              {query.data ? (
-                <>
-                  <strong>{query.data.data.total}</strong> {unit}
-                </>
-              ) : query.isError ? (
-                '暂不可用'
-              ) : (
-                '加载中…'
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <dl aria-label="房间状态统计" className={styles.stats}>
+      {metrics.map(({ label, unit, query, icon: Icon }) => (
+        <div className={styles.stat} key={label}>
+          <dt>
+            <Icon aria-hidden="true" />
+            {label}
+          </dt>
+          <dd>
+            {query.data ? (
+              <>
+                <strong>{query.data.data.total}</strong> {unit}
+              </>
+            ) : query.isError ? (
+              '暂不可用'
+            ) : (
+              '加载中…'
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
