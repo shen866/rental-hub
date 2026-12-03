@@ -1,6 +1,7 @@
 import RecordReadingPage from './pages/meter-readings/RecordReadingPage';
 import WorkOrderCreatePage from './pages/work-orders/WorkOrderCreatePage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Result } from 'antd-mobile';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { AuthProvider, RequireAuth } from './auth/AuthContext';
 import LoginPage from './auth/LoginPage';
@@ -152,8 +153,15 @@ export default function App() {
                 path="*"
                 element={
                   <main className={layout.setupPage}>
-                    <h1>页面不存在</h1>
-                    <Link to="/">返回工作台</Link>
+                    <Result
+                      status="info"
+                      title={<h1>页面不存在</h1>}
+                      description={
+                        <Link className={layout.detailLink} to="/">
+                          返回工作台
+                        </Link>
+                      }
+                    />
                   </main>
                 }
               />
