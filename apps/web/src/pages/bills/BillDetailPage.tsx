@@ -69,7 +69,7 @@ export default function BillDetailPage() {
                     </small>
                   </div>
                 </div>
-                <List>
+                <List className={layout.rowList}>
                   {[
                     ['账单号', bill.ref],
                     ['出账时间', formatDateTime(bill.issuedAt)],

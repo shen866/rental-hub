@@ -11,7 +11,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   overflow: hidden;
-  --border-inner: 1px solid var(--line);
+  --border-inner: none;
   --border-top: none;
   --border-bottom: none;
   --padding-left: 14px;
@@ -22,6 +22,10 @@
 .settingsList .settingCard {
   --adm-color-background: var(--surface);
   padding-block: var(--space-4);
+}
+
+:is(.settingCard, .flowLink) + :is(.settingCard, .flowLink) {
+  --border-inner: 1px solid var(--line);
 }
 
 .flowLink {

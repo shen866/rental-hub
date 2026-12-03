@@ -68,7 +68,7 @@ export default function ApartmentLandlordProfile({
       >
         {person && (
           <div className={layoutStyles.listContent}>
-            <List>
+            <List className={layoutStyles.rowList}>
               <List.Item extra={person.name}>房东姓名</List.Item>
               <List.Item extra={person.phone || '未填写'}>联系电话</List.Item>
               <List.Item extra={person.idNumber || '未填写'}>

@@ -90,7 +90,7 @@ export default function ApartmentMasterLeases({
             onRetry={() => void list.refetch()}
           >
             {history.length > 0 && (
-              <List header="历史合同">
+              <List className={layoutStyles.rowList} header="历史合同">
                 {history.map((lease) => (
                   <List.Item
                     key={lease.id}

@@ -9,6 +9,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { formatDate, formatMoney } from '../../lib/format';
 import AsyncContent from '../../components/AsyncContent';
+import layoutStyles from '../../styles/layout.module.css';
 import cardStyles from '../../styles/card.module.css';
 
 const balance = (bill: Bill) => bill.totalAmount - bill.paidAmount;
@@ -59,7 +60,7 @@ export default function CheckoutBillList({
     >
       <AsyncContent loading={!bills && loading} error={error} onRetry={onRetry}>
         {bills?.length ? (
-          <List>
+          <List className={layoutStyles.rowList}>
             {groups.map(([id, fees], index) => {
               const label =
                 headers[index].data?.data.ref ??

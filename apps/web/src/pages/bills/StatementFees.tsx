@@ -7,6 +7,7 @@ import {
 } from '@rental-hub/api-client';
 import { formatDate, formatMoney } from '../../lib/format';
 import { billStatusLabels } from '../../lib/labels';
+import layoutStyles from '../../styles/layout.module.css';
 import styles from './StatementView.module.css';
 
 /** 在所属账单内部列出票面金额、计费期间及费用核销进度。 */
@@ -20,7 +21,7 @@ export default function StatementFees({
       <h3 className={styles.sectionTitle}>
         费用明细 <small>{statement.fees.length} 项</small>
       </h3>
-      <List>
+      <List className={layoutStyles.rowList}>
         {statement.fees.map((fee) => {
           const outstanding =
             (Math.round((fee.confirmedAmount ?? fee.totalAmount ?? 0) * 100) -

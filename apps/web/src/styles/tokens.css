@@ -118,6 +118,11 @@ html:root {
   --leading-display: 1.25;
 }
 
+/* Form 使用公开的边框变量配置其渲染的每个字段列表。 */
+:root form {
+  --border-top: none;
+}
+
 @media (min-width: 1024px) {
   html:root {
     --detail-panel-width: clamp(320px, 34vw, 480px);

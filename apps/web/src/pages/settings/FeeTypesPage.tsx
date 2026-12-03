@@ -22,6 +22,7 @@ import { hasPermission } from '../../lib/permissions';
 import DetailPageLayout from '../../components/DetailPageLayout';
 import AsyncContent from '../../components/AsyncContent';
 import { getErrorMessage } from '../../lib/format';
+import layoutStyles from '../../styles/layout.module.css';
 import cardStyles from '../../styles/card.module.css';
 import fieldStyles from '../../styles/fields.module.css';
 
@@ -73,7 +74,7 @@ export default function FeeTypesPage() {
           error={query.error}
           onRetry={() => void query.refetch()}
         >
-          <List>
+          <List className={layoutStyles.rowList}>
             {search && !types.length && (
               <List.Item>没有匹配的附加费类型</List.Item>
             )}

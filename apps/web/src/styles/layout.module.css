@@ -56,6 +56,10 @@
   min-height: 44px;
 }
 
+:root .rowList {
+  --border-top: none;
+}
+
 .listContent {
   display: flex;
   flex-direction: column;
