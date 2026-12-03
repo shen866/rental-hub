@@ -21,6 +21,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { formatMoney } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import { DEFAULT_READING_TASK_QUERY } from '../meter-readings/reading-task-query';
+import cardStyles from '../../styles/card.module.css';
 import styles from './DashboardReminders.module.css';
 
 /** 按业务权限展示当前待办统计，每项打开对应业务列表。 */
@@ -142,24 +143,33 @@ export default function DashboardReminders() {
 
   if (!pendingRows.length) return null;
   return (
-    <Card title={<h2>待办事务统计</h2>} className={styles.card}>
-      {pendingRows.map(({ title, detail, description, path, query, icon }) => (
-        <Link key={path} to={path} className={styles.row}>
-          <span aria-hidden="true" className={styles.icon}>
-            {icon}
-          </span>
-          <span className={styles.content}>
-            <span className={styles.identity}>
-              <strong>{title}</strong>
-              {description && !query.isError && <small>{description}</small>}
-            </span>
-            <span className={styles.value}>
-              {query.isError ? '统计暂不可用' : detail}
-            </span>
-            <RightOutline aria-hidden="true" className={styles.arrow} />
-          </span>
-        </Link>
-      ))}
-    </Card>
+    <section aria-labelledby="reminders-heading">
+      <h2 id="reminders-heading" className={cardStyles.sectionHeading}>
+        待办事务统计
+      </h2>
+      <Card className={styles.card}>
+        {pendingRows.map(
+          ({ title, detail, description, path, query, icon }) => (
+            <Link key={path} to={path} className={styles.row}>
+              <span aria-hidden="true" className={styles.icon}>
+                {icon}
+              </span>
+              <span className={styles.content}>
+                <span className={styles.identity}>
+                  <strong>{title}</strong>
+                  {description && !query.isError && (
+                    <small>{description}</small>
+                  )}
+                </span>
+                <span className={styles.value}>
+                  {query.isError ? '统计暂不可用' : detail}
+                </span>
+                <RightOutline aria-hidden="true" className={styles.arrow} />
+              </span>
+            </Link>
+          ),
+        )}
+      </Card>
+    </section>
   );
 }

@@ -1,4 +1,5 @@
 .dashboardPage {
+  --section-heading-margin-bottom: var(--space-8);
   --section-gap: var(--space-20);
   overflow-anchor: none;
 }

@@ -59,34 +59,37 @@ export default function DashboardBillingFailures() {
   if (!groups.length) return null;
 
   return (
-    <Card
-      className={`${cardStyles.card} ${dashboardBillingStyles.dashboardBillingFailures}`}
-      headerClassName={cardStyles.sectionHeading}
-      title={<h2>出账失败</h2>}
-    >
-      <Collapse accordion>
-        {groups.map(
-          ({ title, target, kind, records, canManage, onRetried }) => (
-            <Collapse.Panel
-              key={title}
-              title={`${title} · ${records.length} 笔`}
-            >
-              <div className={recordStyles.recordList}>
-                {records.map((record) => (
-                  <BillingFailureItem
-                    key={record.id}
-                    record={record}
-                    target={target}
-                    kind={kind}
-                    canManage={canManage}
-                    onRetried={onRetried}
-                  />
-                ))}
-              </div>
-            </Collapse.Panel>
-          ),
-        )}
-      </Collapse>
-    </Card>
+    <section aria-labelledby="failures-heading">
+      <h2 id="failures-heading" className={cardStyles.sectionHeading}>
+        出账失败
+      </h2>
+      <Card
+        className={`${cardStyles.card} ${dashboardBillingStyles.dashboardBillingFailures}`}
+      >
+        <Collapse accordion>
+          {groups.map(
+            ({ title, target, kind, records, canManage, onRetried }) => (
+              <Collapse.Panel
+                key={title}
+                title={`${title} · ${records.length} 笔`}
+              >
+                <div className={recordStyles.recordList}>
+                  {records.map((record) => (
+                    <BillingFailureItem
+                      key={record.id}
+                      record={record}
+                      target={target}
+                      kind={kind}
+                      canManage={canManage}
+                      onRetried={onRetried}
+                    />
+                  ))}
+                </div>
+              </Collapse.Panel>
+            ),
+          )}
+        </Collapse>
+      </Card>
+    </section>
   );
 }

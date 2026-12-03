@@ -1,10 +1,8 @@
 .card {
   composes: card from '../../styles/card.module.css';
-  --adm-card-header-border-width: 0;
-  --adm-card-header-padding-block: var(--space-12);
   --adm-card-body-padding-block: 0;
   --adm-card-padding-inline: var(--space-16);
-  padding-bottom: var(--space-8);
+  padding-block: var(--space-4);
 }
 
 .row {
