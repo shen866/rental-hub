@@ -24,11 +24,11 @@
   padding-block: var(--space-4);
 }
 
-:is(.settingCard, .flowLink) + :is(.settingCard, .flowLink) {
+:is(.settingCard, .menuLink) + :is(.settingCard, .menuLink) {
   --border-inner: 1px solid var(--line);
 }
 
-.flowLink {
+.menuLink {
   display: block;
   color: inherit;
   text-decoration: none;

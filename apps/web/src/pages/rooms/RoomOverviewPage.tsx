@@ -91,11 +91,6 @@ export default function RoomOverviewPage() {
             error={rooms.data ? undefined : rooms.error}
             empty={!items.length}
             emptyDescription="没有符合当前筛选条件的可出租房间"
-            onClearFilters={
-              Object.values(filters).some(Boolean)
-                ? () => applyFilters({})
-                : undefined
-            }
             onRetry={() => void rooms.refetch()}
           >
             <RoomOverviewGroups

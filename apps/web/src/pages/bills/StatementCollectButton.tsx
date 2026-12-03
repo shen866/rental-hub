@@ -1,4 +1,4 @@
-import { Button } from 'antd-mobile';
+import { Button, type ButtonProps } from 'antd-mobile';
 import { useState } from 'react';
 import type { BillStatementDto } from '@rental-hub/api-client';
 import CollectionPage from './CollectionPage';
@@ -7,9 +7,11 @@ import CollectionPage from './CollectionPage';
 export default function StatementCollectButton({
   statement,
   block = false,
+  fill,
 }: {
   statement: BillStatementDto;
   block?: boolean;
+  fill?: ButtonProps['fill'];
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -18,6 +20,7 @@ export default function StatementCollectButton({
         size={block ? 'middle' : 'small'}
         block={block}
         color="primary"
+        fill={fill}
         onClick={() => setOpen(true)}
       >
         {block ? '登记收款' : '去收款'}

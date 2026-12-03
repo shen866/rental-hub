@@ -119,12 +119,6 @@ export default function LeasesPage() {
     else next.delete(key);
     setParams(next, { replace: true });
   }
-  function clearFilters() {
-    const next = new URLSearchParams(window.location.search);
-    for (const key of ['status', 'keyword', 'apartmentId', 'startPeriod'])
-      next.delete(key);
-    setParams(next, { replace: true });
-  }
 
   return (
     <div className={styles.page}>
@@ -225,11 +219,6 @@ export default function LeasesPage() {
                     ? '正在加载…'
                     : '数量暂不可用'}
               </span>
-              {hasFilters && !!leaseList.data?.data.total && (
-                <Button size="small" fill="none" onClick={clearFilters}>
-                  清除筛选
-                </Button>
-              )}
               <div className={styles.sort}>
                 <PickerField
                   title="排序方式"
@@ -276,7 +265,6 @@ export default function LeasesPage() {
               emptyDescription={
                 hasFilters ? '没有符合筛选条件的租约' : '尚无租约记录'
               }
-              onClearFilters={hasFilters ? clearFilters : undefined}
               onRetry={() => void leaseList.refetch()}
             >
               {leaseList.data?.data.items.map((lease) => (

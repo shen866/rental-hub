@@ -24,7 +24,11 @@ export default function PendingBillsSummary({
       <BillOutline className={styles.icon} aria-hidden="true" />
       <div>{month.replace('-', ' 年 ')} 月应收</div>
       <p>
-        本月待收 <span>（{bills.length} 张账单）</span>
+        本月待收{' '}
+        <span>
+          （{bills.filter((bill) => bill.collectibleAmount > 0).length}{' '}
+          张待收账单）
+        </span>
       </p>
       <strong className={styles.amount}>{sum('collectibleAmount')}</strong>
       <dl>

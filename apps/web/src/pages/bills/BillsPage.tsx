@@ -34,7 +34,7 @@ import { statementStatus } from './statement-status';
 import styles from './BillsPage.module.css';
 
 const DISPLAY_BATCH = 20;
-const statuses = ['全部', '待收款', '部分收款', '已结清', '待退款'];
+const statuses = ['未收齐', '全部', '待收款', '部分收款', '已结清', '待退款'];
 
 const sortOptions = [
   { value: 'issued', label: '按出账时间排序' },
@@ -66,7 +66,7 @@ export default function BillsPage() {
     requestedMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth)
       ? requestedMonth
       : currentMonth;
-  const [status, setStatus] = useState('全部');
+  const [status, setStatus] = useState('未收齐');
   const [sort, setSort] = useState('issued');
   const [moreOpen, setMoreOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -115,7 +115,10 @@ export default function BillsPage() {
       .join(' ')
       .toLocaleLowerCase();
     return (
-      (status === '全部' || statementStatus(bill) === status) &&
+      (status === '全部' ||
+        (status === '未收齐'
+          ? bill.collectibleAmount > 0
+          : statementStatus(bill) === status)) &&
       text.includes(keyword)
     );
   });
@@ -123,8 +126,8 @@ export default function BillsPage() {
   if (sort === 'amount') {
     bills.sort(
       (a, b) =>
-        (b.refundAmount || b.collectibleAmount) -
-        (a.refundAmount || a.collectibleAmount),
+        (b.collectibleAmount || b.refundAmount) -
+        (a.collectibleAmount || a.refundAmount),
     );
   }
   function selectMonth(month: string) {
@@ -211,20 +214,6 @@ export default function BillsPage() {
               }}
             />
           </div>
-          {(status !== '全部' || search) && (
-            <Button
-              size="small"
-              fill="none"
-              color="primary"
-              onClick={() => {
-                setStatus('全部');
-                setSearch('');
-                setLimit(DISPLAY_BATCH);
-              }}
-            >
-              清除筛选
-            </Button>
-          )}
           <AsyncContent
             loading={query.isLoading}
             error={query.error}

@@ -11,7 +11,7 @@ import { statementStatus, statementStatusColor } from './statement-status';
 import layoutStyles from '../../styles/layout.module.css';
 import feeStyles from './BillStatementCard.module.css';
 
-/** 展示一次出账的金额、明细和当前收退情况。 */
+/** 按租客和房间展示当前待收余额及收款入口。 */
 export default function BillStatementCard({
   statement,
 }: {
@@ -25,7 +25,14 @@ export default function BillStatementCard({
   const room = [lease?.room?.apartment?.name, lease?.room?.roomNo]
     .filter(Boolean)
     .join(' · ');
-  const refund = statement.refundAmount > 0;
+  const isSettled = status === '已结清';
+  const showRefund =
+    statement.collectibleAmount === 0 && statement.refundAmount > 0;
+  const balance = isSettled
+    ? { label: '实际收款', amount: statement.paidAmount }
+    : showRefund
+      ? { label: '待退金额', amount: statement.refundAmount }
+      : { label: '当前待收', amount: statement.collectibleAmount };
   return (
     <Card className={feeStyles.summaryCard}>
       <header className={feeStyles.header}>
@@ -63,18 +70,18 @@ export default function BillStatementCard({
       </dl>
       <div className={feeStyles.balance}>
         <div>
-          {refund ? '待退金额' : '当前待收'}
+          {balance.label}
           <small>
-            已收 {formatMoney(statement.paidAmount)}
-            {refund &&
-              statement.collectibleAmount > 0 &&
-              ` · 待收 ${formatMoney(statement.collectibleAmount)}`}
+            {isSettled
+              ? `账单金额 ${formatMoney(statement.totalAmount)}`
+              : `已收 ${formatMoney(statement.paidAmount)}`}
+            {!showRefund &&
+              statement.refundAmount > 0 &&
+              ` · 待退 ${formatMoney(statement.refundAmount)}`}
           </small>
         </div>
-        <strong>
-          {formatMoney(
-            refund ? statement.refundAmount : statement.collectibleAmount,
-          )}
+        <strong className={isSettled ? feeStyles.settledAmount : undefined}>
+          {formatMoney(balance.amount)}
         </strong>
       </div>
       <div className={feeStyles.actions}>

@@ -1,8 +1,4 @@
-import {
-  CheckOutline,
-  CloseOutline,
-  CollectMoneyOutline,
-} from 'antd-mobile-icons';
+import { CheckOutline, CollectMoneyOutline } from 'antd-mobile-icons';
 import {
   TextArea,
   Input,
@@ -271,32 +267,20 @@ export default function ExpensesPage() {
         <div className={tabStyles.tabGroup}>
           <div className={tabStyles.tabHeading}>
             <h2>支出明细</h2>
-            <div className={layoutStyles.inlineActions}>
-              {canViewApartments && (
-                <EntityPicker
-                  title="筛选公寓"
-                  placeholder="全部公寓"
-                  triggerVariant="text"
-                  clearable
-                  options={apartmentOptions}
-                  value={apartmentId ? [apartmentId] : []}
-                  onChange={([id]) => changeApartment(id)}
-                  loading={apartments.isLoading}
-                  error={apartments.error}
-                  onRetry={() => void apartments.refetch()}
-                />
-              )}
-              {(apartmentId || masterLeaseId) && (
-                <Button
-                  fill="none"
-                  size="small"
-                  onClick={() => changeApartment()}
-                >
-                  <CloseOutline aria-hidden="true" />
-                  清除筛选
-                </Button>
-              )}
-            </div>
+            {canViewApartments && (
+              <EntityPicker
+                title="筛选公寓"
+                placeholder="全部公寓"
+                triggerVariant="text"
+                clearable
+                options={apartmentOptions}
+                value={apartmentId ? [apartmentId] : []}
+                onChange={([id]) => changeApartment(id)}
+                loading={apartments.isLoading}
+                error={apartments.error}
+                onRetry={() => void apartments.refetch()}
+              />
+            )}
           </div>
           <Tabs
             className={tabStyles.contentTabs}

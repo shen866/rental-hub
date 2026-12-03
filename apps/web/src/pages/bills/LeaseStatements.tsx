@@ -5,7 +5,7 @@ import {
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import useCardList from '../../hooks/useCardList';
-import BillStatementCard from './BillStatementCard';
+import LeaseStatementCard from './LeaseStatementCard';
 import layoutStyles from '../../styles/layout.module.css';
 
 /** 按出账单据分页，同月多次出账各自保留完整费用明细。 */
@@ -25,9 +25,9 @@ export default function LeaseStatements({ leaseId }: { leaseId: string }) {
         emptyDescription="该租约暂无账单"
         onRetry={() => void query.refetch()}
       >
-        <div className={layoutStyles.entityList}>
+        <div className={layoutStyles.listContent}>
           {statements.map((statement) => (
-            <BillStatementCard key={statement.id} statement={statement} />
+            <LeaseStatementCard key={statement.id} statement={statement} />
           ))}
         </div>
       </AsyncContent>

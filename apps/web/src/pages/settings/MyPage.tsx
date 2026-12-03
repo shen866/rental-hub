@@ -1,5 +1,6 @@
 import {
   BillOutline,
+  HandPayCircleOutline,
   LockOutline,
   PayCircleOutline,
   UploadOutline,
@@ -17,8 +18,8 @@ import myPageStyles from './MyPage.module.css';
 export default function MyPage() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
-  const canViewFlows =
-    hasPermission(user, 'bill:view') || hasPermission(user, 'expense:view');
+  const canViewExpenses = hasPermission(user, 'expense:view');
+  const canViewFlows = hasPermission(user, 'bill:view') || canViewExpenses;
   const canViewDeposits =
     hasPermission(user, 'deposit:view') ||
     hasPermission(user, 'master_lease:view');
@@ -41,7 +42,7 @@ export default function MyPage() {
             className={`${myPageStyles.settingsList} ${myPageStyles.dataList}`}
           >
             {canViewFlows && (
-              <Link to="/payments" className={myPageStyles.flowLink}>
+              <Link to="/payments" className={myPageStyles.menuLink}>
                 <List.Item
                   className={myPageStyles.settingCard}
                   prefix={
@@ -50,6 +51,19 @@ export default function MyPage() {
                   arrow
                 >
                   收支流水
+                </List.Item>
+              </Link>
+            )}
+            {canViewExpenses && (
+              <Link to="/expenses" className={myPageStyles.menuLink}>
+                <List.Item
+                  className={myPageStyles.settingCard}
+                  prefix={
+                    <HandPayCircleOutline className={myPageStyles.menuIcon} />
+                  }
+                  arrow
+                >
+                  应付支出
                 </List.Item>
               </Link>
             )}

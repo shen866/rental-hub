@@ -3,17 +3,30 @@ import {
   CalendarOutline,
   SetOutline,
   HistogramOutline,
+  ReceiptOutline,
 } from 'antd-mobile-icons';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import usePopupTarget from '../../hooks/usePopupTarget';
+import ManualExpensePopup from '../expenses/ManualExpensePopup';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { workOrderCreate } from '../../lib/navigation';
+import dashboardStyles from './DashboardPage.module.css';
 import cardStyles from '../../styles/card.module.css';
 import shortcutStyles from '../../styles/shortcuts.module.css';
 
 /** 按办理权限直接进入各业务表单。 */
 export default function DashboardActions() {
+  const [params, setParams] = useSearchParams();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const canRegisterExpense =
+    hasPermission(user, 'expense:manage') &&
+    hasPermission(user, 'apartment:view');
+  const [showExpense, expenseTransition] = usePopupTarget(
+    canRegisterExpense && params.get('action') === 'register-expense',
+  );
   const visibleShortcuts = [
     {
       title: '创建工单',
@@ -47,14 +60,27 @@ export default function DashboardActions() {
       visible:
         hasPermission(user, 'bill:view') && hasPermission(user, 'meter:record'),
     },
+    {
+      title: '登记支出',
+      path: '/?action=register-expense',
+      icon: <ReceiptOutline />,
+      tone: shortcutStyles.green,
+      visible: canRegisterExpense,
+    },
   ].filter((item) => item.visible);
+  function closeExpense() {
+    const next = new URLSearchParams(params);
+    next.delete('action');
+    setParams(next, { replace: true });
+  }
+
   if (!visibleShortcuts.length) return null;
   return (
     <section aria-labelledby="dashboard-shortcuts-heading">
       <div className={cardStyles.sectionHeading}>
         <h2 id="dashboard-shortcuts-heading">快捷办理</h2>
       </div>
-      <div className={shortcutStyles.grid}>
+      <div className={dashboardStyles.shortcuts}>
         {visibleShortcuts.map((item) => (
           <Link
             className={shortcutStyles.shortcut}
@@ -71,6 +97,16 @@ export default function DashboardActions() {
           </Link>
         ))}
       </div>
+      {canRegisterExpense && showExpense && (
+        <ManualExpensePopup
+          {...expenseTransition}
+          onClose={closeExpense}
+          onSaved={async () => {
+            closeExpense();
+            await queryClient.invalidateQueries();
+          }}
+        />
+      )}
     </section>
   );
 }

@@ -55,7 +55,7 @@ export default function ProfileSettings() {
               </List.Item>
             )}
             {canManageSettings && (
-              <Link to="/settings/fee-types" className={styles.flowLink}>
+              <Link to="/settings/fee-types" className={styles.menuLink}>
                 <List.Item
                   className={styles.settingCard}
                   prefix={<BillOutline className={styles.menuIcon} />}

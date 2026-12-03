@@ -10,13 +10,11 @@ import {
 import usePopupTarget from '../../hooks/usePopupTarget';
 import AsyncContent from '../../components/AsyncContent';
 import useCardList from '../../hooks/useCardList';
-import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import ExpenseDetailPopup from '../expenses/ExpenseDetailPopup';
 import ManualExpensePopup from '../expenses/ManualExpensePopup';
 import ExpenseCard from '../expenses/ExpenseCard';
-import cardListStyles from '../../styles/card-list.module.css';
 import apartmentStyles from './ApartmentExpensesOverview.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
@@ -32,7 +30,6 @@ export default function ApartmentExpensesOverview({
   const [manualOpen, setManualOpen] = useState(false);
   const [detailId, detailTransition] = usePopupTarget(expenseId);
   const { user } = useAuth();
-  const desktop = useDesktopLayout();
   const canView = hasPermission(user, 'expense:view');
   const canManage = hasPermission(user, 'expense:manage');
   const query = useCardList(
@@ -59,23 +56,18 @@ export default function ApartmentExpensesOverview({
             )}
           </span>
         </h2>
-      </div>
-      <section className={`${layoutStyles.listContent} ${cardListStyles.list}`}>
         {canManage && (
-          <div className={cardListStyles.create}>
-            <Button
-              size="middle"
-              block={desktop}
-              fill={desktop ? 'none' : 'solid'}
-              shape={desktop ? 'default' : 'rounded'}
-              color="primary"
-              onClick={() => setManualOpen(true)}
-            >
-              <AddOutline aria-hidden="true" /> 登记支出
-            </Button>
-          </div>
+          <Button
+            size="small"
+            color="primary"
+            onClick={() => setManualOpen(true)}
+          >
+            <AddOutline aria-hidden="true" /> 登记支出
+          </Button>
         )}
-        {canView && (
+      </div>
+      {canView && (
+        <div className={layoutStyles.listContent}>
           <AsyncContent
             loading={query.isLoading}
             error={query.isFetchNextPageError ? null : query.error}
@@ -98,8 +90,8 @@ export default function ApartmentExpensesOverview({
               />
             )}
           </AsyncContent>
-        )}
-      </section>
+        </div>
+      )}
       {canView && detailId && (
         <ExpenseDetailPopup
           key={detailId}

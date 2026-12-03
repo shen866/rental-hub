@@ -10,7 +10,6 @@ export default function AsyncContent({
   empty = false,
   emptyDescription,
   onRetry,
-  onClearFilters,
   children,
   className = '',
 }: {
@@ -19,7 +18,6 @@ export default function AsyncContent({
   empty?: boolean;
   emptyDescription?: string;
   onRetry?: () => void;
-  onClearFilters?: () => void;
   children: ReactNode;
   className?: string;
 }) {
@@ -62,13 +60,7 @@ export default function AsyncContent({
   if (empty)
     return (
       <div className={stateClassName} role="status">
-        <ErrorBlock status="empty" title={emptyDescription || '暂无记录'}>
-          {onClearFilters && (
-            <Button size="small" fill="outline" onClick={onClearFilters}>
-              清除筛选
-            </Button>
-          )}
-        </ErrorBlock>
+        <ErrorBlock status="empty" title={emptyDescription || '暂无记录'} />
       </div>
     );
   return children;

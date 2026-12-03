@@ -175,11 +175,6 @@ export default function ApartmentsPage() {
                   ? '尚无公寓记录'
                   : '当前状态下没有公寓'
             }
-            onClearFilters={
-              status === 'ALL' && !search
-                ? undefined
-                : () => setParams({}, { replace: true })
-            }
             onRetry={() => void list.refetch()}
           >
             {items.map((apartment) => (

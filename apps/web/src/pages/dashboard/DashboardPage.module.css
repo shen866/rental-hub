@@ -41,3 +41,8 @@
   font-size: var(--text-meta);
   overflow-wrap: anywhere;
 }
+
+.shortcuts {
+  composes: grid from '../../styles/shortcuts.module.css';
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4rem), 1fr));
+}
