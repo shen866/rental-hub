@@ -1,5 +1,5 @@
 import { CalendarOutline } from 'antd-mobile-icons';
-import { DatePicker, type DatePickerProps } from 'antd-mobile';
+import { DatePicker } from 'antd-mobile';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import fieldStyles from '../styles/fields.module.css';
@@ -9,7 +9,6 @@ export default function DateField({
   value,
   onChange = () => undefined,
   placeholder = '请选择日期',
-  filter,
   minDate,
   maxDate,
   labelledBy,
@@ -17,7 +16,6 @@ export default function DateField({
   value?: string;
   onChange?: (value: string) => void;
   placeholder?: string;
-  filter?: DatePickerProps['filter'];
   minDate?: string;
   maxDate?: string;
   labelledBy?: string;
@@ -41,7 +39,6 @@ export default function DateField({
       </button>
       <DatePicker
         className={fieldStyles.wheelPicker}
-        filter={filter}
         min={minDate ? dayjs(minDate).toDate() : undefined}
         max={maxDate ? dayjs(maxDate).toDate() : undefined}
         visible={visible}

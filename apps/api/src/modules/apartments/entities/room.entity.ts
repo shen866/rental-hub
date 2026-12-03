@@ -20,10 +20,20 @@ export enum RoomStatus {
   PENDING_START = 'PENDING_START',
   VACANT = 'VACANT',
   OCCUPIED = 'OCCUPIED',
+  PENDING_MOVE_IN = 'PENDING_MOVE_IN',
+  PENDING_MOVE_OUT = 'PENDING_MOVE_OUT',
   EXITED = 'EXITED',
 }
 
+export const HELD_ROOM_STATUSES = [
+  RoomStatus.OCCUPIED,
+  RoomStatus.PENDING_MOVE_IN,
+  RoomStatus.PENDING_MOVE_OUT,
+];
+
 export enum RoomRentalStatus {
+  PENDING_MOVE_IN = 'PENDING_MOVE_IN',
+  PENDING_MOVE_OUT = 'PENDING_MOVE_OUT',
   RENTED = 'RENTED',
   UNRENTED = 'UNRENTED',
 }
@@ -97,6 +107,10 @@ export class Room {
 
   @Column({ type: 'enum', enum: RoomStatus, default: RoomStatus.VACANT })
   status: RoomStatus;
+
+  /** 自动入住或已结算换房的交接日。普通退租意向须现场结算，不设置自动交接日。 */
+  @Column({ type: 'date', nullable: true })
+  handoverOn?: string | null;
 
   @Column({ type: 'timestamptz', nullable: true })
   vacantSince?: Date | null;

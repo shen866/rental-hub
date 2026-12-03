@@ -36,7 +36,6 @@ import {
   toLeaseFeeFormValues,
   type LeaseFeeFormValue,
 } from './lease-fees';
-import { isRentalPeriodEnd, nextRentalPeriodEnd } from './rental-period';
 import fieldStyles from '../../styles/fields.module.css';
 import styles from './LeaseTransferForm.module.css';
 import layout from './LeaseTransferFields.module.css';
@@ -49,7 +48,7 @@ export interface TransferFormValues extends CheckoutSettlementFormValues {
   newEndDate: string;
   paymentDay: string;
   rentCycle: LeaseDetailResponseDto['rentCycle'][];
-  terminateDate: string;
+  handoverDate: string;
   transferFeeAmount?: string;
   rentAmount: string;
   roomDepositAmount: string;
@@ -74,7 +73,7 @@ export default function LeaseTransferForm({
   const queryClient = useQueryClient();
   const draft = location.state as {
     leaseId?: string;
-    transferForm?: TransferFormValues;
+    transferForm?: TransferFormValues & { terminateDate?: string };
   } | null;
   const resume = draft?.leaseId === lease.id ? draft.transferForm : undefined;
   const [form] = Form.useForm<TransferFormValues>();
@@ -86,16 +85,24 @@ export default function LeaseTransferForm({
     preserve: true,
   })?.[0];
   const heading = useRef<HTMLHeadingElement>(null);
-  const transferDate = Form.useWatch('terminateDate', { form, preserve: true });
+  const transferDate = Form.useWatch('handoverDate', { form, preserve: true });
   const newEndDate = Form.useWatch('newEndDate', { form, preserve: true });
   const water = Form.useWatch('finalWaterReading', { form, preserve: true });
   const power = Form.useWatch('finalPowerReading', { form, preserve: true });
-  const initialTransferDate = nextRentalPeriodEnd(
-    lease.startDate,
-    businessToday(),
-  );
-  const newStartDate = dayjs(transferDate || initialTransferDate)
+  const earliestHandover = dayjs(lease.startDate)
     .add(1, 'day')
+    .format('YYYY-MM-DD');
+  const today = businessToday();
+  const initialTransferDate =
+    resume?.handoverDate ??
+    (resume?.terminateDate
+      ? dayjs(resume.terminateDate).add(1, 'day').format('YYYY-MM-DD')
+      : today < earliestHandover
+        ? earliestHandover
+        : today);
+  const newStartDate = transferDate || initialTransferDate;
+  const oldEndDate = dayjs(newStartDate)
+    .subtract(1, 'day')
     .format('YYYY-MM-DD');
   const rooms = useCardList(
     roomsControllerListOptions,
@@ -126,7 +133,7 @@ export default function LeaseTransferForm({
   });
   const values = form.getFieldsValue(true) as Partial<TransferFormValues>;
   const previewInput = {
-    terminateDate: values.terminateDate,
+    terminateDate: oldEndDate,
     finalWaterReading: Number(values.finalWaterReading),
     finalPowerReading: Number(values.finalPowerReading),
     transferFeeAmount: Number(values.transferFeeAmount || 0),
@@ -160,7 +167,13 @@ export default function LeaseTransferForm({
     mutationFn: (data: TransferLeaseDto) =>
       leaseTransferControllerTransfer(lease.id, data),
     onSuccess: async ({ data }) => {
-      Toast.show({ icon: 'success', content: '换房完成' });
+      Toast.show({
+        icon: 'success',
+        content:
+          newStartDate > businessToday()
+            ? `换房已办理，${newStartDate} 交接`
+            : '换房完成',
+      });
       void navigate(`/leases/${data.renewal.leaseId}`, { replace: true });
       await queryClient.invalidateQueries();
     },
@@ -177,7 +190,7 @@ export default function LeaseTransferForm({
     }));
   const utilityInputs = {
     leaseId: lease.id,
-    terminateDate: transferDate || initialTransferDate,
+    terminateDate: oldEndDate,
     water,
     power,
   };
@@ -247,7 +260,7 @@ export default function LeaseTransferForm({
       finalPowerReading,
       targetRoomId: fields.targetRoomId[0],
       newEndDate: fields.newEndDate,
-      terminateDate: fields.terminateDate,
+      terminateDate: oldEndDate,
       transferFeeAmount: fields.transferFeeAmount?.trim()
         ? Number(fields.transferFeeAmount)
         : undefined,
@@ -298,7 +311,7 @@ export default function LeaseTransferForm({
         initialValues={{
           ...createCheckoutSettlementInitialValues(),
           autoRenew: lease.autoRenew,
-          terminateDate: initialTransferDate,
+          handoverDate: initialTransferDate,
           newEndDate: (lease.endDate ?? '').slice(0, 10),
           rentAmount: String(lease.rentAmount),
           rentCycle: [lease.rentCycle],
@@ -310,9 +323,8 @@ export default function LeaseTransferForm({
           ...resume,
         }}
         onValuesChange={(changes: Partial<TransferFormValues>) => {
-          if ('terminateDate' in changes)
-            form.setFieldValue('targetRoomId', []);
-          if ('targetRoomId' in changes || 'terminateDate' in changes)
+          if ('handoverDate' in changes) form.setFieldValue('targetRoomId', []);
+          if ('targetRoomId' in changes || 'handoverDate' in changes)
             form.setFieldsValue({
               initialWaterReading: '',
               initialPowerReading: '',
@@ -354,21 +366,12 @@ export default function LeaseTransferForm({
           <>
             {sourceField}
             <Form.Item
-              name="terminateDate"
-              label="换房日期（旧房退租日）"
-              description={`按租赁周期末退租，新房从 ${newStartDate} 起租。`}
+              name="handoverDate"
+              label="换房交接日"
+              description={`旧房租期截至 ${oldEndDate}，交接日当天退旧房、入住新房。`}
               rules={[{ required: true }]}
             >
-              <DateField
-                minDate={lease.startDate.slice(0, 10)}
-                filter={{
-                  day: (value, { date }) =>
-                    isRentalPeriodEnd(
-                      lease.startDate,
-                      dayjs(date).date(value).format('YYYY-MM-DD'),
-                    ),
-                }}
-              />
+              <DateField minDate={earliestHandover} />
             </Form.Item>
             <Form.Item
               name="targetRoomId"
@@ -492,6 +495,7 @@ export default function LeaseTransferForm({
               quoteFailed={quote.isError}
               permissionHint={permissionHint}
               values={values}
+              oldEndDate={oldEndDate}
               priorRoom={priorRoom}
               targetRoom={targetRoom?.label}
               newStartDate={newStartDate}

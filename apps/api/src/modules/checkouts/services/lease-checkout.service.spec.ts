@@ -132,7 +132,12 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         }),
       );
       expect(harness.repos.room.update).toHaveBeenCalledWith(
-        { id: 'r1', status: 'OCCUPIED' },
+        {
+          id: 'r1',
+          status: expect.objectContaining({
+            value: expect.arrayContaining(['PENDING_MOVE_OUT', 'OCCUPIED']),
+          }),
+        },
         expect.objectContaining({ status: 'VACANT' }),
       );
       expect(harness.repos.lease.update).toHaveBeenCalledWith(
@@ -312,7 +317,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
       terminationReason: TerminationReason.MUTUAL,
     };
 
-    it('发起与取消只更新租约的退租计划', async () => {
+    it('发起和取消退租同步房态，验收及账单留到结算时创建', async () => {
       harness.repos.lease.findOne
         .mockResolvedValueOnce(buildLease())
         .mockResolvedValueOnce(buildLease({ checkoutPlan: plan }));
@@ -325,7 +330,16 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
       ]);
       expect(harness.repos.checkout.create).not.toHaveBeenCalled();
       expect(harness.repos.bill.save).not.toHaveBeenCalled();
-      expect(harness.repos.room.update).not.toHaveBeenCalled();
+      expect(harness.repos.room.update.mock.calls).toEqual([
+        [
+          expect.objectContaining({ id: 'r1' }),
+          { status: 'PENDING_MOVE_OUT', handoverOn: null },
+        ],
+        [
+          expect.objectContaining({ id: 'r1' }),
+          { status: 'OCCUPIED', handoverOn: null },
+        ],
+      ]);
     });
 
     it('已有计划禁止重复发起，且不可提前结算', async () => {

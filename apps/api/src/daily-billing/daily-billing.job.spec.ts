@@ -19,6 +19,7 @@ function setup() {
     { expireMasterLeases: expireMaster } as never,
     { generateCurrentBills: bills } as never,
     { generateExpenses: expenses } as never,
+    { completeDueHandovers: step('房间交接') } as never,
   );
   return { job, steps, renew, expire, expireMaster, bills, expenses };
 }
@@ -33,6 +34,7 @@ describe('DailyBillingJob', () => {
     expect(steps).toEqual([
       '续租',
       '租约到期',
+      '房间交接',
       '拿房合同到期',
       '应收出账',
       '应付出账',

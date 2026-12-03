@@ -76,7 +76,7 @@ export class LeaseCheckoutService {
     private readonly billingEngine: BillingEngineService,
   ) {}
 
-  /** 登记意向仅写租约，在行锁内防止重复登记。 */
+  /** 登记退租意向并标记房间待退房，在行锁内防止重复登记。 */
   async scheduleCheckout(leaseId: string, plan: LeaseCheckoutPlanDto) {
     return this.dataSource.transaction(async (manager) => {
       const lease = await this.lockEffectiveLease(leaseId, manager);
@@ -91,6 +91,12 @@ export class LeaseCheckoutService {
         plan.terminationReason,
       );
       await this.leaseLifecycle.setCheckoutPlan(manager, leaseId, plan);
+      await this.roomLifecycle.setCheckoutPlanned(
+        manager,
+        lease.roomId,
+        lease.startDate,
+        true,
+      );
       return plan;
     });
   }
@@ -99,8 +105,15 @@ export class LeaseCheckoutService {
   async cancelCheckout(leaseId: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       const lease = await this.lockEffectiveLease(leaseId, manager);
-      if (lease.checkoutPlan)
+      if (lease.checkoutPlan) {
         await this.leaseLifecycle.setCheckoutPlan(manager, leaseId, null);
+        await this.roomLifecycle.setCheckoutPlanned(
+          manager,
+          lease.roomId,
+          lease.startDate,
+          false,
+        );
+      }
     });
   }
 
@@ -359,6 +372,7 @@ export class LeaseCheckoutService {
       context.checkout,
       collected.settlementBillIds,
       manager,
+      dto.moveOutOn,
     );
     return buildTerminationResult({
       context,
@@ -486,6 +500,7 @@ export class LeaseCheckoutService {
     checkout: Checkout,
     settlementBillIds: string[],
     manager: EntityManager,
+    moveOutOn?: string,
   ) {
     const updated = await manager.getRepository(Checkout).update(
       { id: checkout.id, status: CheckoutStatus.INSPECTED },
@@ -497,7 +512,7 @@ export class LeaseCheckoutService {
     if (!updated.affected) {
       throw new BadRequestException('验收单状态已变化，不能重复完成结算');
     }
-    await this.roomLifecycle.releaseRoom(manager, lease.roomId);
+    await this.roomLifecycle.releaseRoom(manager, lease.roomId, moveOutOn);
     const early = isEarlyTermination(
       terminationLiabilityEndDate(lease),
       checkout.terminateDate ?? startOfDay(businessDateStart()).toDate(),

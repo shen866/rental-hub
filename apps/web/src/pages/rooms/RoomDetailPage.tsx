@@ -251,6 +251,17 @@ export default function RoomDetailPage() {
                 items={[
                   { label: '所属公寓', value: room.apartment?.name ?? '—' },
                   { label: '房间号', value: room.roomNo },
+                  ...(room.handoverOn
+                    ? [
+                        {
+                          label:
+                            room.status === 'PENDING_MOVE_IN'
+                              ? '预计入住日'
+                              : '换房交接日',
+                          value: room.handoverOn,
+                        },
+                      ]
+                    : []),
                   { label: '户型', value: formatRoomLayout(room) },
                   {
                     label: '面积',

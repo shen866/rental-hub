@@ -1,10 +1,9 @@
 import { Link } from 'react-router-dom';
-import { SetOutline } from 'antd-mobile-icons';
 import type { Room } from '@rental-hub/api-client';
-import { isRoomRented } from './room';
 import { formatMoney } from '../../lib/format';
 import { roomStatusLabels } from '../../lib/labels';
 import { mobileStatusColor } from '../../lib/status-color';
+import { roomFocusStatus } from './room';
 import roomMatrixStyles from './RoomMatrix.module.css';
 
 /** 用紧凑网格展示房号、出租状态和需要关注的维护状态。 */
@@ -26,20 +25,15 @@ export default function RoomMatrix({
       data-listing-info={showListingInfo}
     >
       {rooms.map((room) => {
-        const rented = isRoomRented(room);
-        const rentalLabel = rented ? '已出租' : '未出租';
-        const statusLabel = showListingInfo
-          ? roomStatusLabels[room.status]
-          : rentalLabel;
+        const statusLabel = roomStatusLabels[room.status];
         const maintaining = room.maintenanceStatus === 'MAINTENANCE';
         const rent =
           showListingInfo && room.targetRent != null
             ? formatMoney(room.targetRent)
             : undefined;
         const label = `${actionLabel}房间 ${room.roomNo}，${statusLabel}${room.hasOpenBooking ? '，已预订' : ''}${maintaining ? '，维护中' : ''}${rent ? `，目标月租 ${rent}` : ''}`;
-        const statusColor = mobileStatusColor(
-          showListingInfo ? room.status : rented ? 'RENTED' : 'UNRENTED',
-        );
+        const statusColor = mobileStatusColor(room.status);
+        const accent = mobileStatusColor(roomFocusStatus(room));
         const content = (
           <>
             <strong className={roomMatrixStyles.number}>{room.roomNo}</strong>
@@ -51,11 +45,20 @@ export default function RoomMatrix({
               {statusLabel}
             </span>
             {room.hasOpenBooking && (
-              <span className={roomMatrixStyles.status}>已预订</span>
+              <span
+                className={roomMatrixStyles.status}
+                style={{ color: mobileStatusColor('BOOKED') }}
+              >
+                <span aria-hidden="true" className={roomMatrixStyles.dot} />
+                已预订
+              </span>
             )}
             {maintaining && (
-              <span className={roomMatrixStyles.maintenance}>
-                <SetOutline aria-hidden="true" />
+              <span
+                className={roomMatrixStyles.status}
+                style={{ color: mobileStatusColor('MAINTENANCE') }}
+              >
+                <span aria-hidden="true" className={roomMatrixStyles.dot} />
                 维护中
               </span>
             )}
@@ -72,7 +75,7 @@ export default function RoomMatrix({
             key={room.id}
             to={`/rooms/${room.id}`}
             className={roomMatrixStyles.room}
-            style={{ borderColor: statusColor }}
+            style={{ color: accent }}
             aria-label={label}
           >
             {content}
@@ -82,7 +85,7 @@ export default function RoomMatrix({
             key={room.id}
             type="button"
             className={roomMatrixStyles.room}
-            style={{ borderColor: statusColor }}
+            style={{ color: accent }}
             aria-label={label}
             aria-haspopup="dialog"
             onClick={() => onOpen(room)}

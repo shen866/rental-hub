@@ -1,3 +1,4 @@
+import { RoomLifecycleService } from '../src/modules/apartments';
 import { BookingsService } from '../src/modules/bookings';
 import { BillingEngineService } from '../src/modules/bills';
 import { Checkout } from '../src/modules/checkouts/entities/checkout.entity';
@@ -431,7 +432,24 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       .get(`/api/v1/staff/rooms/${f.rooms[0].id}`)
       .set(headers)
       .expect(200);
-    expect(room.body.data.rentalStatus).toBe('RENTED');
+    expect(room.body.data).toMatchObject({
+      status: 'PENDING_MOVE_IN',
+      rentalStatus: 'PENDING_MOVE_IN',
+      handoverOn: key(30),
+    });
+    const lifecycle = app.get(RoomLifecycleService);
+    await lifecycle.completeDueHandovers(today.add(29, 'day').toDate());
+    expect(
+      await dataSource
+        .getRepository(Room)
+        .findOneByOrFail({ id: f.rooms[0].id }),
+    ).toMatchObject({ status: 'PENDING_MOVE_IN' });
+    await lifecycle.completeDueHandovers(today.add(30, 'day').toDate());
+    expect(
+      await dataSource
+        .getRepository(Room)
+        .findOneByOrFail({ id: f.rooms[0].id }),
+    ).toMatchObject({ status: 'OCCUPIED', handoverOn: null });
     const leaseId = result.body.data.id as string;
     expect(await dataSource.getRepository(Bill).countBy({ leaseId })).toBe(0);
     await app.get(BillingEngineService).billUpTo(leaseId, {
@@ -638,7 +656,19 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       .get(`/api/v1/staff/rooms/${f.rooms[0].id}`)
       .set(headers)
       .expect(200);
-    expect(room.body.data.status).toBe('OCCUPIED');
+    expect(room.body.data).toMatchObject({
+      status: 'PENDING_MOVE_OUT',
+      rentalStatus: 'PENDING_MOVE_OUT',
+      handoverOn: null,
+    });
+    await app
+      .get(RoomLifecycleService)
+      .completeDueHandovers(today.add(2, 'day').toDate());
+    expect(
+      await dataSource
+        .getRepository(Room)
+        .findOneByOrFail({ id: f.rooms[0].id }),
+    ).toMatchObject({ status: 'PENDING_MOVE_OUT' });
     await f.req
       .post(`${path}/checkout-plan/settle`)
       .set(headers)
@@ -651,6 +681,11 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     const afterBilling = await bills.countBy({ leaseId: id });
     expect(afterBilling).toBeGreaterThan(beforeBills);
     await f.req.delete(`${path}/checkout-plan`).set(headers).expect(204);
+    expect(
+      await dataSource
+        .getRepository(Room)
+        .findOneByOrFail({ id: f.rooms[0].id }),
+    ).toMatchObject({ status: 'OCCUPIED' });
     const cancelled = await f.req.get(path).set(headers).expect(200);
     expect(cancelled.body.data).toMatchObject({
       status: 'ACTIVE',

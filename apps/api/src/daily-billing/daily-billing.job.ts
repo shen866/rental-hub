@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { businessDateStart, dateKeyOf } from '../common/utils/date.util';
+import { RoomLifecycleService } from '../modules/apartments';
 import { BillingEngineService } from '../modules/bills';
 import { ExpenseEngineService } from '../modules/expenses';
 import { LeaseLifecycleService } from '../modules/leases';
@@ -29,6 +30,7 @@ export class DailyBillingJob
     private readonly masterLeases: ExpireMasterLeasesService,
     private readonly bills: BillingEngineService,
     private readonly expenses: ExpenseEngineService,
+    private readonly rooms: RoomLifecycleService,
   ) {}
 
   /** 启动时先等到期状态补齐，出账可在后台继续。 */
@@ -69,6 +71,9 @@ export class DailyBillingJob
       await this.leases.autoRenewExpiredLeases(today);
       await this.leases.expireLeases(today);
     });
+    await this.runStage(day, '房间交接', () =>
+      this.rooms.completeDueHandovers(today),
+    );
     const masterLeasesReady = await this.runStage(day, '拿房合同到期流转', () =>
       this.masterLeases.expireMasterLeases(today),
     );

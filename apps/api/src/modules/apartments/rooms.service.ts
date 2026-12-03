@@ -210,7 +210,7 @@ export class RoomsService {
         status: In(OCCUPYING_LEASE_STATUSES),
       },
     });
-    if (activeLeases > 0)
+    if (activeLeases > 0 || room.status === RoomStatus.PENDING_MOVE_OUT)
       throw new BadRequestException('该房间存在待首款或生效租约，无法删除');
     await this.dataSource.transaction(async (manager) => {
       await manager.getRepository(Room).softDelete(roomId);

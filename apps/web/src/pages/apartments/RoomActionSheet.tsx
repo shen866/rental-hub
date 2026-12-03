@@ -7,7 +7,7 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
-import { isRoomRented } from './room';
+import { rentalStatusOf } from './room';
 
 const occupyingStatuses = ['ACTIVE', 'RENEWING', 'PENDING_CHECKOUT'] as const;
 
@@ -31,7 +31,7 @@ export default function RoomActionSheet({
 }) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const rented = isRoomRented(room);
+  const rented = rentalStatusOf(room) !== 'UNRENTED';
   const canViewLease = rented && hasPermission(user, 'lease:view');
   const leases = useQueries({
     queries: occupyingStatuses.map((status) =>

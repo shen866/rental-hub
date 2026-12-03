@@ -1226,7 +1226,14 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["PENDING_START", "VACANT", "OCCUPIED", "EXITED"]
+              "enum": [
+                "PENDING_START",
+                "VACANT",
+                "OCCUPIED",
+                "PENDING_MOVE_IN",
+                "PENDING_MOVE_OUT",
+                "EXITED"
+              ]
             }
           },
           {
@@ -1323,7 +1330,14 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["PENDING_START", "VACANT", "OCCUPIED", "EXITED"]
+              "enum": [
+                "PENDING_START",
+                "VACANT",
+                "OCCUPIED",
+                "PENDING_MOVE_IN",
+                "PENDING_MOVE_OUT",
+                "EXITED"
+              ]
             }
           },
           {
@@ -7875,7 +7889,12 @@
             "description": "有未结束、未过入住日的预订时在房态视图显示标记。"
           },
           "rentalStatus": {
-            "enum": ["RENTED", "UNRENTED"],
+            "enum": [
+              "PENDING_MOVE_IN",
+              "PENDING_MOVE_OUT",
+              "RENTED",
+              "UNRENTED"
+            ],
             "type": "string"
           },
           "maintenanceStatus": {
@@ -7920,8 +7939,20 @@
             }
           },
           "status": {
-            "enum": ["PENDING_START", "VACANT", "OCCUPIED", "EXITED"],
+            "enum": [
+              "PENDING_START",
+              "VACANT",
+              "OCCUPIED",
+              "PENDING_MOVE_IN",
+              "PENDING_MOVE_OUT",
+              "EXITED"
+            ],
             "type": "string"
+          },
+          "handoverOn": {
+            "type": "string",
+            "nullable": true,
+            "description": "自动入住或已结算换房的交接日。普通退租意向须现场结算，不设置自动交接日。"
           },
           "vacantSince": {
             "format": "date-time",
@@ -8236,7 +8267,14 @@
             "description": "房间号"
           },
           "status": {
-            "enum": ["PENDING_START", "VACANT", "OCCUPIED", "EXITED"],
+            "enum": [
+              "PENDING_START",
+              "VACANT",
+              "OCCUPIED",
+              "PENDING_MOVE_IN",
+              "PENDING_MOVE_OUT",
+              "EXITED"
+            ],
             "type": "string",
             "description": "房间状态"
           },
@@ -8336,7 +8374,14 @@
           },
           "status": {
             "type": "string",
-            "enum": ["PENDING_START", "VACANT", "OCCUPIED", "EXITED"]
+            "enum": [
+              "PENDING_START",
+              "VACANT",
+              "OCCUPIED",
+              "PENDING_MOVE_IN",
+              "PENDING_MOVE_OUT",
+              "EXITED"
+            ]
           }
         }
       },

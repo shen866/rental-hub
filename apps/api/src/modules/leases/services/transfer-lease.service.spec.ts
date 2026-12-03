@@ -137,14 +137,28 @@ describe('TransferLeaseService', () => {
     expect(renew.signTransferLease).not.toHaveBeenCalled();
   });
 
-  it('周期中途换房在任何结算前拒绝', async () => {
-    await expect(
-      service.execute(
-        'lease-1',
-        { ...dto, terminateDate: '2025-03-14' },
-        'operator-1',
-      ),
-    ).rejects.toThrow('仅支持在租赁周期结束日换房');
-    expect(checkout.terminateInTransaction).not.toHaveBeenCalled();
+  it('允许周期中途换房，房间交接与新房起租使用同一日期', async () => {
+    await service.execute(
+      'lease-1',
+      { ...dto, terminateDate: '2025-03-03' },
+      'operator-1',
+    );
+    expect(checkout.terminateInTransaction).toHaveBeenCalledWith(
+      'lease-1',
+      expect.objectContaining({
+        terminateDate: '2025-03-03',
+        moveOutOn: '2025-03-04',
+      }),
+      'operator-1',
+      manager,
+    );
+    expect(renew.signTransferLease).toHaveBeenCalledWith(
+      'lease-1',
+      expect.objectContaining({
+        startDate: '2025-03-04',
+      }),
+      'operator-1',
+      manager,
+    );
   });
 });

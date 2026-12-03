@@ -157,7 +157,9 @@ export class LedgerService {
     );
     const costRatio = roomId ? (managedRooms[0]?.shareRatio ?? 0) : 1;
     const occupiedRoomCount = rooms.filter(
-      (room) => room.status === RoomStatus.OCCUPIED,
+      ({ status }) =>
+        status === RoomStatus.OCCUPIED ||
+        status === RoomStatus.PENDING_MOVE_OUT,
     ).length;
     const totalRoomCount = rooms.length;
 

@@ -51,7 +51,17 @@
     var(--status-error-solid),
     var(--adm-color-danger)
   );
+  --status-occupied-solid: #336d23;
+  --status-occupied: light-dark(var(--status-occupied-solid), #8ed674);
+  --status-move-in-solid: #006c82;
+  --status-move-in: light-dark(var(--status-move-in-solid), #62d0e4);
+  --status-upcoming-solid: #4347a3;
+  --status-upcoming: light-dark(var(--status-upcoming-solid), #abb3ff);
+  --status-exited-solid: #794a35;
+  --status-exited: light-dark(var(--status-exited-solid), #e4ab8c);
   --status-default: var(--muted);
+  --status-move-out-solid: var(--accent-purple-solid);
+  --status-move-out: var(--accent-purple);
 
   --brand-dark: #103f38;
   --brand-gradient: linear-gradient(115deg, var(--brand-dark), #0b564b);
@@ -62,7 +72,8 @@
   --on-brand-line: rgb(255 255 255 / 25%);
   --on-brand-fill: rgb(255 255 255 / 9%);
   --on-brand-active: rgb(255 255 255 / 18%);
-  --accent-purple: light-dark(#7050a6, #c7a7ff);
+  --accent-purple-solid: #7050a6;
+  --accent-purple: light-dark(var(--accent-purple-solid), #c7a7ff);
 
   /* 以 4px 为基本单位，2px 用于短标签和紧邻的说明。 */
   --space-2: 2px;

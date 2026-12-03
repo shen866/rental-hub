@@ -2,11 +2,7 @@ import { settlementCashPermissions } from '../../identity/permissions.constants'
 import { ManualSettlementRequiredException } from '../../../shared/manual-settlement-required.exception';
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 import { Lease } from '../entities/lease.entity';
-import {
-  LeaseChargesService,
-  rentalMonthIndex,
-  rentMonthStart,
-} from '../../bills';
+import { LeaseChargesService } from '../../bills';
 import {
   BadRequestException,
   Injectable,
@@ -46,7 +42,7 @@ export class TransferLeaseService {
     );
   }
 
-  /** 周期末换房共用事务：房租押金结转，钥匙押金单独结算。 */
+  /** 换房共用事务：房租押金结转，钥匙押金单独结算。 */
   async execute(
     leaseId: string,
     dto: TransferLeaseDto,
@@ -83,23 +79,16 @@ export class TransferLeaseService {
       if (oldLease.roomId === dto.targetRoomId)
         throw new BadRequestException('新房间必须与旧房间不同');
       const transferDate = startOfDay(dto.terminateDate ?? businessToday());
-      const month = rentalMonthIndex(oldLease.startDate, transferDate.toDate());
-      const periodEnd = rentMonthStart(oldLease.startDate, month + 1).subtract(
-        1,
-        'day',
-      );
-      if (!transferDate.isSame(periodEnd, 'day'))
-        throw new BadRequestException(
-          '仅支持在租赁周期结束日换房，新房从次日起租',
-        );
+      const handoverOn = transferDate.add(1, 'day').format('YYYY-MM-DD');
       if (dto.rentSettlementMode === RentSettlementMode.DAILY)
-        throw new BadRequestException('周期末换房按月结算，不支持转日租');
+        throw new BadRequestException('换房按月结算，不支持转日租');
       const checkout = await this.checkout.terminateInTransaction(
         leaseId,
         {
           ...dto,
           terminationReason: TerminationReason.MUTUAL,
           extraFees: transferSettlementFees(dto),
+          moveOutOn: handoverOn,
           transferRoomDeposit: dto.roomDepositAmount ?? oldLease.depositAmount,
           ...cashPermissions,
         },
@@ -112,7 +101,7 @@ export class TransferLeaseService {
         leaseId,
         {
           ...dto,
-          startDate: transferDate.add(1, 'day').format('YYYY-MM-DD'),
+          startDate: handoverOn,
           endDate: dto.newEndDate,
           targetRoomId: dto.targetRoomId,
         },

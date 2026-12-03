@@ -17,6 +17,7 @@ export default function LeaseTransferReview({
   values,
   priorRoom,
   targetRoom,
+  oldEndDate,
   newStartDate,
   leaseId,
 }: {
@@ -26,6 +27,7 @@ export default function LeaseTransferReview({
   values: Partial<TransferFormValues>;
   priorRoom: string;
   targetRoom?: string;
+  oldEndDate: string;
   newStartDate: string;
   leaseId: string;
 }) {
@@ -51,8 +53,10 @@ export default function LeaseTransferReview({
             </div>
           </div>
           <dl className={styles.terms}>
-            <dt>原房退租日</dt>
-            <dd>{values.terminateDate} · 按月结算</dd>
+            <dt>换房交接日</dt>
+            <dd>{newStartDate}</dd>
+            <dt>旧房计租至</dt>
+            <dd>{oldEndDate} · 已入住月份按整月结算</dd>
             <dt>新房租期</dt>
             <dd>
               {newStartDate} 至 {values.newEndDate}
@@ -102,7 +106,7 @@ export default function LeaseTransferReview({
         </section>
         <LeaseTransferUtilities
           leaseId={leaseId}
-          terminateDate={values.terminateDate ?? ''}
+          terminateDate={oldEndDate}
           water={values.finalWaterReading}
           power={values.finalPowerReading}
           review

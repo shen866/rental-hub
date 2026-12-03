@@ -1,3 +1,4 @@
+import { businessToday, dateKeyOf } from '../../../common/utils/date.util';
 import type { RoomCounts } from '../../../shared/room-layout';
 import { WorkOrderAvailabilityService } from '../../work-orders';
 import {
@@ -7,8 +8,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, Not, Repository } from 'typeorm';
-import { Room, RoomStatus } from '../entities/room.entity';
+import { EntityManager, In, LessThanOrEqual, Not, Repository } from 'typeorm';
+import { HELD_ROOM_STATUSES, Room, RoomStatus } from '../entities/room.entity';
 
 @Injectable()
 export class RoomLifecycleService {
@@ -39,30 +40,83 @@ export class RoomLifecycleService {
       throw new ConflictException('该房间有影响出租的未完成工单，不能出租');
     if (room.status !== RoomStatus.VACANT)
       throw new ConflictException('仅可出租单元可以签约');
+    const moveInOn = leaseStart && dateKeyOf(leaseStart);
+    const pending = moveInOn && moveInOn > businessToday();
     await this.roomRepo(manager).update(roomId, {
-      status: RoomStatus.OCCUPIED,
+      status: pending ? RoomStatus.PENDING_MOVE_IN : RoomStatus.OCCUPIED,
+      handoverOn: pending ? moveInOn : null,
       vacantSince: null,
     });
   }
 
   async assertOccupied(manager: EntityManager, roomId: string): Promise<void> {
     const room = await this.lockRoom(manager, roomId);
-    if (room.status !== RoomStatus.OCCUPIED)
+    if (!HELD_ROOM_STATUSES.includes(room.status))
       throw new ConflictException('房间未被租约占用，不能激活租约');
   }
 
-  /** 现场结清后立即释放为可出租；短时清洁不阻塞签约。 */
-  async releaseRoom(manager: EntityManager, roomId: string): Promise<void> {
+  /** 已结算的未来换房保留旧房至交接日，普通退房结清后立即释放。 */
+  async releaseRoom(
+    manager: EntityManager,
+    roomId: string,
+    moveOutOn?: string,
+  ): Promise<void> {
+    const pending = moveOutOn && moveOutOn > businessToday();
     const result = await this.roomRepo(manager).update(
-      { id: roomId, status: RoomStatus.OCCUPIED },
+      { id: roomId, status: In(HELD_ROOM_STATUSES) },
       {
-        status: RoomStatus.VACANT,
-        vacantSince: new Date(),
+        status: pending ? RoomStatus.PENDING_MOVE_OUT : RoomStatus.VACANT,
+        handoverOn: pending ? moveOutOn : null,
+        vacantSince: pending ? null : new Date(),
       },
     );
     if (!result.affected) {
       throw new ConflictException('房间当前不在租，不能完成退租');
     }
+  }
+
+  /** 租约锁内同步退租意向；撤回时按原起租日恢复入住进度。 */
+  async setCheckoutPlanned(
+    manager: EntityManager,
+    roomId: string,
+    startDate: Date,
+    planned: boolean,
+  ) {
+    const moveInOn = dateKeyOf(startDate);
+    const pendingMoveIn = !planned && moveInOn > businessToday();
+    const result = await this.roomRepo(manager).update(
+      { id: roomId, status: In(HELD_ROOM_STATUSES) },
+      {
+        status: planned
+          ? RoomStatus.PENDING_MOVE_OUT
+          : pendingMoveIn
+            ? RoomStatus.PENDING_MOVE_IN
+            : RoomStatus.OCCUPIED,
+        handoverOn: pendingMoveIn ? moveInOn : null,
+      },
+    );
+    if (!result.affected) throw new ConflictException('房间占用状态已变化');
+  }
+
+  /** 在一个事务内补齐所有到期交接；意向退租没有自动交接日。 */
+  async completeDueHandovers(today: Date) {
+    const due = LessThanOrEqual(dateKeyOf(today));
+    await this.roomsRepository.manager.transaction(async (manager) => {
+      const rooms = this.roomRepo(manager);
+      await rooms.update(
+        { status: RoomStatus.PENDING_MOVE_OUT, handoverOn: due },
+        {
+          status: RoomStatus.VACANT,
+          vacantSince: () =>
+            `"handoverOn"::timestamp AT TIME ZONE 'Asia/Shanghai'`,
+          handoverOn: null,
+        },
+      );
+      await rooms.update(
+        { status: RoomStatus.PENDING_MOVE_IN, handoverOn: due },
+        { status: RoomStatus.OCCUPIED, handoverOn: null, vacantSince: null },
+      );
+    });
   }
 
   /** 作废退租结算时，仅在房间仍为空置时恢复在租状态。 */
@@ -83,7 +137,7 @@ export class RoomLifecycleService {
   async exitRooms(manager: EntityManager, apartmentId: string): Promise<void> {
     await this.roomRepo(manager).update(
       { apartmentId, status: Not(RoomStatus.EXITED) },
-      { status: RoomStatus.EXITED, vacantSince: null },
+      { status: RoomStatus.EXITED, vacantSince: null, handoverOn: null },
     );
   }
 
@@ -148,8 +202,9 @@ export class RoomLifecycleService {
       lock: { mode: 'pessimistic_write' },
     });
     if (
-      existing?.status === RoomStatus.OCCUPIED &&
-      data.status !== RoomStatus.OCCUPIED
+      existing &&
+      HELD_ROOM_STATUSES.includes(existing.status) &&
+      data.status !== existing.status
     )
       throw new BadRequestException(
         `房间 ${data.roomNo} 已被占用，不能通过迁移更改房态`,

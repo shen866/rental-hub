@@ -19,7 +19,17 @@ export function compareRoomsByFloorAndNumber(
   );
 }
 
-/** 兼容只提供房间状态的旧记录。 */
-export function isRoomRented(room: Room) {
-  return room.rentalStatus === 'RENTED' || room.status === 'OCCUPIED';
+/** 兼容只提供房间状态的记录。 */
+export function rentalStatusOf(room: Room) {
+  if (room.rentalStatus) return room.rentalStatus;
+  if (room.status === 'PENDING_MOVE_IN' || room.status === 'PENDING_MOVE_OUT')
+    return room.status;
+  return room.status === 'OCCUPIED' ? 'RENTED' : 'UNRENTED';
+}
+
+/** 维护优先恢复出租条件，有预订的房间进入签约跟进。 */
+export function roomFocusStatus(room: Room) {
+  if (room.maintenanceStatus === 'MAINTENANCE') return 'MAINTENANCE';
+  if (room.hasOpenBooking) return 'BOOKED';
+  return room.status;
 }

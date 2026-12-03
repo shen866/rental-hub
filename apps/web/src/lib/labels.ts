@@ -14,7 +14,9 @@ export const apartmentStatusLabels: Record<string, string> = {
 export const roomStatusLabels: Record<string, string> = {
   PENDING_START: '待生效',
   VACANT: '空置',
-  OCCUPIED: '已租',
+  OCCUPIED: '已出租',
+  PENDING_MOVE_IN: '待入住',
+  PENDING_MOVE_OUT: '待退房',
   EXITED: '已退出',
 };
 

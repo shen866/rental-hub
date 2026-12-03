@@ -1483,7 +1483,7 @@ describe('合同外收费 (e2e)', () => {
     expect(await cash.countBy({ leaseId: f.id })).toBe(initialCash);
     expect(
       await db.getRepository(Room).findOneByOrFail({ id: lease.roomId }),
-    ).toMatchObject({ status: 'OCCUPIED' });
+    ).toMatchObject({ status: 'PENDING_MOVE_OUT' });
     expect(
       await db.getRepository(Lease).findOneByOrFail({ id: f.id }),
     ).toMatchObject({

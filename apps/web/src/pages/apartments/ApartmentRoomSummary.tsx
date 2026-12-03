@@ -39,7 +39,9 @@ export default function ApartmentRoomSummary({
     );
   }
 
-  const occupied = rooms.filter(({ status }) => status === 'OCCUPIED').length;
+  const occupied = rooms.filter(
+    ({ status }) => status === 'OCCUPIED' || status === 'PENDING_MOVE_OUT',
+  ).length;
   const occupancy = total > 0 ? occupied / total : null;
   return (
     <section className={styles.roomPanel} aria-label="房间经营概览">
