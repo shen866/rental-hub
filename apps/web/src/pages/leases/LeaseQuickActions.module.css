@@ -1,5 +1,8 @@
 .action {
   composes: shortcut from '../../styles/shortcuts.module.css';
+  appearance: none;
+  border: 0;
+  background: transparent;
   cursor: pointer;
 }
 
