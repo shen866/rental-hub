@@ -61,7 +61,7 @@ export default function ProfileSettings() {
                   prefix={<BillOutline className={styles.menuIcon} />}
                   arrow
                 >
-                  租约附加费类型
+                  合同内附加费类型
                 </List.Item>
               </Link>
             )}

@@ -114,7 +114,7 @@ export default function LeaseContractInfoSection({
       )}
       {lease.fees.length > 0 && (
         <div>
-          <h3>附加费</h3>
+          <h3>合同内附加费</h3>
           <div className={recordStyles.recordList}>
             {lease.fees.map((fee) => (
               <div

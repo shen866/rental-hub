@@ -3,7 +3,6 @@ import { LeaseFeeCategory } from '../leases/entities/lease-fee.entity';
 
 export const FEE_FIELDS = [
   ['managementFee', LeaseFeeCategory.MANAGEMENT, '管理费'],
-  ['networkFee', LeaseFeeCategory.NETWORK, '网费'],
   ['sanitationFee', LeaseFeeCategory.SANITATION, '卫生费'],
 ] as const;
 

@@ -216,7 +216,7 @@ describe('经营台账迁移', () => {
       keyDepositAmount: 60,
       keyDepositPaidAmount: 40,
       keyHolding: 1,
-      networkFee: 20,
+      networkFee: 20.01,
       waterUnitPrice: 4,
       autoRenew: '否',
       additionalFees: JSON.stringify([

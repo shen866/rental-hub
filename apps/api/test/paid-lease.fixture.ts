@@ -17,6 +17,7 @@ export async function createPaidLease(
     paymentAmount?: number;
     fees?: { name: string; amount: number }[];
     autoRenew?: boolean;
+    rentCycle?: 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
   } = {},
 ) {
   const db = app.get(DataSource);
@@ -56,7 +57,7 @@ export async function createPaidLease(
       endDate: now.add(1, 'year').format('YYYY-MM-DD'),
       autoRenew,
       rentAmount: 1000,
-      rentCycle: 'MONTHLY',
+      rentCycle: options.rentCycle ?? 'MONTHLY',
       fees,
       waterUnitPrice: 4,
       powerUnitPrice: 0.8,

@@ -43,7 +43,7 @@ jest.mock('../../../common/utils/date.util', () => {
   return { ...actual, businessToday: () => '2026-09-16' };
 });
 
-import { saveMeterReading } from '../../bills';
+import { LeaseChargesService, saveMeterReading } from '../../bills';
 import { HistoryImporter } from './history-importer';
 import type { ImportBatchRow } from '../types/history-row.type';
 
@@ -193,6 +193,13 @@ const setup = () => {
     new DepositService(undefined as never, undefined as never),
     new TenantsService(undefined as never, undefined as never),
     new MetersService(undefined as never),
+    new LeaseChargesService(
+      undefined as never,
+      undefined as never,
+      undefined as never,
+      undefined as never,
+      undefined as never,
+    ),
   );
   return { repos, manager, importer, givenApartment, givenRoom, givenLease };
 };

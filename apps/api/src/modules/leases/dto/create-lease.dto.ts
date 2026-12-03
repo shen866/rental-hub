@@ -96,7 +96,7 @@ export class CreateLeaseDto {
   @IsString()
   note?: string;
 
-  /** 附加费（管理费、网费等），每条按同一账期随租金收取 */
+  /** 合同内附加费（如管理费），每条按同一账期随租金收取 */
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(20)

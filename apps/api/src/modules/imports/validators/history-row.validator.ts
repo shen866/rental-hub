@@ -90,7 +90,11 @@ export class HistoryRowValidator {
       errors.push(this.error(row.rowNumber, 'autoRenew', '请填写是或否'));
     if (
       row.leaseRef &&
-      (row.additionalFees || row.autoRenew || row.nextBillingDate)
+      (row.additionalFees ||
+        row.autoRenew ||
+        row.nextBillingDate ||
+        row.networkPrepaidThrough ||
+        row.networkStopDate)
     )
       errors.push(
         this.error(
@@ -168,7 +172,13 @@ export class HistoryRowValidator {
     today: string,
     errors: ImportRowError[],
   ): void {
-    for (const field of ['startDate', 'endDate', 'nextBillingDate'] as const) {
+    for (const field of [
+      'startDate',
+      'endDate',
+      'nextBillingDate',
+      'networkPrepaidThrough',
+      'networkStopDate',
+    ] as const) {
       const value = row[field];
       if (value !== undefined && !normalizeHistoryDate(value))
         errors.push(

@@ -619,7 +619,7 @@ export default function LeaseCreateForm({
           {feesExpanded ? (
             <Form.Item
               name="fees"
-              label="附加费"
+              label="合同内附加费"
               rules={[{ validator: validateLeaseFees }]}
               validateTrigger="onBlur"
             >
@@ -636,7 +636,7 @@ export default function LeaseCreateForm({
                 setFeesExpanded(true);
               }}
             >
-              添加附加费
+              添加合同内附加费
             </Button>
           )}
         </div>

@@ -1,6 +1,5 @@
 import { Button, Card } from 'antd-mobile';
 import {
-  AddOutline,
   BillOutline,
   CollectMoneyOutline,
   FileOutline,
@@ -41,9 +40,7 @@ export default function LeaseQuickActions({
   active: boolean;
   onAction: (action: 'renew' | 'transfer' | 'terminate') => void;
 }) {
-  const [chargeType, setChargeType] = useState<
-    'recurring' | 'incidental' | null
-  >(null);
+  const [incidentalOpen, setIncidentalOpen] = useState(false);
   const [returningKeys, setReturningKeys] = useState(false);
   const navigate = useNavigate();
   const canManageKeys = canManage && canManageBills;
@@ -85,17 +82,10 @@ export default function LeaseQuickActions({
     },
     {
       group: '服务与费用',
-      title: '开通服务',
-      icon: <AddOutline />,
-      visible: canManageBills,
-      onClick: () => setChargeType('recurring'),
-    },
-    {
-      group: '服务与费用',
       title: '临时收费',
       icon: <BillOutline />,
       visible: canManageBills,
-      onClick: () => setChargeType('incidental'),
+      onClick: () => setIncidentalOpen(true),
     },
     {
       group: '服务与费用',
@@ -198,12 +188,12 @@ export default function LeaseQuickActions({
           onClose={() => setReturningKeys(false)}
         />
       )}
-      {chargeType && (
+      {incidentalOpen && (
         <LeaseChargeForm
           leaseId={lease.id}
           startDate={lease.startDate}
-          recurring={chargeType === 'recurring'}
-          onClose={() => setChargeType(null)}
+          recurring={false}
+          onClose={() => setIncidentalOpen(false)}
         />
       )}
     </>

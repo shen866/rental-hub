@@ -1,3 +1,4 @@
+import { isNetworkFee } from '../entities/network-fee';
 import { leaseStatusFilter } from './lease-presentation';
 import {
   BadRequestException,
@@ -87,6 +88,8 @@ export async function replaceLeaseFees(
     const key = name.toLowerCase();
     const matched = byName.get(key);
     const prior = matched ?? inheritedByName.get(name);
+    if (isNetworkFee(name))
+      throw new BadRequestException('网费请在租约的合同外费用中开通');
     const feeTypeId = prior?.feeTypeId ?? typesByName.get(name)?.id;
     if (feeTypeId && selectedTypeIds.has(feeTypeId))
       throw new BadRequestException('附加费类型不能重复');

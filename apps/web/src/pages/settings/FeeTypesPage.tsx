@@ -47,7 +47,7 @@ export default function FeeTypesPage() {
   });
   if (!canManage) return <Navigate to="/more" replace />;
   return (
-    <DetailPageLayout title="租约附加费类型" back="/more">
+    <DetailPageLayout title="合同内附加费类型" back="/more">
       <Card className={cardStyles.card}>
         <AsyncContent
           loading={query.isLoading}

@@ -333,9 +333,14 @@ export class BillingEngineService {
       processed += 1;
     }
     billIds.push(
-      ...(await this.leaseCharges.generate(lease, manager, horizon.toDate(), {
-        forCheckout: options.forTermination,
-      })),
+      ...(await this.leaseCharges.generate(
+        lease,
+        manager,
+        options?.horizon ?? businessDateStart(),
+        {
+          forCheckout: options.forTermination,
+        },
+      )),
     );
     await this.billingCursor.advance(manager, lease.id, cursor.toDate());
     return { billIds: [...new Set(billIds)] };

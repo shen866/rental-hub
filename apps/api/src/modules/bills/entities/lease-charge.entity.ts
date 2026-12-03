@@ -22,6 +22,8 @@ export class LeaseCharge {
   monthlyAmount: number;
   @Column('date') startDate: string;
   @Column('date', { nullable: true }) stopDate: string | null;
+  /** 旧合同或迁入账单已覆盖的最后一天，停用与重开均沿用此边界。 */
+  @Column('date', { nullable: true }) prepaidThrough: string | null;
   @Column('int') nextMonth: number;
   @Column('varchar', { nullable: true }) note: string | null;
   @CreateDateColumn() createdAt: Date;

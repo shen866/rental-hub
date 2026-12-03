@@ -41,6 +41,8 @@ export interface ImportBatchRowFields {
   paymentDay: number;
   managementFee: number;
   networkFee: number;
+  networkPrepaidThrough: string;
+  networkStopDate: string;
   sanitationFee: number;
   depositAmount: number;
   depositPaidAmount: number;

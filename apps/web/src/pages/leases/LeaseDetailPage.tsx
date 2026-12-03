@@ -168,6 +168,11 @@ export default function LeaseDetailPage() {
                     }
                     leaseId={lease.id}
                     startDate={lease.startDate}
+                    endDate={
+                      lease.status === 'PENDING_CHECKOUT'
+                        ? undefined
+                        : lease.endDate?.slice(0, 10)
+                    }
                     canManageBills={hasPermission(user, 'bill:manage')}
                     active={Boolean(canRenewOrTerminate)}
                   />

@@ -6481,7 +6481,8 @@
               {
                 "header": "网费",
                 "field": "networkFee",
-                "numeric": true
+                "numeric": true,
+                "note": "原台账每个付款周期的网费。迁入后除以付款周期月数，按月收费。"
               },
               {
                 "header": "卫生费",
@@ -6539,6 +6540,17 @@
                 "field": "autoRenew",
                 "note": "新增时填写是或否，留空默认是。",
                 "choices": ["是", "否"]
+              },
+              {
+                "header": "网费最后使用日",
+                "field": "networkStopDate",
+                "date": true
+              },
+              {
+                "header": "网费已出账至日期",
+                "field": "networkPrepaidThrough",
+                "date": true,
+                "note": "含当日，留空按原租金账期接续。"
               }
             ]
           },
@@ -8470,6 +8482,11 @@
             "type": "string",
             "nullable": true
           },
+          "prepaidThrough": {
+            "type": "string",
+            "nullable": true,
+            "description": "旧合同或迁入账单已覆盖的最后一天，停用与重开均沿用此边界。"
+          },
           "nextMonth": {
             "type": "number"
           },
@@ -8489,6 +8506,7 @@
           "monthlyAmount",
           "startDate",
           "stopDate",
+          "prepaidThrough",
           "nextMonth",
           "note",
           "createdAt"
@@ -8581,7 +8599,9 @@
             "minimum": 0.01
           },
           "startDate": {
-            "type": "string"
+            "type": "string",
+            "description": "租期内的开通日期，可预约未来月份。",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
           "note": {
             "type": "string",
@@ -8594,7 +8614,9 @@
         "type": "object",
         "properties": {
           "stopDate": {
-            "type": "string"
+            "type": "string",
+            "description": "最后使用日。预约开通前传今天可取消预约。",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           }
         },
         "required": ["stopDate"]
@@ -12191,7 +12213,7 @@
             "type": "string"
           },
           "fees": {
-            "description": "附加费（管理费、网费等），每条按同一账期随租金收取",
+            "description": "合同内附加费（如管理费），每条按同一账期随租金收取",
             "maxItems": 20,
             "type": "array",
             "items": {

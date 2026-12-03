@@ -11,6 +11,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  Matches,
 } from 'class-validator';
 import { LeaseCharge } from '../entities/lease-charge.entity';
 import { PaymentMethod } from '../entities/payment-method.enum';
@@ -18,14 +19,20 @@ import { PaymentMethod } from '../entities/payment-method.enum';
 export class CreateLeaseChargeDto {
   @IsString() @MinLength(1) @MaxLength(50) name: string;
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) monthlyAmount: number;
-  @IsDateString({ strict: true }) startDate: string;
+  /** 租期内的开通日期，可预约未来月份。 */
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  startDate: string;
   @IsOptional() @IsString() @MaxLength(500) note?: string;
 }
 export class ChangeLeaseChargePriceDto {
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) monthlyAmount: number;
 }
 export class StopLeaseChargeDto {
-  @IsDateString({ strict: true }) stopDate: string;
+  /** 最后使用日。预约开通前传今天可取消预约。 */
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  stopDate: string;
 }
 export class CreateIncidentalFeeDto {
   @IsUUID() requestId: string;

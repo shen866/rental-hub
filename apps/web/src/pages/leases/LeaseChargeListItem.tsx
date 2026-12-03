@@ -1,7 +1,6 @@
 import RecordActions from '../../components/RecordActions';
-import { Dialog } from 'antd-mobile';
 import type { LeaseCharge } from '@rental-hub/api-client';
-import { formatDate, formatMoney } from '../../lib/format';
+import { formatDate, formatMoney, today } from '../../lib/format';
 import recordStyles from '../../styles/record.module.css';
 
 /** 关联费用连续列表项，调价和停用通过滑动菜单执行。 */
@@ -9,14 +8,12 @@ export default function LeaseChargeListItem({
   charge,
   canManage,
   canAdjust,
-  stopping,
   onEdit,
   onStop,
 }: {
   charge: LeaseCharge;
   canManage: boolean;
   canAdjust: boolean;
-  stopping: boolean;
   onEdit: () => void;
   onStop: () => void;
 }) {
@@ -38,16 +35,9 @@ export default function LeaseChargeListItem({
           ? [
               {
                 key: 'stop',
-                text: stopping ? '停用中' : '停用',
+                text: charge.startDate > today() ? '取消预约或停用' : '停用',
                 color: 'danger',
-                onClick: () => {
-                  if (stopping) return;
-                  void Dialog.confirm({
-                    content: '今天停用，本月仍收整月，已收费用不退。确认停用？',
-                  }).then((confirmed) => {
-                    if (confirmed) onStop();
-                  });
-                },
+                onClick: onStop,
               },
             ]
           : []),
@@ -58,8 +48,14 @@ export default function LeaseChargeListItem({
           <div>
             <div className={recordStyles.recordRowTitle}>{charge.name}</div>
             <div className={recordStyles.recordRowDescription}>
-              {formatDate(charge.startDate)} 开通
-              {charge.stopDate ? ` · ${formatDate(charge.stopDate)} 停用` : ''}
+              {formatDate(charge.startDate)}{' '}
+              {charge.startDate > today() ? '计划开通' : '开通'}
+              {charge.prepaidThrough &&
+                ` · 原账单已覆盖至 ${formatDate(charge.prepaidThrough)}`}
+              {charge.stopDate &&
+                (charge.stopDate < charge.startDate
+                  ? ' · 已取消开通'
+                  : ` · ${formatDate(charge.stopDate)} ${charge.stopDate > today() ? '计划停用' : '停用'}`)}
             </div>
           </div>
           <strong className={recordStyles.recordRowAmount}>

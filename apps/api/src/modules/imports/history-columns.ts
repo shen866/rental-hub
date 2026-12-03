@@ -49,7 +49,12 @@ export const IMPORT_COLUMNS: ImportColumnDescriptor[] = [
   { header: '租约结束日期', field: 'endDate', date: true },
   { header: '租金', field: 'rentAmount', numeric: true, required: true },
   { header: '管理费', field: 'managementFee', numeric: true },
-  { header: '网费', field: 'networkFee', numeric: true },
+  {
+    header: '网费',
+    field: 'networkFee',
+    numeric: true,
+    note: '原台账每个付款周期的网费。迁入后除以付款周期月数，按月收费。',
+  },
   { header: '卫生费', field: 'sanitationFee', numeric: true },
   { header: '房租押金', field: 'depositAmount', numeric: true },
   {
@@ -109,5 +114,12 @@ export const IMPORT_COLUMNS: ImportColumnDescriptor[] = [
     header: '到期自动续租',
     field: 'autoRenew',
     note: '新增时填写是或否，留空默认是。',
+  },
+  { header: '网费最后使用日', field: 'networkStopDate', date: true },
+  {
+    header: '网费已出账至日期',
+    field: 'networkPrepaidThrough',
+    date: true,
+    note: '含当日，留空按原租金账期接续。',
   },
 ];

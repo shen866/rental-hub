@@ -1,10 +1,12 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, QueryFailedError, Repository } from 'typeorm';
+import { In, Not, IsNull, QueryFailedError, Repository } from 'typeorm';
+import { isNetworkFee, networkFeeNames } from '../entities/network-fee';
 import { FeeType } from '../entities/fee-type.entity';
 
 @Injectable()
@@ -15,6 +17,7 @@ export class FeeTypesService {
 
   list() {
     return this.types.find({
+      where: { name: Not(In(networkFeeNames)) },
       select: { id: true, name: true },
       order: { createdAt: 'ASC', name: 'ASC' },
     });
@@ -22,6 +25,8 @@ export class FeeTypesService {
 
   /** 使用字典唯一索引保证并发新增和改名时不会产生同名类型。 */
   async save(name: string, id?: string) {
+    if (isNetworkFee(name))
+      throw new BadRequestException('网费请在租约的合同外费用中开通');
     try {
       if (id) {
         const updated = await this.types.update(

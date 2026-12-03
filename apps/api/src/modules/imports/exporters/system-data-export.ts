@@ -8,9 +8,16 @@ import {
 } from '../../../shared/opening-bill-categories';
 import { rentCycleLabels } from '../rent-cycle';
 import { FEE_FIELDS } from '../lease-fees';
+import { LeaseCharge } from '../../bills/entities/lease-charge.entity';
+import { networkFeeNames } from '../../leases/entities/network-fee';
+import { rentMonthStart } from '../../bills';
 import { In, type EntityManager } from 'typeorm';
 import { businessToday, dateKeyOf } from '../../../common/utils/date.util';
-import { addMoney, depositAvailable } from '../../../common/utils/money.util';
+import {
+  mulMoney,
+  addMoney,
+  depositAvailable,
+} from '../../../common/utils/money.util';
 import { MeterType } from '../../apartments/entities/meter.entity';
 import { Room } from '../../apartments/entities/room.entity';
 import { Bill, BillStatus } from '../../bills/entities/bill.entity';
@@ -25,6 +32,7 @@ import { DepositType } from '../../leases/entities/deposit.entity';
 import {
   Lease,
   EFFECTIVE_LEASE_STATUSES,
+  CYCLE_MONTHS,
 } from '../../leases/entities/lease.entity';
 import {
   MasterLease,
@@ -66,6 +74,10 @@ export async function loadMigrationRows(
     order: { ref: 'ASC' },
   });
   const leaseIds = leases.map((l) => l.id);
+  const network = await manager.findBy(LeaseCharge, {
+    leaseId: In(leaseIds),
+    name: In(networkFeeNames),
+  });
   const keys = await manager.findBy(KeyRecord, { leaseId: In(leaseIds) });
   const rooms = await manager.find(Room, {
     where: { apartmentId: In(apartments) },
@@ -118,6 +130,11 @@ export async function loadMigrationRows(
     expenses,
     readings,
     keys,
+    network.filter(
+      (charge) =>
+        charge.startDate <= today &&
+        (!charge.stopDate || charge.stopDate > today),
+    ),
   );
 }
 
@@ -131,6 +148,7 @@ export function migrationRows(
   expenses: Expense[],
   readings: MeterReading[],
   keys: KeyRecord[] = [],
+  network: LeaseCharge[] = [],
 ): MigrationBatchRows {
   const codes = new Map(
     contracts.map((c) => [c.apartmentId, apartmentCode(c)]),
@@ -199,6 +217,12 @@ export function migrationRows(
           return [field, amounts.length ? addMoney(...amounts) : undefined];
         }),
       );
+      const service = network.find((charge) => charge.leaseId === l.id);
+      const billedThrough =
+        service &&
+        rentMonthStart(l.startDate, service.nextMonth)
+          .subtract(1, 'day')
+          .format('YYYY-MM-DD');
       const extra = l.fees
         .filter((fee) => !FEE_FIELDS.some(([, type]) => fee.type === type))
         .map(({ name, amount, type }) => ({ name, amount, type }));
@@ -220,6 +244,15 @@ export function migrationRows(
         rentCycle: rentCycleLabels[l.rentCycle],
         paymentDay: l.paymentDay,
         ...standardFees,
+        networkFee:
+          service && mulMoney(service.monthlyAmount, CYCLE_MONTHS[l.rentCycle]),
+        networkStopDate: service?.stopDate ?? undefined,
+        networkPrepaidThrough:
+          service?.prepaidThrough &&
+          billedThrough &&
+          service.prepaidThrough > billedThrough
+            ? service.prepaidThrough
+            : billedThrough,
         additionalFees: extra.length ? JSON.stringify(extra) : undefined,
         autoRenew: l.autoRenew ? '是' : '否',
         depositAmount: l.depositAmount,

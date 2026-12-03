@@ -2,9 +2,10 @@ import { firstImportedCycle } from '../billing-month';
 import { FEE_FIELDS, readAdditionalFees } from '../lease-fees';
 import { IMPORT_RENT_CYCLES } from '../rent-cycle';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { EntityManager, Raw } from 'typeorm';
+import { EntityManager, Raw, In, IsNull, MoreThan } from 'typeorm';
 import {
   businessToday,
+  startOfDay,
   dateKeyOf,
   monthKeyOf,
   monthOf,
@@ -36,7 +37,16 @@ import { LeaseFeeCategory } from '../../leases/entities/lease-fee.entity';
 import { DepositType } from '../../leases/entities/deposit.entity';
 import { Bill } from '../../bills/entities/bill.entity';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
-import { saveMeterReading, updateImportedBaselineReading } from '../../bills';
+import {
+  networkFeeNames,
+  isNetworkFee,
+} from '../../leases/entities/network-fee';
+import { LeaseCharge } from '../../bills/entities/lease-charge.entity';
+import {
+  LeaseChargesService,
+  saveMeterReading,
+  updateImportedBaselineReading,
+} from '../../bills';
 import type { ImportHandover } from '../../leases/entities/import-handover';
 import type {
   ImportBatchRow,
@@ -87,6 +97,7 @@ export class HistoryImporter {
     private readonly deposits: DepositService,
     private readonly tenants: TenantsService,
     private readonly meters: MetersService,
+    private readonly charges: LeaseChargesService,
   ) {}
 
   /**
@@ -358,6 +369,20 @@ export class HistoryImporter {
         errors,
         '租金与已迁入值不一致',
       );
+    if (hasBills && row.networkFee !== undefined) {
+      const current = await this.importedNetworkFee(manager, lease.id);
+      if (
+        cents(row.networkFee / CYCLE_MONTHS[lease.rentCycle]) !==
+        (current?.monthlyAmount ?? 0)
+      )
+        this.guardBillLock(
+          row,
+          hasBills,
+          'networkFee',
+          errors,
+          '网费与已迁入值不一致',
+        );
+    }
     for (const [field, type, label] of FEE_FIELDS)
       if (this.feeDiffers(lease, type, row[field]))
         this.guardBillLock(
@@ -453,6 +478,17 @@ export class HistoryImporter {
 
   private hasBills(manager: EntityManager, leaseId: string) {
     return manager.getRepository(Bill).existsBy({ leaseId });
+  }
+
+  private importedNetworkFee(manager: EntityManager, leaseId: string) {
+    const where = { leaseId, name: In(networkFeeNames) };
+    return manager.getRepository(LeaseCharge).findOne({
+      where: [
+        { ...where, stopDate: IsNull() },
+        { ...where, stopDate: MoreThan(businessToday()) },
+      ],
+      order: { startDate: 'ASC', id: 'ASC' },
+    });
   }
 
   /** 固定费金额是否与租约现值不同（留空表示保持不变，不算差异） */
@@ -647,12 +683,30 @@ export class HistoryImporter {
           name,
           amount: row[field],
         });
+    let networkAmount = row.networkFee ?? 0;
     for (const fee of readAdditionalFees(row.additionalFees ?? '[]') ?? []) {
+      if (isNetworkFee(fee.name) || fee.type === LeaseFeeCategory.NETWORK) {
+        networkAmount += fee.amount;
+        continue;
+      }
       await this.leases.addImportedFee(manager, lease.id, {
         ...fee,
         type: fee.type ?? null,
       });
     }
+    if (networkAmount > 0)
+      await this.charges.importNetworkFee(
+        manager,
+        lease,
+        cents(networkAmount / CYCLE_MONTHS[lease.rentCycle]),
+        row.networkPrepaidThrough
+          ? normalizeHistoryDate(row.networkPrepaidThrough)
+          : startOfDay(handover.rentFrom!)
+              .subtract(1, 'day')
+              .format('YYYY-MM-DD'),
+        undefined,
+        row.networkStopDate ? normalizeHistoryDate(row.networkStopDate) : null,
+      );
     handover.openingKeyDepositId = await this.createOpeningDeposits(
       manager,
       row,
@@ -890,6 +944,21 @@ export class HistoryImporter {
           endDate: new Date(`${end}T00:00:00Z`),
         });
         changed = true;
+      }
+      if (row.networkFee !== undefined) {
+        const current = await this.importedNetworkFee(manager, lease.id);
+        const updated = await this.charges.importNetworkFee(
+          manager,
+          lease,
+          cents(row.networkFee / CYCLE_MONTHS[lease.rentCycle]),
+          lease.importHandover?.rentFrom
+            ? startOfDay(lease.importHandover.rentFrom)
+                .subtract(1, 'day')
+                .format('YYYY-MM-DD')
+            : null,
+          current,
+        );
+        if (updated) changed = true;
       }
       for (const [field, type, name] of FEE_FIELDS) {
         if (row[field] === undefined) continue;
