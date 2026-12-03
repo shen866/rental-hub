@@ -9,7 +9,7 @@ import {
   Toast,
 } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   useLocation,
   useNavigate,
@@ -143,6 +143,7 @@ export default function CollectionPage() {
         ? undefined
         : (hasBills ? collectibleCents(bills, selected) : allocatableCents) /
           100;
+  const defaultAmount = suggestedAmount ? suggestedAmount.toFixed(2) : '';
   const contract = lease.data?.data || bills[0]?.fees[0]?.lease;
   const collection = useMutation({
     mutationFn: async ({
@@ -216,12 +217,7 @@ export default function CollectionPage() {
     },
     onSuccess: async (destination) => {
       if (purpose) Toast.show(keys ? '钥匙发放已登记' : '结算收款已登记');
-      const source = location.state as {
-        returnToCheckout?: boolean;
-        returnToSource?: boolean;
-      } | null;
-      if (source?.returnToCheckout || source?.returnToSource)
-        goBack(destination);
+      if (!purpose) goBack(destination);
       else void navigate(destination, { replace: true });
       await client.invalidateQueries();
     },
@@ -255,6 +251,12 @@ export default function CollectionPage() {
       : purpose === 'checkout'
         ? '退租结算收款'
         : '登记收款';
+  // 表单可能先用缓存余额初始化；账单刷新或勾选变化时，只更新尚未手填的金额。
+  useEffect(() => {
+    if (!purpose && statements.isSuccess && !form.isFieldTouched('amount'))
+      form.setFieldValue('amount', defaultAmount);
+  }, [defaultAmount, form, purpose, statements.isSuccess]);
+
   /** 提交前核对最新待收额，差额及其去向经确认后才登记实收。 */
   async function submit(values: CollectionForm) {
     if (
@@ -334,16 +336,12 @@ export default function CollectionPage() {
       setChecking(false);
     }
   }
-  /** 勾选顺序即核销顺序，仅同步系统建议的金额，保留手工填写的部分收款。 */
+  /** 按勾选顺序记录账单的核销优先级。 */
   function toggleStatement(id: string) {
     const ids = selected.includes(id)
       ? selected.filter((key) => key !== id)
       : [...selected, id];
     setSelection({ context, ids });
-    const cents = collectibleCents(bills, ids);
-    const current = form.getFieldValue('amount') as string | undefined;
-    if (!current || Number(current) === suggestedAmount)
-      form.setFieldValue('amount', (cents / 100).toFixed(2));
   }
   const confirmationDialog = (
     <Dialog
@@ -484,9 +482,7 @@ export default function CollectionPage() {
               form={form}
               key={location.key}
               initialValues={{
-                amount: suggestedAmount
-                  ? suggestedAmount.toFixed(2)
-                  : undefined,
+                amount: defaultAmount,
                 method: ['BANK_TRANSFER'],
                 quantity: '1',
               }}

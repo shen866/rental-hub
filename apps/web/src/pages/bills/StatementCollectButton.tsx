@@ -22,7 +22,6 @@ export default function StatementCollectButton({
       onClick={() =>
         void navigate(
           `/leases/${statement.leaseId}/collect?statementId=${statement.id}`,
-          { state: { returnToSource: true } },
         )
       }
     >

@@ -128,9 +128,7 @@ export default function CheckoutSettleForm({
               replace: true,
               state: { checkoutForm: form.getFieldsValue(), leaseId },
             });
-            void navigate(`/leases/${leaseId}/collect?${params}`, {
-              state: { returnToCheckout: true },
-            });
+            void navigate(`/leases/${leaseId}/collect?${params}`);
           }}
           bills={bills.data?.data}
           loading={bills.isFetching}
