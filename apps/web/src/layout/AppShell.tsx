@@ -12,9 +12,9 @@ import { availablePages, moduleLabels } from '../lib/navigation';
 import appShellStyles from './AppShell.module.css';
 
 const businessTabs = [
+  { module: 'billing', icon: <BillOutline /> },
   { module: 'property', icon: <UnorderedListOutline /> },
   { module: 'rental', icon: <FileOutline /> },
-  { module: 'billing', icon: <BillOutline /> },
 ] as const;
 
 const parentPath: Record<string, string> = {
