@@ -7,8 +7,8 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 .loginBrand {
-  background: var(--adm-color-fill-content);
-  color: var(--ink);
+  background: var(--summary-gradient);
+  color: var(--summary-ink);
   padding: calc(var(--space-32) + env(safe-area-inset-top, 0px)) var(--space-32)
     42px;
 }
@@ -25,8 +25,9 @@
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  background: var(--surface-info);
-  color: var(--status-processing);
+  background: rgb(255 255 255 / 16%);
+  border: 1px solid var(--summary-divider);
+  color: inherit;
   font-size: var(--text-title);
 }
 .loginBrand h1 {

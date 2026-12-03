@@ -64,6 +64,7 @@ export default function SetupPage() {
           创建组织信息与首个管理员账号。初始化仅可执行一次。
         </p>
         <Form
+          layout="vertical"
           onFinish={submit}
           footer={
             <Button
@@ -89,6 +90,7 @@ export default function SetupPage() {
               placeholder="请输入组织名称"
             />
           </Form.Item>
+          <Form.Header>管理员账号</Form.Header>
           <Form.Item
             name="account"
             label="登录账号"

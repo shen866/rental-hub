@@ -38,6 +38,7 @@ export default function LoginPage() {
       <div className={loginStyles.panel}>
         <h2>账号登录</h2>
         <Form
+          layout="vertical"
           className={loginStyles.loginForm}
           onFinish={(values: { account: string; password: string }) =>
             login.mutate({ data: values })
