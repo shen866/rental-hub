@@ -11,7 +11,6 @@ import ResponsivePopup from '../../components/ResponsivePopup';
 import { today } from '../../lib/format';
 import { rentCycleLabels } from '../../lib/labels';
 import ReadingHistoryList from '../meter-readings/ReadingHistoryList';
-import LeaseBillsDrawer from './LeaseBillsDrawer';
 import LeaseContractFeeRows from './LeaseContractFeeRows';
 import LeaseChargeForm from './LeaseChargeForm';
 import LeaseChargeListItem from './LeaseChargeListItem';
@@ -34,7 +33,7 @@ export default function LeaseChargesSection({
   active: boolean;
   canAdjustBills: boolean;
 }) {
-  const [drawer, setDrawer] = useState<'bills' | 'readings' | null>(null);
+  const [readingsVisible, setReadingsVisible] = useState(false);
   const [editing, setEditing] = useState<LeaseCharge | 'new'>();
   const [stopping, setStopping] = useState<LeaseCharge>();
   const [editedCharge, editTransition] = usePopupTarget(editing);
@@ -61,20 +60,6 @@ export default function LeaseChargesSection({
           </span>
         </Space>
       }
-      extra={
-        canViewBills && (
-          <Button
-            size="small"
-            fill="none"
-            color="primary"
-            aria-haspopup="dialog"
-            aria-expanded={drawer === 'bills'}
-            onClick={() => setDrawer('bills')}
-          >
-            查看账单流水
-          </Button>
-        )
-      }
     >
       <section className={styles.utilityGroup} aria-label="水电单价">
         <div className={styles.utilityRates}>
@@ -90,8 +75,8 @@ export default function LeaseChargesSection({
             fill="none"
             color="primary"
             aria-haspopup="dialog"
-            aria-expanded={drawer === 'readings'}
-            onClick={() => setDrawer('readings')}
+            aria-expanded={readingsVisible}
+            onClick={() => setReadingsVisible(true)}
           >
             查看抄表记录
           </Button>
@@ -152,19 +137,12 @@ export default function LeaseChargesSection({
         </section>
       )}
       {canViewBills && (
-        <LeaseBillsDrawer
-          visible={drawer === 'bills'}
-          leaseId={lease.id}
-          onClose={() => setDrawer(null)}
-        />
-      )}
-      {canViewBills && (
         <ResponsivePopup
           detail
           formLayout
-          visible={drawer === 'readings'}
+          visible={readingsVisible}
           label="抄表记录"
-          onClose={() => setDrawer(null)}
+          onClose={() => setReadingsVisible(false)}
         >
           <ReadingHistoryList
             filters={{ leaseId: lease.id }}
