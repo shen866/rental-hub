@@ -489,7 +489,7 @@ export default function CollectionPage({
                   label="收款方式"
                   rules={[{ required: true, type: 'array', min: 1 }]}
                 >
-                  <Selector options={methods} columns={4} />
+                  <Selector options={methods} />
                 </Form.Item>
                 <Form.Item name="note" label="备注">
                   <Input placeholder="添加收款备注" />
@@ -657,7 +657,7 @@ export default function CollectionPage({
                   label="支付方式"
                   rules={[{ required: true, type: 'array', min: 1 }]}
                 >
-                  <Selector options={methods} columns={3} />
+                  <Selector options={methods} />
                 </Form.Item>
                 <Form.Item name="note" label="备注">
                   <Input />
