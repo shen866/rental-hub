@@ -32,6 +32,10 @@
 }
 
 .instructions {
+  padding: var(--space-8) var(--space-12);
+  border-inline-start: 3px solid var(--status-processing);
+  border-radius: var(--field-radius);
+  background: var(--surface-info);
   margin-block: var(--space-8) var(--space-12);
   color: var(--muted);
   font-size: var(--text-meta);

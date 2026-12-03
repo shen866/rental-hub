@@ -9,6 +9,12 @@
   gap: 12px;
   flex-wrap: wrap;
 }
+.toolbar {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: var(--space-8) var(--space-12);
+}
 .tools {
   display: flex;
   align-items: center;
@@ -43,6 +49,12 @@
     margin-block: 0;
   }
   .toolbar,
+  .toolbar {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    padding: var(--space-8) var(--space-12);
+  }
   .tools {
     flex-wrap: wrap;
     row-gap: var(--space-4);

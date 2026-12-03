@@ -1,6 +1,7 @@
 import type { BillAudit } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import { formatDateTime } from '../../lib/format';
+import styles from './BillDetailPage.module.css';
 import recordStyles from '../../styles/record.module.css';
 
 /** 展示账单变更历史及其加载、失败和空数据状态。 */
@@ -21,9 +22,9 @@ export default function BillChangeHistory({
       empty={!history.data?.length}
       onRetry={() => void history.refetch()}
     >
-      <div className={recordStyles.recordList}>
+      <ol className={styles.timeline}>
         {(history.data ?? []).map((item) => (
-          <div className={recordStyles.recordRow} key={item.id}>
+          <li key={item.id}>
             <div className={recordStyles.recordRowMain}>
               <strong className={recordStyles.recordRowTitle}>
                 {item.action === 'DIFFERENCE_CREATED'
@@ -35,9 +36,9 @@ export default function BillChangeHistory({
               </time>
             </div>
             <p className={recordStyles.recordRowDescription}>{item.reason}</p>
-          </div>
+          </li>
         ))}
-      </div>
+      </ol>
     </AsyncContent>
   );
 }
