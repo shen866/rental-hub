@@ -4,7 +4,7 @@
 
 - 手机和桌面共用本应用的路由、业务页面和 UI 组件。数据请求使用 `@rental-hub/api-client`。
 - 使用 React 19、Vite 8、react-router-dom 7、antd-mobile 5.43.0 与 TanStack Query。
-- 主框架五栏为工作台、房源、租约、账单、我的。应收账单也可从工作台待办统计进入，应付支出从工作台待办统计进入，收支流水从「我的」进入；账号、组织、设置和数据迁入集中在「我的」，业务档案从工作台快捷入口进入。各页面根据类型自行渲染标题、返回和操作区，不使用全局统一 Header。
+- 各页面自行渲染标题、返回和操作区。
 - 开发端口 5178，生产使用 `VITE_BASE_PATH`。手机和桌面使用同一套正式路由，每个页面对应一个路由。
 
 ## 实现规则
@@ -25,7 +25,7 @@
 
 - 在 `src/App.tsx` 注册路由，受保护的常规业务页放在 RequireAuth 与 AppShell 下。
 - 新业务页面放在 `src/pages/<域>/`。查询编排、权限条件、表单校验、DTO 转换、列或卡片配置、弹层状态和操作回调保留在负责该用例的组件内部。相似页面分别表达自己的业务规则。
-- 可共享的实现仅限业务无关的工具类或方法（含技术性 Hook）、全局指令、全局基础样式、纯 UI 组件。通用工具放 `src/lib/`，技术性 Hook 放 `src/hooks/`，纯 UI 放 `src/components/`。纯 UI 通过 props 接收展示值与回调；需要理解租约状态、业务权限、接口 DTO 或失效哪些缓存的实现留在业务组件。
+- 可共享的实现仅限业务无关的工具类或方法（含技术性 Hook）、全局指令、全局基础样式、纯 UI 组件。通用工具放 `src/lib/`，技术性 Hook 放 `src/hooks/`，纯 UI 放 `src/components/`。纯 UI 通过 props 接收展示值与回调；需要理解领域状态、业务权限、接口 DTO 或失效哪些缓存的实现留在业务组件。
 - 抽取到 `src/components/` 的组件必须同时满足四项条件：antd-mobile 没有行为等价的现成组件、与业务无关、已有多个实际调用点且跨模块、抽取后净减少超过 50 行代码。按 `实际复用次数 × 每处被替代的代码行数 − 抽取组件的代码行数 > 50` 判断；各处长度不同时，逐处累计。每处被替代的行数按等价原实现扣除抽取后调用代码计算。仅在一个模块复用的组件放在该模块内。
 - 抽取前检查能否仅以技术或界面词汇描述输入、输出和行为。需要传入业务模式、堆叠布尔开关或注入整套页面流程才能共用时，保留局部实现。
 - 接口请求、缓存键与契约类型从 `@rental-hub/api-client` 引入。表单值与接口字段有差异时，表单类型放在组件文件内，提交转换放在组件的处理器内。
@@ -63,23 +63,23 @@
 页面持有查询、编辑目标和提交动作。滚动加载使用现有 useCardList。下例省略导入、字段、加载反馈与具体业务逻辑；需要外部同步时，在派生值和事件处理器之间声明 effect。
 
 ```tsx
-/** 展示租客卡片，在弹层内编辑选中的记录。 */
-export default function TenantListPage() {
+/** 展示记录卡片，在弹层内编辑选中的记录。 */
+export default function RecordListPage() {
   // 环境与上下文
   const [searchParams] = useSearchParams();
 
   // 本地输入与状态
-  const [form] = Form.useForm<TenantFormValues>();
-  const [editing, setEditing] = useState<TenantListItemDto | null>(null);
+  const [form] = Form.useForm<RecordFormValues>();
+  const [editing, setEditing] = useState<RecordListItemDto | null>(null);
 
   // 读请求 → 写请求
   const keyword = searchParams.get('keyword') ?? undefined;
   const list = useCardList(
-    tenantsControllerList,
-    getTenantsControllerListQueryKey,
+    recordsControllerList,
+    getRecordsControllerListQueryKey,
     { keyword, pageSize: 20 },
   );
-  const update = useTenantsControllerUpdate({
+  const update = useRecordsControllerUpdate({
     mutation: {
       onSuccess: () => {
         /* 关闭弹层，刷新受影响的查询 */
@@ -94,13 +94,13 @@ export default function TenantListPage() {
   const rows = list.data?.data.items ?? [];
 
   // 事件处理
-  function handleEdit(row: TenantListItemDto) {
+  function handleEdit(row: RecordListItemDto) {
     /* 回填表单，打开弹层 */
   }
   function handleClose() {
     /* 关闭弹层 */
   }
-  function handleSubmit(values: TenantFormValues) {
+  function handleSubmit(values: RecordFormValues) {
     /* 转换 DTO，调用 update.mutate */
   }
   async function handleLoadMore() {
