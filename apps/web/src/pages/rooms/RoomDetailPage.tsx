@@ -1,45 +1,32 @@
-import {
-  AddOutline,
-  FileOutline,
-  RightOutline,
-  UnorderedListOutline,
-} from 'antd-mobile-icons';
-import { Button, Card, Tag, NavBar } from 'antd-mobile';
+import { AddOutline, UnorderedListOutline } from 'antd-mobile-icons';
+import { Button, Card, InfiniteScroll, NavBar, Tabs } from 'antd-mobile';
 import { useState } from 'react';
-import {
-  Link,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   formatRoomLayout,
   useBillsControllerLeaseGroups,
-  useBillsControllerStatements,
-  useLeasesControllerList,
+  getLeasesControllerListQueryKey,
+  leasesControllerList,
   useRoomsControllerGetById,
 } from '@rental-hub/api-client';
-import { mobileStatusColor } from '../../lib/status-color';
+import useCardList from '../../hooks/useCardList';
 import RoomEditPopup from '../apartments/RoomEditPopup';
 import RoomStateTags from '../apartments/RoomStateTags';
-import BillStatementCard from '../bills/BillStatementCard';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import usePageBack from '../../hooks/usePageBack';
 import ReadingHistoryPopup from '../meter-readings/ReadingHistoryPopup';
-import { leaseStatusLabels } from '../../lib/labels';
-import { formatDate, formatMoney, formatPercent } from '../../lib/format';
+import { formatMoney, formatPercent } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { isCheckoutSettlementDue } from '../leases/lease';
 import LeaseStatusSection from '../leases/LeaseStatusSection';
+import RoomLeaseRecords from './RoomLeaseRecords';
 import RoomProfitSection from './RoomProfitSection';
 import cardStyles from '../../styles/card.module.css';
-import statusStyles from '../../styles/status-tag.module.css';
+import tabStyles from '../../styles/page-tabs.module.css';
 import headerStyles from '../../styles/page-header.module.css';
-import recordStyles from '../../styles/record.module.css';
 import layoutStyles from '../../styles/layout.module.css';
-import metricStyles from '../../styles/metric.module.css';
 
 const currentLeaseStatuses = [
   'PENDING_PAYMENT',
@@ -48,11 +35,11 @@ const currentLeaseStatuses = [
   'PENDING_CHECKOUT',
 ];
 
-/** 房间详情汇总经营、当前账单、租约、基础资料和历史记录。 */
+/** 房间详情展示经营数据、租约、基础资料和历史记录。 */
 export default function RoomDetailPage() {
   const goBack = usePageBack();
   const { id = '' } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -67,20 +54,17 @@ export default function RoomDetailPage() {
 
   const canViewLease = hasPermission(user, 'lease:view');
 
-  const leasesQuery = useLeasesControllerList(
+  const leasesQuery = useCardList(
+    leasesControllerList,
+    getLeasesControllerListQueryKey,
     { roomId: id, pageSize: 100 },
-    { query: { enabled: canViewLease } },
+    { query: { enabled: canViewRoom && canViewLease } },
   );
 
   const canViewBills = hasPermission(user, 'bill:view');
   const leases = leasesQuery.data?.data.items ?? [];
   const current = leases.find((lease) =>
     currentLeaseStatuses.includes(lease.status),
-  );
-
-  const billsQuery = useBillsControllerStatements(
-    { leaseId: current?.id, pageSize: 100 },
-    { query: { enabled: canViewBills && Boolean(current) } },
   );
 
   const canManageLease = hasPermission(user, 'lease:manage');
@@ -102,7 +86,8 @@ export default function RoomDetailPage() {
     (room?.apartment?.status === 'OPERATING' ||
       room?.apartment?.status === 'PREPARING');
   const history = leases.filter((lease) => lease.id !== current?.id);
-  const periods = billsQuery.data?.data.items ?? [];
+  const activeTab =
+    canViewLease && params.get('roomTab') === 'leases' ? 'leases' : 'room';
   const pageHeader = (
     <header className={headerStyles.pageHeader}>
       <NavBar
@@ -122,6 +107,13 @@ export default function RoomDetailPage() {
     </header>
   );
 
+  function changeTab(key: string) {
+    const next = new URLSearchParams(params);
+    if (key === 'leases') next.set('roomTab', key);
+    else next.delete('roomTab');
+    setParams(next, { replace: true });
+  }
+
   if (!canViewRoom) {
     return (
       <div className={layoutStyles.page}>
@@ -137,243 +129,175 @@ export default function RoomDetailPage() {
     );
   }
 
-  const retryRoomAndLeases = () => {
-    void roomQuery.refetch();
-    void leasesQuery.refetch();
-  };
-
   return (
     <div className={layoutStyles.page}>
       {pageHeader}
       <AsyncContent
-        loading={roomQuery.isLoading || (canViewLease && leasesQuery.isLoading)}
-        error={roomQuery.error ?? (canViewLease ? leasesQuery.error : null)}
+        loading={roomQuery.isLoading}
+        error={roomQuery.error}
         empty={!room}
-        onRetry={retryRoomAndLeases}
+        onRetry={() => void roomQuery.refetch()}
       >
         {room && (
           <>
-            {room.status === 'VACANT' &&
-              room.apartment?.status === 'OPERATING' &&
-              canManageLease && (
-                <Button
-                  block
-                  size="middle"
-                  color="primary"
-                  onClick={() =>
-                    void navigate({
-                      pathname: `/rooms/${id}/lease/new`,
-                      search: params.toString(),
-                    })
-                  }
-                >
-                  <AddOutline aria-hidden="true" />
-                  立即签约
-                </Button>
-              )}
-            {current &&
-              (settlementDue && current.checkoutPlan ? (
-                <LeaseStatusSection
-                  lease={current}
-                  canManage={canManageLease}
-                />
-              ) : (
-                canCollect &&
-                collectible > 0 && (
-                  <Button
-                    size="middle"
-                    block
-                    color="primary"
-                    onClick={() =>
-                      void navigate(`/leases/${current.id}/collect`)
-                    }
-                  >
-                    收款 {formatMoney(collectible)}
-                  </Button>
-                )
-              ))}
-            {canViewLedger && <RoomProfitSection roomId={room.id} />}
-            {canViewLease && current && (
-              <Card
-                extra={
-                  <Tag
-                    className={statusStyles.statusTag}
-                    color={mobileStatusColor(current.status)}
-                    fill="outline"
-                  >
-                    {leaseStatusLabels[current.status] ?? current.status}
-                  </Tag>
-                }
-                className={cardStyles.card}
-                headerClassName={cardStyles.sectionHeading}
-                title={<h2>当前租约合同</h2>}
-              >
-                <DescriptionList
-                  items={[
-                    { label: '租客', value: current.tenant?.name ?? '—' },
-                    { label: '合同编号', value: current.ref },
-                    {
-                      label: '租期',
-                      value: `${formatDate(current.startDate)} 至 ${formatDate(current.endDate)}`,
-                    },
-                    {
-                      label: '每期租金',
-                      value: formatMoney(current.rentAmount),
-                    },
-                    {
-                      label: '附加费（每期）',
-                      value: formatMoney(
-                        current.fees.reduce((sum, fee) => sum + fee.amount, 0),
-                      ),
-                    },
-                    {
-                      label: '合同房租押金',
-                      value: formatMoney(current.depositAmount),
-                    },
-                  ]}
-                />
-                <Link
-                  className={layoutStyles.detailLink}
-                  to={`/leases/${current.id}`}
-                >
-                  <FileOutline aria-hidden="true" />
-                  查看合同详情
-                </Link>
-              </Card>
-            )}
-            <Card
-              extra={<RoomStateTags room={room} />}
-              className={cardStyles.card}
-              headerClassName={cardStyles.sectionHeading}
-              title={<h2>房间基本信息</h2>}
+            <Tabs
+              className={tabStyles.contentTabs}
+              aria-label="房间详情页签"
+              activeKey={activeTab}
+              onChange={changeTab}
             >
-              <DescriptionList
-                items={[
-                  { label: '所属公寓', value: room.apartment?.name ?? '—' },
-                  { label: '房间号', value: room.roomNo },
-                  ...(room.handoverOn
-                    ? [
-                        {
-                          label:
-                            room.status === 'PENDING_MOVE_IN'
-                              ? '预计入住日'
-                              : '换房交接日',
-                          value: room.handoverOn,
-                        },
-                      ]
-                    : []),
-                  { label: '户型', value: formatRoomLayout(room) },
-                  {
-                    label: '面积',
-                    value: room.area != null ? `${room.area}㎡` : '—',
-                  },
-                  { label: '楼层', value: room.floor ?? '—' },
-                  { label: '目标租金', value: formatMoney(room.targetRent) },
-                  {
-                    label: '家具家电',
-                    value: room.furnishings?.join('、') || '—',
-                  },
-                  {
-                    label: '分摊比例',
-                    value: formatPercent(room.shareRatio),
-                  },
-                ]}
+              <Tabs.Tab
+                key="room"
+                title="房间详情"
+                className={tabStyles.tabItem}
               />
-              {(editable || canViewBills) && (
-                <div className={layoutStyles.cardActions}>
-                  {editable && (
-                    <Button
-                      size="small"
-                      fill="outline"
-                      onClick={() => setEditing(true)}
-                    >
-                      编辑房间
-                    </Button>
-                  )}
-                  {canViewBills && (
-                    <Button
-                      size="small"
-                      fill="outline"
-                      onClick={() => setReadingsVisible(true)}
-                    >
-                      <UnorderedListOutline aria-hidden="true" />
-                      查看水电记录
-                    </Button>
-                  )}
-                </div>
+              {canViewLease && (
+                <Tabs.Tab
+                  key="leases"
+                  title="关联租约"
+                  className={tabStyles.tabItem}
+                />
               )}
-            </Card>
-            {canViewBills && current && (
-              <section>
-                <div className={layoutStyles.detailListHeading}>
-                  <h2>当前租约账单</h2>
-                  <span className={metricStyles.metricLabel}>
-                    {periods.length} 张
-                  </span>
-                </div>
-                <AsyncContent
-                  loading={billsQuery.isLoading}
-                  error={billsQuery.error}
-                  empty={!periods.length}
-                  onRetry={() => void billsQuery.refetch()}
-                >
-                  <div className={layoutStyles.entityList}>
-                    {periods.map((period) => (
-                      <BillStatementCard key={period.id} statement={period} />
-                    ))}
-                  </div>
-                </AsyncContent>
-              </section>
-            )}
-            {canViewLease && history.length > 0 && (
-              <section>
-                <div className={layoutStyles.detailListHeading}>
-                  <h2>历史租约记录</h2>
-                </div>
-                <div className={recordStyles.recordList}>
-                  {history.map((lease) => (
-                    <Link
-                      className={cardStyles.cardLink}
-                      key={lease.id}
-                      to={`/leases/${lease.id}`}
-                      aria-label={`查看合同 ${lease.ref}`}
+            </Tabs>
+            {activeTab === 'room' ? (
+              <>
+                {room.status === 'VACANT' &&
+                  room.apartment?.status === 'OPERATING' &&
+                  canManageLease && (
+                    <Button
+                      block
+                      size="middle"
+                      color="primary"
+                      onClick={() =>
+                        void navigate({
+                          pathname: `/rooms/${id}/lease/new`,
+                          search: params.toString(),
+                        })
+                      }
                     >
-                      <Card>
-                        <div className={recordStyles.recordRowMain}>
-                          <div>
-                            <div className={recordStyles.recordRowTitle}>
-                              {lease.tenant?.name ?? lease.ref}
-                            </div>
-                            <div className={recordStyles.recordRowDescription}>
-                              {formatDate(lease.startDate)} 至
-                              {formatDate(lease.endDate)}
-                            </div>
-                          </div>
-                          <div className={layoutStyles.inlineActions}>
-                            <Tag
-                              className={statusStyles.statusTag}
-                              color={mobileStatusColor(lease.status)}
-                              fill="outline"
-                            >
-                              {leaseStatusLabels[lease.status] ?? lease.status}
-                            </Tag>
-                            <RightOutline aria-hidden="true" />
-                          </div>
-                        </div>
-                        <p className={recordStyles.recordRowDescription}>
-                          每期租金 {formatMoney(lease.rentAmount)} · 附加费
-                          {formatMoney(
-                            lease.fees.reduce(
-                              (sum, fee) => sum + fee.amount,
-                              0,
-                            ),
-                          )}
-                        </p>
-                      </Card>
-                    </Link>
-                  ))}
-                </div>
-              </section>
+                      <AddOutline aria-hidden="true" />
+                      立即签约
+                    </Button>
+                  )}
+                {canViewLease && (
+                  <AsyncContent
+                    loading={leasesQuery.isLoading}
+                    error={
+                      leasesQuery.isFetchNextPageError
+                        ? null
+                        : leasesQuery.error
+                    }
+                    onRetry={() => void leasesQuery.refetch()}
+                  >
+                    {current &&
+                      (settlementDue && current.checkoutPlan ? (
+                        <LeaseStatusSection
+                          lease={current}
+                          canManage={canManageLease}
+                        />
+                      ) : (
+                        canCollect &&
+                        collectible > 0 && (
+                          <Button
+                            size="middle"
+                            block
+                            color="primary"
+                            onClick={() =>
+                              void navigate(`/leases/${current.id}/collect`)
+                            }
+                          >
+                            收款 {formatMoney(collectible)}
+                          </Button>
+                        )
+                      ))}
+                  </AsyncContent>
+                )}
+                {canViewLedger && <RoomProfitSection roomId={room.id} />}
+                <Card
+                  extra={<RoomStateTags room={room} />}
+                  className={cardStyles.card}
+                  headerClassName={cardStyles.sectionHeading}
+                  title={<h2>房间基本信息</h2>}
+                >
+                  <DescriptionList
+                    items={[
+                      { label: '所属公寓', value: room.apartment?.name ?? '—' },
+                      { label: '房间号', value: room.roomNo },
+                      ...(room.handoverOn
+                        ? [
+                            {
+                              label:
+                                room.status === 'PENDING_MOVE_IN'
+                                  ? '预计入住日'
+                                  : '换房交接日',
+                              value: room.handoverOn,
+                            },
+                          ]
+                        : []),
+                      { label: '户型', value: formatRoomLayout(room) },
+                      {
+                        label: '面积',
+                        value: room.area != null ? `${room.area}㎡` : '—',
+                      },
+                      { label: '楼层', value: room.floor ?? '—' },
+                      {
+                        label: '目标租金',
+                        value: formatMoney(room.targetRent),
+                      },
+                      {
+                        label: '家具家电',
+                        value: room.furnishings?.join('、') || '—',
+                      },
+                      {
+                        label: '分摊比例',
+                        value: formatPercent(room.shareRatio),
+                      },
+                    ]}
+                  />
+                  {(editable || canViewBills) && (
+                    <div className={layoutStyles.cardActions}>
+                      {editable && (
+                        <Button
+                          size="small"
+                          fill="outline"
+                          onClick={() => setEditing(true)}
+                        >
+                          编辑房间
+                        </Button>
+                      )}
+                      {canViewBills && (
+                        <Button
+                          size="small"
+                          fill="outline"
+                          onClick={() => setReadingsVisible(true)}
+                        >
+                          <UnorderedListOutline aria-hidden="true" />
+                          查看水电记录
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </Card>
+              </>
+            ) : (
+              <AsyncContent
+                loading={leasesQuery.isLoading}
+                error={
+                  leasesQuery.isFetchNextPageError ? null : leasesQuery.error
+                }
+                empty={!leases.length}
+                emptyDescription="该房间暂无关联租约"
+                onRetry={() => void leasesQuery.refetch()}
+              >
+                <RoomLeaseRecords current={current} history={history} />
+                {leasesQuery.hasNextPage && (
+                  <InfiniteScroll
+                    key={leasesQuery.listKey}
+                    hasMore
+                    loadMore={leasesQuery.loadMore}
+                  />
+                )}
+              </AsyncContent>
             )}
           </>
         )}
