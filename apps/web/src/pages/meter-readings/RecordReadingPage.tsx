@@ -59,7 +59,6 @@ export default function RecordReadingPage() {
             <RecordReadingForm
               key={task.taskId}
               task={task}
-              standalone
               onClose={() => goBack('/')}
             />
           )}

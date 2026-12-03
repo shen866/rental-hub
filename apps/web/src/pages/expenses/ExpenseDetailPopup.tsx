@@ -1,3 +1,4 @@
+import type { PopupTransition } from '../../hooks/usePopupTarget';
 import ResponsivePopup from '../../components/ResponsivePopup';
 import { useExpensesControllerGetById } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
@@ -7,16 +8,18 @@ import ExpenseDetail from './ExpenseDetail';
 /** 在当前页面按支出 ID 加载并展示只读详情。 */
 export default function ExpenseDetailPopup({
   expenseId,
+  transition,
   onClose,
 }: {
   expenseId: string;
+  transition: PopupTransition;
   onClose: () => void;
 }) {
   const detail = useExpensesControllerGetById(expenseId);
   const expense = detail.data?.data;
 
   return (
-    <ResponsivePopup detail label="支出详情" onClose={onClose}>
+    <ResponsivePopup {...transition} detail label="支出详情" onClose={onClose}>
       <div className={popupStyles.formPopup}>
         <AsyncContent
           loading={detail.isLoading}

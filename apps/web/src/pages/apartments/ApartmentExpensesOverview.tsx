@@ -7,6 +7,7 @@ import {
   getExpensesControllerListQueryKey,
   type Apartment,
 } from '@rental-hub/api-client';
+import usePopupTarget from '../../hooks/usePopupTarget';
 import AsyncContent from '../../components/AsyncContent';
 import useCardList from '../../hooks/useCardList';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
@@ -29,6 +30,7 @@ export default function ApartmentExpensesOverview({
   const queryClient = useQueryClient();
   const [expenseId, setExpenseId] = useState<string>();
   const [manualOpen, setManualOpen] = useState(false);
+  const [detailId, detailTransition] = usePopupTarget(expenseId);
   const { user } = useAuth();
   const desktop = useDesktopLayout();
   const canView = hasPermission(user, 'expense:view');
@@ -98,10 +100,11 @@ export default function ApartmentExpensesOverview({
           </AsyncContent>
         )}
       </section>
-      {canView && expenseId && (
+      {canView && detailId && (
         <ExpenseDetailPopup
-          key={expenseId}
-          expenseId={expenseId}
+          key={detailId}
+          expenseId={detailId}
+          transition={detailTransition}
           onClose={() => setExpenseId(undefined)}
         />
       )}

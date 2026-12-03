@@ -1,5 +1,6 @@
 import { Popup } from 'antd-mobile';
 import type { MeterReadingsControllerListParams } from '@rental-hub/api-client';
+import usePopupVisible from '../../hooks/usePopupVisible';
 import ReadingHistoryList from './ReadingHistoryList';
 import popupStyles from '../../styles/popup.module.css';
 
@@ -8,16 +9,19 @@ export default function ReadingHistoryPopup({
   title,
   emptyDescription,
   filters,
+  visible,
   onClose,
 }: {
   title: string;
   emptyDescription: string;
   filters: Omit<MeterReadingsControllerListParams, 'page' | 'pageSize'>;
+  visible: boolean;
   onClose: () => void;
 }) {
+  const popupVisible = usePopupVisible(visible);
   return (
     <Popup
-      visible
+      visible={popupVisible}
       onClose={onClose}
       onMaskClick={onClose}
       showCloseButton

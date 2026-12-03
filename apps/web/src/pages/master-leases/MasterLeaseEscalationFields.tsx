@@ -9,6 +9,8 @@ import {
 import { Input, Selector, Button, Popup } from 'antd-mobile';
 import { useState } from 'react';
 import type { EscalationStepDto } from '@rental-hub/api-client';
+import usePopupVisible from '../../hooks/usePopupVisible';
+import usePopupTarget from '../../hooks/usePopupTarget';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import { formatMoney } from '../../lib/format';
 import fieldStyles from '../../styles/fields.module.css';
@@ -40,9 +42,10 @@ export default function MasterLeaseEscalationFields({
 }) {
   const [steps, setSteps] = useState<EscalationStepDto[]>();
   const [draft, setDraft] = useState<Draft>();
+  const [displayedSteps, stepsTransition] = usePopupTarget(steps);
+  const popupVisible = usePopupVisible(stepsTransition.visible);
   const close = () => {
     setSteps(undefined);
-    setDraft(undefined);
   };
   const cycle = Number(draft?.cycle);
   const amount = Number(draft?.amount);
@@ -68,7 +71,10 @@ export default function MasterLeaseEscalationFields({
       <button
         type="button"
         className={fieldStyles.fieldTriggerContent}
-        onClick={() => setSteps(value)}
+        onClick={() => {
+          setDraft(undefined);
+          setSteps(value);
+        }}
         aria-expanded={Boolean(steps)}
         aria-haspopup="dialog"
       >
@@ -77,9 +83,10 @@ export default function MasterLeaseEscalationFields({
         </span>
         <DownOutline aria-hidden="true" />
       </button>
-      {steps && (
+      {displayedSteps && (
         <Popup
-          visible
+          visible={popupVisible}
+          afterClose={stepsTransition.afterClose}
           onClose={close}
           onMaskClick={close}
           bodyClassName={popupStyles.bottomSheetBody}
@@ -103,7 +110,7 @@ export default function MasterLeaseEscalationFields({
                   size="small"
                   color="primary"
                   onClick={() => {
-                    onChange(steps);
+                    onChange(displayedSteps);
                     close();
                   }}
                 >
@@ -171,7 +178,7 @@ export default function MasterLeaseEscalationFields({
                 <p className={popupStyles.popupSubtitle}>
                   从指定计费周期开始递增。
                 </p>
-                {steps.map((step, index) => (
+                {displayedSteps.map((step, index) => (
                   <div className={styles.step} key={index}>
                     <span>第 {step.startCycle} 期起</span>
                     <strong>
@@ -204,7 +211,9 @@ export default function MasterLeaseEscalationFields({
                       color="danger"
                       onClick={() =>
                         setSteps(
-                          steps.filter((_, stepIndex) => stepIndex !== index),
+                          displayedSteps.filter(
+                            (_, stepIndex) => stepIndex !== index,
+                          ),
                         )
                       }
                       aria-label={`移除第 ${step.startCycle} 期档位`}
@@ -221,11 +230,13 @@ export default function MasterLeaseEscalationFields({
                     fill="outline"
                     onClick={() =>
                       setDraft({
-                        index: steps.length,
+                        index: displayedSteps.length,
                         cycle: String(
                           Math.max(
                             2,
-                            ...steps.map((step) => step.startCycle + 1),
+                            ...displayedSteps.map(
+                              (step) => step.startCycle + 1,
+                            ),
                           ),
                         ),
                         type: 'RATE',

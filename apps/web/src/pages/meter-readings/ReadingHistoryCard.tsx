@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import usePopupTarget from '../../hooks/usePopupTarget';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import CorrectReadingPopup from './CorrectReadingPopup';
@@ -19,6 +20,7 @@ export default function ReadingHistoryCard({ pair }: { pair: ReadingPair }) {
   const [correcting, setCorrecting] = useState<MeterReadingResponseDto | null>(
     null,
   );
+  const [readingToCorrect, correctionTransition] = usePopupTarget(correcting);
   const canCorrect = hasPermission(user, 'bill:adjust');
   const utilities = [
     { key: 'water', label: '水表', unit: '吨', reading: pair.water },
@@ -77,9 +79,10 @@ export default function ReadingHistoryCard({ pair }: { pair: ReadingPair }) {
           </p>
         ))}
       </article>
-      {correcting && (
+      {readingToCorrect && (
         <CorrectReadingPopup
-          reading={correcting}
+          reading={readingToCorrect}
+          transition={correctionTransition}
           onClose={() => setCorrecting(null)}
         />
       )}

@@ -1,3 +1,4 @@
+import usePopupTarget from '../../hooks/usePopupTarget';
 import ResponsivePopup from '../../components/ResponsivePopup';
 import { UndoOutline } from 'antd-mobile-icons';
 import {
@@ -52,6 +53,7 @@ export default function FlowsPage() {
   const [params, setParams] = useSearchParams();
   const [filters, setFilters] = useState<FlowFilters>({});
   const [target, setTarget] = useState<Payment | Disbursement | null>(null);
+  const [reverseTarget, reverseTransition] = usePopupTarget(target);
 
   const canViewPayments = hasPermission(user, 'bill:view');
   const canViewDisbursements = hasPermission(user, 'expense:view');
@@ -221,15 +223,17 @@ export default function FlowsPage() {
           />
         )}
       </div>
-      {target && (
+      {reverseTarget && (
         <ResponsivePopup
+          {...reverseTransition}
           formLayout
           label="撤销记录"
           onClose={() => setTarget(null)}
         >
           <p className={popupStyles.popupSubtitle}>
-            将撤销 {formatDateTime(target.paidAt)} 的
-            {'lease' in target ? '收款' : '付款'} {formatMoney(target.amount)}
+            将撤销 {formatDateTime(reverseTarget.paidAt)} 的
+            {'lease' in reverseTarget ? '收款' : '付款'}{' '}
+            {formatMoney(reverseTarget.amount)}
             。系统会保留原记录，并新增一笔同金额的负数记录来抵消它。
           </p>
           <SheetForm

@@ -302,16 +302,18 @@ export default function RoomDetailPage() {
           </>
         )}
       </AsyncContent>
-      {editing && editable && room && (
+      {editable && room && (
         <RoomEditPopup
           room={room}
+          visible={editing}
           hardwareOnly={room.apartment.status === 'PREPARING'}
           onClose={() => setEditing(false)}
           onSaved={() => void roomQuery.refetch()}
         />
       )}
-      {readingsVisible && room && (
+      {canViewBills && room && (
         <ReadingHistoryPopup
+          visible={readingsVisible}
           title="水电记录"
           emptyDescription="该房间暂无水电记录"
           filters={{ roomId: room.id }}

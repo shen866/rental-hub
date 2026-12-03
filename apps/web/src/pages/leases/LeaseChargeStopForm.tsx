@@ -1,3 +1,4 @@
+import type { PopupTransition } from '../../hooks/usePopupTarget';
 import ResponsivePopup from '../../components/ResponsivePopup';
 import { Button, Form, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
@@ -14,11 +15,13 @@ export default function LeaseChargeStopForm({
   leaseId,
   charge,
   endDate,
+  transition,
   onClose,
 }: {
   leaseId: string;
   charge: LeaseCharge;
   endDate?: string;
+  transition: PopupTransition;
   onClose: () => void;
 }) {
   const client = useQueryClient();
@@ -38,6 +41,7 @@ export default function LeaseChargeStopForm({
   }
   return (
     <ResponsivePopup
+      {...transition}
       formLayout
       label={`停用${charge.name}`}
       onClose={stop.isPending ? undefined : onClose}

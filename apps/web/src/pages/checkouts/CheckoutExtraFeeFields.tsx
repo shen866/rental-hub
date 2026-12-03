@@ -1,3 +1,4 @@
+import usePopupTarget from '../../hooks/usePopupTarget';
 import ResponsivePopup from '../../components/ResponsivePopup';
 import { TextArea, Button, Form, Input } from 'antd-mobile';
 import { AddOutline, DeleteOutline } from 'antd-mobile-icons';
@@ -22,6 +23,7 @@ export default function CheckoutExtraFeeFields({
   onChange?: (value: Fee[]) => void;
 }) {
   const [index, setIndex] = useState<number | null>(null);
+  const [formIndex, feeTransition] = usePopupTarget(index);
   const close = () => setIndex(null);
   function saveFee(fee: Fee) {
     if (index === null) return;
@@ -68,14 +70,15 @@ export default function CheckoutExtraFeeFields({
           </Button>
         </div>
       </div>
-      {index !== null && (
+      {formIndex !== null && (
         <ResponsivePopup
+          {...feeTransition}
           formLayout
-          label={value[index] ? '编辑费用' : '添加费用'}
+          label={value[formIndex] ? '编辑费用' : '添加费用'}
           onClose={close}
         >
           <SheetForm
-            initialValues={value[index]}
+            initialValues={value[formIndex]}
             onFinish={saveFee}
             submitAction={
               <Button type="submit" size="small" color="primary">

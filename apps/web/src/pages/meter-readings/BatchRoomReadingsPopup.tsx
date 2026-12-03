@@ -13,6 +13,8 @@ import {
   useMeterReadingsControllerListTasks,
   useMeterReadingsControllerRecordBatch,
 } from '@rental-hub/api-client';
+import usePopupVisible from '../../hooks/usePopupVisible';
+import type { PopupTransition } from '../../hooks/usePopupTarget';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import { getErrorMessage } from '../../lib/format';
 import {
@@ -29,11 +31,14 @@ const MAX_IMPORT_FILE_BYTES = 1024 * 1024;
 
 /** 导入固定格式记录，自动匹配任务，预览确认后逐项保存。 */
 export default function BatchRoomReadingsPopup({
+  transition,
   onClose,
 }: {
+  transition: PopupTransition;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const popupVisible = usePopupVisible(transition.visible);
   const fileInput = useRef<HTMLInputElement>(null);
   const [source, setSource] = useState('');
   const [preview, setPreview] = useState<ReturnType<typeof matchReadingImport>>(
@@ -134,7 +139,8 @@ export default function BatchRoomReadingsPopup({
   };
   return (
     <Popup
-      visible
+      visible={popupVisible}
+      afterClose={transition.afterClose}
       onClose={close}
       onMaskClick={close}
       bodyClassName={`${popupStyles.bottomSheetBody} ${popupStyles.bottomSheetBodyList}`}

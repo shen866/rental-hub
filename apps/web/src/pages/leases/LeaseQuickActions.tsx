@@ -14,6 +14,7 @@ import {
   type LeaseDetailResponseDto,
 } from '@rental-hub/api-client';
 import { Link } from 'react-router-dom';
+import usePopupTarget from '../../hooks/usePopupTarget';
 import KeyDepositForm from './KeyDepositForm';
 import LeaseChargeForm from './LeaseChargeForm';
 import cardStyles from '../../styles/card.module.css';
@@ -45,6 +46,10 @@ export default function LeaseQuickActions({
     query: { enabled: active && canManageKeys },
   });
   const keyData = keySummary.data?.data;
+  const [returnedKeys, keyTransition] = usePopupTarget(
+    returningKeys && keyData,
+  );
+  const [showIncidental, incidentalTransition] = usePopupTarget(incidentalOpen);
   const actions = [
     {
       title: '原合同续约',
@@ -158,16 +163,18 @@ export default function LeaseQuickActions({
         )}
       </section>
 
-      {returningKeys && keyData && (
+      {returnedKeys && (
         <KeyDepositForm
           leaseId={lease.id}
-          holding={keyData.keyHolding ?? null}
-          balance={keyData.keyDepositBalance}
+          transition={keyTransition}
+          holding={returnedKeys.keyHolding ?? null}
+          balance={returnedKeys.keyDepositBalance}
           onClose={() => setReturningKeys(false)}
         />
       )}
-      {incidentalOpen && (
+      {showIncidental && (
         <LeaseChargeForm
+          transition={incidentalTransition}
           leaseId={lease.id}
           startDate={lease.startDate}
           recurring={false}

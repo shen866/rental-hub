@@ -9,6 +9,7 @@ import {
   useBookingsControllerClose,
   useBookingsControllerCreate,
 } from '@rental-hub/api-client';
+import usePopupTarget from '../../hooks/usePopupTarget';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
@@ -32,6 +33,9 @@ export default function BookingsPage() {
   const queryClient = useQueryClient();
 
   const canManage = hasPermission(user, 'lease:manage');
+  const [showForm, formTransition] = usePopupTarget(
+    params.get('action') === 'create',
+  );
   const canView = canManage || hasPermission(user, 'lease:view');
 
   const query = useCardList(
@@ -145,8 +149,9 @@ export default function BookingsPage() {
           loadMore={query.loadMore}
         />
       )}
-      {canManage && params.get('action') === 'create' && (
+      {canManage && showForm && (
         <BookingFormPopup
+          transition={formTransition}
           pending={create.isPending}
           onClose={() => setCreating(false)}
           onSubmit={(data) => create.mutate({ data })}

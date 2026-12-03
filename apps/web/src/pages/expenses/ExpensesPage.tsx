@@ -29,6 +29,7 @@ import {
   type Expense,
   type ExpensesControllerListView,
 } from '@rental-hub/api-client';
+import usePopupTarget from '../../hooks/usePopupTarget';
 import { amountRule } from '../../lib/amount-rule';
 import tabStyles from '../../styles/page-tabs.module.css';
 import SheetForm from '../../components/SheetForm';
@@ -78,6 +79,13 @@ export default function ExpensesPage() {
   const requestedView = searchParams.get('view');
   const view = views.find((item) => item.key === requestedView)?.key ?? 'ALL';
   const deepLinkExpenseId = searchParams.get('expenseId');
+  const [adjustedExpense, adjustTransition] = usePopupTarget(
+    action === 'adjust' && selected,
+  );
+  const [detailTarget, detailTransition] = usePopupTarget(
+    action === null && (selected ?? deepLinkExpenseId),
+  );
+  const detailExpense = typeof detailTarget === 'string' ? null : detailTarget;
   const apartmentId = searchParams.get('apartmentId') || undefined;
   const masterLeaseId = searchParams.get('masterLeaseId') || undefined;
 
@@ -330,10 +338,10 @@ export default function ExpensesPage() {
         )}
       </div>
 
-      {action === 'adjust' && selected && (
+      {adjustedExpense && (
         <ManualExpensePopup
-          visible
-          expense={selected}
+          {...adjustTransition}
+          expense={adjustedExpense}
           onClose={() => openAction(null)}
           onSaved={refresh}
         />
@@ -477,26 +485,29 @@ export default function ExpensesPage() {
         )}
       </ResponsivePopup>
 
-      {(selected || deepLinkExpenseId) && action === null && (
+      {detailTarget && (
         <ResponsivePopup
-          key={selected?.id ?? deepLinkExpenseId}
+          {...detailTransition}
           detail
           label="应付详情"
           onClose={clearExpenseSelection}
         >
           <div className={popupStyles.formPopup}>
             <AsyncContent
-              loading={!selected && deepLinkExpense.isLoading}
-              error={!selected && deepLinkExpense.error}
-              empty={!selected}
+              loading={!detailExpense && deepLinkExpense.isLoading}
+              error={!detailExpense && deepLinkExpense.error}
+              empty={!detailExpense}
               onRetry={() => void deepLinkExpense.refetch()}
             >
-              {selected && (
+              {detailExpense && (
                 <ExpenseDetail
-                  expense={selected}
-                  onAdjust={() => openAction('adjust', selected)}
-                  onAction={(nextAction) => openAction(nextAction, selected)}
-                  onVoid={() => void confirmVoid(selected)}
+                  key={detailExpense.id}
+                  expense={detailExpense}
+                  onAdjust={() => openAction('adjust', detailExpense)}
+                  onAction={(nextAction) =>
+                    openAction(nextAction, detailExpense)
+                  }
+                  onVoid={() => void confirmVoid(detailExpense)}
                 />
               )}
             </AsyncContent>

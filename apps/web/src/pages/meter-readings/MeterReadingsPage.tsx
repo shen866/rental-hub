@@ -7,6 +7,7 @@ import {
   useMeterReadingsControllerListTasks,
   type MeterReadingTaskDto,
 } from '@rental-hub/api-client';
+import usePopupTarget from '../../hooks/usePopupTarget';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import styles from './MeterReadingsPage.module.css';
 import ActionCard from '../../components/ActionCard';
@@ -47,6 +48,8 @@ export default function MeterReadingsPage() {
   const [apartmentId, setApartmentId] = useState<string[]>([]);
   const [task, setTask] = useState<MeterReadingTaskDto | null>(null);
   const [importVisible, setImportVisible] = useState(false);
+  const [formTask, taskTransition] = usePopupTarget(task);
+  const [showImport, importTransition] = usePopupTarget(importVisible);
   const [focusLeaseId] = useState(
     () => searchParams.get('leaseId') ?? undefined,
   );
@@ -252,10 +255,19 @@ export default function MeterReadingsPage() {
           </div>
         </AsyncContent>
       </div>
-      {task && canManageRooms && (
-        <RecordReadingForm task={task} onClose={() => setTask(null)} />
+      {formTask && canManageRooms && (
+        <RecordReadingForm
+          task={formTask}
+          transition={taskTransition}
+          onClose={() => setTask(null)}
+        />
       )}
-      {importVisible && <BatchRoomReadingsPopup onClose={handleCloseImport} />}
+      {showImport && (
+        <BatchRoomReadingsPopup
+          transition={importTransition}
+          onClose={handleCloseImport}
+        />
+      )}
     </DetailPageLayout>
   );
 }

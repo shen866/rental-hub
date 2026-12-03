@@ -11,6 +11,7 @@ import {
   workOrdersControllerList,
   type WorkOrderDto,
 } from '@rental-hub/api-client';
+import usePopupTarget from '../../hooks/usePopupTarget';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
@@ -41,6 +42,8 @@ export default function WorkOrdersPage() {
 
   const [editor, setEditor] = useState<WorkOrderDto | null>(null);
   const [expenseId, setExpenseId] = useState<string | null>(null);
+  const [detailOrder, orderTransition] = usePopupTarget(!expenseId && editor);
+  const [detailExpenseId, expenseTransition] = usePopupTarget(expenseId);
 
   const canView = hasPermission(user, 'work_order:view');
   const canViewApartments = hasPermission(user, 'apartment:view');
@@ -231,22 +234,24 @@ export default function WorkOrdersPage() {
           loadMore={list.loadMore}
         />
       )}
-      {editor && !expenseId && (
+      {detailOrder && (
         <WorkOrderDetailsPopup
-          key={editor.id}
-          order={editor}
+          key={detailOrder.id}
+          order={detailOrder}
+          transition={orderTransition}
           canManage={canManage}
           canAccept={hasPermission(user, 'work_order:accept')}
           canViewExpenses={hasPermission(user, 'expense:view')}
           pending={mutations.pending}
           onClose={() => setEditor(null)}
-          onOpenExpense={() => setExpenseId(editor.expenseId ?? null)}
+          onOpenExpense={() => setExpenseId(detailOrder.expenseId ?? null)}
           onAction={handleAction}
         />
       )}
-      {expenseId && (
+      {detailExpenseId && (
         <ExpenseDetailPopup
-          expenseId={expenseId}
+          expenseId={detailExpenseId}
+          transition={expenseTransition}
           onClose={() => setExpenseId(null)}
         />
       )}

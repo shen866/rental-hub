@@ -5,6 +5,7 @@ import {
   type LeaseCharge,
   type LeaseDetailResponseDto,
 } from '@rental-hub/api-client';
+import usePopupTarget from '../../hooks/usePopupTarget';
 import AsyncContent from '../../components/AsyncContent';
 import ResponsivePopup from '../../components/ResponsivePopup';
 import { today } from '../../lib/format';
@@ -36,6 +37,8 @@ export default function LeaseChargesSection({
   const [drawer, setDrawer] = useState<'bills' | 'readings' | null>(null);
   const [editing, setEditing] = useState<LeaseCharge | 'new'>();
   const [stopping, setStopping] = useState<LeaseCharge>();
+  const [editedCharge, editTransition] = usePopupTarget(editing);
+  const [stoppedCharge, stopTransition] = usePopupTarget(stopping);
   const summary = useLeaseChargesControllerSummary(lease.id, {
     query: { enabled: canViewBills },
   });
@@ -148,13 +151,18 @@ export default function LeaseChargesSection({
           </div>
         </section>
       )}
-      {canViewBills && drawer === 'bills' && (
-        <LeaseBillsDrawer leaseId={lease.id} onClose={() => setDrawer(null)} />
+      {canViewBills && (
+        <LeaseBillsDrawer
+          visible={drawer === 'bills'}
+          leaseId={lease.id}
+          onClose={() => setDrawer(null)}
+        />
       )}
-      {canViewBills && drawer === 'readings' && (
+      {canViewBills && (
         <ResponsivePopup
           detail
           formLayout
+          visible={drawer === 'readings'}
           label="抄表记录"
           onClose={() => setDrawer(null)}
         >
@@ -164,20 +172,22 @@ export default function LeaseChargesSection({
           />
         </ResponsivePopup>
       )}
-      {editing && (
+      {editedCharge && (
         <LeaseChargeForm
+          transition={editTransition}
           leaseId={lease.id}
           startDate={lease.startDate}
           endDate={endDate}
           recurring
-          charge={editing === 'new' ? undefined : editing}
+          charge={editedCharge === 'new' ? undefined : editedCharge}
           onClose={() => setEditing(undefined)}
         />
       )}
-      {stopping && (
+      {stoppedCharge && (
         <LeaseChargeStopForm
           leaseId={lease.id}
-          charge={stopping}
+          charge={stoppedCharge}
+          transition={stopTransition}
           endDate={endDate}
           onClose={() => setStopping(undefined)}
         />

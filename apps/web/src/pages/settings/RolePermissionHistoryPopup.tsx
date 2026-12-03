@@ -24,7 +24,7 @@ export default function RolePermissionHistoryPopup({
       visible={visible}
       onClose={onClose}
       onMaskClick={onClose}
-      bodyClassName={`${popupStyles.bottomSheetBody}`}
+      bodyClassName={`${popupStyles.bottomSheetBody} ${popupStyles.bottomSheetBodyList}`}
       showCloseButton
       destroyOnClose
     >

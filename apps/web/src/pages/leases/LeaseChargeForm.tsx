@@ -1,3 +1,4 @@
+import type { PopupTransition } from '../../hooks/usePopupTarget';
 import ResponsivePopup from '../../components/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
 import { useRef } from 'react';
@@ -30,6 +31,7 @@ export default function LeaseChargeForm({
   endDate,
   recurring,
   charge,
+  transition,
   onClose,
 }: {
   leaseId: string;
@@ -37,6 +39,7 @@ export default function LeaseChargeForm({
   endDate?: string;
   recurring: boolean;
   charge?: LeaseCharge;
+  transition: PopupTransition;
   onClose: () => void;
 }) {
   const openingService = recurring && !charge;
@@ -84,6 +87,7 @@ export default function LeaseChargeForm({
   });
   return (
     <ResponsivePopup
+      {...transition}
       formLayout
       label={
         charge ? '调整后续月费' : recurring ? '开通合同外月费' : '新增临时费用'

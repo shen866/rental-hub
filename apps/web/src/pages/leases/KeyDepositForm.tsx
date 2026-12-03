@@ -1,3 +1,4 @@
+import type { PopupTransition } from '../../hooks/usePopupTarget';
 import ResponsivePopup from '../../components/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
 import { TextArea, Input, Selector, Button, Form, Toast } from 'antd-mobile';
@@ -26,11 +27,13 @@ export default function KeyDepositForm({
   leaseId,
   holding,
   balance,
+  transition,
   onClose,
 }: {
   leaseId: string;
   holding: number | null;
   balance: number;
+  transition: PopupTransition;
   onClose: () => void;
 }) {
   const [form] = Form.useForm();
@@ -62,6 +65,7 @@ export default function KeyDepositForm({
   });
   return (
     <ResponsivePopup
+      {...transition}
       formLayout
       label="退还钥匙"
       onClose={mutation.isPending ? undefined : onClose}

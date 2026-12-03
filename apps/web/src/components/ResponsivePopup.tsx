@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import usePopupVisible from '../hooks/usePopupVisible';
 import useDesktopLayout from '../hooks/useDesktopLayout';
 import SheetFormLayout from './SheetFormLayout';
 import panelStyles from './ResponsivePopup.module.css';
@@ -21,7 +22,7 @@ const focusable = 'button, input, select, textarea, a[href], [tabindex]';
 
 /** 共用一棵内容树，桌面操作居中，详情允许继续选择列表记录。 */
 export default function ResponsivePopup({
-  visible = true,
+  visible,
   detail = false,
   formLayout = false,
   afterClose,
@@ -29,7 +30,7 @@ export default function ResponsivePopup({
   onClose,
   children,
 }: {
-  visible?: boolean;
+  visible: boolean;
   detail?: boolean;
   formLayout?: boolean;
   afterClose?: () => void;
@@ -39,6 +40,7 @@ export default function ResponsivePopup({
 }) {
   const desktop = useDesktopLayout();
   const side = desktop && detail;
+  const popupVisible = usePopupVisible(visible);
   const panel = useRef<HTMLDivElement>(null);
 
   const dirty = useRef(false);
@@ -48,7 +50,7 @@ export default function ResponsivePopup({
   }, []);
   /** 关闭入口、遮罩和 Escape 共用放弃修改确认。成功提交由调用方直接关闭。 */
   async function requestClose() {
-    if (!onClose || confirming.current) return;
+    if (!visible || !onClose || confirming.current) return;
     if (dirty.current) {
       confirming.current = true;
       try {
@@ -130,7 +132,7 @@ export default function ResponsivePopup({
 
   return (
     <Popup
-      visible={visible}
+      visible={popupVisible}
       destroyOnClose
       position={side ? 'right' : 'bottom'}
       mask={!side}
@@ -141,16 +143,17 @@ export default function ResponsivePopup({
         afterClose?.();
       }}
       onClose={onClose ? () => void requestClose() : undefined}
-      bodyClassName={`${styles.bottomSheetBody} ${side ? panelStyles.sidePanel : panelStyles.taskDialog}`}
+      bodyClassName={`${styles.bottomSheetBody} ${detail ? styles.bottomSheetBodyList : ''} ${side ? panelStyles.sidePanel : panelStyles.taskDialog}`}
     >
       <div
         ref={focusPanel}
         tabIndex={-1}
+        inert={!visible}
         role="dialog"
         aria-modal={side ? undefined : true}
         aria-label={label}
-        data-detail-panel={side ? '' : undefined}
-        className={panelStyles.dialogContent}
+        data-detail-panel={side && visible ? '' : undefined}
+        className={`${panelStyles.dialogContent} ${detail ? panelStyles.detailContent : ''}`}
         onKeyDown={handleKeyDown}
       >
         {!formLayout && onClose && (

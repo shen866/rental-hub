@@ -1,3 +1,4 @@
+import type { PopupTransition } from '../../hooks/usePopupTarget';
 import ResponsivePopup from '../../components/ResponsivePopup';
 import {
   migrationFieldChoices,
@@ -16,6 +17,7 @@ export default function MigrationRowEditor({
   initialValues,
   pending,
   onSave,
+  transition,
   onClose,
 }: {
   definitions: ImportFieldDef[];
@@ -24,6 +26,7 @@ export default function MigrationRowEditor({
   initialValues: Record<string, unknown>;
   pending: boolean;
   onSave: (values: Record<string, string>) => void;
+  transition: PopupTransition;
   onClose: () => void;
 }) {
   const groups = sections ?? [
@@ -33,6 +36,7 @@ export default function MigrationRowEditor({
   const direction: unknown = Form.useWatch('direction', form);
   return (
     <ResponsivePopup
+      {...transition}
       formLayout
       label={
         sections

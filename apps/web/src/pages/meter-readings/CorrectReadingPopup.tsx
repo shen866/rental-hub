@@ -5,6 +5,8 @@ import {
   useMeterReadingsControllerCorrect,
   type MeterReadingResponseDto,
 } from '@rental-hub/api-client';
+import usePopupVisible from '../../hooks/usePopupVisible';
+import type { PopupTransition } from '../../hooks/usePopupTarget';
 import SheetFormLayout from '../../components/SheetFormLayout';
 import SheetForm from '../../components/SheetForm';
 import { getErrorMessage } from '../../lib/format';
@@ -14,12 +16,15 @@ import styles from '../../styles/popup.module.css';
 /** 只提交有变化的月份与读数，更正原因随变更一并记录。 */
 export default function CorrectReadingPopup({
   reading,
+  transition,
   onClose,
 }: {
   reading: MeterReadingResponseDto;
+  transition: PopupTransition;
   onClose: () => void;
 }) {
   const cache = useQueryClient();
+  const popupVisible = usePopupVisible(transition.visible);
   const correct = useMeterReadingsControllerCorrect({
     mutation: {
       onSuccess: async () => {
@@ -64,7 +69,8 @@ export default function CorrectReadingPopup({
   };
   return (
     <Popup
-      visible
+      visible={popupVisible}
+      afterClose={transition.afterClose}
       onMaskClick={close}
       onClose={close}
       bodyClassName={styles.bottomSheetBody}

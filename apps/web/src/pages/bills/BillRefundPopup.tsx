@@ -31,10 +31,12 @@ interface PaymentForm {
 export default function BillRefundPopup({
   bill,
   visible,
+  afterClose,
   onClose,
 }: {
   bill: BillDetailResponseDto;
   visible: boolean;
+  afterClose?: () => void;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -109,6 +111,7 @@ export default function BillRefundPopup({
     <ResponsivePopup
       formLayout
       visible={visible}
+      afterClose={afterClose}
       label="账单退款"
       onClose={mutation.isPending ? undefined : onClose}
     >

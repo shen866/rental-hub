@@ -7,6 +7,7 @@ import {
   useMeterReadingsControllerRecord,
   type MeterReadingTaskDto,
 } from '@rental-hub/api-client';
+import type { PopupTransition } from '../../hooks/usePopupTarget';
 import SheetForm from '../../components/SheetForm';
 import ResponsivePopup from '../../components/ResponsivePopup';
 import { getErrorMessage } from '../../lib/format';
@@ -39,12 +40,13 @@ const transitionOptions = [
 export default function RecordReadingForm({
   task,
   onClose,
-  standalone = false,
+  transition,
 }: {
   task: MeterReadingTaskDto;
-  standalone?: boolean;
+  transition?: PopupTransition;
   onClose: () => void;
 }) {
+  const standalone = !transition;
   const { user } = useAuth();
   const client = useQueryClient();
   const [waterTransitionKind, setWaterTransitionKind] = useState('NORMAL');
@@ -297,6 +299,7 @@ export default function RecordReadingForm({
     fields
   ) : (
     <ResponsivePopup
+      {...transition}
       formLayout
       label="录入水电读数"
       onClose={isPending ? undefined : onClose}

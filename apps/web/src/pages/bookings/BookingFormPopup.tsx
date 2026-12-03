@@ -1,3 +1,4 @@
+import type { PopupTransition } from '../../hooks/usePopupTarget';
 import ResponsivePopup from '../../components/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
 import { InfiniteScroll, Input, TextArea, Button, Form } from 'antd-mobile';
@@ -16,10 +17,12 @@ import fieldStyles from '../../styles/fields.module.css';
 /** 录入预订联系人和意向信息。 */
 export default function BookingFormPopup({
   pending,
+  transition,
   onClose,
   onSubmit,
 }: {
   pending: boolean;
+  transition: PopupTransition;
   onClose: () => void;
   onSubmit: (data: CreateBookingDto) => void;
 }) {
@@ -48,6 +51,7 @@ export default function BookingFormPopup({
   }
   return (
     <ResponsivePopup
+      {...transition}
       formLayout
       label="新增预订"
       onClose={pending ? undefined : onClose}

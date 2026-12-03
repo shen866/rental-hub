@@ -41,12 +41,14 @@ type ManualExpenseFields = {
 /** 在公寓详情登记支出，或在账务中调整已有支出。 */
 export default function ManualExpensePopup({
   visible,
+  afterClose,
   fixedApartment,
   expense,
   onClose,
   onSaved,
 }: {
   visible: boolean;
+  afterClose?: () => void;
   fixedApartment?: Pick<Apartment, 'id' | 'name'>;
   expense?: Expense;
   onClose: () => void;
@@ -132,139 +134,134 @@ export default function ManualExpensePopup({
       formLayout
       label={title}
       visible={visible}
+      afterClose={afterClose}
       onClose={!pending ? close : undefined}
     >
-      {visible && (
-        <SheetForm
-          form={form}
-          initialValues={initialValues}
-          onFinish={submit}
-          submitAction={
-            <Button
-              size="small"
-              color="primary"
-              type="submit"
-              loading={pending}
-              disabled={pending}
-            >
-              <ReceiptOutline aria-hidden="true" />
-              {expense ? '保存调整' : title}
-            </Button>
-          }
-        >
-          {fixedApartment ? (
-            <Form.Item label="归属公寓">{fixedApartment.name}</Form.Item>
-          ) : (
-            <Form.Item
-              name="apartmentId"
-              label="归属公寓"
-              rules={[{ required: true }]}
-            >
-              <EntityPicker
-                title="公寓"
-                placeholder="选择公寓"
-                options={(apartments.data?.data.items ?? []).map((item) => ({
-                  label: item.name,
-                  value: item.id,
-                }))}
-                loading={apartments.isLoading}
-                error={apartments.error}
-                onRetry={() => void apartments.refetch()}
-              />
-            </Form.Item>
-          )}
+      <SheetForm
+        form={form}
+        initialValues={initialValues}
+        onFinish={submit}
+        submitAction={
+          <Button
+            size="small"
+            color="primary"
+            type="submit"
+            loading={pending}
+            disabled={pending}
+          >
+            <ReceiptOutline aria-hidden="true" />
+            {expense ? '保存调整' : title}
+          </Button>
+        }
+      >
+        {fixedApartment ? (
+          <Form.Item label="归属公寓">{fixedApartment.name}</Form.Item>
+        ) : (
           <Form.Item
-            name="expenseType"
-            label="费用分类"
+            name="apartmentId"
+            label="归属公寓"
             rules={[{ required: true }]}
           >
-            <PickerField
-              title="选择费用类别"
-              options={manualExpenseCategories.map((value) => ({
-                value,
-                label: value,
+            <EntityPicker
+              title="公寓"
+              placeholder="选择公寓"
+              options={(apartments.data?.data.items ?? []).map((item) => ({
+                label: item.name,
+                value: item.id,
               }))}
+              loading={apartments.isLoading}
+              error={apartments.error}
+              onRetry={() => void apartments.refetch()}
             />
           </Form.Item>
-          <Form.Item
-            name="expenseCategory"
-            label="费用名称"
-            rules={[{ required: true }]}
-          >
-            <Input
-              className={fieldStyles.fieldInput}
-              placeholder="如：装修改造费、保洁费、中介服务费"
-            />
-          </Form.Item>
-          <Form.Item
-            name="amount"
-            label="金额"
-            rules={[amountRule(0.01), { required: true }]}
-          >
-            <Input
-              className={fieldStyles.fieldInput}
+        )}
+        <Form.Item
+          name="expenseType"
+          label="费用分类"
+          rules={[{ required: true }]}
+        >
+          <PickerField
+            title="选择费用类别"
+            options={manualExpenseCategories.map((value) => ({
+              value,
+              label: value,
+            }))}
+          />
+        </Form.Item>
+        <Form.Item
+          name="expenseCategory"
+          label="费用名称"
+          rules={[{ required: true }]}
+        >
+          <Input
+            className={fieldStyles.fieldInput}
+            placeholder="如：装修改造费、保洁费、中介服务费"
+          />
+        </Form.Item>
+        <Form.Item
+          name="amount"
+          label="金额"
+          rules={[amountRule(0.01), { required: true }]}
+        >
+          <Input
+            className={fieldStyles.fieldInput}
 
-              inputMode="decimal"
+            inputMode="decimal"
+          />
+        </Form.Item>
+        {!expense && (
+          <Form.Item name="paid" label="付款状态">
+            <Selector
+              className={fieldStyles.fieldSelector}
+              options={[
+                { label: '待付款', value: 'unpaid' },
+                {
+                  label: '已付款',
+                  value: 'paid',
+                  disabled: !hasPermission(user, 'disbursement:pay'),
+                },
+              ]}
+              columns={2}
             />
           </Form.Item>
-          {!expense && (
-            <Form.Item name="paid" label="付款状态">
-              <Selector
-                className={fieldStyles.fieldSelector}
-                options={[
-                  { label: '待付款', value: 'unpaid' },
-                  {
-                    label: '已付款',
-                    value: 'paid',
-                    disabled: !hasPermission(user, 'disbursement:pay'),
-                  },
-                ]}
-                columns={2}
-              />
-            </Form.Item>
-          )}
-          {!expense && paid?.[0] === 'paid' && (
-            <Form.Item
-              name="method"
-              label="付款方式"
-              rules={[{ required: true }]}
-            >
-              <Selector
-                className={fieldStyles.fieldSelector}
-                options={expensePaymentMethods}
-                columns={3}
-              />
-            </Form.Item>
-          )}
+        )}
+        {!expense && paid?.[0] === 'paid' && (
           <Form.Item
-            name="occurredDate"
-            label="发生日期"
+            name="method"
+            label="付款方式"
             rules={[{ required: true }]}
           >
-            <DateField />
+            <Selector
+              className={fieldStyles.fieldSelector}
+              options={expensePaymentMethods}
+              columns={3}
+            />
           </Form.Item>
-          <Form.Item name="note" label="备注">
+        )}
+        <Form.Item
+          name="occurredDate"
+          label="发生日期"
+          rules={[{ required: true }]}
+        >
+          <DateField />
+        </Form.Item>
+        <Form.Item name="note" label="备注">
+          <TextArea rows={3} showCount className={fieldStyles.fieldTextarea} />
+        </Form.Item>
+        {expense && (
+          <Form.Item
+            name="reason"
+            label="调整原因"
+            rules={[{ required: true }]}
+          >
             <TextArea
               rows={3}
               showCount
               className={fieldStyles.fieldTextarea}
             />
           </Form.Item>
-          {expense && (
-            <Form.Item
-              name="reason"
-              label="调整原因"
-              rules={[{ required: true }]}
-            >
-              <TextArea
-                rows={3}
-                showCount
-                className={fieldStyles.fieldTextarea}
-              />
-            </Form.Item>
-          )}
-        </SheetForm>
-      )}
+        )}
+      </SheetForm>
     </ResponsivePopup>
   );
 }

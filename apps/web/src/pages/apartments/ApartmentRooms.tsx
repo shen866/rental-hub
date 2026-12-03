@@ -7,6 +7,7 @@ import {
   useRoomsControllerRemove,
   type Room,
 } from '@rental-hub/api-client';
+import usePopupTarget from '../../hooks/usePopupTarget';
 import RoomActionSheet from './RoomActionSheet';
 import AsyncContent from '../../components/AsyncContent';
 import { getErrorMessage } from '../../lib/format';
@@ -59,6 +60,8 @@ export default function ApartmentRooms({
     compareRoomsByFloorAndNumber,
   );
   const actionRoom = rooms.find((room) => room.id === actionRoomId);
+  const [menuRoom, menuTransition] = usePopupTarget(actionRoom);
+  const [formRoom, editTransition] = usePopupTarget(editingRoom);
   const evaluating = mode === 'evaluating';
   const editable = canManage && mode !== 'terminated';
   /** 仅在确认后调用删除接口，由服务端校验合同和退房结算。 */
@@ -136,20 +139,22 @@ export default function ApartmentRooms({
           )}
         </AsyncContent>
       )}
-      {canView && actionRoom && (
+      {canView && menuRoom && (
         <RoomActionSheet
-          room={actionRoom}
+          room={menuRoom}
+          transition={menuTransition}
           operating={mode === 'operating'}
           editable={editable}
           deleting={remove.isPending}
           onClose={() => setActionRoomId(null)}
-          onEdit={() => setEditingRoom(actionRoom)}
-          onDelete={() => void deleteRoom(actionRoom)}
+          onEdit={() => setEditingRoom(menuRoom)}
+          onDelete={() => void deleteRoom(menuRoom)}
         />
       )}
-      {canView && (
+      {canView && formRoom && (
         <RoomEditPopup
-          room={editingRoom}
+          room={formRoom}
+          {...editTransition}
           hardwareOnly={evaluating}
           onClose={() => setEditingRoom(null)}
           onSaved={handleSaved}

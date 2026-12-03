@@ -24,6 +24,7 @@ import {
   useMigrationImportsControllerUpdateBatchRow,
   useMigrationImportsControllerUploadBatchFile,
 } from '@rental-hub/api-client';
+import usePopupTarget from '../../hooks/usePopupTarget';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import usePageBack from '../../hooks/usePageBack';
@@ -98,8 +99,9 @@ export default function MigrationBatchPage() {
   const { user } = useAuth();
 
   const [sheet, setSheet] = useState<Sheet>('apartments');
-  const [editing, setEditing] = useState<BatchRow | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<BatchRow | 'new' | null>(null);
+  const [formTarget, rowTransition] = usePopupTarget(editing);
+  const formRow = formTarget === 'new' ? null : formTarget;
   const [downloadPending, setDownloadPending] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -146,7 +148,7 @@ export default function MigrationBatchPage() {
   const addRow = useMigrationImportsControllerAddBatchRow({
     mutation: {
       onSuccess: async () => {
-        setAdding(false);
+        setEditing(null);
         await refreshBatch();
       },
       onError: showError,
@@ -186,7 +188,8 @@ export default function MigrationBatchPage() {
     const set = Object.fromEntries(
       definitions.map(({ field }) => [field, values[field] ?? null]),
     );
-    if (editing) {
+    if (!editing) return;
+    if (editing !== 'new') {
       updateRow.mutate({
         batchId,
         sheet,
@@ -211,7 +214,6 @@ export default function MigrationBatchPage() {
     if (accepted) confirmBatch.mutate({ batchId });
   };
   function closeRowEditor() {
-    setAdding(false);
     setEditing(null);
   }
 
@@ -323,7 +325,7 @@ export default function MigrationBatchPage() {
             <h2>台账记录</h2>
             <div className={layoutStyles.inlineActions}>
               {(sheet !== 'apartments' || rows.length === 0) && (
-                <Button size="small" onClick={() => setAdding(true)}>
+                <Button size="small" onClick={() => setEditing('new')}>
                   <AddOutline aria-hidden="true" />
                   新增一行
                 </Button>
@@ -400,13 +402,14 @@ export default function MigrationBatchPage() {
         accept=".xlsx"
         onChange={handleFileChange}
       />
-      {(adding || editing) && (
+      {formTarget && (
         <MigrationRowEditor
-          key={`${sheet}-${editing?.rowNumber ?? 'new'}`}
+          key={`${sheet}-${formRow?.rowNumber ?? 'new'}`}
           definitions={definitions}
           sections={sheetConfig.sections}
-          rowNumber={editing?.rowNumber}
-          initialValues={editing ? rowValues(editing) : {}}
+          transition={rowTransition}
+          rowNumber={formRow?.rowNumber}
+          initialValues={formRow ? rowValues(formRow) : {}}
           pending={addRow.isPending || updateRow.isPending}
           onSave={submitRow}
           onClose={closeRowEditor}

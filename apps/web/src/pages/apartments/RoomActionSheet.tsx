@@ -5,6 +5,8 @@ import {
   getLeasesControllerListQueryOptions,
   type Room,
 } from '@rental-hub/api-client';
+import usePopupVisible from '../../hooks/usePopupVisible';
+import type { PopupTransition } from '../../hooks/usePopupTarget';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { rentalStatusOf } from './room';
@@ -17,6 +19,7 @@ export default function RoomActionSheet({
   operating,
   editable,
   deleting,
+  transition,
   onClose,
   onEdit,
   onDelete,
@@ -25,12 +28,14 @@ export default function RoomActionSheet({
   operating: boolean;
   editable: boolean;
   deleting: boolean;
+  transition: PopupTransition;
   onClose: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const popupVisible = usePopupVisible(transition.visible);
   const rented = rentalStatusOf(room) !== 'UNRENTED';
   const canViewLease = rented && hasPermission(user, 'lease:view');
   const leases = useQueries({
@@ -89,7 +94,8 @@ export default function RoomActionSheet({
   ];
   return (
     <ActionSheet
-      visible
+      visible={popupVisible}
+      afterClose={transition.afterClose}
       extra={`房间 ${room.roomNo}`}
       actions={actions}
       cancelText="取消"

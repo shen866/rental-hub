@@ -3,6 +3,10 @@
   outline: none;
 }
 
+.detailContent {
+  height: 100%;
+}
+
 .dialogContent .closePanel {
   position: absolute;
   z-index: 4;

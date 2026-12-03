@@ -12,6 +12,7 @@ import {
   type WorkOrderAction,
   type WorkOrderDto,
 } from '@rental-hub/api-client';
+import type { PopupTransition } from '../../hooks/usePopupTarget';
 import { mobileStatusColor } from '../../lib/status-color';
 import SheetForm from '../../components/SheetForm';
 import ResponsivePopup from '../../components/ResponsivePopup';
@@ -33,6 +34,7 @@ export default function WorkOrderDetailsPopup({
   canAccept,
   canViewExpenses,
   pending,
+  transition,
   onClose,
   onOpenExpense,
   onAction,
@@ -42,6 +44,7 @@ export default function WorkOrderDetailsPopup({
   canAccept: boolean;
   canViewExpenses: boolean;
   pending: boolean;
+  transition: PopupTransition;
   onClose: () => void;
   onOpenExpense: () => void;
   onAction: (
@@ -71,6 +74,7 @@ export default function WorkOrderDetailsPopup({
 
   return (
     <ResponsivePopup
+      {...transition}
       formLayout
       detail
       label="工单详情"

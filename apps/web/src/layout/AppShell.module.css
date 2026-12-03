@@ -89,7 +89,8 @@
     --sidebar-width: clamp(176px, 16vw, 240px);
     --content-width: 1200px;
     display: grid;
-    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr) 0px;
+    transition: grid-template-columns 300ms ease-out;
     align-items: start;
   }
   body:has([data-detail-panel]) .appShell {
@@ -167,4 +168,10 @@
 .appShell .appContent.fullWidth {
   max-width: none;
   padding-inline: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .appShell {
+    transition: none;
+  }
 }

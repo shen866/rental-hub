@@ -56,12 +56,12 @@ export default function LeaseTenantProfile({
           { label: '备注', value: tenant.note || '—' },
         ]}
       />
-      {editing && canManage && (
+      {canManage && (
         <PersonFormPopup
           kind="tenants"
           canManage
           person={tenant}
-          visible
+          visible={editing}
           pending={update.isPending}
           onClose={() => setEditing(false)}
           onSubmit={async (data) => {
