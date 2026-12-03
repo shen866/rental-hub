@@ -1,16 +1,20 @@
 import { BillStatus } from '../entities/bill.entity';
-import { collectibleAmount, refundAvailable } from './bill-amounts';
+import {
+  collectibleAmount,
+  recoverableAmount,
+  refundAvailable,
+} from './bill-amounts';
 
 describe('bill money state views', () => {
   it('核销账单保留追缴余额', () => {
-    expect(
-      collectibleAmount({
-        status: BillStatus.WRITTEN_OFF,
-        totalAmount: 1000,
-        confirmedAmount: 1000,
-        paidAmount: 300,
-      }),
-    ).toBe(700);
+    const bill = {
+      status: BillStatus.WRITTEN_OFF,
+      totalAmount: 1000,
+      confirmedAmount: 1000,
+      paidAmount: 300,
+    };
+    expect(collectibleAmount(bill)).toBe(0);
+    expect(recoverableAmount(bill)).toBe(700);
   });
 
   it('待抄表账单只开放已确认金额', () => {

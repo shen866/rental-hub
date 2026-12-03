@@ -1,3 +1,4 @@
+export { recoverableAmount } from './utils/bill-amounts';
 export { ContractChargeCorrectionsService } from './services/contract-charge-corrections.service';
 export { BillingEngineService } from './services/billing-engine.service';
 export { PaymentsService } from './services/payments.service';
@@ -15,6 +16,7 @@ export { correctMeterReading } from './utils/correct-meter-reading';
 export { CorrectMeterReadingDto } from './dto/correct-meter-reading.dto';
 export {
   calculateSettledRent,
+  paymentDateOf,
   rentDay,
   rentalMonthIndex,
   rentMonthStart,

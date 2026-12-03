@@ -71,45 +71,17 @@ describe('assertBillPaymentAllowed', () => {
     );
   });
 
-  it('减免金额不能为负，且可超过 10 元（以剩余应收为上限）', () => {
-    expect(() => assertBillPaymentAllowed(bill, 900, 100)).not.toThrow();
-    expect(() => assertBillPaymentAllowed(bill, 1000, -0.1)).toThrow(
-      BadRequestException,
-    );
-  });
-
-  it('多付实收允许进入未分配余额，但减免不能超过剩余应收', () => {
+  it('普通收款跳过已核销费用，有余额时多收可转预付款', () => {
+    expect(() =>
+      assertBillPaymentAllowed({ ...bill, status: BillStatus.WRITTEN_OFF }, 1),
+    ).toThrow(BadRequestException);
     expect(() =>
       assertBillPaymentAllowed({ ...bill, paidAmount: 400 }, 601),
     ).not.toThrow();
-    expect(() =>
-      assertBillPaymentAllowed({ ...bill, paidAmount: 400 }, 599, 2),
-    ).not.toThrow();
-    expect(() =>
-      assertBillPaymentAllowed({ ...bill, paidAmount: 999.5 }, 1, 0.51),
-    ).toThrow(BadRequestException);
   });
 
   it('部分收款（无减免）允许', () => {
     expect(() => assertBillPaymentAllowed(bill, 500)).not.toThrow();
-  });
-
-  it('部分收款（含减免）允许，不要求结清尾差', () => {
-    expect(() => assertBillPaymentAllowed(bill, 500, 0.5)).not.toThrow();
-    expect(() => assertBillPaymentAllowed(bill, 100, 5)).not.toThrow();
-  });
-
-  it('核销账单允许追缴与多付，多付部分不计入账单', () => {
-    const writtenOff = {
-      ...bill,
-      status: BillStatus.WRITTEN_OFF,
-      paidAmount: 400,
-    };
-    expect(() => assertBillPaymentAllowed(writtenOff, 600)).not.toThrow();
-    expect(() => assertBillPaymentAllowed(writtenOff, 601)).not.toThrow();
-    expect(() =>
-      assertBillPaymentAllowed({ ...writtenOff, paidAmount: 1000 }, 1, 0.01),
-    ).toThrow(BadRequestException);
   });
 
   it('退付单（负总额）不能收款，只能登记退付', () => {
@@ -411,23 +383,6 @@ describe('PaymentsService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('PENDING 账单的减免不能超过已确认余额', async () => {
-      billsRepo.findOne.mockResolvedValue({
-        leaseId: 'l1',
-        id: 'b1',
-        status: BillStatus.PENDING,
-        confirmedAmount: 0,
-        totalAmount: 1000,
-        paidAmount: 0,
-      });
-      await expect(
-        service.recordBillPayment('b1', 'u1', {
-          ...input,
-          discountAmount: 0.01,
-        }),
-      ).rejects.toThrow(BadRequestException);
-    });
-
     it('创建收款记录并刷新账单总额', async () => {
       const billStub = {
         leaseId: 'l1',
@@ -464,35 +419,6 @@ describe('PaymentsService', () => {
       expect(billsRepo.update).toHaveBeenCalledWith(
         'b1',
         expect.objectContaining({ paidAmount: 500 }),
-      );
-    });
-
-    it('减免结清尾差后账单为 PAID', async () => {
-      const billStub = {
-        leaseId: 'l1',
-        id: 'b1',
-        status: BillStatus.UNPAID,
-        totalAmount: 1000,
-        paidAmount: 0,
-      };
-      billsRepo.find.mockResolvedValue([billStub]);
-      billsRepo.findOne.mockResolvedValueOnce(billStub).mockResolvedValue({
-        leaseId: 'l1',
-        id: 'b1',
-        status: BillStatus.UNPAID,
-        totalAmount: 1000,
-        confirmation: 'CONFIRMED',
-        payments: [{ amount: 999.5, discountAmount: 0.5 }],
-      });
-      depositService.listByBillId.mockResolvedValue([]);
-      await service.recordBillPayment('b1', 'u1', {
-        amount: 999.5,
-        discountAmount: 0.5,
-        method: PaymentMethod.WECHAT,
-      });
-      expect(billsRepo.update).toHaveBeenCalledWith(
-        'b1',
-        expect.objectContaining({ status: BillStatus.PAID }),
       );
     });
   });
@@ -877,32 +803,6 @@ describe('PaymentsService', () => {
       const statusFilter = billsRepo.find.mock.calls[1][0].where.status;
       expect(statusFilter.value).toEqual(
         expect.arrayContaining([BillStatus.PARTIAL]),
-      );
-    });
-
-    it('减免分摊到最后一笔尾差', async () => {
-      leasesRepo.findOne.mockResolvedValue(lease);
-      setupBills([
-        {
-          id: 'b1',
-          totalAmount: 1000,
-          paidAmount: 0,
-          status: BillStatus.UNPAID,
-          billingDate: new Date('2025-01-01T00:00:00Z'),
-        },
-      ]);
-      const payments = await service.recordLeasePayment('l1', 'u1', {
-        amount: 999.5,
-        discountAmount: 0.5,
-        method: PaymentMethod.CASH,
-      });
-      expect(payments).toHaveLength(1);
-      expect(payments[0]).toEqual(
-        expect.objectContaining({
-          billId: 'b1',
-          amount: 999.5,
-          discountAmount: 0.5,
-        }),
       );
     });
 

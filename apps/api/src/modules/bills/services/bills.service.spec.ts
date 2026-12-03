@@ -198,7 +198,7 @@ describe('BillsService', () => {
     it('按交租日所属账期月份过滤', async () => {
       await service.list({ billingMonth: '2025-03' });
       expect(qb.andWhere).toHaveBeenCalledWith(
-        'COALESCE(bill."dueDate", bill."billingCycleStart") >= :periodStart AND COALESCE(bill."dueDate", bill."billingCycleStart") < :periodEnd',
+        'COALESCE(billing_statement."dueDate", bill."dueDate", bill."billingCycleStart") >= :periodStart AND COALESCE(billing_statement."dueDate", bill."dueDate", bill."billingCycleStart") < :periodEnd',
         {
           periodStart: new Date('2025-03-01T00:00:00.000Z'),
           periodEnd: new Date('2025-04-01T00:00:00.000Z'),

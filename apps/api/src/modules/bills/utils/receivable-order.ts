@@ -1,6 +1,6 @@
 import { DepositType } from '../../leases/entities/deposit.entity';
 import { startOfDay } from '../../../common/utils/date.util';
-import { Bill } from '../entities/bill.entity';
+import { Bill, receivableDueDate } from '../entities/bill.entity';
 import { BillCategory } from '../entities/receivable.types';
 
 const COLLECTION_PRIORITY: Record<BillCategory, number> = {
@@ -15,8 +15,8 @@ const COLLECTION_PRIORITY: Record<BillCategory, number> = {
 /** 合并收款按账期从旧到新，同期先费用后押金，押金优先房间再钥匙。 */
 export function compareReceivables(left: Bill, right: Bill): number {
   const period =
-    startOfDay(left.dueDate ?? left.billingCycleStart).valueOf() -
-    startOfDay(right.dueDate ?? right.billingCycleStart).valueOf();
+    startOfDay(receivableDueDate(left)).valueOf() -
+    startOfDay(receivableDueDate(right)).valueOf();
   if (period) return period;
   const priority =
     COLLECTION_PRIORITY[left.category] - COLLECTION_PRIORITY[right.category];

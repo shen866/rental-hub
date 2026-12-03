@@ -99,6 +99,12 @@ export default function BillFeeDetails({ billId }: { billId: string }) {
                       <dt>已结金额</dt>
                       <dd>{formatMoney(Math.abs(bill.paidAmount))}</dd>
                     </div>
+                    {bill.status === 'WRITTEN_OFF' && (
+                      <div>
+                        <dt>剩余可追缴</dt>
+                        <dd>{formatMoney(bill.recoverableAmount)}</dd>
+                      </div>
+                    )}
                     {bill.dueDate && (
                       <div>
                         <dt>{refund ? '应退截止' : '应收截止'}</dt>

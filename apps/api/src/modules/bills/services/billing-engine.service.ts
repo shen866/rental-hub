@@ -15,6 +15,7 @@ import {
   pendingBillingAttempts,
 } from '../../../common/utils/billing-attempt';
 import {
+  paymentDateOf,
   periodicRentAmount,
   rentMonthStart,
   rentalMonthIndex,
@@ -70,11 +71,6 @@ import type { RequiredReadingMonth } from '../../../common/utils/reading-task-st
 import { SystemState } from '../../setup/entities/system-state.entity';
 
 const DEFAULT_BILLING_LEAD_DAYS = 7;
-
-function paymentDateOf(periodStart: Date, paymentDay: number): Date {
-  const month = startOfDay(periodStart).startOf('month');
-  return month.date(Math.min(paymentDay, month.daysInMonth())).toDate();
-}
 
 /**
  * 单个表计的用量金额：起止任一月份读数缺失时不可算，返回 null 由调用方保持原金额待补抄；

@@ -15,6 +15,8 @@ export class BillPaymentResponseDto extends Payment {
 
 /** 账单响应（标量字段，无关联对象） */
 export class BillResponseDto {
+  /** 费用详情及其原单按所属整单交租日派生的账期。 */
+  billingMonth?: string;
   statementId?: string | null;
   issuedAmount?: number | null;
   openingPaidAmount: number;
@@ -45,7 +47,7 @@ export class BillResponseDto {
   /** 实际出账日期 */
   billingDate: Date;
 
-  /** 费用所属账期开始日 */
+  /** 费用实际覆盖区间的开始日 */
   periodStart: Date;
 
   /** 应收截止日期 */
@@ -79,6 +81,8 @@ export class BillResponseDto {
 
 /** 账单详情响应（含收退款流水与派生逾期标记） */
 export class BillDetailResponseDto extends BillResponseDto {
+  /** 核销尾款中仍可专门追缴的金额。 */
+  recoverableAmount: number;
   collectibleAmount: number;
   refundAvailable: number;
   originalBill?: BillResponseDto | null;

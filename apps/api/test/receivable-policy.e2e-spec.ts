@@ -1,0 +1,411 @@
+import { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { DataSource } from 'typeorm';
+import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
+import { Bill, BillSource } from '../src/modules/bills/entities/bill.entity';
+import { BillCategory } from '../src/modules/bills/entities/receivable.types';
+import { PaymentAllocation } from '../src/modules/bills/entities/payment-allocation.entity';
+import { PaymentsService } from '../src/modules/bills';
+import { Payment } from '../src/modules/bills/entities/payment.entity';
+import { createReceivable } from '../src/modules/bills/utils/create-receivable';
+import { Role } from '../src/modules/identity/entities/role.entity';
+import { User } from '../src/modules/identity/entities/user.entity';
+import { createTestApp, createUser } from './helpers';
+import { createPaidLease } from './paid-lease.fixture';
+
+describe('账期、减免与核销追缴 (e2e)', () => {
+  let app: INestApplication;
+  let db: DataSource;
+  let headers: Record<string, string>;
+  const date = startOfDay(businessDateStart()).format('YYYY-MM-DD');
+  beforeAll(async () => {
+    app = await createTestApp();
+    db = app.get(DataSource);
+    headers = (await createUser(app, 'owner')).headers;
+  });
+  afterAll(async () => {
+    await app.close();
+  });
+  const fixture = () => createPaidLease(app, headers, { startDate: date });
+  type Fixture = Awaited<ReturnType<typeof fixture>>;
+  const cash = (amount: number) => ({
+    requestId: randomUUID(),
+    amount,
+    method: 'CASH',
+  });
+  async function fee(f: Fixture) {
+    const result = await f.req
+      .post(f.path + '/incidental')
+      .set(headers)
+      .send({ requestId: randomUUID(), name: '服务费', amount: 100, date })
+      .expect(201);
+    return result.body.data.id as string;
+  }
+  async function ledger(f: Fixture, period = date.slice(0, 7)) {
+    const result = await f.req
+      .get('/api/v1/staff/ledger/apartments/' + f.apartmentId)
+      .query({ period })
+      .set(headers)
+      .expect(200);
+    return result.body.data;
+  }
+  const billPath = (id: string) => '/api/v1/staff/bills/' + id;
+
+  it('十一月用电按所属十二月整单计应收，一月到账仅计一月实收', async () => {
+    const f = await fixture();
+    const header = {
+      leaseId: f.id,
+      source: BillSource.EXTRA,
+      billingCycleStart: new Date('2024-11-01'),
+      billingDate: new Date('2024-12-01'),
+      dueDate: new Date('2024-12-10'),
+    };
+    const statementId = randomUUID();
+    const power = await db.transaction(async (manager) => {
+      await createReceivable(
+        manager,
+        { ...header, statementId },
+        { name: '已确认零元费用', category: BillCategory.FEE, amount: 0 },
+      );
+      return createReceivable(
+        manager,
+        { ...header, statementId, dueDate: new Date('2025-01-02') },
+        {
+          name: '电费',
+          category: BillCategory.UTILITY,
+          periodStart: new Date('2024-11-01'),
+          periodEnd: new Date('2024-11-30'),
+          amount: 80,
+        },
+      );
+    });
+    const statements = await f.req
+      .get('/api/v1/staff/bills/statements')
+      .query({ billingMonth: '2024-12', leaseId: f.id })
+      .set(headers)
+      .expect(200);
+    expect(statements.body.data.items).toEqual([
+      expect.objectContaining({
+        id: statementId,
+        billingMonth: '2024-12',
+        totalAmount: 80,
+        collectibleAmount: 80,
+      }),
+    ]);
+    const detail = await f.req.get(billPath(power.id)).set(headers).expect(200);
+    expect(detail.body.data.billingMonth).toBe('2024-12');
+    expect(detail.body.data.periodStart.slice(0, 10)).toBe('2024-11-01');
+    expect(detail.body.data.periodEnd.slice(0, 10)).toBe('2024-11-30');
+    const fees = await f.req
+      .get('/api/v1/staff/bills')
+      .query({ billingMonth: '2024-12', leaseId: f.id })
+      .set(headers)
+      .expect(200);
+    expect(fees.body.data.items).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: power.id })]),
+    );
+    expect(await ledger(f, '2024-11')).toMatchObject({
+      receivable: 0,
+      remaining: 0,
+      received: 0,
+    });
+    expect(await ledger(f, '2024-12')).toMatchObject({
+      receivable: 80,
+      remaining: 80,
+      received: 0,
+      utilityDiff: 80,
+    });
+    await f.req
+      .post(billPath(power.id) + '/payments')
+      .set(headers)
+      .send({ ...cash(80), paidAt: '2025-01-01T00:15:00+08:00' })
+      .expect(201);
+    expect(await ledger(f, '2024-12')).toMatchObject({
+      receivable: 80,
+      remaining: 0,
+      received: 0,
+    });
+    expect(await ledger(f, '2025-01')).toMatchObject({
+      receivable: 0,
+      remaining: 0,
+      received: 80,
+    });
+  });
+
+  it('100 元原额、10 元差额与 90 元实收独立留痕，两入口权限一致且重试不重复', async () => {
+    const f = await fixture();
+    const id = await fee(f);
+    const before = await ledger(f);
+    const url = billPath(id) + '/payments';
+    const leaseUrl = '/api/v1/staff/leases/' + f.id + '/payments';
+    const input = { ...cash(90), discountAmount: 10, note: '减免尾款' };
+    const collector = await createUser(app, 'operator');
+    const role = await db.getRepository(Role).save({
+      name: '仅收款',
+      code: randomUUID(),
+      permissions: ['payment:collect'],
+    });
+    await db.getRepository(User).update(collector.userId, { roleId: role.id });
+    await f.req.post(url).set(collector.headers).send(input).expect(403);
+    await f.req
+      .post(leaseUrl)
+      .set(collector.headers)
+      .send({ ...input, billIds: [id] })
+      .expect(403);
+    await f.req.post(leaseUrl).set(headers).send(input).expect(400);
+    const [single, group] = await Promise.all([
+      f.req.post(url).set(headers).send(input).expect(201),
+      f.req
+        .post(leaseUrl)
+        .set(headers)
+        .send({ ...input, billIds: [id] })
+        .expect(201),
+    ]);
+    expect(single.body.data.id).toBe(group.body.data[0].id);
+    const bills = db.getRepository(Bill);
+    const original = await bills.findOneByOrFail({ id });
+    expect(original).toMatchObject({
+      issuedAmount: 100,
+      totalAmount: 100,
+      paidAmount: 100,
+      settlementOffsetAmount: 10,
+    });
+    const differences = await bills.findBy({ adjustsBillId: id });
+    expect(differences).toHaveLength(1);
+    expect(differences[0]).toMatchObject({
+      adjustmentType: 'REDUCTION',
+      issuedAmount: -10,
+      settlementOffsetAmount: -10,
+    });
+    expect(differences[0].statementId).not.toEqual(original.statementId);
+    const payment = await db.getRepository(Payment).findOneOrFail({
+      where: { requestId: input.requestId },
+      relations: { allocations: true },
+    });
+    expect(payment).toMatchObject({
+      amount: 90,
+      discountAmount: 0,
+      unallocatedAmount: 0,
+      allocations: [{ billId: id, amount: 90, discountAmount: 0 }],
+    });
+    expect(await ledger(f)).toMatchObject({
+      remaining: before.remaining - 100,
+      receivable: before.receivable - 10,
+      received: before.received + 90,
+    });
+    await f.req
+      .post(url)
+      .set(headers)
+      .send({ ...input, amount: 89 })
+      .expect(409);
+  });
+
+  it('不同租约并发误用同一减免请求编号时，只能入账一处', async () => {
+    const first = await fixture();
+    const second = await fixture();
+    const ids = await Promise.all([fee(first), fee(second)]);
+    const input = { ...cash(90), discountAmount: 10, note: '租约减免' };
+    const results = await Promise.all(
+      ids.map((id) =>
+        first.req
+          .post(billPath(id) + '/payments')
+          .set(headers)
+          .send(input),
+      ),
+    );
+    expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+    expect(
+      await db.getRepository(Bill).findOneByOrFail({ id: input.requestId }),
+    ).toMatchObject({
+      adjustsBillId: ids[results.findIndex((result) => result.status === 201)],
+    });
+    expect(
+      await db.getRepository(Payment).countBy({ requestId: input.requestId }),
+    ).toBe(1);
+  });
+
+  it('历史减免保留原分摊记录，冲正后原单重新待收', async () => {
+    const f = await fixture();
+    const id = await fee(f);
+    const { body } = await f.req
+      .post(billPath(id) + '/payments')
+      .set(headers)
+      .send(cash(90))
+      .expect(201);
+    const paymentId = body.data.id as string;
+    // 按旧版本的数据库格式还原一笔 90 元实收、10 元减免。
+    await db.transaction(async (manager) => {
+      await manager
+        .getRepository(Payment)
+        .update(paymentId, { discountAmount: 10 });
+      await manager
+        .getRepository(PaymentAllocation)
+        .update({ paymentId, billId: id }, { discountAmount: 10 });
+      await app.get(PaymentsService).refreshBillTotals(id, manager);
+    });
+    const detail = await f.req.get(billPath(id)).set(headers).expect(200);
+    expect(detail.body.data).toMatchObject({
+      paidAmount: 100,
+      collectibleAmount: 0,
+      adjustmentBills: [],
+      payments: [{ amount: 90, discountAmount: 10 }],
+    });
+    await f.req
+      .post('/api/v1/staff/payments/' + paymentId + '/reverse')
+      .set(headers)
+      .send({ note: '历史误收冲正' })
+      .expect(201);
+    const reopened = await f.req.get(billPath(id)).set(headers).expect(200);
+    expect(reopened.body.data).toMatchObject({
+      paidAmount: 0,
+      collectibleAmount: 100,
+      adjustmentBills: [],
+    });
+    expect(
+      await db.getRepository(Payment).findOneByOrFail({ id: paymentId }),
+    ).toMatchObject({ amount: 90, discountAmount: 10 });
+  });
+
+  it('现金请求冲突时同事务撤销新开的减免单和原单抵扣', async () => {
+    const f = await fixture();
+    const other = await fee(f);
+    const id = await fee(f);
+    const input = cash(90);
+    await f.req
+      .post(billPath(other) + '/payments')
+      .set(headers)
+      .send(input)
+      .expect(201);
+    await f.req
+      .post(billPath(id) + '/payments')
+      .set(headers)
+      .send({ ...input, discountAmount: 10 })
+      .expect(409);
+    expect(await db.getRepository(Bill).countBy({ adjustsBillId: id })).toBe(0);
+    expect(await db.getRepository(Bill).findOneByOrFail({ id })).toMatchObject({
+      paidAmount: 0,
+      settlementOffsetAmount: 0,
+    });
+    expect(
+      await db.getRepository(Payment).countBy({ requestId: input.requestId }),
+    ).toBe(1);
+  });
+
+  it('100 元收 80 元后核销，普通收款跳过尾款，单独追缴 5 元后剩余损失 15 元', async () => {
+    const f = await fixture();
+    const due = startOfDay(businessDateStart()).subtract(1, 'day');
+    const period = due.format('YYYY-MM');
+    const bill = await db.transaction((manager) =>
+      createReceivable(
+        manager,
+        {
+          leaseId: f.id,
+          source: BillSource.EXTRA,
+          billingCycleStart: due.toDate(),
+          billingDate: due.toDate(),
+          dueDate: due.toDate(),
+        },
+        { name: '服务费', category: BillCategory.FEE, amount: 100 },
+      ),
+    );
+    const id = bill.id;
+    const url = billPath(id);
+    await f.req
+      .post(url + '/payments')
+      .set(headers)
+      .send(cash(80))
+      .expect(201);
+    const reminders = () =>
+      f.req.get('/api/v1/staff/bills/overdue-summary').set(headers).expect(200);
+    expect((await reminders()).body.data.byApartment).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ apartmentId: f.apartmentId, amount: 20 }),
+      ]),
+    );
+    await f.req
+      .post(url + '/write-off')
+      .set(headers)
+      .send({ note: '确认尾款损失' })
+      .expect(201);
+    const detail = () => f.req.get(url).set(headers).expect(200);
+    expect((await detail()).body.data).toMatchObject({
+      collectibleAmount: 0,
+      recoverableAmount: 20,
+      status: 'WRITTEN_OFF',
+    });
+    expect((await reminders()).body.data.byApartment).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ apartmentId: f.apartmentId }),
+      ]),
+    );
+    const pending = await f.req
+      .get('/api/v1/staff/bills/pending-by-lease')
+      .set(headers)
+      .expect(200);
+    expect(pending.body.data).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ leaseId: f.id, pending: 20 }),
+      ]),
+    );
+    const statementId = (await detail()).body.data.statementId;
+    expect(
+      (
+        await f.req
+          .get('/api/v1/staff/bills/statements/' + statementId)
+          .set(headers)
+          .expect(200)
+      ).body.data.collectibleAmount,
+    ).toBe(0);
+    const outstanding = await f.req
+      .get('/api/v1/staff/bills/statements')
+      .query({ leaseId: f.id, hasUnsettled: true })
+      .set(headers)
+      .expect(200);
+    expect(outstanding.body.data.items).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: statementId })]),
+    );
+    expect(await ledger(f, period)).toMatchObject({
+      writeOffLoss: 20,
+      remaining: 0,
+    });
+    await f.req
+      .post(url + '/payments')
+      .set(headers)
+      .send(cash(1))
+      .expect(400);
+    const ordinary = await f.req
+      .post('/api/v1/staff/leases/' + f.id + '/payments')
+      .set(headers)
+      .send(cash(1))
+      .expect(201);
+    expect(ordinary.body.data[0].unallocatedAmount).toBe(1);
+    const before = await ledger(f, period);
+    const cashBefore = (await ledger(f)).received;
+    const input = cash(5);
+    const recover = () =>
+      f.req
+        .post(url + '/recoveries')
+        .set(headers)
+        .send(input)
+        .expect(201);
+    expect((await recover()).body.data.id).toBe((await recover()).body.data.id);
+    expect((await detail()).body.data).toMatchObject({
+      collectibleAmount: 0,
+      recoverableAmount: 15,
+      paidAmount: 85,
+      status: 'WRITTEN_OFF',
+    });
+    expect((await ledger(f)).received).toBe(cashBefore + 5);
+    expect(await ledger(f, period)).toMatchObject({
+      writeOffLoss: 15,
+      remaining: 0,
+      receivable: before.receivable,
+      grossProfit: before.grossProfit + 5,
+    });
+    await f.req
+      .post(url + '/recoveries')
+      .set(headers)
+      .send(cash(16))
+      .expect(400);
+  });
+});

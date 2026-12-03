@@ -12,9 +12,15 @@ import {
   Bill,
   BillSource,
   BillStatus,
+  receivableDueDate,
   requireBillAmount,
 } from '../bills/entities/bill.entity';
-import { rentMonthStart, rentalMonthIndex } from '../bills';
+import {
+  paymentDateOf,
+  recoverableAmount,
+  rentMonthStart,
+  rentalMonthIndex,
+} from '../bills';
 import { DepositTransactionType } from '../leases/entities/deposit-transaction.entity';
 import { Deposit } from '../leases/entities/deposit.entity';
 import {
@@ -68,8 +74,8 @@ export class LedgerService {
           LEFT JOIN master_leases m ON m.id=e."masterLeaseId"
           WHERE COALESCE(e."apartmentId",m."apartmentId")=$1 AND d."paidAt">=$2 AND d."paidAt"<$3) AS paid,
         (SELECT COALESCE(SUM(GREATEST(b."confirmedAmount"-b."paidAmount",0)),0) FROM bills b
-          JOIN tenant_leases l ON l.id=b."leaseId" WHERE b.status IN ('UNPAID','PARTIAL','PENDING')
-          AND b."periodStart">=$4 AND b."periodStart"<$5) AS remaining`,
+          JOIN tenant_leases l ON l.id=b."leaseId" LEFT JOIN bill_statements s ON s.id=b."statementId" WHERE b."deletedAt" IS NULL AND b.status IN ('UNPAID','PARTIAL','PENDING')
+          AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") >= $4 AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") < $5) AS remaining`,
       [
         apartmentId,
         dayjs.utc(start).subtract(8, 'hour').toDate(),
@@ -201,41 +207,26 @@ export class LedgerService {
             status: Not(In([BillStatus.VOID, BillStatus.UNVERIFIED])),
             lease: { roomId: In(roomIds) },
           },
-          relations: { lease: true },
+          relations: { lease: true, statement: true },
         })
       : [];
-    const periodReceivableDrafts = bills.flatMap((bill) =>
-      [bill]
-        .filter(
-          (item) =>
-            item.totalAmount !== null &&
-            item.category !== BillCategory.DEPOSIT &&
-            this.inPeriod(item.periodStart, start, end),
-        )
-        .map((item) => ({ bill, item })),
+    const periodBills = bills.filter(
+      (bill) =>
+        bill.totalAmount !== null &&
+        bill.category !== BillCategory.DEPOSIT &&
+        this.inPeriod(receivableDueDate(bill), start, end),
     );
-    const actualReceivable = addMoney(
-      ...periodReceivableDrafts.map(({ item }) => requireBillAmount(item)),
-    );
+    const actualReceivable = addMoney(...periodBills.map(requireBillAmount));
     const expected = this.expectedLeaseAmounts(leases, bills, start, end);
     const expectedReceivable = addMoney(expected.rent, expected.feeIncome);
     const receivable = addMoney(actualReceivable, expectedReceivable);
     const feeIncome = addMoney(
-      ...periodReceivableDrafts
-        .filter(({ item }) => item.category === BillCategory.FEE)
-        .map(({ item }) => requireBillAmount(item)),
+      ...periodBills
+        .filter((bill) => bill.category === BillCategory.FEE)
+        .map(requireBillAmount),
       expected.feeIncome,
     );
-    const writeOffLoss = addMoney(
-      ...periodReceivableDrafts
-        .filter(({ bill }) => bill.status === BillStatus.WRITTEN_OFF)
-        .map(({ bill, item }) =>
-          subMoney(
-            requireBillAmount(item),
-            Math.min(Math.max(bill.paidAmount, 0), requireBillAmount(item)),
-          ),
-        ),
-    );
+    const writeOffLoss = addMoney(...periodBills.map(recoverableAmount));
 
     const expenses = await this.dataSource.getRepository(Expense).find({
       where: [
@@ -269,9 +260,11 @@ export class LedgerService {
     const payable = roundMoney((actualPayable + expectedPayable) * costRatio);
     const utilityDiff = roundMoney(
       subMoney(
-        periodReceivableDrafts
-          .filter(({ item }) => item.category === BillCategory.UTILITY)
-          .reduce((sum, { item }) => addMoney(sum, requireBillAmount(item)), 0),
+        addMoney(
+          ...periodBills
+            .filter((bill) => bill.category === BillCategory.UTILITY)
+            .map(requireBillAmount),
+        ),
         periodExpenseItems
           .filter((item) => item.category === ExpenseCategory.UTILITY)
           .reduce((sum, item) => addMoney(sum, item.amount), 0) * costRatio,
@@ -394,11 +387,19 @@ export class LedgerService {
         Math.floor(rentalMonthIndex(lease.startDate, start) / months) * months,
       );
       let cursor = rentMonthStart(lease.startDate, index);
-      while (cursor.isBefore(startOfMonth(start), 'day')) {
+      while (
+        dayjs
+          .utc(paymentDateOf(cursor.toDate(), lease.paymentDay))
+          .isBefore(startOfMonth(start), 'day')
+      ) {
         index += months;
         cursor = rentMonthStart(lease.startDate, index);
       }
-      while (cursor.isBefore(end, 'day')) {
+      while (
+        dayjs
+          .utc(paymentDateOf(cursor.toDate(), lease.paymentDay))
+          .isBefore(end, 'day')
+      ) {
         if (
           (!lease.endDate ||
             !cursor.isAfter(dayjs.utc(lease.endDate), 'day')) &&

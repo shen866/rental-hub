@@ -23,6 +23,7 @@ import { useState } from 'react';
 import SheetForm from '../../components/SheetForm';
 import { getErrorMessage } from '../../lib/format';
 import MeterReadingPopup from './MeterReadingPopup';
+import FeeReceiptPopup from './FeeReceiptPopup';
 import BillRefundPopup from './BillRefundPopup';
 import { useNavigate } from 'react-router-dom';
 import BillAdjustmentPopup from './BillAdjustmentPopup';
@@ -62,6 +63,7 @@ export default function BillActions({
   const queryClient = useQueryClient();
   const [moreOpen, setMoreOpen] = useState(false);
   const [writingOff, setWritingOff] = useState(false);
+  const [receipt, setReceipt] = useState<'recovery' | 'reduction'>();
   const [adjusting, setAdjusting] = useState(false);
   const [refundOpen, refundTransition] = usePopupTarget(action === 'refund');
   const retryBilling = useBillsControllerRetryBilling({
@@ -96,7 +98,7 @@ export default function BillActions({
     },
   });
   const collectible =
-    ['UNPAID', 'PARTIAL', 'PENDING', 'WRITTEN_OFF'].includes(bill.status) &&
+    ['UNPAID', 'PARTIAL', 'PENDING'].includes(bill.status) &&
     bill.totalAmount > 0 &&
     bill.collectibleAmount > 0;
   const refundable =
@@ -155,7 +157,17 @@ export default function BillActions({
     });
   }
 
+  const canRecover = canCollect && bill.recoverableAmount > 0;
   const moreActions = [
+    ...(adjustable && collect && bill.collectibleAmount > 0.01
+      ? [
+          {
+            key: 'reduced-payment',
+            text: '减免并收款',
+            onClick: () => setReceipt('reduction'),
+          },
+        ]
+      : []),
     ...(adjustable
       ? [
           {
@@ -199,7 +211,7 @@ export default function BillActions({
   ];
   return (
     <>
-      {(moreActions.length > 0 || meter || collect || refund) && (
+      {(moreActions.length > 0 || meter || collect || canRecover || refund) && (
         <div className={styles.billActions}>
           {moreActions.length > 0 && (
             <Button size="small" onClick={() => setMoreOpen(true)}>
@@ -227,6 +239,15 @@ export default function BillActions({
               }
             >
               登记收款
+            </Button>
+          )}
+          {canRecover && (
+            <Button
+              size="small"
+              color="primary"
+              onClick={() => setReceipt('recovery')}
+            >
+              登记追缴
             </Button>
           )}
           {refund && (
@@ -298,6 +319,13 @@ export default function BillActions({
           </Form.Item>
         </SheetForm>
       </ResponsivePopup>
+      {receipt && (
+        <FeeReceiptPopup
+          bill={bill}
+          recovery={receipt === 'recovery'}
+          onClose={() => setReceipt(undefined)}
+        />
+      )}
       {refundOpen && canRefund && (
         <BillRefundPopup
           bill={bill}

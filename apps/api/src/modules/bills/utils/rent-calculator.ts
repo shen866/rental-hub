@@ -14,6 +14,12 @@ export const rentDay = (date: Date | string) => dayjs.utc(date).startOf('day');
 export const rentMonthStart = (start: Date | string, month: number) =>
   rentDay(start).add(month, 'month');
 
+/** 合同交租日落在本期自然月，短月取月末。 */
+export function paymentDateOf(periodStart: Date, paymentDay: number): Date {
+  const month = rentDay(periodStart).startOf('month');
+  return month.date(Math.min(paymentDay, month.daysInMonth())).toDate();
+}
+
 /** 找到日期所在的租赁月；一月三十一日起租时三月仍以三十一日为边界。 */
 export function rentalMonthIndex(start: Date | string, date: Date | string) {
   const anchor = rentDay(start);

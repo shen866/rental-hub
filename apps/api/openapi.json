@@ -2882,6 +2882,45 @@
         "tags": ["Bills"]
       }
     },
+    "/api/v1/staff/bills/{id}/recoveries": {
+      "post": {
+        "operationId": "BillsController_recover",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashReceiptDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Payment"
+                }
+              }
+            }
+          }
+        },
+        "summary": "针对已核销费用登记实际追缴，不分摊到其他费用",
+        "tags": ["Bills"]
+      }
+    },
     "/api/v1/staff/bills/{id}/payments": {
       "post": {
         "operationId": "BillsController_recordPayment",
@@ -10432,6 +10471,10 @@
             "type": "number",
             "nullable": true
           },
+          "billingMonth": {
+            "type": "string",
+            "description": "费用详情及其原单按所属整单交租日派生的账期。"
+          },
           "statementId": {
             "type": "string",
             "nullable": true
@@ -10499,7 +10542,7 @@
           "periodStart": {
             "format": "date-time",
             "type": "string",
-            "description": "费用所属账期开始日"
+            "description": "费用实际覆盖区间的开始日"
           },
           "dueDate": {
             "format": "date-time",
@@ -10735,6 +10778,10 @@
             "type": "number",
             "nullable": true
           },
+          "recoverableAmount": {
+            "type": "number",
+            "description": "核销尾款中仍可专门追缴的金额。"
+          },
           "collectibleAmount": {
             "type": "number"
           },
@@ -10765,6 +10812,10 @@
           "isOverdue": {
             "type": "boolean",
             "description": "派生字段：未结清且已过应收截止日期"
+          },
+          "billingMonth": {
+            "type": "string",
+            "description": "费用详情及其原单按所属整单交租日派生的账期。"
           },
           "statementId": {
             "type": "string",
@@ -10833,7 +10884,7 @@
           "periodStart": {
             "format": "date-time",
             "type": "string",
-            "description": "费用所属账期开始日"
+            "description": "费用实际覆盖区间的开始日"
           },
           "dueDate": {
             "format": "date-time",
@@ -10910,6 +10961,7 @@
           "meterType",
           "totalAmount",
           "confirmedAmount",
+          "recoverableAmount",
           "collectibleAmount",
           "refundAvailable",
           "adjustmentBills",
@@ -11025,6 +11077,10 @@
             "type": "number",
             "nullable": true
           },
+          "billingMonth": {
+            "type": "string",
+            "description": "费用详情及其原单按所属整单交租日派生的账期。"
+          },
           "statementId": {
             "type": "string",
             "nullable": true
@@ -11092,7 +11148,7 @@
           "periodStart": {
             "format": "date-time",
             "type": "string",
-            "description": "费用所属账期开始日"
+            "description": "费用实际覆盖区间的开始日"
           },
           "dueDate": {
             "format": "date-time",
@@ -11320,6 +11376,31 @@
         },
         "required": ["requestId", "amount", "method"]
       },
+      "CashReceiptDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "一次收款意图的稳定请求 ID，重试时原样使用。",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 1
+          },
+          "method": {
+            "type": "string",
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
+          },
+          "note": {
+            "type": "string"
+          },
+          "paidAt": {
+            "type": "string"
+          }
+        },
+        "required": ["requestId", "amount", "method"]
+      },
       "RecordPaymentDto": {
         "type": "object",
         "properties": {
@@ -11332,20 +11413,20 @@
             "type": "number",
             "minimum": 1
           },
-          "discountAmount": {
-            "type": "number",
-            "description": "减免/抹零金额；上限由剩余应收决定，不再限制固定金额",
-            "minimum": 0
-          },
           "method": {
-            "type": "string",
-            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
+            "type": "string"
           },
           "note": {
             "type": "string"
           },
           "paidAt": {
             "type": "string"
+          },
+          "discountAmount": {
+            "type": "number",
+            "description": "同时对指定费用开具减免差额单，须有账单调整权限。",
+            "minimum": 0
           }
         },
         "required": ["requestId", "amount", "method"]
@@ -11988,11 +12069,6 @@
             "type": "number",
             "minimum": 1
           },
-          "discountAmount": {
-            "type": "number",
-            "description": "减免/抹零金额；上限由剩余应收决定，不再限制固定金额",
-            "minimum": 0
-          },
           "method": {
             "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
             "type": "string"
@@ -12002,6 +12078,11 @@
           },
           "paidAt": {
             "type": "string"
+          },
+          "discountAmount": {
+            "type": "number",
+            "description": "同时对指定费用开具减免差额单，须有账单调整权限。",
+            "minimum": 0
           },
           "statementId": {
             "type": "string",

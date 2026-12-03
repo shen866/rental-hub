@@ -80,14 +80,16 @@ export function billingPeriodName(billingMonth: string): string {
 
 /** 按交租日期归属账期，不使用提前出账日或水电用量区间。 */
 export function billBillingMonth(
-  bill: Pick<Bill, 'dueDate' | 'billingCycleStart'>,
+  bill: Pick<Bill, 'dueDate' | 'billingCycleStart'> & { billingMonth?: string },
 ): string {
-  return (bill.dueDate ?? bill.billingCycleStart).slice(0, 7);
+  return (
+    bill.billingMonth ?? (bill.dueDate ?? bill.billingCycleStart).slice(0, 7)
+  );
 }
 
 /** 单张账单所属的月度账期名称。 */
 export function billBillingPeriodName(
-  bill: Pick<Bill, 'dueDate' | 'billingCycleStart'>,
+  bill: Pick<Bill, 'dueDate' | 'billingCycleStart'> & { billingMonth?: string },
 ): string {
   return billingPeriodName(billBillingMonth(bill));
 }

@@ -6,6 +6,7 @@ import {
 } from '../dto/bill-statement.dto';
 import { collectibleAmount, refundAvailable } from '../utils/bill-amounts';
 import {
+  monthKeyOf,
   businessToday,
   businessDateStart,
 } from '../../../common/utils/date.util';
@@ -49,7 +50,12 @@ import {
   LeasePendingSummaryDto,
   PendingSummaryDto,
 } from '../dto/pending-summary.dto';
-import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
+import {
+  Bill,
+  BillSource,
+  BillStatus,
+  receivableDueDate,
+} from '../entities/bill.entity';
 import { PaymentRefund } from '../entities/payment-refund.entity';
 
 dayjs.extend(utc);
@@ -539,6 +545,7 @@ export class BillsService {
       relations: {
         lease: { room: { apartment: true }, tenant: true },
         allocations: { payment: true },
+        statement: true,
       },
     });
     if (!bill || bill.status === BillStatus.UNVERIFIED)
@@ -576,10 +583,17 @@ export class BillsService {
             ),
           ),
     }));
+    const original = bill.adjustsBillId
+      ? await this.bills().findOne({
+          where: { id: bill.adjustsBillId },
+          relations: { statement: true },
+        })
+      : null;
     return {
       ...billMoneyView({ ...bill, payments }),
-      originalBill: bill.adjustsBillId
-        ? await this.bills().findOneBy({ id: bill.adjustsBillId })
+      billingMonth: monthKeyOf(receivableDueDate(bill)),
+      originalBill: original
+        ? { ...original, billingMonth: monthKeyOf(receivableDueDate(original)) }
         : null,
       adjustmentBills: await this.bills().find({
         where: { adjustsBillId: id },
@@ -831,8 +845,8 @@ export class BillsService {
     }
     if (filters.billingMonth) {
       const monthStart = dayjs.utc(`${filters.billingMonth}-01`);
-      qb.andWhere(
-        'COALESCE(bill."dueDate", bill."billingCycleStart") >= :periodStart AND COALESCE(bill."dueDate", bill."billingCycleStart") < :periodEnd',
+      qb.leftJoin('bill.statement', 'billing_statement').andWhere(
+        'COALESCE(billing_statement."dueDate", bill."dueDate", bill."billingCycleStart") >= :periodStart AND COALESCE(billing_statement."dueDate", bill."dueDate", bill."billingCycleStart") < :periodEnd',
         {
           periodStart: monthStart.toDate(),
           periodEnd: monthStart.add(1, 'month').toDate(),

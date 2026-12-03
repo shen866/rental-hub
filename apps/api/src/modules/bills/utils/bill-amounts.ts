@@ -9,18 +9,28 @@ export const collectibleAmount = (
   bill: Pick<Bill, 'status' | 'confirmedAmount' | 'totalAmount' | 'paidAmount'>,
 ) => {
   if (bill.totalAmount === null || bill.totalAmount <= 0) return 0;
-  return [
-    BillStatus.UNPAID,
-    BillStatus.PARTIAL,
-    BillStatus.PENDING,
-    BillStatus.WRITTEN_OFF,
-  ].includes(bill.status)
+  return [BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING].includes(
+    bill.status,
+  )
     ? Math.max(
         0,
         subMoney(bill.confirmedAmount ?? bill.totalAmount, bill.paidAmount),
       )
     : 0;
 };
+
+export const recoverableAmount = (
+  bill: Pick<Bill, 'status' | 'confirmedAmount' | 'totalAmount' | 'paidAmount'>,
+) =>
+  bill.status === BillStatus.WRITTEN_OFF
+    ? Math.max(
+        0,
+        subMoney(
+          bill.confirmedAmount ?? bill.totalAmount ?? 0,
+          bill.paidAmount,
+        ),
+      )
+    : 0;
 
 export const refundAvailable = (
   bill: Pick<Bill, 'status' | 'totalAmount' | 'paidAmount'>,
@@ -39,4 +49,5 @@ export const billMoneyView = (bill: Bill) => ({
   ...bill,
   collectibleAmount: collectibleAmount(bill),
   refundAvailable: refundAvailable(bill),
+  recoverableAmount: recoverableAmount(bill),
 });

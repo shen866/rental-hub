@@ -25,6 +25,7 @@ describe('LedgerService historical snapshots', () => {
   it('保留核销原收入、单列损失，并按合同区间/条目/流水重建历史月', async () => {
     const periodBill = {
       id: 'b1',
+      billingCycleStart: utc('2025-01-01'),
       billingDate: utc('2025-01-01'),
       source: BillSource.PERIODIC,
       status: BillStatus.WRITTEN_OFF,
@@ -233,6 +234,7 @@ describe('LedgerService 附加费计划', () => {
     endDate: utc('2026-12-31'),
     status: LeaseStatus.ACTIVE,
     rentCycle: RentCycle.MONTHLY,
+    paymentDay: 31,
     rentAmount: 1000,
     fees: [
       { name: '管理费', amount: 50 },
@@ -249,6 +251,28 @@ describe('LedgerService 附加费计划', () => {
         utc('2026-06-01'),
       ),
     ).toEqual({ rent: 1000, feeIncome: 100 });
+  });
+  it('季度交租日为 31 日、逢短月时，当期预计只计入二月', () => {
+    const quarterly = Object.assign(new Lease(), lease, {
+      startDate: utc('2025-11-30'),
+      rentCycle: RentCycle.QUARTERLY,
+    });
+    expect(
+      service['expectedLeaseAmounts'](
+        [quarterly],
+        [],
+        utc('2026-02-01'),
+        utc('2026-03-01'),
+      ),
+    ).toEqual({ rent: 1000, feeIncome: 100 });
+    expect(
+      service['expectedLeaseAmounts'](
+        [quarterly],
+        [],
+        utc('2026-03-01'),
+        utc('2026-04-01'),
+      ),
+    ).toEqual({ rent: 0, feeIncome: 0 });
   });
   it('已有费用条目只补缺项，避免重复计入已出账附加费', () => {
     const bill = Object.assign(new Bill(), {

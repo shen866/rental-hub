@@ -1,6 +1,7 @@
 import { DepositType } from '../../leases/entities/deposit.entity';
 import { MeterType } from '../../apartments/entities/meter.entity';
-import { ApiProperty } from '@nestjs/swagger';
+import { BillStatement } from './bill-statement.entity';
+import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
 import {
   Check,
   Column,
@@ -123,6 +124,14 @@ export class Bill {
 
   @Column({ type: 'uuid', nullable: true })
   statementId?: string | null;
+
+  @ApiHideProperty()
+  @ManyToOne(() => BillStatement, {
+    nullable: true,
+    createForeignKeyConstraints: false,
+  })
+  @JoinColumn({ name: 'statementId' })
+  statement?: BillStatement | null;
 
   @Column('decimal', {
     precision: 12,
@@ -314,4 +323,11 @@ export class Bill {
 export function requireBillAmount(bill: Pick<Bill, 'totalAmount'>) {
   if (bill.totalAmount == null) throw new Error('费用金额尚未确认');
   return bill.totalAmount;
+}
+
+/** 已出账费用按所属整单的交租日归期，未分单及历史费用沿用原日期。 */
+export function receivableDueDate(
+  bill: Pick<Bill, 'statement' | 'dueDate' | 'billingCycleStart'>,
+) {
+  return bill.statement?.dueDate ?? bill.dueDate ?? bill.billingCycleStart;
 }

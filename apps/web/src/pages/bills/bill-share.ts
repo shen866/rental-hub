@@ -1,11 +1,7 @@
-import {
-  billBillingMonth,
-  billName,
-  type BillStatementDto,
-} from '@rental-hub/api-client';
+import { billName, type BillStatementDto } from '@rental-hub/api-client';
 import { formatDate, formatMoney } from '../../lib/format';
 
-/** 按费用账期排版这张账单的出账明细、票面合计和到期日。 */
+/** 按整单交租月份排版这张账单的出账明细、票面合计和到期日。 */
 function buildBillStatement(statement: BillStatementDto) {
   const bills = statement.fees;
   const room = bills[0]?.lease?.room;
@@ -13,25 +9,13 @@ function buildBillStatement(statement: BillStatementDto) {
   const roomNo = room?.roomNo;
   const total = statement.totalAmount;
   const deadline = statement.dueDate;
-  const itemsByMonth = new Map<string, { name: string; amount: string }[]>();
-  for (const bill of bills) {
-    const month = billBillingMonth(bill);
-    const item = {
+  const month = statement.billingMonth;
+  return {
+    month: `${month.slice(0, 4)}年${Number(month.slice(5))}月`,
+    items: bills.map((bill) => ({
       name: billName(bill),
       amount: formatMoney(bill.issuedAmount),
-    };
-    const items = itemsByMonth.get(month);
-    if (items) items.push(item);
-    else itemsByMonth.set(month, [item]);
-  }
-
-  const months = [...itemsByMonth].sort(([a], [b]) => a.localeCompare(b));
-  const sections = months.map(([month, items]) => ({
-    month: `${month.slice(0, 4)}年${Number(month.slice(5))}月`,
-    items,
-  }));
-  return {
-    sections,
+    })),
     apartment,
     roomNo,
     total: formatMoney(total),
@@ -61,7 +45,7 @@ function wrapImageText(
 
 /** 在本地生成整张 PNG，按排版后的行数确定图片高度。 */
 export async function createBillImage(statement: BillStatementDto) {
-  const { sections, apartment, roomNo, total, deadline } =
+  const { month, items, apartment, roomNo, total, deadline } =
     buildBillStatement(statement);
   const canvas = document.createElement('canvas');
   canvas.width = 800;
@@ -82,28 +66,17 @@ export async function createBillImage(statement: BillStatementDto) {
     .filter(Boolean)
     .join('   /   ');
   const subtitleLines = wrapImageText(ctx, subtitle, width);
-  const groups = sections.map(({ month, items }) => ({
-    month,
-    items: items.map(({ name, amount }) => {
-      ctx.font = `30px ${numericFont}`;
-      const nameWidth = width - ctx.measureText(amount).width - 28;
-      ctx.font = itemFont;
-      return {
-        lines: wrapImageText(ctx, name, Math.max(60, nameWidth)),
-        amount,
-      };
-    }),
-  }));
+  const rows = items.map(({ name, amount }) => {
+    ctx.font = `30px ${numericFont}`;
+    const nameWidth = width - ctx.measureText(amount).width - 28;
+    ctx.font = itemFont;
+    return { lines: wrapImageText(ctx, name, Math.max(60, nameWidth)), amount };
+  });
 
   const headerHeight =
     54 + headingLines.length * 62 + subtitleLines.length * 42 + 24;
-  const bodyHeight = groups.reduce(
-    (height, group) =>
-      height +
-      66 +
-      group.items.reduce((h, item) => h + item.lines.length * 44 + 6, 0),
-    0,
-  );
+  const bodyHeight =
+    66 + rows.reduce((height, item) => height + item.lines.length * 44 + 6, 0);
   canvas.height = headerHeight + 70 + bodyHeight + 136 + (deadline ? 48 : 0);
   ctx.fillStyle = '#faf8f1';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -147,17 +120,15 @@ export async function createBillImage(statement: BillStatementDto) {
   print('费用项目', margin, y + 20, '26px sans-serif', 'left', muted);
   print('出账金额', right, y + 20, '26px sans-serif', 'right', muted);
   y += 70;
-  for (const group of groups) {
-    print(group.month, margin, y + 12, 'bold 30px sans-serif');
-    y += 66;
-    for (const item of group.items) {
-      print(item.amount, right, y, `30px ${numericFont}`, 'right');
-      for (const line of item.lines) {
-        print(line, margin, y, itemFont);
-        y += 44;
-      }
-      y += 6;
+  print(month, margin, y + 12, 'bold 30px sans-serif');
+  y += 66;
+  for (const row of rows) {
+    print(row.amount, right, y, `30px ${numericFont}`, 'right');
+    for (const line of row.lines) {
+      print(line, margin, y, itemFont);
+      y += 44;
     }
+    y += 6;
   }
   rule(y + 16);
   print('账单合计', margin, y + 48, 'bold 36px sans-serif');
@@ -172,12 +143,7 @@ export async function createBillImage(statement: BillStatementDto) {
       'image/png',
     ),
   );
-  const filename = [
-    apartment,
-    roomNo,
-    sections.length === 1 && sections[0].month,
-    statement.ref,
-  ]
+  const filename = [apartment, roomNo, month, statement.ref]
     .filter(Boolean)
     .join(' ');
   return new File([blob], `${filename.replace(/[\\/:*?"<>|]/g, '-')}.png`, {

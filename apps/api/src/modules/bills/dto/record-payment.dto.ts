@@ -13,7 +13,7 @@ import {
 import { PaymentMethod } from '../entities/payment-method.enum';
 
 /** 收款请求（账单级与租约级共用） */
-export class RecordPaymentDto {
+export class CashReceiptDto {
   /** 一次收款意图的稳定请求 ID，重试时原样使用。 */
   @IsUUID()
   requestId: string;
@@ -21,12 +21,6 @@ export class RecordPaymentDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @IsPositive()
   amount: number;
-
-  /** 减免/抹零金额；上限由剩余应收决定，不再限制固定金额 */
-  @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  discountAmount?: number;
 
   @IsEnum(PaymentMethod)
   method: PaymentMethod;
@@ -38,6 +32,14 @@ export class RecordPaymentDto {
   @IsOptional()
   @IsDateString()
   paidAt?: string;
+}
+
+export class RecordPaymentDto extends CashReceiptDto {
+  /** 同时对指定费用开具减免差额单，须有账单调整权限。 */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  discountAmount?: number;
 }
 
 /** 租约收款可按列表顺序优先核销指定账单。 */

@@ -1,4 +1,4 @@
-import { collectibleAmount } from '../utils/bill-amounts';
+import { collectibleAmount, recoverableAmount } from '../utils/bill-amounts';
 import { compareReceivables } from '../utils/receivable-order';
 import {
   BadRequestException,
@@ -28,7 +28,7 @@ import {
   roundMoney,
   subMoney,
 } from '../../../common/utils/money.util';
-import { allocatePayment, sumTotalRemaining } from './allocation';
+import { allocatePayment } from './allocation';
 import { DepositStatus } from '../../leases/entities/deposit.entity';
 import { Lease, LeaseStatus } from '../../leases/entities/lease.entity';
 import {
@@ -50,7 +50,6 @@ export type RecordPaymentInput = {
   requestId?: string;
   transactionId?: string;
   amount: number;
-  discountAmount?: number;
   method: PaymentMethod;
   note?: string;
   paidAt?: Date | string;
@@ -63,9 +62,10 @@ type PaymentReplayScope = {
   leaseId?: string;
   paymentId?: string;
   refund?: boolean;
+  purpose?: 'recovery' | 'reduction';
 };
 
-/** 校验账单收款状态与减免上限；多付实收保留为未分配金额，不增加账单已收。 */
+/** 校验指定费用的收款状态与实收金额；多付实收保留为未分配金额，不增加账单已收。 */
 export const assertBillPaymentAllowed = (
   bill: {
     status: BillStatus;
@@ -74,7 +74,6 @@ export const assertBillPaymentAllowed = (
     confirmedAmount?: number | null;
   },
   amount: number,
-  discountAmount = 0,
 ): void => {
   if (
     bill.status === BillStatus.REFUND_PENDING ||
@@ -82,6 +81,8 @@ export const assertBillPaymentAllowed = (
     bill.status === BillStatus.VOID
   )
     throw new BadRequestException('该账单已结清或作废，不能继续收款');
+  if (bill.status === BillStatus.WRITTEN_OFF)
+    throw new BadRequestException('已核销费用请单独登记追缴');
   if (bill.status === BillStatus.UNVERIFIED)
     throw new BadRequestException('历史已收尚未核实，请先核实期初金额');
   if (bill.totalAmount === null)
@@ -89,15 +90,6 @@ export const assertBillPaymentAllowed = (
   if (bill.totalAmount < 0)
     throw new BadRequestException('该账单为退付单，不能收款，请登记退付');
   if (amount <= 0) throw new BadRequestException('收款金额必须大于 0');
-  if (discountAmount < 0) throw new BadRequestException('减免金额不能为负数');
-  const remaining = subMoney(
-    bill.confirmedAmount ?? bill.totalAmount,
-    bill.paidAmount,
-  );
-  if (discountAmount > remaining)
-    throw new BadRequestException(
-      `减免金额不能超过剩余应收 ¥${remaining.toFixed(2)}`,
-    );
 };
 
 /**
@@ -292,6 +284,7 @@ export class PaymentsService {
     userId: string,
     input: RecordPaymentInput,
     manager?: EntityManager,
+    purpose?: PaymentReplayScope['purpose'],
   ) {
     const target = await this.bills(manager).findOne({ where: { id: billId } });
     if (!target) throw new NotFoundException('账单不存在');
@@ -300,6 +293,8 @@ export class PaymentsService {
       userId,
       { ...input, billIds: [billId] },
       manager,
+      [],
+      purpose,
     );
     return payment;
   }
@@ -656,21 +651,21 @@ export class PaymentsService {
     input: RecordPaymentInput & { billIds?: string[]; statementId?: string },
     transaction?: EntityManager,
     settlementBillIds: string[] = [],
+    purpose?: PaymentReplayScope['purpose'],
   ): Promise<Payment[]> {
     const billIds = input.billIds ?? [];
     if (input.statementId && billIds.length)
       throw new BadRequestException('请选择整张账单或指定费用');
     const scope = {
       leaseId,
+      purpose,
       billIds,
       billId: billIds[0],
       statementId: input.statementId,
     };
     const request = { ...input, requestId: input.requestId ?? randomUUID() };
     const paymentAmount = roundMoney(request.amount);
-    const discount = roundMoney(request.discountAmount ?? 0);
     if (paymentAmount <= 0) throw new BadRequestException('收款金额必须大于 0');
-    if (discount < 0) throw new BadRequestException('减免金额不能为负数');
 
     /** 在租约锁内核对请求并一次提交所有账单核销和预付款。 */
     const record = async (manager: EntityManager) => {
@@ -697,15 +692,15 @@ export class PaymentsService {
       const bills = await this.bills(manager).find({
         where: {
           leaseId,
-          status: In([
-            BillStatus.UNPAID,
-            BillStatus.PARTIAL,
-            BillStatus.PENDING,
-            BillStatus.WRITTEN_OFF,
-          ]),
+          ...(purpose === 'recovery' && { id: billIds[0] }),
+          status:
+            purpose === 'recovery'
+              ? BillStatus.WRITTEN_OFF
+              : In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
         },
+        relations: { statement: true },
         order: { billingDate: 'ASC', id: 'ASC' },
-        lock: { mode: 'pessimistic_write' },
+        lock: { mode: 'pessimistic_write', tables: ['bills'] },
       });
 
       // 退租或换房同时生成的结算单先结清，再处理同一租约的其他费用。
@@ -731,11 +726,10 @@ export class PaymentsService {
         const bill = byId.get(id);
         if (!bill)
           throw new BadRequestException('指定账单不属于本租约或已不可收款');
-        assertBillPaymentAllowed(
-          bill,
-          paymentAmount,
-          billIds.length === 1 ? discount : 0,
-        );
+        if (purpose === 'recovery') {
+          if (paymentAmount > recoverableAmount(bill))
+            throw new BadRequestException('追缴金额超过剩余核销损失');
+        } else assertBillPaymentAllowed(bill, paymentAmount);
         byId.delete(id);
         return bill;
       });
@@ -743,15 +737,7 @@ export class PaymentsService {
         ...bill,
         totalAmount: bill.confirmedAmount ?? bill.totalAmount,
       }));
-      const totalRemaining = sumTotalRemaining(allocatable);
-      if (discount > totalRemaining)
-        throw new BadRequestException(
-          `减免金额不能超过剩余应收 ¥${totalRemaining.toFixed(2)}`,
-        );
-
-      const result = allocatePayment(allocatable, paymentAmount, discount);
-      if (result.remainingDiscount > 0)
-        throw new BadRequestException('减免金额必须全部用于账单核销');
+      const result = allocatePayment(allocatable, paymentAmount);
       const payment = await this.payments(manager).save(
         this.payments(manager).create({
           billId: billIds[0] ?? result.allocations[0]?.billId ?? null,
@@ -760,7 +746,7 @@ export class PaymentsService {
           transactionId: request.transactionId ?? null,
           recordedById: userId,
           amount: paymentAmount,
-          discountAmount: discount,
+          discountAmount: 0,
           unallocatedAmount: result.remainingPayment,
           method: request.method,
           note: request.note ?? null,
@@ -773,15 +759,12 @@ export class PaymentsService {
             paymentId: payment.id,
             billId: allocation.billId,
             amount: allocation.amount,
-            discountAmount: allocation.discount,
+            discountAmount: 0,
           }),
         );
         await this.refreshBillTotals(allocation.billId, manager);
-        const originalBill = bills.find(
-          (bill) => bill.id === allocation.billId,
-        );
-        if (originalBill)
-          await this.recordWriteOffRecovery(originalBill, userId, manager);
+        if (purpose === 'recovery')
+          await this.recordWriteOffRecovery(preferred[0], userId, manager);
         await this.outbox.record(
           {
             eventType: DomainEventType.PaymentRecorded,
@@ -905,7 +888,7 @@ export class PaymentsService {
     );
     const payloadMatches =
       amount === expectedAmount &&
-      discount === roundMoney(input.discountAmount ?? 0) &&
+      discount === 0 &&
       payments.every(
         (payment) =>
           payment.method === input.method &&
@@ -930,6 +913,7 @@ export class PaymentsService {
   }
 
   private requestDefinition(scope: PaymentReplayScope) {
+    if (scope.purpose) return { kind: scope.purpose, targetId: scope.billId! };
     if (scope.statementId)
       return { kind: 'statement-payment', targetId: scope.statementId };
     if (scope.billIds && scope.billIds.length > 1)
@@ -1029,7 +1013,6 @@ export class PaymentsService {
     userId: string,
     manager: EntityManager,
   ) {
-    if (bill.status !== BillStatus.WRITTEN_OFF) return;
     const updated = await this.bills(manager).findOne({
       where: { id: bill.id },
       relations: {},
