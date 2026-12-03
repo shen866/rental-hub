@@ -18,6 +18,9 @@
   border-radius: 12px;
   background: var(--surface);
 }
+.contentTabs > :has(> [role='tablist']) {
+  border-bottom: 0;
+}
 .tabItem [role='tab'] {
   display: grid;
   place-content: center;

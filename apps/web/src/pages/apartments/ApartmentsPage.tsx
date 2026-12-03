@@ -114,7 +114,8 @@ export default function ApartmentsPage() {
       )}
       {canView && (
         <SearchBar
-          className={fieldStyles.fieldSearch}
+          className={fieldStyles.listSearch}
+          aria-label="搜索公寓名称或地址"
           value={keyword}
           placeholder="搜索公寓名称或地址"
           onChange={(value) => {

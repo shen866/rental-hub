@@ -19,7 +19,9 @@ import useListStatusCounts from '../../hooks/useListStatusCounts';
 import LeaseListCard from './LeaseListCard';
 import cardStyles from '../../styles/card.module.css';
 import cardListStyles from '../../styles/card-list.module.css';
+import fieldStyles from '../../styles/fields.module.css';
 import layoutStyles from '../../styles/layout.module.css';
+import tabStyles from '../../styles/page-tabs.module.css';
 import styles from './LeasesPage.module.css';
 
 const segments = [
@@ -148,15 +150,14 @@ export default function LeasesPage() {
         {canView && (
           <>
             <SearchBar
-              className={styles.search}
+              className={fieldStyles.listSearch}
               aria-label="搜索租约"
               placeholder="搜索房号、公寓、租客或编号"
               value={keyword}
               onChange={(value) => changeFilter('keyword', value)}
             />
             <Tabs
-              className={styles.segments}
-              activeLineMode="fixed"
+              className={tabStyles.contentTabs}
               aria-label="租约状态"
               activeKey={segment}
               onChange={(key) =>
@@ -171,13 +172,8 @@ export default function LeasesPage() {
                 return (
                   <Tabs.Tab
                     key={key}
-                    className={styles.tab}
-                    title={
-                      <>
-                        {label}
-                        {count !== undefined && <small> {count}</small>}
-                      </>
-                    }
+                    className={tabStyles.tabItem}
+                    title={count === undefined ? label : `${label} ${count}`}
                   />
                 );
               })}

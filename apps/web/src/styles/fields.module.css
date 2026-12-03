@@ -46,6 +46,12 @@
   border-radius: var(--field-radius);
 }
 
+.listSearch {
+  composes: fieldSearch;
+  --field-surface: var(--surface);
+  --field-border: var(--line);
+}
+
 :root :is(.fieldInput, .fieldTextarea, .fieldSearch):focus-within,
 :root :is(.mobileSelect, .mobileDateInput, .fieldTriggerContent):focus-visible {
   outline: 2px solid var(--field-focus);

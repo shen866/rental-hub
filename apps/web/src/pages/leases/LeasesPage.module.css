@@ -1,6 +1,5 @@
 .page {
   composes: page from '../../styles/layout.module.css';
-  --section-gap: var(--space-12);
 }
 /* 页头铺满主栏，标题、操作和正文沿用首页同一条对齐线。 */
 .page > header,
@@ -27,42 +26,6 @@
   color: var(--brand-ink);
   text-decoration: none;
   font-size: var(--text-secondary);
-}
-.search {
-  composes: fieldSearch from '../../styles/fields.module.css';
-  --field-surface: var(--surface);
-  --field-border: var(--line);
-}
-.segments {
-  --content-padding: 0;
-  --active-title-color: var(--brand-ink);
-  --active-line-height: 3px;
-  --fixed-active-line-width: 20px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--field-radius);
-  overflow: hidden;
-}
-.segments .tab {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 0;
-}
-.tab [role='tab'] {
-  width: 100%;
-  padding: var(--space-8) 0;
-  min-height: 40px;
-  text-align: center;
-  font-size: var(--text-body);
-}
-.tab [aria-selected='true'] {
-  font-weight: var(--weight-semibold);
-}
-.tab [role='tab']:focus-visible {
-  outline-offset: -3px;
-}
-.tab small {
-  font-size: var(--text-meta);
 }
 .chips,
 .periods,
@@ -119,10 +82,6 @@
   text-align: center;
 }
 @media (min-width: 1024px) {
-  .segments {
-    align-self: start;
-    width: min(100%, 520px);
-  }
   .register {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
     align-items: start;
