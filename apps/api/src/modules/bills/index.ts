@@ -1,3 +1,4 @@
+export { ContractChargeCorrectionsService } from './services/contract-charge-corrections.service';
 export { BillingEngineService } from './services/billing-engine.service';
 export { PaymentsService } from './services/payments.service';
 export { SettlementBillService } from './services/settlement-bill.service';

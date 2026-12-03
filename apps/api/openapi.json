@@ -3889,6 +3889,113 @@
         "tags": ["Leases"]
       }
     },
+    "/api/v1/staff/leases/{id}/corrections/versions": {
+      "get": {
+        "operationId": "LeasesController_correctionVersions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeaseCorrectionVersionDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Leases"]
+      }
+    },
+    "/api/v1/staff/leases/{id}/corrections/preview": {
+      "post": {
+        "operationId": "LeasesController_previewCorrection",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewLeaseCorrectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaseCorrectionPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Leases"]
+      }
+    },
+    "/api/v1/staff/leases/{id}/corrections": {
+      "post": {
+        "operationId": "LeasesController_confirmCorrection",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmLeaseCorrectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaseCorrectionResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Leases"]
+      }
+    },
     "/api/v1/staff/leases/{id}/void": {
       "post": {
         "operationId": "LeasesController_void",
@@ -9221,6 +9328,11 @@
               }
             ]
           },
+          "termsVersionId": {
+            "type": "string",
+            "nullable": true,
+            "description": "最近一次固定期续约；首次签约时为空。"
+          },
           "ref": {
             "type": "string",
             "description": "租约编号：系统签约与历史迁入共用 ZL 序列；迁入租约与其外部编号一致"
@@ -9471,6 +9583,27 @@
             "type": "number",
             "nullable": true,
             "description": "本费用已确认的应收金额，未确认时为 NULL。"
+          },
+          "termsVersionId": {
+            "type": "string",
+            "nullable": true
+          },
+          "correctionId": {
+            "type": "string",
+            "nullable": true
+          },
+          "addedFeeName": {
+            "type": "string",
+            "nullable": true,
+            "description": "原账期漏录的合同附加费，以当期房租为原始凭据。"
+          },
+          "meterUnitPrice": {
+            "type": "number",
+            "nullable": true
+          },
+          "meterCycleMonths": {
+            "type": "number",
+            "nullable": true
           },
           "statementId": {
             "type": "string",
@@ -12422,6 +12555,24 @@
       "LeaseAmendment": {
         "type": "object",
         "properties": {
+          "correction": {
+            "type": "object",
+            "properties": {
+              "versionId": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "statementId": {
+                "type": "string"
+              },
+              "requestHash": {
+                "type": "string"
+              }
+            },
+            "required": ["versionId", "reason", "requestHash"]
+          },
           "id": {
             "type": "string"
           },
@@ -12652,6 +12803,230 @@
           "createdAt",
           "updatedAt"
         ]
+      },
+      "LeaseCorrectionVersionDto": {
+        "type": "object",
+        "properties": {
+          "versionId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "rentAmount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9999999999.99
+          },
+          "waterUnitPrice": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 99999999.99
+          },
+          "powerUnitPrice": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 99999999.99
+          },
+          "fees": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseFeeInputDto"
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "versionId",
+          "title",
+          "revision",
+          "rentAmount",
+          "waterUnitPrice",
+          "powerUnitPrice",
+          "fees",
+          "note"
+        ]
+      },
+      "PreviewLeaseCorrectionDto": {
+        "type": "object",
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "\\S"
+          },
+          "rentAmount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9999999999.99
+          },
+          "waterUnitPrice": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 99999999.99
+          },
+          "powerUnitPrice": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 99999999.99
+          },
+          "fees": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseFeeInputDto"
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "versionId",
+          "revision",
+          "reason",
+          "rentAmount",
+          "waterUnitPrice",
+          "powerUnitPrice",
+          "fees",
+          "note"
+        ]
+      },
+      "LeaseCorrectionLineDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "periodStart": {
+            "type": "string"
+          },
+          "periodEnd": {
+            "type": "string"
+          },
+          "collected": {
+            "type": "number"
+          },
+          "refund": {
+            "type": "number"
+          },
+          "amount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ref",
+          "name",
+          "periodStart",
+          "periodEnd",
+          "collected",
+          "refund",
+          "amount"
+        ]
+      },
+      "LeaseCorrectionPreviewDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseCorrectionLineDto"
+            }
+          }
+        },
+        "required": ["token", "lines"]
+      },
+      "ConfirmLeaseCorrectionDto": {
+        "type": "object",
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "\\S"
+          },
+          "rentAmount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9999999999.99
+          },
+          "waterUnitPrice": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 99999999.99
+          },
+          "powerUnitPrice": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 99999999.99
+          },
+          "fees": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseFeeInputDto"
+            }
+          },
+          "note": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "previewToken": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "versionId",
+          "revision",
+          "reason",
+          "rentAmount",
+          "waterUnitPrice",
+          "powerUnitPrice",
+          "fees",
+          "note",
+          "requestId",
+          "previewToken"
+        ]
+      },
+      "LeaseCorrectionResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": ["id"]
       },
       "RenewLeaseDto": {
         "type": "object",

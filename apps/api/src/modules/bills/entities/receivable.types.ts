@@ -39,6 +39,8 @@ export type ReceivableDraft = {
   amount: number | null;
   confirmation?: AmountConfirmation;
   confirmationReason?: string | null;
+  correctionId?: string;
+  addedFeeName?: string;
   adjustmentCheckoutId?: string | null;
   adjustsBillId?: string | null;
   adjustmentType?: BillAdjustmentType | null;

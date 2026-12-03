@@ -12,6 +12,9 @@ export async function createReceivable(
   header: {
     id?: string;
     statementId?: string;
+    termsVersionId?: string | null;
+    meterCycleMonths?: number;
+    meterUnitPrice?: number;
     leaseId: string;
     source: BillSource;
     billingDate: Date;

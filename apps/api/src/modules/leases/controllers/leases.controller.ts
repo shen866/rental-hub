@@ -1,3 +1,11 @@
+import { LeaseCorrectionsService } from '../services/lease-corrections.service';
+import {
+  ConfirmLeaseCorrectionDto,
+  PreviewLeaseCorrectionDto,
+  LeaseCorrectionVersionDto,
+  LeaseCorrectionPreviewDto,
+  LeaseCorrectionResultDto,
+} from '../dto/lease-correction.dto';
 import { LeaseContractSide } from '../entities/lease-contract.entity';
 import {
   Body,
@@ -43,6 +51,7 @@ export class LeasesController {
   constructor(
     private readonly leasesService: LeasesService,
     private readonly signLeaseService: SignLeaseService,
+    private readonly corrections: LeaseCorrectionsService,
     private readonly renewLeaseService: RenewLeaseService,
   ) {}
 
@@ -82,6 +91,44 @@ export class LeasesController {
         (item) => item.side === LeaseContractSide.TENANT,
       );
     return presentLease(lease);
+  }
+
+  @Get(':id/corrections/versions')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @ApiOkResponse({ type: [LeaseCorrectionVersionDto] })
+  correctionVersions(@Param('id', ParseUUIDPipe) id: string) {
+    return this.corrections.versions(id);
+  }
+
+  @Post(':id/corrections/preview')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @ApiCreatedResponse({ type: LeaseCorrectionPreviewDto })
+  previewCorrection(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: PreviewLeaseCorrectionDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.corrections.preview(
+      id,
+      dto,
+      hasPermission(user.role?.permissions ?? [], PERMISSIONS.BILL_ADJUST),
+    );
+  }
+
+  @Post(':id/corrections')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @ApiCreatedResponse({ type: LeaseCorrectionResultDto })
+  confirmCorrection(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ConfirmLeaseCorrectionDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.corrections.confirm(
+      id,
+      dto,
+      user.id,
+      hasPermission(user.role?.permissions ?? [], PERMISSIONS.BILL_ADJUST),
+    );
   }
 
   @Post(':id/void')

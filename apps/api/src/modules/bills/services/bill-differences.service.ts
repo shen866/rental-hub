@@ -72,61 +72,97 @@ export class BillDifferencesService {
     correction: { reason: string; userId: string },
     statementId?: string,
   ) {
-    const adjustments = await manager
-      .getRepository(Bill)
-      .findBy({ adjustsBillId: bill.id });
-    const metered = adjustments.filter(
-      (item) =>
-        item.meterType === bill.meterType && item.status !== BillStatus.VOID,
+    return this.correctChargeAmount(
+      manager,
+      bill,
+      measured,
+      correction,
+      statementId,
+    );
+  }
+
+  /** 汇总同项更正及实收，保留其他人工减免并校验实际可抵扣、可退额度。 */
+  chargeDifference(bill: Bill, related: Bill[], target: number) {
+    const adjustments = related.filter(
+      (item) => !item.addedFeeName && item.status !== BillStatus.VOID,
+    );
+    const matching = adjustments.filter((item) =>
+      bill.meterType
+        ? item.meterType === bill.meterType
+        : Boolean(item.correctionId),
     );
     const amount = addMoney(
-      measured,
+      target,
       -requireBillAmount(bill),
-      ...metered.map((item) => -requireBillAmount(item)),
+      ...matching.map((item) => -requireBillAmount(item)),
     );
-    if (!amount) return bill;
-    const net = addMoney(
-      requireBillAmount(bill),
-      ...adjustments
-        .filter((item) => item.status !== BillStatus.VOID)
-        .map(requireBillAmount),
-    );
-    if (amount < -net)
-      throw new BadRequestException(
-        '读数更正与已开差额合计超过原收费，请核对调整记录',
-      );
-
     const debits = [
       bill,
-      ...metered.filter((item) => requireBillAmount(item) > 0),
+      ...matching.filter((item) => requireBillAmount(item) > 0),
     ];
-    if (amount < 0) {
-      const offsets = await manager.getRepository(Bill).find({
-        where: debits.map((item) => ({ id: item.id })),
-        relations: { allocations: true },
-      });
-      const available = addMoney(
-        ...offsets.map((item) =>
-          addMoney(
-            item.openingPaidAmount,
-            ...(item.allocations ?? []).map((allocation) => allocation.amount),
-            Math.max(0, addMoney(requireBillAmount(item), -item.paidAmount)),
-          ),
+    const collected = addMoney(
+      ...debits.map((item) =>
+        addMoney(
+          item.openingPaidAmount ?? 0,
+          ...(item.allocations ?? []).map((a) => a.amount),
         ),
+      ),
+    );
+    const outstanding = addMoney(
+      ...debits.map((item) =>
+        Math.max(0, addMoney(requireBillAmount(item), -item.paidAmount)),
+      ),
+    );
+    if (amount < 0) {
+      if (debits.some((item) => item.status === BillStatus.WRITTEN_OFF))
+        throw new BadRequestException('该项费用已有核销处置，请先核对账务');
+      const net = addMoney(
+        requireBillAmount(bill),
+        ...adjustments.map(requireBillAmount),
+      );
+      const available = addMoney(
+        collected,
+        outstanding,
         ...adjustments
-          .filter(
-            (item) =>
-              item.status !== BillStatus.VOID && requireBillAmount(item) < 0,
-          )
+          .filter((item) => requireBillAmount(item) < 0)
           .map((item) =>
             addMoney(requireBillAmount(item), -item.settlementOffsetAmount),
           ),
       );
-      if (-amount > available)
+      if (-amount > Math.min(net, available))
         throw new BadRequestException(
-          '水电调减超过剩余应收与可退实收，请核对减免记录',
+          '费用调减超过剩余应收与可退实收，请核对减免记录',
         );
     }
+    return {
+      amount,
+      debits,
+      collected,
+      refund: Math.max(0, addMoney(-amount, -outstanding)),
+    };
+  }
+
+  /** 在调用方事务中生成差额，并从原费用及其补收明细抵扣未收款。 */
+  async correctChargeAmount(
+    manager: EntityManager,
+    bill: Bill,
+    target: number,
+    correction: { reason: string; userId: string; id?: string },
+    statementId?: string,
+  ) {
+    const repo = manager.getRepository(Bill);
+    const originals = await repo.find({
+      where: [{ id: bill.id }, { adjustsBillId: bill.id }],
+      relations: { allocations: true },
+      order: { id: 'ASC' },
+    });
+    const original = originals.find((item) => item.id === bill.id)!;
+    const { amount, debits } = this.chargeDifference(
+      original,
+      originals.filter((item) => item.id !== bill.id),
+      target,
+    );
+    if (!amount) return bill;
     return this.issueDifference(
       manager,
       bill,
@@ -138,6 +174,7 @@ export class BillDifferencesService {
       undefined,
       bill.meterType,
       statementId,
+      correction.id,
     );
   }
 
@@ -153,6 +190,7 @@ export class BillDifferencesService {
     requestId?: string,
     meterType?: Bill['meterType'],
     statementId?: string,
+    correctionId?: string,
   ) {
     const repo = manager.getRepository(Bill);
     const { bill: difference } = await this.extraBills.create(
@@ -161,6 +199,7 @@ export class BillDifferencesService {
         name: `${bill.name}（${differenceNames[type]}）`,
         category: bill.category,
         amount,
+        correctionId,
         adjustmentType: type,
         adjustsBillId: bill.id,
         meterType: meterType ?? undefined,

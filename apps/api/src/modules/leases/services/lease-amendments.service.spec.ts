@@ -114,6 +114,7 @@ describe('LeasesService 合同变更历史', () => {
       expect.objectContaining({ rentAmount: 3500, paymentDay: 5 }),
     );
     expect(amendmentRepo.save).toHaveBeenCalledWith({
+      id: expect.any(String),
       leaseId: 'lease-1',
       before: expect.objectContaining({ rentAmount: 3000, paymentDay: 1 }),
       after: expect.objectContaining({ rentAmount: 3500, paymentDay: 5 }),

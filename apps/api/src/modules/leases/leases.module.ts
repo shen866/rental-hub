@@ -1,3 +1,4 @@
+import { LeaseCorrectionsService } from './services/lease-corrections.service';
 import { FeeTypesController } from './controllers/fee-types.controller';
 import { FeeTypesService } from './services/fee-types.service';
 import { Module } from '@nestjs/common';
@@ -55,6 +56,7 @@ import { LeaseTransferController } from './controllers/lease-transfer.controller
     LeaseTransferController,
   ],
   providers: [
+    LeaseCorrectionsService,
     FeeTypesService,
     LeasesService,
     SignLeaseService,

@@ -1,8 +1,13 @@
 import workflowStyles from '../../styles/workflow.module.css';
 
-export const leaseStepTitles = ['租客与租期', '租金与押金', '入住情况'];
+export const leaseStepTitles = [
+  '租客与租期',
+  '租金与押金',
+  '入住情况',
+  '合同核对',
+];
 
-/** 签约和换房共用三段租约填写进度。 */
+/** 展示签约填写及整份合同核对的进度。 */
 export default function LeaseAgreementSteps({ step }: { step: number }) {
   return (
     <div

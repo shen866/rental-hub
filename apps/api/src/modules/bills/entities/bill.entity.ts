@@ -100,6 +100,28 @@ export enum BillAdjustmentType {
 @Index('uq_bills_ref', ['ref'], { unique: true, where: '"deletedAt" IS NULL' })
 export class Bill {
   @Column({ type: 'uuid', nullable: true })
+  termsVersionId?: string | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  correctionId?: string | null;
+
+  /** 原账期漏录的合同附加费，以当期房租为原始凭据。 */
+  @Column({ type: 'text', nullable: true })
+  addedFeeName?: string | null;
+
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+    transformer: decimalTransformer,
+  })
+  meterUnitPrice?: number | null;
+
+  @Column({ type: 'integer', nullable: true })
+  meterCycleMonths?: number | null;
+
+  @Column({ type: 'uuid', nullable: true })
   statementId?: string | null;
 
   @Column('decimal', {

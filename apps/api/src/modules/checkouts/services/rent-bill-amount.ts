@@ -6,6 +6,11 @@ export const rentBillAmount = (bill: Bill, bills: Bill[]): number =>
   addMoney(
     requireBillAmount(bill),
     ...bills
-      .filter((item) => item.adjustmentType && item.adjustsBillId === bill.id)
+      .filter(
+        (item) =>
+          item.adjustmentType &&
+          item.category === bill.category &&
+          item.adjustsBillId === bill.id,
+      )
       .map((item) => rentBillAmount(item, bills)),
   );

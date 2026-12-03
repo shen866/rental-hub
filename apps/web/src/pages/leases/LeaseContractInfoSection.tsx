@@ -1,4 +1,10 @@
-import { Card, Tag, Space } from 'antd-mobile';
+import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { useAuth } from '../../auth/AuthContext';
+import { hasPermission } from '../../lib/permissions';
+import LeaseCorrectionPopup from './LeaseCorrectionPopup';
+import { correctionChanges } from './lease-correction-fields';
+import { Button, Card, Tag, Space } from 'antd-mobile';
 import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../lib/status-color';
 import DescriptionList from '../../components/DescriptionList';
@@ -16,6 +22,11 @@ export default function LeaseContractInfoSection({
 }: {
   lease: LeaseDetailResponseDto;
 }) {
+  const { user } = useAuth();
+  const [editing, setEditing] = useState(false);
+  const canCorrect =
+    hasPermission(user, 'lease:manage') &&
+    ['ACTIVE', 'RENEWING', 'PENDING_CHECKOUT'].includes(lease.status);
   const signedEndDate =
     lease.signedEndDate ?? lease.originalEndDate ?? lease.endDate;
   const isAutoRenewing = lease.status === 'RENEWING' && lease.endDate === null;
@@ -34,6 +45,14 @@ export default function LeaseContractInfoSection({
       headerClassName={cardStyles.sectionHeading}
       title={<h2>合同信息</h2>}
     >
+      {canCorrect && (
+        <Button size="small" fill="outline" onClick={() => setEditing(true)}>
+          更正录入
+        </Button>
+      )}
+      {editing && (
+        <LeaseCorrectionPopup id={lease.id} onClose={() => setEditing(false)} />
+      )}
       <DescriptionList
         items={[
           { label: '租约编号', value: lease.ref },
@@ -130,11 +149,24 @@ export default function LeaseContractInfoSection({
             {lease.amendments.map((item) => (
               <div className={recordStyles.recordRow} key={item.id}>
                 <div className={recordStyles.recordRowTitle}>
-                  {formatDate(item.createdAt)}
+                  {item.correction ? '录入更正' : '原合同续约'} ·{' '}
+                  {formatDateTime(item.createdAt)}
                 </div>
                 <p className={recordStyles.recordRowDescription}>
-                  合同条款已变更，历史版本已保留。
+                  {item.correction?.reason ??
+                    '合同条款已变更，历史版本已保留。'}
                 </p>
+                {item.correction?.statementId &&
+                  hasPermission(user, 'bill:view') && (
+                    <Link to={`/bills/${item.correction.statementId}`}>
+                      查看差额账单
+                    </Link>
+                  )}
+                {item.correction && (
+                  <DescriptionList
+                    items={correctionChanges(item.before, item.after)}
+                  />
+                )}
               </div>
             ))}
           </div>

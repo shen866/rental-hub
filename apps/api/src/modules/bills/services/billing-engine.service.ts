@@ -529,7 +529,7 @@ export class BillingEngineService {
         '已收款账单请通过读数更正或账单调整操作并填写原因',
       );
     const meterType = utilityMeterType(bill);
-    const months = CYCLE_MONTHS[bill.lease.rentCycle];
+    const months = bill.meterCycleMonths ?? CYCLE_MONTHS[bill.lease.rentCycle];
     const currentMonth = monthOf(bill.billingCycleStart);
     const previousMonth = monthShift(currentMonth, -months);
     const meter = await this.metersService.findOrCreateRoomMeter(
@@ -557,9 +557,10 @@ export class BillingEngineService {
       manager,
     );
     const price =
-      meterType === MeterType.WATER
+      bill.meterUnitPrice ??
+      (meterType === MeterType.WATER
         ? bill.lease.waterUnitPrice
-        : bill.lease.powerUnitPrice;
+        : bill.lease.powerUnitPrice);
     const amount = utilityAmount(
       billingValue(previous),
       billingValue(current),
@@ -592,7 +593,7 @@ export class BillingEngineService {
     if (bill.lease?.status === LeaseStatus.HANDED_OVER)
       throw new BadRequestException('租约已交割，账单只供查阅');
     // 与补录口径一致：本期 = 出账日所在月，上期 = 前推一个付款周期
-    const months = CYCLE_MONTHS[bill.lease.rentCycle];
+    const months = bill.meterCycleMonths ?? CYCLE_MONTHS[bill.lease.rentCycle];
     const currentMonth = monthOf(bill.billingCycleStart);
     const previousMonth = monthShift(currentMonth, -months);
     const tenancy = { leaseId: bill.leaseId };
@@ -703,24 +704,15 @@ export class BillingEngineService {
     if (bill.source === BillSource.HISTORY) return bill;
     if (bill.category !== BillCategory.UTILITY) return bill;
     if (bill.supersededByCheckout) return bill;
-    const readings = await this.findUtilityReadingsForBillingDate(
-      bill.lease,
-      bill.billingCycleStart,
+    const value = await this.measureUtilityBill(
       manager,
+      bill,
+      bill.lease,
+      bill.meterUnitPrice ??
+        (utilityMeterType(bill) === MeterType.WATER
+          ? bill.lease.waterUnitPrice
+          : bill.lease.powerUnitPrice),
     );
-    const meterType = utilityMeterType(bill);
-    const value =
-      meterType === MeterType.WATER
-        ? resolveUtilityAmount(
-            readings.previousWater,
-            readings.currentWater,
-            bill.lease.waterUnitPrice,
-          )
-        : resolveUtilityAmount(
-            readings.previousPower,
-            readings.currentPower,
-            bill.lease.powerUnitPrice,
-          );
     if (bill.confirmation === AmountConfirmation.CONFIRMED) {
       if (!correction || value.amount === null) return bill;
       return this.differences.correctMeterAmount(
@@ -779,7 +771,10 @@ export class BillingEngineService {
     const changed: string[] = [];
     for (const fee of fees) {
       const current = monthOf(fee.billingCycleStart);
-      const previous = monthShift(current, -CYCLE_MONTHS[lease.rentCycle]);
+      const previous = monthShift(
+        current,
+        -(fee.meterCycleMonths ?? CYCLE_MONTHS[lease.rentCycle]),
+      );
       if (!months.has(monthKeyOf(current)) && !months.has(monthKeyOf(previous)))
         continue;
       const updated = await this.retryBillBilling(
@@ -792,6 +787,32 @@ export class BillingEngineService {
         changed.push(updated.id);
     }
     return changed;
+  }
+
+  /** 以该费用出账时的付款周期取读数，复用换表衔接与舍入规则。 */
+  async measureUtilityBill(
+    manager: EntityManager,
+    bill: Bill,
+    lease: Lease,
+    price: number,
+  ) {
+    const readings = await this.findUtilityReadingsForBillingDate(
+      lease,
+      bill.billingCycleStart,
+      manager,
+      bill.meterCycleMonths ?? CYCLE_MONTHS[lease.rentCycle],
+    );
+    return utilityMeterType(bill) === MeterType.WATER
+      ? resolveUtilityAmount(
+          readings.previousWater,
+          readings.currentWater,
+          price,
+        )
+      : resolveUtilityAmount(
+          readings.previousPower,
+          readings.currentPower,
+          price,
+        );
   }
 
   private bills(manager?: EntityManager) {
@@ -811,8 +832,8 @@ export class BillingEngineService {
     lease: Lease,
     billingDate: Date,
     manager?: EntityManager,
+    months = CYCLE_MONTHS[lease.rentCycle],
   ): Promise<BillingReadings> {
-    const months = CYCLE_MONTHS[lease.rentCycle];
     const currentMonth = monthOf(billingDate);
     const previousMonth = monthShift(currentMonth, -months);
     const tenancy = { leaseId: lease.id };
@@ -1139,9 +1160,13 @@ export class BillingEngineService {
     const bills: Bill[] = [];
     for (const item of items) {
       // 作废后重出只补缺少的费用，保留同账期已收款的其他应收。
-      const existing = await this.bills(manager).findOneBy({
+      const cycle = {
         leaseId: lease.id,
         billingCycleStart: billingDay,
+        status: Not(BillStatus.VOID),
+      };
+      const original = {
+        ...cycle,
         source,
         category: item.category,
         ...(item.meterType
@@ -1149,8 +1174,12 @@ export class BillingEngineService {
           : item.depositType
             ? { depositType: item.depositType }
             : { name: item.name }),
-        status: Not(BillStatus.VOID),
-      });
+      };
+      const existing = await this.bills(manager).findOneBy(
+        item.category === BillCategory.FEE
+          ? [original, { ...cycle, addedFeeName: item.name }]
+          : original,
+      );
       if (existing) continue;
       const bill = await createReceivable(
         manager,
@@ -1158,6 +1187,15 @@ export class BillingEngineService {
           statementId,
           leaseId: lease.id,
           source,
+          termsVersionId: lease.termsVersionId,
+          meterCycleMonths: item.meterType
+            ? CYCLE_MONTHS[lease.rentCycle]
+            : undefined,
+          meterUnitPrice: item.meterType
+            ? item.meterType === MeterType.WATER
+              ? lease.waterUnitPrice
+              : lease.powerUnitPrice
+            : undefined,
           billingDate: issueDate,
           billingCycleStart: billingDay,
           dueDate: paymentDateOf(billingDay, lease.paymentDay),

@@ -24,7 +24,8 @@ import { amountRule } from '../../lib/amount-rule';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import usePageBack from '../../hooks/usePageBack';
 import DateField from '../../components/DateField';
-import { getErrorMessage, today } from '../../lib/format';
+import DescriptionList from '../../components/DescriptionList';
+import { formatMoney, getErrorMessage, today } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import LeaseFeeFields from './LeaseFeeFields';
@@ -109,7 +110,7 @@ export default function LeaseCreateForm({
   const [step, setStep] = useState(
     draft && draft.apartmentId !== room.apartmentId
       ? Math.min(draft.step, 1)
-      : (draft?.step ?? 0),
+      : Math.min(draft?.step ?? 0, 2),
   );
   const [selectedTenant, setSelectedTenant] = useState(draft?.selectedTenant);
   const [feesExpanded, setFeesExpanded] = useState(
@@ -250,7 +251,69 @@ export default function LeaseCreateForm({
     requestAnimationFrame(() => termFields.current?.focus());
   }
 
+  const review = form.getFieldsValue(true) as Partial<LeaseForm>;
+  const reviewGroups =
+    step === 3
+      ? [
+          [
+            {
+              label: '房间',
+              value: `${room.apartment?.name ?? ''} ${room.roomNo}`,
+            },
+            {
+              label: '租客',
+              value:
+                selectedTenant?.label ??
+                `${review.tenantName} · ${review.tenantPhone}`,
+            },
+            {
+              label: '租期',
+              value: `${review.startDate} 至 ${review.endDate}`,
+            },
+            {
+              label: '到期自动续租',
+              value: review.autoRenew ? '开启' : '关闭',
+            },
+          ],
+          [
+            {
+              label: '每月租金',
+              value: formatMoney(Number(review.rentAmount)),
+            },
+            {
+              label: '房租押金',
+              value: formatMoney(
+                review.roomDepositAmount
+                  ? Number(review.roomDepositAmount)
+                  : Number(review.rentAmount) * 2,
+              ),
+            },
+            { label: '付款日', value: `每月 ${review.paymentDay} 日` },
+            { label: '水费单价', value: `${review.waterUnitPrice} 元/吨` },
+            { label: '电费单价', value: `${review.powerUnitPrice} 元/度` },
+            {
+              label: '合同内附加费',
+              value:
+                review.fees
+                  ?.map((f) => `${f.name} ${formatMoney(Number(f.amount))}/期`)
+                  .join('、') || '无',
+            },
+          ],
+          [
+            {
+              label: '入住水表底数',
+              value: `${review.initialWaterReading} 吨`,
+            },
+            {
+              label: '入住电表底数',
+              value: `${review.initialPowerReading} 度`,
+            },
+            { label: '备注', value: review.note?.trim() || '无' },
+          ],
+        ]
+      : [];
   const submit = (values: LeaseForm) => {
+    if (step !== leaseStepTitles.length - 1) return;
     if (
       !mutation.isPending &&
       availability.isSuccess &&
@@ -644,6 +707,36 @@ export default function LeaseCreateForm({
             />
           </Form.Item>
         </div>
+        {reviewGroups.map((items, index) => (
+          <section key={leaseStepTitles[index]}>
+            <h2>
+              {leaseStepTitles[index]}{' '}
+              <Button
+                type="button"
+                size="small"
+                fill="none"
+                color="primary"
+                disabled={mutation.isPending}
+                onClick={() => setStep(index)}
+              >
+                修改{leaseStepTitles[index]}
+              </Button>
+            </h2>
+            <DescriptionList items={items} />
+            {index === 0 && (
+              <Button
+                type="button"
+                size="small"
+                fill="none"
+                color="primary"
+                disabled={mutation.isPending}
+                onClick={changeRoom}
+              >
+                更换房间
+              </Button>
+            )}
+          </section>
+        ))}
       </Form>
     </>
   );

@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { ConflictException } from '@nestjs/common';
 import { isNetworkFee } from '../entities/network-fee';
 import { leaseStatusFilter } from './lease-presentation';
 import {
@@ -437,9 +439,13 @@ export class LeasesService {
         !endDate.isAfter(startOfDay(currentLease.endDate), 'day')
       )
         throw new BadRequestException('合同已被续约，请刷新后确认新的到期日');
+      if (currentLease.updatedAt?.getTime() !== lease.updatedAt?.getTime())
+        throw new ConflictException('合同条款已变化，请刷新后重新续约');
+      const versionId = randomUUID();
       const updated = await manager.getRepository(Lease).update(
         { id, status: currentLease.status },
         {
+          termsVersionId: versionId,
           ...(endDate
             ? {
                 status: LeaseStatus.ACTIVE,
@@ -468,8 +474,10 @@ export class LeasesService {
         amount: fee.amount,
       }));
       await manager.getRepository(LeaseAmendment).save({
+        id: versionId,
         leaseId: id,
         before: {
+          note: currentLease.note ?? null,
           startDate: lease.startDate,
           endDate: lease.endDate,
           rentCycle: lease.rentCycle,
@@ -481,6 +489,7 @@ export class LeasesService {
           fees: currentFees,
         },
         after: {
+          note: currentLease.note ?? null,
           startDate: lease.startDate,
           endDate: dto.endDate ?? lease.endDate,
           rentCycle: dto.rentCycle ?? lease.rentCycle,

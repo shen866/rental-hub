@@ -1,3 +1,4 @@
+import { ContractChargeCorrectionsService } from './services/contract-charge-corrections.service';
 import { BillStatement } from './entities/bill-statement.entity';
 import { BillDifferencesService } from './services/bill-differences.service';
 import { LeaseChargesController } from './controllers/lease-charges.controller';
@@ -64,6 +65,7 @@ import { PaymentsController } from './controllers/payments.controller';
     PaymentsController,
   ],
   providers: [
+    ContractChargeCorrectionsService,
     LeaseChargesService,
     ExtraBillsService,
     BillDifferencesService,
@@ -74,6 +76,7 @@ import { PaymentsController } from './controllers/payments.controller';
     SettlementBillService,
   ],
   exports: [
+    ContractChargeCorrectionsService,
     LeaseChargesService,
     BillingEngineService,
     MeterReadingsService,

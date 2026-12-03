@@ -87,6 +87,10 @@ export const OCCUPYING_LEASE_STATUSES = [
   where: '"deletedAt" IS NULL',
 })
 export class Lease {
+  /** 最近一次固定期续约；首次签约时为空。 */
+  @Column({ type: 'uuid', nullable: true })
+  termsVersionId?: string | null;
+
   /** 导入收费接续范围；普通签约为 null。 */
   @ApiPropertyOptional({ type: () => ImportHandoverStateDto })
   @Column({ type: 'jsonb', nullable: true })
