@@ -9,12 +9,12 @@
   width: 100%;
   min-width: 0;
   min-height: var(--field-height);
-  padding: 6px var(--field-padding);
+  padding: var(--space-4) var(--field-padding);
   border: 1px solid var(--field-border);
   border-radius: var(--field-radius);
   background-color: var(--field-surface);
   color: var(--ink);
-  font-size: var(--field-font-size);
+  font-size: var(--text-body);
 }
 
 :root .fieldInput {
@@ -23,7 +23,7 @@
 }
 
 :root :is(.fieldInput, .fieldTextarea) {
-  --font-size: var(--field-font-size);
+  --font-size: var(--text-body);
   --placeholder-color: var(--field-placeholder);
 }
 
@@ -39,7 +39,7 @@
   --background: var(--field-surface);
   --border-radius: var(--field-radius);
   --placeholder-color: var(--field-placeholder);
-  --adm-font-size-7: var(--field-font-size);
+  --adm-font-size-7: var(--text-body);
   min-width: 0;
   outline: 1px solid var(--field-border);
   outline-offset: -1px;
@@ -58,7 +58,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-8);
 }
 
 .fieldTriggerValue {
@@ -77,10 +77,11 @@
   --border: 1px solid var(--field-border);
   --checked-border: 1px solid var(--field-focus);
   --border-radius: var(--field-radius);
-  --padding: 7px var(--selector-padding-inline, var(--field-padding));
-  line-height: calc(var(--field-height) - 16px);
-  --gap: 8px;
-  font-size: var(--field-font-size);
+  --padding: max(var(--space-4), calc((var(--field-height) - 1lh) / 2 - 1px))
+    var(--selector-padding-inline, var(--field-padding));
+  line-height: var(--leading-body);
+  --gap: var(--space-8);
+  font-size: var(--text-body);
 }
 
 :root .wheelPicker {

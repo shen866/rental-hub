@@ -22,7 +22,7 @@
     width: var(--detail-panel-width);
     border-radius: 0;
     border-left: 1px solid var(--line);
-    box-shadow: -6px 0 24px rgb(23 32 51 / 8%);
+    box-shadow: var(--shadow-overlay);
     translate: none;
   }
 }

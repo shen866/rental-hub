@@ -5,7 +5,7 @@
 }
 .batchMatrixExistingLabel {
   display: block;
-  font-size: 10px;
-  font-weight: 400;
-  line-height: 16px;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
 }

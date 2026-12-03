@@ -1,24 +1,20 @@
 .apartmentOperations {
   display: grid;
-  gap: 10px;
-  margin-top: 12px;
-  padding-top: 12px;
+  gap: var(--space-8);
+  margin-top: var(--space-12);
+  padding-top: var(--space-12);
   border-top: 1px solid var(--line);
 }
 .apartmentOperationsHeading {
   display: grid;
   grid-template-columns: 1fr minmax(0, 8rem);
   align-items: center;
-  gap: 8px;
-}
-.apartmentOperationsHeading h2 {
-  font-size: 16px;
-  font-weight: 650;
+  gap: var(--space-8);
 }
 .apartmentOperationsMetrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px 8px;
+  gap: var(--space-8) var(--space-8);
 }
 .income {
   color: var(--adm-color-primary);

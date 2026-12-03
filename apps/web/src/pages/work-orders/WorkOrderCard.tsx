@@ -54,7 +54,7 @@ export default function WorkOrderCard({
               {order.affectsRental && (
                 <Tag
                   className={styles.rentalImpact}
-                  color="warning"
+                  color="var(--status-warning)"
                   fill="outline"
                 >
                   影响出租

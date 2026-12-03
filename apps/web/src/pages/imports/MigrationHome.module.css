@@ -6,43 +6,30 @@
   overflow: hidden;
 }
 .importPanel {
-  padding: 18px;
+  padding: var(--space-16);
   background: linear-gradient(120deg, var(--adm-color-wathet), var(--surface));
   border: 1px solid var(--line);
 }
 .heading,
 .exportPanel {
   display: flex;
-  gap: 10px;
+  gap: var(--space-8);
   align-items: center;
-}
-.heading h2,
-.exportPanel h2,
-.history h2 {
-  margin: 0;
-  line-height: 1.4;
-  font-size: 17px;
-}
-.heading h2 {
-  font-size: 21px;
 }
 .fileHint,
 .exportPanel p {
-  margin: 10px 0 16px;
+  margin: var(--space-8) 0 var(--space-16);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 .exportPanel {
-  padding: 14px 16px;
+  padding: var(--space-16) var(--space-16);
   justify-content: space-between;
   flex-wrap: wrap;
 }
 .exportPanel p {
-  margin: 2px 0 0;
+  margin: var(--space-2) 0 0;
 }
 .history h2 {
-  margin: 4px 0 10px;
-}
-.historyPanel {
-  --title-font-size: 14px;
+  margin: var(--space-4) 0 var(--space-8);
 }

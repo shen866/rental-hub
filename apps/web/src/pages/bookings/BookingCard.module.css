@@ -4,7 +4,7 @@
 }
 
 .cardBody {
-  padding: 12px 16px;
+  padding: var(--space-12) var(--space-16);
 }
 
 .cardHeader {
@@ -19,25 +19,20 @@
   composes: identity from '../../styles/card.module.css';
 }
 
-.bookingIdentity.bookingIdentity p,
 .bookingNote {
-  margin-block-start: 3px;
+  margin-block-start: var(--space-8);
   color: var(--muted);
-  font-size: 13px;
-  line-height: 20px;
-}
-
-.bookingNote {
-  margin-block-start: 10px;
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
 }
 
 .signLink {
   display: inline-block;
-  padding: 3px 12px;
+  padding: var(--space-4) var(--space-12);
   border: 1px solid currentColor;
   border-radius: var(--adm-radius-s);
   color: var(--adm-color-primary);
-  font-size: var(--adm-font-size-7);
-  line-height: 1.4;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
   text-decoration: none;
 }

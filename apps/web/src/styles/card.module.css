@@ -1,5 +1,6 @@
 .card {
-  border: 1px solid rgba(23, 37, 54, 0.045);
+  --adm-card-border-radius: var(--radius-card);
+  border: 1px solid var(--line);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
@@ -8,15 +9,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: var(--section-heading-margin-bottom, 14px);
-}
-
-.sectionHeading h2 {
-  font-size: 16px;
-  font-weight: 650;
-  line-height: 24px;
-  letter-spacing: -0.15px;
+  gap: var(--space-12);
+  margin-bottom: var(--section-heading-margin-bottom, var(--space-16));
 }
 
 .headerIcon {
@@ -26,7 +20,7 @@
   block-size: 32px;
   place-items: center;
   border-radius: 11px;
-  background: rgba(18, 104, 216, 0.08);
+  background: var(--surface-info);
   color: var(--adm-color-primary);
   font-size: 18px;
 }
@@ -34,14 +28,14 @@
 .headerRow {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: var(--space-8);
 }
 
 .headerAside {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-4);
   color: var(--muted);
 }
 
@@ -50,31 +44,25 @@
   min-inline-size: 0;
 }
 
-.identity h3 {
-  font-size: 16px;
-  font-weight: 650;
-  line-height: 23px;
-}
-
 .identity p {
-  margin-block-start: 3px;
+  margin-block-start: var(--space-4);
   color: var(--muted);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
 }
 
 .card > .sectionHeading {
   --adm-card-header-border-width: 0;
-  padding-block: var(--adm-card-body-padding-block, 12px) 0;
+  padding-block: var(--adm-card-body-padding-block, var(--space-12)) 0;
   margin-bottom: calc(
-    var(--section-heading-margin-bottom, 14px) -
-      var(--adm-card-body-padding-block, 12px)
+    var(--section-heading-margin-bottom, var(--space-16)) -
+      var(--adm-card-body-padding-block, var(--space-12))
   );
 }
 
 .clickable {
   display: block;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   cursor: pointer;
 }
 
@@ -90,8 +78,8 @@
 }
 
 .summarySurface {
-  padding: 14px clamp(16px, 3vw, 28px) 18px;
+  padding: var(--space-16) clamp(var(--space-16), 3vw, var(--space-32));
   border-radius: var(--radius-card);
   background: var(--brand-gradient);
-  color: #fff;
+  color: var(--on-brand);
 }

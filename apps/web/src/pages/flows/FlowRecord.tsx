@@ -76,6 +76,15 @@ export default function FlowRecord({
       ? [{ label: '撤销时间', value: formatDateTime(item.reversedAt) }]
       : []),
   ];
+  const directionTag = (
+    <Tag
+      className={statusStyles.statusTag}
+      color={isPayment ? 'var(--status-success)' : 'var(--status-error)'}
+      fill="outline"
+    >
+      {direction}
+    </Tag>
+  );
   const details = (
     <>
       <div className={flowRecordStyles.flowRecordDetailHeader}>
@@ -85,9 +94,7 @@ export default function FlowRecord({
           {amount}
         </strong>
         <div className={flowRecordStyles.flowRecordDetailTags}>
-          <Tag color={isPayment ? 'success' : 'danger'} fill="outline">
-            {isPayment ? '收款' : '付款'}
-          </Tag>
+          {directionTag}
           {status && (
             <Tag
               className={statusStyles.statusTag}
@@ -112,9 +119,7 @@ export default function FlowRecord({
       {desktop ? (
         <tr>
           <td>
-            <Tag color={isPayment ? 'success' : 'primary'} fill="outline">
-              {isPayment ? '收款' : '付款'}
-            </Tag>
+            {directionTag}
             {status && <small>{status}</small>}
           </td>
           <td>
@@ -158,15 +163,13 @@ export default function FlowRecord({
             onOpen={() => setDetailsOpen(true)}
           >
             <span className={flowRecordStyles.entryHeading}>
-              <span
-                className={
-                  isPayment ? flowRecordStyles.received : flowRecordStyles.paid
-                }
-              >
-                {direction}
-              </span>
+              {directionTag}
               {status && (
-                <Tag fill="outline" color={mobileStatusColor('REVERSED')}>
+                <Tag
+                  className={statusStyles.statusTag}
+                  fill="outline"
+                  color={mobileStatusColor('REVERSED')}
+                >
                   {status}
                 </Tag>
               )}

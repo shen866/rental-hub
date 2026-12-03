@@ -7,31 +7,30 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 48%);
   align-items: start;
-  gap: 6px 16px;
-  padding-block: 10px;
+  gap: var(--space-4) var(--space-16);
+  padding-block: var(--space-8);
   text-align: start;
 }
 .subject,
 .amounts {
   display: grid;
   min-width: 0;
-  gap: 4px;
+  gap: var(--space-4);
   overflow-wrap: anywhere;
 }
 .amounts {
   justify-items: end;
   text-align: end;
-  font-variant-numeric: tabular-nums;
 }
 .name,
 .amount {
-  font-size: 16px;
-  font-weight: 650;
-  line-height: 22px;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-body);
 }
 .meta {
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 18px;
+  font-size: var(--text-meta);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
 }

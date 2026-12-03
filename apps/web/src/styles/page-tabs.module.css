@@ -1,7 +1,7 @@
 .tabGroup {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-4);
 }
 
 .tabHeading {
@@ -10,24 +10,24 @@
   --section-heading-margin-bottom: 0px;
 }
 
-.contentTabs {
+:root .contentTabs {
   --active-line-height: 0px;
-  --title-font-size: 0.875rem;
+  --title-font-size: var(--text-secondary);
   max-width: 100%;
   border-radius: 12px;
-  padding: 4px;
+  padding: var(--space-4);
   background: var(--page-bg);
 }
 .tabItem [role='tab'] {
   display: grid;
   place-content: center;
   min-height: 44px;
-  padding: 0 4px;
+  padding: 0 var(--space-4);
 }
 .tabItem:has([aria-selected='true']) {
   background: var(--surface);
   border-radius: 9px;
-  box-shadow: 0 1px 4px #103f3814;
+  box-shadow: var(--shadow-low);
 }
 @media (min-width: 900px) {
   .contentTabs {
@@ -35,8 +35,9 @@
   }
   .tabItem [role='tab'] {
     max-width: 160px;
+    align-content: center;
     display: block;
-    line-height: 44px;
+    line-height: var(--leading-body);
     overflow: hidden;
     text-overflow: ellipsis;
   }

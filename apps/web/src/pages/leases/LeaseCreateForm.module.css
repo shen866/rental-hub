@@ -1,7 +1,7 @@
 .roomName {
-  color: light-dark(black, var(--ink));
-  font-size: 1.125rem;
-  font-weight: 600;
+  color: var(--ink);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
 }
 
@@ -9,8 +9,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-top: 8px;
+  gap: var(--space-8);
+  margin-top: var(--space-8);
   color: var(--muted);
 }
 
@@ -18,7 +18,7 @@
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: 10px;
+  gap: var(--space-8);
 }
 
 @media (width < 900px) {

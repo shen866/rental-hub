@@ -1,7 +1,7 @@
 .descriptionGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 12px;
+  gap: var(--space-16) var(--space-12);
   margin: 0;
 }
 
@@ -11,15 +11,15 @@
 
 .descriptionItem dt {
   color: var(--muted);
-  font-size: 0.8125rem;
-  line-height: 19px;
-  margin-bottom: 4px;
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
+  margin-bottom: var(--space-4);
 }
 
 .descriptionItem dd {
   margin: 0;
-  font-size: 0.875rem;
-  line-height: 22px;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
   overflow-wrap: anywhere;
 }
 

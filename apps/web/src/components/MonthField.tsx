@@ -159,7 +159,7 @@ export default function MonthField({
             <Button size="small" fill="none" onClick={() => setVisible(false)}>
               取消
             </Button>
-            <strong>选择月份</strong>
+            <h2>选择月份</h2>
             <Button
               size="small"
               fill="none"

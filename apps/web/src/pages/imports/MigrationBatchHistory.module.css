@@ -2,7 +2,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 4px 8px;
+  gap: var(--space-4) var(--space-8);
 }
 
 .batch small {

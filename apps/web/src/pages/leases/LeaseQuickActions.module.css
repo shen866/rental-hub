@@ -2,21 +2,21 @@
   display: grid;
   grid-template-columns: 5em minmax(0, 1fr);
   align-items: start;
-  gap: 8px;
+  gap: var(--space-8);
 }
 
 .section + .section {
-  margin-block-start: 10px;
-  padding-block-start: 10px;
+  margin-block-start: var(--space-8);
+  padding-block-start: var(--space-8);
   border-block-start: 1px solid var(--adm-color-border);
 }
 
 .heading {
   margin: 0;
-  padding-block-start: 13px;
+  padding-block-start: var(--space-12);
   color: var(--adm-color-weak);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--text-meta);
+  font-weight: var(--weight-regular);
 }
 
 .quickGrid {
@@ -25,7 +25,7 @@
     auto-fit,
     minmax(min(100%, max(124px, 8em)), 1fr)
   );
-  gap: 8px;
+  gap: var(--space-8);
 }
 
 .actionContent {
@@ -33,7 +33,7 @@
   min-block-size: 36px;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: var(--space-4);
 }
 
 .actionContent > span {
@@ -65,5 +65,5 @@
   min-height: 44px;
   align-content: center;
   cursor: pointer;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }

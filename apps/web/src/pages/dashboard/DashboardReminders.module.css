@@ -1,7 +1,7 @@
 .card {
   composes: card from '../../styles/card.module.css';
-  --section-heading-margin-bottom: 8px;
-  --adm-card-body-padding-block: 8px;
+  --section-heading-margin-bottom: var(--space-8);
+  --adm-card-body-padding-block: var(--space-8);
 }
 
 .rows {
@@ -11,7 +11,7 @@
 .row {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto;
-  gap: 8px;
+  gap: var(--space-8);
   align-items: center;
   min-height: 44px;
   color: inherit;
@@ -45,28 +45,27 @@
   color: var(--adm-color-success);
 }
 .booking {
-  color: #9062ca;
+  color: var(--accent-purple);
 }
 
 .label {
-  font-size: var(--adm-font-size-7);
+  font-size: var(--text-body);
 }
 
 .detail {
   justify-self: end;
   color: var(--muted);
-  font-size: var(--adm-font-size-main);
-  font-variant-numeric: tabular-nums;
+  font-size: var(--text-meta);
   text-align: end;
   overflow-wrap: anywhere;
 }
 
 .pending {
-  padding: 3px 7px;
+  padding: var(--space-4) var(--space-8);
   border-radius: 6px;
-  background: color-mix(in srgb, var(--adm-color-warning) 14%, transparent);
+  background: var(--surface-warning);
   color: var(--adm-color-text);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .arrow {

@@ -9,20 +9,16 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
-}
-.heading h3 {
-  font-size: 1rem;
-  line-height: 1.4;
+  gap: var(--space-8);
 }
 .heading p,
 .note,
 .metrics dt {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-meta);
 }
 .heading p {
-  margin-top: 3px;
+  margin-top: var(--space-4);
 }
 .heading > :last-child:not(:first-child) {
   flex: none;
@@ -30,33 +26,32 @@
 .metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  padding: 10px 12px;
-  margin: 12px 0;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12);
+  margin: var(--space-12) 0;
   border-radius: 8px;
   background: var(--adm-color-fill-content);
 }
 .metrics dd {
-  margin: 3px 0 0;
-  font-size: 0.9375rem;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .footer {
   flex-wrap: wrap;
   border-top: 1px solid var(--line);
-  padding-top: 8px;
+  padding-top: var(--space-8);
 }
 .note {
-  margin-bottom: 8px;
+  margin-bottom: var(--space-8);
 }
 .details {
   display: grid;
-  gap: 8px;
-  margin-top: 8px;
+  gap: var(--space-8);
+  margin-top: var(--space-8);
 }

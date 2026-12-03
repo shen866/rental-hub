@@ -1,11 +1,11 @@
 .apartmentExpensesTitle {
   display: inline-flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .apartmentExpenseCount {
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--text-meta);
+  font-weight: var(--weight-regular);
   white-space: nowrap;
 }

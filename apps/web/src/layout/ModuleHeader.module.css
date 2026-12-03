@@ -2,18 +2,19 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-12);
   margin-top: calc(
     0px - var(--page-header-block-padding) - env(safe-area-inset-top, 0px)
   );
-  margin-bottom: calc(20px - var(--section-gap));
-  padding-top: calc(20px + env(safe-area-inset-top, 0px));
+  margin-bottom: calc(var(--space-20) - var(--section-gap));
+  padding-top: calc(var(--space-20) + env(safe-area-inset-top, 0px));
 }
 
 .moduleHeader h1 {
   display: flex;
   align-items: center;
   min-height: 44px;
-  font-size: 2rem;
-  letter-spacing: -0.04em;
+  font-size: var(--text-page);
+  line-height: var(--leading-display);
+  font-weight: var(--weight-bold);
 }

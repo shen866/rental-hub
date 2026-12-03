@@ -1,0 +1,117 @@
+/* 项目变量引用 antd-mobile 的公开主题，弹层通过根节点继承同一套外观。 */
+:root {
+  --ink: var(--adm-color-text);
+  --muted: var(--adm-color-text-secondary);
+  --surface: var(--adm-color-background);
+  --page-bg: light-dark(#f2f2f7, #101014);
+  --line: var(--adm-color-border);
+  --surface-info: var(--adm-color-wathet);
+  --surface-success: color-mix(
+    in srgb,
+    var(--adm-color-success) 10%,
+    var(--surface)
+  );
+  --surface-warning: color-mix(
+    in srgb,
+    var(--adm-color-warning) 14%,
+    var(--surface)
+  );
+
+  /* 描边和文字随背景切换；实心标签使用能承托白字的底色。 */
+  --status-success-solid: color-mix(
+    in srgb,
+    var(--adm-color-success) 57%,
+    black
+  );
+  --status-processing-solid: color-mix(
+    in srgb,
+    var(--adm-color-primary) 73%,
+    black
+  );
+  --status-warning-solid: color-mix(
+    in srgb,
+    var(--adm-color-warning) 49%,
+    black
+  );
+  --status-error-solid: color-mix(in srgb, var(--adm-color-danger) 70%, black);
+  --status-default-solid: color-mix(in srgb, var(--adm-color-weak) 68%, black);
+  --status-success: light-dark(
+    var(--status-success-solid),
+    var(--adm-color-success)
+  );
+  --status-processing: light-dark(
+    var(--status-processing-solid),
+    color-mix(in srgb, var(--adm-color-primary) 68%, white)
+  );
+  --status-warning: light-dark(
+    var(--status-warning-solid),
+    var(--adm-color-warning)
+  );
+  --status-error: light-dark(
+    var(--status-error-solid),
+    var(--adm-color-danger)
+  );
+  --status-default: var(--muted);
+
+  --brand-dark: #103f38;
+  --brand-gradient: linear-gradient(115deg, var(--brand-dark), #0b564b);
+  --brand-tint: light-dark(#e1f1ec, #203b33);
+  --brand-ink: light-dark(var(--brand-dark), #dcefe8);
+  --on-brand: var(--adm-color-white);
+  --on-brand-muted: #c9ead9;
+  --on-brand-line: rgb(255 255 255 / 25%);
+  --on-brand-fill: rgb(255 255 255 / 9%);
+  --on-brand-active: rgb(255 255 255 / 18%);
+  --accent-purple: light-dark(#7050a6, #c7a7ff);
+
+  /* 以 4px 为基本单位，2px 用于短标签和紧邻的说明。 */
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --page-gutter: var(--space-16);
+  --section-gap: var(--space-16);
+  --page-header-nav-height: 44px;
+  --page-header-block-padding: var(--space-8);
+
+  --radius-card: 16px;
+  --shadow-low: 0 1px 4px light-dark(rgb(23 32 51 / 8%), rgb(0 0 0 / 20%));
+  --shadow-card: 0 2px 10px light-dark(rgb(23 32 51 / 6%), rgb(0 0 0 / 24%));
+  --shadow-overlay: 0 4px 24px light-dark(rgb(23 32 51 / 16%), rgb(0 0 0 / 40%));
+
+  --field-height: max(44px, 2.75rem);
+  --field-radius: var(--adm-radius-m);
+  --field-padding: var(--space-8);
+  --field-surface: var(--surface);
+  --field-border: color-mix(in srgb, var(--muted) 72%, var(--surface));
+  --field-placeholder: var(--adm-color-weak);
+  --field-focus: var(--adm-color-primary);
+
+  --text-page: 2rem;
+  --text-title: 1.25rem;
+  --text-section: 1.125rem;
+  --text-body: 1rem;
+  --text-secondary: 0.875rem;
+  --text-meta: 0.8125rem;
+  --text-caption: 0.75rem;
+  --text-metric: 1.5rem;
+  --text-total: clamp(1.75rem, 1.5rem + 1vw, 2rem);
+  --weight-regular: 400;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --leading-body: 1.5;
+  --leading-heading: 1.35;
+  --leading-display: 1.2;
+}
+
+@media (min-width: 900px) {
+  :root {
+    --detail-panel-width: clamp(320px, 34vw, 480px);
+    --page-gutter: clamp(var(--space-24), 3vw, 48px);
+    --section-gap: var(--space-20);
+  }
+}

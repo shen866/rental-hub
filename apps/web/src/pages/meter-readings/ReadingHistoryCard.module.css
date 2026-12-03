@@ -5,51 +5,45 @@
 }
 
 .readingCardBody {
-  padding: 14px 16px;
+  padding: var(--space-16) var(--space-16);
 }
 
 .readingHeader {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-12);
 }
 
 .readingIdentity {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 10px;
+  gap: var(--space-4) var(--space-8);
   min-width: 0;
-}
-
-.readingIdentity h3 {
-  font-size: 17px;
-  font-weight: 650;
-  line-height: 24px;
 }
 
 .readingLocation {
   color: var(--ink);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 20px;
+  font-size: var(--text-meta);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
 }
 
 .readingTime {
   flex-shrink: 0;
   color: var(--muted);
-  font-size: 12px;
-  line-height: 20px;
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
   white-space: nowrap;
 }
 
 .readingValues {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 12px;
-  padding-top: 12px;
+  gap: var(--space-16);
+  margin-top: var(--space-12);
+  padding-top: var(--space-12);
   border-top: 1px solid var(--line);
 }
 
@@ -61,58 +55,57 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--space-4);
 }
 
 .utilityType {
   flex-shrink: 0;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 19px;
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
 }
 
 .utilityValue {
   display: block;
-  margin-top: 2px;
-  font-size: 22px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  line-height: 29px;
+  margin-top: var(--space-2);
+  font-size: var(--text-metric);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-display);
 }
 
 .utilityUnit {
-  margin-left: 5px;
+  margin-left: var(--space-4);
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 400;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
 }
 
 .meterCode {
   min-width: 0;
   color: var(--muted);
-  font-size: 11px;
-  line-height: 16px;
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
   overflow-wrap: anywhere;
 }
 
 .readingDetail {
-  margin-top: 10px;
+  margin-top: var(--space-8);
   color: var(--muted);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
 }
 
 @container (max-width: 280px) {
   .readingHeader {
     display: grid;
-    gap: 4px;
+    gap: var(--space-4);
   }
 
   .readingValues {
-    gap: 10px;
+    gap: var(--space-8);
   }
 
   .utilityValue {
-    font-size: 19px;
+    font-size: var(--text-title);
   }
 }

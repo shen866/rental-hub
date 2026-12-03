@@ -1,6 +1,5 @@
 .leaseTitle {
-  font-size: 1.125rem;
-  line-height: 1.4;
+  line-height: var(--leading-body);
   overflow-wrap: anywhere;
 }
 
@@ -9,22 +8,22 @@
   align-items: baseline;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-block: 10px 16px;
-  padding: 12px 14px;
+  gap: var(--space-4) var(--space-12);
+  margin-block: var(--space-8) var(--space-16);
+  padding: var(--space-12) var(--space-16);
   border-radius: 10px;
-  background: light-dark(#eff5fc, #182a3a);
-  font-size: 0.875rem;
+  background: var(--surface-info);
+  font-size: var(--text-secondary);
 }
 
 .receivable,
 .overpayment {
-  color: light-dark(#245c94, #9bcaff);
+  color: var(--status-processing);
 }
 
 .receivable {
-  font-size: 1.375rem;
-  font-variant-numeric: tabular-nums;
+  font-size: var(--text-metric);
+  line-height: var(--leading-display);
 }
 
 .unavailable,
@@ -33,14 +32,10 @@
 }
 
 .instructions {
-  margin-block: 8px 12px;
+  margin-block: var(--space-8) var(--space-12);
   color: var(--muted);
-  font-size: 0.8125rem;
-  line-height: 1.5;
-}
-
-.specifiedBills h3 {
-  font-size: 0.875rem;
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
 }
 
 .specifiedBills ul {
@@ -53,8 +48,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding-block: 8px;
+  gap: var(--space-12);
+  padding-block: var(--space-8);
 }
 
 .specifiedBills li + li {
@@ -64,7 +59,7 @@
 .billIdentity,
 .billBalance {
   display: grid;
-  font-size: 0.9375rem;
+  font-size: var(--text-body);
 }
 
 .billIdentity {
@@ -74,23 +69,21 @@
 
 .billBalance {
   text-align: end;
-  font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
 
 .billBalance[data-status='pending'],
 .shortfall {
-  color: light-dark(#87530b, #ffd083);
+  color: var(--status-warning);
 }
 
 .billBalance[data-status='overdue'],
 .error {
-  color: light-dark(#ae3040, #ffa1ac);
+  color: var(--status-error);
 }
 
 .receiptInput {
-  --color: light-dark(#087f4e, #71dca5);
-  --font-size: 1.25rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  --color: var(--status-success);
+  --font-size: var(--text-title);
+  font-weight: var(--weight-semibold);
 }

@@ -1,5 +1,6 @@
 .monthPickerPanel {
-  padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  padding: var(--space-8) var(--space-16)
+    calc(var(--space-16) + env(safe-area-inset-bottom, 0px));
 }
 
 .monthPickerHeading {
@@ -8,10 +9,14 @@
   justify-content: space-between;
 }
 
+.monthPickerHeading h2 {
+  font-size: var(--text-title);
+}
+
 .monthGrid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
+  gap: var(--space-4);
 }
 
 .month {
@@ -35,21 +40,21 @@
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-8);
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 var(--space-12);
   color: inherit;
-  background: rgb(255 255 255 / 9%);
-  border: 1px solid rgb(255 255 255 / 28%);
+  background: var(--on-brand-fill);
+  border: 1px solid var(--on-brand-line);
   border-radius: 999px;
   font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: var(--text-secondary);
+  font-weight: var(--weight-semibold);
   cursor: pointer;
 }
 
 .pill svg:first-child {
-  color: #a8ead7;
+  color: var(--on-brand-muted);
   font-size: 17px;
 }
 
@@ -59,7 +64,7 @@
 
 .pill[aria-expanded='true'],
 .pill:active {
-  background: rgb(255 255 255 / 18%);
+  background: var(--on-brand-active);
 }
 
 .pill:focus-visible {

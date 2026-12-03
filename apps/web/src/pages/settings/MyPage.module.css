@@ -1,7 +1,5 @@
 .groupTitle {
-  margin: 0 0 8px;
-  font-size: 13px;
-  font-weight: 600;
+  margin: 0 0 var(--space-8);
   color: var(--muted);
 }
 
@@ -16,13 +14,13 @@
   --border-bottom: none;
   --padding-left: 14px;
   --padding-right: 14px;
-  --font-size: 16px;
+  --font-size: var(--text-body);
 }
 
 .settingsList .settingCard {
   --adm-color-background: var(--surface);
   border-radius: var(--radius-card);
-  padding-block: 4px;
+  padding-block: var(--space-4);
 }
 
 .flowLink {
@@ -34,13 +32,13 @@
 .flowLink + .settingCard,
 .settingCard + .flowLink,
 .settingCard + .settingCard {
-  margin-top: 8px;
+  margin-top: var(--space-8);
 }
 
 .menuIcon {
   display: block;
   box-sizing: content-box;
-  padding: 8px;
+  padding: var(--space-8);
   border-radius: 10px;
   background: color-mix(in srgb, currentColor 12%, transparent);
   color: var(--adm-color-primary);
@@ -48,5 +46,5 @@
 }
 
 .dataList .menuIcon {
-  color: light-dark(#176b59, #71d9b5);
+  color: var(--status-success);
 }

@@ -1,26 +1,22 @@
 .cardLink {
   composes: clickable from '../../styles/card.module.css';
 }
-:root .apartmentCard {
+.apartmentCard {
+  composes: card from '../../styles/card.module.css';
   --adm-card-padding-inline: 0px;
+  --adm-card-body-padding-block: 0px;
   position: relative;
   overflow: hidden;
-  border: 1px solid rgba(23, 37, 54, 0.06);
-  border-radius: 16px;
-  box-shadow: 0 5px 18px rgba(28, 47, 57, 0.055);
   transition:
     transform 160ms ease,
     box-shadow 160ms ease;
 }
 .cardLink:active .apartmentCard {
-  box-shadow: 0 2px 8px rgba(28, 47, 57, 0.06);
+  box-shadow: var(--shadow-low);
   transform: scale(0.995);
 }
-:root .cardBody {
-  padding: 0;
-}
 .cardMain {
-  padding: 12px 16px;
+  padding: var(--space-12) var(--space-16);
 }
 .cardHeader,
 .headerSide,
@@ -30,10 +26,10 @@
 }
 .cardHeader {
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .apartmentIdentity {
-  gap: 10px;
+  gap: var(--space-8);
   min-width: 0;
 }
 .apartmentMark {
@@ -50,28 +46,22 @@
 .apartmentHeading {
   min-width: 0;
 }
-.apartmentHeading h3 {
-  font-size: 17px;
-  font-weight: 650;
-  line-height: 23px;
-  letter-spacing: -0.2px;
-}
 .apartmentHeading p {
-  margin-top: 3px;
+  margin-top: var(--space-4);
   color: var(--muted);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
 }
 .headerSide {
   flex: none;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-4);
 }
 .cardStatus {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 4px;
+  gap: var(--space-4);
   white-space: nowrap;
 }
 .navigationIcon {
@@ -80,7 +70,7 @@
 }
 @media (max-width: 380px) {
   .cardMain {
-    padding-inline: 14px;
+    padding-inline: var(--space-16);
   }
 }
 

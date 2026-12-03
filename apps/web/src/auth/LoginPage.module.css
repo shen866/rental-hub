@@ -11,15 +11,16 @@
   isolation: isolate;
   overflow: hidden;
   background: var(--brand-gradient);
-  color: white;
-  padding: calc(32px + env(safe-area-inset-top, 0px)) 28px 42px;
+  color: var(--on-brand);
+  padding: calc(var(--space-32) + env(safe-area-inset-top, 0px)) var(--space-32)
+    42px;
 }
 .wordmark {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 17px;
-  font-weight: 650;
+  gap: var(--space-8);
+  font-size: var(--text-title);
+  font-weight: var(--weight-bold);
 }
 .brandMark {
   display: grid;
@@ -27,14 +28,15 @@
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  background: #c0e8cc;
-  color: #123f36;
-  font-size: 21px;
+  background: var(--on-brand-muted);
+  color: var(--brand-dark);
+  font-size: var(--text-title);
 }
 .loginBrand h1 {
   margin-top: clamp(40px, 10vh, 92px);
-  font-size: clamp(26px, 7vw, 36px);
-  letter-spacing: -0.04em;
+  font-size: var(--text-page);
+  line-height: var(--leading-display);
+  font-weight: var(--weight-bold);
 }
 .skyline {
   position: absolute;
@@ -68,11 +70,11 @@
   width: 50px;
 }
 .panel {
-  padding: 30px 24px;
+  padding: 30px var(--space-24);
 }
 .panel h2 {
-  margin-bottom: 18px;
-  font-size: 21px;
+  margin-bottom: var(--space-16);
+  font-size: var(--text-title);
 }
 .loginForm {
   margin: 0 -12px;
@@ -84,7 +86,7 @@
     grid-template-columns: 1fr 1fr;
     max-width: 1000px;
     min-height: 480px;
-    margin: clamp(24px, 12vh, 144px) auto;
+    margin: clamp(var(--space-24), 12vh, 144px) auto;
     width: calc(100% - 80px);
     border-radius: 24px;
     overflow: hidden;

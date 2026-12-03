@@ -1,4 +1,4 @@
 .memberList {
   display: grid;
-  gap: 12px;
+  gap: var(--space-12);
 }

@@ -7,14 +7,12 @@
 .header {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .header h3 {
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: 16px;
-  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 .header small {
@@ -24,28 +22,27 @@
 .details {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 18px;
+  gap: var(--space-8) var(--space-16);
   border-top: 1px solid var(--line);
-  margin: 8px 0 0;
-  padding-top: 12px;
+  margin: var(--space-8) 0 0;
+  padding-top: var(--space-12);
 }
 .wide {
   grid-column: 1 / -1;
 }
 .details dt {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-meta);
 }
 .details dd {
-  margin: 2px 0 0;
-  font-size: 14px;
-  line-height: 1.5;
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-secondary);
+  line-height: var(--leading-body);
   overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
 }
 .error,
 .warning {
-  margin: 10px 0 0;
+  margin: var(--space-8) 0 0;
   overflow-wrap: anywhere;
 }
 .error {
@@ -58,19 +55,19 @@
   border-top: 1px solid var(--line);
 }
 .row {
-  padding: 12px 14px;
+  padding: var(--space-12) var(--space-16);
 }
 .inlineDetails {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
-  margin: 6px 0 0;
-  font-size: 13px;
-  line-height: 1.5;
+  gap: var(--space-4) var(--space-16);
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
 }
 .inlineDetails div {
   display: flex;
-  gap: 4px;
+  gap: var(--space-4);
   min-width: 0;
 }
 .inlineDetails dt {

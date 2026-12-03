@@ -1,5 +1,5 @@
 .dashboardPage {
-  --section-gap: 20px;
+  --section-gap: var(--space-20);
   overflow-anchor: none;
 }
 

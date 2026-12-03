@@ -1,6 +1,6 @@
 .cards {
   display: grid;
-  gap: 10px;
+  gap: var(--space-8);
 }
 
 .continuous {

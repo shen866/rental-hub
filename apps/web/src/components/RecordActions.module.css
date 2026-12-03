@@ -2,6 +2,6 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 4px;
-  padding: 0 8px 8px;
+  gap: var(--space-4);
+  padding: 0 var(--space-8) var(--space-8);
 }

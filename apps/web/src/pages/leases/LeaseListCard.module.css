@@ -4,13 +4,12 @@
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-8);
   min-width: 0;
-  padding: 16px;
+  padding: var(--space-16);
   background: var(--surface);
   color: var(--ink);
   overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
 }
 
 .detailLink {
@@ -47,16 +46,12 @@ button.balance {
   margin-inline-start: auto;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  font-weight: 600;
+  gap: var(--space-4);
+  font-weight: var(--weight-semibold);
 }
 
 .pendingBalance {
-  --balance-background: color-mix(
-    in srgb,
-    var(--adm-color-warning) 16%,
-    var(--surface)
-  );
+  --balance-background: var(--surface-warning);
 }
 
 .overdueBalance {
@@ -71,7 +66,7 @@ button.balance {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-8);
 }
 
 .heading > :last-child {
@@ -84,23 +79,23 @@ button.balance {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 10px;
+  gap: var(--space-4) var(--space-8);
 }
 
 .identity {
   min-width: 0;
-  font-size: 1rem;
-  line-height: 1.45;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
 }
 
 .tenant {
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: var(--text-secondary);
+  font-weight: var(--weight-regular);
 }
 
 .fees,
 .balance {
-  font-size: 0.875rem;
+  font-size: var(--text-secondary);
 }
 
 .fees .feeTag {
@@ -108,22 +103,22 @@ button.balance {
   --fee-hue: calc(215 + var(--fee-index) * 137.5);
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-4);
   max-width: 100%;
-  padding: 4px 8px;
+  padding: var(--space-4) var(--space-8);
   border-color: color-mix(in srgb, currentColor 20%, transparent);
   border-radius: 6px;
   background: color-mix(in srgb, currentColor 9%, var(--surface));
   color: light-dark(hsl(var(--fee-hue) 60% 31%), hsl(var(--fee-hue) 70% 76%));
-  font-size: 0.8125rem;
-  line-height: 1.4;
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
   white-space: normal;
 }
 
 .feeTag strong {
   border-inline-start: 1px solid
     color-mix(in srgb, currentColor 40%, transparent);
-  padding-inline-start: 6px;
+  padding-inline-start: var(--space-4);
 }
 
 .tenant,
@@ -134,7 +129,7 @@ button.balance {
 .balance {
   min-height: 44px;
   align-items: center;
-  padding: 8px 10px;
+  padding: var(--space-8) var(--space-8);
   border-radius: 8px;
   background: var(--balance-background, var(--adm-color-fill-content));
 }
@@ -142,23 +137,23 @@ button.balance {
 .fieldLabel {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-4);
   color: var(--muted);
 }
 
 .overdue {
   margin-inline-start: auto;
   color: var(--adm-color-danger);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .period {
-  font-size: 0.8125rem;
+  font-size: var(--text-meta);
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 6px;
+  gap: var(--space-2) var(--space-4);
   margin-top: auto;
-  padding-top: 10px;
+  padding-top: var(--space-8);
   border-top: 1px solid var(--line);
 }
 

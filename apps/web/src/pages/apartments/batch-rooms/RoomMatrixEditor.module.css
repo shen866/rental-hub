@@ -1,26 +1,25 @@
 .batchMatrixSection {
-  --matrix-existing-background: #eef2ff;
-  --matrix-existing-color: #4338ca;
-  --matrix-new-background: #ecfdf5;
-  --matrix-new-color: #146c55;
-  margin-top: 20px;
+  --matrix-existing-background: var(--surface-info);
+  --matrix-existing-color: var(--status-processing);
+  --matrix-new-background: var(--surface-success);
+  --matrix-new-color: var(--status-success);
+  margin-top: var(--space-20);
 }
 .batchMatrixHeading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-8);
   flex-wrap: wrap;
 }
 .batchMatrixHeading h3 {
   margin: 0;
-  font-size: 16px;
 }
 .batchMatrixHeading h3 span {
-  font-size: 13px;
+  font-size: var(--text-meta);
   color: var(--muted);
-  font-weight: 400;
-  margin-left: 6px;
+  font-weight: var(--weight-regular);
+  margin-left: var(--space-4);
 }
 .batchMatrixScroll {
   --matrix-border: color-mix(in srgb, var(--ink) 35%, var(--line));
@@ -42,21 +41,20 @@
   background: var(--matrix-new-background);
 }
 .batchExistingRooms h4 {
-  margin: 16px 0 8px;
-  font-size: 14px;
+  margin: var(--space-16) 0 var(--space-8);
 }
 .batchExistingRooms > div {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .batchExistingRooms > div > span {
-  padding: 8px 10px;
+  padding: var(--space-8) var(--space-8);
   background: var(--matrix-existing-background);
   border: 0;
   border-radius: 6px;
   color: var(--matrix-existing-color);
-  font-size: 13px;
+  font-size: var(--text-meta);
   overflow-wrap: anywhere;
 }
 .batchMatrixEmpty {

@@ -1,9 +1,9 @@
 .entityMetrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px 8px;
-  padding-top: 16px;
-  margin-top: 14px;
+  gap: var(--space-12) var(--space-8);
+  padding-top: var(--space-16);
+  margin-top: var(--space-16);
   border-top: 1px solid var(--line);
 }
 
@@ -14,19 +14,18 @@
 .metricLabel {
   display: block;
   color: var(--metric-label-color, var(--muted));
-  font-size: 0.8125rem;
-  line-height: 19px;
-  margin-bottom: 4px;
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
+  margin-bottom: var(--space-4);
   margin-inline-end: var(--metric-label-margin-inline-end, 0);
 }
 
 .metricValue {
   display: block;
   color: var(--metric-value-color, inherit);
-  font-weight: 650;
-  font-size: var(--metric-value-font-size, 15px);
-  line-height: 22px;
-  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
   overflow-wrap: break-word;
 }
 

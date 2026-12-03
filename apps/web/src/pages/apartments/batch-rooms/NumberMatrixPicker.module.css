@@ -1,33 +1,33 @@
 .batchNumberPicker + .batchNumberPicker {
-  margin-top: 20px;
+  margin-top: var(--space-20);
 }
 .batchNumberPickerHeading {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 12px;
-  gap: 8px;
-  font-size: 14px;
+  margin-bottom: var(--space-12);
+  gap: var(--space-8);
+  font-size: var(--text-secondary);
 }
 .batchNumberPickerHeading span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-caption);
 }
 .batchNumberPickerNavigation {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  font-size: 13px;
+  gap: var(--space-8);
+  margin-top: var(--space-12);
+  font-size: var(--text-meta);
   color: var(--muted);
 }
 .batchNumberPickerAll {
-  margin-bottom: 12px;
+  margin-bottom: var(--space-12);
 }
 
 .batchNumberGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
-  gap: 8px;
+  gap: var(--space-8);
 }

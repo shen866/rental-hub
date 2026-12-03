@@ -1,34 +1,8 @@
+@import './styles/tokens.css';
+
 html:root {
   color-scheme: light dark;
-  --page-bg: light-dark(#f2f2f7, #101014);
-  --brand-dark: #103f38;
-  --brand-gradient: linear-gradient(115deg, #123e36, #0b564b);
-
-  --surface: var(--adm-color-background);
-  --ink: var(--adm-color-text);
-  --muted: var(--adm-color-text-secondary);
-  --line: var(--adm-color-border);
-  --page-gutter: 16px;
-  --page-header-nav-height: 44px;
-  --page-header-block-padding: 8px;
-  --section-gap: 16px;
-  --radius-card: 16px;
-  --shadow-card: 0 2px 10px rgba(28, 47, 57, 0.035);
-  --field-height: 44px;
-  --field-font-size: 1rem;
-  --field-radius: 8px;
-  --field-padding: 8px;
-  --field-surface: var(--surface);
-  --field-border: #8997a5;
-  --field-placeholder: var(--adm-color-weak);
-  --field-focus: var(--adm-color-primary);
-  font-family:
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    'PingFang SC',
-    'Microsoft YaHei',
-    sans-serif;
+  font-family: var(--adm-font-family);
   color: var(--ink);
   background: var(--page-bg);
   font-synthesis: none;
@@ -53,14 +27,16 @@ html {
   }
 }
 
-body {
+html body {
   font-family: inherit;
-  font-size: 1.0625rem;
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
   margin: 0;
   background: var(--page-bg);
-  line-height: 1.5;
+  line-height: var(--leading-body);
   -webkit-font-smoothing: antialiased;
 }
+button,
 input,
 textarea,
 select {
@@ -71,21 +47,40 @@ select {
   touch-action: manipulation;
 }
 :root [role='link']:focus-visible {
-  outline: 3px solid rgba(18, 104, 216, 0.45);
+  outline: 3px solid var(--field-focus);
   outline-offset: 3px;
 }
 
 h1,
 h2,
 h3,
+h4,
 p {
   margin: 0;
 }
 
-@media (min-width: 900px) {
-  html:root {
-    --detail-panel-width: clamp(320px, 34vw, 480px);
-    --page-gutter: clamp(24px, 3vw, 48px);
-    --section-gap: 20px;
-  }
+h1,
+h2,
+h3,
+h4 {
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-heading);
+}
+h1 {
+  font-size: var(--text-title);
+}
+h2 {
+  font-size: var(--text-section);
+}
+h3,
+h4 {
+  font-size: var(--text-body);
+}
+small {
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+}
+strong,
+b {
+  font-weight: var(--weight-semibold);
 }

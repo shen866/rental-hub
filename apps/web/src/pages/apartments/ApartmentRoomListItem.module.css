@@ -5,33 +5,32 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   text-align: start;
 }
 
 .roomInfo {
   display: grid;
   min-width: 0;
-  gap: 4px;
+  gap: var(--space-4);
 }
 .roomHeading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: var(--space-4) var(--space-8);
 }
 .roomNumber {
-  font-size: 18px;
-  font-weight: 680;
-  line-height: 24px;
-  font-variant-numeric: tabular-nums;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-body);
   overflow-wrap: anywhere;
   min-width: 0;
 }
 .roomDetails {
   color: var(--muted);
-  font-size: 12px;
-  line-height: 17px;
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
   overflow-wrap: anywhere;
 }
 .roomMetrics {
@@ -42,9 +41,8 @@
 }
 .roomRent {
   color: var(--ink);
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
 }

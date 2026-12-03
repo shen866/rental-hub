@@ -33,7 +33,7 @@ export default function ApartmentCard({
         }
       }}
     >
-      <Card className={styles.apartmentCard} bodyClassName={styles.cardBody}>
+      <Card className={styles.apartmentCard}>
         <div className={styles.cardMain}>
           <header className={styles.cardHeader}>
             <div className={styles.apartmentIdentity}>
@@ -55,7 +55,11 @@ export default function ApartmentCard({
                   {apartmentStatusLabels[apartment.status] ?? apartment.status}
                 </Tag>
                 {apartment.isRenovating && (
-                  <Tag color="warning" fill="outline">
+                  <Tag
+                    className={statusStyles.statusTag}
+                    color="var(--status-warning)"
+                    fill="outline"
+                  >
                     工单占用
                   </Tag>
                 )}

@@ -15,8 +15,8 @@
   display: block;
   overflow: hidden;
   color: var(--ink);
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: var(--text-secondary);
+  font-weight: var(--weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

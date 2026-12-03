@@ -1,43 +1,39 @@
 .summary {
-  background: light-dark(#e1f1ec, #15352d);
-  color: light-dark(#163b32, #dcefe8);
-  padding: 18px;
+  background: var(--brand-tint);
+  color: var(--brand-ink);
+  padding: var(--space-16);
   border-radius: var(--radius-card);
 }
 .month {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-.month h2 {
-  font-size: 1rem;
+  gap: var(--space-8);
+  margin-bottom: var(--space-16);
 }
 .summary p,
 .summary dt {
-  font-size: 0.8125rem;
+  font-size: var(--text-meta);
 }
 .profit {
-  font-size: clamp(1.6rem, 7vw, 2.2rem);
-  font-variant-numeric: tabular-nums;
+  font-size: var(--text-total);
+  line-height: var(--leading-display);
+  font-weight: var(--weight-bold);
 }
 .summary dl {
-  margin: 14px 0 0;
-  padding-top: 12px;
+  margin: var(--space-16) 0 0;
+  padding-top: var(--space-12);
   border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
-  gap: 8px;
+  gap: var(--space-8);
 }
 .summary dd {
-  margin: 3px 0 0;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
+  margin: var(--space-4) 0 0;
+  font-weight: var(--weight-semibold);
 }
 .listTitle {
-  font-size: 1rem;
-  margin-bottom: 10px;
+  margin-bottom: var(--space-8);
 }
 
 .monthPicker {

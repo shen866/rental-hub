@@ -6,7 +6,7 @@
 
 .recordRow {
   min-height: 48px;
-  padding: 15px 0;
+  padding: var(--space-16) 0;
   border-top: 1px solid var(--line);
 }
 
@@ -18,7 +18,7 @@
 
 .swipeRecordContent {
   min-height: 48px;
-  padding: 15px 0;
+  padding: var(--space-16) 0;
 }
 
 .swipeRecord:first-child {
@@ -42,7 +42,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-12);
 }
 
 .recordRowMain > :first-child {
@@ -50,21 +50,20 @@
 }
 
 .recordRowTitle {
-  font-size: 0.9375rem;
-  line-height: 22px;
-  font-weight: 600;
-  letter-spacing: -0.1px;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-weight: var(--weight-semibold);
 }
 
 .recordRowDescription {
   color: var(--muted);
-  font-size: 0.8125rem;
-  line-height: 20px;
-  margin-top: 4px;
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
+  margin-top: var(--space-4);
 }
 
 .recordRowAmount {
   flex-shrink: 0;
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
   white-space: nowrap;
 }

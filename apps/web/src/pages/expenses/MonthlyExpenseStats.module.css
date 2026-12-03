@@ -4,35 +4,33 @@
 
 .period {
   display: block;
-  margin-bottom: 10px;
-  color: #c8e3db;
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
+  margin-bottom: var(--space-8);
+  color: var(--on-brand-muted);
+  font-size: var(--text-meta);
 }
 
 .stats {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
-  gap: 14px;
+  gap: var(--space-16);
   margin: 0;
 }
 
 .stats > div + div {
-  padding-inline-start: clamp(14px, 3vw, 32px);
-  border-inline-start: 1px solid #ffffff40;
+  padding-inline-start: clamp(var(--space-16), 3vw, var(--space-32));
+  border-inline-start: 1px solid var(--on-brand-line);
 }
 
 .stats dt {
-  color: #dbede7;
-  font-size: 0.8125rem;
+  color: var(--on-brand-muted);
+  font-size: var(--text-meta);
 }
 
 .stats dd {
-  margin: 4px 0 0;
-  font-size: clamp(1.2rem, 4vw, 1.75rem);
-  line-height: 1.2;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-metric);
+  font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
+  line-height: var(--leading-display);
 }

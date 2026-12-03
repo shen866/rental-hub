@@ -23,9 +23,6 @@
   margin: 0;
   overflow: hidden;
   color: var(--ink);
-  font-size: 1.25rem;
-  font-weight: 680;
-  line-height: 28px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

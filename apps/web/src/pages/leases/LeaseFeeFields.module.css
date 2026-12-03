@@ -1,21 +1,21 @@
 .editor {
   display: grid;
-  gap: 10px;
+  gap: var(--space-8);
   container-type: inline-size;
 }
 .row {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
   align-items: end;
-  gap: 8px;
-  padding-bottom: 10px;
+  gap: var(--space-8);
+  padding-bottom: var(--space-8);
   border-bottom: 1px solid var(--line);
 }
 .row label {
   display: grid;
-  gap: 4px;
+  gap: var(--space-4);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-meta);
 }
 @container (max-width: 260px) {
   .row {
@@ -29,5 +29,5 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-4);
 }

@@ -3,8 +3,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 14px;
-  padding: 18px;
+  gap: var(--space-16);
+  padding: var(--space-16);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
@@ -14,7 +14,7 @@
   display: flex;
   align-items: flex-end;
   flex-wrap: wrap;
-  gap: 12px 16px;
+  gap: var(--space-12) var(--space-16);
 }
 .filterFields > :first-child {
   flex: 1 1 132px;
@@ -25,7 +25,7 @@
 .filterActions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   min-height: 44px;
 }
 .boardTitle {
@@ -33,24 +33,20 @@
   align-items: baseline;
   justify-content: space-between;
 }
-.boardTitle h2,
-.lane > h3 {
-  font-size: 1rem;
-}
 .boardTitle span,
 .laneEmpty {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-meta);
 }
 .board {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
   align-items: start;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .lane {
   min-width: 0;
-  padding: 12px;
+  padding: var(--space-12);
   background: color-mix(in srgb, var(--surface) 62%, var(--page-bg));
   border-radius: var(--radius-card);
   border: 1px solid var(--line);
@@ -58,8 +54,8 @@
 .lane > h3 {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 2px 0 14px;
+  gap: var(--space-8);
+  margin: var(--space-2) 0 var(--space-16);
 }
 .lane > h3::before {
   content: '';
@@ -76,8 +72,8 @@
 }
 .laneItems {
   display: grid;
-  gap: 10px;
+  gap: var(--space-8);
 }
 .laneEmpty {
-  padding: 18px 4px;
+  padding: var(--space-16) var(--space-4);
 }

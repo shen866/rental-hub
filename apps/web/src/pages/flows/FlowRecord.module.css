@@ -1,42 +1,43 @@
 .flowRecordAmount {
   flex-shrink: 0;
-  font-size: 18px;
-  font-weight: 700;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 .incomeAmount {
-  color: light-dark(#087f4e, #71dca5);
+  color: var(--status-success);
 }
 .expenseAmount {
-  color: light-dark(#c82838, #ff969e);
+  color: var(--status-error);
 }
 .flowRecordDetailPopup {
-  padding: 0 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  padding: 0 var(--space-20)
+    calc(var(--space-20) + env(safe-area-inset-bottom, 0px));
 }
 .flowRecordDetailActions {
   display: flex;
-  gap: 12px;
-  margin-top: 24px;
+  gap: var(--space-12);
+  margin-top: var(--space-24);
 }
 .flowRecordDetailHeader {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 20px;
+  gap: var(--space-12);
+  margin-bottom: var(--space-20);
 }
 .flowRecordDetailAmount {
-  font-size: 24px;
+  font-size: var(--text-metric);
+  line-height: var(--leading-display);
 }
 .flowRecordDetailTags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-4);
 }
 .flowRecordDetailFields {
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--space-12);
 }
 
 .tableFrame {
@@ -49,7 +50,6 @@
   width: 100%;
   border-collapse: collapse;
   text-align: left;
-  font-variant-numeric: tabular-nums;
 }
 .table caption {
   position: absolute;
@@ -60,11 +60,11 @@
 }
 .table th,
 .table td {
-  padding: 14px 12px;
+  padding: var(--space-16) var(--space-12);
   border-bottom: 1px solid var(--line);
 }
 .table th {
-  font-size: 0.8125rem;
+  font-size: var(--text-meta);
   background: var(--page-bg);
   color: var(--muted);
 }
@@ -76,7 +76,7 @@
 .table small {
   display: block;
   color: var(--muted);
-  margin-top: 4px;
+  margin-top: var(--space-4);
 }
 .table td:last-child,
 .table th:last-child {
@@ -90,15 +90,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .mobileToolbar > div {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-}
-.mobileToolbar h2 {
-  font-size: 1rem;
+  gap: var(--space-8);
 }
 .journal {
   display: grid;
@@ -107,15 +104,13 @@
 .dayHeading {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 18px 0 8px;
+  gap: var(--space-8);
+  margin: var(--space-16) 0 var(--space-8);
   color: var(--muted);
-  font-size: 0.8125rem;
-  letter-spacing: 0.025em;
-  font-variant-numeric: tabular-nums;
+  font-size: var(--text-meta);
 }
 .dayHeading:first-child {
-  margin-top: 2px;
+  margin-top: var(--space-2);
 }
 .dayHeading::after {
   content: '';
@@ -141,43 +136,28 @@
 }
 .entryBody {
   display: grid;
-  gap: 6px;
-  padding: 13px 16px;
+  gap: var(--space-4);
+  padding: var(--space-12) var(--space-16);
 }
 .entryHeading {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-4);
 }
 .entryHeading strong {
   margin-inline-start: auto;
 }
-.received,
-.paid {
-  padding: 2px 7px;
-  border-radius: 6px;
-  font-size: 0.75rem;
-  font-weight: 650;
-}
-.received {
-  background: light-dark(#e2f3ec, #1a392c);
-  color: light-dark(#116342, #93dbb8);
-}
-.paid {
-  background: light-dark(#fff0e8, #412e24);
-  color: light-dark(#8f441d, #f5b795);
-}
 .entrySubject {
-  font-size: 0.9375rem;
-  font-weight: 600;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
 }
 .entryMeta {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  font-size: 0.8125rem;
+  gap: var(--space-8);
+  font-size: var(--text-meta);
   color: var(--muted);
 }
 .entryMeta svg {
@@ -194,13 +174,10 @@
   .flowRecordDetailHeader {
     flex-direction: column-reverse;
     align-items: flex-start;
-    gap: 8px;
-    padding: 16px;
+    gap: var(--space-8);
+    padding: var(--space-16);
     background: var(--page-bg);
     border-radius: var(--radius-card);
-  }
-  .flowRecordDetailHeader strong {
-    font-size: 1.75rem;
   }
   .flowRecordDetailFields {
     gap: 0;
@@ -208,8 +185,8 @@
   .flowRecordDetailFields > div {
     display: grid;
     grid-template-columns: minmax(5em, auto) minmax(0, 1fr);
-    gap: 12px;
-    padding: 10px 0;
+    gap: var(--space-12);
+    padding: var(--space-8) 0;
     border-bottom: 1px solid var(--line);
   }
   .flowRecordDetailFields dd {

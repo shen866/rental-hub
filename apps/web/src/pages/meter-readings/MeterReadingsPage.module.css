@@ -2,8 +2,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
-  gap: 8px;
-  padding: 16px;
+  gap: var(--space-8);
+  padding: var(--space-16);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
@@ -14,51 +14,46 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  gap: 10px;
+  gap: var(--space-8);
 }
 .taskHeading {
-  padding-bottom: 12px;
+  padding-bottom: var(--space-12);
   border-bottom: 1px solid var(--line);
-}
-.taskHeading h2,
-.listHeading h2 {
-  font-size: 1rem;
 }
 .fieldLabel,
 .listHeading span {
-  font-size: 0.8125rem;
+  font-size: var(--text-meta);
   color: var(--muted);
 }
 .fieldLabel {
-  margin-top: 6px;
+  margin-top: var(--space-4);
 }
 .taskList {
   display: grid;
-  gap: 10px;
+  gap: var(--space-8);
 }
 
 .readings {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  padding: 12px 0;
+  gap: var(--space-8);
+  padding: var(--space-12) 0;
   margin: 0;
 }
 .readings dt,
 .due {
-  font-size: 0.8125rem;
+  font-size: var(--text-meta);
   color: var(--muted);
 }
 .readings dd {
-  margin: 4px 0 0;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
+  margin: var(--space-4) 0 0;
+  font-weight: var(--weight-semibold);
 }
 .due {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-8);
 }
 .due > :nth-child(2) {
   color: var(--adm-color-primary);
