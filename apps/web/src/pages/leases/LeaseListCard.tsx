@@ -1,4 +1,3 @@
-import { CalendarOutline, RightOutline, UserOutline } from 'antd-mobile-icons';
 import { Tag } from 'antd-mobile';
 import type {
   LeaseListItemResponseDto,
@@ -7,7 +6,7 @@ import type {
 } from '@rental-hub/api-client';
 import { Link } from 'react-router-dom';
 import { mobileStatusColor } from '../../lib/status-color';
-import { formatDate, formatMoney } from '../../lib/format';
+import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
 import { leaseStatusLabels, rentCycleLabels } from '../../lib/labels';
 import statusStyles from '../../styles/status-tag.module.css';
 import styles from './LeaseListCard.module.css';
@@ -66,84 +65,59 @@ export default function LeaseListCard({
     lease.status !== 'TERMINATED' &&
     lease.status !== 'HANDED_OVER' &&
     lease.checkoutPlan?.terminateDate;
+  const collect = canCollect && hasBalance && pending.collectible > 0;
   return (
     <article className={styles.card}>
-      <div className={styles.identity}>
-        <Link
-          className={styles.detail}
-          to={`/leases/${lease.id}`}
-          aria-label={`查看 ${apartment} ${room} · ${tenant} 的租约`}
-        >
-          <span className={styles.apartment}>
-            {highlightMatch(apartment, keyword)}
-          </span>
+      <header className={styles.heading}>
+        <div>
           <h2>
-            {highlightMatch(room, keyword)} <RightOutline aria-hidden="true" />
+            <Link
+              className={styles.detail}
+              to={`/leases/${lease.id}`}
+              aria-label={`查看 ${apartment} ${room} · ${tenant} 的租约`}
+            >
+              {highlightMatch(apartment, keyword)} ·{' '}
+              {highlightMatch(room, keyword)}
+            </Link>
           </h2>
-        </Link>
-        <div className={styles.tenant}>
-          <UserOutline aria-hidden="true" />
-          <span>{highlightMatch(tenant, keyword)}</span>
+          <p className={styles.meta}>
+            {highlightMatch(lease.ref, keyword)} · 更新于{' '}
+            {formatDateTime(lease.updatedAt)}
+          </p>
         </div>
         <Tag
-          className={`${statusStyles.statusTag} ${styles.status}`}
+          className={statusStyles.statusTag}
           color={mobileStatusColor(lease.status)}
           fill="outline"
         >
           {leaseStatusLabels[lease.status] ?? lease.status}
         </Tag>
-      </div>
-      <div className={styles.finances}>
+      </header>
+      <div className={styles.body}>
         <div>
-          <span className={styles.label}>
+          <span className={styles.meta}>
             每期租金 · {rentCycleLabels[lease.rentCycle] ?? '每期'}
           </span>
           <strong className={styles.amount}>
             {formatMoney(lease.rentAmount)}
           </strong>
+          {showBalance && (
+            <small className={overdue ? styles.overdue : styles.meta}>
+              {balanceMessage
+                ? `待收金额${balanceMessage}`
+                : hasBalance
+                  ? `待收 ${formatMoney(pending.pending)}`
+                  : '暂无待收'}
+              {overdue && ` · 逾期 ${pending.overdueDays} 天`}
+            </small>
+          )}
         </div>
-        {showBalance && (
-          <div>
-            <span className={styles.label}>待收金额</span>
-            {balanceMessage ? (
-              <span className={styles.quiet}>{balanceMessage}</span>
-            ) : hasBalance ? (
-              <strong className={overdue ? styles.overdue : styles.amount}>
-                {formatMoney(pending.pending)}
-              </strong>
-            ) : (
-              <span className={styles.quiet}>暂无待收</span>
-            )}
-            {overdue && (
-              <small className={styles.late}>
-                逾期 {pending.overdueDays} 天
-              </small>
-            )}
-            {canCollect && hasBalance && pending.collectible > 0 && (
-              <Link
-                className={styles.collect}
-                to={`/leases/${lease.id}/collect`}
-              >
-                收款 <RightOutline aria-hidden="true" />
-              </Link>
-            )}
-          </div>
-        )}
-      </div>
-      <div className={styles.term}>
-        <span className={styles.label}>
-          <CalendarOutline aria-hidden="true" />
-          租期
-        </span>
-        <span>
-          {formatDate(lease.startDate)}{' '}
-          {lease.endDate ? `至 ${formatDate(lease.endDate)}` : '起 · 不定期'}
-        </span>
-        {checkoutDate && (
-          <strong className={styles.checkout}>
-            约定退租日 {formatDate(checkoutDate)}
-          </strong>
-        )}
+        <Link
+          className={styles.action}
+          to={collect ? `/leases/${lease.id}/collect` : `/leases/${lease.id}`}
+        >
+          {collect ? '收款' : '查看详情'}
+        </Link>
       </div>
       {!!fees.length && (
         <details className={styles.fees}>
@@ -158,6 +132,18 @@ export default function LeaseListCard({
           </dl>
         </details>
       )}
+      <footer className={styles.foot}>
+        <span>租客：{highlightMatch(tenant, keyword)}</span>
+        <span>
+          租期 {formatDate(lease.startDate)}{' '}
+          {lease.endDate ? `至 ${formatDate(lease.endDate)}` : '起 · 不定期'}
+        </span>
+        {checkoutDate && (
+          <strong className={styles.checkout}>
+            约定退租日 {formatDate(checkoutDate)}
+          </strong>
+        )}
+      </footer>
     </article>
   );
 }

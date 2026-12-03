@@ -3788,6 +3788,26 @@
             }
           },
           {
+            "name": "startPeriod",
+            "required": false,
+            "in": "query",
+            "description": "按上海业务日筛选本周（周一起）或本月起租的租约。",
+            "schema": {
+              "type": "string",
+              "enum": ["WEEK", "MONTH"]
+            }
+          },
+          {
+            "name": "sortBy",
+            "required": false,
+            "in": "query",
+            "description": "降序排序字段，默认创建时间。",
+            "schema": {
+              "type": "string",
+              "enum": ["createdAt", "updatedAt"]
+            }
+          },
+          {
             "name": "apartmentId",
             "required": false,
             "in": "query",
@@ -3800,7 +3820,7 @@
             "name": "keyword",
             "required": false,
             "in": "query",
-            "description": "匹配房间号、公寓名称或租客姓名。",
+            "description": "匹配租约编号、房间号、公寓名称或租客姓名。",
             "schema": {
               "type": "string"
             }

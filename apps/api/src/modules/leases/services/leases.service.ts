@@ -137,7 +137,9 @@ export class LeasesService {
     const room = filters?.apartmentId
       ? { apartmentId: filters.apartmentId }
       : {};
+    const period = filters?.startPeriod;
     const where = {
+      ...(period && { startDate: this.startPeriodFilter(period) }),
       ...(status
         ? {
             status:
@@ -161,13 +163,14 @@ export class LeasesService {
       {
         where: term
           ? [
+              { ...where, ref: match },
               { ...where, room: { ...room, roomNo: match } },
               { ...where, room: { ...room, apartment: { name: match } } },
               { ...where, tenant: { name: match } },
             ]
           : where,
         relations: { room: { apartment: true }, tenant: true, fees: true },
-        order: { createdAt: 'DESC', id: 'DESC' },
+        order: { [filters?.sortBy ?? 'createdAt']: 'DESC', id: 'DESC' },
       },
       filters?.page,
       filters?.pageSize,
@@ -176,6 +179,22 @@ export class LeasesService {
       items: this.lifecycle.withLeaseExpiredFlag(result.items),
       total: result.total,
     };
+  }
+
+  /** 按业务日历计算起租日期范围；传日期字符串与数据库 date 列直接比较。 */
+  private startPeriodFilter(
+    period: NonNullable<ListLeasesQueryDto['startPeriod']>,
+  ) {
+    const today = startOfDay(businessDateStart());
+    const start =
+      period === 'MONTH'
+        ? today.startOf('month')
+        : today.subtract((today.day() + 6) % 7, 'day');
+    const end = start.add(1, period === 'MONTH' ? 'month' : 'week');
+    return Raw((alias) => `${alias} >= :startDay AND ${alias} < :endDay`, {
+      startDay: start.format('YYYY-MM-DD'),
+      endDay: end.format('YYYY-MM-DD'),
+    });
   }
 
   /** 读取完整合同、关联账务与条款变更历史。 */

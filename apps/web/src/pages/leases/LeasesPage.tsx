@@ -1,5 +1,12 @@
 import { AddOutline, LoopOutline } from 'antd-mobile-icons';
-import { SearchBar, Card, Button, Tabs, InfiniteScroll } from 'antd-mobile';
+import {
+  SearchBar,
+  Card,
+  Button,
+  Tabs,
+  InfiniteScroll,
+  NavBar,
+} from 'antd-mobile';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useApartmentsControllerListOptions,
@@ -10,7 +17,8 @@ import {
   type RecurringLeaseChargeDto,
 } from '@rental-hub/api-client';
 import EntityPicker from '../../components/EntityPicker';
-import ModuleHeader from '../../layout/ModuleHeader';
+import PickerField from '../../components/PickerField';
+import headerStyles from '../../styles/page-header.module.css';
 import AsyncContent from '../../components/AsyncContent';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
@@ -19,16 +27,26 @@ import useCardList from '../../hooks/useCardList';
 import useListStatusCounts from '../../hooks/useListStatusCounts';
 import LeaseListCard from './LeaseListCard';
 import cardStyles from '../../styles/card.module.css';
-import fieldStyles from '../../styles/fields.module.css';
 import cardListStyles from '../../styles/card-list.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import styles from './LeasesPage.module.css';
 
 const segments = [
-  { key: 'ALL', label: '全部租约' },
+  { key: 'ALL', label: '全部' },
   { key: 'OCCUPIED', label: '在住' },
   { key: 'CHECKOUT_PLANNED', label: '待退房' },
+  { key: 'TERMINATED', label: '已解约' },
 ] as const;
+
+const startPeriods = [
+  { value: 'ALL', label: '全部时间' },
+  { value: 'WEEK', label: '本周起租' },
+  { value: 'MONTH', label: '本月起租' },
+] as const;
+const sortOptions = [
+  { value: 'updatedAt', label: '按更新时间排序' },
+  { value: 'createdAt', label: '按创建时间排序' },
+];
 
 /** 合同列表支持按公寓和履约状态组合筛选。 */
 export default function LeasesPage() {
@@ -46,13 +64,23 @@ export default function LeasesPage() {
   const keyword = params.get('keyword') ?? '';
   const segment =
     segments.find(({ key }) => key === params.get('status'))?.key ?? 'ALL';
-  const filters = { apartmentId, keyword: keyword.trim() || undefined };
+  const period =
+    startPeriods.find(({ value }) => value === params.get('startPeriod'))
+      ?.value ?? 'ALL';
+  const sortBy =
+    params.get('sortBy') === 'createdAt' ? 'createdAt' : 'updatedAt';
+  const filters = {
+    apartmentId,
+    keyword: keyword.trim() || undefined,
+    startPeriod: period === 'ALL' ? undefined : period,
+  };
   const leaseList = useCardList(
     leasesControllerList,
     getLeasesControllerListQueryKey,
     {
       ...filters,
       status: segment === 'ALL' ? undefined : segment,
+      sortBy,
       pageSize: 24,
     },
     { query: { enabled: canView } },
@@ -98,7 +126,7 @@ export default function LeasesPage() {
   }));
 
   const hasFilters = Boolean(
-    filters.keyword || apartmentId || segment !== 'ALL',
+    filters.keyword || apartmentId || segment !== 'ALL' || period !== 'ALL',
   );
   const canCollect =
     canViewBills && hasPermission(user, 'payment:collect') && pending.isSuccess;
@@ -109,34 +137,39 @@ export default function LeasesPage() {
       : undefined;
 
   function changeFilter(
-    key: 'status' | 'keyword' | 'apartmentId',
+    key: 'status' | 'keyword' | 'apartmentId' | 'startPeriod' | 'sortBy',
     value?: string,
   ) {
-    const next = new URLSearchParams(params);
+    const next = new URLSearchParams(window.location.search);
     if (value) next.set(key, value);
     else next.delete(key);
     setParams(next, { replace: true });
   }
   function clearFilters() {
-    const next = new URLSearchParams(params);
-    for (const key of ['status', 'keyword', 'apartmentId']) next.delete(key);
+    const next = new URLSearchParams(window.location.search);
+    for (const key of ['status', 'keyword', 'apartmentId', 'startPeriod'])
+      next.delete(key);
     setParams(next, { replace: true });
   }
 
   return (
-    <div className={layoutStyles.page}>
-      <ModuleHeader
-        module="rental"
-        right={
-          canView &&
-          canCreateLease && (
-            <Link className={styles.transfer} to="/leases/transfer">
-              <LoopOutline aria-hidden="true" />
-              同租客换房
-            </Link>
-          )
-        }
-      />
+    <div className={styles.page}>
+      <header className={styles.nav}>
+        <NavBar
+          back={null}
+          className={headerStyles.pageHeaderNav}
+          right={
+            canView &&
+            canCreateLease && (
+              <Link to="/leases/transfer" className={styles.transfer}>
+                <LoopOutline aria-hidden="true" /> 换房
+              </Link>
+            )
+          }
+        >
+          <h1>租约</h1>
+        </NavBar>
+      </header>
       {!canView && (
         <Card className={cardStyles.card}>
           <p className={layoutStyles.emptyHint}>当前账号没有查看租约的权限。</p>
@@ -144,45 +177,63 @@ export default function LeasesPage() {
       )}
       {canView && (
         <>
-          <div className={styles.controls}>
-            <Tabs
-              activeLineMode="fixed"
-              className={styles.segments}
-              aria-label="租约状态"
-              activeKey={segment}
-              onChange={(key) =>
-                changeFilter('status', key === 'ALL' ? undefined : key)
-              }
-            >
-              {segments.map(({ key, label }) => (
+          <SearchBar
+            className={styles.search}
+            aria-label="搜索租约"
+            placeholder="搜索房号、公寓、租客或编号"
+            value={keyword}
+            onChange={(value) => changeFilter('keyword', value)}
+          />
+          <Tabs
+            className={styles.segments}
+            activeLineMode="fixed"
+            aria-label="租约状态"
+            activeKey={segment}
+            onChange={(key) =>
+              changeFilter('status', key === 'ALL' ? undefined : key)
+            }
+          >
+            {segments.map(({ key, label }) => {
+              const count =
+                key === segment ? leaseList.data?.data.total : counts.get(key);
+              return (
                 <Tabs.Tab
-                  className={styles.segmentTab}
                   key={key}
+                  className={styles.tab}
                   title={
-                    <span className={styles.segment}>
-                      <span>{label}</span>
-                      <strong>
-                        {(key === segment
-                          ? leaseList.data?.data.total
-                          : counts.get(key)) ?? '—'}
-                      </strong>
-                    </span>
+                    <>
+                      {label}
+                      {count !== undefined && <small> {count}</small>}
+                    </>
                   }
                 />
+              );
+            })}
+          </Tabs>
+          <div className={styles.chips}>
+            <div role="group" aria-label="起租时间" className={styles.periods}>
+              {startPeriods.map(({ value, label }) => (
+                <Button
+                  key={value}
+                  size="small"
+                  className={styles.chip}
+                  aria-pressed={period === value}
+                  onClick={() =>
+                    changeFilter(
+                      'startPeriod',
+                      value === 'ALL' ? undefined : value,
+                    )
+                  }
+                >
+                  {label}
+                </Button>
               ))}
-            </Tabs>
-            <div className={styles.toolbar}>
-              <SearchBar
-                className={fieldStyles.fieldSearch}
-                aria-label="搜索租约"
-                placeholder="搜索房号、公寓或租客"
-                value={keyword}
-                onChange={(value) => changeFilter('keyword', value)}
-              />
-              {canViewApartments && (
+            </div>
+            {canViewApartments && (
+              <div className={styles.apartmentFilter}>
                 <EntityPicker
                   title="公寓"
-                  placeholder="全部公寓"
+                  placeholder="筛选公寓"
                   clearable
                   loading={apartments.isLoading}
                   error={apartments.error}
@@ -191,19 +242,37 @@ export default function LeasesPage() {
                   value={apartmentId ? [apartmentId] : []}
                   onChange={([id]) => changeFilter('apartmentId', id)}
                 />
-              )}
-            </div>
+              </div>
+            )}
           </div>
-          {hasFilters && !!leaseList.data?.data.total && (
-            <div className={layoutStyles.filterRow}>
-              <span role="status" className={layoutStyles.emptyHint}>
-                找到 {leaseList.data.data.total} 份租约
-              </span>
+          <div className={styles.resultRow}>
+            <span role="status">
+              {leaseList.data
+                ? `共 ${leaseList.data.data.total} 份租约`
+                : leaseList.isLoading
+                  ? '正在加载…'
+                  : '数量暂不可用'}
+            </span>
+            {hasFilters && !!leaseList.data?.data.total && (
               <Button size="small" fill="none" onClick={clearFilters}>
                 清除筛选
               </Button>
+            )}
+            <div className={styles.sort}>
+              <PickerField
+                title="排序方式"
+                triggerVariant="inline"
+                options={sortOptions}
+                value={[sortBy]}
+                onChange={([value]) =>
+                  changeFilter(
+                    'sortBy',
+                    value === 'updatedAt' ? undefined : value,
+                  )
+                }
+              />
             </div>
-          )}
+          </div>
           {canViewBills && charges.isError && (
             <p role="alert">周期服务费用加载失败。</p>
           )}
@@ -254,6 +323,9 @@ export default function LeasesPage() {
         )}
       </section>
 
+      {canView &&
+        !!leaseList.data?.data.items.length &&
+        !leaseList.hasNextPage && <p className={styles.end}>已显示全部租约</p>}
       {canView && leaseList.hasNextPage && (
         <InfiniteScroll
           key={leaseList.listKey}

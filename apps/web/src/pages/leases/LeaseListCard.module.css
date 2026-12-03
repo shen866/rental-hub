@@ -1,118 +1,85 @@
 .card {
-  composes: card from '../../styles/card.module.css';
-  display: grid;
-  gap: var(--space-12);
   min-width: 0;
-  padding: var(--space-16);
+  padding: var(--space-12) var(--space-16);
   background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
   overflow-wrap: anywhere;
 }
-.identity {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-content: start;
-  justify-items: start;
-  gap: var(--space-4) var(--space-8);
+.heading,
+.body,
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+.heading {
+  align-items: flex-start;
+}
+.heading > div,
+.body > div {
+  min-width: 0;
+}
+.heading > :last-child,
+.action {
+  flex: none;
+}
+.heading h2 {
+  font-size: var(--text-section);
 }
 .detail {
   color: inherit;
   text-decoration: none;
 }
-.detail h2 {
-  margin-top: var(--space-2);
-  font-size: var(--text-title);
-}
-.detail h2 svg {
-  font-size: var(--text-meta);
-  color: var(--muted);
-}
-.apartment,
-.label,
-.quiet {
-  color: var(--muted);
-  font-size: var(--text-meta);
-}
-.status {
-  grid-column: 2;
-  grid-row: 1;
-  align-self: start;
-}
-.tenant,
-.label,
-.collect {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-.tenant {
-  grid-column: 1/-1;
-  font-size: var(--text-body);
-}
-.tenant svg,
-.label svg {
-  color: var(--muted);
-  flex: none;
+.detail:hover {
+  color: var(--brand-ink);
 }
 .match {
   color: var(--brand-ink);
   background: var(--brand-tint);
 }
-.finances {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: var(--space-12);
-  padding: var(--space-12);
-  border-radius: var(--field-radius);
-  background: var(--adm-color-fill-content);
-}
-.amount,
+.meta,
 .overdue,
-.quiet {
-  display: block;
-  margin-top: var(--space-4);
-}
-.amount,
-.overdue {
-  font-size: var(--text-title);
-  line-height: var(--leading-display);
-}
-.overdue,
-.late {
-  color: var(--status-error);
-}
-.late,
-.checkout {
-  display: block;
+.foot,
+.fees {
+  color: var(--muted);
   font-size: var(--text-meta);
 }
-.collect {
-  width: fit-content;
+.heading p {
+  margin-top: var(--space-4);
+}
+.body {
+  align-items: center;
+  margin-top: var(--space-12);
+}
+.amount {
+  display: block;
+  font-size: 1.25rem;
+  line-height: var(--leading-display);
+  margin-block: var(--space-2);
+}
+.overdue {
+  color: var(--status-error);
+}
+.action {
+  padding: var(--space-4) var(--space-12);
   min-height: 32px;
+  display: inline-flex;
+  align-items: center;
   color: var(--brand-ink);
+  background: var(--brand-tint);
+  border-radius: var(--field-radius);
   text-decoration: none;
   font-weight: var(--weight-semibold);
 }
-.term {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-4) var(--space-8);
-  font-size: var(--text-secondary);
-}
-.checkout {
-  flex-basis: 100%;
-  color: var(--status-warning);
-}
 .fees {
-  border-top: 1px solid var(--line);
-  font-size: var(--text-secondary);
+  margin-top: var(--space-4);
 }
 .fees summary {
-  color: var(--brand-ink);
+  width: fit-content;
   cursor: pointer;
-  padding-block: var(--space-8);
+  color: var(--brand-ink);
+  padding-block: var(--space-4);
 }
 .fees dl {
   margin: 0;
@@ -120,30 +87,21 @@
 .fees dl > div {
   display: flex;
   justify-content: space-between;
-  gap: var(--space-12);
+  gap: var(--space-8);
   padding-block: var(--space-4);
 }
 .fees dd {
   margin: 0;
-  text-align: end;
 }
-@media (min-width: 1024px) {
-  .card {
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.12fr) minmax(0, 0.85fr);
-    gap: var(--space-12) var(--space-24);
-    align-items: center;
-  }
-  .finances {
-    background: transparent;
-    padding: 0;
-  }
-  .term {
-    display: grid;
-  }
-  .fees {
-    grid-column: 1/-1;
-  }
-  .fees summary {
-    width: fit-content;
-  }
+.foot {
+  align-items: baseline;
+  flex-wrap: wrap;
+  margin-top: var(--space-8);
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--line);
+}
+.checkout {
+  flex-basis: 100%;
+  color: var(--status-warning);
+  font-weight: var(--weight-semibold);
 }
