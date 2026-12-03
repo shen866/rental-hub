@@ -64,6 +64,9 @@ html:root {
   );
   --status-default: var(--muted);
 
+  --summary-gradient: linear-gradient(118deg, #154eaa, #1766ca 70%, #2475d4);
+  --summary-ink: #fff;
+  --summary-divider: rgb(255 255 255 / 30%);
   --brand-tint: var(--surface-info);
   --brand-ink: var(--status-processing);
   --accent-purple-solid: #6c6bd8;

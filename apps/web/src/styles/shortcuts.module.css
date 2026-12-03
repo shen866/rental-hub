@@ -1,4 +1,7 @@
 .grid {
+  composes: card from './card.module.css';
+  padding: var(--space-8);
+  background: var(--surface);
   container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(
@@ -9,8 +12,7 @@
 }
 
 .shortcut {
-  composes: card from './card.module.css';
-  background: var(--adm-color-background);
+  border-radius: var(--radius-card);
   padding: var(--space-12) var(--space-4);
   color: inherit;
   text-decoration: none;
@@ -21,6 +23,10 @@
   font-size: var(--text-secondary);
   line-height: var(--leading-body);
   text-align: center;
+}
+
+.shortcut:is(:focus-visible, :hover) {
+  background: var(--surface-info);
 }
 
 .icon {

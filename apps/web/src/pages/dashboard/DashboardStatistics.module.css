@@ -1,5 +1,10 @@
 .dashboardFinance {
-  composes: summarySurface from '../../styles/card.module.css';
+  --metric-label-color: var(--summary-ink);
+  padding: var(--space-20);
+  color: var(--summary-ink);
+  background: var(--summary-gradient);
+  border-radius: var(--radius-summary);
+  box-shadow: var(--shadow-card);
 }
 
 .heading {
@@ -10,14 +15,17 @@
 }
 
 .month {
+  color: var(--ink);
   margin-inline-start: auto;
 }
 
 .metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
   gap: var(--space-16) var(--space-12);
   margin-top: var(--space-16);
+  border-top: 1px solid var(--summary-divider);
+  padding-top: var(--space-12);
 }
 
 .profit {
@@ -39,9 +47,9 @@
   min-height: 44px;
   margin-top: var(--space-16);
   padding: var(--space-4) var(--space-12);
-  border: 1px solid var(--line);
+  border: 1px solid var(--summary-divider);
   border-radius: 12px;
-  background-color: var(--adm-color-fill-content);
+  background-color: transparent;
   color: inherit;
   font-size: var(--text-body);
   font-weight: var(--weight-semibold);
@@ -50,11 +58,11 @@
 
 .detailLink svg:first-child {
   font-size: 20px;
-  color: var(--muted);
+  color: inherit;
 }
 
 .detailLink:active {
-  background-color: var(--surface-info);
+  background-color: rgb(255 255 255 / 12%);
 }
 
 .detailLink:focus-visible {

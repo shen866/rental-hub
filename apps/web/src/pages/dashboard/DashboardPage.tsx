@@ -62,26 +62,28 @@ export default function DashboardPage() {
         }
       />
       <div className={dashboardPageStyles.content}>
-        {(canViewBills || canViewLedger) && (
-          <AsyncContent
-            loading={statistics.isLoading}
-            error={statistics.error}
-            onRetry={() => void statistics.refetch()}
-          >
-            <DashboardStatistics
-              month={month}
-              onMonthChange={setMonth}
-              data={overview.data?.data}
-              monthCollected={payments.data?.data.amount}
-              canViewLedger={canViewLedger}
-            />
-          </AsyncContent>
-        )}
         <div className={dashboardPageStyles.activity}>
+          {(canViewBills || canViewLedger) && (
+            <AsyncContent
+              loading={statistics.isLoading}
+              error={statistics.error}
+              onRetry={() => void statistics.refetch()}
+            >
+              <DashboardStatistics
+                month={month}
+                onMonthChange={setMonth}
+                data={overview.data?.data}
+                monthCollected={payments.data?.data.amount}
+                canViewLedger={canViewLedger}
+              />
+            </AsyncContent>
+          )}
           <DashboardRoomStatistics />
+        </div>
+        <div className={dashboardPageStyles.activity}>
+          <DashboardActions />
           <DashboardReminders />
           <DashboardBillingFailures />
-          <DashboardActions />
         </div>
       </div>
     </div>
