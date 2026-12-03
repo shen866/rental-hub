@@ -26,6 +26,11 @@ export default function RoomStateTags({
       >
         {rented ? '已出租' : '未出租'}
       </Tag>
+      {room.hasOpenBooking && (
+        <Tag fill={fill} round={compact} color="warning">
+          已预订
+        </Tag>
+      )}
       {(!compact || maintaining) && (
         <Tag
           className={statusStyles.statusTag}

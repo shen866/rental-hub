@@ -15,6 +15,7 @@ import popupStyles from '../../styles/popup.module.css';
 
 interface RoomFormValues extends RoomCountInputs {
   roomNo: string;
+  floor?: string;
   area?: string;
   targetRent?: string;
   furnishings: string[];
@@ -61,13 +62,14 @@ export default function RoomEditPopup({
       data: {
         roomNo: values.roomNo.trim(),
         ...toRoomCounts(values),
-        area: values.area ? Number(values.area) : undefined,
+        floor: values.floor ? Number(values.floor) : null,
+        area: values.area ? Number(values.area) : null,
         furnishings: values.furnishings,
         targetRent: hardwareOnly
           ? undefined
           : values.targetRent
             ? Number(values.targetRent)
-            : undefined,
+            : null,
       },
     });
   };
@@ -86,6 +88,7 @@ export default function RoomEditPopup({
             initialValues={{
               roomNo: room.roomNo,
               ...getRoomCountInputs(room),
+              floor: room.floor?.toString(),
               area: room.area?.toString(),
               targetRent: room.targetRent?.toString(),
               furnishings: room.furnishings ?? [],
@@ -122,8 +125,16 @@ export default function RoomEditPopup({
                 min={0}
               />
             </Form.Item>
-            <Form.Item label="楼层">
-              {room.floor == null ? '未填写' : `${room.floor} 层`}
+            <Form.Item
+              name="floor"
+              label="楼层"
+              rules={[{ pattern: /^-?\d+$/, message: '请输入整数楼层' }]}
+            >
+              <Input
+                className={fieldStyles.fieldInput}
+                type="number"
+                step="1"
+              />
             </Form.Item>
             <Form.Item name="furnishings" label="家具家电">
               <EntityPicker

@@ -36,7 +36,7 @@ export default function RoomMatrix({
           showListingInfo && room.targetRent != null
             ? formatMoney(room.targetRent)
             : undefined;
-        const label = `${actionLabel}房间 ${room.roomNo}，${statusLabel}${maintaining ? '，维护中' : ''}${rent ? `，目标月租 ${rent}` : ''}`;
+        const label = `${actionLabel}房间 ${room.roomNo}，${statusLabel}${room.hasOpenBooking ? '，已预订' : ''}${maintaining ? '，维护中' : ''}${rent ? `，目标月租 ${rent}` : ''}`;
         const statusColor = mobileStatusColor(
           showListingInfo ? room.status : rented ? 'RENTED' : 'UNRENTED',
         );
@@ -50,6 +50,9 @@ export default function RoomMatrix({
               <span aria-hidden="true" className={roomMatrixStyles.dot} />
               {statusLabel}
             </span>
+            {room.hasOpenBooking && (
+              <span className={roomMatrixStyles.status}>已预订</span>
+            )}
             {maintaining && (
               <span className={roomMatrixStyles.maintenance}>
                 <SetOutline aria-hidden="true" />

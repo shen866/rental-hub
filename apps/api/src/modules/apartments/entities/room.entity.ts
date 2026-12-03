@@ -9,6 +9,7 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
   Unique,
+  VirtualColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
@@ -39,6 +40,18 @@ export enum RoomMaintenanceStatus {
   '"bedroomCount" >= 0 AND "bathroomCount" >= 0 AND "livingRoomCount" >= 0',
 )
 export class Room {
+  /** 有未结束、未过入住日的预订时在房态视图显示标记。 */
+  @ApiPropertyOptional({ type: Boolean })
+  @VirtualColumn({
+    type: 'boolean',
+    query: (
+      room,
+    ) => `EXISTS (SELECT 1 FROM bookings b WHERE b."roomId" = ${room}.id
+      AND b."closedAt" IS NULL AND (b."checkInDate" IS NULL OR
+      b."checkInDate" >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date))`,
+  })
+  hasOpenBooking?: boolean;
+
   @ApiPropertyOptional({ enum: RoomRentalStatus })
   rentalStatus?: RoomRentalStatus;
 

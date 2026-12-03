@@ -5,15 +5,15 @@ import { useSearchParams } from 'react-router-dom';
 import {
   billName,
   billBillingMonth,
-  billsControllerList,
-  getBillsControllerListQueryKey,
+  billsControllerBillingPeriods,
+  getBillsControllerBillingPeriodsQueryKey,
 } from '@rental-hub/api-client';
 import DetailPageLayout from '../../components/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
 import AsyncContent from '../../components/AsyncContent';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
-import BillCard from './BillCard';
+import BillingPeriodCard from './BillingPeriodCard';
 import BatchMeterReadingPopup from './BatchMeterReadingPopup';
 import LeaseBillGroups from './LeaseBillGroups';
 import PendingBillsSummary from './PendingBillsSummary';
@@ -27,23 +27,24 @@ const BILLS_PAGE_SIZE = 20;
 export default function BillsPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const viewMode = params.get('view') === 'bill' ? 'bill' : 'lease';
+  const viewMode = params.get('view') === 'lease' ? 'lease' : 'bill';
   const [batchMeterOpen, setBatchMeterOpen] = useState(false);
 
   const canView = hasPermission(user, 'bill:view');
   const query = useCardList(
-    billsControllerList,
-    getBillsControllerListQueryKey,
+    billsControllerBillingPeriods,
+    getBillsControllerBillingPeriodsQueryKey,
     {
       pageSize: BILLS_PAGE_SIZE,
-      unsettled: true,
+      hasUnsettled: true,
     },
     { query: { enabled: canView && viewMode === 'bill' } },
   );
   const canCollect = hasPermission(user, 'payment:collect');
-  const bills = query.data?.data.items ?? [];
+  const periods = query.data?.data.items ?? [];
   const total = query.data?.data.total ?? 0;
-  const pendingMeterBills = bills
+  const pendingMeterBills = periods
+    .flatMap((period) => period.bills)
     .filter((bill) => bill.status === 'PENDING')
     .map((bill) => ({
       id: bill.id,
@@ -56,7 +57,7 @@ export default function BillsPage() {
     }));
 
   function changeView(value: string | number) {
-    setParams(value === 'bill' ? { view: 'bill' } : {}, { replace: true });
+    setParams(value === 'lease' ? { view: 'lease' } : {}, { replace: true });
   }
 
   return (
@@ -76,7 +77,7 @@ export default function BillsPage() {
                   aria-label="账单显示方式"
                   options={[
                     { value: 'lease', label: '按租约' },
-                    { value: 'bill', label: '按账单' },
+                    { value: 'bill', label: '按账期' },
                   ]}
                   value={viewMode}
                   onChange={changeView}
@@ -102,12 +103,15 @@ export default function BillsPage() {
               <AsyncContent
                 loading={query.isLoading}
                 error={query.isFetchNextPageError ? null : query.error}
-                empty={!bills.length}
+                empty={!periods.length}
                 onRetry={() => void query.refetch()}
               >
                 <div className={layoutStyles.entityList}>
-                  {bills.map((bill) => (
-                    <BillCard key={bill.id} bill={bill} />
+                  {periods.map((period) => (
+                    <BillingPeriodCard
+                      key={`${period.leaseId}/${period.billingMonth}`}
+                      period={period}
+                    />
                   ))}
                 </div>
               </AsyncContent>

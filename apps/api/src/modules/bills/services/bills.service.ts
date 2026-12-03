@@ -359,6 +359,10 @@ export class BillsService {
       .addSelect(billingMonthSql, 'billingMonth')
       .groupBy('bill."leaseId"')
       .addGroupBy(billingMonthSql);
+    if (query.hasUnsettled)
+      groups.having('BOOL_OR(bill.status IN (:...openStatuses))', {
+        openStatuses: OPEN_BILL_STATUSES,
+      });
     const count = await this.dataSource
       .createQueryBuilder()
       .select('COUNT(*)', 'total')
@@ -372,18 +376,35 @@ export class BillsService {
       .offset(skip)
       .limit(take)
       .getRawMany<{ leaseId: string; billingMonth: string }>();
-    const billingPeriods: BillingPeriodDto[] = [];
-    for (const row of rows) {
-      const detailQuery = qb.clone();
-      const bills = await detailQuery
-        .andWhere('bill."leaseId" = :leaseId', { leaseId: row.leaseId })
-        .andWhere(`${billingMonthSql} = :billingMonth`, {
-          billingMonth: row.billingMonth,
+    const billsByPeriod = new Map<string, Bill[]>();
+    if (rows.length) {
+      const keys = rows.map((row) => `${row.leaseId}/${row.billingMonth}`);
+      const bills = await qb
+        .andWhere(
+          `concat(bill."leaseId", '/', ${billingMonthSql}) IN (:...keys)`,
+          { keys },
+        )
+        .andWhere('bill."leaseId" IN (:...leaseIds)', {
+          leaseIds: rows.map((row) => row.leaseId),
         })
         .orderBy('bill."createdAt"', 'ASC')
         .addOrderBy('bill.id', 'ASC')
         .getMany();
-      billingPeriods.push({
+      for (const bill of bills) {
+        const month = String(bill.dueDate ?? bill.billingCycleStart).slice(
+          0,
+          7,
+        );
+        const key = `${bill.leaseId}/${month}`;
+        const items = billsByPeriod.get(key) ?? [];
+        items.push(bill);
+        billsByPeriod.set(key, items);
+      }
+    }
+    const billingPeriods = rows.map((row) => {
+      const bills =
+        billsByPeriod.get(`${row.leaseId}/${row.billingMonth}`) ?? [];
+      return {
         ...row,
         bills,
         totalAmount: addMoney(
@@ -393,8 +414,8 @@ export class BillsService {
         collectibleAmount: addMoney(...bills.map(collectibleAmount)),
         pendingCount: bills.filter((bill) => bill.status === BillStatus.PENDING)
           .length,
-      });
-    }
+      };
+    });
     return { items: billingPeriods, total: Number(count?.total ?? 0) };
   }
 

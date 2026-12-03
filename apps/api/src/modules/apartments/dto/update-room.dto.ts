@@ -1,6 +1,6 @@
-import { ApiHideProperty } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  Equals,
+  IsInt,
   IsArray,
   IsEnum,
   IsNotEmpty,
@@ -20,11 +20,13 @@ export class UpdateRoomDto extends RoomCountsDto {
 
   @IsOptional()
   @IsNumber()
-  area?: number;
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  area?: number | null;
 
-  @ApiHideProperty()
-  @Equals(undefined, { message: '房间楼层只能在创建时设置' })
-  floor?: never;
+  @ApiPropertyOptional({ type: 'integer', nullable: true })
+  @IsOptional()
+  @IsInt()
+  floor?: number | null;
 
   @IsOptional()
   @IsArray()
@@ -34,7 +36,8 @@ export class UpdateRoomDto extends RoomCountsDto {
   /** 挂牌目标价 */
   @IsOptional()
   @IsNumber()
-  targetRent?: number;
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  targetRent?: number | null;
 
   @IsOptional()
   @IsEnum(RoomStatus)

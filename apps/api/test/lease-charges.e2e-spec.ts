@@ -358,6 +358,26 @@ describe('合同外收费 (e2e)', () => {
       status: BillStatus.PAID,
       paidAmount: 10,
     });
+    const statements = await f.req
+      .get('/api/v1/staff/bills/billing-periods')
+      .query({ leaseId: f.id, hasUnsettled: true })
+      .set(headers)
+      .expect(200);
+    const statementItems = statements.body.data.items as typeof periods;
+    expect(
+      statementItems.find((period) => period.billingMonth === '2026-11'),
+    ).toMatchObject({
+      totalAmount: 20,
+      paidAmount: 10,
+      collectibleAmount: 10,
+      bills: expect.arrayContaining([
+        expect.objectContaining({ id: first.id }),
+        expect.objectContaining({ id: second.id }),
+      ]),
+    });
+    expect(
+      statementItems.some((period) => period.billingMonth === '2027-11'),
+    ).toBe(false);
     const openPeriods = await f.req
       .get('/api/v1/staff/bills/billing-periods')
       .query({ leaseId: f.id, unsettled: true })

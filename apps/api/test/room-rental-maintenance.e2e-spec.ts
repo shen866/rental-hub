@@ -240,7 +240,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     });
   });
 
-  it('房间楼层仅能在创建时设置', async () => {
+  it('同一房间可更正和清空楼层', async () => {
     const f = await fixture();
     const created = await f.req
       .post(`/api/v1/staff/apartments/${f.apartmentId}/rooms/batch`)
@@ -252,11 +252,13 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
 
     const roomPath = `/api/v1/staff/rooms/${room.id}`;
     for (const floor of [2, null]) {
-      await f.req.patch(roomPath).set(headers).send({ floor }).expect(400);
+      await f.req.patch(roomPath).set(headers).send({ floor }).expect(200);
+      const detail = await f.req.get(roomPath).set(headers).expect(200);
+      expect(detail.body.data).toMatchObject({ id: room.id, floor });
     }
     await f.req.patch(roomPath).set(headers).send({ area: 20 }).expect(200);
     const detail = await f.req.get(roomPath).set(headers).expect(200);
-    expect(detail.body.data).toMatchObject({ floor: 1, area: 20 });
+    expect(detail.body.data).toMatchObject({ floor: null, area: 20 });
   });
 
   it('统一工单支持多房间、筛选和相同的执行验收流程', async () => {
@@ -686,6 +688,14 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       closedAt: null,
     });
     await bookings.update(id, { checkInDate: key(-1) });
+    const rooms = await f.req
+      .get('/api/v1/staff/rooms')
+      .query({ apartmentId: f.apartmentId })
+      .set(headers)
+      .expect(200);
+    expect(rooms.body.data.items).toContainEqual(
+      expect.objectContaining({ id: data.roomId, hasOpenBooking: false }),
+    );
     const open = await f.req
       .get(path)
       .query({ status: 'OPEN', keyword: data.contactName })
@@ -772,6 +782,12 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       contactName: '看房租客',
       closedAt: null,
     });
+    const roomPath = `/api/v1/staff/rooms/${f.rooms[0].id}`;
+    const reserved = await f.req.get(roomPath).set(headers).expect(200);
+    expect(reserved.body.data).toMatchObject({
+      status: RoomStatus.VACANT,
+      hasOpenBooking: true,
+    });
     const list = await f.req
       .get('/api/v1/staff/bookings')
       .set(headers)
@@ -789,6 +805,8 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       .patch(`/api/v1/staff/bookings/${id}/close`)
       .set(headers)
       .expect(200);
+    const released = await f.req.get(roomPath).set(headers).expect(200);
+    expect(released.body.data.hasOpenBooking).toBe(false);
     const closed = await dataSource
       .getRepository(Booking)
       .findOneByOrFail({ id });

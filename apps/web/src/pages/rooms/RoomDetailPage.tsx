@@ -15,13 +15,14 @@ import {
 import {
   formatRoomLayout,
   useBillsControllerLeaseGroups,
-  useBillsControllerList,
+  useBillsControllerBillingPeriods,
   useLeasesControllerList,
   useRoomsControllerGetById,
 } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../lib/status-color';
+import RoomEditPopup from '../apartments/RoomEditPopup';
 import RoomStateTags from '../apartments/RoomStateTags';
-import BillCard from '../bills/BillCard';
+import BillingPeriodCard from '../bills/BillingPeriodCard';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import usePageBack from '../../hooks/usePageBack';
@@ -55,6 +56,7 @@ export default function RoomDetailPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
 
+  const [editing, setEditing] = useState(false);
   const [readingsVisible, setReadingsVisible] = useState(false);
 
   const canViewRoom = hasPermission(user, 'room:view');
@@ -76,7 +78,7 @@ export default function RoomDetailPage() {
     currentLeaseStatuses.includes(lease.status),
   );
 
-  const billsQuery = useBillsControllerList(
+  const billsQuery = useBillsControllerBillingPeriods(
     { leaseId: current?.id, pageSize: 100 },
     { query: { enabled: canViewBills && Boolean(current) } },
   );
@@ -95,8 +97,12 @@ export default function RoomDetailPage() {
   const canViewLedger = hasPermission(user, 'ledger:view');
   const room = roomQuery.data?.data as
     import('@rental-hub/api-client').Room | undefined;
+  const editable =
+    hasPermission(user, 'room:manage') &&
+    (room?.apartment?.status === 'OPERATING' ||
+      room?.apartment?.status === 'PREPARING');
   const history = leases.filter((lease) => lease.id !== current?.id);
-  const bills = billsQuery.data?.data.items ?? [];
+  const periods = billsQuery.data?.data.items ?? [];
   const pageHeader = (
     <header className={headerStyles.pageHeader}>
       <NavBar
@@ -246,7 +252,10 @@ export default function RoomDetailPage() {
                   { label: '所属公寓', value: room.apartment?.name ?? '—' },
                   { label: '房间号', value: room.roomNo },
                   { label: '户型', value: formatRoomLayout(room) },
-                  { label: '面积', value: room.area ? `${room.area}㎡` : '—' },
+                  {
+                    label: '面积',
+                    value: room.area != null ? `${room.area}㎡` : '—',
+                  },
                   { label: '楼层', value: room.floor ?? '—' },
                   { label: '目标租金', value: formatMoney(room.targetRent) },
                   {
@@ -259,16 +268,27 @@ export default function RoomDetailPage() {
                   },
                 ]}
               />
-              {canViewBills && (
+              {(editable || canViewBills) && (
                 <div className={layoutStyles.cardActions}>
-                  <Button
-                    size="small"
-                    fill="outline"
-                    onClick={() => setReadingsVisible(true)}
-                  >
-                    <UnorderedListOutline aria-hidden="true" />
-                    查看水电记录
-                  </Button>
+                  {editable && (
+                    <Button
+                      size="small"
+                      fill="outline"
+                      onClick={() => setEditing(true)}
+                    >
+                      编辑房间
+                    </Button>
+                  )}
+                  {canViewBills && (
+                    <Button
+                      size="small"
+                      fill="outline"
+                      onClick={() => setReadingsVisible(true)}
+                    >
+                      <UnorderedListOutline aria-hidden="true" />
+                      查看水电记录
+                    </Button>
+                  )}
                 </div>
               )}
             </Card>
@@ -277,18 +297,21 @@ export default function RoomDetailPage() {
                 <div className={layoutStyles.detailListHeading}>
                   <h2>当前租约账单</h2>
                   <span className={metricStyles.metricLabel}>
-                    {bills.length} 张
+                    {periods.length} 张
                   </span>
                 </div>
                 <AsyncContent
                   loading={billsQuery.isLoading}
                   error={billsQuery.error}
-                  empty={!bills.length}
+                  empty={!periods.length}
                   onRetry={() => void billsQuery.refetch()}
                 >
                   <div className={layoutStyles.entityList}>
-                    {bills.map((bill) => (
-                      <BillCard key={bill.id} bill={bill} />
+                    {periods.map((period) => (
+                      <BillingPeriodCard
+                        key={period.billingMonth}
+                        period={period}
+                      />
                     ))}
                   </div>
                 </AsyncContent>
@@ -347,6 +370,14 @@ export default function RoomDetailPage() {
           </>
         )}
       </AsyncContent>
+      {editing && editable && room && (
+        <RoomEditPopup
+          room={room}
+          hardwareOnly={room.apartment.status === 'PREPARING'}
+          onClose={() => setEditing(false)}
+          onSaved={() => void roomQuery.refetch()}
+        />
+      )}
       {readingsVisible && room && (
         <ReadingHistoryPopup
           title="水电记录"

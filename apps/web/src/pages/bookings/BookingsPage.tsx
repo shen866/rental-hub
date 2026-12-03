@@ -41,10 +41,7 @@ export default function BookingsPage() {
     { query: { enabled: canView } },
   );
 
-  const refresh = () =>
-    queryClient.invalidateQueries({
-      queryKey: getBookingsControllerListQueryKey(),
-    });
+  const refresh = () => queryClient.invalidateQueries();
   const onError = (error: unknown) => {
     Toast.show({ icon: 'fail', content: getErrorMessage(error) });
   };

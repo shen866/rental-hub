@@ -2481,6 +2481,15 @@
                 "EXTRA"
               ]
             }
+          },
+          {
+            "name": "hasUnsettled",
+            "required": false,
+            "in": "query",
+            "description": "只选仍有未结费用的账期，并保留其已结费用明细。",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -7785,6 +7794,10 @@
       "Room": {
         "type": "object",
         "properties": {
+          "hasOpenBooking": {
+            "type": "boolean",
+            "description": "有未结束、未过入住日的预订时在房态视图显示标记。"
+          },
           "rentalStatus": {
             "enum": ["RENTED", "UNRENTED"],
             "type": "string"
@@ -8223,21 +8236,27 @@
             "minimum": 0,
             "maximum": 2147483647
           },
+          "area": {
+            "type": "number",
+            "nullable": true
+          },
+          "floor": {
+            "type": "integer",
+            "nullable": true
+          },
+          "targetRent": {
+            "type": "number",
+            "nullable": true,
+            "description": "挂牌目标价"
+          },
           "roomNo": {
             "type": "string"
-          },
-          "area": {
-            "type": "number"
           },
           "furnishings": {
             "type": "array",
             "items": {
               "type": "string"
             }
-          },
-          "targetRent": {
-            "type": "number",
-            "description": "挂牌目标价"
           },
           "status": {
             "type": "string",

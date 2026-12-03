@@ -1,3 +1,5 @@
+import { Transform } from 'class-transformer';
+import { IsBoolean, IsOptional } from 'class-validator';
 import { PickType } from '@nestjs/swagger';
 import { ListBillsQueryDto } from './list-bills-query.dto';
 import { Bill } from '../entities/bill.entity';
@@ -24,4 +26,10 @@ export class BillingPeriodQueryDto extends PickType(ListBillsQueryDto, [
   'billingMonth',
   'unsettled',
   'excludeSource',
-] as const) {}
+] as const) {
+  /** 只选仍有未结费用的账期，并保留其已结费用明细。 */
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  hasUnsettled?: boolean;
+}
