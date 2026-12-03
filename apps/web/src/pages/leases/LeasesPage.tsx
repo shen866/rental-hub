@@ -1,6 +1,5 @@
-import { AddOutline } from 'antd-mobile-icons';
+import { AddOutline, LoopOutline } from 'antd-mobile-icons';
 import { SearchBar, Card, Button, Tabs, InfiniteScroll } from 'antd-mobile';
-import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useApartmentsControllerListOptions,
@@ -17,12 +16,19 @@ import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import useCardList from '../../hooks/useCardList';
+import useListStatusCounts from '../../hooks/useListStatusCounts';
 import LeaseListCard from './LeaseListCard';
 import cardStyles from '../../styles/card.module.css';
 import fieldStyles from '../../styles/fields.module.css';
 import cardListStyles from '../../styles/card-list.module.css';
 import layoutStyles from '../../styles/layout.module.css';
-import tabStyles from '../../styles/page-tabs.module.css';
+import styles from './LeasesPage.module.css';
+
+const segments = [
+  { key: 'ALL', label: '全部租约' },
+  { key: 'OCCUPIED', label: '在住' },
+  { key: 'CHECKOUT_PLANNED', label: '待退房' },
+] as const;
 
 /** 合同列表支持按公寓和履约状态组合筛选。 */
 export default function LeasesPage() {
@@ -31,38 +37,32 @@ export default function LeasesPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
-  const [keyword, setKeyword] = useState('');
-  const [apartmentId, setApartmentId] = useState<string[]>([]);
-
   const canView = hasPermission(user, 'lease:view');
   const canManage = hasPermission(user, 'lease:manage');
-  const selected = params.get('status');
+  const canViewApartments = hasPermission(user, 'apartment:view');
+  const apartmentId = canViewApartments
+    ? params.get('apartmentId') || undefined
+    : undefined;
+  const keyword = params.get('keyword') ?? '';
   const segment =
-    selected === 'OCCUPIED' || selected === 'CHECKOUT_PLANNED'
-      ? selected
-      : 'ALL';
-  const leaseFilters = {
-    apartmentId: apartmentId[0],
-    keyword: keyword.trim() || undefined,
-    pageSize: 24,
-  };
-  const allLeases = useCardList(
+    segments.find(({ key }) => key === params.get('status'))?.key ?? 'ALL';
+  const filters = { apartmentId, keyword: keyword.trim() || undefined };
+  const leaseList = useCardList(
     leasesControllerList,
     getLeasesControllerListQueryKey,
-    leaseFilters,
+    {
+      ...filters,
+      status: segment === 'ALL' ? undefined : segment,
+      pageSize: 24,
+    },
     { query: { enabled: canView } },
   );
-  const occupied = useCardList(
+  const counts = useListStatusCounts(
+    segments.map(({ key }) => key).filter((key) => key !== segment),
+    (key) => ({ ...filters, status: key === 'ALL' ? undefined : key }),
     leasesControllerList,
     getLeasesControllerListQueryKey,
-    { ...leaseFilters, status: 'OCCUPIED' },
-    { query: { enabled: canView } },
-  );
-  const planned = useCardList(
-    leasesControllerList,
-    getLeasesControllerListQueryKey,
-    { ...leaseFilters, status: 'CHECKOUT_PLANNED' },
-    { query: { enabled: canView } },
+    canView,
   );
   const canViewBills = canView && hasPermission(user, 'bill:view');
   const charges = useBillsControllerCurrentLeaseCharges({
@@ -85,28 +85,11 @@ export default function LeasesPage() {
       select: ({ data }) => new Map(data.map((row) => [row.leaseId, row])),
     },
   });
-  const canViewApartments = hasPermission(user, 'apartment:view');
-
   const apartments = useApartmentsControllerListOptions(
     { pageSize: 1000 },
     { query: { enabled: canView && canViewApartments } },
   );
 
-  const leaseList =
-    segment === 'OCCUPIED'
-      ? occupied
-      : segment === 'CHECKOUT_PLANNED'
-        ? planned
-        : allLeases;
-  const tabs = [
-    { key: 'ALL', label: '全部', total: allLeases.data?.data.total },
-    { key: 'OCCUPIED', label: '在住', total: occupied.data?.data.total },
-    {
-      key: 'CHECKOUT_PLANNED',
-      label: '待退房',
-      total: planned.data?.data.total,
-    },
-  ];
   const canViewRooms = hasPermission(user, 'room:view');
   const canCreateLease = canManage && canViewRooms;
   const options = (apartments.data?.data.items ?? []).map((item) => ({
@@ -115,28 +98,45 @@ export default function LeasesPage() {
   }));
 
   const hasFilters = Boolean(
-    keyword || apartmentId.length || segment !== 'ALL',
+    filters.keyword || apartmentId || segment !== 'ALL',
   );
-  function clearFilters() {
-    setKeyword('');
-    setApartmentId([]);
-    handleSegmentChange('ALL');
+  const canCollect =
+    canViewBills && hasPermission(user, 'payment:collect') && pending.isSuccess;
+  const balanceMessage = pending.isError
+    ? '加载失败'
+    : pending.isPending
+      ? '加载中…'
+      : undefined;
+
+  function changeFilter(
+    key: 'status' | 'keyword' | 'apartmentId',
+    value?: string,
+  ) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
   }
-  function handleSegmentChange(next: string) {
-    setParams(
-      (current) => {
-        const updated = new URLSearchParams(current);
-        if (next === 'ALL') updated.delete('status');
-        else updated.set('status', next);
-        return updated;
-      },
-      { replace: true },
-    );
+  function clearFilters() {
+    const next = new URLSearchParams(params);
+    for (const key of ['status', 'keyword', 'apartmentId']) next.delete(key);
+    setParams(next, { replace: true });
   }
 
   return (
     <div className={layoutStyles.page}>
-      <ModuleHeader module="rental" />
+      <ModuleHeader
+        module="rental"
+        right={
+          canView &&
+          canCreateLease && (
+            <Link className={styles.transfer} to="/leases/transfer">
+              <LoopOutline aria-hidden="true" />
+              同租客换房
+            </Link>
+          )
+        }
+      />
       {!canView && (
         <Card className={cardStyles.card}>
           <p className={layoutStyles.emptyHint}>当前账号没有查看租约的权限。</p>
@@ -144,52 +144,59 @@ export default function LeasesPage() {
       )}
       {canView && (
         <>
-          <div className={layoutStyles.listFilters}>
-            <SearchBar
-              className={`${fieldStyles.fieldSearch} ${layoutStyles.listSearch}`}
-              placeholder="搜索租约"
-              value={keyword}
-              onChange={setKeyword}
-            />
-            {canViewApartments && (
-              <EntityPicker
-                title="公寓"
-                placeholder="全部公寓"
-                triggerVariant="text"
-                clearable
-                loading={apartments.isLoading}
-                error={apartments.error}
-                onRetry={() => void apartments.refetch()}
-                options={options}
-                value={apartmentId}
-                onChange={setApartmentId}
+          <div className={styles.controls}>
+            <Tabs
+              activeLineMode="fixed"
+              className={styles.segments}
+              aria-label="租约状态"
+              activeKey={segment}
+              onChange={(key) =>
+                changeFilter('status', key === 'ALL' ? undefined : key)
+              }
+            >
+              {segments.map(({ key, label }) => (
+                <Tabs.Tab
+                  className={styles.segmentTab}
+                  key={key}
+                  title={
+                    <span className={styles.segment}>
+                      <span>{label}</span>
+                      <strong>
+                        {(key === segment
+                          ? leaseList.data?.data.total
+                          : counts.get(key)) ?? '—'}
+                      </strong>
+                    </span>
+                  }
+                />
+              ))}
+            </Tabs>
+            <div className={styles.toolbar}>
+              <SearchBar
+                className={fieldStyles.fieldSearch}
+                aria-label="搜索租约"
+                placeholder="搜索房号、公寓或租客"
+                value={keyword}
+                onChange={(value) => changeFilter('keyword', value)}
               />
-            )}
-            {canManage && canViewRooms && (
-              <Link to="/leases/transfer">同租客换房</Link>
-            )}
+              {canViewApartments && (
+                <EntityPicker
+                  title="公寓"
+                  placeholder="全部公寓"
+                  clearable
+                  loading={apartments.isLoading}
+                  error={apartments.error}
+                  onRetry={() => void apartments.refetch()}
+                  options={options}
+                  value={apartmentId ? [apartmentId] : []}
+                  onChange={([id]) => changeFilter('apartmentId', id)}
+                />
+              )}
+            </div>
           </div>
-          <Tabs
-            className={tabStyles.contentTabs}
-            aria-label="租约状态"
-            activeKey={segment}
-            onChange={handleSegmentChange}
-          >
-            {tabs.map((tab) => (
-              <Tabs.Tab
-                key={tab.key}
-                className={tabStyles.tabItem}
-                title={
-                  tab.total === undefined
-                    ? tab.label
-                    : `${tab.label} ${tab.total}`
-                }
-              />
-            ))}
-          </Tabs>
-          {hasFilters && leaseList.data && !!leaseList.data.data.total && (
+          {hasFilters && !!leaseList.data?.data.total && (
             <div className={layoutStyles.filterRow}>
-              <span className={layoutStyles.emptyHint} role="status">
+              <span role="status" className={layoutStyles.emptyHint}>
                 找到 {leaseList.data.data.total} 份租约
               </span>
               <Button size="small" fill="none" onClick={clearFilters}>
@@ -197,12 +204,17 @@ export default function LeasesPage() {
               </Button>
             </div>
           )}
-          {charges.isError && <p role="alert">周期服务费用加载失败。</p>}
+          {canViewBills && charges.isError && (
+            <p role="alert">周期服务费用加载失败。</p>
+          )}
         </>
       )}
-      <section className={`${layoutStyles.entityList} ${cardListStyles.list}`}>
+      <section
+        aria-label="租约列表"
+        className={`${styles.register} ${cardListStyles.list}`}
+      >
         {canCreateLease && (
-          <div className={cardListStyles.create}>
+          <div className={`${cardListStyles.create} ${styles.create}`}>
             <Button
               size="middle"
               block={desktop}
@@ -230,25 +242,12 @@ export default function LeasesPage() {
               <LeaseListCard
                 key={lease.id}
                 lease={lease}
-                keyword={leaseFilters.keyword}
+                keyword={filters.keyword}
                 charges={canViewBills ? charges.data?.get(lease.id) : undefined}
                 pending={canViewBills ? pending.data?.get(lease.id) : undefined}
-                onCollect={
-                  canViewBills &&
-                  hasPermission(user, 'payment:collect') &&
-                  pending.isSuccess
-                    ? () => void navigate(`/leases/${lease.id}/collect`)
-                    : undefined
-                }
-                billMessage={
-                  !canViewBills
-                    ? '无账单查看权限'
-                    : pending.isError
-                      ? '账单加载失败'
-                      : pending.isPending
-                        ? '账单加载中'
-                        : '暂无待收'
-                }
+                showBalance={canViewBills}
+                balanceMessage={balanceMessage}
+                canCollect={canCollect}
               />
             ))}
           </AsyncContent>

@@ -1,171 +1,149 @@
 .card {
   composes: card from '../../styles/card.module.css';
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
+  display: grid;
+  gap: var(--space-12);
   min-width: 0;
   padding: var(--space-16);
   background: var(--surface);
-  color: var(--ink);
   overflow-wrap: anywhere;
 }
-
-.detailLink {
+.identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-4) var(--space-8);
+}
+.detail {
   color: inherit;
   text-decoration: none;
 }
-
-.detailLink::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-
-  z-index: 1;
-  border-radius: var(--radius-card);
+.detail h2 {
+  margin-top: var(--space-2);
+  font-size: var(--text-title);
 }
-
-.detailLink:focus-visible::after,
-button.balance:focus-visible {
-  outline: 2px solid var(--adm-color-primary);
-  outline-offset: 2px;
+.detail h2 svg {
+  font-size: var(--text-meta);
+  color: var(--muted);
 }
-
-button.balance {
-  border: 0;
-  color: inherit;
-  font-family: inherit;
-  line-height: inherit;
-  cursor: pointer;
-  position: relative;
-  z-index: 2;
+.apartment,
+.label,
+.quiet {
+  color: var(--muted);
+  font-size: var(--text-meta);
 }
-
-.collectionAction {
-  margin-inline-start: auto;
-  display: inline-flex;
+.status {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+}
+.tenant,
+.label,
+.collect {
+  display: flex;
   align-items: center;
   gap: var(--space-4);
-  font-weight: var(--weight-semibold);
 }
-
-.pendingBalance {
-  --balance-background: var(--surface-warning);
+.tenant {
+  grid-column: 1/-1;
+  font-size: var(--text-body);
 }
-
-.overdueBalance {
-  --balance-background: color-mix(
-    in srgb,
-    var(--adm-color-danger) 12%,
-    var(--surface)
-  );
-}
-
-.heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-8);
-}
-
-.heading > :last-child {
+.tenant svg,
+.label svg {
+  color: var(--muted);
   flex: none;
 }
-
-.identity,
-.fees,
-.balance {
+.match {
+  color: var(--brand-ink);
+  background: var(--brand-tint);
+}
+.finances {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-12);
+  padding: var(--space-12);
+  border-radius: var(--field-radius);
+  background: var(--adm-color-fill-content);
+}
+.amount,
+.overdue,
+.quiet {
+  display: block;
+  margin-top: var(--space-4);
+}
+.amount,
+.overdue {
+  font-size: var(--text-title);
+  line-height: var(--leading-display);
+}
+.overdue,
+.late {
+  color: var(--status-error);
+}
+.late,
+.checkout {
+  display: block;
+  font-size: var(--text-meta);
+}
+.collect {
+  width: fit-content;
+  min-height: 32px;
+  color: var(--brand-ink);
+  text-decoration: none;
+  font-weight: var(--weight-semibold);
+}
+.term {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-4) var(--space-8);
+  font-size: var(--text-secondary);
 }
-
-.identity {
-  min-width: 0;
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
-}
-
-.match {
-  color: var(--brand-ink);
-  background: var(--brand-tint);
-  border-radius: 2px;
-}
-
-.tenant {
+.checkout {
   flex-basis: 100%;
-  font-size: var(--text-secondary);
-  font-weight: var(--weight-regular);
+  color: var(--status-warning);
 }
-
-.fees,
-.balance {
-  font-size: var(--text-secondary);
-}
-
-.fees .feeTag {
-  /* 从蓝色开始，按黄金角分散相邻标签的色相。 */
-  --fee-hue: calc(215 + var(--fee-index) * 137.5);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-4);
-  max-width: 100%;
-  padding: var(--space-4) var(--space-8);
-  border-color: color-mix(in srgb, currentColor 20%, transparent);
-  border-radius: 6px;
-  background: color-mix(in srgb, currentColor 9%, var(--surface));
-  color: light-dark(hsl(var(--fee-hue) 60% 31%), hsl(var(--fee-hue) 70% 76%));
-  font-size: var(--text-caption);
-  line-height: var(--leading-body);
-  white-space: normal;
-}
-
-.feeTag strong {
-  border-inline-start: 1px solid
-    color-mix(in srgb, currentColor 40%, transparent);
-  padding-inline-start: var(--space-4);
-}
-
-.tenant,
-.period {
-  color: var(--muted);
-}
-
-.balance {
-  min-height: 44px;
-  align-items: center;
-  padding: var(--space-8) var(--space-8);
-  border-radius: 8px;
-  background: var(--balance-background, var(--adm-color-fill-content));
-}
-
-.fieldLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-4);
-  color: var(--muted);
-}
-
-.overdue {
-  margin-inline-start: auto;
-  color: var(--adm-color-danger);
-  font-weight: var(--weight-semibold);
-}
-
-.period {
-  font-size: var(--text-meta);
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  margin-top: auto;
-  padding-top: var(--space-8);
+.fees {
   border-top: 1px solid var(--line);
+  font-size: var(--text-secondary);
 }
-
-.cycle {
-  margin-inline-start: auto;
-  align-self: flex-end;
-  white-space: nowrap;
+.fees summary {
+  color: var(--brand-ink);
+  cursor: pointer;
+  padding-block: var(--space-8);
+}
+.fees dl {
+  margin: 0;
+}
+.fees dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-12);
+  padding-block: var(--space-4);
+}
+.fees dd {
+  margin: 0;
+  text-align: end;
+}
+@media (min-width: 1024px) {
+  .card {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.12fr) minmax(0, 0.85fr);
+    gap: var(--space-12) var(--space-24);
+    align-items: center;
+  }
+  .finances {
+    background: transparent;
+    padding: 0;
+  }
+  .term {
+    display: grid;
+  }
+  .fees {
+    grid-column: 1/-1;
+  }
+  .fees summary {
+    width: fit-content;
+  }
 }
