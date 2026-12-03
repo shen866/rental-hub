@@ -82,6 +82,8 @@ export default function MasterLeaseSignForm({
         </NavBar>
       </header>
       <Form
+        mode="card"
+        layout="vertical"
         onFinish={submit}
         footer={
           <Button
@@ -97,6 +99,7 @@ export default function MasterLeaseSignForm({
           </Button>
         }
       >
+        <Form.Header>房东与合同期限</Form.Header>
         <Form.Item name="landlordId" label="房东" rules={[{ required: true }]}>
           <MasterLeaseLandlordField />
         </Form.Item>
@@ -114,6 +117,7 @@ export default function MasterLeaseSignForm({
         >
           <DateField maxDate="9999-12-31" />
         </Form.Item>
+        <Form.Header>租金与付款约定</Form.Header>
         <Form.Item
           name="rentAmount"
           label="每期租金"

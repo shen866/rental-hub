@@ -1,9 +1,16 @@
 .batchRoomsFooter {
-  padding: var(--space-16) 0;
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: var(--space-12) var(--space-16)
+    max(var(--space-12), env(safe-area-inset-bottom));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }
 .batchRoomsError {
   padding: var(--space-12);
-  background: var(--page-bg);
+  background: color-mix(in srgb, var(--status-error) 8%, var(--surface));
   color: var(--adm-color-danger);
   border-radius: 10px;
   font-size: var(--text-secondary);
