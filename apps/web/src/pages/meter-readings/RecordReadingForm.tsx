@@ -13,7 +13,7 @@ import { getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import fieldStyles from '../../styles/fields.module.css';
-import popupStyles from '../../styles/popup.module.css';
+import styles from './MeterReadingsPage.module.css';
 
 type ReadingForm = {
   waterValue: string;
@@ -122,13 +122,24 @@ export default function RecordReadingForm({
   );
   const fields = (
     <>
-      <p className={popupStyles.popupSubtitle}>
-        {`${task.apartmentName} · ${task.roomNo}`} · 上期水
-        {task.previousWaterValue ?? '未记录'} · 电
-        {task.previousPowerValue ?? '未记录'}
-      </p>
+      <section className={styles.previous}>
+        <strong>
+          {task.apartmentName} · {task.roomNo}
+        </strong>
+        <dl className={styles.readings}>
+          <div>
+            <dt>上期水表读数</dt>
+            <dd>{task.previousWaterValue ?? '未记录'}</dd>
+          </div>
+          <div>
+            <dt>上期电表读数</dt>
+            <dd>{task.previousPowerValue ?? '未记录'}</dd>
+          </div>
+        </dl>
+      </section>
       <SheetForm
         key={task.taskId}
+        layout="vertical"
         initialValues={{
           waterValue: '',
           powerValue: '',

@@ -33,12 +33,20 @@
   gap: var(--space-8);
 }
 
+.previous {
+  padding: var(--space-12) var(--space-16);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
 .readings {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-8);
-  padding: var(--space-12) 0;
-  margin: 0;
+  padding: var(--space-12);
+  margin: var(--space-8) 0;
+  border-radius: var(--field-radius);
+  background: var(--adm-color-fill-content);
 }
 .readings dt,
 .due {
