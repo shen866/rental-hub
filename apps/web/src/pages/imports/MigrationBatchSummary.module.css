@@ -5,8 +5,27 @@
   font-size: 13px;
   font-weight: 600;
 }
-.state svg {
-  font-size: 17px;
+.symbol {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  border-radius: 50%;
+  font-size: 20px;
+}
+[data-final='true'] > .state {
+  flex-direction: column;
+  font-size: var(--text-title);
+  gap: var(--space-8);
+}
+[data-final='true'] .symbol {
+  width: 60px;
+  height: 60px;
+  font-size: 32px;
+}
+[data-final='true'] > .actions {
+  justify-content: center;
 }
 .issue {
   color: var(--adm-color-danger);

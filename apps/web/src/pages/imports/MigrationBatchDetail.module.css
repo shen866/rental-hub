@@ -5,12 +5,11 @@
   border: 1px solid var(--line);
 }
 .summary {
-  padding: 18px;
-  background: linear-gradient(
-    125deg,
-    var(--adm-color-wathet),
-    var(--surface) 68%
-  );
+  padding: var(--space-20);
+}
+.summary[data-final='true'] {
+  text-align: center;
+  padding-block: var(--space-24);
 }
 .summary h2 {
   margin: 8px 0 4px;

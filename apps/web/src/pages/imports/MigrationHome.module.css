@@ -7,7 +7,7 @@
 }
 .importPanel {
   padding: var(--space-16);
-  background: linear-gradient(120deg, var(--adm-color-wathet), var(--surface));
+  background: var(--surface);
   border: 1px solid var(--line);
 }
 .heading,
@@ -26,6 +26,12 @@
   padding: var(--space-16) var(--space-16);
   justify-content: space-between;
   flex-wrap: wrap;
+}
+.fileHint {
+  padding: var(--space-12);
+  border: 1px dashed var(--field-border);
+  border-radius: var(--field-radius);
+  background: var(--adm-color-fill-content);
 }
 .exportPanel p {
   margin: var(--space-2) 0 0;

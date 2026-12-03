@@ -26,12 +26,14 @@ export default function MigrationBatchSummary({
 }) {
   const { label, Icon } = states[batch.status];
   return (
-    <section className={styles.summary}>
+    <section className={styles.summary} data-final={batch.status !== 'PENDING'}>
       <span
         className={localStyles.state}
         style={{ color: mobileStatusColor(batch.status) }}
       >
-        <Icon aria-hidden="true" />
+        <span className={localStyles.symbol}>
+          <Icon aria-hidden="true" />
+        </span>
         {label}
       </span>
       <h2>{batch.fileName}</h2>
