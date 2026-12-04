@@ -112,11 +112,11 @@ export default function BillRefundPopup({
       label="账单退款"
       onClose={mutation.isPending ? undefined : onClose}
     >
-      <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
+      <p className="supporting-text form-hint">
         可退 {formatMoney(maxAmount)} · {billName(bill)}
       </p>
       {usesPaymentRefund && (
-        <div className="py-4 px-0 [border-top:1px_solid_var(--line)] [&_h3]:mb-3">
+        <div className="form-section">
           <p>选择原收款</p>
           {refundablePayments.length ? (
             <PickerField
@@ -129,9 +129,7 @@ export default function BillRefundPopup({
               }))}
             />
           ) : (
-            <p className="text-muted text-ui-secondary leading-ui-body">
-              未找到仍有可退余额的原收款
-            </p>
+            <p className="supporting-text">未找到仍有可退余额的原收款</p>
           )}
         </div>
       )}

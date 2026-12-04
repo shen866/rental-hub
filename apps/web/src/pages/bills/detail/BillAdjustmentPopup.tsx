@@ -68,7 +68,7 @@ export default function BillAdjustmentPopup({
       visible={visible}
       onClose={pending ? undefined : onClose}
     >
-      <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
+      <p className="supporting-text form-hint">
         原费用 {bill.ref}。减免优先抵扣该项欠费，剩余应退金额可登记退付。
       </p>
       <SheetForm

@@ -98,7 +98,7 @@ export default function RoomDetailPage() {
   const pageHeader = (
     <header className="page-header">
       <NavBar
-        className="[--height:var(--page-header-nav-height)]"
+        className="page-navbar"
         onBack={() =>
           goBack(
             room?.apartmentId
@@ -116,23 +116,21 @@ export default function RoomDetailPage() {
 
   if (!canViewRoom) {
     return (
-      <div className="flex flex-col gap-(--section-gap)">
+      <div className="page-sections">
         {pageHeader}
         <Card
-          className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+          className="card-frame"
           headerClassName="section-heading"
           title={<h2>房间详情</h2>}
         >
-          <p className="text-muted text-ui-secondary leading-ui-body">
-            当前账号没有查看房间的权限。
-          </p>
+          <p className="supporting-text">当前账号没有查看房间的权限。</p>
         </Card>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-(--section-gap)">
+    <div className="page-sections">
       {pageHeader}
       <AsyncContent
         loading={roomQuery.isLoading}
@@ -210,7 +208,7 @@ export default function RoomDetailPage() {
                 {canViewLedger && <RoomProfitSection roomId={room.id} />}
                 <Card
                   extra={<RoomStateTags room={room} />}
-                  className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+                  className="card-frame"
                   headerClassName="section-heading"
                   title={<h2>房间基本信息</h2>}
                 >
@@ -250,7 +248,7 @@ export default function RoomDetailPage() {
                     ]}
                   />
                   {(editable || canViewBills) && (
-                    <div className="flex flex-wrap items-center justify-end gap-2 mt-4 pt-3 [border-top:1px_solid_var(--line)]">
+                    <div className="card-actions">
                       {editable && (
                         <Button
                           size="small"

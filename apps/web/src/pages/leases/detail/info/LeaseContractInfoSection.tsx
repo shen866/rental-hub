@@ -42,7 +42,7 @@ export default function LeaseContractInfoSection({
           {leaseStatusLabels[lease.status] ?? lease.status}
         </Tag>
       }
-      className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      className="card-frame"
       headerClassName="section-heading"
       title={<h2>合同信息</h2>}
     >
@@ -155,15 +155,12 @@ export default function LeaseContractInfoSection({
           </h3>
           <div className="flex flex-col gap-0">
             {lease.amendments.map((item) => (
-              <div
-                className="min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0"
-                key={item.id}
-              >
-                <div className="text-ui-body leading-ui-body font-semibold">
+              <div className="record-row" key={item.id}>
+                <div className="record-title">
                   {item.correction ? '录入更正' : '原合同续约'} ·{' '}
                   {formatDateTime(item.createdAt)}
                 </div>
-                <p className="text-muted text-ui-meta leading-ui-body mt-1">
+                <p className="meta-text mt-1">
                   {item.correction?.reason ??
                     '合同条款已变更，历史版本已保留。'}
                 </p>

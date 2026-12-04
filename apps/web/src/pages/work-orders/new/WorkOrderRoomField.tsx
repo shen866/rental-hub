@@ -34,7 +34,7 @@ export default function WorkOrderRoomField({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-muted text-ui-secondary leading-ui-body">
+        <span className="supporting-text">
           已选 {value.length} / {options.length} 间房
         </span>
         <Button

@@ -52,7 +52,7 @@ export default function CheckoutBillList({
             formatMoney(bills.reduce((sum, bill) => sum + balance(bill), 0))
           : undefined
       }
-      className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      className="card-frame"
       headerClassName="section-heading"
       title={<h2>历史未结清账单</h2>}
     >

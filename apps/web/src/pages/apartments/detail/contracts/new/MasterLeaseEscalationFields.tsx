@@ -121,7 +121,7 @@ export default function MasterLeaseEscalationFields({
                 }}
               />
               <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
-                <label className="flex flex-1 flex-col gap-1 min-w-0">
+                <label className="field-stack">
                   <span className="text-muted text-ui-meta">起始期数</span>
                   <Input
                     className="field-input"
@@ -132,7 +132,7 @@ export default function MasterLeaseEscalationFields({
                     onChange={(cycle) => setDraft({ ...draft, cycle })}
                   />
                 </label>
-                <label className="flex flex-1 flex-col gap-1 min-w-0">
+                <label className="field-stack">
                   <span className="text-muted text-ui-meta">
                     {draft.type === 'RATE' ? '递增比例（%）' : '递增金额（元）'}
                   </span>
@@ -160,7 +160,7 @@ export default function MasterLeaseEscalationFields({
             </div>
           ) : (
             <>
-              <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
+              <p className="supporting-text form-hint">
                 从指定计费周期开始递增。
               </p>
               {displayedSteps.map((step, index) => (

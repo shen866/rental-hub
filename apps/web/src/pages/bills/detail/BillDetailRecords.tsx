@@ -33,16 +33,13 @@ export default function BillDetailRecords({
         {bill.payments.length ? (
           <div className="flex flex-col gap-0">
             {bill.payments.map((payment) => (
-              <div
-                className="min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0"
-                key={payment.id}
-              >
-                <div className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
+              <div className="record-row" key={payment.id}>
+                <div className="record-heading">
                   <div>
-                    <div className="text-ui-body leading-ui-body font-semibold">
+                    <div className="record-title">
                       {paymentMethodLabels[payment.method] ?? payment.method}
                     </div>
-                    <div className="text-muted text-ui-meta leading-ui-body mt-1">
+                    <div className="meta-text mt-1">
                       {formatDateTime(payment.paidAt)}
                     </div>
                   </div>

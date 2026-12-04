@@ -108,15 +108,14 @@ export default function BookingCard({
             : []),
         ]}
         className="[--adm-card-padding-inline:var(--space-12)]
-      [--adm-card-body-padding-block:var(--space-8)] inline-full card-frame border border-solid border-line
-      rounded-ui-card shadow-ui-card"
+      [--adm-card-body-padding-block:var(--space-8)] inline-full card-frame"
       >
         <article>
           <header className="flex items-start gap-2">
-            <span className="grid flex-none inline-8 block-8 place-items-center rounded-[11px] bg-surface-info text-primary text-[18px]">
+            <span className="record-icon">
               <CalendarOutline aria-hidden="true" />
             </span>
-            <div className="[overflow-wrap:anywhere] flex-1 min-inline-0 [&_p]:mbs-1 [&_p]:text-muted [&_p]:text-ui-meta [&_p]:leading-ui-body">
+            <div className="[overflow-wrap:anywhere] record-identity">
               <h3>{booking.contactName ?? '历史预订'}</h3>
               <p>{booking.phone ?? '未填写手机号'}</p>
             </div>

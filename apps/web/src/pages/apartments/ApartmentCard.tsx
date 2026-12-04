@@ -22,8 +22,7 @@ export default function ApartmentCard({
       aria-label={`公寓 ${apartment.name} 的操作`}
       onView={onClick}
       className="[--adm-card-padding-inline:0px] [--adm-card-body-padding-block:0px] relative overflow-hidden
-        card-frame border border-solid border-line rounded-ui-card
-        shadow-ui-card"
+        card-frame"
     >
       <div className="py-3 px-4 [@media(max-width:380px)]:px-4">
         <header className="flex items-start justify-between gap-3">

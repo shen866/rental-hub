@@ -79,32 +79,27 @@ export default function MigrationImportPage() {
   };
   const pageHeader = (
     <header className="page-header">
-      <NavBar
-        className="[--height:var(--page-header-nav-height)]"
-        onBack={() => goBack('/more')}
-      >
+      <NavBar className="page-navbar" onBack={() => goBack('/more')}>
         <h1>数据迁移</h1>
       </NavBar>
     </header>
   );
   if (!canManage && !canExport) {
     return (
-      <div className="flex flex-col gap-(--section-gap)">
+      <div className="page-sections">
         {pageHeader}
         <Card
-          className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+          className="card-frame"
           headerClassName="section-heading"
           title={<h2>数据迁移</h2>}
         >
-          <p className="text-muted text-ui-secondary leading-ui-body">
-            当前账号没有访问此功能的权限。
-          </p>
+          <p className="supporting-text">当前账号没有访问此功能的权限。</p>
         </Card>
       </div>
     );
   }
   return (
-    <div className="flex flex-col gap-(--section-gap)">
+    <div className="page-sections">
       {pageHeader}
       {canManage && (
         <section className="rounded-ui-card bg-surface overflow-hidden p-4 border border-solid border-line">

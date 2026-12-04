@@ -44,7 +44,7 @@ export default function WorkOrderFilterDrawer({
     >
       {(draft, setDraft) => (
         <>
-          <div className="flex flex-1 flex-col gap-1 min-w-0">
+          <div className="field-stack">
             <span className="text-muted text-ui-meta">工单类型</span>
             <Selector
               className="field-selector"
@@ -59,7 +59,7 @@ export default function WorkOrderFilterDrawer({
               }
             />
           </div>
-          <div className="flex flex-1 flex-col gap-1 min-w-0">
+          <div className="field-stack">
             <span className="text-muted text-ui-meta">工单状态</span>
             <Selector
               columns={3}
@@ -76,7 +76,7 @@ export default function WorkOrderFilterDrawer({
           </div>
 
           {canViewApartments && (
-            <div className="flex flex-1 flex-col gap-1 min-w-0">
+            <div className="field-stack">
               <span className="text-muted text-ui-meta">公寓</span>
               <ApartmentPicker
                 value={draft.apartmentId}

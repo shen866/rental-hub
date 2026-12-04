@@ -162,7 +162,7 @@ export default function RoomMatrixEditor({
           本次新增
         </span>
       </div>
-      <p className="text-muted text-ui-meta leading-ui-body [margin:var(--space-8)_0_var(--space-12)] [overflow-wrap:anywhere]">
+      <p className="meta-text [margin:var(--space-8)_0_var(--space-12)] [overflow-wrap:anywhere]">
         点击新增房间、楼层或编号可移除本次新增的房间。
       </p>
       <div
@@ -244,7 +244,7 @@ export default function RoomMatrixEditor({
           aria-label="其他已有房间"
         >
           <h4>其他已有房间</h4>
-          <p className="text-muted text-ui-meta leading-ui-body [margin:var(--space-8)_0_var(--space-12)] [overflow-wrap:anywhere]">
+          <p className="meta-text [margin:var(--space-8)_0_var(--space-12)] [overflow-wrap:anywhere]">
             以下房间未设置楼层或使用自定义房号，按原房号显示。
           </p>
           <div>
@@ -258,7 +258,7 @@ export default function RoomMatrixEditor({
         </section>
       )}
       {!matrix.cells.length && !matrix.unmappedRooms.length && (
-        <p className="text-muted text-ui-meta leading-ui-body [margin:var(--space-8)_0_var(--space-12)] [overflow-wrap:anywhere]">
+        <p className="meta-text [margin:var(--space-8)_0_var(--space-12)] [overflow-wrap:anywhere]">
           点击“添加层”开始选择楼层和编号。空白格表示未添加房间。
         </p>
       )}

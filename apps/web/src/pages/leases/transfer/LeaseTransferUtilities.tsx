@@ -7,6 +7,7 @@ import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
 import { formatMoney } from '../../../lib/format';
 import CheckoutMeterField from '../../checkouts/settlement/CheckoutMeterField';
+import styles from './LeaseTransfer.module.css';
 
 const meters = [
   { key: 'water', type: 'WATER', name: '水费', unit: '吨' },
@@ -114,12 +115,7 @@ export default function LeaseTransferUtilities({
                 : '—'}
             </strong>
           </header>
-          <dl
-            className="[&_small]:text-muted [&_small]:text-ui-meta [&_small]:font-normal [&_dd]:m-0 [&_dd]:text-end m-0
-            py-0 px-4 [&>div]:grid [&>div]:grid-cols-[minmax(0,1fr)_auto] [&>div]:items-baseline [&>div]:gap-2
-            [&>div]:py-3 [&>div]:px-0 [&>div+div]:[border-top:1px_solid_var(--line)] [&_dd]:font-semibold
-            [&_small]:block"
-          >
+          <dl className={styles.amounts}>
             {rows.map((row) => (
               <div key={row.key}>
                 <dt>
@@ -145,10 +141,7 @@ export default function LeaseTransferUtilities({
           </dl>
         </section>
       ) : (
-        <div
-          className="grid grid-cols-2 gap-y-0 gap-x-4 [align-items:start] [&>*]:min-w-0 [&>*]:[overflow-wrap:anywhere]
-          [@container(max-width:17rem)]:grid-cols-1"
-        >
+        <div className={styles.pair}>
           {rows.map((row) => (
             <CheckoutMeterField
               key={row.key}

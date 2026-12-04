@@ -64,14 +64,11 @@ export default function ExpenseDetail({
 
   return (
     <>
-      <h2
-        className="sticky top-0 z-2 [padding:var(--space-20)_40px_var(--space-12)_0] bg-surface text-ui-title font-semibold
-        leading-ui-heading"
-      >
+      <h2 className="sheet-title">
         {expense.source === 'MANUAL' ? '支出详情' : '应付详情'}
       </h2>
-      <div className="py-4 px-0 [border-top:1px_solid_var(--line)] [&_h3]:mb-3">
-        <div className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
+      <div className="form-section">
+        <div className="record-heading">
           <Tag
             className="status-tag"
             color={mobileStatusColor(expense.status)}
@@ -131,7 +128,7 @@ export default function ExpenseDetail({
           />
         )}
       {hasActions && (
-        <div className="flex flex-wrap items-center justify-end gap-2 mt-4 pt-3 [border-top:1px_solid_var(--line)]">
+        <div className="card-actions">
           {onAdjust && canAdjust && (
             <Button size="small" fill="outline" onClick={onAdjust}>
               <EditSOutline aria-hidden="true" />
@@ -178,21 +175,14 @@ export default function ExpenseDetail({
             </div>
             <div className="flex flex-col gap-0">
               {history.data.data.map((item) => (
-                <div
-                  className="min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0"
-                  key={item.id}
-                >
-                  <div className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
-                    <strong className="text-ui-body leading-ui-body font-semibold">
-                      {item.action}
-                    </strong>
-                    <time className="text-muted text-ui-meta leading-ui-body mt-1">
+                <div className="record-row" key={item.id}>
+                  <div className="record-heading">
+                    <strong className="record-title">{item.action}</strong>
+                    <time className="meta-text mt-1">
                       {formatDateTime(item.createdAt)}
                     </time>
                   </div>
-                  <p className="text-muted text-ui-meta leading-ui-body mt-1">
-                    {item.reason}
-                  </p>
+                  <p className="meta-text mt-1">{item.reason}</p>
                 </div>
               ))}
             </div>
@@ -204,10 +194,7 @@ export default function ExpenseDetail({
           </div>
           <div className="flex flex-col gap-0">
             {expense.items.map((item) => (
-              <div
-                className="min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0"
-                key={item.id}
-              >
+              <div className="record-row" key={item.id}>
                 <span>{expenseItemName(item, expense.source)}</span>
                 <strong>{formatMoney(item.amount)}</strong>
               </div>
@@ -221,16 +208,13 @@ export default function ExpenseDetail({
             </div>
             <div className="flex flex-col gap-0">
               {expense.disbursements.map((item) => (
-                <div
-                  className="min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0"
-                  key={item.id}
-                >
-                  <div className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
+                <div className="record-row" key={item.id}>
+                  <div className="record-heading">
                     <div>
-                      <div className="text-ui-body leading-ui-body font-semibold">
+                      <div className="record-title">
                         {paymentMethodLabels[item.method] ?? item.method}
                       </div>
-                      <div className="text-muted text-ui-meta leading-ui-body mt-1">
+                      <div className="meta-text mt-1">
                         {formatDateTime(item.paidAt)}
                       </div>
                     </div>
@@ -238,11 +222,7 @@ export default function ExpenseDetail({
                       {formatMoney(item.amount)}
                     </strong>
                   </div>
-                  {item.note && (
-                    <p className="text-muted text-ui-meta leading-ui-body mt-1">
-                      {item.note}
-                    </p>
-                  )}
+                  {item.note && <p className="meta-text mt-1">{item.note}</p>}
                 </div>
               ))}
             </div>

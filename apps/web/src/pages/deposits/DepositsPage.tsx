@@ -73,11 +73,7 @@ export default function DepositsPage() {
     <DetailPageLayout title="押金台账" back="/more">
       {canTenant || canLandlord ? (
         <>
-          <div
-            className="grid grid-cols-3 gap-y-3 gap-x-2 pt-4 mt-4 [border-top:1px_solid_var(--line)]
-            [@media(max-width:360px)]:grid-cols-2
-            [@media(max-width:360px)]:[&>:last-child:nth-child(odd)]:col-span-full"
-          >
+          <div className="metric-grid">
             {[
               ...(canTenant
                 ? [
@@ -110,15 +106,8 @@ export default function DepositsPage() {
                 : []),
             ].map(({ label, value }) => (
               <div className="min-w-0" key={label}>
-                <span
-                  className="block [color:var(--metric-label-color,var(--muted))] text-ui-meta leading-ui-body mb-1
-                  me-[var(--metric-label-margin-inline-end,0)]"
-                >
-                  {label}
-                </span>
-                <strong className="block [color:var(--metric-value-color,inherit)] font-semibold text-ui-body leading-ui-body [overflow-wrap:break-word]">
-                  {value}
-                </strong>
+                <span className="metric-label">{label}</span>
+                <strong className="metric-value">{value}</strong>
               </div>
             ))}
           </div>
@@ -154,7 +143,7 @@ export default function DepositsPage() {
             empty={!rows.length}
             onRetry={() => void list.refetch()}
           >
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2">
+            <div className="card-grid">
               {rows.map((row) => (
                 <DepositCard
                   key={row.id}

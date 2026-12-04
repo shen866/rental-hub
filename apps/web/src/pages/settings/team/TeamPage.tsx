@@ -15,10 +15,7 @@ export default function TeamPage() {
   const [visited, setVisited] = useState<string[]>([]);
   const pageHeader = (
     <header className="page-header">
-      <NavBar
-        className="[--height:var(--page-header-nav-height)]"
-        onBack={() => goBack('/more')}
-      >
+      <NavBar className="page-navbar" onBack={() => goBack('/more')}>
         <h1>员工与角色</h1>
       </NavBar>
     </header>
@@ -39,22 +36,20 @@ export default function TeamPage() {
   }
   if (!canManageUsers && !canManageRoles) {
     return (
-      <div className="flex flex-col gap-(--section-gap)">
+      <div className="page-sections">
         {pageHeader}
         <Card
-          className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+          className="card-frame"
           headerClassName="section-heading"
           title={<h2>员工与角色</h2>}
         >
-          <p className="text-muted text-ui-secondary leading-ui-body">
-            当前账号没有管理成员或角色的权限。
-          </p>
+          <p className="supporting-text">当前账号没有管理成员或角色的权限。</p>
         </Card>
       </div>
     );
   }
   return (
-    <div className="flex flex-col gap-(--section-gap)">
+    <div className="page-sections">
       {pageHeader}
       <Tabs
         className="content-tabs"

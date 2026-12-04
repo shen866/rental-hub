@@ -80,24 +80,17 @@ export default function RoomOverviewPage() {
   }
 
   return (
-    <div className="flex flex-col gap-(--section-gap)">
+    <div className="page-sections">
       <header className="page-header">
-        <NavBar
-          className="[--height:var(--page-header-nav-height)]"
-          onBack={() => goBack('/dashboard')}
-        >
+        <NavBar className="page-navbar" onBack={() => goBack('/dashboard')}>
           <h1>创建租约</h1>
         </NavBar>
       </header>
       {!canCreateLease ? (
-        <p className="text-muted text-ui-secondary leading-ui-body">
-          当前账号没有创建租约的权限。
-        </p>
+        <p className="supporting-text">当前账号没有创建租约的权限。</p>
       ) : (
         <>
-          <p className="text-muted text-ui-secondary leading-ui-body">
-            请选择要签约的房间
-          </p>
+          <p className="supporting-text">请选择要签约的房间</p>
           <RoomOverviewFilterDrawer
             filters={filters}
             onApply={setSelection}

@@ -24,14 +24,14 @@ export default function ApartmentRoomSummary({
         aria-label={isPreparing ? '公寓规划' : '房间概览'}
       >
         <span className="inline-flex flex-wrap items-baseline gap-y-0.5 gap-x-1 min-w-0">
-          <span className="text-muted text-ui-meta leading-ui-body">
+          <span className="meta-text">
             {isPreparing ? '目标月租' : '房间总数'}
           </span>
           <strong className="text-ui-metric font-semibold leading-ui-display [overflow-wrap:anywhere]">
             {isPreparing ? formatMoney(targetRent) : `${total} 间`}
           </strong>
         </span>
-        <span className="text-muted text-ui-meta leading-ui-body ml-auto">
+        <span className="meta-text ml-auto">
           {isPreparing ? `共规划 ${total} 间房间` : '历史房间档案'}
         </span>
       </section>
@@ -49,7 +49,7 @@ export default function ApartmentRoomSummary({
       aria-label="房间经营概览"
     >
       <span className="inline-flex flex-wrap items-baseline gap-y-0.5 gap-x-1 min-w-0">
-        <span className="text-muted text-ui-meta leading-ui-body">出租率</span>
+        <span className="meta-text">出租率</span>
         <strong className="text-ui-metric font-semibold leading-ui-display [overflow-wrap:anywhere] text-primary">
           {occupancy === null ? '—' : formatPercent(occupancy)}
         </strong>
@@ -60,7 +60,7 @@ export default function ApartmentRoomSummary({
         percent={(occupancy ?? 0) * PERCENT_BASE}
         rounded
       />
-      <span className="text-muted text-ui-meta leading-ui-body ml-auto">
+      <span className="meta-text ml-auto">
         共 {total} 间 · 已租 {occupied} 间 · 空置 {vacant} 间
       </span>
     </section>

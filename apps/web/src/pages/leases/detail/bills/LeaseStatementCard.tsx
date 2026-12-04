@@ -41,7 +41,7 @@ export default function LeaseStatementCard({
           })),
         ]}
         aria-label={`账单 ${statement.ref} 的操作`}
-        className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card relative isolate"
+        className="card-frame relative isolate"
       >
         <header
           className="flex items-baseline flex-wrap gap-y-1 gap-x-4 tabular-nums [overflow-wrap:anywhere] justify-between

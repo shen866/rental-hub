@@ -63,7 +63,7 @@ export default function RoomOverviewFilterDrawer({
         {(draft, setDraft) => (
           <>
             {canViewApartments && (
-              <div className="flex flex-1 flex-col gap-1 min-w-0">
+              <div className="field-stack">
                 <span className="text-muted text-ui-meta">公寓</span>
                 <ApartmentPicker
                   title="公寓"
@@ -79,7 +79,7 @@ export default function RoomOverviewFilterDrawer({
                 />
               </div>
             )}
-            <label className="flex flex-1 flex-col gap-1 min-w-0">
+            <label className="field-stack">
               <span className="text-muted text-ui-meta">房号</span>
               <SearchBar
                 className="field-search"
@@ -90,7 +90,7 @@ export default function RoomOverviewFilterDrawer({
               />
             </label>
 
-            <div className="flex flex-1 flex-col gap-1 min-w-0">
+            <div className="field-stack">
               <span className="text-muted text-ui-meta">计划开始日期</span>
               <DateField
                 placeholder="计划开始日期"
@@ -110,7 +110,7 @@ export default function RoomOverviewFilterDrawer({
                 }
               />
             </div>
-            <div className="flex flex-1 flex-col gap-1 min-w-0">
+            <div className="field-stack">
               <span className="text-muted text-ui-meta">计划结束日期</span>
               <DateField
                 placeholder="计划结束日期"

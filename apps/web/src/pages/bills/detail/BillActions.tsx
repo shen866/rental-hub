@@ -236,7 +236,7 @@ export default function BillActions({
         label="核销费用尾款"
         onClose={() => setWritingOff(false)}
       >
-        <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
+        <p className="supporting-text form-hint">
           请确认这笔未收余额已无法收回，并填写原因。
         </p>
         <SheetForm

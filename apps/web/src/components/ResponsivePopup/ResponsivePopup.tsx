@@ -144,7 +144,7 @@ export default function ResponsivePopup({
         afterClose?.();
       }}
       onClose={onClose ? () => void requestClose() : undefined}
-      bodyClassName={`bottom-sheet ${detail ? 'scope-popup-bottom-sheet-body-list [--sheet-height:75dvh]' : ''} ${side ? 'lg:[&&]:[inset:0_0_0_auto] lg:[&&]:m-0 lg:[&&]:h-[100dvh] lg:[&&]:max-h-[100dvh] lg:[&&]:w-(--detail-panel-width) lg:[&&]:rounded-none lg:[&&]:[border-left:1px_solid_var(--line)] lg:[&&]:shadow-ui-overlay lg:[&&]:[translate:none]' : 'lg:[&&]:max-w-140'}`}
+      bodyClassName={`bottom-sheet ${detail ? 'sheet-detail' : ''} ${side ? 'sheet-side' : 'lg:max-w-140'}`}
     >
       <div
         ref={focusPanel}
@@ -154,15 +154,11 @@ export default function ResponsivePopup({
         aria-modal={side ? undefined : true}
         aria-label={label}
         data-detail-panel={side && visible ? '' : undefined}
-        className={`scope-responsive-popup-dialog-content max-h-[inherit] [outline:none] ${detail ? 'h-full' : ''}`}
+        className={`max-h-[inherit] [outline:none] ${detail ? 'h-full' : ''}`}
         onKeyDown={handleKeyDown}
       >
         {!formLayout && onClose && (
-          <div
-            className="[.scope-responsive-popup-dialog-content_&]:absolute [.scope-responsive-popup-dialog-content_&]:z-4
-            [.scope-responsive-popup-dialog-content_&]:top-1
-            [.scope-responsive-popup-dialog-content_&]:right-1.5"
-          >
+          <div className="absolute top-1 right-1.5 z-4">
             <Button
               onClick={() => void requestClose()}
               aria-label={`关闭${label}`}

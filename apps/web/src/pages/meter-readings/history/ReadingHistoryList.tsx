@@ -33,7 +33,7 @@ export default function ReadingHistoryList({
         emptyDescription={emptyDescription}
         onRetry={() => void history.refetch()}
       >
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2">
+        <div className="card-grid">
           {pairs.map((pair) => (
             <ReadingHistoryCard key={pair.key} pair={pair} />
           ))}

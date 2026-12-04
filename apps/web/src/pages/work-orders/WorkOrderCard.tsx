@@ -32,17 +32,17 @@ export default function WorkOrderCard({
 
   return (
     <ActionCard
-      className="inline-full overflow-hidden card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      className="inline-full overflow-hidden card-frame"
       aria-label={`查看工单：${order.description}`}
       aria-haspopup="dialog"
       onView={onOpen}
     >
       <article>
         <header className="flex items-start gap-2">
-          <span className="grid flex-none inline-8 block-8 place-items-center rounded-[11px] bg-surface-info text-primary text-[18px]">
+          <span className="record-icon">
             <Icon aria-hidden="true" />
           </span>
-          <div className="flex-1 min-inline-0 [&_p]:mbs-1 [&_p]:text-muted [&_p]:text-ui-meta [&_p]:leading-ui-body">
+          <div className="record-identity">
             <h3>{order.description}</h3>
             <p>
               {workOrderTypeLabels[order.type]} · {order.apartment.name} ·
@@ -70,7 +70,7 @@ export default function WorkOrderCard({
           </div>
         </header>
         <div
-          className="text-muted text-ui-meta leading-ui-body grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 mbs-3
+          className="meta-text grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 mbs-3
           pt-2 [border-top:1px_solid_var(--line)] [&>:last-child]:text-right lg:grid-cols-[1fr] lg:gap-1
           lg:[&>:last-child]:text-start"
         >

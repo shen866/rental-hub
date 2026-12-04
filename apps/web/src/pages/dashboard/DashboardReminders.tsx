@@ -159,8 +159,7 @@ export default function DashboardReminders() {
         待办事务统计
       </h2>
       <Card
-        className="[--adm-card-body-padding-block:0] [--adm-card-padding-inline:var(--space-16)] py-1 card-frame border
-          border-solid border-line rounded-ui-card shadow-ui-card"
+        className="[--adm-card-body-padding-block:0] [--adm-card-padding-inline:var(--space-16)] py-1 card-frame"
         bodyClassName="grid [grid-auto-rows:1fr]"
       >
         {pendingRows.map(

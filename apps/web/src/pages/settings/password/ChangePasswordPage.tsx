@@ -34,10 +34,7 @@ export default function ChangePasswordPage() {
 
   const pageHeader = (
     <header className="page-header">
-      <NavBar
-        className="[--height:var(--page-header-nav-height)]"
-        onBack={() => goBack('/more')}
-      >
+      <NavBar className="page-navbar" onBack={() => goBack('/more')}>
         <h1>修改密码</h1>
       </NavBar>
     </header>
@@ -54,10 +51,10 @@ export default function ChangePasswordPage() {
     });
   };
   return (
-    <div className="flex flex-col gap-(--section-gap) w-full [&>:not(header)]:w-full [&>:not(header)]:max-w-205 [&>:not(header)]:mx-auto">
+    <div className="page-sections form-page">
       {pageHeader}
       <Card
-        className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+        className="card-frame"
         headerClassName="section-heading"
         title={<h2>账号安全</h2>}
       >

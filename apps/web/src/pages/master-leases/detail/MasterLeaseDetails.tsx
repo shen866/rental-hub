@@ -78,7 +78,7 @@ export default function MasterLeaseDetails({
             {statusLabel ?? status}
           </Tag>
         }
-        className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+        className="card-frame"
         headerClassName="section-heading"
         title={<h2>{isCurrent ? '当前合同' : '历史合同'}</h2>}
       >
@@ -124,7 +124,7 @@ export default function MasterLeaseDetails({
           ]}
         />
         {(hasDeposit || canTerminate || canReturn) && (
-          <div className="flex flex-wrap items-center justify-end gap-2 mt-4 pt-3 [border-top:1px_solid_var(--line)]">
+          <div className="card-actions">
             {hasDeposit && (
               <ContractDepositRecords
                 deposits={deposit ? [deposit] : []}

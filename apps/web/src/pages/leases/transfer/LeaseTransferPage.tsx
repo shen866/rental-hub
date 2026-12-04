@@ -8,6 +8,7 @@ import { hasPermission } from '../../../lib/permissions';
 import { canChangeLease } from '../lease';
 import LeaseTransferForm from './LeaseTransferForm';
 import TransferSourceField from './TransferSourceField';
+import styles from './LeaseTransfer.module.css';
 
 /** 从租约工作台办理换房，直接打开时也复核可办理状态。 */
 export default function LeaseTransferPage() {
@@ -55,12 +56,9 @@ export default function LeaseTransferPage() {
       }
     >
       {allowed && !id ? (
-        <section className="w-full max-w-205 border border-solid border-line mx-auto bg-surface rounded-ui-card shadow-ui-card">
-          <header className="grid gap-3 py-5 px-4 [border-bottom:1px_solid_var(--line)] [&_p]:text-muted [&_p]:text-ui-meta">
-            <div
-              className="[&_span]:text-muted [&_span]:text-ui-meta flex items-baseline justify-between gap-2
-              [&_h2]:[scroll-margin-top:calc(var(--page-header-nav-height)_+_var(--space-32))]"
-            >
+        <section className={`card-frame ${styles.panel}`}>
+          <header className={styles.header}>
+            <div className={styles.step}>
               <h2>选择房间</h2>
               <span>1 / 4</span>
             </div>

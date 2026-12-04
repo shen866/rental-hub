@@ -286,7 +286,7 @@ export default function LeaseCreateForm({
     <>
       <header className="page-header">
         <NavBar
-          className="[--height:var(--page-header-nav-height)]"
+          className="page-navbar"
           onBack={() => goBack(`/rooms/${roomId}`)}
         >
           <h1>创建租约</h1>
@@ -305,7 +305,7 @@ export default function LeaseCreateForm({
         )}
       </div>
       {unavailable && (
-        <p className="text-muted text-ui-secondary leading-ui-body">
+        <p className="supporting-text">
           {room.status === 'OCCUPIED'
             ? '该房间已出租。'
             : '该房间在所选租期内不可出租。'}{' '}
@@ -319,7 +319,7 @@ export default function LeaseCreateForm({
         </p>
       )}
       {availability.isError && (
-        <p className="text-muted text-ui-secondary leading-ui-body">
+        <p className="supporting-text">
           房间可用性加载失败。
           <Button
             size="small"

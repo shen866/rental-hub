@@ -149,12 +149,12 @@ export default function BatchRoomReadingsPopup({
         )
       }
     >
-      <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
+      <p className="supporting-text form-hint">
         上传 UTF-8 CSV / TSV
         文件，或粘贴表格内容。按公寓、房间、月份自动匹配已到期及未来 60
         天的分表任务，一次最多 100 条。
       </p>
-      <div className="flex flex-wrap items-center gap-2 py-4 px-0 [border-top:1px_solid_var(--line)] [&_h3]:mb-3">
+      <div className="flex flex-wrap items-center gap-2 form-section">
         <Button size="small" onClick={downloadReadingTemplate}>
           <DownlandOutline aria-hidden="true" />
           下载模板
@@ -179,7 +179,7 @@ export default function BatchRoomReadingsPopup({
           }}
         />
       </div>
-      <p className="text-muted text-ui-meta leading-ui-body mt-1">
+      <p className="meta-text mt-1">
         固定表头：{IMPORT_COLUMNS.join('、')}。房间号需保留前导零。
       </p>
       <TextArea
@@ -192,7 +192,7 @@ export default function BatchRoomReadingsPopup({
         rows={7}
       />
       {tasks.error && (
-        <div className="py-4 px-0 [border-top:1px_solid_var(--line)] [&_h3]:mb-3">
+        <div className="form-section">
           <p role="alert">任务加载失败，请重试</p>
           <Button size="small" onClick={() => void tasks.refetch()}>
             <RedoOutline aria-hidden="true" />
@@ -217,21 +217,18 @@ export default function BatchRoomReadingsPopup({
             共 {preview.length} 条，可提交 {pendingRows.length}
             条，格式或匹配异常 {errorCount} 条
           </p>
-          <div className="flex flex-col gap-0 py-4 px-0 [border-top:1px_solid_var(--line)] [&_h3]:mb-3">
+          <div className="flex flex-col gap-0 form-section">
             {preview.map((row) => {
               const result = row.task ? results[row.task.taskId] : undefined;
               return (
-                <div
-                  className="min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0"
-                  key={row.line}
-                >
+                <div className="record-row" key={row.line}>
                   <strong>
                     第 {row.line} 行 · {row.label}
                   </strong>
-                  <span className="text-muted text-ui-meta leading-ui-body mt-1">
+                  <span className="meta-text mt-1">
                     水表 {row.waterValue} · 电表 {row.powerValue}
                   </span>
-                  <span className="text-muted text-ui-meta leading-ui-body mt-1">
+                  <span className="meta-text mt-1">
                     {row.error ??
                       (result
                         ? result.success

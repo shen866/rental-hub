@@ -42,7 +42,7 @@ export default function ApartmentLedgerRows({
 
   const rankedRows = [...rows].sort((a, b) => b.grossProfit - a.grossProfit);
   const cards = (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2">
+    <div className="card-grid">
       {rankedRows.map((row) => {
         const name =
           row.apartmentName ??
@@ -65,7 +65,7 @@ export default function ApartmentLedgerRows({
       {desktop ? (
         <Card
           extra={<span>{period} 经营月份</span>}
-          className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+          className="card-frame"
           headerClassName="section-heading"
           title={<h2>公寓毛利排行</h2>}
         >

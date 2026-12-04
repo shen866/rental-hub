@@ -36,10 +36,8 @@ export default function LeaseChargeListItem({
   const canOpenActions = actions.length > 0;
   const details = (
     <>
-      <span className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
-        <span className="text-ui-body leading-ui-body font-semibold">
-          {charge.name}
-        </span>
+      <span className="record-heading">
+        <span className="record-title">{charge.name}</span>
         <span className="inline-flex items-center gap-1">
           <strong className="shrink-0 font-semibold whitespace-nowrap">
             <span className="text-status-warning">
@@ -55,7 +53,7 @@ export default function LeaseChargeListItem({
           )}
         </span>
       </span>
-      <span className="text-muted text-ui-meta leading-ui-body mt-1">
+      <span className="meta-text mt-1">
         {formatDate(charge.startDate)} {planned ? '计划开通' : '开通'}
         {charge.prepaidThrough &&
           ` · 原账单已覆盖至 ${formatDate(charge.prepaidThrough)}`}
@@ -64,11 +62,7 @@ export default function LeaseChargeListItem({
             ? ' · 已取消开通'
             : ` · ${formatDate(charge.stopDate)} ${charge.stopDate > today() ? '计划停用' : '停用'}`)}
       </span>
-      {charge.note && (
-        <span className="text-muted text-ui-meta leading-ui-body mt-1">
-          {charge.note}
-        </span>
-      )}
+      {charge.note && <span className="meta-text mt-1">{charge.note}</span>}
     </>
   );
   if (!canOpenActions)

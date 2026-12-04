@@ -115,10 +115,7 @@ export default function StaffMemberListItem({
   }
 
   return (
-    <div
-      className="flex items-center gap-3 p-4 overflow-hidden bg-surface card-frame border border-solid border-line
-      rounded-ui-card shadow-ui-card"
-    >
+    <div className="flex items-center gap-3 p-4 overflow-hidden bg-surface card-frame">
       <span className="grid flex-none inline-10 block-10 place-items-center rounded-[50%] bg-surface-info text-primary text-[21px]">
         <UserOutline aria-hidden="true" />
       </span>

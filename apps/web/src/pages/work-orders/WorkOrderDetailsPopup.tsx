@@ -89,7 +89,7 @@ export default function WorkOrderDetailsPopup({
           </Tag>
         </div>
         <p>{order.description}</p>
-        <div className="text-muted text-ui-secondary leading-ui-body">
+        <div className="supporting-text">
           <div>
             {order.apartment.name} ·
             {order.rooms.map(({ roomNo }) => roomNo).join('、')}

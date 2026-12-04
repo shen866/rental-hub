@@ -87,7 +87,7 @@ export default function MasterLeaseTerminationPopup({
       visible={visible}
       onClose={onClose}
     >
-      <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
+      <p className="supporting-text form-hint">
         确认后由接手房东自行管理，保留在住租约和押金、账期明细，并停止后续出账。
       </p>
       {!lease.isTerminating && (
@@ -127,11 +127,9 @@ export default function MasterLeaseTerminationPopup({
           </Form.Item>
         </SheetForm>
       )}
-      <div className="py-4 px-0 [border-top:1px_solid_var(--line)] [&_h3]:mb-3">
+      <div className="form-section">
         {lease.isTerminating && latestTask.isLoading && (
-          <p className="text-muted text-ui-secondary leading-ui-body">
-            正在加载清退任务进度…
-          </p>
+          <p className="supporting-text">正在加载清退任务进度…</p>
         )}
         {taskResponse && (
           <div className="flex flex-col gap-0">
@@ -153,15 +151,10 @@ export default function MasterLeaseTerminationPopup({
               </span>
             )}
             {taskResponse.error && (
-              <span className="text-muted text-ui-meta leading-ui-body mt-1">
-                {taskResponse.error}
-              </span>
+              <span className="meta-text mt-1">{taskResponse.error}</span>
             )}
             {taskResponse.steps.map((step) => (
-              <div
-                className="min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0"
-                key={step.stepKey}
-              >
+              <div className="record-row" key={step.stepKey}>
                 <span>
                   {step.roomNo ?? '房东合同'} ·
                   <Tag
@@ -185,9 +178,7 @@ export default function MasterLeaseTerminationPopup({
                     </Button>
                   )}
                 {step.error && (
-                  <span className="text-muted text-ui-meta leading-ui-body mt-1">
-                    {step.error}
-                  </span>
+                  <span className="meta-text mt-1">{step.error}</span>
                 )}
               </div>
             ))}

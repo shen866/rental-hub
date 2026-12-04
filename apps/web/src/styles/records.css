@@ -1,0 +1,69 @@
+@layer components {
+  .card-frame {
+    @apply rounded-ui-card border border-solid border-line shadow-ui-card;
+  }
+
+  .record-icon {
+    @apply grid size-8 flex-none place-items-center rounded-[11px] bg-surface-info text-[18px] text-primary;
+  }
+
+  .record-identity {
+    @apply min-inline-0 flex-1;
+
+    & p {
+      @apply mbs-1 text-ui-meta leading-ui-body text-muted;
+    }
+  }
+
+  .record-row {
+    @apply min-h-12 px-0 py-4;
+    border-top: 1px solid var(--line);
+
+    &:first-child {
+      @apply border-t-0 pt-0;
+    }
+  }
+
+  .record-heading {
+    @apply flex items-start justify-between gap-3;
+
+    & > :first-child {
+      @apply min-w-0;
+    }
+  }
+
+  .record-title {
+    @apply text-ui-body leading-ui-body font-semibold;
+  }
+
+  .card-actions {
+    @apply mt-4 flex flex-wrap items-center justify-end gap-2 pt-3;
+    border-top: 1px solid var(--line);
+  }
+
+  .metric-grid {
+    @apply mt-4 grid gap-x-2 gap-y-3 pt-4;
+    grid-template-columns: var(--metric-columns, repeat(3, minmax(0, 1fr)));
+    border-top: 1px solid var(--line);
+
+    @media (max-width: 360px) {
+      @apply grid-cols-2;
+
+      & > :last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+
+  .metric-label {
+    @apply mb-1 block text-ui-meta leading-ui-body;
+    margin-inline-end: var(--metric-label-margin-inline-end, 0);
+    color: var(--metric-label-color, var(--muted));
+  }
+
+  .metric-value {
+    @apply block text-ui-body leading-ui-body font-semibold;
+    color: var(--metric-value-color, inherit);
+    overflow-wrap: break-word;
+  }
+}

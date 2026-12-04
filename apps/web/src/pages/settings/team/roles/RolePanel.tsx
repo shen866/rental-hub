@@ -281,7 +281,7 @@ export default function RolePanel() {
           </Button>
         </div>
         {invalidRoles.data?.data.length ? (
-          <p className="text-muted text-ui-secondary leading-ui-body">
+          <p className="supporting-text">
             检测到 {invalidRoles.data.data.length}
             个角色含无效权限，请逐个修复并填写原因。
           </p>
@@ -370,7 +370,7 @@ export default function RolePanel() {
         visible={repairing !== null}
         onClose={() => setRepairing(null)}
       >
-        <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
+        <p className="supporting-text form-hint">
           {repairing?.name}
           含已失效的权限标识。请从后端权限目录重新选择，并记录修复原因。
         </p>

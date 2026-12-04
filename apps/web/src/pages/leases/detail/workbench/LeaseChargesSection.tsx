@@ -53,7 +53,7 @@ export default function LeaseChargesSection({
           </span>
         </Space>
       </div>
-      <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
+      <Card className="card-frame">
         <section
           className="grid gap-1 [&+&]:mbs-5 [&+&]:[border-block-start:1px_solid_var(--line)] [&+&]:pbs-5
           grid-cols-[minmax(0,1fr)_auto] items-center"
@@ -99,9 +99,7 @@ export default function LeaseChargesSection({
                 onRetry={() => void summary.refetch()}
               >
                 {charges.length === 0 && (
-                  <p className="text-muted text-ui-meta leading-ui-body mt-1">
-                    暂无合约外费用
-                  </p>
+                  <p className="meta-text mt-1">暂无合约外费用</p>
                 )}
                 {charges.map((charge) => (
                   <LeaseChargeListItem

@@ -86,7 +86,7 @@ export default function DashboardActions() {
       </div>
       <div
         className="grid-cols-[repeat(auto-fit,minmax(min(100%,max(4rem,calc(25%_-_var(--space-8)))),1fr))] p-2 bg-surface
-        @container grid gap-2 card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+        @container grid gap-2 card-frame"
       >
         {visibleShortcuts.map((item) => (
           <Button

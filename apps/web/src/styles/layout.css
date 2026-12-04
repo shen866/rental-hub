@@ -1,0 +1,93 @@
+@layer components {
+  .page-sections {
+    @apply flex flex-col gap-(--section-gap);
+  }
+
+  .form-page {
+    @apply w-full;
+
+    & > :not(header) {
+      @apply mx-auto w-full max-w-205;
+    }
+  }
+
+  .page-navbar {
+    --height: var(--page-header-nav-height);
+  }
+
+  .card-grid {
+    @apply grid gap-2;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  }
+
+  .field-stack {
+    @apply flex min-w-0 flex-1 flex-col gap-1;
+  }
+
+  .form-section {
+    @apply px-0 py-4;
+    border-top: 1px solid var(--line);
+
+    & h3 {
+      @apply mb-3;
+    }
+  }
+
+  .form-hint {
+    margin: calc(0px - var(--space-4)) 0 var(--space-16);
+  }
+
+  .bottom-sheet {
+    @apply max-h-[75dvh] overflow-hidden overscroll-contain shadow-ui-overlay;
+    @apply min-[700px]:right-0 min-[700px]:mx-auto min-[700px]:max-w-160;
+    height: auto;
+    border-radius: var(--radius-summary) var(--radius-summary) 0 0;
+
+    @variant lg {
+      @apply rounded-ui-card;
+      inset: 50% auto auto 50%;
+      translate: -50% -50%;
+      width: min(640px, calc(100vw - 48px));
+      max-height: calc(100dvh - 64px);
+    }
+
+    &.sheet-detail {
+      height: 75dvh;
+      --sheet-scroll-height: 100%;
+    }
+
+    &.sheet-side {
+      @variant lg {
+        @apply m-0 h-dvh max-h-dvh w-(--detail-panel-width) rounded-none;
+        inset: 0 0 0 auto;
+        border-left: 1px solid var(--line);
+        translate: none;
+      }
+    }
+  }
+
+  .sheet-scroll {
+    --form-popup-gutter: var(--space-16);
+    @apply max-h-[inherit] overflow-y-auto overscroll-contain;
+    height: var(--sheet-scroll-height, auto);
+    padding: 0 var(--form-popup-gutter)
+      calc(var(--space-24) + env(safe-area-inset-bottom, 0px));
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .sheet-title {
+    @apply sticky top-0 z-2 bg-surface text-ui-title font-semibold leading-ui-heading;
+    padding: var(--space-20) 40px var(--space-12) 0;
+  }
+}
+
+/* 也适用于业务列表自定列宽的网格。 */
+@utility card-grid-feedback {
+  &:empty {
+    display: none;
+  }
+
+  & > :is([role='status'], [role='alert']) {
+    grid-column: 1 / -1;
+  }
+}

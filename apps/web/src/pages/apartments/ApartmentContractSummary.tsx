@@ -43,7 +43,7 @@ export default function ApartmentContractSummary({
         [&>strong]:font-semibold [&>strong]:leading-ui-body [&>strong]:[overflow-wrap:anywhere]"
       >
         <span
-          className="flex items-center gap-1 mb-1 text-muted text-ui-meta leading-ui-body [overflow-wrap:anywhere]
+          className="flex items-center gap-1 mb-1 meta-text [overflow-wrap:anywhere]
           [&_svg]:flex-none [&_svg]:text-primary [&_svg]:text-[13px]"
         >
           <BillOutline aria-hidden="true" /> 拿房合同
@@ -61,7 +61,7 @@ export default function ApartmentContractSummary({
         [&>strong]:font-semibold [&>strong]:leading-ui-body [&>strong]:[overflow-wrap:anywhere]"
       >
         <span
-          className="flex items-center gap-1 mb-1 text-muted text-ui-meta leading-ui-body [overflow-wrap:anywhere]
+          className="flex items-center gap-1 mb-1 meta-text [overflow-wrap:anywhere]
           [&_svg]:flex-none [&_svg]:text-primary [&_svg]:text-[13px]"
         >
           <CalendarOutline aria-hidden="true" /> 合同到期
@@ -73,7 +73,7 @@ export default function ApartmentContractSummary({
         [&>strong]:font-semibold [&>strong]:leading-ui-body [&>strong]:[overflow-wrap:anywhere]"
       >
         <span
-          className="flex items-center gap-1 mb-1 text-muted text-ui-meta leading-ui-body [overflow-wrap:anywhere]
+          className="flex items-center gap-1 mb-1 meta-text [overflow-wrap:anywhere]
           [&_svg]:flex-none [&_svg]:text-primary [&_svg]:text-[13px]"
         >
           <PayCircleOutline aria-hidden="true" /> 每期租金 · {rentCycle}

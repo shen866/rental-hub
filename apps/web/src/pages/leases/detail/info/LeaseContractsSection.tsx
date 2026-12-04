@@ -117,7 +117,7 @@ export default function LeaseContractsSection({
 
   return (
     <Card
-      className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      className="card-frame"
       headerClassName="section-heading"
       title={<h2>合同附件</h2>}
       extra={
@@ -151,17 +151,12 @@ export default function LeaseContractsSection({
         onDelete={deletePhoto}
       />
       {!tenantContracts.length && (
-        <p className="text-muted text-ui-secondary leading-ui-body">
+        <p className="supporting-text">
           暂无合同附件{editing && canUpload ? '，点击上方添加图片' : ''}
         </p>
       )}
       {editing && canUpload && (
-        <p
-          className="block [color:var(--metric-label-color,var(--muted))] text-ui-meta leading-ui-body mb-1
-          me-[var(--metric-label-margin-inline-end,0)]"
-        >
-          支持 JPG、PNG、WEBP，每张不超过 10 MB
-        </p>
+        <p className="metric-label">支持 JPG、PNG、WEBP，每张不超过 10 MB</p>
       )}
       {photos.some((photo) => photo.isError) && (
         <Button

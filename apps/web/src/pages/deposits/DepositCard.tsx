@@ -47,7 +47,7 @@ export default function DepositCard({
     deposit.transactions ?? [];
 
   return (
-    <Card className="inline-full card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
+    <Card className="inline-full card-frame">
       <article>
         <header className="flex items-center justify-between gap-3">
           <h3>{subject ? `${subject} · ${title}` : title}</h3>
@@ -96,17 +96,14 @@ export default function DepositCard({
               收付记录（{transactions.length}）
             </summary>
             {transactions.map((transaction) => (
-              <div
-                className="min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0"
-                key={transaction.id}
-              >
-                <div className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
+              <div className="record-row" key={transaction.id}>
+                <div className="record-heading">
                   <span>{transactionLabels[transaction.type]}</span>
                   <strong className="shrink-0 font-semibold whitespace-nowrap">
                     {formatMoney(transaction.amount)}
                   </strong>
                 </div>
-                <p className="text-muted text-ui-meta leading-ui-body mt-1">
+                <p className="meta-text mt-1">
                   {formatDateTime(
                     'paidAt' in transaction
                       ? transaction.paidAt

@@ -28,16 +28,13 @@ export default function LeaseCreatePage() {
   const loadingRoom = query.isFetching && !query.isFetchedAfterMount;
 
   return (
-    <div className="flex flex-col gap-(--section-gap) w-full [&>:not(header)]:w-full [&>:not(header)]:max-w-205 [&>:not(header)]:mx-auto">
+    <div className="page-sections form-page">
       {room && !loadingRoom && canCreate ? (
         <LeaseCreateForm key={room.id} room={room} {...initialDates} />
       ) : (
         <>
           <header className="page-header">
-            <NavBar
-              className="[--height:var(--page-header-nav-height)]"
-              onBack={() => goBack('/rooms')}
-            >
+            <NavBar className="page-navbar" onBack={() => goBack('/rooms')}>
               <h1>创建租约</h1>
             </NavBar>
           </header>

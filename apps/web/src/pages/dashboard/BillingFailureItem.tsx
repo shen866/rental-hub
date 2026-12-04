@@ -60,17 +60,17 @@ export default function BillingFailureItem({
       }
     >
       <div className="min-h-12 py-4 px-0 [.scope-record-swipe-record:first-child_&]:pt-0 [.scope-record-swipe-record:last-child_&]:pb-0">
-        <strong className="text-ui-body leading-ui-body font-semibold">
+        <strong className="record-title">
           {target} {record.targetId.slice(0, 8)}
         </strong>
-        <p className="text-muted text-ui-meta leading-ui-body mt-1">
+        <p className="meta-text mt-1">
           出账截至 {formatDate(record.throughDate)}
         </p>
-        <p className="text-muted text-ui-meta leading-ui-body mt-1 [color:var(--adm-color-danger)]">
+        <p className="meta-text mt-1 [color:var(--adm-color-danger)]">
           <strong>失败原因：</strong>
           {formatBillingFailureReason(record.error)}
         </p>
-        <p className="text-muted text-ui-meta leading-ui-body mt-1">
+        <p className="meta-text mt-1">
           失败时间 {formatDateTime(record.createdAt)}
         </p>
       </div>

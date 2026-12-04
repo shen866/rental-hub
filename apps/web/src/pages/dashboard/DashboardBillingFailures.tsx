@@ -60,7 +60,7 @@ export default function DashboardBillingFailures() {
       <h2 id="failures-heading" className="section-heading">
         出账失败
       </h2>
-      <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card [overflow-wrap:anywhere]">
+      <Card className="card-frame [overflow-wrap:anywhere]">
         <Collapse accordion className="card-full-width">
           {groups.map(
             ({ title, target, kind, records, canManage, onRetried }) => (

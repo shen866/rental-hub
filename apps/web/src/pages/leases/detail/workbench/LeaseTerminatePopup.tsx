@@ -61,7 +61,7 @@ export default function LeaseTerminatePopup({
       visible={visible}
       onClose={onClose}
     >
-      <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
+      <p className="supporting-text form-hint">
         登记约定退租日，届时在租约详情办理验收和结算。期间正常出账。
       </p>
       <DescriptionList

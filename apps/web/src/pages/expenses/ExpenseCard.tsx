@@ -45,7 +45,7 @@ export default function ExpenseCard({
 
   return (
     <ActionCard
-      className="[--adm-card-body-padding-block:0px] min-w-0 card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      className="[--adm-card-body-padding-block:0px] min-w-0 card-frame"
       onView={onOpen}
       aria-haspopup="dialog"
       aria-label={`查看应付 ${name}，${origin}，应付金额 ${amount}，${statusLabel}${progress ? `，${progress}` : ''}`}

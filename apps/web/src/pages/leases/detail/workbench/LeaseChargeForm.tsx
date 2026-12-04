@@ -72,7 +72,7 @@ export default function LeaseChargeForm({
       label={charge ? '调整后续月费' : '开通合同外月费'}
       onClose={!mutation.isPending ? onClose : undefined}
     >
-      <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
+      <p className="supporting-text form-hint">
         {charge
           ? '仅调整未出账月份，已有账单保持原金额。'
           : '从开通日计费，首个租赁月按剩余天数折算，之后按月收取。'}

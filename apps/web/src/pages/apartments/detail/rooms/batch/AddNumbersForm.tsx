@@ -53,7 +53,7 @@ export default function AddNumbersForm({
         allowAll
         disabled={pending}
       />
-      <p className="text-muted text-ui-meta leading-ui-body [margin:var(--space-8)_0_var(--space-12)] [overflow-wrap:anywhere]">
+      <p className="meta-text [margin:var(--space-8)_0_var(--space-12)] [overflow-wrap:anywhere]">
         所选楼层中已存在的编号不可选；切换楼层会清除不再适用的编号选择。
       </p>
       <div className="flex justify-end gap-3 mt-4">

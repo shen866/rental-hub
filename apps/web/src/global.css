@@ -3,6 +3,8 @@
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @import './styles/tokens.css';
 @import './styles/shared-utilities.css';
+@import './styles/layout.css';
+@import './styles/records.css';
 @source './';
 
 @theme {
@@ -128,6 +130,14 @@ html body {
 }
 
 @layer components {
+  .supporting-text {
+    @apply text-ui-secondary leading-ui-body text-muted;
+  }
+
+  .meta-text {
+    @apply text-ui-meta leading-ui-body text-muted;
+  }
+
   /* antd-mobile 的按钮在 focus 时清除轮廓，键盘焦点沿用项目样式。 */
   :root :focus-visible {
     outline: var(--keyboard-focus-outline, 2px solid var(--field-focus));

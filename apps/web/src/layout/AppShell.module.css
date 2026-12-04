@@ -1,0 +1,99 @@
+@reference '../global.css';
+
+@layer components {
+  .shell {
+    @apply mx-auto min-h-dvh bg-page;
+    --nav-total-height: calc(60px + env(safe-area-inset-bottom, 0px));
+    --mobile-page-width: 480px;
+
+    @variant md {
+      --mobile-page-width: 820px;
+    }
+
+    @variant lg {
+      @apply grid;
+      align-items: start;
+      --sidebar-width: clamp(176px, 16vw, 240px);
+      --content-width: 1200px;
+      --panel-width: 0px;
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(
+          --panel-width
+        );
+
+      body:has([data-detail-panel]) & {
+        --panel-width: var(--detail-panel-width);
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        transition: grid-template-columns 300ms ease-out;
+      }
+    }
+  }
+
+  .navigation {
+    @apply fixed inset-x-0 bottom-0 z-30 flex h-(--nav-total-height) justify-around bg-surface;
+    padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+      env(safe-area-inset-left, 0px);
+
+    @variant max-lg {
+      border-top: 1px solid var(--line);
+    }
+
+    @variant lg {
+      @apply sticky inset-x-auto top-0 bottom-auto col-start-1 row-start-1 h-dvh w-full flex-col items-stretch justify-start gap-1 overflow-y-auto px-4 py-6;
+      overflow-wrap: anywhere;
+      border-right: 1px solid var(--line);
+    }
+  }
+
+  .brand {
+    @apply hidden lg:mx-3 lg:mb-6 lg:block lg:text-ui-title lg:font-bold lg:text-ink lg:no-underline;
+  }
+
+  .navLink {
+    @apply relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-[inherit] text-[0.625rem] text-muted no-underline;
+    @apply active:bg-surface-info;
+
+    &[aria-current='location'] {
+      @apply font-semibold text-status-processing;
+    }
+
+    @variant lg {
+      @apply flex-none flex-row justify-start gap-3 rounded-[14px] px-3 py-1 text-ui-body;
+
+      &[aria-current='location'] {
+        @apply bg-surface-info;
+      }
+
+      &:not([aria-current]):hover {
+        @apply bg-page;
+      }
+    }
+  }
+
+  .navIcon {
+    @apply grid h-[26px] w-[42px] place-items-center text-[1.375rem] lg:w-6;
+  }
+
+  .content {
+    @apply mx-auto lg:col-start-2 lg:row-start-1 lg:w-full lg:min-w-0;
+    padding-top: calc(
+      env(safe-area-inset-top, 0px) + var(--page-header-block-padding)
+    );
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-24));
+  }
+
+  .withBottomNav {
+    padding-bottom: calc(var(--nav-total-height) + var(--space-24));
+
+    @variant lg {
+      @apply pb-6;
+    }
+  }
+
+  .contained {
+    @apply max-w-(--mobile-page-width) lg:max-w-(--content-width);
+    padding-left: calc(var(--page-gutter) + env(safe-area-inset-left, 0px));
+    padding-right: calc(var(--page-gutter) + env(safe-area-inset-right, 0px));
+  }
+}

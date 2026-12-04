@@ -22,23 +22,18 @@ export default function BillChangeHistory({
     >
       <div className="flex flex-col gap-0">
         {(history.data ?? []).map((item) => (
-          <div
-            className="min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0"
-            key={item.id}
-          >
-            <div className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
-              <strong className="text-ui-body leading-ui-body font-semibold">
+          <div className="record-row" key={item.id}>
+            <div className="record-heading">
+              <strong className="record-title">
                 {item.action === 'DIFFERENCE_CREATED'
                   ? '开具差额单'
                   : item.action}
               </strong>
-              <time className="text-muted text-ui-meta leading-ui-body mt-1">
+              <time className="meta-text mt-1">
                 {formatDateTime(item.createdAt)}
               </time>
             </div>
-            <p className="text-muted text-ui-meta leading-ui-body mt-1">
-              {item.reason}
-            </p>
+            <p className="meta-text mt-1">{item.reason}</p>
           </div>
         ))}
       </div>

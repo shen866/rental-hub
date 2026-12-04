@@ -32,10 +32,7 @@ export default function ApartmentOperationsPage() {
 
   const pageHeader = (
     <header className="page-header">
-      <NavBar
-        className="[--height:var(--page-header-nav-height)]"
-        onBack={() => goBack('/dashboard')}
-      >
+      <NavBar className="page-navbar" onBack={() => goBack('/dashboard')}>
         <h1>各公寓经营明细</h1>
       </NavBar>
     </header>
@@ -59,7 +56,7 @@ export default function ApartmentOperationsPage() {
   );
 
   return (
-    <div className="flex flex-col gap-(--section-gap)">
+    <div className="page-sections">
       {pageHeader}
       {canViewLedger ? (
         <section>
@@ -105,9 +102,7 @@ export default function ApartmentOperationsPage() {
           )}
         </section>
       ) : (
-        <p className="text-muted text-ui-secondary leading-ui-body">
-          当前账号没有查看经营明细的权限。
-        </p>
+        <p className="supporting-text">当前账号没有查看经营明细的权限。</p>
       )}
       {canViewLedger && (
         <AsyncContent

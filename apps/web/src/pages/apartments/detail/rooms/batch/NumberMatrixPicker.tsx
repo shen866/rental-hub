@@ -112,7 +112,7 @@ export default function NumberMatrixPicker({
         </div>
       )}
       {disabledValues.length > 0 && (
-        <p className="text-muted text-ui-meta leading-ui-body [margin:var(--space-8)_0_var(--space-12)] [overflow-wrap:anywhere]">
+        <p className="meta-text [margin:var(--space-8)_0_var(--space-12)] [overflow-wrap:anywhere]">
           灰色项已添加，不可重复选择。
         </p>
       )}

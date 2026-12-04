@@ -30,7 +30,7 @@ export default function LeaseTenantProfile({
   });
   return (
     <Card
-      className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      className="card-frame"
       headerClassName="section-heading"
       title={<h2>租客信息</h2>}
       extra={

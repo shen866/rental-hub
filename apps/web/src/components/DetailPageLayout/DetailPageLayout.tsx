@@ -28,12 +28,9 @@ export default function DetailPageLayout({
   )?.title;
 
   return (
-    <div className="flex flex-col gap-(--section-gap) [--page-header-background:var(--surface)]">
+    <div className="page-sections [--page-header-background:var(--surface)]">
       <header ref={headerRef} className="page-header">
-        <NavBar
-          className="[--height:var(--page-header-nav-height)]"
-          onBack={() => goBack(back)}
-        >
+        <NavBar className="page-navbar" onBack={() => goBack(back)}>
           <h1 title={title}>{title}</h1>
           {tabsAboveHeader && (
             <span className="block overflow-hidden text-muted text-ui-meta font-semibold text-ellipsis whitespace-nowrap">
@@ -56,7 +53,7 @@ export default function DetailPageLayout({
           </Tabs>
         </div>
       )}
-      <div className="flex flex-col gap-(--section-gap) min-w-0 w-full max-w-260 mx-auto">
+      <div className="page-sections min-w-0 w-full max-w-260 mx-auto">
         {children}
       </div>
     </div>

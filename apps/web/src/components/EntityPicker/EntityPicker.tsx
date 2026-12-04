@@ -202,11 +202,7 @@ export default function EntityPicker<T extends EntityOption>({
       aria-modal={desktop ? undefined : true}
       aria-labelledby={desktop ? undefined : titleId}
     >
-      <h2
-        id={titleId}
-        className="sticky top-0 z-2 [padding:var(--space-20)_40px_var(--space-12)_0] bg-surface text-ui-title
-          font-semibold leading-ui-heading"
-      >
+      <h2 id={titleId} className="sheet-title">
         {title}
       </h2>
       <SearchBar
@@ -259,7 +255,7 @@ export default function EntityPicker<T extends EntityOption>({
             renderOptions(filtered)
           )}
           {!filtered.length && (
-            <p className="text-muted text-ui-secondary leading-ui-body py-5 px-0">
+            <p className="supporting-text py-5 px-0">
               {keyword ? '没有匹配的选项' : '暂无可选项'}
             </p>
           )}
@@ -323,7 +319,7 @@ export default function EntityPicker<T extends EntityOption>({
         onMaskClick={() => changeVisibility(false)}
         onClose={() => changeVisibility(false)}
         showCloseButton
-        bodyClassName="bottom-sheet scope-popup-bottom-sheet-body-list [--sheet-height:75dvh]"
+        bodyClassName="bottom-sheet sheet-detail"
         destroyOnClose
       >
         {content}

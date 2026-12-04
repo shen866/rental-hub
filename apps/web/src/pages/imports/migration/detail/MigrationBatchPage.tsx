@@ -219,7 +219,7 @@ export default function MigrationBatchPage() {
   const pageHeader = (
     <header className="page-header">
       <NavBar
-        className="[--height:var(--page-header-nav-height)]"
+        className="page-navbar"
         onBack={() => goBack('/imports/migration')}
       >
         <h1>迁入详情</h1>
@@ -228,16 +228,14 @@ export default function MigrationBatchPage() {
   );
   if (!canManage) {
     return (
-      <div className="flex flex-col gap-(--section-gap)">
+      <div className="page-sections">
         {pageHeader}
         <Card
-          className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+          className="card-frame"
           headerClassName="section-heading"
           title={<h2>数据迁移</h2>}
         >
-          <p className="text-muted text-ui-secondary leading-ui-body">
-            当前账号没有访问此功能的权限。
-          </p>
+          <p className="supporting-text">当前账号没有访问此功能的权限。</p>
         </Card>
       </div>
     );

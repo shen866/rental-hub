@@ -115,8 +115,7 @@ export default function LeasesPage() {
     <div
       className="[&>header]:[--outer-space:max(0px,calc((100%_-_var(--content-width,var(--mobile-page-width)))_/_2))]
       [&>header]:ps-[calc(var(--outer-space)_+_var(--page-gutter)_+_env(safe-area-inset-left,0px))]
-      [&>header]:pe-[calc(var(--outer-space)_+_var(--page-gutter)_+_env(safe-area-inset-right,0px))] flex
-      flex-col gap-(--section-gap)"
+      [&>header]:pe-[calc(var(--outer-space)_+_var(--page-gutter)_+_env(safe-area-inset-right,0px))] page-sections"
     >
       <ModuleHeader
         module="rental"
@@ -142,14 +141,11 @@ export default function LeasesPage() {
       <div
         className="[--outer-space:max(0px,calc((100%_-_var(--content-width,var(--mobile-page-width)))_/_2))]
         ps-[calc(var(--outer-space)_+_var(--page-gutter)_+_env(safe-area-inset-left,0px))]
-        pe-[calc(var(--outer-space)_+_var(--page-gutter)_+_env(safe-area-inset-right,0px))] flex flex-col
-        gap-(--section-gap)"
+        pe-[calc(var(--outer-space)_+_var(--page-gutter)_+_env(safe-area-inset-right,0px))] page-sections"
       >
         {!canView && (
-          <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
-            <p className="text-muted text-ui-secondary leading-ui-body">
-              当前账号没有查看租约的权限。
-            </p>
+          <Card className="card-frame">
+            <p className="supporting-text">当前账号没有查看租约的权限。</p>
           </Card>
         )}
         {(canView || canCreateLease) && (
@@ -260,8 +256,7 @@ export default function LeasesPage() {
         <section
           aria-label="租约列表"
           className="grid gap-2 min-w-0 lg:grid-cols-[repeat(auto-fill,minmax(min(100%,340px),1fr))]
-            lg:[align-items:start] lg:gap-3 empty:hidden [&>[role=status]]:col-span-full
-            [&>[role=alert]]:col-span-full"
+            lg:[align-items:start] lg:gap-3 card-grid-feedback"
         >
           {canView && (
             <AsyncContent

@@ -133,10 +133,8 @@ export default function FlowsPage() {
   if (!canViewPayments && !canViewDisbursements) {
     return (
       <DetailPageLayout title="收支流水" back="/more">
-        <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
-          <p className="text-muted text-ui-secondary leading-ui-body">
-            当前账号没有查看资金流水的权限。
-          </p>
+        <Card className="card-frame">
+          <p className="supporting-text">当前账号没有查看资金流水的权限。</p>
         </Card>
       </DetailPageLayout>
     );
@@ -155,12 +153,7 @@ export default function FlowsPage() {
           <div>
             <h2>{desktop ? '流水明细' : '交易记录'}</h2>
             {!list.loading && !list.error && (
-              <span
-                className="block [color:var(--metric-label-color,var(--muted))] text-ui-meta leading-ui-body mb-1
-                me-[var(--metric-label-margin-inline-end,0)]"
-              >
-                共 {list.total} 笔
-              </span>
+              <span className="metric-label">共 {list.total} 笔</span>
             )}
           </div>
           <FlowFilterPanel filters={filters} onApply={setFilters} />
@@ -232,7 +225,7 @@ export default function FlowsPage() {
           label="撤销记录"
           onClose={() => setTarget(null)}
         >
-          <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
+          <p className="supporting-text form-hint">
             将撤销 {formatDateTime(reverseTarget.paidAt)} 的
             {'lease' in reverseTarget ? '收款' : '付款'}{' '}
             {formatMoney(reverseTarget.amount)}

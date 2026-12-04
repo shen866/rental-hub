@@ -51,7 +51,7 @@ export default function ReadingHistoryCard({ pair }: { pair: ReadingPair }) {
               ]
             : [],
         )}
-        className="@container overflow-hidden card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+        className="@container overflow-hidden card-frame"
         bodyClassName="py-4"
       >
         <article>
@@ -76,9 +76,7 @@ export default function ReadingHistoryCard({ pair }: { pair: ReadingPair }) {
             {utilities.map(({ key, label, unit, reading }) => (
               <div className="min-w-0" key={key}>
                 <div className="flex flex-wrap items-baseline gap-1">
-                  <span className="shrink-0 text-muted text-ui-meta leading-ui-body">
-                    {label}
-                  </span>
+                  <span className="shrink-0 meta-text">{label}</span>
                   <span className="min-w-0 text-muted text-ui-caption leading-ui-body [overflow-wrap:anywhere]">
                     {reading?.meterCode ?? '—'}
                   </span>
@@ -95,10 +93,7 @@ export default function ReadingHistoryCard({ pair }: { pair: ReadingPair }) {
             ))}
           </div>
           {[...new Set(details)].map((detail) => (
-            <p
-              className="mt-2 text-muted text-ui-meta leading-ui-body"
-              key={detail}
-            >
+            <p className="mt-2 meta-text" key={detail}>
               {detail}
             </p>
           ))}

@@ -33,7 +33,7 @@ export default function BatchRoomsPage() {
   const back = `/apartments/${id}?tab=rooms`;
   const close = () => void navigate(back, { replace: true });
   return (
-    <div className="flex flex-col gap-(--section-gap) w-full [&>:not(header)]:w-full [&>:not(header)]:max-w-205 [&>:not(header)]:mx-auto">
+    <div className="page-sections form-page">
       {allowed && editable && rooms.isSuccess ? (
         <BatchRoomsEditor
           key={id}
@@ -45,10 +45,7 @@ export default function BatchRoomsPage() {
       ) : (
         <>
           <header className="page-header">
-            <NavBar
-              className="[--height:var(--page-header-nav-height)]"
-              onBack={() => goBack(back)}
-            >
+            <NavBar className="page-navbar" onBack={() => goBack(back)}>
               <h1>批量添加房间</h1>
             </NavBar>
           </header>

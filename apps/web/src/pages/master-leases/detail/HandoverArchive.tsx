@@ -11,7 +11,7 @@ export default function HandoverArchive({ id }: { id: string }) {
   if (!record) return null;
   return (
     <Card
-      className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      className="card-frame"
       headerClassName="section-heading"
       title={<h2>交割档案</h2>}
     >

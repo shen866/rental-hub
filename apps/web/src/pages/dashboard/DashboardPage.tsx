@@ -17,6 +17,7 @@ import DashboardRoomStatistics from './DashboardRoomStatistics';
 import DashboardActions from './DashboardActions';
 import DashboardReminders from './DashboardReminders';
 import DashboardBillingFailures from './DashboardBillingFailures';
+import styles from './Dashboard.module.css';
 
 /** 工作台：本月经营概览、待办和快捷入口。 */
 export default function DashboardPage() {
@@ -43,10 +44,7 @@ export default function DashboardPage() {
   const statistics = canViewLedger ? overview : payments;
 
   return (
-    <div
-      className="flex flex-col gap-(--section-gap) [--section-heading-margin-bottom:var(--space-8)]
-      [--section-gap:var(--space-20)] [overflow-anchor:none]"
-    >
+    <div className={`page-sections ${styles.page}`}>
       <ModuleHeader
         module="dashboard"
         right={
@@ -69,15 +67,8 @@ export default function DashboardPage() {
           </Button>
         }
       />
-      <div
-        className="grid min-w-0 gap-[inherit]
-        min-[1050px]:[&:has(.scope-dashboard-page-activity:not(:empty))]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]
-        min-[1050px]:[&:has(.scope-dashboard-page-activity:not(:empty))]:[align-items:start]"
-      >
-        <div
-          className="scope-dashboard-page-activity grid min-w-0 gap-[inherit] empty:hidden
-          min-[1050px]:[&:has(+&:empty)]:col-span-full min-[1050px]:[&:empty+&]:col-span-full"
-        >
+      <div className={styles.columns}>
+        <div className={styles.column}>
           {(canViewBills || canViewLedger) && (
             <AsyncContent
               loading={statistics.isLoading}
@@ -95,10 +86,7 @@ export default function DashboardPage() {
           )}
           <DashboardRoomStatistics />
         </div>
-        <div
-          className="scope-dashboard-page-activity grid min-w-0 gap-[inherit] empty:hidden
-          min-[1050px]:[&:has(+&:empty)]:col-span-full min-[1050px]:[&:empty+&]:col-span-full"
-        >
+        <div className={styles.column}>
           <DashboardActions />
           <DashboardReminders />
           <DashboardBillingFailures />

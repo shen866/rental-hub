@@ -28,73 +28,40 @@ export default function ApartmentOverview({
       >
         <div className="grid grid-cols-3 gap-y-2 gap-x-2">
           <div className="min-w-0">
-            <span
-              className="block [color:var(--metric-label-color,var(--muted))] text-ui-meta leading-ui-body mb-1
-              me-[var(--metric-label-margin-inline-end,0)]"
-            >
-              应收
-            </span>
-            <strong
-              className="block [color:var(--metric-value-color,inherit)] font-semibold text-ui-body leading-ui-body
-              [overflow-wrap:break-word] text-primary"
-            >
+            <span className="metric-label">应收</span>
+            <strong className="metric-value text-primary">
               {formatMoney(data?.receivable)}
             </strong>
           </div>
           <div className="min-w-0">
-            <span
-              className="block [color:var(--metric-label-color,var(--muted))] text-ui-meta leading-ui-body mb-1
-              me-[var(--metric-label-margin-inline-end,0)]"
-            >
-              应付
-            </span>
-            <strong className="block [color:var(--metric-value-color,inherit)] font-semibold text-ui-body leading-ui-body [overflow-wrap:break-word]">
+            <span className="metric-label">应付</span>
+            <strong className="metric-value">
               {formatMoney(data?.payable)}
             </strong>
           </div>
           <div className="min-w-0">
-            <span
-              className="block [color:var(--metric-label-color,var(--muted))] text-ui-meta leading-ui-body mb-1
-              me-[var(--metric-label-margin-inline-end,0)]"
-            >
-              经营毛利
-            </span>
-            <strong className="block [color:var(--metric-value-color,inherit)] font-semibold text-ui-body leading-ui-body [overflow-wrap:break-word]">
+            <span className="metric-label">经营毛利</span>
+            <strong className="metric-value">
               {formatMoney(data?.grossProfit)}
             </strong>
           </div>
           <div className="min-w-0">
-            <span
-              className="block [color:var(--metric-label-color,var(--muted))] text-ui-meta leading-ui-body mb-1
-              me-[var(--metric-label-margin-inline-end,0)]"
-            >
-              出租率
-            </span>
-            <strong className="block [color:var(--metric-value-color,inherit)] font-semibold text-ui-body leading-ui-body [overflow-wrap:break-word]">
+            <span className="metric-label">出租率</span>
+            <strong className="metric-value">
               {data?.occupancy == null
                 ? '—'
                 : `${Math.round(data.occupancy * 100)}%`}
             </strong>
           </div>
           <div className="min-w-0">
-            <span
-              className="block [color:var(--metric-label-color,var(--muted))] text-ui-meta leading-ui-body mb-1
-              me-[var(--metric-label-margin-inline-end,0)]"
-            >
-              有效租约
-            </span>
-            <strong className="block [color:var(--metric-value-color,inherit)] font-semibold text-ui-body leading-ui-body [overflow-wrap:break-word]">
+            <span className="metric-label">有效租约</span>
+            <strong className="metric-value">
               {data?.effectiveLeaseCount ?? 0} 份
             </strong>
           </div>
           <div className="min-w-0">
-            <span
-              className="block [color:var(--metric-label-color,var(--muted))] text-ui-meta leading-ui-body mb-1
-              me-[var(--metric-label-margin-inline-end,0)]"
-            >
-              空置天数
-            </span>
-            <strong className="block [color:var(--metric-value-color,inherit)] font-semibold text-ui-body leading-ui-body [overflow-wrap:break-word]">
+            <span className="metric-label">空置天数</span>
+            <strong className="metric-value">
               {data?.vacancyDays == null ? '不可用' : `${data.vacancyDays} 天`}
             </strong>
           </div>

@@ -30,13 +30,7 @@ export default function SheetFormLayout({
   const borderless = !useDesktopLayout();
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
   return (
-    <div
-      {...props}
-      className="[--form-popup-gutter:var(--space-16)] max-h-[inherit]
-        [padding:0_var(--form-popup-gutter)_calc(var(--space-24)_+_env(safe-area-inset-bottom,0px))]
-        overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]
-        [.scope-popup-bottom-sheet-body-list_&]:h-full"
-    >
+    <div {...props} className="sheet-scroll">
       <header
         className="sticky z-3 top-0 flex items-center gap-2 min-h-15 mx-[calc(0px_-_var(--form-popup-gutter))] mb-2 py-2
         px-(--form-popup-gutter) bg-surface [border-bottom:1px_solid_var(--line)] [&_h2]:flex-1 [&_h2]:min-w-0

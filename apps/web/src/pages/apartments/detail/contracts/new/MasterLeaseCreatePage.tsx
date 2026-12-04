@@ -44,7 +44,7 @@ export default function MasterLeaseCreatePage() {
   const back = `/apartments/${id}?tab=contracts`;
   const close = () => void navigate(back, { replace: true });
   return (
-    <div className="flex flex-col gap-(--section-gap) w-full [&>:not(header)]:w-full [&>:not(header)]:max-w-205 [&>:not(header)]:mx-auto">
+    <div className="page-sections form-page">
       {canRecord ? (
         <MasterLeaseSignForm
           key={id}
@@ -58,10 +58,7 @@ export default function MasterLeaseCreatePage() {
       ) : (
         <>
           <header className="page-header">
-            <NavBar
-              className="[--height:var(--page-header-nav-height)]"
-              onBack={() => goBack(back)}
-            >
+            <NavBar className="page-navbar" onBack={() => goBack(back)}>
               <h1>录入拿房合同</h1>
             </NavBar>
           </header>

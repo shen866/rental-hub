@@ -6,6 +6,7 @@ import { formatMoney } from '../../../lib/format';
 import { paymentMethodLabels, rentCycleLabels } from '../../../lib/labels';
 import type { TransferFormValues } from './LeaseTransferForm';
 import LeaseTransferUtilities from './LeaseTransferUtilities';
+import styles from './LeaseTransfer.module.css';
 
 /** 汇总已录入的两房交接事实、原房结算项目，再由经办人确认收退。 */
 export default function LeaseTransferReview({
@@ -58,11 +59,7 @@ export default function LeaseTransferReview({
               <strong>{targetRoom ?? '—'}</strong>
             </div>
           </div>
-          <dl
-            className="[&_dt]:text-muted [&_dt]:text-ui-meta [&_dt]:font-normal grid grid-cols-[auto_minmax(0,1fr)] gap-y-2
-            gap-x-3 items-baseline py-3 px-4 m-0 text-ui-secondary [&_dd]:m-0 [&_dd]:text-end
-            [.scope-lease-transfer-form-handover_&]:[padding:0_0_var(--space-12)]"
-          >
+          <dl className={styles.facts}>
             <dt>换房交接日</dt>
             <dd>{newStartDate}</dd>
             <dt>旧房计租至</dt>
@@ -76,17 +73,9 @@ export default function LeaseTransferReview({
             <dt>新房约定押金</dt>
             <dd>{formatMoney(Number(values.roomDepositAmount))}</dd>
           </dl>
-          <details
-            className="scope-lease-transfer-form-handover my-0 mx-4 [border-top:1px_solid_var(--line)] [&_summary]:min-h-11
-            [&_summary]:content-center [&_summary]:cursor-pointer [&_summary]:text-primary
-            [&_summary]:text-ui-secondary"
-          >
+          <details className={styles.handover}>
             <summary>交接明细</summary>
-            <dl
-              className="[&_dt]:text-muted [&_dt]:text-ui-meta [&_dt]:font-normal grid grid-cols-[auto_minmax(0,1fr)]
-              gap-y-2 gap-x-3 items-baseline py-3 px-4 m-0 text-ui-secondary [&_dd]:m-0 [&_dd]:text-end
-              [.scope-lease-transfer-form-handover_&]:[padding:0_0_var(--space-12)]"
-            >
+            <dl className={styles.facts}>
               <dt>自动续租</dt>
               <dd>{values.autoRenew ? '开启' : '关闭'}</dd>
               <dt>付款周期</dt>
@@ -138,12 +127,7 @@ export default function LeaseTransferReview({
             [&_h3]:[padding:var(--space-12)_var(--space-16)_0]"
           >
             <h3>其他收退项目</h3>
-            <dl
-              className="[&_small]:text-muted [&_small]:text-ui-meta [&_small]:font-normal [&_dd]:m-0 [&_dd]:text-end m-0
-              py-0 px-4 [&>div]:grid [&>div]:grid-cols-[minmax(0,1fr)_auto] [&>div]:items-baseline [&>div]:gap-2
-              [&>div]:py-3 [&>div]:px-0 [&>div+div]:[border-top:1px_solid_var(--line)] [&_dd]:font-semibold
-              [&_small]:block"
-            >
+            <dl className={styles.amounts}>
               {charges.map((fee, i) => (
                 <div key={i}>
                   <dt>{fee.name}</dt>

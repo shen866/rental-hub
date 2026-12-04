@@ -32,8 +32,7 @@ export default function LeaseFinancialSection({
           }))
       : []),
   ];
-  const rowClass =
-    'min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0 flex items-start justify-between gap-3 [&>:first-child]:min-w-0';
+  const rowClass = 'record-row record-heading';
   return (
     <section aria-labelledby="lease-deposits-heading">
       <div className="section-heading">
@@ -42,7 +41,7 @@ export default function LeaseFinancialSection({
           <ContractDepositRecords deposits={lease.deposits} />
         )}
       </div>
-      <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
+      <Card className="card-frame">
         <div className="flex flex-col gap-0">
           {deposits.map((deposit) => (
             <div key={deposit.key} className={rowClass}>

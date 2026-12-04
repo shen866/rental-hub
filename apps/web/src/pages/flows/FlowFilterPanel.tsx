@@ -35,7 +35,7 @@ export default function FlowFilterPanel({
       {(draft, setDraft) => (
         <>
           {canViewApartments && (
-            <div className="flex flex-1 flex-col gap-1 min-w-0">
+            <div className="field-stack">
               <span className="text-muted text-ui-meta">公寓</span>
               <ApartmentPicker
                 title="公寓"
@@ -48,7 +48,7 @@ export default function FlowFilterPanel({
               />
             </div>
           )}
-          <div className="flex flex-1 flex-col gap-1 min-w-0">
+          <div className="field-stack">
             <span className="text-muted text-ui-meta">付款方式</span>
             <Selector
               className="field-selector"
@@ -68,7 +68,7 @@ export default function FlowFilterPanel({
             />
           </div>
 
-          <div className="flex flex-1 flex-col gap-1 min-w-0">
+          <div className="field-stack">
             <span className="text-muted text-ui-meta">开始日期</span>
             <DateField
               placeholder="开始日期"
@@ -86,7 +86,7 @@ export default function FlowFilterPanel({
               }
             />
           </div>
-          <div className="flex flex-1 flex-col gap-1 min-w-0">
+          <div className="field-stack">
             <span className="text-muted text-ui-meta">结束日期</span>
             <DateField
               placeholder="结束日期"

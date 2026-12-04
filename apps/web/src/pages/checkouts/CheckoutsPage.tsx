@@ -78,13 +78,13 @@ export default function CheckoutsPage() {
               emptyDescription="暂无待退房记录"
               onRetry={() => void pending.refetch()}
             >
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2">
+              <div className="card-grid">
                 {pending.data?.map((item) => (
                   <ActionCard
                     key={item.id}
                     aria-label={`${item.title}的操作`}
                     onView={() => void navigate(item.path)}
-                    className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+                    className="card-frame"
                     headerClassName="section-heading"
                     title={<h2>{item.title}</h2>}
                   >
@@ -100,7 +100,7 @@ export default function CheckoutsPage() {
               empty={!rows.length}
               onRetry={() => void list.refetch()}
             >
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2">
+              <div className="card-grid">
                 {rows.map((row) => (
                   <ActionCard
                     key={row.id}
@@ -115,7 +115,7 @@ export default function CheckoutsPage() {
                         {checkoutStatusLabels[row.status]}
                       </Tag>
                     }
-                    className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+                    className="card-frame"
                     headerClassName="section-heading"
                     title={
                       <h2>

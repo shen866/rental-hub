@@ -39,7 +39,7 @@ export default function ContractCheckouts({
       <div className="section-heading">
         <h2 id="contract-checkouts-heading">退房记录</h2>
       </div>
-      <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
+      <Card className="card-frame">
         <AsyncContent
           loading={list.isLoading}
           error={list.isFetchNextPageError ? null : list.error}
@@ -55,14 +55,14 @@ export default function ContractCheckouts({
                 aria-label={`${formatDate(checkout.terminateDate)}退房验收单的操作`}
                 onView={() => void navigate(`/checkouts/${checkout.id}`)}
               >
-                <div className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
+                <div className="record-heading">
                   <div>
-                    <div className="text-ui-body leading-ui-body font-semibold">
+                    <div className="record-title">
                       {checkout.status === 'INSPECTED'
                         ? '退房验收'
                         : '退房结算'}
                     </div>
-                    <div className="text-muted text-ui-meta leading-ui-body mt-1">
+                    <div className="meta-text mt-1">
                       {formatDate(checkout.terminateDate)}
                     </div>
                   </div>

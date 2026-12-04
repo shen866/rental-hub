@@ -215,7 +215,7 @@ export default function BusinessCollectionPage({
           error={id && canReadLease ? lease.error : undefined}
           onRetry={() => void lease.refetch()}
         >
-          <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
+          <Card className="card-frame">
             <h2 className="leading-ui-body [overflow-wrap:anywhere]">
               {heading}
             </h2>

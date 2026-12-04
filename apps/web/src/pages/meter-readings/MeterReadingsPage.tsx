@@ -94,10 +94,8 @@ export default function MeterReadingsPage() {
   if (!canViewRooms) {
     return (
       <DetailPageLayout title="抄表" back="/dashboard">
-        <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
-          <p className="text-muted text-ui-secondary leading-ui-body">
-            当前账号没有查看抄表任务的权限。
-          </p>
+        <Card className="card-frame">
+          <p className="supporting-text">当前账号没有查看抄表任务的权限。</p>
         </Card>
       </DetailPageLayout>
     );
@@ -233,12 +231,10 @@ export default function MeterReadingsPage() {
                       </div>
                     </article>
                   ) : (
-                    <div className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
+                    <div className="record-heading">
                       <div>
-                        <div className="text-ui-body leading-ui-body font-semibold">
-                          {taskName(item)}
-                        </div>
-                        <div className="text-muted text-ui-meta leading-ui-body mt-1">
+                        <div className="record-title">{taskName(item)}</div>
+                        <div className="meta-text mt-1">
                           截止日期 {formatDate(item.billingDate)}
                         </div>
                       </div>

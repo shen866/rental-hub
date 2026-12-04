@@ -47,10 +47,7 @@ export default function LeaseContractFeeRows({
   return (
     <>
       {rows.map((fee) => (
-        <div
-          key={fee.key}
-          className={`${rowClassName} flex items-start justify-between gap-3 [&>:first-child]:min-w-0`}
-        >
+        <div key={fee.key} className={`${rowClassName} record-heading`}>
           <span>{fee.name}</span>
           <strong className="shrink-0 font-semibold whitespace-nowrap">
             <span

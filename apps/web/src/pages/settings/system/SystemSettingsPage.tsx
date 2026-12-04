@@ -10,12 +10,9 @@ export default function SystemSettingsPage() {
   const { user } = useAuth();
   const canManage = hasPermission(user, 'settings:manage');
   return (
-    <div className="flex flex-col gap-(--section-gap)">
+    <div className="page-sections">
       <header className="page-header">
-        <NavBar
-          className="[--height:var(--page-header-nav-height)]"
-          onBack={() => goBack('/more')}
-        >
+        <NavBar className="page-navbar" onBack={() => goBack('/more')}>
           <h1>系统设置</h1>
         </NavBar>
       </header>
@@ -23,11 +20,11 @@ export default function SystemSettingsPage() {
         <SystemSettingsForm />
       ) : (
         <Card
-          className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+          className="card-frame"
           headerClassName="section-heading"
           title={<h2>业务配置</h2>}
         >
-          <p className="text-muted text-ui-secondary leading-ui-body">
+          <p className="supporting-text">
             当前账号没有修改全局业务配置的权限。
           </p>
         </Card>

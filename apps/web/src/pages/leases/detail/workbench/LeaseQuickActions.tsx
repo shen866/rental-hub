@@ -127,7 +127,7 @@ export default function LeaseQuickActions({
         <div
           className="px-2 py-1 bg-surface @container grid
           grid-cols-[repeat(auto-fit,minmax(min(100%,max(4rem,calc(25%_-_var(--space-8)))),1fr))] gap-x-2 gap-y-1
-          card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+          card-frame"
         >
           {actions.map((action) => (
             <Button

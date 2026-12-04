@@ -110,9 +110,7 @@ export default function ApartmentDetailPage() {
       }
     >
       {!canView ? (
-        <p className="text-muted text-ui-secondary leading-ui-body">
-          当前账号没有查看公寓的权限。
-        </p>
+        <p className="supporting-text">当前账号没有查看公寓的权限。</p>
       ) : (
         <>
           <AsyncContent

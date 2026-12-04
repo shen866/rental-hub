@@ -1,0 +1,43 @@
+@reference '../../global.css';
+
+@layer components {
+  .list {
+    @apply overflow-hidden rounded-ui-card border border-solid border-line;
+    --border-inner: none;
+    --border-top: none;
+    --border-bottom: none;
+    --padding-left: 14px;
+    --padding-right: 14px;
+    --font-size: var(--text-body);
+  }
+
+  .heading {
+    @apply mb-2 text-ink;
+  }
+
+  .list + .heading {
+    @apply mt-(--section-gap);
+  }
+
+  .item {
+    @apply py-1;
+    --adm-color-background: var(--surface);
+  }
+
+  .link {
+    @apply block text-inherit no-underline;
+  }
+
+  :is(.item, .link) + :is(.item, .link) {
+    --border-inner: 1px solid var(--line);
+  }
+
+  .icon {
+    @apply block box-content rounded-[10px] p-2 text-[18px] text-primary;
+    background: var(--adm-color-fill-content);
+  }
+
+  .list[data-kind='data'] .icon {
+    @apply text-status-success;
+  }
+}

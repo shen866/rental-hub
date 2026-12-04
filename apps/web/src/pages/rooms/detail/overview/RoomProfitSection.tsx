@@ -14,7 +14,7 @@ export default function RoomProfitSection({ roomId }: { roomId: string }) {
   return (
     <Card
       extra={<MonthField value={period} onChange={setPeriod} />}
-      className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      className="card-frame"
       headerClassName="section-heading"
       title={<h2>房间经营</h2>}
     >
@@ -25,26 +25,15 @@ export default function RoomProfitSection({ roomId }: { roomId: string }) {
         onRetry={() => void query.refetch()}
       >
         {ledger && (
-          <div
-            className="grid grid-cols-3 gap-y-3 gap-x-2 pt-4 mt-4 [border-top:1px_solid_var(--line)]
-            [@media(max-width:360px)]:grid-cols-2
-            [@media(max-width:360px)]:[&>:last-child:nth-child(odd)]:col-span-full"
-          >
+          <div className="metric-grid">
             {[
               { label: '应收', value: formatMoney(ledger.receivable) },
               { label: '分摊成本', value: formatMoney(ledger.payable) },
               { label: '经营毛利', value: formatMoney(ledger.grossProfit) },
             ].map(({ label, value }) => (
               <div className="min-w-0" key={label}>
-                <span
-                  className="block [color:var(--metric-label-color,var(--muted))] text-ui-meta leading-ui-body mb-1
-                  me-[var(--metric-label-margin-inline-end,0)]"
-                >
-                  {label}
-                </span>
-                <strong className="block [color:var(--metric-value-color,inherit)] font-semibold text-ui-body leading-ui-body [overflow-wrap:break-word]">
-                  {value}
-                </strong>
+                <span className="metric-label">{label}</span>
+                <strong className="metric-value">{value}</strong>
               </div>
             ))}
           </div>

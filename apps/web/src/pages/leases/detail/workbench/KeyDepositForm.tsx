@@ -68,7 +68,7 @@ export default function KeyDepositForm({
       label="退还钥匙"
       onClose={mutation.isPending ? undefined : onClose}
     >
-      <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
+      <p className="supporting-text form-hint">
         {holding == null ? '历史钥匙数量未记录' : `未退回 ${holding} 把`}
         ，未退押金 {formatMoney(balance)}
       </p>

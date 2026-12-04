@@ -19,10 +19,10 @@ export default function MasterLeasePage() {
   const lease = query.data?.data;
 
   return (
-    <div className="flex flex-col gap-(--section-gap)">
+    <div className="page-sections">
       <header className="page-header">
         <NavBar
-          className="[--height:var(--page-header-nav-height)]"
+          className="page-navbar"
           onBack={() =>
             goBack(
               lease && hasPermission(user, 'apartment:view')

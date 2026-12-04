@@ -46,7 +46,7 @@ export default function ContractDepositRecords({
           empty={!deposits.length}
           onRetry={onRetry}
         >
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2">
+          <div className="card-grid">
             {deposits.map((deposit) => (
               <DepositCard key={deposit.id} deposit={deposit} />
             ))}

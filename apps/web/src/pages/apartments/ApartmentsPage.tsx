@@ -98,7 +98,7 @@ export default function ApartmentsPage() {
   };
 
   return (
-    <div className="flex flex-col gap-(--section-gap)">
+    <div className="page-sections">
       <ModuleHeader
         module="property"
         right={
@@ -106,9 +106,7 @@ export default function ApartmentsPage() {
         }
       />
       {!canView && (
-        <p className="text-muted text-ui-secondary leading-ui-body">
-          当前账号没有查看公寓的权限。
-        </p>
+        <p className="supporting-text">当前账号没有查看公寓的权限。</p>
       )}
       {(canView || canManage) && (
         <div className="flex items-center justify-between gap-3">
@@ -147,11 +145,7 @@ export default function ApartmentsPage() {
           })}
         </Tabs>
       )}
-      <section
-        aria-label="公寓列表"
-        className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2 empty:hidden
-          [&>[role=status]]:col-span-full [&>[role=alert]]:col-span-full"
-      >
+      <section aria-label="公寓列表" className="card-grid card-grid-feedback">
         {canView && (
           <AsyncContent
             loading={list.isLoading}

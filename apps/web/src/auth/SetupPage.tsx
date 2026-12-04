@@ -51,13 +51,13 @@ export default function SetupPage() {
   };
 
   return (
-    <div className="flex flex-col gap-(--section-gap) max-w-155 my-[clamp(var(--space-16),5vh,64px)] mx-auto px-(--page-gutter)">
+    <div className="page-sections max-w-155 my-[clamp(var(--space-16),5vh,64px)] mx-auto px-(--page-gutter)">
       <Card
-        className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+        className="card-frame"
         headerClassName="section-heading"
         title={<h2>首次使用设置</h2>}
       >
-        <p className="text-muted text-ui-secondary leading-ui-body">
+        <p className="supporting-text">
           创建组织信息与首个管理员账号。初始化仅可执行一次。
         </p>
         <Form

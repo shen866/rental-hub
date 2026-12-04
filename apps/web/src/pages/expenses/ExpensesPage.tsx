@@ -227,10 +227,8 @@ export default function ExpensesPage() {
   if (!canView) {
     return (
       <DetailPageLayout title="应付支出" back="/dashboard">
-        <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
-          <p className="text-muted text-ui-secondary leading-ui-body">
-            当前账号没有查看应付记录的权限。
-          </p>
+        <Card className="card-frame">
+          <p className="supporting-text">当前账号没有查看应付记录的权限。</p>
         </Card>
       </DetailPageLayout>
     );
@@ -275,7 +273,7 @@ export default function ExpensesPage() {
           empty={!expenses.length}
           onRetry={() => void query.refetch()}
         >
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2">
+          <div className="card-grid">
             {expenses.map((expense) => (
               <ExpenseCard
                 key={expense.id}
@@ -314,7 +312,7 @@ export default function ExpensesPage() {
       >
         {action === 'pay' && selected && (
           <>
-            <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
+            <p className="supporting-text form-hint">
               {selected.payee ??
                 selected.masterLease?.landlord?.name ??
                 selected.expenseCategory ??
@@ -371,7 +369,7 @@ export default function ExpensesPage() {
         )}
         {action === 'recover' && selected && (
           <>
-            <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
+            <p className="supporting-text form-hint">
               待追回金额
               {formatMoney(selected.paidAmount - selected.totalAmount)}
               。只有服务端标记为待追回的应付可以登记负向付款流水。
@@ -440,12 +438,7 @@ export default function ExpensesPage() {
           label="应付详情"
           onClose={clearExpenseSelection}
         >
-          <div
-            className="[--form-popup-gutter:var(--space-16)] max-h-[inherit]
-            [padding:0_var(--form-popup-gutter)_calc(var(--space-24)_+_env(safe-area-inset-bottom,0px))]
-            overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]
-            [.scope-popup-bottom-sheet-body-list_&]:h-full"
-          >
+          <div className="sheet-scroll">
             <AsyncContent
               loading={!detailExpense && deepLinkExpense.isLoading}
               error={!detailExpense && deepLinkExpense.error}

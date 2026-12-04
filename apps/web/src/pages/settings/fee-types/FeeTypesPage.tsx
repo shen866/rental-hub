@@ -65,7 +65,7 @@ export default function FeeTypesPage() {
         placeholder="搜索附加费类型"
         className="field-search"
       />
-      <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
+      <Card className="card-frame">
         <AsyncContent
           loading={query.isLoading}
           error={query.error}

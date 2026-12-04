@@ -20,12 +20,7 @@ export default function ExpenseDetailPopup({
 
   return (
     <ResponsivePopup {...transition} detail label="支出详情" onClose={onClose}>
-      <div
-        className="[--form-popup-gutter:var(--space-16)] max-h-[inherit]
-        [padding:0_var(--form-popup-gutter)_calc(var(--space-24)_+_env(safe-area-inset-bottom,0px))]
-        overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]
-        [.scope-popup-bottom-sheet-body-list_&]:h-full"
-      >
+      <div className="sheet-scroll">
         <AsyncContent
           loading={detail.isLoading}
           error={detail.error}

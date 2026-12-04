@@ -115,9 +115,7 @@ export default function ApartmentRooms({
         </div>
       </div>
       {!canView ? (
-        <p className="text-muted text-ui-secondary leading-ui-body">
-          当前账号没有查看房间的权限。
-        </p>
+        <p className="supporting-text">当前账号没有查看房间的权限。</p>
       ) : (
         <AsyncContent
           loading={query.isLoading}
@@ -126,7 +124,7 @@ export default function ApartmentRooms({
           onRetry={() => void query.refetch()}
         >
           {view === 'list' ? (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2">
+            <div className="card-grid">
               {rooms.map((room) => (
                 <ApartmentRoomListItem
                   key={room.id}
@@ -138,7 +136,7 @@ export default function ApartmentRooms({
             </div>
           ) : (
             <RoomMatrixFloors
-              className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2"
+              className="card-grid"
               rooms={rooms}
               action={evaluating && editable ? 'edit' : 'view'}
               onOpen={setEditingRoom}

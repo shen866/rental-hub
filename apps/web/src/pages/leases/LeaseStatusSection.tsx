@@ -88,7 +88,7 @@ export default function LeaseStatusSection({
     lease.status === 'PENDING_CHECKOUT' &&
     onScheduleCheckout;
   return (
-    <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
+    <Card className="card-frame">
       <section className="grid gap-2" aria-label="租约当前状态">
         <div className="flex items-center flex-wrap justify-center gap-2">
           <h2>{title}</h2>

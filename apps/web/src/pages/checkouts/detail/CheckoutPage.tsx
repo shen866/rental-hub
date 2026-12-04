@@ -96,7 +96,7 @@ export default function CheckoutPage() {
                       {checkoutStatusLabels[checkout.status] ?? checkout.status}
                     </Tag>
                   }
-                  className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+                  className="card-frame"
                   headerClassName="section-heading"
                   title={<h2>验收单信息</h2>}
                 >
@@ -134,12 +134,12 @@ export default function CheckoutPage() {
                   />
                 </Card>
                 <Card
-                  className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+                  className="card-frame"
                   headerClassName="section-heading"
                   title={<h2>结算结果</h2>}
                 >
                   {checkout.status === 'INSPECTED' && !checkout.leaseId ? (
-                    <p className="text-muted text-ui-secondary leading-ui-body">
+                    <p className="supporting-text">
                       房东侧退房在拿房合同终止时一步完成结算，无需在此办理租客退租结算。
                     </p>
                   ) : (
@@ -233,7 +233,7 @@ export default function CheckoutPage() {
             visible={canVoid && voidVisible}
             onClose={() => setVoidVisible(false)}
           >
-            <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
+            <p className="supporting-text form-hint">
               作废原因会留存在结算记录中，并允许重新办理。
             </p>
             <SheetForm

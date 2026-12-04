@@ -33,20 +33,15 @@ export default function RolePermissionHistoryPopup({
       >
         <div className="flex flex-col gap-0">
           {history.map((entry) => (
-            <div
-              className="min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0"
-              key={entry.id}
-            >
-              <div className="text-ui-body leading-ui-body font-semibold">
-                {entry.reason}
-              </div>
-              <p className="text-muted text-ui-meta leading-ui-body mt-1">
+            <div className="record-row" key={entry.id}>
+              <div className="record-title">{entry.reason}</div>
+              <p className="meta-text mt-1">
                 {formatDateTime(entry.createdAt)}
               </p>
-              <p className="text-muted text-ui-meta leading-ui-body mt-1">
+              <p className="meta-text mt-1">
                 变更前：{entry.before.join('、') || '无权限'}
               </p>
-              <p className="text-muted text-ui-meta leading-ui-body mt-1">
+              <p className="meta-text mt-1">
                 变更后：{entry.after.join('、') || '无权限'}
               </p>
             </div>

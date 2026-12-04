@@ -133,14 +133,9 @@ export default function BookingsPage() {
         </div>
       )}
       {!canView && (
-        <p className="text-muted text-ui-secondary leading-ui-body">
-          当前账号没有查看预订的权限。
-        </p>
+        <p className="supporting-text">当前账号没有查看预订的权限。</p>
       )}
-      <section
-        className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2 empty:hidden
-        [&>[role=status]]:col-span-full [&>[role=alert]]:col-span-full"
-      >
+      <section className="card-grid card-grid-feedback">
         {canView && (
           <AsyncContent
             loading={query.isLoading}

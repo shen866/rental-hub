@@ -56,8 +56,7 @@ export default function DashboardRoomStatistics() {
     <dl
       aria-label="房间状态统计"
       className="grid grid-flow-col auto-cols-fr m-0 py-4 px-2
-        [background:linear-gradient(115deg,var(--surface),var(--brand-tint))] card-frame border border-solid
-        border-line rounded-ui-card shadow-ui-card"
+        [background:linear-gradient(115deg,var(--surface),var(--brand-tint))] card-frame"
     >
       {metrics.map(({ label, unit, query, icon: Icon }) => (
         <div

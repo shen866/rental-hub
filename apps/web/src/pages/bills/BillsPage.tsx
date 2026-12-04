@@ -129,7 +129,7 @@ export default function BillsPage() {
     setLimit(DISPLAY_BATCH);
   }
   return (
-    <div className="flex flex-col gap-(--section-gap)">
+    <div className="page-sections">
       <ModuleHeader module="billing" />
       {!canView ? (
         <p>当前账号没有查看账单的权限。</p>

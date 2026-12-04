@@ -55,13 +55,11 @@ export default function LeaseDetailPage() {
     return (
       <DetailPageLayout title={title} back="/leases">
         <Card
-          className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+          className="card-frame"
           headerClassName="section-heading"
           title={<h2>合同详情</h2>}
         >
-          <p className="text-muted text-ui-secondary leading-ui-body">
-            当前账号没有查看租约的权限。
-          </p>
+          <p className="supporting-text">当前账号没有查看租约的权限。</p>
         </Card>
       </DetailPageLayout>
     );
@@ -85,7 +83,7 @@ export default function LeaseDetailPage() {
       >
         {lease && activeTab === 'workbench' && <LeaseWorkbench lease={lease} />}
         {lease && activeTab === 'info' && (
-          <div className="flex flex-col gap-(--section-gap)">
+          <div className="page-sections">
             {lease.tenant && (
               <LeaseTenantProfile
                 tenant={lease.tenant}

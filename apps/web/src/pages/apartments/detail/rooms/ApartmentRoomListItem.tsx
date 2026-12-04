@@ -23,7 +23,7 @@ export default function ApartmentRoomListItem({
 
   return (
     <ActionCard
-      className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      className="card-frame"
       bodyClassName="flex justify-between items-center gap-2 text-start"
       onOpen={onOpen}
       aria-haspopup="dialog"
@@ -36,24 +36,20 @@ export default function ApartmentRoomListItem({
           </strong>
           <RoomStateTags room={room} compact />
         </span>
-        <span className="text-muted text-ui-meta leading-ui-body [overflow-wrap:anywhere]">
-          {details}
-        </span>
+        <span className="meta-text [overflow-wrap:anywhere]">{details}</span>
         {evaluating && (
-          <span className="text-muted text-ui-meta leading-ui-body [overflow-wrap:anywhere]">
+          <span className="meta-text [overflow-wrap:anywhere]">
             {room.furnishings?.join('、') || '家具家电待补充'}
           </span>
         )}
       </span>
       {!evaluating && (
         <span className="grid gap-0.25 min-w-0 text-end">
-          <span className="text-muted text-ui-meta leading-ui-body [overflow-wrap:anywhere]">
-            目标月租
-          </span>
-          <strong className="text-ink text-ui-body leading-ui-body font-semibold [overflow-wrap:anywhere]">
+          <span className="meta-text [overflow-wrap:anywhere]">目标月租</span>
+          <strong className="text-ink record-title [overflow-wrap:anywhere]">
             {formatMoney(room.targetRent)}
           </strong>
-          <span className="text-muted text-ui-meta leading-ui-body [overflow-wrap:anywhere]">
+          <span className="meta-text [overflow-wrap:anywhere]">
             分摊 {formatPercent(room.shareRatio)}
           </span>
         </span>

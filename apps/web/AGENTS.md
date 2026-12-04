@@ -55,9 +55,9 @@
 
 - 数字、日期和编号使用 `font-variant-numeric: tabular-nums`。生产环境优先使用本地字体或字体子集，避免外部字体加载影响首屏。
 - [tokens.css](src/styles/tokens.css) 集中维护项目设计变量和 antd-mobile 公开主题变量，支持浅色和深色模式。[global.css](src/global.css) 是 Tailwind CSS v4 入口，统一维护基础重置、排版和 Tailwind 主题映射。Preflight 关闭，由项目基础样式与 antd-mobile 提供默认外观。
-- 组件样式直接写成 JSX 中的完整 Tailwind 工具类，例如 `className="grid grid-cols-1 gap-4 md:grid-cols-2"`。颜色和排版用项目语义类，如 `bg-page`、`text-muted`、`text-ui-body`。间距以 4px 为基数，`md:` 和 `lg:` 分别从 768px 和 1024px 起。
-- 状态样式使用 Tailwind 变体或完整工具类字符串的条件组合。用 antd-mobile 公开属性及 CSS 变量定制组件。运行时计算的数值可以通过 `style` 设置为 CSS 变量，由工具类引用。
-- 多个模块复用的组件库外观、安全区和吸顶等组合在 [shared-utilities.css](src/styles/shared-utilities.css) 定义为具名 Tailwind `@utility`，在 JSX 与普通工具类组合。页面和组件的专用布局就近写在 JSX。禁止依赖其他组件的类名、样式加载顺序、`.adm-*` 内部选择器或 `!important`。
+- 多个业务模块出现相同的界面结构时，先比对元素职责、断点和状态，再按用途抽取具名样式。页面分区、长表单、卡片网格和弹层布局放在 [layout.css](src/styles/layout.css)，卡片外观、记录行和指标排版放在 [records.css](src/styles/records.css)。例如列表容器使用 `card-grid`，卡片使用 `card-frame`。两者独立使用。
+- 仅属于一个模块或组件的复杂布局、子元素和响应式规则就近放在 `*.module.css`。样式表通过 `@reference` 引用全局主题，在 `@layer components` 中组合 Tailwind 和 CSS。简单排版、间距和个别差异可以在 JSX 使用工具类。间距以 4px 为基数，`md` 和 `lg` 分别从 768px 和 1024px 起。
+- [shared-utilities.css](src/styles/shared-utilities.css) 定义可组合的 Tailwind `@utility`，包括字段、标签和页签。状态通过现有 ARIA 属性、具名变体或条件类表达，运行时计算值通过 CSS 变量传递。使用语义 Token 和 antd-mobile 公开属性、公开 CSS 变量。禁止依赖其他组件的私有类名、样式加载顺序、`.adm-*` 内部选择器或 `!important`。
 
 ## React 文件与组件体
 

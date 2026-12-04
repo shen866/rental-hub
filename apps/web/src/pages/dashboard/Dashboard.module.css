@@ -1,0 +1,83 @@
+@reference '../../global.css';
+
+@layer components {
+  .page {
+    --section-heading-margin-bottom: var(--space-8);
+    --section-gap: var(--space-20);
+    overflow-anchor: none;
+  }
+
+  .columns,
+  .column {
+    @apply grid min-w-0;
+    gap: inherit;
+  }
+
+  .column:empty {
+    display: none;
+  }
+
+  @media (min-width: 1050px) {
+    .columns:has(> .column:not(:empty)) {
+      align-items: start;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    }
+
+    .column:has(+ .column:empty),
+    .column:empty + .column {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .summary {
+    @apply rounded-ui-summary bg-right bg-no-repeat p-5 shadow-ui-card;
+    --metric-label-color: var(--summary-ink);
+    color: var(--summary-ink);
+    background-image:
+      url('./apartment-floor-plan.svg'),
+      linear-gradient(
+        120deg,
+        color-mix(in srgb, var(--adm-color-primary) 78%, black),
+        var(--adm-color-primary)
+      );
+    background-size:
+      min(52%, 260px) auto,
+      cover;
+  }
+
+  .total {
+    @apply min-w-0;
+
+    & strong {
+      @apply text-ui-total leading-ui-display font-bold;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .note {
+    @apply mt-1 block text-ui-meta leading-ui-body;
+    overflow-wrap: anywhere;
+  }
+
+  .metrics {
+    @apply mx-0 mt-4 mb-0 grid grid-cols-2 gap-3 pt-3;
+    border-top: 1px solid var(--summary-divider);
+  }
+
+  .detailsLink {
+    @apply mt-4 px-3 text-start font-semibold;
+    --adm-button-background-color: transparent;
+    --adm-button-border-color: var(--summary-divider);
+    --adm-button-text-color: var(--summary-ink);
+    --adm-button-border-radius: var(--radius-card);
+
+    &:active {
+      background-color: rgb(255 255 255 / 12%);
+    }
+
+    &:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: 3px;
+    }
+  }
+}

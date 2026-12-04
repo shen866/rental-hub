@@ -73,15 +73,13 @@ export default function MeterReadingPopup({
       label="录入水电读数"
       onClose={mutation.isPending ? undefined : onClose}
     >
-      <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
-        {billName(bill)}
-      </p>
-      <div className="py-4 px-0 [border-top:1px_solid_var(--line)] [&_h3]:mb-3">
+      <p className="supporting-text form-hint">{billName(bill)}</p>
+      <div className="form-section">
         {contextQuery.isLoading ? (
           <SpinLoading />
         ) : contextQuery.isError ? (
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)] [&&]:m-0">
+            <p className="supporting-text">
               上期读数加载失败：{getErrorMessage(contextQuery.error)}
             </p>
             <Button
@@ -96,7 +94,7 @@ export default function MeterReadingPopup({
             </Button>
           </div>
         ) : (
-          <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)] [&&]:m-0">
+          <p className="supporting-text">
             上期{context?.meterType === 'WATER' ? '水表' : '电表'}（
             {context?.previousMonth}）：
             {previousText(

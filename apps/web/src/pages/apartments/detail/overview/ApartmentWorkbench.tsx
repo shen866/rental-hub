@@ -35,7 +35,7 @@ export default function ApartmentWorkbench({
           deleting={deleting}
         />
       )}
-      <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
+      <Card className="card-frame">
         <ApartmentProfile apartment={apartment} />
         {active && canViewLedger && (
           <ApartmentOverview

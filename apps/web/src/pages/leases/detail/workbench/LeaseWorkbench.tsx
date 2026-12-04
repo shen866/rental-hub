@@ -52,7 +52,7 @@ export default function LeaseWorkbench({
       ? (receivables.data?.data.items[0]?.collectibleRemaining ?? 0)
       : 0;
   return (
-    <div className="flex flex-col gap-(--section-gap)">
+    <div className="page-sections">
       <LeaseStatusSection
         key={lease.id}
         lease={lease}

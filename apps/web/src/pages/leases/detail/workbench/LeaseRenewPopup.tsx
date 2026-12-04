@@ -76,7 +76,7 @@ export default function LeaseRenewPopup({
       visible={visible}
       onClose={onClose}
     >
-      <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
+      <p className="supporting-text form-hint">
         续约沿用原合同、押金和历史账单；未约定退房时到期自动转为不定期租约
       </p>
       <SheetForm

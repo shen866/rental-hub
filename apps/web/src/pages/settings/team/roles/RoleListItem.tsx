@@ -25,8 +25,7 @@ export default function RoleListItem({
 
   return (
     <RecordActions
-      className="overflow-hidden [-webkit-user-select:none] select-none bg-surface card-frame border border-solid
-        border-line rounded-ui-card shadow-ui-card"
+      className="overflow-hidden [-webkit-user-select:none] select-none bg-surface card-frame"
       rightActions={[
         ...(invalid
           ? [
@@ -79,7 +78,7 @@ export default function RoleListItem({
                 : `${role.permissions.length} 项权限`}
             </span>
           </div>
-          <p className="mbs-1 text-muted text-ui-meta leading-ui-body [overflow-wrap:anywhere]">
+          <p className="mbs-1 meta-text [overflow-wrap:anywhere]">
             {role.description ?? '未填写角色说明'}
           </p>
           <div className="flex flex-wrap items-center gap-y-1 gap-x-2 mbs-2 text-muted text-ui-caption leading-ui-body">

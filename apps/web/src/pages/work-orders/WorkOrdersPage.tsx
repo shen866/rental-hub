@@ -131,8 +131,8 @@ export default function WorkOrdersPage() {
         </div>
       )}
       {!canView && (
-        <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
-          <p className="text-muted text-ui-secondary leading-ui-body">
+        <Card className="card-frame">
+          <p className="supporting-text">
             {canCreate
               ? '当前账号可以创建工单，无法查看记录。'
               : '当前账号没有查看工单的权限。'}
@@ -160,7 +160,7 @@ export default function WorkOrdersPage() {
                   data-stage={stage}
                 >
                   <h3>{workOrderStatusLabels[stage]}</h3>
-                  <div className="grid gap-2 empty:hidden [&>[role=status]]:col-span-full [&>[role=alert]]:col-span-full">
+                  <div className="grid gap-2 card-grid-feedback">
                     {items.map((order) => (
                       <WorkOrderCard
                         key={order.id}
@@ -187,10 +187,7 @@ export default function WorkOrdersPage() {
           </AsyncContent>
         </>
       ) : (
-        <section
-          className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2 empty:hidden
-          [&>[role=status]]:col-span-full [&>[role=alert]]:col-span-full"
-        >
+        <section className="card-grid card-grid-feedback">
           {canView && (
             <AsyncContent
               loading={list.isLoading}

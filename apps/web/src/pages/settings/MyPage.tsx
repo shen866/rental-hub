@@ -11,6 +11,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import ProfileHeader from './ProfileHeader';
 import ProfileSettings from './ProfileSettings';
+import styles from './SettingsMenu.module.css';
 
 /** 我的：账号与设置，以及组织的数据管理入口。 */
 export default function MyPage() {
@@ -30,38 +31,18 @@ export default function MyPage() {
     }
   };
   return (
-    <div className="flex flex-col gap-(--section-gap)">
+    <div className="page-sections">
       <ProfileHeader />
       <ProfileSettings />
       {(canViewFlows || canViewDeposits || canMigrate) && (
         <section>
-          <h2 className="[margin:0_0_var(--space-8)] text-ink [.scope-my-page-settings-list+&]:mt-(--section-gap)">
-            数据管理
-          </h2>
-          <List
-            className="scope-my-page-settings-list [&&]:border [&&]:border-solid [&&]:border-line [&&]:rounded-ui-card
-            [&&]:overflow-hidden [&&]:[--border-inner:none] [&&]:[--border-top:none] [&&]:[--border-bottom:none]
-            [&&]:[--padding-left:14px] [&&]:[--padding-right:14px] [&&]:[--font-size:var(--text-body)]
-            scope-my-page-data-list"
-          >
+          <h2 className={styles.heading}>数据管理</h2>
+          <List className={styles.list} data-kind="data">
             {canViewFlows && (
-              <Link
-                to="/payments"
-                className="scope-my-page-menu-link [.scope-my-page-setting-card+&]:[--border-inner:1px_solid_var(--line)]
-                  [&+&]:[--border-inner:1px_solid_var(--line)] block text-inherit no-underline"
-              >
+              <Link to="/payments" className={styles.link}>
                 <List.Item
-                  className="scope-my-page-setting-card
-                    [.scope-my-page-settings-list_&]:[--adm-color-background:var(--surface)]
-                    [.scope-my-page-settings-list_&]:py-1 [&+&]:[--border-inner:1px_solid_var(--line)]
-                    [.scope-my-page-menu-link+&]:[--border-inner:1px_solid_var(--line)]"
-                  prefix={
-                    <PayCircleOutline
-                      className="block [box-sizing:content-box] p-2 rounded-[10px]
-                      [background:var(--adm-color-fill-content)] text-primary text-[18px]
-                      [.scope-my-page-data-list_&]:text-status-success"
-                    />
-                  }
+                  className={styles.item}
+                  prefix={<PayCircleOutline className={styles.icon} />}
                   arrow
                 >
                   收支流水
@@ -69,23 +50,10 @@ export default function MyPage() {
               </Link>
             )}
             {canViewExpenses && (
-              <Link
-                to="/expenses"
-                className="scope-my-page-menu-link [.scope-my-page-setting-card+&]:[--border-inner:1px_solid_var(--line)]
-                  [&+&]:[--border-inner:1px_solid_var(--line)] block text-inherit no-underline"
-              >
+              <Link to="/expenses" className={styles.link}>
                 <List.Item
-                  className="scope-my-page-setting-card
-                    [.scope-my-page-settings-list_&]:[--adm-color-background:var(--surface)]
-                    [.scope-my-page-settings-list_&]:py-1 [&+&]:[--border-inner:1px_solid_var(--line)]
-                    [.scope-my-page-menu-link+&]:[--border-inner:1px_solid_var(--line)]"
-                  prefix={
-                    <HandPayCircleOutline
-                      className="block [box-sizing:content-box] p-2 rounded-[10px]
-                      [background:var(--adm-color-fill-content)] text-primary text-[18px]
-                      [.scope-my-page-data-list_&]:text-status-success"
-                    />
-                  }
+                  className={styles.item}
+                  prefix={<HandPayCircleOutline className={styles.icon} />}
                   arrow
                 >
                   应付支出
@@ -94,16 +62,8 @@ export default function MyPage() {
             )}
             {canViewDeposits && (
               <List.Item
-                className="scope-my-page-setting-card
-                  [.scope-my-page-settings-list_&]:[--adm-color-background:var(--surface)]
-                  [.scope-my-page-settings-list_&]:py-1 [&+&]:[--border-inner:1px_solid_var(--line)]
-                  [.scope-my-page-menu-link+&]:[--border-inner:1px_solid_var(--line)]"
-                prefix={
-                  <BillOutline
-                    className="block [box-sizing:content-box] p-2 rounded-[10px] [background:var(--adm-color-fill-content)]
-                    text-primary text-[18px] [.scope-my-page-data-list_&]:text-status-success"
-                  />
-                }
+                className={styles.item}
+                prefix={<BillOutline className={styles.icon} />}
                 onClick={() => void navigate('/deposits')}
                 arrow
               >
@@ -112,16 +72,8 @@ export default function MyPage() {
             )}
             {canMigrate && (
               <List.Item
-                className="scope-my-page-setting-card
-                  [.scope-my-page-settings-list_&]:[--adm-color-background:var(--surface)]
-                  [.scope-my-page-settings-list_&]:py-1 [&+&]:[--border-inner:1px_solid_var(--line)]
-                  [.scope-my-page-menu-link+&]:[--border-inner:1px_solid_var(--line)]"
-                prefix={
-                  <UploadOutline
-                    className="block [box-sizing:content-box] p-2 rounded-[10px] [background:var(--adm-color-fill-content)]
-                    text-primary text-[18px] [.scope-my-page-data-list_&]:text-status-success"
-                  />
-                }
+                className={styles.item}
+                prefix={<UploadOutline className={styles.icon} />}
                 onClick={() => void navigate('/imports/migration')}
               >
                 数据迁移

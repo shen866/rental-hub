@@ -35,8 +35,7 @@ export default function BillStatementCard({
         onView={onView}
         actions={actions}
         aria-label={`账单 ${statement.ref} 的操作`}
-        className="self-stretch min-w-0 [overflow-wrap:anywhere] card-frame border border-solid border-line rounded-ui-card
-      shadow-ui-card relative isolate"
+        className="self-stretch min-w-0 [overflow-wrap:anywhere] card-frame relative isolate"
       >
         <header className="flex items-center gap-3">
           <span

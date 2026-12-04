@@ -211,10 +211,7 @@ export default function CollectionPage({
     statements.isSuccess &&
     receiptCents > 0 &&
     Number.isFinite(receiptCents) && (
-      <p
-        className="mbs-2 mbe-3 text-muted text-ui-meta leading-ui-body"
-        aria-live="polite"
-      >
+      <p className="mbs-2 mbe-3 meta-text" aria-live="polite">
         预计核销 {formatMoney(Math.min(receiptCents, allocatableCents) / 100)} ·
         未分配转预付款{' '}
         {formatMoney(Math.max(receiptCents - allocatableCents, 0) / 100)}
@@ -379,7 +376,7 @@ export default function CollectionPage({
             if (canReadLease) void lease.refetch();
           }}
         >
-          <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
+          <Card className="card-frame">
             <h2 className="leading-ui-body [overflow-wrap:anywhere]">
               {heading}
             </h2>
@@ -468,7 +465,7 @@ export default function CollectionPage({
               </p>
             )}
             {!singleBill && !purpose && (
-              <p className="mbs-2 mbe-3 text-muted text-ui-meta leading-ui-body">
+              <p className="mbs-2 mbe-3 meta-text">
                 {hasBills
                   ? '先按勾选顺序核销，再按账期核销其他账单，余款记为租约预付款。'
                   : canChooseBills

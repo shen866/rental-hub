@@ -76,10 +76,7 @@ export default function BatchRoomsEditor({
   return (
     <>
       <header className="page-header">
-        <NavBar
-          className="[--height:var(--page-header-nav-height)]"
-          onBack={() => void close()}
-        >
+        <NavBar className="page-navbar" onBack={() => void close()}>
           <h1>批量添加房间</h1>
         </NavBar>
       </header>

@@ -73,7 +73,7 @@ export default function BatchMeterReadingPopup({
       visible={visible}
       onClose={onClose}
     >
-      <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
+      <p className="supporting-text form-hint">
         同一租约本次确认的水电费用合开一张新账单。录入失败的项目可以单独重试。
       </p>
       <RoomPicker
@@ -86,12 +86,9 @@ export default function BatchMeterReadingPopup({
         }}
       />
       {results.length > 0 && (
-        <div className="flex flex-col gap-0 py-4 px-0 [border-top:1px_solid_var(--line)] [&_h3]:mb-3">
+        <div className="flex flex-col gap-0 form-section">
           {results.map((result) => (
-            <div
-              className="min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0"
-              key={result.billId}
-            >
+            <div className="record-row" key={result.billId}>
               <strong>
                 {billingPeriodName(
                   leaseBills.find((bill) => bill.id === result.billId)
@@ -100,9 +97,7 @@ export default function BatchMeterReadingPopup({
                 · {result.success ? '补录成功' : '补录失败'}
               </strong>
               {result.error && (
-                <span className="text-muted text-ui-meta leading-ui-body mt-1">
-                  {result.error}
-                </span>
+                <span className="meta-text mt-1">{result.error}</span>
               )}
             </div>
           ))}
@@ -126,10 +121,7 @@ export default function BatchMeterReadingPopup({
           }
         >
           {leaseBills.map((bill) => (
-            <div
-              className="py-4 px-0 [border-top:1px_solid_var(--line)] [&_h3]:mb-3"
-              key={bill.id}
-            >
+            <div className="form-section" key={bill.id}>
               <strong>
                 {billingPeriodName(bill.billingMonth)} · {bill.name}
               </strong>

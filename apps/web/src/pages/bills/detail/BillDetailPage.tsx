@@ -47,12 +47,9 @@ export default function BillDetailPage() {
   }
 
   return (
-    <div className="flex flex-col gap-(--section-gap)">
+    <div className="page-sections">
       <header className="page-header bg-surface [font-weight:650]">
-        <NavBar
-          className="[--height:var(--page-header-nav-height)]"
-          onBack={() => back('/bills')}
-        >
+        <NavBar className="page-navbar" onBack={() => back('/bills')}>
           <h1>账单详情</h1>
         </NavBar>
       </header>

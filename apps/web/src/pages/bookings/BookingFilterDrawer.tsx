@@ -24,11 +24,7 @@ export default function BookingFilterDrawer({
     >
       {(draft, setDraft) => (
         <>
-          <div
-            className="flex flex-1 flex-col gap-1 min-w-0"
-            role="group"
-            aria-label="预订状态"
-          >
+          <div className="field-stack" role="group" aria-label="预订状态">
             <span className="text-muted text-ui-meta">预订状态</span>
             <Selector
               columns={2}
@@ -46,7 +42,7 @@ export default function BookingFilterDrawer({
               }
             />
           </div>
-          <label className="flex flex-1 flex-col gap-1 min-w-0">
+          <label className="field-stack">
             <span className="text-muted text-ui-meta">关键词</span>
             <Input
               className="field-input"

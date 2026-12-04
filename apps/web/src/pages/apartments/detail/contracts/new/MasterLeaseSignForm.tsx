@@ -71,7 +71,7 @@ export default function MasterLeaseSignForm({
     <>
       <header className="page-header">
         <NavBar
-          className="[--height:var(--page-header-nav-height)]"
+          className="page-navbar"
           onBack={() => {
             if (!sign.isPending) onClose();
           }}
