@@ -42,6 +42,11 @@ export default function LeaseDetailPage() {
   const activeTab =
     tabs.find(({ key }) => key === requestedTab)?.key ?? 'workbench';
   const lease = query.data?.data as LeaseDetailResponseDto | undefined;
+  const canEditTenant =
+    canManage &&
+    !!lease &&
+    lease.status !== 'TERMINATED' &&
+    lease.status !== 'HANDED_OVER';
   const title = lease
     ? `${lease.room?.apartment?.name ?? '公寓'} ${lease.room?.roomNo ?? '房间'} · ${lease.tenant?.name ?? '租客'}`
     : '租约详情';
@@ -82,7 +87,10 @@ export default function LeaseDetailPage() {
         {lease && activeTab === 'info' && (
           <div className="flex flex-col gap-(--section-gap)">
             {lease.tenant && (
-              <LeaseTenantProfile tenant={lease.tenant} canManage={canManage} />
+              <LeaseTenantProfile
+                tenant={lease.tenant}
+                canManage={canEditTenant}
+              />
             )}
             <LeaseContractInfoSection lease={lease} />
             <LeaseContractsSection
