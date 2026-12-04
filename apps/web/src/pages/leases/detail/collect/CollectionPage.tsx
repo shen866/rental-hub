@@ -57,7 +57,13 @@ function unavailableStatements(bills: BillStatementDto[], ids: string[]) {
 }
 
 /** 按待收账单登记租约收款，已核销的尾款按指定账单追缴。 */
-export default function CollectionPage() {
+export default function CollectionPage({
+  statementId,
+  onCollected,
+}: {
+  statementId?: string;
+  onCollected?: () => void;
+}) {
   const { id = '' } = useParams();
   const goBack = usePageBack();
   const [form] = Form.useForm<CollectionForm>();
@@ -75,7 +81,9 @@ export default function CollectionPage() {
     difference?: 'over' | 'short';
     content: string;
   } | null>(null);
-  const initialIds = [...new Set(params.getAll('statementId'))];
+  const initialIds = statementId
+    ? [statementId]
+    : [...new Set(params.getAll('statementId'))];
   const [selection, setSelection] = useState<{
     context: string;
     ids: string[];
@@ -189,7 +197,8 @@ export default function CollectionPage() {
     },
     onSuccess: async (destination) => {
       if (recoveryId) Toast.show('账单追缴已登记');
-      goBack(destination);
+      if (onCollected) onCollected();
+      else goBack(destination);
       await client.invalidateQueries();
     },
     onError: (error) =>
@@ -352,8 +361,8 @@ export default function CollectionPage() {
       ]}
     />
   );
-  return (
-    <DetailPageLayout title="登记收款" back={`/leases/${id}`}>
+  const content = (
+    <>
       {!allowed || !validContext ? (
         <p>
           {allowed ? '请从对应业务重新进入收款页。' : '当前账号没有办理权限。'}
@@ -516,6 +525,13 @@ export default function CollectionPage() {
         </AsyncContent>
       )}
       {confirmationDialog}
+    </>
+  );
+  return onCollected ? (
+    content
+  ) : (
+    <DetailPageLayout title="登记收款" back={`/leases/${id}`}>
+      {content}
     </DetailPageLayout>
   );
 }

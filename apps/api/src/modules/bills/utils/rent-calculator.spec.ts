@@ -29,17 +29,17 @@ describe('统一租金计算', () => {
       calculateSettledRent({ ...base, terminateDate: base.leaseStart }),
     ).toBe(3000);
   });
-  it('季付仅最后月转日租，前面两个月保留整月租金', () => {
+  it('季付转日租按本周期 71 个实际入住日收费', () => {
     expect(
       calculateSettledRent({
         ...base,
         periodAmount: 9000,
         cycleMonths: 3,
         terminateDate: '2026-11-10',
-        dailyStart: '2026-11-01',
+        dailyStart: '2026-09-01',
         dailyRent: 120,
       }),
-    ).toBe(7200);
+    ).toBe(8520);
   });
   it('季付按月结算，已入住两个月收两个月完整租金', () => {
     expect(

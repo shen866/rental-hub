@@ -1,6 +1,5 @@
 import { Card, Button, List } from 'antd-mobile';
 import { useQueries } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
 import {
   getBillsControllerStatementQueryOptions,
   type Bill,
@@ -27,7 +26,8 @@ export default function CheckoutBillList({
   onCollect: (statementId: string) => void;
 }) {
   const { user } = useAuth();
-  const canCollect = hasPermission(user, 'payment:collect');
+  const canCollect =
+    hasPermission(user, 'payment:collect') && hasPermission(user, 'bill:view');
   const byStatement = new Map<string, Bill[]>();
   for (const fee of bills ?? []) {
     if (!fee.statementId) continue;
@@ -88,7 +88,7 @@ export default function CheckoutBillList({
                     )
                   }
                 >
-                  {canView ? <Link to={`/bills/${id}`}>{label}</Link> : label}
+                  {label}
                 </List.Item>
               );
             })}

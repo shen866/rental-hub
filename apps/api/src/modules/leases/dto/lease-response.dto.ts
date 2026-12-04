@@ -111,8 +111,17 @@ export class LeaseListItemResponseDto extends LeaseWithRelationsDto {
   monthlyFixedAmount: number;
 }
 
+export class CheckoutRentPeriodDto {
+  startDate: string;
+  occupiedDays: number;
+  remainingDays: number;
+}
+
 /** 租约详情（含房间、租客、费用、押金、合同照片） */
 export class LeaseDetailResponseDto extends LeaseWithRelationsDto {
+  @ApiPropertyOptional({ type: CheckoutRentPeriodDto })
+  checkoutRentPeriod?: CheckoutRentPeriodDto;
+
   deposits: Deposit[];
 
   /** 租约合同照片（租客侧/房东侧，不含文件内容，预览走 contracts/:id/file 端点） */

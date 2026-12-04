@@ -15,6 +15,7 @@ import LeaseCreatePage from './pages/rooms/detail/lease/new/LeaseCreatePage';
 import RoomDetailPage from './pages/rooms/detail/RoomDetailPage';
 import RoomOverviewPage from './pages/rooms/RoomOverviewPage';
 import BookingsPage from './pages/bookings/BookingsPage';
+import CheckoutWorkflowPage from './pages/checkouts/settlement/CheckoutWorkflowPage';
 import LeaseCollectionRoute from './pages/leases/detail/collect/LeaseCollectionRoute';
 import BusinessCollectionPage from './pages/leases/detail/collect/BusinessCollectionPage';
 import BillsPage from './pages/bills/BillsPage';
@@ -60,6 +61,10 @@ export default function App() {
               <Route path="/setup" element={<SetupPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route element={<RequireAuth />}>
+                <Route
+                  path="/leases/:id/checkout"
+                  element={<CheckoutWorkflowPage />}
+                />
                 <Route element={<AppShell />}>
                   <Route index element={<DashboardPage />} />
                   <Route path="/more" element={<MyPage />} />

@@ -127,7 +127,6 @@ export default function LeaseStatusSection({
               <LeaseCheckoutPlanActions
                 leaseId={lease.id}
                 terminateDate={managedPlan.terminateDate}
-                inspection={managedPlan.inspection}
               />
             )}
           </div>

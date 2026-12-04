@@ -507,21 +507,17 @@ describe('租约变更和资金回退', () => {
       .set(headers)
       .send({ terminateDate: date, terminationReason: 'MUTUAL' })
       .expect(201);
-    await f.req
-      .post(plan + '/inspection')
-      .set(member.headers)
-      .send({
-        damageDeduction: 1100,
-        inspectionNote: '待复核',
-        finalWaterReading: 0,
-        finalPowerReading: 0,
-      })
-      .expect(201);
     const pending = await state(f.id);
     await f.req
       .post(plan + '/settle')
       .set(member.headers)
-      .send({ paymentAmount: 100, paymentMethod: 'CASH' })
+      .send({
+        damageDeduction: 1100,
+        finalWaterReading: 0,
+        finalPowerReading: 0,
+        paymentAmount: 100,
+        paymentMethod: 'CASH',
+      })
       .expect(403);
     expect(await state(f.id)).toEqual(pending);
     await f.req
@@ -531,6 +527,7 @@ describe('租约变更和资金回退', () => {
         damageDeduction: null,
         inspectionNote: null,
         finalWaterReading: null,
+        finalPowerReading: 0,
         refundMethod: 'CASH',
       })
       .expect(201);
@@ -558,33 +555,29 @@ describe('租约变更和资金回退', () => {
         .send({ terminateDate: date, terminationReason: 'MUTUAL' })
         .expect(201);
       const operator = await createUser(app, 'operator');
-      await f.req
-        .post(checkoutPlan + '/inspection')
-        .set(operator.headers)
-        .send({
-          finalWaterReading: 0,
-          finalPowerReading: 0,
-          damageDeduction,
-          inspectionNote: '现场验收',
-        })
-        .expect(201);
+      const inspection = {
+        finalWaterReading: 0,
+        finalPowerReading: 0,
+        damageDeduction,
+        inspectionNote: '现场验收',
+      };
       if (damageDeduction === 0) {
         await f.req
           .post(checkoutPlan + '/settle')
           .set(operator.headers)
-          .send({ refundMethod: 'CASH' })
+          .send({ ...inspection, refundMethod: 'CASH' })
           .expect(403);
         const pending = await state(f.id);
         expect(pending.cash).toEqual(before.cash);
         expect(pending.room.status).toBe('PENDING_MOVE_OUT');
-        expect(pending.lease.checkoutPlan?.inspection?.inspectionNote).toBe(
-          '现场验收',
-        );
+        expect(
+          pending.lease.checkoutPlan?.inspection?.inspectionNote,
+        ).toBeUndefined();
       }
       const result = await f.req
         .post(checkoutPlan + '/settle')
         .set(damageDeduction === 0 ? headers : operator.headers)
-        .send({ refundMethod: 'CASH' })
+        .send({ ...inspection, refundMethod: 'CASH' })
         .expect(201);
       const settled = await state(f.id);
       expect(settled.room.status).toBe('VACANT');

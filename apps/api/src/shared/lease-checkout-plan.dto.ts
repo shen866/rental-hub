@@ -4,7 +4,7 @@ import { IsEnum, IsISO8601, IsOptional, Matches } from 'class-validator';
 import { TerminationReason } from './termination-reason.enum';
 
 export class LeaseCheckoutPlanDto {
-  /** 已保存的现场验收信息。仅通过验收入口写入。 */
+  /** 历史退租计划中已登记的验收信息。 */
   @ApiPropertyOptional({ type: CheckoutInspectionDto, readOnly: true })
   inspection?: CheckoutInspectionDto;
 

@@ -1,3 +1,4 @@
+import { checkoutRentPeriod } from '../entities/rental-month';
 import { LeaseCorrectionsService } from '../services/lease-corrections.service';
 import {
   ConfirmLeaseCorrectionDto,
@@ -90,7 +91,12 @@ export class LeasesController {
       lease.contracts = lease.contracts?.filter(
         (item) => item.side === LeaseContractSide.TENANT,
       );
-    return presentLease(lease);
+    return presentLease({
+      ...lease,
+      checkoutRentPeriod: lease.checkoutPlan
+        ? checkoutRentPeriod(lease, lease.checkoutPlan.terminateDate)
+        : undefined,
+    });
   }
 
   @Get(':id/corrections/versions')

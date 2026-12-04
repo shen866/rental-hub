@@ -1,4 +1,3 @@
-import { CheckoutInspectionDto } from '../../shared/checkout-inspection.dto';
 import { LeaseCheckoutPlanDto } from '../../shared/lease-checkout-plan.dto';
 import type { settlementCashPermissions } from '../identity/permissions.constants';
 import { Injectable } from '@nestjs/common';
@@ -42,10 +41,6 @@ export class CheckoutService {
 
   prepareCheckoutBills(leaseId: string) {
     return this.leaseCheckout.prepareCheckoutBills(leaseId);
-  }
-
-  saveInspection(leaseId: string, inspection: CheckoutInspectionDto) {
-    return this.leaseCheckout.saveInspection(leaseId, inspection);
   }
 
   quoteCheckoutPayment(

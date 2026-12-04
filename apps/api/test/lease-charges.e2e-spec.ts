@@ -1441,6 +1441,47 @@ describe('合同外收费 (e2e)', () => {
     return `${planPath}/settle`;
   }
 
+  it('季付退租以本期已住天数试算并入账，剩余天数不计租', async () => {
+    const start = now.subtract(40, 'day');
+    const startDate = start.format('YYYY-MM-DD');
+    const lease = await createPaidLease(app, headers, {
+      startDate,
+      rentCycle: 'QUARTERLY',
+    });
+    const settle = await startCheckout(lease);
+    const detail = await lease.req
+      .get(`/api/v1/staff/leases/${lease.id}`)
+      .set(headers)
+      .expect(200);
+    expect(detail.body.data.checkoutRentPeriod).toEqual({
+      startDate,
+      occupiedDays: 41,
+      remainingDays: start.add(3, 'month').diff(now, 'day') - 1,
+    });
+    const input = {
+      rentSettlementMode: 'DAILY',
+      dailyRent: 20,
+      finalWaterReading: 0,
+      finalPowerReading: 0,
+    };
+    const quote = await lease.req
+      .post(settle.replace(/settle$/, 'payment-quote'))
+      .set(headers)
+      .send(input)
+      .expect(201);
+    expect(quote.body.data.netAmount).toBe(-1180);
+    const result = await lease.req
+      .post(settle)
+      .set(headers)
+      .send({ ...input, expectedNetAmount: -1180, refundMethod: 'CASH' })
+      .expect(201);
+    expect(result.body.data).toMatchObject({
+      dailyRentDays: 41,
+      rentAdjustmentAmount: -180,
+      settlementNetAmount: -1180,
+    });
+  });
+
   it.each([
     {
       terminationReason: 'TENANT',
@@ -1525,11 +1566,18 @@ describe('合同外收费 (e2e)', () => {
         damageDeduction: 1250,
       };
       const quotePath = settlePath.replace(/settle$/, 'payment-quote');
-      await f.req
+      const quote = await f.req
         .post(quotePath)
         .set(headers)
         .send(inspection)
-        .expect(201, { data: { netAmount: 250 } });
+        .expect(201);
+      expect(quote.body.data).toMatchObject({
+        netAmount: 250,
+        items: expect.arrayContaining([
+          expect.objectContaining({ amount: 1250 }),
+          expect.objectContaining({ amount: -1000 }),
+        ]),
+      });
       await f.req
         .post(settlePath)
         .set(headers)

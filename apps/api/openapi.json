@@ -4684,45 +4684,6 @@
         "tags": ["Leases"]
       }
     },
-    "/api/v1/staff/leases/{id}/checkout-plan/inspection": {
-      "post": {
-        "operationId": "LeasesController_saveInspection",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CheckoutInspectionDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CheckoutInspectionDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "保存现场验收记录",
-        "tags": ["Leases"]
-      }
-    },
     "/api/v1/staff/leases/{id}/checkout-plan/payment-quote": {
       "post": {
         "operationId": "LeasesController_quoteCheckoutPayment",
@@ -9169,7 +9130,7 @@
         "type": "object",
         "properties": {
           "inspection": {
-            "description": "已保存的现场验收信息。仅通过验收入口写入。",
+            "description": "历史退租计划中已登记的验收信息。",
             "readOnly": true,
             "allOf": [
               {
@@ -12761,6 +12722,21 @@
           "powerUnitPrice"
         ]
       },
+      "CheckoutRentPeriodDto": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string"
+          },
+          "occupiedDays": {
+            "type": "number"
+          },
+          "remainingDays": {
+            "type": "number"
+          }
+        },
+        "required": ["startDate", "occupiedDays", "remainingDays"]
+      },
       "LeaseContractResponseDto": {
         "type": "object",
         "properties": {
@@ -12878,6 +12854,9 @@
                 "$ref": "#/components/schemas/LeaseCheckoutPlanDto"
               }
             ]
+          },
+          "checkoutRentPeriod": {
+            "$ref": "#/components/schemas/CheckoutRentPeriodDto"
           },
           "deposits": {
             "type": "array",
@@ -13500,7 +13479,7 @@
             "minimum": 0
           },
           "rentSettlementMode": {
-            "description": "租金结算模式，缺省 MONTHLY：完整月租不退；DAILY：转换区间按独立日价多退少补",
+            "description": "租金结算模式，缺省 MONTHLY：完整月租不退；DAILY：本付款周期按实际入住天数与独立日价结算",
             "enum": ["MONTHLY", "DAILY"],
             "type": "string"
           },
@@ -13508,10 +13487,6 @@
             "type": "number",
             "description": "独立日租金（元/天），DAILY 必填，不由月租推算",
             "minimum": 0.01
-          },
-          "dailyRentStartDate": {
-            "type": "string",
-            "description": "转日租起始日（须为起租日或后续租赁月边界；退租当天计费），缺省时按租约自动推导为最后一个完整租赁月起始日"
           },
           "expectedNetAmount": {
             "type": "number",
@@ -14427,7 +14402,7 @@
             "minimum": 0
           },
           "rentSettlementMode": {
-            "description": "租金结算模式，缺省 MONTHLY：完整月租不退；DAILY：转换区间按独立日价多退少补",
+            "description": "租金结算模式，缺省 MONTHLY：完整月租不退；DAILY：本付款周期按实际入住天数与独立日价结算",
             "enum": ["MONTHLY", "DAILY"],
             "type": "string"
           },
@@ -14435,10 +14410,6 @@
             "type": "number",
             "description": "独立日租金（元/天），DAILY 必填，不由月租推算",
             "minimum": 0.01
-          },
-          "dailyRentStartDate": {
-            "type": "string",
-            "description": "转日租起始日（须为起租日或后续租赁月边界；退租当天计费），缺省时按租约自动推导为最后一个完整租赁月起始日"
           },
           "expectedNetAmount": {
             "type": "number",
@@ -14464,15 +14435,33 @@
           }
         }
       },
+      "CheckoutQuoteItemDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          }
+        },
+        "required": ["name", "amount"]
+      },
       "CheckoutPaymentQuoteDto": {
         "type": "object",
         "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutQuoteItemDto"
+            }
+          },
           "netAmount": {
             "type": "number",
             "description": "正数为补收，负数为退付，零表示两清。"
           }
         },
-        "required": ["netAmount"]
+        "required": ["items", "netAmount"]
       },
       "PaginatedLandlord": {
         "type": "object",

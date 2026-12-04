@@ -20,10 +20,8 @@ import {
   bookingsControllerCreate,
   leaseChargesControllerIssue,
   leaseTransferControllerTransfer,
-  leasesControllerSettleCheckoutPlan,
   useLeasesControllerGetById,
   type PaymentMethod,
-  type SettleCheckoutDto,
   type TransferLeaseDto,
 } from '@rental-hub/api-client';
 import type { BookingCollectionDraft } from '../../../bookings/BookingFormPopup';
@@ -36,7 +34,6 @@ import { paymentMethodLabels } from '../../../../lib/labels';
 
 type CollectionDraft =
   | { kind: 'booking'; data: BookingCollectionDraft }
-  | { kind: 'checkout'; leaseId: string; data: SettleCheckoutDto }
   | { kind: 'transfer'; leaseId: string; data: TransferLeaseDto };
 type CollectionForm = {
   amount: string;
@@ -53,7 +50,7 @@ const methods = Object.entries(paymentMethodLabels).map(([value, label]) => ({
 export default function BusinessCollectionPage({
   purpose,
 }: {
-  purpose: 'keys' | 'booking' | 'checkout' | 'transfer';
+  purpose: 'keys' | 'booking' | 'transfer';
 }) {
   const { id = '' } = useParams();
   const [form] = Form.useForm<CollectionForm>();
@@ -67,60 +64,41 @@ export default function BusinessCollectionPage({
   const draft = location.state as CollectionDraft | null;
   const booking =
     purpose === 'booking' && draft?.kind === 'booking' ? draft.data : undefined;
-  const checkout =
-    purpose === 'checkout' && draft?.kind === 'checkout' && draft.leaseId === id
-      ? draft.data
-      : undefined;
   const transfer =
     purpose === 'transfer' && draft?.kind === 'transfer' && draft.leaseId === id
       ? draft.data
       : undefined;
-  const checkoutNet = checkout?.expectedNetAmount;
-  const refundCheckout = checkoutNet !== undefined && checkoutNet < 0;
-  const zeroCheckout = checkoutNet === 0;
   const keys = purpose === 'keys';
   const validContext =
     !params.has('billId') &&
     !params.has('statementId') &&
     (purpose === 'booking'
       ? !id && Boolean(booking?.requestId)
-      : !!id && (keys || Boolean(transfer) || checkoutNet !== undefined));
+      : !!id && (keys || Boolean(transfer)));
   const canManageLease = hasPermission(user, 'lease:manage');
   const allowed = keys
     ? canManageLease && hasPermission(user, 'bill:manage')
-    : purpose === 'checkout'
-      ? canManageLease &&
-        (zeroCheckout ||
-          (refundCheckout
-            ? hasPermission(user, 'payment:refund')
-            : hasPermission(user, 'payment:collect')))
-      : hasPermission(user, 'payment:collect') &&
-        (purpose !== 'booking' ||
-          (canManageLease && hasPermission(user, 'room:view')));
+    : hasPermission(user, 'payment:collect') &&
+      (purpose !== 'booking' ||
+        (canManageLease && hasPermission(user, 'room:view')));
   const canReadLease = hasPermission(user, 'lease:view');
   const lease = useLeasesControllerGetById(id, {
     query: { enabled: !!id && validContext && allowed && canReadLease },
   });
-  const suggestedAmount =
-    booking?.depositAmount ??
-    (checkoutNet !== undefined
-      ? Math.abs(checkoutNet)
-      : transfer?.expectedNetAmount);
+  const suggestedAmount = booking?.depositAmount ?? transfer?.expectedNetAmount;
   const defaultAmount = suggestedAmount?.toFixed(2) ?? '';
   const contract = lease.data?.data || undefined;
   const collection = useMutation({
     mutationFn: async (values: CollectionForm) => {
-      const amount =
-        booking?.depositAmount ??
-        (zeroCheckout || refundCheckout ? 0 : Number(values.amount));
+      const amount = booking?.depositAmount ?? Number(values.amount);
       const method = values.method?.[0];
       const note = values.note?.trim() || undefined;
       if (
         !validContext ||
         !allowed ||
         !Number.isFinite(amount) ||
-        (keys || refundCheckout || zeroCheckout ? amount < 0 : amount <= 0) ||
-        ((amount > 0 || refundCheckout) && !method)
+        (keys ? amount < 0 : amount <= 0) ||
+        (amount > 0 && !method)
       )
         throw new Error('请核对收款金额与支付方式');
       if (booking) {
@@ -136,28 +114,17 @@ export default function BusinessCollectionPage({
           note,
           requestId: requestId.current,
         });
-      } else if (transfer || checkout) {
+      } else if (transfer) {
         const payment = {
           paymentAmount: amount,
           paymentMethod: method,
           paymentNote: note,
         };
-        if (transfer) {
-          const result = await leaseTransferControllerTransfer(id, {
-            ...transfer,
-            ...payment,
-          });
-          return `/leases/${result.data.renewal.leaseId}`;
-        }
-        const result = await leasesControllerSettleCheckoutPlan(id, {
-          ...checkout,
-          ...(refundCheckout
-            ? { refundMethod: method }
-            : zeroCheckout
-              ? {}
-              : payment),
+        const result = await leaseTransferControllerTransfer(id, {
+          ...transfer,
+          ...payment,
         });
-        return `/checkouts/${result.data.checkoutId}`;
+        return `/leases/${result.data.renewal.leaseId}`;
       }
       return canReadLease ? `/leases/${id}` : '/bills';
     },
@@ -167,9 +134,7 @@ export default function BusinessCollectionPage({
           ? '定金已登记，预订已生成'
           : keys
             ? '钥匙发放已登记'
-            : checkout
-              ? '退房结算已完成'
-              : '结算收款已登记',
+            : '结算收款已登记',
       );
       void navigate(destination, { replace: true });
       await client.invalidateQueries();
@@ -188,41 +153,25 @@ export default function BusinessCollectionPage({
     ? '发放钥匙与押金收款'
     : purpose === 'booking'
       ? '预订定金收款'
-      : purpose === 'transfer'
-        ? '换房结算收款'
-        : '退房结算';
+      : '换房结算收款';
   const heading = booking ? '预订定金账单' : leaseLabel || title;
-  const methodLabel = refundCheckout ? '退付方式' : '收款方式';
-  const actionLabel = refundCheckout
-    ? '确认已退并完成结算'
-    : zeroCheckout
-      ? '确认两清并完成结算'
-      : booking
-        ? '确认实收并生成预订'
-        : checkout
-          ? '确认实收并完成结算'
-          : keys
-            ? '确认发放'
-            : '确认收款';
+  const actionLabel = booking
+    ? '确认实收并生成预订'
+    : keys
+      ? '确认发放'
+      : '确认收款';
   /** 核对本次收款与现场结算净额后提交。 */
   function submit(values: CollectionForm) {
     if (confirmation || collection.isPending) return;
     const amount = Number(values.amount);
     if (
       !booking &&
-      !refundCheckout &&
-      !zeroCheckout &&
       (!Number.isFinite(amount) || (keys ? amount < 0 : amount <= 0))
     ) {
       Toast.show('请核对收款金额');
       return;
     }
-    if (
-      (checkout || transfer) &&
-      suggestedAmount !== undefined &&
-      !refundCheckout &&
-      !zeroCheckout
-    ) {
+    if (transfer && suggestedAmount !== undefined) {
       if (amount < suggestedAmount) {
         Toast.show(`本次结算须收足 ${formatMoney(suggestedAmount)}`);
         return;
@@ -255,20 +204,12 @@ export default function BusinessCollectionPage({
                   .join(' · ')}
               </p>
             )}
-            {(booking || checkout || transfer) && (
+            {(booking || transfer) && (
               <p
                 className="flex flex-wrap items-baseline justify-between gap-2 my-3 rounded-field bg-surface-info px-4 py-3"
                 aria-live="polite"
               >
-                <span>
-                  {booking
-                    ? '应收定金'
-                    : refundCheckout
-                      ? '应退净额'
-                      : zeroCheckout
-                        ? '本次两清'
-                        : '应收净额'}
-                </span>
+                <span>{booking ? '应收定金' : '应收净额'}</span>
                 <strong className="text-ui-metric text-status-processing">
                   {formatMoney(suggestedAmount ?? 0)}
                 </strong>
@@ -284,7 +225,7 @@ export default function BusinessCollectionPage({
               key={location.key}
               initialValues={{
                 amount: defaultAmount,
-                method: booking || checkout ? [] : ['BANK_TRANSFER'],
+                method: booking ? [] : ['BANK_TRANSFER'],
                 quantity: '1',
               }}
               onFinish={(values: CollectionForm) => void submit(values)}
@@ -309,7 +250,7 @@ export default function BusinessCollectionPage({
                   <Input className="field-input" inputMode="numeric" />
                 </Form.Item>
               )}
-              {!booking && !zeroCheckout && !refundCheckout && (
+              {!booking && (
                 <Form.Item
                   name="amount"
                   label="收款金额（元）"
@@ -324,16 +265,14 @@ export default function BusinessCollectionPage({
                   <Input className="field-input" inputMode="decimal" />
                 </Form.Item>
               )}
-              {!zeroCheckout && (
-                <Form.Item
-                  name="method"
-                  label={methodLabel}
-                  rules={[{ required: true, type: 'array', min: 1 }]}
-                >
-                  <Selector className="field-selector" options={methods} />
-                </Form.Item>
-              )}
-              {!booking && !zeroCheckout && !refundCheckout && (
+              <Form.Item
+                name="method"
+                label="收款方式"
+                rules={[{ required: true, type: 'array', min: 1 }]}
+              >
+                <Selector className="field-selector" options={methods} />
+              </Form.Item>
+              {!booking && (
                 <Form.Item name="note" label="备注">
                   <TextArea className="field-textarea" rows={3} showCount />
                 </Form.Item>

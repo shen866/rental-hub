@@ -22,7 +22,6 @@ import {
 } from '../dto/transfer-utility-context.dto';
 import { RentSettlementService } from '../services/rent-settlement.service';
 import { Bill } from '../../bills/entities/bill.entity';
-import { CheckoutInspectionDto } from '../../../shared/checkout-inspection.dto';
 import { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
 import { CheckoutPaymentQuoteDto } from '../dto/checkout-payment-quote.dto';
 import { SettleCheckoutDto } from '../dto/settle-checkout.dto';
@@ -90,20 +89,6 @@ export class LeaseTerminationController {
   @ApiCreatedResponse({ type: [Bill] })
   prepareCheckoutBills(@Param('id', ParseUUIDPipe) id: string) {
     return this.checkoutService.prepareCheckoutBills(id);
-  }
-
-  @Post(':id/checkout-plan/inspection')
-  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
-  @ApiOperation({
-    operationId: 'LeasesController_saveInspection',
-    summary: '保存现场验收记录',
-  })
-  @ApiCreatedResponse({ type: CheckoutInspectionDto })
-  saveInspection(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() inspection: CheckoutInspectionDto,
-  ) {
-    return this.checkoutService.saveInspection(id, inspection);
   }
 
   @Post(':id/checkout-plan/payment-quote')

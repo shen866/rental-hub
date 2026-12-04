@@ -8,9 +8,8 @@ export interface CheckoutSettlementFormValues {
   extraFees?: { name: string; amount: string; note?: string }[];
   returnedKeyCount?: string;
   keyRefundAmount?: string;
-  rentSettlementMode?: SettleCheckoutDtoRentSettlementMode[];
+  rentSettlementMode?: SettleCheckoutDtoRentSettlementMode;
   dailyRent?: string;
-  dailyRentStartDate?: string;
   finalWaterReading?: string;
   finalPowerReading?: string;
   damageDeduction?: string;
@@ -38,7 +37,7 @@ export function createCheckoutSettlementInitialValues(
   values?: SettlementInitialValues,
 ): CheckoutSettlementFormValues {
   return {
-    rentSettlementMode: ['MONTHLY'],
+    rentSettlementMode: 'MONTHLY',
     refundMethod: ['BANK_TRANSFER'],
     damageDeduction: String(values?.damageDeduction ?? 0),
     finalWaterReading: toInputNumber(values?.finalWaterReading),
@@ -47,8 +46,8 @@ export function createCheckoutSettlementInitialValues(
   };
 }
 
-/** 提取现场验收事实，空输入由保存草稿或结算动作决定如何提交。 */
-export function toCheckoutInspection(values: CheckoutSettlementFormValues) {
+/** 提取现场验收事实，保留零读数并清理备注首尾空格。 */
+function toCheckoutInspection(values: CheckoutSettlementFormValues) {
   return {
     finalWaterReading: toOptionalNumber(values.finalWaterReading),
     finalPowerReading: toOptionalNumber(values.finalPowerReading),
@@ -62,7 +61,7 @@ export function toCheckoutSettlementDto(
   values: CheckoutSettlementFormValues,
 ): SettleCheckoutDto {
   const inspection = toCheckoutInspection(values);
-  const daily = values.rentSettlementMode?.[0] === 'DAILY';
+  const daily = values.rentSettlementMode === 'DAILY';
   return {
     extraFees: values.extraFees?.map((fee) => ({
       name: fee.name.trim(),
@@ -75,7 +74,6 @@ export function toCheckoutSettlementDto(
     ...(daily
       ? {
           dailyRent: toOptionalNumber(values.dailyRent),
-          dailyRentStartDate: values.dailyRentStartDate || undefined,
         }
       : {}),
     finalWaterReading: inspection.finalWaterReading ?? null,

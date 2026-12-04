@@ -1,34 +1,20 @@
-import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { useLeasesControllerCancelCheckout } from '@rental-hub/api-client';
-import type { CheckoutInspectionDto } from '@rental-hub/api-client';
-import { useState } from 'react';
 import { Button, Dialog, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { getErrorMessage } from '../../lib/format';
-import type { CheckoutSettlementFormValues } from '../checkouts/settlement/checkout-settlement';
-import CheckoutSettleForm from '../checkouts/settlement/CheckoutSettleForm';
 import { isCheckoutSettlementDue } from './lease';
 
 /** 展示退租计划并提供取消、到期结算入口。 */
 export default function LeaseCheckoutPlanActions({
   leaseId,
-  inspection,
   terminateDate,
 }: {
   leaseId: string;
-  inspection?: CheckoutInspectionDto;
   terminateDate: string;
 }) {
-  const location = useLocation();
-  const state = location.state as {
-    checkoutForm?: CheckoutSettlementFormValues;
-    leaseId?: string;
-  } | null;
-  const resume = state?.leaseId === leaseId ? state.checkoutForm : undefined;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(Boolean(resume));
   const cancel = useLeasesControllerCancelCheckout({
     mutation: {
       onSuccess: async () => {
@@ -43,14 +29,6 @@ export default function LeaseCheckoutPlanActions({
 
   const settlementDue = isCheckoutSettlementDue(terminateDate);
 
-  function close() {
-    setOpen(false);
-    if (resume)
-      void navigate(location.pathname + location.search, {
-        replace: true,
-        state: null,
-      });
-  }
   const confirmCancel = async () => {
     if (
       await Dialog.confirm({
@@ -69,9 +47,9 @@ export default function LeaseCheckoutPlanActions({
         size="small"
         color="primary"
         disabled={!settlementDue || cancel.isPending}
-        onClick={() => setOpen(true)}
+        onClick={() => void navigate(`/leases/${leaseId}/checkout`)}
       >
-        {inspection ? '继续退房结算' : '办理退房结算'}
+        办理退房结算
       </Button>
       <Button
         size="small"
@@ -83,19 +61,6 @@ export default function LeaseCheckoutPlanActions({
       >
         取消退租
       </Button>
-      <ResponsivePopup
-        formLayout
-        label="办理退房结算"
-        visible={open && settlementDue}
-        onClose={close}
-      >
-        <p>登记现场验收后，可在下一步逐笔收清历史账单并办理结算。</p>
-        <CheckoutSettleForm
-          resume={resume}
-          inspection={inspection}
-          leaseId={leaseId}
-        />
-      </ResponsivePopup>
     </>
   );
 }

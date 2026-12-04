@@ -1,3 +1,4 @@
+import { checkoutRentPeriod } from '../../leases/entities/rental-month';
 import { rentBillAmount } from './rent-bill-amount';
 import {
   BadRequestException,
@@ -22,7 +23,6 @@ import {
 import {
   MeterReadingsService,
   calculateSettledRent,
-  rentDay,
   utilityAmount,
 } from '../../bills';
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
@@ -140,7 +140,6 @@ export class RentSettlementService {
       SettleCheckoutDto,
       | 'rentSettlementMode'
       | 'dailyRent'
-      | 'dailyRentStartDate'
       | 'finalWaterReading'
       | 'finalPowerReading'
     >,
@@ -149,12 +148,17 @@ export class RentSettlementService {
     manager: EntityManager,
   ): Promise<SettlementItemsResult> {
     validateRentSettlement(lease, dto, terminateDate);
+    const dailyPeriod =
+      dto.rentSettlementMode === RentSettlementMode.DAILY
+        ? checkoutRentPeriod(lease, terminateDate)
+        : undefined;
     const { rentItems, rentAdjustmentAmount } = await this.rentAdjustments(
       lease,
       dto,
       terminateDate,
       manager,
       checkoutId,
+      dailyPeriod,
     );
 
     const periodStart = await this.resolveTailPeriodStart(
@@ -211,26 +215,21 @@ export class RentSettlementService {
       utilityAmount: addMoney(...utilityItems.map((item) => item.amount ?? 0)),
       rentSettlementMode: dto.rentSettlementMode ?? RentSettlementMode.MONTHLY,
       dailyRent: daily ? dto.dailyRent! : null,
-      dailyRentStartDate: daily
-        ? rentDay(dto.dailyRentStartDate!).toDate()
+      dailyRentStartDate: dailyPeriod
+        ? startOfDay(dailyPeriod.startDate).toDate()
         : null,
-      dailyRentDays: daily
-        ? rentDay(terminateDate).diff(rentDay(dto.dailyRentStartDate!), 'day') +
-          1
-        : 0,
+      dailyRentDays: dailyPeriod?.occupiedDays ?? 0,
     };
   }
 
   /** 按相同的原账单及调整单折算租金，预览与入账共用。 */
   private async rentAdjustments(
     lease: Lease,
-    dto: Pick<
-      SettleCheckoutDto,
-      'rentSettlementMode' | 'dailyRent' | 'dailyRentStartDate'
-    >,
+    dto: Pick<SettleCheckoutDto, 'rentSettlementMode' | 'dailyRent'>,
     terminateDate: Date,
     manager: EntityManager,
     checkoutId?: string,
+    dailyPeriod?: ReturnType<typeof checkoutRentPeriod>,
   ) {
     const bills = await manager.getRepository(Bill).find({
       where: {
@@ -257,10 +256,7 @@ export class RentSettlementService {
           cycleMonths: CYCLE_MONTHS[lease.rentCycle],
           periodAmount,
           terminateDate,
-          dailyStart:
-            dto.rentSettlementMode === RentSettlementMode.DAILY
-              ? dto.dailyRentStartDate
-              : undefined,
+          dailyStart: dailyPeriod?.startDate,
           dailyRent: dto.dailyRent,
         });
         const delta = subMoney(target, periodAmount);
@@ -279,7 +275,7 @@ export class RentSettlementService {
           adjustsBillId: item.id,
           note:
             dto.rentSettlementMode === RentSettlementMode.DAILY
-              ? `转换起日 ${dto.dailyRentStartDate}，独立日租 ${dto.dailyRent} 元，退租日计费；本期应收 ${target} 元`
+              ? `本周期已住 ${dailyPeriod?.occupiedDays} 天，日租 ${dto.dailyRent} 元，退租日计费；本期应收 ${target} 元`
               : `已入住月份按完整月收租；本期应收 ${target} 元`,
         });
       }

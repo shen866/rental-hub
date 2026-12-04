@@ -1,5 +1,5 @@
+import type { CheckoutPaymentQuoteDto } from '../dto/checkout-payment-quote.dto';
 import { settlementCashPermissions } from '../../identity/permissions.constants';
-import { CheckoutInspectionDto } from '../../../shared/checkout-inspection.dto';
 import { ManualSettlementRequiredException } from '../../../shared/manual-settlement-required.exception';
 import { KeyDepositsService } from '../../leases';
 import { BillCategory } from '../../bills/entities/receivable.types';
@@ -58,7 +58,7 @@ import { RentSettlementService } from './rent-settlement.service';
 class SettlementQuoteChangedException extends ManualSettlementRequiredException {}
 
 class CheckoutPaymentQuote extends Error {
-  constructor(readonly netAmount: number) {
+  constructor(readonly quote: CheckoutPaymentQuoteDto) {
     super('Checkout payment quote');
   }
 }
@@ -123,19 +123,6 @@ export class LeaseCheckoutService {
     });
   }
 
-  /** 保存现场事实，财务经办人可在同一退租计划上继续结算。 */
-  saveInspection(leaseId: string, inspection: CheckoutInspectionDto) {
-    return this.dataSource.transaction(async (manager) => {
-      const lease = await this.lockEffectiveLease(leaseId, manager);
-      if (!lease.checkoutPlan) throw new BadRequestException('请先发起退租');
-      await this.leaseLifecycle.setCheckoutPlan(manager, leaseId, {
-        ...lease.checkoutPlan,
-        inspection,
-      });
-      return inspection;
-    });
-  }
-
   /** 在约定退租日补齐周期账单，返回需要在办理窗口收款的明细。 */
   prepareCheckoutBills(leaseId: string) {
     return this.dataSource.transaction(async (manager) => {
@@ -186,11 +173,16 @@ export class LeaseCheckoutService {
           operatorId,
           manager,
         );
-        throw new CheckoutPaymentQuote(settlementNetAmountOf(items));
+        throw new CheckoutPaymentQuote({
+          netAmount: settlementNetAmountOf(items),
+          items: items.map((item) => ({
+            name: item.name ?? '结算费用',
+            amount: item.amount ?? 0,
+          })),
+        });
       });
     } catch (error) {
-      if (error instanceof CheckoutPaymentQuote)
-        return { netAmount: error.netAmount };
+      if (error instanceof CheckoutPaymentQuote) return error.quote;
       throw error;
     }
     throw new Error('退租结算试算未返回净额');
