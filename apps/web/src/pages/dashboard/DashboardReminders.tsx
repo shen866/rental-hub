@@ -160,7 +160,7 @@ export default function DashboardReminders() {
       <h2 id="reminders-heading" className={cardStyles.sectionHeading}>
         待办事务统计
       </h2>
-      <Card className={styles.card}>
+      <Card className={styles.card} bodyClassName={styles.rows}>
         {pendingRows.map(
           ({ title, detail, description, path, query, icon }) => (
             <Link key={path} to={path} className={styles.row}>
@@ -168,14 +168,12 @@ export default function DashboardReminders() {
                 {icon}
               </span>
               <span className={styles.content}>
-                <span className={styles.identity}>
-                  <strong>{title}</strong>
+                <strong>{title}</strong>
+                <span className={styles.value}>
+                  <span>{query.isError ? '统计暂不可用' : detail}</span>
                   {description && !query.isError && (
                     <small>{description}</small>
                   )}
-                </span>
-                <span className={styles.value}>
-                  {query.isError ? '统计暂不可用' : detail}
                 </span>
                 <RightOutline aria-hidden="true" className={styles.arrow} />
               </span>

@@ -5,6 +5,10 @@
   padding-block: var(--space-4);
 }
 
+.rows {
+  display: grid;
+  grid-auto-rows: 1fr;
+}
 .row {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr);
@@ -27,6 +31,7 @@
 }
 .content {
   display: grid;
+  align-self: stretch;
   grid-template-columns: minmax(4em, 1fr) minmax(0, auto) auto;
   align-items: center;
   gap: var(--space-8);
@@ -36,16 +41,11 @@
 .row + .row .content {
   border-top: 1px solid var(--line);
 }
-.identity {
+.value {
   display: grid;
   gap: var(--space-2);
-}
-.identity small,
-.value {
   color: var(--muted);
   overflow-wrap: anywhere;
-}
-.value {
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
