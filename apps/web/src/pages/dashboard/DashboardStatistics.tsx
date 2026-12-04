@@ -38,7 +38,8 @@ export default function DashboardStatistics({
     <section
       aria-label="经营统计"
       className="[--metric-label-color:var(--summary-ink)] p-5 [color:var(--summary-ink)]
-        [background:var(--summary-gradient)] rounded-ui-summary shadow-ui-card"
+        bg-[#234e78] bg-[url(/src/pages/dashboard/apartment-floor-plan.svg)] bg-no-repeat bg-right
+        bg-size-[min(52%,260px)_auto] rounded-ui-summary shadow-ui-card"
     >
       <div className="flex items-start flex-wrap gap-3">
         <div className="min-w-0 [&_strong]:text-ui-total [&_strong]:font-bold [&_strong]:[overflow-wrap:anywhere] [&_strong]:leading-ui-display">
@@ -57,7 +58,7 @@ export default function DashboardStatistics({
             </small>
           )}
         </div>
-        <div className="ms-auto">
+        <div className="ms-auto [--adm-button-text-color:var(--summary-ink)]">
           <MonthField
             appearance="borderless"
             value={month}
