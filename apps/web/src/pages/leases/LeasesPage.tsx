@@ -1,6 +1,6 @@
 import { AddOutline, LoopOutline } from 'antd-mobile-icons';
 import {
-  Selector,
+  Segmented,
   SearchBar,
   Card,
   Button,
@@ -238,12 +238,11 @@ export default function LeasesPage() {
                     : '数量暂不可用'}
               </span>
               <div className="ms-auto">
-                <Selector
-                  className="field-selector"
+                <Segmented
                   aria-label="排序方式"
                   options={sortOptions}
-                  value={[sortBy]}
-                  onChange={([value]) => setSortBy(value ?? sortBy)}
+                  value={sortBy}
+                  onChange={(value) => setSortBy(value as typeof sortBy)}
                 />
               </div>
             </div>

@@ -1,6 +1,6 @@
 import { MoreOutline, SearchOutline } from 'antd-mobile-icons';
 import {
-  Selector,
+  Segmented,
   ActionSheet,
   Button,
   InfiniteScroll,
@@ -202,13 +202,12 @@ export default function BillsPage() {
             [&_h2]:text-[16px] [&_h2]:text-ink [&_h2]:m-0 [&_small]:ml-2 [&_small]:text-muted max-lg:my-0"
           >
             <h2>账单明细{query.data && <small>{bills.length} 张</small>}</h2>
-            <Selector
-              className="field-selector"
+            <Segmented
               aria-label="账单排序方式"
               options={sortOptions}
-              value={[sort]}
-              onChange={([value]) => {
-                setSort(value ?? sort);
+              value={sort}
+              onChange={(value) => {
+                setSort(value as typeof sort);
                 setLimit(DISPLAY_BATCH);
               }}
             />
