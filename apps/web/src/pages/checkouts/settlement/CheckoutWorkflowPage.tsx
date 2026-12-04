@@ -29,7 +29,7 @@ function CheckoutWorkflow({ id }: { id: string }) {
   const lease = query.data?.data || undefined;
   const plan = lease?.checkoutPlan;
   return (
-    <main className="min-h-dvh bg-page px-4 pb-8 pt-[env(safe-area-inset-top)] mx-auto max-w-205 [--field-surface:var(--surface)] [&_form]:[--border-inner:none] [&_form]:[--border-top:none] [&_form]:[--border-bottom:none]">
+    <main className="min-h-dvh bg-page px-4 pb-8 pt-[env(safe-area-inset-top)] mx-auto max-w-205 [&_form]:[--border-inner:none] [&_form]:[--border-top:none] [&_form]:[--border-bottom:none]">
       <DetailPageLayout title="退租结算" back={`/leases/${id}`}>
         {!allowed ? (
           <p>当前账号没有办理退租结算的权限。</p>

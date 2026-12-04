@@ -194,7 +194,7 @@ export default function LeasesPage() {
               })}
             </Tabs>
             <div
-              className="flex items-center gap-2 flex-wrap min-w-0 [--field-height:32px] [--field-surface:var(--surface)]
+              className="flex items-center gap-2 flex-wrap min-w-0 [--field-height:32px]
               [--field-border:var(--line)]"
             >
               <div

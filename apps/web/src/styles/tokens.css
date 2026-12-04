@@ -96,7 +96,7 @@ html:root {
   --field-height: max(44px, 2.75rem);
   --field-radius: var(--adm-radius-m);
   --field-padding: var(--space-8);
-  --field-surface: var(--adm-color-fill-content);
+  --field-surface: var(--surface);
   --field-border: light-dark(#d9dde3, #525c69);
   --field-placeholder: var(--adm-color-weak);
   --field-focus: var(--adm-color-primary);
