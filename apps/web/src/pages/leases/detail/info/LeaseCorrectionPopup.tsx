@@ -133,6 +133,7 @@ export default function LeaseCorrectionPopup({
           <>
             {choices.length > 1 && (
               <Selector
+                className="field-selector"
                 options={choices.map((v) => ({
                   label: v.title,
                   value: v.versionId,

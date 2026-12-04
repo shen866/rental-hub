@@ -1,7 +1,8 @@
 import { Card, Tag } from 'antd-mobile';
 import { FileOutline, RightOutline } from 'antd-mobile-icons';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type { LeaseListItemResponseDto } from '@rental-hub/api-client';
+import ActionCard from '../../../../components/ActionCard';
 import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
 import { formatDate, formatMoney } from '../../../../lib/format';
 import { leaseStatusLabels } from '../../../../lib/labels';
@@ -15,6 +16,7 @@ export default function RoomLeaseRecords({
   current?: LeaseListItemResponseDto;
   history: LeaseListItemResponseDto[];
 }) {
+  const navigate = useNavigate();
   return (
     <>
       {current && (
@@ -76,44 +78,39 @@ export default function RoomLeaseRecords({
           </div>
           <div className="flex flex-col gap-0">
             {history.map((lease) => (
-              <Link
-                className="block rounded-ui-card cursor-pointer
-                  focus-visible:[outline:2px_solid_var(--adm-color-primary)] focus-visible:[outline-offset:2px]
-                  text-inherit no-underline"
+              <ActionCard
                 key={lease.id}
-                to={`/leases/${lease.id}`}
-                aria-label={`查看合同 ${lease.ref}`}
+                aria-label={`历史租约 ${lease.ref} 的操作`}
+                onView={() => void navigate(`/leases/${lease.id}`)}
               >
-                <Card>
-                  <div className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
-                    <div>
-                      <div className="text-ui-body leading-ui-body font-semibold">
-                        {lease.tenant?.name ?? lease.ref}
-                      </div>
-                      <div className="text-muted text-ui-meta leading-ui-body mt-1">
-                        {formatDate(lease.startDate)} 至
-                        {formatDate(lease.endDate)}
-                      </div>
+                <div className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
+                  <div>
+                    <div className="text-ui-body leading-ui-body font-semibold">
+                      {lease.tenant?.name ?? lease.ref}
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Tag
-                        className="status-tag"
-                        color={mobileStatusColor(lease.status)}
-                        fill="outline"
-                      >
-                        {leaseStatusLabels[lease.status] ?? lease.status}
-                      </Tag>
-                      <RightOutline aria-hidden="true" />
+                    <div className="text-muted text-ui-meta leading-ui-body mt-1">
+                      {formatDate(lease.startDate)} 至
+                      {formatDate(lease.endDate)}
                     </div>
                   </div>
-                  <p className="text-muted text-ui-meta leading-ui-body mt-1">
-                    每期租金 {formatMoney(lease.rentAmount)} · 附加费
-                    {formatMoney(
-                      lease.fees.reduce((sum, fee) => sum + fee.amount, 0),
-                    )}
-                  </p>
-                </Card>
-              </Link>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Tag
+                      className="status-tag"
+                      color={mobileStatusColor(lease.status)}
+                      fill="outline"
+                    >
+                      {leaseStatusLabels[lease.status] ?? lease.status}
+                    </Tag>
+                    <RightOutline aria-hidden="true" />
+                  </div>
+                </div>
+                <p className="text-muted text-ui-meta leading-ui-body mt-1">
+                  每期租金 {formatMoney(lease.rentAmount)} · 附加费
+                  {formatMoney(
+                    lease.fees.reduce((sum, fee) => sum + fee.amount, 0),
+                  )}
+                </p>
+              </ActionCard>
             ))}
           </div>
         </section>

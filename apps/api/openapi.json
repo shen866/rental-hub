@@ -1031,6 +1031,45 @@
         "tags": ["Apartments"]
       }
     },
+    "/api/v1/staff/apartments/options/search": {
+      "get": {
+        "operationId": "ApartmentsController_searchOptions",
+        "parameters": [
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 1536,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchApartmentOptionsResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "按名称搜索公寓，按游标滚动加载",
+        "tags": ["Apartments"]
+      }
+    },
     "/api/v1/staff/apartments/{id}": {
       "get": {
         "operationId": "ApartmentsController_getById",
@@ -2901,9 +2940,9 @@
         "tags": ["Bills"]
       }
     },
-    "/api/v1/staff/bills/{id}/recoveries": {
+    "/api/v1/staff/bills/statements/{id}/recoveries": {
       "post": {
-        "operationId": "BillsController_recover",
+        "operationId": "BillsController_recoverStatement",
         "parameters": [
           {
             "name": "id",
@@ -2936,52 +2975,7 @@
             }
           }
         },
-        "summary": "针对已核销费用登记实际追缴，不分摊到其他费用",
-        "tags": ["Bills"]
-      }
-    },
-    "/api/v1/staff/bills/{id}/payments": {
-      "post": {
-        "operationId": "BillsController_recordPayment",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RecordPaymentDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Payment"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "账单已结清/作废、水电数据待补齐或金额不合法"
-          },
-          "404": {
-            "description": "账单不存在"
-          }
-        },
-        "summary": "账单收款",
+        "summary": "整张账单登记追缴，按账单内剩余核销损失分摊",
         "tags": ["Bills"]
       }
     },
@@ -4726,6 +4720,45 @@
           }
         },
         "summary": "保存现场验收记录",
+        "tags": ["Leases"]
+      }
+    },
+    "/api/v1/staff/leases/{id}/checkout-plan/payment-quote": {
+      "post": {
+        "operationId": "LeasesController_quoteCheckoutPayment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettleCheckoutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutPaymentQuoteDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "按验收与当前账单试算现场结算净额",
         "tags": ["Leases"]
       }
     },
@@ -8303,14 +8336,46 @@
         },
         "required": ["items", "total"]
       },
+      "SearchApartmentOptionsResultDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListOptionDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "下一批结果的游标，末批省略。"
+          }
+        },
+        "required": ["items"]
+      },
       "CreateApartmentDto": {
         "type": "object",
         "properties": {
+          "defaultWaterUnitPrice": {
+            "type": "number",
+            "nullable": true,
+            "description": "新签租约默认水费单价，传 null 清除。",
+            "maximum": 99999999.99,
+            "minimum": 1
+          },
+          "defaultPowerUnitPrice": {
+            "type": "number",
+            "nullable": true,
+            "description": "新签租约默认电费单价，传 null 清除。",
+            "maximum": 99999999.99,
+            "minimum": 1
+          },
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 100
           },
           "address": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 200
           }
         },
         "required": ["name", "address"]
@@ -8333,10 +8398,12 @@
             "minimum": 1
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 100
           },
           "address": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 200
           }
         }
       },
@@ -10485,6 +10552,9 @@
           "collectibleAmount": {
             "type": "number"
           },
+          "recoverableAmount": {
+            "type": "number"
+          },
           "fees": {
             "type": "array",
             "items": {
@@ -10504,6 +10574,7 @@
           "totalAmount",
           "paidAmount",
           "collectibleAmount",
+          "recoverableAmount",
           "fees"
         ]
       },
@@ -11469,36 +11540,6 @@
         },
         "required": ["requestId", "amount", "method"]
       },
-      "RecordPaymentDto": {
-        "type": "object",
-        "properties": {
-          "requestId": {
-            "type": "string",
-            "description": "一次收款意图的稳定请求 ID，重试时原样使用。",
-            "format": "uuid"
-          },
-          "amount": {
-            "type": "number",
-            "minimum": 1
-          },
-          "method": {
-            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
-            "type": "string"
-          },
-          "note": {
-            "type": "string"
-          },
-          "paidAt": {
-            "type": "string"
-          },
-          "discountAmount": {
-            "type": "number",
-            "description": "同时对指定费用开具减免差额单，须有账单调整权限。",
-            "minimum": 0
-          }
-        },
-        "required": ["requestId", "amount", "method"]
-      },
       "MeterTransitionDto": {
         "type": "object",
         "properties": {
@@ -12166,11 +12207,6 @@
           "paidAt": {
             "type": "string"
           },
-          "discountAmount": {
-            "type": "number",
-            "description": "同时对指定费用开具减免差额单，须有账单调整权限。",
-            "minimum": 0
-          },
           "statementIds": {
             "description": "按选择顺序优先核销整单，省略时按账期分摊。",
             "uniqueItems": true,
@@ -12179,11 +12215,6 @@
               "type": "string",
               "format": "uuid"
             }
-          },
-          "reductionBillId": {
-            "type": "string",
-            "description": "减免并收款时对应的原费用。",
-            "format": "uuid"
           }
         },
         "required": ["requestId", "amount", "method"]
@@ -13482,6 +13513,10 @@
             "type": "string",
             "description": "转日租起始日（须为起租日或后续租赁月边界；退租当天计费），缺省时按租约自动推导为最后一个完整租赁月起始日"
           },
+          "expectedNetAmount": {
+            "type": "number",
+            "description": "登记收付时确认的结算净额，填报后按实际净额再次核对。"
+          },
           "paymentAmount": {
             "type": "number",
             "description": "本次结算补收金额；净额为正时必须全额现场收讫",
@@ -13577,10 +13612,6 @@
           },
           "newEndDate": {
             "type": "string"
-          },
-          "expectedNetAmount": {
-            "type": "number",
-            "description": "经办人已核对的原房结算净额，正数补收，负数退付。"
           },
           "transferFeeAmount": {
             "type": "number",
@@ -14396,9 +14427,9 @@
             "minimum": 0
           },
           "rentSettlementMode": {
-            "type": "string",
             "description": "租金结算模式，缺省 MONTHLY：完整月租不退；DAILY：转换区间按独立日价多退少补",
-            "enum": ["MONTHLY", "DAILY"]
+            "enum": ["MONTHLY", "DAILY"],
+            "type": "string"
           },
           "dailyRent": {
             "type": "number",
@@ -14409,25 +14440,39 @@
             "type": "string",
             "description": "转日租起始日（须为起租日或后续租赁月边界；退租当天计费），缺省时按租约自动推导为最后一个完整租赁月起始日"
           },
+          "expectedNetAmount": {
+            "type": "number",
+            "description": "登记收付时确认的结算净额，填报后按实际净额再次核对。"
+          },
           "paymentAmount": {
             "type": "number",
             "description": "本次结算补收金额；净额为正时必须全额现场收讫",
             "minimum": 0.01
           },
           "paymentMethod": {
-            "type": "string",
-            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
+            "type": "string"
           },
           "paymentNote": {
             "type": "string",
             "description": "记录到现场补收流水的备注。"
           },
           "refundMethod": {
-            "type": "string",
             "description": "实际退付方式，结算净额为负时必填。",
-            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
+            "type": "string"
           }
         }
+      },
+      "CheckoutPaymentQuoteDto": {
+        "type": "object",
+        "properties": {
+          "netAmount": {
+            "type": "number",
+            "description": "正数为补收，负数为退付，零表示两清。"
+          }
+        },
+        "required": ["netAmount"]
       },
       "PaginatedLandlord": {
         "type": "object",

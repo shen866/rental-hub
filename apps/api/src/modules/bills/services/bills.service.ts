@@ -3,7 +3,11 @@ import {
   BillStatementDto,
   BillStatementQueryDto,
 } from '../dto/bill-statement.dto';
-import { collectibleAmount, refundAvailable } from '../utils/bill-amounts';
+import {
+  collectibleAmount,
+  recoverableAmount,
+  refundAvailable,
+} from '../utils/bill-amounts';
 import {
   monthKeyOf,
   businessToday,
@@ -457,6 +461,7 @@ export class BillsService {
         offsetAmount,
         refundAmount: addMoney(...bills.map(refundAvailable)),
         collectibleAmount: addMoney(...bills.map(collectibleAmount)),
+        recoverableAmount: addMoney(...bills.map(recoverableAmount)),
       };
     });
     return { items, total: Number(count?.total ?? 0) };

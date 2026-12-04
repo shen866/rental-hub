@@ -18,7 +18,7 @@ function groupRoomsByApartment(rooms: OverviewRoom[]) {
   return [...groups];
 }
 
-/** 按公寓、楼层展示房间矩阵，挂牌信息在签约速览中横向排列。 */
+/** 按公寓、楼层展示房间选择矩阵，签约时同时显示目标月租。 */
 export default function RoomOverviewGroups({
   rooms,
   onOpen,
@@ -35,7 +35,7 @@ export default function RoomOverviewGroups({
     <div className="grid gap-3 min-w-0 lg:grid-cols-[repeat(auto-fit,minmax(min(100%,370px),1fr))] lg:[align-items:start]">
       {groupRoomsByApartment(rooms).map(([id, group]) => (
         <section
-          className="grid gap-3 min-w-0 p-4 border border-solid border-line rounded-ui-card bg-surface"
+          className="grid gap-3 min-w-0 p-3 border border-solid border-line rounded-ui-card bg-surface"
           key={id}
           aria-labelledby={`${prefix}-${id}`}
         >
@@ -46,11 +46,7 @@ export default function RoomOverviewGroups({
             {group[0].apartment?.address && <p>{group[0].apartment.address}</p>}
           </header>
           <RoomMatrixFloors
-            className={
-              showListingInfo
-                ? 'grid grid-cols-[max-content] gap-1 min-w-0 overflow-x-auto p-0.5'
-                : 'grid grid-cols-1 gap-2'
-            }
+            className="grid grid-cols-1 gap-2"
             rooms={group}
             selectedIds={selectedIds}
             showListingInfo={showListingInfo}

@@ -1,6 +1,6 @@
-import { Card, InfiniteScroll, Tag, Tabs } from 'antd-mobile';
+import { InfiniteScroll, Tag, Tabs } from 'antd-mobile';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { RightOutline } from 'antd-mobile-icons';
 import {
   getMigrationImportsControllerListBatchesQueryKey,
@@ -8,6 +8,7 @@ import {
 } from '@rental-hub/api-client';
 
 import { mobileStatusColor } from '../../../lib/status-color';
+import ActionCard from '../../../components/ActionCard';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import useCardList from '../../../hooks/useCardList';
 import { formatDateTime } from '../../../lib/format';
@@ -26,6 +27,7 @@ const filters = (Object.keys(statuses) as Filter[]).map((key) => ({
 
 /** 按状态浏览迁入批次，滚动到底部继续加载。 */
 export default function MigrationBatchHistory() {
+  const navigate = useNavigate();
   const [filter, setFilter] = useState<Filter>('ALL');
   const batches = useCardList(
     migrationImportsControllerListBatches,
@@ -57,33 +59,31 @@ export default function MigrationBatchHistory() {
           onRetry={() => void batches.refetch()}
         >
           {items.map((item) => (
-            <Link
-              className="block rounded-ui-card cursor-pointer focus-visible:[outline:2px_solid_var(--adm-color-primary)]
-                focus-visible:[outline-offset:2px] text-inherit no-underline"
+            <ActionCard
               key={item.id}
-              to={`/imports/migration/${item.id}`}
+              aria-label={`${item.fileName}的操作`}
+              onView={() => void navigate(`/imports/migration/${item.id}`)}
+              bodyClassName="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-y-1 gap-x-2 [&_small]:[grid-column:1_/_3]"
             >
-              <Card bodyClassName="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-y-1 gap-x-2 [&_small]:[grid-column:1_/_3]">
-                <strong>{item.fileName}</strong>
-                <Tag
-                  className="status-tag"
-                  color={mobileStatusColor(item.status)}
-                  fill="outline"
-                >
-                  {statuses[item.status] ?? item.status}
-                </Tag>
-                <small>
-                  {formatDateTime(item.createdAt)} · {item.totalRows} 行
-                  {item.failedRows > 0 && (
-                    <em> · {item.failedRows} 行校验失败</em>
-                  )}
-                </small>
-                <RightOutline
-                  aria-hidden="true"
-                  className="col-start-3 [grid-row:1_/_3] text-muted"
-                />
-              </Card>
-            </Link>
+              <strong>{item.fileName}</strong>
+              <Tag
+                className="status-tag"
+                color={mobileStatusColor(item.status)}
+                fill="outline"
+              >
+                {statuses[item.status] ?? item.status}
+              </Tag>
+              <small>
+                {formatDateTime(item.createdAt)} · {item.totalRows} 行
+                {item.failedRows > 0 && (
+                  <em> · {item.failedRows} 行校验失败</em>
+                )}
+              </small>
+              <RightOutline
+                aria-hidden="true"
+                className="col-start-3 [grid-row:1_/_3] text-muted"
+              />
+            </ActionCard>
           ))}
         </AsyncContent>
         {!!batches.data?.data.items.length && (

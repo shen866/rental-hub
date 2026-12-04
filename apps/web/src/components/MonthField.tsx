@@ -1,47 +1,55 @@
+import { useState } from 'react';
 import { Button, Selector } from 'antd-mobile';
 import { DownOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
 import dayjs from 'dayjs';
-import { useState } from 'react';
-import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
+import { businessToday } from '../lib/format';
+import ResponsivePopup from './ResponsivePopup/ResponsivePopup';
 
 const monthsPerGroup = 4;
 
-/** 每次展示连续四个月，翻组只浏览月份，点选后才切换账单。 */
-export default function BillMonthPicker({
-  month,
-  currentMonth,
-  onSelect,
+/** 每组显示连续四个月，翻组时保留原值，点选月份后立即应用。 */
+export default function MonthField({
+  value,
+  onChange,
+  appearance = 'field',
+  label = '选择月份',
 }: {
-  month: string;
-  currentMonth: string;
-  onSelect: (month: string) => void;
+  value?: string;
+  onChange?: (value: string) => void;
+  appearance?: 'field' | 'borderless';
+  label?: string;
 }) {
   const [visible, setVisible] = useState(false);
-  const [end, setEnd] = useState(month);
-  const selected = dayjs(month + '-01');
-  const latest = dayjs(end + '-01');
+  const [end, setEnd] = useState('');
+  const businessMonth = businessToday().slice(0, 7);
+
   function open() {
-    const current = dayjs(currentMonth + '-01');
+    const current = dayjs(businessMonth + '-01');
+    const selected = value ? dayjs(value + '-01') : current;
     const group = Math.floor(current.diff(selected, 'month') / monthsPerGroup);
-    setVisible(true);
     setEnd(current.subtract(group * monthsPerGroup, 'month').format('YYYY-MM'));
+    setVisible(true);
   }
+
+  const latest = dayjs((end || businessMonth) + '-01');
   return (
     <>
       <Button
+        className={appearance === 'field' ? 'field-trigger' : undefined}
         fill="none"
         size="small"
-        aria-label="选择账单月份"
+        aria-label={value ? `${label}，当前 ${value}` : label}
         aria-haspopup="dialog"
         aria-expanded={visible}
         onClick={open}
       >
-        {selected.format('YYYY 年 MM 月')} <DownOutline aria-hidden="true" />
+        {value ? dayjs(value + '-01').format('YYYY 年 MM 月') : label}{' '}
+        <DownOutline aria-hidden="true" />
       </Button>
       <ResponsivePopup
         formLayout
         visible={visible}
-        label="选择账单月份"
+        label={label}
         onClose={() => setVisible(false)}
       >
         <div className="flex justify-between mb-2">
@@ -53,7 +61,7 @@ export default function BillMonthPicker({
               setEnd(latest.subtract(monthsPerGroup, 'month').format('YYYY-MM'))
             }
           >
-            <LeftOutline />
+            <LeftOutline aria-hidden="true" />
           </Button>
           <Button
             size="small"
@@ -63,13 +71,14 @@ export default function BillMonthPicker({
               setEnd(latest.add(monthsPerGroup, 'month').format('YYYY-MM'))
             }
           >
-            <RightOutline />
+            <RightOutline aria-hidden="true" />
           </Button>
         </div>
         <Selector
-          aria-label="账单月份"
+          className="field-selector"
+          aria-label={label}
           columns={2}
-          value={[month]}
+          value={value ? [value] : []}
           options={Array.from({ length: monthsPerGroup }, (_, i) => {
             const option = latest.subtract(i, 'month');
             return {
@@ -77,8 +86,8 @@ export default function BillMonthPicker({
               label: option.format('YYYY 年 MM 月'),
             };
           })}
-          onChange={([value]) => {
-            if (value) onSelect(value);
+          onChange={([month]) => {
+            if (month) onChange?.(month);
             setVisible(false);
           }}
         />

@@ -35,6 +35,7 @@ export default function RoomMatrix<T extends MatrixRoom>({
   selectedIds,
   onOpen,
 }: RoomMatrixProps<T>) {
+  const square = action === 'select';
   const actionLabel = { view: '查看', edit: '编辑', select: '选择' }[action];
   const roomClassName = `flex min-w-0 cursor-pointer flex-col items-start
     border border-[color:color-mix(in_srgb,currentColor_40%,var(--line))]
@@ -43,11 +44,10 @@ export default function RoomMatrix<T extends MatrixRoom>({
     hover:bg-[color:color-mix(in_srgb,currentColor_7%,var(--surface))]
     focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary
     aria-pressed:border-primary aria-pressed:[box-shadow:inset_0_0_0_1px_var(--adm-color-primary)]
-    ${showListingInfo ? 'min-h-17 gap-1 rounded-[10px] px-3 py-2' : 'min-h-13.5 gap-1 rounded-field px-2 py-1'}`;
+    min-h-13.5 gap-0.5 rounded-field px-2 py-1
+    ${square ? 'aspect-square max-w-26 justify-center overflow-hidden' : ''}`;
   return (
-    <div
-      className={`grid gap-2 ${showListingInfo ? 'auto-cols-[112px] grid-flow-col' : 'grid-cols-[repeat(auto-fill,minmax(min(100%,76px),1fr))]'}`}
-    >
+    <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(min(100%,76px),1fr))]">
       {rooms.map((room) => {
         const statusLabel = roomStatusLabels[room.status];
         const maintaining = room.maintenanceStatus === 'MAINTENANCE';
@@ -66,7 +66,12 @@ export default function RoomMatrix<T extends MatrixRoom>({
               {selected && <CheckOutline aria-hidden="true" />}
             </strong>
             {room.detail && (
-              <span className="text-muted text-ui-meta">{room.detail}</span>
+              <span
+                title={room.detail}
+                className="text-muted text-ui-meta max-w-full truncate"
+              >
+                {room.detail}
+              </span>
             )}
             <span
               className="inline-flex items-center gap-1 text-ui-caption"
@@ -104,7 +109,7 @@ export default function RoomMatrix<T extends MatrixRoom>({
             )}
             {rent && (
               <span
-                className="text-ink flex flex-wrap items-baseline justify-between gap-y-0.5 gap-x-1 self-stretch mt-auto
+                className="text-ink flex flex-wrap items-baseline justify-between gap-y-0.5 gap-x-1 self-stretch
                 pt-1 [border-top:1px_solid_var(--line)] text-ui-meta [&_small]:text-muted
                 [&_small]:text-ui-caption"
               >

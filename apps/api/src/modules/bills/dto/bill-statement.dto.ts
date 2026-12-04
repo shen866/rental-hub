@@ -40,5 +40,6 @@ export class BillStatementDto {
   totalAmount: number;
   paidAmount: number;
   collectibleAmount: number;
+  recoverableAmount: number;
   fees: Bill[];
 }

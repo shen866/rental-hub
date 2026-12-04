@@ -21,7 +21,7 @@ export default function ApartmentLedgerCard({
       bodyClassName="py-3 px-4"
       aria-label={`${name} ${period}经营明细`}
       aria-haspopup="dialog"
-      onOpen={onOpen}
+      onView={onOpen}
     >
       <article>
         <header className="flex items-start gap-2 text-muted">

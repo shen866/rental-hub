@@ -93,7 +93,7 @@ export default function ReturnApartmentButton({ id }: { id: string }) {
             <Input className="field-input" inputMode="decimal" />
           </Form.Item>
           <Form.Item label="押金回收方式" name="recoverMethod">
-            <Selector options={methods} />
+            <Selector className="field-selector" options={methods} />
           </Form.Item>
           <Form.Item
             label="现场付款金额（元）"
@@ -103,7 +103,7 @@ export default function ReturnApartmentButton({ id }: { id: string }) {
             <Input className="field-input" inputMode="decimal" />
           </Form.Item>
           <Form.Item label="付款方式" name="paymentMethod">
-            <Selector options={methods} />
+            <Selector className="field-selector" options={methods} />
           </Form.Item>
         </SheetForm>
       </ResponsivePopup>

@@ -1,14 +1,11 @@
 import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { AddOutline } from 'antd-mobile-icons';
-import { Input, Button, Form, Toast } from 'antd-mobile';
+import { Button, Toast } from 'antd-mobile';
 import { useApartmentsControllerCreate } from '@rental-hub/api-client';
 import SheetForm from '../../components/SheetForm';
 import { getErrorMessage } from '../../lib/format';
 
-type ApartmentFormValues = {
-  name: string;
-  address: string;
-};
+import ApartmentFields, { type ApartmentFormValues } from './ApartmentFields';
 
 /** 创建待评估公寓。 */
 export default function ApartmentCreatePopup({
@@ -37,7 +34,7 @@ export default function ApartmentCreatePopup({
       formLayout
       label="新建公寓"
       visible={visible}
-      onClose={onClose}
+      onClose={mutation.isPending ? undefined : onClose}
     >
       <SheetForm
         onFinish={(values: ApartmentFormValues) =>
@@ -45,6 +42,12 @@ export default function ApartmentCreatePopup({
             data: {
               name: values.name.trim(),
               address: values.address.trim(),
+              defaultWaterUnitPrice: values.defaultWaterUnitPrice
+                ? Number(values.defaultWaterUnitPrice)
+                : undefined,
+              defaultPowerUnitPrice: values.defaultPowerUnitPrice
+                ? Number(values.defaultPowerUnitPrice)
+                : undefined,
             },
           })
         }
@@ -61,12 +64,7 @@ export default function ApartmentCreatePopup({
           </Button>
         }
       >
-        <Form.Item name="name" label="公寓名称" rules={[{ required: true }]}>
-          <Input className="field-input" maxLength={100} />
-        </Form.Item>
-        <Form.Item name="address" label="地址" rules={[{ required: true }]}>
-          <Input className="field-input" maxLength={200} />
-        </Form.Item>
+        <ApartmentFields />
       </SheetForm>
     </ResponsivePopup>
   );

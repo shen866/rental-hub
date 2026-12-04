@@ -1,4 +1,4 @@
-import { InfiniteScroll, Segmented } from 'antd-mobile';
+import { Selector, InfiniteScroll, Segmented } from 'antd-mobile';
 import { useState } from 'react';
 import {
   type Deposit,
@@ -9,7 +9,6 @@ import {
   getLandlordDepositsControllerListQueryKey,
   DepositsControllerListStatus,
 } from '@rental-hub/api-client';
-import PickerField from '../../components/PickerField/PickerField';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
@@ -135,9 +134,9 @@ export default function DepositsPage() {
                 onChange={(value) => setSide(value as typeof side)}
               />
             )}
-            <PickerField<typeof status>
-              title="筛选状态"
-              triggerVariant="text"
+            <Selector<typeof status>
+              className="field-selector"
+              aria-label="筛选状态"
               options={[
                 { value: '', label: '全部状态' },
                 ...Object.values(DepositsControllerListStatus).map((value) => ({
@@ -146,7 +145,7 @@ export default function DepositsPage() {
                 })),
               ]}
               value={[status]}
-              onChange={([next]) => setStatus(next)}
+              onChange={([next]) => setStatus(next ?? '')}
             />
           </div>
           <AsyncContent

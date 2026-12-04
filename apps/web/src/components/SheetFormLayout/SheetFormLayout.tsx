@@ -1,13 +1,19 @@
-import { Button } from 'antd-mobile';
+import { Button, type ButtonProps } from 'antd-mobile';
 import { CloseOutline } from 'antd-mobile-icons';
 import {
+  cloneElement,
   createContext,
   useState,
   type ComponentProps,
+  type ReactElement,
   type ReactNode,
 } from 'react';
+import useDesktopLayout from '../../hooks/useDesktopLayout';
 
-export const SheetActionTarget = createContext<HTMLDivElement | null>(null);
+export const SheetActionTarget = createContext<{
+  element: HTMLDivElement;
+  borderless: boolean;
+} | null>(null);
 
 /** 表单滚动时保留标题栏；嵌套弹层分别拥有自己的提交操作区。 */
 export default function SheetFormLayout({
@@ -19,8 +25,9 @@ export default function SheetFormLayout({
 }: Omit<ComponentProps<'div'>, 'title' | 'onClose'> & {
   title: ReactNode;
   onClose?: () => void;
-  action?: ReactNode;
+  action?: ReactElement<ButtonProps> | false | null;
 }) {
+  const borderless = !useDesktopLayout();
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
   return (
     <div
@@ -47,11 +54,17 @@ export default function SheetFormLayout({
           </Button>
         )}
         <h2>{title}</h2>
-        <div className="max-w-[55%] ms-auto" ref={setTarget}>
-          {action}
+        <div
+          className="max-w-[55%] ms-auto max-lg:[&>button]:min-h-11 max-lg:[&>button]:min-w-11"
+          ref={setTarget}
+        >
+          {action &&
+            (borderless ? cloneElement(action, { fill: 'none' }) : action)}
         </div>
       </header>
-      <SheetActionTarget.Provider value={target}>
+      <SheetActionTarget.Provider
+        value={target ? { element: target, borderless } : null}
+      >
         {children}
       </SheetActionTarget.Provider>
     </div>

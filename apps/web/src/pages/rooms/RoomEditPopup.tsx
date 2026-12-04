@@ -1,11 +1,9 @@
 import { CheckOutline } from 'antd-mobile-icons';
-import { Input, Button, Form, Popup, Toast } from 'antd-mobile';
+import { Selector, Input, Button, Form, Toast } from 'antd-mobile';
 import { useRoomsControllerUpdate, type Room } from '@rental-hub/api-client';
-import usePopupVisible from '../../hooks/usePopupVisible';
 import { amountRule } from '../../lib/amount-rule';
-import SheetFormLayout from '../../components/SheetFormLayout/SheetFormLayout';
+import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import SheetForm from '../../components/SheetForm';
-import EntityPicker from '../../components/EntityPicker/EntityPicker';
 import { getErrorMessage } from '../../lib/format';
 import RoomCountFields, {
   getRoomCountInputs,
@@ -47,7 +45,6 @@ export default function RoomEditPopup({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const popupVisible = usePopupVisible(visible);
   const mutation = useRoomsControllerUpdate({
     mutation: {
       onSuccess: () => {
@@ -80,85 +77,83 @@ export default function RoomEditPopup({
   };
 
   return (
-    <Popup
-      visible={popupVisible}
+    <ResponsivePopup
+      formLayout
+      visible={visible}
       afterClose={afterClose}
-      onMaskClick={onClose}
-      onClose={onClose}
-      bodyClassName="bottom-sheet"
-      destroyOnClose
+      label={`编辑房间 ${room.roomNo}`}
+      onClose={mutation.isPending ? undefined : onClose}
     >
-      <SheetFormLayout title={<>编辑房间 {room.roomNo}</>} onClose={onClose}>
-        <SheetForm
-          initialValues={{
-            roomNo: room.roomNo,
-            ...getRoomCountInputs(room),
-            floor: room.floor?.toString(),
-            area: room.area?.toString(),
-            targetRent: room.targetRent?.toString(),
-            furnishings: room.furnishings ?? [],
-          }}
-          onFinish={submit}
-          submitAction={
-            <Button
-              size="small"
-              color="primary"
-              type="submit"
-              loading={mutation.isPending}
-              disabled={mutation.isPending}
-            >
-              <CheckOutline aria-hidden="true" />
-              保存
-            </Button>
-          }
-        >
-          <Form.Item
-            name="roomNo"
-            label="房间号"
-            rules={[
-              { required: true, whitespace: true, message: '请输入房间号' },
-            ]}
+      <SheetForm
+        initialValues={{
+          roomNo: room.roomNo,
+          ...getRoomCountInputs(room),
+          floor: room.floor?.toString(),
+          area: room.area?.toString(),
+          targetRent: room.targetRent?.toString(),
+          furnishings: room.furnishings ?? [],
+        }}
+        onFinish={submit}
+        submitAction={
+          <Button
+            size="small"
+            color="primary"
+            type="submit"
+            loading={mutation.isPending}
+            disabled={mutation.isPending}
           >
-            <Input className="field-input" maxLength={30} />
-          </Form.Item>
-          <RoomCountFields disabled={mutation.isPending} />
-          <Form.Item name="area" label="面积（㎡）">
+            <CheckOutline aria-hidden="true" />
+            保存
+          </Button>
+        }
+      >
+        <Form.Item
+          name="roomNo"
+          label="房间号"
+          rules={[
+            { required: true, whitespace: true, message: '请输入房间号' },
+          ]}
+        >
+          <Input className="field-input" maxLength={30} />
+        </Form.Item>
+        <RoomCountFields disabled={mutation.isPending} />
+        <Form.Item name="area" label="面积（㎡）">
+          <Input
+            className="field-input"
+            type="number"
+            inputMode="decimal"
+            min={0}
+          />
+        </Form.Item>
+        <Form.Item
+          name="floor"
+          label="楼层"
+          rules={[{ pattern: /^-?\d+$/, message: '请输入整数楼层' }]}
+        >
+          <Input className="field-input" type="number" step="1" />
+        </Form.Item>
+        <Form.Item name="furnishings" label="家具家电">
+          <Selector
+            className="field-selector"
+            multiple
+            options={furnishingOptions}
+            columns={3}
+          />
+        </Form.Item>
+        {!hardwareOnly && (
+          <Form.Item
+            name="targetRent"
+            rules={[amountRule()]}
+            label="目标租金（元/月）"
+          >
             <Input
               className="field-input"
-              type="number"
-              inputMode="decimal"
-              min={0}
-            />
-          </Form.Item>
-          <Form.Item
-            name="floor"
-            label="楼层"
-            rules={[{ pattern: /^-?\d+$/, message: '请输入整数楼层' }]}
-          >
-            <Input className="field-input" type="number" step="1" />
-          </Form.Item>
-          <Form.Item name="furnishings" label="家具家电">
-            <EntityPicker
-              title="选择配套"
-              multiple
-              options={furnishingOptions}
-            />
-          </Form.Item>
-          {!hardwareOnly && (
-            <Form.Item
-              name="targetRent"
-              rules={[amountRule()]}
-              label="目标租金（元/月）"
-            >
-              <Input
-                className="field-input"
 
-                inputMode="decimal"
-              />
-            </Form.Item>
-          )}
-        </SheetForm>
-      </SheetFormLayout>
-    </Popup>
+              inputMode="decimal"
+            />
+          </Form.Item>
+        )}
+      </SheetForm>
+    </ResponsivePopup>
   );
 }

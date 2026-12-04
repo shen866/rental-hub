@@ -28,10 +28,7 @@ import { Payment } from '../entities/payment.entity';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
-import {
-  hasPermission,
-  PERMISSIONS,
-} from '../../identity/permissions.constants';
+import { PERMISSIONS } from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
 import { BillingEngineService } from '../services/billing-engine.service';
 import { BillsService } from '../services/bills.service';
@@ -49,7 +46,7 @@ import {
   LeasePendingSummaryDto,
   PendingSummaryDto,
 } from '../dto/pending-summary.dto';
-import { CashReceiptDto, RecordPaymentDto } from '../dto/record-payment.dto';
+import { CashReceiptDto } from '../dto/record-payment.dto';
 import {
   UtilityReadingContextDto,
   UtilityReadingDto,
@@ -280,44 +277,15 @@ export class BillsController {
     return this.paymentsService.recordRefund(id, user.id, dto);
   }
 
-  @Post(':id/recoveries')
+  @Post('statements/:id/recoveries')
   @RequirePermissions(PERMISSIONS.PAYMENT_COLLECT)
-  @ApiOperation({ summary: '针对已核销费用登记实际追缴，不分摊到其他费用' })
+  @ApiOperation({ summary: '整张账单登记追缴，按账单内剩余核销损失分摊' })
   @ApiCreatedResponse({ type: Payment })
-  recover(
+  recoverStatement(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: User,
     @Body() dto: CashReceiptDto,
   ) {
-    return this.paymentsService.recordBillPayment(
-      id,
-      user.id,
-      dto,
-      undefined,
-      'recovery',
-    );
-  }
-
-  @Post(':id/payments')
-  @RequirePermissions(PERMISSIONS.PAYMENT_COLLECT)
-  @ApiOperation({ summary: '账单收款' })
-  @ApiCreatedResponse({ type: Payment })
-  @ApiNotFoundResponse({ description: '账单不存在' })
-  @ApiBadRequestResponse({
-    description: '账单已结清/作废、水电数据待补齐或金额不合法',
-  })
-  recordPayment(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: User,
-    @Body() dto: RecordPaymentDto,
-  ) {
-    if (dto.discountAmount)
-      return this.differences.collectWithReduction(
-        id,
-        dto,
-        user.id,
-        hasPermission(user.role?.permissions ?? [], PERMISSIONS.BILL_ADJUST),
-      );
-    return this.paymentsService.collectStatementForFee(id, user.id, dto);
+    return this.paymentsService.recoverStatement(id, user.id, dto);
   }
 }

@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
 import { AddOutline } from 'antd-mobile-icons';
 import { Button, InfiniteScroll, Toast } from 'antd-mobile';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   bookingsControllerList,
   getBookingsControllerListQueryKey,
   useBookingsControllerClose,
-  useBookingsControllerCreate,
 } from '@rental-hub/api-client';
 import usePopupTarget from '../../hooks/usePopupTarget';
 import { useAuth } from '../../auth/AuthContext';
@@ -20,18 +19,25 @@ import BookingCard from './BookingCard';
 import BookingFilterDrawer, {
   type BookingFilters,
 } from './BookingFilterDrawer';
-import BookingFormPopup from './BookingFormPopup';
+import BookingFormPopup, {
+  type BookingCollectionDraft,
+} from './BookingFormPopup';
 
 const PAGE_SIZE = 24;
 
 /** 查看和维护独立的预订记录。 */
 export default function BookingsPage() {
   const [params] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const resume = (
+    location.state as { bookingDraft?: BookingCollectionDraft } | null
+  )?.bookingDraft;
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
   const [creating, setCreating] = useState(
-    () => params.get('action') === 'create',
+    () => !!resume || params.get('action') === 'create',
   );
   const [filters, setFilters] = useState<BookingFilters>(() => ({
     status: params.get('status') === 'OPEN' ? 'OPEN' : undefined,
@@ -58,18 +64,28 @@ export default function BookingsPage() {
     Toast.show({ icon: 'fail', content: getErrorMessage(error) });
   };
 
-  const create = useBookingsControllerCreate({
-    mutation: {
-      onError,
-      onSuccess: async () => {
-        setCreating(false);
-        await refresh();
-      },
-    },
-  });
   const close = useBookingsControllerClose({
     mutation: { onError, onSuccess: refresh },
   });
+
+  /** 返回收款前的页面时保留原始预订资料。 */
+  async function openCollection(data: BookingCollectionDraft) {
+    setCreating(false);
+    await navigate(location.pathname + location.search, {
+      replace: true,
+      state: { bookingDraft: data },
+    });
+    await navigate('/bookings/collect', { state: { kind: 'booking', data } });
+  }
+
+  function closeForm() {
+    setCreating(false);
+    if (resume)
+      void navigate(location.pathname + location.search, {
+        replace: true,
+        state: null,
+      });
+  }
 
   function applyFilters({ status, keyword }: BookingFilters) {
     setFilters({ status, keyword: keyword?.trim() || undefined });
@@ -163,9 +179,9 @@ export default function BookingsPage() {
       {canCreate && showForm && (
         <BookingFormPopup
           transition={formTransition}
-          pending={create.isPending}
-          onClose={() => setCreating(false)}
-          onSubmit={(data) => create.mutate({ data })}
+          draft={resume}
+          onClose={closeForm}
+          onSubmit={(data) => void openCollection(data)}
         />
       )}
     </DetailPageLayout>

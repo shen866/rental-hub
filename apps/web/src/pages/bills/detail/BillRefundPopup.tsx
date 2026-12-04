@@ -8,7 +8,7 @@ import {
 import { amountRule } from '../../../lib/amount-rule';
 import type {
   BillDetailResponseDto,
-  RecordPaymentDtoMethod,
+  RecordRefundDtoMethod,
 } from '@rental-hub/api-client';
 import { Input, Selector, Button, Form, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -21,7 +21,7 @@ import { paymentMethodLabels } from '../../../lib/labels';
 
 interface PaymentForm {
   amount: string;
-  method: RecordPaymentDtoMethod[];
+  method: RecordRefundDtoMethod[];
 }
 
 /** 按账单及原收款的可退余额登记退款。 */

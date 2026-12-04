@@ -1,5 +1,6 @@
 import { MoreOutline, SearchOutline } from 'antd-mobile-icons';
 import {
+  Selector,
   ActionSheet,
   Button,
   InfiniteScroll,
@@ -14,14 +15,13 @@ import {
   billBillingMonth,
 } from '@rental-hub/api-client';
 
-import PickerField from '../../components/PickerField/PickerField';
 import ModuleHeader from '../../layout/ModuleHeader';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { businessToday } from '../../lib/format';
 import useBillStatements from './useBillStatements';
-import BillMonthPicker from './BillMonthPicker';
+import MonthField from '../../components/MonthField';
 import BillStatementCard from './BillStatementCard';
 import BatchMeterReadingPopup from './BatchMeterReadingPopup';
 import PendingBillsSummary from './PendingBillsSummary';
@@ -68,17 +68,25 @@ export default function BillsPage() {
       },
     },
   );
-  const pendingMeterBills = (pending.data?.data.items ?? [])
-    .filter((bill) => bill.status === 'PENDING')
-    .map((bill) => ({
-      id: bill.id,
-      leaseId: bill.leaseId,
-      name: billName(bill),
-      readingMonth: bill.billingCycleStart.slice(0, 7),
-      billingMonth: billBillingMonth(bill),
-      roomLabel:
-        `${bill.lease?.room?.apartment?.name ?? ''} ${bill.lease?.room?.roomNo ?? ''}`.trim(),
-    }));
+  const pendingMeterBills = (pending.data?.data.items ?? []).flatMap((bill) => {
+    const room = bill.lease?.room;
+    if (bill.status !== 'PENDING' || !room) return [];
+    return [
+      {
+        id: bill.id,
+        leaseId: bill.leaseId,
+        name: billName(bill),
+        readingMonth: bill.billingCycleStart.slice(0, 7),
+        billingMonth: billBillingMonth(bill),
+        room: {
+          ...room,
+          id: bill.leaseId,
+          apartmentName: room.apartment?.name ?? '未标注公寓',
+          detail: bill.lease.tenant?.name,
+        },
+      },
+    ];
+  });
 
   const all = query.data ?? [];
   const keyword = search.trim().toLocaleLowerCase();
@@ -131,10 +139,11 @@ export default function BillsPage() {
             <PendingBillsSummary month={month} bills={all} />
           )}
           <div className="flex items-center justify-between gap-3 flex-wrap max-lg:flex-wrap max-lg:gap-y-1">
-            <BillMonthPicker
-              month={month}
-              currentMonth={currentMonth}
-              onSelect={selectMonth}
+            <MonthField
+              appearance="borderless"
+              label="选择账单月份"
+              value={month}
+              onChange={selectMonth}
             />
             <div className="flex items-center gap-2 max-lg:flex-wrap max-lg:gap-y-1">
               <Button
@@ -193,13 +202,13 @@ export default function BillsPage() {
             [&_h2]:text-[16px] [&_h2]:text-ink [&_h2]:m-0 [&_small]:ml-2 [&_small]:text-muted max-lg:my-0"
           >
             <h2>账单明细{query.data && <small>{bills.length} 张</small>}</h2>
-            <PickerField
-              title="账单排序方式"
-              triggerVariant="inline"
+            <Selector
+              className="field-selector"
+              aria-label="账单排序方式"
               options={sortOptions}
               value={[sort]}
               onChange={([value]) => {
-                setSort(value);
+                setSort(value ?? sort);
                 setLimit(DISPLAY_BATCH);
               }}
             />

@@ -1,8 +1,7 @@
-import { Form, Input, Switch } from 'antd-mobile';
+import { Selector, Form, Input, Switch } from 'antd-mobile';
 import dayjs from 'dayjs';
 import { LeaseDetailResponseDtoRentCycle } from '@rental-hub/api-client';
 import DateField from '../../../components/DateField';
-import PickerField from '../../../components/PickerField/PickerField';
 import { rentCycleLabels } from '../../../lib/labels';
 import { amountRule } from '../../../lib/amount-rule';
 import LeaseFeeFields from '../LeaseFeeFields';
@@ -103,8 +102,9 @@ export default function TransferLeaseAgreementFields({
             label="付款周期"
             rules={[{ required: true }]}
           >
-            <PickerField
-              title="付款周期"
+            <Selector
+              className="field-selector"
+              aria-label="付款周期"
               options={Object.values(LeaseDetailResponseDtoRentCycle).map(
                 (value) => ({ value, label: rentCycleLabels[value] }),
               )}

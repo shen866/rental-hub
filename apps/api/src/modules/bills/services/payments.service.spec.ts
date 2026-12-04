@@ -368,7 +368,7 @@ describe('PaymentsService', () => {
     });
   });
 
-  describe('recordBillPayment', () => {
+  describe('指定整张账单收款', () => {
     beforeEach(() => leasesRepo.findOne.mockResolvedValue({ id: 'l1' }));
     const input = {
       amount: 500,
@@ -376,32 +376,28 @@ describe('PaymentsService', () => {
       note: '备注',
     };
 
-    it('账单不存在时抛出 404', async () => {
-      billsRepo.findOne.mockResolvedValue(null);
-      await expect(
-        service.recordBillPayment('b9', 'u1', input),
-      ).rejects.toThrow(NotFoundException);
-    });
-
     it('创建收款记录并刷新账单总额', async () => {
       const billStub = {
         leaseId: 'l1',
         id: 'b1',
+        statementId: 's1',
         status: BillStatus.UNPAID,
         totalAmount: 1000,
         paidAmount: 0,
       };
       billsRepo.find.mockResolvedValue([billStub]);
-      billsRepo.findOne.mockResolvedValueOnce(billStub).mockResolvedValue({
+      billsRepo.findOne.mockResolvedValue({
         leaseId: 'l1',
         id: 'b1',
+        statementId: 's1',
         status: BillStatus.UNPAID,
         totalAmount: 1000,
         confirmation: 'CONFIRMED',
         payments: [{ amount: 500, discountAmount: 0 }],
       });
       depositService.listByBillId.mockResolvedValue([]);
-      const payment = await service.recordBillPayment('b1', 'u1', {
+      const [payment] = await service.recordLeasePayment('l1', 'u1', {
+        statementIds: ['s1'],
         ...input,
         paidAt: '2025-02-01T10:00:00Z',
       });

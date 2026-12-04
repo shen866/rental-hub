@@ -1,9 +1,8 @@
 import { Fragment } from 'react';
 import { RightOutline } from 'antd-mobile-icons';
-import { Form } from 'antd-mobile';
+import { Selector, Form } from 'antd-mobile';
 import type { TransferSettlementQuoteDto } from '@rental-hub/api-client';
 import { formatMoney } from '../../../lib/format';
-import PickerField from '../../../components/PickerField/PickerField';
 import { paymentMethodLabels, rentCycleLabels } from '../../../lib/labels';
 import type { TransferFormValues } from './LeaseTransferForm';
 import LeaseTransferUtilities from './LeaseTransferUtilities';
@@ -203,8 +202,9 @@ export default function LeaseTransferReview({
           label="退付方式"
           rules={[{ required: true, message: '请选择退付方式' }]}
         >
-          <PickerField
-            title="选择退付方式"
+          <Selector
+            className="field-selector"
+            aria-label="退付方式"
             options={Object.entries(paymentMethodLabels).map(
               ([value, label]) => ({ value, label }),
             )}

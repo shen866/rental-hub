@@ -1,13 +1,13 @@
-import { TextArea, Input, Button, Form, Popup, Toast } from 'antd-mobile';
+import { TextArea, Input, Button, Form, Toast } from 'antd-mobile';
 import { CheckOutline } from 'antd-mobile-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useMeterReadingsControllerCorrect,
   type MeterReadingResponseDto,
 } from '@rental-hub/api-client';
-import usePopupVisible from '../../../hooks/usePopupVisible';
 import type { PopupTransition } from '../../../hooks/usePopupTarget';
-import SheetFormLayout from '../../../components/SheetFormLayout/SheetFormLayout';
+import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
+import MonthField from '../../../components/MonthField';
 import SheetForm from '../../../components/SheetForm';
 import { getErrorMessage } from '../../../lib/format';
 
@@ -22,7 +22,6 @@ export default function CorrectReadingPopup({
   onClose: () => void;
 }) {
   const cache = useQueryClient();
-  const popupVisible = usePopupVisible(transition.visible);
   const correct = useMeterReadingsControllerCorrect({
     mutation: {
       onSuccess: async () => {
@@ -62,57 +61,44 @@ export default function CorrectReadingPopup({
       },
     });
   }
-  const close = () => {
-    if (!correct.isPending) onClose();
-  };
   return (
-    <Popup
-      visible={popupVisible}
-      afterClose={transition.afterClose}
-      onMaskClick={close}
-      onClose={close}
-      bodyClassName="bottom-sheet"
+    <ResponsivePopup
+      {...transition}
+      formLayout
+      label={`更正${reading.meterType === 'WATER' ? '水表' : '电表'}读数`}
+      onClose={correct.isPending ? undefined : onClose}
     >
-      <SheetFormLayout
-        title={<>更正{reading.meterType === 'WATER' ? '水表' : '电表'}读数</>}
-        onClose={!correct.isPending ? close : undefined}
-      >
-        <SheetForm
-          initialValues={{ value: String(reading.value), month }}
-          onFinish={submit}
-          submitAction={
-            <Button
-              size="small"
-              type="submit"
-              color="primary"
-              loading={correct.isPending}
-              disabled={correct.isPending}
-            >
-              <CheckOutline aria-hidden="true" />
-              确认更正
-            </Button>
-          }
-        >
-          <Form.Item label="抄表月份" name="month" rules={[{ required: true }]}>
-            <Input className="field-input" type="month" />
-          </Form.Item>
-          <Form.Item label="表盘读数" name="value" rules={[{ required: true }]}>
-            <Input className="field-input" type="number" min={0} step="any" />
-          </Form.Item>
-          <Form.Item
-            label="更正原因"
-            name="reason"
-            rules={[{ required: true }]}
+      <SheetForm
+        initialValues={{ value: String(reading.value), month }}
+        onFinish={submit}
+        submitAction={
+          <Button
+            size="small"
+            type="submit"
+            color="primary"
+            loading={correct.isPending}
+            disabled={correct.isPending}
           >
-            <TextArea
-              rows={3}
-              showCount
-              className="field-textarea"
-              maxLength={200}
-            />
-          </Form.Item>
-        </SheetForm>
-      </SheetFormLayout>
-    </Popup>
+            <CheckOutline aria-hidden="true" />
+            确认更正
+          </Button>
+        }
+      >
+        <Form.Item label="抄表月份" name="month" rules={[{ required: true }]}>
+          <MonthField label="选择抄表月份" />
+        </Form.Item>
+        <Form.Item label="表盘读数" name="value" rules={[{ required: true }]}>
+          <Input className="field-input" type="number" min={0} step="any" />
+        </Form.Item>
+        <Form.Item label="更正原因" name="reason" rules={[{ required: true }]}>
+          <TextArea
+            rows={3}
+            showCount
+            className="field-textarea"
+            maxLength={200}
+          />
+        </Form.Item>
+      </SheetForm>
+    </ResponsivePopup>
   );
 }

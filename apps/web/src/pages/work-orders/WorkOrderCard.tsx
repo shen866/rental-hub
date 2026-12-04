@@ -35,7 +35,7 @@ export default function WorkOrderCard({
       className="inline-full overflow-hidden card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
       aria-label={`查看工单：${order.description}`}
       aria-haspopup="dialog"
-      onOpen={onOpen}
+      onView={onOpen}
     >
       <article>
         <header className="flex items-start gap-2">

@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
 import { MeterType } from '../src/modules/apartments/entities/meter.entity';
 import { Bill, BillSource } from '../src/modules/bills/entities/bill.entity';
@@ -55,6 +55,13 @@ describe('账期、减免与核销追缴 (e2e)', () => {
     return result.body.data;
   }
   const billPath = (id: string) => '/api/v1/staff/bills/' + id;
+
+  const paymentPath = (leaseId: string) =>
+    '/api/v1/staff/leases/' + leaseId + '/payments';
+
+  async function statementIdOf(id: string) {
+    return (await db.getRepository(Bill).findOneByOrFail({ id })).statementId;
+  }
 
   it('催收和今日到期均按整单交租日统计，忽略待抄费用，收齐后同步移除', async () => {
     const f = await fixture();
@@ -275,9 +282,13 @@ describe('账期、减免与核销追缴 (e2e)', () => {
       billProgress: { receivable: 80, received: 0 },
     });
     await f.req
-      .post(billPath(power.id) + '/payments')
+      .post(paymentPath(f.id))
       .set(headers)
-      .send({ ...cash(80), paidAt: '2025-01-01T00:15:00+08:00' })
+      .send({
+        ...cash(80),
+        statementIds: [await statementIdOf(power.id)],
+        paidAt: '2025-01-01T00:15:00+08:00',
+      })
       .expect(201);
     expect(await ledger(f, '2024-12')).toMatchObject({
       receivable: 80,
@@ -293,13 +304,25 @@ describe('账期、减免与核销追缴 (e2e)', () => {
     });
   });
 
-  it('100 元原额、10 元差额与 90 元实收独立留痕，两入口权限一致且重试不重复', async () => {
+  it('100 元原额、10 元差额与 90 元整单实收独立留痕，重试不重复', async () => {
     const f = await fixture();
     const id = await fee(f);
     const before = await ledger(f);
-    const url = billPath(id) + '/payments';
-    const leaseUrl = '/api/v1/staff/leases/' + f.id + '/payments';
-    const input = { ...cash(90), discountAmount: 10, note: '减免尾款' };
+    const url = billPath(id) + '/differences';
+    const leaseUrl = paymentPath(f.id);
+    const target = await db.getRepository(Bill).findOneByOrFail({ id });
+    const input = {
+      ...cash(90),
+      statementIds: [target.statementId],
+      note: '减免后实收',
+    };
+    const adjustment = {
+      requestId: randomUUID(),
+      revision: target.revision,
+      type: 'REDUCTION',
+      amount: 10,
+      reason: '减免尾款',
+    };
     const collector = await createUser(app, 'operator');
     const role = await db.getRepository(Role).save({
       name: '仅收款',
@@ -307,22 +330,21 @@ describe('账期、减免与核销追缴 (e2e)', () => {
       permissions: ['payment:collect'],
     });
     await db.getRepository(User).update(collector.userId, { roleId: role.id });
-    await f.req.post(url).set(collector.headers).send(input).expect(403);
+    await f.req.post(url).set(collector.headers).send(adjustment).expect(403);
     await f.req
       .post(leaseUrl)
-      .set(collector.headers)
-      .send({ ...input, reductionBillId: id })
-      .expect(403);
-    await f.req.post(leaseUrl).set(headers).send(input).expect(400);
-    const [single, group] = await Promise.all([
-      f.req.post(url).set(headers).send(input).expect(201),
-      f.req
-        .post(leaseUrl)
-        .set(headers)
-        .send({ ...input, reductionBillId: id })
-        .expect(201),
+      .set(headers)
+      .send({ ...input, discountAmount: 10 })
+      .expect(400);
+    const [first, repeat] = await Promise.all([
+      f.req.post(url).set(headers).send(adjustment).expect(201),
+      f.req.post(url).set(headers).send(adjustment).expect(201),
     ]);
-    expect(single.body.data.id).toBe(group.body.data[0].id);
+    expect(first.body.data.id).toBe(repeat.body.data.id);
+    const pay = () =>
+      f.req.post(leaseUrl).set(collector.headers).send(input).expect(201);
+    const [one, two] = await Promise.all([pay(), pay()]);
+    expect(one.body.data[0].id).toBe(two.body.data[0].id);
     const bills = db.getRepository(Bill);
     const original = await bills.findOneByOrFail({ id });
     expect(original).toMatchObject({
@@ -359,7 +381,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
       },
     });
     await f.req
-      .post(url)
+      .post(leaseUrl)
       .set(headers)
       .send({ ...input, amount: 89 })
       .expect(409);
@@ -445,28 +467,32 @@ describe('账期、减免与核销追缴 (e2e)', () => {
     });
   });
 
-  it('不同租约并发误用同一减免请求编号时，只能入账一处', async () => {
+  it('不同租约并发误用同一减免请求编号时，只开一张差额单', async () => {
     const first = await fixture();
     const second = await fixture();
     const ids = await Promise.all([fee(first), fee(second)]);
-    const input = { ...cash(90), discountAmount: 10, note: '租约减免' };
+    const inputs = await db.getRepository(Bill).findBy({ id: In(ids) });
+    const requestId = randomUUID();
     const results = await Promise.all(
       ids.map((id) =>
         first.req
-          .post(billPath(id) + '/payments')
+          .post(billPath(id) + '/differences')
           .set(headers)
-          .send(input),
+          .send({
+            requestId,
+            revision: inputs.find((bill) => bill.id === id)!.revision,
+            amount: 10,
+            type: 'REDUCTION',
+            reason: '租约减免',
+          }),
       ),
     );
     expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
     expect(
-      await db.getRepository(Bill).findOneByOrFail({ id: input.requestId }),
+      await db.getRepository(Bill).findOneByOrFail({ id: requestId }),
     ).toMatchObject({
       adjustsBillId: ids[results.findIndex((result) => result.status === 201)],
     });
-    expect(
-      await db.getRepository(Payment).countBy({ requestId: input.requestId }),
-    ).toBe(1);
   });
 
   it('历史减免保留原分摊记录，冲正后原单重新待收', async () => {
@@ -474,11 +500,11 @@ describe('账期、减免与核销追缴 (e2e)', () => {
     const base = (await ledger(f)).billProgress;
     const id = await fee(f);
     const { body } = await f.req
-      .post(billPath(id) + '/payments')
+      .post(paymentPath(f.id))
       .set(headers)
-      .send(cash(90))
+      .send({ ...cash(90), statementIds: [await statementIdOf(id)] })
       .expect(201);
-    const paymentId = body.data.id as string;
+    const paymentId = body.data[0].id as string;
     // 按旧版本的数据库格式还原一笔 90 元实收、10 元减免。
     await db.transaction(async (manager) => {
       await manager
@@ -520,22 +546,21 @@ describe('账期、减免与核销追缴 (e2e)', () => {
     ).toMatchObject({ amount: 90, discountAmount: 10 });
   });
 
-  it('现金请求冲突时同事务撤销新开的减免单和原单抵扣', async () => {
+  it('整单收款拒绝将同一请求号用于其他账单', async () => {
     const f = await fixture();
     const other = await fee(f);
     const id = await fee(f);
     const input = cash(90);
     await f.req
-      .post(billPath(other) + '/payments')
+      .post(paymentPath(f.id))
       .set(headers)
-      .send(input)
+      .send({ ...input, statementIds: [await statementIdOf(other)] })
       .expect(201);
     await f.req
-      .post(billPath(id) + '/payments')
+      .post(paymentPath(f.id))
       .set(headers)
-      .send({ ...input, discountAmount: 10 })
+      .send({ ...input, statementIds: [await statementIdOf(id)] })
       .expect(409);
-    expect(await db.getRepository(Bill).countBy({ adjustsBillId: id })).toBe(0);
     expect(await db.getRepository(Bill).findOneByOrFail({ id })).toMatchObject({
       paidAmount: 0,
       settlementOffsetAmount: 0,
@@ -545,7 +570,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
     ).toBe(1);
   });
 
-  it('100 元收 80 元后核销，普通收款跳过尾款，单独追缴 5 元后剩余损失 15 元', async () => {
+  it('100 元收 80 元后核销，普通收款跳过尾款，整单追缴 5 元后剩余损失 15 元', async () => {
     const f = await fixture();
     const due = startOfDay(businessDateStart()).subtract(1, 'day');
     const period = due.format('YYYY-MM');
@@ -565,9 +590,9 @@ describe('账期、减免与核销追缴 (e2e)', () => {
     const id = bill.id;
     const url = billPath(id);
     await f.req
-      .post(url + '/payments')
+      .post(paymentPath(f.id))
       .set(headers)
-      .send(cash(80))
+      .send({ ...cash(80), statementIds: [await statementIdOf(id)] })
       .expect(201);
     const reminders = () =>
       f.req.get('/api/v1/staff/bills/overdue-summary').set(headers).expect(200);
@@ -623,9 +648,9 @@ describe('账期、减免与核销追缴 (e2e)', () => {
       remaining: 0,
     });
     await f.req
-      .post(url + '/payments')
+      .post(paymentPath(f.id))
       .set(headers)
-      .send(cash(1))
+      .send({ ...cash(1), statementIds: [statementId] })
       .expect(400);
     const ordinary = await f.req
       .post('/api/v1/staff/leases/' + f.id + '/payments')
@@ -638,7 +663,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
     const input = cash(5);
     const recover = () =>
       f.req
-        .post(url + '/recoveries')
+        .post('/api/v1/staff/bills/statements/' + statementId + '/recoveries')
         .set(headers)
         .send(input)
         .expect(201);
@@ -657,9 +682,59 @@ describe('账期、减免与核销追缴 (e2e)', () => {
       grossProfit: before.grossProfit + 5,
     });
     await f.req
-      .post(url + '/recoveries')
+      .post('/api/v1/staff/bills/statements/' + statementId + '/recoveries')
       .set(headers)
       .send(cash(16))
       .expect(400);
+  });
+
+  it('整单追缴分摊到同一账单的两项核销费用', async () => {
+    const f = await fixture();
+    const statementId = randomUUID();
+    const fees = await db.transaction(async (manager) => {
+      const header = {
+        leaseId: f.id,
+        source: BillSource.EXTRA,
+        statementId,
+        billingCycleStart: new Date(date),
+        billingDate: new Date(date),
+        dueDate: new Date(date),
+      };
+      const base = { category: BillCategory.FEE, amount: 80 };
+      const water = await createReceivable(manager, header, {
+        ...base,
+        name: '附加用水费',
+      });
+      const power = await createReceivable(manager, header, {
+        ...base,
+        name: '附加用电费',
+      });
+      return [water, power];
+    });
+    for (const fee of fees) {
+      await f.req
+        .post(billPath(fee.id) + '/write-off')
+        .set(headers)
+        .send({ note: '确认尾款损失' })
+        .expect(201);
+    }
+    const url = '/api/v1/staff/bills/statements/' + statementId;
+    const input = cash(120);
+    const recovery = () =>
+      f.req
+        .post(url + '/recoveries')
+        .set(headers)
+        .send(input)
+        .expect(201);
+    const [first, replay] = await Promise.all([recovery(), recovery()]);
+    expect(first.body.data.id).toBe(replay.body.data.id);
+    const statement = await f.req.get(url).set(headers).expect(200);
+    expect(statement.body.data.recoverableAmount).toBe(40);
+    expect(
+      statement.body.data.fees.map((fee: Bill) => fee.paidAmount).sort(),
+    ).toEqual([40, 80]);
+    expect(
+      await db.getRepository(Payment).countBy({ requestId: input.requestId }),
+    ).toBe(1);
   });
 });

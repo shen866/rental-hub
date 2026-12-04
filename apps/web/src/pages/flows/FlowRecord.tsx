@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { CloseOutline, RightOutline, UndoOutline } from 'antd-mobile-icons';
-import { Button, Popup, Tag } from 'antd-mobile';
+import { Button, Tag } from 'antd-mobile';
 import { useState } from 'react';
 import {
   expenseName,
@@ -10,12 +10,12 @@ import {
 } from '@rental-hub/api-client';
 import ActionCard from '../../components/ActionCard';
 import { mobileStatusColor } from '../../lib/status-color';
-import RecordActions from '../../components/RecordActions/RecordActions';
+import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { formatDateTime, formatMoney } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
 import DescriptionList from '../../components/DescriptionList/DescriptionList';
 
-/** 展示流水金额和状态，并提供详情与滑动撤销入口。 */
+/** 展示流水金额和状态，并在操作面板中提供详情与撤销入口。 */
 export default function FlowRecord({
   item,
   desktop,
@@ -141,7 +141,7 @@ export default function FlowRecord({
           </td>
         </tr>
       ) : (
-        <RecordActions
+        <div
           className="bg-surface overflow-hidden
             [.scope-flow-record-day-heading+&]:[border-start-start-radius:var(--radius-card)]
             [.scope-flow-record-day-heading+&]:[border-start-end-radius:var(--radius-card)]
@@ -149,24 +149,24 @@ export default function FlowRecord({
             [&:has(+.scope-flow-record-day-heading)]:[border-end-end-radius:var(--radius-card)]
             last:[border-end-start-radius:var(--radius-card)] last:[border-end-end-radius:var(--radius-card)]
             [&+&]:[border-top:1px_solid_var(--line)]"
-          rightActions={
-            reversible
-              ? [
-                  {
-                    key: 'reverse',
-                    text: '撤销',
-                    color: 'danger',
-                    onClick: onReverse,
-                  },
-                ]
-              : []
-          }
         >
           <ActionCard
             bodyClassName="grid gap-1 py-3 px-4"
             aria-label={`查看流水详情 ${direction} ${amount} ${subject} ${status ?? ''}`}
             aria-haspopup="dialog"
-            onOpen={() => setDetailsOpen(true)}
+            onView={() => setDetailsOpen(true)}
+            actions={
+              reversible
+                ? [
+                    {
+                      key: 'reverse',
+                      text: '撤销记录',
+                      danger: true,
+                      onClick: onReverse,
+                    },
+                  ]
+                : undefined
+            }
           >
             <span className="flex items-center flex-wrap gap-1 [&_strong]:text-ui-title [&_strong]:ms-auto">
               {directionTag}
@@ -194,52 +194,37 @@ export default function FlowRecord({
               <RightOutline aria-hidden="true" />
             </span>
           </ActionCard>
-        </RecordActions>
-      )}
-      <Popup
-        visible={detailsOpen}
-        onClose={closeDetails}
-        onMaskClick={closeDetails}
-        bodyClassName="bottom-sheet"
-        showCloseButton
-        destroyOnClose
-      >
-        <div
-          className="[padding:0_var(--space-20)_calc(var(--space-20)_+_env(safe-area-inset-bottom,0px))]
-            max-lg:max-h-[75dvh] max-lg:overflow-y-auto max-lg:overscroll-contain"
-          role="dialog"
-          aria-modal="true"
-          aria-label="流水详情"
-        >
-          <h2
-            className="sticky top-0 z-2 [padding:var(--space-20)_40px_var(--space-12)_0] bg-surface text-ui-title
-            font-semibold leading-ui-heading"
-          >
-            流水详情
-          </h2>
-          {details}
-          <div className="flex gap-3 mt-6">
-            <Button size="middle" fill="none" block onClick={closeDetails}>
-              <CloseOutline aria-hidden="true" />
-              关闭
-            </Button>
-            {reversible && (
-              <Button
-                size="middle"
-                block
-                color="danger"
-                onClick={() => {
-                  closeDetails();
-                  onReverse();
-                }}
-              >
-                <UndoOutline aria-hidden="true" />
-                撤销记录
-              </Button>
-            )}
-          </div>
         </div>
-      </Popup>
+      )}
+      <ResponsivePopup
+        detail
+        formLayout
+        visible={detailsOpen}
+        label="流水详情"
+        onClose={closeDetails}
+      >
+        {details}
+        <div className="flex gap-3 mt-6">
+          <Button size="middle" fill="none" block onClick={closeDetails}>
+            <CloseOutline aria-hidden="true" />
+            关闭
+          </Button>
+          {reversible && (
+            <Button
+              size="middle"
+              block
+              color="danger"
+              onClick={() => {
+                closeDetails();
+                onReverse();
+              }}
+            >
+              <UndoOutline aria-hidden="true" />
+              撤销记录
+            </Button>
+          )}
+        </div>
+      </ResponsivePopup>
     </>
   );
 }

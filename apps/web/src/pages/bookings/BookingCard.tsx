@@ -1,7 +1,11 @@
-import { CalendarOutline, EditSOutline, StopOutline } from 'antd-mobile-icons';
-import { Button, Tag, Card, Dialog } from 'antd-mobile';
+import { CalendarOutline, RightOutline } from 'antd-mobile-icons';
+import { Tag, Dialog } from 'antd-mobile';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Booking } from '@rental-hub/api-client';
+import ActionCard from '../../components/ActionCard';
+import DescriptionList from '../../components/DescriptionList/DescriptionList';
+import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { businessToday, formatMoney } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
 import { mobileStatusColor } from '../../lib/status-color';
@@ -19,6 +23,7 @@ export default function BookingCard({
   onClose: () => void;
 }) {
   const navigate = useNavigate();
+  const [showDetails, setShowDetails] = useState(false);
   const expired =
     !!booking.checkInDate && booking.checkInDate < businessToday();
   const open = !booking.closedAt && !expired;
@@ -83,77 +88,85 @@ export default function BookingCard({
   }
 
   return (
-    <Card
-      className="scope-booking-card-booking-card [--adm-card-padding-inline:var(--space-12)]
+    <>
+      <ActionCard
+        aria-label={`预订 ${booking.contactName ?? '历史预订'} 的操作`}
+        onView={() => setShowDetails(true)}
+        actions={[
+          ...(open && canSign
+            ? [{ key: 'sign', text: '签约', onClick: openSigning }]
+            : []),
+          ...(canClose
+            ? [
+                {
+                  key: 'close',
+                  text: '结束预订',
+                  danger: true,
+                  onClick: () => void confirmClose(),
+                },
+              ]
+            : []),
+        ]}
+        className="[--adm-card-padding-inline:var(--space-12)]
       [--adm-card-body-padding-block:var(--space-8)] inline-full card-frame border border-solid border-line
       rounded-ui-card shadow-ui-card"
-    >
-      <article>
-        <header className="flex items-start gap-2">
-          <span className="grid flex-none inline-8 block-8 place-items-center rounded-[11px] bg-surface-info text-primary text-[18px]">
-            <CalendarOutline aria-hidden="true" />
-          </span>
-          <div className="[overflow-wrap:anywhere] flex-1 min-inline-0 [&_p]:mbs-1 [&_p]:text-muted [&_p]:text-ui-meta [&_p]:leading-ui-body">
-            <h3>{booking.contactName ?? '历史预订'}</h3>
-            <p>{booking.phone ?? '未填写手机号'}</p>
-          </div>
-          <Tag
-            className="status-tag"
-            color={mobileStatusColor(open ? 'FOLLOWING' : 'CLOSED')}
-            fill="outline"
-          >
-            {status}
-          </Tag>
-        </header>
-        {details.length > 0 && (
-          <dl
-            className="grid grid-cols-2 gap-y-1 gap-x-3 [margin:var(--space-8)_0_0] text-ui-meta leading-ui-body
+      >
+        <article>
+          <header className="flex items-start gap-2">
+            <span className="grid flex-none inline-8 block-8 place-items-center rounded-[11px] bg-surface-info text-primary text-[18px]">
+              <CalendarOutline aria-hidden="true" />
+            </span>
+            <div className="[overflow-wrap:anywhere] flex-1 min-inline-0 [&_p]:mbs-1 [&_p]:text-muted [&_p]:text-ui-meta [&_p]:leading-ui-body">
+              <h3>{booking.contactName ?? '历史预订'}</h3>
+              <p>{booking.phone ?? '未填写手机号'}</p>
+            </div>
+            <Tag
+              className="status-tag"
+              color={mobileStatusColor(open ? 'FOLLOWING' : 'CLOSED')}
+              fill="outline"
+            >
+              {status}
+            </Tag>
+            <RightOutline className="shrink-0 text-muted" aria-hidden="true" />
+          </header>
+          {details.length > 0 && (
+            <dl
+              className="grid grid-cols-2 gap-y-1 gap-x-3 [margin:var(--space-8)_0_0] text-ui-meta leading-ui-body
             [&>div]:flex [&>div]:items-baseline [&>div]:flex-wrap [&>div]:gap-x-1 [&_dt]:text-muted [&_dd]:m-0
             [&_dd]:text-ink [&_dd]:tabular-nums [&_dd]:[overflow-wrap:anywhere]"
-          >
-            {details.map(({ label, value }) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        {booking.note && (
-          <p className="text-muted [overflow-wrap:anywhere] [margin:var(--space-4)_0_0] text-ui-meta leading-ui-body">
-            {booking.note}
-          </p>
-        )}
-        {(canClose || (open && canSign)) && (
-          <div
-            className="[.scope-booking-card-booking-card_&]:mt-2 [.scope-booking-card-booking-card_&]:pt-2 flex flex-wrap
-            items-center justify-end gap-2 mt-4 pt-3 [border-top:1px_solid_var(--line)]"
-          >
-            {canClose && (
-              <Button
-                size="small"
-                fill="outline"
-                color="danger"
-                onClick={() => void confirmClose()}
-              >
-                <StopOutline aria-hidden="true" />
-                结束预订
-              </Button>
-            )}
-            {open && canSign && (
-              <Button
-                size="small"
-                color="primary"
-                fill="outline"
-                onClick={openSigning}
-              >
-                <EditSOutline aria-hidden="true" />
-                签约
-              </Button>
-            )}
-          </div>
-        )}
-      </article>
-    </Card>
+            >
+              {details.map(({ label, value }) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {booking.note && (
+            <p className="text-muted [overflow-wrap:anywhere] [margin:var(--space-4)_0_0] text-ui-meta leading-ui-body">
+              {booking.note}
+            </p>
+          )}
+        </article>
+      </ActionCard>
+      <ResponsivePopup
+        detail
+        formLayout
+        label="预订详情"
+        visible={showDetails}
+        onClose={() => setShowDetails(false)}
+      >
+        <DescriptionList
+          items={[
+            { label: '联系人', value: booking.contactName ?? '—' },
+            { label: '手机号', value: booking.phone ?? '—' },
+            { label: '状态', value: status },
+            ...details,
+            { label: '备注', value: booking.note || '—' },
+          ]}
+        />
+      </ResponsivePopup>
+    </>
   );
 }

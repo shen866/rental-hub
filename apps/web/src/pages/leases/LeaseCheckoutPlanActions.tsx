@@ -94,10 +94,6 @@ export default function LeaseCheckoutPlanActions({
           resume={resume}
           inspection={inspection}
           leaseId={leaseId}
-          onFinished={(id) => {
-            setOpen(false);
-            void navigate(`/checkouts/${id}`);
-          }}
         />
       </ResponsivePopup>
     </>

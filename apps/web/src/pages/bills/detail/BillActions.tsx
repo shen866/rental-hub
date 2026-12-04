@@ -23,16 +23,13 @@ import { useState } from 'react';
 import SheetForm from '../../../components/SheetForm';
 import { getErrorMessage } from '../../../lib/format';
 import MeterReadingPopup from './MeterReadingPopup';
-import FeeReceiptPopup from './FeeReceiptPopup';
 import BillRefundPopup from './BillRefundPopup';
-import { useNavigate } from 'react-router-dom';
 import BillAdjustmentPopup from './BillAdjustmentPopup';
 
 interface Props {
   bill: BillDetailResponseDto;
   canManage: boolean;
   canAdjust: boolean;
-  canCollect: boolean;
   canMeter: boolean;
   canRefund: boolean;
   canVoid: boolean;
@@ -46,7 +43,6 @@ export default function BillActions({
   bill,
   canManage,
   canAdjust,
-  canCollect,
   canMeter,
   canRefund,
   canVoid,
@@ -54,11 +50,9 @@ export default function BillActions({
   action,
   onAction,
 }: Props) {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [moreOpen, setMoreOpen] = useState(false);
   const [writingOff, setWritingOff] = useState(false);
-  const [receipt, setReceipt] = useState<'recovery' | 'reduction'>();
   const [adjusting, setAdjusting] = useState(false);
   const [refundOpen, refundTransition] = usePopupTarget(action === 'refund');
   const retryBilling = useBillsControllerRetryBilling({
@@ -92,10 +86,6 @@ export default function BillActions({
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
     },
   });
-  const collectible =
-    ['UNPAID', 'PARTIAL', 'PENDING'].includes(bill.status) &&
-    bill.totalAmount > 0 &&
-    bill.collectibleAmount > 0;
   const refundable =
     bill.refundAvailable > 0 &&
     (bill.status === 'REFUND_PENDING' ||
@@ -120,7 +110,6 @@ export default function BillActions({
   const voidConfirmation = billVoidConfirmation(bill);
 
   const meter = canMeter && bill.status === 'PENDING';
-  const collect = canCollect && collectible && !!bill.statementId;
   const refund = canRefund && refundable;
 
   async function handleRetry() {
@@ -152,17 +141,7 @@ export default function BillActions({
     });
   }
 
-  const canRecover = canCollect && bill.recoverableAmount > 0;
   const moreActions = [
-    ...(adjustable && collect && bill.collectibleAmount > 0.01
-      ? [
-          {
-            key: 'reduced-payment',
-            text: '减免并收款',
-            onClick: () => setReceipt('reduction'),
-          },
-        ]
-      : []),
     ...(adjustable
       ? [
           {
@@ -206,7 +185,7 @@ export default function BillActions({
   ];
   return (
     <>
-      {(moreActions.length > 0 || meter || collect || canRecover || refund) && (
+      {(moreActions.length > 0 || meter || refund) && (
         <div
           className="sticky bottom-0 z-1
           [padding:var(--space-8)_var(--space-12)_max(var(--space-8),env(safe-area-inset-bottom))] flex
@@ -224,29 +203,6 @@ export default function BillActions({
               onClick={() => onAction('meter')}
             >
               录入水电读数
-            </Button>
-          )}
-          {collect && (
-            <Button
-              size="small"
-              color="primary"
-              fill={meter ? 'outline' : 'solid'}
-              onClick={() =>
-                void navigate(
-                  `/leases/${bill.leaseId}/collect?statementId=${bill.statementId}`,
-                )
-              }
-            >
-              登记收款
-            </Button>
-          )}
-          {canRecover && (
-            <Button
-              size="small"
-              color="primary"
-              onClick={() => setReceipt('recovery')}
-            >
-              登记追缴
             </Button>
           )}
           {refund && (
@@ -318,13 +274,6 @@ export default function BillActions({
           </Form.Item>
         </SheetForm>
       </ResponsivePopup>
-      {receipt && (
-        <FeeReceiptPopup
-          bill={bill}
-          recovery={receipt === 'recovery'}
-          onClose={() => setReceipt(undefined)}
-        />
-      )}
       {refundOpen && canRefund && (
         <BillRefundPopup
           bill={bill}

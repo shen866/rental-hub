@@ -2,12 +2,15 @@ import {
   getLeasesControllerPrepareCheckoutBillsUrl,
   leasesControllerPrepareCheckoutBills,
   useLeasesControllerSaveInspection,
-  useLeasesControllerSettleCheckoutPlan,
+  leasesControllerQuoteCheckoutPayment,
 } from '@rental-hub/api-client';
-import type { CheckoutInspectionDto } from '@rental-hub/api-client';
+import type {
+  CheckoutInspectionDto,
+  SettleCheckoutDto,
+} from '@rental-hub/api-client';
 import { CheckOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
 import { Button, Form, Toast } from 'antd-mobile';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import SheetForm from '../../../components/SheetForm';
@@ -26,12 +29,10 @@ export default function CheckoutSettleForm({
   leaseId,
   inspection,
   resume,
-  onFinished,
 }: {
   leaseId: string;
   inspection?: CheckoutInspectionDto;
   resume?: CheckoutSettlementFormValues;
-  onFinished: (checkoutId: string) => void;
 }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -68,36 +69,39 @@ export default function CheckoutSettleForm({
     ]);
     save.mutate({ id: leaseId, data: toCheckoutInspection(fields) });
   };
-  const mutation = useLeasesControllerSettleCheckoutPlan({
-    mutation: {
-      onSuccess: async (result) => {
-        Toast.show({
-          icon: 'success',
-          content: '结算完成，合同与房间状态已更新',
-        });
-        onFinished(result.data.checkoutId);
-        await queryClient.invalidateQueries({
-          predicate: ({ queryKey }) => queryKey[0] !== billsUrl,
-        });
-      },
-      onError: (error) => {
-        Toast.show({ icon: 'fail', content: getErrorMessage(error) });
-        void bills.refetch();
-      },
+  const quote = useMutation({
+    mutationFn: ({
+      data,
+    }: {
+      data: SettleCheckoutDto;
+      values: CheckoutSettlementFormValues;
+    }) => leasesControllerQuoteCheckoutPayment(leaseId, data),
+    onSuccess: async ({ data: { netAmount } }, { data, values }) => {
+      await navigate(location.pathname + location.search, {
+        replace: true,
+        state: { checkoutForm: values, leaseId },
+      });
+      await navigate(`/leases/${leaseId}/collect?purpose=checkout`, {
+        state: {
+          leaseId,
+          kind: 'checkout',
+          data: {
+            ...data,
+            expectedNetAmount: netAmount,
+          },
+        },
+      });
+    },
+    onError: (error) => {
+      Toast.show({ icon: 'fail', content: getErrorMessage(error) });
+      void bills.refetch();
     },
   });
 
-  const submit = (values: CheckoutSettlementFormValues) => {
-    if (!canSettle || mutation.isPending) return;
-    const data = toCheckoutSettlementDto(values);
-    if (values.settlementDirection?.[0] === 'COLLECT') {
-      void navigate(`/leases/${leaseId}/collect?purpose=checkout`, {
-        state: { leaseId, kind: 'checkout', data },
-      });
-      return;
-    }
-    mutation.mutate({ id: leaseId, data });
-  };
+  function openCollection(values: CheckoutSettlementFormValues) {
+    if (canSettle && !quote.isPending)
+      quote.mutate({ data: toCheckoutSettlementDto(values), values });
+  }
 
   const continueToSettlement = async () => {
     const rentMode = (
@@ -140,13 +144,15 @@ export default function CheckoutSettleForm({
         initialValues={
           resume ?? createCheckoutSettlementInitialValues(inspection)
         }
-        onFinish={submit}
+        onFinish={(values: CheckoutSettlementFormValues) =>
+          void openCollection(values)
+        }
         submitAction={
           <Button
             size="small"
             color="primary"
-            loading={mutation.isPending}
-            disabled={mutation.isPending || (step === 1 && !canSettle)}
+            loading={quote.isPending}
+            disabled={quote.isPending || (step === 1 && !canSettle)}
             onClick={() =>
               step === 0 ? void continueToSettlement() : form.submit()
             }
@@ -154,7 +160,7 @@ export default function CheckoutSettleForm({
             <span aria-hidden="true">
               {step === 0 ? <RightOutline /> : <CheckOutline />}
             </span>
-            {step === 0 ? '下一步：结算方式' : '确认结算并完成退租'}
+            {step === 0 ? '下一步：核对历史账单' : '前往登记收付'}
           </Button>
         }
         footer={
@@ -173,7 +179,7 @@ export default function CheckoutSettleForm({
               <Button
                 size="small"
                 fill="outline"
-                disabled={mutation.isPending}
+                disabled={quote.isPending}
                 onClick={() => setStep(0)}
               >
                 <LeftOutline aria-hidden="true" />
@@ -196,7 +202,7 @@ export default function CheckoutSettleForm({
           <span
             className={`scope-workflow-workflow-step relative flex min-w-0 flex-col items-center gap-1 text-center text-ui-caption leading-ui-body text-muted [&:not(:last-child)::after]:content-[''] [&:not(:last-child)::after]:absolute [&:not(:last-child)::after]:start-[calc(50%_+_17px)] [&:not(:last-child)::after]:top-2.75 [&:not(:last-child)::after]:w-[calc(100%_-_26px)] [&:not(:last-child)::after]:[border-top:1px_solid_var(--line)] [&>span]:w-5.5 [&>span]:h-5.5 [&>span]:shrink-0 [&>span]:grid [&>span]:place-items-center [&>span]:border [&>span]:border-solid [&>span]:border-line [&>span]:rounded-[50%] [&>span]:bg-surface [&>span]:text-muted [&>span]:text-ui-caption${step === 1 ? '[.scope-workflow-workflow-step&]:text-primary [.scope-workflow-workflow-step&]:font-semibold [.scope-workflow-workflow-step&>span]:border-primary [.scope-workflow-workflow-step&>span]:bg-primary [.scope-workflow-workflow-step&>span]:[color:var(--adm-color-text-light-solid)]' : ''}`}
           >
-            <span>2</span>收付与确认
+            <span>2</span>核对历史账单
           </span>
         </div>
         <CheckoutSettlementFields step={step} leaseId={leaseId} />

@@ -1,3 +1,7 @@
+@utility form-field-pair {
+  @apply grid grid-cols-1 items-start min-[420px]:grid-cols-2;
+}
+
 @utility field-control {
   @apply w-full min-w-0 min-h-(--field-height) px-(--field-padding);
   @apply rounded-field border border-solid border-field-border bg-field-surface text-ink text-ui-body;
@@ -10,6 +14,10 @@
 
   & input {
     --keyboard-focus-outline: none;
+  }
+
+  &:has(input:disabled) {
+    @apply opacity-40;
   }
 
   &:has(input:focus) {

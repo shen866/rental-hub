@@ -1,6 +1,6 @@
 import { useLedgerControllerApartmentPeriod } from '@rental-hub/api-client';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
-import MonthField from '../../../../components/MonthField/MonthField';
+import MonthField from '../../../../components/MonthField';
 import { formatMoney } from '../../../../lib/format';
 
 /** 经营中公寓的月度台账摘要。 */

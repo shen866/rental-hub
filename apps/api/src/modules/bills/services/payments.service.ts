@@ -40,6 +40,7 @@ import {
 import { User } from '../../identity/entities/user.entity';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { Payment } from '../entities/payment.entity';
+import { BillStatement } from '../entities/bill-statement.entity';
 import { PaymentAllocation } from '../entities/payment-allocation.entity';
 import { PaymentRefund } from '../entities/payment-refund.entity';
 import { PaymentMethod } from '../entities/payment-method.enum';
@@ -62,7 +63,7 @@ type PaymentReplayScope = {
   leaseId?: string;
   paymentId?: string;
   refund?: boolean;
-  purpose?: 'recovery' | 'reduction';
+  purpose?: 'statement-recovery';
 };
 
 /** 校验指定费用的收款状态与实收金额；多付实收保留为未分配金额，不增加账单已收。 */
@@ -82,7 +83,7 @@ export const assertBillPaymentAllowed = (
   )
     throw new BadRequestException('该账单已结清或作废，不能继续收款');
   if (bill.status === BillStatus.WRITTEN_OFF)
-    throw new BadRequestException('已核销费用请单独登记追缴');
+    throw new BadRequestException('已核销费用请在所属账单登记追缴');
   if (bill.status === BillStatus.UNVERIFIED)
     throw new BadRequestException('历史已收尚未核实，请先核实期初金额');
   if (bill.totalAmount === null)
@@ -107,7 +108,7 @@ export const assertPaymentReversible = (
     throw new BadRequestException('该收款流水已冲正，不能重复冲正');
 };
 
-/** 收款服务：单账单收款、租约级分摊收款、账单总额回写 */
+/** 收款服务：账单收款、租约级分摊收款、账单总额回写 */
 @Injectable()
 export class PaymentsService {
   constructor(
@@ -271,39 +272,23 @@ export class PaymentsService {
       );
   }
 
-  /** 费用详情的普通收款优先核销该费用所属整单。 */
-  async collectStatementForFee(
-    billId: string,
+  /** 追缴按整单核对剩余核销损失，到账款分配到该单的费用。 */
+  async recoverStatement(
+    id: string,
     userId: string,
     input: RecordPaymentInput,
   ) {
-    const bill = await this.bills().findOneBy({ id: billId });
-    if (!bill) throw new NotFoundException('费用不存在');
-    if (!bill.statementId) throw new BadRequestException('该费用尚未出账');
-    const [payment] = await this.recordLeasePayment(bill.leaseId, userId, {
-      ...input,
-      statementIds: [bill.statementId],
-    });
-    return payment;
-  }
-
-  /** 按账单定位租约，钥匙发放等业务沿用调用方事务。 */
-  async recordBillPayment(
-    billId: string,
-    userId: string,
-    input: RecordPaymentInput,
-    manager?: EntityManager,
-    purpose?: PaymentReplayScope['purpose'],
-  ) {
-    const target = await this.bills(manager).findOne({ where: { id: billId } });
-    if (!target) throw new NotFoundException('账单不存在');
+    const statement = await this.dataSource
+      .getRepository(BillStatement)
+      .findOneBy({ id });
+    if (!statement) throw new NotFoundException('账单不存在');
     const [payment] = await this.recordLeasePayment(
-      target.leaseId,
+      statement.leaseId,
       userId,
-      { ...input, billId },
-      manager,
+      { ...input, statementIds: [id] },
+      undefined,
       [],
-      purpose,
+      'statement-recovery',
     );
     return payment;
   }
@@ -657,16 +642,16 @@ export class PaymentsService {
   async recordLeasePayment(
     leaseId: string,
     userId: string,
-    input: RecordPaymentInput & { billId?: string; statementIds?: string[] },
+    input: RecordPaymentInput & { statementIds?: string[] },
     transaction?: EntityManager,
     settlementBillIds: string[] = [],
     purpose?: PaymentReplayScope['purpose'],
   ): Promise<Payment[]> {
-    const { billId, statementIds = [] } = input;
+    const { statementIds = [] } = input;
+    const recovery = purpose === 'statement-recovery';
     const scope = {
       leaseId,
       purpose,
-      billId,
       statementIds,
     };
     const request = { ...input, requestId: input.requestId ?? randomUUID() };
@@ -698,11 +683,10 @@ export class PaymentsService {
       const bills = await this.bills(manager).find({
         where: {
           leaseId,
-          ...(purpose === 'recovery' && { id: billId }),
-          status:
-            purpose === 'recovery'
-              ? BillStatus.WRITTEN_OFF
-              : In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
+          ...(recovery && { statementId: statementIds[0] }),
+          status: recovery
+            ? BillStatus.WRITTEN_OFF
+            : In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
         },
         relations: { statement: true },
         order: { billingDate: 'ASC', id: 'ASC' },
@@ -717,38 +701,46 @@ export class PaymentsService {
           compareReceivables(a, b),
       );
       const byId = new Map(ordered.map((bill) => [bill.id, bill]));
+      const available = recovery ? recoverableAmount : collectibleAmount;
       const selected = statementIds.length
         ? statementIds.flatMap((statementId) => {
             const fees = ordered.filter(
-              (bill) =>
-                bill.statementId === statementId && collectibleAmount(bill) > 0,
+              (bill) => bill.statementId === statementId && available(bill) > 0,
             );
             if (!fees.length)
-              throw new BadRequestException('本租约下所选账单没有可收费用');
+              throw new BadRequestException(
+                recovery
+                  ? '该账单没有可追缴费用'
+                  : '本租约下所选账单没有可收费用',
+              );
             return fees.map((fee) => fee.id);
           })
-        : billId
-          ? [billId]
-          : [];
+        : [];
       const preferred = selected.map((id) => {
         const bill = byId.get(id);
         if (!bill)
           throw new BadRequestException('指定账单不属于本租约或已不可收款');
-        if (purpose === 'recovery') {
-          if (paymentAmount > recoverableAmount(bill))
-            throw new BadRequestException('追缴金额超过剩余核销损失');
-        } else assertBillPaymentAllowed(bill, paymentAmount);
+        if (!recovery) assertBillPaymentAllowed(bill, paymentAmount);
         byId.delete(id);
         return bill;
       });
-      const allocatable = [...preferred, ...byId.values()].map((bill) => ({
+      if (
+        recovery &&
+        paymentAmount > addMoney(...preferred.map(recoverableAmount))
+      )
+        throw new BadRequestException('追缴金额超过账单剩余核销损失');
+      const allocatable = (
+        recovery ? preferred : [...preferred, ...byId.values()]
+      ).map((bill) => ({
         ...bill,
-        totalAmount: bill.confirmedAmount ?? bill.totalAmount,
+        totalAmount: recovery
+          ? addMoney(bill.paidAmount, recoverableAmount(bill))
+          : (bill.confirmedAmount ?? bill.totalAmount),
       }));
       const result = allocatePayment(allocatable, paymentAmount);
       const payment = await this.payments(manager).save(
         this.payments(manager).create({
-          billId: billId ?? result.allocations[0]?.billId ?? null,
+          billId: result.allocations[0]?.billId ?? null,
           leaseId,
           requestId: request.requestId,
           transactionId: request.transactionId ?? null,
@@ -771,8 +763,12 @@ export class PaymentsService {
           }),
         );
         await this.refreshBillTotals(allocation.billId, manager);
-        if (purpose === 'recovery')
-          await this.recordWriteOffRecovery(preferred[0], userId, manager);
+        if (recovery)
+          await this.recordWriteOffRecovery(
+            ordered.find((bill) => bill.id === allocation.billId)!,
+            userId,
+            manager,
+          );
         await this.outbox.record(
           {
             eventType: DomainEventType.PaymentRecorded,
@@ -921,7 +917,8 @@ export class PaymentsService {
   }
 
   private requestDefinition(scope: PaymentReplayScope) {
-    if (scope.purpose) return { kind: scope.purpose, targetId: scope.billId! };
+    if (scope.purpose)
+      return { kind: scope.purpose, targetId: scope.statementIds![0] };
     if (scope.statementIds?.length)
       return {
         kind: 'statement-payment',

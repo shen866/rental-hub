@@ -6,7 +6,6 @@ import {
   suggestedExpenseCategory,
   manualExpenseCategory,
   manualExpenseName,
-  useApartmentsControllerListOptions,
   useExpensesControllerAdjustManual,
   useExpensesControllerCreateManual,
   type Apartment,
@@ -17,16 +16,15 @@ import {
 import { amountRule } from '../../lib/amount-rule';
 import { TextArea, Input, Selector, Button, Form, Toast } from 'antd-mobile';
 import SheetForm from '../../components/SheetForm';
-import PickerField from '../../components/PickerField/PickerField';
 import { useAuth } from '../../auth/AuthContext';
 import DateField from '../../components/DateField';
-import EntityPicker from '../../components/EntityPicker/EntityPicker';
+import ApartmentPicker from '../apartments/ApartmentPicker';
 import { getErrorMessage, today } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import { expensePaymentMethods } from './expense-payment-methods';
 
 type ManualExpenseFields = {
-  apartmentId?: string[];
+  apartmentId?: string;
   expenseType?: ManualExpenseDtoExpenseType[];
   expenseCategory: string;
   amount: string;
@@ -54,15 +52,6 @@ export default function ManualExpensePopup({
   onSaved: () => Promise<void>;
 }) {
   const { user } = useAuth();
-  const apartments = useApartmentsControllerListOptions(
-    { pageSize: 1000 },
-    {
-      query: {
-        enabled:
-          visible && !fixedApartment && hasPermission(user, 'apartment:view'),
-      },
-    },
-  );
   const onError = (error: unknown) => {
     Toast.show({ icon: 'fail', content: getErrorMessage(error) });
   };
@@ -79,7 +68,7 @@ export default function ManualExpensePopup({
   const paid = Form.useWatch('paid', form) as string[] | undefined;
   const category = manualExpenseCategory(expense?.expenseType);
   const initialValues = {
-    apartmentId: apartmentId ? [apartmentId] : undefined,
+    apartmentId,
     expenseType: category ? [category] : undefined,
     expenseCategory: expense ? expenseName(expense) : '',
     amount: expense ? String(expense.totalAmount) : undefined,
@@ -93,7 +82,7 @@ export default function ManualExpensePopup({
 
   /** 提交当前表单，公寓详情入口始终使用该公寓的 ID。 */
   const submit = (values: ManualExpenseFields) => {
-    const selectedApartmentId = fixedApartment?.id ?? values.apartmentId?.[0];
+    const selectedApartmentId = fixedApartment?.id ?? values.apartmentId;
     if (pending || !selectedApartmentId) return;
     const note = values.note?.trim();
     const data = {
@@ -161,17 +150,7 @@ export default function ManualExpensePopup({
             label="归属公寓"
             rules={[{ required: true }]}
           >
-            <EntityPicker
-              title="公寓"
-              placeholder="选择公寓"
-              options={(apartments.data?.data.items ?? []).map((item) => ({
-                label: item.name,
-                value: item.id,
-              }))}
-              loading={apartments.isLoading}
-              error={apartments.error}
-              onRetry={() => void apartments.refetch()}
-            />
+            <ApartmentPicker title="公寓" />
           </Form.Item>
         )}
         <Form.Item
@@ -179,8 +158,9 @@ export default function ManualExpensePopup({
           label="费用分类"
           rules={[{ required: true }]}
         >
-          <PickerField
-            title="选择费用类别"
+          <Selector
+            className="field-selector"
+            columns={3}
             options={manualExpenseCategories.map((value) => ({
               value,
               label: value,

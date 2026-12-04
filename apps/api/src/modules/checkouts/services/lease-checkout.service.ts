@@ -55,7 +55,13 @@ import type {
 import { DepositSettlementService } from './deposit-settlement.service';
 import { RentSettlementService } from './rent-settlement.service';
 
-class TransferQuoteChangedException extends ManualSettlementRequiredException {}
+class SettlementQuoteChangedException extends ManualSettlementRequiredException {}
+
+class CheckoutPaymentQuote extends Error {
+  constructor(readonly netAmount: number) {
+    super('Checkout payment quote');
+  }
+}
 
 /**
  * 租客退租意向与现场结算。结算将租金差额、尾期水电、定损、
@@ -145,6 +151,51 @@ export class LeaseCheckoutService {
     });
   }
 
+  /** 用正式结算的输入和计算试算，回滚临时验收及押金变更。 */
+  async quoteCheckoutPayment(
+    leaseId: string,
+    dto: SettleCheckoutDto,
+    operatorId: string,
+  ) {
+    try {
+      await this.dataSource.transaction(async (manager) => {
+        const lease = await this.lockEffectiveLease(leaseId, manager);
+        const input = this.plannedSettlement(lease, dto);
+        this.assertHandoverComplete(lease);
+        const terminateDate = this.resolveTerminationDate(
+          lease,
+          input.terminateDate,
+        );
+        const isEarly = isEarlyTermination(
+          terminationLiabilityEndDate(lease),
+          terminateDate,
+        );
+        assertEarlyTerminationReason(isEarly, input.terminationReason);
+        if ((await this.sumUnpaidPeriodic(leaseId, manager)) > 0)
+          throw new ManualSettlementRequiredException('请先结清历史账单再试算');
+        const context = await this.createTerminationContext(
+          lease,
+          input,
+          terminateDate,
+          isEarly,
+          manager,
+        );
+        const { items } = await this.buildSettlementItems(
+          context,
+          input,
+          operatorId,
+          manager,
+        );
+        throw new CheckoutPaymentQuote(settlementNetAmountOf(items));
+      });
+    } catch (error) {
+      if (error instanceof CheckoutPaymentQuote)
+        return { netAmount: error.netAmount };
+      throw error;
+    }
+    throw new Error('退租结算试算未返回净额');
+  }
+
   /** 从约定退租日开始可现场结算，日期及责任以已登记的计划为准。 */
   async settleCheckoutPlan(
     leaseId: string,
@@ -154,24 +205,9 @@ export class LeaseCheckoutService {
   ) {
     const result = await this.dataSource.transaction(async (manager) => {
       const lease = await this.lockEffectiveLease(leaseId, manager);
-      const plan = this.requireDuePlan(lease);
-      const {
-        damageDeduction = plan.inspection?.damageDeduction,
-        finalWaterReading = plan.inspection?.finalWaterReading,
-        finalPowerReading = plan.inspection?.finalPowerReading,
-        inspectionNote = plan.inspection?.inspectionNote,
-      } = dto;
       return this.settleLockedLease(
         lease,
-        {
-          ...dto,
-          ...plan,
-          damageDeduction,
-          finalWaterReading,
-          finalPowerReading,
-          inspectionNote,
-          ...cashPermissions,
-        },
+        { ...this.plannedSettlement(lease, dto), ...cashPermissions },
         operatorId,
         manager,
       );
@@ -217,6 +253,28 @@ export class LeaseCheckoutService {
     if (lease.checkoutPlan)
       throw new BadRequestException('已登记退租，请办理退租结算或取消退租');
     return this.settleLockedLease(lease, dto, operatorId, manager);
+  }
+
+  /** 与正式提交一致地带入退租计划，并区分沿用与清空验收字段。 */
+  private plannedSettlement(
+    lease: Lease,
+    dto: SettleCheckoutDto,
+  ): LeaseSettlementInput {
+    const plan = this.requireDuePlan(lease);
+    const {
+      damageDeduction = plan.inspection?.damageDeduction,
+      finalWaterReading = plan.inspection?.finalWaterReading,
+      finalPowerReading = plan.inspection?.finalPowerReading,
+      inspectionNote = plan.inspection?.inspectionNote,
+    } = dto;
+    return {
+      ...dto,
+      ...plan,
+      damageDeduction,
+      finalWaterReading,
+      finalPowerReading,
+      inspectionNote,
+    };
   }
 
   private requireDuePlan(lease: Lease) {
@@ -286,7 +344,7 @@ export class LeaseCheckoutService {
     try {
       return await manager.transaction(settle);
     } catch (error) {
-      if (error instanceof TransferQuoteChangedException) return error;
+      if (error instanceof SettlementQuoteChangedException) return error;
       throw error;
     }
   }
@@ -344,18 +402,22 @@ export class LeaseCheckoutService {
     operatorId: string,
     manager: EntityManager,
   ) {
-    const amounts = resolvePenaltyAmounts({
-      depositAmount: context.lease.depositAmount,
-      isEarly: context.isEarly,
-      terminationReason: dto.terminationReason,
-    });
-    const collected = await this.collectSettlement(
-      context,
-      dto,
-      operatorId,
-      amounts,
+    const { items, amounts, rentResult, depositResult } =
+      await this.buildSettlementItems(context, dto, operatorId, manager);
+    const { lease, terminateDate } = context;
+    const settlementBill = await this.settlementBills.createSettlementBill(
+      { lease, terminateDate, items },
       manager,
     );
+    // 遗留待抄表周期账单的水电已由尾期水电兜底，置零确认使原账单脱离待抄表。
+    await this.settlementBills.supersedePendingUtilityBills(lease.id, manager);
+    const collected: CollectedSettlement = {
+      rentResult,
+      depositResult,
+      settlementBillIds: settlementBill?.billIds ?? [],
+      settlementNetAmount: settlementNetAmountOf(items),
+      unpaidPeriodicAmount: await this.sumUnpaidPeriodic(lease.id, manager),
+    };
     await this.settleCashMovement(
       context.lease.id,
       collected,
@@ -383,15 +445,19 @@ export class LeaseCheckoutService {
     });
   }
 
-  /** 汇总租金/尾期水电/押金退付/定损违约金条目，生成轧差结算账单并回传金额口径 */
-  private async collectSettlement(
+  /** 用同一组租金、尾期水电、押金和扣款条目试算或生成结算单。 */
+  private async buildSettlementItems(
     context: TerminationContext,
     dto: LeaseSettlementInput,
     operatorId: string,
-    amounts: PenaltyAmounts,
     manager: EntityManager,
-  ): Promise<CollectedSettlement> {
+  ) {
     const { lease, terminateDate, checkout } = context;
+    const amounts = resolvePenaltyAmounts({
+      depositAmount: lease.depositAmount,
+      isEarly: context.isEarly,
+      terminationReason: dto.terminationReason,
+    });
     const rentResult = await this.rentSettlement.buildSettlementItems(
       lease,
       dto,
@@ -434,19 +500,7 @@ export class LeaseCheckoutService {
         ...amounts,
       }),
     ];
-    const settlementBill = await this.settlementBills.createSettlementBill(
-      { lease, terminateDate, items },
-      manager,
-    );
-    // 遗留待抄表周期账单的水电已由尾期水电兜底，置 0 额确认使账单脱离待抄表
-    await this.settlementBills.supersedePendingUtilityBills(lease.id, manager);
-    return {
-      rentResult,
-      depositResult,
-      settlementBillIds: settlementBill?.billIds ?? [],
-      settlementNetAmount: settlementNetAmountOf(items),
-      unpaidPeriodicAmount: await this.sumUnpaidPeriodic(lease.id, manager),
-    };
+    return { items, amounts, rentResult, depositResult };
   }
 
   /** 保存结算单快照（SETTLED），记录轧差口径的全部金额字段 */
@@ -544,8 +598,8 @@ export class LeaseCheckoutService {
   ): Promise<void> {
     const net = collected.settlementNetAmount;
     if (dto.expectedNetAmount != null && dto.expectedNetAmount !== net)
-      throw new TransferQuoteChangedException(
-        '换房结算金额已变化，请返回确认页重新核对',
+      throw new SettlementQuoteChangedException(
+        '结算金额已变化，请返回确认页重新核对',
       );
     if (net > 0 && dto.canCollect === false)
       throw new ForbiddenException(

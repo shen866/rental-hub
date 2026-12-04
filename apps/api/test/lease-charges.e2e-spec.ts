@@ -240,7 +240,7 @@ describe('合同外收费 (e2e)', () => {
     });
   });
 
-  it('费用详情收款优先整单，单项减免和整单收款同步更新', async () => {
+  it('整单收款优先指定账单，费用减免独立更新整单余额', async () => {
     const f = await fixture(date, 1, [{ name: '管理费', amount: 50 }]);
     const rentBefore = await db
       .getRepository(Bill)
@@ -248,12 +248,18 @@ describe('合同外收费 (e2e)', () => {
     const fee = await db
       .getRepository(Bill)
       .findOneByOrFail({ leaseId: f.id, name: '管理费' });
-    const paid = await f.req
+    const input = { requestId: randomUUID(), amount: 20, method: 'CASH' };
+    await f.req
       .post(`/api/v1/staff/bills/${fee.id}/payments`)
       .set(headers)
-      .send({ requestId: randomUUID(), amount: 20, method: 'CASH' })
+      .send(input)
+      .expect(404);
+    const paid = await f.req
+      .post(`/api/v1/staff/leases/${f.id}/payments`)
+      .set(headers)
+      .send({ ...input, statementIds: [fee.statementId] })
       .expect(201);
-    expect(paid.body.data.billId).toBe(rentBefore.id);
+    expect(paid.body.data[0].billId).toBe(rentBefore.id);
     expect(
       await db.getRepository(Bill).findOneByOrFail({ id: fee.id }),
     ).toMatchObject({ paidAmount: 0, status: 'UNPAID' });
@@ -461,13 +467,13 @@ describe('合同外收费 (e2e)', () => {
     const receipt = { requestId: randomUUID(), amount: 20, method: 'CASH' };
     const collect = () =>
       f.req
-        .post(`/api/v1/staff/bills/${fee.id}/payments`)
+        .post(`/api/v1/staff/leases/${f.id}/payments`)
         .set(headers)
-        .send(receipt)
+        .send({ ...receipt, statementIds: [fee.statementId] })
         .expect(201);
     const [first, replay] = await Promise.all([collect(), collect()]);
-    const paymentId = first.body.data.id as string;
-    expect(replay.body.data.id).toBe(paymentId);
+    const paymentId = first.body.data[0].id as string;
+    expect(replay.body.data[0].id).toBe(paymentId);
     expect(
       await db.getRepository(Payment).countBy({ requestId: receipt.requestId }),
     ).toBe(1);
@@ -1121,9 +1127,14 @@ describe('合同外收费 (e2e)', () => {
       .send({ revision: 0, amount: 300, reason: '改差额' })
       .expect(404);
     await f.req
-      .post(`/api/v1/staff/bills/${supplementId}/payments`)
+      .post(`/api/v1/staff/leases/${f.id}/payments`)
       .set(headers)
-      .send({ requestId: randomUUID(), amount: 200, method: 'CASH' })
+      .send({
+        requestId: randomUUID(),
+        statementIds: [first.body.data.statementId],
+        amount: 200,
+        method: 'CASH',
+      })
       .expect(201);
     const credit = await f.req
       .post(path)
@@ -1285,20 +1296,32 @@ describe('合同外收费 (e2e)', () => {
     };
     await f.req.post(path).set(headers).send(input).expect(400);
     await f.req
-      .post(`/api/v1/staff/bills/${id}/payments`)
+      .post(path)
+      .set(headers)
+      .send({
+        ...input,
+        requestId: randomUUID(),
+        type: 'REDUCTION',
+        amount: 30,
+      })
+      .expect(201);
+    await f.req
+      .post(`/api/v1/staff/leases/${f.id}/payments`)
       .set(headers)
       .send({
         requestId: randomUUID(),
+        statementIds: [fee.body.data.statementId],
         amount: 70,
-        discountAmount: 30,
         method: 'CASH',
       })
       .expect(201);
-    await f.req.post(path).set(headers).send(input).expect(400);
+    const refreshed = await db.getRepository(Bill).findOneByOrFail({ id });
+    const refund = { ...input, revision: refreshed.revision };
+    await f.req.post(path).set(headers).send(refund).expect(400);
     await f.req
       .post(path)
       .set(headers)
-      .send({ ...input, amount: 70 })
+      .send({ ...refund, amount: 70 })
       .expect(201);
     await f.req
       .post(path)
@@ -1384,7 +1407,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it.each(['账单', '租约'])(
-    '%s 收款拒绝将押金抵扣登记为实收',
+    '%s 入口拒绝将押金抵扣登记为实收',
     async (target) => {
       const f = await fixture(date, 1, [{ name: '管理费', amount: 50 }]);
       const fee = await db
@@ -1396,7 +1419,7 @@ describe('合同外收费 (e2e)', () => {
         .post(`/api/v1/staff/${path}/payments`)
         .set(headers)
         .send({ requestId, amount: 10, method: 'DEPOSIT_DEDUCT' })
-        .expect(400);
+        .expect(target === '账单' ? 404 : 400);
       expect(await db.getRepository(Payment).countBy({ requestId })).toBe(0);
       expect(
         (await db.getRepository(Bill).findOneByOrFail({ id: fee.id }))
@@ -1496,14 +1519,45 @@ describe('合同外收费 (e2e)', () => {
     async (actualAmount) => {
       const f = await fixture();
       const settlePath = await startCheckout(f);
-      const settle = (paymentAmount: number) =>
-        f.req.post(settlePath).set(headers).send({
-          finalWaterReading: 0,
-          finalPowerReading: 0,
-          damageDeduction: 1250,
+      const inspection = {
+        finalWaterReading: 0,
+        finalPowerReading: 0,
+        damageDeduction: 1250,
+      };
+      const quotePath = settlePath.replace(/settle$/, 'payment-quote');
+      await f.req
+        .post(quotePath)
+        .set(headers)
+        .send(inspection)
+        .expect(201, { data: { netAmount: 250 } });
+      await f.req
+        .post(settlePath)
+        .set(headers)
+        .send({
+          ...inspection,
+          paymentAmount: 250,
           paymentMethod: 'CASH',
-          paymentAmount,
-        });
+          expectedNetAmount: 251,
+        })
+        .expect(400);
+      expect(await db.getRepository(Checkout).countBy({ leaseId: f.id })).toBe(
+        0,
+      );
+      expect(
+        await db
+          .getRepository(Bill)
+          .countBy({ leaseId: f.id, source: BillSource.SETTLEMENT }),
+      ).toBe(0);
+      const settle = (paymentAmount: number) =>
+        f.req
+          .post(settlePath)
+          .set(headers)
+          .send({
+            ...inspection,
+            expectedNetAmount: 250,
+            paymentMethod: 'CASH',
+            paymentAmount,
+          });
       await settle(249.99).expect(400);
       const deposits = db.getRepository(Deposit);
       expect(await deposits.findOneByOrFail({ leaseId: f.id })).toMatchObject({
@@ -1692,11 +1746,12 @@ describe('合同外收费 (e2e)', () => {
       .getRepository(Bill)
       .findOneByOrFail({ leaseId: f.id, source: BillSource.EXTRA });
     await f.req
-      .post(`/api/v1/staff/bills/${netBill.id}/payments`)
+      .post(`/api/v1/staff/leases/${f.id}/payments`)
       .set(headers)
       .send({
         requestId: randomUUID(),
         amount: netBill.totalAmount,
+        statementIds: [netBill.statementId],
         method: 'CASH',
       })
       .expect(201);
@@ -1994,9 +2049,14 @@ describe('合同外收费 (e2e)', () => {
     expect(await db.getRepository(Checkout).countBy({ leaseId: f.id })).toBe(0);
     await settle().expect(400);
     await f.req
-      .post(`/api/v1/staff/bills/${bill.id}/payments`)
+      .post(`/api/v1/staff/leases/${f.id}/payments`)
       .set(headers)
-      .send({ requestId: randomUUID(), amount: 30, method: 'CASH' })
+      .send({
+        requestId: randomUUID(),
+        statementIds: [bill.statementId],
+        amount: 30,
+        method: 'CASH',
+      })
       .expect(201);
     await settle().expect(201);
     expect(

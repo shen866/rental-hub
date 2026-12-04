@@ -24,7 +24,13 @@ export default function SheetForm({
       />
       {target &&
         submitAction &&
-        createPortal(cloneElement(submitAction, { form: id }), target)}
+        createPortal(
+          cloneElement(submitAction, {
+            form: id,
+            fill: target.borderless ? 'none' : submitAction.props.fill,
+          }),
+          target.element,
+        )}
     </>
   );
 }

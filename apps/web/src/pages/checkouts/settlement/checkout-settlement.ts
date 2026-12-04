@@ -4,8 +4,6 @@ import type {
   SettleCheckoutDtoRentSettlementMode,
 } from '@rental-hub/api-client';
 
-export type SettlementDirection = 'COLLECT' | 'REFUND' | 'NONE';
-
 export interface CheckoutSettlementFormValues {
   extraFees?: { name: string; amount: string; note?: string }[];
   returnedKeyCount?: string;
@@ -17,7 +15,6 @@ export interface CheckoutSettlementFormValues {
   finalPowerReading?: string;
   damageDeduction?: string;
   inspectionNote?: string;
-  settlementDirection?: SettlementDirection[];
   refundMethod?: SettleCheckoutDtoRefundMethod[];
 }
 
@@ -42,7 +39,6 @@ export function createCheckoutSettlementInitialValues(
 ): CheckoutSettlementFormValues {
   return {
     rentSettlementMode: ['MONTHLY'],
-    settlementDirection: [],
     refundMethod: ['BANK_TRANSFER'],
     damageDeduction: String(values?.damageDeduction ?? 0),
     finalWaterReading: toInputNumber(values?.finalWaterReading),

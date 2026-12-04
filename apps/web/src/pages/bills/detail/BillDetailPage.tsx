@@ -1,4 +1,4 @@
-import { Card, List, NavBar, Tag } from 'antd-mobile';
+import { Button, Card, List, NavBar, Tag } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useBillsControllerStatement } from '@rental-hub/api-client';
@@ -9,7 +9,7 @@ import usePageBack from '../../../hooks/usePageBack';
 import { formatDate, formatDateTime, formatMoney } from '../../../lib/format';
 import StatementFees from './StatementFees';
 import StatementCollectButton from '../StatementCollectButton';
-import ShareBillButton from '../ShareBillButton';
+import ShareBillPopup from '../ShareBillPopup';
 import BillFeeDetails from './BillFeeDetails';
 import { statementStatus, statementStatusColor } from '../statement-status';
 
@@ -20,6 +20,7 @@ export default function BillDetailPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const back = usePageBack();
+  const [sharing, setSharing] = useState(false);
   const [feeId, setFeeId] = useState(() => params.get('fee'));
 
   const canView = hasPermission(user, 'bill:view');
@@ -127,9 +128,29 @@ export default function BillDetailPage() {
                   [.scope-statement-view-detail>&]:[border-top:1px_solid_var(--line)]
                   [.scope-statement-view-detail>&]:px-3 grid grid-flow-col auto-cols-fr"
                 >
-                  <ShareBillButton statement={bill} label="分享账单" block />
+                  <Button size="middle" block onClick={() => setSharing(true)}>
+                    分享账单
+                  </Button>
+                  <ShareBillPopup
+                    statement={bill}
+                    visible={sharing}
+                    onClose={() => setSharing(false)}
+                  />
                   {bill.collectibleAmount > 0 && (
-                    <StatementCollectButton statement={bill} block />
+                    <StatementCollectButton statement={bill} />
+                  )}
+                  {bill.recoverableAmount > 0 && (
+                    <Button
+                      size="middle"
+                      block
+                      onClick={() =>
+                        void navigate(
+                          `/leases/${bill.leaseId}/collect?purpose=recovery&statementId=${bill.id}`,
+                        )
+                      }
+                    >
+                      登记追缴
+                    </Button>
                   )}
                 </footer>
               )}

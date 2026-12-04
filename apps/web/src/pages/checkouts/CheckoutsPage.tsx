@@ -1,13 +1,13 @@
-import { Card, InfiniteScroll, Tag } from 'antd-mobile';
+import { Selector, InfiniteScroll, Tag } from 'antd-mobile';
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   checkoutsControllerList,
   getCheckoutsControllerListQueryKey,
   CheckoutsControllerListStatus,
   useRemindersControllerList,
 } from '@rental-hub/api-client';
-import PickerField from '../../components/PickerField/PickerField';
+import ActionCard from '../../components/ActionCard';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
@@ -19,6 +19,7 @@ import { mobileStatusColor } from '../../lib/status-color';
 
 /** 按验收状态查找跨合同的退房记录。 */
 export default function CheckoutsPage() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [params] = useSearchParams();
   const canViewLeases = hasPermission(user, 'lease:view');
@@ -53,9 +54,9 @@ export default function CheckoutsPage() {
       {canView ? (
         <>
           <div className="flex flex-wrap items-center gap-y-1 gap-x-3 min-w-0">
-            <PickerField
-              title="筛选状态"
-              triggerVariant="text"
+            <Selector
+              className="field-selector"
+              aria-label="筛选状态"
               options={[
                 { value: '', label: '全部状态' },
                 ...(canViewLeases
@@ -66,7 +67,7 @@ export default function CheckoutsPage() {
                 ),
               ]}
               value={[pendingView ? 'CHECKOUT_PENDING' : (status ?? '')]}
-              onChange={([value]) => setFilter(value)}
+              onChange={([value]) => setFilter(value ?? '')}
             />
           </div>
           {pendingView ? (
@@ -79,18 +80,16 @@ export default function CheckoutsPage() {
             >
               <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2">
                 {pending.data?.map((item) => (
-                  <Card
+                  <ActionCard
                     key={item.id}
+                    aria-label={`${item.title}的操作`}
+                    onView={() => void navigate(item.path)}
                     className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
                     headerClassName="section-heading"
-                    title={
-                      <h2>
-                        <Link to={item.path}>{item.title}</Link>
-                      </h2>
-                    }
+                    title={<h2>{item.title}</h2>}
                   >
                     <p>约定退租日 {formatDate(item.dueDate)}</p>
-                  </Card>
+                  </ActionCard>
                 ))}
               </div>
             </AsyncContent>
@@ -103,8 +102,10 @@ export default function CheckoutsPage() {
             >
               <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2">
                 {rows.map((row) => (
-                  <Card
+                  <ActionCard
                     key={row.id}
+                    aria-label={`${formatDate(row.terminateDate)}退房验收单的操作`}
+                    onView={() => void navigate(`/checkouts/${row.id}`)}
                     extra={
                       <Tag
                         className="status-tag"
@@ -118,17 +119,15 @@ export default function CheckoutsPage() {
                     headerClassName="section-heading"
                     title={
                       <h2>
-                        <Link to={`/checkouts/${row.id}`}>
-                          {row.lease
-                            ? [
-                                row.lease.room?.apartment?.name,
-                                row.lease.room?.roomNo,
-                                row.lease.tenant?.name,
-                              ]
-                                .filter(Boolean)
-                                .join(' · ') || '租客退租'
-                            : (row.masterLease?.apartment?.name ?? '房东退房')}
-                        </Link>
+                        {row.lease
+                          ? [
+                              row.lease.room?.apartment?.name,
+                              row.lease.room?.roomNo,
+                              row.lease.tenant?.name,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ') || '租客退租'
+                          : (row.masterLease?.apartment?.name ?? '房东退房')}
                       </h2>
                     }
                   >
@@ -139,7 +138,7 @@ export default function CheckoutsPage() {
                         {formatMoney(row.settlement.settlementNetAmount)}
                       </p>
                     )}
-                  </Card>
+                  </ActionCard>
                 ))}
               </div>
             </AsyncContent>

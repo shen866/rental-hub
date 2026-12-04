@@ -1,10 +1,11 @@
-import { Button, Tag } from 'antd-mobile';
+import { Tag } from 'antd-mobile';
 import { RightOutline } from 'antd-mobile-icons';
 import type {
   LeaseListItemResponseDto,
   LeasePendingSummaryDto,
 } from '@rental-hub/api-client';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import ActionCard from '../../components/ActionCard';
 import { mobileStatusColor } from '../../lib/status-color';
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
 import { leaseStatusLabels } from '../../lib/labels';
@@ -26,7 +27,7 @@ function highlightMatch(value: string, keyword?: string) {
   );
 }
 
-/** 整张卡片进入租约详情，可收款租约另有独立的收款入口。 */
+/** 整张卡片打开租约操作面板，按权限和余额提供收款入口。 */
 export default function LeaseListCard({
   lease,
   pending,
@@ -50,21 +51,28 @@ export default function LeaseListCard({
     lease.checkoutPlan?.terminateDate;
   const collect = canCollect && hasBalance && pending.collectible > 0;
   return (
-    <article className="min-w-0 py-3 px-4 bg-surface border border-solid border-line rounded-ui-card [overflow-wrap:anywhere] relative isolate">
+    <ActionCard
+      className="min-w-0 border border-solid border-line rounded-ui-card [overflow-wrap:anywhere]"
+      bodyClassName="py-3 px-4"
+      aria-label={`${apartment} ${room} · ${tenant}的租约操作`}
+      onView={() => void navigate(`/leases/${lease.id}`)}
+      actions={
+        collect
+          ? [
+              {
+                key: 'collect',
+                text: '收款',
+                onClick: () => void navigate(`/leases/${lease.id}/collect`),
+              },
+            ]
+          : undefined
+      }
+    >
       <header className="flex justify-between gap-2 items-start [&>div]:min-w-0 [&>:last-child]:flex-none [&_h2]:text-ui-section [&_p]:mt-1">
         <div>
           <h2>
-            <Link
-              className="[--keyboard-focus-outline:none] text-inherit no-underline [&::after]:content-['']
-                [&::after]:absolute [&::after]:inset-0 [&::after]:rounded-ui-card
-                [&:focus-visible::after]:[outline:2px_solid_var(--field-focus)]
-                [&:focus-visible::after]:[outline-offset:2px] [&:hover]:text-brand-ink"
-              to={`/leases/${lease.id}`}
-              aria-label={`查看 ${apartment} ${room} · ${tenant} 的租约`}
-            >
-              {highlightMatch(apartment, keyword)} ·{' '}
-              {highlightMatch(room, keyword)}
-            </Link>
+            {highlightMatch(apartment, keyword)} ·{' '}
+            {highlightMatch(room, keyword)}
           </h2>
           <p className="text-muted text-ui-meta">
             {highlightMatch(lease.ref, keyword)} · 更新于{' '}
@@ -97,17 +105,6 @@ export default function LeaseListCard({
             </small>
           )}
         </div>
-        {collect && (
-          <Button
-            size="small"
-            fill="outline"
-            color="primary"
-            className="flex-none z-1"
-            onClick={() => void navigate(`/leases/${lease.id}/collect`)}
-          >
-            收款
-          </Button>
-        )}
       </div>
       <footer className="flex justify-between gap-2 text-muted text-ui-meta items-baseline flex-wrap mt-2 pt-2 [border-top:1px_solid_var(--line)]">
         <span>租客：{highlightMatch(tenant, keyword)}</span>
@@ -121,6 +118,6 @@ export default function LeaseListCard({
           </strong>
         )}
       </footer>
-    </article>
+    </ActionCard>
   );
 }

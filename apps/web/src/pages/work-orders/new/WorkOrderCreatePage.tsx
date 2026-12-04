@@ -24,7 +24,7 @@ import { getErrorMessage } from '../../../lib/format';
 import { hasPermission } from '../../../lib/permissions';
 import { useAuth } from '../../../auth/AuthContext';
 import usePageBack from '../../../hooks/usePageBack';
-import WorkOrderApartmentPicker from '../WorkOrderApartmentPicker';
+import ApartmentPicker from '../../apartments/ApartmentPicker';
 import WorkOrderRoomField from './WorkOrderRoomField';
 
 type Values = Omit<CreateWorkOrderDto, 'type' | 'expectedCompletionAt'> & {
@@ -137,7 +137,7 @@ export default function WorkOrderCreatePage() {
             label="公寓"
             rules={[{ required: true }]}
           >
-            <WorkOrderApartmentPicker
+            <ApartmentPicker
               onChange={() => {
                 form.setFieldValue('roomIds', []);
                 setSelectedRooms([]);

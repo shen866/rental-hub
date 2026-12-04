@@ -1,15 +1,20 @@
 import { AddOutline, LoopOutline } from 'antd-mobile-icons';
-import { SearchBar, Card, Button, Tabs, InfiniteScroll } from 'antd-mobile';
+import {
+  Selector,
+  SearchBar,
+  Card,
+  Button,
+  Tabs,
+  InfiniteScroll,
+} from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  useApartmentsControllerListOptions,
   leasesControllerList,
   getLeasesControllerListQueryKey,
   useBillsControllerPendingByLease,
 } from '@rental-hub/api-client';
-import EntityPicker from '../../components/EntityPicker/EntityPicker';
-import PickerField from '../../components/PickerField/PickerField';
+import ApartmentPicker from '../apartments/ApartmentPicker';
 import ModuleHeader from '../../layout/ModuleHeader';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import { useAuth } from '../../auth/AuthContext';
@@ -92,17 +97,9 @@ export default function LeasesPage() {
       select: ({ data }) => new Map(data.map((row) => [row.leaseId, row])),
     },
   });
-  const apartments = useApartmentsControllerListOptions(
-    { pageSize: 1000 },
-    { query: { enabled: canView && canViewApartments } },
-  );
 
   const canViewRooms = hasPermission(user, 'room:view');
   const canCreateLease = canManage && canViewRooms;
-  const options = (apartments.data?.data.items ?? []).map((item) => ({
-    label: item.name,
-    value: item.id,
-  }));
 
   const hasFilters = Boolean(
     filters.keyword || apartmentId || segment !== 'ALL' || period !== 'ALL',
@@ -222,16 +219,12 @@ export default function LeasesPage() {
               </div>
               {canViewApartments && (
                 <div className="max-w-full min-w-0 w-fit">
-                  <EntityPicker
+                  <ApartmentPicker
                     title="公寓"
-                    placeholder="全部公寓"
                     clearable
-                    loading={apartments.isLoading}
-                    error={apartments.error}
-                    onRetry={() => void apartments.refetch()}
-                    options={options}
-                    value={apartmentId ? [apartmentId] : []}
-                    onChange={([id]) => setApartmentId(id)}
+
+                    value={apartmentId}
+                    onChange={(id) => setApartmentId(id || undefined)}
                   />
                 </div>
               )}
@@ -245,12 +238,12 @@ export default function LeasesPage() {
                     : '数量暂不可用'}
               </span>
               <div className="ms-auto">
-                <PickerField
-                  title="排序方式"
-                  triggerVariant="inline"
+                <Selector
+                  className="field-selector"
+                  aria-label="排序方式"
                   options={sortOptions}
                   value={[sortBy]}
-                  onChange={([value]) => setSortBy(value)}
+                  onChange={([value]) => setSortBy(value ?? sortBy)}
                 />
               </div>
             </div>

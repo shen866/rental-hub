@@ -1,8 +1,11 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsNumber,
   IsPositive,
   Max,
+  MaxLength,
+  ValidateIf,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -10,14 +13,22 @@ import {
 
 /** 更新公寓请求（全部字段可选） */
 export class UpdateApartmentDto {
-  @IsOptional()
+  @ValidateIf((_, value: unknown) => value !== undefined)
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   name?: string;
 
-  @IsOptional()
+  @ValidateIf((_, value: unknown) => value !== undefined)
   @IsString()
   @IsNotEmpty()
+  @MaxLength(200)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   address?: string;
 
   /** 新签租约默认水费单价，传 null 清除。 */

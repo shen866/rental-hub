@@ -1,11 +1,12 @@
 import { Card, InfiniteScroll, Tag } from 'antd-mobile';
 import { RightOutline } from 'antd-mobile-icons';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   checkoutsControllerList,
   getCheckoutsControllerListQueryKey,
 } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../lib/status-color';
+import ActionCard from '../../components/ActionCard';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import useCardList from '../../hooks/useCardList';
 import { formatDate } from '../../lib/format';
@@ -23,6 +24,7 @@ export default function ContractCheckouts({
 }: {
   contract: CheckoutContract;
 }) {
+  const navigate = useNavigate();
   const list = useCardList(
     checkoutsControllerList,
     getCheckoutsControllerListQueryKey,
@@ -47,38 +49,32 @@ export default function ContractCheckouts({
       >
         <div className="flex flex-col gap-0">
           {checkouts.map((checkout) => (
-            <Link
-              className="block rounded-ui-card cursor-pointer focus-visible:[outline:2px_solid_var(--adm-color-primary)]
-                focus-visible:[outline-offset:2px] text-inherit no-underline"
+            <ActionCard
               key={checkout.id}
-              aria-label={`查看 ${formatDate(checkout.terminateDate)} 退房验收单`}
-              to={`/checkouts/${checkout.id}`}
+              aria-label={`${formatDate(checkout.terminateDate)}退房验收单的操作`}
+              onView={() => void navigate(`/checkouts/${checkout.id}`)}
             >
-              <Card>
-                <div className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
-                  <div>
-                    <div className="text-ui-body leading-ui-body font-semibold">
-                      {checkout.status === 'INSPECTED'
-                        ? '退房验收'
-                        : '退房结算'}
-                    </div>
-                    <div className="text-muted text-ui-meta leading-ui-body mt-1">
-                      {formatDate(checkout.terminateDate)}
-                    </div>
+              <div className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
+                <div>
+                  <div className="text-ui-body leading-ui-body font-semibold">
+                    {checkout.status === 'INSPECTED' ? '退房验收' : '退房结算'}
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Tag
-                      className="status-tag"
-                      color={mobileStatusColor(checkout.status)}
-                      fill="outline"
-                    >
-                      {checkoutStatusLabels[checkout.status] ?? checkout.status}
-                    </Tag>
-                    <RightOutline aria-hidden="true" />
+                  <div className="text-muted text-ui-meta leading-ui-body mt-1">
+                    {formatDate(checkout.terminateDate)}
                   </div>
                 </div>
-              </Card>
-            </Link>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Tag
+                    className="status-tag"
+                    color={mobileStatusColor(checkout.status)}
+                    fill="outline"
+                  >
+                    {checkoutStatusLabels[checkout.status] ?? checkout.status}
+                  </Tag>
+                  <RightOutline aria-hidden="true" />
+                </div>
+              </div>
+            </ActionCard>
           ))}
         </div>
         {list.hasNextPage && !!list.data?.data.items.length && (

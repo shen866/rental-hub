@@ -92,6 +92,10 @@ export default function App() {
                   />
                   <Route path="/checkouts" element={<CheckoutsPage />} />
                   <Route path="/bookings" element={<BookingsPage />} />
+                  <Route
+                    path="/bookings/collect"
+                    element={<CollectionPage />}
+                  />
                   <Route path="/work-orders" element={<WorkOrdersPage />} />
                   <Route path="/checkouts/:id" element={<CheckoutPage />} />
                   <Route

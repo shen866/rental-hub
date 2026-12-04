@@ -15,7 +15,6 @@ import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import {
-  useApartmentsControllerListOptions,
   useExpensesControllerGetById,
   expensesControllerList,
   getExpensesControllerListQueryKey,
@@ -34,7 +33,7 @@ import MonthlyExpenseStats from './MonthlyExpenseStats';
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import EntityPicker from '../../components/EntityPicker/EntityPicker';
+import ApartmentPicker from '../apartments/ApartmentPicker';
 import useListStatusCounts from '../../hooks/useListStatusCounts';
 import { formatMoney, getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
@@ -105,11 +104,6 @@ export default function ExpensesPage() {
   );
   const detailExpense = typeof detailTarget === 'string' ? null : detailTarget;
 
-  const apartments = useApartmentsControllerListOptions(
-    { pageSize: 1000 },
-    { query: { enabled: canViewApartments } },
-  );
-
   const clearExpenseSelection = () => {
     setSelected(null);
     setDeepLinkExpenseId(null);
@@ -147,10 +141,6 @@ export default function ExpensesPage() {
   );
 
   const expenses = query.data?.data.items ?? [];
-  const apartmentOptions = (apartments.data?.data.items ?? []).map((item) => ({
-    label: item.name,
-    value: item.id,
-  }));
 
   const openAction = (next: ExpenseAction, expense?: Expense) => {
     if (
@@ -254,17 +244,13 @@ export default function ExpensesPage() {
           <div className="flex-wrap [--section-heading-margin-bottom:0px] section-heading">
             <h2>支出明细</h2>
             {canViewApartments && (
-              <EntityPicker
+              <ApartmentPicker
                 title="筛选公寓"
-                placeholder="全部公寓"
                 triggerVariant="text"
                 clearable
-                options={apartmentOptions}
-                value={apartmentId ? [apartmentId] : []}
-                onChange={([id]) => changeApartment(id)}
-                loading={apartments.isLoading}
-                error={apartments.error}
-                onRetry={() => void apartments.refetch()}
+
+                value={apartmentId}
+                onChange={(id) => changeApartment(id || undefined)}
               />
             )}
           </div>

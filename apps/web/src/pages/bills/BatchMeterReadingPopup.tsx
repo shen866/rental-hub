@@ -8,9 +8,9 @@ import {
   useBillsControllerApplyUtilityReadingBatch,
   type UtilityReadingBatchItemResultDto,
 } from '@rental-hub/api-client';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import SheetForm from '../../components/SheetForm';
-import PickerField from '../../components/PickerField/PickerField';
+import RoomPicker from '../rooms/RoomPicker';
 import { getErrorMessage } from '../../lib/format';
 
 type PendingBill = {
@@ -19,7 +19,7 @@ type PendingBill = {
   name: string;
   readingMonth: string;
   billingMonth: string;
-  roomLabel: string;
+  room: ComponentProps<typeof RoomPicker>['rooms'][number];
 };
 
 export default function BatchMeterReadingPopup({
@@ -36,12 +36,9 @@ export default function BatchMeterReadingPopup({
   const [results, setResults] = useState<UtilityReadingBatchItemResultDto[]>(
     [],
   );
-  const leaseOptions = Array.from(
-    new Map(bills.map((bill) => [bill.leaseId, bill])).values(),
-  ).map((bill) => ({
-    label: bill.roomLabel,
-    value: bill.leaseId,
-  }));
+  const roomOptions = [
+    ...new Map(bills.map(({ leaseId, room }) => [leaseId, room])).values(),
+  ];
   const leaseBills = bills
     .filter((bill) => bill.leaseId === leaseId)
     .sort((left, right) => left.readingMonth.localeCompare(right.readingMonth));
@@ -79,9 +76,9 @@ export default function BatchMeterReadingPopup({
       <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
         同一租约本次确认的水电费用合开一张新账单。录入失败的项目可以单独重试。
       </p>
-      <PickerField
-        title="选择租约"
-        options={leaseOptions}
+      <RoomPicker
+        title="选择房间及租约"
+        rooms={roomOptions}
         value={leaseId ? [leaseId] : []}
         onChange={(value) => {
           setLeaseId(value[0] ?? '');

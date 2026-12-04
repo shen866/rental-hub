@@ -101,20 +101,22 @@ export default function MasterLeaseSignForm({
         <Form.Item name="landlordId" label="房东" rules={[{ required: true }]}>
           <MasterLeaseLandlordField />
         </Form.Item>
-        <Form.Item
-          name="startDate"
-          label="合同开始日期"
-          rules={[{ required: true }]}
-        >
-          <DateField />
-        </Form.Item>
-        <Form.Item
-          name="endDate"
-          label="合同结束日期"
-          rules={[{ required: true }]}
-        >
-          <DateField maxDate="9999-12-31" />
-        </Form.Item>
+        <div className="form-field-pair">
+          <Form.Item
+            name="startDate"
+            label="合同开始日期"
+            rules={[{ required: true }]}
+          >
+            <DateField />
+          </Form.Item>
+          <Form.Item
+            name="endDate"
+            label="合同结束日期"
+            rules={[{ required: true }]}
+          >
+            <DateField maxDate="9999-12-31" />
+          </Form.Item>
+        </div>
         <Form.Header>租金与付款约定</Form.Header>
         <Form.Item
           name="rentAmount"
@@ -139,30 +141,32 @@ export default function MasterLeaseSignForm({
             columns={3}
           />
         </Form.Item>
-        <Form.Item
-          name="paymentDay"
-          label="每月付款日（1–31）"
-          rules={[{ required: true }]}
-        >
-          <Input
-            className="field-input"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={31}
-          />
-        </Form.Item>
-        <Form.Item
-          name="depositAmount"
-          label="付房东押金"
-          rules={[amountRule(), { required: true }]}
-        >
-          <Input
-            className="field-input"
+        <div className="form-field-pair">
+          <Form.Item
+            name="paymentDay"
+            label="每月付款日（1–31）"
+            rules={[{ required: true }]}
+          >
+            <Input
+              className="field-input"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={31}
+            />
+          </Form.Item>
+          <Form.Item
+            name="depositAmount"
+            label="付房东押金"
+            rules={[amountRule(), { required: true }]}
+          >
+            <Input
+              className="field-input"
 
-            inputMode="decimal"
-          />
-        </Form.Item>
+              inputMode="decimal"
+            />
+          </Form.Item>
+        </div>
         <Form.Item
           name="rentStartDate"
           label="起收租日期"

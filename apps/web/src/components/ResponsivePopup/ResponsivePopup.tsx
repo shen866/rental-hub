@@ -1,4 +1,4 @@
-import { Button, Dialog, Popup } from 'antd-mobile';
+import { Button, Dialog, Popup, type ButtonProps } from 'antd-mobile';
 import { CloseOutline } from 'antd-mobile-icons';
 import {
   createContext,
@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
   type KeyboardEvent,
+  type ReactElement,
   type ReactNode,
 } from 'react';
 import usePopupVisible from '../../hooks/usePopupVisible';
@@ -23,6 +24,7 @@ export default function ResponsivePopup({
   visible,
   detail = false,
   formLayout = false,
+  action,
   afterClose,
   label,
   onClose,
@@ -31,6 +33,7 @@ export default function ResponsivePopup({
   visible: boolean;
   detail?: boolean;
   formLayout?: boolean;
+  action?: ReactElement<ButtonProps> | false | null;
   afterClose?: () => void;
   label: string;
   onClose?: () => void;
@@ -175,6 +178,7 @@ export default function ResponsivePopup({
           {formLayout ? (
             <SheetFormLayout
               title={label}
+              action={action}
               onClose={onClose ? () => void requestClose() : undefined}
             >
               {children}

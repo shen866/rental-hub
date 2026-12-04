@@ -48,6 +48,14 @@ export class CheckoutService {
     return this.leaseCheckout.saveInspection(leaseId, inspection);
   }
 
+  quoteCheckoutPayment(
+    leaseId: string,
+    dto: SettleCheckoutDto,
+    operatorId: string,
+  ) {
+    return this.leaseCheckout.quoteCheckoutPayment(leaseId, dto, operatorId);
+  }
+
   settleCheckoutPlan(
     leaseId: string,
     dto: SettleCheckoutDto,

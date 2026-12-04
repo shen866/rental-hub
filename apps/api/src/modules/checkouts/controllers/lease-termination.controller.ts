@@ -24,6 +24,7 @@ import { RentSettlementService } from '../services/rent-settlement.service';
 import { Bill } from '../../bills/entities/bill.entity';
 import { CheckoutInspectionDto } from '../../../shared/checkout-inspection.dto';
 import { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
+import { CheckoutPaymentQuoteDto } from '../dto/checkout-payment-quote.dto';
 import { SettleCheckoutDto } from '../dto/settle-checkout.dto';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
@@ -103,6 +104,21 @@ export class LeaseTerminationController {
     @Body() inspection: CheckoutInspectionDto,
   ) {
     return this.checkoutService.saveInspection(id, inspection);
+  }
+
+  @Post(':id/checkout-plan/payment-quote')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @ApiOperation({
+    operationId: 'LeasesController_quoteCheckoutPayment',
+    summary: '按验收与当前账单试算现场结算净额',
+  })
+  @ApiCreatedResponse({ type: CheckoutPaymentQuoteDto })
+  quoteCheckoutPayment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+    @Body() dto: SettleCheckoutDto,
+  ) {
+    return this.checkoutService.quoteCheckoutPayment(id, dto, user.id);
   }
 
   @Post(':id/checkout-plan/settle')

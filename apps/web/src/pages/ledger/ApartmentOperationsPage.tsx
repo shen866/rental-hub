@@ -5,7 +5,7 @@ import { useLedgerControllerOverview } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import usePageBack from '../../hooks/usePageBack';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import MonthField from '../../components/MonthField/MonthField';
+import MonthField from '../../components/MonthField';
 
 import { currentMonth, formatMoney } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';

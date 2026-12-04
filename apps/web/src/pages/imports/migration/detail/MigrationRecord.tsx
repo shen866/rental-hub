@@ -1,7 +1,7 @@
-import { Button, Card } from 'antd-mobile';
-import { DeleteOutline, EditSOutline } from 'antd-mobile-icons';
+import { useState } from 'react';
 import type { MigrationSheetKey } from '@rental-hub/api-client';
-import RecordActions from '../../../../components/RecordActions/RecordActions';
+import ActionCard from '../../../../components/ActionCard';
+import ResponsivePopup from '../../../../components/ResponsivePopup/ResponsivePopup';
 import { formatMoney } from '../../../../lib/format';
 
 type Detail = { label: string; value: string; wide?: boolean };
@@ -103,6 +103,7 @@ export default function MigrationRecord({
   deleting: boolean;
   compact: boolean;
 }) {
+  const [showDetails, setShowDetails] = useState(false);
   const { title, details } = summarize(sheet, values);
   const content = (
     <>
@@ -112,29 +113,6 @@ export default function MigrationRecord({
       >
         <h3>{title}</h3>
         <small>第 {rowNumber} 行</small>
-        {!compact && (
-          <>
-            <Button
-              onClick={onEdit}
-              aria-label={`编辑第 ${rowNumber} 行`}
-              size="small"
-              fill="none"
-              color="primary"
-            >
-              <EditSOutline />
-            </Button>
-            <Button
-              color="danger"
-              disabled={deleting}
-              onClick={onDelete}
-              aria-label={`删除第 ${rowNumber} 行`}
-              size="small"
-              fill="none"
-            >
-              <DeleteOutline />
-            </Button>
-          </>
-        )}
       </header>
       {details.length > 0 && (
         <dl
@@ -170,26 +148,40 @@ export default function MigrationRecord({
       ))}
     </>
   );
-  if (!compact)
-    return (
-      <Card className="min-w-0 rounded-ui-card overflow-hidden border border-solid border-line">
-        {content}
-      </Card>
-    );
   return (
-    <RecordActions
-      className="[&+&]:[border-top:1px_solid_var(--line)]"
-      rightActions={[
-        { key: 'edit', text: '编辑', color: 'primary', onClick: onEdit },
-        {
-          key: 'delete',
-          text: deleting ? '删除中' : '删除',
-          color: 'danger',
-          onClick: onDelete,
-        },
-      ]}
-    >
-      <article className="py-3 px-4">{content}</article>
-    </RecordActions>
+    <>
+      <ActionCard
+        className={
+          compact
+            ? undefined
+            : 'min-w-0 rounded-ui-card overflow-hidden border border-solid border-line'
+        }
+        aria-label={`第 ${rowNumber} 行 ${title}的操作`}
+        onView={() => setShowDetails(true)}
+        actions={[
+          { key: 'edit', text: '编辑', onClick: onEdit },
+          {
+            key: 'delete',
+            text: deleting ? '删除中' : '删除',
+            danger: true,
+            disabled: deleting,
+            onClick: onDelete,
+          },
+        ]}
+      >
+        <article className={compact ? 'py-3 px-4' : undefined}>
+          {content}
+        </article>
+      </ActionCard>
+      <ResponsivePopup
+        detail
+        formLayout
+        label="迁入记录详情"
+        visible={showDetails}
+        onClose={() => setShowDetails(false)}
+      >
+        {content}
+      </ResponsivePopup>
+    </>
   );
 }

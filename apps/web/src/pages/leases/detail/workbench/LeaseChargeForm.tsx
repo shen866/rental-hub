@@ -1,6 +1,7 @@
 import type { PopupTransition } from '../../../../hooks/usePopupTarget';
 import ResponsivePopup from '../../../../components/ResponsivePopup/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
+import { useNavigate } from 'react-router-dom';
 import { useRef } from 'react';
 import { TextArea, Input, Button, Form, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -10,6 +11,8 @@ import {
   leaseChargesControllerCreate,
   leaseChargesControllerIncidental,
 } from '@rental-hub/api-client';
+import { useAuth } from '../../../../auth/AuthContext';
+import { hasPermission } from '../../../../lib/permissions';
 import { amountRule } from '../../../../lib/amount-rule';
 import SheetForm from '../../../../components/SheetForm';
 import DateField from '../../../../components/DateField';
@@ -40,6 +43,10 @@ export default function LeaseChargeForm({
   transition: PopupTransition;
   onClose: () => void;
 }) {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const canCollect =
+    hasPermission(user, 'payment:collect') && hasPermission(user, 'bill:view');
   const openingService = recurring && !charge;
   const requestId = useRef(crypto.randomUUID());
   const client = useQueryClient();
@@ -51,23 +58,24 @@ export default function LeaseChargeForm({
         });
         return;
       }
-      if (recurring)
+      if (recurring) {
         await leaseChargesControllerCreate(leaseId, {
           name: values.name.trim(),
           monthlyAmount: Number(values.amount),
           startDate: values.date,
           note: values.note?.trim(),
         });
-      else
-        await leaseChargesControllerIncidental(leaseId, {
-          requestId: requestId.current,
-          name: values.name.trim(),
-          amount: Number(values.amount),
-          date: values.date,
-          note: values.note?.trim(),
-        });
+        return;
+      }
+      return leaseChargesControllerIncidental(leaseId, {
+        requestId: requestId.current,
+        name: values.name.trim(),
+        amount: Number(values.amount),
+        date: values.date,
+        note: values.note?.trim(),
+      });
     },
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       Toast.show({
         icon: 'success',
         content: charge
@@ -77,6 +85,9 @@ export default function LeaseChargeForm({
             : '已生成账单',
       });
       onClose();
+      const statementId = result?.data.statementId;
+      if (canCollect && statementId)
+        void navigate(`/leases/${leaseId}/collect?statementId=${statementId}`);
       await client.invalidateQueries();
     },
     onError: (error) => {

@@ -60,6 +60,7 @@ export default function ReadingTaskFilter({
           ))
         ) : (
           <Selector
+            className="field-selector"
             aria-label="未来几天到期"
             columns={3}
             value={isCustom ? [] : [value]}

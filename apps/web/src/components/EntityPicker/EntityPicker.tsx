@@ -28,6 +28,7 @@ export default function EntityPicker<T extends EntityOption>({
   placeholder = '请选择',
   searchPlaceholder = `搜索${title}`,
   onSearch,
+  onVisibilityChange,
   groupLabel,
   selectedOption,
   listFooter,
@@ -46,6 +47,7 @@ export default function EntityPicker<T extends EntityOption>({
   placeholder?: string;
   searchPlaceholder?: string;
   onSearch?: (keyword: string) => void;
+  onVisibilityChange?: (visible: boolean) => void;
   groupLabel?: (option: EntityOption) => string;
   selectedOption?: EntityOption;
   listFooter?: ReactNode;
@@ -96,7 +98,7 @@ export default function EntityPicker<T extends EntityOption>({
   };
   function select(next: string[]) {
     onChange?.(next.filter(Boolean));
-    if (!multiple) setVisible(false);
+    if (!multiple) changeVisibility(false);
   }
 
   function choose(id: string) {
@@ -170,6 +172,7 @@ export default function EntityPicker<T extends EntityOption>({
       setExpanded([]);
     }
     setVisible(next);
+    onVisibilityChange?.(next);
   }
 
   const trigger = (
@@ -268,7 +271,7 @@ export default function EntityPicker<T extends EntityOption>({
           size="middle"
           block
           color="primary"
-          onClick={() => setVisible(false)}
+          onClick={() => changeVisibility(false)}
         >
           <CheckOutline aria-hidden="true" />
           完成（已选 {value.length} 项）
@@ -317,8 +320,8 @@ export default function EntityPicker<T extends EntityOption>({
       {trigger}
       <Popup
         visible={visible}
-        onMaskClick={() => setVisible(false)}
-        onClose={() => setVisible(false)}
+        onMaskClick={() => changeVisibility(false)}
+        onClose={() => changeVisibility(false)}
         showCloseButton
         bodyClassName="bottom-sheet scope-popup-bottom-sheet-body-list [--sheet-height:75dvh]"
         destroyOnClose

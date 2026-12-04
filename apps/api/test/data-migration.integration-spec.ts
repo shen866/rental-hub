@@ -244,10 +244,16 @@ describe('经营台账迁移', () => {
     const payableId = rows
       .openingBills!.find((b) => b.billType === '维修维护')!
       .sourceBillId!.slice('expense-'.length);
-    await app.get(PaymentsService).recordBillPayment(receivableId, userId, {
-      amount: 1200,
-      method: PaymentMethod.BANK_TRANSFER,
+    const receivable = await db.manager.findOneByOrFail(Bill, {
+      id: receivableId,
     });
+    await app
+      .get(PaymentsService)
+      .recordLeasePayment(receivable.leaseId, userId, {
+        statementIds: [receivable.statementId!],
+        amount: 1200,
+        method: PaymentMethod.BANK_TRANSFER,
+      });
     await app
       .get(ExpensePaymentsService)
       .recordExpensePayment(payableId, userId, {
@@ -406,7 +412,8 @@ describe('经营台账迁移', () => {
         });
     const payments = app.get(PaymentsService);
     const collect = (bill: Bill) =>
-      payments.recordBillPayment(bill.id, userId, {
+      payments.recordLeasePayment(bill.leaseId, userId, {
+        statementIds: [bill.statementId!],
         amount: requireBillAmount(bill) - bill.paidAmount,
         method: PaymentMethod.BANK_TRANSFER,
       });

@@ -3,7 +3,6 @@ import { Input, Selector, Form } from 'antd-mobile';
 import DateField from '../../../components/DateField';
 import CheckoutInspectionFeeFields from './CheckoutInspectionFeeFields';
 import CheckoutMeterField from './CheckoutMeterField';
-import CheckoutPaymentFields from './CheckoutPaymentFields';
 import CheckoutKeyCountField from './CheckoutKeyCountField';
 import type { CheckoutSettlementFormValues } from './checkout-settlement';
 
@@ -40,28 +39,30 @@ export default function CheckoutSettlementFields({
             if (mode !== 'DAILY') return null;
             return (
               <>
-                <Form.Item
-                  name="dailyRent"
-                  label="独立日租金（元/天）"
-                  rules={[
-                    amountRule(0.01),
-                    { required: true, message: '转日租必须填写独立日租金' },
-                  ]}
-                >
-                  <Input
-                    className="field-input"
+                <div className="form-field-pair">
+                  <Form.Item
+                    name="dailyRent"
+                    label="独立日租金（元/天）"
+                    rules={[
+                      amountRule(0.01),
+                      { required: true, message: '转日租必须填写独立日租金' },
+                    ]}
+                  >
+                    <Input
+                      className="field-input"
 
-                    inputMode="decimal"
-                    placeholder="不使用月租金折算"
-                  />
-                </Form.Item>
-                <Form.Item
-                  name="dailyRentStartDate"
-                  label="转日租起始日"
-                  extra="留空由后端按起租日和退租日推导；填写时须为租赁月边界"
-                >
-                  <DateField placeholder="留空自动推导" />
-                </Form.Item>
+                      inputMode="decimal"
+                      placeholder="不使用月租金折算"
+                    />
+                  </Form.Item>
+                  <Form.Item
+                    name="dailyRentStartDate"
+                    label="转日租起始日"
+                    extra="留空由后端按起租日和退租日推导；填写时须为租赁月边界"
+                  >
+                    <DateField placeholder="留空自动推导" />
+                  </Form.Item>
+                </div>
               </>
             );
           }}
@@ -70,9 +71,6 @@ export default function CheckoutSettlementFields({
         <CheckoutMeterField meterType="POWER" />
         <CheckoutKeyCountField leaseId={leaseId} />
         <CheckoutInspectionFeeFields />
-      </div>
-      <div hidden={step !== 1}>
-        <CheckoutPaymentFields />
       </div>
     </>
   );

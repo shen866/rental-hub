@@ -102,26 +102,28 @@ export default function PersonFormPopup({
           )
         }
       >
-        <Form.Item
-          name="name"
-          label="姓名 / 公司名"
-          rules={[
-            {
-              required: canManage,
-              whitespace: true,
-              message: '请填写姓名或公司名',
-            },
-          ]}
-        >
-          <Input className="field-input" readOnly={!canManage} />
-        </Form.Item>
-        <Form.Item
-          name="phone"
-          label="手机号"
-          rules={[{ required: canManage, pattern: /^1\d{10}$/ }]}
-        >
-          <Input className="field-input" type="tel" readOnly={!canManage} />
-        </Form.Item>
+        <div className="form-field-pair">
+          <Form.Item
+            name="name"
+            label="姓名 / 公司名"
+            rules={[
+              {
+                required: canManage,
+                whitespace: true,
+                message: '请填写姓名或公司名',
+              },
+            ]}
+          >
+            <Input className="field-input" readOnly={!canManage} />
+          </Form.Item>
+          <Form.Item
+            name="phone"
+            label="手机号"
+            rules={[{ required: canManage, pattern: /^1\d{10}$/ }]}
+          >
+            <Input className="field-input" type="tel" readOnly={!canManage} />
+          </Form.Item>
+        </div>
         <Form.Item name="idNumber" label="身份证号">
           <Input className="field-input" readOnly={!canManage} />
         </Form.Item>

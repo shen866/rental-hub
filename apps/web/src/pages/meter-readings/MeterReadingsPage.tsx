@@ -3,7 +3,6 @@ import { Button, Card, Tag, Toast } from 'antd-mobile';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  useApartmentsControllerListOptions,
   useMeterReadingsControllerListTasks,
   type MeterReadingTaskDto,
 } from '@rental-hub/api-client';
@@ -12,9 +11,11 @@ import useDesktopLayout from '../../hooks/useDesktopLayout';
 
 import ActionCard from '../../components/ActionCard';
 import { mobileStatusColor } from '../../lib/status-color';
+import DescriptionList from '../../components/DescriptionList/DescriptionList';
+import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import EntityPicker from '../../components/EntityPicker/EntityPicker';
+import ApartmentPicker from '../apartments/ApartmentPicker';
 import { formatDate } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -41,9 +42,13 @@ export default function MeterReadingsPage() {
   const [taskFilter, setTaskFilter] = useState(
     DEFAULT_READING_TASK_QUERY.upcomingDays,
   );
-  const [apartmentId, setApartmentId] = useState<string[]>([]);
+  const [apartmentId, setApartmentId] = useState('');
+  const [detailTask, setDetailTask] = useState<MeterReadingTaskDto | null>(
+    null,
+  );
   const [task, setTask] = useState<MeterReadingTaskDto | null>(null);
   const [importVisible, setImportVisible] = useState(false);
+  const [shownTask, detailTransition] = usePopupTarget(detailTask);
   const [formTask, taskTransition] = usePopupTarget(task);
   const [showImport, importTransition] = usePopupTarget(importVisible);
   const [focusLeaseId] = useState(
@@ -54,24 +59,16 @@ export default function MeterReadingsPage() {
   const canViewRooms = hasPermission(user, 'bill:view');
   const canViewApartments = hasPermission(user, 'apartment:view');
 
-  const apartments = useApartmentsControllerListOptions(
-    { pageSize: 1000 },
-    { query: { enabled: canViewApartments } },
-  );
   const rooms = useMeterReadingsControllerListTasks(
     {
       ...DEFAULT_READING_TASK_QUERY,
       upcomingDays: taskFilter,
       leaseId: focusLeaseId,
-      apartmentId: apartmentId[0],
+      apartmentId: apartmentId || undefined,
     },
     { query: { enabled: canViewRooms } },
   );
   const canManageRooms = hasPermission(user, 'meter:record');
-  const apartmentOptions = (apartments.data?.data.items ?? []).map((item) => ({
-    label: item.name,
-    value: item.id,
-  }));
   const tasks = rooms.data?.data.items ?? [];
 
   useEffect(() => {
@@ -137,15 +134,11 @@ export default function MeterReadingsPage() {
             <span className="text-ui-meta text-muted mt-1">公寓范围</span>
           )}
           {canViewApartments && (
-            <EntityPicker
+            <ApartmentPicker
               title="公寓"
-              placeholder="全部公寓"
               triggerVariant="text"
               clearable
-              loading={apartments.isLoading}
-              error={apartments.error}
-              onRetry={() => void apartments.refetch()}
-              options={apartmentOptions}
+
               value={apartmentId}
               onChange={setApartmentId}
             />
@@ -188,8 +181,18 @@ export default function MeterReadingsPage() {
                 <ActionCard
                   key={item.taskId}
                   aria-label={`${taskName(item)} ${item.month} 抄表任务`}
-                  aria-haspopup={canManageRooms ? 'dialog' : undefined}
-                  onOpen={canManageRooms ? () => setTask(item) : undefined}
+                  onView={() => setDetailTask(item)}
+                  actions={
+                    canManageRooms
+                      ? [
+                          {
+                            key: 'record',
+                            text: '录入读数',
+                            onClick: () => setTask(item),
+                          },
+                        ]
+                      : undefined
+                  }
                 >
                   {!desktop ? (
                     <article>
@@ -226,11 +229,7 @@ export default function MeterReadingsPage() {
                       </dl>
                       <div className="text-ui-meta text-muted flex items-center justify-between gap-2 [&>:nth-child(2)]:text-primary">
                         <span>截止 {formatDate(item.billingDate)}</span>
-                        {canManageRooms && (
-                          <span>
-                            录入读数 <RightOutline aria-hidden="true" />
-                          </span>
-                        )}
+                        <RightOutline aria-hidden="true" />
                       </div>
                     </article>
                   ) : (
@@ -245,7 +244,7 @@ export default function MeterReadingsPage() {
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         {statusTag}
-                        {canManageRooms && <RightOutline aria-hidden="true" />}
+                        <RightOutline aria-hidden="true" />
                       </div>
                     </div>
                   )}
@@ -255,6 +254,37 @@ export default function MeterReadingsPage() {
           </div>
         </AsyncContent>
       </div>
+      {shownTask && (
+        <ResponsivePopup
+          {...detailTransition}
+          detail
+          formLayout
+          label="抄表任务详情"
+          onClose={() => setDetailTask(null)}
+        >
+          <DescriptionList
+            items={[
+              { label: '房间', value: taskName(shownTask) },
+              { label: '抄表月份', value: shownTask.month },
+              { label: '截止日期', value: formatDate(shownTask.billingDate) },
+              {
+                label: '状态',
+                value:
+                  readingLabels[shownTask.readingStatus] ??
+                  shownTask.readingStatus,
+              },
+              {
+                label: '上期水表',
+                value: shownTask.previousWaterValue ?? '待补录',
+              },
+              {
+                label: '上期电表',
+                value: shownTask.previousPowerValue ?? '待补录',
+              },
+            ]}
+          />
+        </ResponsivePopup>
+      )}
       {formTask && canManageRooms && (
         <RecordReadingForm
           task={formTask}

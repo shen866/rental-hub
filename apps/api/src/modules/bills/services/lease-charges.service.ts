@@ -144,11 +144,12 @@ export class LeaseChargesService {
         { billId: bill.id },
         manager,
       );
-      await this.payments.recordBillPayment(
-        bill.id,
+      await this.payments.recordLeasePayment(
+        leaseId,
         operatorId,
         {
           amount: record.amount,
+          statementIds: [bill.statementId!],
           method: record.method!,
           note: record.note || `发放钥匙 ${record.quantity} 把`,
         },

@@ -17,16 +17,20 @@ import {
   useSearchParams,
 } from 'react-router-dom';
 import {
+  billsControllerRecoverStatement,
+  bookingsControllerCreate,
   leaseChargesControllerIssue,
   leasePaymentsControllerRecordLeasePayment,
   leaseTransferControllerTransfer,
   leasesControllerSettleCheckoutPlan,
+  useBillsControllerStatement,
   useLeasesControllerGetById,
   type BillStatementDto,
   type PaymentMethod,
   type SettleCheckoutDto,
   type TransferLeaseDto,
 } from '@rental-hub/api-client';
+import type { BookingCollectionDraft } from '../../../bookings/BookingFormPopup';
 import DetailPageLayout from '../../../../components/DetailPageLayout/DetailPageLayout';
 import useBillStatements from '../../../bills/useBillStatements';
 import { statementStatus } from '../../../bills/statement-status';
@@ -37,10 +41,10 @@ import { hasPermission } from '../../../../lib/permissions';
 import { formatMoney, getErrorMessage } from '../../../../lib/format';
 import { paymentMethodLabels } from '../../../../lib/labels';
 
-type SettlementDraft = { leaseId: string } & (
-  | { kind: 'checkout'; data: SettleCheckoutDto }
-  | { kind: 'transfer'; data: TransferLeaseDto }
-);
+type CollectionDraft =
+  | { kind: 'booking'; data: BookingCollectionDraft }
+  | { kind: 'checkout'; leaseId: string; data: SettleCheckoutDto }
+  | { kind: 'transfer'; leaseId: string; data: TransferLeaseDto };
 type CollectionForm = {
   amount: string;
   method: PaymentMethod[];
@@ -97,32 +101,58 @@ export default function CollectionPage() {
   const context = [location.key, id, ...initialIds].join('/');
   const requestedIds =
     selection?.context === context ? selection.ids : initialIds;
-  const purpose = params.get('purpose');
-  const draft = location.state as SettlementDraft | null;
+  const purpose = id ? params.get('purpose') : 'booking';
+  const draft = location.state as CollectionDraft | null;
+  const booking =
+    purpose === 'booking' && draft?.kind === 'booking' ? draft.data : undefined;
+  const checkout =
+    purpose === 'checkout' && draft?.kind === 'checkout' && draft.leaseId === id
+      ? draft.data
+      : undefined;
+  const transfer =
+    purpose === 'transfer' && draft?.kind === 'transfer' && draft.leaseId === id
+      ? draft.data
+      : undefined;
+  const checkoutNet = checkout?.expectedNetAmount;
+  const refundCheckout = checkoutNet !== undefined && checkoutNet < 0;
+  const zeroCheckout = checkoutNet === 0;
+  const recoveryId =
+    purpose === 'recovery' && requestedIds.length === 1
+      ? requestedIds[0]
+      : undefined;
   const keys = purpose === 'keys';
   const validContext =
-    (!purpose &&
-      !params.has('billId') &&
-      (!requestedIds.length || hasPermission(user, 'bill:view'))) ||
-    (!params.has('billId') &&
-      !requestedIds.length &&
-      (keys ||
-        ((purpose === 'checkout' || purpose === 'transfer') &&
-          draft?.kind === purpose &&
-          draft.leaseId === id &&
-          !!draft.data)));
+    !params.has('billId') &&
+    (purpose === 'booking'
+      ? !id && Boolean(booking?.requestId)
+      : !purpose || recoveryId
+        ? !requestedIds.length || hasPermission(user, 'bill:view')
+        : !requestedIds.length &&
+          (keys || Boolean(transfer) || checkoutNet !== undefined));
+  const canManageLease = hasPermission(user, 'lease:manage');
   const allowed = keys
-    ? hasPermission(user, 'lease:manage') && hasPermission(user, 'bill:manage')
-    : hasPermission(user, 'payment:collect');
+    ? canManageLease && hasPermission(user, 'bill:manage')
+    : purpose === 'checkout'
+      ? canManageLease &&
+        (zeroCheckout ||
+          (refundCheckout
+            ? hasPermission(user, 'payment:refund')
+            : hasPermission(user, 'payment:collect')))
+      : hasPermission(user, 'payment:collect') &&
+        (purpose !== 'booking' ||
+          (canManageLease && hasPermission(user, 'room:view')));
   const canReadBills = hasPermission(user, 'bill:view');
   const canReadLease = hasPermission(user, 'lease:view');
   const lease = useLeasesControllerGetById(id, {
-    query: { enabled: allowed && canReadLease },
+    query: { enabled: !!id && validContext && allowed && canReadLease },
   });
   const statements = useBillStatements(
     { leaseId: id },
-    allowed && canReadBills,
+    !!id && !recoveryId && !checkout && validContext && allowed && canReadBills,
   );
+  const recoveryQuery = useBillsControllerStatement(recoveryId ?? '', {
+    query: { enabled: !!recoveryId && validContext && allowed && canReadBills },
+  });
   const bills = (canReadBills && statements.data) || [];
   const collectibleBills = bills.filter((bill) => bill.collectibleAmount > 0);
   const singleBill =
@@ -132,16 +162,28 @@ export default function CollectionPage() {
     !requestedIds.length && singleBill ? [singleBill.id] : requestedIds;
   const hasBills = selected.length > 0;
   const allocatableCents = collectibleCents(bills);
-  const unavailableIds = unavailableStatements(bills, selected);
+  const recoveryBill = recoveryQuery.data?.data;
+  const recoverable =
+    recoveryBill?.leaseId === id ? (recoveryBill?.recoverableAmount ?? 0) : 0;
+  const unavailableIds = recoveryId
+    ? recoverable > 0
+      ? []
+      : [recoveryId]
+    : unavailableStatements(bills, selected);
   const suggestedAmount =
-    purpose === 'transfer' && draft?.kind === 'transfer'
-      ? draft.data.expectedNetAmount
-      : purpose || !canReadBills
-        ? undefined
-        : (hasBills ? collectibleCents(bills, selected) : allocatableCents) /
-          100;
-  const defaultAmount = suggestedAmount ? suggestedAmount.toFixed(2) : '';
-  const contract = lease.data?.data || bills[0]?.fees[0]?.lease;
+    booking?.depositAmount ??
+    (checkoutNet !== undefined ? Math.abs(checkoutNet) : undefined) ??
+    (recoveryId ? recoverable : undefined) ??
+    transfer?.expectedNetAmount ??
+    (purpose || !canReadBills
+      ? undefined
+      : (hasBills ? collectibleCents(bills, selected) : allocatableCents) /
+        100);
+  const defaultAmount = suggestedAmount?.toFixed(2) ?? '';
+  const contract =
+    lease.data?.data ||
+    recoveryBill?.fees[0]?.lease ||
+    bills[0]?.fees[0]?.lease;
   const collection = useMutation({
     mutationFn: async ({
       values,
@@ -150,17 +192,35 @@ export default function CollectionPage() {
       values: CollectionForm;
       statementIds?: string[];
     }) => {
-      const amount = Number(values.amount);
+      const amount =
+        booking?.depositAmount ??
+        (zeroCheckout || refundCheckout ? 0 : Number(values.amount));
       const method = values.method?.[0];
       const note = values.note?.trim() || undefined;
       if (
         !validContext ||
         !allowed ||
         !Number.isFinite(amount) ||
-        (keys ? amount < 0 : amount <= 0) ||
-        (amount > 0 && !method)
+        (keys || refundCheckout || zeroCheckout ? amount < 0 : amount <= 0) ||
+        ((amount > 0 || refundCheckout) && !method)
       )
         throw new Error('请核对收款金额与支付方式');
+      if (booking) {
+        const { roomLabel: _roomLabel, ...data } = booking;
+        await bookingsControllerCreate({ ...data, depositMethod: method });
+        return '/bookings';
+      }
+      if (recoveryId) {
+        if (amount > recoverable)
+          throw new Error('追缴金额超过账单剩余核销损失');
+        await billsControllerRecoverStatement(recoveryId, {
+          requestId: requestId.current,
+          amount,
+          method,
+          note,
+        });
+        return `/bills/${recoveryId}`;
+      }
       if (keys) {
         await leaseChargesControllerIssue(id, {
           quantity: Number(values.quantity),
@@ -169,22 +229,26 @@ export default function CollectionPage() {
           note,
           requestId: requestId.current,
         });
-      } else if (purpose && draft) {
+      } else if (transfer || checkout) {
         const payment = {
           paymentAmount: amount,
           paymentMethod: method,
           paymentNote: note,
         };
-        if (draft.kind === 'transfer') {
+        if (transfer) {
           const result = await leaseTransferControllerTransfer(id, {
-            ...draft.data,
+            ...transfer,
             ...payment,
           });
           return `/leases/${result.data.renewal.leaseId}`;
         }
         const result = await leasesControllerSettleCheckoutPlan(id, {
-          ...draft.data,
-          ...payment,
+          ...checkout,
+          ...(refundCheckout
+            ? { refundMethod: method }
+            : zeroCheckout
+              ? {}
+              : payment),
         });
         return `/checkouts/${result.data.checkoutId}`;
       } else {
@@ -213,8 +277,20 @@ export default function CollectionPage() {
           : '/bills';
     },
     onSuccess: async (destination) => {
-      if (purpose) Toast.show(keys ? '钥匙发放已登记' : '结算收款已登记');
-      if (!purpose) goBack(destination);
+      if (purpose) {
+        Toast.show(
+          booking
+            ? '定金已登记，预订已生成'
+            : keys
+              ? '钥匙发放已登记'
+              : recoveryId
+                ? '账单追缴已登记'
+                : checkout
+                  ? '退房结算已完成'
+                  : '结算收款已登记',
+        );
+      }
+      if (!purpose || recoveryId) goBack(destination);
       else void navigate(destination, { replace: true });
       await client.invalidateQueries();
     },
@@ -244,18 +320,46 @@ export default function CollectionPage() {
   ]
     .filter(Boolean)
     .join(' · ');
-  const title = keys
-    ? '发放钥匙与押金收款'
-    : purpose === 'transfer'
-      ? '换房结算收款'
-      : purpose === 'checkout'
-        ? '退租结算收款'
-        : '登记收款';
+  const title = keys ? '发放钥匙与押金收款' : '登记收款';
+  const heading = booking
+    ? '预订定金账单'
+    : checkout
+      ? '退房结算账单'
+      : recoveryId
+        ? `账单追缴${recoveryBill ? ` · ${recoveryBill.ref}` : ''}`
+        : purpose === 'transfer'
+          ? '换房结算收款'
+          : leaseLabel || '收款租约';
+  const methodLabel = refundCheckout ? '退付方式' : '收款方式';
+  const actionLabel = refundCheckout
+    ? '确认已退并完成结算'
+    : zeroCheckout
+      ? '确认两清并完成结算'
+      : booking
+        ? '确认实收并生成预订'
+        : checkout
+          ? '确认实收并完成结算'
+          : keys
+            ? '确认发放'
+            : recoveryId
+              ? '确认追缴'
+              : '确认收款';
   // 表单可能先用缓存余额初始化；账单刷新或勾选变化时，只更新尚未手填的金额。
   useEffect(() => {
-    if (!purpose && statements.isSuccess && !form.isFieldTouched('amount'))
+    if (
+      ((!purpose && statements.isSuccess) ||
+        (recoveryId && recoveryQuery.isSuccess)) &&
+      !form.isFieldTouched('amount')
+    )
       form.setFieldValue('amount', defaultAmount);
-  }, [defaultAmount, form, purpose, statements.isSuccess]);
+  }, [
+    defaultAmount,
+    form,
+    purpose,
+    recoveryId,
+    recoveryQuery.isSuccess,
+    statements.isSuccess,
+  ]);
 
   /** 提交前核对最新待收额，差额及其去向经确认后才登记实收。 */
   async function submit(values: CollectionForm) {
@@ -266,7 +370,17 @@ export default function CollectionPage() {
       collection.isPending
     )
       return;
-    const amount = Number(values.amount);
+    const amount =
+      booking?.depositAmount ??
+      (zeroCheckout || refundCheckout ? 0 : Number(values.amount));
+    if (booking || zeroCheckout || refundCheckout || recoveryId) {
+      collection.mutate({ values });
+      return;
+    }
+    if (checkoutNet !== undefined && amount < checkoutNet) {
+      Toast.show(`本次结算须收足 ${formatMoney(checkoutNet)}`);
+      return;
+    }
     if (!Number.isFinite(amount) || (keys ? amount < 0 : amount <= 0)) {
       Toast.show('请核对收款金额');
       return;
@@ -382,25 +496,60 @@ export default function CollectionPage() {
     />
   );
   return (
-    <DetailPageLayout title={title} back={`/leases/${id}`}>
+    <DetailPageLayout title={title} back={id ? `/leases/${id}` : '/bookings'}>
       {!allowed || !validContext ? (
         <p>
           {allowed ? '请从对应业务重新进入收款页。' : '当前账号没有办理权限。'}
         </p>
       ) : (
         <AsyncContent
-          loading={lease.isLoading || statements.isLoading}
-          error={lease.error ?? statements.error}
+          loading={
+            lease.isLoading || statements.isLoading || recoveryQuery.isLoading
+          }
+          error={lease.error ?? statements.error ?? recoveryQuery.error}
           onRetry={() => {
-            if (canReadBills) void statements.refetch();
+            if (recoveryId) void recoveryQuery.refetch();
+            else if (canReadBills && !checkout && !booking)
+              void statements.refetch();
             if (canReadLease) void lease.refetch();
           }}
         >
           <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
             <h2 className="leading-ui-body [overflow-wrap:anywhere]">
-              {leaseLabel || '收款租约'}
+              {heading}
             </h2>
-            {canReadBills && (
+            {booking && (
+              <p className="text-muted text-ui-secondary">
+                {[booking.contactName, booking.roomLabel, booking.checkInDate]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            )}
+            {(booking || checkout || recoveryId) && (
+              <p
+                className="flex flex-wrap items-baseline justify-between gap-2 my-3 rounded-field bg-surface-info px-4 py-3"
+                aria-live="polite"
+              >
+                <span>
+                  {booking
+                    ? '应收定金'
+                    : recoveryId
+                      ? '可追缴金额'
+                      : refundCheckout
+                        ? '应退净额'
+                        : zeroCheckout
+                          ? '本次两清'
+                          : '应收净额'}
+                </span>
+                <strong className="text-ui-metric text-status-processing">
+                  {formatMoney(suggestedAmount ?? 0)}
+                </strong>
+              </p>
+            )}
+            {checkout && leaseLabel && (
+              <p className="text-muted text-ui-secondary">{leaseLabel}</p>
+            )}
+            {canReadBills && !booking && !checkout && !recoveryId && (
               <fieldset
                 className="my-3 mx-0 p-2 border border-solid border-line"
                 disabled={busy}
@@ -480,7 +629,7 @@ export default function CollectionPage() {
                 </strong>
               </p>
             )}
-            {!singleBill && (
+            {!singleBill && !booking && !checkout && !recoveryId && (
               <p className="mbs-2 mbe-3 text-muted text-ui-meta leading-ui-body">
                 {keys
                   ? '按本次实际收取的押金登记，可填零。'
@@ -498,7 +647,7 @@ export default function CollectionPage() {
               key={location.key}
               initialValues={{
                 amount: defaultAmount,
-                method: ['BANK_TRANSFER'],
+                method: booking || checkout ? [] : ['BANK_TRANSFER'],
                 quantity: '1',
               }}
               onFinish={(values: CollectionForm) => void submit(values)}
@@ -510,7 +659,7 @@ export default function CollectionPage() {
                   loading={checking || collection.isPending}
                   disabled={unavailableIds.length > 0 || busy}
                 >
-                  {keys ? '确认发放' : '确认收款'}
+                  {actionLabel}
                 </Button>
               }
             >
@@ -523,33 +672,36 @@ export default function CollectionPage() {
                   <Input className="field-input" inputMode="numeric" />
                 </Form.Item>
               )}
-              <Form.Item
-                name="amount"
-                label="收款金额（元）"
-                rules={[
-                  {
-                    required: true,
-                    pattern: /^\d+(\.\d{1,2})?$/,
-                    message: '请输入金额，最多两位小数',
-                  },
-                ]}
-              >
-                <Input
-                  className="[--color:var(--status-success)] [--text-body:var(--text-title)] font-semibold field-input"
-                  inputMode="decimal"
-                />
-              </Form.Item>
+              {!booking && !zeroCheckout && !refundCheckout && (
+                <Form.Item
+                  name="amount"
+                  label="收款金额（元）"
+                  rules={[
+                    {
+                      required: true,
+                      pattern: /^\d+(\.\d{1,2})?$/,
+                      message: '请输入金额，最多两位小数',
+                    },
+                  ]}
+                >
+                  <Input className="field-input" inputMode="decimal" />
+                </Form.Item>
+              )}
               {preview}
-              <Form.Item
-                name="method"
-                label="支付方式"
-                rules={[{ required: true, type: 'array', min: 1 }]}
-              >
-                <Selector options={methods} />
-              </Form.Item>
-              <Form.Item name="note" label="备注">
-                <TextArea className="field-textarea" rows={3} showCount />
-              </Form.Item>
+              {!zeroCheckout && (
+                <Form.Item
+                  name="method"
+                  label={methodLabel}
+                  rules={[{ required: true, type: 'array', min: 1 }]}
+                >
+                  <Selector className="field-selector" options={methods} />
+                </Form.Item>
+              )}
+              {!booking && !zeroCheckout && !refundCheckout && (
+                <Form.Item name="note" label="备注">
+                  <TextArea className="field-textarea" rows={3} showCount />
+                </Form.Item>
+              )}
             </Form>
           </Card>
         </AsyncContent>

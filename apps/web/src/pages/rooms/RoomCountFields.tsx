@@ -1,6 +1,5 @@
 import { roomCountFields, type RoomCountField } from '@rental-hub/api-client';
-import { Form } from 'antd-mobile';
-import PickerField from '../../components/PickerField/PickerField';
+import { Selector, Form } from 'antd-mobile';
 
 type RoomCountInput = number[] | string;
 
@@ -58,8 +57,9 @@ export default function RoomCountFields({ disabled }: { disabled: boolean }) {
       getValueProps={getSelectionProps}
       getValueFromEvent={([value]: string[]) => (value ? [Number(value)] : [])}
     >
-      <PickerField
-        title={label}
+      <Selector
+        className="field-selector"
+        columns={5}
         options={roomCountOptions}
         disabled={disabled}
       />

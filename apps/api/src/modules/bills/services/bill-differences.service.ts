@@ -2,7 +2,6 @@ import { requireBillAmount } from '../entities/bill.entity';
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -10,9 +9,6 @@ import { DataSource, EntityManager } from 'typeorm';
 import { addMoney } from '../../../common/utils/money.util';
 import { isImportedLeaseManaged } from '../../leases';
 import { Lease, isHandedOver } from '../../leases/entities/lease.entity';
-import { RecordPaymentDto } from '../dto/record-payment.dto';
-import { Payment } from '../entities/payment.entity';
-import { collectibleAmount } from '../utils/bill-amounts';
 import { CreateBillDifferenceDto } from '../dto/create-bill-difference.dto';
 import {
   Bill,
@@ -65,71 +61,6 @@ export class BillDifferencesService {
         operatorId,
         [bill],
         input.requestId,
-      );
-    });
-  }
-
-  /** 单项优惠收款将减免单、非现金抵扣与实收一起提交，重试核对两笔事实。 */
-  async collectWithReduction(
-    id: string | undefined,
-    dto: RecordPaymentDto,
-    userId: string,
-    canAdjust: boolean,
-    leaseId?: string,
-  ) {
-    if (!canAdjust) throw new ForbiddenException('收款减免需要账单调整权限');
-    if (!id) throw new BadRequestException('请指定一项需要减免的费用');
-    const { discountAmount = 0, ...cash } = dto;
-    return this.dataSource.transaction(async (manager) => {
-      const bill = await this.lockOriginalBill(id, manager);
-      if (leaseId && bill.leaseId !== leaseId)
-        throw new BadRequestException('指定费用不属于本租约');
-      const reason = dto.note?.trim() || '收款时减免';
-      const input = {
-        type: BillAdjustmentType.REDUCTION,
-        amount: discountAmount,
-        reason,
-        requestId: dto.requestId,
-        revision: bill.revision,
-      };
-      const existing = await this.lockDifferenceRequest(manager, dto.requestId);
-      if (existing) {
-        this.replay(existing, id, input, -discountAmount, reason);
-        if (
-          !(await manager
-            .getRepository(Payment)
-            .existsBy({ requestId: dto.requestId }))
-        )
-          throw new ConflictException('该请求编号已用于独立差额单');
-      } else {
-        this.assertAllowed(bill, input, reason);
-        if (discountAmount >= collectibleAmount(bill))
-          throw new BadRequestException(
-            '同时收款时，减免后该费用须仍有待收金额',
-          );
-        await this.assertReductionAvailable(
-          bill,
-          -discountAmount,
-          input.type,
-          manager,
-        );
-        await this.issueDifference(
-          manager,
-          bill,
-          input.type,
-          -discountAmount,
-          reason,
-          userId,
-          [bill],
-          dto.requestId,
-        );
-      }
-      return this.payments.recordBillPayment(
-        id,
-        userId,
-        cash,
-        manager,
-        'reduction',
       );
     });
   }

@@ -4,7 +4,7 @@ import {
   migrationFieldChoices,
   type ImportFieldDef,
 } from '@rental-hub/api-client';
-import { Input, TextArea, Button, Form } from 'antd-mobile';
+import { Input, TextArea, Button, Form, Selector } from 'antd-mobile';
 import SheetForm from '../../../../components/SheetForm';
 import PickerField from '../../../../components/PickerField/PickerField';
 
@@ -124,16 +124,23 @@ export default function MigrationRowEditor({
                   }
                 >
                   {choices ? (
-                    <PickerField
-                      title={`请选择${label}`}
-                      options={[
-                        ...(isRequired ? [] : [{ label: '留空', value: '' }]),
-                        ...choices.map((value) => ({
+                    choices.length <= 8 ? (
+                      <Selector
+                        className="field-selector"
+                        options={choices.map((value) => ({
                           label: value,
                           value,
-                        })),
-                      ]}
-                    />
+                        }))}
+                      />
+                    ) : (
+                      <PickerField
+                        title={`请选择${label}`}
+                        options={[
+                          ...(isRequired ? [] : [{ label: '留空', value: '' }]),
+                          ...choices.map((value) => ({ label: value, value })),
+                        ]}
+                      />
+                    )
                   ) : ['escalations', 'additionalFees'].includes(field) ? (
                     <TextArea
                       showCount

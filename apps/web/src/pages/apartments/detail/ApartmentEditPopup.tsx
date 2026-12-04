@@ -1,6 +1,6 @@
 import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
-import { Input, Button, Form, Toast } from 'antd-mobile';
+import { Button, Toast } from 'antd-mobile';
 import {
   useApartmentsControllerUpdate,
   type Apartment,
@@ -9,12 +9,7 @@ import {
 import SheetForm from '../../../components/SheetForm';
 import { getErrorMessage } from '../../../lib/format';
 
-interface ApartmentFormValues {
-  name: string;
-  address: string;
-  defaultWaterUnitPrice?: string;
-  defaultPowerUnitPrice?: string;
-}
+import ApartmentFields, { type ApartmentFormValues } from '../ApartmentFields';
 
 /** 编辑公寓资料和新签租约默认费率，成功后刷新详情并关闭弹层。 */
 export default function ApartmentEditPopup({
@@ -87,50 +82,7 @@ export default function ApartmentEditPopup({
           </Button>
         }
       >
-        <Form.Item
-          name="name"
-          label="公寓名称"
-          rules={[
-            { required: true, whitespace: true, message: '请输入公寓名称' },
-          ]}
-        >
-          <Input className="field-input" maxLength={100} />
-        </Form.Item>
-        <Form.Item
-          name="address"
-          label="地址"
-          rules={[{ required: true, whitespace: true, message: '请输入地址' }]}
-        >
-          <Input className="field-input" maxLength={200} />
-        </Form.Item>
-        <Form.Header>新签租约默认单价</Form.Header>
-        {(
-          [
-            ['defaultWaterUnitPrice', '水费单价', '元/吨'],
-            ['defaultPowerUnitPrice', '电费单价', '元/度'],
-          ] as const
-        ).map(([name, label, unit]) => (
-          <Form.Item
-            key={name}
-            name={name}
-            label={label}
-            extra={unit}
-            rules={[
-              {
-                pattern:
-                  /^(?:[1-9]\d{0,7}(?:\.\d{1,2})?|0\.(?:[1-9]\d?|0[1-9]))$/,
-                message: '请输入大于零且最多两位小数的单价',
-              },
-            ]}
-          >
-            <Input
-              className="field-input"
-
-              inputMode="decimal"
-              placeholder="未设置"
-            />
-          </Form.Item>
-        ))}
+        <ApartmentFields />
       </SheetForm>
     </ResponsivePopup>
   );

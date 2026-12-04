@@ -2,7 +2,7 @@ import { Button } from 'antd-mobile';
 import { HistogramOutline, RightOutline } from 'antd-mobile-icons';
 import { useNavigate } from 'react-router-dom';
 import type { LedgerOverviewResponseDto } from '@rental-hub/api-client';
-import MonthField from '../../components/MonthField/MonthField';
+import MonthField from '../../components/MonthField';
 import { currentMonth, formatMoney } from '../../lib/format';
 
 /** 展示所选月份的经营统计，仅有账单查看权限时展示月已收。 */

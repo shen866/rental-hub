@@ -2,7 +2,7 @@ import { Card } from 'antd-mobile';
 import { useState } from 'react';
 import { useLedgerControllerRoomPeriod } from '@rental-hub/api-client';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
-import MonthField from '../../../../components/MonthField/MonthField';
+import MonthField from '../../../../components/MonthField';
 import { currentMonth, formatMoney } from '../../../../lib/format';
 
 /** 按房间和经营月份展示应收、分摊成本与经营毛利。 */

@@ -6,6 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { isUUID } from 'class-validator';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   DataSource,
@@ -29,6 +30,7 @@ import {
 } from '../leases/entities/lease.entity';
 import { CreateApartmentDto } from './dto/create-apartment.dto';
 import { ListApartmentOptionsQueryDto } from './dto/list-apartment-options-query.dto';
+import { SearchApartmentOptionsQueryDto } from './dto/search-apartment-options.dto';
 import { ListApartmentsQueryDto } from './dto/list-apartments-query.dto';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
 import { RoomLifecycleService } from './services/room-lifecycle.service';
@@ -110,6 +112,44 @@ export class ApartmentsService {
       query.page,
       query.pageSize,
     );
+  }
+
+  /** 按名称和编号继续搜索，避免加载所有公寓或依赖页码。 */
+  async searchOptions({ keyword, cursor }: SearchApartmentOptionsQueryDto) {
+    const batchSize = 30;
+    const search = this.apartmentsRepository
+      .createQueryBuilder('apartment')
+      .select(['apartment.id', 'apartment.name'])
+      .orderBy('apartment.name', 'ASC')
+      .addOrderBy('apartment.id', 'ASC')
+      .take(batchSize + 1);
+    const term = keyword?.trim();
+    if (term)
+      search.andWhere('apartment.name ILIKE :name', { name: `%${term}%` });
+    if (cursor) {
+      const decoded = Buffer.from(cursor, 'base64url').toString('utf8');
+      const id = decoded.slice(0, 36);
+      const name = decoded.slice(36);
+      if (!isUUID(id) || !name)
+        throw new BadRequestException('公寓搜索游标无效，请重新搜索');
+      search.andWhere(
+        '(apartment.name, apartment.id) > (:cursorName, :cursorId)',
+        {
+          cursorName: name,
+          cursorId: id,
+        },
+      );
+    }
+    const rows = await search.getMany();
+    const items = rows.slice(0, batchSize);
+    const last = items.at(-1);
+    return {
+      items,
+      nextCursor:
+        last && rows.length > batchSize
+          ? Buffer.from(last.id + last.name).toString('base64url')
+          : undefined,
+    };
   }
 
   /** 创建公寓，名称全局唯一（忽略大小写） */

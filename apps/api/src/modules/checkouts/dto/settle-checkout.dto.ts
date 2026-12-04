@@ -93,9 +93,14 @@ export class SettleCheckoutDto {
   })
   finalPowerReading?: number | null;
 
+  /** 登记收付时确认的结算净额，填报后按实际净额再次核对。 */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  expectedNetAmount?: number;
+
   /** 本次结算补收金额；净额为正时必须全额现场收讫 */
   @IsOptional()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)
   paymentAmount?: number;
 

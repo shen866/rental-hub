@@ -31,6 +31,10 @@ import { ApartmentsService } from './apartments.service';
 import { BatchCreateRoomsDto } from './dto/batch-create-rooms.dto';
 import { CreateApartmentDto } from './dto/create-apartment.dto';
 import { ListApartmentOptionsQueryDto } from './dto/list-apartment-options-query.dto';
+import {
+  SearchApartmentOptionsQueryDto,
+  SearchApartmentOptionsResultDto,
+} from './dto/search-apartment-options.dto';
 import { ListApartmentsQueryDto } from './dto/list-apartments-query.dto';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
 import { Apartment } from './entities/apartment.entity';
@@ -59,6 +63,14 @@ export class ApartmentsController {
   @ApiOkResponse({ type: ListOptionsResponse(ListOptionDto) })
   listOptions(@Query() query: ListApartmentOptionsQueryDto) {
     return this.apartmentsService.listOptions(query);
+  }
+
+  @Get('options/search')
+  @RequirePermissions(PERMISSIONS.APARTMENT_VIEW)
+  @ApiOperation({ summary: '按名称搜索公寓，按游标滚动加载' })
+  @ApiOkResponse({ type: SearchApartmentOptionsResultDto })
+  searchOptions(@Query() query: SearchApartmentOptionsQueryDto) {
+    return this.apartmentsService.searchOptions(query);
   }
 
   @Post()

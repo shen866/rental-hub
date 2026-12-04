@@ -1,12 +1,25 @@
-import { IsNotEmpty, IsString } from 'class-validator';
+import { PickType } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { UpdateApartmentDto } from './update-apartment.dto';
 
-/** 创建公寓请求 */
-export class CreateApartmentDto {
+export class CreateApartmentDto extends PickType(UpdateApartmentDto, [
+  'defaultWaterUnitPrice',
+  'defaultPowerUnitPrice',
+] as const) {
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   name: string;
 
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
   @IsNotEmpty()
+  @MaxLength(200)
   address: string;
 }

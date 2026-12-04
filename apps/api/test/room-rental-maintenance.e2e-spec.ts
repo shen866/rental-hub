@@ -15,6 +15,7 @@ import {
   Room,
   RoomStatus,
 } from '../src/modules/apartments/entities/room.entity';
+import { Apartment } from '../src/modules/apartments/entities/apartment.entity';
 import { Booking } from '../src/modules/bookings/entities/booking.entity';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
 import { PaymentsService } from '../src/modules/bills';
@@ -50,6 +51,82 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   });
   afterAll(async () => {
     await app.close();
+  });
+
+  it('公寓搜索按游标续载，创建和编辑保存默认水电单价', async () => {
+    const req = request(app.getHttpServer());
+    const path = '/api/v1/staff/apartments';
+    const prefix = `搜索-${randomUUID()}`;
+    const created = await req
+      .post(path)
+      .set(headers)
+      .send({
+        name: ` ${prefix} 00 `,
+        address: ' 云栖路 18 号 ',
+        defaultWaterUnitPrice: 4.5,
+        defaultPowerUnitPrice: 1.2,
+      })
+      .expect(201);
+    expect(created.body.data).toMatchObject({
+      name: `${prefix} 00`,
+      address: '云栖路 18 号',
+      defaultWaterUnitPrice: 4.5,
+      defaultPowerUnitPrice: 1.2,
+    });
+    await req
+      .post(path)
+      .set(headers)
+      .send({ name: ' ', address: '云栖路' })
+      .expect(400);
+    await req
+      .post(path)
+      .set(headers)
+      .send({ name: prefix, address: ' ' })
+      .expect(400);
+    const id = created.body.data.id as string;
+    await req
+      .patch(`${path}/${id}`)
+      .set(headers)
+      .send({
+        defaultWaterUnitPrice: null,
+        defaultPowerUnitPrice: 1.5,
+      })
+      .expect(200);
+    expect(
+      await dataSource.getRepository(Apartment).findOneByOrFail({ id }),
+    ).toMatchObject({
+      defaultWaterUnitPrice: null,
+      defaultPowerUnitPrice: 1.5,
+    });
+    await dataSource.getRepository(Apartment).insert(
+      Array.from({ length: 31 }, (_, index) => ({
+        name: `${prefix} ${String(index + 1).padStart(2, '0')}`,
+        address: '云栖路 18 号',
+      })),
+    );
+    const first = (
+      await req
+        .get(path + '/options/search')
+        .set(headers)
+        .query({ keyword: prefix })
+        .expect(200)
+    ).body.data;
+    expect(first.items).toHaveLength(30);
+    expect(first.items[0]).toEqual({ id, name: `${prefix} 00` });
+    const second = (
+      await req
+        .get(path + '/options/search')
+        .set(headers)
+        .query({
+          keyword: prefix,
+          cursor: first.nextCursor,
+        })
+        .expect(200)
+    ).body.data;
+    expect(second.items.map((option: { name: string }) => option.name)).toEqual(
+      [`${prefix} 30`, `${prefix} 31`],
+    );
+    expect(second.nextCursor).toBeUndefined();
   });
 
   /** 每个用例创建独立房源、两间房和租客，使用真实签约与工单端点。 */

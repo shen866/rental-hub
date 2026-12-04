@@ -20,8 +20,7 @@ export default function useFlowList(
 ) {
   const showPayments = canViewPayments && kind !== 'disbursements';
   const showDisbursements = canViewDisbursements && kind !== 'payments';
-  const { apartment, ...conditions } = filters;
-  const params = { ...conditions, apartmentId: apartment?.value, pageSize: 20 };
+  const params = { ...filters, pageSize: 20 };
   const payments = useCardList(
     paymentsControllerList,
     getPaymentsControllerListQueryKey,
