@@ -2,7 +2,7 @@ import RecordReadingPage from './pages/meter-readings/new/RecordReadingPage';
 import WorkOrderCreatePage from './pages/work-orders/new/WorkOrderCreatePage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import NotFoundPage from './pages/NotFoundPage';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, RequireAuth } from './auth/AuthContext';
 import LoginPage from './auth/LoginPage';
 import AppShell from './layout/AppShell';
@@ -59,6 +59,7 @@ export default function App() {
           <SetupGate>
             <Routes>
               <Route path="/setup" element={<SetupPage />} />
+              <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="/login" element={<LoginPage />} />
               <Route element={<RequireAuth />}>
                 <Route
@@ -66,7 +67,7 @@ export default function App() {
                   element={<CheckoutWorkflowPage />}
                 />
                 <Route element={<AppShell />}>
-                  <Route index element={<DashboardPage />} />
+                  <Route path="/dashboard" element={<DashboardPage />} />
                   <Route path="/more" element={<MyPage />} />
                   <Route path="/apartments" element={<ApartmentsPage />} />
                   <Route path="/leases" element={<LeasesPage />} />

@@ -84,7 +84,7 @@ export default function RoomOverviewPage() {
       <header className="page-header">
         <NavBar
           className="[--height:var(--page-header-nav-height)]"
-          onBack={() => goBack('/')}
+          onBack={() => goBack('/dashboard')}
         >
           <h1>创建租约</h1>
         </NavBar>

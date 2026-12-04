@@ -121,7 +121,7 @@ export default function BookingsPage() {
   }, [nextExpiry, query.dataUpdatedAt, queryClient]);
 
   return (
-    <DetailPageLayout title="预订" back="/">
+    <DetailPageLayout title="预订" back="/dashboard">
       {canView && (
         <div className="flex items-center justify-between gap-3">
           <BookingFilterDrawer filters={filters} onApply={applyFilters} />

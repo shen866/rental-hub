@@ -17,18 +17,18 @@ const businessTabs = [
 ] as const;
 
 const parentPath: Record<string, string> = {
-  'meter-readings': '/',
-  'work-orders': '/',
-  expenses: '/',
+  'meter-readings': '/dashboard',
+  'work-orders': '/dashboard',
+  expenses: '/dashboard',
   payments: '/more',
-  bookings: '/',
-  checkouts: '/',
+  bookings: '/dashboard',
+  checkouts: '/dashboard',
   rooms: '/apartments',
   'master-leases': '/apartments',
   deposits: '/more',
   settings: '/more',
   imports: '/more',
-  'apartment-operations': '/',
+  'apartment-operations': '/dashboard',
 };
 
 /** 按权限生成同一组主导航，详情页仅在宽屏保留导航。 */
@@ -46,10 +46,10 @@ export default function AppShell({
   const currentPage = parentPath[sectionPath] ?? `/${sectionPath}`;
   const visibleTabs = [
     {
-      key: '/',
+      key: '/dashboard',
       title: moduleLabels.dashboard,
       icon: <AppOutline />,
-      active: currentPage === '/',
+      active: currentPage === '/dashboard',
     },
     ...businessTabs.flatMap(({ module, icon }) => {
       const pages = availablePages(module, user);
@@ -105,7 +105,7 @@ export default function AppShell({
       >
         <Link
           className="hidden lg:mx-3 lg:mb-6 lg:block lg:text-ui-title lg:font-bold lg:text-ink lg:no-underline"
-          to="/"
+          to="/dashboard"
         >
           {organization || 'Rental Hub'}
         </Link>

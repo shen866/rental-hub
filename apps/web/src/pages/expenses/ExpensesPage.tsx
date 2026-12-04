@@ -226,7 +226,7 @@ export default function ExpensesPage() {
 
   if (!canView) {
     return (
-      <DetailPageLayout title="应付支出" back="/">
+      <DetailPageLayout title="应付支出" back="/dashboard">
         <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
           <p className="text-muted text-ui-secondary leading-ui-body">
             当前账号没有查看应付记录的权限。
@@ -237,7 +237,7 @@ export default function ExpensesPage() {
   }
 
   return (
-    <DetailPageLayout title="应付支出" back="/">
+    <DetailPageLayout title="应付支出" back="/dashboard">
       <MonthlyExpenseStats apartmentId={apartmentId} />
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">

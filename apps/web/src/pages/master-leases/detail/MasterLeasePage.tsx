@@ -27,7 +27,7 @@ export default function MasterLeasePage() {
             goBack(
               lease && hasPermission(user, 'apartment:view')
                 ? `/apartments/${lease.apartmentId}?tab=contracts`
-                : '/',
+                : '/dashboard',
             )
           }
         >

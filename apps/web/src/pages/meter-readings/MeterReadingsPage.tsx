@@ -93,7 +93,7 @@ export default function MeterReadingsPage() {
     `${item.apartmentName} · ${item.roomNo}`;
   if (!canViewRooms) {
     return (
-      <DetailPageLayout title="抄表" back="/">
+      <DetailPageLayout title="抄表" back="/dashboard">
         <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
           <p className="text-muted text-ui-secondary leading-ui-body">
             当前账号没有查看抄表任务的权限。
@@ -115,7 +115,7 @@ export default function MeterReadingsPage() {
     </Button>
   );
   return (
-    <DetailPageLayout title="抄表" back="/">
+    <DetailPageLayout title="抄表" back="/dashboard">
       <div className="flex flex-col gap-3">
         <div
           className={

@@ -34,7 +34,7 @@ export default function ApartmentOperationsPage() {
     <header className="page-header">
       <NavBar
         className="[--height:var(--page-header-nav-height)]"
-        onBack={() => goBack('/')}
+        onBack={() => goBack('/dashboard')}
       >
         <h1>各公寓经营明细</h1>
       </NavBar>

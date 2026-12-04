@@ -30,7 +30,7 @@ export default function RecordReadingPage() {
       : tasks.find((item) => item.taskId === selection[0]);
 
   return (
-    <DetailPageLayout title="水电录入" back="/">
+    <DetailPageLayout title="水电录入" back="/dashboard">
       {canRecord ? (
         <AsyncContent
           loading={query.isLoading}
@@ -64,7 +64,7 @@ export default function RecordReadingPage() {
             <RecordReadingForm
               key={task.taskId}
               task={task}
-              onClose={() => goBack('/')}
+              onClose={() => goBack('/dashboard')}
             />
           )}
         </AsyncContent>

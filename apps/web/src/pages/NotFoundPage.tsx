@@ -14,7 +14,7 @@ export default function NotFoundPage() {
             size="small"
             color="primary"
             fill="none"
-            onClick={() => void navigate('/')}
+            onClick={() => void navigate('/dashboard')}
           >
             返回工作台
           </Button>

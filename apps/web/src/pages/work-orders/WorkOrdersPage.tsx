@@ -113,7 +113,7 @@ export default function WorkOrdersPage() {
         : true,
   );
   return (
-    <DetailPageLayout title="工单" back="/">
+    <DetailPageLayout title="工单" back="/dashboard">
       {(canView || canCreate) && (
         <div className="flex items-center justify-between gap-3">
           {canView && (

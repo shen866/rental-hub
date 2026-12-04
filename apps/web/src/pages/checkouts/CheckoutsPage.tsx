@@ -50,7 +50,7 @@ export default function CheckoutsPage() {
   );
   const rows = list.data?.data.items ?? [];
   return (
-    <DetailPageLayout title="退房结算" back="/">
+    <DetailPageLayout title="退房结算" back="/dashboard">
       {canView ? (
         <>
           <div className="flex flex-wrap items-center gap-y-1 gap-x-3 min-w-0">
