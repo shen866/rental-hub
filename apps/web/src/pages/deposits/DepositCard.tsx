@@ -47,10 +47,7 @@ export default function DepositCard({
     deposit.transactions ?? [];
 
   return (
-    <Card
-      className="inline-full card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
-      bodyClassName="py-3 px-4"
-    >
+    <Card className="inline-full card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
       <article>
         <header className="flex items-center justify-between gap-3">
           <h3>{subject ? `${subject} · ${title}` : title}</h3>

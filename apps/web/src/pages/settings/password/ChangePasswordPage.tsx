@@ -62,6 +62,7 @@ export default function ChangePasswordPage() {
         title={<h2>账号安全</h2>}
       >
         <Form
+          className="card-full-width"
           layout="vertical"
           onFinish={submit}
           footer={

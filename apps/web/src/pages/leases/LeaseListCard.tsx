@@ -53,7 +53,6 @@ export default function LeaseListCard({
   return (
     <ActionCard
       className="min-w-0 border border-solid border-line rounded-ui-card [overflow-wrap:anywhere]"
-      bodyClassName="py-3 px-4"
       aria-label={`${apartment} ${room} · ${tenant}的租约操作`}
       onView={() => void navigate(`/leases/${lease.id}`)}
       actions={

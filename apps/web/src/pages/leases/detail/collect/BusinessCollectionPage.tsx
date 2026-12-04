@@ -221,6 +221,7 @@ export default function BusinessCollectionPage({
               </p>
             )}
             <Form
+              className="card-full-width"
               form={form}
               key={location.key}
               initialValues={{

@@ -477,6 +477,7 @@ export default function CollectionPage({
               </p>
             )}
             <Form
+              className="card-full-width"
               form={form}
               key={location.key}
               initialValues={{

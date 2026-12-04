@@ -61,7 +61,7 @@ export default function DashboardBillingFailures() {
         出账失败
       </h2>
       <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card [overflow-wrap:anywhere]">
-        <Collapse accordion>
+        <Collapse accordion className="card-full-width">
           {groups.map(
             ({ title, target, kind, records, canManage, onRetried }) => (
               <Collapse.Panel

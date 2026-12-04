@@ -71,7 +71,7 @@ export default function FeeTypesPage() {
           error={query.error}
           onRetry={() => void query.refetch()}
         >
-          <List className="[:root_&]:[--border-top:none]">
+          <List className="card-full-width [:root_&]:[--border-top:none]">
             {search && !types.length && (
               <List.Item>没有匹配的附加费类型</List.Item>
             )}

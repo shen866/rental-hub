@@ -151,7 +151,7 @@ export default function FlowRecord({
             [&+&]:[border-top:1px_solid_var(--line)]"
         >
           <ActionCard
-            bodyClassName="grid gap-1 py-3 px-4"
+            bodyClassName="grid gap-1"
             aria-label={`查看流水详情 ${direction} ${amount} ${subject} ${status ?? ''}`}
             aria-haspopup="dialog"
             onView={() => setDetailsOpen(true)}

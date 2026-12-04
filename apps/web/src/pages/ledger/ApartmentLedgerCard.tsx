@@ -18,7 +18,6 @@ export default function ApartmentLedgerCard({
   return (
     <ActionCard
       className="inline-full card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
-      bodyClassName="py-3 px-4"
       aria-label={`${name} ${period}经营明细`}
       aria-haspopup="dialog"
       onView={onOpen}

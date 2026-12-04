@@ -51,6 +51,7 @@ export default function ContractCheckouts({
             {checkouts.map((checkout) => (
               <ActionCard
                 key={checkout.id}
+                className="[--adm-card-padding-inline:0px]"
                 aria-label={`${formatDate(checkout.terminateDate)}退房验收单的操作`}
                 onView={() => void navigate(`/checkouts/${checkout.id}`)}
               >

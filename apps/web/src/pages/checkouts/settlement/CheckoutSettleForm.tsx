@@ -67,6 +67,7 @@ export default function CheckoutSettleForm({
     return (
       <Card title="填写退租情况">
         <Form
+          className="card-full-width"
           initialValues={values}
           onFinish={review}
           footer={
@@ -133,7 +134,7 @@ export default function CheckoutSettleForm({
           ) : (
             result && (
               <>
-                <List>
+                <List className="card-full-width">
                   {result.items.map((item, index) => (
                     <List.Item key={index} extra={formatMoney(item.amount)}>
                       {item.name}

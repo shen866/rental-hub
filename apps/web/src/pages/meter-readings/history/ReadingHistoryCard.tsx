@@ -52,7 +52,7 @@ export default function ReadingHistoryCard({ pair }: { pair: ReadingPair }) {
             : [],
         )}
         className="@container overflow-hidden card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
-        bodyClassName="py-4 px-4"
+        bodyClassName="py-4"
       >
         <article>
           <header className="flex items-start justify-between gap-3 [@container(max-width:280px)]:grid [@container(max-width:280px)]:gap-1">

@@ -94,6 +94,7 @@ export default function CheckoutPaymentForm({
         <strong>{formatMoney(Math.abs(net))}</strong>
       </p>
       <Form
+        className="card-full-width"
         initialValues={{ amount: Math.abs(net).toFixed(2) }}
         onFinish={(values: PaymentFields) => void submit(values)}
         footer={

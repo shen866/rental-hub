@@ -93,7 +93,7 @@ export default function BillDetailPage() {
                     </small>
                   </div>
                 </div>
-                <List className="[:root_&]:[--border-top:none]">
+                <List className="card-full-width [:root_&]:[--border-top:none]">
                   {[
                     ['账单号', bill.ref],
                     ['出账时间', formatDateTime(bill.issuedAt)],

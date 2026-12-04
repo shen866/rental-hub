@@ -20,7 +20,7 @@ export default function HandoverArchive({ id }: { id: string }) {
         在住租约 {record.leases.length} 份
       </p>
       {record.note && <p>{record.note}</p>}
-      <Collapse>
+      <Collapse className="card-full-width">
         {record.leases.map((lease) => (
           <Collapse.Panel
             key={lease.leaseRef}

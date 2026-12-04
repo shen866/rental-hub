@@ -169,9 +169,7 @@ export default function MigrationRecord({
           },
         ]}
       >
-        <article className={compact ? 'py-3 px-4' : undefined}>
-          {content}
-        </article>
+        <article className={compact ? 'py-3' : undefined}>{content}</article>
       </ActionCard>
       <ResponsivePopup
         detail

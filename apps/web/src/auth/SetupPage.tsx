@@ -61,6 +61,7 @@ export default function SetupPage() {
           创建组织信息与首个管理员账号。初始化仅可执行一次。
         </p>
         <Form
+          className="card-full-width"
           layout="vertical"
           onFinish={submit}
           footer={

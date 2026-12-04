@@ -58,7 +58,7 @@ export default function CheckoutBillList({
     >
       <AsyncContent loading={!bills && loading} error={error} onRetry={onRetry}>
         {bills?.length ? (
-          <List className="[:root_&]:[--border-top:none]">
+          <List className="card-full-width [:root_&]:[--border-top:none]">
             {groups.map(([id, fees], index) => {
               const label =
                 headers[index].data?.data.ref ??

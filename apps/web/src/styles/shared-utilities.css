@@ -107,6 +107,11 @@
   border-color: color-mix(in srgb, var(--border-color) 24%, var(--surface));
 }
 
+/* 列表、表单和折叠面板自带行内留白，延伸至卡片内边缘。 */
+@utility card-full-width {
+  margin-inline: calc(0px - var(--adm-card-padding-inline, var(--space-12)));
+}
+
 @utility section-heading {
   @apply flex items-center justify-between gap-3;
   margin-bottom: var(--section-heading-margin-bottom, var(--space-16));
