@@ -1,9 +1,5 @@
 import { nullableText } from '../../common/utils/nullable-text';
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, ILike, IsNull, Not, Repository } from 'typeorm';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
@@ -42,27 +38,25 @@ export class TenantsService {
     return { ...result, items: this.attachCurrentRooms(result.items, leases) };
   }
 
-  /** 创建租客；同手机号视为同一租客，重复创建报错 */
-  async create(data: {
-    name: string;
-    phone: string;
-    emergencyContact?: string;
-    idNumber?: string;
-    note?: string;
-  }): Promise<Tenant> {
-    const existing = await this.tenantsRepository.findOne({
-      where: { phone: data.phone },
+  /** 签约时独立保存本合同的租客资料，签约失败后一并回滚。 */
+  async createForLease(
+    manager: EntityManager,
+    data: {
+      name: string;
+      phone: string;
+      emergencyContact?: string;
+      idNumber?: string;
+      note?: string;
+    },
+  ): Promise<Tenant> {
+    return manager.getRepository(Tenant).save({
+      ...data,
+      name: data.name.trim(),
+      emergencyContact: nullableText(data.emergencyContact),
+      idNumber: nullableText(data.idNumber),
+      note: nullableText(data.note),
+      profileStatus: TenantProfileStatus.COMPLETE,
     });
-    if (existing) throw new ConflictException('该手机号的租客已存在');
-    return this.tenantsRepository.save(
-      this.tenantsRepository.create({
-        ...data,
-        emergencyContact: nullableText(data.emergencyContact),
-        idNumber: nullableText(data.idNumber),
-        note: nullableText(data.note),
-        profileStatus: TenantProfileStatus.COMPLETE,
-      }),
-    );
   }
 
   /** 迁入按租约行独立建档，批次完成前档案不可见。 */
@@ -125,12 +119,6 @@ export class TenantsService {
         lock: { mode: 'pessimistic_write' },
       });
       if (!tenant) throw new NotFoundException('租客不存在');
-      if (data.phone && data.phone !== tenant.phone) {
-        const existing = await repository.findOne({
-          where: { phone: data.phone },
-        });
-        if (existing) throw new ConflictException('该手机号的租客已存在');
-      }
       const update: Partial<Tenant> = { ...data };
       for (const field of [
         'name',

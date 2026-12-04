@@ -6,11 +6,9 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
-  Post,
   Query,
 } from '@nestjs/common';
 import {
-  ApiConflictResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -20,7 +18,6 @@ import { RequirePermissions } from '../../common/decorators/require-permissions.
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { PERMISSIONS } from '../identity/permissions.constants';
-import { CreateTenantDto } from './dto/create-tenant.dto';
 import { ListTenantsQueryDto } from './dto/list-tenants-query.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
 import { TenantListItemDto } from './dto/tenant-list-item.dto';
@@ -45,14 +42,6 @@ export class TenantsController {
     );
   }
 
-  @Post()
-  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
-  @ApiOperation({ summary: '创建租客' })
-  @ApiConflictResponse({ description: '该手机号的租客已存在' })
-  create(@Body() dto: CreateTenantDto) {
-    return this.tenantsService.create(dto);
-  }
-
   @Get(':id')
   @RequirePermissions(PERMISSIONS.LEASE_VIEW)
   @ApiOperation({ summary: '租客详情' })
@@ -66,7 +55,6 @@ export class TenantsController {
   @ApiOperation({ summary: '更新租客' })
   @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '租客不存在' })
-  @ApiConflictResponse({ description: '该手机号的租客已存在' })
   async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateTenantDto,

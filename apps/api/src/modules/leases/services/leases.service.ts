@@ -31,7 +31,7 @@ import {
   EFFECTIVE_MASTER_LEASE_STATUSES,
   MasterLease,
 } from '../../master-leases/entities/master-lease.entity';
-import { Tenant } from '../../tenants/entities/tenant.entity';
+import { TenantsService } from '../../tenants';
 import { CreateLeaseDto, LeaseFeeInputDto } from '../dto/create-lease.dto';
 import { ListLeasesQueryDto } from '../dto/list-leases-query.dto';
 import { RenewLeaseDto } from '../dto/renew-lease.dto';
@@ -124,8 +124,7 @@ export class LeasesService {
     private readonly leasesRepository: Repository<Lease>,
     @InjectRepository(Room)
     private readonly roomsRepository: Repository<Room>,
-    @InjectRepository(Tenant)
-    private readonly tenantsRepository: Repository<Tenant>,
+    private readonly tenantsService: TenantsService,
     private readonly dataSource: DataSource,
     private readonly apartmentsService: ApartmentsService,
     private readonly lifecycle: LeaseLifecycleService,
@@ -243,9 +242,9 @@ export class LeasesService {
     };
   }
 
-  /** 签约前校验房态、上游边界、租客和新旧房源计费规则。 */
+  /** 签约前校验房态、上游边界和新旧房源计费规则。 */
   async assertSignable(
-    dto: CreateLeaseDto,
+    dto: Omit<CreateLeaseDto, 'tenant'>,
   ): Promise<{ room: Room; masterLease: MasterLease }> {
     this.assertDateOrder(dto.startDate, dto.endDate);
     const room = await this.roomsRepository.findOne({
@@ -269,10 +268,6 @@ export class LeasesService {
       dto.startDate,
       dto.endDate,
     );
-    const tenant = await this.tenantsRepository.findOne({
-      where: { id: dto.tenantId },
-    });
-    if (!tenant) throw new NotFoundException('租客不存在');
     this.resolveLeaseTerms(dto);
     return { room, masterLease };
   }
@@ -333,12 +328,16 @@ export class LeasesService {
       'day',
     );
     const renewing = ended && dto.autoRenew !== false;
+    const tenant = await this.tenantsService.createForLease(
+      manager,
+      dto.tenant,
+    );
     const lease = await manager.getRepository(Lease).save(
       manager.getRepository(Lease).create({
         ref: await allocateLeaseRef(manager),
         roomId: dto.roomId,
         masterLeaseId: masterLease.id,
-        tenantId: dto.tenantId,
+        tenantId: tenant.id,
         startDate: startOfDay(dto.startDate).toDate(),
         endDate: renewing ? null : startOfDay(dto.endDate).toDate(),
         signedEndDate: startOfDay(dto.endDate).toDate(),

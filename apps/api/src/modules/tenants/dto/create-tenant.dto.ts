@@ -1,9 +1,9 @@
-import { IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator';
+import { IsOptional, IsString, Matches } from 'class-validator';
 
 /** 创建租客请求 */
 export class CreateTenantDto {
   @IsString()
-  @IsNotEmpty()
+  @Matches(/\S/)
   name: string;
 
   @Matches(/^1\d{10}$/, { message: '手机号格式不正确' })

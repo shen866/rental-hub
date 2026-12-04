@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { LeaseQueryService } from '../leases';
@@ -115,24 +115,6 @@ describe('TenantsService', () => {
     });
   });
 
-  describe('create', () => {
-    const dto = { name: '张三', phone: '19900000000' };
-
-    it('创建租客', async () => {
-      tenantsRepository.findOne.mockResolvedValue(null);
-      const tenant = await service.create(dto);
-      expect(tenant.id).toBe('t1');
-      expect(tenantsRepository.save).toHaveBeenCalledWith(
-        expect.objectContaining({ ...dto }),
-      );
-    });
-
-    it('同手机号已存在时抛出 409', async () => {
-      tenantsRepository.findOne.mockResolvedValue({ id: 't9' });
-      await expect(service.create(dto)).rejects.toThrow(ConflictException);
-    });
-  });
-
   describe('getById', () => {
     it('不存在时抛出 404', async () => {
       tenantsRepository.findOne.mockResolvedValue(null);
@@ -149,9 +131,7 @@ describe('TenantsService', () => {
     };
 
     it('姓名手机号补全后解除标记，沿用原租客 ID', async () => {
-      tenantsRepository.findOne
-        .mockResolvedValueOnce(placeholder)
-        .mockResolvedValueOnce(null);
+      tenantsRepository.findOne.mockResolvedValueOnce(placeholder);
       await service.update('t1', { name: '张三', phone: '19900000000' });
       expect(tenantsRepository.update).toHaveBeenCalledWith('t1', {
         name: '张三',
@@ -165,9 +145,7 @@ describe('TenantsService', () => {
       { name: '张三' },
       { name: '   ', phone: '19900000000' },
     ])('信息未补全时保留待补录标记：%j', async (data) => {
-      tenantsRepository.findOne
-        .mockResolvedValueOnce(placeholder)
-        .mockResolvedValueOnce(null);
+      tenantsRepository.findOne.mockResolvedValueOnce(placeholder);
       await service.update('t1', data);
       expect(tenantsRepository.update).toHaveBeenCalledWith(
         't1',
@@ -188,9 +166,7 @@ describe('TenantsService', () => {
     });
 
     it('真实号码恰好属于占位号段时也能补录', async () => {
-      tenantsRepository.findOne
-        .mockResolvedValueOnce(placeholder)
-        .mockResolvedValueOnce(null);
+      tenantsRepository.findOne.mockResolvedValueOnce(placeholder);
       await service.update('t1', { name: '待补录-张三', phone: '19900009999' });
       expect(tenantsRepository.update).toHaveBeenCalledWith('t1', {
         name: '待补录-张三',
@@ -209,15 +185,6 @@ describe('TenantsService', () => {
       expect(tenantsRepository.update).toHaveBeenCalledWith('t1', {
         name: '李四',
       });
-    });
-
-    it('改手机号与他人重复时抛出 409', async () => {
-      tenantsRepository.findOne
-        .mockResolvedValueOnce({ id: 't1', name: '张三', phone: '19900000000' })
-        .mockResolvedValueOnce({ id: 't2' });
-      await expect(
-        service.update('t1', { phone: '13900000000' }),
-      ).rejects.toThrow(ConflictException);
     });
   });
 

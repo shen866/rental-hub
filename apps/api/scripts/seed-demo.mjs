@@ -199,29 +199,13 @@ async function main() {
     }),
   );
 
-  // ---------- 租客 ----------
-  const tenantDefs = [
-    ['陈晓雨', '13822220001'],
-    ['张伟', '13822220002'],
-    ['刘洋', '13822220003'],
-    ['赵敏', '13822220004'],
-    ['孙浩', '13822220005'],
-    ['周婷', '13822220006'],
-  ];
-  const tenants = {};
-  for (const [name, phone] of tenantDefs) {
-    tenants[name] = await step(`创建租客：${name}`, () =>
-      api('/tenants', 'POST', { name, phone, idNumber: `3301${phone}` }),
-    );
-  }
-
   // ---------- 租约 ----------
   const signLease = (label, body) => step(label, () => api('/leases', 'POST', body));
 
   // 场景 1：逾期重灾区（押金 + 4 期房租全部未付）
   await signLease('签约（陈晓雨/阳光花园 201，4 个月前起租）', {
     roomId: room(roomsSunshine, '201').id,
-    tenantId: tenants['陈晓雨'].id,
+    tenant: { name: '陈晓雨', phone: '13822220001', idNumber: '330113822220001' },
     startDate: addMonths(today, -4),
     endDate: addMonths(addMonths(today, -4), 12),
     rentCycle: 'MONTHLY',
@@ -237,7 +221,7 @@ async function main() {
   // 场景 2：正常租客（历史账单全部付清）
   const leaseZhang = await signLease('签约（张伟/阳光花园 202，2 个月前起租）', {
     roomId: room(roomsSunshine, '202').id,
-    tenantId: tenants['张伟'].id,
+    tenant: { name: '张伟', phone: '13822220002', idNumber: '330113822220002' },
     startDate: addMonths(today, -2),
     endDate: addMonths(addMonths(today, -2), 12),
     rentCycle: 'MONTHLY',
@@ -290,7 +274,7 @@ async function main() {
   const leaseLiuStart = addMonths(today, -4);
   const leaseLiu = await signLease('签约（刘洋/阳光花园 101，季付）', {
     roomId: room(roomsSunshine, '101').id,
-    tenantId: tenants['刘洋'].id,
+    tenant: { name: '刘洋', phone: '13822220003', idNumber: '330113822220003' },
     startDate: leaseLiuStart,
     endDate: addMonths(leaseLiuStart, 12),
     rentCycle: 'QUARTERLY',
@@ -328,7 +312,7 @@ async function main() {
   const leaseZhaoStart = addMonths(today, -1);
   const leaseZhao = await signLease('签约（赵敏/康桥丽景 103）', {
     roomId: room(roomsKangqiao, '103').id,
-    tenantId: tenants['赵敏'].id,
+    tenant: { name: '赵敏', phone: '13822220004', idNumber: '330113822220004' },
     startDate: leaseZhaoStart,
     endDate: addMonths(leaseZhaoStart, 12),
     rentCycle: 'MONTHLY',
@@ -387,7 +371,7 @@ async function main() {
   // 场景 5：草稿租约（不出账不占房）
   await signLease('签约草稿（孙浩/康桥丽景 101）', {
     roomId: room(roomsKangqiao, '101').id,
-    tenantId: tenants['孙浩'].id,
+    tenant: { name: '孙浩', phone: '13822220005', idNumber: '330113822220005' },
     startDate: addMonths(today, 1),
     endDate: addMonths(addMonths(today, 1), 12),
     rentCycle: 'MONTHLY',
@@ -402,7 +386,7 @@ async function main() {
   const leaseZhouStart = addMonths(today, -6);
   const leaseZhou = await signLease('签约（周婷/阳光花园 203，6 个月前起租）', {
     roomId: room(roomsSunshine, '203').id,
-    tenantId: tenants['周婷'].id,
+    tenant: { name: '周婷', phone: '13822220006', idNumber: '330113822220006' },
     startDate: leaseZhouStart,
     endDate: addMonths(leaseZhouStart, 12),
     rentCycle: 'MONTHLY',

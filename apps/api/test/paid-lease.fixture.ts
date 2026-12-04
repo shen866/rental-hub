@@ -4,7 +4,6 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
 import { Room } from '../src/modules/apartments/entities/room.entity';
-import { Tenant } from '../src/modules/tenants/entities/tenant.entity';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
 import { activateApartment, nextPhone } from './helpers';
 
@@ -44,15 +43,12 @@ export async function createPaidLease(
   const room = await db
     .getRepository(Room)
     .findOneByOrFail({ apartmentId, roomNo: '101' });
-  const tenant = await db
-    .getRepository(Tenant)
-    .save({ name: '租客', phone: nextPhone() });
   const signed = await req
     .post('/api/v1/staff/leases')
     .set(headers)
     .send({
       roomId: room.id,
-      tenantId: tenant.id,
+      tenant: { name: '租客', phone: nextPhone() },
       startDate,
       endDate: now.add(1, 'year').format('YYYY-MM-DD'),
       autoRenew,

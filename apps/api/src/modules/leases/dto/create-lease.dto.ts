@@ -1,3 +1,4 @@
+import { CreateTenantDto } from '../../tenants';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -5,6 +6,7 @@ import {
   IsBoolean,
   IsDateString,
   IsEnum,
+  IsObject,
   IsInt,
   IsNotEmpty,
   IsNumber,
@@ -40,8 +42,10 @@ export class CreateLeaseDto {
   @IsUUID()
   roomId: string;
 
-  @IsUUID()
-  tenantId: string;
+  @IsObject()
+  @ValidateNested()
+  @Type(() => CreateTenantDto)
+  tenant: CreateTenantDto;
 
   @IsDateString()
   startDate: string;

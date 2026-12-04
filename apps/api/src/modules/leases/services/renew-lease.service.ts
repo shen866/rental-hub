@@ -100,7 +100,6 @@ export class RenewLeaseService {
     const roomId = dto.targetRoomId;
     const signable = await this.leasesService.assertSignable({
       roomId,
-      tenantId: oldLease.tenantId,
       startDate: startDate.toISOString(),
       endDate: endDate.toISOString(),
       rentCycle: dto.rentCycle ?? oldLease.rentCycle,

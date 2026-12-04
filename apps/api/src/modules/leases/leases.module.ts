@@ -8,7 +8,7 @@ import { Room } from '../apartments/entities/room.entity';
 import { BookingsModule } from '../bookings/bookings.module';
 import { LeaseChargeDataModule } from './lease-charge-data.module';
 import { BillsModule } from '../bills/bills.module';
-import { Tenant } from '../tenants/entities/tenant.entity';
+import { TenantsModule } from '../tenants/tenants.module';
 import { LeasesService } from './services/leases.service';
 import { SignLeaseService } from './services/sign-lease.service';
 import { RenewLeaseService } from './services/renew-lease.service';
@@ -31,6 +31,7 @@ import { LeaseTransferController } from './controllers/lease-transfer.controller
 @Module({
   imports: [
     BillsModule,
+    TenantsModule,
     LeaseChargeDataModule,
     BookingsModule,
     LeaseDataModule,
@@ -45,7 +46,6 @@ import { LeaseTransferController } from './controllers/lease-transfer.controller
       FeeType,
       LeaseContract,
       Room,
-      Tenant,
     ]),
   ],
   controllers: [

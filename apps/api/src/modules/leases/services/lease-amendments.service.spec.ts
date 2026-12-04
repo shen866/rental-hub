@@ -5,7 +5,7 @@ import { ApartmentsService, RoomLifecycleService } from '../../apartments';
 import { Room } from '../../apartments/entities/room.entity';
 import { LeaseChargeQueryService } from './lease-charge-query.service';
 import { BillsService } from '../../bills';
-import { Tenant } from '../../tenants/entities/tenant.entity';
+import { TenantsService } from '../../tenants';
 import { LeaseAmendment } from '../entities/lease-amendment.entity';
 import { Lease, LeaseStatus, RentCycle } from '../entities/lease.entity';
 import { LeaseLifecycleService } from './lease-lifecycle.service';
@@ -88,7 +88,7 @@ describe('LeasesService 合同变更历史', () => {
         LeasesService,
         { provide: getRepositoryToken(Lease), useValue: leaseRepo },
         { provide: getRepositoryToken(Room), useValue: {} },
-        { provide: getRepositoryToken(Tenant), useValue: {} },
+        { provide: TenantsService, useValue: {} },
         { provide: DataSource, useValue: dataSource },
         { provide: ApartmentsService, useValue: {} },
         { provide: RoomLifecycleService, useValue: {} },

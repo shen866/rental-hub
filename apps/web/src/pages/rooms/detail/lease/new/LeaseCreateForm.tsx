@@ -16,19 +16,12 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import {
   leasesControllerCreate,
   useRoomsControllerListOptions,
-  tenantsControllerCreate,
-  getTenantsControllerListQueryKey,
-  useTenantsControllerList,
   type Room,
-  type Tenant,
 } from '@rental-hub/api-client';
 import { amountRule } from '../../../../../lib/amount-rule';
 import usePageBack from '../../../../../hooks/usePageBack';
 import DateField from '../../../../../components/DateField';
-import EntityPicker from '../../../../../components/EntityPicker/EntityPicker';
 import { formatMoney, getErrorMessage, today } from '../../../../../lib/format';
-import { useAuth } from '../../../../../auth/AuthContext';
-import { hasPermission } from '../../../../../lib/permissions';
 import LeaseFeeFields from '../../../../leases/LeaseFeeFields';
 import {
   validateLeaseFees,
@@ -62,20 +55,6 @@ interface LeaseForm {
   fees?: LeaseFeeFormValue[];
 }
 
-function toTenantOption({
-  id,
-  name,
-  phone,
-}: Pick<Tenant, 'id' | 'name' | 'phone'>) {
-  return {
-    value: id,
-    name,
-    phone,
-    label: [name || '待填姓名', phone || '待填手机号'].join(' · '),
-  };
-}
-
-type TenantOption = ReturnType<typeof toTenantOption>;
 type SigningState = {
   signingStartIndex?: number;
   restoreSigningDraft?: boolean;
@@ -91,7 +70,6 @@ type SigningState = {
     waterPriceOverridden: boolean;
     powerPriceOverridden: boolean;
     values: Partial<LeaseForm>;
-    selectedTenant?: TenantOption | { value: string; label: string };
     expandedSections: string[];
   };
 };
@@ -140,29 +118,11 @@ export default function LeaseCreateForm({
   const restoreSigningDraft =
     state?.restoreSigningDraft && draft?.roomId === roomId;
   const navigate = useNavigate();
-  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<LeaseForm>();
   const [expandedSections, setExpandedSections] = useState(
     draft?.expandedSections ?? ['租客与租期'],
   );
-  const [selectedTenant, setSelectedTenant] = useState<
-    TenantOption | undefined
-  >(() => {
-    const saved = draft?.selectedTenant;
-    if (!saved) return undefined;
-    if ('name' in saved) return saved;
-    // 旧选房草稿只保存展示文字，姓名本身也可能包含分隔符。
-    const separator = ' · ';
-    const boundary = saved.label.lastIndexOf(separator);
-    const name = saved.label.slice(0, boundary);
-    const phone = saved.label.slice(boundary + separator.length);
-    return toTenantOption({
-      id: saved.value,
-      name: name === 'null' ? null : name,
-      phone: phone === 'null' ? null : phone,
-    });
-  });
   const review: Partial<LeaseForm> = Form.useWatch([], form) ?? {};
   const { startDate: leaseStart, endDate: leaseEnd } = review;
   const cycle =
@@ -182,32 +142,12 @@ export default function LeaseCreateForm({
     availability.isSuccess &&
     !availability.data.data.items.some((item) => item.id === roomId);
 
-  const canViewTenants = hasPermission(user, 'lease:view');
-  const tenants = useTenantsControllerList(
-    { pageSize: 1000 },
-    {
-      query: { enabled: canViewTenants },
-    },
-  );
   const mutation = useMutation({
-    mutationFn: async (values: LeaseForm) => {
-      let tenantId = selectedTenant?.value;
-      if (!tenantId) {
-        const { data: tenant } = await tenantsControllerCreate({
-          name: values.tenantName.trim(),
-          phone: values.tenantPhone,
-        });
-        if (!tenant) throw new Error('未取得新租客资料，请检查租客档案');
-        tenantId = tenant.id;
-        setSelectedTenant(toTenantOption(tenant));
-        void queryClient.invalidateQueries({
-          queryKey: getTenantsControllerListQueryKey(),
-        });
-      }
+    mutationFn: (values: LeaseForm) => {
       return leasesControllerCreate({
         bookingId: contact?.id,
         roomId,
-        tenantId,
+        tenant: { name: values.tenantName.trim(), phone: values.tenantPhone },
         startDate: values.startDate,
         endDate: values.endDate,
         rentCycle: values.rentCycle[0],
@@ -242,7 +182,6 @@ export default function LeaseCreateForm({
     availability.isSuccess &&
     !availability.isFetching &&
     !unavailable;
-  const options = (tenants.data?.data.items ?? []).map(toTenantOption);
   const rent = numericAmount(review.rentAmount);
   const monthlyRent = rent === undefined ? undefined : rent / cycle.months;
   const deposit = review.roomDepositAmount
@@ -250,23 +189,6 @@ export default function LeaseCreateForm({
     : monthlyRent === undefined
       ? undefined
       : monthlyRent * 2;
-  const tenantPicker = canViewTenants && (
-    <EntityPicker
-      title="租客"
-      placeholder="从已有租客选择"
-      triggerVariant={selectedTenant ? undefined : 'text'}
-      options={options}
-      selectedOption={selectedTenant}
-      value={selectedTenant ? [selectedTenant.value] : []}
-      loading={tenants.isLoading}
-      error={tenants.error}
-      onRetry={() => void tenants.refetch()}
-      onChange={([id]) =>
-        setSelectedTenant(options.find((option) => option.value === id))
-      }
-    />
-  );
-
   /** 签约成功后从发起页打开详情，清除选房、换房和填写合同的历史记录。 */
   async function openCreatedLease(id: string) {
     const entry = window.history.state as { idx?: number; key?: string } | null;
@@ -304,7 +226,6 @@ export default function LeaseCreateForm({
       signingDraft: {
         roomId,
         apartmentId: room.apartmentId,
-        selectedTenant,
         expandedSections,
         values,
         waterPriceOverridden:
@@ -471,75 +392,45 @@ export default function LeaseCreateForm({
             expanded={expandedSections.includes('租客与租期')}
             onToggle={() => toggleSection('租客与租期')}
             summary={[
-              [
-                '租客姓名',
-                (selectedTenant
-                  ? selectedTenant.name
-                  : review.tenantName?.trim()) || '待填',
-              ],
-              [
-                '租客手机号',
-                (selectedTenant ? selectedTenant.phone : review.tenantPhone) ||
-                  '待填',
-              ],
+              ['租客姓名', review.tenantName?.trim() || '待填'],
+              ['租客手机号', review.tenantPhone || '待填'],
               ['租期', (leaseStart || '待选') + ' 至 ' + (leaseEnd || '待选')],
               ['到期自动续租', review.autoRenew ? '开启' : '关闭'],
             ]}
           >
-            {selectedTenant ? (
-              <Form.Item className="col-span-full" label="租客" required>
-                <div className="flex items-center gap-2 [&>:first-child]:flex-1">
-                  {tenantPicker || <span>{selectedTenant.label}</span>}
-                  <Button
-                    size="small"
-                    fill="none"
-                    color="primary"
-                    onClick={() => setSelectedTenant(undefined)}
-                  >
-                    填写新租客
-                  </Button>
-                </div>
-              </Form.Item>
-            ) : (
-              <>
-                <Form.Item
-                  name="tenantName"
-                  label="租客姓名"
-                  rules={[
-                    {
-                      required: true,
-                      whitespace: true,
-                      message: '请输入租客姓名',
-                    },
-                  ]}
-                >
-                  <Input
-                    className="field-input"
-                    aria-required="true"
-                    placeholder="请输入姓名"
-                    maxLength={50}
-                  />
-                </Form.Item>
-                <Form.Item
-                  name="tenantPhone"
-                  label="手机号"
-                  rules={[
-                    { required: true, message: '请输入手机号' },
-                    { pattern: /^1\d{10}$/, message: '请输入有效的手机号' },
-                  ]}
-                >
-                  <Input
-                    className="field-input"
-                    placeholder="请输入手机号"
-                    inputMode="tel"
-                    maxLength={11}
-                  />
-                </Form.Item>
-                {tenantPicker && (
-                  <div className="col-span-full">{tenantPicker}</div>
-                )}
-              </>
-            )}
+            <Form.Item
+              name="tenantName"
+              label="租客姓名"
+              rules={[
+                {
+                  required: true,
+                  whitespace: true,
+                  message: '请输入租客姓名',
+                },
+              ]}
+            >
+              <Input
+                className="field-input"
+                aria-required="true"
+                placeholder="请输入姓名"
+                maxLength={50}
+              />
+            </Form.Item>
+            <Form.Item
+              name="tenantPhone"
+              label="手机号"
+              rules={[
+                { required: true, message: '请输入手机号' },
+                { pattern: /^1\d{10}$/, message: '请输入有效的手机号' },
+              ]}
+            >
+              <Input
+                className="field-input"
+                placeholder="请输入手机号"
+                inputMode="tel"
+                maxLength={11}
+              />
+            </Form.Item>
             <Form.Item
               name="startDate"
               label="起租日期"

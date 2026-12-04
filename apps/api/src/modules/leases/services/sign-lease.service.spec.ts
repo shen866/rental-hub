@@ -22,7 +22,7 @@ describe('SignLeaseService', () => {
   };
   const dto = {
     roomId: 'r1',
-    tenantId: 't1',
+    tenant: { name: '张三', phone: '19900000000' },
     startDate: '2026-01-01',
     endDate: '2026-12-31',
     rentCycle: 'MONTHLY',

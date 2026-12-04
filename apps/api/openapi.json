@@ -1603,37 +1603,6 @@
         },
         "summary": "租客列表（keyword 按姓名/手机号模糊搜索）",
         "tags": ["Tenants"]
-      },
-      "post": {
-        "operationId": "TenantsController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateTenantDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Tenant"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "该手机号的租客已存在"
-          }
-        },
-        "summary": "创建租客",
-        "tags": ["Tenants"]
       }
     },
     "/api/v1/staff/tenants/{id}": {
@@ -1702,9 +1671,6 @@
           },
           "404": {
             "description": "租客不存在"
-          },
-          "409": {
-            "description": "该手机号的租客已存在"
           }
         },
         "summary": "更新租客",
@@ -8680,28 +8646,6 @@
         },
         "required": ["items", "total"]
       },
-      "CreateTenantDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "phone": {
-            "type": "string",
-            "pattern": "^1\\d{10}$"
-          },
-          "idNumber": {
-            "type": "string"
-          },
-          "emergencyContact": {
-            "type": "string"
-          },
-          "note": {
-            "type": "string"
-          }
-        },
-        "required": ["name", "phone"]
-      },
       "Tenant": {
         "type": "object",
         "properties": {
@@ -8726,9 +8670,9 @@
             "nullable": true
           },
           "profileStatus": {
+            "type": "string",
             "description": "租客资料补录状态",
-            "enum": ["PENDING", "COMPLETE"],
-            "type": "string"
+            "enum": ["PENDING", "COMPLETE"]
           },
           "importBatchId": {
             "type": "string",
@@ -12624,6 +12568,29 @@
         },
         "required": ["items", "total"]
       },
+      "CreateTenantDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^1\\d{10}$"
+          },
+          "idNumber": {
+            "type": "string"
+          },
+          "emergencyContact": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": ["name", "phone"]
+      },
       "LeaseFeeInputDto": {
         "type": "object",
         "properties": {
@@ -12650,9 +12617,8 @@
             "type": "string",
             "format": "uuid"
           },
-          "tenantId": {
-            "type": "string",
-            "format": "uuid"
+          "tenant": {
+            "$ref": "#/components/schemas/CreateTenantDto"
           },
           "startDate": {
             "type": "string"
@@ -12713,7 +12679,7 @@
         },
         "required": [
           "roomId",
-          "tenantId",
+          "tenant",
           "startDate",
           "endDate",
           "rentCycle",
