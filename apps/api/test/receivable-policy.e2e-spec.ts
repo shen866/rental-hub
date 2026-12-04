@@ -16,7 +16,7 @@ import { createReceivable } from '../src/modules/bills/utils/create-receivable';
 import { Role } from '../src/modules/identity/entities/role.entity';
 import { User } from '../src/modules/identity/entities/user.entity';
 import { createTestApp, createUser } from './helpers';
-import { createPaidLease } from './paid-lease.fixture';
+import { createPaidLease, createUnpaidFee } from './paid-lease.fixture';
 
 describe('账期、减免与核销追缴 (e2e)', () => {
   let app: INestApplication;
@@ -39,12 +39,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
     method: 'CASH',
   });
   async function fee(f: Fixture) {
-    const result = await f.req
-      .post(f.path + '/incidental')
-      .set(headers)
-      .send({ requestId: randomUUID(), name: '服务费', amount: 100, date })
-      .expect(201);
-    return result.body.data.id as string;
+    return (await createUnpaidFee(app, f.id, '服务费', 100)).id;
   }
   async function ledger(f: Fixture, period = date.slice(0, 7)) {
     const result = await f.req

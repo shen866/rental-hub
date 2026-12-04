@@ -8911,6 +8911,10 @@
       "CreateIncidentalFeeDto": {
         "type": "object",
         "properties": {
+          "method": {
+            "type": "string",
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
+          },
           "requestId": {
             "type": "string",
             "format": "uuid"
@@ -8932,7 +8936,7 @@
             "maxLength": 500
           }
         },
-        "required": ["requestId", "name", "amount", "date"]
+        "required": ["method", "requestId", "name", "amount", "date"]
       },
       "ImportHandoverStateDto": {
         "type": "object",

@@ -19,6 +19,7 @@ import {
 import {
   bookingsControllerCreate,
   leaseChargesControllerIssue,
+  leaseChargesControllerIncidental,
   leaseTransferControllerTransfer,
   useLeasesControllerGetById,
   type PaymentMethod,
@@ -29,8 +30,10 @@ import DetailPageLayout from '../../../../components/DetailPageLayout/DetailPage
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
 import { useAuth } from '../../../../auth/AuthContext';
 import { hasPermission } from '../../../../lib/permissions';
-import { formatMoney, getErrorMessage } from '../../../../lib/format';
+import { formatMoney, getErrorMessage, today } from '../../../../lib/format';
 import { paymentMethodLabels } from '../../../../lib/labels';
+
+import DateField from '../../../../components/DateField';
 
 type CollectionDraft =
   | { kind: 'booking'; data: BookingCollectionDraft }
@@ -40,6 +43,8 @@ type CollectionForm = {
   method: PaymentMethod[];
   note?: string;
   quantity?: string;
+  name?: string;
+  date?: string;
 };
 const methods = Object.entries(paymentMethodLabels).map(([value, label]) => ({
   value,
@@ -50,7 +55,7 @@ const methods = Object.entries(paymentMethodLabels).map(([value, label]) => ({
 export default function BusinessCollectionPage({
   purpose,
 }: {
-  purpose: 'keys' | 'booking' | 'transfer';
+  purpose: 'incidental' | 'keys' | 'booking' | 'transfer';
 }) {
   const { id = '' } = useParams();
   const [form] = Form.useForm<CollectionForm>();
@@ -68,17 +73,19 @@ export default function BusinessCollectionPage({
     purpose === 'transfer' && draft?.kind === 'transfer' && draft.leaseId === id
       ? draft.data
       : undefined;
+  const incidental = purpose === 'incidental';
   const keys = purpose === 'keys';
   const validContext =
     !params.has('billId') &&
     !params.has('statementId') &&
     (purpose === 'booking'
       ? !id && Boolean(booking?.requestId)
-      : !!id && (keys || Boolean(transfer)));
+      : !!id && (incidental || keys || Boolean(transfer)));
   const canManageLease = hasPermission(user, 'lease:manage');
   const allowed = keys
     ? canManageLease && hasPermission(user, 'bill:manage')
     : hasPermission(user, 'payment:collect') &&
+      (!incidental || hasPermission(user, 'bill:manage')) &&
       (purpose !== 'booking' ||
         (canManageLease && hasPermission(user, 'room:view')));
   const canReadLease = hasPermission(user, 'lease:view');
@@ -106,7 +113,18 @@ export default function BusinessCollectionPage({
         await bookingsControllerCreate({ ...data, depositMethod: method });
         return '/bookings';
       }
-      if (keys) {
+      if (incidental) {
+        if (!values.name?.trim() || !values.date)
+          throw new Error('请填写费用名称和发生日期');
+        await leaseChargesControllerIncidental(id, {
+          requestId: requestId.current,
+          amount,
+          method,
+          note,
+          name: values.name.trim(),
+          date: values.date,
+        });
+      } else if (keys) {
         await leaseChargesControllerIssue(id, {
           quantity: Number(values.quantity),
           amount,
@@ -134,7 +152,9 @@ export default function BusinessCollectionPage({
           ? '定金已登记，预订已生成'
           : keys
             ? '钥匙发放已登记'
-            : '结算收款已登记',
+            : incidental
+              ? '临时收费已收款'
+              : '结算收款已登记',
       );
       void navigate(destination, { replace: true });
       await client.invalidateQueries();
@@ -149,11 +169,13 @@ export default function BusinessCollectionPage({
   ]
     .filter(Boolean)
     .join(' · ');
-  const title = keys
-    ? '发放钥匙与押金收款'
-    : purpose === 'booking'
-      ? '预订定金收款'
-      : '换房结算收款';
+  const title = incidental
+    ? '临时收费'
+    : keys
+      ? '发放钥匙与押金收款'
+      : purpose === 'booking'
+        ? '预订定金收款'
+        : '换房结算收款';
   const heading = booking ? '预订定金账单' : leaseLabel || title;
   const actionLabel = booking
     ? '确认实收并生成预订'
@@ -228,6 +250,7 @@ export default function BusinessCollectionPage({
                 amount: defaultAmount,
                 method: booking ? [] : ['BANK_TRANSFER'],
                 quantity: '1',
+                date: today(),
               }}
               onFinish={(values: CollectionForm) => void submit(values)}
               footer={
@@ -242,6 +265,27 @@ export default function BusinessCollectionPage({
                 </Button>
               }
             >
+              {incidental && (
+                <>
+                  <Form.Item
+                    name="name"
+                    label="费用名称"
+                    rules={[{ required: true, whitespace: true }]}
+                  >
+                    <Input className="field-input" maxLength={50} />
+                  </Form.Item>
+                  <Form.Item
+                    name="date"
+                    label="发生日期"
+                    rules={[{ required: true }]}
+                  >
+                    <DateField
+                      minDate={contract?.startDate.slice(0, 10)}
+                      maxDate={today()}
+                    />
+                  </Form.Item>
+                </>
+              )}
               {keys && (
                 <Form.Item
                   name="quantity"
@@ -275,7 +319,12 @@ export default function BusinessCollectionPage({
               </Form.Item>
               {!booking && (
                 <Form.Item name="note" label="备注">
-                  <TextArea className="field-textarea" rows={3} showCount />
+                  <TextArea
+                    className="field-textarea"
+                    rows={3}
+                    maxLength={incidental ? 500 : undefined}
+                    showCount
+                  />
                 </Form.Item>
               )}
             </Form>

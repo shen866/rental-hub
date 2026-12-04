@@ -34,6 +34,7 @@ export class StopLeaseChargeDto {
   stopDate: string;
 }
 export class CreateIncidentalFeeDto {
+  @IsEnum(PaymentMethod) method: PaymentMethod;
   @IsUUID() requestId: string;
   @IsString() @MinLength(1) @MaxLength(50) name: string;
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) amount: number;

@@ -4,6 +4,7 @@ import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
 import { firstServiceMonthAmount } from '../utils/service-charge';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -22,6 +23,7 @@ import {
 } from '../../leases';
 import { LeaseCharge } from '../../leases/entities/lease-charge.entity';
 import { Bill, BillSource } from '../entities/bill.entity';
+import { Payment } from '../entities/payment.entity';
 import { BillCategory } from '../entities/receivable.types';
 import {
   CreateLeaseChargeDto,
@@ -91,31 +93,61 @@ export class LeaseChargesService {
     });
   }
 
-  /** 临时费用直接生成独立应收，收款仍走现有账单入口。 */
-  async incidental(leaseId: string, dto: CreateIncidentalFeeDto) {
+  /** 临时费用和对应实收在同一事务内登记，重试返回原单。 */
+  async incidental(
+    leaseId: string,
+    dto: CreateIncidentalFeeDto,
+    operatorId: string,
+  ) {
     return this.dataSource.transaction(async (manager) => {
       const lease = await this.lockLease(leaseId, manager);
       const existing = await manager
         .getRepository(Bill)
         .findOneBy({ id: dto.requestId, leaseId, source: BillSource.EXTRA });
-      if (existing) return existing;
+      if (existing) {
+        const received = await manager.getRepository(Payment).existsBy({
+          requestId: dto.requestId,
+          billId: existing.id,
+          method: dto.method,
+          amount: dto.amount,
+        });
+        if (
+          !received ||
+          existing.name !== dto.name.trim() ||
+          (existing.note ?? '') !== (dto.note?.trim() ?? '') ||
+          !startOfDay(existing.periodStart).isSame(startOfDay(dto.date))
+        )
+          throw new ConflictException('该请求编号已用于其他收费记录');
+        return existing;
+      }
       this.assertDate(lease, dto.date);
       if (!dto.name.trim()) throw new BadRequestException('请输入费用名称');
-      return (
-        await this.extraBills.create(
-          lease,
-          {
-            category: BillCategory.FEE,
-            name: dto.name.trim(),
-            amount: dto.amount,
-            periodStart: startOfDay(dto.date).toDate(),
-            periodEnd: startOfDay(dto.date).toDate(),
-            note: dto.note?.trim(),
-          },
-          manager,
-          { source: BillSource.EXTRA, id: dto.requestId },
-        )
-      ).bill;
+      const { bill } = await this.extraBills.create(
+        lease,
+        {
+          category: BillCategory.FEE,
+          name: dto.name.trim(),
+          amount: dto.amount,
+          periodStart: startOfDay(dto.date).toDate(),
+          periodEnd: startOfDay(dto.date).toDate(),
+          note: dto.note?.trim(),
+        },
+        manager,
+        { source: BillSource.EXTRA, id: dto.requestId },
+      );
+      await this.payments.recordLeasePayment(
+        leaseId,
+        operatorId,
+        {
+          requestId: dto.requestId,
+          statementIds: [bill.statementId!],
+          amount: dto.amount,
+          method: dto.method,
+          note: dto.note?.trim(),
+        },
+        manager,
+      );
+      return manager.getRepository(Bill).findOneByOrFail({ id: bill.id });
     });
   }
 

@@ -77,13 +77,14 @@ export class LeaseChargesController {
   }
 
   @Post('incidental')
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @RequirePermissions(PERMISSIONS.BILL_MANAGE, PERMISSIONS.PAYMENT_COLLECT)
   @ApiCreatedResponse({ type: Bill })
   incidental(
     @Param('leaseId', ParseUUIDPipe) leaseId: string,
     @Body() dto: CreateIncidentalFeeDto,
+    @CurrentUser() user: User,
   ) {
-    return this.service.incidental(leaseId, dto);
+    return this.service.incidental(leaseId, dto, user.id);
   }
 
   @Post('keys')

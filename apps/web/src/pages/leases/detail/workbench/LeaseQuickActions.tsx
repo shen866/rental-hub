@@ -25,6 +25,7 @@ export default function LeaseQuickActions({
   canManage,
   canViewRooms,
   canManageBills,
+  canCollect,
   showCollectShortcut,
   chargeEndDate,
   active,
@@ -34,15 +35,14 @@ export default function LeaseQuickActions({
   canManage: boolean;
   canViewRooms: boolean;
   canManageBills: boolean;
+  canCollect: boolean;
   showCollectShortcut: boolean;
   chargeEndDate?: string;
   active: boolean;
   onAction: (action: 'renew' | 'terminate') => void;
 }) {
   const navigate = useNavigate();
-  const [chargeType, setChargeType] = useState<
-    'recurring' | 'incidental' | null
-  >(null);
+  const [openingService, setOpeningService] = useState(false);
   const [returningKeys, setReturningKeys] = useState(false);
   const canManageKeys = canManage && canManageBills;
   const keySummary = useLeaseChargesControllerSummary(lease.id, {
@@ -52,7 +52,7 @@ export default function LeaseQuickActions({
   const [returnedKeys, keyTransition] = usePopupTarget(
     returningKeys && keyData,
   );
-  const [selectedChargeType, chargeTransition] = usePopupTarget(chargeType);
+  const [showServiceForm, chargeTransition] = usePopupTarget(openingService);
   const actions = [
     {
       title: '收款',
@@ -63,14 +63,15 @@ export default function LeaseQuickActions({
     {
       title: '临时收费',
       icon: <BillOutline />,
-      visible: active && canManageBills,
-      onClick: () => setChargeType('incidental'),
+      visible: active && canManageBills && canCollect,
+      onClick: () =>
+        void navigate(`/leases/${lease.id}/collect?purpose=incidental`),
     },
     {
       title: '开通月费',
       icon: <CalendarOutline />,
       visible: active && canManageBills,
-      onClick: () => setChargeType('recurring'),
+      onClick: () => setOpeningService(true),
     },
     {
       title: '发放钥匙',
@@ -172,14 +173,13 @@ export default function LeaseQuickActions({
           onClose={() => setReturningKeys(false)}
         />
       )}
-      {selectedChargeType && (
+      {showServiceForm && (
         <LeaseChargeForm
           transition={chargeTransition}
           leaseId={lease.id}
           startDate={lease.startDate}
           endDate={chargeEndDate}
-          recurring={selectedChargeType === 'recurring'}
-          onClose={() => setChargeType(null)}
+          onClose={() => setOpeningService(false)}
         />
       )}
     </>

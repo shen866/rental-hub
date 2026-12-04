@@ -65,6 +65,7 @@ export default function LeaseWorkbench({
         lease={lease}
         canManage={canManage}
         canViewRooms={canViewRooms}
+        canCollect={canCollect}
         showCollectShortcut={
           canCollect && canRenewOrTerminate && !settlementDue && !collectible
         }

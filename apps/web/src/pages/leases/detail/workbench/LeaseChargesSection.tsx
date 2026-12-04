@@ -146,7 +146,6 @@ export default function LeaseChargesSection({
           leaseId={lease.id}
           startDate={lease.startDate}
           endDate={endDate}
-          recurring
           charge={editedCharge}
           onClose={() => setEditing(undefined)}
         />

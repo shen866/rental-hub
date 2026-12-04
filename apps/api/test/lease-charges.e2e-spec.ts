@@ -20,7 +20,7 @@ import { BillCategory } from '../src/modules/bills/entities/receivable.types';
 import { LeaseFee } from '../src/modules/leases/entities/lease-fee.entity';
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { createPaidLease } from './paid-lease.fixture';
+import { createPaidLease, createUnpaidFee } from './paid-lease.fixture';
 import { DataSource, In } from 'typeorm';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
 import { Room } from '../src/modules/apartments/entities/room.entity';
@@ -177,16 +177,13 @@ describe('合同外收费 (e2e)', () => {
 
   it('指定较新的账单优先收款，再核销其他账单并保留预付款；并发重试只产生一笔实收', async () => {
     const f = await fixture(date);
-    const addFee = async (name: string, amount: number) => {
-      const response = await f.req
-        .post(`${f.path}/incidental`)
-        .set(headers)
-        .send({ requestId: randomUUID(), name, amount, date })
-        .expect(201);
-      return response.body.data.id as string;
-    };
-    const other = await addFee('维修费', 70);
-    const preferred = await addFee('临时服务费', 100);
+    const { id: other } = await createUnpaidFee(app, f.id, '维修费', 70);
+    const { id: preferred } = await createUnpaidFee(
+      app,
+      f.id,
+      '临时服务费',
+      100,
+    );
     const url = `/api/v1/staff/leases/${f.id}/payments`;
     const statementOf = async (id: string) =>
       (await db.getRepository(Bill).findOneByOrFail({ id })).statementId!;
@@ -1280,16 +1277,12 @@ describe('合同外收费 (e2e)', () => {
 
   it('收款时已减免的金额不会变成可退现金，未结清单不能开差额单', async () => {
     const f = await fixture();
-    const fee = await f.req
-      .post(`${f.path}/incidental`)
-      .set(headers)
-      .send({ requestId: randomUUID(), name: '服务费', amount: 100, date })
-      .expect(201);
-    const id = fee.body.data.id as string;
+    const fee = await createUnpaidFee(app, f.id, '服务费', 100);
+    const id = fee.id;
     const path = `/api/v1/staff/bills/${id}/differences`;
     const input = {
       requestId: randomUUID(),
-      revision: fee.body.data.revision,
+      revision: fee.revision,
       type: 'REFUND',
       amount: 100,
       reason: '服务取消',
@@ -1310,7 +1303,7 @@ describe('合同外收费 (e2e)', () => {
       .set(headers)
       .send({
         requestId: randomUUID(),
-        statementIds: [fee.body.data.statementId],
+        statementIds: [fee.statementId],
         amount: 70,
         method: 'CASH',
       })
@@ -1759,28 +1752,36 @@ describe('合同外收费 (e2e)', () => {
     expect(deposit).toMatchObject({ refundedAmount: 100, deductedAmount: 50 });
   });
 
-  it('临时收费产生独立账单，并拒绝空白名称', async () => {
-    const f = await fixture();
-    const result = await f.req
-      .post(`${f.path}/incidental`)
-      .set(headers)
-      .send({
-        requestId: randomUUID(),
-        name: '上门服务费',
-        amount: 35,
-        date,
-        note: '租客确认',
-      })
-      .expect(201);
-    expect(result.body.data).toMatchObject({
-      source: 'EXTRA',
-      totalAmount: 35,
-    });
-    await f.req
-      .post(`${f.path}/incidental`)
-      .set(headers)
-      .send({ requestId: randomUUID(), name: ' ', amount: 35, date })
-      .expect(400);
+  it('临时收费一次收清，并发重试只登记一笔实收', async () => {
+    const f = await fixture(date, 600);
+    const requestId = randomUUID();
+    const input = {
+      requestId,
+      name: '上门服务费',
+      amount: 35,
+      date,
+      note: '租客确认',
+    };
+    const submit = (data: object) =>
+      f.req.post(`${f.path}/incidental`).set(headers).send(data);
+    await submit(input).expect(400);
+    await submit({ ...input, method: 'WECHAT', name: ' ' }).expect(400);
+    expect(await db.getRepository(Bill).existsBy({ id: requestId })).toBe(
+      false,
+    );
+    const collect = () => submit({ ...input, method: 'WECHAT' }).expect(201);
+    const responses = await Promise.all([collect(), collect()]);
+    for (const response of responses)
+      expect(response.body.data).toMatchObject({
+        id: requestId,
+        source: 'EXTRA',
+        totalAmount: 35,
+        paidAmount: 35,
+        status: 'PAID',
+      });
+    expect(
+      await db.getRepository(Payment).findBy({ billId: requestId }),
+    ).toMatchObject([{ method: 'WECHAT', amount: 35, unallocatedAmount: 0 }]);
   });
   it('周期末换房结算协商费用，沿用网费，分别办理新旧房钥匙', async () => {
     const start = now.add(1, 'day').subtract(1, 'month').format('YYYY-MM-DD');

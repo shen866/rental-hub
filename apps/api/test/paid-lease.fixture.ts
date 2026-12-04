@@ -5,6 +5,9 @@ import { DataSource } from 'typeorm';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
 import { Room } from '../src/modules/apartments/entities/room.entity';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
+import { BillCategory } from '../src/modules/bills/entities/receivable.types';
+import { Lease } from '../src/modules/leases/entities/lease.entity';
+import { ExtraBillsService } from '../src/modules/bills/services/extra-bills.service';
 import { activateApartment, nextPhone } from './helpers';
 
 /** 通过业务接口签约并登记首款；默认结清本次签约生成的全部应收。 */
@@ -81,4 +84,20 @@ export async function createPaidLease(
     apartmentId,
     path: `/api/v1/staff/leases/${id}/charges`,
   };
+}
+
+/** 为独立的核销与减免测试准备尚未收款的历史费用。 */
+export function createUnpaidFee(
+  app: INestApplication,
+  leaseId: string,
+  name: string,
+  amount: number,
+) {
+  return app.get(DataSource).transaction(async (manager) => {
+    const lease = await manager.findOneByOrFail(Lease, { id: leaseId });
+    const { bill } = await app
+      .get(ExtraBillsService)
+      .create(lease, { category: BillCategory.FEE, name, amount }, manager);
+    return bill;
+  });
 }
