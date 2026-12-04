@@ -22,7 +22,7 @@ type ActionCardProps = Pick<
     onView?: () => void;
   };
 
-/** 整卡打开操作面板，选中操作后等待面板退场再打开详情或下一层。 */
+/** 仅有查看详情时整卡直达；有其他操作时，等待面板退场后执行所选操作。 */
 export default function ActionCard({
   actions,
   onOpen,
@@ -40,10 +40,13 @@ export default function ActionCard({
   const entries = onView
     ? [{ key: 'detail', text: '查看详情', onClick: onView }, ...(actions ?? [])]
     : (actions ?? []);
-  const hasActions = entries.length > 0;
+  const directView =
+    onView && !actions?.some((action) => !action.disabled) ? onView : undefined;
+  const showMenu = entries.length > 0 && !directView;
 
   function open() {
-    if (hasActions) setVisible(true);
+    if (directView) directView();
+    else if (showMenu) setVisible(true);
     else onOpen?.();
   }
 
@@ -60,15 +63,15 @@ export default function ActionCard({
     action?.();
   }
 
-  if (!hasActions && !onOpen) return <Card {...cardProps} />;
+  if (!entries.length && !onOpen) return <Card {...cardProps} />;
 
   return (
     <>
       <div
         ref={trigger}
         aria-label={label}
-        aria-haspopup={hasPopup ?? 'dialog'}
-        aria-expanded={hasActions ? visible : undefined}
+        aria-haspopup={showMenu ? 'dialog' : hasPopup}
+        aria-expanded={showMenu ? visible : undefined}
         className="block h-full rounded-ui-card cursor-pointer focus-visible:[outline:2px_solid_var(--adm-color-primary)]
           focus-visible:[outline-offset:2px]"
         role="button"
@@ -84,7 +87,7 @@ export default function ActionCard({
       >
         <Card {...cardProps} />
       </div>
-      {hasActions && (
+      {showMenu && (
         <ActionSheet
           visible={visible}
           extra={label}

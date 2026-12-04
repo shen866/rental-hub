@@ -13,7 +13,8 @@ export default function BillStatementCard({
 }: {
   statement: BillStatementDto;
 }) {
-  const { actions, sharing, closeShare } = useStatementCardActions(statement);
+  const { actions, onView, sharing, closeShare } =
+    useStatementCardActions(statement);
   const lease = statement.fees[0]?.lease;
   const status = statementStatus(statement);
   const tenant = lease?.tenant?.name || '租客';
@@ -31,6 +32,7 @@ export default function BillStatementCard({
   return (
     <>
       <ActionCard
+        onView={onView}
         actions={actions}
         aria-label={`账单 ${statement.ref} 的操作`}
         className="self-stretch min-w-0 [overflow-wrap:anywhere] card-frame border border-solid border-line rounded-ui-card

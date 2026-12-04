@@ -1,6 +1,6 @@
 import { ActionSheet } from 'antd-mobile';
 import { useQueries } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import {
   getLeasesControllerListQueryOptions,
   type Room,
@@ -93,6 +93,10 @@ export default function RoomActionSheet({
         ]
       : []),
   ];
+  if (transition.visible && actions.length === 1) {
+    if (canViewLease && leases.some((query) => query.isPending)) return null;
+    return <Navigate to={`/rooms/${room.id}`} />;
+  }
   return (
     <ActionSheet
       visible={popupVisible}

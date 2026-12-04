@@ -20,7 +20,7 @@ export default function LeaseStatementCard({
 }: {
   statement: BillStatementDto;
 }) {
-  const { actions, sharing, closeShare, openFee } =
+  const { actions, onView, sharing, closeShare, openFee } =
     useStatementCardActions(statement);
   const status = statementStatus(statement);
   const showCollectionAmounts = status !== '已结清';
@@ -28,6 +28,7 @@ export default function LeaseStatementCard({
   return (
     <>
       <ActionCard
+        onView={onView}
         actions={[
           ...actions,
           ...statement.fees.map((fee) => ({

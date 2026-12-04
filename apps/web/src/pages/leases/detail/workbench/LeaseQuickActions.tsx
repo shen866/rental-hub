@@ -1,6 +1,7 @@
 import { Button } from 'antd-mobile';
 import {
   BillOutline,
+  CalendarOutline,
   CollectMoneyOutline,
   FileOutline,
   RedoOutline,
@@ -25,6 +26,7 @@ export default function LeaseQuickActions({
   canViewRooms,
   canManageBills,
   showCollectShortcut,
+  chargeEndDate,
   active,
   onAction,
 }: {
@@ -33,11 +35,14 @@ export default function LeaseQuickActions({
   canViewRooms: boolean;
   canManageBills: boolean;
   showCollectShortcut: boolean;
+  chargeEndDate?: string;
   active: boolean;
   onAction: (action: 'renew' | 'terminate') => void;
 }) {
   const navigate = useNavigate();
-  const [incidentalOpen, setIncidentalOpen] = useState(false);
+  const [chargeType, setChargeType] = useState<
+    'recurring' | 'incidental' | null
+  >(null);
   const [returningKeys, setReturningKeys] = useState(false);
   const canManageKeys = canManage && canManageBills;
   const keySummary = useLeaseChargesControllerSummary(lease.id, {
@@ -47,19 +52,42 @@ export default function LeaseQuickActions({
   const [returnedKeys, keyTransition] = usePopupTarget(
     returningKeys && keyData,
   );
-  const [showIncidental, incidentalTransition] = usePopupTarget(incidentalOpen);
+  const [selectedChargeType, chargeTransition] = usePopupTarget(chargeType);
   const actions = [
+    {
+      title: '收款',
+      icon: <CollectMoneyOutline />,
+      visible: showCollectShortcut,
+      onClick: () => void navigate(`/leases/${lease.id}/collect`),
+    },
+    {
+      title: '临时收费',
+      icon: <BillOutline />,
+      visible: active && canManageBills,
+      onClick: () => setChargeType('incidental'),
+    },
+    {
+      title: '开通月费',
+      icon: <CalendarOutline />,
+      visible: active && canManageBills,
+      onClick: () => setChargeType('recurring'),
+    },
+    {
+      title: '发放钥匙',
+      icon: <KeyOutline />,
+      visible: active && canManageKeys,
+      disabled: !keySummary.isSuccess,
+      onClick: () => void navigate(`/leases/${lease.id}/collect?purpose=keys`),
+    },
     {
       title: '原合同续约',
       icon: <RedoOutline />,
-      tone: '[color:var(--adm-color-success)]',
       visible: active && canManage,
       onClick: () => onAction('renew'),
     },
     {
       title: '换房',
       icon: <LoopOutline />,
-      tone: 'text-primary',
       visible: active && canManage && canViewRooms && !lease.checkoutPlan,
       onClick: () =>
         void navigate(
@@ -69,7 +97,6 @@ export default function LeaseQuickActions({
     {
       title: '发起退租',
       icon: <FileOutline />,
-      tone: '[color:var(--adm-color-danger)]',
       visible:
         active &&
         canManage &&
@@ -78,31 +105,8 @@ export default function LeaseQuickActions({
       onClick: () => onAction('terminate'),
     },
     {
-      title: '临时收费',
-      icon: <BillOutline />,
-      tone: '[color:var(--adm-color-warning)]',
-      visible: active && canManageBills,
-      onClick: () => setIncidentalOpen(true),
-    },
-    {
-      title: '收款',
-      icon: <CollectMoneyOutline />,
-      tone: '[color:var(--adm-color-success)]',
-      visible: showCollectShortcut,
-      onClick: () => void navigate(`/leases/${lease.id}/collect`),
-    },
-    {
-      title: '发放钥匙',
-      icon: <KeyOutline />,
-      tone: '[color:var(--accent-purple)]',
-      visible: active && canManageKeys,
-      disabled: !keySummary.isSuccess,
-      onClick: () => void navigate(`/leases/${lease.id}/collect?purpose=keys`),
-    },
-    {
       title: '退还钥匙',
       icon: <UndoOutline />,
-      tone: '[color:var(--accent-purple)]',
       visible: active && canManageKeys,
       disabled:
         !keySummary.isSuccess ||
@@ -120,8 +124,8 @@ export default function LeaseQuickActions({
           <h2 id="lease-shortcuts-heading">租约操作</h2>
         </div>
         <div
-          className="p-2 bg-surface @container grid
-          grid-cols-[repeat(auto-fit,minmax(min(100%,max(4rem,calc(25%_-_var(--space-8)))),1fr))] gap-2
+          className="px-2 py-1 bg-surface @container grid
+          grid-cols-[repeat(auto-fit,minmax(min(100%,max(4rem,calc(25%_-_var(--space-8)))),1fr))] gap-x-2 gap-y-1
           card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
         >
           {actions.map((action) => (
@@ -129,17 +133,17 @@ export default function LeaseQuickActions({
               size="small"
               key={action.title}
               fill="none"
-              className="[--adm-button-border-radius:var(--radius-card)] min-w-0 px-1 [&:is(:focus-visible,:hover)]:bg-surface-info"
+              className="[--adm-button-border-radius:var(--radius-card)] min-h-11 min-w-0 p-1 focus-visible:outline-2 focus-visible:outline-current"
               disabled={action.disabled}
               onClick={action.onClick}
             >
               <span
-                className="flex flex-col items-center gap-1 text-ui-secondary leading-ui-body text-center
+                className="flex flex-col items-center gap-0.5 text-ui-secondary leading-tight text-center
                 @min-[34rem]:flex-row @min-[34rem]:justify-center @min-[34rem]:gap-2"
               >
                 <span
                   aria-hidden="true"
-                  className={`grid place-items-center w-8.5 h-8.5 rounded-[10px] [background:color-mix(in_srgb,currentColor_12%,transparent)] text-[22px] ${action.tone}`}
+                  className="inline-flex text-[20px] text-ink"
                 >
                   {action.icon}
                 </span>
@@ -168,13 +172,14 @@ export default function LeaseQuickActions({
           onClose={() => setReturningKeys(false)}
         />
       )}
-      {showIncidental && (
+      {selectedChargeType && (
         <LeaseChargeForm
-          transition={incidentalTransition}
+          transition={chargeTransition}
           leaseId={lease.id}
           startDate={lease.startDate}
-          recurring={false}
-          onClose={() => setIncidentalOpen(false)}
+          endDate={chargeEndDate}
+          recurring={selectedChargeType === 'recurring'}
+          onClose={() => setChargeType(null)}
         />
       )}
     </>

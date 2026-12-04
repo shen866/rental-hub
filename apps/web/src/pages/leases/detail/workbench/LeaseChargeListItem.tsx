@@ -42,7 +42,10 @@ export default function LeaseChargeListItem({
         </span>
         <span className="inline-flex items-center gap-1">
           <strong className="shrink-0 font-semibold whitespace-nowrap">
-            {formatMoney(charge.monthlyAmount)} / 月
+            <span className="text-status-warning">
+              {formatMoney(charge.monthlyAmount)}
+            </span>{' '}
+            / 月
           </strong>
           {canOpenActions && (
             <RightOutline

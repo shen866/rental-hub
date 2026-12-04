@@ -43,6 +43,10 @@ export default function LeaseWorkbench({
     { leaseId: lease.id, pageSize: 1 },
     { query: { enabled: canCollect && !settlementDue } },
   );
+  const chargeEndDate =
+    lease.status === 'PENDING_CHECKOUT'
+      ? undefined
+      : lease.endDate?.slice(0, 10);
   const collectible =
     canCollect && !settlementDue
       ? (receivables.data?.data.items[0]?.collectibleRemaining ?? 0)
@@ -57,6 +61,7 @@ export default function LeaseWorkbench({
         onScheduleCheckout={() => setAction('terminate')}
       />
       <LeaseQuickActions
+        chargeEndDate={chargeEndDate}
         lease={lease}
         canManage={canManage}
         canViewRooms={canViewRooms}
@@ -68,6 +73,7 @@ export default function LeaseWorkbench({
         onAction={setAction}
       />
       <LeaseChargesSection
+        endDate={chargeEndDate}
         lease={lease}
         canViewBills={canViewBills}
         canManageBills={hasPermission(user, 'bill:manage')}

@@ -53,7 +53,16 @@ export default function LeaseContractFeeRows({
         >
           <span>{fee.name}</span>
           <strong className="shrink-0 font-semibold whitespace-nowrap">
-            {formatMoney(fee.amount)} / {fee.unit}
+            <span
+              className={
+                fee.group === 'utilities'
+                  ? 'text-status-success'
+                  : 'text-brand-ink'
+              }
+            >
+              {formatMoney(fee.amount)}
+            </span>{' '}
+            / {fee.unit}
           </strong>
         </div>
       ))}

@@ -35,37 +35,37 @@ export default function LeaseFinancialSection({
   const rowClass =
     'min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0 flex items-start justify-between gap-3 [&>:first-child]:min-w-0';
   return (
-    <Card
-      className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
-      headerClassName="section-heading"
-      title={<h2>押金</h2>}
-      extra={
-        canViewDeposits &&
-        lease.deposits.length > 0 && (
+    <section aria-labelledby="lease-deposits-heading">
+      <div className="section-heading">
+        <h2 id="lease-deposits-heading">押金</h2>
+        {canViewDeposits && lease.deposits.length > 0 && (
           <ContractDepositRecords deposits={lease.deposits} />
-        )
-      }
-    >
-      <div className="flex flex-col gap-0">
-        {deposits.map((deposit) => (
-          <div key={deposit.key} className={rowClass}>
-            <span>{deposit.name}</span>
-            <Space wrap align="center">
-              <Tag
-                className="status-tag"
-                color={mobileStatusColor(deposit.status ?? 'UNVERIFIED')}
-                fill="outline"
-              >
-                {deposit.status
-                  ? (tenantDepositStatusLabels[deposit.status] ??
-                    deposit.status)
-                  : '未记录'}
-              </Tag>
-              <strong>{formatMoney(deposit.amount)}</strong>
-            </Space>
-          </div>
-        ))}
+        )}
       </div>
-    </Card>
+      <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
+        <div className="flex flex-col gap-0">
+          {deposits.map((deposit) => (
+            <div key={deposit.key} className={rowClass}>
+              <span>{deposit.name}</span>
+              <Space wrap align="center">
+                <Tag
+                  className="status-tag"
+                  color={mobileStatusColor(deposit.status ?? 'UNVERIFIED')}
+                  fill="outline"
+                >
+                  {deposit.status
+                    ? (tenantDepositStatusLabels[deposit.status] ??
+                      deposit.status)
+                    : '未记录'}
+                </Tag>
+                <strong className="text-(--accent-purple)">
+                  {formatMoney(deposit.amount)}
+                </strong>
+              </Space>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </section>
   );
 }

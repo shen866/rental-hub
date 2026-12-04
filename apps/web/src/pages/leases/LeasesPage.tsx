@@ -1,4 +1,4 @@
-import { AddOutline, LoopOutline } from 'antd-mobile-icons';
+import { AddOutline } from 'antd-mobile-icons';
 import {
   Segmented,
   SearchBar,
@@ -107,6 +107,10 @@ export default function LeasesPage() {
   const canCollect =
     canViewBills && hasPermission(user, 'payment:collect') && pending.isSuccess;
 
+  function countForStatus(key: typeof segment) {
+    return key === segment ? leaseList.data?.data.total : counts.get(key);
+  }
+
   return (
     <div
       className="[&>header]:[--outer-space:max(0px,calc((100%_-_var(--content-width,var(--mobile-page-width)))_/_2))]
@@ -117,16 +121,21 @@ export default function LeasesPage() {
       <ModuleHeader
         module="rental"
         right={
-          canView &&
-          canCreateLease && (
-            <Button
-              fill="none"
-              color="primary"
-              size="small"
-              onClick={() => void navigate('/leases/transfer')}
-            >
-              <LoopOutline aria-hidden="true" /> 换房
-            </Button>
+          canView && (
+            <dl className="m-0 flex flex-wrap justify-end gap-x-4 gap-y-1 text-ui-meta text-muted tabular-nums">
+              <div className="flex items-baseline gap-1">
+                <dt>租约总数</dt>
+                <dd className="m-0 font-semibold text-ink">
+                  {countForStatus('ALL') ?? '—'}
+                </dd>
+              </div>
+              <div className="flex items-baseline gap-1">
+                <dt>待退房数</dt>
+                <dd className="m-0 font-semibold text-ink">
+                  {countForStatus('CHECKOUT_PLANNED') ?? '—'}
+                </dd>
+              </div>
+            </dl>
           )
         }
       />
@@ -174,10 +183,7 @@ export default function LeasesPage() {
               }
             >
               {segments.map(({ key, label }) => {
-                const count =
-                  key === segment
-                    ? leaseList.data?.data.total
-                    : counts.get(key);
+                const count = countForStatus(key);
                 return (
                   <Tabs.Tab
                     key={key}
@@ -218,7 +224,7 @@ export default function LeasesPage() {
                 ))}
               </div>
               {canViewApartments && (
-                <div className="max-w-full min-w-0 w-fit">
+                <div className="ms-auto max-w-full min-w-0 w-fit">
                   <ApartmentPicker
                     title="公寓"
                     clearable

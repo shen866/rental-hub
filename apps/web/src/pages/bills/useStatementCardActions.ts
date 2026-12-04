@@ -11,11 +11,6 @@ export default function useStatementCardActions(statement: BillStatementDto) {
   const [sharing, setSharing] = useState(false);
   const canCollect = hasPermission(user, 'payment:collect');
   const actions = [
-    {
-      key: 'detail',
-      text: '查看详情',
-      onClick: () => void navigate(`/bills/${statement.id}`),
-    },
     ...(canCollect
       ? [{ key: 'share', text: '分享账单', onClick: () => setSharing(true) }]
       : []),
@@ -46,6 +41,7 @@ export default function useStatementCardActions(statement: BillStatementDto) {
   ];
   return {
     actions,
+    onView: () => void navigate(`/bills/${statement.id}`),
     sharing,
     closeShare: () => setSharing(false),
     openFee: (feeId: string) => {
