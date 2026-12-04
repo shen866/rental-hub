@@ -1,4 +1,4 @@
-import ResponsivePopup from '../../components/ResponsivePopup';
+import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { UnorderedListOutline } from 'antd-mobile-icons';
 import { Input, Button, Form, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
@@ -10,7 +10,7 @@ import {
 } from '@rental-hub/api-client';
 import { useState } from 'react';
 import SheetForm from '../../components/SheetForm';
-import PickerField from '../../components/PickerField';
+import PickerField from '../../components/PickerField/PickerField';
 import { getErrorMessage } from '../../lib/format';
 import fieldStyles from '../../styles/fields.module.css';
 import popupStyles from '../../styles/popup.module.css';

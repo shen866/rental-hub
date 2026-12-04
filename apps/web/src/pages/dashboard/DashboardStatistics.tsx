@@ -2,7 +2,7 @@ import { Button } from 'antd-mobile';
 import { HistogramOutline, RightOutline } from 'antd-mobile-icons';
 import { useNavigate } from 'react-router-dom';
 import type { LedgerOverviewResponseDto } from '@rental-hub/api-client';
-import MonthField from '../../components/MonthField';
+import MonthField from '../../components/MonthField/MonthField';
 import { currentMonth, formatMoney } from '../../lib/format';
 import dashboardStatsStyles from './DashboardStatistics.module.css';
 import metricStyles from '../../styles/metric.module.css';

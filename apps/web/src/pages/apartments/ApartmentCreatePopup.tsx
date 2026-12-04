@@ -1,4 +1,4 @@
-import ResponsivePopup from '../../components/ResponsivePopup';
+import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { AddOutline } from 'antd-mobile-icons';
 import { Input, Button, Form, Toast } from 'antd-mobile';
 import { useApartmentsControllerCreate } from '@rental-hub/api-client';

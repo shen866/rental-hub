@@ -15,8 +15,8 @@ import {
 import type { PopupTransition } from '../../hooks/usePopupTarget';
 import { mobileStatusColor } from '../../lib/status-color';
 import SheetForm from '../../components/SheetForm';
-import ResponsivePopup from '../../components/ResponsivePopup';
-import PickerField from '../../components/PickerField';
+import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
+import PickerField from '../../components/PickerField/PickerField';
 import { formatDateTime, formatMoney } from '../../lib/format';
 import fieldStyles from '../../styles/fields.module.css';
 import statusStyles from '../../styles/status-tag.module.css';

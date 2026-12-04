@@ -1,6 +1,6 @@
 import { useId } from 'react';
-import type { MatrixRoom } from '../apartments/RoomMatrix';
-import RoomMatrixFloors from '../apartments/RoomMatrixFloors';
+import type { MatrixRoom } from './RoomMatrix';
+import RoomMatrixFloors from './RoomMatrixFloors';
 import roomOverviewStyles from './RoomOverviewGroups.module.css';
 
 type OverviewRoom = MatrixRoom & {

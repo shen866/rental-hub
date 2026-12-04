@@ -15,7 +15,7 @@ import {
 } from '@rental-hub/api-client';
 import usePopupVisible from '../../hooks/usePopupVisible';
 import type { PopupTransition } from '../../hooks/usePopupTarget';
-import SheetFormLayout from '../../components/SheetFormLayout';
+import SheetFormLayout from '../../components/SheetFormLayout/SheetFormLayout';
 import { getErrorMessage } from '../../lib/format';
 import {
   downloadReadingTemplate,

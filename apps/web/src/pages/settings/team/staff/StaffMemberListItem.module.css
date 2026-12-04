@@ -1,0 +1,63 @@
+.memberCard {
+  composes: card from '../../../../styles/card.module.css';
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-16);
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.memberName {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.memberAvatar {
+  display: grid;
+  flex: none;
+  inline-size: 40px;
+  block-size: 40px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-info);
+  color: var(--adm-color-primary);
+  font-size: 21px;
+}
+
+.memberIdentity {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.memberIdentity h3 {
+  overflow-wrap: anywhere;
+}
+
+.memberIdentity p {
+  overflow-wrap: anywhere;
+  margin-block-start: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
+}
+
+.currentBadge {
+  flex: none;
+  padding: var(--space-4) var(--space-8);
+  border-radius: 999px;
+  background: var(--surface-info);
+  color: var(--adm-color-primary);
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+}
+
+.memberRoleName {
+  display: inline-block;
+  margin-block-start: var(--space-4);
+  color: var(--adm-color-primary);
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+}

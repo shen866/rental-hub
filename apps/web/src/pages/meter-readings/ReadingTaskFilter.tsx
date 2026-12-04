@@ -1,4 +1,4 @@
-import ResponsivePopup from '../../components/ResponsivePopup';
+import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
 import { Selector, Input, Button, Form } from 'antd-mobile';
 import { useId, useState } from 'react';

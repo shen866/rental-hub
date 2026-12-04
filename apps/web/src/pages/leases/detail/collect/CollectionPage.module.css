@@ -1,0 +1,81 @@
+.leaseTitle {
+  line-height: var(--leading-body);
+  overflow-wrap: anywhere;
+}
+
+.receivableSummary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-12);
+  margin-block: var(--space-8) var(--space-16);
+  padding: var(--space-12) var(--space-16);
+  border-radius: 10px;
+  background: var(--surface-info);
+  font-size: var(--text-secondary);
+}
+
+.receivable,
+.overpayment {
+  color: var(--status-processing);
+}
+
+.receivable {
+  font-size: var(--text-metric);
+  line-height: var(--leading-display);
+}
+
+.instructions {
+  margin-block: var(--space-8) var(--space-12);
+  color: var(--muted);
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
+}
+
+.specifiedBills {
+  margin: var(--space-12) 0;
+  padding: var(--space-8);
+  border: 1px solid var(--line);
+}
+
+.billRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+  padding: var(--space-8);
+  overflow-wrap: anywhere;
+}
+
+label.billRow {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+label.billRow small {
+  grid-column: 2;
+}
+
+.billRow + .billRow {
+  border-top: 1px solid var(--line);
+}
+
+.billRow small {
+  color: var(--muted);
+  font-size: var(--text-secondary);
+}
+
+.shortfall {
+  color: var(--status-warning);
+}
+
+.error {
+  color: var(--status-error);
+}
+
+.receiptInput {
+  composes: fieldInput from '../../../../styles/fields.module.css';
+  --color: var(--status-success);
+  --text-body: var(--text-title);
+  font-weight: var(--weight-semibold);
+}

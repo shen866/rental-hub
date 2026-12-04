@@ -2,7 +2,7 @@ import { Button, Toast } from 'antd-mobile';
 import { DownlandOutline, FileOutline, SendOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import type { BillStatementDto } from '@rental-hub/api-client';
-import ResponsivePopup from '../../components/ResponsivePopup';
+import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { formatMoney } from '../../lib/format';
 import { createBillImage } from './bill-share';
 import styles from './StatementView.module.css';

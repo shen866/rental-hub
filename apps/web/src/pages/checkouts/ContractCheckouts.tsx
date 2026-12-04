@@ -6,7 +6,7 @@ import {
   getCheckoutsControllerListQueryKey,
 } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../lib/status-color';
-import AsyncContent from '../../components/AsyncContent';
+import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import useCardList from '../../hooks/useCardList';
 import { formatDate } from '../../lib/format';
 import { checkoutStatusLabels } from '../../lib/labels';

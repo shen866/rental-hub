@@ -1,0 +1,112 @@
+.readingCard {
+  composes: card from '../../../styles/card.module.css';
+  container-type: inline-size;
+  overflow: hidden;
+}
+
+.readingCardBody {
+  padding: var(--space-16) var(--space-16);
+}
+
+.readingHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+
+.readingIdentity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4) var(--space-8);
+  min-width: 0;
+}
+
+.readingLocation {
+  color: var(--ink);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
+}
+
+.readingTime {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+  white-space: nowrap;
+}
+
+.readingValues {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-16);
+  margin-top: var(--space-12);
+  padding: var(--space-12);
+  border-radius: var(--field-radius);
+  background: var(--adm-color-fill-content);
+}
+
+.utility {
+  min-width: 0;
+}
+
+.utilityHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.utilityType {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
+}
+
+.utilityValue {
+  display: block;
+  margin-top: var(--space-2);
+  font-size: var(--text-metric);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-display);
+}
+
+.utilityUnit {
+  margin-left: var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
+}
+
+.meterCode {
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+  overflow-wrap: anywhere;
+}
+
+.readingDetail {
+  margin-top: var(--space-8);
+  color: var(--muted);
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
+}
+
+@container (max-width: 280px) {
+  .readingHeader {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .readingValues {
+    gap: var(--space-8);
+  }
+
+  .utilityValue {
+    font-size: var(--text-title);
+  }
+}

@@ -1,7 +1,7 @@
-import ResponsivePopup from '../../components/ResponsivePopup';
+import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { useLedgerControllerApartmentPeriod } from '@rental-hub/api-client';
-import AsyncContent from '../../components/AsyncContent';
-import DescriptionList from '../../components/DescriptionList';
+import AsyncContent from '../../components/AsyncContent/AsyncContent';
+import DescriptionList from '../../components/DescriptionList/DescriptionList';
 import { formatMoney, formatPercent } from '../../lib/format';
 import popupStyles from '../../styles/popup.module.css';
 

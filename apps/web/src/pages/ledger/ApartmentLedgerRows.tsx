@@ -6,7 +6,7 @@ import {
 } from '@rental-hub/api-client';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import styles from './ApartmentOperationsPage.module.css';
-import ApartmentLedgerCard from '../apartments/ApartmentLedgerCard';
+import ApartmentLedgerCard from './ApartmentLedgerCard';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import ApartmentReconcilePopup from './ApartmentReconcilePopup';

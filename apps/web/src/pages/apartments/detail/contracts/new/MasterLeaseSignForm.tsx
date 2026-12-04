@@ -1,0 +1,182 @@
+import { FileOutline } from 'antd-mobile-icons';
+import { Input, Selector, Button, Form, Toast, NavBar } from 'antd-mobile';
+import { useState } from 'react';
+import {
+  useMasterLeasesControllerSign,
+  type EscalationStepDto,
+  type SignMasterLeaseDto,
+} from '@rental-hub/api-client';
+import { amountRule } from '../../../../../lib/amount-rule';
+import DateField from '../../../../../components/DateField';
+import { getErrorMessage } from '../../../../../lib/format';
+import MasterLeaseLandlordField from './MasterLeaseLandlordField';
+import MasterLeaseEscalationFields from './MasterLeaseEscalationFields';
+import fieldStyles from '../../../../../styles/fields.module.css';
+import headerStyles from '../../../../../styles/page-header.module.css';
+
+const rentCycles = [
+  { label: '月付', value: 'MONTHLY' },
+  { label: '季付', value: 'QUARTERLY' },
+  { label: '年付', value: 'YEARLY' },
+];
+/** 录入拿房合同条款并提交签约，仅递增条款可选。 */
+export default function MasterLeaseSignForm({
+  apartmentId,
+  onClose,
+  onSuccess,
+}: {
+  apartmentId: string;
+  onClose: () => void;
+  onSuccess: () => Promise<void>;
+}) {
+  const [escalations, setEscalations] = useState<EscalationStepDto[]>([]);
+  const sign = useMasterLeasesControllerSign({
+    mutation: {
+      onSuccess: async () => {
+        await onSuccess();
+      },
+      onError: (error) =>
+        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
+    },
+  });
+  /** 转换合同表单并提交签约。 */
+  const submit = (values: {
+    landlordId: string[];
+    startDate: string;
+    endDate: string;
+    rentCycle?: string[];
+    rentAmount: string;
+    paymentDay?: string;
+    depositAmount?: string;
+    rentStartDate?: string;
+  }) => {
+    if (sign.isPending) return;
+    const rentCycle = values.rentCycle?.[0] ?? 'MONTHLY';
+    const data: SignMasterLeaseDto = {
+      apartmentId,
+      landlordId: values.landlordId[0],
+      startDate: values.startDate,
+      endDate: values.endDate,
+      rentCycle: rentCycle as SignMasterLeaseDto['rentCycle'],
+      rentAmount: Number(values.rentAmount),
+      ...(values.paymentDay ? { paymentDay: Number(values.paymentDay) } : {}),
+      ...(values.depositAmount
+        ? { depositAmount: Number(values.depositAmount) }
+        : {}),
+      ...(values.rentStartDate ? { rentStartDate: values.rentStartDate } : {}),
+      escalations,
+    };
+    sign.mutate({ data });
+  };
+
+  return (
+    <>
+      <header className={headerStyles.pageHeader}>
+        <NavBar
+          className={headerStyles.pageHeaderNav}
+          onBack={() => {
+            if (!sign.isPending) onClose();
+          }}
+        >
+          <h1>录入拿房合同</h1>
+        </NavBar>
+      </header>
+      <Form
+        mode="card"
+        layout="vertical"
+        onFinish={submit}
+        footer={
+          <Button
+            size="middle"
+            block
+            color="primary"
+            type="submit"
+            loading={sign.isPending}
+            disabled={sign.isPending}
+          >
+            <FileOutline aria-hidden="true" />
+            录入合同
+          </Button>
+        }
+      >
+        <Form.Header>房东与合同期限</Form.Header>
+        <Form.Item name="landlordId" label="房东" rules={[{ required: true }]}>
+          <MasterLeaseLandlordField />
+        </Form.Item>
+        <Form.Item
+          name="startDate"
+          label="合同开始日期"
+          rules={[{ required: true }]}
+        >
+          <DateField />
+        </Form.Item>
+        <Form.Item
+          name="endDate"
+          label="合同结束日期"
+          rules={[{ required: true }]}
+        >
+          <DateField maxDate="9999-12-31" />
+        </Form.Item>
+        <Form.Header>租金与付款约定</Form.Header>
+        <Form.Item
+          name="rentAmount"
+          label="每期租金"
+          rules={[amountRule(1), { required: true }]}
+        >
+          <Input
+            className={fieldStyles.fieldInput}
+
+            inputMode="decimal"
+          />
+        </Form.Item>
+        <Form.Item
+          name="rentCycle"
+          label="租金周期"
+          initialValue={['MONTHLY']}
+          rules={[{ required: true }]}
+        >
+          <Selector
+            className={fieldStyles.fieldSelector}
+            options={rentCycles}
+            columns={3}
+          />
+        </Form.Item>
+        <Form.Item
+          name="paymentDay"
+          label="每月付款日（1–31）"
+          rules={[{ required: true }]}
+        >
+          <Input
+            className={fieldStyles.fieldInput}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={31}
+          />
+        </Form.Item>
+        <Form.Item
+          name="depositAmount"
+          label="付房东押金"
+          rules={[amountRule(), { required: true }]}
+        >
+          <Input
+            className={fieldStyles.fieldInput}
+
+            inputMode="decimal"
+          />
+        </Form.Item>
+        <Form.Item
+          name="rentStartDate"
+          label="起收租日期"
+          rules={[{ required: true }]}
+        >
+          <DateField />
+        </Form.Item>
+        <MasterLeaseEscalationFields
+          value={escalations}
+          onChange={setEscalations}
+        />
+      </Form>
+    </>
+  );
+}

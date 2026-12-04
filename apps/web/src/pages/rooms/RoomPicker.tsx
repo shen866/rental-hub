@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import { roomStatusLabels } from '../../lib/labels';
-import EntityPicker from '../../components/EntityPicker';
-import type { MatrixRoom } from '../apartments/RoomMatrix';
+import EntityPicker from '../../components/EntityPicker/EntityPicker';
+import type { MatrixRoom } from './RoomMatrix';
 import RoomOverviewGroups from './RoomOverviewGroups';
 
 type PickerRoom = MatrixRoom & {

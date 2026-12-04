@@ -4,7 +4,7 @@ import {
   useExpensesControllerRetryFailure,
   type BillingAttempt,
 } from '@rental-hub/api-client';
-import RecordActions from '../../components/RecordActions';
+import RecordActions from '../../components/RecordActions/RecordActions';
 import {
   formatBillingFailureReason,
   formatDate,

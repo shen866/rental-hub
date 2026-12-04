@@ -11,7 +11,7 @@ import {
   UndoOutline,
 } from 'antd-mobile-icons';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
-import PickerField from '../../components/PickerField';
+import PickerField from '../../components/PickerField/PickerField';
 import WorkOrderApartmentPicker from './WorkOrderApartmentPicker';
 import styles from '../../styles/popup.module.css';
 import barStyles from '../../styles/filter-bar.module.css';

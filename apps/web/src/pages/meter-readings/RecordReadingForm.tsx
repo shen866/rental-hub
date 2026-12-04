@@ -9,7 +9,7 @@ import {
 } from '@rental-hub/api-client';
 import type { PopupTransition } from '../../hooks/usePopupTarget';
 import SheetForm from '../../components/SheetForm';
-import ResponsivePopup from '../../components/ResponsivePopup';
+import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';

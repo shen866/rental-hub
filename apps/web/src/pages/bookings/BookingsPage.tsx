@@ -11,8 +11,8 @@ import {
 } from '@rental-hub/api-client';
 import usePopupTarget from '../../hooks/usePopupTarget';
 import { useAuth } from '../../auth/AuthContext';
-import AsyncContent from '../../components/AsyncContent';
-import DetailPageLayout from '../../components/DetailPageLayout';
+import AsyncContent from '../../components/AsyncContent/AsyncContent';
+import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
 import { businessToday, getErrorMessage } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';

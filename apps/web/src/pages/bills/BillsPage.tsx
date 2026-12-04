@@ -15,9 +15,9 @@ import {
 } from '@rental-hub/api-client';
 import fieldStyles from '../../styles/fields.module.css';
 import tabStyles from '../../styles/page-tabs.module.css';
-import PickerField from '../../components/PickerField';
+import PickerField from '../../components/PickerField/PickerField';
 import ModuleHeader from '../../layout/ModuleHeader';
-import AsyncContent from '../../components/AsyncContent';
+import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { businessToday } from '../../lib/format';

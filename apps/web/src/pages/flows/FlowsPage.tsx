@@ -1,5 +1,5 @@
 import usePopupTarget from '../../hooks/usePopupTarget';
-import ResponsivePopup from '../../components/ResponsivePopup';
+import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { UndoOutline } from 'antd-mobile-icons';
 import {
   TextArea,
@@ -23,8 +23,8 @@ import {
 } from '@rental-hub/api-client';
 import SheetForm from '../../components/SheetForm';
 import tabStyles from '../../styles/page-tabs.module.css';
-import DetailPageLayout from '../../components/DetailPageLayout';
-import AsyncContent from '../../components/AsyncContent';
+import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
+import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import {
   getErrorMessage,
   formatDateTime,

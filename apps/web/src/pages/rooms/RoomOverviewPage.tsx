@@ -5,7 +5,7 @@ import {
   roomsControllerList,
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
-import AsyncContent from '../../components/AsyncContent';
+import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import usePageBack from '../../hooks/usePageBack';
 import useCardList from '../../hooks/useCardList';
 import { today } from '../../lib/format';

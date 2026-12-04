@@ -10,10 +10,10 @@ import {
 } from '@rental-hub/api-client';
 import ActionCard from '../../components/ActionCard';
 import { mobileStatusColor } from '../../lib/status-color';
-import RecordActions from '../../components/RecordActions';
+import RecordActions from '../../components/RecordActions/RecordActions';
 import { formatDateTime, formatMoney } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
-import DescriptionList from '../../components/DescriptionList';
+import DescriptionList from '../../components/DescriptionList/DescriptionList';
 import statusStyles from '../../styles/status-tag.module.css';
 import flowRecordStyles from './FlowRecord.module.css';
 import popupStyles from '../../styles/popup.module.css';

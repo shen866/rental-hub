@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { amountRule } from '../../lib/amount-rule';
 import { paymentMethodLabels } from '../../lib/labels';
 import type { PopupTransition } from '../../hooks/usePopupTarget';
-import ResponsivePopup from '../../components/ResponsivePopup';
+import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
 import {
   InfiniteScroll,

@@ -6,10 +6,10 @@ import {
   CheckoutsControllerListStatus,
   useRemindersControllerList,
 } from '@rental-hub/api-client';
-import PickerField from '../../components/PickerField';
+import PickerField from '../../components/PickerField/PickerField';
 import { useAuth } from '../../auth/AuthContext';
-import AsyncContent from '../../components/AsyncContent';
-import DetailPageLayout from '../../components/DetailPageLayout';
+import AsyncContent from '../../components/AsyncContent/AsyncContent';
+import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
 import { formatDate, formatMoney } from '../../lib/format';
 import { checkoutStatusLabels } from '../../lib/labels';

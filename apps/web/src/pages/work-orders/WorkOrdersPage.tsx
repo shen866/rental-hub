@@ -14,13 +14,13 @@ import {
 import usePopupTarget from '../../hooks/usePopupTarget';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
-import AsyncContent from '../../components/AsyncContent';
-import DetailPageLayout from '../../components/DetailPageLayout';
+import AsyncContent from '../../components/AsyncContent/AsyncContent';
+import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
 import { getErrorMessage } from '../../lib/format';
 import { workOrderCreate } from '../../lib/navigation';
 import { hasPermission } from '../../lib/permissions';
-import ExpenseDetailPopup from '../expenses/ExpenseDetailPopup';
+import ExpenseDetailPopup from '../expenses/detail/ExpenseDetailPopup';
 import WorkOrderCard from './WorkOrderCard';
 import WorkOrderDetailsPopup from './WorkOrderDetailsPopup';
 import WorkOrderFilterDrawer, {

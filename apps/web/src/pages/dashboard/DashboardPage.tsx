@@ -8,7 +8,7 @@ import {
   usePaymentsControllerSummary,
 } from '@rental-hub/api-client';
 import ModuleHeader from '../../layout/ModuleHeader';
-import AsyncContent from '../../components/AsyncContent';
+import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import { currentMonth } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';

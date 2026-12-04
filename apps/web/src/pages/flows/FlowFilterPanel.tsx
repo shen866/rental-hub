@@ -12,8 +12,8 @@ import {
 } from '@rental-hub/api-client';
 import { useId, useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
-import PickerField from '../../components/PickerField';
-import EntityPicker from '../../components/EntityPicker';
+import PickerField from '../../components/PickerField/PickerField';
+import EntityPicker from '../../components/EntityPicker/EntityPicker';
 import useCardList from '../../hooks/useCardList';
 import { paymentMethodLabels } from '../../lib/labels';
 import { hasPermission } from '../../lib/permissions';

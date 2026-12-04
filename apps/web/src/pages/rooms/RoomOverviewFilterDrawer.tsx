@@ -9,7 +9,7 @@ import {
   UndoOutline,
 } from 'antd-mobile-icons';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
-import EntityPicker from '../../components/EntityPicker';
+import EntityPicker from '../../components/EntityPicker/EntityPicker';
 import styles from '../../styles/popup.module.css';
 import fieldStyles from '../../styles/fields.module.css';
 import layoutStyles from '../../styles/layout.module.css';

@@ -11,7 +11,7 @@ import {
   type Apartment,
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
-import AsyncContent from '../../components/AsyncContent';
+import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import ModuleHeader from '../../layout/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
 import useListStatusCounts from '../../hooks/useListStatusCounts';

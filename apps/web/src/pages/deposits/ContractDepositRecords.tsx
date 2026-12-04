@@ -2,7 +2,7 @@ import { CollectMoneyOutline } from 'antd-mobile-icons';
 import { Button, Popup } from 'antd-mobile';
 import type { Deposit, LandlordDepositDetailDto } from '@rental-hub/api-client';
 import { useId, useState } from 'react';
-import AsyncContent from '../../components/AsyncContent';
+import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import DepositCard from './DepositCard';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';

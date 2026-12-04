@@ -1,4 +1,4 @@
-import ResponsivePopup from '../../components/ResponsivePopup';
+import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getAuthControllerGetProfileQueryKey,

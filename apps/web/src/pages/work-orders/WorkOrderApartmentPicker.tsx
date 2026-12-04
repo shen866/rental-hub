@@ -5,7 +5,7 @@ import {
   useApartmentsControllerGetById,
 } from '@rental-hub/api-client';
 import { useState } from 'react';
-import EntityPicker from '../../components/EntityPicker';
+import EntityPicker from '../../components/EntityPicker/EntityPicker';
 import useCardList from '../../hooks/useCardList';
 
 const PAGE_SIZE = 30;

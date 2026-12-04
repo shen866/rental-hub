@@ -2,7 +2,7 @@ import { Button, Selector } from 'antd-mobile';
 import { DownOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
 import dayjs from 'dayjs';
 import { useState } from 'react';
-import ResponsivePopup from '../../components/ResponsivePopup';
+import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import styles from './BillMonthPicker.module.css';
 
 const monthsPerGroup = 4;

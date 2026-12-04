@@ -1,4 +1,4 @@
-import ResponsivePopup from '../../components/ResponsivePopup';
+import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { useLeasesControllerCancelCheckout } from '@rental-hub/api-client';
 import type { CheckoutInspectionDto } from '@rental-hub/api-client';
 import { useState } from 'react';
@@ -6,8 +6,8 @@ import { Button, Dialog, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { getErrorMessage } from '../../lib/format';
-import type { CheckoutSettlementFormValues } from '../checkouts/checkout-settlement';
-import CheckoutSettleForm from '../checkouts/CheckoutSettleForm';
+import type { CheckoutSettlementFormValues } from '../checkouts/settlement/checkout-settlement';
+import CheckoutSettleForm from '../checkouts/settlement/CheckoutSettleForm';
 import { isCheckoutSettlementDue } from './lease';
 
 /** 展示退租计划并提供取消、到期结算入口。 */

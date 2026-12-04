@@ -1,0 +1,78 @@
+.header,
+.meta,
+.amounts {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-16);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.header {
+  justify-content: space-between;
+}
+
+.header h3 {
+  margin: 0;
+  font-size: var(--text-section);
+}
+
+.meta,
+.fees small,
+.amounts dt {
+  font-size: var(--text-meta);
+  color: var(--muted);
+}
+
+.meta {
+  margin-top: var(--space-4);
+}
+
+.fees {
+  list-style: none;
+  margin: var(--space-12) 0;
+  padding: var(--space-4) 0;
+  border-block: 1px solid var(--line);
+}
+
+.fees a {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  padding-block: var(--space-4);
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.feeName,
+.fees small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fees small {
+  flex-shrink: 0;
+}
+
+.fees a > :last-child {
+  margin-inline-start: auto;
+}
+
+.amounts {
+  margin: 0;
+}
+
+.amounts dd {
+  margin: var(--space-2) 0 0;
+  font-weight: var(--weight-semibold);
+}
+
+.actions {
+  composes: compactActions from '../../../bills/StatementView.module.css';
+  composes: cardActions from '../../../../styles/layout.module.css';
+}

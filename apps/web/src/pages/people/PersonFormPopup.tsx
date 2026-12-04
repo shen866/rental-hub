@@ -1,4 +1,4 @@
-import ResponsivePopup from '../../components/ResponsivePopup';
+import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { DeleteOutline, CheckOutline } from 'antd-mobile-icons';
 import { TextArea, Input, Button, Form } from 'antd-mobile';
 import type { Landlord, Tenant } from '@rental-hub/api-client';

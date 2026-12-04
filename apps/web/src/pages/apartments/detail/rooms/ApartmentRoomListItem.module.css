@@ -1,0 +1,48 @@
+.card {
+  composes: card from '../../../../styles/card.module.css';
+}
+.content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-8);
+  text-align: start;
+}
+
+.roomInfo {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-4);
+}
+.roomHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+}
+.roomNumber {
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-body);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.roomDetails {
+  color: var(--muted);
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
+  overflow-wrap: anywhere;
+}
+.roomMetrics {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  text-align: end;
+}
+.roomRent {
+  color: var(--ink);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}

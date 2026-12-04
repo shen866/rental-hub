@@ -1,0 +1,167 @@
+import { Button, Card, Tag } from 'antd-mobile';
+import { StopOutline } from 'antd-mobile-icons';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import {
+  useMasterLeasesControllerGetDeposit,
+  type MasterLease,
+} from '@rental-hub/api-client';
+import { mobileStatusColor } from '../../../lib/status-color';
+import ContractCheckouts from '../../checkouts/ContractCheckouts';
+import { useAuth } from '../../../auth/AuthContext';
+import ContractDepositRecords from '../../deposits/ContractDepositRecords';
+import DescriptionList from '../../../components/DescriptionList/DescriptionList';
+import { formatDate, formatMoney } from '../../../lib/format';
+import {
+  landlordDepositStatusLabels,
+  masterLeaseStatusLabels,
+  rentCycleLabels,
+} from '../../../lib/labels';
+import { hasPermission } from '../../../lib/permissions';
+import ReturnApartmentButton from './ReturnApartmentButton';
+import HandoverArchive from './HandoverArchive';
+import MasterLeaseTerminationPopup from './MasterLeaseTerminationPopup';
+import detailStyles from './MasterLeaseDetails.module.css';
+import cardStyles from '../../../styles/card.module.css';
+import statusStyles from '../../../styles/status-tag.module.css';
+import layoutStyles from '../../../styles/layout.module.css';
+
+/** 按生效周期展示合同约定的租金递增档位。 */
+function formatEscalations(lease: MasterLease) {
+  if (!lease.escalations?.length) return '无';
+  return [...lease.escalations]
+    .sort((left, right) => left.startCycle - right.startCycle)
+    .map((step) =>
+      step.type === 'RATE'
+        ? `第 ${step.startCycle} 期起 +${step.value * 100}%`
+        : `第 ${step.startCycle} 期起 +${formatMoney(step.value)}`,
+    )
+    .join('；');
+}
+
+/** 在公寓内展示所选合同条款、押金和办理入口。 */
+export default function MasterLeaseDetails({
+  lease,
+  isCurrent,
+}: {
+  lease: MasterLease;
+  isCurrent: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const [terminateVisible, setTerminateVisible] = useState(false);
+  const canTerminate =
+    hasPermission(user, 'master_lease:exit') &&
+    (lease.isTerminating || (isCurrent && lease.status !== 'TERMINATED'));
+  const canReturn =
+    isCurrent &&
+    !lease.isTerminating &&
+    lease.status !== 'TERMINATED' &&
+    hasPermission(user, 'master_lease:manage');
+  const hasDeposit = lease.depositAmount > 0;
+  const depositQuery = useMasterLeasesControllerGetDeposit(lease.id, {
+    query: { enabled: hasDeposit },
+  });
+  const deposit = depositQuery.data?.data || undefined;
+  const depositStatus = deposit?.status;
+  const status = lease.isTerminating ? 'TERMINATING' : lease.status;
+  const statusLabel = lease.isTerminating
+    ? '清退中'
+    : (masterLeaseStatusLabels[lease.status] ?? lease.status);
+  const terminationLabel = lease.isTerminating ? '查看清退进度' : '办理交割';
+
+  return (
+    <>
+      <Card
+        extra={
+          <Tag
+            className={statusStyles.statusTag}
+            color={mobileStatusColor(status)}
+            fill="outline"
+          >
+            {statusLabel ?? status}
+          </Tag>
+        }
+        className={cardStyles.card}
+        headerClassName={cardStyles.sectionHeading}
+        title={<h2>{isCurrent ? '当前合同' : '历史合同'}</h2>}
+      >
+        <DescriptionList
+          className={detailStyles.contractTerms}
+          items={[
+            {
+              label: '合同起止',
+              value: `${formatDate(lease.startDate)} 至 ${formatDate(lease.endDate)}`,
+            },
+            { label: '房东', value: lease.landlord?.name ?? '—' },
+            {
+              label: '租金周期',
+              value: rentCycleLabels[lease.rentCycle] ?? lease.rentCycle,
+            },
+            { label: '每期租金', value: formatMoney(lease.rentAmount) },
+            { label: '每月付款日', value: `${lease.paymentDay} 日` },
+            {
+              label: '付房东押金',
+              value: (
+                <span className={layoutStyles.inlineActions}>
+                  {formatMoney(lease.depositAmount)}
+                  {hasDeposit && (
+                    <Tag
+                      className={statusStyles.statusTag}
+                      color={mobileStatusColor(depositStatus ?? '')}
+                      fill="outline"
+                    >
+                      {(depositStatus &&
+                        landlordDepositStatusLabels[depositStatus]) ||
+                        (depositQuery.isPending ? '读取中' : '状态未知')}
+                    </Tag>
+                  )}
+                </span>
+              ),
+            },
+            {
+              label: '起收租日期',
+              value: formatDate(lease.rentStartDate ?? lease.startDate),
+            },
+            { label: '租金递增', value: formatEscalations(lease) },
+          ]}
+        />
+        {(hasDeposit || canTerminate || canReturn) && (
+          <div className={layoutStyles.cardActions}>
+            {hasDeposit && (
+              <ContractDepositRecords
+                deposits={deposit ? [deposit] : []}
+                loading={depositQuery.isLoading}
+                error={depositQuery.error}
+                onRetry={() => void depositQuery.refetch()}
+              />
+            )}
+            {canReturn && <ReturnApartmentButton id={lease.id} />}
+            {canTerminate && (
+              <Button
+                size="small"
+                color="danger"
+                fill="outline"
+                onClick={() => setTerminateVisible(true)}
+              >
+                <StopOutline aria-hidden="true" />
+                {terminationLabel}
+              </Button>
+            )}
+          </div>
+        )}
+      </Card>
+      {lease.status === 'TERMINATED' && <HandoverArchive id={lease.id} />}
+      <ContractCheckouts contract={{ masterLeaseId: lease.id }} />
+      {canTerminate && (
+        <MasterLeaseTerminationPopup
+          lease={lease}
+          visible={terminateVisible}
+          onClose={() => setTerminateVisible(false)}
+          canView
+          onSuccess={() => queryClient.invalidateQueries()}
+        />
+      )}
+    </>
+  );
+}

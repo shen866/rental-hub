@@ -7,10 +7,10 @@ import {
   getLeasesControllerListQueryKey,
   useBillsControllerPendingByLease,
 } from '@rental-hub/api-client';
-import EntityPicker from '../../components/EntityPicker';
-import PickerField from '../../components/PickerField';
+import EntityPicker from '../../components/EntityPicker/EntityPicker';
+import PickerField from '../../components/PickerField/PickerField';
 import ModuleHeader from '../../layout/ModuleHeader';
-import AsyncContent from '../../components/AsyncContent';
+import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import useCardList from '../../hooks/useCardList';
