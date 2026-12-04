@@ -6,35 +6,3 @@
 .list > [role='alert'] {
   grid-column: 1 / -1;
 }
-
-@media (width < 1024px) {
-  .list:has(> .create) {
-    padding-bottom: 48px;
-  }
-
-  .list > .create {
-    position: fixed;
-    z-index: 18;
-    bottom: calc(
-      var(--floating-bottom, env(safe-area-inset-bottom, 0px)) + 12px
-    );
-    right: calc(
-      (100% - min(100%, var(--mobile-page-width))) / 2 + var(--page-gutter) +
-        env(safe-area-inset-right, 0px)
-    );
-  }
-}
-
-@media (min-width: 1024px) {
-  .list > .create {
-    display: grid;
-    min-height: 92px;
-    border: 1px dashed var(--field-border);
-    border-radius: var(--radius-card);
-    background: var(--surface);
-  }
-  .list > .create:focus-within,
-  .list > .create:hover {
-    border-color: var(--adm-color-primary);
-  }
-}

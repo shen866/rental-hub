@@ -119,34 +119,30 @@ export default function WorkOrdersPage() {
         ? stage === 'COMPLETED'
         : true,
   );
-  const createCard = canCreate && (
-    <div className={cardListStyles.create}>
-      <Button
-        size="middle"
-        block={desktop}
-        fill={desktop ? 'none' : 'solid'}
-        shape={desktop ? 'default' : 'rounded'}
-        color="primary"
-        onClick={() =>
-          void navigate({
-            pathname: '/work-orders/new',
-            search: params.toString(),
-          })
-        }
-      >
-        <AddOutline aria-hidden="true" /> 创建工单
-      </Button>
-    </div>
-  );
   return (
     <DetailPageLayout title="工单" back="/">
-      {canView && (
-        <div className={layoutStyles.listFilters}>
-          <WorkOrderFilterDrawer
-            filters={{ type, scope, apartmentId }}
-            canViewApartments={canViewApartments}
-            onApply={applyFilters}
-          />
+      {(canView || canCreate) && (
+        <div className={layoutStyles.filterRow}>
+          {canView && (
+            <WorkOrderFilterDrawer
+              filters={{ type, scope, apartmentId }}
+              canViewApartments={canViewApartments}
+              onApply={applyFilters}
+            />
+          )}
+          {canCreate && (
+            <Button
+              color="primary"
+              onClick={() =>
+                void navigate({
+                  pathname: '/work-orders/new',
+                  search: params.toString(),
+                })
+              }
+            >
+              <AddOutline aria-hidden="true" /> 创建工单
+            </Button>
+          )}
         </div>
       )}
       {!canView && (
@@ -165,13 +161,12 @@ export default function WorkOrdersPage() {
             {list.data && <span>共 {list.data.data.total} 项</span>}
           </div>
           <div className={styles.board}>
-            {stages.map((stage, index) => {
+            {stages.map((stage) => {
               const items = orders.filter((order) => order.status === stage);
               return (
                 <section className={styles.lane} key={stage} data-stage={stage}>
                   <h3>{workOrderStatusLabels[stage]}</h3>
                   <div className={`${styles.laneItems} ${cardListStyles.list}`}>
-                    {index === 0 && createCard}
                     {items.map((order) => (
                       <WorkOrderCard
                         key={order.id}
@@ -201,7 +196,6 @@ export default function WorkOrdersPage() {
         <section
           className={`${layoutStyles.entityList} ${cardListStyles.list}`}
         >
-          {createCard}
           {canView && (
             <AsyncContent
               loading={list.isLoading}

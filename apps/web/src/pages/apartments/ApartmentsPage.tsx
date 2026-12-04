@@ -10,7 +10,6 @@ import {
   type ApartmentsControllerListStatus,
   type Apartment,
 } from '@rental-hub/api-client';
-import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import ModuleHeader from '../../layout/ModuleHeader';
@@ -39,7 +38,6 @@ export default function ApartmentsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const desktop = useDesktopLayout();
   const [params, setParams] = useSearchParams();
 
   const [creating, setCreating] = useState(false);
@@ -112,19 +110,28 @@ export default function ApartmentsPage() {
       {!canView && (
         <p className={layoutStyles.emptyHint}>当前账号没有查看公寓的权限。</p>
       )}
-      {canView && (
-        <SearchBar
-          className={fieldStyles.listSearch}
-          aria-label="搜索公寓名称或地址"
-          value={keyword}
-          placeholder="搜索公寓名称或地址"
-          onChange={(value) => {
-            const updated = new URLSearchParams(params);
-            if (value) updated.set('keyword', value);
-            else updated.delete('keyword');
-            setParams(updated, { replace: true });
-          }}
-        />
+      {(canView || canManage) && (
+        <div className={layoutStyles.filterRow}>
+          {canView && (
+            <SearchBar
+              className={`${fieldStyles.listSearch} ${layoutStyles.listSearch}`}
+              aria-label="搜索公寓名称或地址"
+              value={keyword}
+              placeholder="搜索公寓名称或地址"
+              onChange={(value) => {
+                const updated = new URLSearchParams(params);
+                if (value) updated.set('keyword', value);
+                else updated.delete('keyword');
+                setParams(updated, { replace: true });
+              }}
+            />
+          )}
+          {canManage && (
+            <Button color="primary" onClick={() => setCreating(true)}>
+              <AddOutline aria-hidden="true" /> 新增公寓
+            </Button>
+          )}
+        </div>
       )}
       {canView && (
         <Tabs
@@ -149,20 +156,6 @@ export default function ApartmentsPage() {
         aria-label="公寓列表"
         className={`${layoutStyles.entityList} ${cardListStyles.list}`}
       >
-        {canManage && (
-          <div className={cardListStyles.create}>
-            <Button
-              size="middle"
-              block={desktop}
-              fill={desktop ? 'none' : 'solid'}
-              shape={desktop ? 'default' : 'rounded'}
-              color="primary"
-              onClick={() => setCreating(true)}
-            >
-              <AddOutline aria-hidden="true" /> 新增公寓
-            </Button>
-          </div>
-        )}
         {canView && (
           <AsyncContent
             loading={list.isLoading}

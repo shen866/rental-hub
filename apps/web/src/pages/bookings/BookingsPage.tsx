@@ -10,7 +10,6 @@ import {
   useBookingsControllerCreate,
 } from '@rental-hub/api-client';
 import usePopupTarget from '../../hooks/usePopupTarget';
-import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import DetailPageLayout from '../../components/DetailPageLayout';
@@ -18,6 +17,9 @@ import useCardList from '../../hooks/useCardList';
 import { businessToday, getErrorMessage } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import BookingCard from './BookingCard';
+import BookingFilterDrawer, {
+  type BookingFilters,
+} from './BookingFilterDrawer';
 import BookingFormPopup from './BookingFormPopup';
 import cardListStyles from '../../styles/card-list.module.css';
 import layoutStyles from '../../styles/layout.module.css';
@@ -27,9 +29,7 @@ const PAGE_SIZE = 24;
 /** 查看和维护独立的预订记录。 */
 export default function BookingsPage() {
   const [params, setParams] = useSearchParams();
-  const openOnly = params.get('status') === 'OPEN';
   const { user } = useAuth();
-  const desktop = useDesktopLayout();
   const queryClient = useQueryClient();
 
   const canManage = hasPermission(user, 'lease:manage');
@@ -42,10 +42,14 @@ export default function BookingsPage() {
   );
   const canView = canManage || hasPermission(user, 'lease:view');
 
+  const filters: BookingFilters = {
+    status: params.get('status') === 'OPEN' ? 'OPEN' : undefined,
+    keyword: params.get('keyword')?.trim() || undefined,
+  };
   const query = useCardList(
     bookingsControllerList,
     getBookingsControllerListQueryKey,
-    { pageSize: PAGE_SIZE, status: openOnly ? 'OPEN' : undefined },
+    { ...filters, pageSize: PAGE_SIZE },
     { query: { enabled: canView } },
   );
 
@@ -74,10 +78,13 @@ export default function BookingsPage() {
     setParams(next, { replace: true });
   }
 
-  function toggleOpenOnly() {
+  function applyFilters({ status, keyword }: BookingFilters) {
     const next = new URLSearchParams(params);
-    if (openOnly) next.delete('status');
-    else next.set('status', 'OPEN');
+    if (status) next.set('status', status);
+    else next.delete('status');
+    const term = keyword?.trim();
+    if (term) next.set('keyword', term);
+    else next.delete('keyword');
     setParams(next, { replace: true });
   }
 
@@ -113,34 +120,29 @@ export default function BookingsPage() {
   return (
     <DetailPageLayout title="预订" back="/">
       {canView && (
-        <Button size="small" fill="outline" onClick={toggleOpenOnly}>
-          {openOnly ? '查看全部预订' : '仅看待签约'}
-        </Button>
+        <div className={layoutStyles.filterRow}>
+          <BookingFilterDrawer filters={filters} onApply={applyFilters} />
+          {canCreate && (
+            <Button color="primary" onClick={() => setCreating(true)}>
+              <AddOutline aria-hidden="true" /> 新增预订
+            </Button>
+          )}
+        </div>
       )}
       {!canView && (
         <p className={layoutStyles.emptyHint}>当前账号没有查看预订的权限。</p>
       )}
       <section className={`${layoutStyles.entityList} ${cardListStyles.list}`}>
-        {canCreate && (
-          <div className={cardListStyles.create}>
-            <Button
-              size="middle"
-              block={desktop}
-              fill={desktop ? 'none' : 'solid'}
-              shape={desktop ? 'default' : 'rounded'}
-              color="primary"
-              onClick={() => setCreating(true)}
-            >
-              <AddOutline aria-hidden="true" /> 新增预订
-            </Button>
-          </div>
-        )}
         {canView && (
           <AsyncContent
             loading={query.isLoading}
             error={query.data ? undefined : query.error}
             empty={!items.length}
-            emptyDescription="暂无预订记录"
+            emptyDescription={
+              filters.status || filters.keyword
+                ? '没有符合筛选条件的预订'
+                : '暂无预订记录'
+            }
             onRetry={() => void query.refetch()}
           >
             {items.map((booking) => (

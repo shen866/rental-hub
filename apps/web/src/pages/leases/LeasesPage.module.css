@@ -78,7 +78,4 @@
     align-items: start;
     gap: var(--space-12);
   }
-  .register > .create {
-    align-self: stretch;
-  }
 }

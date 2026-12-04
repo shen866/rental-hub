@@ -36,7 +36,6 @@ export default function WorkOrderCard({
   return (
     <ActionCard
       className={styles.workOrderCard}
-      bodyClassName={styles.cardBody}
       aria-label={`查看工单：${order.description}`}
       aria-haspopup="dialog"
       onOpen={onOpen}

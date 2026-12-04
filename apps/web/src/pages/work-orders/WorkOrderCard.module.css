@@ -4,10 +4,6 @@
   overflow: hidden;
 }
 
-.cardBody {
-  padding: var(--space-12) var(--space-16);
-}
-
 .cardHeader {
   composes: headerRow from '../../styles/card.module.css';
 }

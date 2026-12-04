@@ -17,7 +17,6 @@
 }
 
 .appContent.withBottomNav {
-  --floating-bottom: var(--nav-total-height);
   padding-bottom: calc(var(--nav-total-height) + var(--space-24));
 }
 

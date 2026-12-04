@@ -11,7 +11,6 @@ import EntityPicker from '../../components/EntityPicker';
 import PickerField from '../../components/PickerField';
 import ModuleHeader from '../../layout/ModuleHeader';
 import AsyncContent from '../../components/AsyncContent';
-import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import useCardList from '../../hooks/useCardList';
@@ -44,7 +43,6 @@ const sortOptions = [
 /** 合同列表支持按公寓和履约状态组合筛选。 */
 export default function LeasesPage() {
   const { user } = useAuth();
-  const desktop = useDesktopLayout();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
@@ -146,15 +144,26 @@ export default function LeasesPage() {
             </p>
           </Card>
         )}
+        {(canView || canCreateLease) && (
+          <div className={layoutStyles.filterRow}>
+            {canView && (
+              <SearchBar
+                className={`${fieldStyles.listSearch} ${layoutStyles.listSearch}`}
+                aria-label="搜索租约"
+                placeholder="搜索房号、公寓、租客或编号"
+                value={keyword}
+                onChange={(value) => changeFilter('keyword', value)}
+              />
+            )}
+            {canCreateLease && (
+              <Button color="primary" onClick={() => void navigate('/rooms')}>
+                <AddOutline aria-hidden="true" /> 创建租约
+              </Button>
+            )}
+          </div>
+        )}
         {canView && (
           <>
-            <SearchBar
-              className={fieldStyles.listSearch}
-              aria-label="搜索租约"
-              placeholder="搜索房号、公寓、租客或编号"
-              value={keyword}
-              onChange={(value) => changeFilter('keyword', value)}
-            />
             <Tabs
               className={tabStyles.contentTabs}
               aria-label="租约状态"
@@ -248,20 +257,6 @@ export default function LeasesPage() {
           aria-label="租约列表"
           className={`${styles.register} ${cardListStyles.list}`}
         >
-          {canCreateLease && (
-            <div className={`${cardListStyles.create} ${styles.create}`}>
-              <Button
-                size="middle"
-                block={desktop}
-                fill={desktop ? 'none' : 'solid'}
-                shape={desktop ? 'default' : 'rounded'}
-                color="primary"
-                onClick={() => void navigate('/rooms')}
-              >
-                <AddOutline aria-hidden="true" /> 创建租约
-              </Button>
-            </div>
-          )}
           {canView && (
             <AsyncContent
               loading={leaseList.isLoading}
