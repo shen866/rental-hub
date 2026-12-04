@@ -26,7 +26,7 @@ const transactionLabels: Record<
   DEDUCT: '扣减押金',
 };
 
-/** 押金卡片汇总余额状态，内部收付流水使用连续记录列表。 */
+/** 展示押金可用额与四项金额，逐笔收付记录按需展开。 */
 export default function DepositCard({
   deposit,
   subject,
@@ -62,12 +62,9 @@ export default function DepositCard({
             {statusLabel}
           </Tag>
         </header>
-        <div
-          className="flex items-baseline justify-between flex-wrap gap-2 py-2 px-3 mt-3 rounded-field
-          [background:var(--brand-tint)] text-brand-ink text-ui-meta [&_strong]:text-ui-metric"
-        >
-          <span>可用额</span>
-          <strong>
+        <div className="my-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <span className="text-muted text-ui-meta">可用额</span>
+          <strong className="text-brand-ink text-ui-metric tabular-nums">
             {formatMoney(
               deposit.paidAmount -
                 deposit.deductedAmount -
@@ -75,11 +72,7 @@ export default function DepositCard({
             )}
           </strong>
         </div>
-        <div
-          className="grid grid-cols-3 gap-y-3 gap-x-2 pt-4 mt-4 [border-top:1px_solid_var(--line)]
-          [@media(max-width:360px)]:grid-cols-2
-          [@media(max-width:360px)]:[&>:last-child:nth-child(odd)]:col-span-full"
-        >
+        <dl className="m-0 grid grid-cols-4 gap-x-2 border-t border-line pt-3">
           {[
             { label: '押金金额', value: formatMoney(deposit.amount) },
             {
@@ -93,21 +86,19 @@ export default function DepositCard({
             { label: '已扣减', value: formatMoney(deposit.deductedAmount) },
           ].map(({ label, value }) => (
             <div className="min-w-0" key={label}>
-              <span
-                className="block [color:var(--metric-label-color,var(--muted))] text-ui-meta leading-ui-body mb-1
-                me-[var(--metric-label-margin-inline-end,0)]"
-              >
-                {label}
-              </span>
-              <strong className="block [color:var(--metric-value-color,inherit)] font-semibold text-ui-body leading-ui-body [overflow-wrap:break-word]">
+              <dt className="text-muted text-ui-meta">{label}</dt>
+              <dd className="m-0 mt-1 text-ui-secondary font-semibold tabular-nums [overflow-wrap:anywhere]">
                 {value}
-              </strong>
+              </dd>
             </div>
           ))}
-        </div>
-        <div className="py-4 px-0 [border-top:1px_solid_var(--line)] [&_h3]:mb-3 flex flex-col gap-0">
-          {transactions.length ? (
-            transactions.map((transaction) => (
+        </dl>
+        {transactions.length > 0 && (
+          <details className="mt-3 border-t border-line">
+            <summary className="cursor-pointer pt-3 text-muted text-ui-meta">
+              收付记录（{transactions.length}）
+            </summary>
+            {transactions.map((transaction) => (
               <div
                 className="min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0"
                 key={transaction.id}
@@ -130,13 +121,9 @@ export default function DepositCard({
                   {transaction.note ? ` · ${transaction.note}` : ''}
                 </p>
               </div>
-            ))
-          ) : (
-            <p className="text-muted text-ui-secondary leading-ui-body">
-              暂无收付记录
-            </p>
-          )}
-        </div>
+            ))}
+          </details>
+        )}
       </article>
     </Card>
   );

@@ -15,7 +15,8 @@ import LeaseCreatePage from './pages/rooms/detail/lease/new/LeaseCreatePage';
 import RoomDetailPage from './pages/rooms/detail/RoomDetailPage';
 import RoomOverviewPage from './pages/rooms/RoomOverviewPage';
 import BookingsPage from './pages/bookings/BookingsPage';
-import CollectionPage from './pages/leases/detail/collect/CollectionPage';
+import LeaseCollectionRoute from './pages/leases/detail/collect/LeaseCollectionRoute';
+import BusinessCollectionPage from './pages/leases/detail/collect/BusinessCollectionPage';
 import BillsPage from './pages/bills/BillsPage';
 import BillDetailPage from './pages/bills/detail/BillDetailPage';
 import LeasesPage from './pages/leases/LeasesPage';
@@ -73,7 +74,7 @@ export default function App() {
                   />
                   <Route
                     path="/leases/:id/collect"
-                    element={<CollectionPage />}
+                    element={<LeaseCollectionRoute />}
                   />
                   <Route
                     path="/work-orders/new"
@@ -94,7 +95,7 @@ export default function App() {
                   <Route path="/bookings" element={<BookingsPage />} />
                   <Route
                     path="/bookings/collect"
-                    element={<CollectionPage />}
+                    element={<BusinessCollectionPage purpose="booking" />}
                   />
                   <Route path="/work-orders" element={<WorkOrdersPage />} />
                   <Route path="/checkouts/:id" element={<CheckoutPage />} />
