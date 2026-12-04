@@ -1,8 +1,8 @@
 /**
- * 经营现金按发生时间和租约归集。混合收款只剔除分摊到押金的现金；
+ * 经营现金按发生时间和房间归集，未结转的定金取预订实收，已结转的取租约流水。混合收款只剔除分摊到押金的现金；
  * 原款退款的分摊为负数，在退款发生日扣除其中的经营部分。
  */
-export const operatingReceiptEntriesSql = `
+const leaseReceiptsSql = `
   SELECT p."leaseId", p."paidAt" AS "occurredAt",
          p.amount - COALESCE((
            SELECT SUM(a.amount) FROM payment_allocations a
@@ -18,4 +18,13 @@ export const operatingReceiptEntriesSql = `
            WHERE a."paymentId" = p.id AND a."refundId" = f.id AND b.category = 'DEPOSIT'
          ), 0) AS amount
   FROM payment_refunds f JOIN payments p ON p.id = f."paymentId"
+`;
+
+export const operatingReceiptEntriesSql = `
+  SELECT l."roomId", cash."occurredAt", cash.amount FROM (${leaseReceiptsSql}) cash
+  JOIN leases l ON l.id = cash."leaseId"
+  WHERE l."importHandover" IS NULL OR l."importHandover" @> '{"managementStatus":"MANAGED"}'::jsonb
+  UNION ALL
+  SELECT b."roomId", b."depositPaidAt", b."depositAmount" FROM bookings b
+  WHERE b."depositAmount" IS NOT NULL AND b."paymentId" IS NULL
 `;

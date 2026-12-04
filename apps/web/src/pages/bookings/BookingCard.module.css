@@ -1,10 +1,8 @@
 .bookingCard {
   composes: card from '../../styles/card.module.css';
+  --adm-card-padding-inline: var(--space-12);
+  --adm-card-body-padding-block: var(--space-8);
   inline-size: 100%;
-}
-
-.cardBody {
-  padding: var(--space-12) var(--space-16);
 }
 
 .cardHeader {
@@ -19,11 +17,50 @@
   composes: identity from '../../styles/card.module.css';
 }
 
-.bookingNote {
-  border-inline-start: 2px solid var(--line);
-  padding-inline-start: var(--space-8);
-  margin-block-start: var(--space-8);
-  color: var(--muted);
+.details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-12);
+  margin: var(--space-8) 0 0;
   font-size: var(--text-meta);
   line-height: var(--leading-body);
+}
+
+.details > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+}
+
+.details dt,
+.bookingNote {
+  color: var(--muted);
+}
+
+.details dd {
+  margin: 0;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.bookingIdentity,
+.bookingNote {
+  overflow-wrap: anywhere;
+}
+
+.bookingNote {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
+}
+
+.actions {
+  composes: cardActions from '../../styles/layout.module.css';
+}
+
+.bookingCard .actions {
+  margin-top: var(--space-8);
+  padding-top: var(--space-8);
 }

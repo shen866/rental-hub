@@ -15,7 +15,7 @@ import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import DetailPageLayout from '../../components/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
-import { getErrorMessage } from '../../lib/format';
+import { businessToday, getErrorMessage } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import BookingCard from './BookingCard';
 import BookingFormPopup from './BookingFormPopup';
@@ -33,6 +33,10 @@ export default function BookingsPage() {
   const queryClient = useQueryClient();
 
   const canManage = hasPermission(user, 'lease:manage');
+  const canCreate =
+    canManage &&
+    hasPermission(user, 'payment:collect') &&
+    hasPermission(user, 'room:view');
   const [showForm, formTransition] = usePopupTarget(
     params.get('action') === 'create',
   );
@@ -41,7 +45,7 @@ export default function BookingsPage() {
   const query = useCardList(
     bookingsControllerList,
     getBookingsControllerListQueryKey,
-    { pageSize: PAGE_SIZE, status: 'OPEN' },
+    { pageSize: PAGE_SIZE, status: openOnly ? 'OPEN' : undefined },
     { query: { enabled: canView } },
   );
 
@@ -70,11 +74,20 @@ export default function BookingsPage() {
     setParams(next, { replace: true });
   }
 
+  function toggleOpenOnly() {
+    const next = new URLSearchParams(params);
+    if (openOnly) next.delete('status');
+    else next.set('status', 'OPEN');
+    setParams(next, { replace: true });
+  }
+
   const items = query.data?.data.items ?? [];
 
   const nextExpiry = items.reduce(
     (first, booking) =>
-      booking.checkInDate
+      !booking.closedAt &&
+      booking.checkInDate &&
+      booking.checkInDate >= businessToday()
         ? Math.min(
             first,
             Date.parse(`${booking.checkInDate}T00:00:00+08:00`) + 86_400_000,
@@ -99,12 +112,16 @@ export default function BookingsPage() {
 
   return (
     <DetailPageLayout title="预订" back="/">
-      {openOnly && <h2>已预订待签约</h2>}
+      {canView && (
+        <Button size="small" fill="outline" onClick={toggleOpenOnly}>
+          {openOnly ? '查看全部预订' : '仅看待签约'}
+        </Button>
+      )}
       {!canView && (
         <p className={layoutStyles.emptyHint}>当前账号没有查看预订的权限。</p>
       )}
       <section className={`${layoutStyles.entityList} ${cardListStyles.list}`}>
-        {canManage && (
+        {canCreate && (
           <div className={cardListStyles.create}>
             <Button
               size="middle"
@@ -149,7 +166,7 @@ export default function BookingsPage() {
           loadMore={query.loadMore}
         />
       )}
-      {canManage && showForm && (
+      {canCreate && showForm && (
         <BookingFormPopup
           transition={formTransition}
           pending={create.isPending}

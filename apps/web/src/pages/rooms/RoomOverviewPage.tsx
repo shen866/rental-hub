@@ -94,6 +94,7 @@ export default function RoomOverviewPage() {
             onRetry={() => void rooms.refetch()}
           >
             <RoomOverviewGroups
+              showListingInfo
               rooms={items}
               onOpen={(room) =>
                 void navigate(

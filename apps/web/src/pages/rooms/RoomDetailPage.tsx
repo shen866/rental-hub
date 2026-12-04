@@ -162,6 +162,7 @@ export default function RoomDetailPage() {
             {activeTab === 'room' ? (
               <>
                 {room.status === 'VACANT' &&
+                  !room.hasOpenBooking &&
                   room.apartment?.status === 'OPERATING' &&
                   canManageLease && (
                     <Button

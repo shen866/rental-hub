@@ -53,6 +53,7 @@ export default function RoomActionSheet({
     operating &&
     !rented &&
     room.status === 'VACANT' &&
+    !room.hasOpenBooking &&
     room.maintenanceStatus !== 'MAINTENANCE' &&
     hasPermission(user, 'lease:manage');
   const actions = [
@@ -86,7 +87,7 @@ export default function RoomActionSheet({
             key: 'delete',
             text: '删除房间',
             danger: true,
-            disabled: deleting || rented,
+            disabled: deleting || rented || room.hasOpenBooking,
             onClick: onDelete,
           },
         ]

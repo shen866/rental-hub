@@ -42,6 +42,14 @@ export enum RoomMaintenanceStatus {
   NONE = 'NONE',
 }
 
+/** 已收定金的预订在入住日结束前独占房间。签约选房可排除来源预订。 */
+export function paidBookingExistsSql(roomAlias: string, exceptBooking = false) {
+  return `EXISTS (SELECT 1 FROM bookings b WHERE b."roomId" = ${roomAlias}.id
+    AND b."closedAt" IS NULL AND b."depositAmount" IS NOT NULL
+    AND b."checkInDate" >= (clock_timestamp() AT TIME ZONE 'Asia/Shanghai')::date
+    ${exceptBooking ? 'AND b.id <> :bookingId' : ''})`;
+}
+
 /** 房间：公寓内可出租的最小单元 */
 @Entity('rooms')
 @Unique(['apartmentId', 'roomNo'])
@@ -50,15 +58,11 @@ export enum RoomMaintenanceStatus {
   '"bedroomCount" >= 0 AND "bathroomCount" >= 0 AND "livingRoomCount" >= 0',
 )
 export class Room {
-  /** 有未结束、未过入住日的预订时在房态视图显示标记。 */
+  /** 有生效中的定金预订时在房态视图显示标记。 */
   @ApiPropertyOptional({ type: Boolean })
   @VirtualColumn({
     type: 'boolean',
-    query: (
-      room,
-    ) => `EXISTS (SELECT 1 FROM bookings b WHERE b."roomId" = ${room}.id
-      AND b."closedAt" IS NULL AND (b."checkInDate" IS NULL OR
-      b."checkInDate" >= (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai')::date))`,
+    query: (room) => paidBookingExistsSql(room),
   })
   hasOpenBooking?: boolean;
 

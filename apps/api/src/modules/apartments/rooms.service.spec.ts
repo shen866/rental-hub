@@ -24,6 +24,7 @@ describe('RoomsService', () => {
     findAndCount: jest.Mock;
     findOne: jest.Mock;
     count: jest.Mock;
+    existsBy: jest.Mock;
     create: jest.Mock;
     save: jest.Mock;
     update: jest.Mock;
@@ -42,6 +43,7 @@ describe('RoomsService', () => {
       findAndCount: jest.fn(),
       findOne: jest.fn(),
       count: jest.fn(),
+      existsBy: jest.fn().mockResolvedValue(false),
       create: jest.fn((data) => data),
       save: jest.fn((data) => Promise.resolve(data)),
       update: jest.fn(),
@@ -68,13 +70,15 @@ describe('RoomsService', () => {
         RoomsService,
         RoomLifecycleService,
         { provide: getRepositoryToken(Room), useValue: roomsRepository },
-        { provide: getRepositoryToken(Lease), useValue: leasesRepository },
         { provide: ApartmentsService, useValue: apartmentsService },
         {
           provide: DataSource,
           useValue: {
             transaction: jest.fn((callback) =>
-              callback({ getRepository: () => roomsRepository }),
+              callback({
+                getRepository: (entity: unknown) =>
+                  entity === Lease ? leasesRepository : roomsRepository,
+              }),
             ),
           },
         },

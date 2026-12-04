@@ -31,8 +31,6 @@ export class SignLeaseService {
       throw new BadRequestException('请填写入住当天的水表、电表底数');
     const { room, masterLease } = await this.leasesService.assertSignable(dto);
     const leaseId = await this.dataSource.transaction(async (manager) => {
-      if (dto.bookingId)
-        await this.bookings.closeForSigning(manager, dto.bookingId, room);
       // 与拿房终止/续租共用父合同锁，禁止基于失效上游合同建立新占用。
       const currentMasterLease = await manager
         .getRepository(MasterLease)
@@ -52,6 +50,9 @@ export class SignLeaseService {
         dto,
         masterLease,
       );
+      const booking = dto.bookingId
+        ? await this.bookings.closeForSigning(manager, dto.bookingId, room)
+        : null;
       await this.roomLifecycle.occupyRoomForLease(
         manager,
         room.id,
@@ -65,6 +66,7 @@ export class SignLeaseService {
         manager,
       );
       await this.billingEngine.billUpTo(lease.id, { manager });
+      if (booking) await this.bookings.applyDeposit(manager, booking, lease.id);
       await this.outbox.record(
         {
           eventType: DomainEventType.LeaseSigned,

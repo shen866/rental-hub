@@ -14,6 +14,7 @@ import {
   workOrderTypeLabels,
   workOrderTypeOptions,
   type CreateWorkOrderDto,
+  type RoomOptionDto,
 } from '@rental-hub/api-client';
 import dayjs from 'dayjs';
 import DetailPageLayout from '../../components/DetailPageLayout';
@@ -24,9 +25,7 @@ import { hasPermission } from '../../lib/permissions';
 import { useAuth } from '../../auth/AuthContext';
 import usePageBack from '../../hooks/usePageBack';
 import WorkOrderApartmentPicker from './WorkOrderApartmentPicker';
-import WorkOrderRoomField, {
-  type WorkOrderRoomOption,
-} from './WorkOrderRoomField';
+import WorkOrderRoomField from './WorkOrderRoomField';
 import fieldStyles from '../../styles/fields.module.css';
 
 type Values = Omit<CreateWorkOrderDto, 'type' | 'expectedCompletionAt'> & {
@@ -41,7 +40,7 @@ export default function WorkOrderCreatePage() {
   const goBack = usePageBack();
   const [form] = Form.useForm<Values>();
   const [selectingTime, setSelectingTime] = useState(false);
-  const [selectedRooms, setSelectedRooms] = useState<WorkOrderRoomOption[]>([]);
+  const [selectedRooms, setSelectedRooms] = useState<RoomOptionDto[]>([]);
   const generatedDescription = useRef('');
   const initialType =
     workOrderTypeOptions.find(({ value }) => value === params.get('type'))
@@ -66,7 +65,7 @@ export default function WorkOrderCreatePage() {
   /** 只替换空白或仍由系统生成的事项，保留用户手动编辑的内容。 */
   const updateDefaultDescription = (
     type: CreateWorkOrderDto['type'],
-    rooms: WorkOrderRoomOption[],
+    rooms: RoomOptionDto[],
   ) => {
     const description = rooms.length
       ? `${workOrderTypeLabels[type]}：${rooms.map(({ roomNo }) => roomNo).join('、')}`

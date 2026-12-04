@@ -69,6 +69,7 @@ export default function CheckoutsPage() {
                     : value
                       ? { status: value }
                       : {},
+                  { replace: true },
                 )
               }
             />

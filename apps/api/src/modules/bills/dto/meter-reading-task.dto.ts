@@ -1,3 +1,5 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { RoomStatus } from '../../apartments/entities/room.entity';
 import { MeterReadingTaskStatus } from '../../../common/utils/reading-task-status';
 
 /** 分表抄表任务（一条 = 一个租约的某一个应抄月份，水电合并为一条任务） */
@@ -16,6 +18,12 @@ export class MeterReadingTaskDto {
 
   /** 房间号 */
   roomNo: string;
+
+  @ApiProperty({ type: Number, nullable: true, description: '房间所在楼层' })
+  floor: number | null;
+
+  @ApiProperty({ enum: RoomStatus, description: '当前房间状态' })
+  roomStatus: RoomStatus;
 
   /** 公寓 id */
   apartmentId: string;

@@ -27,6 +27,7 @@ export class RoomLifecycleService {
     _leaseEnd?: Date,
   ): Promise<void> {
     const room = await this.lockRoom(manager, roomId);
+    await this.assertNoPaidBooking(manager, roomId);
     if (
       leaseStart &&
       (
@@ -124,6 +125,8 @@ export class RoomLifecycleService {
     manager: EntityManager,
     roomId: string,
   ): Promise<void> {
+    await this.lockRoom(manager, roomId);
+    await this.assertNoPaidBooking(manager, roomId);
     const result = await this.roomRepo(manager).update(
       { id: roomId, status: RoomStatus.VACANT },
       { status: RoomStatus.OCCUPIED, vacantSince: null },
@@ -270,10 +273,18 @@ export class RoomLifecycleService {
     return manager ? manager.getRepository(Room) : this.roomsRepository;
   }
 
-  private async lockRoom(
-    manager: EntityManager,
-    roomId: string,
-  ): Promise<Room> {
+  /** 等待行锁后重新查询，让本次检查能看见并发提交的定金。 */
+  async assertNoPaidBooking(manager: EntityManager, roomId: string) {
+    if (
+      await this.roomRepo(manager).existsBy({
+        id: roomId,
+        hasOpenBooking: true,
+      })
+    )
+      throw new ConflictException('该房间已有定金预订，请从来源预订签约');
+  }
+
+  async lockRoom(manager: EntityManager, roomId: string): Promise<Room> {
     const room = await this.roomRepo(manager).findOne({
       where: { id: roomId },
       lock: { mode: 'pessimistic_write' },

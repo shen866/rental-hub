@@ -1,7 +1,17 @@
+import { useRef } from 'react';
+import { amountRule } from '../../lib/amount-rule';
+import { paymentMethodLabels } from '../../lib/labels';
 import type { PopupTransition } from '../../hooks/usePopupTarget';
 import ResponsivePopup from '../../components/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
-import { InfiniteScroll, Input, TextArea, Button, Form } from 'antd-mobile';
+import {
+  InfiniteScroll,
+  Input,
+  Selector,
+  TextArea,
+  Button,
+  Form,
+} from 'antd-mobile';
 import {
   roomsControllerListOptions,
   getRoomsControllerListOptionsQueryKey,
@@ -9,12 +19,21 @@ import {
 } from '@rental-hub/api-client';
 import { businessToday } from '../../lib/format';
 import DateField from '../../components/DateField';
-import EntityPicker from '../../components/EntityPicker';
+import RoomPicker from '../rooms/RoomPicker';
 import useCardList from '../../hooks/useCardList';
 import SheetForm from '../../components/SheetForm';
 import fieldStyles from '../../styles/fields.module.css';
 
-/** 录入预订联系人和意向信息。 */
+type BookingFormValues = Omit<
+  CreateBookingDto,
+  'requestId' | 'roomId' | 'depositAmount' | 'depositMethod'
+> & {
+  roomId: string[];
+  depositAmount: string;
+  depositMethod: CreateBookingDto['depositMethod'][];
+};
+
+/** 确认定金实收后登记预订，同一次提交重试复用收款编号。 */
 export default function BookingFormPopup({
   pending,
   transition,
@@ -26,6 +45,7 @@ export default function BookingFormPopup({
   onClose: () => void;
   onSubmit: (data: CreateBookingDto) => void;
 }) {
+  const requestId = useRef(crypto.randomUUID());
   const [form] = Form.useForm();
   const checkInDate = Form.useWatch<string>('checkInDate', form);
   const rooms = useCardList(
@@ -37,16 +57,13 @@ export default function BookingFormPopup({
       availableFrom: checkInDate || businessToday(),
     },
   );
-  const options = (rooms.data?.data.items ?? []).map((room) => ({
-    value: room.id,
-    label: `${room.apartmentName} · ${room.roomNo}`,
-  }));
-  function submit(
-    values: Omit<CreateBookingDto, 'roomId'> & { roomId: string[] },
-  ) {
+  function submit(values: BookingFormValues) {
     onSubmit({
       ...values,
+      requestId: requestId.current,
       roomId: values.roomId[0],
+      depositAmount: Number(values.depositAmount),
+      depositMethod: values.depositMethod[0],
     });
   }
   return (
@@ -68,7 +85,7 @@ export default function BookingFormPopup({
             disabled={pending}
           >
             <CheckOutline aria-hidden="true" />
-            保存
+            确认已收定金并预订
           </Button>
         }
       >
@@ -96,9 +113,9 @@ export default function BookingFormPopup({
             { required: true, type: 'array', min: 1, message: '请选择房间' },
           ]}
         >
-          <EntityPicker
+          <RoomPicker
             title="房间"
-            options={options}
+            rooms={rooms.data?.data.items ?? []}
             loading={rooms.isLoading}
             error={rooms.error}
             onRetry={() => void rooms.refetch()}
@@ -126,6 +143,25 @@ export default function BookingFormPopup({
           ]}
         >
           <DateField placeholder="请选择入住日期" minDate={businessToday()} />
+        </Form.Item>
+        <Form.Item
+          name="depositAmount"
+          label="实收定金（元）"
+          rules={[{ required: true }, amountRule(0.01, 9999999999.99)]}
+        >
+          <Input className={fieldStyles.fieldInput} inputMode="decimal" />
+        </Form.Item>
+        <Form.Item
+          name="depositMethod"
+          label="收款方式"
+          rules={[{ required: true, type: 'array', min: 1 }]}
+          help="收款后保留房间至入住日结束。签约时定金转为租约付款，到期未签约不退定金。"
+        >
+          <Selector
+            options={Object.entries(paymentMethodLabels).map(
+              ([value, label]) => ({ value, label }),
+            )}
+          />
         </Form.Item>
         <Form.Item name="note" label="备注">
           <TextArea

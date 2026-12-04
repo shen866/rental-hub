@@ -1,6 +1,10 @@
 import { Transform } from 'class-transformer';
 import {
   Matches,
+  IsEnum,
+  IsNumber,
+  Min,
+  Max,
   IsISO8601,
   IsUUID,
   IsNotEmpty,
@@ -9,7 +13,22 @@ import {
   MaxLength,
 } from 'class-validator';
 
+import { PaymentMethod } from '../../bills/entities/payment-method.enum';
+
 export class CreateBookingDto {
+  /** 同一次定金登记重试时复用，兼作预订编号。 */
+  @IsUUID()
+  requestId: string;
+
+  /** 已实际收取的预订定金（元）。 */
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(9999999999.99)
+  depositAmount: number;
+
+  @IsEnum(PaymentMethod)
+  depositMethod: PaymentMethod;
+
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )

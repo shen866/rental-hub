@@ -1,12 +1,13 @@
-import type { ComponentProps } from 'react';
-import type { Room } from '@rental-hub/api-client';
 import { compareRoomsByFloorAndNumber } from './room';
 import styles from './RoomMatrix.module.css';
-import RoomMatrix from './RoomMatrix';
+import RoomMatrix, {
+  type MatrixRoom,
+  type RoomMatrixProps,
+} from './RoomMatrix';
 
 /** 按楼层和房号排列，未填写楼层的房间集中在最后一组。 */
-function groupRoomsByFloor(rooms: Room[]) {
-  const floors = new Map<number | null, Room[]>();
+function groupRoomsByFloor<T extends MatrixRoom>(rooms: T[]) {
+  const floors = new Map<number | null, T[]>();
   for (const room of [...rooms].sort(compareRoomsByFloorAndNumber)) {
     const floor = room.floor ?? null;
     const floorRooms = floors.get(floor) ?? [];
@@ -17,11 +18,11 @@ function groupRoomsByFloor(rooms: Room[]) {
 }
 
 /** 每个楼层从新的一行开始，并保留房间矩阵的交互。 */
-export default function RoomMatrixFloors({
+export default function RoomMatrixFloors<T extends MatrixRoom>({
   rooms,
   className,
   ...matrixProps
-}: ComponentProps<typeof RoomMatrix> & { className: string }) {
+}: RoomMatrixProps<T> & { className: string }) {
   return (
     <div className={className}>
       {groupRoomsByFloor(rooms).map(([floor, floorRooms]) => (

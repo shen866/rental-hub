@@ -28,7 +28,9 @@ export function rentalStatusOf(room: Room) {
 }
 
 /** 维护优先恢复出租条件，有预订的房间进入签约跟进。 */
-export function roomFocusStatus(room: Room) {
+export function roomFocusStatus(
+  room: Pick<Room, 'status' | 'maintenanceStatus' | 'hasOpenBooking'>,
+) {
   if (room.maintenanceStatus === 'MAINTENANCE') return 'MAINTENANCE';
   if (room.hasOpenBooking) return 'BOOKED';
   return room.status;

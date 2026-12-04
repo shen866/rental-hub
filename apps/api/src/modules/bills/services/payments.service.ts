@@ -123,9 +123,8 @@ export class PaymentsService {
     const end = startOfMonth(period).add(1, 'month').subtract(8, 'hour');
     const [row] = await this.dataSource.query<Array<{ amount: string }>>(
       `SELECT COALESCE(SUM(cash.amount), 0) AS amount
-       FROM (${operatingReceiptEntriesSql}) cash JOIN leases l ON l.id = cash."leaseId"
-       WHERE cash."occurredAt" >= $1 AND cash."occurredAt" < $2
-         AND (l."importHandover" IS NULL OR l."importHandover" @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+       FROM (${operatingReceiptEntriesSql}) cash
+       WHERE cash."occurredAt" >= $1 AND cash."occurredAt" < $2`,
       [start.toDate(), end.toDate()],
     );
     return { amount: Number(row.amount) };

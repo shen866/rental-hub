@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { Booking } from '../bookings/entities/booking.entity';
 import { Apartment } from '../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import { BillCategory } from '../bills/entities/receivable.types';
@@ -145,6 +146,7 @@ describe('LedgerService historical snapshots', () => {
             .mockResolvedValue([historicalLease, currentLeaseOutsidePeriod]),
         },
       ],
+      [Booking, { find: jest.fn().mockResolvedValue([]) }],
       [MasterLease, { find: jest.fn().mockResolvedValue([masterLease]) }],
       [
         Bill,

@@ -175,9 +175,11 @@ export default function BillsPage() {
             aria-label="账单状态"
             activeKey={dueToday ? '今日到期' : status}
             onChange={(value) => {
-              if (value === '今日到期') setParams({ due: 'today' });
+              if (value === '今日到期')
+                setParams({ due: 'today' }, { replace: true });
               else {
-                if (dueToday) setParams({ month: currentMonth });
+                if (dueToday)
+                  setParams({ month: currentMonth }, { replace: true });
                 setStatus(value);
               }
               setLimit(DISPLAY_BATCH);

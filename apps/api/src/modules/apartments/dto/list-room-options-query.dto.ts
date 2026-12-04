@@ -13,6 +13,9 @@ export class RoomOptionDto {
   })
   isRenovating: boolean;
 
+  @ApiProperty({ description: '房间是否已被定金预订锁定' })
+  hasOpenBooking: boolean;
+
   @ApiProperty({ description: '房间 id' })
   id: string;
 
@@ -40,6 +43,11 @@ export class RoomOptionDto {
 
 /** 房间字典列表查询参数 */
 export class ListRoomOptionsQueryDto extends PaginationQueryDto {
+  /** 从预订签约时允许选择该笔定金锁定的房间。 */
+  @IsOptional()
+  @IsUUID()
+  bookingId?: string;
+
   /** 校验指定房间时按 ID 筛选，避免受列表分页影响。 */
   @IsOptional()
   @IsUUID()

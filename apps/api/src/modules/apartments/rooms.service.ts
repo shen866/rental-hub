@@ -10,6 +10,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   DataSource,
+  EntityManager,
   FindOptionsWhere,
   ILike,
   In,
@@ -30,7 +31,7 @@ import {
 } from './dto/list-room-options-query.dto';
 import { ListRoomsQueryDto } from './dto/list-rooms-query.dto';
 import { ApartmentStatus } from './entities/apartment.entity';
-import { Room, RoomStatus } from './entities/room.entity';
+import { Room, RoomStatus, paidBookingExistsSql } from './entities/room.entity';
 import { RoomLifecycleService } from './services/room-lifecycle.service';
 
 @Injectable()
@@ -38,8 +39,6 @@ export class RoomsService {
   constructor(
     @InjectRepository(Room)
     private readonly roomsRepository: Repository<Room>,
-    @InjectRepository(Lease)
-    private readonly leasesRepository: Repository<Lease>,
     private readonly apartmentsService: ApartmentsService,
     private readonly roomLifecycle: RoomLifecycleService,
     private readonly dataSource: DataSource,
@@ -60,7 +59,10 @@ export class RoomsService {
     ].map((visibility) => ({
       ...visibility,
       ...(query.availableFrom
-        ? { apartment: { status: ApartmentStatus.OPERATING } }
+        ? {
+            apartment: { status: ApartmentStatus.OPERATING },
+            hasOpenBooking: false,
+          }
         : {}),
       ...(periodBlockedRooms.length ? { id: Not(In(periodBlockedRooms)) } : {}),
       ...(query.apartmentId ? { apartmentId: query.apartmentId } : {}),
@@ -83,9 +85,10 @@ export class RoomsService {
   /** 返回签约与筛选使用的出租单元字典。 */
   async listOptions(
     query: ListRoomOptionsQueryDto,
+    manager?: EntityManager,
   ): Promise<PaginatedResult<RoomOptionDto>> {
     const { skip, take } = resolvePagination(query.page, query.pageSize);
-    const qb = this.roomsRepository
+    const qb = (manager?.getRepository(Room) ?? this.roomsRepository)
       .createQueryBuilder('room')
       .innerJoinAndSelect('room.apartment', 'apartment')
       .where('(room."importBatchId" IS NULL OR room."managedAt" IS NOT NULL)')
@@ -111,7 +114,12 @@ export class RoomsService {
         : query.availableFrom
           ? startOfDay(query.availableFrom).toDate()
           : undefined,
+      manager,
     );
+    if (query.availableFrom)
+      qb.andWhere(`NOT ${paidBookingExistsSql('room', !!query.bookingId)}`, {
+        bookingId: query.bookingId,
+      });
     if (query.availableFrom)
       qb.andWhere('apartment.status = :operatingStatus', {
         operatingStatus: ApartmentStatus.OPERATING,
@@ -123,6 +131,7 @@ export class RoomsService {
       total,
       items: rooms.map((room) => ({
         isRenovating: blockedIds.includes(room.id),
+        hasOpenBooking: !!room.hasOpenBooking,
         id: room.id,
         roomNo: room.roomNo,
         status: room.status,
@@ -204,15 +213,14 @@ export class RoomsService {
   async remove(roomId: string): Promise<void> {
     const room = await this.getById(roomId);
     await this.apartmentsService.assertApartmentEditable(room.apartmentId);
-    const activeLeases = await this.leasesRepository.count({
-      where: {
-        roomId,
-        status: In(OCCUPYING_LEASE_STATUSES),
-      },
-    });
-    if (activeLeases > 0 || room.status === RoomStatus.PENDING_MOVE_OUT)
-      throw new BadRequestException('该房间存在待首款或生效租约，无法删除');
     await this.dataSource.transaction(async (manager) => {
+      const current = await this.roomLifecycle.lockRoom(manager, roomId);
+      const activeLeases = await manager.getRepository(Lease).count({
+        where: { roomId, status: In(OCCUPYING_LEASE_STATUSES) },
+      });
+      if (activeLeases > 0 || current.status === RoomStatus.PENDING_MOVE_OUT)
+        throw new BadRequestException('该房间存在待首款或生效租约，无法删除');
+      await this.roomLifecycle.assertNoPaidBooking(manager, roomId);
       await manager.getRepository(Room).softDelete(roomId);
       await this.roomLifecycle.recalculateCostShares(manager, room.apartmentId);
     });

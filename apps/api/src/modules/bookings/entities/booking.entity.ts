@@ -1,3 +1,5 @@
+import { decimalTransformer } from '../../../shared/database/decimal.transformer';
+import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import { ApiProperty } from '@nestjs/swagger';
 import {
   Column,
@@ -39,6 +41,38 @@ export class Booking {
   @ApiProperty({ type: String, format: 'date', nullable: true })
   @Column({ type: 'date', nullable: true })
   checkInDate: string | null;
+
+  /** 预订时实收的定金，历史意向记录为空。 */
+  @ApiProperty({ type: Number, nullable: true })
+  @Column('numeric', {
+    precision: 12,
+    scale: 2,
+    nullable: true,
+    transformer: decimalTransformer,
+  })
+  depositAmount: number | null;
+
+  @ApiProperty({ enum: PaymentMethod, nullable: true })
+  @Column({
+    type: 'enum',
+    enum: PaymentMethod,
+    enumName: 'payments_method_enum',
+    nullable: true,
+  })
+  depositMethod: PaymentMethod | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
+  depositPaidAt: Date | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  @Column({ type: 'uuid', nullable: true })
+  recordedById: string | null;
+
+  /** 定金签约后对应的唯一租约收款流水。 */
+  @ApiProperty({ type: String, nullable: true })
+  @Column({ type: 'uuid', nullable: true, unique: true })
+  paymentId: string | null;
 
   @CreateDateColumn()
   createdAt: Date;

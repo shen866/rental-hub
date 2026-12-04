@@ -154,6 +154,8 @@ function buildMeterReadingTask(input: {
     tenantId: lease.tenantId,
     roomId: lease.roomId,
     roomNo: lease.room.roomNo,
+    floor: lease.room.floor ?? null,
+    roomStatus: lease.room.status,
     apartmentId: lease.room.apartmentId,
     apartmentName: lease.room.apartment.name,
     month: monthKeyOf(input.month),

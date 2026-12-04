@@ -6,7 +6,7 @@ import { hasPermission } from '../../lib/permissions';
 import usePageBack from '../../hooks/usePageBack';
 import DetailPageLayout from '../../components/DetailPageLayout';
 import AsyncContent from '../../components/AsyncContent';
-import EntityPicker from '../../components/EntityPicker';
+import RoomPicker from '../rooms/RoomPicker';
 import RecordReadingForm from './RecordReadingForm';
 import { DEFAULT_READING_TASK_QUERY } from './reading-task-query';
 
@@ -42,12 +42,17 @@ export default function RecordReadingPage() {
           {tasks.length > 1 && (
             <Form>
               <Form.Item label="抄表房间">
-                <EntityPicker
+                <RoomPicker
                   title="房间及月份"
                   placeholder="选择房间及月份"
-                  options={tasks.map((item) => ({
-                    value: item.taskId,
-                    label: `${item.apartmentName} · ${item.roomNo} · ${item.month}`,
+                  rooms={tasks.map((item) => ({
+                    id: item.taskId,
+                    roomNo: item.roomNo,
+                    apartmentId: item.apartmentId,
+                    apartmentName: item.apartmentName,
+                    floor: item.floor,
+                    status: item.roomStatus,
+                    detail: item.month,
                   }))}
                   value={selection}
                   onChange={setSelection}

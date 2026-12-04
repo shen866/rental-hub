@@ -1306,6 +1306,16 @@
             }
           },
           {
+            "name": "bookingId",
+            "required": false,
+            "in": "query",
+            "description": "从预订签约时允许选择该笔定金锁定的房间。",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "roomId",
             "required": false,
             "in": "query",
@@ -8036,7 +8046,7 @@
         "properties": {
           "hasOpenBooking": {
             "type": "boolean",
-            "description": "有未结束、未过入住日的预订时在房态视图显示标记。"
+            "description": "有生效中的定金预订时在房态视图显示标记。"
           },
           "rentalStatus": {
             "enum": [
@@ -8408,6 +8418,10 @@
             "type": "boolean",
             "description": "当前是否存在影响出租的未完成工单；字段名保留兼容"
           },
+          "hasOpenBooking": {
+            "type": "boolean",
+            "description": "房间是否已被定金预订锁定"
+          },
           "id": {
             "type": "string",
             "description": "房间 id"
@@ -8454,6 +8468,7 @@
         },
         "required": [
           "isRenovating",
+          "hasOpenBooking",
           "id",
           "roomNo",
           "status",
@@ -11633,6 +11648,23 @@
       "MeterReadingTaskDto": {
         "type": "object",
         "properties": {
+          "floor": {
+            "type": "number",
+            "nullable": true,
+            "description": "房间所在楼层"
+          },
+          "roomStatus": {
+            "enum": [
+              "PENDING_START",
+              "VACANT",
+              "OCCUPIED",
+              "PENDING_MOVE_IN",
+              "PENDING_MOVE_OUT",
+              "EXITED"
+            ],
+            "type": "string",
+            "description": "当前房间状态"
+          },
           "taskId": {
             "type": "string",
             "description": "任务标识：`${leaseId}:${month}`"
@@ -11722,6 +11754,8 @@
           }
         },
         "required": [
+          "floor",
+          "roomStatus",
           "taskId",
           "leaseId",
           "tenantId",
@@ -12276,6 +12310,30 @@
             "nullable": true,
             "format": "date"
           },
+          "depositAmount": {
+            "type": "number",
+            "nullable": true,
+            "description": "预订时实收的定金，历史意向记录为空。"
+          },
+          "depositMethod": {
+            "nullable": true,
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
+            "type": "string"
+          },
+          "depositPaidAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "recordedById": {
+            "type": "string",
+            "nullable": true
+          },
+          "paymentId": {
+            "type": "string",
+            "nullable": true,
+            "description": "定金签约后对应的唯一租约收款流水。"
+          },
           "id": {
             "type": "string"
           },
@@ -12292,6 +12350,11 @@
           "roomId",
           "roomLabel",
           "checkInDate",
+          "depositAmount",
+          "depositMethod",
+          "depositPaidAt",
+          "recordedById",
+          "paymentId",
           "id",
           "createdAt"
         ]
@@ -12314,6 +12377,21 @@
       "CreateBookingDto": {
         "type": "object",
         "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "同一次定金登记重试时复用，兼作预订编号。",
+            "format": "uuid"
+          },
+          "depositAmount": {
+            "type": "number",
+            "description": "已实际收取的预订定金（元）。",
+            "minimum": 0.01,
+            "maximum": 9999999999.99
+          },
+          "depositMethod": {
+            "type": "string",
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
+          },
           "contactName": {
             "type": "string",
             "maxLength": 100
@@ -12336,7 +12414,15 @@
             "maxLength": 500
           }
         },
-        "required": ["contactName", "phone", "roomId", "checkInDate"]
+        "required": [
+          "requestId",
+          "depositAmount",
+          "depositMethod",
+          "contactName",
+          "phone",
+          "roomId",
+          "checkInDate"
+        ]
       },
       "FeeTypeNameDto": {
         "type": "object",

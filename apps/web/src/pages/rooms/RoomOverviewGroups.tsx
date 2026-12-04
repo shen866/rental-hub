@@ -1,49 +1,60 @@
-import type { Room } from '@rental-hub/api-client';
+import { useId } from 'react';
+import type { MatrixRoom } from '../apartments/RoomMatrix';
 import RoomMatrixFloors from '../apartments/RoomMatrixFloors';
 import roomOverviewStyles from './RoomOverviewGroups.module.css';
 
-type RoomGroup = { apartment: Room['apartment']; rooms: Room[] };
+type OverviewRoom = MatrixRoom & {
+  apartmentId: string;
+  apartment: { name: string; address?: string | null };
+};
 
 /** 按房间首次出现的顺序排列公寓，追加数据时保留各组的相对位置。 */
-function groupRoomsByApartment(rooms: Room[]) {
-  const groups = new Map<string, RoomGroup>();
+function groupRoomsByApartment(rooms: OverviewRoom[]) {
+  const groups = new Map<string, OverviewRoom[]>();
   for (const room of rooms) {
-    const group = groups.get(room.apartmentId) ?? {
-      apartment: room.apartment,
-      rooms: [],
-    };
-    group.rooms.push(room);
+    const group = groups.get(room.apartmentId) ?? [];
+    group.push(room);
     groups.set(room.apartmentId, group);
   }
   return [...groups];
 }
 
-/** 每个公寓展示一组可横向滚动的房间矩阵，每层一行。 */
+/** 按公寓、楼层展示房间矩阵，挂牌信息在签约速览中横向排列。 */
 export default function RoomOverviewGroups({
   rooms,
   onOpen,
+  selectedIds,
+  showListingInfo = false,
 }: {
-  rooms: Room[];
-  onOpen: (room: Room) => void;
+  rooms: OverviewRoom[];
+  selectedIds?: string[];
+  showListingInfo?: boolean;
+  onOpen: (room: OverviewRoom) => void;
 }) {
+  const prefix = useId();
   return (
     <div className={roomOverviewStyles.roomOverviewGroups}>
       {groupRoomsByApartment(rooms).map(([id, group]) => (
         <section
           className={roomOverviewStyles.roomOverviewGroup}
           key={id}
-          aria-labelledby={`room-overview-apartment-${id}`}
+          aria-labelledby={`${prefix}-${id}`}
         >
           <header className={roomOverviewStyles.roomOverviewGroupHeading}>
-            <h2 id={`room-overview-apartment-${id}`}>
-              {group.apartment?.name ?? '未标注公寓'}
+            <h2 id={`${prefix}-${id}`}>
+              {group[0].apartment?.name ?? '未标注公寓'}
             </h2>
-            {group.apartment?.address && <p>{group.apartment.address}</p>}
+            {group[0].apartment?.address && <p>{group[0].apartment.address}</p>}
           </header>
           <RoomMatrixFloors
-            className={roomOverviewStyles.roomOverviewFloors}
-            rooms={group.rooms}
-            showListingInfo
+            className={
+              showListingInfo
+                ? roomOverviewStyles.roomOverviewFloors
+                : roomOverviewStyles.compactFloors
+            }
+            rooms={group}
+            selectedIds={selectedIds}
+            showListingInfo={showListingInfo}
             action="select"
             onOpen={onOpen}
           />

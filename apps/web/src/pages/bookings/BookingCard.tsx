@@ -2,9 +2,10 @@ import { CalendarOutline, EditSOutline, StopOutline } from 'antd-mobile-icons';
 import { Button, Tag, Card, Dialog } from 'antd-mobile';
 import { useNavigate } from 'react-router-dom';
 import type { Booking } from '@rental-hub/api-client';
+import { businessToday, formatMoney } from '../../lib/format';
+import { paymentMethodLabels } from '../../lib/labels';
 import { mobileStatusColor } from '../../lib/status-color';
 import statusStyles from '../../styles/status-tag.module.css';
-import layoutStyles from '../../styles/layout.module.css';
 import styles from './BookingCard.module.css';
 
 /** 预订卡片突出联系人、跟进状态和备注，结束预订通过明确标注的操作入口办理。 */
@@ -20,7 +21,36 @@ export default function BookingCard({
   onClose: () => void;
 }) {
   const navigate = useNavigate();
-  const canClose = canManage && !booking.closedAt;
+  const expired =
+    !!booking.checkInDate && booking.checkInDate < businessToday();
+  const open = !booking.closedAt && !expired;
+  const paid = booking.depositAmount != null;
+  const canClose = canManage && open && !paid;
+  const status = booking.paymentId
+    ? '已转租约付款'
+    : paid
+      ? open
+        ? '已收定金待签约'
+        : '到期未签约 · 定金不退'
+      : open
+        ? '历史意向'
+        : '已结束';
+
+  const details = [
+    { label: '房间', value: booking.roomLabel },
+    { label: '入住日期', value: booking.checkInDate },
+    {
+      label: '实收定金',
+      value: paid ? formatMoney(booking.depositAmount) : null,
+    },
+    {
+      label: '收款方式',
+      value:
+        paid && booking.depositMethod
+          ? paymentMethodLabels[booking.depositMethod]
+          : null,
+    },
+  ].filter(({ value }) => value);
 
   const confirmClose = async () => {
     if (
@@ -46,6 +76,7 @@ export default function BookingCard({
       state: {
         bookingContact: {
           id: booking.id,
+          depositAmount: booking.depositAmount,
           name: booking.contactName,
           phone: booking.phone,
         },
@@ -54,7 +85,7 @@ export default function BookingCard({
   }
 
   return (
-    <Card className={styles.bookingCard} bodyClassName={styles.cardBody}>
+    <Card className={styles.bookingCard}>
       <article>
         <header className={styles.cardHeader}>
           <span className={styles.bookingIcon}>
@@ -66,31 +97,37 @@ export default function BookingCard({
           </div>
           <Tag
             className={statusStyles.statusTag}
-            color={mobileStatusColor(booking.closedAt ? 'CLOSED' : 'FOLLOWING')}
+            color={mobileStatusColor(open ? 'FOLLOWING' : 'CLOSED')}
             fill="outline"
           >
-            {booking.closedAt ? '已结束' : '跟进中'}
+            {status}
           </Tag>
         </header>
-        {booking.roomLabel && (
-          <p className={styles.bookingNote}>房间：{booking.roomLabel}</p>
-        )}
-        {booking.checkInDate && (
-          <p className={styles.bookingNote}>入住日期：{booking.checkInDate}</p>
+        {details.length > 0 && (
+          <dl className={styles.details}>
+            {details.map(({ label, value }) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
         )}
         {booking.note && <p className={styles.bookingNote}>{booking.note}</p>}
-        {canClose && (
-          <div className={layoutStyles.cardActions}>
-            <Button
-              size="small"
-              fill="outline"
-              color="danger"
-              onClick={() => void confirmClose()}
-            >
-              <StopOutline aria-hidden="true" />
-              结束预订
-            </Button>
-            {canSign && (
+        {(canClose || (open && canSign)) && (
+          <div className={styles.actions}>
+            {canClose && (
+              <Button
+                size="small"
+                fill="outline"
+                color="danger"
+                onClick={() => void confirmClose()}
+              >
+                <StopOutline aria-hidden="true" />
+                结束预订
+              </Button>
+            )}
+            {open && canSign && (
               <Button
                 size="small"
                 color="primary"

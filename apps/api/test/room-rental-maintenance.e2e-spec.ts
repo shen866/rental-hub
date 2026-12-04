@@ -16,10 +16,15 @@ import {
   RoomStatus,
 } from '../src/modules/apartments/entities/room.entity';
 import { Booking } from '../src/modules/bookings/entities/booking.entity';
+import { Payment } from '../src/modules/bills/entities/payment.entity';
+import { PaymentsService } from '../src/modules/bills';
+import { LedgerService } from '../src/modules/ledger/ledger.service';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
 import { Deposit } from '../src/modules/leases/entities/deposit.entity';
 import { LeaseLifecycleService } from '../src/modules/leases/services/lease-lifecycle.service';
+import { Role } from '../src/modules/identity/entities/role.entity';
+import { User } from '../src/modules/identity/entities/user.entity';
 import { Tenant } from '../src/modules/tenants/entities/tenant.entity';
 import {
   activateApartment,
@@ -721,11 +726,24 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     const f = await fixture();
     const path = '/api/v1/staff/bookings';
     const data = {
+      requestId: randomUUID(),
+      depositAmount: 500,
+      depositMethod: 'WECHAT',
       contactName: '预订测试',
       phone: '18800001234',
       roomId: f.rooms[0].id,
       checkInDate: businessToday(),
     };
+    const clerk = await createUser(app);
+    const role = await dataSource.getRepository(Role).save({
+      code: 'booking-clerk',
+      name: '签约经办',
+      permissions: ['lease:manage'],
+    });
+    await dataSource
+      .getRepository(User)
+      .update(clerk.userId, { roleId: role.id });
+    await f.req.post(path).set(clerk.headers).send(data).expect(403);
     for (const field of Object.keys(data)) {
       await f.req
         .post(path)
@@ -738,6 +756,13 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       .set(headers)
       .send({ ...data, checkInDate: '1970-01-01' })
       .expect(400);
+    for (const depositAmount of [0, -1, 0.001]) {
+      await f.req
+        .post(path)
+        .set(headers)
+        .send({ ...data, depositAmount })
+        .expect(400);
+    }
     const created = await f.req.post(path).set(headers).send(data).expect(201);
     const id = created.body.data.id as string;
     const bookings = dataSource.getRepository(Booking);
@@ -746,7 +771,11 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       checkInDate: businessToday(),
       closedAt: null,
     });
-    await bookings.update(id, { checkInDate: key(-1) });
+    const priorMonth = today.subtract(1, 'month').format('YYYY-MM');
+    await bookings.update(id, {
+      checkInDate: key(-1),
+      depositPaidAt: new Date(`${priorMonth}-01T12:00:00+08:00`),
+    });
     const rooms = await f.req
       .get('/api/v1/staff/rooms')
       .query({ apartmentId: f.apartmentId })
@@ -770,6 +799,32 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     expect((await bookings.findOneByOrFail({ id })).closedAt).toEqual(
       new Date(`${key(0)}T00:00:00+08:00`),
     );
+    await app.get(BookingsService).cancelExpired();
+    expect(await bookings.findOneByOrFail({ id })).toMatchObject({
+      depositAmount: 500,
+      paymentId: null,
+    });
+    expect(await availableRooms(f, 0, 30)).toContain(data.roomId);
+    const summary = await app
+      .get(LedgerService)
+      .apartmentPeriod(f.apartmentId, key(0).slice(0, 7));
+    const previous = await app
+      .get(LedgerService)
+      .apartmentPeriod(f.apartmentId, priorMonth);
+    expect(previous.received).toBe(500);
+    expect(previous.receivable).toBe(0);
+    expect(summary.received).toBe(0);
+    expect(summary.receivable).toBe(500);
+    const signed = await f.req
+      .post('/api/v1/staff/leases')
+      .set(headers)
+      .send(f.lease)
+      .expect(201);
+    expect(
+      await dataSource
+        .getRepository(Payment)
+        .countBy({ leaseId: signed.body.data.id }),
+    ).toBe(0);
   });
 
   it('从预订签约时仅结束来源预订，失败回滚，重复签约被拒绝', async () => {
@@ -806,6 +861,9 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       .post('/api/v1/staff/bookings')
       .set(headers)
       .send({
+        requestId: randomUUID(),
+        depositAmount: 500,
+        depositMethod: 'WECHAT',
         contactName: '预订测试',
         phone: '18800001234',
         roomId: f.rooms[0].id,
@@ -823,64 +881,103 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     ]);
   });
 
-  it('新增和结束独立预订不会占用房间或阻止签约', async () => {
+  it('定金锁房，来源预订签约时只入账一次，多收金额留作预付款', async () => {
     const f = await fixture();
-    const created = await f.req
-      .post('/api/v1/staff/bookings')
-      .set(headers)
-      .send({
-        contactName: '看房租客',
-        phone: '18800001111',
-        roomId: f.rooms[0].id,
-        checkInDate: businessToday(),
-        note: '意向 101',
-      })
-      .expect(201);
-    const id = created.body.data.id as string;
-    expect(created.body.data).toMatchObject({
+    const path = '/api/v1/staff/bookings';
+    const roomId = f.rooms[0].id;
+    const data = {
+      requestId: randomUUID(),
       contactName: '看房租客',
-      closedAt: null,
-    });
-    const roomPath = `/api/v1/staff/rooms/${f.rooms[0].id}`;
-    const reserved = await f.req.get(roomPath).set(headers).expect(200);
-    expect(reserved.body.data).toMatchObject({
-      status: RoomStatus.VACANT,
-      hasOpenBooking: true,
-    });
-    const list = await f.req
-      .get('/api/v1/staff/bookings')
-      .set(headers)
-      .expect(200);
-    expect(list.body.data.items).toContainEqual(
-      expect.objectContaining({ id }),
-    );
+      phone: '18800001111',
+      roomId,
+      checkInDate: businessToday(),
+      depositAmount: 3500.25,
+      depositMethod: 'BANK_TRANSFER',
+    };
+    const reserve = (requestId: string) =>
+      f.req
+        .post(path)
+        .set(headers)
+        .send({ ...data, requestId });
+    const results = await Promise.all([
+      reserve(data.requestId),
+      reserve(randomUUID()),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 400]);
+    const booking = results.find((r) => r.status === 201)!.body.data as Booking;
+    const id = booking.id;
+    await reserve(id).expect(201);
     await f.req
-      .post('/api/v1/staff/leases')
+      .post(path)
       .set(headers)
-      .send(f.lease)
-      .expect(201);
+      .send({ ...data, requestId: id, depositAmount: 1 })
+      .expect(409);
+    expect(await availableRooms(f, 0, 30)).not.toContain(roomId);
+    const candidates = await f.req
+      .get('/api/v1/staff/rooms')
+      .set(headers)
+      .query({
+        apartmentId: f.apartmentId,
+        status: 'VACANT',
+        availableFrom: key(0),
+      })
+      .expect(200);
+    expect(candidates.body.data.total).toBe(1);
+    const ownRoom = await f.req
+      .get('/api/v1/staff/rooms/options')
+      .set(headers)
+      .query({ roomId, bookingId: id, availableFrom: key(0) })
+      .expect(200);
+    expect(ownRoom.body.data.total).toBe(1);
+    await f.req
+      .delete(`/api/v1/staff/rooms/${roomId}`)
+      .set(headers)
+      .expect(409);
+    const sign = (dto: object) =>
+      f.req
+        .post('/api/v1/staff/leases')
+        .set(headers)
+        .send({ ...f.lease, ...dto });
+    await sign({}).expect(409);
+    await sign({ roomId: f.rooms[1].id, bookingId: id }).expect(409);
+    await f.req.patch(`${path}/${id}/close`).set(headers).expect(409);
 
-    await f.req
-      .patch(`/api/v1/staff/bookings/${id}/close`)
-      .set(headers)
-      .expect(200);
-    const released = await f.req.get(roomPath).set(headers).expect(200);
-    expect(released.body.data.hasOpenBooking).toBe(false);
-    const closed = await dataSource
-      .getRepository(Booking)
-      .findOneByOrFail({ id });
-    expect(closed.closedAt).toBeInstanceOf(Date);
-    await f.req
-      .patch(`/api/v1/staff/bookings/${id}/close`)
-      .set(headers)
-      .expect(200);
+    const payments = dataSource.getRepository(Payment);
+    const record = jest.spyOn(app.get(PaymentsService), 'recordLeasePayment');
+    try {
+      record.mockRejectedValueOnce(new Error('测试转款失败'));
+      await sign({ bookingId: id }).expect(500);
+      expect(
+        await dataSource.getRepository(Booking).findOneByOrFail({ id }),
+      ).toMatchObject({ closedAt: null, paymentId: null });
+      expect(await dataSource.getRepository(Lease).countBy({ roomId })).toBe(0);
+      expect(await availableRooms(f, 0, 30)).not.toContain(roomId);
+    } finally {
+      record.mockRestore();
+    }
+    const signed = await sign({ bookingId: id }).expect(201);
+    const leaseId = signed.body.data.id as string;
+    const [payment] = await payments.findBy({ leaseId });
+    expect(payment).toMatchObject({
+      amount: data.depositAmount,
+      method: data.depositMethod,
+      paidAt: new Date(booking.depositPaidAt!),
+      recordedById: userId,
+      note: '预订定金转入',
+    });
+    const bills = await dataSource.getRepository(Bill).findBy({ leaseId });
+    const applied = bills.reduce((total, bill) => total + bill.paidAmount, 0);
+    expect(applied).toBeGreaterThan(0);
+    expect(payment.unallocatedAmount).toBeGreaterThan(0);
+    expect(applied + payment.unallocatedAmount).toBeCloseTo(
+      data.depositAmount,
+      2,
+    );
     expect(
       await dataSource.getRepository(Booking).findOneByOrFail({ id }),
-    ).toMatchObject({ closedAt: closed.closedAt });
-    expect(
-      await dataSource
-        .getRepository(Room)
-        .findOneByOrFail({ id: f.rooms[0].id }),
-    ).toMatchObject({ status: RoomStatus.OCCUPIED });
+    ).toMatchObject({ paymentId: payment.id });
+    await sign({ bookingId: id }).expect(400);
+    await reserve(id).expect(201);
+    expect(await payments.countBy({ leaseId })).toBe(1);
   });
 });

@@ -5,7 +5,7 @@ import {
   leasesControllerList,
   type LeaseDetailResponseDto,
 } from '@rental-hub/api-client';
-import EntityPicker from '../../components/EntityPicker';
+import RoomPicker from '../rooms/RoomPicker';
 import useCardList from '../../hooks/useCardList';
 import { canChangeLease } from './lease';
 
@@ -23,17 +23,17 @@ export default function TransferSourceField({
     getLeasesControllerListQueryKey,
     { status: 'OCCUPIED', keyword: keyword || undefined, pageSize: 40 },
   );
-  const options = (leases.data?.data.items ?? [])
-    .filter((item) => !item.checkoutPlan && canChangeLease(item))
+  const sourceRooms = (leases.data?.data.items ?? [])
+    .filter((item) => item.room && !item.checkoutPlan && canChangeLease(item))
     .map((item) => ({
-      value: item.id,
-      label: [item.room?.apartment?.name, item.room?.roomNo, item.tenant?.name]
-        .filter(Boolean)
-        .join(' · '),
+      ...item.room,
+      id: item.id,
+      apartmentName: item.room.apartment?.name ?? '未标注公寓',
+      detail: item.tenant?.name ?? undefined,
     }));
   return (
     <Form.Item label="旧房间" required>
-      <EntityPicker
+      <RoomPicker
         title="选择旧房间"
         placeholder="选择在住租约"
         value={lease ? [lease.id] : []}
@@ -51,7 +51,7 @@ export default function TransferSourceField({
               }
             : undefined
         }
-        options={options}
+        rooms={sourceRooms}
         loading={leases.isLoading}
         error={leases.error}
         onRetry={() => void leases.refetch()}

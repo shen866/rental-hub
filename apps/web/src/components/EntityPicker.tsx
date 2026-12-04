@@ -25,7 +25,7 @@ type EntityOption = {
 };
 
 /** 用紧凑入口打开可搜索的选择列表，兼容 Form 的数组值。 */
-export default function EntityPicker({
+export default function EntityPicker<T extends EntityOption>({
   title,
   options,
   value = [],
@@ -36,6 +36,7 @@ export default function EntityPicker({
   groupLabel,
   selectedOption,
   listFooter,
+  renderChoices,
   clearable = false,
   multiple = false,
   triggerVariant,
@@ -44,7 +45,7 @@ export default function EntityPicker({
   onRetry,
 }: {
   title: string;
-  options: EntityOption[];
+  options: T[];
   value?: string[];
   onChange?: (value: string[]) => void;
   placeholder?: string;
@@ -53,6 +54,7 @@ export default function EntityPicker({
   groupLabel?: (option: EntityOption) => string;
   selectedOption?: EntityOption;
   listFooter?: ReactNode;
+  renderChoices?: (items: T[], choose: (id: string) => void) => ReactNode;
   clearable?: boolean;
   multiple?: boolean;
   triggerVariant?: 'text';
@@ -102,6 +104,13 @@ export default function EntityPicker({
     if (!multiple) setVisible(false);
   }
 
+  function choose(id: string) {
+    if (!multiple) select([id]);
+    else if (value.includes(id))
+      select(value.filter((selected) => selected !== id));
+    else select([...value, id]);
+  }
+
   /** 所有分组使用同一份选中值，跨模块或搜索时保留已选项。 */
   function renderOptions(items: EntityOption[]) {
     if (desktop) {
@@ -121,15 +130,10 @@ export default function EntityPicker({
               checked={checked}
               disabled={option.disabled}
               onClick={() => {
-                if (!multiple) select([option.value]);
+                if (!multiple) choose(option.value);
               }}
               onChange={() => {
-                if (multiple)
-                  select(
-                    checked
-                      ? value.filter((id) => id !== option.value)
-                      : [...value, option.value],
-                  );
+                if (multiple) choose(option.value);
               }}
             />
             <span>
@@ -207,7 +211,9 @@ export default function EntityPicker({
       />
       <div ref={optionsRef} className={entityPickerStyles.entityPickerOptions}>
         <AsyncContent loading={loading} error={error} onRetry={onRetry}>
-          {groupLabel && desktop ? (
+          {renderChoices ? (
+            renderChoices(filtered, choose)
+          ) : groupLabel && desktop ? (
             [...groups].map(([label, items]) => (
               <details
                 key={label}

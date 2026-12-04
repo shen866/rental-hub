@@ -19,7 +19,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { amountRule } from '../../lib/amount-rule';
 import DateField from '../../components/DateField';
-import EntityPicker from '../../components/EntityPicker';
+import RoomPicker from '../rooms/RoomPicker';
 import { businessToday, getErrorMessage } from '../../lib/format';
 import CheckoutInspectionFeeFields from '../checkouts/CheckoutInspectionFeeFields';
 import CheckoutKeyCountField from '../checkouts/CheckoutKeyCountField';
@@ -182,12 +182,9 @@ export default function LeaseTransferForm({
       void quote.refetch();
     },
   });
-  const options = (rooms.data?.data.items ?? [])
-    .filter((room) => room.id !== lease.roomId)
-    .map((room) => ({
-      label: [room.apartmentName, room.roomNo].filter(Boolean).join(' '),
-      value: room.id,
-    }));
+  const targetRooms = (rooms.data?.data.items ?? []).filter(
+    (room) => room.id !== lease.roomId,
+  );
   const utilityInputs = {
     leaseId: lease.id,
     terminateDate: oldEndDate,
@@ -387,7 +384,7 @@ export default function LeaseTransferForm({
                   validator: (_, ids?: string[]) =>
                     !ids?.length ||
                     targetRoom?.value === ids[0] ||
-                    options.some((option) => option.value === ids[0])
+                    targetRooms.some((room) => room.id === ids[0])
                       ? Promise.resolve()
                       : Promise.reject(
                           new Error('请重新选择该租期内的空置房间'),
@@ -395,7 +392,7 @@ export default function LeaseTransferForm({
                 },
               ]}
             >
-              <EntityPicker
+              <RoomPicker
                 title="选择空置房间"
                 onSearch={setTargetKeyword}
                 selectedOption={targetRoom}
@@ -413,7 +410,7 @@ export default function LeaseTransferForm({
                   )
                 }
                 placeholder="选择新租期内的空房"
-                options={options}
+                rooms={targetRooms}
                 loading={rooms.isLoading}
                 error={rooms.error}
                 onRetry={() => void rooms.refetch()}

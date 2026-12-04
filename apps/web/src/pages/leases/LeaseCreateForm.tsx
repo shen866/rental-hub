@@ -82,7 +82,12 @@ function toTenantOption({
 type TenantOption = ReturnType<typeof toTenantOption>;
 type SigningState = {
   signingStartIndex?: number;
-  bookingContact?: { id?: string; name?: string | null; phone?: string | null };
+  bookingContact?: {
+    depositAmount?: number | null;
+    id?: string;
+    name?: string | null;
+    phone?: string | null;
+  };
   signingDraft?: {
     roomId: string;
     apartmentId: string;
@@ -167,6 +172,7 @@ export default function LeaseCreateForm({
     {
       roomId,
       status: 'VACANT',
+      bookingId: contact?.id,
       pageSize: 1,
       availableFrom: leaseStart || today(),
       availableTo: leaseEnd || leaseStart || today(),
@@ -366,9 +372,13 @@ export default function LeaseCreateForm({
         <span>
           {room.apartment?.name} {room.roomNo}
         </span>
-        <Button size="small" fill="none" color="primary" onClick={changeRoom}>
-          更换房间
-        </Button>
+        {contact?.depositAmount ? (
+          <span>定金 {formatMoney(contact.depositAmount)} 将转为租约付款</span>
+        ) : (
+          <Button size="small" fill="none" color="primary" onClick={changeRoom}>
+            更换房间
+          </Button>
+        )}
       </div>
       {unavailable && (
         <p className={layoutStyles.emptyHint}>

@@ -52,7 +52,10 @@ export default function DashboardActions() {
       path: '/bookings?action=create',
       icon: <CalendarOutline />,
       tone: shortcutStyles.purple,
-      visible: hasPermission(user, 'lease:manage'),
+      visible:
+        hasPermission(user, 'lease:manage') &&
+        hasPermission(user, 'payment:collect') &&
+        hasPermission(user, 'room:view'),
     },
     {
       title: '水电抄表',

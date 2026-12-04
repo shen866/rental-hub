@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { DataSource, In, Not } from 'typeorm';
+import { And, Between, DataSource, In, IsNull, LessThan, Not } from 'typeorm';
 import {
   businessToday,
   businessDateStart,
@@ -9,6 +9,7 @@ import {
 } from '../../common/utils/date.util';
 import { summarizeDepositTransactions } from '../../common/utils/deposit.util';
 import { addMoney, roundMoney, subMoney } from '../../common/utils/money.util';
+import { Booking } from '../bookings/entities/booking.entity';
 import { Apartment } from '../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import { BillCategory } from '../bills/entities/receivable.types';
@@ -99,8 +100,8 @@ export class LedgerService {
       )
       SELECT
         (SELECT COALESCE(SUM(cash.amount),0) FROM (${operatingReceiptEntriesSql}) cash
-          JOIN tenant_leases l ON l.id=cash."leaseId"
-          WHERE cash."occurredAt">=$2 AND cash."occurredAt"<$3) AS received,
+          JOIN rooms r ON r.id=cash."roomId"
+          WHERE r."apartmentId"=$1 AND cash."occurredAt">=$2 AND cash."occurredAt"<$3) AS received,
         (SELECT COALESCE(SUM(d.amount),0) FROM disbursements d JOIN expenses e ON e.id=d."expenseId"
           LEFT JOIN master_leases m ON m.id=e."masterLeaseId"
           WHERE COALESCE(e."apartmentId",m."apartmentId")=$1 AND e.source <> 'DEPOSIT' AND d."paidAt">=$2 AND d."paidAt"<$3) AS paid,
@@ -264,7 +265,28 @@ export class LedgerService {
         bill.category !== BillCategory.DEPOSIT &&
         this.inPeriod(receivableDueDate(bill), start, end),
     );
-    const actualReceivable = addMoney(...periodBills.map(requireBillAmount));
+    // 定金在到期日终成为收入，实收仍归原收款月份。签约转款已归租约账单。
+    const retainedDeposits = roomIds.length
+      ? await this.dataSource.getRepository(Booking).find({
+          select: { depositAmount: true },
+          where: {
+            roomId: In(roomIds),
+            depositAmount: Not(IsNull()),
+            paymentId: IsNull(),
+            checkInDate: And(
+              Between(
+                dayjs.utc(start).subtract(1, 'day').format('YYYY-MM-DD'),
+                dayjs.utc(end).subtract(2, 'day').format('YYYY-MM-DD'),
+              ),
+              LessThan(businessToday()),
+            ),
+          },
+        })
+      : [];
+    const actualReceivable = addMoney(
+      ...retainedDeposits.map((booking) => booking.depositAmount ?? 0),
+      ...periodBills.map(requireBillAmount),
+    );
     const expected = this.expectedLeaseAmounts(leases, bills, start, end);
     const expectedReceivable = addMoney(expected.rent, expected.feeIncome);
     const receivable = addMoney(actualReceivable, expectedReceivable);

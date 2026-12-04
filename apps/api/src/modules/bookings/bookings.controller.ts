@@ -9,6 +9,8 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { User } from '../identity/entities/user.entity';
 import { RequireAny } from '../../common/decorators/require-any-permissions.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
@@ -32,10 +34,10 @@ export class BookingsController {
   }
 
   @Post()
-  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE, PERMISSIONS.PAYMENT_COLLECT)
   @ApiCreatedResponse({ type: Booking })
-  create(@Body() dto: CreateBookingDto) {
-    return this.bookings.create(dto);
+  create(@Body() dto: CreateBookingDto, @CurrentUser() user: User) {
+    return this.bookings.create(dto, user.id);
   }
 
   @Patch(':id/close')
