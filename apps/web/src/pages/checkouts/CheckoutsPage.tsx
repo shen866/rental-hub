@@ -1,4 +1,5 @@
 import { Card, InfiniteScroll, Tag } from 'antd-mobile';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   checkoutsControllerList,
@@ -19,14 +20,20 @@ import { mobileStatusColor } from '../../lib/status-color';
 /** 按验收状态查找跨合同的退房记录。 */
 export default function CheckoutsPage() {
   const { user } = useAuth();
-  const [params, setParams] = useSearchParams();
-  const status = Object.values(CheckoutsControllerListStatus).find(
-    (value) => value === params.get('status'),
-  );
+  const [params] = useSearchParams();
   const canViewLeases = hasPermission(user, 'lease:view');
+  const [filter, setFilter] = useState<string>(() =>
+    canViewLeases && params.get('view') === 'CHECKOUT_PENDING'
+      ? 'CHECKOUT_PENDING'
+      : (Object.values(CheckoutsControllerListStatus).find(
+          (value) => value === params.get('status'),
+        ) ?? ''),
+  );
+  const status = Object.values(CheckoutsControllerListStatus).find(
+    (value) => value === filter,
+  );
   const canView = canViewLeases || hasPermission(user, 'master_lease:view');
-  const pendingView =
-    canViewLeases && params.get('view') === 'CHECKOUT_PENDING';
+  const pendingView = canViewLeases && filter === 'CHECKOUT_PENDING';
   const pending = useRemindersControllerList({
     query: {
       enabled: pendingView,
@@ -59,16 +66,7 @@ export default function CheckoutsPage() {
                 ),
               ]}
               value={[pendingView ? 'CHECKOUT_PENDING' : (status ?? '')]}
-              onChange={([value]) =>
-                setParams(
-                  value === 'CHECKOUT_PENDING'
-                    ? { view: value }
-                    : value
-                      ? { status: value }
-                      : {},
-                  { replace: true },
-                )
-              }
+              onChange={([value]) => setFilter(value)}
             />
           </div>
           {pendingView ? (

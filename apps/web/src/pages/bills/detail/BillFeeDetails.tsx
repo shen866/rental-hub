@@ -4,7 +4,6 @@ import {
   useBillsControllerGetById,
   useBillsControllerHistory,
 } from '@rental-hub/api-client';
-import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { mobileStatusColor } from '../../../lib/status-color';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
@@ -18,8 +17,13 @@ import BillActions from './BillActions';
 import BillDetailRecords from './BillDetailRecords';
 
 /** 展示指定账单的明细、收款记录及当前可办理的操作。 */
-export default function BillFeeDetails({ billId }: { billId: string }) {
-  const navigate = useNavigate();
+export default function BillFeeDetails({
+  billId,
+  onSelectRelated,
+}: {
+  billId: string;
+  onSelectRelated: (statementId: string, feeId: string) => void;
+}) {
   const { user } = useAuth();
   const canView = hasPermission(user, 'bill:view');
   const canManage = hasPermission(user, 'bill:manage');
@@ -146,7 +150,7 @@ export default function BillFeeDetails({ billId }: { billId: string }) {
                       bill={bill}
                       onSelect={(statementId, id) => {
                         setAction(null);
-                        void navigate(`/bills/${statementId}?fee=${id}`);
+                        onSelectRelated(statementId, id);
                       }}
                     />
                     <BillDetailRecords

@@ -41,10 +41,14 @@ export default function WorkOrderCreatePage() {
   const [selectingTime, setSelectingTime] = useState(false);
   const [selectedRooms, setSelectedRooms] = useState<RoomOptionDto[]>([]);
   const generatedDescription = useRef('');
-  const initialType =
-    workOrderTypeOptions.find(({ value }) => value === params.get('type'))
-      ?.value ?? 'REPAIR';
-  const initialApartmentId = params.get('apartmentId') ?? undefined;
+  const [initialType] = useState(
+    () =>
+      workOrderTypeOptions.find(({ value }) => value === params.get('type'))
+        ?.value ?? 'REPAIR',
+  );
+  const [initialApartmentId] = useState(
+    () => params.get('apartmentId') ?? undefined,
+  );
   const canCreate = workOrderCreate.every((permission) =>
     hasPermission(user, permission),
   );

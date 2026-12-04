@@ -31,10 +31,20 @@ const PAGE_SIZE = 20;
 
 /** 统一登记、流转、执行和验收所有类型的工单。 */
 export default function WorkOrdersPage() {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const { user } = useAuth();
   const navigate = useNavigate();
   const desktop = useDesktopLayout();
+  const [filters, setFilters] = useState<WorkOrderFilters>(() => {
+    const scope = params.get('scope');
+    return {
+      type: workOrderTypeOptions.find(
+        ({ value }) => value === params.get('type'),
+      )?.value,
+      scope: scope === 'OPEN' || scope === 'CLOSED' ? scope : undefined,
+      apartmentId: params.get('apartmentId') || undefined,
+    };
+  });
 
   const [editor, setEditor] = useState<WorkOrderDto | null>(null);
   const [expenseId, setExpenseId] = useState<string | null>(null);
@@ -43,17 +53,8 @@ export default function WorkOrdersPage() {
 
   const canView = hasPermission(user, 'work_order:view');
   const canViewApartments = hasPermission(user, 'apartment:view');
-  const type = workOrderTypeOptions.find(
-    ({ value }) => value === params.get('type'),
-  )?.value;
-  const requestedScope = params.get('scope');
-  const scope =
-    requestedScope === 'OPEN' || requestedScope === 'CLOSED'
-      ? requestedScope
-      : undefined;
-  const apartmentId = canViewApartments
-    ? params.get('apartmentId') || undefined
-    : undefined;
+  const { type, scope } = filters;
+  const apartmentId = canViewApartments ? filters.apartmentId : undefined;
   const list = useCardList(
     workOrdersControllerList,
     getWorkOrdersControllerListQueryKey,
@@ -76,16 +77,12 @@ export default function WorkOrdersPage() {
     hasPermission(user, permission),
   );
 
-  const applyFilters = (filters: WorkOrderFilters) => {
-    const next = new URLSearchParams(params);
-    next.delete('type');
-    next.delete('scope');
-    next.delete('apartmentId');
-    if (filters.type) next.set('type', filters.type);
-    if (filters.scope) next.set('scope', filters.scope);
-    if (filters.apartmentId) next.set('apartmentId', filters.apartmentId);
-    setParams(next, { replace: true });
-  };
+  function openCreateForm() {
+    const search = new URLSearchParams();
+    if (type) search.set('type', type);
+    if (apartmentId) search.set('apartmentId', apartmentId);
+    void navigate({ pathname: '/work-orders/new', search: search.toString() });
+  }
   function openEditor(next: WorkOrderDto) {
     if (mutations.pending) return;
     setExpenseId(null);
@@ -123,19 +120,11 @@ export default function WorkOrdersPage() {
             <WorkOrderFilterDrawer
               filters={{ type, scope, apartmentId }}
               canViewApartments={canViewApartments}
-              onApply={applyFilters}
+              onApply={setFilters}
             />
           )}
           {canCreate && (
-            <Button
-              color="primary"
-              onClick={() =>
-                void navigate({
-                  pathname: '/work-orders/new',
-                  search: params.toString(),
-                })
-              }
-            >
+            <Button color="primary" onClick={openCreateForm}>
               <AddOutline aria-hidden="true" /> 创建工单
             </Button>
           )}

@@ -78,6 +78,7 @@ function toTenantOption({
 type TenantOption = ReturnType<typeof toTenantOption>;
 type SigningState = {
   signingStartIndex?: number;
+  restoreSigningDraft?: boolean;
   bookingContact?: {
     depositAmount?: number | null;
     id?: string;
@@ -136,6 +137,8 @@ export default function LeaseCreateForm({
   const state = location.state as SigningState | null;
   const contact = state?.bookingContact;
   const draft = state?.signingDraft;
+  const restoreSigningDraft =
+    state?.restoreSigningDraft && draft?.roomId === roomId;
   const navigate = useNavigate();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -318,8 +321,12 @@ export default function LeaseCreateForm({
     if (leaseStart) search.set('availableFrom', leaseStart);
     if (leaseEnd) search.set('availableTo', leaseEnd);
     void navigate(
-      { pathname: location.pathname, search: search.toString() },
-      { replace: true, state: nextState },
+      {
+        pathname: location.pathname,
+        search: location.search,
+        hash: location.hash,
+      },
+      { replace: true, state: { ...nextState, restoreSigningDraft: true } },
     );
     void navigate(
       { pathname: '/rooms', search: search.toString() },
@@ -414,8 +421,12 @@ export default function LeaseCreateForm({
           rentAmount: room.targetRent ? String(room.targetRent) : '',
           roomDepositAmount: '',
           ...draft?.values,
-          startDate: initialStartDate || draft?.values.startDate || today(),
-          endDate: initialEndDate || draft?.values.endDate || '',
+          startDate: restoreSigningDraft
+            ? draft.values.startDate || today()
+            : initialStartDate || draft?.values.startDate || today(),
+          endDate: restoreSigningDraft
+            ? draft.values.endDate || ''
+            : initialEndDate || draft?.values.endDate || '',
           paymentDay:
             draft?.values.paymentDay ??
             String(dayjs(initialStartDate || today()).date()),

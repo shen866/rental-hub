@@ -1,5 +1,6 @@
 import { AddOutline, LoopOutline } from 'antd-mobile-icons';
 import { SearchBar, Card, Button, Tabs, InfiniteScroll } from 'antd-mobile';
+import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useApartmentsControllerListOptions,
@@ -32,28 +33,35 @@ const startPeriods = [
 const sortOptions = [
   { value: 'updatedAt', label: '按更新时间排序' },
   { value: 'createdAt', label: '按创建时间排序' },
-];
+] satisfies { value: 'updatedAt' | 'createdAt'; label: string }[];
 
 /** 合同列表支持按公寓和履约状态组合筛选。 */
 export default function LeasesPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+
+  const [selectedApartmentId, setApartmentId] = useState(
+    () => params.get('apartmentId') || undefined,
+  );
+  const [keyword, setKeyword] = useState(() => params.get('keyword') ?? '');
+  const [segment, setSegment] = useState(
+    () =>
+      segments.find(({ key }) => key === params.get('status'))?.key ?? 'ALL',
+  );
+  const [period, setPeriod] = useState(
+    () =>
+      startPeriods.find(({ value }) => value === params.get('startPeriod'))
+        ?.value ?? 'ALL',
+  );
+  const [sortBy, setSortBy] = useState<(typeof sortOptions)[number]['value']>(
+    () => (params.get('sortBy') === 'createdAt' ? 'createdAt' : 'updatedAt'),
+  );
 
   const canView = hasPermission(user, 'lease:view');
   const canManage = hasPermission(user, 'lease:manage');
   const canViewApartments = hasPermission(user, 'apartment:view');
-  const apartmentId = canViewApartments
-    ? params.get('apartmentId') || undefined
-    : undefined;
-  const keyword = params.get('keyword') ?? '';
-  const segment =
-    segments.find(({ key }) => key === params.get('status'))?.key ?? 'ALL';
-  const period =
-    startPeriods.find(({ value }) => value === params.get('startPeriod'))
-      ?.value ?? 'ALL';
-  const sortBy =
-    params.get('sortBy') === 'createdAt' ? 'createdAt' : 'updatedAt';
+  const apartmentId = canViewApartments ? selectedApartmentId : undefined;
   const filters = {
     apartmentId,
     keyword: keyword.trim() || undefined,
@@ -102,16 +110,6 @@ export default function LeasesPage() {
   const canCollect =
     canViewBills && hasPermission(user, 'payment:collect') && pending.isSuccess;
 
-  function changeFilter(
-    key: 'status' | 'keyword' | 'apartmentId' | 'startPeriod' | 'sortBy',
-    value?: string,
-  ) {
-    const next = new URLSearchParams(window.location.search);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    setParams(next, { replace: true });
-  }
-
   return (
     <div
       className="[&>header]:[--outer-space:max(0px,calc((100%_-_var(--content-width,var(--mobile-page-width)))_/_2))]
@@ -156,7 +154,7 @@ export default function LeasesPage() {
                 aria-label="搜索租约"
                 placeholder="搜索房号、公寓、租客或编号"
                 value={keyword}
-                onChange={(value) => changeFilter('keyword', value)}
+                onChange={setKeyword}
               />
             )}
             {canCreateLease && (
@@ -173,7 +171,9 @@ export default function LeasesPage() {
               aria-label="租约状态"
               activeKey={segment}
               onChange={(key) =>
-                changeFilter('status', key === 'ALL' ? undefined : key)
+                setSegment(
+                  segments.find((item) => item.key === key)?.key ?? 'ALL',
+                )
               }
             >
               {segments.map(({ key, label }) => {
@@ -214,12 +214,7 @@ export default function LeasesPage() {
                       [.scope-leases-page-periods_&[aria-pressed=true]]:text-brand-ink
                       focus-visible:[outline:2px_solid_var(--field-focus)]"
                     aria-pressed={period === value}
-                    onClick={() =>
-                      changeFilter(
-                        'startPeriod',
-                        value === 'ALL' ? undefined : value,
-                      )
-                    }
+                    onClick={() => setPeriod(value)}
                   >
                     {label}
                   </Button>
@@ -236,7 +231,7 @@ export default function LeasesPage() {
                     onRetry={() => void apartments.refetch()}
                     options={options}
                     value={apartmentId ? [apartmentId] : []}
-                    onChange={([id]) => changeFilter('apartmentId', id)}
+                    onChange={([id]) => setApartmentId(id)}
                   />
                 </div>
               )}
@@ -255,12 +250,7 @@ export default function LeasesPage() {
                   triggerVariant="inline"
                   options={sortOptions}
                   value={[sortBy]}
-                  onChange={([value]) =>
-                    changeFilter(
-                      'sortBy',
-                      value === 'updatedAt' ? undefined : value,
-                    )
-                  }
+                  onChange={([value]) => setSortBy(value)}
                 />
               </div>
             </div>

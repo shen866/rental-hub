@@ -13,6 +13,7 @@
 
 - 请求函数、React Query hooks、缓存键与契约类型从 `@rental-hub/api-client` 引入。优先用生成的 hooks，缺少 mutation hook 时用 `useMutation` 调用生成的请求函数，禁止手写 URL。
 - 卡片列表使用 `useCardList` 组合 TanStack Query 的 `useInfiniteQuery`、生成的请求函数与缓存键。先规范化路由及筛选参数，切换筛选时使用新查询键，从第一页加载。
+- 页面内的搜索、筛选、排序和页签由组件状态管理，交互不得写入 query、修改地址或触发路由跳转。需要通过链接指定初始条件的页面，仅在进入页面时读取并校验 query，用于初始化组件状态。打开其他页面时，从当前生效的条件构造目标页所需的 query。
 - 业务对象与计算口径以[领域设计](../../docs/领域设计.md)为准。列表、详情与操作遵循后端状态约束及写入接口。权限变化后重新校验，禁止用本地修改状态或假按钮替代接口调用。
 - 必填字段在 `Form.Item` 校验规则中设置 `required: true`，由组件生成星号并校验。条件必填共用同一业务条件，选填项省略该规则。
 - 表单值与接口字段不同时，表单类型就在组件文件内声明。各弹层表单就近维护自己的字段、必填校验、空值与备注处理。提交处理器将选择器数组、金额字符串等转换为 DTO 要求的类型。
@@ -91,14 +92,16 @@ export default function RecordListPage() {
 
   // 本地输入与状态
   const [form] = Form.useForm<RecordFormValues>();
+  const [keyword, setKeyword] = useState(
+    () => searchParams.get('keyword') ?? '',
+  );
   const [editing, setEditing] = useState<RecordListItemDto | null>(null);
 
   // 读请求 → 写请求
-  const keyword = searchParams.get('keyword') ?? undefined;
   const list = useCardList(
     recordsControllerList,
     getRecordsControllerListQueryKey,
-    { keyword, pageSize: 20 },
+    { keyword: keyword.trim() || undefined, pageSize: 20 },
   );
   const update = useRecordsControllerUpdate({
     mutation: {
@@ -131,6 +134,7 @@ export default function RecordListPage() {
   // 渲染：卡片列表 → 滚动加载 → 编辑弹层
   return (
     <>
+      <SearchBar value={keyword} onChange={setKeyword} />
       {rows.map((row) => (
         <Card key={row.id} title={row.name}>
           <Button size="small" onClick={() => handleEdit(row)}>

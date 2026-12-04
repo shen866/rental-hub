@@ -1,4 +1,5 @@
 import { NavBar, ProgressBar } from 'antd-mobile';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useLedgerControllerOverview } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
@@ -14,14 +15,16 @@ import ApartmentLedgerRows from './ApartmentLedgerRows';
 export default function ApartmentOperationsPage() {
   const goBack = usePageBack();
   const { user } = useAuth();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+
+  const [period, setPeriod] = useState(() => {
+    const requestedPeriod = searchParams.get('period') ?? '';
+    return /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedPeriod)
+      ? requestedPeriod
+      : currentMonth();
+  });
 
   const canViewLedger = hasPermission(user, 'ledger:view');
-  const requestedPeriod = searchParams.get('period') ?? '';
-  const period = /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedPeriod)
-    ? requestedPeriod
-    : currentMonth();
-
   const overview = useLedgerControllerOverview(
     { period },
     { query: { enabled: canViewLedger } },
@@ -52,12 +55,7 @@ export default function ApartmentOperationsPage() {
     : [];
   const largestAmount = Math.max(0, ...amounts.map(({ value }) => value));
   const monthField = canViewLedger && (
-    <MonthField
-      value={period}
-      onChange={(month) =>
-        setSearchParams({ period: month }, { replace: true })
-      }
-    />
+    <MonthField value={period} onChange={setPeriod} />
   );
 
   return (

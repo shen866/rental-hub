@@ -34,17 +34,19 @@ export default function ApartmentsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
 
   const [creating, setCreating] = useState(false);
+  const [keyword, setKeyword] = useState(() => params.get('keyword') ?? '');
+  const [status, setStatus] = useState(
+    () =>
+      statusOptions.find(({ value }) => value === params.get('status'))
+        ?.value ?? 'ALL',
+  );
 
   const canView = hasPermission(user, 'apartment:view');
   const canViewMasterLeases = hasPermission(user, 'master_lease:view');
-  const keyword = params.get('keyword') ?? '';
   const search = keyword.trim() || undefined;
-  const rawStatus = params.get('status') ?? 'ALL';
-  const status =
-    statusOptions.find(({ value }) => value === rawStatus)?.value ?? 'ALL';
 
   const list = useCardList(
     apartmentsControllerList,
@@ -83,13 +85,13 @@ export default function ApartmentsPage() {
     );
   };
   const changeStatus = (next: string) => {
-    const updated = new URLSearchParams(params);
-    if (next === 'ALL') updated.delete('status');
-    else updated.set('status', next);
-    setParams(updated, { replace: true });
+    setStatus(
+      statusOptions.find(({ value }) => value === next)?.value ?? 'ALL',
+    );
   };
   const handleApartmentCreated = () => {
-    setParams({ status: 'PREPARING' }, { replace: true });
+    setKeyword('');
+    setStatus('PREPARING');
     void queryClient.invalidateQueries({
       queryKey: getApartmentsControllerListQueryKey(),
     });
@@ -116,12 +118,7 @@ export default function ApartmentsPage() {
               aria-label="搜索公寓名称或地址"
               value={keyword}
               placeholder="搜索公寓名称或地址"
-              onChange={(value) => {
-                const updated = new URLSearchParams(params);
-                if (value) updated.set('keyword', value);
-                else updated.delete('keyword');
-                setParams(updated, { replace: true });
-              }}
+              onChange={setKeyword}
             />
           )}
           {canManage && (

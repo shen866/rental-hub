@@ -1,5 +1,4 @@
 import { List, Tag } from 'antd-mobile';
-import { Link } from 'react-router-dom';
 import {
   billName,
   billCategoryLabels,
@@ -11,8 +10,10 @@ import { billStatusLabels } from '../../../lib/labels';
 /** 在所属账单内部列出票面金额、计费期间及费用核销进度。 */
 export default function StatementFees({
   statement,
+  onSelect,
 }: {
   statement: BillStatementDto;
+  onSelect: (feeId: string) => void;
 }) {
   return (
     <section>
@@ -41,14 +42,15 @@ export default function StatementFees({
                   : `${outstanding < 0 ? '待退' : '待收'} ${formatMoney(Math.abs(outstanding))}`;
           return (
             <List.Item key={fee.id}>
-              <Link
-                className="[&>div]:flex [&>div]:items-center [&>div]:gap-2.5 [&_small]:text-muted [&_small]:text-[13px]
-                  [&>div:last-child>span]:text-muted [&>div:last-child>span]:text-[13px] [&>div]:justify-between
-                  block text-ink p-0 no-underline [&_small]:block [&_small]:my-2 [&_small]:mx-0
+              <button
+                type="button"
+                className="[&>span]:flex [&>span]:items-center [&>span]:gap-2.5 [&_small]:text-muted [&_small]:text-[13px]
+                  [&>span:last-child>span]:text-muted [&>span:last-child>span]:text-[13px] [&>span]:justify-between
+                  block w-full cursor-pointer border-0 bg-transparent p-0 text-left [font:inherit] text-ink [&_small]:block [&_small]:my-2 [&_small]:mx-0
                   [&_strong]:[overflow-wrap:anywhere] [&_b]:[overflow-wrap:anywhere]"
-                to={`/bills/${statement.id}?fee=${fee.id}`}
+                onClick={() => onSelect(fee.id)}
               >
-                <div>
+                <span>
                   <strong>
                     {billName(fee)}{' '}
                     <Tag fill="outline" color="primary">
@@ -56,17 +58,17 @@ export default function StatementFees({
                     </Tag>
                   </strong>
                   <b>{formatMoney(fee.issuedAmount ?? null)}</b>
-                </div>
+                </span>
                 <small>
                   计费期间 · {formatDate(fee.periodStart)} 至{' '}
                   {formatDate(fee.periodEnd)}
                 </small>
                 {fee.note && <small>{fee.note}</small>}
-                <div>
+                <span>
                   <span>{billStatusLabels[fee.status]}</span>
                   <span>{progress}</span>
-                </div>
-              </Link>
+                </span>
+              </button>
             </List.Item>
           );
         })}

@@ -39,14 +39,15 @@ const sortOptions = [
 /** 以应收截止月份浏览账单。 */
 export default function BillsPage() {
   const { user } = useAuth();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const currentMonth = businessToday().slice(0, 7);
-  const dueToday = params.get('due') === 'today';
-  const requestedMonth = dueToday ? currentMonth : params.get('month');
-  const month =
-    requestedMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth)
+  const [dueToday, setDueToday] = useState(() => params.get('due') === 'today');
+  const [month, setMonth] = useState(() => {
+    const requestedMonth = params.get('month') ?? '';
+    return !dueToday && /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth)
       ? requestedMonth
       : currentMonth;
+  });
   const [status, setStatus] = useState('未收齐');
   const [sort, setSort] = useState('issued');
   const [moreOpen, setMoreOpen] = useState(false);
@@ -109,7 +110,14 @@ export default function BillsPage() {
     );
   }
   function selectMonth(month: string) {
-    setParams({ month }, { replace: true });
+    setMonth(month);
+    setDueToday(false);
+    setLimit(DISPLAY_BATCH);
+  }
+
+  function selectStatus(value: string) {
+    setDueToday(value === '今日到期');
+    if (value !== '今日到期') setStatus(value);
     setLimit(DISPLAY_BATCH);
   }
   return (
@@ -172,16 +180,7 @@ export default function BillsPage() {
             style={{ '--content-padding': '0' }}
             aria-label="账单状态"
             activeKey={dueToday ? '今日到期' : status}
-            onChange={(value) => {
-              if (value === '今日到期')
-                setParams({ due: 'today' }, { replace: true });
-              else {
-                if (dueToday)
-                  setParams({ month: currentMonth }, { replace: true });
-                setStatus(value);
-              }
-              setLimit(DISPLAY_BATCH);
-            }}
+            onChange={selectStatus}
           >
             {[...statuses, ...(month === currentMonth ? ['今日到期'] : [])].map(
               (key) => (

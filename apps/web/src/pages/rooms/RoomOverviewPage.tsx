@@ -1,4 +1,5 @@
 import { InfiniteScroll, NavBar } from 'antd-mobile';
+import { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   getRoomsControllerListQueryKey,
@@ -23,20 +24,25 @@ export default function RoomOverviewPage() {
   const { user } = useAuth();
   const state = useLocation().state as { signingStartIndex?: number } | null;
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+
+  const [selection, setSelection] = useState<RoomOverviewFilters>(() => ({
+    keyword: params.get('keyword') || undefined,
+    apartmentId: params.get('apartmentId') || undefined,
+    availableFrom: params.get('availableFrom') || undefined,
+    availableTo: params.get('availableTo') || undefined,
+  }));
 
   const canCreateLease =
     hasPermission(user, 'room:view') && hasPermission(user, 'lease:manage');
   const canViewApartments = hasPermission(user, 'apartment:view');
-  const availableFrom = params.get('availableFrom') || undefined;
+  const availableFrom = selection.availableFrom || undefined;
   const availableTo = availableFrom
-    ? params.get('availableTo') || undefined
+    ? selection.availableTo || undefined
     : undefined;
   const filters = {
-    keyword: params.get('keyword')?.trim() || undefined,
-    apartmentId: canViewApartments
-      ? params.get('apartmentId') || undefined
-      : undefined,
+    keyword: selection.keyword?.trim() || undefined,
+    apartmentId: canViewApartments ? selection.apartmentId : undefined,
     availableFrom,
     availableTo,
   };
@@ -55,13 +61,23 @@ export default function RoomOverviewPage() {
 
   const items = rooms.data?.data.items ?? [];
 
-  const applyFilters = (filters: RoomOverviewFilters) => {
-    const next = new URLSearchParams();
-    for (const [key, value] of Object.entries(filters)) {
-      if (value) next.set(key, value);
-    }
-    setParams(next, { replace: true, state });
-  };
+  /** 用当前选择的租期预填签约表单，并记录签约流程的起点。 */
+  function openLeaseForm({ id }: { id: string }) {
+    const search = new URLSearchParams();
+    if (availableFrom) search.set('availableFrom', availableFrom);
+    if (availableTo) search.set('availableTo', availableTo);
+    void navigate(
+      { pathname: `/rooms/${id}/lease/new`, search: search.toString() },
+      {
+        state: {
+          ...state,
+          signingStartIndex:
+            state?.signingStartIndex ??
+            (window.history.state as { idx?: number } | null)?.idx,
+        },
+      },
+    );
+  }
 
   return (
     <div className="flex flex-col gap-(--section-gap)">
@@ -84,7 +100,7 @@ export default function RoomOverviewPage() {
           </p>
           <RoomOverviewFilterDrawer
             filters={filters}
-            onApply={applyFilters}
+            onApply={setSelection}
             canViewApartments={canViewApartments}
             total={rooms.data?.data.total}
           />
@@ -98,22 +114,7 @@ export default function RoomOverviewPage() {
             <RoomOverviewGroups
               showListingInfo
               rooms={items}
-              onOpen={(room) =>
-                void navigate(
-                  {
-                    pathname: `/rooms/${room.id}/lease/new`,
-                    search: params.toString(),
-                  },
-                  {
-                    state: {
-                      ...state,
-                      signingStartIndex:
-                        state?.signingStartIndex ??
-                        (window.history.state as { idx?: number } | null)?.idx,
-                    },
-                  },
-                )
-              }
+              onOpen={openLeaseForm}
             />
           </AsyncContent>
           {!!rooms.data?.data.items.length && (

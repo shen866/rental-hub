@@ -1,4 +1,5 @@
 import { useParams, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
 import { Card } from 'antd-mobile';
 import {
   useLeasesControllerGetById,
@@ -22,8 +23,11 @@ const leaseTabs = [
 /** 默认打开租约工作台，按权限展示账单流水页签。 */
 export default function LeaseDetailPage() {
   const { id = '' } = useParams();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
+  const [requestedTab, setRequestedTab] = useState(
+    () => searchParams.get('tab') ?? 'workbench',
+  );
 
   const canView = hasPermission(user, 'lease:view');
 
@@ -35,19 +39,12 @@ export default function LeaseDetailPage() {
   const tabs = hasPermission(user, 'bill:view')
     ? [...leaseTabs, { key: 'bills', title: '账单流水' }]
     : leaseTabs;
-  const requestedTab = searchParams.get('tab');
   const activeTab =
     tabs.find(({ key }) => key === requestedTab)?.key ?? 'workbench';
   const lease = query.data?.data as LeaseDetailResponseDto | undefined;
   const title = lease
     ? `${lease.room?.apartment?.name ?? '公寓'} ${lease.room?.roomNo ?? '房间'} · ${lease.tenant?.name ?? '租客'}`
     : '租约详情';
-
-  function changeTab(key: string) {
-    const next = new URLSearchParams(searchParams);
-    next.set('tab', key);
-    setSearchParams(next, { replace: true });
-  }
 
   if (!canView) {
     return (
@@ -71,7 +68,7 @@ export default function LeaseDetailPage() {
       back="/leases"
       tabs={
         lease && !query.isLoading && !query.isError
-          ? { items: tabs, activeKey: activeTab, onChange: changeTab }
+          ? { items: tabs, activeKey: activeTab, onChange: setRequestedTab }
           : undefined
       }
     >

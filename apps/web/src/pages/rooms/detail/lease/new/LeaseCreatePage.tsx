@@ -1,4 +1,5 @@
 import { useParams, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
 import { useRoomsControllerGetById } from '@rental-hub/api-client';
 import { NavBar } from 'antd-mobile';
 import { useAuth } from '../../../../../auth/AuthContext';
@@ -13,6 +14,10 @@ export default function LeaseCreatePage() {
   const { id = '' } = useParams();
   const [params] = useSearchParams();
   const { user } = useAuth();
+  const [initialDates] = useState(() => ({
+    initialStartDate: params.get('availableFrom') || undefined,
+    initialEndDate: params.get('availableTo') || undefined,
+  }));
   const canCreate =
     hasPermission(user, 'room:view') && hasPermission(user, 'lease:manage');
   const query = useRoomsControllerGetById(id, {
@@ -25,12 +30,7 @@ export default function LeaseCreatePage() {
   return (
     <div className="flex flex-col gap-(--section-gap) w-full [&>:not(header)]:w-full [&>:not(header)]:max-w-205 [&>:not(header)]:mx-auto">
       {room && !loadingRoom && canCreate ? (
-        <LeaseCreateForm
-          key={room.id}
-          room={room}
-          initialStartDate={params.get('availableFrom') || undefined}
-          initialEndDate={params.get('availableTo') || undefined}
-        />
+        <LeaseCreateForm key={room.id} room={room} {...initialDates} />
       ) : (
         <>
           <header className="page-header">

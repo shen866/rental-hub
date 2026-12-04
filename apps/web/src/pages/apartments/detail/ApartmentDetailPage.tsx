@@ -27,10 +27,14 @@ export default function ApartmentDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
 
   const [editing, setEditing] = useState(false);
+  const [requestedTab, setRequestedTab] = useState(
+    () => searchParams.get('tab') ?? workbenchTab.key,
+  );
+  const [visitedTabs, setVisitedTabs] = useState(() => new Set([requestedTab]));
 
   const canView = hasPermission(user, 'apartment:view');
 
@@ -46,11 +50,8 @@ export default function ApartmentDetailPage() {
   const tabs = [workbenchTab, roomsTab];
   if (showContracts) tabs.push(contractsTab);
   if (showLandlords) tabs.push(landlordsTab);
-  const requestedTab = searchParams.get('tab');
   const activeTab =
     tabs.find(({ key }) => key === requestedTab)?.key ?? workbenchTab.key;
-
-  const [visitedTabs, setVisitedTabs] = useState(() => new Set([activeTab]));
 
   const remove = useApartmentsControllerRemove({
     mutation: {
@@ -92,17 +93,10 @@ export default function ApartmentDetailPage() {
       ? 'terminated'
       : 'operating';
 
-  /** 将已打开的页签保留在页面上，并把当前页签写入地址栏。 */
+  /** 保留已打开页签的内容和操作状态。 */
   const changeTab = (tab: string) => {
-    setVisitedTabs((current) => new Set([...current, tab]));
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        next.set('tab', tab);
-        return next;
-      },
-      { replace: true },
-    );
+    setVisitedTabs((current) => new Set([...current, activeTab, tab]));
+    setRequestedTab(tab);
   };
 
   return (

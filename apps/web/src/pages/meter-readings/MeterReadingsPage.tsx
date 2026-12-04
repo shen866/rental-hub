@@ -35,7 +35,7 @@ const readingLabels: Record<string, string> = {
 export default function MeterReadingsPage() {
   const desktop = useDesktopLayout();
   const { user } = useAuth();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
 
   const [focusConsumed, setFocusConsumed] = useState(false);
   const [taskFilter, setTaskFilter] = useState(
@@ -90,15 +90,7 @@ export default function MeterReadingsPage() {
       });
     }
     setFocusConsumed(true);
-    setSearchParams(new URLSearchParams(), { replace: true });
-  }, [
-    rooms.isLoading,
-    focusConsumed,
-    focusLeaseId,
-    focusMonth,
-    setSearchParams,
-    tasks,
-  ]);
+  }, [rooms.isLoading, focusConsumed, focusLeaseId, focusMonth, tasks]);
 
   const taskName = (item: MeterReadingTaskDto) =>
     `${item.apartmentName} · ${item.roomNo}`;

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { AddOutline } from 'antd-mobile-icons';
 import { Button, InfiniteScroll, Toast } from 'antd-mobile';
 import { useSearchParams } from 'react-router-dom';
@@ -26,24 +26,26 @@ const PAGE_SIZE = 24;
 
 /** 查看和维护独立的预订记录。 */
 export default function BookingsPage() {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const { user } = useAuth();
   const queryClient = useQueryClient();
+
+  const [creating, setCreating] = useState(
+    () => params.get('action') === 'create',
+  );
+  const [filters, setFilters] = useState<BookingFilters>(() => ({
+    status: params.get('status') === 'OPEN' ? 'OPEN' : undefined,
+    keyword: params.get('keyword')?.trim() || undefined,
+  }));
+  const [showForm, formTransition] = usePopupTarget(creating);
 
   const canManage = hasPermission(user, 'lease:manage');
   const canCreate =
     canManage &&
     hasPermission(user, 'payment:collect') &&
     hasPermission(user, 'room:view');
-  const [showForm, formTransition] = usePopupTarget(
-    params.get('action') === 'create',
-  );
   const canView = canManage || hasPermission(user, 'lease:view');
 
-  const filters: BookingFilters = {
-    status: params.get('status') === 'OPEN' ? 'OPEN' : undefined,
-    keyword: params.get('keyword')?.trim() || undefined,
-  };
   const query = useCardList(
     bookingsControllerList,
     getBookingsControllerListQueryKey,
@@ -69,21 +71,8 @@ export default function BookingsPage() {
     mutation: { onError, onSuccess: refresh },
   });
 
-  function setCreating(open: boolean) {
-    const next = new URLSearchParams(params);
-    if (open) next.set('action', 'create');
-    else next.delete('action');
-    setParams(next, { replace: true });
-  }
-
   function applyFilters({ status, keyword }: BookingFilters) {
-    const next = new URLSearchParams(params);
-    if (status) next.set('status', status);
-    else next.delete('status');
-    const term = keyword?.trim();
-    if (term) next.set('keyword', term);
-    else next.delete('keyword');
-    setParams(next, { replace: true });
+    setFilters({ status, keyword: keyword?.trim() || undefined });
   }
 
   const items = query.data?.data.items ?? [];

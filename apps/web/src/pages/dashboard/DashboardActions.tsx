@@ -6,6 +6,7 @@ import {
   HistogramOutline,
   ReceiptOutline,
 } from 'antd-mobile-icons';
+import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import usePopupTarget from '../../hooks/usePopupTarget';
@@ -17,19 +18,22 @@ import { workOrderCreate } from '../../lib/navigation';
 /** 按办理权限直接进入各业务表单。 */
 export default function DashboardActions() {
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const [registeringExpense, setRegisteringExpense] = useState(
+    () => params.get('action') === 'register-expense',
+  );
   const canRegisterExpense =
     hasPermission(user, 'expense:manage') &&
     hasPermission(user, 'apartment:view');
   const [showExpense, expenseTransition] = usePopupTarget(
-    canRegisterExpense && params.get('action') === 'register-expense',
+    canRegisterExpense && registeringExpense,
   );
   const visibleShortcuts = [
     {
       title: '创建工单',
-      path: '/work-orders/new',
+      onClick: () => void navigate('/work-orders/new'),
       icon: <SetOutline />,
       tone: '[color:var(--adm-color-warning)]',
       visible: workOrderCreate.every((permission) =>
@@ -38,7 +42,7 @@ export default function DashboardActions() {
     },
     {
       title: '创建租约',
-      path: '/rooms',
+      onClick: () => void navigate('/rooms'),
       icon: <FileOutline />,
       tone: '[color:var(--adm-color-success)]',
       visible:
@@ -46,7 +50,7 @@ export default function DashboardActions() {
     },
     {
       title: '新增预订',
-      path: '/bookings?action=create',
+      onClick: () => void navigate('/bookings?action=create'),
       icon: <CalendarOutline />,
       tone: '[color:var(--accent-purple)]',
       visible:
@@ -56,7 +60,7 @@ export default function DashboardActions() {
     },
     {
       title: '水电抄表',
-      path: '/meter-readings/new',
+      onClick: () => void navigate('/meter-readings/new'),
       icon: <HistogramOutline />,
       tone: 'text-primary',
       visible:
@@ -64,16 +68,14 @@ export default function DashboardActions() {
     },
     {
       title: '登记支出',
-      path: '/?action=register-expense',
+      onClick: () => setRegisteringExpense(true),
       icon: <ReceiptOutline />,
       tone: '[color:var(--adm-color-success)]',
       visible: canRegisterExpense,
     },
   ].filter((item) => item.visible);
   function closeExpense() {
-    const next = new URLSearchParams(params);
-    next.delete('action');
-    setParams(next, { replace: true });
+    setRegisteringExpense(false);
   }
 
   if (!visibleShortcuts.length) return null;
@@ -91,7 +93,7 @@ export default function DashboardActions() {
             size="small"
             fill="none"
             className="[--adm-button-border-radius:var(--radius-card)] min-w-0 px-1 [&:is(:focus-visible,:hover)]:bg-surface-info"
-            onClick={() => void navigate(item.path)}
+            onClick={item.onClick}
             key={item.title}
           >
             <span

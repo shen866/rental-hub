@@ -131,7 +131,8 @@ export default function AppShell({
         ))}
       </nav>
       <main className={contentClassName}>
-        <Outlet />
+        {/* 路径标识页面实例，同一路径上的 query 变化保留本地状态。 */}
+        <Outlet key={pathname} />
       </main>
     </div>
   );

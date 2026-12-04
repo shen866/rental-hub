@@ -1,5 +1,6 @@
 import { Card, List, NavBar, Tag } from 'antd-mobile';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useBillsControllerStatement } from '@rental-hub/api-client';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import { useAuth } from '../../../auth/AuthContext';
@@ -16,18 +17,34 @@ import { statementStatus, statementStatusColor } from '../statement-status';
 export default function BillDetailPage() {
   const { statementId = '' } = useParams();
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const back = usePageBack();
+  const [feeId, setFeeId] = useState(() => params.get('fee'));
+
   const canView = hasPermission(user, 'bill:view');
   const collect = hasPermission(user, 'payment:collect');
   const query = useBillsControllerStatement(statementId, {
     query: { enabled: canView && !!statementId },
   });
   const bill = query.data?.data;
-  const fee = bill?.fees.find((f) => f.id === params.get('fee'));
+  const fee = bill?.fees.find((f) => f.id === feeId);
   const lease = bill?.fees[0]?.lease;
   const tenant = lease?.tenant?.name || '租客';
   const status = bill && statementStatus(bill);
+
+  function openRelatedFee(relatedStatementId: string, relatedFeeId: string) {
+    if (relatedStatementId === statementId) {
+      setFeeId(relatedFeeId);
+    } else {
+      const search = new URLSearchParams({ fee: relatedFeeId });
+      void navigate({
+        pathname: `/bills/${relatedStatementId}`,
+        search: search.toString(),
+      });
+    }
+  }
+
   return (
     <div className="flex flex-col gap-(--section-gap)">
       <header className="page-header bg-surface [font-weight:650]">
@@ -94,8 +111,14 @@ export default function BillDetailPage() {
                   ))}
                 </List>
               </Card>
-              <StatementFees statement={bill} />
-              {fee && <BillFeeDetails key={fee.id} billId={fee.id} />}
+              <StatementFees statement={bill} onSelect={setFeeId} />
+              {fee && (
+                <BillFeeDetails
+                  key={fee.id}
+                  billId={fee.id}
+                  onSelectRelated={openRelatedFee}
+                />
+              )}
               {collect && (
                 <footer
                   className="flex items-center gap-2.5 [padding:12px_0_max(12px,env(safe-area-inset-bottom))] bg-surface

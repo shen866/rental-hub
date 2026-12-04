@@ -35,12 +35,23 @@ const currentLeaseStatuses = [
 export default function RoomDetailPage() {
   const goBack = usePageBack();
   const { id = '' } = useParams();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
 
   const [editing, setEditing] = useState(false);
   const [readingsVisible, setReadingsVisible] = useState(false);
+  const [requestedTab, setRequestedTab] = useState(
+    () => params.get('roomTab') ?? 'room',
+  );
+  const [initialLeaseSearch] = useState(() => {
+    const search = new URLSearchParams();
+    for (const key of ['availableFrom', 'availableTo']) {
+      const value = params.get(key);
+      if (value) search.set(key, value);
+    }
+    return search.toString();
+  });
 
   const canViewRoom = hasPermission(user, 'room:view');
 
@@ -83,7 +94,7 @@ export default function RoomDetailPage() {
       room?.apartment?.status === 'PREPARING');
   const history = leases.filter((lease) => lease.id !== current?.id);
   const activeTab =
-    canViewLease && params.get('roomTab') === 'leases' ? 'leases' : 'room';
+    canViewLease && requestedTab === 'leases' ? 'leases' : 'room';
   const pageHeader = (
     <header className="page-header">
       <NavBar
@@ -102,13 +113,6 @@ export default function RoomDetailPage() {
       </NavBar>
     </header>
   );
-
-  function changeTab(key: string) {
-    const next = new URLSearchParams(params);
-    if (key === 'leases') next.set('roomTab', key);
-    else next.delete('roomTab');
-    setParams(next, { replace: true });
-  }
 
   if (!canViewRoom) {
     return (
@@ -142,7 +146,7 @@ export default function RoomDetailPage() {
               className="content-tabs"
               aria-label="房间详情页签"
               activeKey={activeTab}
-              onChange={changeTab}
+              onChange={setRequestedTab}
             >
               <Tabs.Tab key="room" title="房间详情" className="tab-item" />
               {canViewLease && (
@@ -162,7 +166,7 @@ export default function RoomDetailPage() {
                       onClick={() =>
                         void navigate({
                           pathname: `/rooms/${id}/lease/new`,
-                          search: params.toString(),
+                          search: initialLeaseSearch,
                         })
                       }
                     >

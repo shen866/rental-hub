@@ -44,8 +44,9 @@ export default function FlowsPage() {
   const desktop = useDesktopLayout();
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const [params] = useSearchParams();
 
-  const [params, setParams] = useSearchParams();
+  const [tab, setTab] = useState(() => params.get('tab') ?? 'all');
   const [filters, setFilters] = useState<FlowFilters>({});
   const [target, setTarget] = useState<Payment | Disbursement | null>(null);
   const [reverseTarget, reverseTransition] = usePopupTarget(target);
@@ -53,7 +54,6 @@ export default function FlowsPage() {
   const canViewPayments = hasPermission(user, 'bill:view');
   const canViewDisbursements = hasPermission(user, 'expense:view');
 
-  const tab = params.get('tab');
   const kind: FlowKind | undefined =
     (tab === 'payments' && canViewPayments) ||
     (tab === 'disbursements' && canViewDisbursements)
@@ -170,11 +170,7 @@ export default function FlowsPage() {
             className="content-tabs"
             activeKey={kind ?? 'all'}
             aria-label="收支类型"
-            onChange={(value) =>
-              setParams(value === 'all' ? {} : { tab: value }, {
-                replace: true,
-              })
-            }
+            onChange={setTab}
           >
             <Tabs.Tab className="tab-item" key="all" title="全部收支" />
             <Tabs.Tab className="tab-item" key="payments" title="收款" />

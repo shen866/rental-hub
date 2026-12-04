@@ -11,7 +11,7 @@ import {
   Form,
   Toast,
 } from 'antd-mobile';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -56,30 +56,32 @@ const views: Array<{
 ];
 /** 应付台账：查看、登记付款、调整及作废。 */
 export default function ExpensesPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
   const [selected, setSelected] = useState<Expense | null>(null);
-
   const [action, setAction] = useState<ExpenseAction>(null);
-
+  const [view, setView] = useState(
+    () =>
+      views.find(({ key }) => key === searchParams.get('view'))?.key ?? 'ALL',
+  );
+  const [deepLinkExpenseId, setDeepLinkExpenseId] = useState(
+    () => searchParams.get('expenseId') || null,
+  );
+  const [apartmentId, setApartmentId] = useState(
+    () => searchParams.get('apartmentId') || undefined,
+  );
+  const [masterLeaseId, setMasterLeaseId] = useState(
+    () => searchParams.get('masterLeaseId') || undefined,
+  );
   const paymentRequestId = useRef(crypto.randomUUID());
 
   const canView = hasPermission(user, 'expense:view');
   const canViewApartments = hasPermission(user, 'apartment:view');
-  const requestedView = searchParams.get('view');
-  const view = views.find((item) => item.key === requestedView)?.key ?? 'ALL';
-  const deepLinkExpenseId = searchParams.get('expenseId');
   const [adjustedExpense, adjustTransition] = usePopupTarget(
     action === 'adjust' && selected,
   );
-  const [detailTarget, detailTransition] = usePopupTarget(
-    action === null && (selected ?? deepLinkExpenseId),
-  );
-  const detailExpense = typeof detailTarget === 'string' ? null : detailTarget;
-  const apartmentId = searchParams.get('apartmentId') || undefined;
-  const masterLeaseId = searchParams.get('masterLeaseId') || undefined;
 
   const query = useCardList(
     expensesControllerList,
@@ -97,11 +99,11 @@ export default function ExpensesPage() {
     { query: { enabled: canView && Boolean(deepLinkExpenseId) } },
   );
 
-  const linkedExpense = deepLinkExpense.data?.data || null;
-
-  useEffect(() => {
-    if (deepLinkExpenseId && linkedExpense) setSelected(linkedExpense);
-  }, [deepLinkExpenseId, linkedExpense]);
+  const [detailTarget, detailTransition] = usePopupTarget(
+    action === null &&
+      (selected ?? deepLinkExpense.data?.data ?? deepLinkExpenseId),
+  );
+  const detailExpense = typeof detailTarget === 'string' ? null : detailTarget;
 
   const apartments = useApartmentsControllerListOptions(
     { pageSize: 1000 },
@@ -110,9 +112,7 @@ export default function ExpensesPage() {
 
   const clearExpenseSelection = () => {
     setSelected(null);
-    const next = new URLSearchParams(searchParams);
-    next.delete('expenseId');
-    setSearchParams(next, { replace: true });
+    setDeepLinkExpenseId(null);
   };
   const refresh = async () => {
     paymentRequestId.current = crypto.randomUUID();
@@ -170,17 +170,11 @@ export default function ExpensesPage() {
   };
 
   const changeView = (nextView: string) => {
-    const next = new URLSearchParams(searchParams);
-    next.set('view', nextView);
-    setSearchParams(next, { replace: true });
+    setView(views.find(({ key }) => key === nextView)?.key ?? 'ALL');
   };
   const changeApartment = (nextId?: string) => {
-    const next = new URLSearchParams(searchParams);
-    next.set('view', view);
-    next.delete('masterLeaseId');
-    if (nextId) next.set('apartmentId', nextId);
-    else next.delete('apartmentId');
-    setSearchParams(next, { replace: true });
+    setApartmentId(nextId);
+    setMasterLeaseId(undefined);
   };
   /** 登记当前应付单的付款。 */
   const submitPay = (values: {
@@ -236,11 +230,7 @@ export default function ExpensesPage() {
 
   function selectExpense(expense: Expense) {
     if (voidExpense.isPending) return;
-    if (deepLinkExpenseId) {
-      const next = new URLSearchParams(searchParams);
-      next.delete('expenseId');
-      setSearchParams(next, { replace: true });
-    }
+    setDeepLinkExpenseId(null);
     setSelected(expense);
   }
 
