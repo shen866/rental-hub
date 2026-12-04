@@ -16,12 +16,6 @@ import { hasPermission } from '../../lib/permissions';
 import useCardList from '../../hooks/useCardList';
 import useListStatusCounts from '../../hooks/useListStatusCounts';
 import LeaseListCard from './LeaseListCard';
-import cardStyles from '../../styles/card.module.css';
-import cardListStyles from '../../styles/card-list.module.css';
-import fieldStyles from '../../styles/fields.module.css';
-import layoutStyles from '../../styles/layout.module.css';
-import tabStyles from '../../styles/page-tabs.module.css';
-import styles from './LeasesPage.module.css';
 
 const segments = [
   { key: 'ALL', label: '全部' },
@@ -119,7 +113,12 @@ export default function LeasesPage() {
   }
 
   return (
-    <div className={styles.page}>
+    <div
+      className="[&>header]:[--outer-space:max(0px,calc((100%_-_var(--content-width,var(--mobile-page-width)))_/_2))]
+      [&>header]:ps-[calc(var(--outer-space)_+_var(--page-gutter)_+_env(safe-area-inset-left,0px))]
+      [&>header]:pe-[calc(var(--outer-space)_+_var(--page-gutter)_+_env(safe-area-inset-right,0px))] flex
+      flex-col gap-(--section-gap)"
+    >
       <ModuleHeader
         module="rental"
         right={
@@ -136,19 +135,24 @@ export default function LeasesPage() {
           )
         }
       />
-      <div className={styles.content}>
+      <div
+        className="[--outer-space:max(0px,calc((100%_-_var(--content-width,var(--mobile-page-width)))_/_2))]
+        ps-[calc(var(--outer-space)_+_var(--page-gutter)_+_env(safe-area-inset-left,0px))]
+        pe-[calc(var(--outer-space)_+_var(--page-gutter)_+_env(safe-area-inset-right,0px))] flex flex-col
+        gap-(--section-gap)"
+      >
         {!canView && (
-          <Card className={cardStyles.card}>
-            <p className={layoutStyles.emptyHint}>
+          <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
+            <p className="text-muted text-ui-secondary leading-ui-body">
               当前账号没有查看租约的权限。
             </p>
           </Card>
         )}
         {(canView || canCreateLease) && (
-          <div className={layoutStyles.filterRow}>
+          <div className="flex items-center justify-between gap-3">
             {canView && (
               <SearchBar
-                className={`${fieldStyles.listSearch} ${layoutStyles.listSearch}`}
+                className="list-search [flex:1_1_140px] lg:max-w-115"
                 aria-label="搜索租约"
                 placeholder="搜索房号、公寓、租客或编号"
                 value={keyword}
@@ -165,7 +169,7 @@ export default function LeasesPage() {
         {canView && (
           <>
             <Tabs
-              className={tabStyles.contentTabs}
+              className="content-tabs"
               aria-label="租约状态"
               activeKey={segment}
               onChange={(key) =>
@@ -180,23 +184,35 @@ export default function LeasesPage() {
                 return (
                   <Tabs.Tab
                     key={key}
-                    className={tabStyles.tabItem}
+                    className="tab-item"
                     title={count === undefined ? label : `${label} ${count}`}
                   />
                 );
               })}
             </Tabs>
-            <div className={styles.chips}>
+            <div
+              className="flex items-center gap-2 flex-wrap min-w-0 [--field-height:32px] [--field-surface:var(--surface)]
+              [--field-border:var(--line)]"
+            >
               <div
                 role="group"
                 aria-label="起租时间"
-                className={styles.periods}
+                className="scope-leases-page-periods flex items-center gap-2 flex-wrap min-w-0"
               >
                 {startPeriods.map(({ value, label }) => (
                   <Button
                     key={value}
                     size="small"
-                    className={styles.chip}
+                    className="[.scope-leases-page-periods_&]:text-ui-meta [.scope-leases-page-periods_&]:inline-flex
+                      [.scope-leases-page-periods_&]:items-center [.scope-leases-page-periods_&]:min-h-8
+                      [.scope-leases-page-periods_&]:py-1 [.scope-leases-page-periods_&]:px-2
+                      [.scope-leases-page-periods_&]:border [.scope-leases-page-periods_&]:border-solid
+                      [.scope-leases-page-periods_&]:border-line [.scope-leases-page-periods_&]:bg-surface
+                      [.scope-leases-page-periods_&]:rounded-field [.scope-leases-page-periods_&]:text-muted
+                      [.scope-leases-page-periods_&[aria-pressed=true]]:[background:var(--brand-tint)]
+                      [.scope-leases-page-periods_&[aria-pressed=true]]:border-brand-ink
+                      [.scope-leases-page-periods_&[aria-pressed=true]]:text-brand-ink
+                      focus-visible:[outline:2px_solid_var(--field-focus)]"
                     aria-pressed={period === value}
                     onClick={() =>
                       changeFilter(
@@ -210,7 +226,7 @@ export default function LeasesPage() {
                 ))}
               </div>
               {canViewApartments && (
-                <div className={styles.apartmentFilter}>
+                <div className="max-w-full min-w-0 w-fit">
                   <EntityPicker
                     title="公寓"
                     placeholder="全部公寓"
@@ -225,7 +241,7 @@ export default function LeasesPage() {
                 </div>
               )}
             </div>
-            <div className={styles.resultRow}>
+            <div className="flex items-center gap-2 flex-wrap min-w-0 text-muted text-ui-meta">
               <span role="status">
                 {leaseList.data
                   ? `共 ${leaseList.data.data.total} 份租约`
@@ -233,7 +249,7 @@ export default function LeasesPage() {
                     ? '正在加载…'
                     : '数量暂不可用'}
               </span>
-              <div className={styles.sort}>
+              <div className="ms-auto">
                 <PickerField
                   title="排序方式"
                   triggerVariant="inline"
@@ -255,7 +271,9 @@ export default function LeasesPage() {
         )}
         <section
           aria-label="租约列表"
-          className={`${styles.register} ${cardListStyles.list}`}
+          className="grid gap-2 min-w-0 lg:grid-cols-[repeat(auto-fill,minmax(min(100%,340px),1fr))]
+            lg:[align-items:start] lg:gap-3 empty:hidden [&>[role=status]]:col-span-full
+            [&>[role=alert]]:col-span-full"
         >
           {canView && (
             <AsyncContent
@@ -285,7 +303,9 @@ export default function LeasesPage() {
         {canView &&
           !!leaseList.data?.data.items.length &&
           !leaseList.hasNextPage && (
-            <p className={styles.end}>已显示全部租约</p>
+            <p className="text-muted text-ui-meta text-center">
+              已显示全部租约
+            </p>
           )}
         {canView && leaseList.hasNextPage && (
           <InfiniteScroll

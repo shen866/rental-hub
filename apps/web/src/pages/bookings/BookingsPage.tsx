@@ -21,8 +21,6 @@ import BookingFilterDrawer, {
   type BookingFilters,
 } from './BookingFilterDrawer';
 import BookingFormPopup from './BookingFormPopup';
-import cardListStyles from '../../styles/card-list.module.css';
-import layoutStyles from '../../styles/layout.module.css';
 
 const PAGE_SIZE = 24;
 
@@ -120,7 +118,7 @@ export default function BookingsPage() {
   return (
     <DetailPageLayout title="预订" back="/">
       {canView && (
-        <div className={layoutStyles.filterRow}>
+        <div className="flex items-center justify-between gap-3">
           <BookingFilterDrawer filters={filters} onApply={applyFilters} />
           {canCreate && (
             <Button color="primary" onClick={() => setCreating(true)}>
@@ -130,9 +128,14 @@ export default function BookingsPage() {
         </div>
       )}
       {!canView && (
-        <p className={layoutStyles.emptyHint}>当前账号没有查看预订的权限。</p>
+        <p className="text-muted text-ui-secondary leading-ui-body">
+          当前账号没有查看预订的权限。
+        </p>
       )}
-      <section className={`${layoutStyles.entityList} ${cardListStyles.list}`}>
+      <section
+        className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2 empty:hidden
+        [&>[role=status]]:col-span-full [&>[role=alert]]:col-span-full"
+      >
         {canView && (
           <AsyncContent
             loading={query.isLoading}

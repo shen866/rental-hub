@@ -5,13 +5,11 @@ import {
   type ApartmentPeriodResultDto,
 } from '@rental-hub/api-client';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
-import styles from './ApartmentOperationsPage.module.css';
+
 import ApartmentLedgerCard from './ApartmentLedgerCard';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import ApartmentReconcilePopup from './ApartmentReconcilePopup';
-import cardStyles from '../../styles/card.module.css';
-import layoutStyles from '../../styles/layout.module.css';
 
 /** 逐公寓经营月份经营卡片及对账入口。 */
 export default function ApartmentLedgerRows({
@@ -44,7 +42,7 @@ export default function ApartmentLedgerRows({
 
   const rankedRows = [...rows].sort((a, b) => b.grossProfit - a.grossProfit);
   const cards = (
-    <div className={layoutStyles.entityList}>
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2">
       {rankedRows.map((row) => {
         const name =
           row.apartmentName ??
@@ -67,15 +65,15 @@ export default function ApartmentLedgerRows({
       {desktop ? (
         <Card
           extra={<span>{period} 经营月份</span>}
-          className={cardStyles.card}
-          headerClassName={cardStyles.sectionHeading}
+          className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+          headerClassName="section-heading"
           title={<h2>公寓毛利排行</h2>}
         >
           {cards}
         </Card>
       ) : (
         <section>
-          <h2 className={styles.listTitle}>公寓毛利排行 · {rows.length} 处</h2>
+          <h2 className="mb-2">公寓毛利排行 · {rows.length} 处</h2>
           {cards}
         </section>
       )}

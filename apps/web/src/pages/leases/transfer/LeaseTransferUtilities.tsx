@@ -7,8 +7,6 @@ import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
 import { formatMoney } from '../../../lib/format';
 import CheckoutMeterField from '../../checkouts/settlement/CheckoutMeterField';
-import styles from './LeaseTransferForm.module.css';
-import layout from './LeaseTransferFields.module.css';
 
 const meters = [
   { key: 'water', type: 'WATER', name: '水费', unit: '吨' },
@@ -85,7 +83,7 @@ export default function LeaseTransferUtilities({
   return (
     <>
       {status && (
-        <p className={styles.utilityStatus} role="status">
+        <p className="py-2 px-4 text-muted text-ui-meta" role="status">
           {status}
           {context.isError && (
             <Button
@@ -100,7 +98,14 @@ export default function LeaseTransferUtilities({
         </p>
       )}
       {review ? (
-        <section className={styles.utilityBill} aria-label="原房水电费核对">
+        <section
+          className="min-w-0 border border-solid border-line rounded-ui-card [overflow-wrap:anywhere] [&_header]:flex
+            [&_header]:flex-wrap [&_header]:justify-between [&_header]:items-baseline [&_header]:gap-2
+            [&_header]:py-3 [&_header]:px-4 [&_header]:[background:var(--brand-tint)] [&_header]:text-brand-ink
+            [&_header]:[border-radius:var(--radius-card)_var(--radius-card)_0_0]
+            [&_header_strong]:text-ui-metric"
+          aria-label="原房水电费核对"
+        >
           <header>
             <h3>原房水电合计</h3>
             <strong>
@@ -109,7 +114,12 @@ export default function LeaseTransferUtilities({
                 : '—'}
             </strong>
           </header>
-          <dl className={styles.chargeList}>
+          <dl
+            className="[&_small]:text-muted [&_small]:text-ui-meta [&_small]:font-normal [&_dd]:m-0 [&_dd]:text-end m-0
+            py-0 px-4 [&>div]:grid [&>div]:grid-cols-[minmax(0,1fr)_auto] [&>div]:items-baseline [&>div]:gap-2
+            [&>div]:py-3 [&>div]:px-0 [&>div+div]:[border-top:1px_solid_var(--line)] [&_dd]:font-semibold
+            [&_small]:block"
+          >
             {rows.map((row) => (
               <div key={row.key}>
                 <dt>
@@ -135,7 +145,10 @@ export default function LeaseTransferUtilities({
           </dl>
         </section>
       ) : (
-        <div className={layout.fields}>
+        <div
+          className="grid grid-cols-2 gap-y-0 gap-x-4 [align-items:start] [&>*]:min-w-0 [&>*]:[overflow-wrap:anywhere]
+          [@container(max-width:17rem)]:grid-cols-1"
+        >
           {rows.map((row) => (
             <CheckoutMeterField
               key={row.key}

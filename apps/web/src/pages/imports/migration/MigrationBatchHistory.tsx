@@ -6,15 +6,11 @@ import {
   getMigrationImportsControllerListBatchesQueryKey,
   migrationImportsControllerListBatches,
 } from '@rental-hub/api-client';
-import cardStyles from '../../../styles/card.module.css';
+
 import { mobileStatusColor } from '../../../lib/status-color';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import useCardList from '../../../hooks/useCardList';
 import { formatDateTime } from '../../../lib/format';
-import localStyles from './MigrationBatchHistory.module.css';
-import statusStyles from '../../../styles/status-tag.module.css';
-import tabStyles from '../../../styles/page-tabs.module.css';
-import styles from './MigrationHome.module.css';
 
 const statuses = {
   ALL: '全部',
@@ -41,17 +37,17 @@ export default function MigrationBatchHistory() {
   );
   const items = batches.data?.data.items ?? [];
   return (
-    <section className={styles.history}>
+    <section className="[&_h2]:[margin:var(--space-4)_0_var(--space-8)]">
       <h2>迁入批次</h2>
-      <div className={styles.historyPanel}>
+      <div className="rounded-ui-card bg-surface overflow-hidden">
         <Tabs
-          className={tabStyles.contentTabs}
+          className="content-tabs"
           aria-label="迁入批次状态"
           activeKey={filter}
           onChange={(key) => setFilter(key as Filter)}
         >
           {filters.map(({ key, title }) => (
-            <Tabs.Tab className={tabStyles.tabItem} key={key} title={title} />
+            <Tabs.Tab className="tab-item" key={key} title={title} />
           ))}
         </Tabs>
         <AsyncContent
@@ -62,14 +58,15 @@ export default function MigrationBatchHistory() {
         >
           {items.map((item) => (
             <Link
-              className={cardStyles.cardLink}
+              className="block rounded-ui-card cursor-pointer focus-visible:[outline:2px_solid_var(--adm-color-primary)]
+                focus-visible:[outline-offset:2px] text-inherit no-underline"
               key={item.id}
               to={`/imports/migration/${item.id}`}
             >
-              <Card bodyClassName={localStyles.batch}>
+              <Card bodyClassName="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-y-1 gap-x-2 [&_small]:[grid-column:1_/_3]">
                 <strong>{item.fileName}</strong>
                 <Tag
-                  className={statusStyles.statusTag}
+                  className="status-tag"
                   color={mobileStatusColor(item.status)}
                   fill="outline"
                 >
@@ -83,7 +80,7 @@ export default function MigrationBatchHistory() {
                 </small>
                 <RightOutline
                   aria-hidden="true"
-                  className={localStyles.arrow}
+                  className="col-start-3 [grid-row:1_/_3] text-muted"
                 />
               </Card>
             </Link>

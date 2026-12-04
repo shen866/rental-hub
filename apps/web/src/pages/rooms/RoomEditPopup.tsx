@@ -12,8 +12,6 @@ import RoomCountFields, {
   toRoomCounts,
   type RoomCountInputs,
 } from './RoomCountFields';
-import fieldStyles from '../../styles/fields.module.css';
-import popupStyles from '../../styles/popup.module.css';
 
 interface RoomFormValues extends RoomCountInputs {
   roomNo: string;
@@ -87,7 +85,7 @@ export default function RoomEditPopup({
       afterClose={afterClose}
       onMaskClick={onClose}
       onClose={onClose}
-      bodyClassName={`${popupStyles.bottomSheetBody}`}
+      bodyClassName="bottom-sheet"
       destroyOnClose
     >
       <SheetFormLayout title={<>编辑房间 {room.roomNo}</>} onClose={onClose}>
@@ -121,12 +119,12 @@ export default function RoomEditPopup({
               { required: true, whitespace: true, message: '请输入房间号' },
             ]}
           >
-            <Input className={fieldStyles.fieldInput} maxLength={30} />
+            <Input className="field-input" maxLength={30} />
           </Form.Item>
           <RoomCountFields disabled={mutation.isPending} />
           <Form.Item name="area" label="面积（㎡）">
             <Input
-              className={fieldStyles.fieldInput}
+              className="field-input"
               type="number"
               inputMode="decimal"
               min={0}
@@ -137,7 +135,7 @@ export default function RoomEditPopup({
             label="楼层"
             rules={[{ pattern: /^-?\d+$/, message: '请输入整数楼层' }]}
           >
-            <Input className={fieldStyles.fieldInput} type="number" step="1" />
+            <Input className="field-input" type="number" step="1" />
           </Form.Item>
           <Form.Item name="furnishings" label="家具家电">
             <EntityPicker
@@ -153,7 +151,7 @@ export default function RoomEditPopup({
               label="目标租金（元/月）"
             >
               <Input
-                className={fieldStyles.fieldInput}
+                className="field-input"
 
                 inputMode="decimal"
               />

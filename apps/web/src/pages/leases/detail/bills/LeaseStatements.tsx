@@ -6,7 +6,6 @@ import {
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
 import useCardList from '../../../../hooks/useCardList';
 import LeaseStatementCard from './LeaseStatementCard';
-import layoutStyles from '../../../../styles/layout.module.css';
 
 /** 按出账单据分页，同月多次出账各自保留完整费用明细。 */
 export default function LeaseStatements({ leaseId }: { leaseId: string }) {
@@ -25,7 +24,7 @@ export default function LeaseStatements({ leaseId }: { leaseId: string }) {
         emptyDescription="该租约暂无账单"
         onRetry={() => void query.refetch()}
       >
-        <div className={layoutStyles.listContent}>
+        <div className="flex flex-col gap-3">
           {statements.map((statement) => (
             <LeaseStatementCard key={statement.id} statement={statement} />
           ))}

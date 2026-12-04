@@ -1,6 +1,5 @@
 import { Card } from 'antd-mobile';
 import type { AriaAttributes, ComponentProps } from 'react';
-import styles from '../styles/card.module.css';
 
 type ActionCardProps = Pick<
   ComponentProps<typeof Card>,
@@ -27,7 +26,8 @@ export default function ActionCard({
   return (
     <div
       {...aria}
-      className={styles.clickable}
+      className="block rounded-ui-card cursor-pointer focus-visible:[outline:2px_solid_var(--adm-color-primary)]
+        focus-visible:[outline-offset:2px]"
       role="button"
       tabIndex={0}
       onClick={onOpen}

@@ -16,11 +16,6 @@ import { getErrorMessage } from '../../../lib/format';
 import { hasPermission } from '../../../lib/permissions';
 import MigrationBatchHistory from './MigrationBatchHistory';
 import { downloadFile, readWorkbook } from './migration-file';
-import localStyles from './MigrationImportPage.module.css';
-import cardStyles from '../../../styles/card.module.css';
-import headerStyles from '../../../styles/page-header.module.css';
-import styles from './MigrationHome.module.css';
-import layoutStyles from '../../../styles/layout.module.css';
 
 /** 上传迁入工作簿、下载模板并查看批次历史。 */
 export default function MigrationImportPage() {
@@ -83,9 +78,9 @@ export default function MigrationImportPage() {
     if (file) createBatch.mutate({ data: { file } });
   };
   const pageHeader = (
-    <header className={headerStyles.pageHeader}>
+    <header className="page-header">
       <NavBar
-        className={headerStyles.pageHeaderNav}
+        className="[--height:var(--page-header-nav-height)]"
         onBack={() => goBack('/more')}
       >
         <h1>数据迁移</h1>
@@ -94,14 +89,14 @@ export default function MigrationImportPage() {
   );
   if (!canManage && !canExport) {
     return (
-      <div className={layoutStyles.page}>
+      <div className="flex flex-col gap-(--section-gap)">
         {pageHeader}
         <Card
-          className={cardStyles.card}
-          headerClassName={cardStyles.sectionHeading}
+          className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+          headerClassName="section-heading"
           title={<h2>数据迁移</h2>}
         >
-          <p className={layoutStyles.emptyHint}>
+          <p className="text-muted text-ui-secondary leading-ui-body">
             当前账号没有访问此功能的权限。
           </p>
         </Card>
@@ -109,12 +104,12 @@ export default function MigrationImportPage() {
     );
   }
   return (
-    <div className={layoutStyles.page}>
+    <div className="flex flex-col gap-(--section-gap)">
       {pageHeader}
       {canManage && (
-        <section className={styles.importPanel}>
-          <div className={styles.heading}>
-            <span className={localStyles.fileIcon}>
+        <section className="rounded-ui-card bg-surface overflow-hidden p-4 border border-solid border-line">
+          <div className="flex gap-2 items-center">
+            <span className="grid place-items-center bg-surface text-primary text-[23px] w-10 h-10 rounded-[12px]">
               <FileOutline />
             </span>
             <h2>迁入公寓</h2>
@@ -126,7 +121,7 @@ export default function MigrationImportPage() {
                 void Dialog.alert({
                   title: '填写说明',
                   content: (
-                    <div className={localStyles.guide}>
+                    <div className="text-left text-muted [&_strong]:block [&_strong]:text-ink">
                       <p>
                         <strong>公寓台账</strong>
                         填写房东、拿房合同及通用费用。公寓和租约编号由系统生成。
@@ -151,10 +146,13 @@ export default function MigrationImportPage() {
               填写说明
             </Button>
           </div>
-          <p className={styles.fileHint}>
+          <p
+            className="[margin:var(--space-8)_0_var(--space-16)] text-muted text-ui-meta p-3
+            [border:1px_dashed_var(--field-border)] rounded-field [background:var(--adm-color-fill-content)]"
+          >
             每套公寓一个 Excel 文件 · .xlsx · 上限 5 MB
           </p>
-          <div className={localStyles.actions}>
+          <div className="grid grid-cols-[3fr_2fr] gap-2">
             <Button
               size="small"
               color="primary"
@@ -183,7 +181,11 @@ export default function MigrationImportPage() {
         </section>
       )}
       {canExport && (
-        <section className={styles.exportPanel}>
+        <section
+          className="rounded-ui-card bg-surface overflow-hidden flex gap-2 items-center
+          [&_p]:[margin:var(--space-8)_0_var(--space-16)] [&_p]:text-muted [&_p]:text-ui-meta py-4 px-4
+          justify-between flex-wrap [&_p]:[margin:var(--space-2)_0_0]"
+        >
           <div>
             <h2>导出公寓</h2>
             <p>每套公寓独立成表，打包下载</p>

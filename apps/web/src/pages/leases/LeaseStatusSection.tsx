@@ -6,9 +6,6 @@ import { leaseStatusLabels } from '../../lib/labels';
 import { mobileStatusColor } from '../../lib/status-color';
 import LeaseCheckoutPlanActions from './LeaseCheckoutPlanActions';
 import { isCheckoutSettlementDue } from './lease';
-import cardStyles from '../../styles/card.module.css';
-import statusStyles from '../../styles/status-tag.module.css';
-import styles from './LeaseStatusSection.module.css';
 
 type StatusLease = Pick<
   LeaseListItemResponseDto,
@@ -91,22 +88,26 @@ export default function LeaseStatusSection({
     lease.status === 'PENDING_CHECKOUT' &&
     onScheduleCheckout;
   return (
-    <Card className={cardStyles.card}>
-      <section className={styles.summary} aria-label="租约当前状态">
-        <div className={styles.heading}>
+    <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
+      <section className="grid gap-2" aria-label="租约当前状态">
+        <div className="flex items-center flex-wrap justify-center gap-2">
           <h2>{title}</h2>
           <Tag
             fill="outline"
             color={mobileStatusColor(lease.status)}
-            className={statusStyles.statusTag}
+            className="status-tag"
           >
             {leaseStatusLabels[lease.status]}
           </Tag>
         </div>
-        <p className={styles.detail}>{detail}</p>
-        {staged && <p className={styles.detail}>迁入资料待确认</p>}
+        <p className="text-center text-muted text-ui-secondary">{detail}</p>
+        {staged && (
+          <p className="text-center text-muted text-ui-secondary">
+            迁入资料待确认
+          </p>
+        )}
         {(collectible > 0 || canSchedule || managedPlan) && (
-          <div className={styles.actions}>
+          <div className="flex items-center flex-wrap gap-2 justify-center pt-2 [border-top:1px_solid_var(--line)]">
             {collectible > 0 && (
               <Button
                 size="small"

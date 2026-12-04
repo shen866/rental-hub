@@ -10,8 +10,6 @@ import type { PopupTransition } from '../../../hooks/usePopupTarget';
 import SheetFormLayout from '../../../components/SheetFormLayout/SheetFormLayout';
 import SheetForm from '../../../components/SheetForm';
 import { getErrorMessage } from '../../../lib/format';
-import fieldStyles from '../../../styles/fields.module.css';
-import styles from '../../../styles/popup.module.css';
 
 /** 只提交有变化的月份与读数，更正原因随变更一并记录。 */
 export default function CorrectReadingPopup({
@@ -73,7 +71,7 @@ export default function CorrectReadingPopup({
       afterClose={transition.afterClose}
       onMaskClick={close}
       onClose={close}
-      bodyClassName={styles.bottomSheetBody}
+      bodyClassName="bottom-sheet"
     >
       <SheetFormLayout
         title={<>更正{reading.meterType === 'WATER' ? '水表' : '电表'}读数</>}
@@ -96,15 +94,10 @@ export default function CorrectReadingPopup({
           }
         >
           <Form.Item label="抄表月份" name="month" rules={[{ required: true }]}>
-            <Input className={fieldStyles.fieldInput} type="month" />
+            <Input className="field-input" type="month" />
           </Form.Item>
           <Form.Item label="表盘读数" name="value" rules={[{ required: true }]}>
-            <Input
-              className={fieldStyles.fieldInput}
-              type="number"
-              min={0}
-              step="any"
-            />
+            <Input className="field-input" type="number" min={0} step="any" />
           </Form.Item>
           <Form.Item
             label="更正原因"
@@ -114,7 +107,7 @@ export default function CorrectReadingPopup({
             <TextArea
               rows={3}
               showCount
-              className={fieldStyles.fieldTextarea}
+              className="field-textarea"
               maxLength={200}
             />
           </Form.Item>

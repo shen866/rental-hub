@@ -4,7 +4,6 @@ import {
   type RoomOptionDto,
 } from '@rental-hub/api-client';
 import RoomPicker from '../../rooms/RoomPicker';
-import layoutStyles from '../../../styles/layout.module.css';
 
 const ROOM_OPTIONS_PAGE_SIZE = 1000;
 
@@ -33,9 +32,9 @@ export default function WorkOrderRoomField({
   };
 
   return (
-    <div className={layoutStyles.listContent}>
-      <div className={layoutStyles.filterRow}>
-        <span className={layoutStyles.emptyHint}>
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-muted text-ui-secondary leading-ui-body">
           已选 {value.length} / {options.length} 间房
         </span>
         <Button

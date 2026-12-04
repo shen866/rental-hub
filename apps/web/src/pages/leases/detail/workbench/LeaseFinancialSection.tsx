@@ -4,9 +4,6 @@ import { mobileStatusColor } from '../../../../lib/status-color';
 import ContractDepositRecords from '../../../deposits/ContractDepositRecords';
 import { tenantDepositStatusLabels } from '../../../../lib/labels';
 import { formatMoney } from '../../../../lib/format';
-import cardStyles from '../../../../styles/card.module.css';
-import statusStyles from '../../../../styles/status-tag.module.css';
-import recordStyles from '../../../../styles/record.module.css';
 
 /** 展示房租押金，按押金查看权限显示钥匙押金和押金记录。 */
 export default function LeaseFinancialSection({
@@ -35,11 +32,12 @@ export default function LeaseFinancialSection({
           }))
       : []),
   ];
-  const rowClass = `${recordStyles.recordRow} ${recordStyles.recordRowMain}`;
+  const rowClass =
+    'min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0 flex items-start justify-between gap-3 [&>:first-child]:min-w-0';
   return (
     <Card
-      className={cardStyles.card}
-      headerClassName={cardStyles.sectionHeading}
+      className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      headerClassName="section-heading"
       title={<h2>押金</h2>}
       extra={
         canViewDeposits &&
@@ -48,13 +46,13 @@ export default function LeaseFinancialSection({
         )
       }
     >
-      <div className={recordStyles.recordList}>
+      <div className="flex flex-col gap-0">
         {deposits.map((deposit) => (
           <div key={deposit.key} className={rowClass}>
             <span>{deposit.name}</span>
             <Space wrap align="center">
               <Tag
-                className={statusStyles.statusTag}
+                className="status-tag"
                 color={mobileStatusColor(deposit.status ?? 'UNVERIFIED')}
                 fill="outline"
               >

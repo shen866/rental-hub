@@ -13,10 +13,6 @@ import {
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import PickerField from '../../components/PickerField/PickerField';
 import WorkOrderApartmentPicker from './WorkOrderApartmentPicker';
-import styles from '../../styles/popup.module.css';
-import barStyles from '../../styles/filter-bar.module.css';
-import fieldStyles from '../../styles/fields.module.css';
-import layoutStyles from '../../styles/layout.module.css';
 
 export type WorkOrderFilters = {
   type?: WorkOrderDto['type'];
@@ -56,8 +52,8 @@ export default function WorkOrderFilterDrawer({
     Boolean,
   ).length;
   const advancedFields = (
-    <div className={layoutStyles.dateFilterField}>
-      <span className={layoutStyles.formFieldLabel}>公寓</span>
+    <div className="flex flex-1 flex-col gap-1 min-w-0">
+      <span className="text-muted text-ui-meta">公寓</span>
       <WorkOrderApartmentPicker
         value={draft.apartmentId}
         clearable
@@ -83,7 +79,11 @@ export default function WorkOrderFilterDrawer({
   );
   const form = (
     <form
-      className={desktop ? barStyles.filterBar : styles.filterForm}
+      className={
+        desktop
+          ? 'flex-1 min-w-0 flex flex-wrap items-end gap-4 p-4 bg-surface border border-solid border-line rounded-ui-card'
+          : 'flex flex-col max-h-[inherit] [padding:var(--space-12)_var(--space-16)_calc(var(--space-16)_+_env(safe-area-inset-bottom,0px))]'
+      }
       role={desktop ? 'search' : 'dialog'}
       aria-modal={desktop ? undefined : true}
       aria-label={desktop ? '工单筛选' : undefined}
@@ -95,7 +95,7 @@ export default function WorkOrderFilterDrawer({
       }}
     >
       {!desktop && (
-        <div className={styles.filterHeading}>
+        <div className="flex items-center justify-between gap-2 pb-2 [&_h2]:flex-1 [&_h2]:text-ui-title">
           <Button size="small" fill="none" onClick={close}>
             <CloseOutline aria-hidden="true" />
             关闭
@@ -104,9 +104,15 @@ export default function WorkOrderFilterDrawer({
           {applyButton}
         </div>
       )}
-      <div className={desktop ? barStyles.filterFields : styles.filterFields}>
-        <div className={layoutStyles.dateFilterField}>
-          <span className={layoutStyles.formFieldLabel}>工单类型</span>
+      <div
+        className={
+          desktop
+            ? '[flex:1_1_450px] flex items-end flex-wrap gap-y-3 gap-x-4 [&>:first-child]:[flex:1_1_132px] [&>:nth-child(2)]:[flex:2_1_235px]'
+            : 'grid content-start gap-3 min-h-0 overflow-y-auto overscroll-contain p-1 mx-[calc(0px_-_var(--space-4))] [.scope-popup-inline-filter-form_&]:flex [.scope-popup-inline-filter-form_&]:flex-row [.scope-popup-inline-filter-form_&]:flex-wrap [.scope-popup-inline-filter-form_&]:[align-items:end] [.scope-popup-inline-filter-form_&]:gap-y-2 [.scope-popup-inline-filter-form_&]:gap-x-4 [.scope-popup-inline-filter-form_&]:overflow-visible'
+        }
+      >
+        <div className="flex flex-1 flex-col gap-1 min-w-0">
+          <span className="text-muted text-ui-meta">工单类型</span>
           <PickerField
             title="选择工单类型"
             options={typeOptions}
@@ -119,11 +125,11 @@ export default function WorkOrderFilterDrawer({
             }
           />
         </div>
-        <div className={layoutStyles.dateFilterField}>
-          <span className={layoutStyles.formFieldLabel}>工单状态</span>
+        <div className="flex flex-1 flex-col gap-1 min-w-0">
+          <span className="text-muted text-ui-meta">工单状态</span>
           <Selector
             columns={desktop ? 3 : undefined}
-            className={fieldStyles.fieldSelector}
+            className="field-selector"
             options={scopeOptions}
             value={[draft.scope ?? 'ALL']}
             onChange={([scope]) =>
@@ -137,17 +143,25 @@ export default function WorkOrderFilterDrawer({
 
         {canViewApartments &&
           (desktop ? (
-            <details className={styles.moreFilters}>
+            <details className="[&_summary]:cursor-pointer [&_summary]:text-primary [&_summary]:py-2">
               <summary>
                 {draft.apartmentId ? '更多筛选（已选公寓）' : '更多筛选'}
               </summary>
-              <div className={styles.advancedFields}>{advancedFields}</div>
+              <div className="flex flex-row flex-wrap [align-items:end] gap-y-2 gap-x-4 overflow-visible">
+                {advancedFields}
+              </div>
             </details>
           ) : (
             advancedFields
           ))}
       </div>
-      <div className={desktop ? barStyles.filterActions : styles.filterActions}>
+      <div
+        className={
+          desktop
+            ? 'flex items-center gap-2 min-h-11'
+            : 'flex gap-2 pt-3 [.scope-popup-inline-filter-form_&]:flex [.scope-popup-inline-filter-form_&]:items-center [.scope-popup-inline-filter-form_&]:p-0'
+        }
+      >
         <Button size="small" fill="none" onClick={() => setDraft({})}>
           <UndoOutline aria-hidden="true" />
           重置
@@ -180,7 +194,7 @@ export default function WorkOrderFilterDrawer({
           visible={open}
           onClose={close}
           onMaskClick={close}
-          bodyClassName={styles.bottomSheetBody}
+          bodyClassName="bottom-sheet"
           destroyOnClose
         >
           {form}

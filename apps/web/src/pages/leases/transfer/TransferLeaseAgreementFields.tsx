@@ -8,8 +8,6 @@ import { amountRule } from '../../../lib/amount-rule';
 import LeaseFeeFields from '../LeaseFeeFields';
 import { validateLeaseFees } from '../lease-fees';
 import LeaseTermOptions from '../LeaseTermOptions';
-import fieldStyles from '../../../styles/fields.module.css';
-import styles from './LeaseTransferFields.module.css';
 
 /** 同页录入新约条款和入住表底，一次校验后进入换房结算。 */
 export default function TransferLeaseAgreementFields({
@@ -24,10 +22,16 @@ export default function TransferLeaseAgreementFields({
   onEndDateChange: (endDate: string) => void;
 }) {
   return (
-    <div className={styles.groups}>
-      <section className={styles.group} aria-labelledby="transfer-term-heading">
+    <div className="@container [--padding-left:0px] [--padding-right:0px] [--border-inner:none] px-4">
+      <section
+        className="pbs-4 pbe-2 [&+&]:[border-top:1px_solid_var(--line)] [&_h3]:m-0"
+        aria-labelledby="transfer-term-heading"
+      >
         <h3 id="transfer-term-heading">租客与租期</h3>
-        <div className={styles.fields}>
+        <div
+          className="grid grid-cols-2 gap-y-0 gap-x-4 [align-items:start] [&>*]:min-w-0 [&>*]:[overflow-wrap:anywhere]
+          [@container(max-width:17rem)]:grid-cols-1"
+        >
           <Form.Item label="租客">{tenantName}</Form.Item>
           <Form.Item
             name="autoRenew"
@@ -61,9 +65,15 @@ export default function TransferLeaseAgreementFields({
           onSelect={onEndDateChange}
         />
       </section>
-      <section className={styles.group} aria-labelledby="transfer-fees-heading">
+      <section
+        className="pbs-4 pbe-2 [&+&]:[border-top:1px_solid_var(--line)] [&_h3]:m-0"
+        aria-labelledby="transfer-fees-heading"
+      >
         <h3 id="transfer-fees-heading">租金与押金</h3>
-        <div className={styles.fields}>
+        <div
+          className="grid grid-cols-2 gap-y-0 gap-x-4 [align-items:start] [&>*]:min-w-0 [&>*]:[overflow-wrap:anywhere]
+          [@container(max-width:17rem)]:grid-cols-1"
+        >
           <Form.Item
             name="rentAmount"
             label="新租约每期租金（元）"
@@ -73,7 +83,7 @@ export default function TransferLeaseAgreementFields({
             ]}
           >
             <Input
-              className={fieldStyles.fieldInput}
+              className="field-input"
 
               inputMode="decimal"
             />
@@ -86,7 +96,7 @@ export default function TransferLeaseAgreementFields({
               amountRule(),
             ]}
           >
-            <Input className={fieldStyles.fieldInput} inputMode="decimal" />
+            <Input className="field-input" inputMode="decimal" />
           </Form.Item>
           <Form.Item
             name="rentCycle"
@@ -111,7 +121,7 @@ export default function TransferLeaseAgreementFields({
               },
             ]}
           >
-            <Input className={fieldStyles.fieldInput} inputMode="numeric" />
+            <Input className="field-input" inputMode="numeric" />
           </Form.Item>
           {(
             [
@@ -125,7 +135,7 @@ export default function TransferLeaseAgreementFields({
               label={`${label}（${unit}）`}
               rules={[{ required: true }, amountRule(0.01)]}
             >
-              <Input className={fieldStyles.fieldInput} inputMode="decimal" />
+              <Input className="field-input" inputMode="decimal" />
             </Form.Item>
           ))}
         </div>
@@ -138,11 +148,14 @@ export default function TransferLeaseAgreementFields({
         </Form.Item>
       </section>
       <section
-        className={styles.group}
+        className="pbs-4 pbe-2 [&+&]:[border-top:1px_solid_var(--line)] [&_h3]:m-0"
         aria-labelledby="transfer-reading-heading"
       >
         <h3 id="transfer-reading-heading">入住表底</h3>
-        <div className={styles.fields}>
+        <div
+          className="grid grid-cols-2 gap-y-0 gap-x-4 [align-items:start] [&>*]:min-w-0 [&>*]:[overflow-wrap:anywhere]
+          [@container(max-width:17rem)]:grid-cols-1"
+        >
           {(
             [
               ['initialWaterReading', '新房水表起始读数', '吨'],
@@ -162,7 +175,7 @@ export default function TransferLeaseAgreementFields({
               ]}
             >
               <Input
-                className={fieldStyles.fieldInput}
+                className="field-input"
                 type="number"
                 inputMode="decimal"
                 min={0}

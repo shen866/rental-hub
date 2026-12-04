@@ -8,7 +8,6 @@ import {
 import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
 import { getErrorMessage } from '../../../../lib/format';
 import PersonFormPopup from '../../../people/PersonFormPopup';
-import cardStyles from '../../../../styles/card.module.css';
 
 /** 在合同内查看租客资料，补录后同步刷新关联租约。 */
 export default function LeaseTenantProfile({
@@ -31,8 +30,8 @@ export default function LeaseTenantProfile({
   });
   return (
     <Card
-      className={cardStyles.card}
-      headerClassName={cardStyles.sectionHeading}
+      className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      headerClassName="section-heading"
       title={<h2>租客信息</h2>}
       extra={
         canManage && (

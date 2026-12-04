@@ -5,10 +5,6 @@ import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
 import StaffPanel from './staff/StaffPanel';
 import RolePanel from './roles/RolePanel';
-import cardStyles from '../../../styles/card.module.css';
-import tabStyles from '../../../styles/page-tabs.module.css';
-import headerStyles from '../../../styles/page-header.module.css';
-import layoutStyles from '../../../styles/layout.module.css';
 
 /** 员工和角色权限配置入口。 */
 export default function TeamPage() {
@@ -18,9 +14,9 @@ export default function TeamPage() {
   const [selected, setSelected] = useState('staff');
   const [visited, setVisited] = useState<string[]>([]);
   const pageHeader = (
-    <header className={headerStyles.pageHeader}>
+    <header className="page-header">
       <NavBar
-        className={headerStyles.pageHeaderNav}
+        className="[--height:var(--page-header-nav-height)]"
         onBack={() => goBack('/more')}
       >
         <h1>员工与角色</h1>
@@ -43,14 +39,14 @@ export default function TeamPage() {
   }
   if (!canManageUsers && !canManageRoles) {
     return (
-      <div className={layoutStyles.page}>
+      <div className="flex flex-col gap-(--section-gap)">
         {pageHeader}
         <Card
-          className={cardStyles.card}
-          headerClassName={cardStyles.sectionHeading}
+          className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+          headerClassName="section-heading"
           title={<h2>员工与角色</h2>}
         >
-          <p className={layoutStyles.emptyHint}>
+          <p className="text-muted text-ui-secondary leading-ui-body">
             当前账号没有管理成员或角色的权限。
           </p>
         </Card>
@@ -58,16 +54,16 @@ export default function TeamPage() {
     );
   }
   return (
-    <div className={layoutStyles.page}>
+    <div className="flex flex-col gap-(--section-gap)">
       {pageHeader}
       <Tabs
-        className={tabStyles.contentTabs}
+        className="content-tabs"
         aria-label="员工与角色"
         activeKey={active}
         onChange={changeTab}
       >
         {items.map(({ key, title }) => (
-          <Tabs.Tab className={tabStyles.tabItem} key={key} title={title} />
+          <Tabs.Tab className="tab-item" key={key} title={title} />
         ))}
       </Tabs>
       {canManageUsers && (active === 'staff' || visited.includes('staff')) && (

@@ -6,9 +6,6 @@ import { useState } from 'react';
 import SheetForm from '../../../components/SheetForm';
 import { formatMoney } from '../../../lib/format';
 import type { CheckoutSettlementFormValues } from './checkout-settlement';
-import listStyles from '../../../styles/editable-list.module.css';
-import fieldStyles from '../../../styles/fields.module.css';
-import layoutStyles from '../../../styles/layout.module.css';
 
 type Fee = NonNullable<CheckoutSettlementFormValues['extraFees']>[number];
 
@@ -35,9 +32,12 @@ export default function CheckoutExtraFeeFields({
 
   return (
     <>
-      <div className={layoutStyles.listContent}>
+      <div className="flex flex-col gap-3">
         {value.map((fee, i) => (
-          <div className={listStyles.row} key={i}>
+          <div
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 [border-bottom:1px_solid_var(--line)]"
+            key={i}
+          >
             <Button
               type="button"
               size="small"
@@ -98,7 +98,7 @@ export default function CheckoutExtraFeeFields({
               ]}
             >
               <Input
-                className={fieldStyles.fieldInput}
+                className="field-input"
                 maxLength={50}
                 placeholder="如卫生费"
               />
@@ -115,7 +115,7 @@ export default function CheckoutExtraFeeFields({
               ]}
             >
               <Input
-                className={fieldStyles.fieldInput}
+                className="field-input"
 
                 inputMode="decimal"
               />
@@ -124,7 +124,7 @@ export default function CheckoutExtraFeeFields({
               <TextArea
                 rows={3}
                 showCount
-                className={fieldStyles.fieldTextarea}
+                className="field-textarea"
                 maxLength={500}
               />
             </Form.Item>

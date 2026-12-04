@@ -1,7 +1,6 @@
 import { RedoOutline } from 'antd-mobile-icons';
 import { Button, ErrorBlock, Skeleton } from 'antd-mobile';
 import type { ReactNode } from 'react';
-import asyncContentStyles from './AsyncContent.module.css';
 
 /** 集中处理查询的加载、失败和空数据状态。 */
 export default function AsyncContent({
@@ -21,7 +20,7 @@ export default function AsyncContent({
   children: ReactNode;
   className?: string;
 }) {
-  const stateClassName = `${asyncContentStyles.stateContainer} ${className}`;
+  const stateClassName = `py-10 px-1 ${className}`;
   if (loading)
     return (
       <div

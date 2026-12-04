@@ -7,7 +7,6 @@ import { Button, Card } from 'antd-mobile';
 import type { MeterReadingResponseDto } from '@rental-hub/api-client';
 import type { ReadingPair } from './reading-history';
 import { formatDate, formatDateTime } from '../../../lib/format';
-import styles from './ReadingHistoryCard.module.css';
 
 function correctionDetail(reading?: MeterReadingResponseDto) {
   if (!reading?.correctedAt) return null;
@@ -34,30 +33,45 @@ export default function ReadingHistoryCard({ pair }: { pair: ReadingPair }) {
   ].filter((detail): detail is string => Boolean(detail));
 
   return (
-    <Card className={styles.readingCard} bodyClassName={styles.readingCardBody}>
+    <Card
+      className="@container overflow-hidden card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      bodyClassName="py-4 px-4"
+    >
       <article>
-        <header className={styles.readingHeader}>
-          <div className={styles.readingIdentity}>
+        <header className="flex items-start justify-between gap-3 [@container(max-width:280px)]:grid [@container(max-width:280px)]:gap-1">
+          <div className="flex flex-wrap items-baseline gap-y-1 gap-x-2 min-w-0">
             <h3>{formatDate(pair.month).slice(0, 7)}</h3>
-            <span className={styles.readingLocation}>{pair.location}</span>
+            <span className="text-ink text-ui-meta font-normal leading-ui-body">
+              {pair.location}
+            </span>
           </div>
-          <time className={styles.readingTime} dateTime={pair.recordedAt}>
+          <time
+            className="shrink-0 text-muted text-ui-caption leading-ui-body whitespace-nowrap"
+            dateTime={pair.recordedAt}
+          >
             {formatDateTime(pair.recordedAt)}
           </time>
         </header>
-        <div className={styles.readingValues}>
+        <div
+          className="grid grid-cols-2 gap-4 mt-3 p-3 rounded-field [background:var(--adm-color-fill-content)]
+          [@container(max-width:280px)]:gap-2"
+        >
           {utilities.map(({ key, label, unit, reading }) => (
-            <div className={styles.utility} key={key}>
-              <div className={styles.utilityHeading}>
-                <span className={styles.utilityType}>{label}</span>
-                <span className={styles.meterCode}>
+            <div className="min-w-0" key={key}>
+              <div className="flex flex-wrap items-baseline gap-1">
+                <span className="shrink-0 text-muted text-ui-meta leading-ui-body">
+                  {label}
+                </span>
+                <span className="min-w-0 text-muted text-ui-caption leading-ui-body [overflow-wrap:anywhere]">
                   {reading?.meterCode ?? '—'}
                 </span>
               </div>
-              <strong className={styles.utilityValue}>
+              <strong className="block mt-0.5 text-ui-metric font-semibold leading-ui-display [@container(max-width:280px)]:text-ui-title">
                 {reading?.value ?? '—'}
                 {reading && (
-                  <small className={styles.utilityUnit}>{unit}</small>
+                  <small className="ml-1 text-muted text-ui-caption font-normal">
+                    {unit}
+                  </small>
                 )}
               </strong>
               {canCorrect && reading?.meterScope === 'ROOM' && (
@@ -74,7 +88,10 @@ export default function ReadingHistoryCard({ pair }: { pair: ReadingPair }) {
           ))}
         </div>
         {[...new Set(details)].map((detail) => (
-          <p className={styles.readingDetail} key={detail}>
+          <p
+            className="mt-2 text-muted text-ui-meta leading-ui-body"
+            key={detail}
+          >
             {detail}
           </p>
         ))}

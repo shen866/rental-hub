@@ -26,7 +26,6 @@ import {
   toLeaseFeeFormValues,
   type LeaseFeeFormValue,
 } from '../../lease-fees';
-import fieldStyles from '../../../../styles/fields.module.css';
 
 type Values = {
   rentAmount: string;
@@ -183,7 +182,7 @@ export default function LeaseCorrectionPopup({
                     ]}
                   >
                     <Input
-                      className={fieldStyles.fieldInput}
+                      className="field-input"
                       inputMode="decimal"
                       readOnly={busy}
                     />
@@ -198,7 +197,7 @@ export default function LeaseCorrectionPopup({
                 </Form.Item>
                 <Form.Item name="note" label="合同备注">
                   <TextArea
-                    className={fieldStyles.fieldTextarea}
+                    className="field-textarea"
                     maxLength={2000}
                     readOnly={busy}
                   />
@@ -215,7 +214,7 @@ export default function LeaseCorrectionPopup({
                   ]}
                 >
                   <TextArea
-                    className={fieldStyles.fieldTextarea}
+                    className="field-textarea"
                     maxLength={500}
                     readOnly={busy}
                   />

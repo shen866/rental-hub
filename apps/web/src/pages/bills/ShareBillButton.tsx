@@ -5,7 +5,6 @@ import type { BillStatementDto } from '@rental-hub/api-client';
 import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { formatMoney } from '../../lib/format';
 import { createBillImage } from './bill-share';
-import styles from './StatementView.module.css';
 
 /** 复制与下载使用同一份带编号的账单图片。 */
 export default function ShareBillButton({
@@ -71,8 +70,13 @@ export default function ShareBillButton({
           if (!busy) setOpen(false);
         }}
       >
-        <div className={styles.sharePreview}>
-          <span className={styles.avatar}>{tenant.slice(0, 1)}</span>
+        <div
+          className="[&_small]:block [&_small]:mt-1.5 flex items-center gap-2.5 py-4 px-0 [&_small]:text-muted
+          [&_small]:text-[13px] p-3.5 bg-page rounded-[12px] [&_b]:ml-auto [&_b]:text-primary"
+        >
+          <span className="grid place-items-center flex-none w-10.5 h-10.5 rounded-[12px] bg-surface-success text-status-success font-bold">
+            {tenant.slice(0, 1)}
+          </span>
           <div>
             <strong>
               {tenant} · {lease?.room?.roomNo}
@@ -83,7 +87,10 @@ export default function ShareBillButton({
             {formatMoney(statement.refundAmount || statement.collectibleAmount)}
           </b>
         </div>
-        <div className={styles.shareOptions}>
+        <div
+          className="grid grid-cols-[1fr_1fr] my-4.5 mx-0 [&_svg]:block [&_svg]:[margin:0_auto_6px] [&_svg]:w-10
+          [&_svg]:h-10 [&_svg]:p-2.25 [&_svg]:rounded-[12px] [&_svg]:bg-surface-info [&_svg]:text-primary"
+        >
           {(['copy', 'download'] as const).map((mode) => (
             <Button
               key={mode}

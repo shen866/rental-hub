@@ -4,7 +4,6 @@ import { Input, Button, Form, Toast } from 'antd-mobile';
 import { useApartmentsControllerCreate } from '@rental-hub/api-client';
 import SheetForm from '../../components/SheetForm';
 import { getErrorMessage } from '../../lib/format';
-import fieldStyles from '../../styles/fields.module.css';
 
 type ApartmentFormValues = {
   name: string;
@@ -63,10 +62,10 @@ export default function ApartmentCreatePopup({
         }
       >
         <Form.Item name="name" label="公寓名称" rules={[{ required: true }]}>
-          <Input className={fieldStyles.fieldInput} maxLength={100} />
+          <Input className="field-input" maxLength={100} />
         </Form.Item>
         <Form.Item name="address" label="地址" rules={[{ required: true }]}>
-          <Input className={fieldStyles.fieldInput} maxLength={200} />
+          <Input className="field-input" maxLength={200} />
         </Form.Item>
       </SheetForm>
     </ResponsivePopup>

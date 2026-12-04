@@ -15,8 +15,6 @@ import RoomMatrixFloors from '../../../rooms/RoomMatrixFloors';
 import { compareRoomsByFloorAndNumber } from '../../../rooms/room';
 import ApartmentRoomListItem from './ApartmentRoomListItem';
 import RoomEditPopup from '../../../rooms/RoomEditPopup';
-import apartmentStyles from './ApartmentRooms.module.css';
-import layoutStyles from '../../../../styles/layout.module.css';
 
 type ApartmentRoomMode = 'operating' | 'evaluating' | 'terminated';
 
@@ -78,7 +76,14 @@ export default function ApartmentRooms({
   return (
     <>
       <div
-        className={`${layoutStyles.detailListToolbar} ${apartmentStyles.apartmentRoomsToolbar}`}
+        className="[--toolbar-inset-left:var(--detail-list-inset-left,calc(var(--page-gutter)_+_env(safe-area-inset-left,0px)))]
+        [--toolbar-inset-right:var(--detail-list-inset-right,calc(var(--page-gutter)_+_env(safe-area-inset-right,0px)))]
+        sticky
+        top-[var(--detail-list-sticky-top,calc(var(--page-header-nav-height)_+_2_*_var(--page-header-block-padding)_+_env(safe-area-inset-top,0px)))]
+        [z-index:var(--detail-list-z-index,10)] items-center gap-1 mb-3
+        ml-[calc(0px_-_var(--toolbar-inset-left))] mr-[calc(0px_-_var(--toolbar-inset-right))]
+        [padding:var(--space-8)_var(--toolbar-inset-right)_var(--space-8)_var(--toolbar-inset-left)]
+        [background:var(--detail-list-background,var(--page-bg))] flex flex-wrap"
       >
         <Segmented
           aria-label="房间显示方式"
@@ -89,10 +94,10 @@ export default function ApartmentRooms({
           value={view}
           onChange={(value) => setView(value as typeof view)}
         />
-        <span className={apartmentStyles.apartmentRoomCount}>
+        <span className="text-ui-meta text-muted whitespace-nowrap">
           {canView ? `共 ${query.data?.data.total ?? rooms.length} 间` : '房间'}
         </span>
-        <div className={apartmentStyles.apartmentRoomBatchAction}>
+        <div className="ms-auto">
           {editable && (
             <Button
               size="small"
@@ -110,7 +115,9 @@ export default function ApartmentRooms({
         </div>
       </div>
       {!canView ? (
-        <p className={layoutStyles.emptyHint}>当前账号没有查看房间的权限。</p>
+        <p className="text-muted text-ui-secondary leading-ui-body">
+          当前账号没有查看房间的权限。
+        </p>
       ) : (
         <AsyncContent
           loading={query.isLoading}
@@ -119,7 +126,7 @@ export default function ApartmentRooms({
           onRetry={() => void query.refetch()}
         >
           {view === 'list' ? (
-            <div className={layoutStyles.entityList}>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2">
               {rooms.map((room) => (
                 <ApartmentRoomListItem
                   key={room.id}
@@ -131,7 +138,7 @@ export default function ApartmentRooms({
             </div>
           ) : (
             <RoomMatrixFloors
-              className={layoutStyles.entityList}
+              className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2"
               rooms={rooms}
               action={evaluating && editable ? 'edit' : 'view'}
               onOpen={setEditingRoom}

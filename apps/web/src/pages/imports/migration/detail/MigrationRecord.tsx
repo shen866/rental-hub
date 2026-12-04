@@ -3,7 +3,6 @@ import { DeleteOutline, EditSOutline } from 'antd-mobile-icons';
 import type { MigrationSheetKey } from '@rental-hub/api-client';
 import RecordActions from '../../../../components/RecordActions/RecordActions';
 import { formatMoney } from '../../../../lib/format';
-import styles from './MigrationRecord.module.css';
 
 type Detail = { label: string; value: string; wide?: boolean };
 
@@ -107,7 +106,10 @@ export default function MigrationRecord({
   const { title, details } = summarize(sheet, values);
   const content = (
     <>
-      <header className={styles.header}>
+      <header
+        className="flex items-center gap-2 [&_h3]:flex-1 [&_h3]:min-w-0 [&_h3]:m-0 [&_h3]:[overflow-wrap:anywhere]
+        [&_small]:whitespace-nowrap [&_small]:text-muted"
+      >
         <h3>{title}</h3>
         <small>第 {rowNumber} 行</small>
         {!compact && (
@@ -135,9 +137,15 @@ export default function MigrationRecord({
         )}
       </header>
       {details.length > 0 && (
-        <dl className={compact ? styles.inlineDetails : styles.details}>
+        <dl
+          className={
+            compact
+              ? 'flex flex-wrap gap-y-1 gap-x-4 [margin:var(--space-4)_0_0] text-ui-meta leading-ui-body [&_div]:flex [&_div]:gap-1 [&_div]:min-w-0 [&_dt]:text-muted [&_dd]:m-0 [&_dd]:[overflow-wrap:anywhere]'
+              : 'grid grid-cols-2 gap-y-2 gap-x-4 [border-top:1px_solid_var(--line)] [margin:var(--space-8)_0_0] pt-3 [&_dt]:text-muted [&_dt]:text-ui-meta [&_dd]:[margin:var(--space-2)_0_0] [&_dd]:text-ui-secondary [&_dd]:leading-ui-body [&_dd]:[overflow-wrap:anywhere]'
+          }
+        >
           {details.map(({ label, value, wide }) => (
-            <div className={wide ? styles.wide : undefined} key={label}>
+            <div className={wide ? 'col-span-full' : undefined} key={label}>
               <dt>{label}</dt>
               <dd>{value}</dd>
             </div>
@@ -145,21 +153,32 @@ export default function MigrationRecord({
         </dl>
       )}
       {errors.map((message) => (
-        <p className={styles.error} key={message}>
+        <p
+          className="[margin:var(--space-8)_0_0] [overflow-wrap:anywhere] [color:var(--adm-color-danger)]"
+          key={message}
+        >
           校验失败 · {message}
         </p>
       ))}
       {warnings.map((message) => (
-        <p className={styles.warning} key={message}>
+        <p
+          className="[margin:var(--space-8)_0_0] [overflow-wrap:anywhere] text-muted"
+          key={message}
+        >
           提示 · {message}
         </p>
       ))}
     </>
   );
-  if (!compact) return <Card className={styles.card}>{content}</Card>;
+  if (!compact)
+    return (
+      <Card className="min-w-0 rounded-ui-card overflow-hidden border border-solid border-line">
+        {content}
+      </Card>
+    );
   return (
     <RecordActions
-      className={styles.listItem}
+      className="[&+&]:[border-top:1px_solid_var(--line)]"
       rightActions={[
         { key: 'edit', text: '编辑', color: 'primary', onClick: onEdit },
         {
@@ -170,7 +189,7 @@ export default function MigrationRecord({
         },
       ]}
     >
-      <article className={styles.row}>{content}</article>
+      <article className="py-3 px-4">{content}</article>
     </RecordActions>
   );
 }

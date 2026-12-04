@@ -14,8 +14,6 @@ import RoomOverviewFilterDrawer, {
   type RoomOverviewFilters,
 } from './RoomOverviewFilterDrawer';
 import RoomOverviewGroups from './RoomOverviewGroups';
-import headerStyles from '../../styles/page-header.module.css';
-import layoutStyles from '../../styles/layout.module.css';
 
 const PAGE_SIZE = 24;
 
@@ -66,20 +64,24 @@ export default function RoomOverviewPage() {
   };
 
   return (
-    <div className={layoutStyles.page}>
-      <header className={headerStyles.pageHeader}>
+    <div className="flex flex-col gap-(--section-gap)">
+      <header className="page-header">
         <NavBar
-          className={headerStyles.pageHeaderNav}
+          className="[--height:var(--page-header-nav-height)]"
           onBack={() => goBack('/')}
         >
           <h1>创建租约</h1>
         </NavBar>
       </header>
       {!canCreateLease ? (
-        <p className={layoutStyles.emptyHint}>当前账号没有创建租约的权限。</p>
+        <p className="text-muted text-ui-secondary leading-ui-body">
+          当前账号没有创建租约的权限。
+        </p>
       ) : (
         <>
-          <p className={layoutStyles.emptyHint}>请选择要签约的房间</p>
+          <p className="text-muted text-ui-secondary leading-ui-body">
+            请选择要签约的房间
+          </p>
           <RoomOverviewFilterDrawer
             filters={filters}
             onApply={applyFilters}

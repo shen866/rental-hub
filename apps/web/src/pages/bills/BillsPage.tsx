@@ -13,8 +13,7 @@ import {
   billName,
   billBillingMonth,
 } from '@rental-hub/api-client';
-import fieldStyles from '../../styles/fields.module.css';
-import tabStyles from '../../styles/page-tabs.module.css';
+
 import PickerField from '../../components/PickerField/PickerField';
 import ModuleHeader from '../../layout/ModuleHeader';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
@@ -28,7 +27,6 @@ import BatchMeterReadingPopup from './BatchMeterReadingPopup';
 import PendingBillsSummary from './PendingBillsSummary';
 import { exportStatements } from './export-statements';
 import { statementStatus } from './statement-status';
-import styles from './BillsPage.module.css';
 
 const DISPLAY_BATCH = 20;
 const statuses = ['未收齐', '全部', '待收款', '部分收款', '已结清', '待退款'];
@@ -115,7 +113,7 @@ export default function BillsPage() {
     setLimit(DISPLAY_BATCH);
   }
   return (
-    <div className={styles.page}>
+    <div className="flex flex-col gap-(--section-gap)">
       <ModuleHeader module="billing" />
       {!canView ? (
         <p>当前账号没有查看账单的权限。</p>
@@ -124,13 +122,13 @@ export default function BillsPage() {
           {query.data && !dueToday && (
             <PendingBillsSummary month={month} bills={all} />
           )}
-          <div className={styles.toolbar}>
+          <div className="flex items-center justify-between gap-3 flex-wrap max-lg:flex-wrap max-lg:gap-y-1">
             <BillMonthPicker
               month={month}
               currentMonth={currentMonth}
               onSelect={selectMonth}
             />
-            <div className={styles.tools}>
+            <div className="flex items-center gap-2 max-lg:flex-wrap max-lg:gap-y-1">
               <Button
                 aria-label="搜索账单"
                 aria-expanded={searchOpen}
@@ -159,7 +157,7 @@ export default function BillsPage() {
           </div>
           {searchOpen && (
             <SearchBar
-              className={fieldStyles.listSearch}
+              className="list-search"
               aria-label="搜索账单号、租客或房间"
               placeholder="搜索账单号、租客或房间"
               value={search}
@@ -170,7 +168,7 @@ export default function BillsPage() {
             />
           )}
           <Tabs
-            className={tabStyles.contentTabs}
+            className="content-tabs"
             style={{ '--content-padding': '0' }}
             aria-label="账单状态"
             activeKey={dueToday ? '今日到期' : status}
@@ -187,11 +185,14 @@ export default function BillsPage() {
           >
             {[...statuses, ...(month === currentMonth ? ['今日到期'] : [])].map(
               (key) => (
-                <Tabs.Tab className={tabStyles.tabItem} key={key} title={key} />
+                <Tabs.Tab className="tab-item" key={key} title={key} />
               ),
             )}
           </Tabs>
-          <div className={styles.heading}>
+          <div
+            className="flex items-center justify-between gap-3 flex-wrap my-3 mx-0 text-muted text-[12px]
+            [&_h2]:text-[16px] [&_h2]:text-ink [&_h2]:m-0 [&_small]:ml-2 [&_small]:text-muted max-lg:my-0"
+          >
             <h2>账单明细{query.data && <small>{bills.length} 张</small>}</h2>
             <PickerField
               title="账单排序方式"
@@ -211,7 +212,7 @@ export default function BillsPage() {
             emptyDescription="暂无符合条件的账单"
             onRetry={() => void query.refetch()}
           >
-            <div className={styles.grid}>
+            <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,315px),1fr))] max-lg:gap-2">
               {bills.slice(0, limit).map((statement) => (
                 <BillStatementCard key={statement.id} statement={statement} />
               ))}

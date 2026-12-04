@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import descriptionStyles from './DescriptionList.module.css';
 
 export interface DescriptionItem {
   label: string;
@@ -15,9 +14,19 @@ export default function DescriptionList({
   className?: string;
 }) {
   return (
-    <dl className={`${descriptionStyles.descriptionGrid} ${className}`}>
+    <dl
+      className={`grid grid-cols-2 gap-y-4 gap-x-3 m-0 [@media(max-width:767px)]:grid-cols-1 [@media(max-width:767px)]:gap-0 ${className}`}
+    >
       {items.map((item) => (
-        <div className={descriptionStyles.descriptionItem} key={item.label}>
+        <div
+          className="min-w-0 [&_dt]:text-muted [&_dt]:text-ui-meta [&_dt]:leading-ui-body [&_dt]:mb-1 [&_dd]:m-0
+            [&_dd]:text-ui-body [&_dd]:leading-ui-body [&_dd]:[overflow-wrap:anywhere]
+            [@media(max-width:767px)]:grid [@media(max-width:767px)]:grid-cols-[minmax(5em,1fr)_minmax(0,1.8fr)]
+            [@media(max-width:767px)]:items-baseline [@media(max-width:767px)]:gap-2
+            [@media(max-width:767px)]:py-2 [@media(max-width:767px)]:[&+&]:[border-top:1px_solid_var(--line)]
+            [@media(max-width:767px)]:[&_dt]:m-0 [@media(max-width:767px)]:[&_dd]:text-end"
+          key={item.label}
+        >
           <dt>{item.label}</dt>
           <dd>{item.value}</dd>
         </div>

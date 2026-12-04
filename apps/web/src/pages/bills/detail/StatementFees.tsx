@@ -7,8 +7,6 @@ import {
 } from '@rental-hub/api-client';
 import { formatDate, formatMoney } from '../../../lib/format';
 import { billStatusLabels } from '../../../lib/labels';
-import layoutStyles from '../../../styles/layout.module.css';
-import styles from '../StatementView.module.css';
 
 /** 在所属账单内部列出票面金额、计费期间及费用核销进度。 */
 export default function StatementFees({
@@ -18,10 +16,13 @@ export default function StatementFees({
 }) {
   return (
     <section>
-      <h3 className={styles.sectionTitle}>
+      <h3
+        className="flex items-center gap-2.5 [&_small]:text-muted [&_small]:text-[13px] justify-between my-3 mx-0
+        text-[17px] [&_small]:font-normal"
+      >
         费用明细 <small>{statement.fees.length} 项</small>
       </h3>
-      <List className={layoutStyles.rowList}>
+      <List className="[:root_&]:[--border-top:none]">
         {statement.fees.map((fee) => {
           const outstanding =
             (Math.round((fee.confirmedAmount ?? fee.totalAmount ?? 0) * 100) -
@@ -41,7 +42,10 @@ export default function StatementFees({
           return (
             <List.Item key={fee.id}>
               <Link
-                className={styles.fee}
+                className="[&>div]:flex [&>div]:items-center [&>div]:gap-2.5 [&_small]:text-muted [&_small]:text-[13px]
+                  [&>div:last-child>span]:text-muted [&>div:last-child>span]:text-[13px] [&>div]:justify-between
+                  block text-ink p-0 no-underline [&_small]:block [&_small]:my-2 [&_small]:mx-0
+                  [&_strong]:[overflow-wrap:anywhere] [&_b]:[overflow-wrap:anywhere]"
                 to={`/bills/${statement.id}?fee=${fee.id}`}
               >
                 <div>

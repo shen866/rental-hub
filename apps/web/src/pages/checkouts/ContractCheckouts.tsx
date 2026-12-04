@@ -10,10 +10,6 @@ import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import useCardList from '../../hooks/useCardList';
 import { formatDate } from '../../lib/format';
 import { checkoutStatusLabels } from '../../lib/labels';
-import cardStyles from '../../styles/card.module.css';
-import statusStyles from '../../styles/status-tag.module.css';
-import recordStyles from '../../styles/record.module.css';
-import layoutStyles from '../../styles/layout.module.css';
 
 type CheckoutContract =
   | { leaseId: string; masterLeaseId?: never }
@@ -38,8 +34,8 @@ export default function ContractCheckouts({
 
   return (
     <Card
-      className={cardStyles.card}
-      headerClassName={cardStyles.sectionHeading}
+      className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      headerClassName="section-heading"
       title={<h2>退房记录</h2>}
     >
       <AsyncContent
@@ -49,29 +45,30 @@ export default function ContractCheckouts({
         emptyDescription="暂无退房验收单。"
         onRetry={() => void list.refetch()}
       >
-        <div className={recordStyles.recordList}>
+        <div className="flex flex-col gap-0">
           {checkouts.map((checkout) => (
             <Link
-              className={cardStyles.cardLink}
+              className="block rounded-ui-card cursor-pointer focus-visible:[outline:2px_solid_var(--adm-color-primary)]
+                focus-visible:[outline-offset:2px] text-inherit no-underline"
               key={checkout.id}
               aria-label={`查看 ${formatDate(checkout.terminateDate)} 退房验收单`}
               to={`/checkouts/${checkout.id}`}
             >
               <Card>
-                <div className={recordStyles.recordRowMain}>
+                <div className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
                   <div>
-                    <div className={recordStyles.recordRowTitle}>
+                    <div className="text-ui-body leading-ui-body font-semibold">
                       {checkout.status === 'INSPECTED'
                         ? '退房验收'
                         : '退房结算'}
                     </div>
-                    <div className={recordStyles.recordRowDescription}>
+                    <div className="text-muted text-ui-meta leading-ui-body mt-1">
                       {formatDate(checkout.terminateDate)}
                     </div>
                   </div>
-                  <div className={layoutStyles.inlineActions}>
+                  <div className="flex flex-wrap items-center gap-2">
                     <Tag
-                      className={statusStyles.statusTag}
+                      className="status-tag"
                       color={mobileStatusColor(checkout.status)}
                       fill="outline"
                     >

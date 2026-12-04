@@ -13,7 +13,6 @@ import LeaseQuickActions from './LeaseQuickActions';
 import LeaseFinancialSection from './LeaseFinancialSection';
 import LeaseRenewPopup from './LeaseRenewPopup';
 import LeaseTerminatePopup from './LeaseTerminatePopup';
-import layoutStyles from '../../../../styles/layout.module.css';
 
 type Action = 'renew' | 'terminate';
 
@@ -49,7 +48,7 @@ export default function LeaseWorkbench({
       ? (receivables.data?.data.items[0]?.collectibleRemaining ?? 0)
       : 0;
   return (
-    <div className={layoutStyles.page}>
+    <div className="flex flex-col gap-(--section-gap)">
       <LeaseStatusSection
         key={lease.id}
         lease={lease}

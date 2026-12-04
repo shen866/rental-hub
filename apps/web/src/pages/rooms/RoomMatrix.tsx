@@ -5,7 +5,6 @@ import { formatMoney } from '../../lib/format';
 import { roomStatusLabels } from '../../lib/labels';
 import { mobileStatusColor } from '../../lib/status-color';
 import { roomFocusStatus } from './room';
-import roomMatrixStyles from './RoomMatrix.module.css';
 
 export type MatrixRoom = Pick<
   Room,
@@ -37,10 +36,17 @@ export default function RoomMatrix<T extends MatrixRoom>({
   onOpen,
 }: RoomMatrixProps<T>) {
   const actionLabel = { view: '查看', edit: '编辑', select: '选择' }[action];
+  const roomClassName = `flex min-w-0 cursor-pointer flex-col items-start
+    border border-[color:color-mix(in_srgb,currentColor_40%,var(--line))]
+    bg-[color:color-mix(in_srgb,currentColor_4%,var(--surface))] text-start no-underline
+    [font:inherit] [overflow-wrap:anywhere]
+    hover:bg-[color:color-mix(in_srgb,currentColor_7%,var(--surface))]
+    focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary
+    aria-pressed:border-primary aria-pressed:[box-shadow:inset_0_0_0_1px_var(--adm-color-primary)]
+    ${showListingInfo ? 'min-h-17 gap-1 rounded-[10px] px-3 py-2' : 'min-h-13.5 gap-1 rounded-field px-2 py-1'}`;
   return (
     <div
-      className={roomMatrixStyles.roomMatrix}
-      data-listing-info={showListingInfo}
+      className={`grid gap-2 ${showListingInfo ? 'auto-cols-[112px] grid-flow-col' : 'grid-cols-[repeat(auto-fill,minmax(min(100%,76px),1fr))]'}`}
     >
       {rooms.map((room) => {
         const statusLabel = roomStatusLabels[room.status];
@@ -55,40 +61,53 @@ export default function RoomMatrix<T extends MatrixRoom>({
         const accent = mobileStatusColor(roomFocusStatus(room));
         const content = (
           <>
-            <strong className={roomMatrixStyles.number}>
+            <strong className="inline-flex items-center gap-1 text-ink text-ui-body leading-ui-body">
               {room.roomNo}
               {selected && <CheckOutline aria-hidden="true" />}
             </strong>
             {room.detail && (
-              <span className={roomMatrixStyles.detail}>{room.detail}</span>
+              <span className="text-muted text-ui-meta">{room.detail}</span>
             )}
             <span
-              className={roomMatrixStyles.status}
+              className="inline-flex items-center gap-1 text-ui-caption"
               style={{ color: statusColor }}
             >
-              <span aria-hidden="true" className={roomMatrixStyles.dot} />
+              <span
+                aria-hidden="true"
+                className="w-1.75 h-1.75 flex-none rounded-[50%] [background:currentColor]"
+              />
               {statusLabel}
             </span>
             {room.hasOpenBooking && (
               <span
-                className={roomMatrixStyles.status}
+                className="inline-flex items-center gap-1 text-ui-caption"
                 style={{ color: mobileStatusColor('BOOKED') }}
               >
-                <span aria-hidden="true" className={roomMatrixStyles.dot} />
+                <span
+                  aria-hidden="true"
+                  className="w-1.75 h-1.75 flex-none rounded-[50%] [background:currentColor]"
+                />
                 已预订
               </span>
             )}
             {maintaining && (
               <span
-                className={roomMatrixStyles.status}
+                className="inline-flex items-center gap-1 text-ui-caption"
                 style={{ color: mobileStatusColor('MAINTENANCE') }}
               >
-                <span aria-hidden="true" className={roomMatrixStyles.dot} />
+                <span
+                  aria-hidden="true"
+                  className="w-1.75 h-1.75 flex-none rounded-[50%] [background:currentColor]"
+                />
                 维护中
               </span>
             )}
             {rent && (
-              <span className={roomMatrixStyles.rent}>
+              <span
+                className="text-ink flex flex-wrap items-baseline justify-between gap-y-0.5 gap-x-1 self-stretch mt-auto
+                pt-1 [border-top:1px_solid_var(--line)] text-ui-meta [&_small]:text-muted
+                [&_small]:text-ui-caption"
+              >
                 <small>目标月租</small>
                 <b>{rent}</b>
               </span>
@@ -99,7 +118,7 @@ export default function RoomMatrix<T extends MatrixRoom>({
           <Link
             key={room.id}
             to={`/rooms/${room.id}`}
-            className={roomMatrixStyles.room}
+            className={roomClassName}
             style={{ color: accent }}
             aria-label={label}
           >
@@ -109,7 +128,7 @@ export default function RoomMatrix<T extends MatrixRoom>({
           <button
             key={room.id}
             type="button"
-            className={roomMatrixStyles.room}
+            className={roomClassName}
             style={{ color: accent }}
             aria-label={label}
             aria-pressed={selected}

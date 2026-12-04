@@ -14,7 +14,6 @@ import { hasPermission } from '../../../../lib/permissions';
 import MasterLeaseDetails from '../../../master-leases/detail/MasterLeaseDetails';
 import { formatDate, formatMoney } from '../../../../lib/format';
 import { masterLeaseStatusLabels } from '../../../../lib/labels';
-import layoutStyles from '../../../../styles/layout.module.css';
 
 const PAGE_SIZE = 20;
 
@@ -52,9 +51,12 @@ export default function ApartmentMasterLeases({
         )));
 
   return (
-    <section aria-label="拿房合同" className={layoutStyles.listContent}>
+    <section aria-label="拿房合同" className="flex flex-col gap-3">
       {canRecord && (
-        <div className={layoutStyles.pageActions}>
+        <div
+          className="[--field-trigger-text-margin-inline-end:auto] [--metric-label-margin-inline-end:auto] flex
+          items-center justify-end gap-2 min-h-11"
+        >
           <Button
             size="small"
             color="primary"
@@ -90,7 +92,7 @@ export default function ApartmentMasterLeases({
             onRetry={() => void list.refetch()}
           >
             {history.length > 0 && (
-              <List className={layoutStyles.rowList} header="历史合同">
+              <List className="[:root_&]:[--border-top:none]" header="历史合同">
                 {history.map((lease) => (
                   <List.Item
                     key={lease.id}

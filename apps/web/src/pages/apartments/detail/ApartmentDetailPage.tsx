@@ -16,7 +16,6 @@ import ApartmentMasterLeases from './contracts/ApartmentMasterLeases';
 import ApartmentEditPopup from './ApartmentEditPopup';
 import ApartmentRooms from './rooms/ApartmentRooms';
 import ApartmentWorkbench from './overview/ApartmentWorkbench';
-import layoutStyles from '../../../styles/layout.module.css';
 
 const workbenchTab = { key: 'workbench', title: '概览' };
 const roomsTab = { key: 'rooms', title: '房间' };
@@ -117,7 +116,9 @@ export default function ApartmentDetailPage() {
       }
     >
       {!canView ? (
-        <p className={layoutStyles.emptyHint}>当前账号没有查看公寓的权限。</p>
+        <p className="text-muted text-ui-secondary leading-ui-body">
+          当前账号没有查看公寓的权限。
+        </p>
       ) : (
         <>
           <AsyncContent

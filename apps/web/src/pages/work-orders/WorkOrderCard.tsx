@@ -13,9 +13,6 @@ import {
 import ActionCard from '../../components/ActionCard';
 import { mobileStatusColor } from '../../lib/status-color';
 import { formatDateTime } from '../../lib/format';
-import statusStyles from '../../styles/status-tag.module.css';
-import recordStyles from '../../styles/record.module.css';
-import styles from './WorkOrderCard.module.css';
 
 const orderIcons = {
   REPAIR: SetOutline,
@@ -35,24 +32,24 @@ export default function WorkOrderCard({
 
   return (
     <ActionCard
-      className={styles.workOrderCard}
+      className="inline-full overflow-hidden card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
       aria-label={`查看工单：${order.description}`}
       aria-haspopup="dialog"
       onOpen={onOpen}
     >
       <article>
-        <header className={styles.cardHeader}>
-          <span className={styles.orderIcon}>
+        <header className="flex items-start gap-2">
+          <span className="grid flex-none inline-8 block-8 place-items-center rounded-[11px] bg-surface-info text-primary text-[18px]">
             <Icon aria-hidden="true" />
           </span>
-          <div className={styles.orderIdentity}>
+          <div className="flex-1 min-inline-0 [&_p]:mbs-1 [&_p]:text-muted [&_p]:text-ui-meta [&_p]:leading-ui-body">
             <h3>{order.description}</h3>
             <p>
               {workOrderTypeLabels[order.type]} · {order.apartment.name} ·
               {order.rooms.length} 间房
               {order.affectsRental && (
                 <Tag
-                  className={styles.rentalImpact}
+                  className="ms-1 status-tag"
                   color="var(--status-warning)"
                   fill="outline"
                 >
@@ -61,9 +58,9 @@ export default function WorkOrderCard({
               )}
             </p>
           </div>
-          <div className={styles.headerSide}>
+          <div className="flex flex-none items-center gap-1 text-muted">
             <Tag
-              className={statusStyles.statusTag}
+              className="status-tag"
               color={mobileStatusColor(order.status)}
               fill="outline"
             >
@@ -73,7 +70,9 @@ export default function WorkOrderCard({
           </div>
         </header>
         <div
-          className={`${recordStyles.recordRowDescription} ${styles.workOrderMeta}`}
+          className="text-muted text-ui-meta leading-ui-body grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 mbs-3
+          pt-2 [border-top:1px_solid_var(--line)] [&>:last-child]:text-right lg:grid-cols-[1fr] lg:gap-1
+          lg:[&>:last-child]:text-start"
         >
           <span>负责人：{order.assignee ?? '未指派'}</span>
           <span>

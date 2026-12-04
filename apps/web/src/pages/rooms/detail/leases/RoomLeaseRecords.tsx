@@ -6,10 +6,6 @@ import DescriptionList from '../../../../components/DescriptionList/DescriptionL
 import { formatDate, formatMoney } from '../../../../lib/format';
 import { leaseStatusLabels } from '../../../../lib/labels';
 import { mobileStatusColor } from '../../../../lib/status-color';
-import cardStyles from '../../../../styles/card.module.css';
-import layoutStyles from '../../../../styles/layout.module.css';
-import recordStyles from '../../../../styles/record.module.css';
-import statusStyles from '../../../../styles/status-tag.module.css';
 
 /** 先展示当前合同，再列出该房间的历史租约及合同详情入口。 */
 export default function RoomLeaseRecords({
@@ -23,13 +19,13 @@ export default function RoomLeaseRecords({
     <>
       {current && (
         <Card
-          className={cardStyles.card}
-          headerClassName={cardStyles.sectionHeading}
+          className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+          headerClassName="section-heading"
           title={
-            <div className={layoutStyles.inlineActions}>
+            <div className="flex flex-wrap items-center gap-2">
               <h2>当前租约合同</h2>
               <Tag
-                className={statusStyles.statusTag}
+                className="status-tag"
                 color={mobileStatusColor(current.status)}
                 fill="outline"
               >
@@ -39,7 +35,7 @@ export default function RoomLeaseRecords({
           }
           extra={
             <Link
-              className={layoutStyles.detailLink}
+              className="inline-flex items-center gap-1 min-h-11 text-primary"
               to={`/leases/${current.id}`}
             >
               <FileOutline aria-hidden="true" />
@@ -75,31 +71,33 @@ export default function RoomLeaseRecords({
       )}
       {history.length > 0 && (
         <section>
-          <div className={layoutStyles.detailListHeading}>
+          <div className="detail-list-heading">
             <h2>历史租约记录</h2>
           </div>
-          <div className={recordStyles.recordList}>
+          <div className="flex flex-col gap-0">
             {history.map((lease) => (
               <Link
-                className={cardStyles.cardLink}
+                className="block rounded-ui-card cursor-pointer
+                  focus-visible:[outline:2px_solid_var(--adm-color-primary)] focus-visible:[outline-offset:2px]
+                  text-inherit no-underline"
                 key={lease.id}
                 to={`/leases/${lease.id}`}
                 aria-label={`查看合同 ${lease.ref}`}
               >
                 <Card>
-                  <div className={recordStyles.recordRowMain}>
+                  <div className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
                     <div>
-                      <div className={recordStyles.recordRowTitle}>
+                      <div className="text-ui-body leading-ui-body font-semibold">
                         {lease.tenant?.name ?? lease.ref}
                       </div>
-                      <div className={recordStyles.recordRowDescription}>
+                      <div className="text-muted text-ui-meta leading-ui-body mt-1">
                         {formatDate(lease.startDate)} 至
                         {formatDate(lease.endDate)}
                       </div>
                     </div>
-                    <div className={layoutStyles.inlineActions}>
+                    <div className="flex flex-wrap items-center gap-2">
                       <Tag
-                        className={statusStyles.statusTag}
+                        className="status-tag"
                         color={mobileStatusColor(lease.status)}
                         fill="outline"
                       >
@@ -108,7 +106,7 @@ export default function RoomLeaseRecords({
                       <RightOutline aria-hidden="true" />
                     </div>
                   </div>
-                  <p className={recordStyles.recordRowDescription}>
+                  <p className="text-muted text-ui-meta leading-ui-body mt-1">
                     每期租金 {formatMoney(lease.rentAmount)} · 附加费
                     {formatMoney(
                       lease.fees.reduce((sum, fee) => sum + fee.amount, 0),

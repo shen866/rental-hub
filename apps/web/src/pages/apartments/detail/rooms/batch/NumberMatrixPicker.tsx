@@ -5,8 +5,6 @@ import {
   MAX_ROOM_NUMBER,
   ROOM_NUMBER_WIDTH,
 } from './room-drafts';
-import styles from './NumberMatrixPicker.module.css';
-import batchRoomsStyles from './batch-rooms.module.css';
 
 const NUMBER_GROUP_SIZE = 20;
 
@@ -57,14 +55,14 @@ export default function NumberMatrixPicker({
     onChange(next);
   };
   return (
-    <section className={styles.batchNumberPicker} aria-label={label}>
-      <div className={styles.batchNumberPickerHeading}>
+    <section className="[&+&]:mt-5" aria-label={label}>
+      <div className="flex justify-between items-center mb-3 gap-2 text-ui-secondary [&_span]:text-muted [&_span]:text-ui-caption">
         <strong>{label}</strong>
         <span>已选 {value.length} 项</span>
       </div>
       {allowAll && (
         <Checkbox
-          className={styles.batchNumberPickerAll}
+          className="mb-3"
           disabled={disabled || !available.length}
           checked={allSelected}
           onChange={(checked) => changeVisible(checked ? available : [])}
@@ -72,7 +70,7 @@ export default function NumberMatrixPicker({
           全部楼层
         </Checkbox>
       )}
-      <div className={styles.batchNumberGrid}>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(60px,1fr))] gap-2">
         {visible.map((number) => (
           <Checkbox
             key={number}
@@ -93,7 +91,7 @@ export default function NumberMatrixPicker({
         ))}
       </div>
       {!numbers && (
-        <div className={styles.batchNumberPickerNavigation}>
+        <div className="flex justify-between items-center gap-2 mt-3 text-ui-meta text-muted">
           <Button
             size="small"
             disabled={disabled || start <= min}
@@ -114,7 +112,7 @@ export default function NumberMatrixPicker({
         </div>
       )}
       {disabledValues.length > 0 && (
-        <p className={batchRoomsStyles.batchRoomsHint}>
+        <p className="text-muted text-ui-meta leading-ui-body [margin:var(--space-8)_0_var(--space-12)] [overflow-wrap:anywhere]">
           灰色项已添加，不可重复选择。
         </p>
       )}

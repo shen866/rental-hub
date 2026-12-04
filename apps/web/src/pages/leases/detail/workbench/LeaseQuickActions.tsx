@@ -17,9 +17,6 @@ import { useNavigate } from 'react-router-dom';
 import usePopupTarget from '../../../../hooks/usePopupTarget';
 import KeyDepositForm from './KeyDepositForm';
 import LeaseChargeForm from './LeaseChargeForm';
-import cardStyles from '../../../../styles/card.module.css';
-import shortcutStyles from '../../../../styles/shortcuts.module.css';
-import styles from './LeaseQuickActions.module.css';
 
 /** 按权限和租约状态展示合同办理、收费和钥匙操作。 */
 export default function LeaseQuickActions({
@@ -55,14 +52,14 @@ export default function LeaseQuickActions({
     {
       title: '原合同续约',
       icon: <RedoOutline />,
-      tone: shortcutStyles.green,
+      tone: '[color:var(--adm-color-success)]',
       visible: active && canManage,
       onClick: () => onAction('renew'),
     },
     {
       title: '换房',
       icon: <LoopOutline />,
-      tone: shortcutStyles.blue,
+      tone: 'text-primary',
       visible: active && canManage && canViewRooms && !lease.checkoutPlan,
       onClick: () =>
         void navigate(
@@ -72,7 +69,7 @@ export default function LeaseQuickActions({
     {
       title: '发起退租',
       icon: <FileOutline />,
-      tone: styles.danger,
+      tone: '[color:var(--adm-color-danger)]',
       visible:
         active &&
         canManage &&
@@ -83,21 +80,21 @@ export default function LeaseQuickActions({
     {
       title: '临时收费',
       icon: <BillOutline />,
-      tone: shortcutStyles.orange,
+      tone: '[color:var(--adm-color-warning)]',
       visible: active && canManageBills,
       onClick: () => setIncidentalOpen(true),
     },
     {
       title: '收款',
       icon: <CollectMoneyOutline />,
-      tone: shortcutStyles.green,
+      tone: '[color:var(--adm-color-success)]',
       visible: showCollectShortcut,
       onClick: () => void navigate(`/leases/${lease.id}/collect`),
     },
     {
       title: '发放钥匙',
       icon: <KeyOutline />,
-      tone: shortcutStyles.purple,
+      tone: '[color:var(--accent-purple)]',
       visible: active && canManageKeys,
       disabled: !keySummary.isSuccess,
       onClick: () => void navigate(`/leases/${lease.id}/collect?purpose=keys`),
@@ -105,7 +102,7 @@ export default function LeaseQuickActions({
     {
       title: '退还钥匙',
       icon: <UndoOutline />,
-      tone: shortcutStyles.purple,
+      tone: '[color:var(--accent-purple)]',
       visible: active && canManageKeys,
       disabled:
         !keySummary.isSuccess ||
@@ -119,23 +116,30 @@ export default function LeaseQuickActions({
   return (
     <>
       <section aria-labelledby="lease-shortcuts-heading">
-        <div className={cardStyles.sectionHeading}>
+        <div className="section-heading">
           <h2 id="lease-shortcuts-heading">租约操作</h2>
         </div>
-        <div className={shortcutStyles.grid}>
+        <div
+          className="p-2 bg-surface @container grid
+          grid-cols-[repeat(auto-fit,minmax(min(100%,max(4rem,calc(25%_-_var(--space-8)))),1fr))] gap-2
+          card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+        >
           {actions.map((action) => (
             <Button
               size="small"
               key={action.title}
               fill="none"
-              className={shortcutStyles.shortcut}
+              className="[--adm-button-border-radius:var(--radius-card)] min-w-0 px-1 [&:is(:focus-visible,:hover)]:bg-surface-info"
               disabled={action.disabled}
               onClick={action.onClick}
             >
-              <span className={shortcutStyles.content}>
+              <span
+                className="flex flex-col items-center gap-1 text-ui-secondary leading-ui-body text-center
+                @min-[34rem]:flex-row @min-[34rem]:justify-center @min-[34rem]:gap-2"
+              >
                 <span
                   aria-hidden="true"
-                  className={`${shortcutStyles.icon} ${action.tone}`}
+                  className={`grid place-items-center w-8.5 h-8.5 rounded-[10px] [background:color-mix(in_srgb,currentColor_12%,transparent)] text-[22px] ${action.tone}`}
                 >
                   {action.icon}
                 </span>

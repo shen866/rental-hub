@@ -24,7 +24,6 @@ import EntityPicker from '../../components/EntityPicker/EntityPicker';
 import { getErrorMessage, today } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import { expensePaymentMethods } from './expense-payment-methods';
-import fieldStyles from '../../styles/fields.module.css';
 
 type ManualExpenseFields = {
   apartmentId?: string[];
@@ -194,7 +193,7 @@ export default function ManualExpensePopup({
           rules={[{ required: true }]}
         >
           <Input
-            className={fieldStyles.fieldInput}
+            className="field-input"
             placeholder="如：装修改造费、保洁费、中介服务费"
           />
         </Form.Item>
@@ -204,7 +203,7 @@ export default function ManualExpensePopup({
           rules={[amountRule(0.01), { required: true }]}
         >
           <Input
-            className={fieldStyles.fieldInput}
+            className="field-input"
 
             inputMode="decimal"
           />
@@ -212,7 +211,7 @@ export default function ManualExpensePopup({
         {!expense && (
           <Form.Item name="paid" label="付款状态">
             <Selector
-              className={fieldStyles.fieldSelector}
+              className="field-selector"
               options={[
                 { label: '待付款', value: 'unpaid' },
                 {
@@ -232,7 +231,7 @@ export default function ManualExpensePopup({
             rules={[{ required: true }]}
           >
             <Selector
-              className={fieldStyles.fieldSelector}
+              className="field-selector"
               options={expensePaymentMethods}
               columns={3}
             />
@@ -246,7 +245,7 @@ export default function ManualExpensePopup({
           <DateField />
         </Form.Item>
         <Form.Item name="note" label="备注">
-          <TextArea rows={3} showCount className={fieldStyles.fieldTextarea} />
+          <TextArea rows={3} showCount className="field-textarea" />
         </Form.Item>
         {expense && (
           <Form.Item
@@ -254,11 +253,7 @@ export default function ManualExpensePopup({
             label="调整原因"
             rules={[{ required: true }]}
           >
-            <TextArea
-              rows={3}
-              showCount
-              className={fieldStyles.fieldTextarea}
-            />
+            <TextArea rows={3} showCount className="field-textarea" />
           </Form.Item>
         )}
       </SheetForm>

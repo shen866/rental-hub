@@ -12,8 +12,6 @@ import {
   type ExistingRoom,
 } from './room-drafts';
 import { createRoomMatrix } from './existing-room-matrix';
-import editorStyles from './BatchRoomsEditor.module.css';
-import headerStyles from '../../../../../styles/page-header.module.css';
 
 /** 在独立页面生成、调整并提交房间矩阵。 */
 export default function BatchRoomsEditor({
@@ -77,9 +75,9 @@ export default function BatchRoomsEditor({
   };
   return (
     <>
-      <header className={headerStyles.pageHeader}>
+      <header className="page-header">
         <NavBar
-          className={headerStyles.pageHeaderNav}
+          className="[--height:var(--page-header-nav-height)]"
           onBack={() => void close()}
         >
           <h1>批量添加房间</h1>
@@ -98,11 +96,19 @@ export default function BatchRoomsEditor({
           onChange={changeMatrix}
         />
         {error && (
-          <p className={editorStyles.batchRoomsError} role="alert">
+          <p
+            className="p-3 [background:color-mix(in_srgb,var(--status-error)_8%,var(--surface))]
+              [color:var(--adm-color-danger)] rounded-[10px] text-ui-secondary"
+            role="alert"
+          >
             {error}
           </p>
         )}
-        <div className={editorStyles.batchRoomsFooter}>
+        <div
+          className="sticky bottom-0 z-2
+          [padding:var(--space-12)_var(--space-16)_max(var(--space-12),env(safe-area-inset-bottom))] border
+          border-solid border-line rounded-ui-card bg-surface"
+        >
           <Button
             size="middle"
             block

@@ -8,9 +8,6 @@ import {
   useSetupControllerInitialize,
 } from '@rental-hub/api-client';
 import { getErrorMessage } from '../lib/format';
-import cardStyles from '../styles/card.module.css';
-import fieldStyles from '../styles/fields.module.css';
-import layoutStyles from '../styles/layout.module.css';
 
 type SetupFields = {
   organizationName: string;
@@ -54,13 +51,13 @@ export default function SetupPage() {
   };
 
   return (
-    <div className={`${layoutStyles.page} ${layoutStyles.setupPage}`}>
+    <div className="flex flex-col gap-(--section-gap) max-w-155 my-[clamp(var(--space-16),5vh,64px)] mx-auto px-(--page-gutter)">
       <Card
-        className={cardStyles.card}
-        headerClassName={cardStyles.sectionHeading}
+        className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+        headerClassName="section-heading"
         title={<h2>首次使用设置</h2>}
       >
-        <p className={layoutStyles.emptyHint}>
+        <p className="text-muted text-ui-secondary leading-ui-body">
           创建组织信息与首个管理员账号。初始化仅可执行一次。
         </p>
         <Form
@@ -85,10 +82,7 @@ export default function SetupPage() {
             label="组织名称"
             rules={[{ required: true }, { max: 100 }]}
           >
-            <Input
-              className={fieldStyles.fieldInput}
-              placeholder="请输入组织名称"
-            />
+            <Input className="field-input" placeholder="请输入组织名称" />
           </Form.Item>
           <Form.Header>管理员账号</Form.Header>
           <Form.Item
@@ -103,7 +97,7 @@ export default function SetupPage() {
             ]}
           >
             <Input
-              className={fieldStyles.fieldInput}
+              className="field-input"
               maxLength={100}
               autoComplete="username"
               placeholder="自定义登录账号"
@@ -114,10 +108,7 @@ export default function SetupPage() {
             label="管理员姓名"
             rules={[{ required: true }, { max: 50 }]}
           >
-            <Input
-              className={fieldStyles.fieldInput}
-              placeholder="请输入姓名"
-            />
+            <Input className="field-input" placeholder="请输入姓名" />
           </Form.Item>
           <Form.Item
             name="password"
@@ -129,7 +120,7 @@ export default function SetupPage() {
             ]}
           >
             <Input
-              className={fieldStyles.fieldInput}
+              className="field-input"
               type="password"
               placeholder="8–72 位，包含字母和数字"
             />
@@ -140,7 +131,7 @@ export default function SetupPage() {
             rules={[{ required: true }]}
           >
             <Input
-              className={fieldStyles.fieldInput}
+              className="field-input"
               type="password"
               placeholder="再次输入密码"
             />
@@ -152,7 +143,7 @@ export default function SetupPage() {
               rules={[{ required: true }]}
             >
               <Input
-                className={fieldStyles.fieldInput}
+                className="field-input"
                 placeholder="请输入部署方提供的初始化令牌"
               />
             </Form.Item>

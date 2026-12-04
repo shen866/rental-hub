@@ -1,83 +1,136 @@
+@layer theme, base, antd-mobile, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @import './styles/tokens.css';
+@import './styles/shared-utilities.css';
+@source './';
 
+@theme {
+  --breakpoint-*: initial;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+}
+
+@theme inline {
+  --spacing: var(--space-4);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-page: var(--page-bg);
+  --color-surface: var(--surface);
+  --color-surface-info: var(--surface-info);
+  --color-surface-success: var(--surface-success);
+  --color-surface-warning: var(--surface-warning);
+  --color-line: var(--line);
+  --color-primary: var(--adm-color-primary);
+  --color-brand-ink: var(--brand-ink);
+  --color-field-border: var(--field-border);
+  --color-field-surface: var(--field-surface);
+  --color-status-success: var(--status-success);
+  --color-status-processing: var(--status-processing);
+  --color-status-warning: var(--status-warning);
+  --color-status-error: var(--status-error);
+  --font-sans: var(--adm-font-family);
+  --text-ui-title: var(--text-title);
+  --text-ui-section: var(--text-section);
+  --text-ui-body: var(--text-body);
+  --text-ui-secondary: var(--text-secondary);
+  --text-ui-meta: var(--text-meta);
+  --text-ui-caption: var(--text-caption);
+  --text-ui-page: var(--text-page);
+  --text-ui-metric: var(--text-metric);
+  --text-ui-total: var(--text-total);
+  --font-weight-normal: var(--weight-regular);
+  --font-weight-semibold: var(--weight-semibold);
+  --font-weight-bold: var(--weight-bold);
+  --leading-ui-body: var(--leading-body);
+  --leading-ui-heading: var(--leading-heading);
+  --leading-ui-display: var(--leading-display);
+  --radius-ui-card: var(--radius-card);
+  --radius-ui-summary: var(--radius-summary);
+  --radius-field: var(--field-radius);
+  --shadow-ui-card: var(--shadow-card);
+  --shadow-ui-overlay: var(--shadow-overlay);
+  --shadow-ui-low: var(--shadow-low);
+}
+
+/* 页面底色和正文覆盖 antd-mobile 的全局默认值。 */
 html:root {
-  color-scheme: light dark;
-  font-family: var(--adm-font-family);
-  color: var(--ink);
-  background: var(--page-bg);
-  font-synthesis: none;
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-html {
-  background: var(--page-bg);
-}
-
-@media (width < 1024px) {
-  * {
-    scrollbar-width: none;
-  }
-  *::-webkit-scrollbar {
-    display: none;
-  }
+  @apply bg-page font-sans text-ink;
 }
 
 html body {
+  @apply m-0 bg-page text-ui-body leading-ui-body tabular-nums;
   font-family: inherit;
-  font-size: var(--text-body);
-  font-variant-numeric: tabular-nums;
-  margin: 0;
-  background: var(--page-bg);
-  line-height: var(--leading-body);
   -webkit-font-smoothing: antialiased;
 }
-:where(button, input, textarea, select) {
-  font: inherit;
-}
-[role='link'] {
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-}
-:root :focus-visible {
-  outline: var(--keyboard-focus-outline, 2px solid var(--field-focus));
-  outline-offset: 2px;
+
+@layer base {
+  html {
+    color-scheme: light dark;
+    font-synthesis: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  * {
+    @apply box-border;
+  }
+
+  @variant max-lg {
+    * {
+      scrollbar-width: none;
+    }
+    *::-webkit-scrollbar {
+      @apply hidden;
+    }
+  }
+
+  :where(button, input, textarea, select) {
+    font: inherit;
+  }
+
+  [role='link'] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  p {
+    @apply m-0;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply leading-ui-heading font-semibold;
+  }
+  h1 {
+    @apply text-ui-title;
+  }
+  h2 {
+    @apply text-ui-section;
+  }
+  h3,
+  h4 {
+    @apply text-ui-body;
+  }
+  small {
+    @apply text-ui-caption leading-ui-body;
+  }
+  strong,
+  b {
+    @apply font-semibold;
+  }
 }
 
-h1,
-h2,
-h3,
-h4,
-p {
-  margin: 0;
-}
-
-h1,
-h2,
-h3,
-h4 {
-  font-weight: var(--weight-semibold);
-  line-height: var(--leading-heading);
-}
-h1 {
-  font-size: var(--text-title);
-}
-h2 {
-  font-size: var(--text-section);
-}
-h3,
-h4 {
-  font-size: var(--text-body);
-}
-small {
-  font-size: var(--text-caption);
-  line-height: var(--leading-body);
-}
-strong,
-b {
-  font-weight: var(--weight-semibold);
+@layer components {
+  /* antd-mobile 的按钮在 focus 时清除轮廓，键盘焦点沿用项目样式。 */
+  :root :focus-visible {
+    outline: var(--keyboard-focus-outline, 2px solid var(--field-focus));
+    outline-offset: 2px;
+  }
 }

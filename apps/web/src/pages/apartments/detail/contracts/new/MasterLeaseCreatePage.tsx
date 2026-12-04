@@ -10,8 +10,6 @@ import AsyncContent from '../../../../../components/AsyncContent/AsyncContent';
 import usePageBack from '../../../../../hooks/usePageBack';
 import { hasPermission } from '../../../../../lib/permissions';
 import MasterLeaseSignForm from './MasterLeaseSignForm';
-import headerStyles from '../../../../../styles/page-header.module.css';
-import styles from '../../../../../styles/layout.module.css';
 
 /** 从公寓录入拿房合同，签约前检查已有合同及权限。 */
 export default function MasterLeaseCreatePage() {
@@ -46,7 +44,7 @@ export default function MasterLeaseCreatePage() {
   const back = `/apartments/${id}?tab=contracts`;
   const close = () => void navigate(back, { replace: true });
   return (
-    <div className={styles.formPage}>
+    <div className="flex flex-col gap-(--section-gap) w-full [&>:not(header)]:w-full [&>:not(header)]:max-w-205 [&>:not(header)]:mx-auto">
       {canRecord ? (
         <MasterLeaseSignForm
           key={id}
@@ -59,9 +57,9 @@ export default function MasterLeaseCreatePage() {
         />
       ) : (
         <>
-          <header className={headerStyles.pageHeader}>
+          <header className="page-header">
             <NavBar
-              className={headerStyles.pageHeaderNav}
+              className="[--height:var(--page-header-nav-height)]"
               onBack={() => goBack(back)}
             >
               <h1>录入拿房合同</h1>

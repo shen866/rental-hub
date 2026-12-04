@@ -6,7 +6,6 @@ import CheckoutMeterField from './CheckoutMeterField';
 import CheckoutPaymentFields from './CheckoutPaymentFields';
 import CheckoutKeyCountField from './CheckoutKeyCountField';
 import type { CheckoutSettlementFormValues } from './checkout-settlement';
-import fieldStyles from '../../../styles/fields.module.css';
 
 /** 按退租步骤展示租金、验收及现场收退字段。 */
 export default function CheckoutSettlementFields({
@@ -25,7 +24,7 @@ export default function CheckoutSettlementFields({
           rules={[{ required: true, message: '请选择租金结算方式' }]}
         >
           <Selector
-            className={fieldStyles.fieldSelector}
+            className="field-selector"
             options={[
               { label: '按月结算（当月不退）', value: 'MONTHLY' },
               { label: '转日租结算', value: 'DAILY' },
@@ -50,7 +49,7 @@ export default function CheckoutSettlementFields({
                   ]}
                 >
                   <Input
-                    className={fieldStyles.fieldInput}
+                    className="field-input"
 
                     inputMode="decimal"
                     placeholder="不使用月租金折算"

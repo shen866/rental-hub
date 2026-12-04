@@ -26,7 +26,6 @@ import { useAuth } from '../../../auth/AuthContext';
 import usePageBack from '../../../hooks/usePageBack';
 import WorkOrderApartmentPicker from '../WorkOrderApartmentPicker';
 import WorkOrderRoomField from './WorkOrderRoomField';
-import fieldStyles from '../../../styles/fields.module.css';
 
 type Values = Omit<CreateWorkOrderDto, 'type' | 'expectedCompletionAt'> & {
   type: CreateWorkOrderDto['type'][];
@@ -119,7 +118,7 @@ export default function WorkOrderCreatePage() {
           <Form.Header>工单范围</Form.Header>
           <Form.Item name="type" label="工单类型" rules={[{ required: true }]}>
             <Selector
-              className={fieldStyles.fieldSelector}
+              className="field-selector"
               columns={3}
               options={workOrderTypeOptions}
               onChange={(next) => {
@@ -176,14 +175,14 @@ export default function WorkOrderCreatePage() {
           >
             <DatePicker
               precision="minute"
-              className={fieldStyles.wheelPicker}
+              className="[:root_&]:h-[min(300px,calc(75dvh_-_env(safe-area-inset-bottom,0px)))]"
               visible={selectingTime}
               onClose={() => setSelectingTime(false)}
             >
               {(date) => (
                 <button
                   type="button"
-                  className={fieldStyles.fieldTriggerContent}
+                  className="field-trigger"
                   aria-haspopup="dialog"
                   aria-expanded={selectingTime}
                   aria-label={
@@ -193,7 +192,7 @@ export default function WorkOrderCreatePage() {
                   }
                   onClick={() => setSelectingTime(true)}
                 >
-                  <span className={fieldStyles.fieldTriggerValue}>
+                  <span className="overflow-hidden whitespace-nowrap text-ellipsis">
                     {date
                       ? dayjs(date).format('YYYY-MM-DD HH:mm')
                       : '请选择时间'}
@@ -210,7 +209,7 @@ export default function WorkOrderCreatePage() {
             rules={[{ required: true, whitespace: true }]}
           >
             <TextArea
-              className={fieldStyles.fieldTextarea}
+              className="field-textarea"
               rows={3}
               maxLength={1000}
               showCount

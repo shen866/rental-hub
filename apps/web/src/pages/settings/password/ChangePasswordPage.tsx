@@ -6,10 +6,6 @@ import { authControllerChangePassword } from '@rental-hub/api-client';
 import { useAuth } from '../../../auth/AuthContext';
 import usePageBack from '../../../hooks/usePageBack';
 import { getErrorMessage } from '../../../lib/format';
-import cardStyles from '../../../styles/card.module.css';
-import fieldStyles from '../../../styles/fields.module.css';
-import headerStyles from '../../../styles/page-header.module.css';
-import layoutStyles from '../../../styles/layout.module.css';
 
 interface PasswordForm {
   oldPassword: string;
@@ -37,9 +33,9 @@ export default function ChangePasswordPage() {
   });
 
   const pageHeader = (
-    <header className={headerStyles.pageHeader}>
+    <header className="page-header">
       <NavBar
-        className={headerStyles.pageHeaderNav}
+        className="[--height:var(--page-header-nav-height)]"
         onBack={() => goBack('/more')}
       >
         <h1>修改密码</h1>
@@ -58,11 +54,11 @@ export default function ChangePasswordPage() {
     });
   };
   return (
-    <div className={layoutStyles.formPage}>
+    <div className="flex flex-col gap-(--section-gap) w-full [&>:not(header)]:w-full [&>:not(header)]:max-w-205 [&>:not(header)]:mx-auto">
       {pageHeader}
       <Card
-        className={cardStyles.card}
-        headerClassName={cardStyles.sectionHeading}
+        className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+        headerClassName="section-heading"
         title={<h2>账号安全</h2>}
       >
         <Form
@@ -87,7 +83,7 @@ export default function ChangePasswordPage() {
             rules={[{ required: true }]}
           >
             <Input
-              className={fieldStyles.fieldInput}
+              className="field-input"
               type="password"
               autoComplete="current-password"
             />
@@ -98,7 +94,7 @@ export default function ChangePasswordPage() {
             rules={[{ required: true }]}
           >
             <Input
-              className={fieldStyles.fieldInput}
+              className="field-input"
               type="password"
               autoComplete="new-password"
             />
@@ -109,7 +105,7 @@ export default function ChangePasswordPage() {
             rules={[{ required: true }]}
           >
             <Input
-              className={fieldStyles.fieldInput}
+              className="field-input"
               type="password"
               autoComplete="new-password"
             />

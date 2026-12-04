@@ -11,8 +11,6 @@ import DateField from '../../../../../components/DateField';
 import { getErrorMessage } from '../../../../../lib/format';
 import MasterLeaseLandlordField from './MasterLeaseLandlordField';
 import MasterLeaseEscalationFields from './MasterLeaseEscalationFields';
-import fieldStyles from '../../../../../styles/fields.module.css';
-import headerStyles from '../../../../../styles/page-header.module.css';
 
 const rentCycles = [
   { label: '月付', value: 'MONTHLY' },
@@ -71,9 +69,9 @@ export default function MasterLeaseSignForm({
 
   return (
     <>
-      <header className={headerStyles.pageHeader}>
+      <header className="page-header">
         <NavBar
-          className={headerStyles.pageHeaderNav}
+          className="[--height:var(--page-header-nav-height)]"
           onBack={() => {
             if (!sign.isPending) onClose();
           }}
@@ -124,7 +122,7 @@ export default function MasterLeaseSignForm({
           rules={[amountRule(1), { required: true }]}
         >
           <Input
-            className={fieldStyles.fieldInput}
+            className="field-input"
 
             inputMode="decimal"
           />
@@ -136,7 +134,7 @@ export default function MasterLeaseSignForm({
           rules={[{ required: true }]}
         >
           <Selector
-            className={fieldStyles.fieldSelector}
+            className="field-selector"
             options={rentCycles}
             columns={3}
           />
@@ -147,7 +145,7 @@ export default function MasterLeaseSignForm({
           rules={[{ required: true }]}
         >
           <Input
-            className={fieldStyles.fieldInput}
+            className="field-input"
             type="number"
             inputMode="numeric"
             min={1}
@@ -160,7 +158,7 @@ export default function MasterLeaseSignForm({
           rules={[amountRule(), { required: true }]}
         >
           <Input
-            className={fieldStyles.fieldInput}
+            className="field-input"
 
             inputMode="decimal"
           />

@@ -12,8 +12,6 @@ import { amountRule } from '../../../../lib/amount-rule';
 import SheetForm from '../../../../components/SheetForm';
 import { expensePaymentMethods } from '../../../expenses/expense-payment-methods';
 import { formatMoney, getErrorMessage } from '../../../../lib/format';
-import fieldStyles from '../../../../styles/fields.module.css';
-import popupStyles from '../../../../styles/popup.module.css';
 
 type KeyFormValues = {
   quantity: string;
@@ -70,7 +68,7 @@ export default function KeyDepositForm({
       label="退还钥匙"
       onClose={mutation.isPending ? undefined : onClose}
     >
-      <p className={popupStyles.popupSubtitle}>
+      <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
         {holding == null ? '历史钥匙数量未记录' : `未退回 ${holding} 把`}
         ，未退押金 {formatMoney(balance)}
       </p>
@@ -100,7 +98,7 @@ export default function KeyDepositForm({
           rules={[{ required: true }]}
         >
           <Input
-            className={fieldStyles.fieldInput}
+            className="field-input"
             type="number"
             min={0}
             step={1}
@@ -113,7 +111,7 @@ export default function KeyDepositForm({
           rules={[amountRule(), { required: true }]}
         >
           <Input
-            className={fieldStyles.fieldInput}
+            className="field-input"
             inputMode="decimal"
             placeholder="可填 0"
           />
@@ -125,7 +123,7 @@ export default function KeyDepositForm({
             rules={[{ required: true }]}
           >
             <Selector
-              className={fieldStyles.fieldSelector}
+              className="field-selector"
               options={expensePaymentMethods}
               columns={3}
             />
@@ -135,7 +133,7 @@ export default function KeyDepositForm({
           <TextArea
             rows={3}
             showCount
-            className={fieldStyles.fieldTextarea}
+            className="field-textarea"
             maxLength={500}
           />
         </Form.Item>

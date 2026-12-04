@@ -9,8 +9,6 @@ import {
   removeMatrixDrafts,
   type RoomMatrix,
 } from './room-drafts';
-import styles from './RoomMatrixEditor.module.css';
-import batchRoomsStyles from './batch-rooms.module.css';
 
 /** 将行列操作应用到整张矩阵，始终按楼层和编号对齐。 */
 export default function RoomMatrixEditor({
@@ -94,7 +92,8 @@ export default function RoomMatrixEditor({
   const renderHeader = (value: number, isFloor: boolean) => (
     <button
       type="button"
-      className={batchRoomsStyles.cellTrigger}
+      className="w-full min-h-11 bg-transparent border-0 text-primary [font-family:inherit] [font-size:inherit]
+        cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
       disabled={pending}
       aria-label={`管理${isFloor ? '楼层' : '编号'} ${value}`}
       onClick={() => (isFloor ? openFloor(value) : openColumn(value))}
@@ -112,14 +111,20 @@ export default function RoomMatrixEditor({
         onRemove={() => onChange(removeMatrixDraft(matrix, cell))}
       />
     ) : (
-      <span className={styles.batchMatrixEmpty} aria-label="未添加房间">
+      <span className="[color:var(--adm-color-light)]" aria-label="未添加房间">
         —
       </span>
     );
   };
   return (
-    <section className={styles.batchMatrixSection}>
-      <div className={styles.batchMatrixHeading}>
+    <section
+      className="[--matrix-existing-background:var(--surface-info)] [--matrix-existing-color:var(--status-processing)]
+      [--matrix-new-background:var(--surface-success)] [--matrix-new-color:var(--status-success)] mt-5"
+    >
+      <div
+        className="flex items-center justify-between gap-2 flex-wrap [&_h3]:m-0 [&_h3_span]:text-ui-meta
+        [&_h3_span]:text-muted [&_h3_span]:font-normal [&_h3_span]:ml-1"
+      >
         <h3>
           房间矩阵
           <span>
@@ -139,21 +144,47 @@ export default function RoomMatrixEditor({
           交换行列
         </Button>
       </div>
-      <div className={batchRoomsStyles.batchMatrixLegend}>
-        <span className={batchRoomsStyles.isExisting}>已有房间</span>
-        <span className={batchRoomsStyles.isNew}>本次新增</span>
+      <div
+        className="scope-batch-rooms-batch-matrix-legend flex flex-wrap gap-4 my-3 mx-0 text-ui-caption [&>span]:flex
+        [&>span]:items-center [&>span]:gap-1 [&>span::before]:content-[''] [&>span::before]:w-2.5
+        [&>span::before]:h-2.5 [&>span::before]:rounded-[3px] [&>span::before]:[background:currentColor]"
+      >
+        <span
+          className="[.scope-batch-rooms-batch-matrix-room&]:[color:var(--matrix-existing-color)]
+          [.scope-batch-rooms-batch-matrix-legend_&]:[color:var(--matrix-existing-color)]"
+        >
+          已有房间
+        </span>
+        <span
+          className="[.scope-batch-rooms-batch-matrix-room&]:[color:var(--matrix-new-color)]
+          [.scope-batch-rooms-batch-matrix-legend_&]:[color:var(--matrix-new-color)]"
+        >
+          本次新增
+        </span>
       </div>
-      <p className={batchRoomsStyles.batchRoomsHint}>
+      <p className="text-muted text-ui-meta leading-ui-body [margin:var(--space-8)_0_var(--space-12)] [overflow-wrap:anywhere]">
         点击新增房间、楼层或编号可移除本次新增的房间。
       </p>
       <div
-        className={styles.batchMatrixScroll}
+        className="[--matrix-border:color-mix(in_srgb,var(--ink)_35%,var(--line))] [--matrix-axis-width:56px]
+          [--matrix-cell-width:74px] [--matrix-header-height:36px] [--matrix-row-height:52px] w-fit max-w-full
+          overflow-x-auto [border:1px_solid_var(--matrix-border)] rounded-[12px] [overscroll-behavior-x:contain]"
         tabIndex={0}
         role="region"
         aria-label="房间矩阵，可横向滚动"
       >
         <table
-          className={batchRoomsStyles.batchMatrixTable}
+          className="[border-spacing:0] [table-layout:fixed] text-ui-secondary [&_th]:[box-sizing:border-box]
+            [&_th]:h-(--matrix-row-height) [&_th]:p-1 [&_th]:[border-bottom:1px_solid_var(--matrix-border)]
+            [&_th]:[border-right:1px_solid_var(--matrix-border)] [&_th]:text-center [&_th]:whitespace-nowrap
+            [&_th]:overflow-hidden [&_td]:[box-sizing:border-box] [&_td]:h-(--matrix-row-height) [&_td]:p-1
+            [&_td]:[border-bottom:1px_solid_var(--matrix-border)]
+            [&_td]:[border-right:1px_solid_var(--matrix-border)] [&_td]:text-center [&_td]:whitespace-nowrap
+            [&_td]:overflow-hidden [&_th]:relative [&_th]:p-0 [&_th]:bg-page [&_th]:font-normal
+            [&_thead_th]:h-(--matrix-header-height) [&_td]:relative [&_tr>:first-child]:sticky
+            [&_tr>:first-child]:left-0 [&_tr>:first-child]:z-1 [&_tr>:last-child]:border-r-0
+            [&_tr:last-child_td]:border-b-0 [&_tbody_tr:last-child_th]:border-b-0
+            [&_col]:w-(--matrix-cell-width) [&_col:first-child]:w-(--matrix-axis-width)"
           style={{
             width: `calc(var(--matrix-axis-width) + ${columns.length} * var(--matrix-cell-width))`,
           }}
@@ -185,11 +216,11 @@ export default function RoomMatrixEditor({
                       occupied.get(
                         `${transposed ? column : row}:${transposed ? row : column}`,
                       )?.existingRooms?.length
-                        ? `${styles.batchMatrixExistingCell}`
+                        ? '[background:var(--matrix-existing-background)]'
                         : occupied.has(
                               `${transposed ? column : row}:${transposed ? row : column}`,
                             )
-                          ? `${styles.batchMatrixNewCell}`
+                          ? '[background:var(--matrix-new-background)]'
                           : undefined
                     }
                   >
@@ -206,11 +237,14 @@ export default function RoomMatrixEditor({
       </div>
       {!!matrix.unmappedRooms.length && (
         <section
-          className={styles.batchExistingRooms}
+          className="[&_h4]:[margin:var(--space-16)_0_var(--space-8)] [&>div]:flex [&>div]:flex-wrap [&>div]:gap-2
+            [&>div>span]:py-2 [&>div>span]:px-2 [&>div>span]:[background:var(--matrix-existing-background)]
+            [&>div>span]:border-0 [&>div>span]:rounded-[6px] [&>div>span]:[color:var(--matrix-existing-color)]
+            [&>div>span]:text-ui-meta [&>div>span]:[overflow-wrap:anywhere]"
           aria-label="其他已有房间"
         >
           <h4>其他已有房间</h4>
-          <p className={batchRoomsStyles.batchRoomsHint}>
+          <p className="text-muted text-ui-meta leading-ui-body [margin:var(--space-8)_0_var(--space-12)] [overflow-wrap:anywhere]">
             以下房间未设置楼层或使用自定义房号，按原房号显示。
           </p>
           <div>
@@ -224,7 +258,7 @@ export default function RoomMatrixEditor({
         </section>
       )}
       {!matrix.cells.length && !matrix.unmappedRooms.length && (
-        <p className={batchRoomsStyles.batchRoomsHint}>
+        <p className="text-muted text-ui-meta leading-ui-body [margin:var(--space-8)_0_var(--space-12)] [overflow-wrap:anywhere]">
           点击“添加层”开始选择楼层和编号。空白格表示未添加房间。
         </p>
       )}

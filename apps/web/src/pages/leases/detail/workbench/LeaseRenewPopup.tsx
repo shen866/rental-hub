@@ -18,8 +18,6 @@ import {
   toLeaseFeeFormValues,
   type LeaseFeeFormValue,
 } from '../../lease-fees';
-import fieldStyles from '../../../../styles/fields.module.css';
-import popupStyles from '../../../../styles/popup.module.css';
 
 const rentCycles = [{ label: '月付', value: 'MONTHLY' }];
 
@@ -78,7 +76,7 @@ export default function LeaseRenewPopup({
       visible={visible}
       onClose={onClose}
     >
-      <p className={popupStyles.popupSubtitle}>
+      <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
         续约沿用原合同、押金和历史账单；未约定退房时到期自动转为不定期租约
       </p>
       <SheetForm
@@ -114,14 +112,14 @@ export default function LeaseRenewPopup({
         </Form.Item>
         <Form.Item name="rentCycle" label="付款周期">
           <Selector
-            className={fieldStyles.fieldSelector}
+            className="field-selector"
             options={rentCycles}
             columns={2}
           />
         </Form.Item>
         <Form.Item name="rentAmount" rules={[amountRule()]} label="每期租金">
           <Input
-            className={fieldStyles.fieldInput}
+            className="field-input"
 
             inputMode="decimal"
           />
@@ -135,7 +133,7 @@ export default function LeaseRenewPopup({
           ]}
         >
           <Input
-            className={fieldStyles.fieldInput}
+            className="field-input"
 
             inputMode="decimal"
           />
@@ -149,18 +147,13 @@ export default function LeaseRenewPopup({
           ]}
         >
           <Input
-            className={fieldStyles.fieldInput}
+            className="field-input"
 
             inputMode="decimal"
           />
         </Form.Item>
         <Form.Item name="paymentDay" label="每月付款日">
-          <Input
-            className={fieldStyles.fieldInput}
-            type="number"
-            min={1}
-            max={31}
-          />
+          <Input className="field-input" type="number" min={1} max={31} />
         </Form.Item>
         <Form.Item
           name="autoRenew"

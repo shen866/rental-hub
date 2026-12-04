@@ -22,8 +22,6 @@ import { useAuth } from '../../auth/AuthContext';
 import { formatMoney } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import { DEFAULT_READING_TASK_QUERY } from '../meter-readings/reading-task-query';
-import cardStyles from '../../styles/card.module.css';
-import styles from './DashboardReminders.module.css';
 
 /** 按业务权限展示当前待办统计，每项打开对应业务列表。 */
 export default function DashboardReminders() {
@@ -157,25 +155,44 @@ export default function DashboardReminders() {
   if (!pendingRows.length) return null;
   return (
     <section aria-labelledby="reminders-heading">
-      <h2 id="reminders-heading" className={cardStyles.sectionHeading}>
+      <h2 id="reminders-heading" className="section-heading">
         待办事务统计
       </h2>
-      <Card className={styles.card} bodyClassName={styles.rows}>
+      <Card
+        className="[--adm-card-body-padding-block:0] [--adm-card-padding-inline:var(--space-16)] py-1 card-frame border
+          border-solid border-line rounded-ui-card shadow-ui-card"
+        bodyClassName="grid [grid-auto-rows:1fr]"
+      >
         {pendingRows.map(
           ({ title, detail, description, path, query, icon }) => (
-            <Link key={path} to={path} className={styles.row}>
-              <span aria-hidden="true" className={styles.icon}>
+            <Link
+              key={path}
+              to={path}
+              className="scope-dashboard-reminders-row grid grid-cols-[32px_minmax(0,1fr)] items-center gap-3 text-ink
+                no-underline active:[background:var(--adm-color-fill-content)]"
+            >
+              <span
+                aria-hidden="true"
+                className="grid place-items-center h-8 rounded-[8px] bg-surface-info text-status-processing text-[18px]"
+              >
                 {icon}
               </span>
-              <span className={styles.content}>
+              <span
+                className="grid self-stretch grid-cols-[minmax(4em,1fr)_minmax(0,auto)_auto] items-center gap-2 min-h-12
+                py-2
+                [.scope-dashboard-reminders-row+.scope-dashboard-reminders-row_&]:[border-top:1px_solid_var(--line)]"
+              >
                 <strong>{title}</strong>
-                <span className={styles.value}>
+                <span className="grid gap-0.5 text-muted [overflow-wrap:anywhere] text-end tabular-nums">
                   <span>{query.isError ? '统计暂不可用' : detail}</span>
                   {description && !query.isError && (
                     <small>{description}</small>
                   )}
                 </span>
-                <RightOutline aria-hidden="true" className={styles.arrow} />
+                <RightOutline
+                  aria-hidden="true"
+                  className="text-muted text-[12px]"
+                />
               </span>
             </Link>
           ),

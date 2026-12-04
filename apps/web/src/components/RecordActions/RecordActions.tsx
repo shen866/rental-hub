@@ -1,6 +1,5 @@
 import { Button, SwipeAction } from 'antd-mobile';
 import { useSyncExternalStore, type ReactNode } from 'react';
-import styles from './RecordActions.module.css';
 
 const inlineActions = window.matchMedia(
   '(min-width: 1024px), (hover: hover) and (pointer: fine)',
@@ -36,7 +35,7 @@ export default function RecordActions({
     <div className={className}>
       {children}
       {rightActions.length > 0 && (
-        <div className={styles.actions}>
+        <div className="flex flex-wrap justify-end gap-1 [padding:0_var(--space-8)_var(--space-8)]">
           {rightActions.map((action) => (
             <Button
               key={action.key}

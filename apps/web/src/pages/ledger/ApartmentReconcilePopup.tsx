@@ -3,7 +3,6 @@ import { useLedgerControllerApartmentPeriod } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import DescriptionList from '../../components/DescriptionList/DescriptionList';
 import { formatMoney, formatPercent } from '../../lib/format';
-import popupStyles from '../../styles/popup.module.css';
 
 /** 随所选公寓和月份更新对账明细。 */
 export default function ApartmentReconcilePopup({
@@ -31,9 +30,19 @@ export default function ApartmentReconcilePopup({
       visible={Boolean(apartmentId)}
       onClose={onClose}
     >
-      <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>公寓经营月份对账</h2>
-        <p className={popupStyles.popupSubtitle}>
+      <div
+        className="[--form-popup-gutter:var(--space-16)] max-h-[inherit]
+        [padding:0_var(--form-popup-gutter)_calc(var(--space-24)_+_env(safe-area-inset-bottom,0px))]
+        overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]
+        [.scope-popup-bottom-sheet-body-list_&]:h-full"
+      >
+        <h2
+          className="sticky top-0 z-2 [padding:var(--space-20)_40px_var(--space-12)_0] bg-surface text-ui-title
+          font-semibold leading-ui-heading"
+        >
+          公寓经营月份对账
+        </h2>
+        <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
           {apartmentName} · {period}
         </p>
         <AsyncContent

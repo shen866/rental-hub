@@ -13,8 +13,6 @@ import {
 import { amountRule } from '../../../lib/amount-rule';
 import SheetForm from '../../../components/SheetForm';
 import { getErrorMessage } from '../../../lib/format';
-import fieldStyles from '../../../styles/fields.module.css';
-import popupStyles from '../../../styles/popup.module.css';
 
 /** 为已出账费用开具独立的差额账单。 */
 export default function BillAdjustmentPopup({
@@ -70,7 +68,7 @@ export default function BillAdjustmentPopup({
       visible={visible}
       onClose={pending ? undefined : onClose}
     >
-      <p className={popupStyles.popupSubtitle}>
+      <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
         原费用 {bill.ref}。减免优先抵扣该项欠费，剩余应退金额可登记退付。
       </p>
       <SheetForm
@@ -94,7 +92,7 @@ export default function BillAdjustmentPopup({
       >
         <Form.Item name="type" label="调整类型" rules={[{ required: true }]}>
           <Selector
-            className={fieldStyles.fieldSelector}
+            className="field-selector"
             options={billDifferenceOptions}
           />
         </Form.Item>
@@ -104,7 +102,7 @@ export default function BillAdjustmentPopup({
           rules={[amountRule(0.01), { required: true }]}
         >
           <Input
-            className={fieldStyles.fieldInput}
+            className="field-input"
 
             inputMode="decimal"
           />
@@ -117,7 +115,7 @@ export default function BillAdjustmentPopup({
           <TextArea
             rows={3}
             showCount
-            className={fieldStyles.fieldTextarea}
+            className="field-textarea"
             placeholder="说明调整原因"
             maxLength={1000}
           />

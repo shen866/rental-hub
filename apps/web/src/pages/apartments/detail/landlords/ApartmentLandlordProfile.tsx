@@ -13,7 +13,6 @@ import { hasPermission } from '../../../../lib/permissions';
 import PersonFormPopup, {
   type PersonFields,
 } from '../../../people/PersonFormPopup';
-import layoutStyles from '../../../../styles/layout.module.css';
 
 /** 展示当前拿房合同关联的房东资料，管理人员可编辑或删除档案。 */
 export default function ApartmentLandlordProfile({
@@ -69,8 +68,8 @@ export default function ApartmentLandlordProfile({
         onRetry={() => void query.refetch()}
       >
         {person && (
-          <div className={layoutStyles.listContent}>
-            <List className={layoutStyles.rowList}>
+          <div className="flex flex-col gap-3">
+            <List className="[:root_&]:[--border-top:none]">
               <List.Item extra={person.name}>房东姓名</List.Item>
               <List.Item extra={person.phone || '未填写'}>联系电话</List.Item>
               <List.Item extra={person.idNumber || '未填写'}>
@@ -86,7 +85,10 @@ export default function ApartmentLandlordProfile({
               <List.Item description={person.note || '未填写'}>备注</List.Item>
             </List>
             {canManage && (
-              <div className={layoutStyles.pageActions}>
+              <div
+                className="[--field-trigger-text-margin-inline-end:auto] [--metric-label-margin-inline-end:auto] flex
+                items-center justify-end gap-2 min-h-11"
+              >
                 <Button
                   size="small"
                   color="primary"

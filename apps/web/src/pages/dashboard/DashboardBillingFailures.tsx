@@ -7,9 +7,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import BillingFailureItem from './BillingFailureItem';
-import cardStyles from '../../styles/card.module.css';
-import dashboardBillingStyles from './DashboardBillingFailures.module.css';
-import recordStyles from '../../styles/record.module.css';
 
 /** 在工作台显示当前账号可查看的未处理出账失败。 */
 export default function DashboardBillingFailures() {
@@ -60,12 +57,10 @@ export default function DashboardBillingFailures() {
 
   return (
     <section aria-labelledby="failures-heading">
-      <h2 id="failures-heading" className={cardStyles.sectionHeading}>
+      <h2 id="failures-heading" className="section-heading">
         出账失败
       </h2>
-      <Card
-        className={`${cardStyles.card} ${dashboardBillingStyles.dashboardBillingFailures}`}
-      >
+      <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card [overflow-wrap:anywhere]">
         <Collapse accordion>
           {groups.map(
             ({ title, target, kind, records, canManage, onRetried }) => (
@@ -73,7 +68,7 @@ export default function DashboardBillingFailures() {
                 key={title}
                 title={`${title} · ${records.length} 笔`}
               >
-                <div className={recordStyles.recordList}>
+                <div className="flex flex-col gap-0">
                   {records.map((record) => (
                     <BillingFailureItem
                       key={record.id}

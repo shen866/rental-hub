@@ -20,11 +20,6 @@ import DescriptionList from '../../../components/DescriptionList/DescriptionList
 import { formatDate, formatDateTime, formatMoney } from '../../../lib/format';
 import { paymentMethodLabels } from '../../../lib/labels';
 import ExpenseStatementAttachment from './ExpenseStatementAttachment';
-import detailStyles from './ExpenseDetail.module.css';
-import statusStyles from '../../../styles/status-tag.module.css';
-import layoutStyles from '../../../styles/layout.module.css';
-import popupStyles from '../../../styles/popup.module.css';
-import recordStyles from '../../../styles/record.module.css';
 
 const statusLabels: Record<string, string> = {
   UNPAID: '待付款',
@@ -69,13 +64,16 @@ export default function ExpenseDetail({
 
   return (
     <>
-      <h2 className={popupStyles.popupTitle}>
+      <h2
+        className="sticky top-0 z-2 [padding:var(--space-20)_40px_var(--space-12)_0] bg-surface text-ui-title font-semibold
+        leading-ui-heading"
+      >
         {expense.source === 'MANUAL' ? '支出详情' : '应付详情'}
       </h2>
-      <div className={popupStyles.popupSection}>
-        <div className={recordStyles.recordRowMain}>
+      <div className="py-4 px-0 [border-top:1px_solid_var(--line)] [&_h3]:mb-3">
+        <div className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
           <Tag
-            className={statusStyles.statusTag}
+            className="status-tag"
             color={mobileStatusColor(expense.status)}
             fill="outline"
           >
@@ -133,7 +131,7 @@ export default function ExpenseDetail({
           />
         )}
       {hasActions && (
-        <div className={layoutStyles.cardActions}>
+        <div className="flex flex-wrap items-center justify-end gap-2 mt-4 pt-3 [border-top:1px_solid_var(--line)]">
           {onAdjust && canAdjust && (
             <Button size="small" fill="outline" onClick={onAdjust}>
               <EditSOutline aria-hidden="true" />
@@ -168,24 +166,31 @@ export default function ExpenseDetail({
           )}
         </div>
       )}
-      <div className={detailStyles.detailLists}>
+      <div
+        className="[--detail-list-sticky-top:60px] [--detail-list-inset-left:var(--form-popup-gutter)]
+        [--detail-list-inset-right:var(--form-popup-gutter)] [--detail-list-z-index:1]
+        [--detail-list-background:var(--detail-popup-background,var(--surface))]"
+      >
         {history.data?.data.length ? (
           <section>
-            <div className={layoutStyles.detailListHeading}>
+            <div className="detail-list-heading">
               <h2>调整历史</h2>
             </div>
-            <div className={recordStyles.recordList}>
+            <div className="flex flex-col gap-0">
               {history.data.data.map((item) => (
-                <div className={recordStyles.recordRow} key={item.id}>
-                  <div className={recordStyles.recordRowMain}>
-                    <strong className={recordStyles.recordRowTitle}>
+                <div
+                  className="min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0"
+                  key={item.id}
+                >
+                  <div className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
+                    <strong className="text-ui-body leading-ui-body font-semibold">
                       {item.action}
                     </strong>
-                    <time className={recordStyles.recordRowDescription}>
+                    <time className="text-muted text-ui-meta leading-ui-body mt-1">
                       {formatDateTime(item.createdAt)}
                     </time>
                   </div>
-                  <p className={recordStyles.recordRowDescription}>
+                  <p className="text-muted text-ui-meta leading-ui-body mt-1">
                     {item.reason}
                   </p>
                 </div>
@@ -194,12 +199,15 @@ export default function ExpenseDetail({
           </section>
         ) : null}
         <section>
-          <div className={layoutStyles.detailListHeading}>
+          <div className="detail-list-heading">
             <h2>费用明细</h2>
           </div>
-          <div className={recordStyles.recordList}>
+          <div className="flex flex-col gap-0">
             {expense.items.map((item) => (
-              <div className={recordStyles.recordRow} key={item.id}>
+              <div
+                className="min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0"
+                key={item.id}
+              >
                 <span>{expenseItemName(item, expense.source)}</span>
                 <strong>{formatMoney(item.amount)}</strong>
               </div>
@@ -208,27 +216,30 @@ export default function ExpenseDetail({
         </section>
         {expense.disbursements.length > 0 && (
           <section>
-            <div className={layoutStyles.detailListHeading}>
+            <div className="detail-list-heading">
               <h2>付款记录</h2>
             </div>
-            <div className={recordStyles.recordList}>
+            <div className="flex flex-col gap-0">
               {expense.disbursements.map((item) => (
-                <div className={recordStyles.recordRow} key={item.id}>
-                  <div className={recordStyles.recordRowMain}>
+                <div
+                  className="min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0"
+                  key={item.id}
+                >
+                  <div className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
                     <div>
-                      <div className={recordStyles.recordRowTitle}>
+                      <div className="text-ui-body leading-ui-body font-semibold">
                         {paymentMethodLabels[item.method] ?? item.method}
                       </div>
-                      <div className={recordStyles.recordRowDescription}>
+                      <div className="text-muted text-ui-meta leading-ui-body mt-1">
                         {formatDateTime(item.paidAt)}
                       </div>
                     </div>
-                    <strong className={recordStyles.recordRowAmount}>
+                    <strong className="shrink-0 font-semibold whitespace-nowrap">
                       {formatMoney(item.amount)}
                     </strong>
                   </div>
                   {item.note && (
-                    <p className={recordStyles.recordRowDescription}>
+                    <p className="text-muted text-ui-meta leading-ui-body mt-1">
                       {item.note}
                     </p>
                   )}

@@ -22,7 +22,7 @@ import {
   type Payment,
 } from '@rental-hub/api-client';
 import SheetForm from '../../components/SheetForm';
-import tabStyles from '../../styles/page-tabs.module.css';
+
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import {
@@ -35,14 +35,9 @@ import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import FlowFilterPanel, { type FlowFilters } from './FlowFilterPanel';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
-import styles from './FlowRecord.module.css';
+
 import FlowRecord from './FlowRecord';
 import useFlowList, { type FlowKind } from './useFlowList';
-import cardStyles from '../../styles/card.module.css';
-import fieldStyles from '../../styles/fields.module.css';
-import layoutStyles from '../../styles/layout.module.css';
-import metricStyles from '../../styles/metric.module.css';
-import popupStyles from '../../styles/popup.module.css';
 
 /** 查询收支流水并对允许的流水执行整笔冲正。 */
 export default function FlowsPage() {
@@ -116,7 +111,11 @@ export default function FlowsPage() {
         key={`${'lease' in item ? 'payments' : 'disbursements'}:${item.id}`}
       >
         {!desktop && (!previous || date !== formatDate(previous.paidAt)) && (
-          <h3 className={styles.dayHeading}>
+          <h3
+            className="scope-flow-record-day-heading flex items-center gap-2 [margin:var(--space-16)_0_var(--space-8)]
+            text-muted text-ui-meta first:mt-0.5 [&::after]:content-[''] [&::after]:h-0.25 [&::after]:bg-line
+            [&::after]:flex-1"
+          >
             <time dateTime={date}>{date}</time>
           </h3>
         )}
@@ -134,8 +133,8 @@ export default function FlowsPage() {
   if (!canViewPayments && !canViewDisbursements) {
     return (
       <DetailPageLayout title="收支流水" back="/more">
-        <Card className={cardStyles.card}>
-          <p className={layoutStyles.emptyHint}>
+        <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
+          <p className="text-muted text-ui-secondary leading-ui-body">
             当前账号没有查看资金流水的权限。
           </p>
         </Card>
@@ -145,14 +144,21 @@ export default function FlowsPage() {
 
   return (
     <DetailPageLayout title="收支流水" back="/more">
-      <div className={layoutStyles.listContent}>
+      <div className="flex flex-col gap-3">
         <div
-          className={desktop ? cardStyles.sectionHeading : styles.mobileToolbar}
+          className={
+            desktop
+              ? 'section-heading'
+              : 'flex items-center justify-between gap-3 [&>div]:flex [&>div]:items-baseline [&>div]:gap-2'
+          }
         >
           <div>
             <h2>{desktop ? '流水明细' : '交易记录'}</h2>
             {!list.loading && !list.error && (
-              <span className={metricStyles.metricLabel}>
+              <span
+                className="block [color:var(--metric-label-color,var(--muted))] text-ui-meta leading-ui-body mb-1
+                me-[var(--metric-label-margin-inline-end,0)]"
+              >
                 共 {list.total} 笔
               </span>
             )}
@@ -161,7 +167,7 @@ export default function FlowsPage() {
         </div>
         {canViewPayments && canViewDisbursements && (
           <Tabs
-            className={tabStyles.contentTabs}
+            className="content-tabs"
             activeKey={kind ?? 'all'}
             aria-label="收支类型"
             onChange={(value) =>
@@ -170,21 +176,9 @@ export default function FlowsPage() {
               })
             }
           >
-            <Tabs.Tab
-              className={tabStyles.tabItem}
-              key="all"
-              title="全部收支"
-            />
-            <Tabs.Tab
-              className={tabStyles.tabItem}
-              key="payments"
-              title="收款"
-            />
-            <Tabs.Tab
-              className={tabStyles.tabItem}
-              key="disbursements"
-              title="付款"
-            />
+            <Tabs.Tab className="tab-item" key="all" title="全部收支" />
+            <Tabs.Tab className="tab-item" key="payments" title="收款" />
+            <Tabs.Tab className="tab-item" key="disbursements" title="付款" />
           </Tabs>
         )}
         <AsyncContent
@@ -194,8 +188,20 @@ export default function FlowsPage() {
           onRetry={() => void list.refetch()}
         >
           {desktop ? (
-            <div className={styles.tableFrame}>
-              <table className={styles.table}>
+            <div className="bg-surface border border-solid border-line rounded-ui-card overflow-auto">
+              <table
+                className="w-full [border-collapse:collapse] text-left [&_caption]:absolute
+                [&_caption]:[clip-path:inset(50%)] [&_caption]:w-0.25 [&_caption]:h-0.25
+                [&_caption]:overflow-hidden [&_th]:py-4 [&_th]:px-3 [&_th]:[border-bottom:1px_solid_var(--line)]
+                [&_td]:py-4 [&_td]:px-3 [&_td]:[border-bottom:1px_solid_var(--line)] [&_th]:text-ui-meta
+                [&_th]:bg-page [&_th]:text-muted [&_td:nth-child(4)]:text-right
+                [&_td:nth-child(4)]:whitespace-nowrap [&_th:nth-child(4)]:text-right
+                [&_th:nth-child(4)]:whitespace-nowrap [&_small]:block [&_small]:text-muted [&_small]:mt-1
+                [&_td:last-child]:text-center [&_th:last-child]:text-center
+                [&_tbody_tr:focus-within]:[background:var(--adm-color-fill-content)]
+                [&_tbody_tr:hover]:[background:var(--adm-color-fill-content)]
+                [&_tbody_tr:last-child_td]:border-b-0"
+              >
                 <caption>收支流水明细</caption>
                 <thead>
                   <tr>
@@ -212,7 +218,7 @@ export default function FlowsPage() {
               </table>
             </div>
           ) : (
-            <div className={styles.journal}>{records}</div>
+            <div className="grid gap-0">{records}</div>
           )}
         </AsyncContent>
         {!list.loading && !list.error && list.items.length > 0 && (
@@ -230,7 +236,7 @@ export default function FlowsPage() {
           label="撤销记录"
           onClose={() => setTarget(null)}
         >
-          <p className={popupStyles.popupSubtitle}>
+          <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
             将撤销 {formatDateTime(reverseTarget.paidAt)} 的
             {'lease' in reverseTarget ? '收款' : '付款'}{' '}
             {formatMoney(reverseTarget.amount)}
@@ -266,7 +272,7 @@ export default function FlowsPage() {
               <TextArea
                 rows={3}
                 showCount
-                className={fieldStyles.fieldTextarea}
+                className="field-textarea"
                 placeholder="请填写原因"
               />
             </Form.Item>

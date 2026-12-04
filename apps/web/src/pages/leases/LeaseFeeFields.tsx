@@ -4,9 +4,8 @@ import { AddOutline, DeleteOutline, DownOutline } from 'antd-mobile-icons';
 import { useFeeTypesControllerList } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
-import fieldStyles from '../../styles/fields.module.css';
+
 import type { LeaseFeeFormValue } from './lease-fees';
-import styles from './LeaseFeeFields.module.css';
 
 const maxLeaseFees = 20;
 
@@ -64,18 +63,24 @@ export default function LeaseFeeFields({
       onRetry={() => void query.refetch()}
     >
       <div
-        className={styles.editor}
+        className="grid gap-2 @container"
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) onBlur?.();
         }}
       >
         {rows.map((fee, index) => (
-          <div className={styles.row} key={index}>
+          <div
+            className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto] [align-items:end] gap-2 pb-2
+              [border-bottom:1px_solid_var(--line)] [&_label]:grid [&_label]:gap-1 [&_label]:text-muted
+              [&_label]:text-ui-meta [@container(max-width:260px)]:grid-cols-[minmax(0,1fr)_auto]
+              [@container(max-width:260px)]:[&_label:first-child]:col-span-full"
+            key={index}
+          >
             <label>
               费用类型
               <button
                 type="button"
-                className={fieldStyles.fieldTriggerContent}
+                className="field-trigger"
                 aria-label={
                   fee.name ? '费用类型：' + fee.name : '请选择费用类型'
                 }
@@ -83,7 +88,7 @@ export default function LeaseFeeFields({
                 disabled={!fee.name && available.length === 0}
                 onClick={() => setEditingIndex(index)}
               >
-                <span className={fieldStyles.fieldTriggerValue}>
+                <span className="overflow-hidden whitespace-nowrap text-ellipsis">
                   {fee.name || '请选择费用类型'}
                 </span>
                 <DownOutline aria-hidden="true" />
@@ -91,9 +96,9 @@ export default function LeaseFeeFields({
             </label>
             <label>
               每期金额
-              <span className={styles.amountInput}>
+              <span className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1">
                 <Input
-                  className={fieldStyles.fieldInput}
+                  className="field-input"
                   value={fee.amount}
                   placeholder="0.00"
                   inputMode="decimal"
@@ -142,7 +147,7 @@ export default function LeaseFeeFields({
         onClose={() => setEditingIndex(null)}
       >
         <Selector
-          className={fieldStyles.fieldSelector}
+          className="field-selector"
           aria-label="费用类型"
           options={options}
           value={currentName ? [currentName] : []}

@@ -15,9 +15,6 @@ import { formatDate, formatMoney } from '../../lib/format';
 import { checkoutStatusLabels } from '../../lib/labels';
 import { hasPermission } from '../../lib/permissions';
 import { mobileStatusColor } from '../../lib/status-color';
-import statusStyles from '../../styles/status-tag.module.css';
-import cardStyles from '../../styles/card.module.css';
-import styles from '../../styles/layout.module.css';
 
 /** 按验收状态查找跨合同的退房记录。 */
 export default function CheckoutsPage() {
@@ -48,7 +45,7 @@ export default function CheckoutsPage() {
     <DetailPageLayout title="退房结算" back="/">
       {canView ? (
         <>
-          <div className={styles.listFilters}>
+          <div className="flex flex-wrap items-center gap-y-1 gap-x-3 min-w-0">
             <PickerField
               title="筛选状态"
               triggerVariant="text"
@@ -82,12 +79,12 @@ export default function CheckoutsPage() {
               emptyDescription="暂无待退房记录"
               onRetry={() => void pending.refetch()}
             >
-              <div className={styles.entityList}>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2">
                 {pending.data?.map((item) => (
                   <Card
                     key={item.id}
-                    className={cardStyles.card}
-                    headerClassName={cardStyles.sectionHeading}
+                    className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+                    headerClassName="section-heading"
                     title={
                       <h2>
                         <Link to={item.path}>{item.title}</Link>
@@ -106,21 +103,21 @@ export default function CheckoutsPage() {
               empty={!rows.length}
               onRetry={() => void list.refetch()}
             >
-              <div className={styles.entityList}>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2">
                 {rows.map((row) => (
                   <Card
                     key={row.id}
                     extra={
                       <Tag
-                        className={statusStyles.statusTag}
+                        className="status-tag"
                         color={mobileStatusColor(row.status)}
                         fill="outline"
                       >
                         {checkoutStatusLabels[row.status]}
                       </Tag>
                     }
-                    className={cardStyles.card}
-                    headerClassName={cardStyles.sectionHeading}
+                    className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+                    headerClassName="section-heading"
                     title={
                       <h2>
                         <Link to={`/checkouts/${row.id}`}>

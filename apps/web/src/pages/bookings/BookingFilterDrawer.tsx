@@ -8,10 +8,6 @@ import {
 import { useId, useState } from 'react';
 import type { BookingsControllerListParams } from '@rental-hub/api-client';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
-import barStyles from '../../styles/filter-bar.module.css';
-import fieldStyles from '../../styles/fields.module.css';
-import layoutStyles from '../../styles/layout.module.css';
-import styles from '../../styles/popup.module.css';
 
 export type BookingFilters = Pick<
   BookingsControllerListParams,
@@ -45,7 +41,11 @@ export default function BookingFilterDrawer({
   );
   const form = (
     <form
-      className={desktop ? barStyles.filterBar : styles.filterForm}
+      className={
+        desktop
+          ? 'flex-1 min-w-0 flex flex-wrap items-end gap-4 p-4 bg-surface border border-solid border-line rounded-ui-card'
+          : 'flex flex-col max-h-[inherit] [padding:var(--space-12)_var(--space-16)_calc(var(--space-16)_+_env(safe-area-inset-bottom,0px))]'
+      }
       role={desktop ? 'search' : 'dialog'}
       aria-modal={desktop ? undefined : true}
       aria-label={desktop ? '预订筛选' : undefined}
@@ -57,7 +57,7 @@ export default function BookingFilterDrawer({
       }}
     >
       {!desktop && (
-        <div className={styles.filterHeading}>
+        <div className="flex items-center justify-between gap-2 pb-2 [&_h2]:flex-1 [&_h2]:text-ui-title">
           <Button size="small" fill="none" onClick={close}>
             <CloseOutline aria-hidden="true" />
             关闭
@@ -66,16 +66,22 @@ export default function BookingFilterDrawer({
           {applyButton}
         </div>
       )}
-      <div className={desktop ? barStyles.filterFields : styles.filterFields}>
+      <div
+        className={
+          desktop
+            ? '[flex:1_1_450px] flex items-end flex-wrap gap-y-3 gap-x-4 [&>:first-child]:[flex:1_1_132px] [&>:nth-child(2)]:[flex:2_1_235px]'
+            : 'grid content-start gap-3 min-h-0 overflow-y-auto overscroll-contain p-1 mx-[calc(0px_-_var(--space-4))] [.scope-popup-inline-filter-form_&]:flex [.scope-popup-inline-filter-form_&]:flex-row [.scope-popup-inline-filter-form_&]:flex-wrap [.scope-popup-inline-filter-form_&]:[align-items:end] [.scope-popup-inline-filter-form_&]:gap-y-2 [.scope-popup-inline-filter-form_&]:gap-x-4 [.scope-popup-inline-filter-form_&]:overflow-visible'
+        }
+      >
         <div
-          className={layoutStyles.dateFilterField}
+          className="flex flex-1 flex-col gap-1 min-w-0"
           role="group"
           aria-label="预订状态"
         >
-          <span className={layoutStyles.formFieldLabel}>预订状态</span>
+          <span className="text-muted text-ui-meta">预订状态</span>
           <Selector
             columns={desktop ? 2 : undefined}
-            className={fieldStyles.fieldSelector}
+            className="field-selector"
             options={[
               { value: 'ALL', label: '全部状态' },
               { value: 'OPEN', label: '待签约' },
@@ -89,10 +95,10 @@ export default function BookingFilterDrawer({
             }
           />
         </div>
-        <label className={layoutStyles.dateFilterField}>
-          <span className={layoutStyles.formFieldLabel}>关键词</span>
+        <label className="flex flex-1 flex-col gap-1 min-w-0">
+          <span className="text-muted text-ui-meta">关键词</span>
           <Input
-            className={fieldStyles.fieldInput}
+            className="field-input"
             placeholder="搜索联系人、手机号或备注"
             value={draft.keyword ?? ''}
             onChange={(keyword) => setDraft({ ...draft, keyword })}
@@ -100,7 +106,13 @@ export default function BookingFilterDrawer({
           />
         </label>
       </div>
-      <div className={desktop ? barStyles.filterActions : styles.filterActions}>
+      <div
+        className={
+          desktop
+            ? 'flex items-center gap-2 min-h-11'
+            : 'flex gap-2 pt-3 [.scope-popup-inline-filter-form_&]:flex [.scope-popup-inline-filter-form_&]:items-center [.scope-popup-inline-filter-form_&]:p-0'
+        }
+      >
         <Button size="small" fill="none" onClick={() => setDraft({})}>
           <UndoOutline aria-hidden="true" />
           重置
@@ -133,7 +145,7 @@ export default function BookingFilterDrawer({
           visible={open}
           onClose={close}
           onMaskClick={close}
-          bodyClassName={styles.bottomSheetBody}
+          bodyClassName="bottom-sheet"
           destroyOnClose
         >
           {form}

@@ -21,10 +21,6 @@ import { hasPermission } from '../../../lib/permissions';
 import ReturnApartmentButton from './ReturnApartmentButton';
 import HandoverArchive from './HandoverArchive';
 import MasterLeaseTerminationPopup from './MasterLeaseTerminationPopup';
-import detailStyles from './MasterLeaseDetails.module.css';
-import cardStyles from '../../../styles/card.module.css';
-import statusStyles from '../../../styles/status-tag.module.css';
-import layoutStyles from '../../../styles/layout.module.css';
 
 /** 按生效周期展示合同约定的租金递增档位。 */
 function formatEscalations(lease: MasterLease) {
@@ -75,19 +71,20 @@ export default function MasterLeaseDetails({
       <Card
         extra={
           <Tag
-            className={statusStyles.statusTag}
+            className="status-tag"
             color={mobileStatusColor(status)}
             fill="outline"
           >
             {statusLabel ?? status}
           </Tag>
         }
-        className={cardStyles.card}
-        headerClassName={cardStyles.sectionHeading}
+        className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+        headerClassName="section-heading"
         title={<h2>{isCurrent ? '当前合同' : '历史合同'}</h2>}
       >
         <DescriptionList
-          className={detailStyles.contractTerms}
+          className="md:[:root_&]:grid-cols-2 md:[&>div]:py-2 md:[&>div]:[border-bottom:1px_solid_var(--line)]
+            [&>:first-child]:col-span-full [&>:last-child]:col-span-full"
           items={[
             {
               label: '合同起止',
@@ -103,11 +100,11 @@ export default function MasterLeaseDetails({
             {
               label: '付房东押金',
               value: (
-                <span className={layoutStyles.inlineActions}>
+                <span className="flex flex-wrap items-center gap-2">
                   {formatMoney(lease.depositAmount)}
                   {hasDeposit && (
                     <Tag
-                      className={statusStyles.statusTag}
+                      className="status-tag"
                       color={mobileStatusColor(depositStatus ?? '')}
                       fill="outline"
                     >
@@ -127,7 +124,7 @@ export default function MasterLeaseDetails({
           ]}
         />
         {(hasDeposit || canTerminate || canReturn) && (
-          <div className={layoutStyles.cardActions}>
+          <div className="flex flex-wrap items-center justify-end gap-2 mt-4 pt-3 [border-top:1px_solid_var(--line)]">
             {hasDeposit && (
               <ContractDepositRecords
                 deposits={deposit ? [deposit] : []}

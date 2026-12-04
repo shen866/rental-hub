@@ -29,10 +29,6 @@ import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
 import { getErrorMessage } from '../../../../lib/format';
 import RoleListItem from './RoleListItem';
 import RolePermissionHistoryPopup from './RolePermissionHistoryPopup';
-import fieldStyles from '../../../../styles/fields.module.css';
-import layoutStyles from '../../../../styles/layout.module.css';
-import popupStyles from '../../../../styles/popup.module.css';
-import styles from './RolePanel.module.css';
 
 const PAGE_SIZE = 20;
 const permissionDetails: Record<
@@ -269,8 +265,11 @@ export default function RolePanel() {
 
   return (
     <>
-      <div className={layoutStyles.listContent}>
-        <div className={layoutStyles.pageActions}>
+      <div className="flex flex-col gap-3">
+        <div
+          className="[--field-trigger-text-margin-inline-end:auto] [--metric-label-margin-inline-end:auto] flex
+          items-center justify-end gap-2 min-h-11"
+        >
           <Button
             size="small"
             fill="none"
@@ -282,7 +281,7 @@ export default function RolePanel() {
           </Button>
         </div>
         {invalidRoles.data?.data.length ? (
-          <p className={layoutStyles.emptyHint}>
+          <p className="text-muted text-ui-secondary leading-ui-body">
             检测到 {invalidRoles.data.data.length}
             个角色含无效权限，请逐个修复并填写原因。
           </p>
@@ -293,7 +292,7 @@ export default function RolePanel() {
           empty={!items.length}
           onRetry={() => void roles.refetch()}
         >
-          <div className={styles.roleList}>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] [align-items:start] gap-3">
             {items.map((role) => (
               <RoleListItem
                 key={role.id}
@@ -345,14 +344,10 @@ export default function RolePanel() {
           }
         >
           <Form.Item name="name" label="角色名称" rules={[{ required: true }]}>
-            <Input className={fieldStyles.fieldInput} />
+            <Input className="field-input" />
           </Form.Item>
           <Form.Item name="description" label="角色说明">
-            <TextArea
-              rows={3}
-              showCount
-              className={fieldStyles.fieldTextarea}
-            />
+            <TextArea rows={3} showCount className="field-textarea" />
           </Form.Item>
           <Form.Item
             name="permissions"
@@ -375,7 +370,7 @@ export default function RolePanel() {
         visible={repairing !== null}
         onClose={() => setRepairing(null)}
       >
-        <p className={popupStyles.popupSubtitle}>
+        <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
           {repairing?.name}
           含已失效的权限标识。请从后端权限目录重新选择，并记录修复原因。
         </p>
@@ -430,7 +425,7 @@ export default function RolePanel() {
               <TextArea
                 rows={3}
                 showCount
-                className={fieldStyles.fieldTextarea}
+                className="field-textarea"
                 maxLength={500}
               />
             </Form.Item>

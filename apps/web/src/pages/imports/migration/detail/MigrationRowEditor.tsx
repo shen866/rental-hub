@@ -7,7 +7,6 @@ import {
 import { Input, TextArea, Button, Form } from 'antd-mobile';
 import SheetForm from '../../../../components/SheetForm';
 import PickerField from '../../../../components/PickerField/PickerField';
-import fieldStyles from '../../../../styles/fields.module.css';
 
 /** 编辑当前工作表的一行，按收付方向标记关联字段，保存后由服务端重新核对。 */
 export default function MigrationRowEditor({
@@ -138,13 +137,13 @@ export default function MigrationRowEditor({
                   ) : ['escalations', 'additionalFees'].includes(field) ? (
                     <TextArea
                       showCount
-                      className={fieldStyles.fieldTextarea}
+                      className="field-textarea"
                       rows={3}
                       placeholder={label}
                     />
                   ) : (
                     <Input
-                      className={fieldStyles.fieldInput}
+                      className="field-input"
                       type={kind}
                       placeholder={label}
                     />

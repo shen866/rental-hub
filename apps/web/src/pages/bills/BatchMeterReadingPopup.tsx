@@ -12,9 +12,6 @@ import { useState } from 'react';
 import SheetForm from '../../components/SheetForm';
 import PickerField from '../../components/PickerField/PickerField';
 import { getErrorMessage } from '../../lib/format';
-import fieldStyles from '../../styles/fields.module.css';
-import popupStyles from '../../styles/popup.module.css';
-import recordStyles from '../../styles/record.module.css';
 
 type PendingBill = {
   id: string;
@@ -79,7 +76,7 @@ export default function BatchMeterReadingPopup({
       visible={visible}
       onClose={onClose}
     >
-      <p className={popupStyles.popupSubtitle}>
+      <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
         同一租约本次确认的水电费用合开一张新账单。录入失败的项目可以单独重试。
       </p>
       <PickerField
@@ -92,11 +89,12 @@ export default function BatchMeterReadingPopup({
         }}
       />
       {results.length > 0 && (
-        <div
-          className={`${recordStyles.recordList} ${popupStyles.popupSection}`}
-        >
+        <div className="flex flex-col gap-0 py-4 px-0 [border-top:1px_solid_var(--line)] [&_h3]:mb-3">
           {results.map((result) => (
-            <div className={recordStyles.recordRow} key={result.billId}>
+            <div
+              className="min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0"
+              key={result.billId}
+            >
               <strong>
                 {billingPeriodName(
                   leaseBills.find((bill) => bill.id === result.billId)
@@ -105,7 +103,7 @@ export default function BatchMeterReadingPopup({
                 · {result.success ? '补录成功' : '补录失败'}
               </strong>
               {result.error && (
-                <span className={recordStyles.recordRowDescription}>
+                <span className="text-muted text-ui-meta leading-ui-body mt-1">
                   {result.error}
                 </span>
               )}
@@ -131,13 +129,16 @@ export default function BatchMeterReadingPopup({
           }
         >
           {leaseBills.map((bill) => (
-            <div className={popupStyles.popupSection} key={bill.id}>
+            <div
+              className="py-4 px-0 [border-top:1px_solid_var(--line)] [&_h3]:mb-3"
+              key={bill.id}
+            >
               <strong>
                 {billingPeriodName(bill.billingMonth)} · {bill.name}
               </strong>
               <Form.Item name={bill.id} label={`${bill.name}本期读数`}>
                 <Input
-                  className={fieldStyles.fieldInput}
+                  className="field-input"
                   type="number"
                   inputMode="decimal"
                   min={0}

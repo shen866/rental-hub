@@ -35,11 +35,6 @@ import MigrationRecord from './MigrationRecord';
 import MigrationRowEditor from './MigrationRowEditor';
 import MigrationBatchSummary from './MigrationBatchSummary';
 import { downloadFile, readWorkbook } from '../migration-file';
-import cardStyles from '../../../../styles/card.module.css';
-import headerStyles from '../../../../styles/page-header.module.css';
-import migrationRecordStyles from './MigrationBatchPage.module.css';
-import layoutStyles from '../../../../styles/layout.module.css';
-import detailStyles from './MigrationBatchDetail.module.css';
 
 type BatchRow = Record<string, unknown> & { rowNumber: number };
 
@@ -222,9 +217,9 @@ export default function MigrationBatchPage() {
     if (file) uploadFile.mutate({ batchId, data: { file } });
   };
   const pageHeader = (
-    <header className={headerStyles.pageHeader}>
+    <header className="page-header">
       <NavBar
-        className={headerStyles.pageHeaderNav}
+        className="[--height:var(--page-header-nav-height)]"
         onBack={() => goBack('/imports/migration')}
       >
         <h1>迁入详情</h1>
@@ -233,14 +228,14 @@ export default function MigrationBatchPage() {
   );
   if (!canManage) {
     return (
-      <div className={layoutStyles.page}>
+      <div className="flex flex-col gap-(--section-gap)">
         {pageHeader}
         <Card
-          className={cardStyles.card}
-          headerClassName={cardStyles.sectionHeading}
+          className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+          headerClassName="section-heading"
           title={<h2>数据迁移</h2>}
         >
-          <p className={layoutStyles.emptyHint}>
+          <p className="text-muted text-ui-secondary leading-ui-body">
             当前账号没有访问此功能的权限。
           </p>
         </Card>
@@ -299,7 +294,16 @@ export default function MigrationBatchPage() {
         )}
       </AsyncContent>
       {batch && completed && batchReady && (
-        <section className={detailStyles.results}>
+        <section
+          className="bg-surface rounded-ui-card border border-solid border-line py-0 px-4.5 [&_header]:flex
+          [&_header]:items-center [&_header]:justify-between [&_header]:gap-2.5 [&_dl>div]:flex
+          [&_dl>div]:items-center [&_dl>div]:justify-between [&_dl>div]:gap-2.5 [&_header]:[padding:16px_0_12px]
+          [&_header]:[border-bottom:1px_solid_var(--line)] [&_h2]:m-0 [&_h2]:text-[17px]
+          [&_header_span]:text-muted [&_header_span]:font-normal [&_header_span]:text-[13px]
+          [&_small]:text-muted [&_small]:font-normal [&_small]:text-[13px] [&_dl]:m-0 [&_dd]:m-0
+          [&_dl>div]:py-2.75 [&_dl>div]:px-0 [&_dl>div+div]:[border-top:1px_solid_var(--line)]
+          [&_dt]:text-[15px] [&_dd]:text-[19px] [&_dd]:[font-weight:650] [&_dd]:tabular-nums [&_small]:ml-1.5"
+        >
           <header>
             <h2>迁入结果</h2>
             <span>
@@ -321,9 +325,9 @@ export default function MigrationBatchPage() {
       )}
       {batch && editable && batchReady && (
         <section>
-          <div className={layoutStyles.detailListHeading}>
+          <div className="detail-list-heading">
             <h2>台账记录</h2>
-            <div className={layoutStyles.inlineActions}>
+            <div className="flex flex-wrap items-center gap-2">
               {(sheet !== 'apartments' || rows.length === 0) && (
                 <Button size="small" onClick={() => setEditing('new')}>
                   <AddOutline aria-hidden="true" />
@@ -362,8 +366,8 @@ export default function MigrationBatchPage() {
           <div
             className={
               compact
-                ? migrationRecordStyles.continuous
-                : migrationRecordStyles.cards
+                ? 'overflow-hidden rounded-ui-card [background:var(--adm-color-background)]'
+                : 'grid gap-2'
             }
           >
             {rows.map((row) => (

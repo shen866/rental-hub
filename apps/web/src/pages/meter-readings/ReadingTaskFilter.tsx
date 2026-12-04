@@ -3,11 +3,8 @@ import { CheckOutline } from 'antd-mobile-icons';
 import { Selector, Input, Button, Form } from 'antd-mobile';
 import { useId, useState } from 'react';
 import SheetForm from '../../components/SheetForm';
-import fieldStyles from '../../styles/fields.module.css';
-import useDesktopLayout from '../../hooks/useDesktopLayout';
-import layoutStyles from '../../styles/layout.module.css';
 
-import styles from './ReadingTaskFilter.module.css';
+import useDesktopLayout from '../../hooks/useDesktopLayout';
 
 const quickFilters = [
   { label: '三天', days: 3 },
@@ -45,10 +42,13 @@ export default function ReadingTaskFilter({
 
   return (
     <>
-      <div className={layoutStyles.inlineActions}>
+      <div className="flex flex-wrap items-center gap-2">
         {desktop ? (
           quickFilters.map(({ label, days }) => (
-            <label key={days} className={styles.dayOption}>
+            <label
+              key={days}
+              className="inline-flex items-center min-h-11 gap-1 cursor-pointer"
+            >
               <input
                 type="radio"
                 name={groupId}
@@ -123,7 +123,7 @@ export default function ReadingTaskFilter({
             ]}
           >
             <Input
-              className={fieldStyles.fieldInput}
+              className="field-input"
               type="number"
               inputMode="numeric"
               min={0}

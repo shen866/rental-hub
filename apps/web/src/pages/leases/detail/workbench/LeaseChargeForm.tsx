@@ -14,8 +14,6 @@ import { amountRule } from '../../../../lib/amount-rule';
 import SheetForm from '../../../../components/SheetForm';
 import DateField from '../../../../components/DateField';
 import { getErrorMessage, today } from '../../../../lib/format';
-import fieldStyles from '../../../../styles/fields.module.css';
-import popupStyles from '../../../../styles/popup.module.css';
 
 type ChargeFormValues = {
   name: string;
@@ -95,7 +93,7 @@ export default function LeaseChargeForm({
       onClose={!mutation.isPending ? onClose : undefined}
     >
       {recurring && (
-        <p className={popupStyles.popupSubtitle}>
+        <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
           {charge
             ? '仅调整未出账月份，已有账单保持原金额。'
             : '从开通日计费，首个租赁月按剩余天数折算，之后按月收取。'}
@@ -135,7 +133,7 @@ export default function LeaseChargeForm({
           rules={[{ required: true, whitespace: true }]}
         >
           <Input
-            className={fieldStyles.fieldInput}
+            className="field-input"
             maxLength={50}
             readOnly={Boolean(charge)}
           />
@@ -145,7 +143,7 @@ export default function LeaseChargeForm({
           label={recurring ? '每月金额（元）' : '金额（元）'}
           rules={[amountRule(0.01), { required: true }]}
         >
-          <Input className={fieldStyles.fieldInput} inputMode="decimal" />
+          <Input className="field-input" inputMode="decimal" />
         </Form.Item>
         {!charge && (
           <>
@@ -163,7 +161,7 @@ export default function LeaseChargeForm({
               <TextArea
                 rows={3}
                 showCount
-                className={fieldStyles.fieldTextarea}
+                className="field-textarea"
                 maxLength={500}
               />
             </Form.Item>

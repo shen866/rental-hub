@@ -20,7 +20,6 @@ import {
   toCheckoutSettlementDto,
   type CheckoutSettlementFormValues,
 } from './checkout-settlement';
-import workflowStyles from '../../../styles/workflow.module.css';
 
 /** 提交现场退租结算；失败时保留表单。 */
 export default function CheckoutSettleForm({
@@ -159,7 +158,7 @@ export default function CheckoutSettleForm({
           </Button>
         }
         footer={
-          <div className={workflowStyles.workflowFooter}>
+          <div className="flex gap-2">
             {step === 0 && (
               <Button
                 size="small"
@@ -185,16 +184,17 @@ export default function CheckoutSettleForm({
         }
       >
         <div
-          className={workflowStyles.workflowStepIndicator}
+          className="grid grid-flow-col auto-cols-fr bg-surface border border-solid border-line rounded-ui-card py-3 px-2
+            gap-2 [margin:var(--space-8)_0_var(--space-20)]"
           aria-label="退房结算步骤"
         >
           <span
-            className={`${workflowStyles.workflowStep}${step === 0 ? ` ${workflowStyles.isCurrent}` : ` ${workflowStyles.isComplete}`}`}
+            className={`scope-workflow-workflow-step relative flex min-w-0 flex-col items-center gap-1 text-center text-ui-caption leading-ui-body text-muted [&:not(:last-child)::after]:content-[''] [&:not(:last-child)::after]:absolute [&:not(:last-child)::after]:start-[calc(50%_+_17px)] [&:not(:last-child)::after]:top-2.75 [&:not(:last-child)::after]:w-[calc(100%_-_26px)] [&:not(:last-child)::after]:[border-top:1px_solid_var(--line)] [&>span]:w-5.5 [&>span]:h-5.5 [&>span]:shrink-0 [&>span]:grid [&>span]:place-items-center [&>span]:border [&>span]:border-solid [&>span]:border-line [&>span]:rounded-[50%] [&>span]:bg-surface [&>span]:text-muted [&>span]:text-ui-caption${step === 0 ? '[.scope-workflow-workflow-step&]:text-primary [.scope-workflow-workflow-step&]:font-semibold [.scope-workflow-workflow-step&>span]:border-primary [.scope-workflow-workflow-step&>span]:bg-primary [.scope-workflow-workflow-step&>span]:[color:var(--adm-color-text-light-solid)]' : '[.scope-workflow-workflow-step&>span]:text-status-success [.scope-workflow-workflow-step&>span]:border-status-success [.scope-workflow-workflow-step&>span]:bg-surface-success'}`}
           >
             <span>1</span>验收与租金
           </span>
           <span
-            className={`${workflowStyles.workflowStep}${step === 1 ? ` ${workflowStyles.isCurrent}` : ''}`}
+            className={`scope-workflow-workflow-step relative flex min-w-0 flex-col items-center gap-1 text-center text-ui-caption leading-ui-body text-muted [&:not(:last-child)::after]:content-[''] [&:not(:last-child)::after]:absolute [&:not(:last-child)::after]:start-[calc(50%_+_17px)] [&:not(:last-child)::after]:top-2.75 [&:not(:last-child)::after]:w-[calc(100%_-_26px)] [&:not(:last-child)::after]:[border-top:1px_solid_var(--line)] [&>span]:w-5.5 [&>span]:h-5.5 [&>span]:shrink-0 [&>span]:grid [&>span]:place-items-center [&>span]:border [&>span]:border-solid [&>span]:border-line [&>span]:rounded-[50%] [&>span]:bg-surface [&>span]:text-muted [&>span]:text-ui-caption${step === 1 ? '[.scope-workflow-workflow-step&]:text-primary [.scope-workflow-workflow-step&]:font-semibold [.scope-workflow-workflow-step&>span]:border-primary [.scope-workflow-workflow-step&>span]:bg-primary [.scope-workflow-workflow-step&>span]:[color:var(--adm-color-text-light-solid)]' : ''}`}
           >
             <span>2</span>收付与确认
           </span>

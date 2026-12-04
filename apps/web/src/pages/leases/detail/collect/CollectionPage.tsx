@@ -36,9 +36,6 @@ import { useAuth } from '../../../../auth/AuthContext';
 import { hasPermission } from '../../../../lib/permissions';
 import { formatMoney, getErrorMessage } from '../../../../lib/format';
 import { paymentMethodLabels } from '../../../../lib/labels';
-import styles from './CollectionPage.module.css';
-import cardStyles from '../../../../styles/card.module.css';
-import fieldStyles from '../../../../styles/fields.module.css';
 
 type SettlementDraft = { leaseId: string } & (
   | { kind: 'checkout'; data: SettleCheckoutDto }
@@ -231,7 +228,10 @@ export default function CollectionPage() {
     statements.isSuccess &&
     receiptCents > 0 &&
     Number.isFinite(receiptCents) && (
-      <p className={styles.instructions} aria-live="polite">
+      <p
+        className="mbs-2 mbe-3 text-muted text-ui-meta leading-ui-body"
+        aria-live="polite"
+      >
         预计核销 {formatMoney(Math.min(receiptCents, allocatableCents) / 100)} ·
         未分配转预付款{' '}
         {formatMoney(Math.max(receiptCents - allocatableCents, 0) / 100)}
@@ -350,9 +350,9 @@ export default function CollectionPage() {
         <span
           className={
             confirmation?.difference === 'short'
-              ? styles.shortfall
+              ? 'text-status-warning'
               : confirmation?.difference === 'over'
-                ? styles.overpayment
+                ? 'text-status-processing'
                 : undefined
           }
         >
@@ -396,17 +396,28 @@ export default function CollectionPage() {
             if (canReadLease) void lease.refetch();
           }}
         >
-          <Card className={cardStyles.card}>
-            <h2 className={styles.leaseTitle}>{leaseLabel || '收款租约'}</h2>
+          <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
+            <h2 className="leading-ui-body [overflow-wrap:anywhere]">
+              {leaseLabel || '收款租约'}
+            </h2>
             {canReadBills && (
-              <fieldset className={styles.specifiedBills} disabled={busy}>
+              <fieldset
+                className="my-3 mx-0 p-2 border border-solid border-line"
+                disabled={busy}
+              >
                 <legend>租约账单</legend>
                 {bills.length === 0 && <p>暂无账单</p>}
                 {bills.map((bill) => {
                   const order = selected.indexOf(bill.id);
                   const Row = canChooseBills ? 'label' : 'div';
                   return (
-                    <Row key={bill.id} className={styles.billRow}>
+                    <Row
+                      key={bill.id}
+                      className="grid grid-cols-1 items-center gap-y-1 gap-x-2 p-2 [overflow-wrap:anywhere]
+                        [label&]:grid-cols-[auto_minmax(0,1fr)] [label&_small]:col-start-2
+                        [&+&]:[border-top:1px_solid_var(--line)] [&_small]:text-muted
+                        [&_small]:text-ui-secondary"
+                    >
                       {canChooseBills && (
                         <input
                           type="checkbox"
@@ -430,7 +441,7 @@ export default function CollectionPage() {
                   );
                 })}
                 {unavailableIds.length > 0 && (
-                  <div className={styles.error}>
+                  <div className="text-status-error">
                     所选账单已不可收，请移除后重新核对。
                     {unavailableIds
                       .filter(
@@ -452,7 +463,11 @@ export default function CollectionPage() {
               </fieldset>
             )}
             {canReadBills && !purpose && (
-              <p className={styles.receivableSummary} aria-live="polite">
+              <p
+                className="flex items-baseline justify-between flex-wrap gap-y-1 gap-x-3 mbs-2 mbe-4 py-3 px-4
+                  rounded-[10px] bg-surface-info text-ui-secondary"
+                aria-live="polite"
+              >
                 <span>
                   {singleBill && !unavailableIds.length
                     ? '账单待收金额'
@@ -460,13 +475,13 @@ export default function CollectionPage() {
                       ? '所选账单待收合计'
                       : '租约待收合计'}
                 </span>
-                <strong className={styles.receivable}>
+                <strong className="text-status-processing text-ui-metric leading-ui-display">
                   {formatMoney(suggestedAmount ?? 0)}
                 </strong>
               </p>
             )}
             {!singleBill && (
-              <p className={styles.instructions}>
+              <p className="mbs-2 mbe-3 text-muted text-ui-meta leading-ui-body">
                 {keys
                   ? '按本次实际收取的押金登记，可填零。'
                   : purpose
@@ -505,10 +520,7 @@ export default function CollectionPage() {
                   label="发放数量（把）"
                   rules={[{ required: true, pattern: /^[1-9]\d*$/ }]}
                 >
-                  <Input
-                    className={fieldStyles.fieldInput}
-                    inputMode="numeric"
-                  />
+                  <Input className="field-input" inputMode="numeric" />
                 </Form.Item>
               )}
               <Form.Item
@@ -522,7 +534,10 @@ export default function CollectionPage() {
                   },
                 ]}
               >
-                <Input className={styles.receiptInput} inputMode="decimal" />
+                <Input
+                  className="[--color:var(--status-success)] [--text-body:var(--text-title)] font-semibold field-input"
+                  inputMode="decimal"
+                />
               </Form.Item>
               {preview}
               <Form.Item
@@ -533,11 +548,7 @@ export default function CollectionPage() {
                 <Selector options={methods} />
               </Form.Item>
               <Form.Item name="note" label="备注">
-                <TextArea
-                  className={fieldStyles.fieldTextarea}
-                  rows={3}
-                  showCount
-                />
+                <TextArea className="field-textarea" rows={3} showCount />
               </Form.Item>
             </Form>
           </Card>

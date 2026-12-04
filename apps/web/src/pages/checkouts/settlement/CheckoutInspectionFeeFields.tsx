@@ -1,7 +1,6 @@
 import { amountRule } from '../../../lib/amount-rule';
 import { Form, Input, TextArea } from 'antd-mobile';
 import CheckoutExtraFeeFields from './CheckoutExtraFeeFields';
-import fieldStyles from '../../../styles/fields.module.css';
 
 /** 记录原房验收产生的扣款、零星费用与说明。 */
 export default function CheckoutInspectionFeeFields({
@@ -17,7 +16,7 @@ export default function CheckoutInspectionFeeFields({
         label="损坏扣款（元）"
       >
         <Input
-          className={fieldStyles.fieldInput}
+          className="field-input"
 
           inputMode="decimal"
         />
@@ -36,7 +35,7 @@ export default function CheckoutInspectionFeeFields({
       >
         <TextArea
           showCount
-          className={fieldStyles.fieldTextarea}
+          className="field-textarea"
           placeholder="请输入房屋验收情况"
           autoSize={{ minRows: 2 }}
         />

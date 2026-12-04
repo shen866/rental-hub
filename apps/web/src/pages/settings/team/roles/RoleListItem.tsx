@@ -2,7 +2,6 @@ import { Dialog } from 'antd-mobile';
 import { LockOutline, TeamOutline } from 'antd-mobile-icons';
 import type { Role } from '@rental-hub/api-client';
 import RecordActions from '../../../../components/RecordActions/RecordActions';
-import styles from './RoleListItem.module.css';
 
 /** 角色管理列表项，突出角色类型、权限规模和滑动维护操作。 */
 export default function RoleListItem({
@@ -26,7 +25,8 @@ export default function RoleListItem({
 
   return (
     <RecordActions
-      className={styles.roleSwipe}
+      className="overflow-hidden [-webkit-user-select:none] select-none bg-surface card-frame border border-solid
+        border-line rounded-ui-card shadow-ui-card"
       rightActions={[
         ...(invalid
           ? [
@@ -64,27 +64,31 @@ export default function RoleListItem({
           : []),
       ]}
     >
-      <div className={styles.roleContent}>
+      <div className="flex items-start gap-3 p-4 bg-surface">
         <span
-          className={`${styles.roleIcon} ${role.system ? styles.systemRoleIcon : ''}`}
+          className={`grid flex-none inline-9.5 block-9.5 place-items-center rounded-[12px] bg-surface-info text-primary text-[20px] ${role.system ? '[background:color-mix(in_srgb,var(--accent-purple)_12%,var(--surface))] [color:var(--accent-purple)]' : ''}`}
         >
           <Icon aria-hidden="true" />
         </span>
-        <div className={styles.roleBody}>
-          <div className={styles.roleHeading}>
+        <div className="flex-1 min-inline-0">
+          <div className="flex flex-wrap items-center justify-between gap-y-1 gap-x-2 [&_h3]:min-inline-0 [&_h3]:[overflow-wrap:anywhere]">
             <h3>{role.name}</h3>
-            <span className={styles.permissionBadge}>
+            <span className="flex-none py-0.5 px-2 rounded-[999px] bg-surface-info text-primary text-ui-caption leading-ui-body">
               {role.permissions.includes('*')
                 ? '全部权限'
                 : `${role.permissions.length} 项权限`}
             </span>
           </div>
-          <p className={styles.roleDescription}>
+          <p className="mbs-1 text-muted text-ui-meta leading-ui-body [overflow-wrap:anywhere]">
             {role.description ?? '未填写角色说明'}
           </p>
-          <div className={styles.roleMeta}>
+          <div className="flex flex-wrap items-center gap-y-1 gap-x-2 mbs-2 text-muted text-ui-caption leading-ui-body">
             <span>{role.system ? '系统预置角色' : '自定义角色'}</span>
-            {invalid && <span className={styles.invalidBadge}>含无效权限</span>}
+            {invalid && (
+              <span className="[color:var(--adm-color-danger)]">
+                含无效权限
+              </span>
+            )}
           </div>
         </div>
       </div>

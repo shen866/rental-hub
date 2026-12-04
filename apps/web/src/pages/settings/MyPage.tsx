@@ -11,8 +11,6 @@ import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import ProfileHeader from './ProfileHeader';
 import ProfileSettings from './ProfileSettings';
-import layoutStyles from '../../styles/layout.module.css';
-import myPageStyles from './MyPage.module.css';
 
 /** 我的：账号与设置，以及组织的数据管理入口。 */
 export default function MyPage() {
@@ -32,21 +30,37 @@ export default function MyPage() {
     }
   };
   return (
-    <div className={layoutStyles.page}>
+    <div className="flex flex-col gap-(--section-gap)">
       <ProfileHeader />
       <ProfileSettings />
       {(canViewFlows || canViewDeposits || canMigrate) && (
         <section>
-          <h2 className={myPageStyles.groupTitle}>数据管理</h2>
+          <h2 className="[margin:0_0_var(--space-8)] text-ink [.scope-my-page-settings-list+&]:mt-(--section-gap)">
+            数据管理
+          </h2>
           <List
-            className={`${myPageStyles.settingsList} ${myPageStyles.dataList}`}
+            className="scope-my-page-settings-list [&&]:border [&&]:border-solid [&&]:border-line [&&]:rounded-ui-card
+            [&&]:overflow-hidden [&&]:[--border-inner:none] [&&]:[--border-top:none] [&&]:[--border-bottom:none]
+            [&&]:[--padding-left:14px] [&&]:[--padding-right:14px] [&&]:[--font-size:var(--text-body)]
+            scope-my-page-data-list"
           >
             {canViewFlows && (
-              <Link to="/payments" className={myPageStyles.menuLink}>
+              <Link
+                to="/payments"
+                className="scope-my-page-menu-link [.scope-my-page-setting-card+&]:[--border-inner:1px_solid_var(--line)]
+                  [&+&]:[--border-inner:1px_solid_var(--line)] block text-inherit no-underline"
+              >
                 <List.Item
-                  className={myPageStyles.settingCard}
+                  className="scope-my-page-setting-card
+                    [.scope-my-page-settings-list_&]:[--adm-color-background:var(--surface)]
+                    [.scope-my-page-settings-list_&]:py-1 [&+&]:[--border-inner:1px_solid_var(--line)]
+                    [.scope-my-page-menu-link+&]:[--border-inner:1px_solid_var(--line)]"
                   prefix={
-                    <PayCircleOutline className={myPageStyles.menuIcon} />
+                    <PayCircleOutline
+                      className="block [box-sizing:content-box] p-2 rounded-[10px]
+                      [background:var(--adm-color-fill-content)] text-primary text-[18px]
+                      [.scope-my-page-data-list_&]:text-status-success"
+                    />
                   }
                   arrow
                 >
@@ -55,11 +69,22 @@ export default function MyPage() {
               </Link>
             )}
             {canViewExpenses && (
-              <Link to="/expenses" className={myPageStyles.menuLink}>
+              <Link
+                to="/expenses"
+                className="scope-my-page-menu-link [.scope-my-page-setting-card+&]:[--border-inner:1px_solid_var(--line)]
+                  [&+&]:[--border-inner:1px_solid_var(--line)] block text-inherit no-underline"
+              >
                 <List.Item
-                  className={myPageStyles.settingCard}
+                  className="scope-my-page-setting-card
+                    [.scope-my-page-settings-list_&]:[--adm-color-background:var(--surface)]
+                    [.scope-my-page-settings-list_&]:py-1 [&+&]:[--border-inner:1px_solid_var(--line)]
+                    [.scope-my-page-menu-link+&]:[--border-inner:1px_solid_var(--line)]"
                   prefix={
-                    <HandPayCircleOutline className={myPageStyles.menuIcon} />
+                    <HandPayCircleOutline
+                      className="block [box-sizing:content-box] p-2 rounded-[10px]
+                      [background:var(--adm-color-fill-content)] text-primary text-[18px]
+                      [.scope-my-page-data-list_&]:text-status-success"
+                    />
                   }
                   arrow
                 >
@@ -69,8 +94,16 @@ export default function MyPage() {
             )}
             {canViewDeposits && (
               <List.Item
-                className={myPageStyles.settingCard}
-                prefix={<BillOutline className={myPageStyles.menuIcon} />}
+                className="scope-my-page-setting-card
+                  [.scope-my-page-settings-list_&]:[--adm-color-background:var(--surface)]
+                  [.scope-my-page-settings-list_&]:py-1 [&+&]:[--border-inner:1px_solid_var(--line)]
+                  [.scope-my-page-menu-link+&]:[--border-inner:1px_solid_var(--line)]"
+                prefix={
+                  <BillOutline
+                    className="block [box-sizing:content-box] p-2 rounded-[10px] [background:var(--adm-color-fill-content)]
+                    text-primary text-[18px] [.scope-my-page-data-list_&]:text-status-success"
+                  />
+                }
                 onClick={() => void navigate('/deposits')}
                 arrow
               >
@@ -79,8 +112,16 @@ export default function MyPage() {
             )}
             {canMigrate && (
               <List.Item
-                className={myPageStyles.settingCard}
-                prefix={<UploadOutline className={myPageStyles.menuIcon} />}
+                className="scope-my-page-setting-card
+                  [.scope-my-page-settings-list_&]:[--adm-color-background:var(--surface)]
+                  [.scope-my-page-settings-list_&]:py-1 [&+&]:[--border-inner:1px_solid_var(--line)]
+                  [.scope-my-page-menu-link+&]:[--border-inner:1px_solid_var(--line)]"
+                prefix={
+                  <UploadOutline
+                    className="block [box-sizing:content-box] p-2 rounded-[10px] [background:var(--adm-color-fill-content)]
+                    text-primary text-[18px] [.scope-my-page-data-list_&]:text-status-success"
+                  />
+                }
                 onClick={() => void navigate('/imports/migration')}
               >
                 数据迁移

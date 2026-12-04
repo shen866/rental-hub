@@ -3,8 +3,6 @@ import type { BillDetailResponseDto } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../../lib/status-color';
 import { billStatusLabels } from '../../../lib/labels';
 import { formatMoney } from '../../../lib/format';
-import layoutStyles from '../../../styles/layout.module.css';
-import statusStyles from '../../../styles/status-tag.module.css';
 
 /** 从原单查看差额单，也能返回关联原单。 */
 export default function BillRelatedBills({
@@ -20,7 +18,7 @@ export default function BillRelatedBills({
   ];
   if (!related.length) return null;
   return (
-    <List className={layoutStyles.rowList} header="关联单据">
+    <List className="[:root_&]:[--border-top:none]" header="关联单据">
       {related.map((item) => (
         <List.Item
           key={item.id}
@@ -32,7 +30,7 @@ export default function BillRelatedBills({
           description={`${item.ref} · ${item.note ?? ''}`}
           extra={
             <Tag
-              className={statusStyles.statusTag}
+              className="status-tag"
               color={mobileStatusColor(item.status)}
               fill="outline"
             >

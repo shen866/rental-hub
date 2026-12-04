@@ -1,9 +1,9 @@
+import './global.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { unstableSetRender } from 'antd-mobile';
 import App from './App';
-import './global.css';
 
 const darkAppearance = window.matchMedia('(prefers-color-scheme: dark)');
 function syncAppearance() {

@@ -10,10 +10,6 @@ import {
 } from 'antd-mobile-icons';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import EntityPicker from '../../components/EntityPicker/EntityPicker';
-import styles from '../../styles/popup.module.css';
-import fieldStyles from '../../styles/fields.module.css';
-import layoutStyles from '../../styles/layout.module.css';
-import roomOverviewStyles from './RoomOverviewFilterDrawer.module.css';
 
 export type RoomOverviewFilters = {
   apartmentId?: string;
@@ -58,10 +54,15 @@ export default function RoomOverviewFilterDrawer({
   ].filter(Boolean);
   const advancedFields = (
     <>
-      <label className={layoutStyles.dateFilterField}>
-        <span className={layoutStyles.formFieldLabel}>计划开始日期</span>
+      <label className="flex flex-1 flex-col gap-1 min-w-0">
+        <span className="text-muted text-ui-meta">计划开始日期</span>
         <input
-          className={fieldStyles.mobileDateInput}
+          className="[:root_&]:w-full [:root_&]:min-w-0 [:root_&]:min-h-(--field-height) [:root_&]:py-1
+            [:root_&]:px-(--field-padding) [:root_&]:border [:root_&]:border-solid [:root_&]:border-field-border
+            [:root_&]:rounded-field [:root_&]:bg-field-surface [:root_&]:text-ink [:root_&]:text-ui-body
+            [:root_&:disabled]:opacity-40 [:root_&:disabled]:cursor-not-allowed
+            [:root_&:focus-visible]:[outline:2px_solid_var(--field-focus)]
+            [:root_&:focus-visible]:[outline-offset:-2px]"
           type="date"
           value={draft.availableFrom ?? ''}
           onChange={(event) => {
@@ -79,10 +80,15 @@ export default function RoomOverviewFilterDrawer({
           }}
         />
       </label>
-      <label className={layoutStyles.dateFilterField}>
-        <span className={layoutStyles.formFieldLabel}>计划结束日期</span>
+      <label className="flex flex-1 flex-col gap-1 min-w-0">
+        <span className="text-muted text-ui-meta">计划结束日期</span>
         <input
-          className={fieldStyles.mobileDateInput}
+          className="[:root_&]:w-full [:root_&]:min-w-0 [:root_&]:min-h-(--field-height) [:root_&]:py-1
+            [:root_&]:px-(--field-padding) [:root_&]:border [:root_&]:border-solid [:root_&]:border-field-border
+            [:root_&]:rounded-field [:root_&]:bg-field-surface [:root_&]:text-ink [:root_&]:text-ui-body
+            [:root_&:disabled]:opacity-40 [:root_&:disabled]:cursor-not-allowed
+            [:root_&:focus-visible]:[outline:2px_solid_var(--field-focus)]
+            [:root_&:focus-visible]:[outline-offset:-2px]"
           type="date"
           value={draft.availableTo ?? ''}
           disabled={!draft.availableFrom}
@@ -112,7 +118,11 @@ export default function RoomOverviewFilterDrawer({
   );
   const form = (
     <form
-      className={desktop ? styles.inlineFilterForm : styles.filterForm}
+      className={
+        desktop
+          ? 'scope-popup-inline-filter-form [flex:1_1_100%] flex flex-wrap gap-3 [align-items:end]'
+          : 'flex flex-col max-h-[inherit] [padding:var(--space-12)_var(--space-16)_calc(var(--space-16)_+_env(safe-area-inset-bottom,0px))]'
+      }
       role={desktop ? 'search' : 'dialog'}
       aria-modal={desktop ? undefined : true}
       aria-label={desktop ? '房间筛选' : undefined}
@@ -124,7 +134,7 @@ export default function RoomOverviewFilterDrawer({
       }}
     >
       {!desktop && (
-        <div className={styles.filterHeading}>
+        <div className="flex items-center justify-between gap-2 pb-2 [&_h2]:flex-1 [&_h2]:text-ui-title">
           <Button size="small" fill="none" onClick={close}>
             <CloseOutline aria-hidden="true" />
             关闭
@@ -133,10 +143,16 @@ export default function RoomOverviewFilterDrawer({
           {applyButton}
         </div>
       )}
-      <div className={styles.filterFields}>
+      <div
+        className="grid content-start gap-3 min-h-0 overflow-y-auto overscroll-contain p-1 mx-[calc(0px_-_var(--space-4))]
+        [.scope-popup-inline-filter-form_&]:flex [.scope-popup-inline-filter-form_&]:flex-row
+        [.scope-popup-inline-filter-form_&]:flex-wrap [.scope-popup-inline-filter-form_&]:[align-items:end]
+        [.scope-popup-inline-filter-form_&]:gap-y-2 [.scope-popup-inline-filter-form_&]:gap-x-4
+        [.scope-popup-inline-filter-form_&]:overflow-visible"
+      >
         {canViewApartments && (
-          <div className={layoutStyles.dateFilterField}>
-            <span className={layoutStyles.formFieldLabel}>公寓</span>
+          <div className="flex flex-1 flex-col gap-1 min-w-0">
+            <span className="text-muted text-ui-meta">公寓</span>
             <EntityPicker
               title="公寓"
               placeholder="全部公寓"
@@ -155,10 +171,10 @@ export default function RoomOverviewFilterDrawer({
             />
           </div>
         )}
-        <label className={layoutStyles.dateFilterField}>
-          <span className={layoutStyles.formFieldLabel}>房号</span>
+        <label className="flex flex-1 flex-col gap-1 min-w-0">
+          <span className="text-muted text-ui-meta">房号</span>
           <SearchBar
-            className={fieldStyles.fieldSearch}
+            className="field-search"
             placeholder="搜索房号"
             value={draft.keyword ?? ''}
             onChange={(keyword) => setDraft({ ...draft, keyword })}
@@ -167,19 +183,24 @@ export default function RoomOverviewFilterDrawer({
         </label>
 
         {desktop ? (
-          <details className={styles.moreFilters}>
+          <details className="[&_summary]:cursor-pointer [&_summary]:text-primary [&_summary]:py-2">
             <summary>
               {draft.availableFrom || draft.availableTo
                 ? '更多筛选（计划租期）'
                 : '更多筛选'}
             </summary>
-            <div className={styles.advancedFields}>{advancedFields}</div>
+            <div className="flex flex-row flex-wrap [align-items:end] gap-y-2 gap-x-4 overflow-visible">
+              {advancedFields}
+            </div>
           </details>
         ) : (
           advancedFields
         )}
       </div>
-      <div className={styles.filterActions}>
+      <div
+        className="flex gap-2 pt-3 [.scope-popup-inline-filter-form_&]:flex
+        [.scope-popup-inline-filter-form_&]:items-center [.scope-popup-inline-filter-form_&]:p-0"
+      >
         <Button size="small" fill="none" onClick={() => setDraft({})}>
           <UndoOutline aria-hidden="true" />
           重置
@@ -204,9 +225,11 @@ export default function RoomOverviewFilterDrawer({
 
   return (
     <>
-      <div className={layoutStyles.filterRow}>
+      <div className="flex items-center justify-between gap-3">
         <div
-          className={roomOverviewStyles.roomOverviewFilterSummary}
+          className="flex flex-wrap items-center gap-y-1 gap-x-2 min-w-0 text-muted text-ui-meta [&_ul]:flex
+            [&_ul]:flex-wrap [&_ul]:gap-1 [&_ul]:min-w-0 [&_ul]:m-0 [&_ul]:p-0 [&_ul]:[list-style:none]
+            [&_li]:py-1 [&_li]:px-2 [&_li]:rounded-[6px] [&_li]:bg-surface [&_li]:[overflow-wrap:anywhere]"
           aria-live="polite"
         >
           {summary.length ? (
@@ -229,7 +252,7 @@ export default function RoomOverviewFilterDrawer({
           visible={open}
           onClose={close}
           onMaskClick={close}
-          bodyClassName={styles.bottomSheetBody}
+          bodyClassName="bottom-sheet"
           destroyOnClose
         >
           {form}

@@ -36,9 +36,6 @@ import {
   toLeaseFeeFormValues,
   type LeaseFeeFormValue,
 } from '../lease-fees';
-import fieldStyles from '../../../styles/fields.module.css';
-import styles from './LeaseTransferForm.module.css';
-import layout from './LeaseTransferFields.module.css';
 
 export interface TransferFormValues extends CheckoutSettlementFormValues {
   targetRoomId: string[];
@@ -288,13 +285,16 @@ export default function LeaseTransferForm({
   }
 
   return (
-    <section className={styles.panel}>
-      <header className={styles.intro}>
+    <section className="w-full max-w-205 border border-solid border-line mx-auto bg-surface rounded-ui-card shadow-ui-card">
+      <header className="grid gap-3 py-5 px-4 [border-bottom:1px_solid_var(--line)] [&_p]:text-muted [&_p]:text-ui-meta">
         <p>
           {lease.tenant?.name ?? '租客'} ·{' '}
           {step === 2 ? (targetRoom?.label ?? '新房间') : priorRoom || '原房间'}
         </p>
-        <div className={styles.stepHeading}>
+        <div
+          className="[&_span]:text-muted [&_span]:text-ui-meta flex items-baseline justify-between gap-2
+          [&_h2]:[scroll-margin-top:calc(var(--page-header-nav-height)_+_var(--space-32))]"
+        >
           <h2 ref={heading} tabIndex={-1}>
             {steps[step]}
           </h2>
@@ -329,7 +329,7 @@ export default function LeaseTransferForm({
         }}
         onFinish={handleFinish}
         footer={
-          <div className={styles.actions}>
+          <div className="grid grid-flow-col auto-cols-fr gap-2">
             {step > 0 && (
               <Button
                 block
@@ -419,17 +419,26 @@ export default function LeaseTransferForm({
           </>
         )}
         {step === 1 && (
-          <div className={layout.groups}>
-            <section className={layout.group} aria-label="水电结算">
+          <div className="@container [--padding-left:0px] [--padding-right:0px] [--border-inner:none] px-4">
+            <section
+              className="pbs-4 pbe-2 [&+&]:[border-top:1px_solid_var(--line)] [&_h3]:m-0"
+              aria-label="水电结算"
+            >
               <h3>水电结算</h3>
               <LeaseTransferUtilities {...utilityInputs} />
             </section>
             {keys.data &&
               (keys.data.data.keyHolding !== 0 ||
                 keys.data.data.keyDepositBalance > 0) && (
-                <section className={layout.group} aria-label="钥匙退还">
+                <section
+                  className="pbs-4 pbe-2 [&+&]:[border-top:1px_solid_var(--line)] [&_h3]:m-0"
+                  aria-label="钥匙退还"
+                >
                   <h3>钥匙退还</h3>
-                  <div className={layout.fields}>
+                  <div
+                    className="grid grid-cols-2 gap-y-0 gap-x-4 [align-items:start] [&>*]:min-w-0
+                    [&>*]:[overflow-wrap:anywhere] [@container(max-width:17rem)]:grid-cols-1"
+                  >
                     <CheckoutKeyCountField leaseId={lease.id} />
                   </div>
                 </section>
@@ -443,22 +452,23 @@ export default function LeaseTransferForm({
                 重新加载钥匙记录
               </Button>
             )}
-            <section className={layout.group} aria-label="退房费用与验收">
+            <section
+              className="pbs-4 pbe-2 [&+&]:[border-top:1px_solid_var(--line)] [&_h3]:m-0"
+              aria-label="退房费用与验收"
+            >
               <h3>退房费用与验收</h3>
-              <div className={layout.fields}>
+              <div
+                className="grid grid-cols-2 gap-y-0 gap-x-4 [align-items:start] [&>*]:min-w-0
+                [&>*]:[overflow-wrap:anywhere] [@container(max-width:17rem)]:grid-cols-1"
+              >
                 <Form.Item
                   name="transferFeeAmount"
                   label="协商换房费（元）"
                   rules={[amountRule()]}
                 >
-                  <Input
-                    className={fieldStyles.fieldInput}
-                    inputMode="decimal"
-                  />
+                  <Input className="field-input" inputMode="decimal" />
                 </Form.Item>
-                <CheckoutInspectionFeeFields
-                  fullWidthClassName={layout.fullWidth}
-                />
+                <CheckoutInspectionFeeFields fullWidthClassName="col-span-full" />
               </div>
             </section>
           </div>
@@ -466,7 +476,7 @@ export default function LeaseTransferForm({
         {step === 2 && (
           <>
             {availability.isError && (
-              <p className={styles.utilityStatus} role="alert">
+              <p className="py-2 px-4 text-muted text-ui-meta" role="alert">
                 新房租期可用性查询失败{' '}
                 <Button
                   type="button"
@@ -499,7 +509,7 @@ export default function LeaseTransferForm({
               leaseId={lease.id}
             />
             {quote.isError && (
-              <div className={styles.utilityStatus} role="alert">
+              <div className="py-2 px-4 text-muted text-ui-meta" role="alert">
                 {getErrorMessage(quote.error)}{' '}
                 <Button
                   type="button"

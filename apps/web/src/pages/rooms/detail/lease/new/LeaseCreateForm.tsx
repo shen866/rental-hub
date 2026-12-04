@@ -37,10 +37,6 @@ import {
 } from '../../../../leases/lease-fees';
 import LeaseCreateSection from './LeaseCreateSection';
 import LeaseTermOptions from '../../../../leases/LeaseTermOptions';
-import styles from './LeaseCreateForm.module.css';
-import fieldStyles from '../../../../../styles/fields.module.css';
-import headerStyles from '../../../../../styles/page-header.module.css';
-import layoutStyles from '../../../../../styles/layout.module.css';
 
 const cycles = [
   { value: 'MONTHLY', label: '月付', months: 1, rent: '每月租金' },
@@ -360,15 +356,15 @@ export default function LeaseCreateForm({
 
   return (
     <>
-      <header className={headerStyles.pageHeader}>
+      <header className="page-header">
         <NavBar
-          className={headerStyles.pageHeaderNav}
+          className="[--height:var(--page-header-nav-height)]"
           onBack={() => goBack(`/rooms/${roomId}`)}
         >
           <h1>创建租约</h1>
         </NavBar>
       </header>
-      <div className={styles.roomName}>
+      <div className="flex items-center justify-between gap-3 font-semibold [overflow-wrap:anywhere]">
         <span>
           {room.apartment?.name} {room.roomNo}
         </span>
@@ -381,7 +377,7 @@ export default function LeaseCreateForm({
         )}
       </div>
       {unavailable && (
-        <p className={layoutStyles.emptyHint}>
+        <p className="text-muted text-ui-secondary leading-ui-body">
           {room.status === 'OCCUPIED'
             ? '该房间已出租。'
             : '该房间在所选租期内不可出租。'}{' '}
@@ -395,7 +391,7 @@ export default function LeaseCreateForm({
         </p>
       )}
       {availability.isError && (
-        <p className={layoutStyles.emptyHint}>
+        <p className="text-muted text-ui-secondary leading-ui-body">
           房间可用性加载失败。
           <Button
             size="small"
@@ -458,7 +454,7 @@ export default function LeaseCreateForm({
           </Button>
         }
       >
-        <div className={styles.cards}>
+        <div className="grid gap-3 pt-0.25 bg-page">
           <LeaseCreateSection
             title="租客与租期"
             expanded={expandedSections.includes('租客与租期')}
@@ -480,8 +476,8 @@ export default function LeaseCreateForm({
             ]}
           >
             {selectedTenant ? (
-              <Form.Item className={styles.fullRow} label="租客" required>
-                <div className={layoutStyles.personPickerField}>
+              <Form.Item className="col-span-full" label="租客" required>
+                <div className="flex items-center gap-2 [&>:first-child]:flex-1">
                   {tenantPicker || <span>{selectedTenant.label}</span>}
                   <Button
                     size="small"
@@ -507,7 +503,7 @@ export default function LeaseCreateForm({
                   ]}
                 >
                   <Input
-                    className={fieldStyles.fieldInput}
+                    className="field-input"
                     aria-required="true"
                     placeholder="请输入姓名"
                     maxLength={50}
@@ -522,14 +518,14 @@ export default function LeaseCreateForm({
                   ]}
                 >
                   <Input
-                    className={fieldStyles.fieldInput}
+                    className="field-input"
                     placeholder="请输入手机号"
                     inputMode="tel"
                     maxLength={11}
                   />
                 </Form.Item>
                 {tenantPicker && (
-                  <div className={styles.fullRow}>{tenantPicker}</div>
+                  <div className="col-span-full">{tenantPicker}</div>
                 )}
               </>
             )}
@@ -574,7 +570,7 @@ export default function LeaseCreateForm({
                   .format('YYYY-MM-DD')}
               />
             </Form.Item>
-            <div className={styles.fullRow}>
+            <div className="col-span-full">
               <LeaseTermOptions
                 startDate={leaseStart}
                 endDate={leaseEnd}
@@ -582,7 +578,7 @@ export default function LeaseCreateForm({
               />
             </div>
             <Form.Item
-              className={styles.fullRow}
+              className="col-span-full"
               name="autoRenew"
               label="自动续租"
               valuePropName="checked"
@@ -633,7 +629,7 @@ export default function LeaseCreateForm({
             ]}
           >
             <Form.Item
-              className={styles.fullRow}
+              className="col-span-full"
               name="rentCycle"
               getValueFromEvent={(next: LeaseForm['rentCycle']) =>
                 next.length ? next : [cycle.value]
@@ -642,7 +638,7 @@ export default function LeaseCreateForm({
               rules={[{ required: true }]}
             >
               <Selector
-                className={fieldStyles.fieldSelector}
+                className="field-selector"
                 options={[...cycles]}
                 columns={3}
                 showCheckMark={false}
@@ -653,7 +649,7 @@ export default function LeaseCreateForm({
               label={cycle.rent + '（元）'}
               rules={[amountRule(0.01), { required: true }]}
             >
-              <Input className={fieldStyles.fieldInput} inputMode="decimal" />
+              <Input className="field-input" inputMode="decimal" />
             </Form.Item>
             <Form.Item
               name="paymentDay"
@@ -662,7 +658,7 @@ export default function LeaseCreateForm({
               rules={[{ required: true, message: '请输入每期付款日' }]}
             >
               <Input
-                className={fieldStyles.fieldInput}
+                className="field-input"
                 type="number"
                 inputMode="numeric"
                 min={1}
@@ -670,7 +666,7 @@ export default function LeaseCreateForm({
               />
             </Form.Item>
             <Form.Item
-              className={styles.fullRow}
+              className="col-span-full"
               name="roomDepositAmount"
               label="房租押金（元）"
               description="留空按 2 个月租金计算。钥匙押金请在签约后通过「发放钥匙」登记。"
@@ -681,7 +677,7 @@ export default function LeaseCreateForm({
                 },
               ]}
             >
-              <Input className={fieldStyles.fieldInput} inputMode="decimal" />
+              <Input className="field-input" inputMode="decimal" />
             </Form.Item>
             <Form.Item
               name="waterUnitPrice"
@@ -696,7 +692,7 @@ export default function LeaseCreateForm({
                 { required: true, message: '请输入水费单价' },
               ]}
             >
-              <Input className={fieldStyles.fieldInput} inputMode="decimal" />
+              <Input className="field-input" inputMode="decimal" />
             </Form.Item>
             <Form.Item
               name="powerUnitPrice"
@@ -711,10 +707,10 @@ export default function LeaseCreateForm({
                 { required: true, message: '请输入电费单价' },
               ]}
             >
-              <Input className={fieldStyles.fieldInput} inputMode="decimal" />
+              <Input className="field-input" inputMode="decimal" />
             </Form.Item>
             <Form.Item
-              className={styles.fullRow}
+              className="col-span-full"
               name="fees"
               label="合同内附加费"
               rules={[{ validator: validateLeaseFees }]}
@@ -749,7 +745,7 @@ export default function LeaseCreateForm({
               rules={[{ required: true, message: '请填写水表底数' }]}
             >
               <Input
-                className={fieldStyles.fieldInput}
+                className="field-input"
                 type="number"
                 inputMode="decimal"
               />
@@ -760,16 +756,16 @@ export default function LeaseCreateForm({
               rules={[{ required: true, message: '请填写电表底数' }]}
             >
               <Input
-                className={fieldStyles.fieldInput}
+                className="field-input"
                 type="number"
                 inputMode="decimal"
               />
             </Form.Item>
-            <Form.Item className={styles.fullRow} name="note" label="备注">
+            <Form.Item className="col-span-full" name="note" label="备注">
               <TextArea
                 rows={3}
                 showCount
-                className={fieldStyles.fieldTextarea}
+                className="field-textarea"
                 maxLength={200}
               />
             </Form.Item>

@@ -2,7 +2,6 @@ import { Input, Form } from 'antd-mobile';
 import { useLeaseChargesControllerSummary } from '@rental-hub/api-client';
 import { amountRule } from '../../../lib/amount-rule';
 import { formatMoney } from '../../../lib/format';
-import fieldStyles from '../../../styles/fields.module.css';
 
 /** 结算登记实际退还钥匙数量和押金总额，均可填 0。 */
 export default function CheckoutKeyCountField({
@@ -34,7 +33,7 @@ export default function CheckoutKeyCountField({
         }
       >
         <Input
-          className={fieldStyles.fieldInput}
+          className="field-input"
           type="number"
           inputMode="numeric"
           min={0}
@@ -54,7 +53,7 @@ export default function CheckoutKeyCountField({
         description="填写实际退还总额，未退部分在本次结算中扣除"
       >
         <Input
-          className={fieldStyles.fieldInput}
+          className="field-input"
 
           inputMode="decimal"
           placeholder="可填 0"

@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { Form, Input } from 'antd-mobile';
-import fieldStyles from '../../../styles/fields.module.css';
 
 /** 登记终读数时在输入框下展示本次交接对应的抄表信息。 */
 export default function CheckoutMeterField({
@@ -25,7 +24,7 @@ export default function CheckoutMeterField({
       rules={[{ required, message: `请填写${label}终读数` }]}
     >
       <Input
-        className={fieldStyles.fieldInput}
+        className="field-input"
         type="number"
         inputMode="decimal"
         min={Math.max(0, minimum ?? 0)}

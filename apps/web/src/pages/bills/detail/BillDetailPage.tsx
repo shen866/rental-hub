@@ -11,9 +11,6 @@ import StatementCollectButton from '../StatementCollectButton';
 import ShareBillButton from '../ShareBillButton';
 import BillFeeDetails from './BillFeeDetails';
 import { statementStatus, statementStatusColor } from '../statement-status';
-import styles from '../StatementView.module.css';
-import layout from '../../../styles/layout.module.css';
-import header from '../../../styles/page-header.module.css';
 
 /** 整单详情显示固定票面及实时余额，费用操作只加载当前账单的明细。 */
 export default function BillDetailPage() {
@@ -32,9 +29,12 @@ export default function BillDetailPage() {
   const tenant = lease?.tenant?.name || '租客';
   const status = bill && statementStatus(bill);
   return (
-    <div className={layout.page}>
-      <header className={`${header.pageHeader} ${styles.nav}`}>
-        <NavBar className={header.pageHeaderNav} onBack={() => back('/bills')}>
+    <div className="flex flex-col gap-(--section-gap)">
+      <header className="page-header bg-surface [font-weight:650]">
+        <NavBar
+          className="[--height:var(--page-header-nav-height)]"
+          onBack={() => back('/bills')}
+        >
           <h1>账单详情</h1>
         </NavBar>
       </header>
@@ -46,8 +46,12 @@ export default function BillDetailPage() {
           onRetry={() => void query.refetch()}
         >
           {bill && (
-            <div className={styles.detail}>
-              <section className={styles.hero}>
+            <div className="scope-statement-view-detail max-w-190 my-0 mx-auto w-full grid gap-4">
+              <section
+                className="text-center [&_p]:[margin:14px_0_4px] [&_strong]:text-ui-total
+                [&_strong]:[letter-spacing:-0.035em] [&_small]:block [&_small]:mt-1.5 p-4 border border-solid
+                border-line rounded-ui-summary bg-surface text-ink shadow-ui-card"
+              >
                 {status && (
                   <Tag color={statementStatusColor(status)}>{status}</Tag>
                 )}
@@ -58,8 +62,10 @@ export default function BillDetailPage() {
                 <small>应收截止日 {formatDate(bill.dueDate)}</small>
               </section>
               <Card>
-                <div className={styles.person}>
-                  <span className={styles.avatar}>{tenant.slice(0, 1)}</span>
+                <div className="[&_small]:block [&_small]:mt-1.5 flex items-center gap-2.5 py-4 px-0 [&_small]:text-muted [&_small]:text-[13px]">
+                  <span className="grid place-items-center flex-none w-10.5 h-10.5 rounded-[12px] bg-surface-success text-status-success font-bold">
+                    {tenant.slice(0, 1)}
+                  </span>
                   <div>
                     <strong>{tenant}</strong>
                     <small>
@@ -69,7 +75,7 @@ export default function BillDetailPage() {
                     </small>
                   </div>
                 </div>
-                <List className={layout.rowList}>
+                <List className="[:root_&]:[--border-top:none]">
                   {[
                     ['账单号', bill.ref],
                     ['出账时间', formatDateTime(bill.issuedAt)],
@@ -91,7 +97,13 @@ export default function BillDetailPage() {
               <StatementFees statement={bill} />
               {fee && <BillFeeDetails key={fee.id} billId={fee.id} />}
               {collect && (
-                <footer className={styles.footerButtons}>
+                <footer
+                  className="flex items-center gap-2.5 [padding:12px_0_max(12px,env(safe-area-inset-bottom))] bg-surface
+                  [.scope-statement-view-detail>&]:sticky [.scope-statement-view-detail>&]:bottom-0
+                  [.scope-statement-view-detail>&]:z-2
+                  [.scope-statement-view-detail>&]:[border-top:1px_solid_var(--line)]
+                  [.scope-statement-view-detail>&]:px-3 grid grid-flow-col auto-cols-fr"
+                >
                   <ShareBillButton statement={bill} label="分享账单" block />
                   {bill.collectibleAmount > 0 && (
                     <StatementCollectButton statement={bill} block />

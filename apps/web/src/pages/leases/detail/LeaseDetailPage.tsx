@@ -13,8 +13,6 @@ import LeaseWorkbench from './workbench/LeaseWorkbench';
 import LeaseContractsSection from './info/LeaseContractsSection';
 import LeaseContractInfoSection from './info/LeaseContractInfoSection';
 import LeaseTenantProfile from './info/LeaseTenantProfile';
-import cardStyles from '../../../styles/card.module.css';
-import layoutStyles from '../../../styles/layout.module.css';
 
 const leaseTabs = [
   { key: 'workbench', title: '租约工作台' },
@@ -55,11 +53,13 @@ export default function LeaseDetailPage() {
     return (
       <DetailPageLayout title={title} back="/leases">
         <Card
-          className={cardStyles.card}
-          headerClassName={cardStyles.sectionHeading}
+          className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+          headerClassName="section-heading"
           title={<h2>合同详情</h2>}
         >
-          <p className={layoutStyles.emptyHint}>当前账号没有查看租约的权限。</p>
+          <p className="text-muted text-ui-secondary leading-ui-body">
+            当前账号没有查看租约的权限。
+          </p>
         </Card>
       </DetailPageLayout>
     );
@@ -83,7 +83,7 @@ export default function LeaseDetailPage() {
       >
         {lease && activeTab === 'workbench' && <LeaseWorkbench lease={lease} />}
         {lease && activeTab === 'info' && (
-          <div className={layoutStyles.page}>
+          <div className="flex flex-col gap-(--section-gap)">
             {lease.tenant && (
               <LeaseTenantProfile tenant={lease.tenant} canManage={canManage} />
             )}

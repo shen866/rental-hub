@@ -5,8 +5,6 @@ import ApartmentProfile from './ApartmentProfile';
 import ApartmentActions from './ApartmentActions';
 import ApartmentOverview from './ApartmentOverview';
 import ApartmentExpensesOverview from './ApartmentExpensesOverview';
-import cardStyles from '../../../../styles/card.module.css';
-import apartmentStyles from './ApartmentWorkbench.module.css';
 
 /** 汇总公寓资料、经营和费用信息。 */
 export default function ApartmentWorkbench({
@@ -29,7 +27,7 @@ export default function ApartmentWorkbench({
   );
   const active = apartment.status === 'OPERATING';
   return (
-    <div className={apartmentStyles.apartmentWorkbench}>
+    <div className="grid gap-(--section-gap)">
       {canManage && (
         <ApartmentActions
           onEdit={onEdit}
@@ -37,7 +35,7 @@ export default function ApartmentWorkbench({
           deleting={deleting}
         />
       )}
-      <Card className={cardStyles.card}>
+      <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
         <ApartmentProfile apartment={apartment} />
         {active && canViewLedger && (
           <ApartmentOverview

@@ -6,8 +6,6 @@ import { hasPermission } from '../../../../../lib/permissions';
 import AsyncContent from '../../../../../components/AsyncContent/AsyncContent';
 import usePageBack from '../../../../../hooks/usePageBack';
 import LeaseCreateForm from './LeaseCreateForm';
-import headerStyles from '../../../../../styles/page-header.module.css';
-import layoutStyles from '../../../../../styles/layout.module.css';
 
 /** 从指定房间进入完整签约流程，并保留选房时输入的租期。 */
 export default function LeaseCreatePage() {
@@ -25,7 +23,7 @@ export default function LeaseCreatePage() {
   const loadingRoom = query.isFetching && !query.isFetchedAfterMount;
 
   return (
-    <div className={layoutStyles.formPage}>
+    <div className="flex flex-col gap-(--section-gap) w-full [&>:not(header)]:w-full [&>:not(header)]:max-w-205 [&>:not(header)]:mx-auto">
       {room && !loadingRoom && canCreate ? (
         <LeaseCreateForm
           key={room.id}
@@ -35,9 +33,9 @@ export default function LeaseCreatePage() {
         />
       ) : (
         <>
-          <header className={headerStyles.pageHeader}>
+          <header className="page-header">
             <NavBar
-              className={headerStyles.pageHeaderNav}
+              className="[--height:var(--page-header-nav-height)]"
               onBack={() => goBack('/rooms')}
             >
               <h1>创建租约</h1>

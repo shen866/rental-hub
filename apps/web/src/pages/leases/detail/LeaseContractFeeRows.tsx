@@ -1,6 +1,5 @@
 import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
 import { formatMoney } from '../../../lib/format';
-import recordStyles from '../../../styles/record.module.css';
 
 /** 两个租约页签使用相同的合同金额、费用快照名称与计价单位。 */
 export default function LeaseContractFeeRows({
@@ -50,10 +49,10 @@ export default function LeaseContractFeeRows({
       {rows.map((fee) => (
         <div
           key={fee.key}
-          className={`${rowClassName} ${recordStyles.recordRowMain}`}
+          className={`${rowClassName} flex items-start justify-between gap-3 [&>:first-child]:min-w-0`}
         >
           <span>{fee.name}</span>
-          <strong className={recordStyles.recordRowAmount}>
+          <strong className="shrink-0 font-semibold whitespace-nowrap">
             {formatMoney(fee.amount)} / {fee.unit}
           </strong>
         </div>

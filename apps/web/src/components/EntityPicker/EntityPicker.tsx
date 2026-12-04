@@ -11,11 +11,6 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import usePopoverFocus from '../../hooks/usePopoverFocus';
 import AsyncContent from '../AsyncContent/AsyncContent';
-import fieldStyles from '../../styles/fields.module.css';
-import pickerControlStyles from '../picker.module.css';
-import entityPickerStyles from './EntityPicker.module.css';
-import layoutStyles from '../../styles/layout.module.css';
-import popupStyles from '../../styles/popup.module.css';
 
 type EntityOption = {
   label: string;
@@ -123,7 +118,10 @@ export default function EntityPicker<T extends EntityOption>({
           ? value.includes(option.value)
           : !value.length;
         return (
-          <label key={option.value} className={entityPickerStyles.option}>
+          <label
+            key={option.value}
+            className="flex items-center gap-2 min-h-11 [&_small]:block [&_small]:text-muted"
+          >
             <input
               type={multiple ? 'checkbox' : 'radio'}
               name={multiple ? undefined : titleId}
@@ -179,15 +177,15 @@ export default function EntityPicker<T extends EntityOption>({
       type="button"
       className={
         triggerVariant === 'text'
-          ? fieldStyles.textTrigger
-          : fieldStyles.fieldTriggerContent
+          ? 'field-trigger [:root_&]:w-auto [:root_&]:border-0 [:root_&]:bg-transparent [:root_&]:text-primary'
+          : 'field-trigger'
       }
       aria-label={`${title}：${triggerLabel ?? placeholder}`}
       aria-expanded={visible}
       onClick={desktop ? undefined : () => changeVisibility(true)}
       aria-haspopup="dialog"
     >
-      <span className={fieldStyles.fieldTriggerValue}>
+      <span className="overflow-hidden whitespace-nowrap text-ellipsis">
         {triggerLabel ?? placeholder}
       </span>
       <DownOutline aria-hidden="true" />
@@ -195,21 +193,30 @@ export default function EntityPicker<T extends EntityOption>({
   );
   const content = (
     <div
-      className={entityPickerStyles.entityPickerPanel}
+      className="flex flex-col h-full [padding:0_var(--space-16)_calc(var(--space-16)_+_env(safe-area-inset-bottom,0px))]
+        lg:h-[min(50dvh,440px)]"
       role={desktop ? undefined : 'dialog'}
       aria-modal={desktop ? undefined : true}
       aria-labelledby={desktop ? undefined : titleId}
     >
-      <h2 id={titleId} className={popupStyles.popupTitle}>
+      <h2
+        id={titleId}
+        className="sticky top-0 z-2 [padding:var(--space-20)_40px_var(--space-12)_0] bg-surface text-ui-title
+          font-semibold leading-ui-heading"
+      >
         {title}
       </h2>
       <SearchBar
-        className={fieldStyles.fieldSearch}
+        className="field-search"
         placeholder={searchPlaceholder}
         value={keyword}
         onChange={search}
       />
-      <div ref={optionsRef} className={entityPickerStyles.entityPickerOptions}>
+      <div
+        ref={optionsRef}
+        className="flex-1 min-h-0 overflow-y-auto mt-3 [--font-size:var(--text-secondary)] [--padding-left:0]
+          [--padding-right:0] [--padding-top:10px] [--padding-bottom:10px]"
+      >
         <AsyncContent loading={loading} error={error} onRetry={onRetry}>
           {renderChoices ? (
             renderChoices(filtered, choose)
@@ -230,9 +237,7 @@ export default function EntityPicker<T extends EntityOption>({
                   );
                 }}
               >
-                <summary className={entityPickerStyles.groupTitle}>
-                  {label}
-                </summary>
+                <summary className="py-2 cursor-pointer">{label}</summary>
                 {renderOptions(items)}
               </details>
             ))
@@ -251,9 +256,7 @@ export default function EntityPicker<T extends EntityOption>({
             renderOptions(filtered)
           )}
           {!filtered.length && (
-            <p
-              className={`${layoutStyles.emptyHint} ${entityPickerStyles.pickerEmpty}`}
-            >
+            <p className="text-muted text-ui-secondary leading-ui-body py-5 px-0">
               {keyword ? '没有匹配的选项' : '暂无可选项'}
             </p>
           )}
@@ -282,14 +285,14 @@ export default function EntityPicker<T extends EntityOption>({
         visible={visible}
         onVisibleChange={changeVisibility}
         destroyOnHide
-        className={pickerControlStyles.popover}
+        className="[&&]:[--background:var(--surface)] [&&]:[--content-padding:0]"
         content={
           <div
             ref={panel}
             tabIndex={-1}
             role="dialog"
             aria-label={title}
-            className={pickerControlStyles.panel}
+            className="w-[min(360px,calc(100vw_-_32px))] max-h-[min(50dvh,440px)] overflow-y-auto overscroll-contain [outline:none]"
             onKeyDown={(event) => {
               if (event.key === 'Escape') {
                 event.stopPropagation();
@@ -303,7 +306,7 @@ export default function EntityPicker<T extends EntityOption>({
       >
         <span
           ref={anchor}
-          className={`${pickerControlStyles.trigger} ${triggerVariant === 'text' ? pickerControlStyles.compact : entityPickerStyles.anchor}`}
+          className={`inline-grid min-w-0 max-w-full ${triggerVariant === 'text' ? 'me-[var(--field-trigger-text-margin-inline-end,0)]' : 'w-full'}`}
         >
           {trigger}
         </span>
@@ -317,7 +320,7 @@ export default function EntityPicker<T extends EntityOption>({
         onMaskClick={() => setVisible(false)}
         onClose={() => setVisible(false)}
         showCloseButton
-        bodyClassName={`${popupStyles.bottomSheetBody} ${popupStyles.bottomSheetBodyList}`}
+        bodyClassName="bottom-sheet scope-popup-bottom-sheet-body-list [--sheet-height:75dvh]"
         destroyOnClose
       >
         {content}

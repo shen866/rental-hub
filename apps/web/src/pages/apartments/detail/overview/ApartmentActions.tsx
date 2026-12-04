@@ -1,6 +1,5 @@
 import { Button } from 'antd-mobile';
 import { DeleteOutline, EditSOutline } from 'antd-mobile-icons';
-import apartmentStyles from './ApartmentActions.module.css';
 
 /** 公寓资料的编辑与删除操作。 */
 export default function ApartmentActions({
@@ -13,7 +12,7 @@ export default function ApartmentActions({
   deleting: boolean;
 }) {
   return (
-    <div className={apartmentStyles.apartmentIconActions}>
+    <div className="flex items-center justify-end gap-2">
       <Button
         onClick={onEdit}
         disabled={deleting}

@@ -1,7 +1,0 @@
-.dayOption {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  gap: var(--space-4);
-  cursor: pointer;
-}

@@ -15,11 +15,6 @@ import {
 import { mobileStatusColor } from '../../../lib/status-color';
 import SheetForm from '../../../components/SheetForm';
 import { getErrorMessage } from '../../../lib/format';
-import fieldStyles from '../../../styles/fields.module.css';
-import statusStyles from '../../../styles/status-tag.module.css';
-import layoutStyles from '../../../styles/layout.module.css';
-import popupStyles from '../../../styles/popup.module.css';
-import recordStyles from '../../../styles/record.module.css';
 
 const taskLabels = {
   PENDING: '待处理',
@@ -92,7 +87,7 @@ export default function MasterLeaseTerminationPopup({
       visible={visible}
       onClose={onClose}
     >
-      <p className={popupStyles.popupSubtitle}>
+      <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
         确认后由接手房东自行管理，保留在住租约和押金、账期明细，并停止后续出账。
       </p>
       {!lease.isTerminating && (
@@ -119,29 +114,31 @@ export default function MasterLeaseTerminationPopup({
             label="接手房东"
             rules={[{ required: true, whitespace: true }]}
           >
-            <Input className={fieldStyles.fieldInput} maxLength={100} />
+            <Input className="field-input" maxLength={100} />
           </Form.Item>
           <Form.Item name="note" label="交割约定">
             <TextArea
               rows={3}
               showCount
-              className={fieldStyles.fieldTextarea}
+              className="field-textarea"
               maxLength={2000}
               placeholder="欠租、预收租金和押金的承接约定"
             />
           </Form.Item>
         </SheetForm>
       )}
-      <div className={popupStyles.popupSection}>
+      <div className="py-4 px-0 [border-top:1px_solid_var(--line)] [&_h3]:mb-3">
         {lease.isTerminating && latestTask.isLoading && (
-          <p className={layoutStyles.emptyHint}>正在加载清退任务进度…</p>
+          <p className="text-muted text-ui-secondary leading-ui-body">
+            正在加载清退任务进度…
+          </p>
         )}
         {taskResponse && (
-          <div className={recordStyles.recordList}>
+          <div className="flex flex-col gap-0">
             <strong>
               任务状态：
               <Tag
-                className={statusStyles.statusTag}
+                className="status-tag"
                 color={mobileStatusColor(taskResponse.status)}
                 fill="outline"
               >
@@ -156,16 +153,19 @@ export default function MasterLeaseTerminationPopup({
               </span>
             )}
             {taskResponse.error && (
-              <span className={recordStyles.recordRowDescription}>
+              <span className="text-muted text-ui-meta leading-ui-body mt-1">
                 {taskResponse.error}
               </span>
             )}
             {taskResponse.steps.map((step) => (
-              <div className={recordStyles.recordRow} key={step.stepKey}>
+              <div
+                className="min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0"
+                key={step.stepKey}
+              >
                 <span>
                   {step.roomNo ?? '房东合同'} ·
                   <Tag
-                    className={statusStyles.statusTag}
+                    className="status-tag"
                     color={mobileStatusColor(step.status)}
                     fill="outline"
                   >
@@ -185,7 +185,7 @@ export default function MasterLeaseTerminationPopup({
                     </Button>
                   )}
                 {step.error && (
-                  <span className={recordStyles.recordRowDescription}>
+                  <span className="text-muted text-ui-meta leading-ui-body mt-1">
                     {step.error}
                   </span>
                 )}

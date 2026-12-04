@@ -5,12 +5,10 @@ import { useAuth } from '../../auth/AuthContext';
 import usePageBack from '../../hooks/usePageBack';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import MonthField from '../../components/MonthField/MonthField';
-import styles from './ApartmentOperationsPage.module.css';
+
 import { currentMonth, formatMoney } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import ApartmentLedgerRows from './ApartmentLedgerRows';
-import headerStyles from '../../styles/page-header.module.css';
-import layoutStyles from '../../styles/layout.module.css';
 
 /** 独立展示所选经营月份的各公寓经营明细及对账入口。 */
 export default function ApartmentOperationsPage() {
@@ -30,8 +28,11 @@ export default function ApartmentOperationsPage() {
   );
 
   const pageHeader = (
-    <header className={headerStyles.pageHeader}>
-      <NavBar className={headerStyles.pageHeaderNav} onBack={() => goBack('/')}>
+    <header className="page-header">
+      <NavBar
+        className="[--height:var(--page-header-nav-height)]"
+        onBack={() => goBack('/')}
+      >
         <h1>各公寓经营明细</h1>
       </NavBar>
     </header>
@@ -60,23 +61,29 @@ export default function ApartmentOperationsPage() {
   );
 
   return (
-    <div className={layoutStyles.page}>
+    <div className="flex flex-col gap-(--section-gap)">
       {pageHeader}
       {canViewLedger ? (
         <section>
-          <div className={styles.month}>
+          <div className="flex items-center justify-between gap-2 mb-4">
             <h2>月度经营</h2>
-            <div className={styles.monthPicker}>{monthField}</div>
+            <div className="w-[8.25rem] max-w-[60%]">{monthField}</div>
           </div>
           {summary && (
             <>
-              <div className={styles.summary}>
+              <div className="[background:var(--summary-gradient)] [color:var(--summary-ink)] p-4 rounded-ui-summary [&_p]:text-ui-meta">
                 <p>经营毛利</p>
-                <strong className={styles.profit}>
+                <strong className="text-ui-total leading-ui-display font-bold">
                   {formatMoney(summary.grossProfit)}
                 </strong>
               </div>
-              <dl className={styles.amounts} aria-label="月度金额对比">
+              <dl
+                className="[&_dt]:text-ui-meta [margin:var(--space-16)_0_0] p-4 rounded-ui-card border border-solid
+                  border-line bg-surface grid grid-cols-[repeat(auto-fit,minmax(min(100%,125px),1fr))] gap-2
+                  [&_dt]:text-muted [&_dd]:[overflow-wrap:anywhere] [&_dd]:[margin:var(--space-4)_0_0]
+                  [&_dd]:font-semibold"
+                aria-label="月度金额对比"
+              >
                 {amounts.map(({ label, value }) => (
                   <div key={label}>
                     <dt>{label}</dt>
@@ -84,7 +91,7 @@ export default function ApartmentOperationsPage() {
                     {value >= 0 && (
                       <ProgressBar
                         aria-hidden="true"
-                        className={styles.bar}
+                        className="[--track-width:4px] mt-2"
                         percent={
                           largestAmount > 0 ? (value / largestAmount) * 100 : 0
                         }
@@ -93,14 +100,14 @@ export default function ApartmentOperationsPage() {
                   </div>
                 ))}
               </dl>
-              <p className={styles.note}>
+              <p className="text-muted text-ui-meta mt-2">
                 经营毛利按应收扣除核销损失与应付计算。
               </p>
             </>
           )}
         </section>
       ) : (
-        <p className={layoutStyles.emptyHint}>
+        <p className="text-muted text-ui-secondary leading-ui-body">
           当前账号没有查看经营明细的权限。
         </p>
       )}

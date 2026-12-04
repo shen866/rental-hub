@@ -3,7 +3,6 @@ import { DownOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
-import styles from './BillMonthPicker.module.css';
 
 const monthsPerGroup = 4;
 
@@ -45,7 +44,7 @@ export default function BillMonthPicker({
         label="选择账单月份"
         onClose={() => setVisible(false)}
       >
-        <div className={styles.navigation}>
+        <div className="flex justify-between mb-2">
           <Button
             size="small"
             fill="none"

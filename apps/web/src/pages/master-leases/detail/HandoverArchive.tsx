@@ -1,7 +1,6 @@
 import { Card, Collapse, ErrorBlock } from 'antd-mobile';
 import { useMasterLeasesControllerGetHandover } from '@rental-hub/api-client';
 import { formatDate, formatMoney, getErrorMessage } from '../../../lib/format';
-import cardStyles from '../../../styles/card.module.css';
 
 /** 逐户展示接手房东确认时的租约和资金明细。 */
 export default function HandoverArchive({ id }: { id: string }) {
@@ -12,8 +11,8 @@ export default function HandoverArchive({ id }: { id: string }) {
   if (!record) return null;
   return (
     <Card
-      className={cardStyles.card}
-      headerClassName={cardStyles.sectionHeading}
+      className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      headerClassName="section-heading"
       title={<h2>交割档案</h2>}
     >
       <p>

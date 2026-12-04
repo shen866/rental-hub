@@ -18,11 +18,6 @@ import { checkoutStatusLabels } from '../../../lib/labels';
 import { formatDate, formatMoney, getErrorMessage } from '../../../lib/format';
 import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
-import cardStyles from '../../../styles/card.module.css';
-import fieldStyles from '../../../styles/fields.module.css';
-import statusStyles from '../../../styles/status-tag.module.css';
-import layoutStyles from '../../../styles/layout.module.css';
-import popupStyles from '../../../styles/popup.module.css';
 
 function formatSettlementNet(value?: number | null) {
   if (value == null) return '—';
@@ -94,15 +89,15 @@ export default function CheckoutPage() {
                 <Card
                   extra={
                     <Tag
-                      className={statusStyles.statusTag}
+                      className="status-tag"
                       color={mobileStatusColor(checkout.status)}
                       fill="outline"
                     >
                       {checkoutStatusLabels[checkout.status] ?? checkout.status}
                     </Tag>
                   }
-                  className={cardStyles.card}
-                  headerClassName={cardStyles.sectionHeading}
+                  className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+                  headerClassName="section-heading"
                   title={<h2>验收单信息</h2>}
                 >
                   <DescriptionList
@@ -139,12 +134,12 @@ export default function CheckoutPage() {
                   />
                 </Card>
                 <Card
-                  className={cardStyles.card}
-                  headerClassName={cardStyles.sectionHeading}
+                  className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+                  headerClassName="section-heading"
                   title={<h2>结算结果</h2>}
                 >
                   {checkout.status === 'INSPECTED' && !checkout.leaseId ? (
-                    <p className={layoutStyles.emptyHint}>
+                    <p className="text-muted text-ui-secondary leading-ui-body">
                       房东侧退房在拿房合同终止时一步完成结算，无需在此办理租客退租结算。
                     </p>
                   ) : (
@@ -154,7 +149,7 @@ export default function CheckoutPage() {
                           label: '验收单状态',
                           value: (
                             <Tag
-                              className={statusStyles.statusTag}
+                              className="status-tag"
                               color={mobileStatusColor(checkout.status)}
                               fill="outline"
                             >
@@ -238,7 +233,7 @@ export default function CheckoutPage() {
             visible={canVoid && voidVisible}
             onClose={() => setVoidVisible(false)}
           >
-            <p className={popupStyles.popupSubtitle}>
+            <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
               作废原因会留存在结算记录中，并允许重新办理。
             </p>
             <SheetForm
@@ -268,7 +263,7 @@ export default function CheckoutPage() {
                 <TextArea
                   rows={3}
                   showCount
-                  className={fieldStyles.fieldTextarea}
+                  className="field-textarea"
                   placeholder="请输入原因"
                 />
               </Form.Item>

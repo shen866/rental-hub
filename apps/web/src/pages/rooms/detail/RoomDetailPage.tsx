@@ -23,10 +23,6 @@ import { isCheckoutSettlementDue } from '../../leases/lease';
 import LeaseStatusSection from '../../leases/LeaseStatusSection';
 import RoomLeaseRecords from './leases/RoomLeaseRecords';
 import RoomProfitSection from './overview/RoomProfitSection';
-import cardStyles from '../../../styles/card.module.css';
-import tabStyles from '../../../styles/page-tabs.module.css';
-import headerStyles from '../../../styles/page-header.module.css';
-import layoutStyles from '../../../styles/layout.module.css';
 
 const currentLeaseStatuses = [
   'PENDING_PAYMENT',
@@ -89,9 +85,9 @@ export default function RoomDetailPage() {
   const activeTab =
     canViewLease && params.get('roomTab') === 'leases' ? 'leases' : 'room';
   const pageHeader = (
-    <header className={headerStyles.pageHeader}>
+    <header className="page-header">
       <NavBar
-        className={headerStyles.pageHeaderNav}
+        className="[--height:var(--page-header-nav-height)]"
         onBack={() =>
           goBack(
             room?.apartmentId
@@ -116,21 +112,23 @@ export default function RoomDetailPage() {
 
   if (!canViewRoom) {
     return (
-      <div className={layoutStyles.page}>
+      <div className="flex flex-col gap-(--section-gap)">
         {pageHeader}
         <Card
-          className={cardStyles.card}
-          headerClassName={cardStyles.sectionHeading}
+          className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+          headerClassName="section-heading"
           title={<h2>房间详情</h2>}
         >
-          <p className={layoutStyles.emptyHint}>当前账号没有查看房间的权限。</p>
+          <p className="text-muted text-ui-secondary leading-ui-body">
+            当前账号没有查看房间的权限。
+          </p>
         </Card>
       </div>
     );
   }
 
   return (
-    <div className={layoutStyles.page}>
+    <div className="flex flex-col gap-(--section-gap)">
       {pageHeader}
       <AsyncContent
         loading={roomQuery.isLoading}
@@ -141,22 +139,14 @@ export default function RoomDetailPage() {
         {room && (
           <>
             <Tabs
-              className={tabStyles.contentTabs}
+              className="content-tabs"
               aria-label="房间详情页签"
               activeKey={activeTab}
               onChange={changeTab}
             >
-              <Tabs.Tab
-                key="room"
-                title="房间详情"
-                className={tabStyles.tabItem}
-              />
+              <Tabs.Tab key="room" title="房间详情" className="tab-item" />
               {canViewLease && (
-                <Tabs.Tab
-                  key="leases"
-                  title="关联租约"
-                  className={tabStyles.tabItem}
-                />
+                <Tabs.Tab key="leases" title="关联租约" className="tab-item" />
               )}
             </Tabs>
             {activeTab === 'room' ? (
@@ -216,8 +206,8 @@ export default function RoomDetailPage() {
                 {canViewLedger && <RoomProfitSection roomId={room.id} />}
                 <Card
                   extra={<RoomStateTags room={room} />}
-                  className={cardStyles.card}
-                  headerClassName={cardStyles.sectionHeading}
+                  className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+                  headerClassName="section-heading"
                   title={<h2>房间基本信息</h2>}
                 >
                   <DescriptionList
@@ -256,7 +246,7 @@ export default function RoomDetailPage() {
                     ]}
                   />
                   {(editable || canViewBills) && (
-                    <div className={layoutStyles.cardActions}>
+                    <div className="flex flex-wrap items-center justify-end gap-2 mt-4 pt-3 [border-top:1px_solid_var(--line)]">
                       {editable && (
                         <Button
                           size="small"

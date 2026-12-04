@@ -14,9 +14,6 @@ import RecordActions from '../../components/RecordActions/RecordActions';
 import { formatDateTime, formatMoney } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
 import DescriptionList from '../../components/DescriptionList/DescriptionList';
-import statusStyles from '../../styles/status-tag.module.css';
-import flowRecordStyles from './FlowRecord.module.css';
-import popupStyles from '../../styles/popup.module.css';
 
 /** 展示流水金额和状态，并提供详情与滑动撤销入口。 */
 export default function FlowRecord({
@@ -45,9 +42,7 @@ export default function FlowRecord({
   const direction = isPayment ? '收款' : '付款';
   const method = paymentMethodLabels[item.method] ?? item.method;
   const amount = formatMoney(item.amount);
-  const amountClassName = `${flowRecordStyles.flowRecordAmount} ${
-    isPayment ? flowRecordStyles.incomeAmount : flowRecordStyles.expenseAmount
-  }`;
+  const amountClassName = `shrink-0 text-ui-body font-semibold whitespace-nowrap ${isPayment ? 'text-status-success' : 'text-status-error'}`;
   const status = item.reversedAt
     ? '已撤销'
     : item.reversalOfId
@@ -78,7 +73,7 @@ export default function FlowRecord({
   ];
   const directionTag = (
     <Tag
-      className={statusStyles.statusTag}
+      className="status-tag"
       color={isPayment ? 'var(--status-success)' : 'var(--status-error)'}
       fill="outline"
     >
@@ -87,17 +82,20 @@ export default function FlowRecord({
   );
   const details = (
     <>
-      <div className={flowRecordStyles.flowRecordDetailHeader}>
+      <div
+        className="flex flex-wrap items-center gap-3 mb-5 max-lg:flex-col-reverse max-lg:items-center max-lg:gap-2
+        max-lg:p-4 max-lg:bg-page max-lg:rounded-ui-card"
+      >
         <strong
-          className={`${amountClassName} ${flowRecordStyles.flowRecordDetailAmount}`}
+          className={`${amountClassName} text-ui-metric leading-ui-display`}
         >
           {amount}
         </strong>
-        <div className={flowRecordStyles.flowRecordDetailTags}>
+        <div className="flex flex-wrap gap-1">
           {directionTag}
           {status && (
             <Tag
-              className={statusStyles.statusTag}
+              className="status-tag"
               color={mobileStatusColor('REVERSED')}
               fill="outline"
             >
@@ -107,7 +105,9 @@ export default function FlowRecord({
         </div>
       </div>
       <DescriptionList
-        className={flowRecordStyles.flowRecordDetailFields}
+        className="grid-cols-1 gap-3 max-lg:gap-0 max-lg:[&>div]:grid
+          max-lg:[&>div]:grid-cols-[minmax(5em,auto)_minmax(0,1fr)] max-lg:[&>div]:gap-3 max-lg:[&>div]:py-2
+          max-lg:[&>div]:px-0 max-lg:[&>div]:[border-bottom:1px_solid_var(--line)] max-lg:[&_dd]:text-end"
         items={detailItems}
       />
     </>
@@ -142,7 +142,13 @@ export default function FlowRecord({
         </tr>
       ) : (
         <RecordActions
-          className={flowRecordStyles.entry}
+          className="bg-surface overflow-hidden
+            [.scope-flow-record-day-heading+&]:[border-start-start-radius:var(--radius-card)]
+            [.scope-flow-record-day-heading+&]:[border-start-end-radius:var(--radius-card)]
+            [&:has(+.scope-flow-record-day-heading)]:[border-end-start-radius:var(--radius-card)]
+            [&:has(+.scope-flow-record-day-heading)]:[border-end-end-radius:var(--radius-card)]
+            last:[border-end-start-radius:var(--radius-card)] last:[border-end-end-radius:var(--radius-card)]
+            [&+&]:[border-top:1px_solid_var(--line)]"
           rightActions={
             reversible
               ? [
@@ -157,16 +163,16 @@ export default function FlowRecord({
           }
         >
           <ActionCard
-            bodyClassName={flowRecordStyles.entryBody}
+            bodyClassName="grid gap-1 py-3 px-4"
             aria-label={`查看流水详情 ${direction} ${amount} ${subject} ${status ?? ''}`}
             aria-haspopup="dialog"
             onOpen={() => setDetailsOpen(true)}
           >
-            <span className={flowRecordStyles.entryHeading}>
+            <span className="flex items-center flex-wrap gap-1 [&_strong]:text-ui-title [&_strong]:ms-auto">
               {directionTag}
               {status && (
                 <Tag
-                  className={statusStyles.statusTag}
+                  className="status-tag"
                   fill="outline"
                   color={mobileStatusColor('REVERSED')}
                 >
@@ -175,10 +181,10 @@ export default function FlowRecord({
               )}
               <strong className={amountClassName}>{amount}</strong>
             </span>
-            <span className={flowRecordStyles.entrySubject}>
+            <span className="text-ui-body font-semibold [overflow-wrap:anywhere]">
               {subject || receipt?.name || '—'}
             </span>
-            <span className={flowRecordStyles.entryMeta}>
+            <span className="flex items-baseline gap-2 text-ui-meta text-muted [&_svg]:self-center [&_svg]:ms-auto [&_svg]:flex-none">
               <time dateTime={item.paidAt}>
                 {dayjs(item.paidAt).format('HH:mm')}
               </time>
@@ -194,19 +200,25 @@ export default function FlowRecord({
         visible={detailsOpen}
         onClose={closeDetails}
         onMaskClick={closeDetails}
-        bodyClassName={popupStyles.bottomSheetBody}
+        bodyClassName="bottom-sheet"
         showCloseButton
         destroyOnClose
       >
         <div
-          className={flowRecordStyles.flowRecordDetailPopup}
+          className="[padding:0_var(--space-20)_calc(var(--space-20)_+_env(safe-area-inset-bottom,0px))]
+            max-lg:max-h-[75dvh] max-lg:overflow-y-auto max-lg:overscroll-contain"
           role="dialog"
           aria-modal="true"
           aria-label="流水详情"
         >
-          <h2 className={popupStyles.popupTitle}>流水详情</h2>
+          <h2
+            className="sticky top-0 z-2 [padding:var(--space-20)_40px_var(--space-12)_0] bg-surface text-ui-title
+            font-semibold leading-ui-heading"
+          >
+            流水详情
+          </h2>
           {details}
-          <div className={flowRecordStyles.flowRecordDetailActions}>
+          <div className="flex gap-3 mt-6">
             <Button size="middle" fill="none" block onClick={closeDetails}>
               <CloseOutline aria-hidden="true" />
               关闭

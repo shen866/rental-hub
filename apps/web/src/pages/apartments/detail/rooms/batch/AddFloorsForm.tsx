@@ -9,7 +9,6 @@ import {
   MAX_ROOM_NUMBER,
   type RoomMatrix,
 } from './room-drafts';
-import batchRoomsStyles from './batch-rooms.module.css';
 
 /** 选择尚未添加的楼层，并为每层添加相同的一组编号。 */
 export default function AddFloorsForm({
@@ -27,7 +26,10 @@ export default function AddFloorsForm({
   const [numbers, setNumbers] = useState<number[]>([]);
   const existing = getMatrixAxes(matrix).floors;
   return (
-    <div className={batchRoomsStyles.batchAddForm} aria-label="添加层表单">
+    <div
+      className="py-4 px-3 border border-solid border-line rounded-[12px]"
+      aria-label="添加层表单"
+    >
       <NumberMatrixPicker
         label="楼层选择"
         value={floors}
@@ -45,7 +47,7 @@ export default function AddFloorsForm({
         max={MAX_ROOM_NUMBER}
         disabled={pending}
       />
-      <div className={batchRoomsStyles.batchAddFormActions}>
+      <div className="flex justify-end gap-3 mt-4">
         <Button size="small" fill="none" disabled={pending} onClick={onClose}>
           <CloseOutline aria-hidden="true" />
           取消

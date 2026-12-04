@@ -1,8 +1,6 @@
 import { DownOutline } from 'antd-mobile-icons';
 import { Picker } from 'antd-mobile';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
-import pickerStyles from './PickerField.module.css';
-import styles from '../../styles/fields.module.css';
 
 type PickerOption<Value extends string> = { label: string; value: Value };
 
@@ -30,10 +28,10 @@ export default function PickerField<Value extends string>({
       <select
         className={
           triggerVariant === 'inline'
-            ? pickerStyles.inlineTrigger
+            ? 'inline-flex items-center gap-1 m-0 p-0 border-0 bg-transparent [font:inherit] text-inherit cursor-pointer'
             : triggerVariant === 'text'
-              ? pickerStyles.compactSelect
-              : styles.mobileSelect
+              ? 'max-w-full min-h-(--field-height) text-primary bg-transparent border-0'
+              : '[:root_&]:w-full [:root_&]:min-w-0 [:root_&]:min-h-(--field-height) [:root_&]:py-1 [:root_&]:px-(--field-padding) [:root_&]:border [:root_&]:border-solid [:root_&]:border-field-border [:root_&]:rounded-field [:root_&]:bg-field-surface [:root_&]:text-ink [:root_&]:text-ui-body [:root_&:disabled]:opacity-40 [:root_&:disabled]:cursor-not-allowed [:root_&:focus-visible]:[outline:2px_solid_var(--field-focus)] [:root_&:focus-visible]:[outline-offset:-2px]'
         }
         aria-label={title}
         value={selected?.value ?? ''}
@@ -59,7 +57,7 @@ export default function PickerField<Value extends string>({
     );
   return (
     <Picker
-      className={styles.wheelPicker}
+      className="[:root_&]:h-[min(300px,calc(75dvh_-_env(safe-area-inset-bottom,0px)))]"
       title={title}
       columns={[options]}
       value={value}
@@ -73,17 +71,17 @@ export default function PickerField<Value extends string>({
           type="button"
           className={
             triggerVariant === 'inline'
-              ? pickerStyles.inlineTrigger
+              ? 'inline-flex items-center gap-1 m-0 p-0 border-0 bg-transparent [font:inherit] text-inherit cursor-pointer'
               : triggerVariant === 'text'
-                ? styles.textTrigger
-                : styles.fieldTriggerContent
+                ? 'field-trigger [:root_&]:w-auto [:root_&]:border-0 [:root_&]:bg-transparent [:root_&]:text-primary'
+                : 'field-trigger'
           }
           aria-label={selected ? `${title}：${selected.label}` : title}
           disabled={disabled || !options.length}
           onClick={open}
           aria-haspopup="dialog"
         >
-          <span className={styles.fieldTriggerValue}>
+          <span className="overflow-hidden whitespace-nowrap text-ellipsis">
             {selected?.label ?? title}
           </span>
           <DownOutline aria-hidden="true" />

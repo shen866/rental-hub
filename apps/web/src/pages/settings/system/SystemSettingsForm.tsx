@@ -10,7 +10,6 @@ import {
 } from '@rental-hub/api-client';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import { BUSINESS_TIME_ZONE, getErrorMessage } from '../../../lib/format';
-import fieldStyles from '../../../styles/fields.module.css';
 
 interface SettingsValues {
   meterReadingReminderDays: string;
@@ -117,7 +116,7 @@ export default function SystemSettingsForm() {
             ]}
           >
             <Input
-              className={fieldStyles.fieldInput}
+              className="field-input"
               type="number"
               inputMode="numeric"
               min={0}

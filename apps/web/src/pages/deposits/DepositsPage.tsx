@@ -21,8 +21,6 @@ import {
 } from '../../lib/labels';
 import { hasPermission } from '../../lib/permissions';
 import DepositCard from './DepositCard';
-import metricStyles from '../../styles/metric.module.css';
-import styles from '../../styles/layout.module.css';
 
 /** 汇总已加载记录的押金可用额，分页追加时同步更新。 */
 function balance(
@@ -76,7 +74,11 @@ export default function DepositsPage() {
     <DetailPageLayout title="押金台账" back="/more">
       {canTenant || canLandlord ? (
         <>
-          <div className={metricStyles.entityMetrics}>
+          <div
+            className="grid grid-cols-3 gap-y-3 gap-x-2 pt-4 mt-4 [border-top:1px_solid_var(--line)]
+            [@media(max-width:360px)]:grid-cols-2
+            [@media(max-width:360px)]:[&>:last-child:nth-child(odd)]:col-span-full"
+          >
             {[
               ...(canTenant
                 ? [
@@ -108,13 +110,20 @@ export default function DepositsPage() {
                   ]
                 : []),
             ].map(({ label, value }) => (
-              <div className={metricStyles.metric} key={label}>
-                <span className={metricStyles.metricLabel}>{label}</span>
-                <strong className={metricStyles.metricValue}>{value}</strong>
+              <div className="min-w-0" key={label}>
+                <span
+                  className="block [color:var(--metric-label-color,var(--muted))] text-ui-meta leading-ui-body mb-1
+                  me-[var(--metric-label-margin-inline-end,0)]"
+                >
+                  {label}
+                </span>
+                <strong className="block [color:var(--metric-value-color,inherit)] font-semibold text-ui-body leading-ui-body [overflow-wrap:break-word]">
+                  {value}
+                </strong>
               </div>
             ))}
           </div>
-          <div className={styles.listFilters}>
+          <div className="flex flex-wrap items-center gap-y-1 gap-x-3 min-w-0">
             {canTenant && canLandlord && (
               <Segmented
                 aria-label="押金方向"
@@ -146,7 +155,7 @@ export default function DepositsPage() {
             empty={!rows.length}
             onRetry={() => void list.refetch()}
           >
-            <div className={styles.entityList}>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2">
               {rows.map((row) => (
                 <DepositCard
                   key={row.id}

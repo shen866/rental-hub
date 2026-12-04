@@ -8,7 +8,7 @@ import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import useCardList from '../../../hooks/useCardList';
 import ReadingHistoryCard from './ReadingHistoryCard';
 import { pairReadings } from './reading-history';
-import layoutStyles from '../../../styles/layout.module.css';
+
 /** 按筛选条件展示成对的历史水电读数及最近更正信息，按页滚动加载。 */
 export default function ReadingHistoryList({
   emptyDescription,
@@ -33,7 +33,7 @@ export default function ReadingHistoryList({
         emptyDescription={emptyDescription}
         onRetry={() => void history.refetch()}
       >
-        <div className={layoutStyles.entityList}>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2">
           {pairs.map((pair) => (
             <ReadingHistoryCard key={pair.key} pair={pair} />
           ))}

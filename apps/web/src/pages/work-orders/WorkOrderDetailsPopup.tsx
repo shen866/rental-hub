@@ -18,9 +18,6 @@ import SheetForm from '../../components/SheetForm';
 import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import PickerField from '../../components/PickerField/PickerField';
 import { formatDateTime, formatMoney } from '../../lib/format';
-import fieldStyles from '../../styles/fields.module.css';
-import statusStyles from '../../styles/status-tag.module.css';
-import layoutStyles from '../../styles/layout.module.css';
 
 type Values = {
   assigneeId?: string[];
@@ -80,11 +77,11 @@ export default function WorkOrderDetailsPopup({
       label="工单详情"
       onClose={pending ? undefined : onClose}
     >
-      <div className={layoutStyles.listContent}>
-        <div className={layoutStyles.inlineActions}>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <strong>{workOrderTypeLabels[order.type]}工单</strong>
           <Tag
-            className={statusStyles.statusTag}
+            className="status-tag"
             color={mobileStatusColor(order.status)}
             fill="outline"
           >
@@ -92,7 +89,7 @@ export default function WorkOrderDetailsPopup({
           </Tag>
         </div>
         <p>{order.description}</p>
-        <div className={layoutStyles.emptyHint}>
+        <div className="text-muted text-ui-secondary leading-ui-body">
           <div>
             {order.apartment.name} ·
             {order.rooms.map(({ roomNo }) => roomNo).join('、')}
@@ -105,7 +102,7 @@ export default function WorkOrderDetailsPopup({
             <div>验收负责人：{order.createdByName}</div>
           )}
           {order.status !== 'IN_PROGRESS' && (
-            <div className={layoutStyles.inlineActions}>
+            <div className="flex flex-wrap items-center gap-2">
               <span>工单支出：{formatMoney(order.cost)}</span>
               {order.expenseId && canViewExpenses && (
                 <Button fill="outline" size="small" onClick={onOpenExpense}>
@@ -170,7 +167,7 @@ export default function WorkOrderDetailsPopup({
                   },
                 ]}
               >
-                <Input className={fieldStyles.fieldInput} inputMode="decimal" />
+                <Input className="field-input" inputMode="decimal" />
               </Form.Item>
             )}
           </SheetForm>

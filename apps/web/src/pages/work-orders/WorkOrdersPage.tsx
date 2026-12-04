@@ -26,10 +26,6 @@ import WorkOrderDetailsPopup from './WorkOrderDetailsPopup';
 import WorkOrderFilterDrawer, {
   type WorkOrderFilters,
 } from './WorkOrderFilterDrawer';
-import styles from './WorkOrdersPage.module.css';
-import cardStyles from '../../styles/card.module.css';
-import cardListStyles from '../../styles/card-list.module.css';
-import layoutStyles from '../../styles/layout.module.css';
 
 const PAGE_SIZE = 20;
 
@@ -122,7 +118,7 @@ export default function WorkOrdersPage() {
   return (
     <DetailPageLayout title="工单" back="/">
       {(canView || canCreate) && (
-        <div className={layoutStyles.filterRow}>
+        <div className="flex items-center justify-between gap-3">
           {canView && (
             <WorkOrderFilterDrawer
               filters={{ type, scope, apartmentId }}
@@ -146,8 +142,8 @@ export default function WorkOrdersPage() {
         </div>
       )}
       {!canView && (
-        <Card className={cardStyles.card}>
-          <p className={layoutStyles.emptyHint}>
+        <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
+          <p className="text-muted text-ui-secondary leading-ui-body">
             {canCreate
               ? '当前账号可以创建工单，无法查看记录。'
               : '当前账号没有查看工单的权限。'}
@@ -156,17 +152,26 @@ export default function WorkOrdersPage() {
       )}
       {desktop && canView ? (
         <>
-          <div className={styles.boardTitle}>
+          <div className="flex items-baseline justify-between [&_span]:text-muted [&_span]:text-ui-meta">
             <h2>工单看板</h2>
             {list.data && <span>共 {list.data.data.total} 项</span>}
           </div>
-          <div className={styles.board}>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,245px),1fr))] [align-items:start] gap-3">
             {stages.map((stage) => {
               const items = orders.filter((order) => order.status === stage);
               return (
-                <section className={styles.lane} key={stage} data-stage={stage}>
+                <section
+                  className="min-w-0 p-3 [background:color-mix(in_srgb,var(--surface)_62%,var(--page-bg))]
+                    rounded-ui-card border border-solid border-line [&>h3]:flex [&>h3]:items-center [&>h3]:gap-2
+                    [&>h3]:[margin:var(--space-2)_0_var(--space-16)] [&>h3::before]:content-['']
+                    [&>h3::before]:w-2 [&>h3::before]:h-2 [&>h3::before]:rounded-[50%] [&>h3::before]:bg-primary
+                    [&[data-stage=PENDING\_ACCEPTANCE]>h3::before]:[background:var(--adm-color-warning)]
+                    [&[data-stage=COMPLETED]>h3::before]:[background:var(--adm-color-success)]"
+                  key={stage}
+                  data-stage={stage}
+                >
                   <h3>{workOrderStatusLabels[stage]}</h3>
-                  <div className={`${styles.laneItems} ${cardListStyles.list}`}>
+                  <div className="grid gap-2 empty:hidden [&>[role=status]]:col-span-full [&>[role=alert]]:col-span-full">
                     {items.map((order) => (
                       <WorkOrderCard
                         key={order.id}
@@ -175,7 +180,7 @@ export default function WorkOrdersPage() {
                       />
                     ))}
                     {list.isSuccess && !list.hasNextPage && !items.length && (
-                      <p className={styles.laneEmpty}>
+                      <p className="text-muted text-ui-meta py-4 px-1">
                         暂无{workOrderStatusLabels[stage]}工单
                       </p>
                     )}
@@ -194,7 +199,8 @@ export default function WorkOrdersPage() {
         </>
       ) : (
         <section
-          className={`${layoutStyles.entityList} ${cardListStyles.list}`}
+          className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2 empty:hidden
+          [&>[role=status]]:col-span-full [&>[role=alert]]:col-span-full"
         >
           {canView && (
             <AsyncContent

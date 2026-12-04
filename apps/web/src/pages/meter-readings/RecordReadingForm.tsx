@@ -13,8 +13,6 @@ import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
-import fieldStyles from '../../styles/fields.module.css';
-import styles from './MeterReadingsPage.module.css';
 
 type ReadingForm = {
   waterValue: string;
@@ -124,11 +122,14 @@ export default function RecordReadingForm({
   );
   const fields = (
     <>
-      <section className={styles.previous}>
+      <section className="py-3 px-4 bg-surface border border-solid border-line rounded-ui-card">
         <strong>
           {task.apartmentName} · {task.roomNo}
         </strong>
-        <dl className={styles.readings}>
+        <dl
+          className="grid grid-cols-[1fr_1fr] gap-2 p-3 my-2 mx-0 rounded-field [background:var(--adm-color-fill-content)]
+          [&_dt]:text-ui-meta [&_dt]:text-muted [&_dd]:[margin:var(--space-4)_0_0] [&_dd]:font-semibold"
+        >
           <div>
             <dt>上期水表读数</dt>
             <dd>{task.previousWaterValue ?? '未记录'}</dd>
@@ -161,7 +162,7 @@ export default function RecordReadingForm({
           rules={[{ required: true }]}
         >
           <Input
-            className={fieldStyles.fieldInput}
+            className="field-input"
             type="number"
             inputMode="decimal"
             min={0}
@@ -171,7 +172,7 @@ export default function RecordReadingForm({
           <>
             <Form.Item name="waterTransitionKind" label="水表读数衔接">
               <Selector
-                className={fieldStyles.fieldSelector}
+                className="field-selector"
                 options={transitionOptions}
                 value={[waterTransitionKind]}
                 onChange={(value) =>
@@ -188,7 +189,7 @@ export default function RecordReadingForm({
                   rules={[{ required: true, message: '请填写旧表终值' }]}
                 >
                   <Input
-                    className={fieldStyles.fieldInput}
+                    className="field-input"
                     type="number"
                     inputMode="decimal"
                     min={0}
@@ -200,7 +201,7 @@ export default function RecordReadingForm({
                   rules={[{ required: true, message: '请填写新表起值' }]}
                 >
                   <Input
-                    className={fieldStyles.fieldInput}
+                    className="field-input"
                     type="number"
                     inputMode="decimal"
                     min={0}
@@ -214,7 +215,7 @@ export default function RecordReadingForm({
                   <TextArea
                     rows={3}
                     showCount
-                    className={fieldStyles.fieldTextarea}
+                    className="field-textarea"
                     maxLength={500}
                   />
                 </Form.Item>
@@ -228,7 +229,7 @@ export default function RecordReadingForm({
           rules={[{ required: true }]}
         >
           <Input
-            className={fieldStyles.fieldInput}
+            className="field-input"
             type="number"
             inputMode="decimal"
             min={0}
@@ -238,7 +239,7 @@ export default function RecordReadingForm({
           <>
             <Form.Item name="powerTransitionKind" label="电表读数衔接">
               <Selector
-                className={fieldStyles.fieldSelector}
+                className="field-selector"
                 options={transitionOptions}
                 value={[powerTransitionKind]}
                 onChange={(value) =>
@@ -255,7 +256,7 @@ export default function RecordReadingForm({
                   rules={[{ required: true, message: '请填写旧表终值' }]}
                 >
                   <Input
-                    className={fieldStyles.fieldInput}
+                    className="field-input"
                     type="number"
                     inputMode="decimal"
                     min={0}
@@ -267,7 +268,7 @@ export default function RecordReadingForm({
                   rules={[{ required: true, message: '请填写新表起值' }]}
                 >
                   <Input
-                    className={fieldStyles.fieldInput}
+                    className="field-input"
                     type="number"
                     inputMode="decimal"
                     min={0}
@@ -281,7 +282,7 @@ export default function RecordReadingForm({
                   <TextArea
                     rows={3}
                     showCount
-                    className={fieldStyles.fieldTextarea}
+                    className="field-textarea"
                     maxLength={500}
                   />
                 </Form.Item>
@@ -290,7 +291,7 @@ export default function RecordReadingForm({
           </>
         )}
         <Form.Item name="note" label="备注">
-          <TextArea rows={3} showCount className={fieldStyles.fieldTextarea} />
+          <TextArea rows={3} showCount className="field-textarea" />
         </Form.Item>
       </SheetForm>
     </>

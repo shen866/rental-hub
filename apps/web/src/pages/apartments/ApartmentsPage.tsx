@@ -18,10 +18,6 @@ import useListStatusCounts from '../../hooks/useListStatusCounts';
 import { hasPermission } from '../../lib/permissions';
 import ApartmentCard from './ApartmentCard';
 import ApartmentCreatePopup from './ApartmentCreatePopup';
-import fieldStyles from '../../styles/fields.module.css';
-import tabStyles from '../../styles/page-tabs.module.css';
-import cardListStyles from '../../styles/card-list.module.css';
-import layoutStyles from '../../styles/layout.module.css';
 
 const statusOptions = [
   { value: 'ALL', label: '全部' },
@@ -100,7 +96,7 @@ export default function ApartmentsPage() {
   };
 
   return (
-    <div className={layoutStyles.page}>
+    <div className="flex flex-col gap-(--section-gap)">
       <ModuleHeader
         module="property"
         right={
@@ -108,13 +104,15 @@ export default function ApartmentsPage() {
         }
       />
       {!canView && (
-        <p className={layoutStyles.emptyHint}>当前账号没有查看公寓的权限。</p>
+        <p className="text-muted text-ui-secondary leading-ui-body">
+          当前账号没有查看公寓的权限。
+        </p>
       )}
       {(canView || canManage) && (
-        <div className={layoutStyles.filterRow}>
+        <div className="flex items-center justify-between gap-3">
           {canView && (
             <SearchBar
-              className={`${fieldStyles.listSearch} ${layoutStyles.listSearch}`}
+              className="list-search [flex:1_1_140px] lg:max-w-115"
               aria-label="搜索公寓名称或地址"
               value={keyword}
               placeholder="搜索公寓名称或地址"
@@ -135,7 +133,7 @@ export default function ApartmentsPage() {
       )}
       {canView && (
         <Tabs
-          className={tabStyles.contentTabs}
+          className="content-tabs"
           aria-label="公寓状态"
           activeKey={status}
           onChange={changeStatus}
@@ -145,7 +143,7 @@ export default function ApartmentsPage() {
             return (
               <Tabs.Tab
                 key={value}
-                className={tabStyles.tabItem}
+                className="tab-item"
                 title={count === undefined ? label : `${label} ${count}`}
               />
             );
@@ -154,7 +152,8 @@ export default function ApartmentsPage() {
       )}
       <section
         aria-label="公寓列表"
-        className={`${layoutStyles.entityList} ${cardListStyles.list}`}
+        className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2 empty:hidden
+          [&>[role=status]]:col-span-full [&>[role=alert]]:col-span-full"
       >
         {canView && (
           <AsyncContent

@@ -17,8 +17,6 @@ import DashboardRoomStatistics from './DashboardRoomStatistics';
 import DashboardActions from './DashboardActions';
 import DashboardReminders from './DashboardReminders';
 import DashboardBillingFailures from './DashboardBillingFailures';
-import dashboardPageStyles from './DashboardPage.module.css';
-import layoutStyles from '../../styles/layout.module.css';
 
 /** 工作台：本月经营概览、待办和快捷入口。 */
 export default function DashboardPage() {
@@ -46,7 +44,8 @@ export default function DashboardPage() {
 
   return (
     <div
-      className={`${layoutStyles.page} ${dashboardPageStyles.dashboardPage}`}
+      className="flex flex-col gap-(--section-gap) [--section-heading-margin-bottom:var(--space-8)]
+      [--section-gap:var(--space-20)] [overflow-anchor:none]"
     >
       <ModuleHeader
         module="dashboard"
@@ -54,11 +53,14 @@ export default function DashboardPage() {
           <Button
             fill="none"
             size="small"
-            className={dashboardPageStyles.accountButton}
+            className="min-w-0 min-h-11"
             aria-label="进入我的账号"
             onClick={() => void navigate('/more')}
           >
-            <span className={dashboardPageStyles.accountContent}>
+            <span
+              className="inline-flex items-center gap-2 min-w-0 text-ink text-[22px] [&>span]:text-muted
+              [&>span]:text-ui-meta [&>span]:[overflow-wrap:anywhere]"
+            >
               <span>
                 {[organization, user?.role?.name].filter(Boolean).join(' · ')}
               </span>
@@ -67,8 +69,15 @@ export default function DashboardPage() {
           </Button>
         }
       />
-      <div className={dashboardPageStyles.content}>
-        <div className={dashboardPageStyles.activity}>
+      <div
+        className="grid min-w-0 gap-[inherit]
+        min-[1050px]:[&:has(.scope-dashboard-page-activity:not(:empty))]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]
+        min-[1050px]:[&:has(.scope-dashboard-page-activity:not(:empty))]:[align-items:start]"
+      >
+        <div
+          className="scope-dashboard-page-activity grid min-w-0 gap-[inherit] empty:hidden
+          min-[1050px]:[&:has(+&:empty)]:col-span-full min-[1050px]:[&:empty+&]:col-span-full"
+        >
           {(canViewBills || canViewLedger) && (
             <AsyncContent
               loading={statistics.isLoading}
@@ -86,7 +95,10 @@ export default function DashboardPage() {
           )}
           <DashboardRoomStatistics />
         </div>
-        <div className={dashboardPageStyles.activity}>
+        <div
+          className="scope-dashboard-page-activity grid min-w-0 gap-[inherit] empty:hidden
+          min-[1050px]:[&:has(+&:empty)]:col-span-full min-[1050px]:[&:empty+&]:col-span-full"
+        >
           <DashboardActions />
           <DashboardReminders />
           <DashboardBillingFailures />

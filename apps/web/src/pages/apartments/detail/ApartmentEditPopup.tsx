@@ -8,7 +8,6 @@ import {
 } from '@rental-hub/api-client';
 import SheetForm from '../../../components/SheetForm';
 import { getErrorMessage } from '../../../lib/format';
-import fieldStyles from '../../../styles/fields.module.css';
 
 interface ApartmentFormValues {
   name: string;
@@ -95,14 +94,14 @@ export default function ApartmentEditPopup({
             { required: true, whitespace: true, message: '请输入公寓名称' },
           ]}
         >
-          <Input className={fieldStyles.fieldInput} maxLength={100} />
+          <Input className="field-input" maxLength={100} />
         </Form.Item>
         <Form.Item
           name="address"
           label="地址"
           rules={[{ required: true, whitespace: true, message: '请输入地址' }]}
         >
-          <Input className={fieldStyles.fieldInput} maxLength={200} />
+          <Input className="field-input" maxLength={200} />
         </Form.Item>
         <Form.Header>新签租约默认单价</Form.Header>
         {(
@@ -125,7 +124,7 @@ export default function ApartmentEditPopup({
             ]}
           >
             <Input
-              className={fieldStyles.fieldInput}
+              className="field-input"
 
               inputMode="decimal"
               placeholder="未设置"

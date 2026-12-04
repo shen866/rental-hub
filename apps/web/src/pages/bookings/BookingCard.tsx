@@ -5,8 +5,6 @@ import type { Booking } from '@rental-hub/api-client';
 import { businessToday, formatMoney } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
 import { mobileStatusColor } from '../../lib/status-color';
-import statusStyles from '../../styles/status-tag.module.css';
-import styles from './BookingCard.module.css';
 
 /** 预订卡片突出联系人、跟进状态和备注，结束预订通过明确标注的操作入口办理。 */
 export default function BookingCard({
@@ -85,18 +83,22 @@ export default function BookingCard({
   }
 
   return (
-    <Card className={styles.bookingCard}>
+    <Card
+      className="scope-booking-card-booking-card [--adm-card-padding-inline:var(--space-12)]
+      [--adm-card-body-padding-block:var(--space-8)] inline-full card-frame border border-solid border-line
+      rounded-ui-card shadow-ui-card"
+    >
       <article>
-        <header className={styles.cardHeader}>
-          <span className={styles.bookingIcon}>
+        <header className="flex items-start gap-2">
+          <span className="grid flex-none inline-8 block-8 place-items-center rounded-[11px] bg-surface-info text-primary text-[18px]">
             <CalendarOutline aria-hidden="true" />
           </span>
-          <div className={styles.bookingIdentity}>
+          <div className="[overflow-wrap:anywhere] flex-1 min-inline-0 [&_p]:mbs-1 [&_p]:text-muted [&_p]:text-ui-meta [&_p]:leading-ui-body">
             <h3>{booking.contactName ?? '历史预订'}</h3>
             <p>{booking.phone ?? '未填写手机号'}</p>
           </div>
           <Tag
-            className={statusStyles.statusTag}
+            className="status-tag"
             color={mobileStatusColor(open ? 'FOLLOWING' : 'CLOSED')}
             fill="outline"
           >
@@ -104,7 +106,11 @@ export default function BookingCard({
           </Tag>
         </header>
         {details.length > 0 && (
-          <dl className={styles.details}>
+          <dl
+            className="grid grid-cols-2 gap-y-1 gap-x-3 [margin:var(--space-8)_0_0] text-ui-meta leading-ui-body
+            [&>div]:flex [&>div]:items-baseline [&>div]:flex-wrap [&>div]:gap-x-1 [&_dt]:text-muted [&_dd]:m-0
+            [&_dd]:text-ink [&_dd]:tabular-nums [&_dd]:[overflow-wrap:anywhere]"
+          >
             {details.map(({ label, value }) => (
               <div key={label}>
                 <dt>{label}</dt>
@@ -113,9 +119,16 @@ export default function BookingCard({
             ))}
           </dl>
         )}
-        {booking.note && <p className={styles.bookingNote}>{booking.note}</p>}
+        {booking.note && (
+          <p className="text-muted [overflow-wrap:anywhere] [margin:var(--space-4)_0_0] text-ui-meta leading-ui-body">
+            {booking.note}
+          </p>
+        )}
         {(canClose || (open && canSign)) && (
-          <div className={styles.actions}>
+          <div
+            className="[.scope-booking-card-booking-card_&]:mt-2 [.scope-booking-card-booking-card_&]:pt-2 flex flex-wrap
+            items-center justify-end gap-2 mt-4 pt-3 [border-top:1px_solid_var(--line)]"
+          >
             {canClose && (
               <Button
                 size="small"

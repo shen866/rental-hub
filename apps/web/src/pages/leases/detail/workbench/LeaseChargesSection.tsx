@@ -15,9 +15,6 @@ import LeaseContractFeeRows from '../LeaseContractFeeRows';
 import LeaseChargeForm from './LeaseChargeForm';
 import LeaseChargeListItem from './LeaseChargeListItem';
 import LeaseChargeStopForm from './LeaseChargeStopForm';
-import cardStyles from '../../../../styles/card.module.css';
-import recordStyles from '../../../../styles/record.module.css';
-import styles from './LeaseChargesSection.module.css';
 
 /** 按水电单价、合约内外费用分组，合约外月费按账单权限加载与维护。 */
 export default function LeaseChargesSection({
@@ -48,12 +45,12 @@ export default function LeaseChargesSection({
       : lease.endDate?.slice(0, 10);
   return (
     <Card
-      className={cardStyles.card}
-      headerClassName={cardStyles.sectionHeading}
+      className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      headerClassName="section-heading"
       title={
         <Space wrap align="center">
           <h2>租约费用</h2>
-          <span className={styles.paymentDay}>
+          <span className="text-muted text-ui-body [font-weight:normal] whitespace-nowrap">
             {lease.rentCycle === 'MONTHLY'
               ? `每月${lease.paymentDay}号付款`
               : `${rentCycleLabels[lease.rentCycle] ?? lease.rentCycle}，付款月${lease.paymentDay}号缴租`}
@@ -61,12 +58,18 @@ export default function LeaseChargesSection({
         </Space>
       }
     >
-      <section className={styles.utilityGroup} aria-label="水电单价">
-        <div className={styles.utilityRates}>
+      <section
+        className="grid gap-1 [&+&]:mbs-5 [&+&]:[border-block-start:1px_solid_var(--line)] [&+&]:pbs-5
+          grid-cols-[minmax(0,1fr)_auto] items-center"
+        aria-label="水电单价"
+      >
+        <div className="scope-lease-charges-section-utility-rates flex gap-x-6 min-inline-0 overflow-x-auto [@media(max-width:400px)]:gap-x-2">
           <LeaseContractFeeRows
             lease={lease}
             group="utilities"
-            rowClassName={styles.utilityRate}
+            rowClassName="[.scope-lease-charges-section-utility-rates>&]:gap-1
+              [.scope-lease-charges-section-utility-rates>&]:text-ui-body
+              [.scope-lease-charges-section-utility-rates>&]:whitespace-nowrap"
           />
         </div>
         {canViewBills && (
@@ -82,15 +85,17 @@ export default function LeaseChargesSection({
           </Button>
         )}
       </section>
-      <section className={styles.group}>
-        <h3 className={styles.groupHeading}>租金及合约内费用</h3>
-        <div className={styles.periodicFees}>
+      <section className="grid gap-1 [&+&]:mbs-5 [&+&]:[border-block-start:1px_solid_var(--line)] [&+&]:pbs-5">
+        <h3 className="flex flex-wrap items-center justify-between gap-2">
+          租金及合约内费用
+        </h3>
+        <div className="grid gap-2">
           <LeaseContractFeeRows lease={lease} group="periodic" />
         </div>
       </section>
       {canViewBills && (
-        <section className={styles.group}>
-          <div className={styles.groupHeading}>
+        <section className="grid gap-1 [&+&]:mbs-5 [&+&]:[border-block-start:1px_solid_var(--line)] [&+&]:pbs-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3>合约外费用</h3>
             {active && canManageBills && (
               <Button
@@ -103,14 +108,14 @@ export default function LeaseChargesSection({
               </Button>
             )}
           </div>
-          <div className={recordStyles.recordList}>
+          <div className="flex flex-col gap-0">
             <AsyncContent
               loading={summary.isLoading}
               error={summary.error}
               onRetry={() => void summary.refetch()}
             >
               {charges.length === 0 && (
-                <p className={recordStyles.recordRowDescription}>
+                <p className="text-muted text-ui-meta leading-ui-body mt-1">
                   暂无合约外费用
                 </p>
               )}

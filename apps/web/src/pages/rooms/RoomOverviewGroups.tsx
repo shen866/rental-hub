@@ -1,7 +1,6 @@
 import { useId } from 'react';
 import type { MatrixRoom } from './RoomMatrix';
 import RoomMatrixFloors from './RoomMatrixFloors';
-import roomOverviewStyles from './RoomOverviewGroups.module.css';
 
 type OverviewRoom = MatrixRoom & {
   apartmentId: string;
@@ -33,14 +32,14 @@ export default function RoomOverviewGroups({
 }) {
   const prefix = useId();
   return (
-    <div className={roomOverviewStyles.roomOverviewGroups}>
+    <div className="grid gap-3 min-w-0 lg:grid-cols-[repeat(auto-fit,minmax(min(100%,370px),1fr))] lg:[align-items:start]">
       {groupRoomsByApartment(rooms).map(([id, group]) => (
         <section
-          className={roomOverviewStyles.roomOverviewGroup}
+          className="grid gap-3 min-w-0 p-4 border border-solid border-line rounded-ui-card bg-surface"
           key={id}
           aria-labelledby={`${prefix}-${id}`}
         >
-          <header className={roomOverviewStyles.roomOverviewGroupHeading}>
+          <header className="flex flex-wrap items-baseline gap-y-0.5 gap-x-2 [overflow-wrap:anywhere] [&>*]:min-w-0 [&_p]:text-muted [&_p]:text-ui-meta">
             <h2 id={`${prefix}-${id}`}>
               {group[0].apartment?.name ?? '未标注公寓'}
             </h2>
@@ -49,8 +48,8 @@ export default function RoomOverviewGroups({
           <RoomMatrixFloors
             className={
               showListingInfo
-                ? roomOverviewStyles.roomOverviewFloors
-                : roomOverviewStyles.compactFloors
+                ? 'grid grid-cols-[max-content] gap-1 min-w-0 overflow-x-auto p-0.5'
+                : 'grid grid-cols-1 gap-2'
             }
             rooms={group}
             selectedIds={selectedIds}

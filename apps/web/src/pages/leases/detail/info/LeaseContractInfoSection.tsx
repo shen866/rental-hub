@@ -15,10 +15,6 @@ import {
   formatMoney,
 } from '../../../../lib/format';
 import LeaseContractFeeRows from '../LeaseContractFeeRows';
-import cardStyles from '../../../../styles/card.module.css';
-import statusStyles from '../../../../styles/status-tag.module.css';
-import styles from './LeaseContractInfoSection.module.css';
-import recordStyles from '../../../../styles/record.module.css';
 
 /** 展示租期、付款约定、合同费用与变更记录。 */
 export default function LeaseContractInfoSection({
@@ -39,15 +35,15 @@ export default function LeaseContractInfoSection({
     <Card
       extra={
         <Tag
-          className={statusStyles.statusTag}
+          className="status-tag"
           color={mobileStatusColor(lease.status)}
           fill="outline"
         >
           {leaseStatusLabels[lease.status] ?? lease.status}
         </Tag>
       }
-      className={cardStyles.card}
-      headerClassName={cardStyles.sectionHeading}
+      className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      headerClassName="section-heading"
       title={<h2>合同信息</h2>}
     >
       {canCorrect && (
@@ -95,7 +91,7 @@ export default function LeaseContractInfoSection({
                 <span>{lease.autoRenew ? '开启' : '关闭'}</span>
                 {isAutoRenewing && (
                   <Tag
-                    className={statusStyles.statusTag}
+                    className="status-tag"
                     color={mobileStatusColor('RENEWING')}
                     fill="outline"
                   >
@@ -142,22 +138,32 @@ export default function LeaseContractInfoSection({
         ]}
       />
       <section aria-label="合同约定费用">
-        <h3 className={styles.subheading}>合同约定费用</h3>
-        <div className={recordStyles.recordList}>
-          <LeaseContractFeeRows lease={lease} rowClassName={styles.feeRow} />
+        <h3 className="mbs-4 mbe-1 pbs-3 [border-block-start:1px_solid_var(--line)] text-ui-secondary">
+          合同约定费用
+        </h3>
+        <div className="flex flex-col gap-0">
+          <LeaseContractFeeRows
+            lease={lease}
+            rowClassName="py-1 text-ui-secondary [overflow-wrap:anywhere]"
+          />
         </div>
       </section>
       {lease.amendments.length > 0 && (
         <div>
-          <h3 className={styles.subheading}>合同变更记录</h3>
-          <div className={recordStyles.recordList}>
+          <h3 className="mbs-4 mbe-1 pbs-3 [border-block-start:1px_solid_var(--line)] text-ui-secondary">
+            合同变更记录
+          </h3>
+          <div className="flex flex-col gap-0">
             {lease.amendments.map((item) => (
-              <div className={recordStyles.recordRow} key={item.id}>
-                <div className={recordStyles.recordRowTitle}>
+              <div
+                className="min-h-12 py-4 px-0 [border-top:1px_solid_var(--line)] first:border-t-0 first:pt-0"
+                key={item.id}
+              >
+                <div className="text-ui-body leading-ui-body font-semibold">
                   {item.correction ? '录入更正' : '原合同续约'} ·{' '}
                   {formatDateTime(item.createdAt)}
                 </div>
-                <p className={recordStyles.recordRowDescription}>
+                <p className="text-muted text-ui-meta leading-ui-body mt-1">
                   {item.correction?.reason ??
                     '合同条款已变更，历史版本已保留。'}
                 </p>

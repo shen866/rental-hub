@@ -53,16 +53,10 @@
 ## 样式实现
 
 - 数字、日期和编号使用 `font-variant-numeric: tabular-nums`。生产环境优先使用本地字体或字体子集，避免外部字体加载影响首屏。
-- 项目设计变量集中维护在 [tokens.css](src/styles/tokens.css)，由 [global.css](src/global.css) 引入。在变量文件中统一映射 antd-mobile 公开主题变量，业务样式引用语义变量。全局样式仅负责基础重置与默认排版。
-- 使用 Vite 原生 CSS Modules（`*.module.css`），类名采用 camelCase，通过 `styles.className` 引用。跨组件外观差异用 props、修饰类或 CSS 变量表达。
-- 禁止依赖其他组件的类名、全局选择器、样式加载顺序、`.adm-*` 内部选择器或 `!important`。
-
-### 样式抽取规则
-
-- **默认就近放置。** 页面或组件独有的样式放在其旁边的 `*.module.css`。同一业务模块内多个页面共用的样式留在该模块。公共组件由多个模块渲染时，仅由组件内部使用的样式仍归该组件。
-- **进入 `src/styles/` 的条件。** 每组样式须同时满足四项条件：antd-mobile 的现成组件样式和项目已有样式均无法直接满足需求、能用布局或视觉词汇描述且与业务无关、已有至少两个不同模块独立使用、抽取后实际减少重复代码。复用点按 JSX 对类名的使用或 CSS Modules 的 `composes` 核对。同一模块的多个文件、同一组件的多个渲染位置均只算一个来源。
-- **按完整的视觉用途判断。** 例如卡片边框、圆角和阴影可以作为一组。评估收益时，对照各调用处删去的重复规则与新增的共享规则、引用和局部覆盖。颜色或间距偶然相同不足以抽取。单个页面特有的网格列数、断点或修饰类留在使用方，即使基础样式已经共享。
-- **随调用方变化复核。** 修改共享样式时逐组检查实际引用，包括状态和媒体查询。只剩一个归属模块的规则移回该模块，已无使用方的规则删除。
+- [tokens.css](src/styles/tokens.css) 集中维护项目设计变量和 antd-mobile 公开主题变量，支持浅色和深色模式。[global.css](src/global.css) 是 Tailwind CSS v4 入口，统一维护基础重置、排版和 Tailwind 主题映射。Preflight 关闭，由项目基础样式与 antd-mobile 提供默认外观。
+- 组件样式直接写成 JSX 中的完整 Tailwind 工具类，例如 `className="grid grid-cols-1 gap-4 md:grid-cols-2"`。颜色和排版用项目语义类，如 `bg-page`、`text-muted`、`text-ui-body`。间距以 4px 为基数，`md:` 和 `lg:` 分别从 768px 和 1024px 起。
+- 状态样式使用 Tailwind 变体或完整工具类字符串的条件组合。用 antd-mobile 公开属性及 CSS 变量定制组件。运行时计算的数值可以通过 `style` 设置为 CSS 变量，由工具类引用。
+- 多个模块复用的组件库外观、安全区和吸顶等组合在 [shared-utilities.css](src/styles/shared-utilities.css) 定义为具名 Tailwind `@utility`，在 JSX 与普通工具类组合。页面和组件的专用布局就近写在 JSX。禁止依赖其他组件的类名、样式加载顺序、`.adm-*` 内部选择器或 `!important`。
 
 ## React 文件与组件体
 

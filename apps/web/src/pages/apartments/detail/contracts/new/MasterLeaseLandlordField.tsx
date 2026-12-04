@@ -12,7 +12,6 @@ import { hasPermission } from '../../../../../lib/permissions';
 import { getErrorMessage } from '../../../../../lib/format';
 import EntityPicker from '../../../../../components/EntityPicker/EntityPicker';
 import PersonFormPopup from '../../../../people/PersonFormPopup';
-import layoutStyles from '../../../../../styles/layout.module.css';
 
 /** 选择房东或通过独立档案表单新增，保存后自动带回合同。 */
 export default function MasterLeaseLandlordField({
@@ -46,7 +45,7 @@ export default function MasterLeaseLandlordField({
   }
 
   return (
-    <div className={layoutStyles.personPickerField}>
+    <div className="flex items-center gap-2 [&>:first-child]:flex-1">
       <EntityPicker
         title="房东"
         placeholder="选择房东"

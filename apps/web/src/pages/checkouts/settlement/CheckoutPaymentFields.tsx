@@ -4,7 +4,6 @@ import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
 import { paymentMethodLabels } from '../../../lib/labels';
 import type { CheckoutSettlementFormValues } from './checkout-settlement';
-import fieldStyles from '../../../styles/fields.module.css';
 
 const paymentOptions = Object.entries(paymentMethodLabels).map(
   ([value, label]) => ({ value, label }),
@@ -30,7 +29,7 @@ export default function CheckoutPaymentFields() {
         description="历史账期欠款须先结清，提交时核对最终净额。"
       >
         <Selector
-          className={fieldStyles.fieldSelector}
+          className="field-selector"
           columns={3}
           options={directionOptions.filter(
             (option) =>

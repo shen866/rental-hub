@@ -4,8 +4,6 @@ import {
   type RoomCell,
   type RoomMatrix,
 } from './room-drafts';
-import styles from './MatrixRoomButton.module.css';
-import batchRoomsStyles from './batch-rooms.module.css';
 
 /** 已有房间仅展示，新增房间可打开删除操作。 */
 export default function MatrixRoomButton({
@@ -24,11 +22,15 @@ export default function MatrixRoomButton({
     const roomNo = existing.map((room) => room.roomNo).join(' / ');
     return (
       <span
-        className={`${batchRoomsStyles.batchMatrixRoom} ${batchRoomsStyles.isExisting}`}
+        className="scope-batch-rooms-batch-matrix-room block py-0.5 px-1 font-semibold overflow-hidden text-ellipsis
+          [.scope-batch-rooms-batch-matrix-room&]:[color:var(--matrix-existing-color)]
+          [.scope-batch-rooms-batch-matrix-legend_&]:[color:var(--matrix-existing-color)]"
         title={roomNo}
       >
-        <span className={styles.batchMatrixRoomNumber}>{roomNo}</span>
-        <span className={styles.batchMatrixExistingLabel}>已存在</span>
+        <span className="block overflow-hidden text-ellipsis">{roomNo}</span>
+        <span className="block text-ui-caption font-normal leading-ui-body">
+          已存在
+        </span>
       </span>
     );
   }
@@ -47,14 +49,20 @@ export default function MatrixRoomButton({
   return (
     <button
       type="button"
-      className={`${batchRoomsStyles.cellTrigger} ${batchRoomsStyles.batchMatrixRoom} ${batchRoomsStyles.isNew}`}
+      className="w-full min-h-11 bg-transparent border-0 text-primary [font-family:inherit] [font-size:inherit]
+        cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed scope-batch-rooms-batch-matrix-room block
+        py-0.5 px-1 font-semibold overflow-hidden text-ellipsis
+        [.scope-batch-rooms-batch-matrix-room&]:[color:var(--matrix-new-color)]
+        [.scope-batch-rooms-batch-matrix-legend_&]:[color:var(--matrix-new-color)]"
       title={roomNo}
       disabled={pending}
       onClick={open}
       aria-label={`管理新增房间 ${roomNo}`}
     >
-      <span className={styles.batchMatrixRoomNumber}>{roomNo}</span>
-      <span className={styles.batchMatrixExistingLabel}>新增</span>
+      <span className="block overflow-hidden text-ellipsis">{roomNo}</span>
+      <span className="block text-ui-caption font-normal leading-ui-body">
+        新增
+      </span>
     </button>
   );
 }

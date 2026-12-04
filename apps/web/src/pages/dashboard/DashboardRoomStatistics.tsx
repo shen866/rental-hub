@@ -9,7 +9,6 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
-import styles from './DashboardRoomStatistics.module.css';
 
 /** 按房源查看权限展示当前数量，空房沿用房间列表的空置状态。 */
 export default function DashboardRoomStatistics() {
@@ -54,9 +53,21 @@ export default function DashboardRoomStatistics() {
 
   if (!metrics.length) return null;
   return (
-    <dl aria-label="房间状态统计" className={styles.stats}>
+    <dl
+      aria-label="房间状态统计"
+      className="grid grid-flow-col auto-cols-fr m-0 py-4 px-2
+        [background:linear-gradient(115deg,var(--surface),var(--brand-tint))] card-frame border border-solid
+        border-line rounded-ui-card shadow-ui-card"
+    >
       {metrics.map(({ label, unit, query, icon: Icon }) => (
-        <div className={styles.stat} key={label}>
+        <div
+          className="min-w-0 text-center text-muted text-ui-meta [&+&]:[border-inline-start:1px_solid_var(--line)]
+            [&_dt]:flex [&_dt]:flex-wrap [&_dt]:items-center [&_dt]:justify-center [&_dt]:gap-1
+            [&_dt_svg]:text-brand-ink [&_dt_svg]:text-[1rem] [&_dd]:[margin:var(--space-4)_0_0]
+            [&_strong]:text-brand-ink [&_strong]:text-ui-metric [&_strong]:font-semibold
+            [&_strong]:[overflow-wrap:anywhere] [&_strong]:leading-ui-display"
+          key={label}
+        >
           <dt>
             <Icon aria-hidden="true" />
             {label}

@@ -17,9 +17,6 @@ import {
 } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../../../lib/format';
 import { loadContractPhoto, readPhoto } from './contract-photo';
-import cardStyles from '../../../../styles/card.module.css';
-import layoutStyles from '../../../../styles/layout.module.css';
-import metricStyles from '../../../../styles/metric.module.css';
 
 const MAX_CONTRACT_FILE_SIZE = 10 * 1024 * 1024;
 const ACCEPTED_CONTRACT_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
@@ -120,8 +117,8 @@ export default function LeaseContractsSection({
 
   return (
     <Card
-      className={cardStyles.card}
-      headerClassName={cardStyles.sectionHeading}
+      className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      headerClassName="section-heading"
       title={<h2>合同附件</h2>}
       extra={
         (canUpload || canDelete) && (
@@ -154,12 +151,15 @@ export default function LeaseContractsSection({
         onDelete={deletePhoto}
       />
       {!tenantContracts.length && (
-        <p className={layoutStyles.emptyHint}>
+        <p className="text-muted text-ui-secondary leading-ui-body">
           暂无合同附件{editing && canUpload ? '，点击上方添加图片' : ''}
         </p>
       )}
       {editing && canUpload && (
-        <p className={metricStyles.metricLabel}>
+        <p
+          className="block [color:var(--metric-label-color,var(--muted))] text-ui-meta leading-ui-body mb-1
+          me-[var(--metric-label-margin-inline-end,0)]"
+        >
           支持 JPG、PNG、WEBP，每张不超过 10 MB
         </p>
       )}

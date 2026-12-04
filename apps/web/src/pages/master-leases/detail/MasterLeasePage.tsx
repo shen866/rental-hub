@@ -6,8 +6,6 @@ import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import usePageBack from '../../../hooks/usePageBack';
 import { hasPermission } from '../../../lib/permissions';
 import MasterLeaseDetails from './MasterLeaseDetails';
-import headerStyles from '../../../styles/page-header.module.css';
-import layoutStyles from '../../../styles/layout.module.css';
 
 /** 查看指定拿房合同及其交割记录。 */
 export default function MasterLeasePage() {
@@ -21,10 +19,10 @@ export default function MasterLeasePage() {
   const lease = query.data?.data;
 
   return (
-    <div className={layoutStyles.page}>
-      <header className={headerStyles.pageHeader}>
+    <div className="flex flex-col gap-(--section-gap)">
+      <header className="page-header">
         <NavBar
-          className={headerStyles.pageHeaderNav}
+          className="[--height:var(--page-header-nav-height)]"
           onBack={() =>
             goBack(
               lease && hasPermission(user, 'apartment:view')

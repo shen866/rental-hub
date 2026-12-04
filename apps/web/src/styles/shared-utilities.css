@@ -1,0 +1,210 @@
+@utility field-control {
+  @apply w-full min-w-0 min-h-(--field-height) px-(--field-padding);
+  @apply rounded-field border border-solid border-field-border bg-field-surface text-ink text-ui-body;
+}
+
+@utility field-input {
+  @apply field-control h-(--field-height) py-0;
+  --font-size: var(--text-body);
+  --placeholder-color: var(--field-placeholder);
+
+  & input {
+    --keyboard-focus-outline: none;
+  }
+
+  &:has(input:focus) {
+    outline: 2px solid var(--field-focus);
+    outline-offset: -2px;
+  }
+}
+
+@utility field-textarea {
+  @apply field-control py-1;
+  --font-size: var(--text-body);
+  --placeholder-color: var(--field-placeholder);
+
+  & textarea {
+    --keyboard-focus-outline: none;
+  }
+
+  &:has(textarea:disabled) {
+    @apply cursor-not-allowed opacity-40;
+  }
+
+  &:has(textarea:focus) {
+    outline: 2px solid var(--field-focus);
+    outline-offset: -2px;
+  }
+}
+
+@utility field-search {
+  @apply min-w-0 rounded-field;
+  --height: var(--field-height);
+  --padding-left: var(--field-padding);
+  --background: var(--field-surface);
+  --border-radius: var(--field-radius);
+  --placeholder-color: var(--field-placeholder);
+  --adm-font-size-7: var(--text-body);
+
+  &:not(:focus-within) {
+    outline: 1px solid var(--field-border);
+    outline-offset: -1px;
+  }
+
+  & input {
+    --keyboard-focus-outline: none;
+  }
+}
+
+@utility list-search {
+  @apply field-search;
+  --field-surface: var(--surface);
+  --field-border: var(--line);
+}
+
+@utility field-selector {
+  @apply text-ui-body leading-ui-body;
+  --color: var(--field-surface);
+  --checked-color: var(--adm-color-wathet);
+  --border: 1px solid var(--field-border);
+  --checked-border: 1px solid var(--field-focus);
+  --border-radius: var(--field-radius);
+  --padding: max(var(--space-4), calc((var(--field-height) - 1lh) / 2 - 1px))
+    var(--selector-padding-inline, var(--field-padding));
+  --gap: var(--space-8);
+}
+
+@utility field-trigger {
+  @apply field-control flex cursor-pointer items-center justify-between gap-2 py-1;
+  font-family: inherit;
+
+  &:disabled {
+    @apply cursor-not-allowed opacity-40;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--field-focus);
+    outline-offset: -2px;
+  }
+
+  & svg {
+    @apply shrink-0;
+  }
+}
+
+@utility status-tag {
+  @apply min-h-5 px-1.5 py-0.5 leading-[14px];
+  --adm-font-size-3: var(--text-caption);
+  color: var(--border-color);
+  background-color: color-mix(in srgb, var(--border-color) 9%, var(--surface));
+  border-color: color-mix(in srgb, var(--border-color) 24%, var(--surface));
+}
+
+@utility section-heading {
+  @apply flex items-center justify-between gap-3;
+  margin-bottom: var(--section-heading-margin-bottom, var(--space-16));
+
+  .card-frame > & {
+    --adm-card-header-border-width: 0;
+    padding-block: var(--adm-card-body-padding-block, var(--space-12)) 0;
+    margin-bottom: calc(
+      var(--section-heading-margin-bottom, var(--space-16)) -
+        var(--adm-card-body-padding-block, var(--space-12))
+    );
+  }
+}
+
+@utility page-header {
+  @apply sticky top-0 z-20 min-w-0;
+  margin-top: calc(
+    0px - var(--page-header-block-padding) - env(safe-area-inset-top, 0px)
+  );
+  margin-inline: calc(0px - var(--page-gutter) - env(safe-area-inset-left, 0px))
+    calc(0px - var(--page-gutter) - env(safe-area-inset-right, 0px));
+  padding: calc(
+      var(--page-header-block-padding) + env(safe-area-inset-top, 0px)
+    )
+    calc(var(--page-gutter) + env(safe-area-inset-right, 0px))
+    var(--page-header-block-padding)
+    calc(var(--page-gutter) + env(safe-area-inset-left, 0px));
+  background: var(--page-header-background, var(--page-bg));
+
+  & h1 {
+    @apply m-0 truncate text-ink;
+  }
+}
+
+@utility content-tabs {
+  @apply max-w-full rounded-ui-card bg-surface lg:w-fit;
+  --active-line-height: 3px;
+  --active-title-color: var(--status-processing);
+  --title-font-size: var(--text-secondary);
+
+  & > :has(> [role='tablist']) {
+    border-bottom: 0;
+  }
+
+  @variant lg {
+    & [role='tablist'] {
+      @apply overflow-x-auto;
+      scrollbar-width: auto;
+    }
+
+    & [role='tablist']::-webkit-scrollbar {
+      display: revert;
+    }
+  }
+}
+
+@utility tab-item {
+  & [role='tab'] {
+    @apply grid min-h-11 place-content-center px-1 py-0;
+    @apply lg:block lg:max-w-40 lg:content-center lg:overflow-hidden lg:text-ellipsis lg:leading-ui-body;
+  }
+
+  & [aria-selected='true'] {
+    @apply font-semibold;
+  }
+}
+
+@utility detail-list-heading {
+  @apply sticky mb-3 min-h-11 flex-wrap items-center justify-between gap-1;
+  --toolbar-inset-left: var(
+    --detail-list-inset-left,
+    calc(var(--page-gutter) + env(safe-area-inset-left, 0px))
+  );
+  --toolbar-inset-right: var(
+    --detail-list-inset-right,
+    calc(var(--page-gutter) + env(safe-area-inset-right, 0px))
+  );
+  display: var(--detail-list-heading-display, flex);
+  top: var(
+    --detail-list-sticky-top,
+    calc(
+      var(--page-header-nav-height) + 2 * var(--page-header-block-padding) +
+        env(safe-area-inset-top, 0px)
+    )
+  );
+  z-index: var(--detail-list-z-index, 10);
+  margin-left: calc(0px - var(--toolbar-inset-left));
+  margin-right: calc(0px - var(--toolbar-inset-right));
+  padding: var(--space-8) var(--toolbar-inset-right) var(--space-8)
+    var(--toolbar-inset-left);
+  background: var(--detail-list-background, var(--page-bg));
+}
+
+@utility bottom-sheet {
+  @apply max-h-[75dvh] overflow-hidden overscroll-contain shadow-ui-overlay;
+  @apply min-[700px]:right-0 min-[700px]:mx-auto min-[700px]:max-w-160;
+  --sheet-height: auto;
+  height: var(--sheet-height);
+  border-radius: var(--radius-summary) var(--radius-summary) 0 0;
+
+  @variant lg {
+    @apply rounded-ui-card;
+    inset: 50% auto auto 50%;
+    translate: -50% -50%;
+    width: min(640px, calc(100vw - 48px));
+    max-height: calc(100dvh - 64px);
+  }
+}

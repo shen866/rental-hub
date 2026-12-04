@@ -4,10 +4,6 @@ import dayjs from 'dayjs';
 import { useState } from 'react';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import usePopoverFocus from '../../hooks/usePopoverFocus';
-import fieldStyles from '../../styles/fields.module.css';
-import popupStyles from '../../styles/popup.module.css';
-import pickerControlStyles from '../picker.module.css';
-import monthFieldStyles from './MonthField.module.css';
 
 /** 月份选择控件，值使用月份格式 YYYY-MM。 */
 export default function MonthField({
@@ -41,8 +37,8 @@ export default function MonthField({
       type="button"
       className={
         appearance === 'borderless'
-          ? monthFieldStyles.borderless
-          : fieldStyles.fieldTriggerContent
+          ? 'inline-flex items-center gap-2 py-0 px-3 text-inherit bg-transparent border-none [font-family:inherit] text-ui-secondary font-semibold cursor-pointer [&_svg:first-child]:text-[17px] [&_svg:last-child]:text-[11px] [&[aria-expanded=true]]:opacity-80 active:opacity-80 focus-visible:[outline:2px_solid_currentColor] focus-visible:[outline-offset:3px]'
+          : 'field-trigger'
       }
       aria-expanded={visible}
       aria-label={`选择月份，当前 ${value}`}
@@ -57,7 +53,9 @@ export default function MonthField({
         </>
       ) : (
         <>
-          <span className={fieldStyles.fieldTriggerValue}>{value}</span>
+          <span className="overflow-hidden whitespace-nowrap text-ellipsis">
+            {value}
+          </span>
           <CalendarOutline aria-hidden="true" />
         </>
       )}
@@ -72,14 +70,14 @@ export default function MonthField({
         visible={visible}
         onVisibleChange={changeVisibility}
         destroyOnHide
-        className={pickerControlStyles.popover}
+        className="[&&]:[--background:var(--surface)] [&&]:[--content-padding:0]"
         content={
           <div
             ref={panel}
             tabIndex={-1}
             role="dialog"
             aria-label="选择月份"
-            className={pickerControlStyles.panel}
+            className="w-[min(360px,calc(100vw_-_32px))] max-h-[min(50dvh,440px)] overflow-y-auto overscroll-contain [outline:none]"
             onKeyDown={(event) => {
               if (event.key === 'Escape') {
                 event.stopPropagation();
@@ -87,8 +85,8 @@ export default function MonthField({
               }
             }}
           >
-            <div className={monthFieldStyles.monthPickerPanel}>
-              <div className={monthFieldStyles.monthPickerHeading}>
+            <div className="[padding:var(--space-8)_var(--space-16)_calc(var(--space-16)_+_env(safe-area-inset-bottom,0px))]">
+              <div className="flex items-center justify-between [&_h2]:text-ui-title">
                 <Button
                   size="small"
                   fill="none"
@@ -109,7 +107,7 @@ export default function MonthField({
                   下一年
                 </Button>
               </div>
-              <div className={monthFieldStyles.monthGrid}>
+              <div className="grid grid-cols-[repeat(4,1fr)] gap-1">
                 {Array.from({ length: 12 }, (_, month) => {
                   const date = new Date(year, month, 1);
                   const selected = dayjs(date).format('YYYY-MM') === value;
@@ -117,7 +115,9 @@ export default function MonthField({
                     <button
                       type="button"
                       key={month}
-                      className={monthFieldStyles.month}
+                      className="min-h-11 border-0 rounded-field bg-transparent text-ink [font:inherit] cursor-pointer
+                        [&[aria-pressed=true]]:bg-primary [&[aria-pressed=true]]:[color:var(--adm-color-white)]
+                        disabled:opacity-40 disabled:cursor-not-allowed"
                       aria-pressed={selected}
                       disabled={
                         dayjs(date).isBefore(earliest) ||
@@ -136,7 +136,7 @@ export default function MonthField({
       >
         <span
           ref={anchor}
-          className={`${pickerControlStyles.trigger} ${pickerControlStyles.compact}`}
+          className="inline-grid min-w-0 max-w-full me-[var(--field-trigger-text-margin-inline-end,0)]"
         >
           {trigger}
         </span>
@@ -149,13 +149,17 @@ export default function MonthField({
       <Popup
         visible={visible}
         onMaskClick={() => setVisible(false)}
-        bodyClassName={popupStyles.bottomSheetBody}
+        bodyClassName="bottom-sheet"
         destroyOnClose
       >
         <div
-          className={`${popupStyles.formPopup} ${monthFieldStyles.monthPickerPanel}`}
+          className="[--form-popup-gutter:var(--space-16)] max-h-[inherit]
+          [padding:0_var(--form-popup-gutter)_calc(var(--space-24)_+_env(safe-area-inset-bottom,0px))]
+          overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]
+          [.scope-popup-bottom-sheet-body-list_&]:h-full
+          [padding:var(--space-8)_var(--space-16)_calc(var(--space-16)_+_env(safe-area-inset-bottom,0px))]"
         >
-          <div className={monthFieldStyles.monthPickerHeading}>
+          <div className="flex items-center justify-between [&_h2]:text-ui-title">
             <Button size="small" fill="none" onClick={() => setVisible(false)}>
               取消
             </Button>

@@ -9,7 +9,6 @@ import {
   MAX_ROOM_NUMBER,
   type RoomMatrix,
 } from './room-drafts';
-import batchRoomsStyles from './batch-rooms.module.css';
 
 /** 给指定楼层添加新编号，应用范围内已有的编号不可再次选择。 */
 export default function AddNumbersForm({
@@ -33,7 +32,10 @@ export default function AddNumbersForm({
     setNumbers((current) => current.filter((number) => !blocked.has(number)));
   };
   return (
-    <div className={batchRoomsStyles.batchAddForm} aria-label="添加编号表单">
+    <div
+      className="py-4 px-3 border border-solid border-line rounded-[12px]"
+      aria-label="添加编号表单"
+    >
       <NumberMatrixPicker
         label="编号选择"
         value={numbers}
@@ -51,10 +53,10 @@ export default function AddNumbersForm({
         allowAll
         disabled={pending}
       />
-      <p className={batchRoomsStyles.batchRoomsHint}>
+      <p className="text-muted text-ui-meta leading-ui-body [margin:var(--space-8)_0_var(--space-12)] [overflow-wrap:anywhere]">
         所选楼层中已存在的编号不可选；切换楼层会清除不再适用的编号选择。
       </p>
-      <div className={batchRoomsStyles.batchAddFormActions}>
+      <div className="flex justify-end gap-3 mt-4">
         <Button size="small" fill="none" disabled={pending} onClick={onClose}>
           <CloseOutline aria-hidden="true" />
           取消

@@ -10,8 +10,6 @@ import { Input, Button, Form, Toast } from 'antd-mobile';
 import { CheckOutline, LockOutline } from 'antd-mobile-icons';
 import SheetForm from '../../components/SheetForm';
 import { getErrorMessage } from '../../lib/format';
-import fieldStyles from '../../styles/fields.module.css';
-import styles from './ProfileEditorPopup.module.css';
 
 /** 展示只读账号，编辑用户姓名。 */
 export default function ProfileEditorPopup({
@@ -46,16 +44,21 @@ export default function ProfileEditorPopup({
       visible={visible}
       onClose={close}
     >
-      <div className={styles.account}>
-        <LockOutline className={styles.lock} aria-hidden />
+      <div
+        className="flex items-center gap-3 py-4 px-4 [margin:var(--space-4)_0_var(--space-12)] rounded-[14px]
+        [background:var(--adm-color-wathet)] text-ink [&_strong]:text-ui-body
+        [&_strong]:[overflow-wrap:anywhere]"
+      >
+        <LockOutline className="flex-none text-[22px]" aria-hidden />
         <div>
-          <div className={styles.caption}>登录账号</div>
+          <div className="text-muted text-ui-caption mb-1">登录账号</div>
           <strong>{user.account || '账号信息暂未获取'}</strong>
         </div>
       </div>
       <SheetForm
         layout="vertical"
-        className={styles.form}
+        className="[--border-top:none] [--border-bottom:none] [--border-inner:none] [--field-padding:var(--space-12)]
+          [--field-border:var(--line)]"
         initialValues={{ username: user.username }}
         onFinish={({ username }: Pick<UpdateProfileDto, 'username'>) =>
           update.mutate({
@@ -81,7 +84,7 @@ export default function ProfileEditorPopup({
           rules={[{ required: true, whitespace: true, message: '请输入姓名' }]}
         >
           <Input
-            className={fieldStyles.fieldInput}
+            className="field-input"
             autoComplete="name"
             maxLength={100}
             placeholder="请输入姓名"

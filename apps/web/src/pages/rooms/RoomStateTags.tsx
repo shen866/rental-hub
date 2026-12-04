@@ -2,8 +2,6 @@ import { Tag } from 'antd-mobile';
 import { mobileStatusColor } from '../../lib/status-color';
 import type { Room } from '@rental-hub/api-client';
 import { roomStatusLabels } from '../../lib/labels';
-import statusStyles from '../../styles/status-tag.module.css';
-import layoutStyles from '../../styles/layout.module.css';
 
 /** 出租和维护两个维度独立展示。 */
 export default function RoomStateTags({
@@ -15,9 +13,9 @@ export default function RoomStateTags({
 }) {
   const maintaining = room.maintenanceStatus === 'MAINTENANCE';
   return (
-    <span className={layoutStyles.inlineActions}>
+    <span className="flex flex-wrap items-center gap-2">
       <Tag
-        className={statusStyles.statusTag}
+        className="status-tag"
         color={mobileStatusColor(room.status)}
         fill="outline"
         round={compact}
@@ -26,7 +24,7 @@ export default function RoomStateTags({
       </Tag>
       {room.hasOpenBooking && (
         <Tag
-          className={statusStyles.statusTag}
+          className="status-tag"
           fill="outline"
           round={compact}
           color={mobileStatusColor('BOOKED')}
@@ -36,7 +34,7 @@ export default function RoomStateTags({
       )}
       {(!compact || maintaining) && (
         <Tag
-          className={statusStyles.statusTag}
+          className="status-tag"
           color={mobileStatusColor(maintaining ? 'MAINTENANCE' : 'NONE')}
           fill="outline"
           round={compact}

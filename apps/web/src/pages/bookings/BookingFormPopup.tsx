@@ -22,7 +22,6 @@ import DateField from '../../components/DateField';
 import RoomPicker from '../rooms/RoomPicker';
 import useCardList from '../../hooks/useCardList';
 import SheetForm from '../../components/SheetForm';
-import fieldStyles from '../../styles/fields.module.css';
 
 type BookingFormValues = Omit<
   CreateBookingDto,
@@ -94,7 +93,7 @@ export default function BookingFormPopup({
           label="联系人"
           rules={[{ required: true, whitespace: true }]}
         >
-          <Input className={fieldStyles.fieldInput} maxLength={100} />
+          <Input className="field-input" maxLength={100} />
         </Form.Item>
         <Form.Item
           name="phone"
@@ -104,7 +103,7 @@ export default function BookingFormPopup({
             { pattern: /^1\d{10}$/, message: '请输入有效的手机号' },
           ]}
         >
-          <Input className={fieldStyles.fieldInput} type="tel" maxLength={11} />
+          <Input className="field-input" type="tel" maxLength={11} />
         </Form.Item>
         <Form.Item
           name="roomId"
@@ -149,7 +148,7 @@ export default function BookingFormPopup({
           label="实收定金（元）"
           rules={[{ required: true }, amountRule(0.01, 9999999999.99)]}
         >
-          <Input className={fieldStyles.fieldInput} inputMode="decimal" />
+          <Input className="field-input" inputMode="decimal" />
         </Form.Item>
         <Form.Item
           name="depositMethod"
@@ -166,7 +165,7 @@ export default function BookingFormPopup({
         <Form.Item name="note" label="备注">
           <TextArea
             showCount
-            className={fieldStyles.fieldTextarea}
+            className="field-textarea"
             rows={3}
             maxLength={500}
           />

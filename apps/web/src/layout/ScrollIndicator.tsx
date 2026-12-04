@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import useDesktopLayout from '../hooks/useDesktopLayout';
-import styles from './ScrollIndicator.module.css';
 
 const trackInset = 4;
 const minimumThumbLength = 24;
@@ -97,9 +96,22 @@ export default function ScrollIndicator() {
 
   if (desktop) return null;
   return (
-    <div className={styles.overlay} aria-hidden="true">
-      <div ref={verticalRef} className={styles.vertical} />
-      <div ref={horizontalRef} className={styles.horizontal} />
+    <div
+      className="fixed inset-0 z-10000 overflow-clip pointer-events-none [&_[data-visible]]:opacity-100 [&_[data-visible]]:transition-none"
+      aria-hidden="true"
+    >
+      <div
+        ref={verticalRef}
+        className="absolute top-0 left-0 rounded-[999px]
+          [background:light-dark(rgb(57_64_72_/_58%),rgb(229_233_240_/_62%))] opacity-0
+          [transition:opacity_160ms_ease-out] w-0.75 motion-reduce:transition-none"
+      />
+      <div
+        ref={horizontalRef}
+        className="absolute top-0 left-0 rounded-[999px]
+          [background:light-dark(rgb(57_64_72_/_58%),rgb(229_233_240_/_62%))] opacity-0
+          [transition:opacity_160ms_ease-out] h-0.75 motion-reduce:transition-none"
+      />
     </div>
   );
 }

@@ -9,7 +9,7 @@ import {
 } from '@rental-hub/api-client';
 import usePopupTarget from '../../hooks/usePopupTarget';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
-import styles from './MeterReadingsPage.module.css';
+
 import ActionCard from '../../components/ActionCard';
 import { mobileStatusColor } from '../../lib/status-color';
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
@@ -22,10 +22,6 @@ import BatchRoomReadingsPopup from './BatchRoomReadingsPopup';
 import RecordReadingForm from './RecordReadingForm';
 import { DEFAULT_READING_TASK_QUERY } from './reading-task-query';
 import ReadingTaskFilter from './ReadingTaskFilter';
-import cardStyles from '../../styles/card.module.css';
-import statusStyles from '../../styles/status-tag.module.css';
-import recordStyles from '../../styles/record.module.css';
-import layoutStyles from '../../styles/layout.module.css';
 
 const readingLabels: Record<string, string> = {
   MISSING_INITIAL: '缺少初始读数',
@@ -109,8 +105,8 @@ export default function MeterReadingsPage() {
   if (!canViewRooms) {
     return (
       <DetailPageLayout title="抄表" back="/">
-        <Card className={cardStyles.card}>
-          <p className={layoutStyles.emptyHint}>
+        <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
+          <p className="text-muted text-ui-secondary leading-ui-body">
             当前账号没有查看抄表任务的权限。
           </p>
         </Card>
@@ -131,16 +127,22 @@ export default function MeterReadingsPage() {
   );
   return (
     <DetailPageLayout title="抄表" back="/">
-      <div className={layoutStyles.listContent}>
-        <div className={desktop ? layoutStyles.listFilters : styles.filters}>
+      <div className="flex flex-col gap-3">
+        <div
+          className={
+            desktop
+              ? 'flex flex-wrap items-center gap-y-1 gap-x-3 min-w-0'
+              : 'grid grid-cols-1 justify-items-start gap-2 p-4 bg-surface border border-solid border-line rounded-ui-card'
+          }
+        >
           {!desktop && (
-            <div className={styles.taskHeading}>
+            <div className="flex items-center justify-between w-full gap-2 pb-3 [border-bottom:1px_solid_var(--line)]">
               <h2>抄表任务</h2>
               {importButton}
             </div>
           )}
           {!desktop && canViewApartments && (
-            <span className={styles.fieldLabel}>公寓范围</span>
+            <span className="text-ui-meta text-muted mt-1">公寓范围</span>
           )}
           {canViewApartments && (
             <EntityPicker
@@ -157,13 +159,15 @@ export default function MeterReadingsPage() {
             />
           )}
           {!desktop && (
-            <span className={styles.fieldLabel}>未来几天到期（含已到期）</span>
+            <span className="text-ui-meta text-muted mt-1">
+              未来几天到期（含已到期）
+            </span>
           )}
           <ReadingTaskFilter value={taskFilter} onChange={setTaskFilter} />
           {desktop && importButton}
         </div>
         {!desktop && (
-          <div className={styles.listHeading}>
+          <div className="flex items-center justify-between w-full gap-2 [&_span]:text-ui-meta [&_span]:text-muted">
             <h2>房间任务</h2>
             {rooms.isSuccess && <span>{rooms.data.data.total} 项</span>}
           </div>
@@ -175,13 +179,13 @@ export default function MeterReadingsPage() {
           emptyDescription="暂无房间抄表任务"
           onRetry={() => void rooms.refetch()}
         >
-          <div className={desktop ? recordStyles.recordList : styles.taskList}>
+          <div className={desktop ? 'flex flex-col gap-0' : 'grid gap-2'}>
             {tasks.map((item) => {
               const statusLabel =
                 readingLabels[item.readingStatus] ?? item.readingStatus;
               const statusTag = (
                 <Tag
-                  className={statusStyles.statusTag}
+                  className="status-tag"
                   color={mobileStatusColor(item.readingStatus)}
                   fill="outline"
                 >
@@ -197,16 +201,20 @@ export default function MeterReadingsPage() {
                 >
                   {!desktop ? (
                     <article>
-                      <div className={styles.taskHeading}>
+                      <div className="flex items-center justify-between w-full gap-2 pb-3 [border-bottom:1px_solid_var(--line)]">
                         <div>
-                          <span className={styles.fieldLabel}>
+                          <span className="text-ui-meta text-muted mt-1">
                             {item.apartmentName} · {item.month}
                           </span>
                           <h3>{item.roomNo} 房间</h3>
                         </div>
                         {statusTag}
                       </div>
-                      <dl className={styles.readings}>
+                      <dl
+                        className="grid grid-cols-[1fr_1fr] gap-2 p-3 my-2 mx-0 rounded-field
+                        [background:var(--adm-color-fill-content)] [&_dt]:text-ui-meta [&_dt]:text-muted
+                        [&_dd]:[margin:var(--space-4)_0_0] [&_dd]:font-semibold"
+                      >
                         <div>
                           <dt>上期水表</dt>
                           <dd>
@@ -224,7 +232,7 @@ export default function MeterReadingsPage() {
                           </dd>
                         </div>
                       </dl>
-                      <div className={styles.due}>
+                      <div className="text-ui-meta text-muted flex items-center justify-between gap-2 [&>:nth-child(2)]:text-primary">
                         <span>截止 {formatDate(item.billingDate)}</span>
                         {canManageRooms && (
                           <span>
@@ -234,16 +242,16 @@ export default function MeterReadingsPage() {
                       </div>
                     </article>
                   ) : (
-                    <div className={recordStyles.recordRowMain}>
+                    <div className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
                       <div>
-                        <div className={recordStyles.recordRowTitle}>
+                        <div className="text-ui-body leading-ui-body font-semibold">
                           {taskName(item)}
                         </div>
-                        <div className={recordStyles.recordRowDescription}>
+                        <div className="text-muted text-ui-meta leading-ui-body mt-1">
                           截止日期 {formatDate(item.billingDate)}
                         </div>
                       </div>
-                      <div className={layoutStyles.inlineActions}>
+                      <div className="flex flex-wrap items-center gap-2">
                         {statusTag}
                         {canManageRooms && <RightOutline aria-hidden="true" />}
                       </div>

@@ -18,9 +18,6 @@ import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup
 import PickerField from '../../../components/PickerField/PickerField';
 import { formatDate, formatMoney, getErrorMessage } from '../../../lib/format';
 import { paymentMethodLabels } from '../../../lib/labels';
-import fieldStyles from '../../../styles/fields.module.css';
-import layoutStyles from '../../../styles/layout.module.css';
-import popupStyles from '../../../styles/popup.module.css';
 
 interface PaymentForm {
   amount: string;
@@ -115,11 +112,11 @@ export default function BillRefundPopup({
       label="账单退款"
       onClose={mutation.isPending ? undefined : onClose}
     >
-      <p className={popupStyles.popupSubtitle}>
+      <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
         可退 {formatMoney(maxAmount)} · {billName(bill)}
       </p>
       {usesPaymentRefund && (
-        <div className={popupStyles.popupSection}>
+        <div className="py-4 px-0 [border-top:1px_solid_var(--line)] [&_h3]:mb-3">
           <p>选择原收款</p>
           {refundablePayments.length ? (
             <PickerField
@@ -132,7 +129,9 @@ export default function BillRefundPopup({
               }))}
             />
           ) : (
-            <p className={layoutStyles.emptyHint}>未找到仍有可退余额的原收款</p>
+            <p className="text-muted text-ui-secondary leading-ui-body">
+              未找到仍有可退余额的原收款
+            </p>
           )}
         </div>
       )}
@@ -166,17 +165,13 @@ export default function BillRefundPopup({
           rules={[amountRule(0.01, maxAmount), { required: true }]}
         >
           <Input
-            className={fieldStyles.fieldInput}
+            className="field-input"
 
             inputMode="decimal"
           />
         </Form.Item>
         <Form.Item name="method" label="支付方式">
-          <Selector
-            className={fieldStyles.fieldSelector}
-            options={options}
-            columns={3}
-          />
+          <Selector className="field-selector" options={options} columns={3} />
         </Form.Item>
       </SheetForm>
     </ResponsivePopup>

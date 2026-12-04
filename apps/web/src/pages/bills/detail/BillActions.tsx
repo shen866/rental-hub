@@ -27,11 +27,6 @@ import FeeReceiptPopup from './FeeReceiptPopup';
 import BillRefundPopup from './BillRefundPopup';
 import { useNavigate } from 'react-router-dom';
 import BillAdjustmentPopup from './BillAdjustmentPopup';
-import fieldStyles from '../../../styles/fields.module.css';
-import layoutStyles from '../../../styles/layout.module.css';
-import popupStyles from '../../../styles/popup.module.css';
-
-import styles from './BillDetailPage.module.css';
 
 interface Props {
   bill: BillDetailResponseDto;
@@ -143,7 +138,7 @@ export default function BillActions({
     void Dialog.confirm({
       title: voidConfirmation.title,
       content: (
-        <div className={layoutStyles.listContent}>
+        <div className="flex flex-col gap-3">
           {voidConfirmation.effects.map((effect) => (
             <p key={effect}>{effect}</p>
           ))}
@@ -212,7 +207,11 @@ export default function BillActions({
   return (
     <>
       {(moreActions.length > 0 || meter || collect || canRecover || refund) && (
-        <div className={styles.billActions}>
+        <div
+          className="sticky bottom-0 z-1
+          [padding:var(--space-8)_var(--space-12)_max(var(--space-8),env(safe-area-inset-bottom))] flex
+          flex-wrap justify-end items-center gap-2 bg-surface border border-solid border-line rounded-ui-card"
+        >
           {moreActions.length > 0 && (
             <Button size="small" onClick={() => setMoreOpen(true)}>
               更多操作
@@ -281,7 +280,7 @@ export default function BillActions({
         label="核销费用尾款"
         onClose={() => setWritingOff(false)}
       >
-        <p className={popupStyles.popupSubtitle}>
+        <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
           请确认这笔未收余额已无法收回，并填写原因。
         </p>
         <SheetForm
@@ -312,7 +311,7 @@ export default function BillActions({
             <TextArea
               rows={3}
               showCount
-              className={fieldStyles.fieldTextarea}
+              className="field-textarea"
               placeholder="请说明尾款无法收回的原因"
               maxLength={500}
             />

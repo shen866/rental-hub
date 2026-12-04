@@ -3,8 +3,6 @@ import { UserOutline } from 'antd-mobile-icons';
 import type { User } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../../../lib/status-color';
 import useTransferOwnership from './useTransferOwnership';
-import statusStyles from '../../../../styles/status-tag.module.css';
-import styles from './StaffMemberListItem.module.css';
 
 /** 员工管理列表项，展示账号与当前角色，管理操作集中在操作面板中。 */
 export default function StaffMemberListItem({
@@ -117,18 +115,26 @@ export default function StaffMemberListItem({
   }
 
   return (
-    <div className={styles.memberCard}>
-      <span className={styles.memberAvatar}>
+    <div
+      className="flex items-center gap-3 p-4 overflow-hidden bg-surface card-frame border border-solid border-line
+      rounded-ui-card shadow-ui-card"
+    >
+      <span className="grid flex-none inline-10 block-10 place-items-center rounded-[50%] bg-surface-info text-primary text-[21px]">
         <UserOutline aria-hidden="true" />
       </span>
-      <div className={styles.memberIdentity}>
-        <div className={styles.memberName}>
+      <div
+        className="flex-1 min-inline-0 [&_h3]:[overflow-wrap:anywhere] [&_p]:[overflow-wrap:anywhere] [&_p]:mbs-0.5
+        [&_p]:text-muted [&_p]:text-ui-meta [&_p]:leading-ui-body"
+      >
+        <div className="flex items-center flex-wrap gap-1">
           <h3>{member.username}</h3>
           {current ? (
-            <span className={styles.currentBadge}>当前用户</span>
+            <span className="flex-none py-1 px-2 rounded-[999px] bg-surface-info text-primary text-ui-caption leading-ui-body">
+              当前用户
+            </span>
           ) : (
             <Tag
-              className={statusStyles.statusTag}
+              className="status-tag"
               color={mobileStatusColor(
                 member.disabledAt ? 'DISABLED' : 'ENABLED',
               )}
@@ -139,7 +145,9 @@ export default function StaffMemberListItem({
           )}
         </div>
         <p>{member.account}</p>
-        <span className={styles.memberRoleName}>{currentRole}</span>
+        <span className="inline-block mbs-1 text-primary text-ui-caption leading-ui-body">
+          {currentRole}
+        </span>
       </div>
       {!current && (manageable || canTransfer) && (
         <Button

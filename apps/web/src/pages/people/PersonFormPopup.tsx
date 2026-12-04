@@ -3,7 +3,6 @@ import { DeleteOutline, CheckOutline } from 'antd-mobile-icons';
 import { TextArea, Input, Button, Form } from 'antd-mobile';
 import type { Landlord, Tenant } from '@rental-hub/api-client';
 import SheetForm from '../../components/SheetForm';
-import fieldStyles from '../../styles/fields.module.css';
 
 export type PersonFields = {
   name: string;
@@ -114,41 +113,37 @@ export default function PersonFormPopup({
             },
           ]}
         >
-          <Input className={fieldStyles.fieldInput} readOnly={!canManage} />
+          <Input className="field-input" readOnly={!canManage} />
         </Form.Item>
         <Form.Item
           name="phone"
           label="手机号"
           rules={[{ required: canManage, pattern: /^1\d{10}$/ }]}
         >
-          <Input
-            className={fieldStyles.fieldInput}
-            type="tel"
-            readOnly={!canManage}
-          />
+          <Input className="field-input" type="tel" readOnly={!canManage} />
         </Form.Item>
         <Form.Item name="idNumber" label="身份证号">
-          <Input className={fieldStyles.fieldInput} readOnly={!canManage} />
+          <Input className="field-input" readOnly={!canManage} />
         </Form.Item>
         {isLandlord ? (
           <>
             <Form.Item name="bankName" label="开户行">
-              <Input className={fieldStyles.fieldInput} readOnly={!canManage} />
+              <Input className="field-input" readOnly={!canManage} />
             </Form.Item>
             <Form.Item name="bankAccount" label="收款账户">
-              <Input className={fieldStyles.fieldInput} readOnly={!canManage} />
+              <Input className="field-input" readOnly={!canManage} />
             </Form.Item>
           </>
         ) : (
           <Form.Item name="emergencyContact" label="紧急联系人">
-            <Input className={fieldStyles.fieldInput} readOnly={!canManage} />
+            <Input className="field-input" readOnly={!canManage} />
           </Form.Item>
         )}
         <Form.Item name="note" label="备注">
           <TextArea
             rows={3}
             showCount
-            className={fieldStyles.fieldTextarea}
+            className="field-textarea"
             readOnly={!canManage}
           />
         </Form.Item>

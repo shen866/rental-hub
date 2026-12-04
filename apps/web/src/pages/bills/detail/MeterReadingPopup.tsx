@@ -14,10 +14,6 @@ import type {
 import SheetForm from '../../../components/SheetForm';
 import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
 import { getErrorMessage } from '../../../lib/format';
-import readingStyles from './MeterReadingPopup.module.css';
-import fieldStyles from '../../../styles/fields.module.css';
-import layoutStyles from '../../../styles/layout.module.css';
-import popupStyles from '../../../styles/popup.module.css';
 
 interface Readings {
   currentReading: string;
@@ -77,15 +73,15 @@ export default function MeterReadingPopup({
       label="录入水电读数"
       onClose={mutation.isPending ? undefined : onClose}
     >
-      <p className={popupStyles.popupSubtitle}>{billName(bill)}</p>
-      <div className={popupStyles.popupSection}>
+      <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
+        {billName(bill)}
+      </p>
+      <div className="py-4 px-0 [border-top:1px_solid_var(--line)] [&_h3]:mb-3">
         {contextQuery.isLoading ? (
           <SpinLoading />
         ) : contextQuery.isError ? (
-          <div className={layoutStyles.inlineActions}>
-            <p
-              className={`${popupStyles.popupSubtitle} ${readingStyles.popupSubtitleFlat}`}
-            >
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)] [&&]:m-0">
               上期读数加载失败：{getErrorMessage(contextQuery.error)}
             </p>
             <Button
@@ -100,9 +96,7 @@ export default function MeterReadingPopup({
             </Button>
           </div>
         ) : (
-          <p
-            className={`${popupStyles.popupSubtitle} ${readingStyles.popupSubtitleFlat}`}
-          >
+          <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)] [&&]:m-0">
             上期{context?.meterType === 'WATER' ? '水表' : '电表'}（
             {context?.previousMonth}）：
             {previousText(
@@ -137,7 +131,7 @@ export default function MeterReadingPopup({
           rules={[{ required: true }]}
         >
           <Input
-            className={fieldStyles.fieldInput}
+            className="field-input"
             type="number"
             inputMode="decimal"
             min={0}

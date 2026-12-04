@@ -10,8 +10,6 @@ import AsyncContent from '../../../../../components/AsyncContent/AsyncContent';
 import usePageBack from '../../../../../hooks/usePageBack';
 import { hasPermission } from '../../../../../lib/permissions';
 import BatchRoomsEditor from './BatchRoomsEditor';
-import headerStyles from '../../../../../styles/page-header.module.css';
-import styles from '../../../../../styles/layout.module.css';
 
 /** 确认公寓状态并加载已有房号后才允许编辑矩阵。 */
 export default function BatchRoomsPage() {
@@ -35,7 +33,7 @@ export default function BatchRoomsPage() {
   const back = `/apartments/${id}?tab=rooms`;
   const close = () => void navigate(back, { replace: true });
   return (
-    <div className={styles.formPage}>
+    <div className="flex flex-col gap-(--section-gap) w-full [&>:not(header)]:w-full [&>:not(header)]:max-w-205 [&>:not(header)]:mx-auto">
       {allowed && editable && rooms.isSuccess ? (
         <BatchRoomsEditor
           key={id}
@@ -46,9 +44,9 @@ export default function BatchRoomsPage() {
         />
       ) : (
         <>
-          <header className={headerStyles.pageHeader}>
+          <header className="page-header">
             <NavBar
-              className={headerStyles.pageHeaderNav}
+              className="[--height:var(--page-header-nav-height)]"
               onBack={() => goBack(back)}
             >
               <h1>批量添加房间</h1>

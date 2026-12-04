@@ -25,9 +25,6 @@ import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
 import { getErrorMessage } from '../../../../lib/format';
 import { useAuth } from '../../../../auth/AuthContext';
 import StaffMemberListItem from './StaffMemberListItem';
-import fieldStyles from '../../../../styles/fields.module.css';
-import styles from './StaffPanel.module.css';
-import layoutStyles from '../../../../styles/layout.module.css';
 
 const PAGE_SIZE = 20;
 
@@ -101,8 +98,11 @@ export default function StaffPanel() {
 
   return (
     <>
-      <div className={layoutStyles.listContent}>
-        <div className={layoutStyles.pageActions}>
+      <div className="flex flex-col gap-3">
+        <div
+          className="[--field-trigger-text-margin-inline-end:auto] [--metric-label-margin-inline-end:auto] flex
+          items-center justify-end gap-2 min-h-11"
+        >
           <Button
             size="small"
             fill="none"
@@ -119,7 +119,7 @@ export default function StaffPanel() {
           empty={!items.length}
           onRetry={() => void users.refetch()}
         >
-          <div className={styles.memberList}>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] [align-items:start] gap-3">
             {items.map((member) => (
               <StaffMemberListItem
                 key={member.id}
@@ -207,21 +207,21 @@ export default function StaffPanel() {
             ]}
           >
             <Input
-              className={fieldStyles.fieldInput}
+              className="field-input"
               maxLength={100}
               autoComplete="username"
               placeholder="自定义登录账号"
             />
           </Form.Item>
           <Form.Item name="username" label="姓名" rules={[{ required: true }]}>
-            <Input className={fieldStyles.fieldInput} />
+            <Input className="field-input" />
           </Form.Item>
           <Form.Item
             name="password"
             label="初始密码"
             rules={[{ required: true }]}
           >
-            <Input className={fieldStyles.fieldInput} type="password" />
+            <Input className="field-input" type="password" />
           </Form.Item>
           <Form.Item name="roleId" label="角色" rules={[{ required: true }]}>
             <Checkbox.Group>

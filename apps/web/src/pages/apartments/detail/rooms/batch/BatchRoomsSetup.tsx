@@ -4,8 +4,6 @@ import { useState } from 'react';
 import AddFloorsForm from './AddFloorsForm';
 import AddNumbersForm from './AddNumbersForm';
 import { getMatrixAxes, type RoomMatrix } from './room-drafts';
-import fieldStyles from '../../../../../styles/fields.module.css';
-import batchRoomsStyles from './BatchRoomsSetup.module.css';
 
 /** 在矩阵上方提供追加房间入口和统一前缀。 */
 export default function BatchRoomsSetup({
@@ -26,7 +24,7 @@ export default function BatchRoomsSetup({
   };
   return (
     <section>
-      <div className={batchRoomsStyles.batchMatrixAddButtons}>
+      <div className="flex gap-3">
         <Button
           size="small"
           color="primary"
@@ -48,10 +46,10 @@ export default function BatchRoomsSetup({
           添加编号
         </Button>
       </div>
-      <label className={batchRoomsStyles.batchPrefixField}>
+      <label className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 my-4 mx-0 text-muted text-ui-body">
         前缀
         <Input
-          className={fieldStyles.fieldInput}
+          className="field-input"
           aria-label="前缀"
           maxLength={20}
           disabled={pending}

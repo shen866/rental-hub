@@ -2,7 +2,6 @@ import { formatRoomLayout, type Room } from '@rental-hub/api-client';
 import ActionCard from '../../../../components/ActionCard';
 import { formatMoney, formatPercent } from '../../../../lib/format';
 import RoomStateTags from '../../../rooms/RoomStateTags';
-import styles from './ApartmentRoomListItem.module.css';
 
 /** 按房间、房态和租金组织卡片，将管理操作收进菜单。 */
 export default function ApartmentRoomListItem({
@@ -24,31 +23,37 @@ export default function ApartmentRoomListItem({
 
   return (
     <ActionCard
-      className={styles.card}
-      bodyClassName={styles.content}
+      className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      bodyClassName="flex justify-between items-center gap-2 text-start"
       onOpen={onOpen}
       aria-haspopup="dialog"
       aria-label={`房间 ${room.roomNo} 的操作`}
     >
-      <span className={styles.roomInfo}>
-        <span className={styles.roomHeading}>
-          <strong className={styles.roomNumber}>{room.roomNo}</strong>
+      <span className="grid min-w-0 gap-1">
+        <span className="flex flex-wrap items-center gap-y-1 gap-x-2">
+          <strong className="text-ui-body font-semibold leading-ui-body [overflow-wrap:anywhere] min-w-0">
+            {room.roomNo}
+          </strong>
           <RoomStateTags room={room} compact />
         </span>
-        <span className={styles.roomDetails}>{details}</span>
+        <span className="text-muted text-ui-meta leading-ui-body [overflow-wrap:anywhere]">
+          {details}
+        </span>
         {evaluating && (
-          <span className={styles.roomDetails}>
+          <span className="text-muted text-ui-meta leading-ui-body [overflow-wrap:anywhere]">
             {room.furnishings?.join('、') || '家具家电待补充'}
           </span>
         )}
       </span>
       {!evaluating && (
-        <span className={styles.roomMetrics}>
-          <span className={styles.roomDetails}>目标月租</span>
-          <strong className={styles.roomRent}>
+        <span className="grid gap-0.25 min-w-0 text-end">
+          <span className="text-muted text-ui-meta leading-ui-body [overflow-wrap:anywhere]">
+            目标月租
+          </span>
+          <strong className="text-ink text-ui-body leading-ui-body font-semibold [overflow-wrap:anywhere]">
             {formatMoney(room.targetRent)}
           </strong>
-          <span className={styles.roomDetails}>
+          <span className="text-muted text-ui-meta leading-ui-body [overflow-wrap:anywhere]">
             分摊 {formatPercent(room.shareRatio)}
           </span>
         </span>

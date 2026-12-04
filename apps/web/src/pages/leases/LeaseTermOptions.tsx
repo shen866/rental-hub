@@ -1,6 +1,5 @@
 import { Button } from 'antd-mobile';
 import dayjs from 'dayjs';
-import styles from './LeaseTermOptions.module.css';
 
 const leaseTerms = [
   { months: 3, label: '三个月' },
@@ -27,7 +26,11 @@ export default function LeaseTermOptions({
   }));
 
   return (
-    <div className={styles.termOptions} role="group" aria-label="快速选择租期">
+    <div
+      className="flex flex-wrap items-center gap-2 mt-2 text-muted max-lg:[&>span]:[flex-basis:100%]"
+      role="group"
+      aria-label="快速选择租期"
+    >
       <span>快速选择租期：</span>
       {termOptions.map(({ label, endDate }) => (
         <Button

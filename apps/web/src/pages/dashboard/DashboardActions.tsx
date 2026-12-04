@@ -13,9 +13,6 @@ import ManualExpensePopup from '../expenses/ManualExpensePopup';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { workOrderCreate } from '../../lib/navigation';
-import dashboardStyles from './DashboardPage.module.css';
-import cardStyles from '../../styles/card.module.css';
-import shortcutStyles from '../../styles/shortcuts.module.css';
 
 /** 按办理权限直接进入各业务表单。 */
 export default function DashboardActions() {
@@ -34,7 +31,7 @@ export default function DashboardActions() {
       title: '创建工单',
       path: '/work-orders/new',
       icon: <SetOutline />,
-      tone: shortcutStyles.orange,
+      tone: '[color:var(--adm-color-warning)]',
       visible: workOrderCreate.every((permission) =>
         hasPermission(user, permission),
       ),
@@ -43,7 +40,7 @@ export default function DashboardActions() {
       title: '创建租约',
       path: '/rooms',
       icon: <FileOutline />,
-      tone: shortcutStyles.green,
+      tone: '[color:var(--adm-color-success)]',
       visible:
         hasPermission(user, 'lease:manage') && hasPermission(user, 'room:view'),
     },
@@ -51,7 +48,7 @@ export default function DashboardActions() {
       title: '新增预订',
       path: '/bookings?action=create',
       icon: <CalendarOutline />,
-      tone: shortcutStyles.purple,
+      tone: '[color:var(--accent-purple)]',
       visible:
         hasPermission(user, 'lease:manage') &&
         hasPermission(user, 'payment:collect') &&
@@ -61,7 +58,7 @@ export default function DashboardActions() {
       title: '水电抄表',
       path: '/meter-readings/new',
       icon: <HistogramOutline />,
-      tone: shortcutStyles.blue,
+      tone: 'text-primary',
       visible:
         hasPermission(user, 'bill:view') && hasPermission(user, 'meter:record'),
     },
@@ -69,7 +66,7 @@ export default function DashboardActions() {
       title: '登记支出',
       path: '/?action=register-expense',
       icon: <ReceiptOutline />,
-      tone: shortcutStyles.green,
+      tone: '[color:var(--adm-color-success)]',
       visible: canRegisterExpense,
     },
   ].filter((item) => item.visible);
@@ -82,22 +79,28 @@ export default function DashboardActions() {
   if (!visibleShortcuts.length) return null;
   return (
     <section aria-labelledby="dashboard-shortcuts-heading">
-      <div className={cardStyles.sectionHeading}>
+      <div className="section-heading">
         <h2 id="dashboard-shortcuts-heading">快捷办理</h2>
       </div>
-      <div className={dashboardStyles.shortcuts}>
+      <div
+        className="grid-cols-[repeat(auto-fit,minmax(min(100%,max(4rem,calc(25%_-_var(--space-8)))),1fr))] p-2 bg-surface
+        @container grid gap-2 card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      >
         {visibleShortcuts.map((item) => (
           <Button
             size="small"
             fill="none"
-            className={shortcutStyles.shortcut}
+            className="[--adm-button-border-radius:var(--radius-card)] min-w-0 px-1 [&:is(:focus-visible,:hover)]:bg-surface-info"
             onClick={() => void navigate(item.path)}
             key={item.title}
           >
-            <span className={shortcutStyles.content}>
+            <span
+              className="flex flex-col items-center gap-1 text-ui-secondary leading-ui-body text-center
+              @min-[34rem]:flex-row @min-[34rem]:justify-center @min-[34rem]:gap-2"
+            >
               <span
                 aria-hidden="true"
-                className={`${shortcutStyles.icon} ${item.tone}`}
+                className={`grid place-items-center w-8.5 h-8.5 rounded-[10px] [background:color-mix(in_srgb,currentColor_12%,transparent)] text-[22px] ${item.tone}`}
               >
                 {item.icon}
               </span>

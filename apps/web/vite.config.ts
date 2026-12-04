@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig(({ mode }) => {
   // 环境变量统一提升到 monorepo 根目录，与 api（NestJS）共享同一份 .env.local / .env
@@ -18,7 +19,23 @@ export default defineConfig(({ mode }) => {
   return {
     base,
     envDir: rootDir,
-    plugins: [react()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      {
+        // 组件库默认样式先入层，应用工具类可独立覆盖公开样式。
+        name: 'antd-mobile-css-layer',
+        enforce: 'pre',
+        transform: {
+          filter: {
+            id: /\/node_modules\/antd-mobile\/(?:es|cjs)\/.*\.css(?:\?.*)?$/,
+          },
+          handler(css) {
+            return `@layer antd-mobile {\n${css}\n}`;
+          },
+        },
+      },
+    ],
     server: {
       // 共享客户端导出数百个模块，按浏览器请求转换，避免保存时并行预处理整棵依赖树。
       preTransformRequests: false,

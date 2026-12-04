@@ -27,7 +27,7 @@ import {
 } from '@rental-hub/api-client';
 import usePopupTarget from '../../hooks/usePopupTarget';
 import { amountRule } from '../../lib/amount-rule';
-import tabStyles from '../../styles/page-tabs.module.css';
+
 import SheetForm from '../../components/SheetForm';
 import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import MonthlyExpenseStats from './MonthlyExpenseStats';
@@ -43,10 +43,6 @@ import ExpenseCard from './ExpenseCard';
 import ExpenseDetail from './detail/ExpenseDetail';
 import ManualExpensePopup from './ManualExpensePopup';
 import { expensePaymentMethods } from './expense-payment-methods';
-import cardStyles from '../../styles/card.module.css';
-import fieldStyles from '../../styles/fields.module.css';
-import layoutStyles from '../../styles/layout.module.css';
-import popupStyles from '../../styles/popup.module.css';
 
 type ExpenseAction = 'adjust' | 'pay' | 'recover' | null;
 const views: Array<{
@@ -251,8 +247,8 @@ export default function ExpensesPage() {
   if (!canView) {
     return (
       <DetailPageLayout title="应付支出" back="/">
-        <Card className={cardStyles.card}>
-          <p className={layoutStyles.emptyHint}>
+        <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
+          <p className="text-muted text-ui-secondary leading-ui-body">
             当前账号没有查看应付记录的权限。
           </p>
         </Card>
@@ -263,9 +259,9 @@ export default function ExpensesPage() {
   return (
     <DetailPageLayout title="应付支出" back="/">
       <MonthlyExpenseStats apartmentId={apartmentId} />
-      <div className={layoutStyles.listContent}>
-        <div className={tabStyles.tabGroup}>
-          <div className={tabStyles.tabHeading}>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <div className="flex-wrap [--section-heading-margin-bottom:0px] section-heading">
             <h2>支出明细</h2>
             {canViewApartments && (
               <EntityPicker
@@ -283,14 +279,14 @@ export default function ExpensesPage() {
             )}
           </div>
           <Tabs
-            className={tabStyles.contentTabs}
+            className="content-tabs"
             activeKey={view}
             onChange={changeView}
             aria-label="支出状态"
           >
             {views.map(({ key, title }) => (
               <Tabs.Tab
-                className={tabStyles.tabItem}
+                className="tab-item"
                 key={key}
                 title={`${title} ${statusCounts.get(key) ?? ''}`.trim()}
               />
@@ -303,7 +299,7 @@ export default function ExpensesPage() {
           empty={!expenses.length}
           onRetry={() => void query.refetch()}
         >
-          <div className={layoutStyles.entityList}>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2">
             {expenses.map((expense) => (
               <ExpenseCard
                 key={expense.id}
@@ -342,7 +338,7 @@ export default function ExpensesPage() {
       >
         {action === 'pay' && selected && (
           <>
-            <p className={popupStyles.popupSubtitle}>
+            <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
               {selected.payee ??
                 selected.masterLease?.landlord?.name ??
                 selected.expenseCategory ??
@@ -375,7 +371,7 @@ export default function ExpensesPage() {
                 rules={[amountRule(0.01), { required: true }]}
               >
                 <Input
-                  className={fieldStyles.fieldInput}
+                  className="field-input"
 
                   inputMode="decimal"
                 />
@@ -386,24 +382,20 @@ export default function ExpensesPage() {
                 rules={[{ required: true }]}
               >
                 <Selector
-                  className={fieldStyles.fieldSelector}
+                  className="field-selector"
                   options={expensePaymentMethods}
                   columns={3}
                 />
               </Form.Item>
               <Form.Item name="note" label="备注">
-                <TextArea
-                  rows={3}
-                  showCount
-                  className={fieldStyles.fieldTextarea}
-                />
+                <TextArea rows={3} showCount className="field-textarea" />
               </Form.Item>
             </SheetForm>
           </>
         )}
         {action === 'recover' && selected && (
           <>
-            <p className={popupStyles.popupSubtitle}>
+            <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
               待追回金额
               {formatMoney(selected.paidAmount - selected.totalAmount)}
               。只有服务端标记为待追回的应付可以登记负向付款流水。
@@ -441,7 +433,7 @@ export default function ExpensesPage() {
                 ]}
               >
                 <Input
-                  className={fieldStyles.fieldInput}
+                  className="field-input"
 
                   inputMode="decimal"
                 />
@@ -452,17 +444,13 @@ export default function ExpensesPage() {
                 rules={[{ required: true }]}
               >
                 <Selector
-                  className={fieldStyles.fieldSelector}
+                  className="field-selector"
                   options={expensePaymentMethods}
                   columns={3}
                 />
               </Form.Item>
               <Form.Item name="note" label="备注">
-                <TextArea
-                  rows={3}
-                  showCount
-                  className={fieldStyles.fieldTextarea}
-                />
+                <TextArea rows={3} showCount className="field-textarea" />
               </Form.Item>
             </SheetForm>
           </>
@@ -476,7 +464,12 @@ export default function ExpensesPage() {
           label="应付详情"
           onClose={clearExpenseSelection}
         >
-          <div className={popupStyles.formPopup}>
+          <div
+            className="[--form-popup-gutter:var(--space-16)] max-h-[inherit]
+            [padding:0_var(--form-popup-gutter)_calc(var(--space-24)_+_env(safe-area-inset-bottom,0px))]
+            overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]
+            [.scope-popup-bottom-sheet-body-list_&]:h-full"
+          >
             <AsyncContent
               loading={!detailExpense && deepLinkExpense.isLoading}
               error={!detailExpense && deepLinkExpense.error}

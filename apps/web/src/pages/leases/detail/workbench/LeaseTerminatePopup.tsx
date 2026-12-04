@@ -13,8 +13,6 @@ import DescriptionList from '../../../../components/DescriptionList/DescriptionL
 import DateField from '../../../../components/DateField';
 import { getErrorMessage, today } from '../../../../lib/format';
 import { leaseLiabilityEndDate } from '../../lease';
-import fieldStyles from '../../../../styles/fields.module.css';
-import popupStyles from '../../../../styles/popup.module.css';
 
 interface TerminateForm {
   terminateDate: string;
@@ -63,7 +61,7 @@ export default function LeaseTerminatePopup({
       visible={visible}
       onClose={onClose}
     >
-      <p className={popupStyles.popupSubtitle}>
+      <p className="text-muted text-ui-secondary leading-ui-body [margin:-4px_0_var(--space-16)]">
         登记约定退租日，届时在租约详情办理验收和结算。期间正常出账。
       </p>
       <DescriptionList
@@ -121,7 +119,7 @@ export default function LeaseTerminatePopup({
           rules={[{ required: early, message: '提前退租请选择退租发起方式' }]}
         >
           <Selector
-            className={fieldStyles.fieldSelector}
+            className="field-selector"
             options={[
               { label: '双方协商', value: 'MUTUAL' },
               { label: '租客提出', value: 'TENANT' },

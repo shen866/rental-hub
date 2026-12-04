@@ -3,8 +3,6 @@ import { RightOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import type { LeaseCharge } from '@rental-hub/api-client';
 import { formatDate, formatMoney, today } from '../../../../lib/format';
-import styles from './LeaseChargesSection.module.css';
-import recordStyles from '../../../../styles/record.module.css';
 
 /** 展示合约外月费，在操作面板中列出当前可执行的调价和停用操作。 */
 export default function LeaseChargeListItem({
@@ -38,18 +36,23 @@ export default function LeaseChargeListItem({
   const canOpenActions = actions.length > 0;
   const details = (
     <>
-      <span className={recordStyles.recordRowMain}>
-        <span className={recordStyles.recordRowTitle}>{charge.name}</span>
-        <span className={styles.monthlyFeeAmount}>
-          <strong className={recordStyles.recordRowAmount}>
+      <span className="flex items-start justify-between gap-3 [&>:first-child]:min-w-0">
+        <span className="text-ui-body leading-ui-body font-semibold">
+          {charge.name}
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <strong className="shrink-0 font-semibold whitespace-nowrap">
             {formatMoney(charge.monthlyAmount)} / 月
           </strong>
           {canOpenActions && (
-            <RightOutline aria-hidden="true" className={styles.actionArrow} />
+            <RightOutline
+              aria-hidden="true"
+              className="flex-none text-muted text-ui-secondary"
+            />
           )}
         </span>
       </span>
-      <span className={recordStyles.recordRowDescription}>
+      <span className="text-muted text-ui-meta leading-ui-body mt-1">
         {formatDate(charge.startDate)} {planned ? '计划开通' : '开通'}
         {charge.prepaidThrough &&
           ` · 原账单已覆盖至 ${formatDate(charge.prepaidThrough)}`}
@@ -59,17 +62,31 @@ export default function LeaseChargeListItem({
             : ` · ${formatDate(charge.stopDate)} ${charge.stopDate > today() ? '计划停用' : '停用'}`)}
       </span>
       {charge.note && (
-        <span className={recordStyles.recordRowDescription}>{charge.note}</span>
+        <span className="text-muted text-ui-meta leading-ui-body mt-1">
+          {charge.note}
+        </span>
       )}
     </>
   );
   if (!canOpenActions)
-    return <div className={styles.monthlyFeeDetails}>{details}</div>;
+    return (
+      <div
+        className="flex flex-col inline-full py-2 px-3 border-0 [border-radius:var(--adm-radius-m)] bg-page text-inherit
+        [font:inherit] text-start [overflow-wrap:anywhere] [&+&]:mbs-2 [button&]:cursor-pointer
+        [button&:focus-visible]:[outline:2px_solid_var(--adm-color-primary)]
+        [button&:focus-visible]:[outline-offset:-2px]"
+      >
+        {details}
+      </div>
+    );
   return (
     <>
       <button
         type="button"
-        className={styles.monthlyFeeDetails}
+        className="flex flex-col inline-full py-2 px-3 border-0 [border-radius:var(--adm-radius-m)] bg-page text-inherit
+          [font:inherit] text-start [overflow-wrap:anywhere] [&+&]:mbs-2 [button&]:cursor-pointer
+          [button&:focus-visible]:[outline:2px_solid_var(--adm-color-primary)]
+          [button&:focus-visible]:[outline-offset:-2px]"
         aria-label={`${charge.name}，查看可用操作`}
         aria-haspopup="dialog"
         aria-expanded={actionsVisible}

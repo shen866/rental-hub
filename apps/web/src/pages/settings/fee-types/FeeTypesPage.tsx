@@ -22,9 +22,6 @@ import { hasPermission } from '../../../lib/permissions';
 import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import { getErrorMessage } from '../../../lib/format';
-import layoutStyles from '../../../styles/layout.module.css';
-import cardStyles from '../../../styles/card.module.css';
-import fieldStyles from '../../../styles/fields.module.css';
 
 /** 维护签约可选类型，旧合同与已出账费用保留签约时的名称。 */
 export default function FeeTypesPage() {
@@ -66,15 +63,15 @@ export default function FeeTypesPage() {
         value={keyword}
         onChange={setKeyword}
         placeholder="搜索附加费类型"
-        className={fieldStyles.fieldSearch}
+        className="field-search"
       />
-      <Card className={cardStyles.card}>
+      <Card className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card">
         <AsyncContent
           loading={query.isLoading}
           error={query.error}
           onRetry={() => void query.refetch()}
         >
-          <List className={layoutStyles.rowList}>
+          <List className="[:root_&]:[--border-top:none]">
             {search && !types.length && (
               <List.Item>没有匹配的附加费类型</List.Item>
             )}
@@ -137,7 +134,7 @@ export default function FeeTypesPage() {
               }
             >
               <Input
-                className={fieldStyles.fieldInput}
+                className="field-input"
                 aria-label="附加费类型名称"
                 placeholder={editingId ? '输入新名称' : '输入类型名称'}
                 value={name}

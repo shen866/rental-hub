@@ -9,8 +9,6 @@ import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
 import { formatDate, formatMoney } from '../../../lib/format';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
-import layoutStyles from '../../../styles/layout.module.css';
-import cardStyles from '../../../styles/card.module.css';
 
 const balance = (bill: Bill) => bill.totalAmount - bill.paidAmount;
 
@@ -54,13 +52,13 @@ export default function CheckoutBillList({
             formatMoney(bills.reduce((sum, bill) => sum + balance(bill), 0))
           : undefined
       }
-      className={cardStyles.card}
-      headerClassName={cardStyles.sectionHeading}
+      className="card-frame border border-solid border-line rounded-ui-card shadow-ui-card"
+      headerClassName="section-heading"
       title={<h2>历史未结清账单</h2>}
     >
       <AsyncContent loading={!bills && loading} error={error} onRetry={onRetry}>
         {bills?.length ? (
-          <List className={layoutStyles.rowList}>
+          <List className="[:root_&]:[--border-top:none]">
             {groups.map(([id, fees], index) => {
               const label =
                 headers[index].data?.data.ref ??

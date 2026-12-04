@@ -1,5 +1,5 @@
 import { compareRoomsByFloorAndNumber } from './room';
-import styles from './RoomMatrix.module.css';
+
 import RoomMatrix, {
   type MatrixRoom,
   type RoomMatrixProps,
@@ -31,7 +31,7 @@ export default function RoomMatrixFloors<T extends MatrixRoom>({
           role="group"
           aria-label={floor === null ? '楼层未填' : `${floor} 层`}
         >
-          <h3 className={styles.floorLabel}>
+          <h3 className="my-1 mx-0 text-ui-meta text-muted">
             {floor === null ? '楼层未填' : `${floor} 层`}
           </h3>
           <RoomMatrix rooms={floorRooms} {...matrixProps} />

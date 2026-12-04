@@ -15,8 +15,6 @@ import { hasPermission } from '../../../../lib/permissions';
 import ExpenseDetailPopup from '../../../expenses/detail/ExpenseDetailPopup';
 import ManualExpensePopup from '../../../expenses/ManualExpensePopup';
 import ExpenseCard from '../../../expenses/ExpenseCard';
-import apartmentStyles from './ApartmentExpensesOverview.module.css';
-import layoutStyles from '../../../../styles/layout.module.css';
 
 /** 展示当前公寓的费用记录并提供就地登记入口。 */
 export default function ApartmentExpensesOverview({
@@ -45,12 +43,12 @@ export default function ApartmentExpensesOverview({
 
   return (
     <section>
-      <div className={layoutStyles.detailListHeading}>
+      <div className="detail-list-heading">
         <h2>
-          <span className={apartmentStyles.apartmentExpensesTitle}>
+          <span className="inline-flex items-baseline gap-2">
             费用记录
             {canView && query.data && (
-              <span className={apartmentStyles.apartmentExpenseCount}>
+              <span className="text-muted text-ui-meta font-normal whitespace-nowrap">
                 {total} 笔
               </span>
             )}
@@ -67,7 +65,7 @@ export default function ApartmentExpensesOverview({
         )}
       </div>
       {canView && (
-        <div className={layoutStyles.listContent}>
+        <div className="flex flex-col gap-3">
           <AsyncContent
             loading={query.isLoading}
             error={query.isFetchNextPageError ? null : query.error}
