@@ -30,7 +30,7 @@ import { exportStatements } from './export-statements';
 import { statementStatus } from './statement-status';
 
 const DISPLAY_BATCH = 20;
-const statuses = ['未收齐', '全部', '待收款', '部分收款', '已结清', '待退款'];
+const statuses = ['未收齐', '全部', '已结清', '待退款'];
 
 const sortOptions = [
   { value: 'issued', label: '按出账时间排序' },
@@ -57,9 +57,10 @@ export default function BillsPage() {
   const [limit, setLimit] = useState(DISPLAY_BATCH);
   const [batchMeterOpen, setBatchMeterOpen] = useState(false);
   const canView = hasPermission(user, 'bill:view');
-  const query = useBillStatements(
-    { billingMonth: month, dueToday: dueToday || undefined },
-    canView,
+  const monthlyBills = useBillStatements({ billingMonth: month }, canView);
+  const dueTodayBills = useBillStatements(
+    { billingMonth: month, dueToday: true },
+    canView && dueToday,
   );
   const pending = useBillsControllerList(
     { status: 'PENDING', pageSize: 100 },
@@ -89,9 +90,9 @@ export default function BillsPage() {
     ];
   });
 
-  const all = query.data ?? [];
+  const query = dueToday ? dueTodayBills : monthlyBills;
   const keyword = search.trim().toLocaleLowerCase();
-  const bills = all.filter((bill) => {
+  const bills = (query.data ?? []).filter((bill) => {
     const lease = bill.fees[0]?.lease;
     const text = [
       bill.ref,
@@ -135,8 +136,8 @@ export default function BillsPage() {
         <p>当前账号没有查看账单的权限。</p>
       ) : (
         <>
-          {query.data && !dueToday && (
-            <PendingBillsSummary month={month} bills={all} />
+          {monthlyBills.data && (
+            <PendingBillsSummary month={month} bills={monthlyBills.data} />
           )}
           <div className="flex items-center justify-between gap-3 flex-wrap max-lg:flex-wrap max-lg:gap-y-1">
             <MonthField

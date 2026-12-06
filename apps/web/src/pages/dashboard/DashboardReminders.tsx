@@ -11,7 +11,6 @@ import {
 import { Link } from 'react-router-dom';
 import {
   useBillsControllerPendingByLease,
-  useBillsControllerPendingSummary,
   useBookingsControllerList,
   useExpensesControllerList,
   useMeterReadingsControllerListTasks,
@@ -54,9 +53,6 @@ export default function DashboardReminders() {
       }),
     },
   });
-  const dueToday = useBillsControllerPendingSummary({
-    query: { enabled: canViewBills },
-  });
   const readings = useMeterReadingsControllerListTasks(
     DEFAULT_READING_TASK_QUERY,
     {
@@ -85,13 +81,20 @@ export default function DashboardReminders() {
     },
   );
 
+  const workOrderCount = workOrders.data ?? 0;
+  const unsettledLeaseCount = receivables.data?.leaseCount ?? 0;
+  const unpaidExpenseCount = unpaidExpenses.data ?? 0;
+  const readingRoomCount = readings.data ?? 0;
+  const pendingCheckoutCount = checkouts.data ?? 0;
+  const openBookingCount = bookings.data ?? 0;
+
   const pendingRows = [
     {
       visible: canViewWorkOrders,
       title: '工单处理',
       icon: <SetOutline />,
-      count: workOrders.data ?? 0,
-      detail: `${workOrders.data ?? 0} 项未完成`,
+      hasPending: workOrders.isSuccess && workOrderCount > 0,
+      detail: `${workOrderCount} 项未完成`,
       path: '/work-orders?scope=OPEN',
       query: workOrders,
     },
@@ -99,27 +102,17 @@ export default function DashboardReminders() {
       visible: canViewBills,
       title: '账单收款',
       icon: <PayCircleOutline />,
-      count: receivables.data?.leaseCount ?? 0,
+      hasPending: receivables.isSuccess && unsettledLeaseCount > 0,
       detail: `待收 ${formatMoney(receivables.data?.amount)}`,
-      description: `${receivables.data?.leaseCount ?? 0} 份租约未结清`,
       path: '/bills',
       query: receivables,
-    },
-    {
-      visible: canViewBills,
-      title: '今日到期',
-      icon: <CalendarOutline />,
-      count: dueToday.data?.data.dueTodayCount ?? 0,
-      detail: `${dueToday.data?.data.dueTodayCount ?? 0} 张 · 待收 ${formatMoney(dueToday.data?.data.dueTodayAmount)}`,
-      path: '/bills?due=today',
-      query: dueToday,
     },
     {
       visible: canViewExpenses,
       title: '应付支出',
       icon: <HandPayCircleOutline />,
-      count: unpaidExpenses.data ?? 0,
-      detail: `${unpaidExpenses.data ?? 0} 笔待付款`,
+      hasPending: unpaidExpenses.isSuccess && unpaidExpenseCount > 0,
+      detail: `${unpaidExpenseCount} 笔待付款`,
       path: '/expenses?view=TODO',
       query: unpaidExpenses,
     },
@@ -127,8 +120,8 @@ export default function DashboardReminders() {
       visible: canViewBills,
       title: '水电抄表',
       icon: <BillOutline />,
-      count: readings.data ?? 0,
-      detail: `${readings.data ?? 0} 间房待抄表`,
+      hasPending: readings.isSuccess && readingRoomCount > 0,
+      detail: `${readingRoomCount} 间房待抄表`,
       path: '/meter-readings',
       query: readings,
     },
@@ -136,8 +129,8 @@ export default function DashboardReminders() {
       visible: canViewLeases,
       title: '退房结算',
       icon: <CheckCircleOutline />,
-      count: checkouts.data ?? 0,
-      detail: `${checkouts.data ?? 0} 项待结算`,
+      hasPending: checkouts.isSuccess && pendingCheckoutCount > 0,
+      detail: `${pendingCheckoutCount} 项待结算`,
       path: '/checkouts?view=CHECKOUT_PENDING',
       query: checkouts,
     },
@@ -145,12 +138,14 @@ export default function DashboardReminders() {
       visible: canViewBookings,
       title: '意向签约',
       icon: <CalendarOutline />,
-      count: bookings.data ?? 0,
-      detail: `${bookings.data ?? 0} 笔已预订待签约`,
+      hasPending: bookings.isSuccess && openBookingCount > 0,
+      detail: `${openBookingCount} 笔已预订待签约`,
       path: '/bookings?status=OPEN',
       query: bookings,
     },
-  ].filter((row) => row.visible && (row.count > 0 || row.query.isError));
+  ]
+    .filter((row) => row.visible)
+    .sort((a, b) => Number(b.hasPending) - Number(a.hasPending));
 
   if (!pendingRows.length) return null;
   return (
@@ -162,40 +157,39 @@ export default function DashboardReminders() {
         className="[--adm-card-body-padding-block:0] [--adm-card-padding-inline:var(--space-16)] py-1 card-frame"
         bodyClassName="grid [grid-auto-rows:1fr]"
       >
-        {pendingRows.map(
-          ({ title, detail, description, path, query, icon }) => (
-            <Link
-              key={path}
-              to={path}
-              className="scope-dashboard-reminders-row grid grid-cols-[32px_minmax(0,1fr)] items-center gap-3 text-ink
+        {pendingRows.map(({ title, detail, path, query, icon, hasPending }) => (
+          <Link
+            key={path}
+            to={path}
+            className="scope-dashboard-reminders-row grid grid-cols-[32px_minmax(0,1fr)] items-center gap-3 text-ink
                 no-underline active:[background:var(--adm-color-fill-content)]"
+          >
+            <span
+              aria-hidden="true"
+              className={`grid place-items-center h-8 rounded-[8px] text-[18px] ${hasPending ? 'bg-surface-warning text-status-warning' : 'bg-page text-muted'}`}
             >
-              <span
-                aria-hidden="true"
-                className="grid place-items-center h-8 rounded-[8px] bg-surface-info text-status-processing text-[18px]"
-              >
-                {icon}
-              </span>
-              <span
-                className="grid self-stretch grid-cols-[minmax(4em,1fr)_minmax(0,auto)_auto] items-center gap-2 min-h-12
-                py-2
+              {icon}
+            </span>
+            <span
+              className="grid self-stretch grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_auto] items-center gap-2 min-h-11
                 [.scope-dashboard-reminders-row+.scope-dashboard-reminders-row_&]:[border-top:1px_solid_var(--line)]"
+            >
+              <strong className="whitespace-nowrap">{title}</strong>
+              <span
+                aria-live="polite"
+                className="truncate text-end text-muted tabular-nums"
               >
-                <strong>{title}</strong>
-                <span className="grid gap-0.5 text-muted [overflow-wrap:anywhere] text-end tabular-nums">
-                  <span>{query.isError ? '统计暂不可用' : detail}</span>
-                  {description && !query.isError && (
-                    <small>{description}</small>
-                  )}
-                </span>
-                <RightOutline
-                  aria-hidden="true"
-                  className="text-muted text-[12px]"
-                />
+                {query.isPending && '统计加载中'}
+                {query.isError && '统计暂不可用'}
+                {query.isSuccess && detail}
               </span>
-            </Link>
-          ),
-        )}
+              <RightOutline
+                aria-hidden="true"
+                className="text-muted text-[12px]"
+              />
+            </span>
+          </Link>
+        ))}
       </Card>
     </section>
   );
