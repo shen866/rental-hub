@@ -39,6 +39,7 @@ export const PERMISSIONS = {
   USER_MANAGE: 'user:manage',
   ROLE_MANAGE: 'role:manage',
   IMPORT_MANAGE: 'import:manage',
+  DATA_PURGE: 'data:purge',
   DATA_EXPORT: 'data:export',
   OUTBOX_REPLAY: 'outbox:replay',
 } as const;
@@ -73,6 +74,7 @@ const reservedPermissions = new Set<string>([
   PERMISSIONS.USER_MANAGE,
   PERMISSIONS.SETTINGS_MANAGE,
   PERMISSIONS.ROLE_MANAGE,
+  PERMISSIONS.DATA_PURGE,
   PERMISSIONS.DATA_EXPORT,
   PERMISSIONS.OUTBOX_REPLAY,
   PERMISSIONS.OWNERSHIP_TRANSFER,

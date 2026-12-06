@@ -16,7 +16,6 @@ describe('TenantsService', () => {
     create: jest.Mock;
     save: jest.Mock;
     update: jest.Mock;
-    softDelete: jest.Mock;
   };
 
   beforeEach(async () => {
@@ -33,7 +32,6 @@ describe('TenantsService', () => {
       create: jest.fn((data) => data),
       save: jest.fn((data) => Promise.resolve({ id: 't1', ...data })),
       update: jest.fn(),
-      softDelete: jest.fn(),
     };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -185,14 +183,6 @@ describe('TenantsService', () => {
       expect(tenantsRepository.update).toHaveBeenCalledWith('t1', {
         name: '李四',
       });
-    });
-  });
-
-  describe('remove', () => {
-    it('软删除租客', async () => {
-      tenantsRepository.findOne.mockResolvedValue({ id: 't1' });
-      await service.remove('t1');
-      expect(tenantsRepository.softDelete).toHaveBeenCalledWith('t1');
     });
   });
 });

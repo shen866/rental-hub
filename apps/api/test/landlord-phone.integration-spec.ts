@@ -58,7 +58,7 @@ describe('房东手机号唯一范围', () => {
     const phone = '13800000005';
     const original = await insert(phone);
     await expect(insert(phone)).rejects.toThrow(ConflictException);
-    await service.remove(original.id, actor);
+    await db.getRepository(Landlord).softDelete(original.id);
     await expect(insert(phone)).resolves.toMatchObject({ phone });
   });
 });

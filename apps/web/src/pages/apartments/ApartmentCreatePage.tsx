@@ -30,7 +30,7 @@ export default function ApartmentCreatePage() {
           queryKey: getApartmentsControllerListQueryKey(),
         });
         if (hasPermission(user, 'apartment:view')) {
-          void navigate(`/apartments/${response.data.id}?tab=contracts`, {
+          void navigate(`/apartments/${response.data.id}?section=contracts`, {
             replace: true,
           });
         } else {

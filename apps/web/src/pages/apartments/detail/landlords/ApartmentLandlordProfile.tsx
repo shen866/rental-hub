@@ -1,4 +1,5 @@
-import { Button, Card, Dialog, Toast } from 'antd-mobile';
+import { confirmDeletion } from '../../../../lib/confirm-deletion';
+import { Button, Card, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -11,6 +12,7 @@ import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
 import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
 import { formatDate, getErrorMessage } from '../../../../lib/format';
 import { hasPermission } from '../../../../lib/permissions';
+import { peopleDeletionCopy } from '../../../people/people-deletion-copy';
 import PersonFormPopup, {
   type PersonFields,
 } from '../../../people/PersonFormPopup';
@@ -42,6 +44,7 @@ export default function ApartmentLandlordProfile({
   });
   const person = query.data?.status === 200 ? query.data.data : undefined;
   const canManage = hasPermission(user, 'landlord:manage');
+  const canDelete = hasPermission(user, 'data:purge');
   const pending = update.isPending || remove.isPending;
 
   async function save(fields: PersonFields) {
@@ -52,15 +55,33 @@ export default function ApartmentLandlordProfile({
   async function confirmRemove() {
     if (!person || pending) return;
     if (
-      await Dialog.confirm({
-        content: `确认删除房东「${person.name}」的档案？删除后，所有关联公寓都将无法查看这份档案。`,
-      })
+      await confirmDeletion(
+        `永久删除房东「${person.name}」？`,
+        peopleDeletionCopy.landlord.description,
+      )
     )
       remove.mutate({ id: person.id });
   }
 
+  const deleteButton = canDelete && (
+    <Button
+      size={canManage ? 'small' : 'middle'}
+      color="danger"
+      fill="solid"
+      block={!canManage}
+      loading={remove.isPending}
+      disabled={pending}
+      onClick={() => void confirmRemove()}
+    >
+      删除房东
+    </Button>
+  );
+
   return (
-    <section aria-label="房东档案">
+    <section aria-label="房东档案" className="flex flex-col gap-3">
+      <div className="section-heading [--section-heading-margin-bottom:0px]">
+        <h2>房东档案</h2>
+      </div>
       <AsyncContent
         loading={query.isLoading}
         error={query.error}
@@ -83,10 +104,7 @@ export default function ApartmentLandlordProfile({
               ]}
             />
             {canManage && (
-              <div
-                className="[--field-trigger-text-margin-inline-end:auto] [--metric-label-margin-inline-end:auto] flex
-                items-center justify-end gap-2 min-h-11"
-              >
+              <div className="card-actions">
                 <Button
                   size="small"
                   color="primary"
@@ -95,26 +113,20 @@ export default function ApartmentLandlordProfile({
                 >
                   编辑档案
                 </Button>
-                <Button
-                  size="small"
-                  color="danger"
-                  fill="outline"
-                  loading={remove.isPending}
-                  disabled={pending}
-                  onClick={() => void confirmRemove()}
-                >
-                  删除档案
-                </Button>
-                <PersonFormPopup
-                  kind="landlords"
-                  canManage={canManage}
-                  person={person}
-                  visible={editing}
-                  pending={pending}
-                  onClose={() => setEditing(false)}
-                  onSubmit={save}
-                />
+                {deleteButton}
               </div>
+            )}
+            {!canManage && deleteButton}
+            {canManage && (
+              <PersonFormPopup
+                kind="landlords"
+                canManage={canManage}
+                person={person}
+                visible={editing}
+                pending={pending}
+                onClose={() => setEditing(false)}
+                onSubmit={save}
+              />
             )}
           </Card>
         )}

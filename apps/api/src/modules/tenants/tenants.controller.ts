@@ -1,3 +1,6 @@
+import { OperatingRecordDeletionService } from '../rental-properties';
+import { User } from '../identity/entities/user.entity';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import {
   Body,
   Controller,
@@ -27,7 +30,10 @@ import { TenantsService } from './tenants.service';
 @ApiTags('Tenants')
 @Controller('staff/tenants')
 export class TenantsController {
-  constructor(private readonly tenantsService: TenantsService) {}
+  constructor(
+    private readonly deletion: OperatingRecordDeletionService,
+    private readonly tenantsService: TenantsService,
+  ) {}
 
   @Get()
   @RequirePermissions(PERMISSIONS.LEASE_VIEW)
@@ -64,12 +70,15 @@ export class TenantsController {
   }
 
   @Delete(':id')
-  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
-  @ApiOperation({ summary: '删除租客' })
+  @RequirePermissions(PERMISSIONS.DATA_PURGE)
+  @ApiOperation({ summary: '永久删除租客及其下游记录' })
   @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '租客不存在' })
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
-    await this.tenantsService.remove(id);
+  async remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+  ) {
+    await this.deletion.remove('tenant', id, user.id);
     return { success: true };
   }
 }

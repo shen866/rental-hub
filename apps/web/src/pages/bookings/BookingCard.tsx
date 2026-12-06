@@ -1,5 +1,6 @@
+import { confirmDeletion } from '../../lib/confirm-deletion';
 import { CalendarOutline, RightOutline } from 'antd-mobile-icons';
-import { Tag, Dialog } from 'antd-mobile';
+import { Tag, Dialog, Button } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Booking } from '@rental-hub/api-client';
@@ -16,11 +17,13 @@ export default function BookingCard({
   canManage,
   canSign,
   onClose,
+  onDelete,
 }: {
   booking: Booking;
   canManage: boolean;
   canSign: boolean;
   onClose: () => void;
+  onDelete?: () => void;
 }) {
   const navigate = useNavigate();
   const [showDetails, setShowDetails] = useState(false);
@@ -64,6 +67,18 @@ export default function BookingCard({
     )
       onClose();
   };
+
+  async function handleDelete() {
+    if (
+      await confirmDeletion(
+        `永久删除「${booking.contactName ?? '历史预订'}」的预订？`,
+        booking.paymentId
+          ? '预订将永久删除，已转入租约的付款继续归属该租约。'
+          : '联系人、预订和该预订的定金登记将一起删除，无法恢复。',
+      )
+    )
+      onDelete?.();
+  }
 
   /** 签约时携带预订联系人，已选房间时同时带入入住日期。 */
   function openSigning() {
@@ -163,6 +178,18 @@ export default function BookingCard({
             { label: '备注', value: booking.note || '—' },
           ]}
         />
+        {onDelete && (
+          <Button
+            size="middle"
+            fill="solid"
+            block
+            className="mt-4"
+            color="danger"
+            onClick={() => void handleDelete()}
+          >
+            删除预订
+          </Button>
+        )}
       </RecordDetailOverlay>
     </>
   );

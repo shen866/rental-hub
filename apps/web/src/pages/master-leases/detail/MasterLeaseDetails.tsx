@@ -1,8 +1,10 @@
+import { confirmDeletion } from '../../../lib/confirm-deletion';
 import ApartmentExitButton from './ApartmentExitButton';
 import { Button, Card, Tag, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useMasterLeasesControllerGetDeposit,
+  useMasterLeasesControllerRemove,
   useMasterLeasesControllerTakeOver,
   type MasterLease,
 } from '@rental-hub/api-client';
@@ -45,9 +47,13 @@ function formatEscalations(lease: MasterLease) {
 export default function MasterLeaseDetails({
   lease,
   isCurrent,
+  embedded = false,
+  onDeleted,
 }: {
   lease: MasterLease;
   isCurrent: boolean;
+  embedded?: boolean;
+  onDeleted?: () => void | Promise<void>;
 }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -66,13 +72,52 @@ export default function MasterLeaseDetails({
     onError: (error: Error) => Toast.show(getErrorMessage(error)),
   };
   const takeover = useMasterLeasesControllerTakeOver({ mutation: onMutation });
+  const remove = useMasterLeasesControllerRemove({
+    mutation: {
+      onSuccess: async () => {
+        Toast.show({ icon: 'success', content: '拿房合同已删除' });
+        await onDeleted?.();
+        await queryClient.invalidateQueries();
+      },
+      onError: onMutation.onError,
+    },
+  });
+  const canDelete = hasPermission(user, 'data:purge');
   const canTakeOver =
     isCurrent &&
     lease.performanceStatus === 'AWAITING_TAKEOVER' &&
     !lease.exitMethod &&
     hasPermission(user, 'master_lease:manage');
+  const hasCardActions = hasDeposit || canExit || canTakeOver;
+  const deleteInActionRow = embedded && hasCardActions;
   const status = lease.status;
   const statusLabel = masterLeaseStatusLabels[lease.status];
+
+  async function handleDelete() {
+    if (remove.isPending) return;
+    if (
+      await confirmDeletion(
+        `永久删除 ${formatDate(lease.startDate)} 起始的拿房合同？`,
+        '下属租约及续租换房后续合同、账单、收付款、押金和退出记录将一起删除，无法恢复。',
+      )
+    )
+      remove.mutate({ id: lease.id });
+  }
+
+  const deleteButton = canDelete && (
+    <Button
+      size={deleteInActionRow ? 'small' : 'middle'}
+      color="danger"
+      fill="solid"
+      block={!deleteInActionRow}
+      className={embedded && !deleteInActionRow ? 'mt-3' : undefined}
+      loading={remove.isPending}
+      disabled={remove.isPending}
+      onClick={() => void handleDelete()}
+    >
+      删除合同
+    </Button>
+  );
 
   return (
     <>
@@ -148,7 +193,7 @@ export default function MasterLeaseDetails({
             {
               label: '付房东押金',
               value: (
-                <span className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex flex-wrap items-center justify-end gap-2">
                   {formatMoney(lease.depositAmount)}
                   {hasDeposit && (
                     <Tag
@@ -171,7 +216,7 @@ export default function MasterLeaseDetails({
             { label: '租金递增', value: formatEscalations(lease) },
           ]}
         />
-        {(hasDeposit || canExit || canTakeOver) && (
+        {hasCardActions && (
           <div className="card-actions">
             {hasDeposit && (
               <ContractDepositRecords
@@ -191,12 +236,15 @@ export default function MasterLeaseDetails({
               </Button>
             )}
             {canExit && <ApartmentExitButton id={lease.id} />}
+            {deleteInActionRow && deleteButton}
           </div>
         )}
+        {embedded && !deleteInActionRow && deleteButton}
       </Card>
       {lease.exitMethod === 'HANDOVER' &&
         lease.exitProgress === 'COMPLETED' && <HandoverArchive id={lease.id} />}
       <ContractCheckouts contract={{ masterLeaseId: lease.id }} />
+      {!embedded && deleteButton}
     </>
   );
 }

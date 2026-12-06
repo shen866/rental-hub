@@ -204,6 +204,8 @@ export default function MigrationRowEditor({
                       <Button
                         type="button"
                         size="small"
+                        color="danger"
+                        fill="solid"
                         onClick={() => remove(index)}
                       >
                         删除费用

@@ -5,6 +5,7 @@ import {
   LockOutline,
   PayCircleOutline,
   UploadOutline,
+  UserOutline,
 } from 'antd-mobile-icons';
 import { Button, Dialog, List } from 'antd-mobile';
 import { useState } from 'react';
@@ -28,6 +29,7 @@ export default function MyPage() {
   const canViewDeposits =
     hasPermission(user, 'deposit:view') ||
     hasPermission(user, 'master_lease:view');
+  const canManagePeople = hasPermission(user, 'data:purge');
   const canMigrate =
     hasPermission(user, 'import:manage') || hasPermission(user, 'data:export');
   const logout = async () => {
@@ -50,7 +52,7 @@ export default function MyPage() {
     >
       <ProfileHeader />
       <ProfileSettings />
-      {(canViewFlows || canViewDeposits || canMigrate) && (
+      {(canViewFlows || canViewDeposits || canMigrate || canManagePeople) && (
         <section>
           <h2 className={styles.heading}>数据管理</h2>
           <List className={styles.list} data-kind="data">
@@ -84,6 +86,16 @@ export default function MyPage() {
                 arrow
               >
                 押金台账
+              </List.Item>
+            )}
+            {canManagePeople && (
+              <List.Item
+                className={styles.item}
+                prefix={<UserOutline className={styles.icon} />}
+                onClick={() => void navigate('/people')}
+                arrow
+              >
+                租客与房东档案
               </List.Item>
             )}
             {canMigrate && (

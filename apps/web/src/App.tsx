@@ -1,3 +1,4 @@
+import PeoplePage from './pages/people/PeoplePage';
 import RecordReadingPage from './pages/meter-readings/new/RecordReadingPage';
 import WorkOrderCreatePage from './pages/work-orders/new/WorkOrderCreatePage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -158,6 +159,7 @@ export default function App() {
                     path="/settings/fee-types"
                     element={<FeeTypesPage />}
                   />
+                  <Route path="/people" element={<PeoplePage />} />
                   <Route path="/settings/team" element={<TeamPage />} />
                   <Route
                     path="/settings/system"

@@ -1,10 +1,14 @@
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
-import { Card } from 'antd-mobile';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button, Card, Toast } from 'antd-mobile';
 import {
   useLeasesControllerGetById,
+  useLeasesControllerRemove,
   type LeaseDetailResponseDto,
 } from '@rental-hub/api-client';
+import { confirmDeletion } from '../../../lib/confirm-deletion';
+import { getErrorMessage } from '../../../lib/format';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { useAuth } from '../../../auth/AuthContext';
@@ -24,7 +28,9 @@ const leaseTabs = [
 export default function LeaseDetailPage() {
   const { id = '' } = useParams();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const { user } = useAuth();
+  const cache = useQueryClient();
   const [requestedTab, setRequestedTab] = useState(
     () => searchParams.get('tab') ?? 'workbench',
   );
@@ -35,6 +41,19 @@ export default function LeaseDetailPage() {
     query: { enabled: canView },
   });
 
+  const remove = useLeasesControllerRemove({
+    mutation: {
+      onSuccess: async () => {
+        Toast.show({ icon: 'success', content: '租约已删除' });
+        await navigate('/leases', { replace: true });
+        await cache.invalidateQueries();
+      },
+      onError: (error) =>
+        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
+    },
+  });
+
+  const canDelete = hasPermission(user, 'data:purge');
   const canManage = hasPermission(user, 'lease:manage');
   const tabs = hasPermission(user, 'bill:view')
     ? [...leaseTabs, { key: 'bills', title: '账单流水' }]
@@ -52,6 +71,17 @@ export default function LeaseDetailPage() {
     ? `${lease.room?.apartment?.name ?? '公寓'} ${lease.room?.roomNo ?? '房间'} · ${lease.tenant?.name ?? '租客'}`
     : '租约详情';
   const showTabs = canView && !!lease && !query.isLoading && !query.isError;
+
+  async function handleDelete() {
+    if (!lease || remove.isPending) return;
+    if (
+      await confirmDeletion(
+        `永久删除「${title}」的租约？`,
+        '合同附件、账单、收退款、押金、抄表、退房结算及续租、换房生成的后续租约将一起删除，无法恢复。',
+      )
+    )
+      remove.mutate({ id: lease.id });
+  }
 
   if (!canView) {
     return (
@@ -105,6 +135,19 @@ export default function LeaseDetailPage() {
               canUpload={canManage}
               canDelete={hasPermission(user, 'contract_photo:delete')}
             />
+            {canDelete && (
+              <Button
+                size="middle"
+                color="danger"
+                fill="solid"
+                block
+                loading={remove.isPending}
+                disabled={remove.isPending}
+                onClick={() => void handleDelete()}
+              >
+                删除租约
+              </Button>
+            )}
           </div>
         )}
         {lease && activeTab === 'bills' && (

@@ -58,7 +58,7 @@ const permissionDetails: Record<
   },
   'apartment:manage': {
     label: '公寓管理',
-    description: '新增公寓、编辑公寓资料或删除公寓。',
+    description: '新增公寓或编辑公寓资料。',
   },
   'bill:adjust': {
     label: '调整应收金额',
@@ -83,8 +83,7 @@ const permissionDetails: Record<
   },
   'room:manage': {
     label: '房间管理',
-    description:
-      '新增、批量建房、修改房号、配置和目标租金，删除符合条件的房间。',
+    description: '新增和批量创建房间，修改房号、配置和目标租金。',
   },
   'lease:view': {
     label: '租约查看',
@@ -128,7 +127,7 @@ const permissionDetails: Record<
   },
   'landlord:manage': {
     label: '房东管理',
-    description: '新增房东、编辑联系方式或删除房东档案。',
+    description: '新增房东与编辑联系方式。',
   },
   'master_lease:view': {
     label: '拿房合同查看',

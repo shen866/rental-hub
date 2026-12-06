@@ -1,5 +1,5 @@
 import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useMasterLeasesControllerGetById } from '@rental-hub/api-client';
 import { useAuth } from '../../../auth/AuthContext';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
@@ -10,6 +10,7 @@ import MasterLeaseDetails from './MasterLeaseDetails';
 /** 查看指定拿房合同及其交割记录。 */
 export default function MasterLeasePage() {
   const goBack = usePageBack();
+  const navigate = useNavigate();
   const { id = '' } = useParams();
   const { user } = useAuth();
   const canOpen = hasPermission(user, 'master_lease:view');
@@ -24,7 +25,7 @@ export default function MasterLeasePage() {
       back={() =>
         goBack(
           lease && hasPermission(user, 'apartment:view')
-            ? `/apartments/${lease.apartmentId}?tab=contracts`
+            ? `/apartments/${lease.apartmentId}?section=contracts`
             : '/dashboard',
         )
       }
@@ -39,6 +40,11 @@ export default function MasterLeasePage() {
           {lease && (
             <MasterLeaseDetails
               lease={lease}
+              onDeleted={() =>
+                navigate(`/apartments/${lease.apartmentId}?section=contracts`, {
+                  replace: true,
+                })
+              }
               isCurrent={lease.apartment?.currentMasterLeaseId === lease.id}
             />
           )}

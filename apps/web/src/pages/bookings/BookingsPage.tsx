@@ -7,6 +7,7 @@ import {
   bookingsControllerList,
   getBookingsControllerListQueryKey,
   useBookingsControllerClose,
+  useBookingsControllerRemove,
 } from '@rental-hub/api-client';
 import usePopupTarget from '../../hooks/usePopupTarget';
 import { useAuth } from '../../auth/AuthContext';
@@ -67,6 +68,17 @@ export default function BookingsPage() {
   const close = useBookingsControllerClose({
     mutation: { onError, onSuccess: refresh },
   });
+
+  const remove = useBookingsControllerRemove({
+    mutation: {
+      onError,
+      onSuccess: async () => {
+        Toast.show({ icon: 'success', content: '预订已删除' });
+        await refresh();
+      },
+    },
+  });
+  const canDelete = hasPermission(user, 'data:purge');
 
   /** 返回收款前的页面时保留原始预订资料。 */
   async function openCollection(data: BookingCollectionDraft) {
@@ -159,6 +171,11 @@ export default function BookingsPage() {
                   !close.isPending
                 }
                 onClose={() => close.mutate({ id: booking.id })}
+                onDelete={
+                  canDelete && !remove.isPending
+                    ? () => remove.mutate({ id: booking.id })
+                    : undefined
+                }
               />
             ))}
           </AsyncContent>

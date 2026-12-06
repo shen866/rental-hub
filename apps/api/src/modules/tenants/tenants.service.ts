@@ -118,12 +118,6 @@ export class TenantsService {
     });
   }
 
-  /** 删除租客（软删） */
-  async remove(id: string): Promise<void> {
-    await this.getById(id);
-    await this.tenantsRepository.softDelete(id);
-  }
-
   /** 将可见范围与待补录条件应用于每个姓名或电话匹配分支。 */
   private buildListConditions(
     keyword?: string,

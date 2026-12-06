@@ -50,7 +50,7 @@ export default function CheckoutExtraFeeFields({
               type="button"
               size="small"
               color="danger"
-              fill="none"
+              fill="solid"
               aria-label={`删除${fee.name}`}
               onClick={() => onChange?.(value.filter((_, j) => j !== i))}
             >

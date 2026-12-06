@@ -146,23 +146,6 @@ export class LandlordsService {
     });
   }
 
-  /** 删除房东（软删）并记录操作审计。 */
-  async remove(id: string, actorId: string): Promise<void> {
-    await this.getById(id);
-    await this.dataSource.transaction(async (manager) => {
-      await manager.getRepository(Landlord).softDelete(id);
-      await this.audit.record(
-        {
-          action: 'landlord.remove',
-          actorId,
-          targetType: 'landlord',
-          targetId: id,
-        },
-        manager,
-      );
-    });
-  }
-
   /** 仅将有效档案手机号的唯一索引冲突映射为业务冲突。 */
   private async writeWithPhoneCheck<T>(write: () => Promise<T>) {
     try {

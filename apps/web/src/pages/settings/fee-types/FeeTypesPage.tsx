@@ -1,3 +1,4 @@
+import { confirmDeletion } from '../../../lib/confirm-deletion';
 import { Navigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -57,6 +58,18 @@ export default function FeeTypesPage() {
   const types = (query.data?.data ?? []).filter((type) =>
     type.name.toLowerCase().includes(search),
   );
+  async function handleRemove(type: { id: string; name: string }) {
+    if (mutation.isPending) return;
+    if (
+      await confirmDeletion(
+        `移除附加费类型「${type.name}」？`,
+        '移除后，新合同无法选择此类型。既有合同和账单保留签约时的名称。',
+        '移除类型',
+      )
+    )
+      mutation.mutate({ removeId: type.id });
+  }
+
   if (!canManage) return <Navigate to="/more" replace />;
   return (
     <DetailPageLayout title="合同内附加费类型" back="/more">
@@ -95,8 +108,8 @@ export default function FeeTypesPage() {
                       size="small"
                       disabled={mutation.isPending}
                       color="danger"
-                      fill="outline"
-                      onClick={() => mutation.mutate({ removeId: type.id })}
+                      fill="solid"
+                      onClick={() => void handleRemove(type)}
                     >
                       移除
                     </Button>

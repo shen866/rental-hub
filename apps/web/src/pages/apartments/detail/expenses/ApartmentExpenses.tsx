@@ -17,7 +17,7 @@ import ManualExpensePopup from '../../../expenses/ManualExpensePopup';
 import ExpenseCard from '../../../expenses/ExpenseCard';
 
 /** 展示当前公寓的费用记录并提供就地登记入口。 */
-export default function ApartmentExpensesOverview({
+export default function ApartmentExpenses({
   apartment,
 }: {
   apartment: Pick<Apartment, 'id' | 'name'>;

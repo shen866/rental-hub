@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { AddOutline } from 'antd-mobile-icons';
 import { Card, Button, InfiniteScroll, Toast } from 'antd-mobile';
 import { useState, type ComponentProps } from 'react';
@@ -5,6 +6,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   getWorkOrdersControllerListQueryKey,
   useWorkOrderMutations,
+  useWorkOrdersControllerRemove,
   workOrderTypeOptions,
   workOrderStatusLabels,
   WorkOrderDtoStatus,
@@ -35,6 +37,7 @@ export default function WorkOrdersPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const desktop = useDesktopLayout();
+  const cache = useQueryClient();
   const [filters, setFilters] = useState<WorkOrderFilters>(() => {
     const scope = params.get('scope');
     return {
@@ -61,6 +64,17 @@ export default function WorkOrdersPage() {
     { type, scope, apartmentId, pageSize: PAGE_SIZE },
     { query: { enabled: canView } },
   );
+  const remove = useWorkOrdersControllerRemove({
+    mutation: {
+      onSuccess: async () => {
+        setEditor(null);
+        Toast.show({ icon: 'success', content: '工单已删除' });
+        await cache.invalidateQueries();
+      },
+      onError: (error) =>
+        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
+    },
+  });
   const mutations = useWorkOrderMutations({
     onSuccess: (content) => {
       setEditor(null);
@@ -223,7 +237,12 @@ export default function WorkOrdersPage() {
           canManage={canManage}
           canAccept={hasPermission(user, 'work_order:accept')}
           canViewExpenses={hasPermission(user, 'expense:view')}
-          pending={mutations.pending}
+          pending={mutations.pending || remove.isPending}
+          onDelete={
+            hasPermission(user, 'data:purge')
+              ? () => remove.mutate({ id: detailOrder.id })
+              : undefined
+          }
           onClose={() => setEditor(null)}
           onOpenExpense={() => setExpenseId(detailOrder.expenseId ?? null)}
           onAction={handleAction}

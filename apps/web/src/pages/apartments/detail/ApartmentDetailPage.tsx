@@ -1,4 +1,5 @@
-import { Dialog, Toast } from 'antd-mobile';
+import { confirmDeletion } from '../../../lib/confirm-deletion';
+import { Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -11,16 +12,14 @@ import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLay
 import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
 import { getErrorMessage } from '../../../lib/format';
-import ApartmentLandlordProfile from './landlords/ApartmentLandlordProfile';
-import ApartmentMasterLeases from './contracts/ApartmentMasterLeases';
 import ApartmentEditPopup from './ApartmentEditPopup';
 import ApartmentRooms from './rooms/ApartmentRooms';
 import ApartmentWorkbench from './overview/ApartmentWorkbench';
+import ApartmentExpenses from './expenses/ApartmentExpenses';
 
 const workbenchTab = { key: 'workbench', title: '概览' };
 const roomsTab = { key: 'rooms', title: '房间' };
-const landlordsTab = { key: 'landlords', title: '房东档案' };
-const contractsTab = { key: 'contracts', title: '拿房合同' };
+const expensesTab = { key: 'expenses', title: '费用记录' };
 
 /** 公寓详情按合同生效、到期和终止阶段组合信息。 */
 export default function ApartmentDetailPage() {
@@ -34,6 +33,14 @@ export default function ApartmentDetailPage() {
   const [requestedTab, setRequestedTab] = useState(
     () => searchParams.get('tab') ?? workbenchTab.key,
   );
+  const [initialOverviewSection] = useState<
+    'contracts' | 'landlords' | undefined
+  >(() => {
+    const section = searchParams.get('section') ?? searchParams.get('tab');
+    return section === 'contracts' || section === 'landlords'
+      ? section
+      : undefined;
+  });
   const [visitedTabs, setVisitedTabs] = useState(() => new Set([requestedTab]));
 
   const canView = hasPermission(user, 'apartment:view');
@@ -42,14 +49,11 @@ export default function ApartmentDetailPage() {
     query: { enabled: canView },
   });
 
-  const showContracts =
-    hasPermission(user, 'master_lease:view') ||
-    (hasPermission(user, 'master_lease:manage') &&
-      hasPermission(user, 'landlord:view'));
-  const showLandlords = hasPermission(user, 'landlord:view');
+  const showExpenses =
+    hasPermission(user, 'expense:view') ||
+    hasPermission(user, 'expense:manage');
   const tabs = [workbenchTab, roomsTab];
-  if (showContracts) tabs.push(contractsTab);
-  if (showLandlords) tabs.push(landlordsTab);
+  if (showExpenses) tabs.push(expensesTab);
   const selectedTab =
     tabs.find(({ key }) => key === requestedTab) ?? workbenchTab;
   const activeTab = selectedTab.key;
@@ -69,6 +73,7 @@ export default function ApartmentDetailPage() {
     },
   });
 
+  const canDelete = hasPermission(user, 'data:purge');
   const canManage = hasPermission(user, 'apartment:manage');
   const canViewRooms = hasPermission(user, 'room:view');
   const canManageRooms = hasPermission(user, 'room:manage');
@@ -84,13 +89,10 @@ export default function ApartmentDetailPage() {
   const deleteApartment = async () => {
     if (!apartment || remove.isPending) return;
     if (
-      await Dialog.confirm({
-        title: `永久删除「${apartment.name}」？`,
-        content:
-          '仅用于纠正误录。该公寓的房间、拿房合同、租约、账单、收付款及退出记录都将永久删除，无法恢复。',
-        confirmText: '永久删除',
-        cancelText: '取消',
-      })
+      await confirmDeletion(
+        `永久删除「${apartment.name}」？`,
+        '该公寓的房间、拿房合同、租约、账单、收付款、工单、退出记录，以及由这些租约续租或换房生成的后续租约将一起删除，无法恢复。',
+      )
     )
       remove.mutate({ id });
   };
@@ -139,7 +141,9 @@ export default function ApartmentDetailPage() {
                     visitedTabs.has('workbench')) && (
                     <ApartmentWorkbench
                       apartment={apartment}
+                      initialSection={initialOverviewSection}
                       canManage={canManage}
+                      canDelete={canDelete}
                       canViewLedger={canViewLedger}
                       onEdit={() => setEditing(true)}
                       onDelete={() => void deleteApartment()}
@@ -158,17 +162,8 @@ export default function ApartmentDetailPage() {
                     />
                   )}
                 </div>
-                {activeTab === 'landlords' && (
-                  <ApartmentLandlordProfile
-                    key={apartment.landlordContact?.id ?? id}
-                    landlordId={apartment.landlordContact?.id}
-                  />
-                )}
-                {activeTab === 'contracts' && (
-                  <ApartmentMasterLeases
-                    key={apartment.id}
-                    apartment={apartment}
-                  />
+                {activeTab === 'expenses' && (
+                  <ApartmentExpenses key={apartment.id} apartment={apartment} />
                 )}
                 {canManage && (
                   <ApartmentEditPopup

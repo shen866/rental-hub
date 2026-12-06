@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Button, Toast } from 'antd-mobile';
+import { useQueryClient } from '@tanstack/react-query';
 import usePopupTarget from '../../../hooks/usePopupTarget';
 import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
@@ -6,9 +8,17 @@ import CorrectReadingPopup from './CorrectReadingPopup';
 import ActionCard from '../../../components/ActionCard';
 import DescriptionList from '../../../components/DescriptionList/DescriptionList';
 import RecordDetailOverlay from '../../../components/RecordDetailOverlay';
-import type { MeterReadingResponseDto } from '@rental-hub/api-client';
+import {
+  useMeterReadingsControllerRemove,
+  type MeterReadingResponseDto,
+} from '@rental-hub/api-client';
 import type { ReadingPair } from './reading-history';
-import { formatDate, formatDateTime } from '../../../lib/format';
+import { confirmDeletion } from '../../../lib/confirm-deletion';
+import {
+  formatDate,
+  formatDateTime,
+  getErrorMessage,
+} from '../../../lib/format';
 
 function correctionDetail(reading?: MeterReadingResponseDto) {
   if (!reading?.correctedAt) return null;
@@ -18,11 +28,23 @@ function correctionDetail(reading?: MeterReadingResponseDto) {
 /** 展示同一物业同一月份的一组成对水电读数。 */
 export default function ReadingHistoryCard({ pair }: { pair: ReadingPair }) {
   const { user } = useAuth();
+  const cache = useQueryClient();
   const [showDetails, setShowDetails] = useState(false);
   const [correcting, setCorrecting] = useState<MeterReadingResponseDto | null>(
     null,
   );
   const [readingToCorrect, correctionTransition] = usePopupTarget(correcting);
+  const remove = useMeterReadingsControllerRemove({
+    mutation: {
+      onSuccess: async () => {
+        Toast.show({ icon: 'success', content: '读数已删除' });
+        await cache.invalidateQueries();
+      },
+      onError: (error) =>
+        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
+    },
+  });
+  const canDelete = hasPermission(user, 'data:purge');
   const canCorrect = hasPermission(user, 'bill:adjust');
   const utilities = [
     { key: 'water', label: '水表', unit: '吨', reading: pair.water },
@@ -34,6 +56,17 @@ export default function ReadingHistoryCard({ pair }: { pair: ReadingPair }) {
     correctionDetail(pair.water),
     correctionDetail(pair.power),
   ].filter((detail): detail is string => Boolean(detail));
+
+  async function handleDelete(label: string, reading: MeterReadingResponseDto) {
+    if (remove.isPending) return;
+    if (
+      await confirmDeletion(
+        `永久删除 ${pair.location} ${formatDate(pair.month).slice(0, 7)} 的${label}读数？`,
+        '读数及其换表或回零记录将一起删除。仅最新且未被后续记录使用的读数可删除。',
+      )
+    )
+      remove.mutate({ id: reading.id });
+  }
 
   return (
     <>
@@ -126,6 +159,28 @@ export default function ReadingHistoryCard({ pair }: { pair: ReadingPair }) {
               : []),
           ]}
         />
+        {canDelete && (
+          <div className="card-actions">
+            {utilities.map(
+              ({ key, label, reading }) =>
+                reading && (
+                  <Button
+                    key={key}
+                    size="small"
+                    fill="solid"
+                    color="danger"
+                    disabled={remove.isPending}
+                    loading={
+                      remove.isPending && remove.variables?.id === reading.id
+                    }
+                    onClick={() => void handleDelete(label, reading)}
+                  >
+                    删除{label}读数
+                  </Button>
+                ),
+            )}
+          </div>
+        )}
       </RecordDetailOverlay>
       {readingToCorrect && (
         <CorrectReadingPopup

@@ -1,6 +1,9 @@
+import { OperatingRecordDeletionService } from '../../rental-properties';
+import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -10,6 +13,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -44,7 +48,10 @@ import { MeterReadingsService } from '../services/meter-readings.service';
 @ApiTags('MeterReadings')
 @Controller('staff/meter-readings')
 export class MeterReadingsController {
-  constructor(private readonly meterReadingsService: MeterReadingsService) {}
+  constructor(
+    private readonly meterReadingsService: MeterReadingsService,
+    private readonly deletion: OperatingRecordDeletionService,
+  ) {}
 
   @Get()
   @RequireAny(PERMISSIONS.BILL_VIEW, PERMISSIONS.EXPENSE_VIEW)
@@ -132,5 +139,19 @@ export class MeterReadingsController {
     @Body() dto: CorrectMeterReadingDto,
   ) {
     return this.meterReadingsService.correct(id, dto, user.id);
+  }
+
+  @Delete(':id')
+  @RequirePermissions(PERMISSIONS.DATA_PURGE)
+  @ApiOperation({ summary: '删除尚未被后续记录使用的最新读数' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  @ApiConflictResponse({ description: '读数已用于出账、结算、交接或后续抄表' })
+  @ApiNotFoundResponse({ description: '抄表读数不存在' })
+  async remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+  ) {
+    await this.deletion.removeMeterReading(id, user.id);
+    return { success: true };
   }
 }

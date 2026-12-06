@@ -1,5 +1,4 @@
 import { PropertyRoomRecords, ApartmentsService } from '../apartments';
-import { RentalPropertiesService } from './rental-properties.service';
 import { WorkOrderAvailabilityService } from '../work-orders';
 import {
   BadRequestException,
@@ -9,14 +8,12 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
-import { Lease } from '../leases/entities/lease.entity';
 import { ApartmentStatus } from '../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import { RoomLifecycleService } from './room-lifecycle.service';
 import { RoomsService } from './rooms.service';
 
 describe('RoomsService', () => {
-  let rental: RentalPropertiesService;
   let service: RoomsService;
   let roomsRepository: {
     manager: { query: jest.Mock };
@@ -28,14 +25,12 @@ describe('RoomsService', () => {
     create: jest.Mock;
     save: jest.Mock;
     update: jest.Mock;
-    softDelete: jest.Mock;
     createQueryBuilder: jest.Mock;
   };
   let apartmentsService: {
     getById: jest.Mock;
     assertApartmentEditable: jest.Mock;
   };
-  let leasesRepository: { count: jest.Mock };
 
   beforeEach(async () => {
     roomsRepository = {
@@ -48,7 +43,6 @@ describe('RoomsService', () => {
       create: jest.fn((data) => data),
       save: jest.fn((data) => Promise.resolve(data)),
       update: jest.fn(),
-      softDelete: jest.fn(),
       createQueryBuilder: jest.fn(),
     };
     apartmentsService = {
@@ -58,11 +52,9 @@ describe('RoomsService', () => {
         status: ApartmentStatus.OPERATING,
       }),
     };
-    leasesRepository = { count: jest.fn() };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         { provide: PropertyRoomRecords, useExisting: RoomLifecycleService },
-        RentalPropertiesService,
         {
           provide: WorkOrderAvailabilityService,
           useValue: {
@@ -80,15 +72,13 @@ describe('RoomsService', () => {
             transaction: jest.fn((callback) =>
               callback({
                 query: jest.fn().mockResolvedValue([{ share: 0.5 }]),
-                getRepository: (entity: unknown) =>
-                  entity === Lease ? leasesRepository : roomsRepository,
+                getRepository: () => roomsRepository,
               }),
             ),
           },
         },
       ],
     }).compile();
-    rental = module.get(RentalPropertiesService);
     service = module.get(RoomsService);
   });
 
@@ -209,37 +199,6 @@ describe('RoomsService', () => {
       await expect(service.update('r1', { roomNo: '102' })).rejects.toThrow(
         ConflictException,
       );
-    });
-  });
-
-  describe('remove', () => {
-    it('无生效租约时软删除', async () => {
-      roomsRepository.findOne.mockResolvedValue({
-        id: 'r1',
-        apartmentId: 'a1',
-      });
-      roomsRepository.find.mockResolvedValue([]);
-      leasesRepository.count.mockResolvedValue(0);
-      await rental.removeRoom('r1');
-      expect(roomsRepository.softDelete).toHaveBeenCalledWith('r1');
-    });
-
-    it('存在生效租约时拒绝删除', async () => {
-      roomsRepository.findOne.mockResolvedValue({
-        id: 'r1',
-        apartmentId: 'a1',
-      });
-      roomsRepository.find.mockResolvedValue([]);
-      leasesRepository.count.mockResolvedValue(1);
-      await expect(rental.removeRoom('r1')).rejects.toThrow(
-        BadRequestException,
-      );
-      expect(leasesRepository.count).toHaveBeenCalledWith({
-        where: {
-          roomId: 'r1',
-          occupiesRoom: true,
-        },
-      });
     });
   });
 });

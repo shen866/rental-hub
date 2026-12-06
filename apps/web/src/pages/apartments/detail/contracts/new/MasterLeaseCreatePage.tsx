@@ -42,7 +42,7 @@ export default function MasterLeaseCreatePage() {
             lease.status === 'ACTIVE' ||
             (lease.exitMethod && lease.exitProgress !== 'COMPLETED'),
         )));
-  const back = `/apartments/${id}?tab=contracts`;
+  const back = `/apartments/${id}?section=contracts`;
   const close = () =>
     void navigate(back, { replace: true, state: { returnToParent: true } });
   return (

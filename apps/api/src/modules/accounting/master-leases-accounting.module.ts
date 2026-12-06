@@ -1,3 +1,4 @@
+import { RentalPropertiesModule } from '../rental-properties/rental-properties.module';
 import { MasterLeaseLifecycleModule } from '../master-leases/master-lease-lifecycle.module';
 import { MasterLeasesModule } from '../master-leases/master-leases.module';
 import { ManagementHandoverService } from './landlord/management-handover.service';
@@ -13,6 +14,7 @@ import { SignMasterLeaseService } from './landlord/sign-master-lease.service';
 
 @Module({
   imports: [
+    RentalPropertiesModule,
     MasterLeasesModule,
     MasterLeaseLifecycleModule,
     MasterLeaseDepositModule,

@@ -12,20 +12,16 @@ export default function RoomActionSheet({
   room,
   operating,
   editable,
-  deleting,
   transition,
   onClose,
   onEdit,
-  onDelete,
 }: {
   room: Room;
   operating: boolean;
   editable: boolean;
-  deleting: boolean;
   transition: PopupTransition;
   onClose: () => void;
   onEdit: () => void;
-  onDelete: () => void;
 }) {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -67,17 +63,6 @@ export default function RoomActionSheet({
             key: 'lease',
             text: '查看当前租约',
             onClick: () => void navigate(`/leases/${current.id}`),
-          },
-        ]
-      : []),
-    ...(editable
-      ? [
-          {
-            key: 'delete',
-            text: '删除房间',
-            danger: true,
-            disabled: deleting || rented || room.hasOpenBooking,
-            onClick: onDelete,
           },
         ]
       : []),

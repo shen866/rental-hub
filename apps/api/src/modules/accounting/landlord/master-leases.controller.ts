@@ -1,8 +1,13 @@
+import { OperatingRecordDeletionService } from '../../rental-properties';
+import { User } from '../../identity/entities/user.entity';
+import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
+import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { ApartmentExitDto } from './apartment-exit.dto';
 import { ApartmentManagementService } from '../../master-leases';
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -41,6 +46,7 @@ import { ManagementHandover } from '../../master-leases/entities/management-hand
 @Controller('staff/master-leases')
 export class MasterLeasesController {
   constructor(
+    private readonly deletion: OperatingRecordDeletionService,
     private readonly apartmentManagement: ApartmentManagementService,
     private readonly management: ManagementHandoverService,
     private readonly masterLeasesService: MasterLeasesService,
@@ -119,5 +125,18 @@ export class MasterLeasesController {
   async getDeposit(@Param('id', ParseUUIDPipe) id: string) {
     await this.masterLeasesService.getById(id);
     return this.landlordDepositService.getWithTransactions(id);
+  }
+
+  @Delete(':id')
+  @RequirePermissions(PERMISSIONS.DATA_PURGE)
+  @ApiOperation({ summary: '永久删除拿房合同及其下游记录' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  @ApiNotFoundResponse({ description: '拿房合同不存在' })
+  async remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+  ) {
+    await this.deletion.remove('masterLease', id, user.id);
+    return { success: true };
   }
 }

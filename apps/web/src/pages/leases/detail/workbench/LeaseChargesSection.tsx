@@ -1,14 +1,18 @@
-import { Button, Card, Space } from 'antd-mobile';
+import { Button, Card, Space, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import {
   useLeaseChargesControllerSummary,
+  useLeaseChargesControllerRemove,
   type LeaseCharge,
   type LeaseDetailResponseDto,
 } from '@rental-hub/api-client';
+import { useAuth } from '../../../../auth/AuthContext';
+import { confirmDeletion } from '../../../../lib/confirm-deletion';
+import { hasPermission } from '../../../../lib/permissions';
 import usePopupTarget from '../../../../hooks/usePopupTarget';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
 import RecordDetailOverlay from '../../../../components/RecordDetailOverlay';
-import { today } from '../../../../lib/format';
+import { getErrorMessage, today } from '../../../../lib/format';
 import { rentCycleLabels } from '../../../../lib/labels';
 import ReadingHistoryList from '../../../meter-readings/history/ReadingHistoryList';
 import LeaseContractFeeRows from '../LeaseContractFeeRows';
@@ -32,6 +36,7 @@ export default function LeaseChargesSection({
   endDate?: string;
   canAdjustBills: boolean;
 }) {
+  const { user } = useAuth();
   const [readingsVisible, setReadingsVisible] = useState(false);
   const [editing, setEditing] = useState<LeaseCharge>();
   const [stopping, setStopping] = useState<LeaseCharge>();
@@ -40,7 +45,29 @@ export default function LeaseChargesSection({
   const summary = useLeaseChargesControllerSummary(lease.id, {
     query: { enabled: canViewBills },
   });
+  const remove = useLeaseChargesControllerRemove({
+    mutation: {
+      onSuccess: async () => {
+        Toast.show({ icon: 'success', content: '合同外费用已删除' });
+        await summary.refetch();
+      },
+      onError: (error) =>
+        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
+    },
+  });
+  const canDelete = active && hasPermission(user, 'data:purge');
   const charges = summary.data?.data.charges ?? [];
+  async function handleDelete(charge: LeaseCharge) {
+    if (remove.isPending) return;
+    if (
+      await confirmDeletion(
+        `永久删除「${charge.name}」？`,
+        '尚未出账的合同外费用可永久删除。已有账单覆盖的费用可以停用。',
+      )
+    )
+      remove.mutate({ leaseId: lease.id, id: charge.id });
+  }
+
   return (
     <section aria-labelledby="lease-charges-heading">
       <div className="section-heading">
@@ -117,6 +144,11 @@ export default function LeaseChargesSection({
                     }
                     onEdit={() => setEditing(charge)}
                     onStop={() => setStopping(charge)}
+                    onDelete={
+                      canDelete && !remove.isPending
+                        ? () => void handleDelete(charge)
+                        : undefined
+                    }
                   />
                 ))}
               </AsyncContent>

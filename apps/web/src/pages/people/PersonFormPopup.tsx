@@ -88,7 +88,7 @@ export default function PersonFormPopup({
               <Button
                 size="small"
                 color="danger"
-                fill="outline"
+                fill="solid"
                 loading={pending}
                 disabled={pending}
                 onClick={onRemove}

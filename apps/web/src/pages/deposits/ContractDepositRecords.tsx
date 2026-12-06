@@ -31,7 +31,7 @@ export default function ContractDepositRecords({
         onClick={() => setVisible(true)}
       >
         <CollectMoneyOutline aria-hidden="true" />
-        查看押金记录
+        押金记录
       </Button>
       <RecordDetailOverlay label="押金记录" visible={visible} onClose={close}>
         <AsyncContent

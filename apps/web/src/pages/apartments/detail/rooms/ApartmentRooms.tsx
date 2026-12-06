@@ -1,16 +1,11 @@
 import { AddOutline } from 'antd-mobile-icons';
-import { Button, Segmented, Dialog, Toast } from 'antd-mobile';
+import { Button, Segmented } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  useRoomsControllerList,
-  useRoomsControllerRemove,
-  type Room,
-} from '@rental-hub/api-client';
+import { useRoomsControllerList, type Room } from '@rental-hub/api-client';
 import usePopupTarget from '../../../../hooks/usePopupTarget';
 import RoomActionSheet from './RoomActionSheet';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
-import { getErrorMessage } from '../../../../lib/format';
 import RoomMatrixFloors from '../../../rooms/RoomMatrixFloors';
 import { compareRoomsByFloorAndNumber } from '../../../rooms/room';
 import ApartmentRoomListItem from './ApartmentRoomListItem';
@@ -18,7 +13,7 @@ import RoomEditPopup from '../../../rooms/RoomEditPopup';
 
 type ApartmentRoomMode = 'operating' | 'evaluating' | 'terminated';
 
-/** 按公寓阶段展示紧凑房间列表或速览，并保留资料编辑与删除约束。 */
+/** 按公寓阶段展示紧凑房间列表或速览，支持查看与编辑房间资料。 */
 export default function ApartmentRooms({
   apartmentId,
   mode,
@@ -44,16 +39,6 @@ export default function ApartmentRooms({
     void query.refetch();
     onChanged();
   };
-  const remove = useRoomsControllerRemove({
-    mutation: {
-      onSuccess: () => {
-        Toast.show({ icon: 'success', content: '房间已删除' });
-        handleSaved();
-      },
-      onError: (error) =>
-        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
-    },
-  });
   const rooms = [...(query.data?.data.items ?? [])].sort(
     compareRoomsByFloorAndNumber,
   );
@@ -62,17 +47,6 @@ export default function ApartmentRooms({
   const [formRoom, editTransition] = usePopupTarget(editingRoom);
   const evaluating = mode === 'evaluating';
   const editable = canManage && mode !== 'terminated';
-  /** 仅在确认后调用删除接口，由服务端校验合同和退房结算。 */
-  const deleteRoom = async (room: Room) => {
-    if (remove.isPending) return;
-    if (
-      await Dialog.confirm({
-        content: `确认删除房间 ${room.roomNo}？存在未解约的合同或尚未完成的退房结算时，不能删除。`,
-      })
-    )
-      remove.mutate({ id: room.id });
-  };
-
   return (
     <>
       <div
@@ -150,10 +124,8 @@ export default function ApartmentRooms({
           transition={menuTransition}
           operating={mode === 'operating'}
           editable={editable}
-          deleting={remove.isPending}
           onClose={() => setActionRoomId(null)}
           onEdit={() => setEditingRoom(menuRoom)}
-          onDelete={() => void deleteRoom(menuRoom)}
         />
       )}
       {canView && formRoom && (

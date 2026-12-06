@@ -1,6 +1,9 @@
+import { ApiOperation } from '@nestjs/swagger';
+import { OperatingRecordDeletionService } from '../rental-properties';
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -8,7 +11,12 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiNotFoundResponse,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../identity/entities/user.entity';
 import { RequireAny } from '../../common/decorators/require-any-permissions.decorator';
@@ -24,7 +32,10 @@ import { Booking } from './entities/booking.entity';
 @ApiTags('Bookings')
 @Controller('staff/bookings')
 export class BookingsController {
-  constructor(private readonly bookings: BookingsService) {}
+  constructor(
+    private readonly deletion: OperatingRecordDeletionService,
+    private readonly bookings: BookingsService,
+  ) {}
 
   @Get()
   @RequireAny(PERMISSIONS.LEASE_VIEW, PERMISSIONS.LEASE_MANAGE)
@@ -45,6 +56,19 @@ export class BookingsController {
   @ApiOkResponse({ type: SuccessResponseDto })
   async close(@Param('id', ParseUUIDPipe) id: string) {
     await this.bookings.close(id);
+    return { success: true };
+  }
+
+  @Delete(':id')
+  @RequirePermissions(PERMISSIONS.DATA_PURGE)
+  @ApiOperation({ summary: '永久删除预订及其下游记录' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  @ApiNotFoundResponse({ description: '预订不存在' })
+  async remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+  ) {
+    await this.deletion.remove('booking', id, user.id);
     return { success: true };
   }
 }

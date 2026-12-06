@@ -1,7 +1,9 @@
+import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import { RequireAny } from '../../../common/decorators/require-any-permissions.decorator';
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -9,6 +11,8 @@ import {
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
+  ApiConflictResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -52,6 +56,21 @@ export class LeaseChargesController {
     @Body() dto: CreateLeaseChargeDto,
   ) {
     return this.service.create(leaseId, dto);
+  }
+
+  @Delete('recurring/:id')
+  @RequirePermissions(PERMISSIONS.DATA_PURGE)
+  @ApiOperation({ summary: '删除尚未出账的合同外服务' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  @ApiConflictResponse({ description: '此服务已经出账' })
+  @ApiNotFoundResponse({ description: '租约或合同外服务不存在' })
+  async remove(
+    @Param('leaseId', ParseUUIDPipe) leaseId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+  ) {
+    await this.service.remove(leaseId, id, user.id);
+    return { success: true };
   }
 
   @Post('recurring/:id/stop')

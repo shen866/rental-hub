@@ -1,3 +1,4 @@
+import { confirmDeletion } from '../../lib/confirm-deletion';
 import { BillOutline, CheckOutline, SendOutline } from 'antd-mobile-icons';
 import { Input, Button, Tag, Dialog } from 'antd-mobile';
 import { useState } from 'react';
@@ -35,6 +36,7 @@ export default function WorkOrderDetailsPopup({
   transition,
   onClose,
   onOpenExpense,
+  onDelete,
   onAction,
 }: {
   order: WorkOrderDto;
@@ -45,6 +47,7 @@ export default function WorkOrderDetailsPopup({
   transition: PopupTransition;
   onClose: () => void;
   onOpenExpense: () => void;
+  onDelete?: () => void;
   onAction: (
     action: WorkOrderAction,
     values?: { assigneeId?: string; completion?: CompleteWorkOrderDto },
@@ -69,6 +72,17 @@ export default function WorkOrderDetailsPopup({
     )
       onAction('accept');
   };
+
+  async function handleDelete() {
+    if (pending) return;
+    if (
+      await confirmDeletion(
+        `永久删除这条${workOrderTypeLabels[order.type]}工单？`,
+        '工单及由它生成的应付、付款和冲正记录将一起删除，无法恢复。',
+      )
+    )
+      onDelete?.();
+  }
 
   return (
     <FullPageTaskLayout
@@ -226,6 +240,18 @@ export default function WorkOrderDetailsPopup({
               </Button>
             )}
           </>
+        )}
+        {onDelete && !formMode && (
+          <Button
+            size="middle"
+            fill="solid"
+            block
+            color="danger"
+            disabled={pending}
+            onClick={() => void handleDelete()}
+          >
+            删除工单
+          </Button>
         )}
       </div>
     </FullPageTaskLayout>

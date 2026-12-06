@@ -1236,10 +1236,6 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       .query({ roomId, bookingId: id, availableFrom: key(0) })
       .expect(200);
     expect(ownRoom.body.data.total).toBe(1);
-    await f.req
-      .delete(`/api/v1/staff/rooms/${roomId}`)
-      .set(headers)
-      .expect(409);
     const sign = (dto: object) =>
       f.req
         .post('/api/v1/staff/leases')

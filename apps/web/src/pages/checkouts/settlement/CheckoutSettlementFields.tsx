@@ -120,7 +120,13 @@ export default function CheckoutSettlementFields({
           renderHeader={({ index }, { remove }) => (
             <div className="flex items-center justify-between">
               其他费用 {index + 1}
-              <Button size="small" type="button" onClick={() => remove(index)}>
+              <Button
+                size="small"
+                color="danger"
+                fill="solid"
+                type="button"
+                onClick={() => remove(index)}
+              >
                 删除费用
               </Button>
             </div>

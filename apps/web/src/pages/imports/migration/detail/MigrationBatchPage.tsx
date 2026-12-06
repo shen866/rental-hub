@@ -479,23 +479,6 @@ export default function MigrationBatchPage() {
                 <SendOutline aria-hidden="true" />
                 确认迁入
               </Button>
-              <Button
-                size="small"
-                color="danger"
-                fill="outline"
-                loading={removeBatch.isPending}
-                onClick={async () => {
-                  if (
-                    await Dialog.confirm({
-                      content: '删除整个待提交批次？',
-                    })
-                  )
-                    removeBatch.mutate({ batchId });
-                }}
-              >
-                <DeleteOutline aria-hidden="true" />
-                删除批次
-              </Button>
             </div>
           </div>
           <div
@@ -533,6 +516,26 @@ export default function MigrationBatchPage() {
               />
             ))}
           </div>
+          <Button
+            size="middle"
+            color="danger"
+            fill="solid"
+            block
+            className="mt-4"
+            loading={removeBatch.isPending}
+            disabled={removeBatch.isPending || confirmBatch.isPending}
+            onClick={async () => {
+              if (
+                await Dialog.confirm({
+                  content: '删除整个待提交批次？',
+                })
+              )
+                removeBatch.mutate({ batchId });
+            }}
+          >
+            <DeleteOutline aria-hidden="true" />
+            删除批次
+          </Button>
         </section>
       )}
       <input

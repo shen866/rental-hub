@@ -53,11 +53,9 @@ export default function ApartmentMasterLeases({
 
   return (
     <section aria-label="拿房合同" className="flex flex-col gap-3">
-      {canRecord && (
-        <div
-          className="[--field-trigger-text-margin-inline-end:auto] [--metric-label-margin-inline-end:auto] flex
-          items-center justify-end gap-2 min-h-11"
-        >
+      <div className="section-heading [--section-heading-margin-bottom:0px]">
+        <h2>拿房合同</h2>
+        {canRecord && (
           <Button
             size="small"
             color="primary"
@@ -68,8 +66,8 @@ export default function ApartmentMasterLeases({
             <FileOutline aria-hidden="true" />
             录入合同
           </Button>
-        </div>
-      )}
+        )}
+      </div>
       {canView ? (
         <>
           <AsyncContent
@@ -84,6 +82,7 @@ export default function ApartmentMasterLeases({
                 key={currentId}
                 lease={current.data.data}
                 isCurrent
+                embedded
               />
             )}
           </AsyncContent>

@@ -1,3 +1,5 @@
+import { AuditService } from '../../audit';
+import { rentalMonthIndex } from '../../leases/entities/rental-month';
 import { randomUUID } from 'node:crypto';
 import { DepositType } from '../../deposit-accounts/entities/deposit.entity';
 import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
@@ -38,6 +40,7 @@ export class LeaseChargesService {
     private readonly deposits: DepositService,
     private readonly keys: KeyDepositsService,
     private readonly agreements: LeaseChargeAgreementsService,
+    private readonly audit: AuditService,
   ) {}
 
   /** 费用和钥匙实际记录在同一详情查询，读取不产生收退款。 */
@@ -67,6 +70,32 @@ export class LeaseChargesService {
       const charge = await this.agreements.create(manager, lease, dto);
       await this.generate(lease, manager);
       return manager.findOneByOrFail(LeaseCharge, { id: charge.id });
+    });
+  }
+
+  /** 只删除从未出账的服务，保留已经由账单确认的服务历史。 */
+  async remove(leaseId: string, id: string, actorId: string) {
+    await this.dataSource.transaction(async (manager) => {
+      const lease = await this.lockLease(leaseId, manager);
+      const repo = manager.getRepository(LeaseCharge);
+      const charge = await repo.findOneBy({ id, leaseId });
+      if (!charge) throw new NotFoundException('合同外服务不存在');
+      if (
+        charge.prepaidThrough ||
+        charge.nextMonth !== rentalMonthIndex(lease.startDate, charge.startDate)
+      )
+        throw new ConflictException('已有账单覆盖的服务只能停用');
+      await repo.delete(id);
+      await this.audit.record(
+        {
+          action: 'leaseCharge.delete',
+          actorId,
+          targetType: 'leaseCharge',
+          targetId: id,
+          details: { leaseId },
+        },
+        manager,
+      );
     });
   }
 

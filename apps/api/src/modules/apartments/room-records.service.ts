@@ -6,14 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import {
-  DataSource,
-  EntityManager,
-  In,
-  IsNull,
-  Not,
-  Repository,
-} from 'typeorm';
+import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
 import { ApartmentsService } from './apartments.service';
 import { ApartmentStatus } from './entities/apartment.entity';
 import { Room, RoomStatus } from './entities/room.entity';
@@ -113,9 +106,5 @@ export class RoomRecordsService {
       if (duplicates > 0) throw new ConflictException('房间号已存在');
     }
     await this.roomLifecycle.saveManualEdit(room, data);
-  }
-
-  async archive(manager: EntityManager, roomId: string) {
-    await manager.getRepository(Room).softDelete(roomId);
   }
 }

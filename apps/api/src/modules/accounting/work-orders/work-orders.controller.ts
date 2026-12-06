@@ -1,13 +1,22 @@
+import { ApiOperation } from '@nestjs/swagger';
+import { OperatingRecordDeletionService } from '../../rental-properties';
+import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiNotFoundResponse,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
@@ -28,6 +37,7 @@ import { ManualExpensesService } from '../../expenses';
 @Controller('staff/work-orders')
 export class WorkOrdersController {
   constructor(
+    private readonly deletion: OperatingRecordDeletionService,
     private readonly workOrders: WorkOrdersService,
     private readonly acceptance: AcceptWorkOrderService,
     private readonly expenses: ManualExpensesService,
@@ -82,5 +92,18 @@ export class WorkOrdersController {
   @ApiCreatedResponse({ type: WorkOrderDto })
   accept(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
     return this.acceptance.accept(id, user.id);
+  }
+
+  @Delete(':id')
+  @RequirePermissions(PERMISSIONS.DATA_PURGE)
+  @ApiOperation({ summary: '永久删除工单及其下游记录' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  @ApiNotFoundResponse({ description: '工单不存在' })
+  async remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+  ) {
+    await this.deletion.remove('workOrder', id, user.id);
+    return { success: true };
   }
 }

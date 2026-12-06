@@ -1,3 +1,5 @@
+import { OperatingRecordDeletionService } from '../../rental-properties';
+import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import { LeaseAccountQueryService } from './lease-account-query.service';
 import { VoidLeaseService } from '../void-lease.service';
 import { checkoutRentPeriod } from '../../leases/entities/rental-month';
@@ -18,6 +20,7 @@ import { LeaseContractSide } from '../../leases/entities/lease-contract.entity';
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -51,6 +54,7 @@ import { SignLeaseService } from './sign-lease.service';
 @Controller('staff/leases')
 export class LeasesController {
   constructor(
+    private readonly deletion: OperatingRecordDeletionService,
     private readonly leasesService: LeaseAccountQueryService,
     private readonly signLeaseService: SignLeaseService,
     private readonly voids: VoidLeaseService,
@@ -157,5 +161,18 @@ export class LeasesController {
     @Body() dto: RenewLeaseDto,
   ) {
     return this.renewLeaseService.execute(id, dto, user.id);
+  }
+
+  @Delete(':id')
+  @RequirePermissions(PERMISSIONS.DATA_PURGE)
+  @ApiOperation({ summary: '永久删除租约及其下游记录' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  @ApiNotFoundResponse({ description: '租约不存在' })
+  async remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+  ) {
+    await this.deletion.remove('lease', id, user.id);
+    return { success: true };
   }
 }

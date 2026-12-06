@@ -1,4 +1,6 @@
-import { RentalPropertiesService } from './rental-properties.service';
+import { OperatingRecordDeletionService } from './operating-record-deletion.service';
+import { User } from '../identity/entities/user.entity';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import {
   Body,
   Controller,
@@ -36,7 +38,7 @@ import { RoomsService } from './rooms.service';
 @Controller('staff/rooms')
 export class RoomsController {
   constructor(
-    private readonly rental: RentalPropertiesService,
+    private readonly deletion: OperatingRecordDeletionService,
     private readonly roomsService: RoomsService,
   ) {}
 
@@ -84,13 +86,15 @@ export class RoomsController {
   }
 
   @Delete(':id')
-  @RequirePermissions(PERMISSIONS.ROOM_MANAGE)
-  @ApiOperation({ summary: '删除房间' })
+  @RequirePermissions(PERMISSIONS.DATA_PURGE)
+  @ApiOperation({ summary: '永久删除房间及其下游记录' })
   @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '房间不存在' })
-  @ApiBadRequestResponse({ description: '该房间存在生效中的租约，无法删除' })
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
-    await this.rental.removeRoom(id);
+  async remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+  ) {
+    await this.deletion.remove('room', id, user.id);
     return { success: true };
   }
 }

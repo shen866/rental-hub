@@ -11,12 +11,14 @@ export default function LeaseChargeListItem({
   canAdjust,
   onEdit,
   onStop,
+  onDelete,
 }: {
   charge: LeaseCharge;
   canManage: boolean;
   canAdjust: boolean;
   onEdit: () => void;
   onStop: () => void;
+  onDelete?: () => void;
 }) {
   const [actionsVisible, setActionsVisible] = useState(false);
   const planned = charge.startDate > today();
@@ -33,6 +35,13 @@ export default function LeaseChargeListItem({
         ]
       : []),
   ];
+  if (onDelete)
+    actions.push({
+      key: 'delete',
+      text: '删除费用',
+      danger: true,
+      onClick: onDelete,
+    });
   const canOpenActions = actions.length > 0;
   const details = (
     <>

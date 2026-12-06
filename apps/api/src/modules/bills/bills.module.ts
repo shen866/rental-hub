@@ -1,3 +1,4 @@
+import { AuditModule } from '../audit/audit.module';
 import { LeaseChargeAgreementsService } from './services/lease-charge-agreements.service';
 import { ContractChargeCorrectionsService } from './services/contract-charge-corrections.service';
 import { BillStatementItem } from './entities/bill-statement-item.entity';
@@ -40,6 +41,7 @@ import { PaymentsController } from './controllers/payments.controller';
 @Module({
   imports: [
     RentalPropertiesModule,
+    AuditModule,
     LeaseDataModule,
     LeaseDepositModule,
     LeaseBillingCursorModule,

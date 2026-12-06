@@ -1171,7 +1171,7 @@
             "description": "公寓不存在"
           }
         },
-        "summary": "永久删除公寓及其经营记录",
+        "summary": "永久删除公寓及其下游记录",
         "tags": ["Apartments"]
       }
     },
@@ -1529,14 +1529,11 @@
               }
             }
           },
-          "400": {
-            "description": "该房间存在生效中的租约，无法删除"
-          },
           "404": {
             "description": "房间不存在"
           }
         },
-        "summary": "删除房间",
+        "summary": "永久删除房间及其下游记录",
         "tags": ["Rooms"]
       }
     },
@@ -1700,7 +1697,7 @@
             "description": "租客不存在"
           }
         },
-        "summary": "删除租客",
+        "summary": "永久删除租客及其下游记录",
         "tags": ["Tenants"]
       }
     },
@@ -1768,6 +1765,49 @@
             }
           }
         },
+        "tags": ["LeaseCharges"]
+      }
+    },
+    "/api/v1/staff/leases/{leaseId}/charges/recurring/{id}": {
+      "delete": {
+        "operationId": "LeaseChargesController_remove",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "租约或合同外服务不存在"
+          },
+          "409": {
+            "description": "此服务已经出账"
+          }
+        },
+        "summary": "删除尚未出账的合同外服务",
         "tags": ["LeaseCharges"]
       }
     },
@@ -3254,6 +3294,39 @@
         },
         "summary": "更正房间分表读数（限改读数/抄表日期，原因必填留痕，并重算受影响账单）",
         "tags": ["MeterReadings"]
+      },
+      "delete": {
+        "operationId": "MeterReadingsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "抄表读数不存在"
+          },
+          "409": {
+            "description": "读数已用于出账、结算、交接或后续抄表"
+          }
+        },
+        "summary": "删除尚未被后续记录使用的最新读数",
+        "tags": ["MeterReadings"]
       }
     },
     "/api/v1/staff/leases/{id}/payments": {
@@ -3733,6 +3806,38 @@
         "tags": ["Bookings"]
       }
     },
+    "/api/v1/staff/bookings/{id}": {
+      "delete": {
+        "operationId": "BookingsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "预订不存在"
+          }
+        },
+        "summary": "永久删除预订及其下游记录",
+        "tags": ["Bookings"]
+      }
+    },
     "/api/v1/staff/leases": {
       "get": {
         "operationId": "LeasesController_list",
@@ -3905,6 +4010,36 @@
             "description": "租约不存在"
           }
         },
+        "tags": ["Leases"]
+      },
+      "delete": {
+        "operationId": "LeasesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "租约不存在"
+          }
+        },
+        "summary": "永久删除租约及其下游记录",
         "tags": ["Leases"]
       }
     },
@@ -4974,7 +5109,7 @@
             "description": "房东不存在"
           }
         },
-        "summary": "删除房东",
+        "summary": "永久删除房东及其下游记录",
         "tags": ["Landlords"]
       }
     },
@@ -5182,6 +5317,36 @@
           }
         },
         "summary": "拿房合同详情",
+        "tags": ["MasterLeases"]
+      },
+      "delete": {
+        "operationId": "MasterLeasesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "拿房合同不存在"
+          }
+        },
+        "summary": "永久删除拿房合同及其下游记录",
         "tags": ["MasterLeases"]
       }
     },
@@ -6278,6 +6443,38 @@
             }
           }
         },
+        "tags": ["WorkOrders"]
+      }
+    },
+    "/api/v1/staff/work-orders/{id}": {
+      "delete": {
+        "operationId": "WorkOrdersController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "工单不存在"
+          }
+        },
+        "summary": "永久删除工单及其下游记录",
         "tags": ["WorkOrders"]
       }
     },

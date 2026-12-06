@@ -111,7 +111,7 @@ export default function LeaseFeeFields({
               type="button"
               size="small"
               color="danger"
-              fill="none"
+              fill="solid"
               disabled={value.length === 0}
               aria-label={`移除第 ${index + 1} 项附加费`}
               onClick={() => onChange?.(value.filter((_, i) => i !== index))}

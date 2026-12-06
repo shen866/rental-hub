@@ -1,11 +1,7 @@
-import { deleteApartment } from './delete-apartment';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ApartmentsService, ListApartmentsQueryDto } from '../apartments';
 import { RoomsService } from './rooms.service';
-import { RoomLifecycleService } from './room-lifecycle.service';
-import { RoomStatus } from '../apartments/entities/room.entity';
-import { Lease } from '../leases/entities/lease.entity';
 import { MasterLease } from '../master-leases/entities/master-lease.entity';
 @Injectable()
 export class RentalPropertiesService {
@@ -13,7 +9,6 @@ export class RentalPropertiesService {
     private readonly db: DataSource,
     private readonly apartments: ApartmentsService,
     private readonly rooms: RoomsService,
-    private readonly roomLifecycle: RoomLifecycleService,
   ) {}
   /** 一次读出本页公寓内的预订标记，保留分页顺序。 */
   async listApartments(query: ListApartmentsQueryDto) {
@@ -48,26 +43,5 @@ export class RentalPropertiesService {
     }
     apartment.rooms = await this.rooms.withBookingFlags(apartment.rooms);
     return apartment;
-  }
-  removeApartment(id: string) {
-    return this.db.transaction('SERIALIZABLE', (manager) =>
-      deleteApartment(manager, id),
-    );
-  }
-  /** 删除未使用单元后重算分摊；有待首款或生效租约时禁止删除。 */
-  async removeRoom(roomId: string): Promise<void> {
-    const room = await this.rooms.getById(roomId);
-    await this.apartments.assertApartmentEditable(room.apartmentId);
-    await this.db.transaction(async (manager) => {
-      const current = await this.roomLifecycle.lockRoom(manager, roomId);
-      const activeLeases = await manager.getRepository(Lease).count({
-        where: { roomId, occupiesRoom: true },
-      });
-      if (activeLeases > 0 || current.status === RoomStatus.PENDING_MOVE_OUT)
-        throw new BadRequestException('该房间存在待首款或生效租约，无法删除');
-      await this.roomLifecycle.assertNoPaidBooking(manager, roomId);
-      await this.rooms.archive(manager, roomId);
-      await this.roomLifecycle.recalculateCostShares(manager, room.apartmentId);
-    });
   }
 }

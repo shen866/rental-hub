@@ -63,7 +63,7 @@ export default function MasterLeaseEscalationFields({
             <Button
               type="button"
               size="small"
-              fill="none"
+              fill="solid"
               color="danger"
               aria-label={`移除档位 ${index + 1}`}
               onClick={() =>

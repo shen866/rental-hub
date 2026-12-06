@@ -1,3 +1,4 @@
+import { OperatingRecordDeletionService } from '../rental-properties';
 import {
   Body,
   Controller,
@@ -31,7 +32,10 @@ import { LandlordsService } from './landlords.service';
 @ApiTags('Landlords')
 @Controller('staff/landlords')
 export class LandlordsController {
-  constructor(private readonly landlordsService: LandlordsService) {}
+  constructor(
+    private readonly deletion: OperatingRecordDeletionService,
+    private readonly landlordsService: LandlordsService,
+  ) {}
 
   @Get()
   @RequirePermissions(PERMISSIONS.LANDLORD_VIEW)
@@ -77,15 +81,15 @@ export class LandlordsController {
   }
 
   @Delete(':id')
-  @RequirePermissions(PERMISSIONS.LANDLORD_MANAGE)
-  @ApiOperation({ summary: '删除房东' })
+  @RequirePermissions(PERMISSIONS.DATA_PURGE)
+  @ApiOperation({ summary: '永久删除房东及其下游记录' })
   @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '房东不存在' })
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: User,
   ) {
-    await this.landlordsService.remove(id, user.id);
+    await this.deletion.remove('landlord', id, user.id);
     return { success: true };
   }
 }
