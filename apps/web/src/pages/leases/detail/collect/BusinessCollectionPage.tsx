@@ -18,7 +18,7 @@ import {
 } from '@rental-hub/api-client';
 import Form from '../../../../components/Form';
 import type { BookingCollectionDraft } from '../../../bookings/BookingFormPopup';
-import DetailPageFrame from '../../../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../../../components/DetailPageLayout/DetailPageLayout';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
 import usePageBack from '../../../../hooks/usePageBack';
 import { useAuth } from '../../../../auth/AuthContext';
@@ -205,7 +205,7 @@ export default function BusinessCollectionPage({
     collection.mutate(values);
   }
   return (
-    <DetailPageFrame
+    <DetailPageLayout
       desktopDrawer
       title={title}
       back={id ? `/leases/${id}` : '/bookings'}
@@ -360,6 +360,6 @@ export default function BusinessCollectionPage({
           ],
         ]}
       />
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

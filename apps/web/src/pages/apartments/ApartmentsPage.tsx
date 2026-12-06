@@ -17,7 +17,7 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import ModulePageFrame from '../../components/ModulePageFrame';
+import PrimaryPageLayout from '../../components/PrimaryPageLayout';
 import { moduleLabels } from '../../lib/navigation';
 import useCardList from '../../hooks/useCardList';
 import useListStatusCounts from '../../hooks/useListStatusCounts';
@@ -126,7 +126,7 @@ export default function ApartmentsPage() {
   };
 
   return (
-    <ModulePageFrame
+    <PrimaryPageLayout
       title={moduleLabels.property}
       actions={
         canView && list.data && <small>{list.data.data.total} 处公寓</small>
@@ -209,6 +209,6 @@ export default function ApartmentsPage() {
           loadMore={list.loadMore}
         />
       )}
-    </ModulePageFrame>
+    </PrimaryPageLayout>
   );
 }

@@ -3,7 +3,7 @@ import { useContext } from 'react';
 import {
   FormOwnerContext,
   TaskFormContext,
-} from './DetailPageFrame/footer-context';
+} from './DetailPageLayout/footer-context';
 
 /**
  * 在 Form.footer 中提交所属表单。页框底部的按钮通过原生 form 属性关联表单。

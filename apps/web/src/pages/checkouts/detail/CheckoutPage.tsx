@@ -1,5 +1,5 @@
 import Form from '../../../components/Form';
-import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from '../../../components/CompactTaskOverlay';
 import { useNavigate, useParams } from 'react-router-dom';
 import { BillOutline, StopOutline } from 'antd-mobile-icons';
 import { TextArea, Button, Card, Tag, Toast } from 'antd-mobile';
@@ -10,7 +10,7 @@ import {
   useCheckoutsControllerVoid,
 } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../../lib/status-color';
-import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { leaseLiabilityEndDate } from '../../leases/lease';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import DescriptionList from '../../../components/DescriptionList/DescriptionList';
@@ -74,7 +74,7 @@ export default function CheckoutPage() {
   });
 
   return (
-    <DetailPageFrame title="退房结算" back="/checkouts">
+    <DetailPageLayout title="退房结算" back="/checkouts">
       {canView ? (
         <>
           <AsyncContent
@@ -227,7 +227,7 @@ export default function CheckoutPage() {
               </>
             )}
           </AsyncContent>
-          <ResponsivePopup
+          <CompactTaskOverlay
             label="作废结算"
             visible={canVoid && voidVisible}
             onClose={() => setVoidVisible(false)}
@@ -267,11 +267,11 @@ export default function CheckoutPage() {
                 />
               </Form.Item>
             </Form>
-          </ResponsivePopup>
+          </CompactTaskOverlay>
         </>
       ) : (
         <p>当前账号没有查看退房记录的权限。</p>
       )}
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

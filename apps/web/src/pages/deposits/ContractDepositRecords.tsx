@@ -1,6 +1,6 @@
 import { CollectMoneyOutline } from 'antd-mobile-icons';
 import { Button } from 'antd-mobile';
-import { ResponsiveDetail } from '../../components/ResponsivePopup/ResponsivePopup';
+import RecordDetailOverlay from '../../components/RecordDetailOverlay';
 import type { Deposit, LandlordDepositDetailDto } from '@rental-hub/api-client';
 import { useState } from 'react';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
@@ -33,7 +33,7 @@ export default function ContractDepositRecords({
         <CollectMoneyOutline aria-hidden="true" />
         查看押金记录
       </Button>
-      <ResponsiveDetail label="押金记录" visible={visible} onClose={close}>
+      <RecordDetailOverlay label="押金记录" visible={visible} onClose={close}>
         <AsyncContent
           loading={loading}
           error={error}
@@ -46,7 +46,7 @@ export default function ContractDepositRecords({
             ))}
           </div>
         </AsyncContent>
-      </ResponsiveDetail>
+      </RecordDetailOverlay>
     </>
   );
 }

@@ -6,13 +6,17 @@ import {
   useLocation,
   useNavigationType,
 } from 'react-router-dom';
-import './detail-navigation.css';
+import './detail-route-transitions.css';
 
 /**
  * 渲染路由并协调全屏详情的进入与返回动效。
  * children 接收 Route 声明。桌面侧栏内的详情、同路径切换及减少动态效果模式使用直接切换。
  */
-export default function DetailRoutes({ children }: { children: ReactNode }) {
+export default function DetailRouteTransitions({
+  children,
+}: {
+  children: ReactNode;
+}) {
   const location = useLocation();
   const action = useNavigationType();
   const index = (window.history.state as { idx?: number } | null)?.idx ?? 0;

@@ -7,7 +7,7 @@ import {
   useSetupControllerGetStatus,
   usePaymentsControllerSummary,
 } from '@rental-hub/api-client';
-import ModulePageFrame from '../../components/ModulePageFrame';
+import PrimaryPageLayout from '../../components/PrimaryPageLayout';
 import { moduleLabels } from '../../lib/navigation';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import { currentMonth } from '../../lib/format';
@@ -45,7 +45,7 @@ export default function DashboardPage() {
   const statistics = canViewLedger ? overview : payments;
 
   return (
-    <ModulePageFrame
+    <PrimaryPageLayout
       title={moduleLabels.dashboard}
       actions={
         <Button
@@ -92,6 +92,6 @@ export default function DashboardPage() {
           <DashboardBillingFailures />
         </div>
       </div>
-    </ModulePageFrame>
+    </PrimaryPageLayout>
   );
 }

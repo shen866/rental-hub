@@ -1,6 +1,6 @@
 import Form from '../../../../components/Form';
 import type { PopupTransition } from '../../../../hooks/usePopupTarget';
-import { FullScreenTask } from '../../../../components/ResponsivePopup/ResponsivePopup';
+import FullPageTaskLayout from '../../../../components/FullPageTaskLayout';
 import { CheckOutline } from 'antd-mobile-icons';
 import { TextArea, Input, Selector, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -62,7 +62,7 @@ export default function KeyDepositForm({
     },
   });
   return (
-    <FullScreenTask
+    <FullPageTaskLayout
       {...transition}
       label="退还钥匙"
       onClose={mutation.isPending ? undefined : onClose}
@@ -139,6 +139,6 @@ export default function KeyDepositForm({
           />
         </Form.Item>
       </Form>
-    </FullScreenTask>
+    </FullPageTaskLayout>
   );
 }

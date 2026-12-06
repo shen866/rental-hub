@@ -1,5 +1,5 @@
 import Form from '../../../../components/Form';
-import { FullScreenTask } from '../../../../components/ResponsivePopup/ResponsivePopup';
+import FullPageTaskLayout from '../../../../components/FullPageTaskLayout';
 import { CheckOutline } from 'antd-mobile-icons';
 import { Input, Selector, Switch, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
@@ -70,7 +70,7 @@ export default function LeaseRenewPopup({
   };
 
   return (
-    <FullScreenTask label="续签合同" visible={visible} onClose={onClose}>
+    <FullPageTaskLayout label="续签合同" visible={visible} onClose={onClose}>
       <p className="supporting-text form-hint">
         续约沿用原合同、押金和历史账单；约定自动续住时，到期后生成无固定期限的新租约
       </p>
@@ -170,6 +170,6 @@ export default function LeaseRenewPopup({
           <LeaseFeeFields />
         </Form.Item>
       </Form>
-    </FullScreenTask>
+    </FullPageTaskLayout>
   );
 }

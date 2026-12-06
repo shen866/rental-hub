@@ -1,4 +1,4 @@
-import DetailPageFrame from '../../../../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../../../../components/DetailPageLayout/DetailPageLayout';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useRoomsControllerGetById } from '@rental-hub/api-client';
@@ -32,7 +32,7 @@ export default function LeaseCreatePage() {
       {room && !loadingRoom && canCreate ? (
         <LeaseCreateForm key={room.id} room={room} {...initialDates} />
       ) : (
-        <DetailPageFrame
+        <DetailPageLayout
           desktopDrawer
           title="创建租约"
           back={() => goBack('/rooms')}
@@ -46,7 +46,7 @@ export default function LeaseCreatePage() {
           >
             {null}
           </AsyncContent>
-        </DetailPageFrame>
+        </DetailPageLayout>
       )}
     </>
   );

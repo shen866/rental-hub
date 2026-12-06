@@ -1,8 +1,7 @@
 import Form from '../../../../components/Form';
 import type { PopupTransition } from '../../../../hooks/usePopupTarget';
-import ResponsivePopup, {
-  FullScreenTask,
-} from '../../../../components/ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from '../../../../components/CompactTaskOverlay';
+import FullPageTaskLayout from '../../../../components/FullPageTaskLayout';
 import { CheckOutline } from 'antd-mobile-icons';
 import { TextArea, Input, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -38,7 +37,7 @@ export default function LeaseChargeForm({
   transition: PopupTransition;
   onClose: () => void;
 }) {
-  const Container = charge ? ResponsivePopup : FullScreenTask;
+  const Container = charge ? CompactTaskOverlay : FullPageTaskLayout;
   const client = useQueryClient();
   const mutation = useMutation({
     mutationFn: async (values: ChargeFormValues) => {

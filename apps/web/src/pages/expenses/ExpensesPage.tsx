@@ -26,11 +26,10 @@ import Form from '../../components/Form';
 import usePopupTarget from '../../hooks/usePopupTarget';
 import { amountRule } from '../../lib/amount-rule';
 
-import ResponsivePopup, {
-  ResponsiveDetail,
-} from '../../components/ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from '../../components/CompactTaskOverlay';
+import RecordDetailOverlay from '../../components/RecordDetailOverlay';
 import MonthlyExpenseStats from './MonthlyExpenseStats';
-import DetailPageFrame from '../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import ApartmentPicker from '../apartments/ApartmentPicker';
@@ -226,16 +225,16 @@ export default function ExpensesPage() {
 
   if (!canView) {
     return (
-      <DetailPageFrame title="应付支出" back="/dashboard">
+      <DetailPageLayout title="应付支出" back="/dashboard">
         <Card className="card-frame">
           <p className="supporting-text">当前账号没有查看应付记录的权限。</p>
         </Card>
-      </DetailPageFrame>
+      </DetailPageLayout>
     );
   }
 
   return (
-    <DetailPageFrame title="应付支出" back="/dashboard">
+    <DetailPageLayout title="应付支出" back="/dashboard">
       <MonthlyExpenseStats apartmentId={apartmentId} />
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
@@ -300,7 +299,7 @@ export default function ExpensesPage() {
           onSaved={refresh}
         />
       )}
-      <ResponsivePopup
+      <CompactTaskOverlay
         visible={action === 'pay' || action === 'recover'}
         label={action === 'recover' ? '登记超额追回' : '登记付款'}
         onClose={
@@ -428,10 +427,10 @@ export default function ExpensesPage() {
             </Form>
           </>
         )}
-      </ResponsivePopup>
+      </CompactTaskOverlay>
 
       {detailTarget && (
-        <ResponsiveDetail
+        <RecordDetailOverlay
           {...detailTransition}
           label={
             detailExpense && detailExpense.source === 'MANUAL'
@@ -456,8 +455,8 @@ export default function ExpensesPage() {
               />
             )}
           </AsyncContent>
-        </ResponsiveDetail>
+        </RecordDetailOverlay>
       )}
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

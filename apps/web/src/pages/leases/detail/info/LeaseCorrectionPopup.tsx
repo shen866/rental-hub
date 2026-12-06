@@ -13,7 +13,7 @@ import {
 import Form from '../../../../components/Form';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
 import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
-import { FullScreenTask } from '../../../../components/ResponsivePopup/ResponsivePopup';
+import FullPageTaskLayout from '../../../../components/FullPageTaskLayout';
 import { formatMoney, getErrorMessage } from '../../../../lib/format';
 import { amountRule } from '../../../../lib/amount-rule';
 import LeaseFeeFields from '../../LeaseFeeFields';
@@ -121,7 +121,7 @@ export default function LeaseCorrectionPopup({
   }
 
   return (
-    <FullScreenTask
+    <FullPageTaskLayout
       {...transition}
       label="更正录入"
       onClose={busy ? undefined : onClose}
@@ -264,6 +264,6 @@ export default function LeaseCorrectionPopup({
           </>
         )}
       </AsyncContent>
-    </FullScreenTask>
+    </FullPageTaskLayout>
   );
 }

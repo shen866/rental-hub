@@ -9,7 +9,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useSetupControllerGetStatus } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import { availablePages, moduleLabels } from '../../lib/navigation';
-import styles from './AppShell.module.css';
+import styles from './ManagementShell.module.css';
 
 const businessTabs = [
   { module: 'billing', icon: <BillOutline /> },
@@ -36,7 +36,7 @@ const parentPath: Record<string, string> = {
  * 承接受保护的业务路由，按当前账号权限显示桌面侧栏和移动端底部导航。
  * 无需底部导航的子路由组使用 hideBottomNav。同一路径上的查询参数变化保留当前页面实例。
  */
-export default function AppShell({
+export default function ManagementShell({
   hideBottomNav = false,
 }: {
   hideBottomNav?: boolean;

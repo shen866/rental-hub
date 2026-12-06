@@ -1,5 +1,5 @@
 import Form from '../../../components/Form';
-import { FullScreenTask } from '../../../components/ResponsivePopup/ResponsivePopup';
+import FullPageTaskLayout from '../../../components/FullPageTaskLayout';
 import { CheckOutline } from 'antd-mobile-icons';
 import { Toast } from 'antd-mobile';
 import {
@@ -55,7 +55,7 @@ export default function ApartmentEditPopup({
   };
 
   return (
-    <FullScreenTask
+    <FullPageTaskLayout
       label="编辑公寓基本信息"
       visible={visible}
       onClose={mutation.isPending ? undefined : onClose}
@@ -83,6 +83,6 @@ export default function ApartmentEditPopup({
       >
         <ApartmentFields />
       </Form>
-    </FullScreenTask>
+    </FullPageTaskLayout>
   );
 }

@@ -1,4 +1,4 @@
-import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { DownlandOutline, FileOutline, UploadOutline } from 'antd-mobile-icons';
@@ -87,7 +87,7 @@ export default function MigrationImportPage({
   };
   if (!canManage && (onboarding || !canExport)) {
     return (
-      <DetailPageFrame
+      <DetailPageLayout
         desktopDrawer
         title={onboarding ? '录入在营公寓' : '数据迁移'}
         back={() => goBack(onboarding ? '/apartments' : '/more')}
@@ -99,11 +99,11 @@ export default function MigrationImportPage({
         >
           <p className="supporting-text">当前账号没有访问此功能的权限。</p>
         </Card>
-      </DetailPageFrame>
+      </DetailPageLayout>
     );
   }
   return (
-    <DetailPageFrame
+    <DetailPageLayout
       desktopDrawer
       title={onboarding ? '录入在营公寓' : '数据迁移'}
       back={() => goBack(onboarding ? '/apartments' : '/more')}
@@ -215,6 +215,6 @@ export default function MigrationImportPage({
         </section>
       )}
       {canManage && <MigrationBatchHistory pendingFirst={onboarding} />}
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

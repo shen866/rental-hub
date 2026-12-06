@@ -1,6 +1,6 @@
 import Form from '../../../../components/Form';
 import { amountRule } from '../../../../lib/amount-rule';
-import { FullScreenTask } from '../../../../components/ResponsivePopup/ResponsivePopup';
+import FullPageTaskLayout from '../../../../components/FullPageTaskLayout';
 import {
   migrationFieldChoices,
   type migrationSheets,
@@ -33,7 +33,7 @@ export default function MigrationRowEditor({
   const [form] = Form.useForm();
   const direction: unknown = Form.useWatch('direction', form);
   return (
-    <FullScreenTask
+    <FullPageTaskLayout
       routePage
       visible
       label={
@@ -237,6 +237,6 @@ export default function MigrationRowEditor({
           </Form.Section>
         ))}
       </Form>
-    </FullScreenTask>
+    </FullPageTaskLayout>
   );
 }

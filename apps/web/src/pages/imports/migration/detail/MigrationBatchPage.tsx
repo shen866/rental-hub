@@ -26,7 +26,7 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../../../../auth/AuthContext';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
-import DetailPageFrame from '../../../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../../../components/DetailPageLayout/DetailPageLayout';
 import { useScrolledPastHeader } from '../../../../hooks/useScrolledPastHeader';
 import { formatMoney, getErrorMessage } from '../../../../lib/format';
 import { hasPermission } from '../../../../lib/permissions';
@@ -275,7 +275,7 @@ export default function MigrationBatchPage() {
   };
   if (!canManage) {
     return (
-      <DetailPageFrame title="迁入详情" back="/imports/migration">
+      <DetailPageLayout title="迁入详情" back="/imports/migration">
         <Card
           className="card-frame"
           headerClassName="section-heading"
@@ -283,7 +283,7 @@ export default function MigrationBatchPage() {
         >
           <p className="supporting-text">当前账号没有访问此功能的权限。</p>
         </Card>
-      </DetailPageFrame>
+      </DetailPageLayout>
     );
   }
   const compact = sheet === 'rooms' || sheet === 'openingBills';
@@ -324,7 +324,7 @@ export default function MigrationBatchPage() {
     );
   }
   return (
-    <DetailPageFrame
+    <DetailPageLayout
       title="迁入详情"
       back="/imports/migration"
       headerRef={headerRef}
@@ -540,6 +540,6 @@ export default function MigrationBatchPage() {
         accept=".xlsx"
         onChange={handleFileChange}
       />
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

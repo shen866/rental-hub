@@ -1,6 +1,6 @@
 import Form from '../../../../components/Form';
 import type { PopupTransition } from '../../../../hooks/usePopupTarget';
-import ResponsivePopup from '../../../../components/ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from '../../../../components/CompactTaskOverlay';
 import { Button, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -40,7 +40,7 @@ export default function LeaseChargeStopForm({
     stop.mutate({ leaseId, id: charge.id, data: { stopDate } });
   }
   return (
-    <ResponsivePopup
+    <CompactTaskOverlay
       {...transition}
       label={`停用${charge.name}`}
       onClose={stop.isPending ? undefined : onClose}
@@ -86,6 +86,6 @@ export default function LeaseChargeStopForm({
           </Button>
         )}
       </Form>
-    </ResponsivePopup>
+    </CompactTaskOverlay>
   );
 }

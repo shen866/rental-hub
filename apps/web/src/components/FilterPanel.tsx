@@ -3,7 +3,7 @@ import { Button } from 'antd-mobile';
 import { CheckOutline, FilterOutline, UndoOutline } from 'antd-mobile-icons';
 import Form from './Form';
 import useDesktopLayout from '../hooks/useDesktopLayout';
-import ResponsivePopup from './ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from './CompactTaskOverlay';
 
 /**
  * 在桌面内联、在手机弹层中展示筛选字段。children 接收当前草稿和更新回调。
@@ -88,9 +88,9 @@ export default function FilterPanel<Filters extends object>({
         <FilterOutline aria-hidden="true" />
         {count ? `筛选 (${count})` : '筛选'}
       </Button>
-      <ResponsivePopup label={label} visible={open} onClose={close}>
+      <CompactTaskOverlay label={label} visible={open} onClose={close}>
         {form}
-      </ResponsivePopup>
+      </CompactTaskOverlay>
     </>
   );
 }

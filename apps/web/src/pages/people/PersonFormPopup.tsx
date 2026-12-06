@@ -1,5 +1,5 @@
 import Form from '../../components/Form';
-import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
+import FullPageTaskLayout from '../../components/FullPageTaskLayout';
 import { DeleteOutline, CheckOutline } from 'antd-mobile-icons';
 import { TextArea, Input, Button } from 'antd-mobile';
 import type { Landlord, Tenant } from '@rental-hub/api-client';
@@ -55,7 +55,7 @@ export default function PersonFormPopup({
         }),
   };
   return (
-    <FullScreenTask
+    <FullPageTaskLayout
       label={
         person
           ? `编辑${isLandlord ? '房东' : '租客'}`
@@ -148,6 +148,6 @@ export default function PersonFormPopup({
           />
         </Form.Item>
       </Form>
-    </FullScreenTask>
+    </FullPageTaskLayout>
   );
 }

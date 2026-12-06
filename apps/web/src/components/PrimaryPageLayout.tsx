@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 
 /**
- * 为一级路由统一标题区及正文间距，页面的外部宽度和安全区由 AppShell 提供。
+ * 为一级路由统一标题区及正文间距，页面的外部宽度和安全区由 ManagementShell 提供。
  * title 接收页名，actions 接收标题右侧的可选摘要或操作，children 接收页面正文。
  */
-export default function ModulePageFrame({
+export default function PrimaryPageLayout({
   title,
   actions,
   children,

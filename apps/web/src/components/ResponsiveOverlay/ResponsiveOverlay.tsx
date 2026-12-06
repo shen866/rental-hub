@@ -8,19 +8,19 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import usePopupVisible from '../../hooks/usePopupVisible';
-import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { createPortal } from 'react-dom';
 import { FormProvider } from 'rc-field-form';
-import DetailPageFrame from '../DetailPageFrame/DetailPageFrame';
+import usePopupVisible from '../../hooks/usePopupVisible';
+import useDesktopLayout from '../../hooks/useDesktopLayout';
+import DetailPageLayout from '../DetailPageLayout/DetailPageLayout';
 import {
   PageFooterContext,
   TaskFormContext,
-} from '../DetailPageFrame/footer-context';
+} from '../DetailPageLayout/footer-context';
 import { trapTabFocus } from '../../lib/trap-tab-focus';
-import TaskLayout from './TaskLayout';
+import OverlayContentLayout from './OverlayContentLayout';
 
-type SurfaceProps = {
+export type ResponsiveOverlayProps = {
   visible: boolean;
   action?: ReactNode;
   afterClose?: () => void;
@@ -29,50 +29,43 @@ type SurfaceProps = {
   children: ReactNode;
 };
 
-/**
- * 承载短表单和短任务。手机使用底部 Popup，桌面使用居中 Modal。
- * 内容超出可用高度时切换到长任务布局，并保留表单内容。调用方通过 visible 和 onClose 控制开关。
- */
-export default function ResponsivePopup(props: SurfaceProps) {
-  return <TaskSurface {...props} />;
-}
+type CompactPresentation = 'bottom-sheet' | 'modal' | 'dialog';
+type ExpandedPresentation = 'task' | 'detail-page' | 'side-panel';
 
-/**
- * 承载从打开时就需要较大空间的任务。手机使用全屏页，桌面使用右侧模态抽屉。
- * 正式路由上的任务传入 routePage，由调用方处理路由退出。本地任务可通过 afterClose 在退场后清理数据。
- */
-export function FullScreenTask(props: SurfaceProps & { routePage?: boolean }) {
-  return <TaskSurface {...props} long />;
-}
-
-/**
- * 承载从当前页面打开的记录详情。默认在手机全屏展示，在桌面使用可与来源列表一同操作的右侧面板。
- * 确认内容可完整展示时传入 compact，手机使用居中 Dialog，桌面使用居中 Modal。空间不足时切换到长详情布局。
- */
-export function ResponsiveDetail({
-  compact = false,
-  ...props
-}: SurfaceProps & { compact?: boolean }) {
-  return <TaskSurface {...props} detail long={!compact} />;
-}
+type SurfaceLayout =
+  | {
+      presentation: CompactPresentation;
+      overflowPresentation: ExpandedPresentation;
+      routePage?: never;
+    }
+  | {
+      presentation: ExpandedPresentation;
+      overflowPresentation?: never;
+      routePage?: boolean;
+    };
 
 /** 管理容器切换、焦点及未保存表单的关闭行为。 */
-function TaskSurface({
+export default function ResponsiveOverlay({
   visible,
-  detail = false,
   action,
   afterClose,
   label,
   onClose,
   children,
-  long = false,
+  presentation,
+  overflowPresentation,
   routePage = false,
-}: SurfaceProps & { detail?: boolean; long?: boolean; routePage?: boolean }) {
+}: ResponsiveOverlayProps & SurfaceLayout) {
   const desktop = useDesktopLayout();
   const [expanded, setExpanded] = useState(false);
-  const side = desktop && detail && (long || expanded);
-  const fullPage = (long || expanded) && !side;
-  const centered = !fullPage && !side && (desktop || detail);
+  const current = expanded
+    ? (overflowPresentation ?? presentation)
+    : presentation;
+  const task = current === 'task';
+  const side = current === 'side-panel';
+  const fullPage = task || current === 'detail-page';
+  const dialog = current === 'dialog';
+  const centered = current === 'modal' || dialog;
   const popupVisible = usePopupVisible(!fullPage && visible);
   const [pageFooter, setPageFooter] = useState<HTMLDivElement | null>(null);
   const [contentHost] = useState(() => {
@@ -106,7 +99,7 @@ function TaskSurface({
   );
 
   useLayoutEffect(() => {
-    if (!visible || fullPage || side || !layout) return;
+    if (!visible || !overflowPresentation || expanded || !layout) return;
     const fit = () => {
       const height = viewport?.height ?? window.innerHeight;
       const available = centered ? height - 88 : height * 0.75;
@@ -122,7 +115,7 @@ function TaskSurface({
       viewport?.removeEventListener('resize', fit);
       window.removeEventListener('resize', fit);
     };
-  }, [centered, fullPage, layout, side, viewport, visible]);
+  }, [centered, expanded, layout, overflowPresentation, viewport, visible]);
 
   // 保存成功和手动关闭都通过 visible 退场，保留正文与 footer 直到动画结束。
   useLayoutEffect(() => {
@@ -273,8 +266,8 @@ function TaskSurface({
         {content}
         {shown &&
           createPortal(
-            <DetailPageFrame
-              desktopDrawer={!detail}
+            <DetailPageLayout
+              desktopDrawer={task}
               localTask={!routePage}
               title={label}
               back={close}
@@ -289,9 +282,9 @@ function TaskSurface({
             >
               <div
                 ref={mountContent}
-                className={detail ? undefined : 'task-form-card card-frame'}
+                className={task ? 'task-form-card card-frame' : undefined}
               />
-            </DetailPageFrame>,
+            </DetailPageLayout>,
             document.body,
           )}
       </>
@@ -304,15 +297,20 @@ function TaskSurface({
       onKeyDown={handleKeyDown}
       tabIndex={-1}
       inert={!visible}
-      role={centered && !desktop ? undefined : 'dialog'}
-      aria-modal={side || (centered && !desktop) ? undefined : true}
-      aria-label={centered && !desktop ? undefined : label}
+      role={dialog ? undefined : 'dialog'}
+      aria-modal={side || dialog ? undefined : true}
+      aria-label={dialog ? undefined : label}
       data-detail-panel={side && visible ? '' : undefined}
       className="max-h-[inherit] overflow-y-auto overscroll-contain outline-none"
     >
-      <TaskLayout ref={setLayout} title={label} onClose={close} action={action}>
+      <OverlayContentLayout
+        ref={setLayout}
+        title={label}
+        onClose={close}
+        action={action}
+      >
         <div ref={mountContent} className="contents" />
-      </TaskLayout>
+      </OverlayContentLayout>
     </div>
   );
 
@@ -340,10 +338,10 @@ function TaskSurface({
     <>
       {content}
       {centered ? (
-        desktop ? (
-          <Modal {...centeredProps} />
-        ) : (
+        dialog ? (
           <Dialog {...centeredProps} aria-label={label} />
+        ) : (
+          <Modal {...centeredProps} />
         )
       ) : (
         <Popup

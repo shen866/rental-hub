@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useBillsControllerStatement } from '@rental-hub/api-client';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
-import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
 import { formatDate, formatDateTime, formatMoney } from '../../../lib/format';
@@ -46,7 +46,7 @@ export default function BillDetailPage() {
   }
 
   return (
-    <DetailPageFrame
+    <DetailPageLayout
       title="账单详情"
       back="/bills"
       footer={
@@ -154,6 +154,6 @@ export default function BillDetailPage() {
       ) : (
         <p>当前账号没有查看账单的权限。</p>
       )}
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

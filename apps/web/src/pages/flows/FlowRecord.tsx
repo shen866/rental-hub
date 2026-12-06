@@ -10,7 +10,7 @@ import {
 } from '@rental-hub/api-client';
 import ActionCard from '../../components/ActionCard';
 import { mobileStatusColor } from '../../lib/status-color';
-import { ResponsiveDetail } from '../../components/ResponsivePopup/ResponsivePopup';
+import RecordDetailOverlay from '../../components/RecordDetailOverlay';
 import { formatDateTime, formatMoney } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
 import DescriptionList from '../../components/DescriptionList/DescriptionList';
@@ -196,7 +196,7 @@ export default function FlowRecord({
           </ActionCard>
         </div>
       )}
-      <ResponsiveDetail
+      <RecordDetailOverlay
         compact
         visible={detailsOpen}
         label="流水详情"
@@ -218,7 +218,7 @@ export default function FlowRecord({
         }
       >
         {details}
-      </ResponsiveDetail>
+      </RecordDetailOverlay>
     </>
   );
 }

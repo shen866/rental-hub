@@ -3,7 +3,7 @@ import { Button, Input, Selector } from 'antd-mobile';
 import { AddOutline, DeleteOutline, DownOutline } from 'antd-mobile-icons';
 import { useFeeTypesControllerList } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from '../../components/CompactTaskOverlay';
 
 import type { LeaseFeeFormValue } from './lease-fees';
 
@@ -140,7 +140,7 @@ export default function LeaseFeeFields({
           )}
         </div>
       </div>
-      <ResponsivePopup
+      <CompactTaskOverlay
         visible={editingIndex !== null}
         label="请选择费用类型"
         onClose={() => setEditingIndex(null)}
@@ -152,7 +152,7 @@ export default function LeaseFeeFields({
           value={currentName ? [currentName] : []}
           onChange={selectFeeType}
         />
-      </ResponsivePopup>
+      </CompactTaskOverlay>
     </AsyncContent>
   );
 }

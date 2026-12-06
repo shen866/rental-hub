@@ -5,7 +5,7 @@ import { useMeterReadingsControllerListTasks } from '@rental-hub/api-client';
 import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
 import usePageBack from '../../../hooks/usePageBack';
-import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import RoomPicker from '../../rooms/RoomPicker';
 import RecordReadingForm from '../RecordReadingForm';
@@ -31,7 +31,7 @@ export default function RecordReadingPage() {
       : tasks.find((item) => item.taskId === selection[0]);
 
   return (
-    <DetailPageFrame desktopDrawer title="水电录入" back="/dashboard">
+    <DetailPageLayout desktopDrawer title="水电录入" back="/dashboard">
       {canRecord ? (
         <AsyncContent
           loading={query.isLoading}
@@ -72,6 +72,6 @@ export default function RecordReadingPage() {
       ) : (
         <p>当前账号没有录入水电读数的权限。</p>
       )}
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

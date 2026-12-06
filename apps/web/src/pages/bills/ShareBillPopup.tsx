@@ -2,7 +2,7 @@ import { Button, Toast } from 'antd-mobile';
 import { DownlandOutline, FileOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import type { BillStatementDto } from '@rental-hub/api-client';
-import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from '../../components/CompactTaskOverlay';
 import { formatMoney } from '../../lib/format';
 import { createBillImage } from './bill-share';
 
@@ -52,7 +52,7 @@ export default function ShareBillPopup({
     }
   }
   return (
-    <ResponsivePopup
+    <CompactTaskOverlay
       visible={visible}
       label="分享账单"
       onClose={busy ? undefined : onClose}
@@ -94,6 +94,6 @@ export default function ShareBillPopup({
       <Button block size="middle" disabled={busy} onClick={onClose}>
         取消
       </Button>
-    </ResponsivePopup>
+    </CompactTaskOverlay>
   );
 }

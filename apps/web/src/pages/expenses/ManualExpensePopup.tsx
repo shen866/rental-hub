@@ -1,5 +1,5 @@
 import Form from '../../components/Form';
-import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
+import FullPageTaskLayout from '../../components/FullPageTaskLayout';
 import { ReceiptOutline } from 'antd-mobile-icons';
 import {
   expenseName,
@@ -118,7 +118,7 @@ export default function ManualExpensePopup({
   };
 
   return (
-    <FullScreenTask
+    <FullPageTaskLayout
       label={title}
       visible={visible}
       afterClose={afterClose}
@@ -238,6 +238,6 @@ export default function ManualExpensePopup({
           </Form.Item>
         )}
       </Form>
-    </FullScreenTask>
+    </FullPageTaskLayout>
   );
 }

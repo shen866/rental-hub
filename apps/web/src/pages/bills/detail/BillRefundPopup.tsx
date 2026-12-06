@@ -14,7 +14,7 @@ import type {
 import { Input, Selector, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from '../../../components/CompactTaskOverlay';
 import PickerField from '../../../components/PickerField/PickerField';
 import { formatDate, formatMoney, getErrorMessage } from '../../../lib/format';
 import { paymentMethodLabels } from '../../../lib/labels';
@@ -105,7 +105,7 @@ export default function BillRefundPopup({
     : bill.refundAvailable;
 
   return (
-    <ResponsivePopup
+    <CompactTaskOverlay
       visible={visible}
       afterClose={afterClose}
       label="账单退款"
@@ -171,6 +171,6 @@ export default function BillRefundPopup({
           <Selector className="field-selector" options={options} columns={3} />
         </Form.Item>
       </Form>
-    </ResponsivePopup>
+    </CompactTaskOverlay>
   );
 }

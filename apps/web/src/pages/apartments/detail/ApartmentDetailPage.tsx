@@ -7,7 +7,7 @@ import {
   useApartmentsControllerRemove,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
-import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
 import { getErrorMessage } from '../../../lib/format';
@@ -107,7 +107,7 @@ export default function ApartmentDetailPage() {
   };
 
   return (
-    <DetailPageFrame
+    <DetailPageLayout
       inShell
       title={title}
       back="/apartments"
@@ -183,6 +183,6 @@ export default function ApartmentDetailPage() {
           </AsyncContent>
         </>
       )}
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

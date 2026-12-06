@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
-import ModulePageFrame from '../../components/ModulePageFrame';
+import PrimaryPageLayout from '../../components/PrimaryPageLayout';
 import { moduleLabels } from '../../lib/navigation';
 import ProfileEditorPopup from './ProfileEditorPopup';
 import ProfileHeader from './ProfileHeader';
@@ -37,7 +37,7 @@ export default function MyPage() {
     }
   };
   return (
-    <ModulePageFrame
+    <PrimaryPageLayout
       title={moduleLabels.profile}
       actions={
         user && (
@@ -115,6 +115,6 @@ export default function MyPage() {
           onClose={() => setEditing(false)}
         />
       )}
-    </ModulePageFrame>
+    </PrimaryPageLayout>
   );
 }

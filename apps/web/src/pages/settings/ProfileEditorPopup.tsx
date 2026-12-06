@@ -1,5 +1,5 @@
 import Form from '../../components/Form';
-import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from '../../components/CompactTaskOverlay';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getAuthControllerGetProfileQueryKey,
@@ -38,7 +38,7 @@ export default function ProfileEditorPopup({
     if (!update.isPending) onClose();
   };
   return (
-    <ResponsivePopup label="个人资料" visible={visible} onClose={close}>
+    <CompactTaskOverlay label="个人资料" visible={visible} onClose={close}>
       <div
         className="flex items-center gap-3 py-4 px-4 [margin:var(--space-4)_0_var(--space-12)] rounded-[14px]
         [background:var(--adm-color-wathet)] text-ink [&_strong]:text-ui-body
@@ -85,6 +85,6 @@ export default function ProfileEditorPopup({
           />
         </Form.Item>
       </Form>
-    </ResponsivePopup>
+    </CompactTaskOverlay>
   );
 }

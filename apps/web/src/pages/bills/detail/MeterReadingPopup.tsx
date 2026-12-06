@@ -12,7 +12,7 @@ import type {
   UtilityReadingContextDto,
 } from '@rental-hub/api-client';
 import Form from '../../../components/Form';
-import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from '../../../components/CompactTaskOverlay';
 import { getErrorMessage } from '../../../lib/format';
 
 interface Readings {
@@ -67,7 +67,7 @@ export default function MeterReadingPopup({
     value == null ? '暂无记录' : `${value} ${unit}`;
 
   return (
-    <ResponsivePopup
+    <CompactTaskOverlay
       visible={visible}
       label="录入水电读数"
       onClose={mutation.isPending ? undefined : onClose}
@@ -135,6 +135,6 @@ export default function MeterReadingPopup({
           />
         </Form.Item>
       </Form>
-    </ResponsivePopup>
+    </CompactTaskOverlay>
   );
 }

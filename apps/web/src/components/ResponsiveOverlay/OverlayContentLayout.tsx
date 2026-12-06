@@ -6,7 +6,7 @@ import type { ReactNode, Ref } from 'react';
  * 排布弹层标题、关闭按钮、正文和可选底部操作。
  * 调用方接管关闭行为。需要根据实际内容高度选择容器时，可使用 ref 获取布局节点。
  */
-export default function TaskLayout({
+export default function OverlayContentLayout({
   ref,
   title,
   onClose,

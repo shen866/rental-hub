@@ -4,7 +4,7 @@ import dayjs from 'dayjs';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMasterLeasesControllerExit } from '@rental-hub/api-client';
 import Form from '../../../components/Form';
-import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from '../../../components/CompactTaskOverlay';
 import { amountRule } from '../../../lib/amount-rule';
 import { getErrorMessage } from '../../../lib/format';
 
@@ -47,7 +47,7 @@ export default function ApartmentExitButton({ id }: { id: string }) {
       >
         退出
       </Button>
-      <ResponsivePopup
+      <CompactTaskOverlay
         label="退出公寓"
         visible={open}
         onClose={() => setOpen(false)}
@@ -98,7 +98,7 @@ export default function ApartmentExitButton({ id }: { id: string }) {
             </div>
           </Form>
         )}
-      </ResponsivePopup>
+      </CompactTaskOverlay>
     </>
   );
 }

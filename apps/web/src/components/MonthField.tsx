@@ -3,7 +3,7 @@ import { Button, Selector } from 'antd-mobile';
 import { DownOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
 import dayjs from 'dayjs';
 import { businessToday } from '../lib/format';
-import ResponsivePopup from './ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from './CompactTaskOverlay';
 
 const monthsPerGroup = 4;
 
@@ -49,7 +49,7 @@ export default function MonthField({
         {value ? dayjs(value + '-01').format('YYYY 年 MM 月') : label}{' '}
         <DownOutline aria-hidden="true" />
       </Button>
-      <ResponsivePopup
+      <CompactTaskOverlay
         visible={visible}
         label={label}
         onClose={() => setVisible(false)}
@@ -93,7 +93,7 @@ export default function MonthField({
             setVisible(false);
           }}
         />
-      </ResponsivePopup>
+      </CompactTaskOverlay>
     </>
   );
 }

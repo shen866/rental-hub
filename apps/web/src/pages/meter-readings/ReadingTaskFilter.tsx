@@ -1,5 +1,5 @@
 import Form from '../../components/Form';
-import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from '../../components/CompactTaskOverlay';
 import { CheckOutline } from 'antd-mobile-icons';
 import { Selector, Input, Button } from 'antd-mobile';
 import { useId, useState } from 'react';
@@ -83,7 +83,7 @@ export default function ReadingTaskFilter({
           {isCustom ? `自定义（${value} 天）` : '自定义'}
         </Button>
       </div>
-      <ResponsivePopup label="自定义天数" visible={visible} onClose={close}>
+      <CompactTaskOverlay label="自定义天数" visible={visible} onClose={close}>
         <Form
           form={form}
           initialValues={{ days: String(value) }}
@@ -128,7 +128,7 @@ export default function ReadingTaskFilter({
             />
           </Form.Item>
         </Form>
-      </ResponsivePopup>
+      </CompactTaskOverlay>
     </>
   );
 }

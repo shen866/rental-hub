@@ -6,7 +6,7 @@ import {
   leasesControllerList,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from '../../components/CompactTaskOverlay';
 import useCardList from '../../hooks/useCardList';
 import type { PopupTransition } from '../../hooks/usePopupTarget';
 import RoomOverviewGroups from '../rooms/RoomOverviewGroups';
@@ -40,7 +40,11 @@ export default function IncidentalLeasePicker({
       : [],
   );
   return (
-    <ResponsivePopup {...transition} label="选择房间及租约" onClose={onClose}>
+    <CompactTaskOverlay
+      {...transition}
+      label="选择房间及租约"
+      onClose={onClose}
+    >
       <SearchBar
         placeholder="搜索公寓、房号或租客"
         value={keyword}
@@ -65,6 +69,6 @@ export default function IncidentalLeasePicker({
           hasMore={!!leases.hasNextPage}
         />
       </AsyncContent>
-    </ResponsivePopup>
+    </CompactTaskOverlay>
   );
 }

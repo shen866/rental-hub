@@ -15,7 +15,7 @@ import {
   billBillingMonth,
 } from '@rental-hub/api-client';
 
-import ModulePageFrame from '../../components/ModulePageFrame';
+import PrimaryPageLayout from '../../components/PrimaryPageLayout';
 import { moduleLabels } from '../../lib/navigation';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import { useAuth } from '../../auth/AuthContext';
@@ -130,7 +130,7 @@ export default function BillsPage() {
     setLimit(DISPLAY_BATCH);
   }
   return (
-    <ModulePageFrame title={moduleLabels.billing}>
+    <PrimaryPageLayout title={moduleLabels.billing}>
       {!canView ? (
         <p>当前账号没有查看账单的权限。</p>
       ) : (
@@ -256,6 +256,6 @@ export default function BillsPage() {
           />
         </>
       )}
-    </ModulePageFrame>
+    </PrimaryPageLayout>
   );
 }

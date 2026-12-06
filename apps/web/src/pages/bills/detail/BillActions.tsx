@@ -1,6 +1,6 @@
 import Form from '../../../components/Form';
 import usePopupTarget from '../../../hooks/usePopupTarget';
-import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from '../../../components/CompactTaskOverlay';
 import { CollectMoneyOutline } from 'antd-mobile-icons';
 import { TextArea, ActionSheet, Button, Dialog, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
@@ -223,7 +223,7 @@ export default function BillActions({
           onClose={() => onAction(null)}
         />
       )}
-      <ResponsivePopup
+      <CompactTaskOverlay
         visible={writingOff}
         label="核销费用尾款"
         onClose={() => setWritingOff(false)}
@@ -265,7 +265,7 @@ export default function BillActions({
             />
           </Form.Item>
         </Form>
-      </ResponsivePopup>
+      </CompactTaskOverlay>
       {refundOpen && canRefund && (
         <BillRefundPopup
           bill={bill}

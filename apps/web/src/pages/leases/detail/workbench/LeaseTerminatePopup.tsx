@@ -1,5 +1,5 @@
 import Form from '../../../../components/Form';
-import { FullScreenTask } from '../../../../components/ResponsivePopup/ResponsivePopup';
+import FullPageTaskLayout from '../../../../components/FullPageTaskLayout';
 import { SendOutline } from 'antd-mobile-icons';
 import dayjs from 'dayjs';
 import { Selector, NoticeBar, Toast } from 'antd-mobile';
@@ -55,7 +55,7 @@ export default function LeaseTerminatePopup({
     },
   });
   return (
-    <FullScreenTask label="发起退租" visible={visible} onClose={onClose}>
+    <FullPageTaskLayout label="发起退租" visible={visible} onClose={onClose}>
       <p className="supporting-text form-hint">
         登记约定退租日，届时在租约详情办理验收和结算。期间正常出账。
       </p>
@@ -123,6 +123,6 @@ export default function LeaseTerminatePopup({
           />
         </Form.Item>
       </Form>
-    </FullScreenTask>
+    </FullPageTaskLayout>
   );
 }

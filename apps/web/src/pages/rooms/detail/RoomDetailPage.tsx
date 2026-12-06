@@ -1,4 +1,4 @@
-import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { AddOutline, UnorderedListOutline } from 'antd-mobile-icons';
 import { Button, Card, InfiniteScroll } from 'antd-mobile';
 import { useState } from 'react';
@@ -101,7 +101,7 @@ export default function RoomDetailPage() {
 
   if (!canViewRoom) {
     return (
-      <DetailPageFrame inShell title={title} back={back}>
+      <DetailPageLayout inShell title={title} back={back}>
         <Card
           className="card-frame"
           headerClassName="section-heading"
@@ -109,12 +109,12 @@ export default function RoomDetailPage() {
         >
           <p className="supporting-text">当前账号没有查看房间的权限。</p>
         </Card>
-      </DetailPageFrame>
+      </DetailPageLayout>
     );
   }
 
   return (
-    <DetailPageFrame
+    <DetailPageLayout
       inShell
       title={title}
       back={back}
@@ -299,6 +299,6 @@ export default function RoomDetailPage() {
           onClose={() => setReadingsVisible(false)}
         />
       )}
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

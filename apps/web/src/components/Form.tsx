@@ -5,7 +5,7 @@ import {
   FormOwnerContext,
   PageFooterContext,
   TaskFormContext,
-} from './DetailPageFrame/footer-context';
+} from './DetailPageLayout/footer-context';
 import FormSubmit from './FormSubmit';
 import FormSection from './FormSection/FormSection';
 

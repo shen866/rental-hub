@@ -11,7 +11,7 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import DetailPageFrame from '../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
 import { formatMoney } from '../../lib/format';
 import {
@@ -70,7 +70,7 @@ export default function DepositsPage() {
   const landlordComplete =
     canLandlord && landlords.isSuccess && !landlords.hasNextPage;
   return (
-    <DetailPageFrame title="押金台账" back="/more">
+    <DetailPageLayout title="押金台账" back="/more">
       {canTenant || canLandlord ? (
         <>
           <div className="metric-grid">
@@ -175,6 +175,6 @@ export default function DepositsPage() {
       ) : (
         <p>当前账号没有查看押金的权限。</p>
       )}
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

@@ -1,5 +1,5 @@
 import Form from '../../components/Form';
-import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
+import FullPageTaskLayout from '../../components/FullPageTaskLayout';
 import { AddOutline } from 'antd-mobile-icons';
 import { Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
@@ -48,7 +48,7 @@ export default function ApartmentCreatePage() {
   if (!hasPermission(user, 'apartment:manage'))
     return <p>当前账号没有创建公寓的权限。</p>;
   return (
-    <FullScreenTask
+    <FullPageTaskLayout
       routePage
       label="开始承包"
       visible
@@ -84,6 +84,6 @@ export default function ApartmentCreatePage() {
       >
         <ApartmentFields grouped />
       </Form>
-    </FullScreenTask>
+    </FullPageTaskLayout>
   );
 }

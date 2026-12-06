@@ -15,7 +15,7 @@ import {
 } from '@rental-hub/api-client';
 import Form from '../../components/Form';
 import type { PopupTransition } from '../../hooks/usePopupTarget';
-import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
+import FullPageTaskLayout from '../../components/FullPageTaskLayout';
 import { getErrorMessage } from '../../lib/format';
 import {
   downloadReadingTemplate,
@@ -130,7 +130,7 @@ export default function BatchRoomReadingsPopup({
     });
   };
   return (
-    <FullScreenTask
+    <FullPageTaskLayout
       {...transition}
       label="导入抄表记录"
       onClose={busy ? undefined : onClose}
@@ -250,6 +250,6 @@ export default function BatchRoomReadingsPopup({
           </>
         )}
       </Form>
-    </FullScreenTask>
+    </FullPageTaskLayout>
   );
 }

@@ -8,7 +8,7 @@ import { Button, Calendar } from 'antd-mobile';
 import { CalendarOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
 import dayjs from 'dayjs';
 import { businessToday } from '../lib/format';
-import ResponsivePopup from './ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from './CompactTaskOverlay';
 
 /**
  * 通过日历选择单个日期。value、minDate 和 maxDate 使用 YYYY-MM-DD 格式，上下限均包含当日。
@@ -87,7 +87,7 @@ export default function DateField({
         </span>
         <CalendarOutline aria-hidden="true" />
       </button>
-      <ResponsivePopup
+      <CompactTaskOverlay
         visible={visible}
         label={placeholder}
         onClose={() => setVisible(false)}
@@ -165,7 +165,7 @@ export default function DateField({
             清除日期
           </Button>
         )}
-      </ResponsivePopup>
+      </CompactTaskOverlay>
     </>
   );
 }

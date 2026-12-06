@@ -12,8 +12,8 @@ import useDesktopLayout from '../../hooks/useDesktopLayout';
 import ActionCard from '../../components/ActionCard';
 import { mobileStatusColor } from '../../lib/status-color';
 import DescriptionList from '../../components/DescriptionList/DescriptionList';
-import { ResponsiveDetail } from '../../components/ResponsivePopup/ResponsivePopup';
-import DetailPageFrame from '../../components/DetailPageFrame/DetailPageFrame';
+import RecordDetailOverlay from '../../components/RecordDetailOverlay';
+import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import ApartmentPicker from '../apartments/ApartmentPicker';
 import { formatDate } from '../../lib/format';
@@ -93,11 +93,11 @@ export default function MeterReadingsPage() {
     `${item.apartmentName} · ${item.roomNo}`;
   if (!canViewRooms) {
     return (
-      <DetailPageFrame title="抄表" back="/dashboard">
+      <DetailPageLayout title="抄表" back="/dashboard">
         <Card className="card-frame">
           <p className="supporting-text">当前账号没有查看抄表任务的权限。</p>
         </Card>
-      </DetailPageFrame>
+      </DetailPageLayout>
     );
   }
 
@@ -113,7 +113,7 @@ export default function MeterReadingsPage() {
     </Button>
   );
   return (
-    <DetailPageFrame title="抄表" back="/dashboard">
+    <DetailPageLayout title="抄表" back="/dashboard">
       <div className="flex flex-col gap-3">
         <div
           className={
@@ -251,7 +251,7 @@ export default function MeterReadingsPage() {
         </AsyncContent>
       </div>
       {shownTask && (
-        <ResponsiveDetail
+        <RecordDetailOverlay
           {...detailTransition}
           label="抄表任务详情"
           onClose={() => setDetailTask(null)}
@@ -277,7 +277,7 @@ export default function MeterReadingsPage() {
               },
             ]}
           />
-        </ResponsiveDetail>
+        </RecordDetailOverlay>
       )}
       {formTask && canManageRooms && (
         <RecordReadingForm
@@ -292,6 +292,6 @@ export default function MeterReadingsPage() {
           onClose={handleCloseImport}
         />
       )}
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

@@ -1,5 +1,5 @@
 import Form from '../../../components/Form';
-import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from '../../../components/CompactTaskOverlay';
 import { BillOutline } from 'antd-mobile-icons';
 import { useRef } from 'react';
 import { TextArea, Input, Selector, Toast } from 'antd-mobile';
@@ -62,7 +62,7 @@ export default function BillAdjustmentPopup({
   };
 
   return (
-    <ResponsivePopup
+    <CompactTaskOverlay
       label="开具差额调整单"
       visible={visible}
       onClose={pending ? undefined : onClose}
@@ -120,6 +120,6 @@ export default function BillAdjustmentPopup({
           />
         </Form.Item>
       </Form>
-    </ResponsivePopup>
+    </CompactTaskOverlay>
   );
 }

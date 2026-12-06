@@ -7,7 +7,7 @@ import {
 } from '@rental-hub/api-client';
 import usePopupTarget from '../../../../hooks/usePopupTarget';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
-import { ResponsiveDetail } from '../../../../components/ResponsivePopup/ResponsivePopup';
+import RecordDetailOverlay from '../../../../components/RecordDetailOverlay';
 import { today } from '../../../../lib/format';
 import { rentCycleLabels } from '../../../../lib/labels';
 import ReadingHistoryList from '../../../meter-readings/history/ReadingHistoryList';
@@ -125,7 +125,7 @@ export default function LeaseChargesSection({
         )}
       </Card>
       {canViewBills && (
-        <ResponsiveDetail
+        <RecordDetailOverlay
           visible={readingsVisible}
           label="抄表记录"
           onClose={() => setReadingsVisible(false)}
@@ -134,7 +134,7 @@ export default function LeaseChargesSection({
             filters={{ leaseId: lease.id }}
             emptyDescription="该租约暂无历史抄表记录"
           />
-        </ResponsiveDetail>
+        </RecordDetailOverlay>
       )}
       {editedCharge && (
         <LeaseChargeForm

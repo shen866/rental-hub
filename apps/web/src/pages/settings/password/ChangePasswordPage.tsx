@@ -1,4 +1,4 @@
-import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { CheckOutline } from 'antd-mobile-icons';
 import { Input, Card, Toast } from 'antd-mobile';
 import { useMutation } from '@tanstack/react-query';
@@ -45,7 +45,7 @@ export default function ChangePasswordPage() {
     });
   };
   return (
-    <DetailPageFrame
+    <DetailPageLayout
       desktopDrawer
       title="修改密码"
       back={() => goBack('/more')}
@@ -106,6 +106,6 @@ export default function ChangePasswordPage() {
           </Form.Item>
         </Form>
       </Card>
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

@@ -5,9 +5,9 @@ import NotFoundPage from './pages/NotFoundPage';
 import { BrowserRouter, Navigate, Route } from 'react-router-dom';
 import { AuthProvider, RequireAuth } from './auth/AuthContext';
 import LoginPage from './auth/LoginPage';
-import AppShell from './components/AppShell/AppShell';
-import DetailRoutes from './components/DetailRoutes/DetailRoutes';
-import ScrollIndicator from './components/ScrollIndicator';
+import ManagementShell from './components/ManagementShell/ManagementShell';
+import DetailRouteTransitions from './components/DetailRouteTransitions/DetailRouteTransitions';
+import MobileScrollIndicator from './components/MobileScrollIndicator';
 import DashboardPage from './pages/dashboard/DashboardPage';
 import ApartmentOperationsPage from './pages/ledger/ApartmentOperationsPage';
 import ApartmentCreatePage from './pages/apartments/ApartmentCreatePage';
@@ -56,22 +56,22 @@ export default function App() {
       <BrowserRouter
         basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}
       >
-        <ScrollIndicator />
+        <MobileScrollIndicator />
         <AuthProvider>
           <SetupGate>
-            <DetailRoutes>
+            <DetailRouteTransitions>
               <Route path="/setup" element={<SetupPage />} />
               <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="/login" element={<LoginPage />} />
               <Route element={<RequireAuth />}>
-                <Route element={<AppShell />}>
+                <Route element={<ManagementShell />}>
                   <Route path="/dashboard" element={<DashboardPage />} />
                   <Route path="/more" element={<MyPage />} />
                   <Route path="/apartments" element={<ApartmentsPage />} />
                   <Route path="/leases" element={<LeasesPage />} />
                   <Route path="/bills" element={<BillsPage />} />
                 </Route>
-                <Route element={<AppShell hideBottomNav />}>
+                <Route element={<ManagementShell hideBottomNav />}>
                   <Route
                     path="/apartments/add/new"
                     element={<ApartmentCreatePage />}
@@ -170,7 +170,7 @@ export default function App() {
                 </Route>
               </Route>
               <Route path="*" element={<NotFoundPage />} />
-            </DetailRoutes>
+            </DetailRouteTransitions>
           </SetupGate>
         </AuthProvider>
       </BrowserRouter>

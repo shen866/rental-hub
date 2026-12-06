@@ -1,6 +1,6 @@
 import Form from '../../../components/Form';
 import usePopupTarget from '../../../hooks/usePopupTarget';
-import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from '../../../components/CompactTaskOverlay';
 import { TextArea, Button, Input } from 'antd-mobile';
 import { AddOutline, DeleteOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
@@ -71,7 +71,7 @@ export default function CheckoutExtraFeeFields({
         </div>
       </div>
       {formIndex !== null && (
-        <ResponsivePopup
+        <CompactTaskOverlay
           {...feeTransition}
           label={value[formIndex] ? '编辑费用' : '添加费用'}
           onClose={close}
@@ -130,7 +130,7 @@ export default function CheckoutExtraFeeFields({
               />
             </Form.Item>
           </Form>
-        </ResponsivePopup>
+        </CompactTaskOverlay>
       )}
     </>
   );

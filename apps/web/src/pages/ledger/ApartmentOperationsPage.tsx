@@ -1,4 +1,4 @@
-import DetailPageFrame from '../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import { ProgressBar } from 'antd-mobile';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -50,7 +50,7 @@ export default function ApartmentOperationsPage() {
   );
 
   return (
-    <DetailPageFrame title="各公寓经营明细" back={() => goBack('/dashboard')}>
+    <DetailPageLayout title="各公寓经营明细" back={() => goBack('/dashboard')}>
       {canViewLedger ? (
         <section>
           <div className="flex items-center justify-between gap-2 mb-4">
@@ -107,6 +107,6 @@ export default function ApartmentOperationsPage() {
           <ApartmentLedgerRows key={period} rows={rows} period={period} />
         </AsyncContent>
       )}
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

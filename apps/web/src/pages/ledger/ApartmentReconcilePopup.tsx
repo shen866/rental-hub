@@ -1,4 +1,4 @@
-import { ResponsiveDetail } from '../../components/ResponsivePopup/ResponsivePopup';
+import RecordDetailOverlay from '../../components/RecordDetailOverlay';
 import { useLedgerControllerApartmentPeriod } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import DescriptionList from '../../components/DescriptionList/DescriptionList';
@@ -24,7 +24,7 @@ export default function ApartmentReconcilePopup({
   const detail = query.data?.data;
 
   return (
-    <ResponsiveDetail
+    <RecordDetailOverlay
       label="公寓经营月份对账"
       visible={Boolean(apartmentId)}
       onClose={onClose}
@@ -114,6 +114,6 @@ export default function ApartmentReconcilePopup({
           />
         )}
       </AsyncContent>
-    </ResponsiveDetail>
+    </RecordDetailOverlay>
   );
 }

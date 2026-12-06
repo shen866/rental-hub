@@ -1,4 +1,4 @@
-import DetailPageFrame from '../../../../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../../../../components/DetailPageLayout/DetailPageLayout';
 import dayjs from 'dayjs';
 import {
   TextArea,
@@ -283,7 +283,7 @@ export default function LeaseCreateForm({
   }
 
   return (
-    <DetailPageFrame
+    <DetailPageLayout
       desktopDrawer
       title="创建租约"
       back={() => goBack(`/rooms/${roomId}`)}
@@ -667,6 +667,6 @@ export default function LeaseCreateForm({
           </LeaseCreateSection>
         </div>
       </Form>
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

@@ -5,7 +5,7 @@ import { hasPermission } from '../../../lib/permissions';
 import CorrectReadingPopup from './CorrectReadingPopup';
 import ActionCard from '../../../components/ActionCard';
 import DescriptionList from '../../../components/DescriptionList/DescriptionList';
-import { ResponsiveDetail } from '../../../components/ResponsivePopup/ResponsivePopup';
+import RecordDetailOverlay from '../../../components/RecordDetailOverlay';
 import type { MeterReadingResponseDto } from '@rental-hub/api-client';
 import type { ReadingPair } from './reading-history';
 import { formatDate, formatDateTime } from '../../../lib/format';
@@ -99,7 +99,7 @@ export default function ReadingHistoryCard({ pair }: { pair: ReadingPair }) {
           ))}
         </article>
       </ActionCard>
-      <ResponsiveDetail
+      <RecordDetailOverlay
         compact
         label="抄表记录详情"
         visible={showDetails}
@@ -126,7 +126,7 @@ export default function ReadingHistoryCard({ pair }: { pair: ReadingPair }) {
               : []),
           ]}
         />
-      </ResponsiveDetail>
+      </RecordDetailOverlay>
       {readingToCorrect && (
         <CorrectReadingPopup
           reading={readingToCorrect}

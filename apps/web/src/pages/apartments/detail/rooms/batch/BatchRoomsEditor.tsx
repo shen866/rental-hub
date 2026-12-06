@@ -1,4 +1,4 @@
-import DetailPageFrame from '../../../../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../../../../components/DetailPageLayout/DetailPageLayout';
 import { useState } from 'react';
 import { Dialog, Toast } from 'antd-mobile';
 import { useApartmentsControllerBatchCreateRooms } from '@rental-hub/api-client';
@@ -76,7 +76,7 @@ export default function BatchRoomsEditor({
     mutation.mutate({ id: apartmentId, data: { rooms } });
   };
   return (
-    <DetailPageFrame
+    <DetailPageLayout
       desktopDrawer
       title="批量添加房间"
       back={() => void close()}
@@ -126,6 +126,6 @@ export default function BatchRoomsEditor({
           )}
         </Form>
       </div>
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

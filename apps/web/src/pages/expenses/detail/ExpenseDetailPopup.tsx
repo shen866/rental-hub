@@ -1,5 +1,5 @@
 import type { PopupTransition } from '../../../hooks/usePopupTarget';
-import { ResponsiveDetail } from '../../../components/ResponsivePopup/ResponsivePopup';
+import RecordDetailOverlay from '../../../components/RecordDetailOverlay';
 import { useExpensesControllerGetById } from '@rental-hub/api-client';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 
@@ -19,7 +19,7 @@ export default function ExpenseDetailPopup({
   const expense = detail.data?.data;
 
   return (
-    <ResponsiveDetail {...transition} label="支出详情" onClose={onClose}>
+    <RecordDetailOverlay {...transition} label="支出详情" onClose={onClose}>
       <AsyncContent
         loading={detail.isLoading}
         error={detail.error}
@@ -28,6 +28,6 @@ export default function ExpenseDetailPopup({
       >
         {expense && <ExpenseDetail expense={expense} />}
       </AsyncContent>
-    </ResponsiveDetail>
+    </RecordDetailOverlay>
   );
 }

@@ -9,7 +9,7 @@ import {
 } from '@rental-hub/api-client';
 import Form from '../../components/Form';
 import type { PopupTransition } from '../../hooks/usePopupTarget';
-import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
+import FullPageTaskLayout from '../../components/FullPageTaskLayout';
 import { getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -302,12 +302,12 @@ export default function RecordReadingForm({
   return standalone ? (
     fields
   ) : (
-    <FullScreenTask
+    <FullPageTaskLayout
       {...transition}
       label="录入水电读数"
       onClose={isPending ? undefined : onClose}
     >
       {fields}
-    </FullScreenTask>
+    </FullPageTaskLayout>
   );
 }

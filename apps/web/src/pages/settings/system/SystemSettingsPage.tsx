@@ -1,4 +1,4 @@
-import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { Card } from 'antd-mobile';
 import usePageBack from '../../../hooks/usePageBack';
 import { useAuth } from '../../../auth/AuthContext';
@@ -11,7 +11,7 @@ export default function SystemSettingsPage() {
   const { user } = useAuth();
   const canManage = hasPermission(user, 'settings:manage');
   return (
-    <DetailPageFrame
+    <DetailPageLayout
       desktopDrawer
       title="系统设置"
       back={() => goBack('/more')}
@@ -29,6 +29,6 @@ export default function SystemSettingsPage() {
           </p>
         </Card>
       )}
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

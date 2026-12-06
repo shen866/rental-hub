@@ -14,7 +14,7 @@ import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useScrolledPastHeader } from '../../hooks/useScrolledPastHeader';
 import { trapTabFocus } from '../../lib/trap-tab-focus';
 import { PageFooterContext } from './footer-context';
-import styles from './DetailPageFrame.module.css';
+import styles from './DetailPageLayout.module.css';
 
 type PageTabs = {
   label: string;
@@ -28,7 +28,7 @@ type PageTabs = {
  * 侧栏内的详情路由使用 inShell，桌面抽屉任务使用 desktopDrawer。页签选择状态由调用方通过 tabs 管理。
  * 底部区可接收 footer，也可承载正文内 Form 的操作。back 接受返回回调或后备路由。
  */
-export default function DetailPageFrame({
+export default function DetailPageLayout({
   title,
   back,
   backLabel = '返回',

@@ -1,5 +1,5 @@
 import Form from '../../components/Form';
-import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
+import FullPageTaskLayout from '../../components/FullPageTaskLayout';
 import { UnorderedListOutline } from 'antd-mobile-icons';
 import { Input, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
@@ -67,7 +67,7 @@ export default function BatchMeterReadingPopup({
   };
 
   return (
-    <FullScreenTask
+    <FullPageTaskLayout
       label="批量补录水电读数"
       visible={visible}
       onClose={onClose}
@@ -136,6 +136,6 @@ export default function BatchMeterReadingPopup({
           ))}
         </Form>
       )}
-    </FullScreenTask>
+    </FullPageTaskLayout>
   );
 }

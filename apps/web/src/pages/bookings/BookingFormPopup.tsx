@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import Form from '../../components/Form';
 import { amountRule } from '../../lib/amount-rule';
 import type { PopupTransition } from '../../hooks/usePopupTarget';
-import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
+import FullPageTaskLayout from '../../components/FullPageTaskLayout';
 import { RightOutline } from 'antd-mobile-icons';
 import { InfiniteScroll, Input, TextArea } from 'antd-mobile';
 import {
@@ -68,7 +68,7 @@ export default function BookingFormPopup({
     });
   }
   return (
-    <FullScreenTask {...transition} label="新增预订" onClose={onClose}>
+    <FullPageTaskLayout {...transition} label="新增预订" onClose={onClose}>
       <Form
         form={form}
         initialValues={
@@ -166,6 +166,6 @@ export default function BookingFormPopup({
           />
         </Form.Item>
       </Form>
-    </FullScreenTask>
+    </FullPageTaskLayout>
   );
 }

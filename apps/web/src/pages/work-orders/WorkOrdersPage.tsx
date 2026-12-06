@@ -15,7 +15,7 @@ import usePopupTarget from '../../hooks/usePopupTarget';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import DetailPageFrame from '../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
 import { getErrorMessage } from '../../lib/format';
 import { workOrderCreate } from '../../lib/navigation';
@@ -113,7 +113,7 @@ export default function WorkOrdersPage() {
         : true,
   );
   return (
-    <DetailPageFrame title="工单" back="/dashboard">
+    <DetailPageLayout title="工单" back="/dashboard">
       {(canView || canCreate) && (
         <div className="flex items-center justify-between gap-3">
           {canView && (
@@ -236,6 +236,6 @@ export default function WorkOrdersPage() {
           onClose={() => setExpenseId(null)}
         />
       )}
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

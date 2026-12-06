@@ -6,7 +6,7 @@ import {
   type LeaseDetailResponseDto,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
-import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
 import LeaseStatements from './bills/LeaseStatements';
@@ -55,7 +55,7 @@ export default function LeaseDetailPage() {
 
   if (!canView) {
     return (
-      <DetailPageFrame inShell title={title} back="/leases">
+      <DetailPageLayout inShell title={title} back="/leases">
         <Card
           className="card-frame"
           headerClassName="section-heading"
@@ -63,12 +63,12 @@ export default function LeaseDetailPage() {
         >
           <p className="supporting-text">当前账号没有查看租约的权限。</p>
         </Card>
-      </DetailPageFrame>
+      </DetailPageLayout>
     );
   }
 
   return (
-    <DetailPageFrame
+    <DetailPageLayout
       inShell
       title={title}
       back="/leases"
@@ -111,6 +111,6 @@ export default function LeaseDetailPage() {
           <LeaseStatements leaseId={lease.id} />
         )}
       </AsyncContent>
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

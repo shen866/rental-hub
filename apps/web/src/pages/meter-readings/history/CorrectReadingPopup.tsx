@@ -7,7 +7,7 @@ import {
 } from '@rental-hub/api-client';
 import Form from '../../../components/Form';
 import type { PopupTransition } from '../../../hooks/usePopupTarget';
-import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from '../../../components/CompactTaskOverlay';
 import MonthField from '../../../components/MonthField';
 import { getErrorMessage } from '../../../lib/format';
 
@@ -62,7 +62,7 @@ export default function CorrectReadingPopup({
     });
   }
   return (
-    <ResponsivePopup
+    <CompactTaskOverlay
       {...transition}
       label={`更正${reading.meterType === 'WATER' ? '水表' : '电表'}读数`}
       onClose={correct.isPending ? undefined : onClose}
@@ -100,6 +100,6 @@ export default function CorrectReadingPopup({
           />
         </Form.Item>
       </Form>
-    </ResponsivePopup>
+    </CompactTaskOverlay>
   );
 }

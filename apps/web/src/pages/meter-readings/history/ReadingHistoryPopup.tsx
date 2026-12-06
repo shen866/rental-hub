@@ -1,5 +1,5 @@
 import type { MeterReadingsControllerListParams } from '@rental-hub/api-client';
-import { ResponsiveDetail } from '../../../components/ResponsivePopup/ResponsivePopup';
+import RecordDetailOverlay from '../../../components/RecordDetailOverlay';
 import ReadingHistoryList from './ReadingHistoryList';
 
 /** 在弹层中展示历史抄表记录。 */
@@ -17,11 +17,11 @@ export default function ReadingHistoryPopup({
   onClose: () => void;
 }) {
   return (
-    <ResponsiveDetail label={title} visible={visible} onClose={onClose}>
+    <RecordDetailOverlay label={title} visible={visible} onClose={onClose}>
       <ReadingHistoryList
         filters={filters}
         emptyDescription={emptyDescription}
       />
-    </ResponsiveDetail>
+    </RecordDetailOverlay>
   );
 }

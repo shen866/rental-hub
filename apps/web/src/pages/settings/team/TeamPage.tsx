@@ -1,4 +1,4 @@
-import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { Card, Tabs } from 'antd-mobile';
 import { useState } from 'react';
 import usePageBack from '../../../hooks/usePageBack';
@@ -30,7 +30,7 @@ export default function TeamPage() {
   }
   if (!canManageUsers && !canManageRoles) {
     return (
-      <DetailPageFrame title="员工与角色" back={() => goBack('/more')}>
+      <DetailPageLayout title="员工与角色" back={() => goBack('/more')}>
         <Card
           className="card-frame"
           headerClassName="section-heading"
@@ -38,11 +38,11 @@ export default function TeamPage() {
         >
           <p className="supporting-text">当前账号没有管理成员或角色的权限。</p>
         </Card>
-      </DetailPageFrame>
+      </DetailPageLayout>
     );
   }
   return (
-    <DetailPageFrame title="员工与角色" back={() => goBack('/more')}>
+    <DetailPageLayout title="员工与角色" back={() => goBack('/more')}>
       <Tabs
         className="content-tabs"
         aria-label="员工与角色"
@@ -63,6 +63,6 @@ export default function TeamPage() {
           <RolePanel />
         </div>
       )}
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

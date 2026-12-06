@@ -1,4 +1,4 @@
-import DetailPageFrame from '../../../../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../../../../components/DetailPageLayout/DetailPageLayout';
 import { FileOutline } from 'antd-mobile-icons';
 import { Input, Selector, Toast } from 'antd-mobile';
 import {
@@ -79,7 +79,7 @@ export default function MasterLeaseSignForm({
   };
 
   return (
-    <DetailPageFrame
+    <DetailPageLayout
       desktopDrawer
       title="录入拿房合同"
       back={() => {
@@ -229,6 +229,6 @@ export default function MasterLeaseSignForm({
           </Form.Item>
         </Form.Section>
       </Form>
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

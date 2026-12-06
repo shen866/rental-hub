@@ -16,7 +16,7 @@ import {
   useBillsControllerPendingByLease,
 } from '@rental-hub/api-client';
 import ApartmentPicker from '../apartments/ApartmentPicker';
-import ModulePageFrame from '../../components/ModulePageFrame';
+import PrimaryPageLayout from '../../components/PrimaryPageLayout';
 import { moduleLabels } from '../../lib/navigation';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import { useAuth } from '../../auth/AuthContext';
@@ -122,7 +122,7 @@ export default function LeasesPage() {
   }
 
   return (
-    <ModulePageFrame
+    <PrimaryPageLayout
       title={moduleLabels.rental}
       actions={
         canView && (
@@ -272,6 +272,6 @@ export default function LeasesPage() {
           loadMore={leaseList.loadMore}
         />
       )}
-    </ModulePageFrame>
+    </PrimaryPageLayout>
   );
 }

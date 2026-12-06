@@ -1,4 +1,4 @@
-import DetailPageFrame from '../../../../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../../../../components/DetailPageLayout/DetailPageLayout';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -44,7 +44,7 @@ export default function BatchRoomsPage() {
           onSaved={() => void cache.invalidateQueries()}
         />
       ) : (
-        <DetailPageFrame
+        <DetailPageLayout
           desktopDrawer
           title="批量添加房间"
           back={() => goBack(back)}
@@ -58,7 +58,7 @@ export default function BatchRoomsPage() {
           >
             <p>当前公寓或账号无法批量添加房间。</p>
           </AsyncContent>
-        </DetailPageFrame>
+        </DetailPageLayout>
       )}
     </>
   );

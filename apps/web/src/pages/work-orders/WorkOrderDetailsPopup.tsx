@@ -15,7 +15,7 @@ import {
 import Form from '../../components/Form';
 import type { PopupTransition } from '../../hooks/usePopupTarget';
 import { mobileStatusColor } from '../../lib/status-color';
-import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
+import FullPageTaskLayout from '../../components/FullPageTaskLayout';
 import PickerField from '../../components/PickerField/PickerField';
 import { formatDateTime, formatMoney } from '../../lib/format';
 
@@ -70,7 +70,7 @@ export default function WorkOrderDetailsPopup({
   };
 
   return (
-    <FullScreenTask
+    <FullPageTaskLayout
       {...transition}
       label="工单详情"
       onClose={pending ? undefined : onClose}
@@ -211,6 +211,6 @@ export default function WorkOrderDetailsPopup({
           </>
         )}
       </div>
-    </FullScreenTask>
+    </FullPageTaskLayout>
   );
 }

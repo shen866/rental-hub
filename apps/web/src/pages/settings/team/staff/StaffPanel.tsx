@@ -1,5 +1,5 @@
 import Form from '../../../../components/Form';
-import { FullScreenTask } from '../../../../components/ResponsivePopup/ResponsivePopup';
+import FullPageTaskLayout from '../../../../components/FullPageTaskLayout';
 import { AddOutline, UserAddOutline } from 'antd-mobile-icons';
 import {
   Input,
@@ -163,7 +163,7 @@ export default function StaffPanel() {
           />
         )}
       </div>
-      <FullScreenTask
+      <FullPageTaskLayout
         label="添加系统成员"
         visible={visible}
         onClose={() => setVisible(false)}
@@ -239,7 +239,7 @@ export default function StaffPanel() {
             </Checkbox.Group>
           </Form.Item>
         </Form>
-      </FullScreenTask>
+      </FullPageTaskLayout>
     </>
   );
 }

@@ -1,4 +1,4 @@
-import DetailPageFrame from '../../../../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../../../../components/DetailPageLayout/DetailPageLayout';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -59,7 +59,7 @@ export default function MasterLeaseCreatePage() {
           }}
         />
       ) : (
-        <DetailPageFrame
+        <DetailPageLayout
           desktopDrawer
           title="录入拿房合同"
           back={() => goBack(back)}
@@ -75,7 +75,7 @@ export default function MasterLeaseCreatePage() {
           >
             <p>当前公寓或账号无法录入拿房合同。</p>
           </AsyncContent>
-        </DetailPageFrame>
+        </DetailPageLayout>
       )}
     </>
   );

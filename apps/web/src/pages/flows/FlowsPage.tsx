@@ -1,6 +1,6 @@
 import Form from '../../components/Form';
 import usePopupTarget from '../../hooks/usePopupTarget';
-import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from '../../components/CompactTaskOverlay';
 import { UndoOutline } from 'antd-mobile-icons';
 import {
   TextArea,
@@ -21,7 +21,7 @@ import {
   type Payment,
 } from '@rental-hub/api-client';
 
-import DetailPageFrame from '../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import {
   getErrorMessage,
@@ -130,16 +130,16 @@ export default function FlowsPage() {
   });
   if (!canViewPayments && !canViewDisbursements) {
     return (
-      <DetailPageFrame title="收支流水" back="/more">
+      <DetailPageLayout title="收支流水" back="/more">
         <Card className="card-frame">
           <p className="supporting-text">当前账号没有查看资金流水的权限。</p>
         </Card>
-      </DetailPageFrame>
+      </DetailPageLayout>
     );
   }
 
   return (
-    <DetailPageFrame title="收支流水" back="/more">
+    <DetailPageLayout title="收支流水" back="/more">
       <div className="flex flex-col gap-3">
         <div
           className={
@@ -217,7 +217,7 @@ export default function FlowsPage() {
         )}
       </div>
       {reverseTarget && (
-        <ResponsivePopup
+        <CompactTaskOverlay
           {...reverseTransition}
           label="撤销记录"
           onClose={() => setTarget(null)}
@@ -263,8 +263,8 @@ export default function FlowsPage() {
               />
             </Form.Item>
           </Form>
-        </ResponsivePopup>
+        </CompactTaskOverlay>
       )}
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

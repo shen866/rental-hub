@@ -3,7 +3,7 @@ import { Selector, Input, Toast } from 'antd-mobile';
 import { useRoomsControllerUpdate, type Room } from '@rental-hub/api-client';
 import Form from '../../components/Form';
 import { amountRule } from '../../lib/amount-rule';
-import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
+import FullPageTaskLayout from '../../components/FullPageTaskLayout';
 import { getErrorMessage } from '../../lib/format';
 import RoomCountFields, {
   getRoomCountInputs,
@@ -77,7 +77,7 @@ export default function RoomEditPopup({
   };
 
   return (
-    <FullScreenTask
+    <FullPageTaskLayout
       visible={visible}
       afterClose={afterClose}
       label={`编辑房间 ${room.roomNo}`}
@@ -155,6 +155,6 @@ export default function RoomEditPopup({
           </Form.Item>
         )}
       </Form>
-    </FullScreenTask>
+    </FullPageTaskLayout>
   );
 }

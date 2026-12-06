@@ -11,7 +11,7 @@ import {
 import usePopupTarget from '../../hooks/usePopupTarget';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import DetailPageFrame from '../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
 import { businessToday, getErrorMessage } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
@@ -121,7 +121,7 @@ export default function BookingsPage() {
   }, [nextExpiry, query.dataUpdatedAt, queryClient]);
 
   return (
-    <DetailPageFrame title="预订" back="/dashboard">
+    <DetailPageLayout title="预订" back="/dashboard">
       {canView && (
         <div className="flex items-center justify-between gap-3">
           <BookingFilterDrawer filters={filters} onApply={applyFilters} />
@@ -179,6 +179,6 @@ export default function BookingsPage() {
           onSubmit={(data) => void openCollection(data)}
         />
       )}
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

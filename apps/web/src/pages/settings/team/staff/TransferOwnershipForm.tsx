@@ -5,7 +5,7 @@ import {
   type User,
 } from '@rental-hub/api-client';
 import Form from '../../../../components/Form';
-import ResponsivePopup from '../../../../components/ResponsivePopup/ResponsivePopup';
+import CompactTaskOverlay from '../../../../components/CompactTaskOverlay';
 import { useAuth } from '../../../../auth/AuthContext';
 import { getErrorMessage } from '../../../../lib/format';
 
@@ -30,7 +30,7 @@ export default function TransferOwnershipForm({
     },
   });
   return (
-    <ResponsivePopup
+    <CompactTaskOverlay
       {...transition}
       label={`将所有权转移给 ${member.username}`}
       onClose={mutation.isPending ? undefined : onClose}
@@ -63,6 +63,6 @@ export default function TransferOwnershipForm({
           />
         </Form.Item>
       </Form>
-    </ResponsivePopup>
+    </CompactTaskOverlay>
   );
 }

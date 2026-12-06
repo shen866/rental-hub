@@ -1,4 +1,4 @@
-import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
+import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { useParams } from 'react-router-dom';
 import { useMasterLeasesControllerGetById } from '@rental-hub/api-client';
 import { useAuth } from '../../../auth/AuthContext';
@@ -19,7 +19,7 @@ export default function MasterLeasePage() {
   const lease = query.data?.data;
 
   return (
-    <DetailPageFrame
+    <DetailPageLayout
       title="拿房合同"
       back={() =>
         goBack(
@@ -46,6 +46,6 @@ export default function MasterLeasePage() {
       ) : (
         <p>当前账号没有查看拿房合同的权限。</p>
       )}
-    </DetailPageFrame>
+    </DetailPageLayout>
   );
 }

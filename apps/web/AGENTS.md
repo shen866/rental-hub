@@ -5,7 +5,7 @@
 ## 运行与路由
 
 - 手机和桌面共用 React 19、Vite 8、react-router-dom 7、antd-mobile 5.43.0 与 TanStack Query，以及同一套路由、业务页面与 UI 组件。
-- 每个页面对应一个正式路由，在 `src/App.tsx` 注册。受保护的常规业务页放在 `RequireAuth` 与 `AppShell` 下。
+- 每个页面对应一个正式路由，在 `src/App.tsx` 注册。受保护的常规业务页放在 `RequireAuth` 与 `ManagementShell` 下。
 - 开发端口为 5178，生产使用 `VITE_BASE_PATH`。
 - 构建运行 `pnpm --filter @rental-hub/web build`，静态检查运行同一包的 `lint:ci` 与 `typecheck`。
 
