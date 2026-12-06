@@ -45,6 +45,7 @@ export async function activateApartment(
   app: INestApplication,
   headers: Record<string, string>,
   apartmentId: string,
+  rentStartDate?: string,
 ): Promise<string> {
   const req = request(app.getHttpServer());
   const landlord = await req
@@ -62,6 +63,7 @@ export async function activateApartment(
       confirmTakeover: true,
       startDate,
       endDate: dayjs.utc(startDate).add(10, 'year').format('YYYY-MM-DD'),
+      rentStartDate,
       rentCycle: 'MONTHLY',
       rentAmount: 3000,
       depositAmount: 0,

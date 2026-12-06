@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
-import { Room } from '../src/modules/apartments/entities/room.entity';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
 import { BillCategory } from '../src/modules/bills/entities/receivable.types';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
@@ -37,15 +36,15 @@ export async function createPaidLease(
     .send({ name: `费用-${randomUUID()}`, address: '测试' })
     .expect(201);
   const apartmentId = apartment.body.data.id as string;
-  await activateApartment(app, headers, apartmentId);
-  await req
+  // 保留历史起租日的可签范围，从今天起收整租租金，省去房东侧历史应付补账。
+  const rentStartDate = now.format('YYYY-MM-DD');
+  await activateApartment(app, headers, apartmentId, rentStartDate);
+  const rooms = await req
     .post(`/api/v1/staff/apartments/${apartmentId}/rooms/batch`)
     .set(headers)
     .send({ rooms: [{ roomNo: '101' }, { roomNo: '102' }] })
     .expect(201);
-  const room = await db
-    .getRepository(Room)
-    .findOneByOrFail({ apartmentId, roomNo: '101' });
+  const [room] = rooms.body.data as { id: string }[];
   const signed = await req
     .post('/api/v1/staff/leases')
     .set(headers)
@@ -66,15 +65,18 @@ export async function createPaidLease(
     })
     .expect(201);
   const id = signed.body.data.id as string;
-  const initialBills = await db.getRepository(Bill).findBy({ leaseId: id });
+  const amount =
+    paymentAmount ??
+    (await db.getRepository(Bill).findBy({ leaseId: id })).reduce(
+      (sum, bill) => sum + (bill.totalAmount ?? 0),
+      0,
+    );
   await req
     .post(`/api/v1/staff/leases/${id}/payments`)
     .set(headers)
     .send({
       requestId: randomUUID(),
-      amount:
-        paymentAmount ??
-        initialBills.reduce((sum, bill) => sum + (bill.totalAmount ?? 0), 0),
+      amount,
       method: 'CASH',
     })
     .expect(201);
