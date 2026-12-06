@@ -1,7 +1,7 @@
 import { voidInspection } from '../../inspections';
 import { DepositService, KeyDepositsService } from '../../deposit-accounts';
 import { LeaseLifecycleService } from '../../leases';
-import { SettlementBillService } from '../../bills';
+import { SettlementBillService, type DepositBillSnapshot } from '../../bills';
 import {
   BadRequestException,
   Injectable,
@@ -57,7 +57,6 @@ export class CheckoutVoidService {
           status: true,
           createdAt: true,
           settlementBillIds: true,
-          depositBillSnapshots: true,
         },
         where: { id },
         lock: { mode: 'pessimistic_write' },
@@ -128,8 +127,14 @@ export class CheckoutVoidService {
       manager,
     );
     await this.deposits.reverseCheckoutRefunds(checkout.id, manager);
+    const [snapshot] = await manager.query<
+      { snapshots: DepositBillSnapshot[] }[]
+    >(
+      'SELECT snapshots FROM checkout_deposit_snapshots WHERE "checkoutId"=$1',
+      [checkout.id],
+    );
     await this.settlementBills.restoreDepositBills(
-      checkout.depositBillSnapshots ?? [],
+      snapshot?.snapshots ?? [],
       manager,
     );
     await this.keyDeposits.reverseCheckout(checkout.id, manager);

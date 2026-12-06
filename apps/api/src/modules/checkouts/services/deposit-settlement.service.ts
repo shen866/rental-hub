@@ -1,4 +1,3 @@
-import { type DepositBillSnapshot } from '../../inspections/entities/checkout.entity';
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import {
@@ -6,7 +5,7 @@ import {
   depositAvailable,
   subMoney,
 } from '../../../common/utils/money.util';
-import { SettlementBillService } from '../../bills';
+import { SettlementBillService, type DepositBillSnapshot } from '../../bills';
 import {
   BillCategory,
   ReceivableDraft,
@@ -132,7 +131,7 @@ export class DepositSettlementService {
       });
     if (snapshots.size)
       await manager.query(
-        'UPDATE checkout_deposit_snapshots SET snapshots=$1::jsonb WHERE id=$2',
+        'INSERT INTO checkout_deposit_snapshots (snapshots,"checkoutId") VALUES ($1::jsonb,$2)',
         [JSON.stringify([...snapshots.values()]), checkoutId],
       );
     return { items, refundedAmount };

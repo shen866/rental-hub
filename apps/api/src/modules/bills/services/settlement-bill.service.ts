@@ -4,7 +4,7 @@ import { EntityManager, In } from 'typeorm';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
-import type { DepositBillSnapshot } from '../../inspections/entities/checkout.entity';
+
 import { Deposit } from '../../deposit-accounts/entities/deposit.entity';
 import { Lease } from '../../leases/entities/lease.entity';
 import {
@@ -27,6 +27,12 @@ export type CreateSettlementBillInput = {
   items: Array<Partial<ReceivableDraft>>;
 };
 export type SettlementBillResult = { billIds: string[]; totalAmount: number };
+
+export type DepositBillSnapshot = {
+  billId: string;
+  totalAmount: number;
+  amountLockedAt: string | null;
+};
 
 /** 退租费用合开结算账单，逐项抵扣并登记净额现金。 */
 @Injectable()

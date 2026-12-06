@@ -18,3 +18,4 @@ export {
 } from './utils/rent-calculator';
 export { LeaseChargesService } from './services/lease-charges.service';
 export { LeaseChargeAgreementsService } from './services/lease-charge-agreements.service';
+export type { DepositBillSnapshot } from './services/settlement-bill.service';
