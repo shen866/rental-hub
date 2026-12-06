@@ -26,7 +26,9 @@ import Form from '../../components/Form';
 import usePopupTarget from '../../hooks/usePopupTarget';
 import { amountRule } from '../../lib/amount-rule';
 
-import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
+import ResponsivePopup, {
+  ResponsiveDetail,
+} from '../../components/ResponsivePopup/ResponsivePopup';
 import MonthlyExpenseStats from './MonthlyExpenseStats';
 import DetailPageFrame from '../../components/DetailPageFrame/DetailPageFrame';
 import useCardList from '../../hooks/useCardList';
@@ -299,7 +301,6 @@ export default function ExpensesPage() {
         />
       )}
       <ResponsivePopup
-        formLayout
         visible={action === 'pay' || action === 'recover'}
         label={action === 'recover' ? '登记超额追回' : '登记付款'}
         onClose={
@@ -430,33 +431,32 @@ export default function ExpensesPage() {
       </ResponsivePopup>
 
       {detailTarget && (
-        <ResponsivePopup
+        <ResponsiveDetail
           {...detailTransition}
-          detail
-          label="应付详情"
+          label={
+            detailExpense && detailExpense.source === 'MANUAL'
+              ? '支出详情'
+              : '应付详情'
+          }
           onClose={clearExpenseSelection}
         >
-          <div className="sheet-scroll">
-            <AsyncContent
-              loading={!detailExpense && deepLinkExpense.isLoading}
-              error={!detailExpense && deepLinkExpense.error}
-              empty={!detailExpense}
-              onRetry={() => void deepLinkExpense.refetch()}
-            >
-              {detailExpense && (
-                <ExpenseDetail
-                  key={detailExpense.id}
-                  expense={detailExpense}
-                  onAdjust={() => openAction('adjust', detailExpense)}
-                  onAction={(nextAction) =>
-                    openAction(nextAction, detailExpense)
-                  }
-                  onVoid={() => void confirmVoid(detailExpense)}
-                />
-              )}
-            </AsyncContent>
-          </div>
-        </ResponsivePopup>
+          <AsyncContent
+            loading={!detailExpense && deepLinkExpense.isLoading}
+            error={!detailExpense && deepLinkExpense.error}
+            empty={!detailExpense}
+            onRetry={() => void deepLinkExpense.refetch()}
+          >
+            {detailExpense && (
+              <ExpenseDetail
+                key={detailExpense.id}
+                expense={detailExpense}
+                onAdjust={() => openAction('adjust', detailExpense)}
+                onAction={(nextAction) => openAction(nextAction, detailExpense)}
+                onVoid={() => void confirmVoid(detailExpense)}
+              />
+            )}
+          </AsyncContent>
+        </ResponsiveDetail>
       )}
     </DetailPageFrame>
   );

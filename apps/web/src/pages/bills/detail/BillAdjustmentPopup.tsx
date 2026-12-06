@@ -63,7 +63,6 @@ export default function BillAdjustmentPopup({
 
   return (
     <ResponsivePopup
-      formLayout
       label="开具差额调整单"
       visible={visible}
       onClose={pending ? undefined : onClose}

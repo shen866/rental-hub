@@ -1,6 +1,6 @@
 import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
 import { AddOutline, UnorderedListOutline } from 'antd-mobile-icons';
-import { Button, Card, InfiniteScroll, Tabs } from 'antd-mobile';
+import { Button, Card, InfiniteScroll } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -24,6 +24,9 @@ import { isCheckoutSettlementDue } from '../../leases/lease';
 import LeaseStatusSection from '../../leases/LeaseStatusSection';
 import RoomLeaseRecords from './leases/RoomLeaseRecords';
 import RoomProfitSection from './overview/RoomProfitSection';
+
+const roomTab = { key: 'room', title: '房间详情' };
+const leasesTab = { key: 'leases', title: '关联租约' };
 
 /** 房间详情展示经营数据、租约、基础资料和历史记录。 */
 export default function RoomDetailPage() {
@@ -87,6 +90,7 @@ export default function RoomDetailPage() {
   const history = leases.filter((lease) => lease.id !== current?.id);
   const activeTab =
     canViewLease && requestedTab === 'leases' ? 'leases' : 'room';
+  const tabs = canViewLease ? [roomTab, leasesTab] : [roomTab];
   const title = room
     ? `${room.apartment?.name ?? ''} ${room.roomNo}`
     : '房间详情';
@@ -97,7 +101,7 @@ export default function RoomDetailPage() {
 
   if (!canViewRoom) {
     return (
-      <DetailPageFrame title={title} back={back}>
+      <DetailPageFrame inShell title={title} back={back}>
         <Card
           className="card-frame"
           headerClassName="section-heading"
@@ -110,7 +114,21 @@ export default function RoomDetailPage() {
   }
 
   return (
-    <DetailPageFrame title={title} back={back}>
+    <DetailPageFrame
+      inShell
+      title={title}
+      back={back}
+      tabs={
+        room && !roomQuery.isLoading && !roomQuery.isError
+          ? {
+              label: '房间详情页签',
+              items: tabs,
+              activeKey: activeTab,
+              onChange: setRequestedTab,
+            }
+          : undefined
+      }
+    >
       <AsyncContent
         loading={roomQuery.isLoading}
         error={roomQuery.error}
@@ -119,17 +137,6 @@ export default function RoomDetailPage() {
       >
         {room && (
           <>
-            <Tabs
-              className="content-tabs"
-              aria-label="房间详情页签"
-              activeKey={activeTab}
-              onChange={setRequestedTab}
-            >
-              <Tabs.Tab key="room" title="房间详情" className="tab-item" />
-              {canViewLease && (
-                <Tabs.Tab key="leases" title="关联租约" className="tab-item" />
-              )}
-            </Tabs>
             {activeTab === 'room' ? (
               <>
                 {room.status === 'VACANT' &&

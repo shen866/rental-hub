@@ -1,6 +1,6 @@
 import { useParams, useSearchParams } from 'react-router-dom';
-import { useRef, useState } from 'react';
-import { Card, Tabs } from 'antd-mobile';
+import { useState } from 'react';
+import { Card } from 'antd-mobile';
 import {
   useLeasesControllerGetById,
   type LeaseDetailResponseDto,
@@ -9,7 +9,6 @@ import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
 import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
-import { useScrolledPastHeader } from '../../../hooks/useScrolledPastHeader';
 import LeaseStatements from './bills/LeaseStatements';
 import LeaseWorkbench from './workbench/LeaseWorkbench';
 import LeaseContractsSection from './info/LeaseContractsSection';
@@ -29,8 +28,6 @@ export default function LeaseDetailPage() {
   const [requestedTab, setRequestedTab] = useState(
     () => searchParams.get('tab') ?? 'workbench',
   );
-  const headerRef = useRef<HTMLElement>(null);
-  const tabsRef = useRef<HTMLDivElement>(null);
 
   const canView = hasPermission(user, 'lease:view');
 
@@ -55,11 +52,10 @@ export default function LeaseDetailPage() {
     ? `${lease.room?.apartment?.name ?? '公寓'} ${lease.room?.roomNo ?? '房间'} · ${lease.tenant?.name ?? '租客'}`
     : '租约详情';
   const showTabs = canView && !!lease && !query.isLoading && !query.isError;
-  const tabsAboveHeader = useScrolledPastHeader(headerRef, tabsRef, showTabs);
 
   if (!canView) {
     return (
-      <DetailPageFrame title={title} back="/leases">
+      <DetailPageFrame inShell title={title} back="/leases">
         <Card
           className="card-frame"
           headerClassName="section-heading"
@@ -73,25 +69,20 @@ export default function LeaseDetailPage() {
 
   return (
     <DetailPageFrame
+      inShell
       title={title}
       back="/leases"
-      headerRef={headerRef}
-      subtitle={tabsAboveHeader ? selectedTab.title : undefined}
+      tabs={
+        showTabs
+          ? {
+              label: `${title}页签`,
+              items: tabs,
+              activeKey: activeTab,
+              onChange: setRequestedTab,
+            }
+          : undefined
+      }
     >
-      {showTabs && (
-        <div ref={tabsRef}>
-          <Tabs
-            className="content-tabs"
-            aria-label={`${title}页签`}
-            activeKey={activeTab}
-            onChange={setRequestedTab}
-          >
-            {tabs.map(({ key, title }) => (
-              <Tabs.Tab className="tab-item" key={key} title={title} />
-            ))}
-          </Tabs>
-        </div>
-      )}
       <AsyncContent
         loading={query.isLoading}
         error={query.error}

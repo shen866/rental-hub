@@ -7,8 +7,8 @@ import {
 } from 'antd-mobile-icons';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useSetupControllerGetStatus } from '@rental-hub/api-client';
-import { useAuth } from '../auth/AuthContext';
-import { availablePages, moduleLabels } from '../lib/navigation';
+import { useAuth } from '../../auth/AuthContext';
+import { availablePages, moduleLabels } from '../../lib/navigation';
 import styles from './AppShell.module.css';
 
 const businessTabs = [
@@ -32,7 +32,10 @@ const parentPath: Record<string, string> = {
   'apartment-operations': '/dashboard',
 };
 
-/** 按权限生成同一组主导航，详情页仅在宽屏保留导航。 */
+/**
+ * 承接受保护的业务路由，按当前账号权限显示桌面侧栏和移动端底部导航。
+ * 无需底部导航的子路由组使用 hideBottomNav。同一路径上的查询参数变化保留当前页面实例。
+ */
 export default function AppShell({
   hideBottomNav = false,
 }: {
@@ -76,7 +79,7 @@ export default function AppShell({
   const showBottomNav = !hideBottomNav;
   const contentClassName = [
     styles.content,
-    pathname !== '/leases' && styles.contained,
+    styles.contained,
     showBottomNav && styles.withBottomNav,
   ]
     .filter(Boolean)

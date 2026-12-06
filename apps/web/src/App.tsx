@@ -5,9 +5,9 @@ import NotFoundPage from './pages/NotFoundPage';
 import { BrowserRouter, Navigate, Route } from 'react-router-dom';
 import { AuthProvider, RequireAuth } from './auth/AuthContext';
 import LoginPage from './auth/LoginPage';
-import AppShell from './layout/AppShell';
-import DetailRoutes from './layout/DetailRoutes';
-import ScrollIndicator from './layout/ScrollIndicator';
+import AppShell from './components/AppShell/AppShell';
+import DetailRoutes from './components/DetailRoutes/DetailRoutes';
+import ScrollIndicator from './components/ScrollIndicator';
 import DashboardPage from './pages/dashboard/DashboardPage';
 import ApartmentOperationsPage from './pages/ledger/ApartmentOperationsPage';
 import ApartmentCreatePage from './pages/apartments/ApartmentCreatePage';
@@ -64,22 +64,22 @@ export default function App() {
               <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="/login" element={<LoginPage />} />
               <Route element={<RequireAuth />}>
-                <Route
-                  path="/leases/:id/checkout"
-                  element={<CheckoutWorkflowPage />}
-                />
                 <Route element={<AppShell />}>
                   <Route path="/dashboard" element={<DashboardPage />} />
                   <Route path="/more" element={<MyPage />} />
                   <Route path="/apartments" element={<ApartmentsPage />} />
-                  <Route
-                    path="/apartments/add/new"
-                    element={<ApartmentCreatePage />}
-                  />
                   <Route path="/leases" element={<LeasesPage />} />
                   <Route path="/bills" element={<BillsPage />} />
                 </Route>
                 <Route element={<AppShell hideBottomNav />}>
+                  <Route
+                    path="/apartments/add/new"
+                    element={<ApartmentCreatePage />}
+                  />
+                  <Route
+                    path="/leases/:id/checkout"
+                    element={<CheckoutWorkflowPage />}
+                  />
                   <Route
                     path="/leases/transfer"
                     element={<LeaseTransferPage />}

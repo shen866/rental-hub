@@ -1,4 +1,4 @@
-import ResponsivePopup from '../../../../components/ResponsivePopup/ResponsivePopup';
+import { ResponsiveDetail } from '../../../../components/ResponsivePopup/ResponsivePopup';
 import { useRolesControllerPermissionHistory } from '@rental-hub/api-client';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
 import { formatDateTime } from '../../../../lib/format';
@@ -18,13 +18,7 @@ export default function RolePermissionHistoryPopup({
   const history = query.data?.data ?? [];
 
   return (
-    <ResponsivePopup
-      detail
-      formLayout
-      label="权限变更历史"
-      visible={visible}
-      onClose={onClose}
-    >
+    <ResponsiveDetail label="权限变更历史" visible={visible} onClose={onClose}>
       <AsyncContent
         loading={query.isLoading}
         error={query.error}
@@ -48,6 +42,6 @@ export default function RolePermissionHistoryPopup({
           ))}
         </div>
       </AsyncContent>
-    </ResponsivePopup>
+    </ResponsiveDetail>
   );
 }

@@ -42,7 +42,6 @@ export default function LeaseChargeStopForm({
   return (
     <ResponsivePopup
       {...transition}
-      formLayout
       label={`停用${charge.name}`}
       onClose={stop.isPending ? undefined : onClose}
     >

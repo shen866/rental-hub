@@ -32,7 +32,6 @@ export default function TransferOwnershipForm({
   return (
     <ResponsivePopup
       {...transition}
-      formLayout
       label={`将所有权转移给 ${member.username}`}
       onClose={mutation.isPending ? undefined : onClose}
     >

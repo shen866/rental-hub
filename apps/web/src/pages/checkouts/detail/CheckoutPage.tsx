@@ -228,7 +228,6 @@ export default function CheckoutPage() {
             )}
           </AsyncContent>
           <ResponsivePopup
-            formLayout
             label="作废结算"
             visible={canVoid && voidVisible}
             onClose={() => setVoidVisible(false)}

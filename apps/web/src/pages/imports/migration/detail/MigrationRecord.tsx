@@ -4,7 +4,7 @@ import type {
   MigrationSheetKey,
 } from '@rental-hub/api-client';
 import ActionCard from '../../../../components/ActionCard';
-import ResponsivePopup from '../../../../components/ResponsivePopup/ResponsivePopup';
+import { ResponsiveDetail } from '../../../../components/ResponsivePopup/ResponsivePopup';
 import { formatMoney } from '../../../../lib/format';
 
 type Detail = { label: string; value: string; wide?: boolean };
@@ -218,15 +218,14 @@ export default function MigrationRecord({
       >
         <article className={compact ? 'py-3' : undefined}>{content}</article>
       </ActionCard>
-      <ResponsivePopup
-        detail
-        formLayout
+      <ResponsiveDetail
+        compact
         label="迁入记录详情"
         visible={showDetails}
         onClose={() => setShowDetails(false)}
       >
         {content}
-      </ResponsivePopup>
+      </ResponsiveDetail>
     </>
   );
 }

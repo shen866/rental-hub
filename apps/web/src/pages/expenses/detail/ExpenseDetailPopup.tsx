@@ -1,5 +1,5 @@
 import type { PopupTransition } from '../../../hooks/usePopupTarget';
-import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
+import { ResponsiveDetail } from '../../../components/ResponsivePopup/ResponsivePopup';
 import { useExpensesControllerGetById } from '@rental-hub/api-client';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 
@@ -19,17 +19,15 @@ export default function ExpenseDetailPopup({
   const expense = detail.data?.data;
 
   return (
-    <ResponsivePopup {...transition} detail label="支出详情" onClose={onClose}>
-      <div className="sheet-scroll">
-        <AsyncContent
-          loading={detail.isLoading}
-          error={detail.error}
-          empty={!expense}
-          onRetry={() => void detail.refetch()}
-        >
-          {expense && <ExpenseDetail expense={expense} />}
-        </AsyncContent>
-      </div>
-    </ResponsivePopup>
+    <ResponsiveDetail {...transition} label="支出详情" onClose={onClose}>
+      <AsyncContent
+        loading={detail.isLoading}
+        error={detail.error}
+        empty={!expense}
+        onRetry={() => void detail.refetch()}
+      >
+        {expense && <ExpenseDetail expense={expense} />}
+      </AsyncContent>
+    </ResponsiveDetail>
   );
 }

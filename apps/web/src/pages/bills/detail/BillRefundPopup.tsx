@@ -106,7 +106,6 @@ export default function BillRefundPopup({
 
   return (
     <ResponsivePopup
-      formLayout
       visible={visible}
       afterClose={afterClose}
       label="账单退款"

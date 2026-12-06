@@ -64,9 +64,6 @@ export default function ExpenseDetail({
 
   return (
     <>
-      <h2 className="sheet-title">
-        {expense.source === 'MANUAL' ? '支出详情' : '应付详情'}
-      </h2>
       <div className="form-section">
         <div className="record-heading">
           <Tag

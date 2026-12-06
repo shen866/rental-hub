@@ -1,7 +1,8 @@
-import { Button, NavBar, Popup } from 'antd-mobile';
+import { Button, NavBar, Popup, Tabs } from 'antd-mobile';
 import { LeftOutline } from 'antd-mobile-icons';
 import {
   useCallback,
+  useRef,
   useState,
   type ComponentProps,
   type KeyboardEvent,
@@ -10,16 +11,30 @@ import {
 } from 'react';
 import usePageBack from '../../hooks/usePageBack';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
+import { useScrolledPastHeader } from '../../hooks/useScrolledPastHeader';
 import { trapTabFocus } from '../../lib/trap-tab-focus';
 import { PageFooterContext } from './footer-context';
 import styles from './DetailPageFrame.module.css';
 
-/** 独立详情与全屏任务共用的页框。正文独立滚动，footer 可传操作，也可由正文中的 Form 提供。 */
+type PageTabs = {
+  label: string;
+  items: readonly { key: string; title: string }[];
+  activeKey: string;
+  onChange: (key: string) => void;
+};
+
+/**
+ * 为详情页及全屏任务统一返回区、可选页签、独立滚动的正文和底部操作区。
+ * 侧栏内的详情路由使用 inShell，桌面抽屉任务使用 desktopDrawer。页签选择状态由调用方通过 tabs 管理。
+ * 底部区可接收 footer，也可承载正文内 Form 的操作。back 接受返回回调或后备路由。
+ */
 export default function DetailPageFrame({
   title,
   back,
   backLabel = '返回',
   subtitle,
+  tabs,
+  inShell = false,
   children,
   footer,
   headerRef,
@@ -32,6 +47,8 @@ export default function DetailPageFrame({
   back?: string | (() => void);
   backLabel?: string;
   subtitle?: ReactNode;
+  tabs?: PageTabs;
+  inShell?: boolean;
   children: ReactNode;
   footer?: ReactNode;
   desktopDrawer?: boolean;
@@ -47,6 +64,19 @@ export default function DetailPageFrame({
   const drawer = desktopDrawer && desktop;
   const onBack = typeof back === 'string' ? () => goBack(back) : back;
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
+  const ownHeaderRef = useRef<HTMLElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const tabsScrolledPast = useScrolledPastHeader(
+    ownHeaderRef,
+    tabsRef,
+    Boolean(tabs),
+    scrollRef,
+  );
+  const currentSubtitle =
+    subtitle ??
+    (tabsScrolledPast &&
+      tabs?.items.find(({ key }) => key === tabs.activeKey)?.title);
   const attachFooter = useCallback(
     (node: HTMLDivElement | null) => {
       setActions(node);
@@ -73,8 +103,9 @@ export default function DetailPageFrame({
       onKeyDown={frame.onKeyDown ?? (drawer ? handleDrawerKeyDown : undefined)}
       role={drawer ? 'dialog' : frame.role}
       tabIndex={drawer ? -1 : frame.tabIndex}
-      aria-modal={drawer || undefined}
+      aria-modal={drawer || frame.role === 'dialog' || undefined}
       data-detail-page-frame=""
+      data-detail-in-shell={inShell || undefined}
       data-desktop-drawer={drawer || undefined}
       data-local-task={(localTask && !drawer) || undefined}
       className={
@@ -82,7 +113,7 @@ export default function DetailPageFrame({
       }
       aria-label={title}
     >
-      <header className={styles.header} ref={headerRef}>
+      <header className={styles.header} ref={headerRef ?? ownHeaderRef}>
         <NavBar
           className={`page-navbar ${styles.inner}`}
           back={null}
@@ -102,15 +133,29 @@ export default function DetailPageFrame({
           <h1 className="m-0 truncate text-ink" title={title}>
             {title}
           </h1>
-          {subtitle && (
+          {currentSubtitle && (
             <span className="block truncate text-muted text-ui-meta font-semibold">
-              {subtitle}
+              {currentSubtitle}
             </span>
           )}
         </NavBar>
       </header>
-      <div className={styles.scroll}>
+      <div className={styles.scroll} ref={scrollRef}>
         <div className={`page-sections ${styles.inner} ${styles.body}`}>
+          {tabs && (
+            <div ref={tabsRef}>
+              <Tabs
+                className="content-tabs"
+                aria-label={tabs.label}
+                activeKey={tabs.activeKey}
+                onChange={tabs.onChange}
+              >
+                {tabs.items.map(({ key, title }) => (
+                  <Tabs.Tab className="tab-item" key={key} title={title} />
+                ))}
+              </Tabs>
+            </div>
+          )}
           <PageFooterContext.Provider value={actions}>
             {children}
           </PageFooterContext.Provider>

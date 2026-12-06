@@ -12,7 +12,7 @@ import useDesktopLayout from '../../hooks/useDesktopLayout';
 import ActionCard from '../../components/ActionCard';
 import { mobileStatusColor } from '../../lib/status-color';
 import DescriptionList from '../../components/DescriptionList/DescriptionList';
-import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
+import { ResponsiveDetail } from '../../components/ResponsivePopup/ResponsivePopup';
 import DetailPageFrame from '../../components/DetailPageFrame/DetailPageFrame';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import ApartmentPicker from '../apartments/ApartmentPicker';
@@ -251,10 +251,8 @@ export default function MeterReadingsPage() {
         </AsyncContent>
       </div>
       {shownTask && (
-        <ResponsivePopup
+        <ResponsiveDetail
           {...detailTransition}
-          detail
-          formLayout
           label="抄表任务详情"
           onClose={() => setDetailTask(null)}
         >
@@ -279,7 +277,7 @@ export default function MeterReadingsPage() {
               },
             ]}
           />
-        </ResponsivePopup>
+        </ResponsiveDetail>
       )}
       {formTask && canManageRooms && (
         <RecordReadingForm

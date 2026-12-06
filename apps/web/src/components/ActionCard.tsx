@@ -22,7 +22,11 @@ type ActionCardProps = Pick<
     onView?: () => void;
   };
 
-/** 仅有查看详情时整卡直达；有其他操作时，等待面板退场后执行所选操作。 */
+/**
+ * 为整张卡片提供查看入口及可选操作菜单。
+ * 只提供查看操作时直接调用 onView。有其他可用操作时，菜单退场并恢复焦点后再执行选中回调。
+ * 由调用方提供允许执行的操作，以及能识别当前记录的 aria-label。
+ */
 export default function ActionCard({
   actions,
   onOpen,

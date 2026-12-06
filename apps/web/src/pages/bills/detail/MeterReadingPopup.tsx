@@ -68,7 +68,6 @@ export default function MeterReadingPopup({
 
   return (
     <ResponsivePopup
-      formLayout
       visible={visible}
       label="录入水电读数"
       onClose={mutation.isPending ? undefined : onClose}

@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import type { Booking } from '@rental-hub/api-client';
 import ActionCard from '../../components/ActionCard';
 import DescriptionList from '../../components/DescriptionList/DescriptionList';
-import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
+import { ResponsiveDetail } from '../../components/ResponsivePopup/ResponsivePopup';
 import { businessToday, formatMoney } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
 import { mobileStatusColor } from '../../lib/status-color';
@@ -149,9 +149,7 @@ export default function BookingCard({
           )}
         </article>
       </ActionCard>
-      <ResponsivePopup
-        detail
-        formLayout
+      <ResponsiveDetail
         label="预订详情"
         visible={showDetails}
         onClose={() => setShowDetails(false)}
@@ -165,7 +163,7 @@ export default function BookingCard({
             { label: '备注', value: booking.note || '—' },
           ]}
         />
-      </ResponsivePopup>
+      </ResponsiveDetail>
     </>
   );
 }

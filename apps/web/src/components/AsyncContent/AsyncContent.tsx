@@ -2,7 +2,10 @@ import { RedoOutline } from 'antd-mobile-icons';
 import { Button, ErrorBlock, Skeleton } from 'antd-mobile';
 import type { ReactNode } from 'react';
 
-/** 集中处理查询的加载、失败和空数据状态。 */
+/**
+ * 按加载、失败、空数据、正常内容的顺序呈现查询状态。
+ * 调用方根据当前数据决定 empty，并在需要重试入口时提供 onRetry。
+ */
 export default function AsyncContent({
   loading,
   error,

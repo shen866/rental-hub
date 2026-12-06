@@ -29,7 +29,9 @@ export function useScrolledPastHeader(
         },
         {
           root: scrollRef?.current,
-          rootMargin: `-${height}px 0px 0px 0px`,
+          rootMargin: scrollRef?.current
+            ? undefined
+            : `-${height}px 0px 0px 0px`,
         },
       );
       observer.observe(content);

@@ -9,7 +9,10 @@ function subscribe(listener: () => void) {
   return () => inlineActions.removeEventListener('change', listener);
 }
 
-/** 触屏记录支持侧滑操作，宽屏或鼠标设备提供可聚焦的操作按钮。 */
+/**
+ * 为同一条记录提供侧滑操作，宽屏和支持精确指针的设备使用行内按钮。
+ * 调用方通过 rightActions 提供可用操作。两种布局调用同一组回调。
+ */
 export default function RecordActions({
   className,
   rightActions,

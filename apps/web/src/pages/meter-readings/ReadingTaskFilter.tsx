@@ -83,12 +83,7 @@ export default function ReadingTaskFilter({
           {isCustom ? `自定义（${value} 天）` : '自定义'}
         </Button>
       </div>
-      <ResponsivePopup
-        formLayout
-        label="自定义天数"
-        visible={visible}
-        onClose={close}
-      >
+      <ResponsivePopup label="自定义天数" visible={visible} onClose={close}>
         <Form
           form={form}
           initialValues={{ days: String(value) }}

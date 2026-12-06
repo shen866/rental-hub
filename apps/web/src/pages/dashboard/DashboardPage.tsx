@@ -7,7 +7,8 @@ import {
   useSetupControllerGetStatus,
   usePaymentsControllerSummary,
 } from '@rental-hub/api-client';
-import ModuleHeader from '../../layout/ModuleHeader';
+import ModulePageFrame from '../../components/ModulePageFrame';
+import { moduleLabels } from '../../lib/navigation';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import { currentMonth } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
@@ -44,30 +45,29 @@ export default function DashboardPage() {
   const statistics = canViewLedger ? overview : payments;
 
   return (
-    <div className={`page-sections ${styles.page}`}>
-      <ModuleHeader
-        module="dashboard"
-        right={
-          <Button
-            fill="none"
-            size="small"
-            className="min-w-0 min-h-11"
-            aria-label="进入我的账号"
-            onClick={() => void navigate('/more')}
-          >
-            <span
-              className="inline-flex items-center gap-2 min-w-0 text-ink text-[22px] [&>span]:text-muted
+    <ModulePageFrame
+      title={moduleLabels.dashboard}
+      actions={
+        <Button
+          fill="none"
+          size="small"
+          className="min-w-0 min-h-11"
+          aria-label="进入我的账号"
+          onClick={() => void navigate('/more')}
+        >
+          <span
+            className="inline-flex items-center gap-2 min-w-0 text-ink text-[22px] [&>span]:text-muted
               [&>span]:text-ui-meta [&>span]:[overflow-wrap:anywhere]"
-            >
-              <span>
-                {[organization, user?.role?.name].filter(Boolean).join(' · ')}
-              </span>
-              <UserOutline aria-hidden="true" />
+          >
+            <span>
+              {[organization, user?.role?.name].filter(Boolean).join(' · ')}
             </span>
-          </Button>
-        }
-      />
-      <div className={styles.columns}>
+            <UserOutline aria-hidden="true" />
+          </span>
+        </Button>
+      }
+    >
+      <div className={`${styles.page} ${styles.columns}`}>
         <div className={styles.column}>
           {(canViewBills || canViewLedger) && (
             <AsyncContent
@@ -92,6 +92,6 @@ export default function DashboardPage() {
           <DashboardBillingFailures />
         </div>
       </div>
-    </div>
+    </ModulePageFrame>
   );
 }

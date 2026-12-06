@@ -48,7 +48,6 @@ export default function ApartmentExitButton({ id }: { id: string }) {
         退出
       </Button>
       <ResponsivePopup
-        formLayout
         label="退出公寓"
         visible={open}
         onClose={() => setOpen(false)}

@@ -5,7 +5,10 @@ import Form from './Form';
 import useDesktopLayout from '../hooks/useDesktopLayout';
 import ResponsivePopup from './ResponsivePopup/ResponsivePopup';
 
-/** 在桌面内联显示全部字段。手机关闭弹层时丢弃尚未应用的草稿。 */
+/**
+ * 在桌面内联、在手机弹层中展示筛选字段。children 接收当前草稿和更新回调。
+ * 确认应用时才调用 onApply。重置将草稿恢复到 empty，关闭手机弹层时清除未应用的草稿。
+ */
 export default function FilterPanel<Filters extends object>({
   label,
   filters,
@@ -85,7 +88,7 @@ export default function FilterPanel<Filters extends object>({
         <FilterOutline aria-hidden="true" />
         {count ? `筛选 (${count})` : '筛选'}
       </Button>
-      <ResponsivePopup formLayout label={label} visible={open} onClose={close}>
+      <ResponsivePopup label={label} visible={open} onClose={close}>
         {form}
       </ResponsivePopup>
     </>

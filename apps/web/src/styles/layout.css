@@ -43,10 +43,6 @@
       max-height: calc(100dvh - 64px);
     }
 
-    &.sheet-detail {
-      height: 75dvh;
-    }
-
     &.sheet-side {
       @variant lg {
         @apply m-0 h-dvh max-h-dvh w-(--detail-panel-width) rounded-none;
@@ -63,6 +59,16 @@
     padding: 0 var(--form-popup-gutter)
       calc(var(--space-24) + env(safe-area-inset-bottom, 0px));
     -webkit-overflow-scrolling: touch;
+  }
+
+  .task-actions {
+    @apply flex flex-wrap justify-end gap-2 py-3;
+
+    @variant max-lg {
+      & > button {
+        flex: 1;
+      }
+    }
   }
 
   .sheet-title {
@@ -95,7 +101,8 @@
     box-sizing: border-box;
 
     /* Form.Item 自带左 16px、右 12px 留白，抵消后与卡片正文对齐。 */
-    & > form.standard-form {
+    & > form.standard-form,
+    & > div > .contents > form.standard-form {
       margin-inline: calc(0px - var(--space-16)) calc(0px - var(--space-12));
     }
   }

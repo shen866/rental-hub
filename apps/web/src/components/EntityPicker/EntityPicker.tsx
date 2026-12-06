@@ -19,7 +19,11 @@ type EntityOption = {
   description?: string;
 };
 
-/** 用紧凑入口打开可搜索的选择列表，兼容 Form 的数组值。 */
+/**
+ * 在桌面浮层或移动端底部弹层中展示可搜索的单选或多选列表。
+ * value 和 onChange 均使用标识数组。单选后关闭，多选在每次切换时回写并保留已选项。
+ * 默认筛选传入的 options。提供 onSearch 时，由调用方按搜索词更新 options，并可用 selectedOption 补充当前单选项的标签。
+ */
 export default function EntityPicker<T extends EntityOption>({
   title,
   options,

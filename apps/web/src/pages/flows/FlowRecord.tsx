@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { CloseOutline, RightOutline, UndoOutline } from 'antd-mobile-icons';
+import { RightOutline, UndoOutline } from 'antd-mobile-icons';
 import { Button, Tag } from 'antd-mobile';
 import { useState } from 'react';
 import {
@@ -10,7 +10,7 @@ import {
 } from '@rental-hub/api-client';
 import ActionCard from '../../components/ActionCard';
 import { mobileStatusColor } from '../../lib/status-color';
-import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
+import { ResponsiveDetail } from '../../components/ResponsivePopup/ResponsivePopup';
 import { formatDateTime, formatMoney } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
 import DescriptionList from '../../components/DescriptionList/DescriptionList';
@@ -196,23 +196,15 @@ export default function FlowRecord({
           </ActionCard>
         </div>
       )}
-      <ResponsivePopup
-        detail
-        formLayout
+      <ResponsiveDetail
+        compact
         visible={detailsOpen}
         label="流水详情"
         onClose={closeDetails}
-      >
-        {details}
-        <div className="flex gap-3 mt-6">
-          <Button size="middle" fill="none" block onClick={closeDetails}>
-            <CloseOutline aria-hidden="true" />
-            关闭
-          </Button>
-          {reversible && (
+        action={
+          reversible && (
             <Button
               size="middle"
-              block
               color="danger"
               onClick={() => {
                 closeDetails();
@@ -222,9 +214,11 @@ export default function FlowRecord({
               <UndoOutline aria-hidden="true" />
               撤销记录
             </Button>
-          )}
-        </div>
-      </ResponsivePopup>
+          )
+        }
+      >
+        {details}
+      </ResponsiveDetail>
     </>
   );
 }

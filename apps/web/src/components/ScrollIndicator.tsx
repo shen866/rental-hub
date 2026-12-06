@@ -22,7 +22,10 @@ function thumbPosition(
   return { length, start: trackInset + progress * (available - length) };
 }
 
-/** 在移动布局中显示当前滚动区域的位置，包含挂载到 body 的弹层。 */
+/**
+ * 在移动端滚动期间显示当前容器的临时位置指示，覆盖正文和挂载到 body 的弹层。
+ * 在路由根部挂载一次即可覆盖各页面。桌面使用浏览器提供的滚动显示。
+ */
 export default function ScrollIndicator() {
   const { key } = useLocation();
   const desktop = useDesktopLayout();

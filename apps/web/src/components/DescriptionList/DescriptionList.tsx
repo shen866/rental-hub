@@ -5,7 +5,10 @@ export interface DescriptionItem {
   value: ReactNode;
 }
 
-/** 详情字段按可用空间排列，空值统一由调用方格式化。 */
+/**
+ * 按传入顺序展示标签和值，宽屏分两列，窄屏逐行排列。
+ * 同一列表内使用唯一的 label。由调用方格式化 value 和空值占位。
+ */
 export default function DescriptionList({
   items,
   className = '',

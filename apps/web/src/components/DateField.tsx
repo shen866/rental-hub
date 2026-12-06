@@ -10,7 +10,10 @@ import dayjs from 'dayjs';
 import { businessToday } from '../lib/format';
 import ResponsivePopup from './ResponsivePopup/ResponsivePopup';
 
-/** 在日历中确认或清空某天后，回写 YYYY-MM-DD 字符串。 */
+/**
+ * 通过日历选择单个日期。value、minDate 和 maxDate 使用 YYYY-MM-DD 格式，上下限均包含当日。
+ * 选中的草稿在确认后回写。启用 clearable 时，清空立即回写空字符串。
+ */
 export default function DateField({
   value,
   onChange,
@@ -85,7 +88,6 @@ export default function DateField({
         <CalendarOutline aria-hidden="true" />
       </button>
       <ResponsivePopup
-        formLayout
         visible={visible}
         label={placeholder}
         onClose={() => setVisible(false)}

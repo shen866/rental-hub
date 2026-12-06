@@ -17,7 +17,8 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import ModuleHeader from '../../layout/ModuleHeader';
+import ModulePageFrame from '../../components/ModulePageFrame';
+import { moduleLabels } from '../../lib/navigation';
 import useCardList from '../../hooks/useCardList';
 import useListStatusCounts from '../../hooks/useListStatusCounts';
 import { hasPermission } from '../../lib/permissions';
@@ -125,13 +126,12 @@ export default function ApartmentsPage() {
   };
 
   return (
-    <div className="page-sections">
-      <ModuleHeader
-        module="property"
-        right={
-          canView && list.data && <small>{list.data.data.total} 处公寓</small>
-        }
-      />
+    <ModulePageFrame
+      title={moduleLabels.property}
+      actions={
+        canView && list.data && <small>{list.data.data.total} 处公寓</small>
+      }
+    >
       {!canView && (
         <p className="supporting-text">当前账号没有查看公寓的权限。</p>
       )}
@@ -209,6 +209,6 @@ export default function ApartmentsPage() {
           loadMore={list.loadMore}
         />
       )}
-    </div>
+    </ModulePageFrame>
   );
 }

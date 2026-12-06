@@ -7,7 +7,10 @@ import ResponsivePopup from './ResponsivePopup/ResponsivePopup';
 
 const monthsPerGroup = 4;
 
-/** 每组显示连续四个月，翻组时保留原值，点选月份后立即应用。 */
+/**
+ * 选择一个 YYYY-MM 格式的月份。每组显示连续四个月，初次打开时定位到当前值所在的分组。
+ * 翻组只更改可见月份，点选后立即调用 onChange 并关闭。
+ */
 export default function MonthField({
   value,
   onChange,
@@ -47,7 +50,6 @@ export default function MonthField({
         <DownOutline aria-hidden="true" />
       </Button>
       <ResponsivePopup
-        formLayout
         visible={visible}
         label={label}
         onClose={() => setVisible(false)}

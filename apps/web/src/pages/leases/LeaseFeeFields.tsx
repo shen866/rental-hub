@@ -142,7 +142,6 @@ export default function LeaseFeeFields({
       </div>
       <ResponsivePopup
         visible={editingIndex !== null}
-        formLayout
         label="请选择费用类型"
         onClose={() => setEditingIndex(null)}
       >

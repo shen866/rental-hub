@@ -53,7 +53,6 @@ export default function ShareBillPopup({
   }
   return (
     <ResponsivePopup
-      formLayout
       visible={visible}
       label="分享账单"
       onClose={busy ? undefined : onClose}

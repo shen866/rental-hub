@@ -4,14 +4,15 @@ import { createPortal } from 'react-dom';
 import {
   FormOwnerContext,
   PageFooterContext,
+  TaskFormContext,
 } from './DetailPageFrame/footer-context';
 import FormSubmit from './FormSubmit';
 import FormSection from './FormSection/FormSection';
 
 /**
- * 业务表单统一使用纵向标签及无行分隔线的布局。字段使用 Form.Item，
- * 可选分组使用 Form.Section，提交按钮在 footer 中使用 Form.Submit。
- * 表单实例、动态字段、订阅和校验沿用 antd-mobile 的 API。
+ * 统一表单的纵向标签与字段间隔，保留 antd-mobile 的字段、校验和订阅 API。
+ * 在 footer 中通过 Form.Submit 声明提交按钮。页框提供底部区时，表单将操作挂载到该区域。
+ * 需要让操作留在字段之后时传入 inlineFooter。可用 Form.Section 组织字段分组。
  */
 function Form({
   className,
@@ -22,14 +23,21 @@ function Form({
   inlineFooter?: boolean;
 }) {
   const target = useContext(PageFooterContext);
+  const task = useContext(TaskFormContext);
   const id = useId();
   const footerTarget = inlineFooter ? null : target;
+  const inlineActions =
+    task && footer && !inlineFooter ? (
+      <div className="task-actions">{footer}</div>
+    ) : (
+      footer
+    );
   return (
     <>
       <MobileForm
         {...props}
         {...{ id }}
-        footer={footerTarget ? undefined : footer}
+        footer={footerTarget ? undefined : inlineActions}
         className={['standard-form', className].filter(Boolean).join(' ')}
         layout="vertical"
       />

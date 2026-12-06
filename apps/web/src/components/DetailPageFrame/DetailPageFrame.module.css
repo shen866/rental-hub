@@ -17,6 +17,12 @@
         animation: enter 260ms ease-out;
       }
     }
+    &[data-detail-in-shell] {
+      @variant lg {
+        @apply relative inset-auto z-auto;
+      }
+    }
+    &[data-local-task],
     &[role='main'] {
       z-index: var(--adm-popup-z-index, 1000);
     }
@@ -28,6 +34,12 @@
     padding-inline: calc(var(--page-gutter) + env(safe-area-inset-left))
       calc(var(--page-gutter) + env(safe-area-inset-right));
   }
+  [data-detail-in-shell] .inner {
+    @variant lg {
+      max-width: var(--content-width);
+    }
+  }
+
   .drawerBody {
     width: 100vw;
     height: 100dvh;

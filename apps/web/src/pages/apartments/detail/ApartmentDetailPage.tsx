@@ -1,5 +1,5 @@
-import { Dialog, Tabs, Toast } from 'antd-mobile';
-import { useRef, useState } from 'react';
+import { Dialog, Toast } from 'antd-mobile';
+import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -11,7 +11,6 @@ import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame
 import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
 import { getErrorMessage } from '../../../lib/format';
-import { useScrolledPastHeader } from '../../../hooks/useScrolledPastHeader';
 import ApartmentLandlordProfile from './landlords/ApartmentLandlordProfile';
 import ApartmentMasterLeases from './contracts/ApartmentMasterLeases';
 import ApartmentEditPopup from './ApartmentEditPopup';
@@ -36,8 +35,6 @@ export default function ApartmentDetailPage() {
     () => searchParams.get('tab') ?? workbenchTab.key,
   );
   const [visitedTabs, setVisitedTabs] = useState(() => new Set([requestedTab]));
-  const headerRef = useRef<HTMLElement>(null);
-  const tabsRef = useRef<HTMLDivElement>(null);
 
   const canView = hasPermission(user, 'apartment:view');
 
@@ -82,7 +79,6 @@ export default function ApartmentDetailPage() {
   const terminated = apartment?.status === 'CLOSED';
   const title = apartment?.name ?? '公寓详情';
   const showTabs = canView && !!apartment && !query.isLoading && !query.isError;
-  const tabsAboveHeader = useScrolledPastHeader(headerRef, tabsRef, showTabs);
 
   /** 明示删除范围，确认后调用永久删除接口。 */
   const deleteApartment = async () => {
@@ -112,25 +108,20 @@ export default function ApartmentDetailPage() {
 
   return (
     <DetailPageFrame
+      inShell
       title={title}
       back="/apartments"
-      headerRef={headerRef}
-      subtitle={tabsAboveHeader ? selectedTab.title : undefined}
+      tabs={
+        showTabs
+          ? {
+              label: `${title}页签`,
+              items: tabs,
+              activeKey: activeTab,
+              onChange: changeTab,
+            }
+          : undefined
+      }
     >
-      {showTabs && (
-        <div ref={tabsRef}>
-          <Tabs
-            className="content-tabs"
-            aria-label={`${title}页签`}
-            activeKey={activeTab}
-            onChange={changeTab}
-          >
-            {tabs.map(({ key, title }) => (
-              <Tabs.Tab className="tab-item" key={key} title={title} />
-            ))}
-          </Tabs>
-        </div>
-      )}
       {!canView ? (
         <p className="supporting-text">当前账号没有查看公寓的权限。</p>
       ) : (

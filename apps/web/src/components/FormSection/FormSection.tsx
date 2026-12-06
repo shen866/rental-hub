@@ -2,9 +2,9 @@ import { useId, type ReactNode } from 'react';
 import styles from './FormSection.module.css';
 
 /**
- * 在 Form 中使用 Form.Section 组织相关字段。title 显示组名，note 可补充整组的填写提示。
- * 默认每行一项。适合并排核对的字段可设置 columns={2}，每个字段作为直接子元素，窄屏自动转为单列。
- * 将多个分组作为相邻元素排列时，组件会在组间显示分隔线。
+ * 通过 Form.Section 将相关字段组成具名区块，title 指定组名，note 提供整组填写说明。
+ * 默认逐行排列。使用 columns={2} 时，将每个字段作为直接子元素，窄屏会自动回到单列。
+ * 相邻的分组之间显示分隔线。
  *
  * @example
  * ```tsx

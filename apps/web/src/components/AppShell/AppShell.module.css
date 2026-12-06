@@ -1,4 +1,4 @@
-@reference '../global.css';
+@reference '../../global.css';
 
 @layer components {
   .shell {
@@ -24,7 +24,9 @@
     }
   }
 
-  .shell:has([data-detail-page-frame]:not([data-desktop-drawer]))
+  .shell:has(
+      [data-detail-page-frame]:not([data-desktop-drawer], [data-detail-in-shell])
+    )
     > .navigation {
     visibility: hidden;
   }
@@ -80,6 +82,12 @@
       env(safe-area-inset-top, 0px) + var(--page-header-block-padding)
     );
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-24));
+
+    &:has([data-detail-in-shell]) {
+      @variant lg {
+        @apply max-w-none p-0;
+      }
+    }
   }
 
   .withBottomNav {

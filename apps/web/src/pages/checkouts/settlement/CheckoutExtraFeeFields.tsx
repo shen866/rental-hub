@@ -73,7 +73,6 @@ export default function CheckoutExtraFeeFields({
       {formIndex !== null && (
         <ResponsivePopup
           {...feeTransition}
-          formLayout
           label={value[formIndex] ? '编辑费用' : '添加费用'}
           onClose={close}
         >

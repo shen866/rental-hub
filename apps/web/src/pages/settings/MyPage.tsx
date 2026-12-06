@@ -1,14 +1,19 @@
 import {
   BillOutline,
+  EditSOutline,
   HandPayCircleOutline,
   LockOutline,
   PayCircleOutline,
   UploadOutline,
 } from 'antd-mobile-icons';
 import { Button, Dialog, List } from 'antd-mobile';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
+import ModulePageFrame from '../../components/ModulePageFrame';
+import { moduleLabels } from '../../lib/navigation';
+import ProfileEditorPopup from './ProfileEditorPopup';
 import ProfileHeader from './ProfileHeader';
 import ProfileSettings from './ProfileSettings';
 import styles from './SettingsMenu.module.css';
@@ -17,6 +22,7 @@ import styles from './SettingsMenu.module.css';
 export default function MyPage() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
+  const [editing, setEditing] = useState(false);
   const canViewExpenses = hasPermission(user, 'expense:view');
   const canViewFlows = hasPermission(user, 'bill:view') || canViewExpenses;
   const canViewDeposits =
@@ -31,7 +37,17 @@ export default function MyPage() {
     }
   };
   return (
-    <div className="page-sections">
+    <ModulePageFrame
+      title={moduleLabels.profile}
+      actions={
+        user && (
+          <Button size="small" shape="rounded" onClick={() => setEditing(true)}>
+            <EditSOutline aria-hidden="true" />
+            编辑信息
+          </Button>
+        )
+      }
+    >
       <ProfileHeader />
       <ProfileSettings />
       {(canViewFlows || canViewDeposits || canMigrate) && (
@@ -92,6 +108,13 @@ export default function MyPage() {
         <LockOutline aria-hidden="true" />
         退出登录
       </Button>
-    </div>
+      {user && (
+        <ProfileEditorPopup
+          user={user}
+          visible={editing}
+          onClose={() => setEditing(false)}
+        />
+      )}
+    </ModulePageFrame>
   );
 }

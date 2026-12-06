@@ -219,7 +219,6 @@ export default function FlowsPage() {
       {reverseTarget && (
         <ResponsivePopup
           {...reverseTransition}
-          formLayout
           label="撤销记录"
           onClose={() => setTarget(null)}
         >

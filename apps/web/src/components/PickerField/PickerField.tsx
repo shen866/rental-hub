@@ -4,7 +4,10 @@ import useDesktopLayout from '../../hooks/useDesktopLayout';
 
 type PickerOption<Value extends string> = { label: string; value: Value };
 
-/** 单选表单字段，保留数组值并在确认时更新。 */
+/**
+ * 用桌面原生下拉框或手机 Picker 选择固定选项中的一项。
+ * 表单值为只包含一个选项标识的数组。桌面选择后立即回写，手机确认后回写。
+ */
 export default function PickerField<Value extends string>({
   title,
   options,

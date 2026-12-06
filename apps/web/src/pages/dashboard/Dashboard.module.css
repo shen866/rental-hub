@@ -10,7 +10,7 @@
   .columns,
   .column {
     @apply grid min-w-0;
-    gap: inherit;
+    gap: var(--section-gap);
   }
 
   .column:empty {

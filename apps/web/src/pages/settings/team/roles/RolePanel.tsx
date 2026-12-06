@@ -1,5 +1,5 @@
 import Form from '../../../../components/Form';
-import ResponsivePopup from '../../../../components/ResponsivePopup/ResponsivePopup';
+import { FullScreenTask } from '../../../../components/ResponsivePopup/ResponsivePopup';
 import { AddOutline, CheckOutline } from 'antd-mobile-icons';
 import { TextArea, Input, Button, InfiniteScroll, Toast } from 'antd-mobile';
 import { useState } from 'react';
@@ -310,8 +310,7 @@ export default function RolePanel() {
           />
         )}
       </div>
-      <ResponsivePopup
-        formLayout
+      <FullScreenTask
         label={editing ? '编辑角色' : '新建角色'}
         visible={visible}
         onClose={() => setVisible(false)}
@@ -356,9 +355,8 @@ export default function RolePanel() {
             />
           </Form.Item>
         </Form>
-      </ResponsivePopup>
-      <ResponsivePopup
-        formLayout
+      </FullScreenTask>
+      <FullScreenTask
         label="修复角色权限"
         visible={repairing !== null}
         onClose={() => setRepairing(null)}
@@ -424,7 +422,7 @@ export default function RolePanel() {
             </Form.Item>
           </Form>
         )}
-      </ResponsivePopup>
+      </FullScreenTask>
       <RolePermissionHistoryPopup
         roleId={historyRoleId}
         visible={Boolean(historyRoleId)}

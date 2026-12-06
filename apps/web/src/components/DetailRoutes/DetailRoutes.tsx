@@ -8,7 +8,10 @@ import {
 } from 'react-router-dom';
 import './detail-navigation.css';
 
-/** 切换前保留当前画面。进入详情时用它垫在新页面下方，返回时让离开的详情滑出。 */
+/**
+ * 渲染路由并协调全屏详情的进入与返回动效。
+ * children 接收 Route 声明。桌面侧栏内的详情、同路径切换及减少动态效果模式使用直接切换。
+ */
 export default function DetailRoutes({ children }: { children: ReactNode }) {
   const location = useLocation();
   const action = useNavigationType();
@@ -18,6 +21,7 @@ export default function DetailRoutes({ children }: { children: ReactNode }) {
 
   useLayoutEffect(() => {
     const from = previous.current;
+    const desktop = window.matchMedia('(min-width: 1024px)').matches;
     if (location.key === from.location.key) return;
     const state: unknown = location.state;
     const restored =
@@ -39,7 +43,8 @@ export default function DetailRoutes({ children }: { children: ReactNode }) {
       ).at(-1);
     if (
       location.pathname === from.location.pathname ||
-      (restored && !frame) ||
+      (restored &&
+        (!frame || (desktop && frame.hasAttribute('data-detail-in-shell')))) ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ) {
       show();
@@ -77,7 +82,9 @@ export default function DetailRoutes({ children }: { children: ReactNode }) {
       if (
         !restored &&
         !document.querySelector(
-          '[data-detail-page-frame]:not([data-desktop-drawer])',
+          desktop
+            ? '[data-detail-page-frame]:not([data-desktop-drawer], [data-detail-in-shell])'
+            : '[data-detail-page-frame]:not([data-desktop-drawer])',
         )
       ) {
         transition.skipTransition();

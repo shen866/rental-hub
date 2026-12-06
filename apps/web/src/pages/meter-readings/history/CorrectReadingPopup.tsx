@@ -64,7 +64,6 @@ export default function CorrectReadingPopup({
   return (
     <ResponsivePopup
       {...transition}
-      formLayout
       label={`更正${reading.meterType === 'WATER' ? '水表' : '电表'}读数`}
       onClose={correct.isPending ? undefined : onClose}
     >

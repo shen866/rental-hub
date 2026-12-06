@@ -225,7 +225,6 @@ export default function BillActions({
       )}
       <ResponsivePopup
         visible={writingOff}
-        formLayout
         label="核销费用尾款"
         onClose={() => setWritingOff(false)}
       >
