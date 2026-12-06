@@ -42,10 +42,12 @@ export class ManualExpensesService {
     input: ManualExpenseDto,
     operatorId: string,
     manager: EntityManager,
+    sourceWorkOrderId?: string,
   ) {
     await this.validate(manager, input);
     const expense = await manager.getRepository(Expense).save({
       ...this.values(input),
+      ...(sourceWorkOrderId ? { sourceWorkOrderId } : {}),
       masterLeaseId: null,
       status: ExpenseStatus.UNPAID,
       paidAmount: 0,
@@ -55,13 +57,13 @@ export class ManualExpensesService {
     return expense;
   }
 
-  /** 按本页工单批量还原应付关联，兼容已验收的历史工单。 */
+  /** 按本页工单批量读取应付。 */
   async workOrderExpenses(ids: string[], manager = this.dataSource.manager) {
     if (!ids.length) return new Map<string, string>();
     const rows = await manager.query<
       Array<{ workOrderId: string; expenseId: string }>
     >(
-      'SELECT "workOrderId","expenseId" FROM work_order_expense_sources WHERE "workOrderId"=ANY($1::uuid[]) AND "expenseId" IS NOT NULL',
+      'SELECT "sourceWorkOrderId" AS "workOrderId", id AS "expenseId" FROM expenses WHERE "sourceWorkOrderId"=ANY($1::uuid[])',
       [ids],
     );
     return new Map(rows.map((row) => [row.workOrderId, row.expenseId]));
@@ -78,10 +80,11 @@ export class ManualExpensesService {
       workOrderId,
     );
     if (existing) return existing;
-    const expense = await this.createUnpaid(input, operatorId, manager);
-    await manager.query(
-      'UPDATE expenses SET "sourceWorkOrderId"=$2 WHERE id=$1',
-      [expense.id, workOrderId],
+    const expense = await this.createUnpaid(
+      input,
+      operatorId,
+      manager,
+      workOrderId,
     );
     return expense.id;
   }

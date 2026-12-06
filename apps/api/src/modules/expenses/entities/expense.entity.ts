@@ -1,3 +1,4 @@
+import { ApiHideProperty } from '@nestjs/swagger';
 import { Apartment } from '../../apartments/entities/apartment.entity';
 import {
   Column,
@@ -54,6 +55,10 @@ export enum ExpenseBillKind {
 )
 @Index(['masterLeaseId', 'billingDate'])
 export class Expense {
+  @ApiHideProperty()
+  @Column({ type: 'uuid', nullable: true, select: false })
+  sourceWorkOrderId?: string;
+
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

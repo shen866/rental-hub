@@ -215,7 +215,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     const legacyColumns = await dataSource.query(`
       SELECT column_name FROM information_schema.columns
       WHERE table_schema = 'public' AND table_name = 'maintenance_work_orders'
-        AND column_name IN ('costBearer', 'billId', 'startDate', 'endDate')
+        AND column_name IN ('costBearer', 'billId', 'expenseId', 'startDate', 'endDate')
     `);
     const statuses = await dataSource.query(`
       SELECT enumlabel FROM pg_enum
