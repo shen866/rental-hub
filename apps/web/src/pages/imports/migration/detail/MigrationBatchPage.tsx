@@ -25,6 +25,7 @@ import {
   useMigrationImportsControllerUploadBatchFile,
 } from '@rental-hub/api-client';
 import { useAuth } from '../../../../auth/AuthContext';
+import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
 import DetailPageLayout from '../../../../components/DetailPageLayout/DetailPageLayout';
 import { useScrolledPastHeader } from '../../../../hooks/useScrolledPastHeader';
@@ -429,13 +430,10 @@ export default function MigrationBatchPage() {
       {batch && completed && batchReady && (
         <section
           className="bg-surface rounded-ui-card border border-solid border-line py-0 px-4.5 [&_header]:flex
-          [&_header]:items-center [&_header]:justify-between [&_header]:gap-2.5 [&_dl>div]:flex
-          [&_dl>div]:items-center [&_dl>div]:justify-between [&_dl>div]:gap-2.5 [&_header]:[padding:16px_0_12px]
+          [&_header]:items-center [&_header]:justify-between [&_header]:gap-2.5
+          [&_header]:[padding:16px_0_12px]
           [&_header]:[border-bottom:1px_solid_var(--line)] [&_h2]:m-0 [&_h2]:text-[17px]
-          [&_header_span]:text-muted [&_header_span]:font-normal [&_header_span]:text-[13px]
-          [&_small]:text-muted [&_small]:font-normal [&_small]:text-[13px] [&_dl]:m-0 [&_dd]:m-0
-          [&_dl>div]:py-2.75 [&_dl>div]:px-0 [&_dl>div+div]:[border-top:1px_solid_var(--line)]
-          [&_dt]:text-[15px] [&_dd]:text-[19px] [&_dd]:[font-weight:650] [&_dd]:tabular-nums [&_small]:ml-1.5"
+          [&_header_span]:text-muted [&_header_span]:font-normal [&_header_span]:text-[13px]"
         >
           <header>
             <h2>迁入结果</h2>
@@ -443,17 +441,21 @@ export default function MigrationBatchPage() {
               共 <b>{batch.totalRows}</b> 行
             </span>
           </header>
-          <dl>
-            {migrationSheets.map(({ key, title }) => (
-              <div key={key}>
-                <dt>{title}</dt>
-                <dd>
-                  {getSheetRows(batch.rows, key).length}
-                  <small>行</small>
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <DescriptionList
+            layout="rows"
+            items={migrationSheets.map(({ key, title }) => ({
+              id: key,
+              label: title,
+              value: (
+                <>
+                  <strong className="text-ui-title font-semibold tabular-nums">
+                    {getSheetRows(batch.rows, key).length}
+                  </strong>
+                  <small className="ml-1.5 text-ui-meta text-muted">行</small>
+                </>
+              ),
+            }))}
+          />
         </section>
       )}
       {batch && editable && batchReady && (

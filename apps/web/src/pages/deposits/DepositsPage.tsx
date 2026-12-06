@@ -1,4 +1,4 @@
-import { Selector, InfiniteScroll, Segmented } from 'antd-mobile';
+import { Card, Selector, InfiniteScroll, Segmented } from 'antd-mobile';
 import { useState } from 'react';
 import {
   type Deposit,
@@ -10,6 +10,7 @@ import {
   DepositsControllerListStatus,
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
+import DescriptionList from '../../components/DescriptionList/DescriptionList';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
@@ -73,44 +74,51 @@ export default function DepositsPage() {
     <DetailPageLayout title="押金台账" back="/more">
       {canTenant || canLandlord ? (
         <>
-          <div className="metric-grid">
-            {[
-              ...(canTenant
-                ? [
-                    {
-                      label: '租客押金可用额',
-                      value: tenantComplete ? formatMoney(tenantTotal) : '—',
-                    },
-                  ]
-                : []),
-              ...(canLandlord
-                ? [
-                    {
-                      label: '房东押金可用额',
-                      value: landlordComplete
-                        ? formatMoney(landlordTotal)
-                        : '—',
-                    },
-                  ]
-                : []),
-              ...(canTenant && canLandlord
-                ? [
-                    {
-                      label: '押金净头寸',
-                      value:
-                        tenantComplete && landlordComplete
-                          ? formatMoney(tenantTotal - landlordTotal)
+          <Card className="card-frame">
+            <DescriptionList
+              layout="stacked"
+              mobileColumns={2}
+              desktopColumns={3}
+              items={[
+                ...(canTenant
+                  ? [
+                      {
+                        label: '租客押金可用额',
+                        value: tenantComplete ? formatMoney(tenantTotal) : '—',
+                      },
+                    ]
+                  : []),
+                ...(canLandlord
+                  ? [
+                      {
+                        label: '房东押金可用额',
+                        value: landlordComplete
+                          ? formatMoney(landlordTotal)
                           : '—',
-                    },
-                  ]
-                : []),
-            ].map(({ label, value }) => (
-              <div className="min-w-0" key={label}>
-                <span className="metric-label">{label}</span>
-                <strong className="metric-value">{value}</strong>
-              </div>
-            ))}
-          </div>
+                      },
+                    ]
+                  : []),
+                ...(canTenant && canLandlord
+                  ? [
+                      {
+                        label: '押金净头寸',
+                        value:
+                          tenantComplete && landlordComplete
+                            ? formatMoney(tenantTotal - landlordTotal)
+                            : '—',
+                      },
+                    ]
+                  : []),
+              ].map(({ label, value }) => ({
+                label,
+                value: (
+                  <strong className="font-semibold tabular-nums">
+                    {value}
+                  </strong>
+                ),
+              }))}
+            />
+          </Card>
           <div className="flex flex-wrap items-center gap-y-1 gap-x-3 min-w-0">
             {canTenant && canLandlord && (
               <Segmented

@@ -1,5 +1,5 @@
 import type { CheckoutRentPeriodDto } from '@rental-hub/api-client';
-import { Button, Card, List } from 'antd-mobile';
+import { Button, Card } from 'antd-mobile';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -8,6 +8,7 @@ import {
   leasesControllerQuoteCheckoutPayment,
   type CheckoutInspectionDto,
 } from '@rental-hub/api-client';
+import DescriptionList from '../../../components/DescriptionList/DescriptionList';
 import Form from '../../../components/Form';
 import { formatMoney, getErrorMessage } from '../../../lib/format';
 import CollectionPage from '../../leases/detail/collect/CollectionPage';
@@ -135,23 +136,30 @@ export default function CheckoutSettleForm({
           ) : (
             result && (
               <>
-                <List className="card-full-width">
-                  {result.items.map((item, index) => (
-                    <List.Item key={index} extra={formatMoney(item.amount)}>
-                      {item.name}
-                    </List.Item>
-                  ))}
-                </List>
-                <p className="flex justify-between rounded-field bg-surface-info px-4 py-3">
-                  <strong>
+                <DescriptionList
+                  layout="rows"
+                  items={result.items.map((item, index) => ({
+                    id: index,
+                    label: item.name,
+                    value: formatMoney(item.amount),
+                  }))}
+                />
+                <section
+                  aria-label="结算净额"
+                  className="mt-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-ui-card border
+                    border-solid border-line bg-surface-info px-4 py-3 text-brand-ink"
+                >
+                  <span className="text-ui-body font-semibold">
                     {result.netAmount > 0
                       ? '应补收'
                       : result.netAmount < 0
                         ? '应退款'
                         : '收支两清'}
+                  </span>
+                  <strong className="text-ui-metric tabular-nums">
+                    {formatMoney(Math.abs(result.netAmount))}
                   </strong>
-                  <strong>{formatMoney(Math.abs(result.netAmount))}</strong>
-                </p>
+                </section>
               </>
             )
           )}

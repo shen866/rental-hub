@@ -15,7 +15,7 @@ import {
   formatDateTime,
   formatMoney,
 } from '../../../../lib/format';
-import LeaseContractFeeRows from '../LeaseContractFeeRows';
+import { leaseContractFeeItems } from '../lease-contract-fee-items';
 
 /** 展示租期、付款约定、合同费用与变更记录。 */
 export default function LeaseContractInfoSection({
@@ -175,12 +175,7 @@ export default function LeaseContractInfoSection({
         <h3 className="mbs-4 mbe-1 pbs-3 [border-block-start:1px_solid_var(--line)] text-ui-secondary">
           合同约定费用
         </h3>
-        <div className="flex flex-col gap-0">
-          <LeaseContractFeeRows
-            lease={lease}
-            rowClassName="py-1 text-ui-secondary [overflow-wrap:anywhere]"
-          />
-        </div>
+        <DescriptionList layout="rows" items={leaseContractFeeItems(lease)} />
       </section>
       {lease.amendments.length > 0 && (
         <div>

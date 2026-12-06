@@ -1,4 +1,4 @@
-import { Button, Dialog, List, Toast } from 'antd-mobile';
+import { Button, Card, Dialog, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -8,6 +8,7 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../../../../auth/AuthContext';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
+import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
 import { formatDate, getErrorMessage } from '../../../../lib/format';
 import { hasPermission } from '../../../../lib/permissions';
 import PersonFormPopup, {
@@ -68,22 +69,19 @@ export default function ApartmentLandlordProfile({
         onRetry={() => void query.refetch()}
       >
         {person && (
-          <div className="flex flex-col gap-3">
-            <List className="[:root_&]:[--border-top:none]">
-              <List.Item extra={person.name}>房东姓名</List.Item>
-              <List.Item extra={person.phone || '未填写'}>联系电话</List.Item>
-              <List.Item extra={person.idNumber || '未填写'}>
-                证件号码
-              </List.Item>
-              <List.Item extra={person.bankName || '未填写'}>开户行</List.Item>
-              <List.Item extra={person.bankAccount || '未填写'}>
-                收款账号
-              </List.Item>
-              <List.Item extra={formatDate(person.createdAt)}>
-                建档时间
-              </List.Item>
-              <List.Item description={person.note || '未填写'}>备注</List.Item>
-            </List>
+          <Card className="card-frame" bodyClassName="flex flex-col gap-3">
+            <DescriptionList
+              layout="rows"
+              items={[
+                { label: '房东姓名', value: person.name },
+                { label: '联系电话', value: person.phone || '未填写' },
+                { label: '证件号码', value: person.idNumber || '未填写' },
+                { label: '开户行', value: person.bankName || '未填写' },
+                { label: '收款账号', value: person.bankAccount || '未填写' },
+                { label: '建档时间', value: formatDate(person.createdAt) },
+                { label: '备注', value: person.note || '未填写' },
+              ]}
+            />
             {canManage && (
               <div
                 className="[--field-trigger-text-margin-inline-end:auto] [--metric-label-margin-inline-end:auto] flex
@@ -118,7 +116,7 @@ export default function ApartmentLandlordProfile({
                 />
               </div>
             )}
-          </div>
+          </Card>
         )}
       </AsyncContent>
     </section>

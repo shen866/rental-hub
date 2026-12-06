@@ -8,6 +8,7 @@ import {
   type MeterReadingTaskDto,
 } from '@rental-hub/api-client';
 import Form from '../../components/Form';
+import DescriptionList from '../../components/DescriptionList/DescriptionList';
 import type { PopupTransition } from '../../hooks/usePopupTarget';
 import FullPageTaskLayout from '../../components/FullPageTaskLayout';
 import { getErrorMessage } from '../../lib/format';
@@ -126,19 +127,21 @@ export default function RecordReadingForm({
         <strong>
           {task.apartmentName} · {task.roomNo}
         </strong>
-        <dl
-          className="grid grid-cols-[1fr_1fr] gap-2 p-3 my-2 mx-0 rounded-field [background:var(--adm-color-fill-content)]
-          [&_dt]:text-ui-meta [&_dt]:text-muted [&_dd]:[margin:var(--space-4)_0_0] [&_dd]:font-semibold"
-        >
-          <div>
-            <dt>上期水表读数</dt>
-            <dd>{task.previousWaterValue ?? '未记录'}</dd>
-          </div>
-          <div>
-            <dt>上期电表读数</dt>
-            <dd>{task.previousPowerValue ?? '未记录'}</dd>
-          </div>
-        </dl>
+        <DescriptionList
+          layout="stacked"
+          mobileColumns={2}
+          className="p-3 my-2 rounded-field bg-(--adm-color-fill-content) [&_dd]:font-semibold"
+          items={[
+            {
+              label: '上期水表读数',
+              value: task.previousWaterValue ?? '未记录',
+            },
+            {
+              label: '上期电表读数',
+              value: task.previousPowerValue ?? '未记录',
+            },
+          ]}
+        />
       </section>
       <Form
         className={standalone ? 'card-frame bg-surface py-3' : undefined}

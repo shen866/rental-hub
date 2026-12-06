@@ -13,6 +13,7 @@ import {
   type WorkOrderDto,
 } from '@rental-hub/api-client';
 import Form from '../../components/Form';
+import DescriptionList from '../../components/DescriptionList/DescriptionList';
 import type { PopupTransition } from '../../hooks/usePopupTarget';
 import { mobileStatusColor } from '../../lib/status-color';
 import FullPageTaskLayout from '../../components/FullPageTaskLayout';
@@ -87,30 +88,46 @@ export default function WorkOrderDetailsPopup({
           </Tag>
         </div>
         <p>{order.description}</p>
-        <div className="supporting-text">
-          <div>
-            {order.apartment.name} ·
-            {order.rooms.map(({ roomNo }) => roomNo).join('、')}
-          </div>
-          <div>执行负责人：{order.assignee ?? '未指派'}</div>
-          <div>预期完成：{formatDateTime(order.expectedCompletionAt)}</div>
-          <div>{order.affectsRental ? '影响出租' : '不影响出租'}</div>
-          <div>登记时间：{formatDateTime(order.createdAt)}</div>
-          {order.status === 'PENDING_ACCEPTANCE' && (
-            <div>验收负责人：{order.createdByName}</div>
-          )}
-          {order.status !== 'IN_PROGRESS' && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span>工单支出：{formatMoney(order.cost)}</span>
-              {order.expenseId && canViewExpenses && (
-                <Button fill="outline" size="small" onClick={onOpenExpense}>
-                  <BillOutline aria-hidden="true" />
-                  应付费用
-                </Button>
-              )}
+        <DescriptionList
+          layout="rows"
+          items={[
+            {
+              label: '公寓与房间',
+              value: [
+                order.apartment.name,
+                order.rooms.map(({ roomNo }) => roomNo).join('、'),
+              ]
+                .filter(Boolean)
+                .join(' · '),
+            },
+            { label: '执行负责人', value: order.assignee ?? '未指派' },
+            {
+              label: '预期完成',
+              value: formatDateTime(order.expectedCompletionAt),
+            },
+            {
+              label: '出租影响',
+              value: order.affectsRental ? '影响出租' : '不影响出租',
+            },
+            { label: '登记时间', value: formatDateTime(order.createdAt) },
+            ...(order.status === 'PENDING_ACCEPTANCE'
+              ? [{ label: '验收负责人', value: order.createdByName }]
+              : []),
+            ...(order.status !== 'IN_PROGRESS'
+              ? [{ label: '工单支出', value: formatMoney(order.cost) }]
+              : []),
+          ]}
+        />
+        {order.status !== 'IN_PROGRESS' &&
+          order.expenseId &&
+          canViewExpenses && (
+            <div className="flex justify-end">
+              <Button fill="outline" size="small" onClick={onOpenExpense}>
+                <BillOutline aria-hidden="true" />
+                应付费用
+              </Button>
             </div>
           )}
-        </div>
         {formMode ? (
           <Form
             form={form}

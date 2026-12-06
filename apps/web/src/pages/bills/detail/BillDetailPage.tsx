@@ -1,8 +1,9 @@
-import { Button, Card, List, Tag } from 'antd-mobile';
+import { Button, Card, Tag } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useBillsControllerStatement } from '@rental-hub/api-client';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
+import DescriptionList from '../../../components/DescriptionList/DescriptionList';
 import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
@@ -121,24 +122,31 @@ export default function BillDetailPage() {
                     </small>
                   </div>
                 </div>
-                <List className="card-full-width [:root_&]:[--border-top:none]">
-                  {[
-                    ['账单号', bill.ref],
-                    ['出账时间', formatDateTime(bill.issuedAt)],
-                    ['票面合计', formatMoney(bill.totalAmount)],
-                    ['已收金额', formatMoney(bill.paidAmount)],
+                <DescriptionList
+                  layout="rows"
+                  items={[
+                    { label: '账单号', value: bill.ref },
+                    { label: '出账时间', value: formatDateTime(bill.issuedAt) },
+                    { label: '票面合计', value: formatMoney(bill.totalAmount) },
+                    { label: '已收金额', value: formatMoney(bill.paidAmount) },
                     ...(bill.offsetAmount
-                      ? [['减免 / 抵扣', formatMoney(bill.offsetAmount)]]
+                      ? [
+                          {
+                            label: '减免 / 抵扣',
+                            value: formatMoney(bill.offsetAmount),
+                          },
+                        ]
                       : []),
                     ...(bill.refundAmount && bill.collectibleAmount
-                      ? [['当前待收', formatMoney(bill.collectibleAmount)]]
+                      ? [
+                          {
+                            label: '当前待收',
+                            value: formatMoney(bill.collectibleAmount),
+                          },
+                        ]
                       : []),
-                  ].map(([label, value]) => (
-                    <List.Item key={label} extra={value}>
-                      {label}
-                    </List.Item>
-                  ))}
-                </List>
+                  ]}
+                />
               </Card>
               <StatementFees statement={bill} onSelect={setFeeId} />
               {fee && (

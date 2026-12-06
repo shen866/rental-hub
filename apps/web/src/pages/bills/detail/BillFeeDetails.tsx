@@ -7,6 +7,7 @@ import {
 import { useState } from 'react';
 import { mobileStatusColor } from '../../../lib/status-color';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
+import DescriptionList from '../../../components/DescriptionList/DescriptionList';
 import { billStatusLabels } from '../../../lib/labels';
 import { formatDate, formatMoney } from '../../../lib/format';
 import { useAuth } from '../../../auth/AuthContext';
@@ -131,19 +132,11 @@ export default function BillFeeDetails({
                     p-[clamp(var(--space-16),3vw,var(--space-32))] min-w-0 [overflow-wrap:anywhere]"
                   >
                     <h2>费用明细</h2>
-                    <dl
-                      className="[&_dt]:text-muted [&_dt]:text-ui-meta [&_dd]:m-0 [margin:var(--space-8)_0_0] [&>div]:grid
-                      [&>div]:grid-cols-[minmax(5em,1fr)_minmax(0,2fr)] [&>div]:gap-3 [&>div]:py-2
-                      [&>div]:items-baseline [&>div+div]:[border-top:1px_solid_var(--line)] [&_dd]:text-end
-                      [&_dd]:text-ui-body"
-                    >
-                      {billDetailFields(bill).map(({ label, value }) => (
-                        <div key={label}>
-                          <dt>{label}</dt>
-                          <dd>{value}</dd>
-                        </div>
-                      ))}
-                    </dl>
+                    <DescriptionList
+                      layout="rows"
+                      className="mt-2"
+                      items={billDetailFields(bill)}
+                    />
                   </section>
                   <div className="grid [align-items:start] gap-(--section-gap) min-w-0">
                     <BillRelatedBills

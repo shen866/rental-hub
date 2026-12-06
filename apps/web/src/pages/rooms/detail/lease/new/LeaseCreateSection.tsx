@@ -1,6 +1,7 @@
 import { Card } from 'antd-mobile';
 import { DownOutline } from 'antd-mobile-icons';
 import type { ReactNode } from 'react';
+import DescriptionList from '../../../../../components/DescriptionList/DescriptionList';
 
 /** 收起时显示核对信息，字段保持挂载以保留输入和整份合同的校验。 */
 export default function LeaseCreateSection({
@@ -29,21 +30,13 @@ export default function LeaseCreateSection({
         {title}
       </h2>
       {!expanded && (
-        <dl
-          className="[--summary-column-gap:var(--space-16)] flex flex-wrap gap-y-1 gap-x-(--summary-column-gap) m-0 pb-3
-          text-ui-secondary leading-ui-body [&>div]:grid [&>div]:grid-cols-[6em_minmax(0,1fr)] [&>div]:gap-x-2
-          [&>div]:items-baseline [&>div]:[flex:1_0_max-content]
-          [&>div]:min-w-[min(100%,max(10em,calc((100%_-_var(--summary-column-gap))_/_2)))] [&>div]:max-w-full
-          [&_dt]:text-muted [&_dd]:m-0 [&_dd]:[overflow-wrap:anywhere] [&_dd]:whitespace-pre-line
-          [&_dd]:tabular-nums"
-        >
-          {summary.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <DescriptionList
+          layout="stacked"
+          mobileColumns={2}
+          desktopColumns={3}
+          className="gap-y-2 pb-3 [&_dd]:whitespace-pre-line"
+          items={summary.map(([label, value]) => ({ label, value }))}
+        />
       )}
       <div id={title + '-fields'} hidden={!expanded}>
         <div

@@ -4,10 +4,11 @@ import type {
   MigrationSheetKey,
 } from '@rental-hub/api-client';
 import ActionCard from '../../../../components/ActionCard';
+import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
 import RecordDetailOverlay from '../../../../components/RecordDetailOverlay';
 import { formatMoney } from '../../../../lib/format';
 
-type Detail = { label: string; value: string; wide?: boolean };
+type Detail = { label: string; value: string; fullWidth?: boolean };
 
 /** 每张台账优先展示核对该条记录所需的身份、日期及金额。 */
 function summarize(sheet: MigrationSheetKey, values: Record<string, unknown>) {
@@ -33,7 +34,7 @@ function summarize(sheet: MigrationSheetKey, values: Record<string, unknown>) {
     case 'apartments':
       title = text('apartmentName') || '公寓';
       details = [
-        { label: '地址', value: text('address'), wide: true },
+        { label: '地址', value: text('address'), fullWidth: true },
         { label: '房东', value: text('landlordName') },
         { label: '联系电话', value: text('landlordPhone') },
         { label: '实际接管日', value: text('takenOverOn') || '确认迁入日' },
@@ -46,7 +47,7 @@ function summarize(sheet: MigrationSheetKey, values: Record<string, unknown>) {
           label: '押金实付',
           value: money('depositPaidAmount') || money('depositAmount'),
         },
-        { label: '合同期限', value: term, wide: true },
+        { label: '合同期限', value: term, fullWidth: true },
       ];
       break;
     case 'rooms':
@@ -77,7 +78,7 @@ function summarize(sheet: MigrationSheetKey, values: Record<string, unknown>) {
           label: '房屋押金实收',
           value: money('depositPaidAmount') || money('depositAmount'),
         },
-        { label: '租约期限', value: term, wide: true },
+        { label: '租约期限', value: term, fullWidth: true },
         { label: '账单已结清月份', value: text('settledThroughMonth') },
       ];
       for (const [field, label] of [
@@ -162,20 +163,14 @@ export default function MigrationRecord({
         <small>第 {rowNumber} 行</small>
       </header>
       {details.length > 0 && (
-        <dl
+        <DescriptionList
+          layout="stacked"
+          mobileColumns={2}
           className={
-            compact
-              ? 'flex flex-wrap gap-y-1 gap-x-4 [margin:var(--space-4)_0_0] text-ui-meta leading-ui-body [&_div]:flex [&_div]:gap-1 [&_div]:min-w-0 [&_dt]:text-muted [&_dd]:m-0 [&_dd]:[overflow-wrap:anywhere]'
-              : 'grid grid-cols-2 gap-y-2 gap-x-4 [border-top:1px_solid_var(--line)] [margin:var(--space-8)_0_0] pt-3 [&_dt]:text-muted [&_dt]:text-ui-meta [&_dd]:[margin:var(--space-2)_0_0] [&_dd]:text-ui-secondary [&_dd]:leading-ui-body [&_dd]:[overflow-wrap:anywhere]'
+            compact ? 'mt-1 gap-y-2' : 'mt-2 gap-y-2 border-t border-line pt-3'
           }
-        >
-          {details.map(({ label, value, wide }) => (
-            <div className={wide ? 'col-span-full' : undefined} key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
+          items={details}
+        />
       )}
       {errors.map((message) => (
         <p
