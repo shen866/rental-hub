@@ -903,6 +903,8 @@ export class BillingEngineService {
       [
         LeaseStatus.HANDED_OVER,
         LeaseStatus.DRAFT,
+        LeaseStatus.TRANSFER_OUT,
+        LeaseStatus.TRANSFER_OUT_EARLY,
         LeaseStatus.TERMINATED,
         LeaseStatus.TERMINATED_EARLY,
         LeaseStatus.RENEWED,

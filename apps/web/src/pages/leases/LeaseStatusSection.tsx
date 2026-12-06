@@ -34,6 +34,10 @@ function describeLease(lease: StatusLease, plan: StatusLease['checkoutPlan']) {
   }
   const period = `租期 ${formatDate(lease.startDate)} 起${lease.endDate ? `，至 ${formatDate(lease.endDate)}` : '，无固定到期日'}`;
   switch (lease.status) {
+    case 'TRANSFER_OUT':
+      return { title: '换房已办理，原租约履行中', detail: period };
+    case 'PENDING_START':
+      return { title: '等待新租约起租', detail: period };
     case 'ACTIVE':
       return {
         title:

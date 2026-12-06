@@ -94,6 +94,8 @@ const tones = {
   FAILED: 'error',
   MISSING_INITIAL: 'error',
   PENDING_CHECKOUT: 'error',
+  TRANSFER_OUT: 'warning',
+  TRANSFER_OUT_EARLY: 'warning',
   WRITTEN_OFF: 'default',
   DRAFT: 'default',
   CLOSED: 'default',

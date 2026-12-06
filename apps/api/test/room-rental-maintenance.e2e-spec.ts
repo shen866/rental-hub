@@ -1,4 +1,4 @@
-import { RoomLifecycleService } from '../src/modules/apartments';
+import { LeaseLifecycleService } from '../src/modules/leases';
 import { BookingsService } from '../src/modules/bookings';
 import { BillingEngineService } from '../src/modules/bills';
 import { Checkout } from '../src/modules/checkouts/entities/checkout.entity';
@@ -23,7 +23,6 @@ import { LedgerService } from '../src/modules/ledger/ledger.service';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
 import { Deposit } from '../src/modules/leases/entities/deposit.entity';
-import { LeaseLifecycleService } from '../src/modules/leases/services/lease-lifecycle.service';
 import { Role } from '../src/modules/identity/entities/role.entity';
 import { User } from '../src/modules/identity/entities/user.entity';
 import { Tenant } from '../src/modules/tenants/entities/tenant.entity';
@@ -539,7 +538,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       rentalStatus: 'PENDING_MOVE_IN',
       handoverOn: key(30),
     });
-    const lifecycle = app.get(RoomLifecycleService);
+    const lifecycle = app.get(LeaseLifecycleService);
     await lifecycle.completeDueHandovers(today.add(29, 'day').toDate());
     expect(
       await dataSource
@@ -795,7 +794,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       handoverOn: null,
     });
     await app
-      .get(RoomLifecycleService)
+      .get(LeaseLifecycleService)
       .completeDueHandovers(today.add(2, 'day').toDate());
     expect(
       await dataSource

@@ -25,7 +25,7 @@ describe('首次安装和重复迁移', () => {
   it('空库直接使用当前业务字段', async () => {
     const obsolete =
       (await AppDataSource.query(`SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='public' AND (table_name,column_name) IN (
-      ('tenants','isPlaceholder'),('leases','keyDepositAmount'),('leases','managementFee'),('apartments','pricingMode'),('rooms','layout'),
+      ('leases','occupiedUntil'),('tenants','isPlaceholder'),('leases','keyDepositAmount'),('leases','managementFee'),('apartments','pricingMode'),('rooms','layout'),
       ('master_leases','utilityBillingMode'),('master_leases','waterUnitPrice'),('master_leases','powerUnitPrice'),('master_leases','freeRentDays'))`)) as unknown[];
     expect(obsolete).toEqual([]);
   });

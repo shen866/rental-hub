@@ -11,7 +11,13 @@ import { useAuth } from '../../../../auth/AuthContext';
 import { hasPermission } from '../../../../lib/permissions';
 import { rentalStatusOf } from '../../../rooms/room';
 
-const occupyingStatuses = ['ACTIVE', 'RENEWING', 'PENDING_CHECKOUT'] as const;
+const occupyingStatuses = [
+  'ACTIVE',
+  'RENEWING',
+  'PENDING_CHECKOUT',
+  'TRANSFER_OUT',
+  'PENDING_START',
+] as const;
 
 /** 只为选中的已出租房间读取在住租约，操作沿用房间和租约权限。 */
 export default function RoomActionSheet({

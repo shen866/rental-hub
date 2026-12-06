@@ -4,6 +4,7 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
+  ForeignKey,
   Index,
   JoinColumn,
   ManyToOne,
@@ -11,7 +12,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiHideProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import type { ImportHandover } from './import-handover';
 import { ImportHandoverStateDto } from '../dto/import-handover-state.dto';
@@ -38,6 +39,9 @@ export const CYCLE_MONTHS: Record<RentCycle, number> = {
 /** 租约状态（RENEWED = 续租接替终态：不生效、不占用资源、退出排他） */
 export enum LeaseStatus {
   DRAFT = 'DRAFT',
+  PENDING_START = 'PENDING_START',
+  TRANSFER_OUT = 'TRANSFER_OUT',
+  TRANSFER_OUT_EARLY = 'TRANSFER_OUT_EARLY',
   PENDING_PAYMENT = 'PENDING_PAYMENT',
   HANDED_OVER = 'HANDED_OVER',
   ACTIVE = 'ACTIVE',
@@ -67,10 +71,18 @@ export const EFFECTIVE_LEASE_STATUSES = [
   LeaseStatus.EXPIRED,
 ];
 
-/** 待首款及生效租约均占用房间。 */
+/** 已结算的换房旧约在计租末日结束后退出，期间保持占用。 */
+export const TRANSFER_OUT_STATUSES = [
+  LeaseStatus.TRANSFER_OUT,
+  LeaseStatus.TRANSFER_OUT_EARLY,
+];
+
+/** 排他签约范围包括换房旧约和为待生效合同预留的新房。 */
 export const OCCUPYING_LEASE_STATUSES = [
   LeaseStatus.PENDING_PAYMENT,
   ...EFFECTIVE_LEASE_STATUSES,
+  ...TRANSFER_OUT_STATUSES,
+  LeaseStatus.PENDING_START,
 ];
 
 /** 租约：房间与租客之间的一段租赁关系 */
@@ -79,7 +91,8 @@ export const OCCUPYING_LEASE_STATUSES = [
 // 房间排他：同一房间同一时间最多一份生效租约（含到期未退仍占用者）
 @Index('uq_leases_room_active', ['roomId'], {
   unique: true,
-  where: "status IN ('PENDING_PAYMENT','ACTIVE','RENEWING','EXPIRED')",
+  where:
+    "status IN ('PENDING_PAYMENT','ACTIVE','RENEWING','EXPIRED','PENDING_START','TRANSFER_OUT','TRANSFER_OUT_EARLY','TERMINATING')",
 })
 // 编号唯一：在用租约（未软删）内唯一，软删租约的编号不复用
 @Index('uq_leases_ref', ['ref'], {
@@ -87,6 +100,16 @@ export const OCCUPYING_LEASE_STATUSES = [
   where: '"deletedAt" IS NULL',
 })
 export class Lease {
+  /** 换房新约关联原合同，两份合同的交接不可单独作废。 */
+  @ApiHideProperty()
+  @ForeignKey(() => Lease, { name: 'fk_leases_transfer_from' })
+  @Index('uq_leases_transfer_from', {
+    unique: true,
+    where: '"transferFromLeaseId" IS NOT NULL',
+  })
+  @Column({ type: 'uuid', nullable: true })
+  transferFromLeaseId?: string | null;
+
   /** 最近一次固定期续约；首次签约时为空。 */
   @Column({ type: 'uuid', nullable: true })
   termsVersionId?: string | null;
@@ -195,8 +218,6 @@ export class Lease {
   @Column({ type: 'enum', enum: LeaseStatus, default: LeaseStatus.DRAFT })
   status: LeaseStatus;
 
-  /** 实际释放房间的首日，已结算的未来换房仍占用至交接日前一天。 */
-  @Column({ type: 'date', nullable: true }) occupiedUntil?: string | null;
   /** 退租时间 */
   @Column({ type: 'timestamptz', nullable: true })
   terminatedAt?: Date | null;

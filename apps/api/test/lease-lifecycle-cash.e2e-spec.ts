@@ -1,13 +1,10 @@
-import { RestoreTransferMoveOut1796688000002 } from '../src/database/migrations/1796688000002-RestoreTransferMoveOut';
-import { RoomLifecycleService } from '../src/modules/apartments';
+import { TransferContractDates1797120000001 } from '../src/database/migrations/1797120000001-TransferContractDates';
+import { LeaseLifecycleService } from '../src/modules/leases';
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
-import {
-  Room,
-  RoomStatus,
-} from '../src/modules/apartments/entities/room.entity';
+import { Room } from '../src/modules/apartments/entities/room.entity';
 import { Bill, BillStatus } from '../src/modules/bills/entities/bill.entity';
 import { BillCategory } from '../src/modules/bills/entities/receivable.types';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
@@ -267,7 +264,7 @@ describe('租约变更和资金回退', () => {
     const newId = response.body.data.renewal.leaseId as string;
     const next = await state(newId);
     expect(next.lease.startDate).toBe(handover.format('YYYY-MM-DD'));
-    const lifecycle = app.get(RoomLifecycleService);
+    const lifecycle = app.get(LeaseLifecycleService);
     await lifecycle.completeDueHandovers(last.toDate());
     expect(await rooms.findOneByOrFail({ id: before.room.id })).toMatchObject({
       status: 'PENDING_MOVE_OUT',
@@ -277,35 +274,33 @@ describe('租约变更和资金回退', () => {
       status: 'PENDING_MOVE_IN',
       handoverOn: handover.format('YYYY-MM-DD'),
     });
-    // 重现旧流程释放旧房后升级的情形，回填不得重新办理换房或覆盖后续占用。
-    const recover = () =>
-      db.transaction((manager) =>
-        new RestoreTransferMoveOut1796688000002().up(manager.queryRunner!),
-      );
-    await rooms.update(before.room.id, {
-      status: RoomStatus.OCCUPIED,
-      handoverOn: null,
+    expect((await state(f.id)).lease).toMatchObject({
+      status: 'TRANSFER_OUT_EARLY',
+      endDate: last.format('YYYY-MM-DD'),
+      terminatedAt: null,
     });
-    await recover();
-    expect((await rooms.findOneByOrFail({ id: before.room.id })).status).toBe(
-      RoomStatus.OCCUPIED,
-    );
-    const settled = await state(f.id);
-    await rooms.update(before.room.id, {
-      status: RoomStatus.VACANT,
-      vacantSince: new Date(),
+    expect(next.lease).toMatchObject({
+      status: 'PENDING_START',
+      transferFromLeaseId: f.id,
     });
-    await recover();
-    await recover();
-    expect(await state(f.id)).toEqual({
-      ...settled,
-      room: expect.objectContaining({
-        status: 'PENDING_MOVE_OUT',
-        handoverOn: handover.format('YYYY-MM-DD'),
-        vacantSince: null,
-      }),
+    // 在真实旧版表结构上重放升级，合同照交接计划恢复，结算数据不变。
+    const migration = new TransferContractDates1797120000001();
+    await db.transaction(async (manager) => {
+      await migration.down(manager.queryRunner!);
+      await migration.up(manager.queryRunner!);
     });
     expect(await state(newId)).toEqual(next);
+    expect((await state(f.id)).lease.status).toBe('TRANSFER_OUT_EARLY');
+    for (const [id, status] of [
+      [f.id, 'TRANSFER_OUT'],
+      [newId, 'PENDING_START'],
+    ]) {
+      const detail = await f.req
+        .get('/api/v1/staff/leases/' + id)
+        .set(headers)
+        .expect(200);
+      expect(detail.body.data.status).toBe(status);
+    }
     const available = await f.req
       .get('/api/v1/staff/rooms/options')
       .set(headers)
@@ -322,6 +317,11 @@ describe('租约变更和资金回退', () => {
       status: 'OCCUPIED',
       handoverOn: null,
     });
+    expect((await state(f.id)).lease).toMatchObject({
+      status: 'TERMINATED_EARLY',
+      terminatedAt: new Date(handover.format('YYYY-MM-DD') + 'T00:00:00+08:00'),
+    });
+    expect((await state(newId)).lease.status).toBe('ACTIVE');
     expect((await state(newId)).bills).toEqual(next.bills);
   });
 
@@ -389,7 +389,9 @@ describe('租约变更和资金回退', () => {
       expect(previous.room.status).toBe(
         pending ? 'PENDING_MOVE_OUT' : 'VACANT',
       );
-      expect(previous.lease.status).toBe('TERMINATED_EARLY');
+      expect(previous.lease.status).toBe(
+        pending ? 'TRANSFER_OUT_EARLY' : 'TERMINATED_EARLY',
+      );
       expect(previous.deposits).toEqual([
         expect.objectContaining({
           paidAmount: 1000,
@@ -412,7 +414,7 @@ describe('租约变更和资金回退', () => {
           : [],
       );
       expect(next.lease).toMatchObject({
-        status: 'ACTIVE',
+        status: pending ? 'PENDING_START' : 'ACTIVE',
         depositAmount: requested,
         autoRenew: false,
       });

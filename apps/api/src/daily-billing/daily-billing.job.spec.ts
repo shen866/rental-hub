@@ -15,11 +15,14 @@ function setup() {
   const bills = step('应收出账');
   const expenses = step('应付出账');
   const job = new DailyBillingJob(
-    { autoRenewExpiredLeases: renew, expireLeases: expire } as never,
+    {
+      autoRenewExpiredLeases: renew,
+      expireLeases: expire,
+      completeDueHandovers: step('房间交接'),
+    } as never,
     { expireMasterLeases: expireMaster } as never,
     { generateCurrentBills: bills } as never,
     { generateExpenses: expenses } as never,
-    { completeDueHandovers: step('房间交接') } as never,
   );
   return { job, steps, renew, expire, expireMaster, bills, expenses };
 }
@@ -32,9 +35,9 @@ describe('DailyBillingJob', () => {
     expect(job.run(today)).toBe(first);
     await first;
     expect(steps).toEqual([
+      '房间交接',
       '续租',
       '租约到期',
-      '房间交接',
       '拿房合同到期',
       '应收出账',
       '应付出账',
@@ -54,6 +57,7 @@ describe('DailyBillingJob', () => {
       }),
     );
     const starting = job.onApplicationBootstrap();
+    await Promise.resolve();
     expect(renew).toHaveBeenCalledTimes(1);
 
     let stopped = false;

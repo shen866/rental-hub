@@ -8,7 +8,11 @@ import utc from 'dayjs/plugin/utc';
 import { DataSource, EntityManager } from 'typeorm';
 import { depositAvailable, subMoney } from '../../../common/utils/money.util';
 import { LeaseFee } from '../entities/lease-fee.entity';
-import { Lease, LeaseStatus } from '../entities/lease.entity';
+import {
+  Lease,
+  LeaseStatus,
+  TRANSFER_OUT_STATUSES,
+} from '../entities/lease.entity';
 import { isImportedLeaseManaged } from '../entities/import-handover';
 import type { TransferLeaseDto } from '../dto/transfer-lease.dto';
 import { RenewLeaseDto } from '../dto/renew-lease.dto';
@@ -88,9 +92,11 @@ export class RenewLeaseService {
   ) {
     const oldLease = await this.findManagedLease(leaseId, manager);
     if (
-      ![LeaseStatus.TERMINATED_EARLY, LeaseStatus.TERMINATED].includes(
-        oldLease.status,
-      )
+      ![
+        LeaseStatus.TERMINATED_EARLY,
+        LeaseStatus.TERMINATED,
+        ...TRANSFER_OUT_STATUSES,
+      ].includes(oldLease.status)
     )
       throw new BadRequestException('换租前必须先完成原单元现场结算');
     const startDate = dayjs.utc(dto.startDate).startOf('day').toDate();
@@ -132,9 +138,11 @@ export class RenewLeaseService {
     });
     if (
       !current ||
-      ![LeaseStatus.TERMINATED_EARLY, LeaseStatus.TERMINATED].includes(
-        current.status,
-      )
+      ![
+        LeaseStatus.TERMINATED_EARLY,
+        LeaseStatus.TERMINATED,
+        ...TRANSFER_OUT_STATUSES,
+      ].includes(current.status)
     )
       throw new BadRequestException('原合同状态已变化，请刷新后重试');
     const deposits = await this.depositService.findByLeaseId(
@@ -150,6 +158,7 @@ export class RenewLeaseService {
         ref: await allocateLeaseRef(manager),
         roomId,
         tenantId: oldLease.tenantId,
+        transferFromLeaseId: oldLease.id,
         masterLeaseId: masterLease.id,
         startDate,
         endDate,
@@ -160,7 +169,9 @@ export class RenewLeaseService {
         waterUnitPrice: terms.waterUnitPrice,
         powerUnitPrice: terms.powerUnitPrice,
         depositAmount,
-        status: LeaseStatus.ACTIVE,
+        status: TRANSFER_OUT_STATUSES.includes(current.status)
+          ? LeaseStatus.PENDING_START
+          : LeaseStatus.ACTIVE,
         reservedUntil: null,
         autoRenew: dto.autoRenew ?? current.autoRenew,
       }),

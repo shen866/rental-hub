@@ -8,7 +8,11 @@ import {
 import { createHash } from 'node:crypto';
 import { DataSource, EntityManager } from 'typeorm';
 import { ContractChargeCorrectionsService } from '../../bills';
-import { OCCUPYING_LEASE_STATUSES, Lease } from '../entities/lease.entity';
+import {
+  EFFECTIVE_LEASE_STATUSES,
+  LeaseStatus,
+  Lease,
+} from '../entities/lease.entity';
 import { LeaseAmendment } from '../entities/lease-amendment.entity';
 import { isImportedLeaseManaged } from '../entities/import-handover';
 import {
@@ -273,7 +277,11 @@ export class LeaseCorrectionsService {
   }
 
   private assertEditable(lease: Lease) {
-    if (!OCCUPYING_LEASE_STATUSES.includes(lease.status))
+    if (
+      ![LeaseStatus.PENDING_PAYMENT, ...EFFECTIVE_LEASE_STATUSES].includes(
+        lease.status,
+      )
+    )
       throw new BadRequestException('仅履约中的租约可以更正录入');
   }
 }

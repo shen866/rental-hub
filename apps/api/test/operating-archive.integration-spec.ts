@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { DataSource } from 'typeorm';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
-import { RoomLifecycleService } from '../src/modules/apartments';
+import { LeaseLifecycleService } from '../src/modules/leases';
 import { Room } from '../src/modules/apartments/entities/room.entity';
 import {
   Deposit,
@@ -216,7 +216,7 @@ it('正式工作簿迁入空库后保留公寓应付、月费进度、换房与�
     const [old, next, planned, signed] = leases;
     expect(old).toMatchObject({
       tenantId: next.tenantId,
-      status: 'TERMINATED_EARLY',
+      status: 'TRANSFER_OUT_EARLY',
       room: { status: 'PENDING_MOVE_OUT', handoverOn: tomorrow },
     });
     expect(next.room).toMatchObject({
@@ -225,7 +225,7 @@ it('正式工作簿迁入空库后保留公寓应付、月费进度、换房与�
     });
     expect(planned.checkoutPlan?.terminateDate).toBe(tomorrow);
     expect(await db.manager.countBy(LeaseCharge, { leaseId: next.id })).toBe(3);
-    const lifecycle = app.get(RoomLifecycleService);
+    const lifecycle = app.get(LeaseLifecycleService);
     const horizon = day.add(1, 'day').toDate();
     for (let i = 0; i < 2; i++) {
       await lifecycle.completeDueHandovers(horizon);

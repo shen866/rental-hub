@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { businessDateStart, dateKeyOf } from '../common/utils/date.util';
-import { RoomLifecycleService } from '../modules/apartments';
 import { BillingEngineService } from '../modules/bills';
 import { ExpenseEngineService } from '../modules/expenses';
 import { LeaseLifecycleService } from '../modules/leases';
@@ -30,7 +29,6 @@ export class DailyBillingJob
     private readonly masterLeases: ExpireMasterLeasesService,
     private readonly bills: BillingEngineService,
     private readonly expenses: ExpenseEngineService,
-    private readonly rooms: RoomLifecycleService,
   ) {}
 
   /** 启动时先等到期状态补齐，出账可在后台继续。 */
@@ -44,8 +42,8 @@ export class DailyBillingJob
     await this.inFlight?.done;
   }
 
-  /** 00:05 开始每日出账，后续触发仅补跑当天尚未完成的阶段。 */
-  @Cron('5-59/5 * * * *', { timeZone: 'Asia/Shanghai' })
+  /** 上海零点切换业务日，后续触发仅补跑当天尚未完成的阶段。 */
+  @Cron('*/5 * * * *', { timeZone: 'Asia/Shanghai' })
   run(today = businessDateStart()): Promise<void> {
     if (this.shuttingDown) return Promise.resolve();
     if (this.inFlight) return this.inFlight.done;
@@ -67,12 +65,14 @@ export class DailyBillingJob
 
   /** 完成两类合同的到期处理，记录各自是否允许继续出账。 */
   private async prepareContracts(today: Date, day: string) {
-    const leasesReady = await this.runStage(day, '租约到期流转', async () => {
-      await this.leases.autoRenewExpiredLeases(today);
-      await this.leases.expireLeases(today);
-    });
-    await this.runStage(day, '房间交接', () =>
-      this.rooms.completeDueHandovers(today),
+    const leasesReady = await this.runStage(
+      day,
+      '租约交接与到期流转',
+      async () => {
+        await this.leases.completeDueHandovers(today);
+        await this.leases.autoRenewExpiredLeases(today);
+        await this.leases.expireLeases(today);
+      },
     );
     const masterLeasesReady = await this.runStage(day, '拿房合同到期流转', () =>
       this.masterLeases.expireMasterLeases(today),

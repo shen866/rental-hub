@@ -564,15 +564,13 @@ export class HistoryImporter {
     const endKey = row.endDate ? normalizeHistoryDate(row.endDate) : null;
     const end = endKey && endKey >= today ? endKey : null;
     for (const lease of leases) {
-      const previousEnd = lease.occupiedUntil
-        ? startOfDay(lease.occupiedUntil)
+      const previousEnd = lease.terminatedAt
+        ? startOfDay(businessToday(lease.terminatedAt))
             .subtract(1, 'day')
             .format('YYYY-MM-DD')
-        : lease.terminatedAt
-          ? dateKeyOf(lease.terminatedAt)
-          : lease.status === LeaseStatus.RENEWED && lease.endDate
-            ? dateKeyOf(lease.endDate)
-            : null;
+        : lease.status === LeaseStatus.RENEWED && lease.endDate
+          ? dateKeyOf(lease.endDate)
+          : null;
       if (
         (!previousEnd || start <= previousEnd) &&
         (!end || end >= dateKeyOf(lease.startDate))
@@ -663,6 +661,10 @@ export class HistoryImporter {
     );
     if (!apartment.currentMasterLeaseId)
       throw new BadRequestException('迁入公寓缺少生效拿房合同');
+    const transferDay =
+      row.handoverState === '换房待交接' ? room.handoverOn : null;
+    const transferPending = transferDay && transferDay > today;
+    const early = row.settledStatus === LeaseStatus.TERMINATED_EARLY;
     const lease = await this.leases.createImportedLease(
       manager,
       {
@@ -672,7 +674,11 @@ export class HistoryImporter {
         masterLeaseId: apartment.currentMasterLeaseId,
         tenantId: tenant.id,
         startDate,
-        endDate: toOpenEnded ? null : endDate,
+        endDate: transferDay
+          ? startOfDay(transferDay).subtract(1, 'day').toDate()
+          : toOpenEnded
+            ? null
+            : endDate,
         signedEndDate: endDate,
         originalEndDate: toOpenEnded ? endDate : null,
         autoRenewedAt: toOpenEnded ? new Date() : null,
@@ -686,14 +692,22 @@ export class HistoryImporter {
         checkoutPlan: row.checkoutPlan
           ? readCheckoutPlan(row.checkoutPlan)
           : undefined,
-        occupiedUntil:
-          row.handoverState === '换房待交接' ? room.handoverOn : null,
+        terminatedAt:
+          transferDay && !transferPending
+            ? new Date(transferDay + 'T00:00:00+08:00')
+            : null,
       },
-      row.handoverState === '换房待交接'
-        ? row.settledStatus === LeaseStatus.TERMINATED_EARLY
-          ? LeaseStatus.TERMINATED_EARLY
-          : LeaseStatus.TERMINATED
-        : LeaseStatus.ACTIVE,
+      transferDay
+        ? transferPending
+          ? early
+            ? LeaseStatus.TRANSFER_OUT_EARLY
+            : LeaseStatus.TRANSFER_OUT
+          : early
+            ? LeaseStatus.TERMINATED_EARLY
+            : LeaseStatus.TERMINATED
+        : row.handoverState === '待入住' && dateKeyOf(startDate) > today
+          ? LeaseStatus.PENDING_START
+          : LeaseStatus.ACTIVE,
     );
     for (const [field, type, name] of FEE_FIELDS)
       if (row[field] !== undefined)
@@ -759,6 +773,8 @@ export class HistoryImporter {
     await this.leases.updateImportedLease(manager, lease.id, {
       importHandover: handover,
     });
+    if (transferDay && !transferPending)
+      await this.roomLifecycle.releaseRoom(manager, room.id);
     if (row.handoverState !== '换房待交接') {
       await this.roomLifecycle.occupyImportedRoom(
         manager,

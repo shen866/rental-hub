@@ -13,6 +13,7 @@ import {
 import {
   EFFECTIVE_LEASE_STATUSES,
   OCCUPYING_LEASE_STATUSES,
+  TRANSFER_OUT_STATUSES,
   Lease,
   LeaseStatus,
 } from '../entities/lease.entity';
@@ -46,7 +47,7 @@ export class LeaseQueryService {
     return this.leasesRepository.find({
       where: {
         tenantId: In(tenantIds),
-        status: In(EFFECTIVE_LEASE_STATUSES),
+        status: In([...EFFECTIVE_LEASE_STATUSES, ...TRANSFER_OUT_STATUSES]),
         importHandover: Raw(
           (alias) =>
             `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
@@ -81,7 +82,10 @@ export class LeaseQueryService {
   }
 
   findEffectiveByApartment(apartmentId: string): Promise<Lease[]> {
-    return this.findByApartmentStatuses(apartmentId, EFFECTIVE_LEASE_STATUSES);
+    return this.findByApartmentStatuses(apartmentId, [
+      ...EFFECTIVE_LEASE_STATUSES,
+      ...TRANSFER_OUT_STATUSES,
+    ]);
   }
 
   /** 上游退出使用占用口径，包含待首款与退租中的租约。 */

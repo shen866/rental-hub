@@ -296,6 +296,12 @@ export class MasterLeaseTerminationTaskRunner
         '存在待首款租约，请先处理待首款租约后再重试清退',
       );
     }
+    if (
+      lease.status === LeaseStatus.PENDING_START ||
+      lease.status === LeaseStatus.TRANSFER_OUT ||
+      lease.status === LeaseStatus.TRANSFER_OUT_EARLY
+    )
+      throw new BadRequestException('已约定换房，请在交接完成后重试清退');
     if (lease.checkoutPlan) return { waiting: true as const };
     if (
       lease.status !== LeaseStatus.ACTIVE &&

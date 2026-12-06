@@ -3772,6 +3772,8 @@
             "schema": {
               "type": "string",
               "enum": [
+                "PENDING_START",
+                "TRANSFER_OUT",
                 "HANDED_OVER",
                 "ACTIVE",
                 "PENDING_CHECKOUT",
@@ -9487,6 +9489,9 @@
             "type": "string",
             "enum": [
               "DRAFT",
+              "PENDING_START",
+              "TRANSFER_OUT",
+              "TRANSFER_OUT_EARLY",
               "PENDING_PAYMENT",
               "HANDED_OVER",
               "ACTIVE",
@@ -9497,11 +9502,6 @@
               "RENEWED",
               "VOID"
             ]
-          },
-          "occupiedUntil": {
-            "type": "string",
-            "nullable": true,
-            "description": "实际释放房间的首日，已结算的未来换房仍占用至交接日前一天。"
           },
           "terminatedAt": {
             "format": "date-time",
@@ -12517,6 +12517,8 @@
             "type": "string",
             "description": "租约状态",
             "enum": [
+              "PENDING_START",
+              "TRANSFER_OUT",
               "HANDED_OVER",
               "ACTIVE",
               "PENDING_CHECKOUT",
@@ -12963,6 +12965,8 @@
           "status": {
             "description": "租约状态",
             "enum": [
+              "PENDING_START",
+              "TRANSFER_OUT",
               "HANDED_OVER",
               "ACTIVE",
               "PENDING_CHECKOUT",

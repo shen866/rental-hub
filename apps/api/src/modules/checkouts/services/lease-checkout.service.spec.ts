@@ -144,7 +144,6 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         { id: 'l1', status: expect.anything() },
         {
           status: 'TERMINATED_EARLY',
-          occupiedUntil: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
           terminatedAt: expect.any(Date),
           checkoutPlan: null,
         },

@@ -25,7 +25,8 @@ import RoomLeaseRecords from './leases/RoomLeaseRecords';
 import RoomProfitSection from './overview/RoomProfitSection';
 
 const currentLeaseStatuses = [
-  'PENDING_PAYMENT',
+  'PENDING_START',
+  'TRANSFER_OUT',
   'ACTIVE',
   'RENEWING',
   'PENDING_CHECKOUT',

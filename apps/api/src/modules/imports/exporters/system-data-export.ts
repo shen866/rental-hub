@@ -33,6 +33,7 @@ import {
   Lease,
   EFFECTIVE_LEASE_STATUSES,
   LeaseStatus,
+  TRANSFER_OUT_STATUSES,
   CYCLE_MONTHS,
 } from '../../leases/entities/lease.entity';
 import {
@@ -69,24 +70,18 @@ export async function loadMigrationRows(
   );
   const ids = contracts.map((c) => c.id);
   const apartments = contracts.map((c) => c.apartmentId);
-  const leases = (
-    await manager.find(Lease, {
-      where: [
-        { masterLeaseId: In(ids), status: In(EFFECTIVE_LEASE_STATUSES) },
-        {
-          masterLeaseId: In(ids),
-          status: In([LeaseStatus.TERMINATED, LeaseStatus.TERMINATED_EARLY]),
-          room: { status: RoomStatus.PENDING_MOVE_OUT },
-        },
-      ],
-      relations: { room: true, tenant: true, fees: true, deposits: true },
-      order: { ref: 'ASC' },
-    })
-  ).filter(
-    (l) =>
-      EFFECTIVE_LEASE_STATUSES.includes(l.status) ||
-      (!!l.occupiedUntil && l.occupiedUntil === l.room.handoverOn),
-  );
+  const leases = await manager.find(Lease, {
+    where: {
+      masterLeaseId: In(ids),
+      status: In([
+        ...EFFECTIVE_LEASE_STATUSES,
+        ...TRANSFER_OUT_STATUSES,
+        LeaseStatus.PENDING_START,
+      ]),
+    },
+    relations: { room: true, tenant: true, fees: true, deposits: true },
+    order: { ref: 'ASC' },
+  });
   const leaseIds = leases.map((l) => l.id);
   const charges = await manager.findBy(LeaseCharge, {
     leaseId: In(leaseIds),
@@ -266,7 +261,12 @@ export function migrationRows(
         roomNo: l.room.roomNo,
         sourceTenantId: l.tenantId,
         newLeaseRef: l.ref,
-        settledStatus: l.occupiedUntil ? l.status : undefined,
+        settledStatus:
+          l.status === LeaseStatus.TRANSFER_OUT_EARLY
+            ? LeaseStatus.TERMINATED_EARLY
+            : l.status === LeaseStatus.TRANSFER_OUT
+              ? LeaseStatus.TERMINATED
+              : undefined,
         handoverState:
           l.room.status === RoomStatus.PENDING_MOVE_IN
             ? '待入住'
@@ -310,7 +310,11 @@ export function migrationRows(
         tenantPhone: l.tenant.phone ?? undefined,
         emergencyContact: l.tenant.emergencyContact ?? undefined,
         startDate: date(l.startDate),
-        endDate: date(l.endDate),
+        endDate: date(
+          TRANSFER_OUT_STATUSES.includes(l.status)
+            ? (l.signedEndDate ?? l.endDate)
+            : l.endDate,
+        ),
         billedThroughMonth: exportedBillingMonth(
           date(l.nextBillingDate) ?? l.importHandover?.rentFrom ?? undefined,
           date(l.startDate),

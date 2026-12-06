@@ -12,11 +12,13 @@ import {
   EntityManager,
   In,
   LessThan,
+  LessThanOrEqual,
   Repository,
   Raw,
 } from 'typeorm';
 import {
   businessToday,
+  dateKeyOf,
   businessDateStart,
   startOfDay,
 } from '../../../common/utils/date.util';
@@ -28,6 +30,7 @@ import {
   Lease,
   LeaseStatus,
   OCCUPYING_LEASE_STATUSES,
+  TRANSFER_OUT_STATUSES,
 } from '../entities/lease.entity';
 
 import { LeaseFee } from '../entities/lease-fee.entity';
@@ -74,6 +77,13 @@ export class LeaseLifecycleService {
         `租约当前状态 ${lease.status} 不允许恢复，不能作废退租`,
       );
     }
+    if (
+      await manager
+        .getRepository(Lease)
+        .existsBy({ transferFromLeaseId: leaseId })
+    ) {
+      throw new ConflictException('换房新约已签订，不能单独作废旧约结算');
+    }
     const previousStatus = lease.status;
     const restored =
       lease.endDate !== null &&
@@ -87,7 +97,6 @@ export class LeaseLifecycleService {
       {
         status: restored,
         terminatedAt: null,
-        occupiedUntil: null,
       },
     );
     if (result.affected !== 1) {
@@ -184,20 +193,34 @@ export class LeaseLifecycleService {
     manager: EntityManager,
     leaseId: string,
     early = false,
-    occupiedUntil = businessToday(),
+    transferStartsOn?: string,
   ): Promise<void> {
+    const pending = transferStartsOn && transferStartsOn > businessToday();
+    const finalStatus = early
+      ? LeaseStatus.TERMINATED_EARLY
+      : LeaseStatus.TERMINATED;
+    const pendingStatus = early
+      ? LeaseStatus.TRANSFER_OUT_EARLY
+      : LeaseStatus.TRANSFER_OUT;
     const result = await manager.getRepository(Lease).update(
       { id: leaseId, status: In(EFFECTIVE_LEASE_STATUSES) },
       {
-        status: early ? LeaseStatus.TERMINATED_EARLY : LeaseStatus.TERMINATED,
-        terminatedAt: new Date(),
-        occupiedUntil,
+        status: pending ? pendingStatus : finalStatus,
+        ...(transferStartsOn && {
+          endDate: startOfDay(transferStartsOn).subtract(1, 'day').toDate(),
+        }),
+        terminatedAt: pending
+          ? null
+          : transferStartsOn
+            ? new Date(transferStartsOn + 'T00:00:00+08:00')
+            : new Date(),
         checkoutPlan: null,
       },
     );
     if (!result.affected) {
       throw new BadRequestException('租约当前状态无法完成退租');
     }
+    if (pending) return;
     await this.outbox.record(
       {
         eventType: DomainEventType.LeaseTerminated,
@@ -207,6 +230,60 @@ export class LeaseLifecycleService {
       },
       manager,
     );
+  }
+
+  /** 按合约约定日期在同一事务内交接，停机补跑也保留实际生效边界。 */
+  async completeDueHandovers(today: Date) {
+    const day = dateKeyOf(today);
+    await this.dataSource.transaction(async (manager) => {
+      const repo = manager.getRepository(Lease);
+      const due = await repo.find({
+        where: [
+          { status: In(TRANSFER_OUT_STATUSES), endDate: LessThan(today) },
+          {
+            status: LeaseStatus.PENDING_START,
+            startDate: LessThanOrEqual(today),
+          },
+        ],
+        order: { id: 'ASC' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      for (const lease of due) {
+        const entering = lease.status === LeaseStatus.PENDING_START;
+        if (entering) {
+          await repo.update(lease.id, { status: LeaseStatus.ACTIVE });
+        } else {
+          const terminatedAt = new Date(
+            startOfDay(lease.endDate!).add(1, 'day').format('YYYY-MM-DD') +
+              'T00:00:00+08:00',
+          );
+          await repo.update(lease.id, {
+            status:
+              lease.status === LeaseStatus.TRANSFER_OUT_EARLY
+                ? LeaseStatus.TERMINATED_EARLY
+                : LeaseStatus.TERMINATED,
+            terminatedAt,
+          });
+          await this.roomLifecycle.releaseTransferredRoom(
+            manager,
+            lease.roomId,
+            terminatedAt,
+          );
+        }
+        await this.outbox.record(
+          {
+            eventType: entering
+              ? DomainEventType.LeaseActivated
+              : DomainEventType.LeaseTerminated,
+            aggregateType: AggregateType.Lease,
+            aggregateId: lease.id,
+            payload: { leaseId: lease.id },
+          },
+          manager,
+        );
+      }
+      await this.roomLifecycle.completeDueMoveIns(manager, day);
+    });
   }
 
   /** 建立在住租约快照，起始账期由已校验的接续资料指定。 */

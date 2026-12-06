@@ -42,7 +42,7 @@ import {
   LeaseStatus,
   CYCLE_MONTHS,
   EFFECTIVE_LEASE_STATUSES,
-  OCCUPYING_LEASE_STATUSES,
+  TRANSFER_OUT_STATUSES,
 } from '../entities/lease.entity';
 import { allocateLeaseRef } from './lease-ref';
 import {
@@ -145,9 +145,9 @@ export class LeasesService {
       ...(status
         ? {
             status:
-              status === 'OCCUPIED' || status === 'CHECKOUT_PLANNED'
-                ? In(OCCUPYING_LEASE_STATUSES)
-                : status === 'EFFECTIVE'
+              status === 'OCCUPIED'
+                ? In([...EFFECTIVE_LEASE_STATUSES, ...TRANSFER_OUT_STATUSES])
+                : status === 'EFFECTIVE' || status === 'CHECKOUT_PLANNED'
                   ? In(EFFECTIVE_LEASE_STATUSES)
                   : leaseStatusFilter(status),
           }

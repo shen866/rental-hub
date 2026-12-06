@@ -8,7 +8,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, LessThanOrEqual, Not, Repository } from 'typeorm';
+import { EntityManager, In, Not, Repository } from 'typeorm';
+import { EFFECTIVE_LEASE_STATUSES } from '../../leases/entities/lease.entity';
 import { HELD_ROOM_STATUSES, Room, RoomStatus } from '../entities/room.entity';
 
 @Injectable()
@@ -99,25 +100,33 @@ export class RoomLifecycleService {
     if (!result.affected) throw new ConflictException('房间占用状态已变化');
   }
 
-  /** 在一个事务内补齐所有到期交接；意向退租没有自动交接日。 */
-  async completeDueHandovers(today: Date) {
-    const due = LessThanOrEqual(dateKeyOf(today));
-    await this.roomsRepository.manager.transaction(async (manager) => {
-      const rooms = this.roomRepo(manager);
-      await rooms.update(
-        { status: RoomStatus.PENDING_MOVE_OUT, handoverOn: due },
-        {
-          status: RoomStatus.VACANT,
-          vacantSince: () =>
-            `"handoverOn"::timestamp AT TIME ZONE 'Asia/Shanghai'`,
-          handoverOn: null,
-        },
-      );
-      await rooms.update(
-        { status: RoomStatus.PENDING_MOVE_IN, handoverOn: due },
-        { status: RoomStatus.OCCUPIED, handoverOn: null, vacantSince: null },
-      );
-    });
+  /** 交接日按已失效的旧合同释放房间，停机补跑仍从原交接日计算空置。 */
+  async releaseTransferredRoom(
+    manager: EntityManager,
+    roomId: string,
+    effectiveAt: Date,
+  ) {
+    const result = await this.roomRepo(manager).update(
+      { id: roomId, status: RoomStatus.PENDING_MOVE_OUT },
+      { status: RoomStatus.VACANT, vacantSince: effectiveAt, handoverOn: null },
+    );
+    if (!result.affected)
+      throw new ConflictException('换房旧约与房间状态不一致');
+  }
+
+  /** 更新到达起租日的待入住房间，与对应合同的生效共用事务。 */
+  async completeDueMoveIns(manager: EntityManager, day: string) {
+    await this.roomRepo(manager)
+      .createQueryBuilder()
+      .update(Room)
+      .set({ status: RoomStatus.OCCUPIED, handoverOn: null, vacantSince: null })
+      .where('status = :pending', { pending: RoomStatus.PENDING_MOVE_IN })
+      .andWhere(
+        `EXISTS (SELECT 1 FROM leases l WHERE l."roomId"=rooms.id AND l."deletedAt" IS NULL
+        AND l.status IN (:...statuses) AND l."startDate"<=:day)`,
+        { statuses: EFFECTIVE_LEASE_STATUSES, day },
+      )
+      .execute();
   }
 
   /** 作废退租结算时，仅在房间仍为空置时恢复在租状态。 */

@@ -363,7 +363,7 @@ export default function LeaseTransferForm({
             <Form.Item
               name="handoverDate"
               label="换房交接日"
-              description={`旧房租期截至 ${oldEndDate}，交接日当天退旧房、入住新房。`}
+              description={`原合同有效至 ${oldEndDate}。交接日原合同结束并释放旧房，新合同生效并入住新房。`}
               rules={[{ required: true }]}
             >
               <DateField minDate={earliestHandover} />
