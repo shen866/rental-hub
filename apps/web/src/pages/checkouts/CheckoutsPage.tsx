@@ -10,7 +10,7 @@ import {
 import ActionCard from '../../components/ActionCard';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
+import DetailPageFrame from '../../components/DetailPageFrame/DetailPageFrame';
 import useCardList from '../../hooks/useCardList';
 import { formatDate, formatMoney } from '../../lib/format';
 import { checkoutStatusLabels } from '../../lib/labels';
@@ -50,7 +50,7 @@ export default function CheckoutsPage() {
   );
   const rows = list.data?.data.items ?? [];
   return (
-    <DetailPageLayout title="退房结算" back="/dashboard">
+    <DetailPageFrame title="退房结算" back="/dashboard">
       {canView ? (
         <>
           <div className="flex flex-wrap items-center gap-y-1 gap-x-3 min-w-0">
@@ -154,6 +154,6 @@ export default function CheckoutsPage() {
       ) : (
         <p>当前账号没有查看退房记录的权限。</p>
       )}
-    </DetailPageLayout>
+    </DetailPageFrame>
   );
 }

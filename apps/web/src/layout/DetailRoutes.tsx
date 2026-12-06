@@ -35,7 +35,7 @@ export default function DetailRoutes({ children }: { children: ReactNode }) {
     const frame =
       restored &&
       Array.from(
-        document.querySelectorAll<HTMLElement>('[data-full-screen-page]'),
+        document.querySelectorAll<HTMLElement>('[data-detail-page-frame]'),
       ).at(-1);
     if (
       location.pathname === from.location.pathname ||
@@ -74,7 +74,7 @@ export default function DetailRoutes({ children }: { children: ReactNode }) {
       if (!active) return;
       if (frame) frame.style.removeProperty('view-transition-name');
       flushSync(show);
-      if (!restored && !document.querySelector('[data-full-screen-page]')) {
+      if (!restored && !document.querySelector('[data-detail-page-frame]')) {
         transition.skipTransition();
       }
     });

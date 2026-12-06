@@ -1,5 +1,5 @@
-import { Dialog, Toast } from 'antd-mobile';
-import { useState } from 'react';
+import { Dialog, Tabs, Toast } from 'antd-mobile';
+import { useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -7,10 +7,11 @@ import {
   useApartmentsControllerRemove,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
-import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
+import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
 import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
 import { getErrorMessage } from '../../../lib/format';
+import { useScrolledPastHeader } from '../../../hooks/useScrolledPastHeader';
 import ApartmentLandlordProfile from './landlords/ApartmentLandlordProfile';
 import ApartmentMasterLeases from './contracts/ApartmentMasterLeases';
 import ApartmentEditPopup from './ApartmentEditPopup';
@@ -35,6 +36,8 @@ export default function ApartmentDetailPage() {
     () => searchParams.get('tab') ?? workbenchTab.key,
   );
   const [visitedTabs, setVisitedTabs] = useState(() => new Set([requestedTab]));
+  const headerRef = useRef<HTMLElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
 
   const canView = hasPermission(user, 'apartment:view');
 
@@ -50,8 +53,9 @@ export default function ApartmentDetailPage() {
   const tabs = [workbenchTab, roomsTab];
   if (showContracts) tabs.push(contractsTab);
   if (showLandlords) tabs.push(landlordsTab);
-  const activeTab =
-    tabs.find(({ key }) => key === requestedTab)?.key ?? workbenchTab.key;
+  const selectedTab =
+    tabs.find(({ key }) => key === requestedTab) ?? workbenchTab;
+  const activeTab = selectedTab.key;
 
   const remove = useApartmentsControllerRemove({
     mutation: {
@@ -76,6 +80,9 @@ export default function ApartmentDetailPage() {
     import('@rental-hub/api-client').Apartment | undefined;
   const evaluating = apartment?.status === 'PREPARING';
   const terminated = apartment?.status === 'CLOSED';
+  const title = apartment?.name ?? '公寓详情';
+  const showTabs = canView && !!apartment && !query.isLoading && !query.isError;
+  const tabsAboveHeader = useScrolledPastHeader(headerRef, tabsRef, showTabs);
 
   /** 明示删除范围，确认后调用永久删除接口。 */
   const deleteApartment = async () => {
@@ -104,15 +111,26 @@ export default function ApartmentDetailPage() {
   };
 
   return (
-    <DetailPageLayout
-      title={apartment?.name ?? '公寓详情'}
+    <DetailPageFrame
+      title={title}
       back="/apartments"
-      tabs={
-        canView && apartment && !query.isLoading && !query.isError
-          ? { items: tabs, activeKey: activeTab, onChange: changeTab }
-          : undefined
-      }
+      headerRef={headerRef}
+      subtitle={tabsAboveHeader ? selectedTab.title : undefined}
     >
+      {showTabs && (
+        <div ref={tabsRef}>
+          <Tabs
+            className="content-tabs"
+            aria-label={`${title}页签`}
+            activeKey={activeTab}
+            onChange={changeTab}
+          >
+            {tabs.map(({ key, title }) => (
+              <Tabs.Tab className="tab-item" key={key} title={title} />
+            ))}
+          </Tabs>
+        </div>
+      )}
       {!canView ? (
         <p className="supporting-text">当前账号没有查看公寓的权限。</p>
       ) : (
@@ -174,6 +192,6 @@ export default function ApartmentDetailPage() {
           </AsyncContent>
         </>
       )}
-    </DetailPageLayout>
+    </DetailPageFrame>
   );
 }

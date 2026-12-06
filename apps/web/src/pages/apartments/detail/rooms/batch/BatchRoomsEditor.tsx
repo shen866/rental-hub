@@ -1,4 +1,4 @@
-import FullScreenPage from '../../../../../components/FullScreenPage/FullScreenPage';
+import DetailPageFrame from '../../../../../components/DetailPageFrame/DetailPageFrame';
 import { useState } from 'react';
 import { Dialog, Toast } from 'antd-mobile';
 import { useApartmentsControllerBatchCreateRooms } from '@rental-hub/api-client';
@@ -76,7 +76,7 @@ export default function BatchRoomsEditor({
     mutation.mutate({ id: apartmentId, data: { rooms } });
   };
   return (
-    <FullScreenPage title="批量添加房间" onBack={() => void close()}>
+    <DetailPageFrame title="批量添加房间" back={() => void close()}>
       <div className="card-frame bg-surface p-3">
         <BatchRoomsSetup
           matrix={matrix}
@@ -122,6 +122,6 @@ export default function BatchRoomsEditor({
           )}
         </Form>
       </div>
-    </FullScreenPage>
+    </DetailPageFrame>
   );
 }

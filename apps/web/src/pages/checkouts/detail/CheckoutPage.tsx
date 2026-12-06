@@ -10,7 +10,7 @@ import {
   useCheckoutsControllerVoid,
 } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../../lib/status-color';
-import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
+import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
 import { leaseLiabilityEndDate } from '../../leases/lease';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import DescriptionList from '../../../components/DescriptionList/DescriptionList';
@@ -74,7 +74,7 @@ export default function CheckoutPage() {
   });
 
   return (
-    <DetailPageLayout title="退房结算" back="/checkouts">
+    <DetailPageFrame title="退房结算" back="/checkouts">
       {canView ? (
         <>
           <AsyncContent
@@ -273,6 +273,6 @@ export default function CheckoutPage() {
       ) : (
         <p>当前账号没有查看退房记录的权限。</p>
       )}
-    </DetailPageLayout>
+    </DetailPageFrame>
   );
 }

@@ -1,4 +1,4 @@
-import FullScreenPage from '../../../components/FullScreenPage/FullScreenPage';
+import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
 import { useParams } from 'react-router-dom';
 import { useMasterLeasesControllerGetById } from '@rental-hub/api-client';
 import { useAuth } from '../../../auth/AuthContext';
@@ -19,9 +19,9 @@ export default function MasterLeasePage() {
   const lease = query.data?.data;
 
   return (
-    <FullScreenPage
+    <DetailPageFrame
       title="拿房合同"
-      onBack={() =>
+      back={() =>
         goBack(
           lease && hasPermission(user, 'apartment:view')
             ? `/apartments/${lease.apartmentId}?tab=contracts`
@@ -46,6 +46,6 @@ export default function MasterLeasePage() {
       ) : (
         <p>当前账号没有查看拿房合同的权限。</p>
       )}
-    </FullScreenPage>
+    </DetailPageFrame>
   );
 }

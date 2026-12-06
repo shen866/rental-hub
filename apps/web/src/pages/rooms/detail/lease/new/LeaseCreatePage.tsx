@@ -1,4 +1,4 @@
-import FullScreenPage from '../../../../../components/FullScreenPage/FullScreenPage';
+import DetailPageFrame from '../../../../../components/DetailPageFrame/DetailPageFrame';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useRoomsControllerGetById } from '@rental-hub/api-client';
@@ -32,7 +32,7 @@ export default function LeaseCreatePage() {
       {room && !loadingRoom && canCreate ? (
         <LeaseCreateForm key={room.id} room={room} {...initialDates} />
       ) : (
-        <FullScreenPage title="创建租约" onBack={() => goBack('/rooms')}>
+        <DetailPageFrame title="创建租约" back={() => goBack('/rooms')}>
           <AsyncContent
             loading={query.isLoading || loadingRoom}
             error={query.error}
@@ -42,7 +42,7 @@ export default function LeaseCreatePage() {
           >
             {null}
           </AsyncContent>
-        </FullScreenPage>
+        </DetailPageFrame>
       )}
     </>
   );

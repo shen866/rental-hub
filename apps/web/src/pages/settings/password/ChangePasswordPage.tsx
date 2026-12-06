@@ -1,4 +1,4 @@
-import FullScreenPage from '../../../components/FullScreenPage/FullScreenPage';
+import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
 import { CheckOutline } from 'antd-mobile-icons';
 import { Input, Card, Toast } from 'antd-mobile';
 import { useMutation } from '@tanstack/react-query';
@@ -45,7 +45,7 @@ export default function ChangePasswordPage() {
     });
   };
   return (
-    <FullScreenPage title="修改密码" onBack={() => goBack('/more')}>
+    <DetailPageFrame title="修改密码" back={() => goBack('/more')}>
       <Card
         className="card-frame"
         headerClassName="section-heading"
@@ -102,6 +102,6 @@ export default function ChangePasswordPage() {
           </Form.Item>
         </Form>
       </Card>
-    </FullScreenPage>
+    </DetailPageFrame>
   );
 }

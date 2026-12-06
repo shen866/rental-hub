@@ -1,4 +1,4 @@
-import FullScreenPage from '../../../components/FullScreenPage/FullScreenPage';
+import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
 import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { DownlandOutline, FileOutline, UploadOutline } from 'antd-mobile-icons';
@@ -87,9 +87,9 @@ export default function MigrationImportPage({
   };
   if (!canManage && (onboarding || !canExport)) {
     return (
-      <FullScreenPage
+      <DetailPageFrame
         title={onboarding ? '录入在营公寓' : '数据迁移'}
-        onBack={() => goBack(onboarding ? '/apartments' : '/more')}
+        back={() => goBack(onboarding ? '/apartments' : '/more')}
       >
         <Card
           className="card-frame"
@@ -98,13 +98,13 @@ export default function MigrationImportPage({
         >
           <p className="supporting-text">当前账号没有访问此功能的权限。</p>
         </Card>
-      </FullScreenPage>
+      </DetailPageFrame>
     );
   }
   return (
-    <FullScreenPage
+    <DetailPageFrame
       title={onboarding ? '录入在营公寓' : '数据迁移'}
-      onBack={() => goBack(onboarding ? '/apartments' : '/more')}
+      back={() => goBack(onboarding ? '/apartments' : '/more')}
     >
       {canManage && (
         <section className="rounded-ui-card bg-surface overflow-hidden p-4 border border-solid border-line">
@@ -213,6 +213,6 @@ export default function MigrationImportPage({
         </section>
       )}
       {canManage && <MigrationBatchHistory pendingFirst={onboarding} />}
-    </FullScreenPage>
+    </DetailPageFrame>
   );
 }

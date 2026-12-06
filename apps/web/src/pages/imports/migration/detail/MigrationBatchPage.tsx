@@ -7,7 +7,7 @@ import {
   SendOutline,
   UploadOutline,
 } from 'antd-mobile-icons';
-import { Button, Card, Dialog, Toast } from 'antd-mobile';
+import { Button, Card, Dialog, Tabs, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -26,7 +26,8 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../../../../auth/AuthContext';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
-import DetailPageLayout from '../../../../components/DetailPageLayout/DetailPageLayout';
+import DetailPageFrame from '../../../../components/DetailPageFrame/DetailPageFrame';
+import { useScrolledPastHeader } from '../../../../hooks/useScrolledPastHeader';
 import { formatMoney, getErrorMessage } from '../../../../lib/format';
 import { hasPermission } from '../../../../lib/permissions';
 import MigrationRecord from './MigrationRecord';
@@ -98,6 +99,8 @@ export default function MigrationBatchPage() {
   const sheet = editorSheet?.key ?? activeSheet;
   const [downloadPending, setDownloadPending] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
 
   const canManage = hasPermission(user, 'import:manage');
 
@@ -172,6 +175,16 @@ export default function MigrationBatchPage() {
   const sheetConfig = migrationSheets.find((entry) => entry.key === sheet);
   const definitions = sheetConfig.fields;
   const batch = batchQuery.data?.data;
+  const editable = batch?.status === 'PENDING';
+  const batchReady = !batchQuery.isLoading && !batchQuery.isError;
+  const tabs =
+    canManage && !editSheet && batch && editable && batchReady
+      ? migrationSheets.map(({ key, title }) => ({
+          key,
+          title: `${title}（${getSheetRows(batch.rows, key).length}）`,
+        }))
+      : undefined;
+  const tabsAboveHeader = useScrolledPastHeader(headerRef, tabsRef, !!tabs);
   const review = batch?.review;
   const contractRows =
     sheet === 'apartments'
@@ -262,7 +275,7 @@ export default function MigrationBatchPage() {
   };
   if (!canManage) {
     return (
-      <DetailPageLayout title="迁入详情" back="/imports/migration">
+      <DetailPageFrame title="迁入详情" back="/imports/migration">
         <Card
           className="card-frame"
           headerClassName="section-heading"
@@ -270,13 +283,11 @@ export default function MigrationBatchPage() {
         >
           <p className="supporting-text">当前账号没有访问此功能的权限。</p>
         </Card>
-      </DetailPageLayout>
+      </DetailPageFrame>
     );
   }
   const compact = sheet === 'rooms' || sheet === 'openingBills';
   const completed = batch?.status === 'COMPLETED';
-  const editable = batch?.status === 'PENDING';
-  const batchReady = !batchQuery.isLoading && !batchQuery.isError;
   if (editSheet) {
     if (batchQuery.isLoading || batchQuery.isError)
       return (
@@ -313,22 +324,30 @@ export default function MigrationBatchPage() {
     );
   }
   return (
-    <DetailPageLayout
+    <DetailPageFrame
       title="迁入详情"
       back="/imports/migration"
-      tabs={
-        batch && editable && batchReady
-          ? {
-              items: migrationSheets.map((item) => ({
-                key: item.key,
-                title: `${item.title}（${getSheetRows(batch.rows, item.key).length}）`,
-              })),
-              activeKey: sheet,
-              onChange: (key) => setSheet(key as Sheet),
-            }
+      headerRef={headerRef}
+      subtitle={
+        tabsAboveHeader
+          ? tabs?.find(({ key }) => key === sheet)?.title
           : undefined
       }
     >
+      {tabs && (
+        <div ref={tabsRef}>
+          <Tabs
+            className="content-tabs"
+            aria-label="迁入详情页签"
+            activeKey={sheet}
+            onChange={(key) => setSheet(key as Sheet)}
+          >
+            {tabs.map(({ key, title }) => (
+              <Tabs.Tab className="tab-item" key={key} title={title} />
+            ))}
+          </Tabs>
+        </div>
+      )}
       <AsyncContent
         loading={batchQuery.isLoading}
         error={batchQuery.error}
@@ -521,6 +540,6 @@ export default function MigrationBatchPage() {
         accept=".xlsx"
         onChange={handleFileChange}
       />
-    </DetailPageLayout>
+    </DetailPageFrame>
   );
 }

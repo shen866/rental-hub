@@ -1,4 +1,4 @@
-import FullScreenPage from '../../../../../components/FullScreenPage/FullScreenPage';
+import DetailPageFrame from '../../../../../components/DetailPageFrame/DetailPageFrame';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -59,7 +59,7 @@ export default function MasterLeaseCreatePage() {
           }}
         />
       ) : (
-        <FullScreenPage title="录入拿房合同" onBack={() => goBack(back)}>
+        <DetailPageFrame title="录入拿房合同" back={() => goBack(back)}>
           <AsyncContent
             loading={apartment.isLoading || contracts.isLoading}
             error={apartment.error ?? contracts.error}
@@ -71,7 +71,7 @@ export default function MasterLeaseCreatePage() {
           >
             <p>当前公寓或账号无法录入拿房合同。</p>
           </AsyncContent>
-        </FullScreenPage>
+        </DetailPageFrame>
       )}
     </>
   );

@@ -20,7 +20,7 @@ import {
 import Form from '../../../components/Form';
 import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
-import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
+import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import { getErrorMessage } from '../../../lib/format';
 
@@ -59,7 +59,7 @@ export default function FeeTypesPage() {
   );
   if (!canManage) return <Navigate to="/more" replace />;
   return (
-    <DetailPageLayout title="合同内附加费类型" back="/more">
+    <DetailPageFrame title="合同内附加费类型" back="/more">
       <SearchBar
         value={keyword}
         onChange={setKeyword}
@@ -150,6 +150,6 @@ export default function FeeTypesPage() {
           </Form>
         </AsyncContent>
       </Card>
-    </DetailPageLayout>
+    </DetailPageFrame>
   );
 }

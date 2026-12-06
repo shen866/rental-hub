@@ -13,7 +13,7 @@ import ActionCard from '../../components/ActionCard';
 import { mobileStatusColor } from '../../lib/status-color';
 import DescriptionList from '../../components/DescriptionList/DescriptionList';
 import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
-import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
+import DetailPageFrame from '../../components/DetailPageFrame/DetailPageFrame';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import ApartmentPicker from '../apartments/ApartmentPicker';
 import { formatDate } from '../../lib/format';
@@ -93,11 +93,11 @@ export default function MeterReadingsPage() {
     `${item.apartmentName} · ${item.roomNo}`;
   if (!canViewRooms) {
     return (
-      <DetailPageLayout title="抄表" back="/dashboard">
+      <DetailPageFrame title="抄表" back="/dashboard">
         <Card className="card-frame">
           <p className="supporting-text">当前账号没有查看抄表任务的权限。</p>
         </Card>
-      </DetailPageLayout>
+      </DetailPageFrame>
     );
   }
 
@@ -113,7 +113,7 @@ export default function MeterReadingsPage() {
     </Button>
   );
   return (
-    <DetailPageLayout title="抄表" back="/dashboard">
+    <DetailPageFrame title="抄表" back="/dashboard">
       <div className="flex flex-col gap-3">
         <div
           className={
@@ -294,6 +294,6 @@ export default function MeterReadingsPage() {
           onClose={handleCloseImport}
         />
       )}
-    </DetailPageLayout>
+    </DetailPageFrame>
   );
 }

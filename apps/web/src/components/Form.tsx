@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import {
   FormOwnerContext,
   PageFooterContext,
-} from './FullScreenPage/footer-context';
+} from './DetailPageFrame/footer-context';
 import FormSubmit from './FormSubmit';
 import FormSection from './FormSection/FormSection';
 

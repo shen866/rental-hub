@@ -28,7 +28,7 @@ import { amountRule } from '../../lib/amount-rule';
 
 import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import MonthlyExpenseStats from './MonthlyExpenseStats';
-import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
+import DetailPageFrame from '../../components/DetailPageFrame/DetailPageFrame';
 import useCardList from '../../hooks/useCardList';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import ApartmentPicker from '../apartments/ApartmentPicker';
@@ -224,16 +224,16 @@ export default function ExpensesPage() {
 
   if (!canView) {
     return (
-      <DetailPageLayout title="应付支出" back="/dashboard">
+      <DetailPageFrame title="应付支出" back="/dashboard">
         <Card className="card-frame">
           <p className="supporting-text">当前账号没有查看应付记录的权限。</p>
         </Card>
-      </DetailPageLayout>
+      </DetailPageFrame>
     );
   }
 
   return (
-    <DetailPageLayout title="应付支出" back="/dashboard">
+    <DetailPageFrame title="应付支出" back="/dashboard">
       <MonthlyExpenseStats apartmentId={apartmentId} />
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
@@ -458,6 +458,6 @@ export default function ExpensesPage() {
           </div>
         </ResponsivePopup>
       )}
-    </DetailPageLayout>
+    </DetailPageFrame>
   );
 }

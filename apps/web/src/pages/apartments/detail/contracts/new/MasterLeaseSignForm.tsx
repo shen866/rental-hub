@@ -1,4 +1,4 @@
-import FullScreenPage from '../../../../../components/FullScreenPage/FullScreenPage';
+import DetailPageFrame from '../../../../../components/DetailPageFrame/DetailPageFrame';
 import { FileOutline } from 'antd-mobile-icons';
 import { Input, Selector, Toast } from 'antd-mobile';
 import {
@@ -79,9 +79,9 @@ export default function MasterLeaseSignForm({
   };
 
   return (
-    <FullScreenPage
+    <DetailPageFrame
       title="录入拿房合同"
-      onBack={() => {
+      back={() => {
         if (!sign.isPending) onClose();
       }}
     >
@@ -228,6 +228,6 @@ export default function MasterLeaseSignForm({
           </Form.Item>
         </Form.Section>
       </Form>
-    </FullScreenPage>
+    </DetailPageFrame>
   );
 }

@@ -7,13 +7,14 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
+import usePageBack from '../../hooks/usePageBack';
 import { PageFooterContext } from './footer-context';
-import styles from './FullScreenPage.module.css';
+import styles from './DetailPageFrame.module.css';
 
 /** 独立详情与全屏任务共用的页框。正文独立滚动，footer 可传操作，也可由正文中的 Form 提供。 */
-export default function FullScreenPage({
+export default function DetailPageFrame({
   title,
-  onBack,
+  back,
   backLabel = '返回',
   subtitle,
   children,
@@ -24,7 +25,7 @@ export default function FullScreenPage({
   ...frame
 }: {
   title: string;
-  onBack?: () => void;
+  back?: string | (() => void);
   backLabel?: string;
   subtitle?: ReactNode;
   children: ReactNode;
@@ -36,6 +37,8 @@ export default function FullScreenPage({
   ComponentProps<'div'>,
   'ref' | 'onKeyDown' | 'role' | 'tabIndex' | 'inert'
 >) {
+  const goBack = usePageBack();
+  const onBack = typeof back === 'string' ? () => goBack(back) : back;
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
   const attachFooter = useCallback(
     (node: HTMLDivElement | null) => {
@@ -47,7 +50,7 @@ export default function FullScreenPage({
   return (
     <div
       {...frame}
-      data-full-screen-page=""
+      data-detail-page-frame=""
       data-local-task={localTask || undefined}
       className={styles.frame}
       aria-label={title}
@@ -72,7 +75,11 @@ export default function FullScreenPage({
           <h1 className="m-0 truncate text-ink" title={title}>
             {title}
           </h1>
-          {subtitle}
+          {subtitle && (
+            <span className="block truncate text-muted text-ui-meta font-semibold">
+              {subtitle}
+            </span>
+          )}
         </NavBar>
       </header>
       <div className={styles.scroll}>

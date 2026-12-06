@@ -10,7 +10,7 @@ import {
 import Form from '../../../components/Form';
 import { useAuth } from '../../../auth/AuthContext';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
-import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
+import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
 import { hasPermission } from '../../../lib/permissions';
 import { businessToday, getErrorMessage } from '../../../lib/format';
 import LeaseTransferPlanForm from './LeaseTransferPlanForm';
@@ -87,7 +87,7 @@ export default function LeaseTransferPage() {
     );
 
   return (
-    <DetailPageLayout
+    <DetailPageFrame
       title={handoverDate ? '换房结算' : '登记换房计划'}
       back={
         entryLeaseId ? `/leases/${encodeURIComponent(entryLeaseId)}` : '/leases'
@@ -159,6 +159,6 @@ export default function LeaseTransferPage() {
             ))}
         </AsyncContent>
       )}
-    </DetailPageLayout>
+    </DetailPageFrame>
   );
 }

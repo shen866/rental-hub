@@ -1,4 +1,4 @@
-import FullScreenPage from '../../../components/FullScreenPage/FullScreenPage';
+import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
 import { Card } from 'antd-mobile';
 import usePageBack from '../../../hooks/usePageBack';
 import { useAuth } from '../../../auth/AuthContext';
@@ -11,7 +11,7 @@ export default function SystemSettingsPage() {
   const { user } = useAuth();
   const canManage = hasPermission(user, 'settings:manage');
   return (
-    <FullScreenPage title="系统设置" onBack={() => goBack('/more')}>
+    <DetailPageFrame title="系统设置" back={() => goBack('/more')}>
       {canManage ? (
         <SystemSettingsForm />
       ) : (
@@ -25,6 +25,6 @@ export default function SystemSettingsPage() {
           </p>
         </Card>
       )}
-    </FullScreenPage>
+    </DetailPageFrame>
   );
 }

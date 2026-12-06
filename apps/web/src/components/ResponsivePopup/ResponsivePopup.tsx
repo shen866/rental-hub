@@ -14,8 +14,8 @@ import usePopupVisible from '../../hooks/usePopupVisible';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { createPortal } from 'react-dom';
 import { FormProvider } from 'rc-field-form';
-import FullScreenPage from '../FullScreenPage/FullScreenPage';
-import { PageFooterContext } from '../FullScreenPage/footer-context';
+import DetailPageFrame from '../DetailPageFrame/DetailPageFrame';
+import { PageFooterContext } from '../DetailPageFrame/footer-context';
 import TaskLayout from './TaskLayout';
 
 const focusable = 'button, input, select, textarea, a[href], [tabindex]';
@@ -311,10 +311,10 @@ function TaskSurface({
       {page ? (
         shown &&
         createPortal(
-          <FullScreenPage
+          <DetailPageFrame
             localTask={!routePage}
             title={label}
-            onBack={close}
+            back={close}
             backLabel={`关闭${label}`}
             ref={panel}
             inert={!visible}
@@ -325,7 +325,7 @@ function TaskSurface({
             footer={action || undefined}
           >
             <div ref={mountContent} />
-          </FullScreenPage>,
+          </DetailPageFrame>,
           document.body,
         )
       ) : (

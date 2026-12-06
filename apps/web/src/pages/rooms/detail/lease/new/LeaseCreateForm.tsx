@@ -1,4 +1,4 @@
-import FullScreenPage from '../../../../../components/FullScreenPage/FullScreenPage';
+import DetailPageFrame from '../../../../../components/DetailPageFrame/DetailPageFrame';
 import dayjs from 'dayjs';
 import {
   TextArea,
@@ -283,7 +283,7 @@ export default function LeaseCreateForm({
   }
 
   return (
-    <FullScreenPage title="创建租约" onBack={() => goBack(`/rooms/${roomId}`)}>
+    <DetailPageFrame title="创建租约" back={() => goBack(`/rooms/${roomId}`)}>
       <div className="flex items-center justify-between gap-3 font-semibold [overflow-wrap:anywhere]">
         <span>
           {room.apartment?.name} {room.roomNo}
@@ -663,6 +663,6 @@ export default function LeaseCreateForm({
           </LeaseCreateSection>
         </div>
       </Form>
-    </FullScreenPage>
+    </DetailPageFrame>
   );
 }

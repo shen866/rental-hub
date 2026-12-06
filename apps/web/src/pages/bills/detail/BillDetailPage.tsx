@@ -1,12 +1,11 @@
-import FullScreenPage from '../../../components/FullScreenPage/FullScreenPage';
 import { Button, Card, List, Tag } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useBillsControllerStatement } from '@rental-hub/api-client';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
+import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
 import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
-import usePageBack from '../../../hooks/usePageBack';
 import { formatDate, formatDateTime, formatMoney } from '../../../lib/format';
 import StatementFees from './StatementFees';
 import StatementCollectButton from '../StatementCollectButton';
@@ -20,7 +19,6 @@ export default function BillDetailPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const back = usePageBack();
   const [sharing, setSharing] = useState(false);
   const [feeId, setFeeId] = useState(() => params.get('fee'));
 
@@ -48,7 +46,44 @@ export default function BillDetailPage() {
   }
 
   return (
-    <FullScreenPage title="账单详情" onBack={() => back('/bills')}>
+    <DetailPageFrame
+      title="账单详情"
+      back="/bills"
+      footer={
+        canView &&
+        collect &&
+        bill &&
+        !query.isLoading &&
+        !query.error && (
+          <div className="mx-auto grid w-full max-w-190 grid-flow-col auto-cols-fr gap-2.5">
+            <Button size="middle" block onClick={() => setSharing(true)}>
+              分享账单
+            </Button>
+            <ShareBillPopup
+              statement={bill}
+              visible={sharing}
+              onClose={() => setSharing(false)}
+            />
+            {bill.collectibleAmount > 0 && (
+              <StatementCollectButton statement={bill} />
+            )}
+            {bill.recoverableAmount > 0 && (
+              <Button
+                size="middle"
+                block
+                onClick={() =>
+                  void navigate(
+                    `/leases/${bill.leaseId}/collect?purpose=recovery&statementId=${bill.id}`,
+                  )
+                }
+              >
+                登记追缴
+              </Button>
+            )}
+          </div>
+        )
+      }
+    >
       {canView ? (
         <AsyncContent
           loading={query.isLoading}
@@ -57,7 +92,7 @@ export default function BillDetailPage() {
           onRetry={() => void query.refetch()}
         >
           {bill && (
-            <div className="scope-statement-view-detail max-w-190 my-0 mx-auto w-full grid gap-4">
+            <div className="max-w-190 my-0 mx-auto w-full grid gap-4">
               <section
                 className="text-center [&_p]:[margin:14px_0_4px] [&_strong]:text-ui-total
                 [&_strong]:[letter-spacing:-0.035em] [&_small]:block [&_small]:mt-1.5 p-4 border border-solid
@@ -113,46 +148,12 @@ export default function BillDetailPage() {
                   onSelectRelated={openRelatedFee}
                 />
               )}
-              {collect && (
-                <footer
-                  className="flex items-center gap-2.5 [padding:12px_0_max(12px,env(safe-area-inset-bottom))] bg-surface
-                  [.scope-statement-view-detail>&]:sticky [.scope-statement-view-detail>&]:bottom-0
-                  [.scope-statement-view-detail>&]:z-2
-                  [.scope-statement-view-detail>&]:[border-top:1px_solid_var(--line)]
-                  [.scope-statement-view-detail>&]:px-3 grid grid-flow-col auto-cols-fr"
-                >
-                  <Button size="middle" block onClick={() => setSharing(true)}>
-                    分享账单
-                  </Button>
-                  <ShareBillPopup
-                    statement={bill}
-                    visible={sharing}
-                    onClose={() => setSharing(false)}
-                  />
-                  {bill.collectibleAmount > 0 && (
-                    <StatementCollectButton statement={bill} />
-                  )}
-                  {bill.recoverableAmount > 0 && (
-                    <Button
-                      size="middle"
-                      block
-                      onClick={() =>
-                        void navigate(
-                          `/leases/${bill.leaseId}/collect?purpose=recovery&statementId=${bill.id}`,
-                        )
-                      }
-                    >
-                      登记追缴
-                    </Button>
-                  )}
-                </footer>
-              )}
             </div>
           )}
         </AsyncContent>
       ) : (
         <p>当前账号没有查看账单的权限。</p>
       )}
-    </FullScreenPage>
+    </DetailPageFrame>
   );
 }

@@ -19,7 +19,7 @@ import {
   type PaymentMethod,
 } from '@rental-hub/api-client';
 import Form from '../../../../components/Form';
-import DetailPageLayout from '../../../../components/DetailPageLayout/DetailPageLayout';
+import DetailPageFrame from '../../../../components/DetailPageFrame/DetailPageFrame';
 import useBillStatements from '../../../bills/useBillStatements';
 import { statementStatus } from '../../../bills/statement-status';
 import usePageBack from '../../../../hooks/usePageBack';
@@ -530,8 +530,8 @@ export default function CollectionPage({
   return onCollected ? (
     content
   ) : (
-    <DetailPageLayout title="登记收款" back={`/leases/${id}`}>
+    <DetailPageFrame title="登记收款" back={`/leases/${id}`}>
       {content}
-    </DetailPageLayout>
+    </DetailPageFrame>
   );
 }

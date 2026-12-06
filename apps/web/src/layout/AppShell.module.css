@@ -24,7 +24,7 @@
     }
   }
 
-  .shell:has([data-full-screen-page]) > .navigation {
+  .shell:has([data-detail-page-frame]) > .navigation {
     visibility: hidden;
   }
 

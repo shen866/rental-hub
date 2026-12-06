@@ -1,4 +1,4 @@
-import FullScreenPage from '../../../components/FullScreenPage/FullScreenPage';
+import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
 import { AddOutline, UnorderedListOutline } from 'antd-mobile-icons';
 import { Button, Card, InfiniteScroll, Tabs } from 'antd-mobile';
 import { useState } from 'react';
@@ -97,7 +97,7 @@ export default function RoomDetailPage() {
 
   if (!canViewRoom) {
     return (
-      <FullScreenPage title={title} onBack={back}>
+      <DetailPageFrame title={title} back={back}>
         <Card
           className="card-frame"
           headerClassName="section-heading"
@@ -105,12 +105,12 @@ export default function RoomDetailPage() {
         >
           <p className="supporting-text">当前账号没有查看房间的权限。</p>
         </Card>
-      </FullScreenPage>
+      </DetailPageFrame>
     );
   }
 
   return (
-    <FullScreenPage title={title} onBack={back}>
+    <DetailPageFrame title={title} back={back}>
       <AsyncContent
         loading={roomQuery.isLoading}
         error={roomQuery.error}
@@ -292,6 +292,6 @@ export default function RoomDetailPage() {
           onClose={() => setReadingsVisible(false)}
         />
       )}
-    </FullScreenPage>
+    </DetailPageFrame>
   );
 }

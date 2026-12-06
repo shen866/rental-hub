@@ -21,7 +21,7 @@ import {
   type Payment,
 } from '@rental-hub/api-client';
 
-import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
+import DetailPageFrame from '../../components/DetailPageFrame/DetailPageFrame';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import {
   getErrorMessage,
@@ -130,16 +130,16 @@ export default function FlowsPage() {
   });
   if (!canViewPayments && !canViewDisbursements) {
     return (
-      <DetailPageLayout title="收支流水" back="/more">
+      <DetailPageFrame title="收支流水" back="/more">
         <Card className="card-frame">
           <p className="supporting-text">当前账号没有查看资金流水的权限。</p>
         </Card>
-      </DetailPageLayout>
+      </DetailPageFrame>
     );
   }
 
   return (
-    <DetailPageLayout title="收支流水" back="/more">
+    <DetailPageFrame title="收支流水" back="/more">
       <div className="flex flex-col gap-3">
         <div
           className={
@@ -266,6 +266,6 @@ export default function FlowsPage() {
           </Form>
         </ResponsivePopup>
       )}
-    </DetailPageLayout>
+    </DetailPageFrame>
   );
 }

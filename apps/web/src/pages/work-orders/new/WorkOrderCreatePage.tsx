@@ -10,7 +10,7 @@ import {
 } from '@rental-hub/api-client';
 import dayjs from 'dayjs';
 import Form from '../../../components/Form';
-import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
+import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
 import { useSearchParams } from 'react-router-dom';
 import { workOrderCreate } from '../../../lib/navigation';
 import { getErrorMessage } from '../../../lib/format';
@@ -73,7 +73,7 @@ export default function WorkOrderCreatePage() {
   };
 
   return (
-    <DetailPageLayout title="创建工单" back="/work-orders">
+    <DetailPageFrame title="创建工单" back="/work-orders">
       {canCreate ? (
         <Form
           className="card-frame bg-surface py-3"
@@ -222,6 +222,6 @@ export default function WorkOrderCreatePage() {
       ) : (
         <p>当前账号没有创建工单的权限。</p>
       )}
-    </DetailPageLayout>
+    </DetailPageFrame>
   );
 }

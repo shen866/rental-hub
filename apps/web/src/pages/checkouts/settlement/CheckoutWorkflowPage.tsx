@@ -4,7 +4,7 @@ import { useParams } from 'react-router-dom';
 import { useLeasesControllerGetById } from '@rental-hub/api-client';
 import { useAuth } from '../../../auth/AuthContext';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
-import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
+import DetailPageFrame from '../../../components/DetailPageFrame/DetailPageFrame';
 import { formatMoney } from '../../../lib/format';
 import { hasPermission } from '../../../lib/permissions';
 import { canChangeLease, isCheckoutSettlementDue } from '../../leases/lease';
@@ -30,7 +30,7 @@ function CheckoutWorkflow({ id }: { id: string }) {
   const plan = lease?.checkoutPlan;
   return (
     <main className="min-h-dvh bg-page px-4 pb-8 pt-[env(safe-area-inset-top)] mx-auto max-w-205">
-      <DetailPageLayout title="退租结算" back={`/leases/${id}`}>
+      <DetailPageFrame title="退租结算" back={`/leases/${id}`}>
         {!allowed ? (
           <p>当前账号没有办理退租结算的权限。</p>
         ) : net !== undefined ? (
@@ -92,7 +92,7 @@ function CheckoutWorkflow({ id }: { id: string }) {
               ))}
           </AsyncContent>
         )}
-      </DetailPageLayout>
+      </DetailPageFrame>
     </main>
   );
 }

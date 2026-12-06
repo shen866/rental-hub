@@ -18,7 +18,7 @@ import {
 } from '@rental-hub/api-client';
 import Form from '../../../../components/Form';
 import type { BookingCollectionDraft } from '../../../bookings/BookingFormPopup';
-import DetailPageLayout from '../../../../components/DetailPageLayout/DetailPageLayout';
+import DetailPageFrame from '../../../../components/DetailPageFrame/DetailPageFrame';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
 import usePageBack from '../../../../hooks/usePageBack';
 import { useAuth } from '../../../../auth/AuthContext';
@@ -205,7 +205,7 @@ export default function BusinessCollectionPage({
     collection.mutate(values);
   }
   return (
-    <DetailPageLayout title={title} back={id ? `/leases/${id}` : '/bookings'}>
+    <DetailPageFrame title={title} back={id ? `/leases/${id}` : '/bookings'}>
       {!allowed || !validContext ? (
         <p>
           {allowed ? '请从对应业务重新进入收款页。' : '当前账号没有办理权限。'}
@@ -356,6 +356,6 @@ export default function BusinessCollectionPage({
           ],
         ]}
       />
-    </DetailPageLayout>
+    </DetailPageFrame>
   );
 }
