@@ -1,14 +1,13 @@
+import Form from '../../components/Form';
 import usePopupTarget from '../../hooks/usePopupTarget';
 import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { UndoOutline } from 'antd-mobile-icons';
 import {
   TextArea,
   Tabs,
-  Button,
   Card,
   InfiniteScroll,
   Dialog,
-  Form,
   Toast,
 } from 'antd-mobile';
 import { useSearchParams } from 'react-router-dom';
@@ -240,16 +239,16 @@ export default function FlowsPage() {
               });
             }}
             footer={
-              <Button
+              <Form.Submit
                 size="small"
                 color="danger"
-                type="submit"
+
                 loading={pending}
                 disabled={pending}
               >
                 <UndoOutline aria-hidden="true" />
                 确认撤销
-              </Button>
+              </Form.Submit>
             }
           >
             <Form.Item

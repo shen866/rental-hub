@@ -1,10 +1,10 @@
+import FullScreenPage from '../../../../../components/FullScreenPage/FullScreenPage';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useApartmentsControllerGetById,
   useMasterLeasesControllerList,
 } from '@rental-hub/api-client';
-import { NavBar } from 'antd-mobile';
 import { useAuth } from '../../../../../auth/AuthContext';
 import AsyncContent from '../../../../../components/AsyncContent/AsyncContent';
 import usePageBack from '../../../../../hooks/usePageBack';
@@ -43,9 +43,10 @@ export default function MasterLeaseCreatePage() {
             (lease.exitMethod && lease.exitProgress !== 'COMPLETED'),
         )));
   const back = `/apartments/${id}?tab=contracts`;
-  const close = () => void navigate(back, { replace: true });
+  const close = () =>
+    void navigate(back, { replace: true, state: { returnToParent: true } });
   return (
-    <div className="page-sections form-page">
+    <>
       {canRecord ? (
         <MasterLeaseSignForm
           key={id}
@@ -58,12 +59,7 @@ export default function MasterLeaseCreatePage() {
           }}
         />
       ) : (
-        <>
-          <header className="page-header">
-            <NavBar className="page-navbar" onBack={() => goBack(back)}>
-              <h1>录入拿房合同</h1>
-            </NavBar>
-          </header>
+        <FullScreenPage title="录入拿房合同" onBack={() => goBack(back)}>
           <AsyncContent
             loading={apartment.isLoading || contracts.isLoading}
             error={apartment.error ?? contracts.error}
@@ -75,8 +71,8 @@ export default function MasterLeaseCreatePage() {
           >
             <p>当前公寓或账号无法录入拿房合同。</p>
           </AsyncContent>
-        </>
+        </FullScreenPage>
       )}
-    </div>
+    </>
   );
 }

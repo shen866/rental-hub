@@ -1,7 +1,6 @@
 import {
   Button,
   Card,
-  Form,
   Input,
   Selector,
   TextArea,
@@ -14,6 +13,7 @@ import {
   type SettleCheckoutDto,
   type PaymentMethod,
 } from '@rental-hub/api-client';
+import Form from '../../../components/Form';
 import { useAuth } from '../../../auth/AuthContext';
 import { formatMoney, getErrorMessage } from '../../../lib/format';
 import { hasPermission } from '../../../lib/permissions';
@@ -102,15 +102,15 @@ export default function CheckoutPaymentForm({
             <Button disabled={settle.isPending} onClick={onBack}>
               返回结算单
             </Button>
-            <Button
+            <Form.Submit
               className="flex-1"
-              type="submit"
+
               color="primary"
               disabled={!allowed || settle.isPending}
               loading={settle.isPending}
             >
               {net > 0 ? '确认已收款' : net < 0 ? '确认已退款' : '确认两清'}
-            </Button>
+            </Form.Submit>
           </div>
         }
       >

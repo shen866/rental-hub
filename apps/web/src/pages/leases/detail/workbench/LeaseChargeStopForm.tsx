@@ -1,6 +1,7 @@
+import Form from '../../../../components/Form';
 import type { PopupTransition } from '../../../../hooks/usePopupTarget';
 import ResponsivePopup from '../../../../components/ResponsivePopup/ResponsivePopup';
-import { Button, Form, Toast } from 'antd-mobile';
+import { Button, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useLeaseChargesControllerStop,
@@ -52,15 +53,15 @@ export default function LeaseChargeStopForm({
         }}
         onFinish={({ date }: { date: string }) => submit(date)}
         footer={
-          <Button
+          <Form.Submit
             size="small"
-            type="submit"
+
             color="primary"
             disabled={stop.isPending}
             loading={stop.isPending}
           >
             确认停用
-          </Button>
+          </Form.Submit>
         }
       >
         <Form.Item

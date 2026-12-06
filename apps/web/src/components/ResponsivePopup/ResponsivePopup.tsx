@@ -14,11 +14,14 @@ import usePopupVisible from '../../hooks/usePopupVisible';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { createPortal } from 'react-dom';
 import { FormProvider } from 'rc-field-form';
+import FullScreenPage from '../FullScreenPage/FullScreenPage';
+import { PageFooterContext } from '../FullScreenPage/footer-context';
 import TaskLayout from './TaskLayout';
 
 const focusable = 'button, input, select, textarea, a[href], [tabindex]';
 
 type TaskProps = {
+  routePage?: boolean;
   visible: boolean;
   detail?: boolean;
   formLayout?: boolean;
@@ -52,10 +55,12 @@ function TaskSurface({
   onClose,
   children,
   fullPage,
+  routePage = false,
 }: TaskProps & { fullPage: boolean }) {
   const desktop = useDesktopLayout();
   const side = desktop && detail;
   const popupVisible = usePopupVisible(visible);
+  const [pageFooter, setPageFooter] = useState<HTMLDivElement | null>(null);
   const panel = useRef<HTMLDivElement>(null);
 
   const [host] = useState(() => document.createElement('div'));
@@ -66,6 +71,32 @@ function TaskSurface({
   const viewport = window.visualViewport;
   const dirty = useRef(false);
   const confirming = useRef(false);
+  const [retainedPage, setRetainedPage] = useState(false);
+  const shown = visible || retainedPage;
+
+  // 保存成功和手动关闭都通过 visible 退场，保留正文与 footer 直到动画结束。
+  useLayoutEffect(() => {
+    if (visible || !retainedPage) {
+      setRetainedPage(visible && page && !routePage);
+      return;
+    }
+    if (
+      !panel.current ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      setRetainedPage(false);
+      return;
+    }
+    const exit = panel.current.animate(
+      [{ transform: 'translateX(0)' }, { transform: 'translateX(100%)' }],
+      { duration: 240, easing: 'ease-in', fill: 'forwards' },
+    );
+    void exit.finished.then(
+      () => setRetainedPage(false),
+      () => {},
+    );
+    return () => exit.cancel();
+  }, [visible, retainedPage, page, routePage]);
 
   /** 关闭入口、遮罩和 Escape 共用放弃修改确认。成功提交由调用方直接关闭。 */
   async function requestClose() {
@@ -105,7 +136,7 @@ function TaskSurface({
     if (page) afterClose?.();
   });
   useLayoutEffect(() => {
-    if (!visible) {
+    if (!shown) {
       if (previousVisible.current) finishPageClose();
       previousVisible.current = false;
       lastInput.current = null;
@@ -119,7 +150,7 @@ function TaskSurface({
         ? document.activeElement
         : null;
     return () => returnFocus.current?.focus({ preventScroll: true });
-  }, [visible]);
+  }, [shown]);
 
   useLayoutEffect(() => {
     if (!visible || page) return;
@@ -159,7 +190,7 @@ function TaskSurface({
   }, [visible, page, host, side, desktop, viewport]);
 
   useLayoutEffect(() => {
-    if (!visible || !page) return;
+    if (!shown || !page) return;
     const frame = panel.current;
     if (!frame) return;
     const background = Array.from(document.body.children).filter(
@@ -189,7 +220,7 @@ function TaskSurface({
       viewport?.removeEventListener('scroll', size);
       returnFocus.current?.focus({ preventScroll: true });
     };
-  }, [page, visible, viewport]);
+  }, [page, shown, viewport]);
 
   const focusPanel = useCallback((element: HTMLDivElement | null) => {
     if (!element) return;
@@ -203,7 +234,8 @@ function TaskSurface({
 
   /** 详情面板允许 Tab 返回列表，模态表单内的 Tab 在首尾循环。 */
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (!event.currentTarget.contains(event.target as Node)) return;
+    if (!(panel.current ?? event.currentTarget).contains(event.target as Node))
+      return;
     if (event.key === 'Escape') {
       event.stopPropagation();
       void requestClose();
@@ -211,7 +243,9 @@ function TaskSurface({
     }
     if ((!page && side) || event.key !== 'Tab') return;
     const items = [
-      ...event.currentTarget.querySelectorAll<HTMLElement>(focusable),
+      ...(panel.current ?? event.currentTarget).querySelectorAll<HTMLElement>(
+        focusable,
+      ),
     ].filter(
       (item) =>
         item.tabIndex >= 0 &&
@@ -233,53 +267,65 @@ function TaskSurface({
 
   const close = onClose ? () => void requestClose() : undefined;
   const content = (
-    <FormProvider
-      onFormChange={(_, { changedFields }) => {
-        if (changedFields.some((field) => field.touched)) dirty.current = true;
-      }}
-    >
-      <div onKeyDown={handleKeyDown}>
-        {formLayout ? (
-          <TaskLayout title={label} onClose={close} action={action}>
-            {children}
-          </TaskLayout>
-        ) : (
-          <>
-            {close && (
-              <div className="flex justify-end">
-                <Button
-                  onClick={close}
-                  aria-label={`关闭${label}`}
-                  size="small"
-                  fill="none"
-                >
-                  <CloseOutline aria-hidden="true" />
-                </Button>
-              </div>
-            )}
-            {children}
-          </>
-        )}
-      </div>
-    </FormProvider>
+    <PageFooterContext.Provider value={page ? pageFooter : null}>
+      <FormProvider
+        onFormChange={(_, { changedFields }) => {
+          if (changedFields.some((field) => field.touched))
+            dirty.current = true;
+        }}
+      >
+        <div onKeyDown={handleKeyDown}>
+          {formLayout ? (
+            <TaskLayout
+              fullPage={page}
+              title={label}
+              onClose={close}
+              action={action}
+            >
+              {children}
+            </TaskLayout>
+          ) : (
+            <>
+              {!page && close && (
+                <div className="flex justify-end">
+                  <Button
+                    onClick={close}
+                    aria-label={`关闭${label}`}
+                    size="small"
+                    fill="none"
+                  >
+                    <CloseOutline aria-hidden="true" />
+                  </Button>
+                </div>
+              )}
+              {children}
+            </>
+          )}
+        </div>
+      </FormProvider>
+    </PageFooterContext.Provider>
   );
   return (
     <>
-      {(visible || popupVisible) && createPortal(content, host)}
+      {(shown || popupVisible) && createPortal(content, host)}
       {page ? (
-        visible &&
+        shown &&
         createPortal(
-          <main
-            onKeyDown={(event) => {
-              if (event.target === event.currentTarget) handleKeyDown(event);
-            }}
+          <FullScreenPage
+            localTask={!routePage}
+            title={label}
+            onBack={close}
+            backLabel={`关闭${label}`}
             ref={panel}
-            className="task-full-page"
-            aria-label={label}
+            inert={!visible}
+            role="main"
             tabIndex={-1}
+            onKeyDown={handleKeyDown}
+            footerRef={setPageFooter}
+            footer={action || undefined}
           >
-            <div className="mx-auto w-full max-w-205" ref={mountContent} />
-          </main>,
+            <div ref={mountContent} />
+          </FullScreenPage>,
           document.body,
         )
       ) : (

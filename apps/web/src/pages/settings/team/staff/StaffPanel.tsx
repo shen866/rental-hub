@@ -1,10 +1,10 @@
+import Form from '../../../../components/Form';
 import { FullScreenTask } from '../../../../components/ResponsivePopup/ResponsivePopup';
 import { AddOutline, UserAddOutline } from 'antd-mobile-icons';
 import {
   Input,
   Button,
   InfiniteScroll,
-  Form,
   Toast,
   Checkbox,
   Space,
@@ -181,39 +181,45 @@ export default function StaffPanel() {
             })
           }
           footer={
-            <Button
+            <Form.Submit
               size="small"
               color="primary"
-              type="submit"
+
               loading={add.isPending}
               disabled={add.isPending}
             >
               <UserAddOutline aria-hidden="true" />
               添加成员
-            </Button>
+            </Form.Submit>
           }
         >
-          <Form.Item
-            name="account"
-            label="登录账号"
-            rules={[
-              {
-                required: true,
-                pattern: /^\S+$/,
-                message: '请输入不含空格的账号',
-              },
-            ]}
-          >
-            <Input
-              className="field-input"
-              maxLength={100}
-              autoComplete="username"
-              placeholder="自定义登录账号"
-            />
-          </Form.Item>
-          <Form.Item name="username" label="姓名" rules={[{ required: true }]}>
-            <Input className="field-input" />
-          </Form.Item>
+          <div className="form-field-pair">
+            <Form.Item
+              name="account"
+              label="登录账号"
+              rules={[
+                {
+                  required: true,
+                  pattern: /^\S+$/,
+                  message: '请输入不含空格的账号',
+                },
+              ]}
+            >
+              <Input
+                className="field-input"
+                maxLength={100}
+                autoComplete="username"
+                placeholder="自定义登录账号"
+              />
+            </Form.Item>
+            <Form.Item
+              name="username"
+              label="姓名"
+              rules={[{ required: true }]}
+            >
+              <Input className="field-input" />
+            </Form.Item>
+          </div>
           <Form.Item
             name="password"
             label="初始密码"

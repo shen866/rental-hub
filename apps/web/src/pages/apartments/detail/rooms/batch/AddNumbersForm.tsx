@@ -1,6 +1,7 @@
 import { Button } from 'antd-mobile';
 import { AddOutline, CloseOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
+import Form from '../../../../../components/Form';
 import NumberMatrixPicker from './NumberMatrixPicker';
 import {
   addMatrixRooms,
@@ -32,8 +33,34 @@ export default function AddNumbersForm({
     setNumbers((current) => current.filter((number) => !blocked.has(number)));
   };
   return (
-    <div
+    <Form
+      inlineFooter
       className="py-4 px-3 border border-solid border-line rounded-[12px]"
+      onFinish={() => {
+        if (
+          !pending &&
+          floors.length &&
+          numbers.length &&
+          onChange(addMatrixRooms(matrix, floors, numbers))
+        )
+          onClose();
+      }}
+      footer={
+        <div className="flex justify-end gap-3 mt-4">
+          <Button size="small" fill="none" disabled={pending} onClick={onClose}>
+            <CloseOutline aria-hidden="true" />
+            取消
+          </Button>
+          <Form.Submit
+            size="small"
+            color="primary"
+            disabled={pending || !floors.length || !numbers.length}
+          >
+            <AddOutline aria-hidden="true" />
+            添加 {floors.length * numbers.length} 间房间
+          </Form.Submit>
+        </div>
+      }
       aria-label="添加编号表单"
     >
       <NumberMatrixPicker
@@ -56,23 +83,6 @@ export default function AddNumbersForm({
       <p className="meta-text [margin:var(--space-8)_0_var(--space-12)] [overflow-wrap:anywhere]">
         所选楼层中已存在的编号不可选；切换楼层会清除不再适用的编号选择。
       </p>
-      <div className="flex justify-end gap-3 mt-4">
-        <Button size="small" fill="none" disabled={pending} onClick={onClose}>
-          <CloseOutline aria-hidden="true" />
-          取消
-        </Button>
-        <Button
-          size="small"
-          color="primary"
-          disabled={pending || !floors.length || !numbers.length}
-          onClick={() => {
-            if (onChange(addMatrixRooms(matrix, floors, numbers))) onClose();
-          }}
-        >
-          <AddOutline aria-hidden="true" />
-          添加 {floors.length * numbers.length} 间房间
-        </Button>
-      </div>
-    </div>
+    </Form>
   );
 }

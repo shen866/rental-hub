@@ -1,4 +1,5 @@
-import { Form } from 'antd-mobile';
+import Form from '../../../components/Form';
+
 import { useState } from 'react';
 import { useMeterReadingsControllerListTasks } from '@rental-hub/api-client';
 import { useAuth } from '../../../auth/AuthContext';
@@ -40,7 +41,7 @@ export default function RecordReadingPage() {
           onRetry={() => void query.refetch()}
         >
           {tasks.length > 1 && (
-            <Form>
+            <Form className="card-frame bg-surface py-3">
               <Form.Item label="抄表房间">
                 <RoomPicker
                   title="房间及月份"

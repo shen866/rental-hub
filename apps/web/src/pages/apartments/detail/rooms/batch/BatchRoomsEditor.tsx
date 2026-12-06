@@ -1,6 +1,8 @@
+import FullScreenPage from '../../../../../components/FullScreenPage/FullScreenPage';
 import { useState } from 'react';
-import { Button, Dialog, Toast, NavBar } from 'antd-mobile';
+import { Dialog, Toast } from 'antd-mobile';
 import { useApartmentsControllerBatchCreateRooms } from '@rental-hub/api-client';
+import Form from '../../../../../components/Form';
 import { getErrorMessage } from '../../../../../lib/format';
 import BatchRoomsSetup from './BatchRoomsSetup';
 import RoomMatrixEditor from './RoomMatrixEditor';
@@ -74,50 +76,52 @@ export default function BatchRoomsEditor({
     mutation.mutate({ id: apartmentId, data: { rooms } });
   };
   return (
-    <>
-      <header className="page-header">
-        <NavBar className="page-navbar" onBack={() => void close()}>
-          <h1>批量添加房间</h1>
-        </NavBar>
-      </header>
-      <div>
+    <FullScreenPage title="批量添加房间" onBack={() => void close()}>
+      <div className="card-frame bg-surface p-3">
         <BatchRoomsSetup
           matrix={matrix}
           pending={mutation.isPending}
           onChange={changeMatrix}
           onFormOpenChange={setAdding}
         />
-        <RoomMatrixEditor
-          matrix={matrix}
-          pending={mutation.isPending || adding}
-          onChange={changeMatrix}
-        />
-        {error && (
-          <p
-            className="p-3 [background:color-mix(in_srgb,var(--status-error)_8%,var(--surface))]
-              [color:var(--adm-color-danger)] rounded-[10px] text-ui-secondary"
-            role="alert"
-          >
-            {error}
-          </p>
-        )}
-        <div
-          className="sticky bottom-0 z-2
+        <Form
+          onFinish={submit}
+          footer={
+            <div
+              className="sticky bottom-0 z-2
           [padding:var(--space-12)_var(--space-16)_max(var(--space-12),env(safe-area-inset-bottom))] border
           border-solid border-line rounded-ui-card bg-surface"
+            >
+              <Form.Submit
+                size="middle"
+                block
+                color="primary"
+                loading={mutation.isPending}
+                disabled={
+                  mutation.isPending || adding || !rooms.length || !!error
+                }
+              >
+                保存（新增{rooms.length}间/删除0间）
+              </Form.Submit>
+            </div>
+          }
         >
-          <Button
-            size="middle"
-            block
-            color="primary"
-            loading={mutation.isPending}
-            disabled={mutation.isPending || adding || !rooms.length || !!error}
-            onClick={submit}
-          >
-            保存（新增{rooms.length}间/删除0间）
-          </Button>
-        </div>
+          <RoomMatrixEditor
+            matrix={matrix}
+            pending={mutation.isPending || adding}
+            onChange={changeMatrix}
+          />
+          {error && (
+            <p
+              className="p-3 [background:color-mix(in_srgb,var(--status-error)_8%,var(--surface))]
+              [color:var(--adm-color-danger)] rounded-[10px] text-ui-secondary"
+              role="alert"
+            >
+              {error}
+            </p>
+          )}
+        </Form>
       </div>
-    </>
+    </FullScreenPage>
   );
 }

@@ -1,0 +1,60 @@
+@reference '../../global.css';
+
+@keyframes enter {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@layer components {
+  .frame {
+    @apply fixed inset-x-0 top-0 z-40 flex h-dvh min-w-0 flex-col overflow-hidden bg-page;
+    @media (prefers-reduced-motion: no-preference) {
+      &[data-local-task] {
+        animation: enter 260ms ease-out;
+      }
+    }
+    &[role='main'] {
+      z-index: var(--adm-popup-z-index, 1000);
+    }
+  }
+
+  .inner {
+    @apply mx-auto w-full max-w-(--mobile-page-width) lg:max-w-260;
+    box-sizing: border-box;
+    padding-inline: calc(var(--page-gutter) + env(safe-area-inset-left))
+      calc(var(--page-gutter) + env(safe-area-inset-right));
+  }
+  :global(body):has(.frame) {
+    overflow: hidden;
+  }
+
+  .header {
+    @apply shrink-0 bg-surface;
+    padding-block: calc(
+        var(--page-header-block-padding) + env(safe-area-inset-top)
+      )
+      var(--page-header-block-padding);
+  }
+  .scroll {
+    @apply min-h-0 flex-1 overflow-y-auto overscroll-contain;
+  }
+  .body {
+    padding-block: var(--section-gap)
+      calc(var(--space-24) + env(safe-area-inset-bottom));
+  }
+  .footer {
+    @apply shrink-0 bg-surface border-t border-line;
+    padding-block: var(--space-12)
+      calc(var(--space-12) + env(safe-area-inset-bottom));
+    &:has(> :empty) {
+      display: none;
+    }
+  }
+  .actions {
+    @apply grid gap-2;
+  }
+}

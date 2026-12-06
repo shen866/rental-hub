@@ -58,7 +58,10 @@ export default function ApartmentDetailPage() {
       onSuccess: async () => {
         Toast.show({ icon: 'success', content: '公寓已删除' });
         await queryClient.invalidateQueries();
-        void navigate('/apartments', { replace: true });
+        void navigate('/apartments', {
+          replace: true,
+          state: { returnToParent: true },
+        });
       },
       onError: (error) =>
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),

@@ -1,5 +1,6 @@
-import { Input, Form } from 'antd-mobile';
+import { Input } from 'antd-mobile';
 import { useLeaseChargesControllerSummary } from '@rental-hub/api-client';
+import Form from '../../../components/Form';
 import { amountRule } from '../../../lib/amount-rule';
 import { formatMoney } from '../../../lib/format';
 

@@ -1,7 +1,8 @@
 import { Fragment } from 'react';
 import { RightOutline } from 'antd-mobile-icons';
-import { Selector, Form } from 'antd-mobile';
+import { Selector } from 'antd-mobile';
 import type { TransferSettlementQuoteDto } from '@rental-hub/api-client';
+import Form from '../../../components/Form';
 import { formatMoney } from '../../../lib/format';
 import { paymentMethodLabels, rentCycleLabels } from '../../../lib/labels';
 import type { TransferFormValues } from './LeaseTransferForm';

@@ -31,15 +31,6 @@
     container-type: inline-size;
     --padding-left: 0px;
     --padding-right: 0px;
-    --border-inner: none;
-  }
-
-  .group {
-    @apply pbs-4 pbe-2;
-
-    & + & {
-      border-top: 1px solid var(--line);
-    }
   }
 
   .pair {

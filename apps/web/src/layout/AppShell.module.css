@@ -4,17 +4,11 @@
   .shell {
     @apply mx-auto min-h-dvh bg-page;
     --nav-total-height: calc(60px + env(safe-area-inset-bottom, 0px));
-    --mobile-page-width: 480px;
-
-    @variant md {
-      --mobile-page-width: 820px;
-    }
 
     @variant lg {
       @apply grid;
       align-items: start;
       --sidebar-width: clamp(176px, 16vw, 240px);
-      --content-width: 1200px;
       --panel-width: 0px;
       grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(
           --panel-width
@@ -28,6 +22,10 @@
         transition: grid-template-columns 300ms ease-out;
       }
     }
+  }
+
+  .shell:has([data-full-screen-page]) > .navigation {
+    visibility: hidden;
   }
 
   .navigation {

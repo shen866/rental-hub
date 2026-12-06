@@ -1,6 +1,7 @@
+import Form from '../../components/Form';
 import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
 import { DeleteOutline, CheckOutline } from 'antd-mobile-icons';
-import { TextArea, Input, Button, Form } from 'antd-mobile';
+import { TextArea, Input, Button } from 'antd-mobile';
 import type { Landlord, Tenant } from '@rental-hub/api-client';
 
 export type PersonFields = {
@@ -72,16 +73,16 @@ export default function PersonFormPopup({
         footer={
           <div className="flex flex-wrap gap-2">
             {canManage && (
-              <Button
+              <Form.Submit
                 size="small"
                 color="primary"
-                type="submit"
+
                 loading={pending}
                 disabled={pending}
               >
                 <CheckOutline aria-hidden="true" />
                 保存
-              </Button>
+              </Form.Submit>
             )}
             {canManage && onRemove && (
               <Button

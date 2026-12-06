@@ -1,13 +1,12 @@
+import FullScreenPage from '../../../../../components/FullScreenPage/FullScreenPage';
 import dayjs from 'dayjs';
 import {
   TextArea,
   Input,
   Button,
-  Form,
   Selector,
   Switch,
   Toast,
-  NavBar,
   type FormProps,
 } from 'antd-mobile';
 import { useState } from 'react';
@@ -18,6 +17,7 @@ import {
   useRoomsControllerListOptions,
   type Room,
 } from '@rental-hub/api-client';
+import Form from '../../../../../components/Form';
 import { amountRule } from '../../../../../lib/amount-rule';
 import usePageBack from '../../../../../hooks/usePageBack';
 import DateField from '../../../../../components/DateField';
@@ -283,15 +283,7 @@ export default function LeaseCreateForm({
   }
 
   return (
-    <>
-      <header className="page-header">
-        <NavBar
-          className="page-navbar"
-          onBack={() => goBack(`/rooms/${roomId}`)}
-        >
-          <h1>创建租约</h1>
-        </NavBar>
-      </header>
+    <FullScreenPage title="创建租约" onBack={() => goBack(`/rooms/${roomId}`)}>
       <div className="flex items-center justify-between gap-3 font-semibold [overflow-wrap:anywhere]">
         <span>
           {room.apartment?.name} {room.roomNo}
@@ -332,8 +324,6 @@ export default function LeaseCreateForm({
       )}
       <Form
         form={form}
-        layout="vertical"
-        style={{ '--border-inner': 'none', '--border-bottom': 'none' }}
         initialValues={{
           rentCycle: ['MONTHLY'],
           autoRenew: true,
@@ -373,17 +363,16 @@ export default function LeaseCreateForm({
         onFinish={submit}
         onFinishFailed={showInvalidSections}
         footer={
-          <Button
+          <Form.Submit
             size="middle"
             block
             color="primary"
-            type="button"
-            onClick={() => form.submit()}
+
             loading={mutation.isPending}
             disabled={!canSubmit}
           >
             确认签约
-          </Button>
+          </Form.Submit>
         }
       >
         <div className="grid gap-3 pt-0.25 bg-page">
@@ -674,6 +663,6 @@ export default function LeaseCreateForm({
           </LeaseCreateSection>
         </div>
       </Form>
-    </>
+    </FullScreenPage>
   );
 }

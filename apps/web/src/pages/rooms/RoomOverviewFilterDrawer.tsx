@@ -1,6 +1,7 @@
 import { SearchBar } from 'antd-mobile';
 import { useApartmentsControllerGetById } from '@rental-hub/api-client';
 import dayjs from 'dayjs';
+import Form from '../../components/Form';
 import DateField from '../../components/DateField';
 import ApartmentPicker from '../apartments/ApartmentPicker';
 import FilterPanel from '../../components/FilterPanel';
@@ -63,8 +64,7 @@ export default function RoomOverviewFilterDrawer({
         {(draft, setDraft) => (
           <>
             {canViewApartments && (
-              <div className="field-stack">
-                <span className="text-muted text-ui-meta">公寓</span>
+              <Form.Item label="公寓">
                 <ApartmentPicker
                   title="公寓"
                   clearable
@@ -77,21 +77,20 @@ export default function RoomOverviewFilterDrawer({
                     })
                   }
                 />
-              </div>
+              </Form.Item>
             )}
-            <label className="field-stack">
-              <span className="text-muted text-ui-meta">房号</span>
+            <Form.Item label="房号">
               <SearchBar
+                aria-label="房号"
                 className="field-search"
                 placeholder="搜索房号"
                 value={draft.keyword ?? ''}
                 onChange={(keyword) => setDraft({ ...draft, keyword })}
                 clearable
               />
-            </label>
+            </Form.Item>
 
-            <div className="field-stack">
-              <span className="text-muted text-ui-meta">计划开始日期</span>
+            <Form.Item label="计划开始日期">
               <DateField
                 placeholder="计划开始日期"
                 clearable
@@ -109,9 +108,8 @@ export default function RoomOverviewFilterDrawer({
                   })
                 }
               />
-            </div>
-            <div className="field-stack">
-              <span className="text-muted text-ui-meta">计划结束日期</span>
+            </Form.Item>
+            <Form.Item label="计划结束日期">
               <DateField
                 placeholder="计划结束日期"
                 clearable
@@ -128,7 +126,7 @@ export default function RoomOverviewFilterDrawer({
                   setDraft({ ...draft, availableTo: availableTo || undefined })
                 }
               />
-            </div>
+            </Form.Item>
           </>
         )}
       </FilterPanel>

@@ -1,4 +1,5 @@
-import { Card, NavBar } from 'antd-mobile';
+import FullScreenPage from '../../../components/FullScreenPage/FullScreenPage';
+import { Card } from 'antd-mobile';
 import usePageBack from '../../../hooks/usePageBack';
 import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
@@ -10,12 +11,7 @@ export default function SystemSettingsPage() {
   const { user } = useAuth();
   const canManage = hasPermission(user, 'settings:manage');
   return (
-    <div className="page-sections">
-      <header className="page-header">
-        <NavBar className="page-navbar" onBack={() => goBack('/more')}>
-          <h1>系统设置</h1>
-        </NavBar>
-      </header>
+    <FullScreenPage title="系统设置" onBack={() => goBack('/more')}>
       {canManage ? (
         <SystemSettingsForm />
       ) : (
@@ -29,6 +25,6 @@ export default function SystemSettingsPage() {
           </p>
         </Card>
       )}
-    </div>
+    </FullScreenPage>
   );
 }

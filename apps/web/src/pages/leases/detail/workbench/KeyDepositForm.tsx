@@ -1,7 +1,8 @@
+import Form from '../../../../components/Form';
 import type { PopupTransition } from '../../../../hooks/usePopupTarget';
 import { FullScreenTask } from '../../../../components/ResponsivePopup/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
-import { TextArea, Input, Selector, Button, Form, Toast } from 'antd-mobile';
+import { TextArea, Input, Selector, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import {
@@ -78,42 +79,44 @@ export default function KeyDepositForm({
         }}
         onFinish={(values: KeyFormValues) => mutation.mutate(values)}
         footer={
-          <Button
+          <Form.Submit
             size="small"
             color="primary"
-            type="submit"
+
             loading={mutation.isPending}
             disabled={mutation.isPending}
           >
             <CheckOutline aria-hidden="true" />
             确认退还
-          </Button>
+          </Form.Submit>
         }
       >
-        <Form.Item
-          name="quantity"
-          label="退还数量（把）"
-          rules={[{ required: true }]}
-        >
-          <Input
-            className="field-input"
-            type="number"
-            min={0}
-            step={1}
-            inputMode="numeric"
-          />
-        </Form.Item>
-        <Form.Item
-          name="amount"
-          label="本次退还押金（元）"
-          rules={[amountRule(), { required: true }]}
-        >
-          <Input
-            className="field-input"
-            inputMode="decimal"
-            placeholder="可填 0"
-          />
-        </Form.Item>
+        <div className="form-field-pair">
+          <Form.Item
+            name="quantity"
+            label="退还数量（把）"
+            rules={[{ required: true }]}
+          >
+            <Input
+              className="field-input"
+              type="number"
+              min={0}
+              step={1}
+              inputMode="numeric"
+            />
+          </Form.Item>
+          <Form.Item
+            name="amount"
+            label="本次退还押金（元）"
+            rules={[amountRule(), { required: true }]}
+          >
+            <Input
+              className="field-input"
+              inputMode="decimal"
+              placeholder="可填 0"
+            />
+          </Form.Item>
+        </div>
         {amount > 0 && (
           <Form.Item
             name="method"

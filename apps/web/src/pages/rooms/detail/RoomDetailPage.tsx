@@ -1,5 +1,6 @@
+import FullScreenPage from '../../../components/FullScreenPage/FullScreenPage';
 import { AddOutline, UnorderedListOutline } from 'antd-mobile-icons';
-import { Button, Card, InfiniteScroll, NavBar, Tabs } from 'antd-mobile';
+import { Button, Card, InfiniteScroll, Tabs } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -86,29 +87,17 @@ export default function RoomDetailPage() {
   const history = leases.filter((lease) => lease.id !== current?.id);
   const activeTab =
     canViewLease && requestedTab === 'leases' ? 'leases' : 'room';
-  const pageHeader = (
-    <header className="page-header">
-      <NavBar
-        className="page-navbar"
-        onBack={() =>
-          goBack(
-            room?.apartmentId
-              ? `/apartments/${room.apartmentId}`
-              : '/apartments',
-          )
-        }
-      >
-        <h1>
-          {room ? `${room.apartment?.name ?? ''} ${room.roomNo}` : '房间详情'}
-        </h1>
-      </NavBar>
-    </header>
-  );
+  const title = room
+    ? `${room.apartment?.name ?? ''} ${room.roomNo}`
+    : '房间详情';
+  const back = () =>
+    goBack(
+      room?.apartmentId ? `/apartments/${room.apartmentId}` : '/apartments',
+    );
 
   if (!canViewRoom) {
     return (
-      <div className="page-sections">
-        {pageHeader}
+      <FullScreenPage title={title} onBack={back}>
         <Card
           className="card-frame"
           headerClassName="section-heading"
@@ -116,13 +105,12 @@ export default function RoomDetailPage() {
         >
           <p className="supporting-text">当前账号没有查看房间的权限。</p>
         </Card>
-      </div>
+      </FullScreenPage>
     );
   }
 
   return (
-    <div className="page-sections">
-      {pageHeader}
+    <FullScreenPage title={title} onBack={back}>
       <AsyncContent
         loading={roomQuery.isLoading}
         error={roomQuery.error}
@@ -304,6 +292,6 @@ export default function RoomDetailPage() {
           onClose={() => setReadingsVisible(false)}
         />
       )}
-    </div>
+    </FullScreenPage>
   );
 }

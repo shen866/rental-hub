@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
+import Form from '../../../components/Form';
 import { amountRule } from '../../../lib/amount-rule';
-import { Form, Input, TextArea } from 'antd-mobile';
+import { Input, TextArea } from 'antd-mobile';
 import CheckoutExtraFeeFields from './CheckoutExtraFeeFields';
 
 /** 记录原房验收产生的扣款、零星费用与说明。 */

@@ -3,14 +3,6 @@
     @apply flex flex-col gap-(--section-gap);
   }
 
-  .form-page {
-    @apply w-full;
-
-    & > :not(header) {
-      @apply mx-auto w-full max-w-205;
-    }
-  }
-
   .page-navbar {
     --height: var(--page-header-nav-height);
   }
@@ -98,9 +90,13 @@
 }
 
 @layer components {
-  .task-full-page {
-    @apply fixed inset-x-0 top-0 h-dvh overflow-y-auto overscroll-contain bg-surface;
-    z-index: var(--adm-popup-z-index, 1000);
-    padding-top: env(safe-area-inset-top);
+  .task-form-card {
+    @apply mx-auto w-full min-w-0 max-w-260 overflow-hidden bg-surface px-4 py-3;
+    box-sizing: border-box;
+
+    /* Form.Item 自带左 16px、右 12px 留白，抵消后与卡片正文对齐。 */
+    & > form.standard-form {
+      margin-inline: calc(0px - var(--space-16)) calc(0px - var(--space-12));
+    }
   }
 }

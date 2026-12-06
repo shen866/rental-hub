@@ -1,6 +1,7 @@
+import Form from '../../../components/Form';
 import usePopupTarget from '../../../hooks/usePopupTarget';
 import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
-import { TextArea, Button, Form, Input } from 'antd-mobile';
+import { TextArea, Button, Input } from 'antd-mobile';
 import { AddOutline, DeleteOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import { formatMoney } from '../../../lib/format';
@@ -80,45 +81,47 @@ export default function CheckoutExtraFeeFields({
             initialValues={value[formIndex]}
             onFinish={saveFee}
             footer={
-              <Button type="submit" size="small" color="primary">
+              <Form.Submit size="small" color="primary">
                 保存费用
-              </Button>
+              </Form.Submit>
             }
           >
-            <Form.Item
-              name="name"
-              label="费用名称"
-              rules={[
-                {
-                  required: true,
-                  whitespace: true,
-                  message: '请填写费用名称',
-                },
-              ]}
-            >
-              <Input
-                className="field-input"
-                maxLength={50}
-                placeholder="如卫生费"
-              />
-            </Form.Item>
-            <Form.Item
-              name="amount"
-              label="金额（元）"
-              rules={[
-                { required: true, message: '请填写金额' },
-                {
-                  pattern: /^(?!0+(?:\.0+)?$)\d+(?:\.\d{1,2})?$/,
-                  message: '请输入大于零的金额，最多两位小数',
-                },
-              ]}
-            >
-              <Input
-                className="field-input"
+            <div className="form-field-pair">
+              <Form.Item
+                name="name"
+                label="费用名称"
+                rules={[
+                  {
+                    required: true,
+                    whitespace: true,
+                    message: '请填写费用名称',
+                  },
+                ]}
+              >
+                <Input
+                  className="field-input"
+                  maxLength={50}
+                  placeholder="如卫生费"
+                />
+              </Form.Item>
+              <Form.Item
+                name="amount"
+                label="金额（元）"
+                rules={[
+                  { required: true, message: '请填写金额' },
+                  {
+                    pattern: /^(?!0+(?:\.0+)?$)\d+(?:\.\d{1,2})?$/,
+                    message: '请输入大于零的金额，最多两位小数',
+                  },
+                ]}
+              >
+                <Input
+                  className="field-input"
 
-                inputMode="decimal"
-              />
-            </Form.Item>
+                  inputMode="decimal"
+                />
+              </Form.Item>
+            </div>
             <Form.Item name="note" label="说明">
               <TextArea
                 rows={3}

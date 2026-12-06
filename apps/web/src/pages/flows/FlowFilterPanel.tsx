@@ -1,5 +1,6 @@
 import { Selector } from 'antd-mobile';
 import type { PaymentsControllerListMethod } from '@rental-hub/api-client';
+import Form from '../../components/Form';
 import { useAuth } from '../../auth/AuthContext';
 import DateField from '../../components/DateField';
 import FilterPanel from '../../components/FilterPanel';
@@ -35,8 +36,7 @@ export default function FlowFilterPanel({
       {(draft, setDraft) => (
         <>
           {canViewApartments && (
-            <div className="field-stack">
-              <span className="text-muted text-ui-meta">公寓</span>
+            <Form.Item label="公寓">
               <ApartmentPicker
                 title="公寓"
                 clearable
@@ -46,10 +46,9 @@ export default function FlowFilterPanel({
                   setDraft({ ...draft, apartmentId: apartmentId || undefined })
                 }
               />
-            </div>
+            </Form.Item>
           )}
-          <div className="field-stack">
-            <span className="text-muted text-ui-meta">付款方式</span>
+          <Form.Item label="付款方式">
             <Selector
               className="field-selector"
               options={[
@@ -66,10 +65,9 @@ export default function FlowFilterPanel({
                 })
               }
             />
-          </div>
+          </Form.Item>
 
-          <div className="field-stack">
-            <span className="text-muted text-ui-meta">开始日期</span>
+          <Form.Item label="开始日期">
             <DateField
               placeholder="开始日期"
               clearable
@@ -85,9 +83,8 @@ export default function FlowFilterPanel({
                 })
               }
             />
-          </div>
-          <div className="field-stack">
-            <span className="text-muted text-ui-meta">结束日期</span>
+          </Form.Item>
+          <Form.Item label="结束日期">
             <DateField
               placeholder="结束日期"
               clearable
@@ -97,7 +94,7 @@ export default function FlowFilterPanel({
                 setDraft({ ...draft, paidTo: paidTo || undefined })
               }
             />
-          </div>
+          </Form.Item>
         </>
       )}
     </FilterPanel>

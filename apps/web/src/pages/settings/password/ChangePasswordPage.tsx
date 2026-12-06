@@ -1,8 +1,10 @@
+import FullScreenPage from '../../../components/FullScreenPage/FullScreenPage';
 import { CheckOutline } from 'antd-mobile-icons';
-import { Input, Button, Card, Form, Toast, NavBar } from 'antd-mobile';
+import { Input, Card, Toast } from 'antd-mobile';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { authControllerChangePassword } from '@rental-hub/api-client';
+import Form from '../../../components/Form';
 import { useAuth } from '../../../auth/AuthContext';
 import usePageBack from '../../../hooks/usePageBack';
 import { getErrorMessage } from '../../../lib/format';
@@ -32,14 +34,6 @@ export default function ChangePasswordPage() {
     },
   });
 
-  const pageHeader = (
-    <header className="page-header">
-      <NavBar className="page-navbar" onBack={() => goBack('/more')}>
-        <h1>修改密码</h1>
-      </NavBar>
-    </header>
-  );
-
   const submit = (values: PasswordForm) => {
     if (values.newPassword !== values.confirmation) {
       Toast.show('两次输入的新密码不一致');
@@ -51,8 +45,7 @@ export default function ChangePasswordPage() {
     });
   };
   return (
-    <div className="page-sections form-page">
-      {pageHeader}
+    <FullScreenPage title="修改密码" onBack={() => goBack('/more')}>
       <Card
         className="card-frame"
         headerClassName="section-heading"
@@ -60,19 +53,18 @@ export default function ChangePasswordPage() {
       >
         <Form
           className="card-full-width"
-          layout="vertical"
           onFinish={submit}
           footer={
-            <Button
+            <Form.Submit
               size="middle"
               block
               color="primary"
-              type="submit"
+
               loading={mutation.isPending}
             >
               <CheckOutline aria-hidden="true" />
               确认修改
-            </Button>
+            </Form.Submit>
           }
         >
           <Form.Item
@@ -110,6 +102,6 @@ export default function ChangePasswordPage() {
           </Form.Item>
         </Form>
       </Card>
-    </div>
+    </FullScreenPage>
   );
 }

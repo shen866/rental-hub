@@ -1,4 +1,4 @@
-import { Button, Form, Input, ProgressBar, Toast } from 'antd-mobile';
+import { Button, Input, ProgressBar, Toast } from 'antd-mobile';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useRef, useState } from 'react';
@@ -12,6 +12,7 @@ import {
   type LeaseDetailResponseDto,
   type TransferLeaseDto,
 } from '@rental-hub/api-client';
+import Form from '../../../components/Form';
 import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
 import { amountRule } from '../../../lib/amount-rule';
@@ -264,7 +265,6 @@ export default function LeaseTransferForm({
       </header>
       <Form
         form={form}
-        layout="vertical"
         initialValues={{
           ...createCheckoutSettlementInitialValues(),
           autoRenew: lease.autoRenew,
@@ -293,10 +293,10 @@ export default function LeaseTransferForm({
                 上一步
               </Button>
             )}
-            <Button
+            <Form.Submit
               block
               size="middle"
-              type="submit"
+
               color="primary"
               disabled={!canContinue || mutation.isPending}
               loading={mutation.isPending}
@@ -306,25 +306,23 @@ export default function LeaseTransferForm({
                   ? '前往收款'
                   : '确认换房并结算'
                 : `下一步 · ${steps[step + 1]}`}
-            </Button>
+            </Form.Submit>
           </div>
         }
       >
         {step === 0 && (
           <div className={styles.fields}>
-            <section className={styles.group} aria-label="水电结算">
-              <h3>水电结算</h3>
+            <Form.Section title="水电结算">
               <LeaseTransferUtilities {...utilityInputs} />
-            </section>
+            </Form.Section>
             {keys.data &&
               (keys.data.data.keyHolding !== 0 ||
                 keys.data.data.keyDepositBalance > 0) && (
-                <section className={styles.group} aria-label="钥匙退还">
-                  <h3>钥匙退还</h3>
+                <Form.Section title="钥匙退还">
                   <div className={styles.pair}>
                     <CheckoutKeyCountField leaseId={lease.id} />
                   </div>
-                </section>
+                </Form.Section>
               )}
             {keys.isError && (
               <Button
@@ -335,8 +333,7 @@ export default function LeaseTransferForm({
                 重新加载钥匙记录
               </Button>
             )}
-            <section className={styles.group} aria-label="退房费用与验收">
-              <h3>退房费用与验收</h3>
+            <Form.Section title="退房费用与验收">
               <div className={styles.pair}>
                 <Form.Item
                   name="transferFeeAmount"
@@ -347,7 +344,7 @@ export default function LeaseTransferForm({
                 </Form.Item>
                 <CheckoutInspectionFeeFields fullWidthClassName="col-span-full" />
               </div>
-            </section>
+            </Form.Section>
           </div>
         )}
         {step === 1 && (

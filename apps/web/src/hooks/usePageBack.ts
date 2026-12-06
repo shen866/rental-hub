@@ -7,7 +7,10 @@ export default function usePageBack() {
   return (fallback: string) => {
     const entry = window.history.state as { idx?: number } | null;
     if (location.key === 'default' || entry?.idx === 0) {
-      void navigate(fallback);
+      void navigate(fallback, {
+        replace: true,
+        state: { returnToParent: true },
+      });
     } else {
       void navigate(-1);
     }

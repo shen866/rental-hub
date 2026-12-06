@@ -3,6 +3,7 @@ import {
   workOrderTypeOptions,
   type WorkOrderDto,
 } from '@rental-hub/api-client';
+import Form from '../../components/Form';
 import FilterPanel from '../../components/FilterPanel';
 import ApartmentPicker from '../apartments/ApartmentPicker';
 
@@ -44,8 +45,7 @@ export default function WorkOrderFilterDrawer({
     >
       {(draft, setDraft) => (
         <>
-          <div className="field-stack">
-            <span className="text-muted text-ui-meta">工单类型</span>
+          <Form.Item label="工单类型">
             <Selector
               className="field-selector"
               aria-label="工单类型"
@@ -58,9 +58,8 @@ export default function WorkOrderFilterDrawer({
                 })
               }
             />
-          </div>
-          <div className="field-stack">
-            <span className="text-muted text-ui-meta">工单状态</span>
+          </Form.Item>
+          <Form.Item label="工单状态">
             <Selector
               columns={3}
               className="field-selector"
@@ -73,11 +72,10 @@ export default function WorkOrderFilterDrawer({
                 })
               }
             />
-          </div>
+          </Form.Item>
 
           {canViewApartments && (
-            <div className="field-stack">
-              <span className="text-muted text-ui-meta">公寓</span>
+            <Form.Item label="公寓">
               <ApartmentPicker
                 value={draft.apartmentId}
                 clearable
@@ -88,7 +86,7 @@ export default function WorkOrderFilterDrawer({
                   })
                 }
               />
-            </div>
+            </Form.Item>
           )}
         </>
       )}

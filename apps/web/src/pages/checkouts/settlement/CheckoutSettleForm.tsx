@@ -1,5 +1,5 @@
 import type { CheckoutRentPeriodDto } from '@rental-hub/api-client';
-import { Button, Card, Form, List } from 'antd-mobile';
+import { Button, Card, List } from 'antd-mobile';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -8,6 +8,7 @@ import {
   leasesControllerQuoteCheckoutPayment,
   type CheckoutInspectionDto,
 } from '@rental-hub/api-client';
+import Form from '../../../components/Form';
 import { formatMoney, getErrorMessage } from '../../../lib/format';
 import CollectionPage from '../../leases/detail/collect/CollectionPage';
 import CheckoutSettlementFields from './CheckoutSettlementFields';
@@ -71,9 +72,9 @@ export default function CheckoutSettleForm({
           initialValues={values}
           onFinish={review}
           footer={
-            <Button block color="primary" type="submit">
+            <Form.Submit block color="primary">
               下一步 · 核对结算单
-            </Button>
+            </Form.Submit>
           }
         >
           <CheckoutSettlementFields

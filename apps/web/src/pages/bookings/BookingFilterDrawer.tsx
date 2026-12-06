@@ -1,5 +1,6 @@
 import { Input, Selector } from 'antd-mobile';
 import type { BookingsControllerListParams } from '@rental-hub/api-client';
+import Form from '../../components/Form';
 import FilterPanel from '../../components/FilterPanel';
 
 export type BookingFilters = Pick<
@@ -24,9 +25,9 @@ export default function BookingFilterDrawer({
     >
       {(draft, setDraft) => (
         <>
-          <div className="field-stack" role="group" aria-label="预订状态">
-            <span className="text-muted text-ui-meta">预订状态</span>
+          <Form.Item label="预订状态">
             <Selector
+              aria-label="预订状态"
               columns={2}
               className="field-selector"
               options={[
@@ -41,17 +42,17 @@ export default function BookingFilterDrawer({
                 })
               }
             />
-          </div>
-          <label className="field-stack">
-            <span className="text-muted text-ui-meta">关键词</span>
+          </Form.Item>
+          <Form.Item label="关键词">
             <Input
+              aria-label="关键词"
               className="field-input"
               placeholder="搜索联系人、手机号或备注"
               value={draft.keyword ?? ''}
               onChange={(keyword) => setDraft({ ...draft, keyword })}
               clearable
             />
-          </label>
+          </Form.Item>
         </>
       )}
     </FilterPanel>

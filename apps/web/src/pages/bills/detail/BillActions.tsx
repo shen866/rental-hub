@@ -1,14 +1,8 @@
+import Form from '../../../components/Form';
 import usePopupTarget from '../../../hooks/usePopupTarget';
 import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
 import { CollectMoneyOutline } from 'antd-mobile-icons';
-import {
-  TextArea,
-  ActionSheet,
-  Button,
-  Dialog,
-  Form,
-  Toast,
-} from 'antd-mobile';
+import { TextArea, ActionSheet, Button, Dialog, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   invalidateBillQueries,
@@ -246,16 +240,16 @@ export default function BillActions({
             })
           }
           footer={
-            <Button
+            <Form.Submit
               size="small"
               color="danger"
-              type="submit"
+
               loading={writeOffMutation.isPending}
               disabled={writeOffMutation.isPending}
             >
               <CollectMoneyOutline aria-hidden="true" />
               确认核销
-            </Button>
+            </Form.Submit>
           }
         >
           <Form.Item

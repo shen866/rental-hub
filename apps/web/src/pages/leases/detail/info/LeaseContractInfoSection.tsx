@@ -1,3 +1,4 @@
+import usePopupTarget from '../../../../hooks/usePopupTarget';
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../../../../auth/AuthContext';
@@ -25,6 +26,7 @@ export default function LeaseContractInfoSection({
   const navigate = useNavigate();
   const { user } = useAuth();
   const [editing, setEditing] = useState(false);
+  const [showCorrection, transition] = usePopupTarget(editing);
   const canCorrect =
     hasPermission(user, 'lease:manage') && lease.status === 'ACTIVE';
   const signedEndDate =
@@ -50,8 +52,12 @@ export default function LeaseContractInfoSection({
           更正录入
         </Button>
       )}
-      {editing && (
-        <LeaseCorrectionPopup id={lease.id} onClose={() => setEditing(false)} />
+      {showCorrection && (
+        <LeaseCorrectionPopup
+          transition={transition}
+          id={lease.id}
+          onClose={() => setEditing(false)}
+        />
       )}
       <DescriptionList
         items={[

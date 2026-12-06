@@ -1,12 +1,11 @@
-import { Fragment } from 'react';
+import Form from '../../../../components/Form';
 import { amountRule } from '../../../../lib/amount-rule';
 import { FullScreenTask } from '../../../../components/ResponsivePopup/ResponsivePopup';
 import {
   migrationFieldChoices,
   type migrationSheets,
 } from '@rental-hub/api-client';
-import { Input, TextArea, Button, Form, Selector } from 'antd-mobile';
-import FormSection from '../../../../components/FormSection/FormSection';
+import { Input, TextArea, Button, Selector } from 'antd-mobile';
 import PickerField from '../../../../components/PickerField/PickerField';
 
 /** 编辑当前工作表的一行，按收付方向标记关联字段，保存后由服务端重新核对。 */
@@ -35,6 +34,7 @@ export default function MigrationRowEditor({
   const direction: unknown = Form.useWatch('direction', form);
   return (
     <FullScreenTask
+      routePage
       visible
       label={
         sheet.key === 'apartments'
@@ -46,8 +46,6 @@ export default function MigrationRowEditor({
       onClose={pending ? undefined : onClose}
     >
       <Form
-        layout="vertical"
-        className="standard-form"
         form={form}
         initialValues={{
           monthlyFees: initialValues.monthlyFees,
@@ -85,23 +83,23 @@ export default function MigrationRowEditor({
           if ('direction' in changed) form.setFieldValue('billType', undefined);
         }}
         footer={
-          <Button
+          <Form.Submit
             size="small"
             color="primary"
-            type="submit"
+
             loading={pending}
             disabled={pending}
           >
             保存并重新校验
-          </Button>
+          </Form.Submit>
         }
       >
         {groups.map((group) => (
-          <FormSection
+          <Form.Section
             key={group.title}
             title={group.title}
             note={group.note}
-            columns={group.fields.includes('waterBaseline') ? 2 : 1}
+            columns={2}
           >
             {group.fields.map((key) => {
               const definition = byField.get(key);
@@ -122,6 +120,18 @@ export default function MigrationRowEditor({
               return (
                 <Form.Item
                   key={field}
+                  className={
+                    [
+                      'address',
+                      'apartmentName',
+                      'escalations',
+                      'note',
+                      'remark',
+                    ].includes(field) ||
+                    (choices && choices.length > 2 && choices.length <= 8)
+                      ? 'col-span-full'
+                      : undefined
+                  }
                   name={field}
                   label={label}
                   description={note}
@@ -180,49 +190,51 @@ export default function MigrationRowEditor({
               );
             })}
             {lease && group.fields.includes('monthlyManagementFee') && (
-              <Form.Array
-                name="monthlyFees"
-                renderAdd={() => (
-                  <Button type="button" size="small">
-                    添加自定义月费
-                  </Button>
-                )}
-                renderHeader={({ index }, { remove }) => (
-                  <div className="flex items-center justify-between">
-                    月费 {index + 1}
-                    <Button
-                      type="button"
-                      size="small"
-                      onClick={() => remove(index)}
-                    >
-                      删除费用
+              <div className="col-span-full">
+                <Form.Array
+                  name="monthlyFees"
+                  renderAdd={() => (
+                    <Button type="button" size="small">
+                      添加自定义月费
                     </Button>
-                  </div>
-                )}
-              >
-                {(fields) =>
-                  fields.map(({ key, index }) => (
-                    <Fragment key={key}>
-                      <Form.Item
-                        name={[index, 'name']}
-                        label="费用名称"
-                        rules={[{ required: true, whitespace: true }]}
+                  )}
+                  renderHeader={({ index }, { remove }) => (
+                    <div className="flex items-center justify-between">
+                      月费 {index + 1}
+                      <Button
+                        type="button"
+                        size="small"
+                        onClick={() => remove(index)}
                       >
-                        <Input className="field-input" maxLength={100} />
-                      </Form.Item>
-                      <Form.Item
-                        name={[index, 'amount']}
-                        label="每月金额（元）"
-                        rules={[{ required: true }, amountRule(0)]}
-                      >
-                        <Input className="field-input" inputMode="decimal" />
-                      </Form.Item>
-                    </Fragment>
-                  ))
-                }
-              </Form.Array>
+                        删除费用
+                      </Button>
+                    </div>
+                  )}
+                >
+                  {(fields) =>
+                    fields.map(({ key, index }) => (
+                      <div className="form-field-pair" key={key}>
+                        <Form.Item
+                          name={[index, 'name']}
+                          label="费用名称"
+                          rules={[{ required: true, whitespace: true }]}
+                        >
+                          <Input className="field-input" maxLength={100} />
+                        </Form.Item>
+                        <Form.Item
+                          name={[index, 'amount']}
+                          label="每月金额（元）"
+                          rules={[{ required: true }, amountRule(0)]}
+                        >
+                          <Input className="field-input" inputMode="decimal" />
+                        </Form.Item>
+                      </div>
+                    ))
+                  }
+                </Form.Array>
+              </div>
             )}
-          </FormSection>
+          </Form.Section>
         ))}
       </Form>
     </FullScreenTask>

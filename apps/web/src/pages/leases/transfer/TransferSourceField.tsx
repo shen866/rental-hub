@@ -1,10 +1,11 @@
-import { Button, Form } from 'antd-mobile';
+import { Button } from 'antd-mobile';
 import { useState } from 'react';
 import {
   getLeasesControllerListQueryKey,
   leasesControllerList,
   type LeaseDetailResponseDto,
 } from '@rental-hub/api-client';
+import Form from '../../../components/Form';
 import RoomPicker from '../../rooms/RoomPicker';
 import useCardList from '../../../hooks/useCardList';
 import { canChangeLease } from '../lease';

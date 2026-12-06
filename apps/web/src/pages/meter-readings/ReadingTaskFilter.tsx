@@ -1,6 +1,7 @@
+import Form from '../../components/Form';
 import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
-import { Selector, Input, Button, Form } from 'antd-mobile';
+import { Selector, Input, Button } from 'antd-mobile';
 import { useId, useState } from 'react';
 
 import useDesktopLayout from '../../hooks/useDesktopLayout';
@@ -93,10 +94,10 @@ export default function ReadingTaskFilter({
           initialValues={{ days: String(value) }}
           onFinish={submit}
           footer={
-            <Button size="small" color="primary" type="submit">
+            <Form.Submit size="small" color="primary">
               <CheckOutline aria-hidden="true" />
               确定
-            </Button>
+            </Form.Submit>
           }
         >
           <Form.Item

@@ -1,7 +1,8 @@
+import FullScreenPage from '../../../components/FullScreenPage/FullScreenPage';
 import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { DownlandOutline, FileOutline, UploadOutline } from 'antd-mobile-icons';
-import { Button, Card, Dialog, Toast, NavBar } from 'antd-mobile';
+import { Button, Card, Dialog, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -84,20 +85,12 @@ export default function MigrationImportPage({
     const file = readWorkbook(event);
     if (file) createBatch.mutate({ data: { file } });
   };
-  const pageHeader = (
-    <header className="page-header">
-      <NavBar
-        className="page-navbar"
-        onBack={() => goBack(onboarding ? '/apartments' : '/more')}
-      >
-        <h1>{onboarding ? '录入在营公寓' : '数据迁移'}</h1>
-      </NavBar>
-    </header>
-  );
   if (!canManage && (onboarding || !canExport)) {
     return (
-      <div className="page-sections">
-        {pageHeader}
+      <FullScreenPage
+        title={onboarding ? '录入在营公寓' : '数据迁移'}
+        onBack={() => goBack(onboarding ? '/apartments' : '/more')}
+      >
         <Card
           className="card-frame"
           headerClassName="section-heading"
@@ -105,12 +98,14 @@ export default function MigrationImportPage({
         >
           <p className="supporting-text">当前账号没有访问此功能的权限。</p>
         </Card>
-      </div>
+      </FullScreenPage>
     );
   }
   return (
-    <div className="page-sections">
-      {pageHeader}
+    <FullScreenPage
+      title={onboarding ? '录入在营公寓' : '数据迁移'}
+      onBack={() => goBack(onboarding ? '/apartments' : '/more')}
+    >
       {canManage && (
         <section className="rounded-ui-card bg-surface overflow-hidden p-4 border border-solid border-line">
           <div className="flex gap-2 items-center">
@@ -218,6 +213,6 @@ export default function MigrationImportPage({
         </section>
       )}
       {canManage && <MigrationBatchHistory pendingFirst={onboarding} />}
-    </div>
+    </FullScreenPage>
   );
 }

@@ -13,6 +13,7 @@ import {
   useMeterReadingsControllerListTasks,
   useMeterReadingsControllerRecordBatch,
 } from '@rental-hub/api-client';
+import Form from '../../components/Form';
 import type { PopupTransition } from '../../hooks/usePopupTarget';
 import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
 import { getErrorMessage } from '../../lib/format';
@@ -133,117 +134,122 @@ export default function BatchRoomReadingsPopup({
       {...transition}
       label="导入抄表记录"
       onClose={busy ? undefined : onClose}
-      action={
-        preview.length > 0 && (
+    >
+      <Form
+        onFinish={submit}
+        footer={
+          preview.length > 0 && (
+            <Form.Submit
+              size="small"
+              color="primary"
+              loading={mutation.isPending}
+              disabled={busy || errorCount > 0 || !pendingRows.length}
+            >
+              <CheckOutline aria-hidden="true" />
+              确认导入 {pendingRows.length} 条读数
+            </Form.Submit>
+          )
+        }
+      >
+        <p className="supporting-text form-hint">
+          上传 UTF-8 CSV / TSV
+          文件，或粘贴表格内容。按公寓、房间、月份自动匹配已到期及未来 60
+          天的分表任务，一次最多 100 条。
+        </p>
+        <div className="flex flex-wrap items-center gap-2 form-section">
+          <Button size="small" onClick={downloadReadingTemplate}>
+            <DownlandOutline aria-hidden="true" />
+            下载模板
+          </Button>
           <Button
             size="small"
-            color="primary"
-            loading={mutation.isPending}
-            disabled={busy || errorCount > 0 || !pendingRows.length}
-            onClick={submit}
+            disabled={busy}
+            loading={readingFile}
+            onClick={() => fileInput.current?.click()}
           >
-            <CheckOutline aria-hidden="true" />
-            确认导入 {pendingRows.length} 条读数
+            <UploadOutline aria-hidden="true" />
+            选择文件
           </Button>
-        )
-      }
-    >
-      <p className="supporting-text form-hint">
-        上传 UTF-8 CSV / TSV
-        文件，或粘贴表格内容。按公寓、房间、月份自动匹配已到期及未来 60
-        天的分表任务，一次最多 100 条。
-      </p>
-      <div className="flex flex-wrap items-center gap-2 form-section">
-        <Button size="small" onClick={downloadReadingTemplate}>
-          <DownlandOutline aria-hidden="true" />
-          下载模板
-        </Button>
-        <Button
-          size="small"
-          disabled={busy}
-          loading={readingFile}
-          onClick={() => fileInput.current?.click()}
-        >
-          <UploadOutline aria-hidden="true" />
-          选择文件
-        </Button>
-        <input
-          ref={fileInput}
-          type="file"
-          accept=".csv,.tsv,text/csv,text/tab-separated-values"
-          hidden
-          onChange={(event) => {
-            void importFile(event.target.files?.[0]);
-            event.target.value = '';
-          }}
-        />
-      </div>
-      <p className="meta-text mt-1">
-        固定表头：{IMPORT_COLUMNS.join('、')}。房间号需保留前导零。
-      </p>
-      <TextArea
-        className="field-textarea"
-        aria-label="抄表导入内容"
-        placeholder="粘贴含表头的记录，列之间用逗号或制表符分隔"
-        value={source}
-        onChange={changeSource}
-        disabled={busy}
-        rows={7}
-      />
-      {tasks.error && (
-        <div className="form-section">
-          <p role="alert">任务加载失败，请重试</p>
-          <Button size="small" onClick={() => void tasks.refetch()}>
-            <RedoOutline aria-hidden="true" />
-            重新加载
-          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".csv,.tsv,text/csv,text/tab-separated-values"
+            hidden
+            onChange={(event) => {
+              void importFile(event.target.files?.[0]);
+              event.target.value = '';
+            }}
+          />
         </div>
-      )}
-      <Button
-        size="middle"
-        block
-        disabled={
-          busy || !source.trim() || tasks.isFetching || Boolean(tasks.error)
-        }
-        onClick={parse}
-      >
-        <SearchOutline aria-hidden="true" />
-        解析并匹配任务
-      </Button>
-      {preview.length > 0 && (
-        <>
-          <p role="status">
-            共 {preview.length} 条，可提交 {pendingRows.length}
-            条，格式或匹配异常 {errorCount} 条
-          </p>
-          <div className="flex flex-col gap-0 form-section">
-            {preview.map((row) => {
-              const result = row.task ? results[row.task.taskId] : undefined;
-              return (
-                <div className="record-row" key={row.line}>
-                  <strong>
-                    第 {row.line} 行 · {row.label}
-                  </strong>
-                  <span className="meta-text mt-1">
-                    水表 {row.waterValue} · 电表 {row.powerValue}
-                  </span>
-                  <span className="meta-text mt-1">
-                    {row.error ??
-                      (result
-                        ? result.success
-                          ? '录入成功'
-                          : `录入失败：${result.error ?? '请重试'}`
-                        : '已匹配，待提交')}
-                  </span>
-                </div>
-              );
-            })}
+        <p className="meta-text mt-1">
+          固定表头：{IMPORT_COLUMNS.join('、')}。房间号需保留前导零。
+        </p>
+        <Form.Item label="抄表导入内容">
+          <TextArea
+            className="field-textarea"
+            aria-label="抄表导入内容"
+            placeholder="粘贴含表头的记录，列之间用逗号或制表符分隔"
+            value={source}
+            onChange={changeSource}
+            disabled={busy}
+            rows={7}
+          />
+        </Form.Item>
+        {tasks.error && (
+          <div className="form-section">
+            <p role="alert">任务加载失败，请重试</p>
+            <Button size="small" onClick={() => void tasks.refetch()}>
+              <RedoOutline aria-hidden="true" />
+              重新加载
+            </Button>
           </div>
-          {errorCount > 0 && (
-            <p role="alert">请修正异常记录后重新解析，再提交。</p>
-          )}
-        </>
-      )}
+        )}
+        <Button
+          size="middle"
+          block
+          disabled={
+            busy || !source.trim() || tasks.isFetching || Boolean(tasks.error)
+          }
+          onClick={parse}
+        >
+          <SearchOutline aria-hidden="true" />
+          解析并匹配任务
+        </Button>
+        {preview.length > 0 && (
+          <>
+            <p role="status">
+              共 {preview.length} 条，可提交 {pendingRows.length}
+              条，格式或匹配异常 {errorCount} 条
+            </p>
+            <div className="flex flex-col gap-0 form-section">
+              {preview.map((row) => {
+                const result = row.task ? results[row.task.taskId] : undefined;
+                return (
+                  <div className="record-row" key={row.line}>
+                    <strong>
+                      第 {row.line} 行 · {row.label}
+                    </strong>
+                    <span className="meta-text mt-1">
+                      水表 {row.waterValue} · 电表 {row.powerValue}
+                    </span>
+                    <span className="meta-text mt-1">
+                      {row.error ??
+                        (result
+                          ? result.success
+                            ? '录入成功'
+                            : `录入失败：${result.error ?? '请重试'}`
+                          : '已匹配，待提交')}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            {errorCount > 0 && (
+              <p role="alert">请修正异常记录后重新解析，再提交。</p>
+            )}
+          </>
+        )}
+      </Form>
     </FullScreenTask>
   );
 }

@@ -1,5 +1,5 @@
 import { RedoOutline, CheckOutline } from 'antd-mobile-icons';
-import { Input, Button, Form, SpinLoading, Toast } from 'antd-mobile';
+import { Input, Button, SpinLoading, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   billName,
@@ -11,6 +11,7 @@ import type {
   BillDetailResponseDto,
   UtilityReadingContextDto,
 } from '@rental-hub/api-client';
+import Form from '../../../components/Form';
 import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
 import { getErrorMessage } from '../../../lib/format';
 
@@ -106,10 +107,10 @@ export default function MeterReadingPopup({
       <Form
         onFinish={submit}
         footer={
-          <Button
+          <Form.Submit
             size="small"
             color="primary"
-            type="submit"
+
             disabled={
               mutation.isPending ||
               contextQuery.isLoading ||
@@ -119,7 +120,7 @@ export default function MeterReadingPopup({
           >
             <CheckOutline aria-hidden="true" />
             确认抄表
-          </Button>
+          </Form.Submit>
         }
       >
         <Form.Item

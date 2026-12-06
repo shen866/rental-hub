@@ -1,6 +1,6 @@
+import FullScreenPage from '../../../components/FullScreenPage/FullScreenPage';
 import { useParams } from 'react-router-dom';
 import { useMasterLeasesControllerGetById } from '@rental-hub/api-client';
-import { NavBar } from 'antd-mobile';
 import { useAuth } from '../../../auth/AuthContext';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import usePageBack from '../../../hooks/usePageBack';
@@ -19,21 +19,16 @@ export default function MasterLeasePage() {
   const lease = query.data?.data;
 
   return (
-    <div className="page-sections">
-      <header className="page-header">
-        <NavBar
-          className="page-navbar"
-          onBack={() =>
-            goBack(
-              lease && hasPermission(user, 'apartment:view')
-                ? `/apartments/${lease.apartmentId}?tab=contracts`
-                : '/dashboard',
-            )
-          }
-        >
-          <h1>拿房合同</h1>
-        </NavBar>
-      </header>
+    <FullScreenPage
+      title="拿房合同"
+      onBack={() =>
+        goBack(
+          lease && hasPermission(user, 'apartment:view')
+            ? `/apartments/${lease.apartmentId}?tab=contracts`
+            : '/dashboard',
+        )
+      }
+    >
       {canOpen ? (
         <AsyncContent
           loading={query.isLoading}
@@ -51,6 +46,6 @@ export default function MasterLeasePage() {
       ) : (
         <p>当前账号没有查看拿房合同的权限。</p>
       )}
-    </div>
+    </FullScreenPage>
   );
 }

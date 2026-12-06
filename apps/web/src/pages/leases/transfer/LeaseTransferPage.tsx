@@ -1,11 +1,13 @@
+import usePageBack from '../../../hooks/usePageBack';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Dialog, Form, Toast } from 'antd-mobile';
+import { Button, Dialog, Toast } from 'antd-mobile';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useRoomsControllerGetById,
   useLeaseTransferControllerCancel,
   useLeasesControllerGetById,
 } from '@rental-hub/api-client';
+import Form from '../../../components/Form';
 import { useAuth } from '../../../auth/AuthContext';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
@@ -22,6 +24,7 @@ export default function LeaseTransferPage() {
   const [params] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const goBack = usePageBack();
   const entryLeaseId = params.get('leaseId')?.trim();
   const selected = location.state as { leaseId?: string } | null;
   const id = entryLeaseId || selected?.leaseId || '';
@@ -43,7 +46,7 @@ export default function LeaseTransferPage() {
     mutation: {
       onSuccess: async () => {
         Toast.show('已取消换房计划');
-        void navigate(`/leases/${id}`, { replace: true });
+        goBack(`/leases/${id}`);
         await client.invalidateQueries();
       },
       onError: (error) =>
@@ -91,8 +94,8 @@ export default function LeaseTransferPage() {
       }
     >
       {allowed && !id ? (
-        <section className={`card-frame ${styles.panel}`}>
-          <Form layout="vertical">{sourceField}</Form>
+        <section className="task-form-card card-frame">
+          <Form>{sourceField}</Form>
         </section>
       ) : (
         <AsyncContent

@@ -1,5 +1,5 @@
-import { Form, Input } from 'antd-mobile';
-import FormSection from '../../components/FormSection/FormSection';
+import { Input } from 'antd-mobile';
+import Form from '../../components/Form';
 import { amountRule } from '../../lib/amount-rule';
 
 export type ApartmentFormValues = {
@@ -63,10 +63,10 @@ export default function ApartmentFields({
   );
   return grouped ? (
     <>
-      <FormSection title="公寓基本信息">{identity}</FormSection>
-      <FormSection title="默认水电单价" columns={2}>
+      <Form.Section title="公寓基本信息">{identity}</Form.Section>
+      <Form.Section title="默认水电单价" columns={2}>
         {rates}
-      </FormSection>
+      </Form.Section>
     </>
   ) : (
     <>

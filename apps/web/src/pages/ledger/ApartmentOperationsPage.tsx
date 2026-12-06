@@ -1,4 +1,5 @@
-import { NavBar, ProgressBar } from 'antd-mobile';
+import FullScreenPage from '../../components/FullScreenPage/FullScreenPage';
+import { ProgressBar } from 'antd-mobile';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useLedgerControllerOverview } from '@rental-hub/api-client';
@@ -30,13 +31,6 @@ export default function ApartmentOperationsPage() {
     { query: { enabled: canViewLedger } },
   );
 
-  const pageHeader = (
-    <header className="page-header">
-      <NavBar className="page-navbar" onBack={() => goBack('/dashboard')}>
-        <h1>各公寓经营明细</h1>
-      </NavBar>
-    </header>
-  );
   const summary = overview.data?.data;
   const rows = summary?.rows ?? [];
   const amounts = summary
@@ -56,8 +50,7 @@ export default function ApartmentOperationsPage() {
   );
 
   return (
-    <div className="page-sections">
-      {pageHeader}
+    <FullScreenPage title="各公寓经营明细" onBack={() => goBack('/dashboard')}>
       {canViewLedger ? (
         <section>
           <div className="flex items-center justify-between gap-2 mb-4">
@@ -114,6 +107,6 @@ export default function ApartmentOperationsPage() {
           <ApartmentLedgerRows key={period} rows={rows} period={period} />
         </AsyncContent>
       )}
-    </div>
+    </FullScreenPage>
   );
 }

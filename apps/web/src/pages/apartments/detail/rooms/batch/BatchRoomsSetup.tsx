@@ -1,6 +1,7 @@
 import { Input, Button } from 'antd-mobile';
 import { AddOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
+import Form from '../../../../../components/Form';
 import AddFloorsForm from './AddFloorsForm';
 import AddNumbersForm from './AddNumbersForm';
 import { getMatrixAxes, type RoomMatrix } from './room-drafts';
@@ -46,19 +47,20 @@ export default function BatchRoomsSetup({
           添加编号
         </Button>
       </div>
-      <label className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 my-4 mx-0 text-muted text-ui-body">
-        前缀
-        <Input
-          className="field-input"
-          aria-label="前缀"
-          maxLength={20}
-          disabled={pending}
-          value={matrix.prefix}
-          onChange={(prefix) => {
-            onChange({ ...matrix, prefix });
-          }}
-        />
-      </label>
+      <Form>
+        <Form.Item label="前缀">
+          <Input
+            className="field-input"
+            aria-label="前缀"
+            maxLength={20}
+            disabled={pending}
+            value={matrix.prefix}
+            onChange={(prefix) => {
+              onChange({ ...matrix, prefix });
+            }}
+          />
+        </Form.Item>
+      </Form>
       {mode === 'floors' && (
         <AddFloorsForm
           matrix={matrix}

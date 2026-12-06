@@ -1,5 +1,5 @@
 import { CheckOutline } from 'antd-mobile-icons';
-import { Input, Button, Card, Form, Toast } from 'antd-mobile';
+import { Input, Card, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -7,6 +7,7 @@ import {
   useSetupControllerGetStatus,
   useSetupControllerInitialize,
 } from '@rental-hub/api-client';
+import Form from '../components/Form';
 import { getErrorMessage } from '../lib/format';
 
 type SetupFields = {
@@ -62,20 +63,19 @@ export default function SetupPage() {
         </p>
         <Form
           className="card-full-width"
-          layout="vertical"
           onFinish={submit}
           footer={
-            <Button
+            <Form.Submit
               size="middle"
               block
               color="primary"
-              type="submit"
+
               loading={initialize.isPending}
               disabled={initialize.isPending}
             >
               <CheckOutline aria-hidden="true" />
               完成初始化
-            </Button>
+            </Form.Submit>
           }
         >
           <Form.Item
@@ -85,70 +85,75 @@ export default function SetupPage() {
           >
             <Input className="field-input" placeholder="请输入组织名称" />
           </Form.Item>
-          <Form.Header>管理员账号</Form.Header>
-          <Form.Item
-            name="account"
-            label="登录账号"
-            rules={[
-              {
-                required: true,
-                pattern: /^\S+$/,
-                message: '请输入不含空格的账号',
-              },
-            ]}
-          >
-            <Input
-              className="field-input"
-              maxLength={100}
-              autoComplete="username"
-              placeholder="自定义登录账号"
-            />
-          </Form.Item>
-          <Form.Item
-            name="username"
-            label="管理员姓名"
-            rules={[{ required: true }, { max: 50 }]}
-          >
-            <Input className="field-input" placeholder="请输入姓名" />
-          </Form.Item>
-          <Form.Item
-            name="password"
-            label="登录密码"
-            rules={[
-              { required: true },
-              { min: 8, max: 72 },
-              { pattern: /^(?=.*[A-Za-z])(?=.*\d).+$/ },
-            ]}
-          >
-            <Input
-              className="field-input"
-              type="password"
-              placeholder="8–72 位，包含字母和数字"
-            />
-          </Form.Item>
-          <Form.Item
-            name="confirmPassword"
-            label="确认密码"
-            rules={[{ required: true }]}
-          >
-            <Input
-              className="field-input"
-              type="password"
-              placeholder="再次输入密码"
-            />
-          </Form.Item>
-          {setupTokenRequired && (
-            <Form.Item
-              name="setupToken"
-              label="初始化令牌"
-              rules={[{ required: true }]}
-            >
-              <Input
-                className="field-input"
-                placeholder="请输入部署方提供的初始化令牌"
-              />
-            </Form.Item>
-          )}
+          <Form.Section title="管理员账号">
+            <div className="form-field-pair">
+              <Form.Item
+                name="account"
+                label="登录账号"
+                rules={[
+                  {
+                    required: true,
+                    pattern: /^\S+$/,
+                    message: '请输入不含空格的账号',
+                  },
+                ]}
+              >
+                <Input
+                  className="field-input"
+                  maxLength={100}
+                  autoComplete="username"
+                  placeholder="自定义登录账号"
+                />
+              </Form.Item>
+              <Form.Item
+                name="username"
+                label="管理员姓名"
+                rules={[{ required: true }, { max: 50 }]}
+              >
+                <Input className="field-input" placeholder="请输入姓名" />
+              </Form.Item>
+            </div>
+            <div className="form-field-pair [--form-column-min:21rem]">
+              <Form.Item
+                name="password"
+                label="登录密码"
+                rules={[
+                  { required: true },
+                  { min: 8, max: 72 },
+                  { pattern: /^(?=.*[A-Za-z])(?=.*\d).+$/ },
+                ]}
+              >
+                <Input
+                  className="field-input"
+                  type="password"
+                  placeholder="8–72 位，包含字母和数字"
+                />
+              </Form.Item>
+              <Form.Item
+                name="confirmPassword"
+                label="确认密码"
+                rules={[{ required: true }]}
+              >
+                <Input
+                  className="field-input"
+                  type="password"
+                  placeholder="再次输入密码"
+                />
+              </Form.Item>
+            </div>
+            {setupTokenRequired && (
+              <Form.Item
+                name="setupToken"
+                label="初始化令牌"
+                rules={[{ required: true }]}
+              >
+                <Input
+                  className="field-input"
+                  placeholder="请输入部署方提供的初始化令牌"
+                />
+              </Form.Item>
+            )}
+          </Form.Section>
         </Form>
       </Card>
     </div>

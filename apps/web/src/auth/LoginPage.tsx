@@ -1,8 +1,9 @@
 import { LockOutline } from 'antd-mobile-icons';
-import { Input, Button, Form, Toast } from 'antd-mobile';
+import { Input, Toast } from 'antd-mobile';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthControllerLogin } from '@rental-hub/api-client';
 import type { AuthResponseDto } from '@rental-hub/api-client';
+import Form from '../components/Form';
 import { getErrorMessage } from '../lib/format';
 import { useAuth } from './AuthContext';
 
@@ -52,23 +53,22 @@ export default function LoginPage() {
       <div className="py-7.5 px-6 [&_h2]:mb-4 [&_h2]:text-ui-title lg:self-center lg:p-11">
         <h2>账号登录</h2>
         <Form
-          layout="vertical"
           className="my-0 mx-[-12px]"
           onFinish={(values: { account: string; password: string }) =>
             login.mutate({ data: values })
           }
           footer={
-            <Button
+            <Form.Submit
               block
               color="primary"
               size="middle"
-              type="submit"
+
               disabled={login.isPending}
               loading={login.isPending}
             >
               <LockOutline aria-hidden="true" />
               登录
-            </Button>
+            </Form.Submit>
           }
         >
           <Form.Item

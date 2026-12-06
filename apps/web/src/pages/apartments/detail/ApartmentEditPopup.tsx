@@ -1,6 +1,7 @@
+import Form from '../../../components/Form';
 import { FullScreenTask } from '../../../components/ResponsivePopup/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
-import { Form, Button, Toast } from 'antd-mobile';
+import { Toast } from 'antd-mobile';
 import {
   useApartmentsControllerUpdate,
   type Apartment,
@@ -68,16 +69,16 @@ export default function ApartmentEditPopup({
         }}
         onFinish={submit}
         footer={
-          <Button
+          <Form.Submit
             size="small"
             color="primary"
-            type="submit"
+
             loading={mutation.isPending}
             disabled={mutation.isPending}
           >
             <CheckOutline aria-hidden="true" />
             保存
-          </Button>
+          </Form.Submit>
         }
       >
         <ApartmentFields />

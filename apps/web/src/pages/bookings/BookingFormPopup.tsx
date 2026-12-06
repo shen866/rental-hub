@@ -1,9 +1,10 @@
 import { useRef } from 'react';
+import Form from '../../components/Form';
 import { amountRule } from '../../lib/amount-rule';
 import type { PopupTransition } from '../../hooks/usePopupTarget';
 import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
 import { RightOutline } from 'antd-mobile-icons';
-import { InfiniteScroll, Input, TextArea, Button, Form } from 'antd-mobile';
+import { InfiniteScroll, Input, TextArea } from 'antd-mobile';
 import {
   roomsControllerListOptions,
   getRoomsControllerListOptionsQueryKey,
@@ -79,10 +80,10 @@ export default function BookingFormPopup({
         }
         onFinish={submit}
         footer={
-          <Button size="small" color="primary" type="submit">
+          <Form.Submit size="small" color="primary">
             <RightOutline aria-hidden="true" />
             前往登记收款
-          </Button>
+          </Form.Submit>
         }
       >
         <div className="form-field-pair">

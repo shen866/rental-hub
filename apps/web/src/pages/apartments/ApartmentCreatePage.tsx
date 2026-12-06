@@ -1,6 +1,7 @@
+import Form from '../../components/Form';
 import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
 import { AddOutline } from 'antd-mobile-icons';
-import { Form, Button, Toast } from 'antd-mobile';
+import { Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
@@ -28,12 +29,16 @@ export default function ApartmentCreatePage() {
         void cache.invalidateQueries({
           queryKey: getApartmentsControllerListQueryKey(),
         });
-        void navigate(
-          hasPermission(user, 'apartment:view')
-            ? `/apartments/${response.data.id}?tab=contracts`
-            : '/apartments?status=PREPARING',
-          { replace: true },
-        );
+        if (hasPermission(user, 'apartment:view')) {
+          void navigate(`/apartments/${response.data.id}?tab=contracts`, {
+            replace: true,
+          });
+        } else {
+          void navigate('/apartments?status=PREPARING', {
+            replace: true,
+            state: { returnToParent: true },
+          });
+        }
       },
       onError: (error) =>
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
@@ -44,13 +49,12 @@ export default function ApartmentCreatePage() {
     return <p>当前账号没有创建公寓的权限。</p>;
   return (
     <FullScreenTask
+      routePage
       label="开始承包"
       visible
       onClose={mutation.isPending ? undefined : () => goBack('/apartments')}
     >
       <Form
-        layout="vertical"
-        className="standard-form"
         onFinish={(values: ApartmentFormValues) =>
           mutation.mutate({
             data: {
@@ -66,16 +70,16 @@ export default function ApartmentCreatePage() {
           })
         }
         footer={
-          <Button
+          <Form.Submit
             size="small"
             color="primary"
-            type="submit"
+
             loading={mutation.isPending}
             disabled={mutation.isPending}
           >
             <AddOutline aria-hidden="true" />
             创建
-          </Button>
+          </Form.Submit>
         }
       >
         <ApartmentFields grouped />

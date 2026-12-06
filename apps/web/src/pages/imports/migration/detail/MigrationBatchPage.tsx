@@ -7,7 +7,7 @@ import {
   SendOutline,
   UploadOutline,
 } from 'antd-mobile-icons';
-import { Button, Card, Dialog, Toast, NavBar } from 'antd-mobile';
+import { Button, Card, Dialog, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -26,7 +26,6 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../../../../auth/AuthContext';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
-import usePageBack from '../../../../hooks/usePageBack';
 import DetailPageLayout from '../../../../components/DetailPageLayout/DetailPageLayout';
 import { formatMoney, getErrorMessage } from '../../../../lib/format';
 import { hasPermission } from '../../../../lib/permissions';
@@ -86,7 +85,6 @@ function rowMessages(
 
 /** 编辑指定迁入批次的工作表并提交校验通过的数据。 */
 export default function MigrationBatchPage() {
-  const goBack = usePageBack();
   const { batchId = '', editSheet, editRow } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -127,7 +125,10 @@ export default function MigrationBatchPage() {
     mutation: {
       onSuccess: async () => {
         await refreshBatch();
-        void navigate('/imports/migration');
+        void navigate('/imports/migration', {
+          replace: true,
+          state: { returnToParent: true },
+        });
       },
       onError: showError,
     },
@@ -248,27 +249,20 @@ export default function MigrationBatchPage() {
       origin.fromBatch === batchId
     )
       void navigate(-1);
-    else void navigate(`/imports/migration/${batchId}`, { replace: true });
+    else
+      void navigate(`/imports/migration/${batchId}`, {
+        replace: true,
+        state: { returnToParent: true },
+      });
   }
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = readWorkbook(event);
     if (file) uploadFile.mutate({ batchId, data: { file } });
   };
-  const pageHeader = (
-    <header className="page-header">
-      <NavBar
-        className="page-navbar"
-        onBack={() => goBack('/imports/migration')}
-      >
-        <h1>迁入详情</h1>
-      </NavBar>
-    </header>
-  );
   if (!canManage) {
     return (
-      <div className="page-sections">
-        {pageHeader}
+      <DetailPageLayout title="迁入详情" back="/imports/migration">
         <Card
           className="card-frame"
           headerClassName="section-heading"
@@ -276,7 +270,7 @@ export default function MigrationBatchPage() {
         >
           <p className="supporting-text">当前账号没有访问此功能的权限。</p>
         </Card>
-      </div>
+      </DetailPageLayout>
     );
   }
   const compact = sheet === 'rooms' || sheet === 'openingBills';

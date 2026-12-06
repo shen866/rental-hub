@@ -1,7 +1,8 @@
+import Form from '../../../components/Form';
 import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
 import { useNavigate, useParams } from 'react-router-dom';
 import { BillOutline, StopOutline } from 'antd-mobile-icons';
-import { TextArea, Button, Card, Tag, Form, Toast } from 'antd-mobile';
+import { TextArea, Button, Card, Tag, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
@@ -243,15 +244,15 @@ export default function CheckoutPage() {
                 })
               }
               footer={
-                <Button
+                <Form.Submit
                   size="small"
                   color="danger"
-                  type="submit"
+
                   loading={voidMutation.isPending}
                 >
                   <StopOutline aria-hidden="true" />
                   确认作废
-                </Button>
+                </Form.Submit>
               }
             >
               <Form.Item

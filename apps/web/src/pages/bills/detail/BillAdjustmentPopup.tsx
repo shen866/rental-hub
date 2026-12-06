@@ -1,7 +1,8 @@
+import Form from '../../../components/Form';
 import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
 import { BillOutline } from 'antd-mobile-icons';
 import { useRef } from 'react';
-import { TextArea, Input, Selector, Button, Form, Toast } from 'antd-mobile';
+import { TextArea, Input, Selector, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   invalidateBillQueries,
@@ -77,16 +78,16 @@ export default function BillAdjustmentPopup({
         }}
         onFinish={submit}
         footer={
-          <Button
+          <Form.Submit
             size="small"
             color="primary"
-            type="submit"
+
             loading={pending}
             disabled={pending}
           >
             <BillOutline aria-hidden="true" />
             确认开具差额单
-          </Button>
+          </Form.Submit>
         }
       >
         <Form.Item name="type" label="调整类型" rules={[{ required: true }]}>

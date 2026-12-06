@@ -1,8 +1,10 @@
+import usePopupTarget from '../../../../hooks/usePopupTarget';
 import { Tag, ActionSheet, Button, Dialog } from 'antd-mobile';
 import { UserOutline } from 'antd-mobile-icons';
 import type { User } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../../../lib/status-color';
-import useTransferOwnership from './useTransferOwnership';
+import { useState } from 'react';
+import TransferOwnershipForm from './TransferOwnershipForm';
 
 /** 员工管理列表项，展示账号与当前角色，管理操作集中在操作面板中。 */
 export default function StaffMemberListItem({
@@ -30,7 +32,8 @@ export default function StaffMemberListItem({
   onDisabledChange: (disabled: boolean) => void;
   onRemove: () => void;
 }) {
-  const transferOwnership = useTransferOwnership(member);
+  const [transferring, setTransferring] = useState(false);
+  const [showTransfer, transition] = usePopupTarget(transferring);
   const currentRole =
     [member.role, ...(member.additionalRoles ?? [])]
       .filter((role) => role != null)
@@ -91,7 +94,7 @@ export default function StaffMemberListItem({
               {
                 key: 'transfer',
                 text: '转移所有权',
-                onClick: transferOwnership,
+                onClick: () => setTransferring(true),
               },
             ]
           : []),
@@ -154,6 +157,13 @@ export default function StaffMemberListItem({
         >
           管理
         </Button>
+      )}
+      {showTransfer && (
+        <TransferOwnershipForm
+          transition={transition}
+          member={member}
+          onClose={() => setTransferring(false)}
+        />
       )}
     </div>
   );

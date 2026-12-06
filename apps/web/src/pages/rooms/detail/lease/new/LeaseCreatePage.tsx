@@ -1,7 +1,7 @@
+import FullScreenPage from '../../../../../components/FullScreenPage/FullScreenPage';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useRoomsControllerGetById } from '@rental-hub/api-client';
-import { NavBar } from 'antd-mobile';
 import { useAuth } from '../../../../../auth/AuthContext';
 import { hasPermission } from '../../../../../lib/permissions';
 import AsyncContent from '../../../../../components/AsyncContent/AsyncContent';
@@ -28,16 +28,11 @@ export default function LeaseCreatePage() {
   const loadingRoom = query.isFetching && !query.isFetchedAfterMount;
 
   return (
-    <div className="page-sections form-page">
+    <>
       {room && !loadingRoom && canCreate ? (
         <LeaseCreateForm key={room.id} room={room} {...initialDates} />
       ) : (
-        <>
-          <header className="page-header">
-            <NavBar className="page-navbar" onBack={() => goBack('/rooms')}>
-              <h1>创建租约</h1>
-            </NavBar>
-          </header>
+        <FullScreenPage title="创建租约" onBack={() => goBack('/rooms')}>
           <AsyncContent
             loading={query.isLoading || loadingRoom}
             error={query.error}
@@ -47,8 +42,8 @@ export default function LeaseCreatePage() {
           >
             {null}
           </AsyncContent>
-        </>
+        </FullScreenPage>
       )}
-    </div>
+    </>
   );
 }

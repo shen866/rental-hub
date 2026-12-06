@@ -1,13 +1,7 @@
+import Form from '../../../../components/Form';
 import ResponsivePopup from '../../../../components/ResponsivePopup/ResponsivePopup';
 import { AddOutline, CheckOutline } from 'antd-mobile-icons';
-import {
-  TextArea,
-  Input,
-  Button,
-  InfiniteScroll,
-  Form,
-  Toast,
-} from 'antd-mobile';
+import { TextArea, Input, Button, InfiniteScroll, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -330,16 +324,16 @@ export default function RolePanel() {
           }}
           onFinish={submitRole}
           footer={
-            <Button
+            <Form.Submit
               size="small"
               color="primary"
-              type="submit"
+
               loading={createRole.isPending || updateRole.isPending}
               disabled={createRole.isPending || updateRole.isPending}
             >
               <CheckOutline aria-hidden="true" />
               保存角色
-            </Button>
+            </Form.Submit>
           }
         >
           <Form.Item name="name" label="角色名称" rules={[{ required: true }]}>
@@ -391,16 +385,16 @@ export default function RolePanel() {
               })
             }
             footer={
-              <Button
+              <Form.Submit
                 size="small"
                 color="primary"
-                type="submit"
+
                 loading={repairPermissions.isPending}
                 disabled={repairPermissions.isPending}
               >
                 <CheckOutline aria-hidden="true" />
                 保存修复
-              </Button>
+              </Form.Submit>
             }
           >
             <Form.Item

@@ -1,4 +1,5 @@
-import { Card, Tabs, NavBar } from 'antd-mobile';
+import FullScreenPage from '../../../components/FullScreenPage/FullScreenPage';
+import { Card, Tabs } from 'antd-mobile';
 import { useState } from 'react';
 import usePageBack from '../../../hooks/usePageBack';
 import { useAuth } from '../../../auth/AuthContext';
@@ -13,13 +14,6 @@ export default function TeamPage() {
 
   const [selected, setSelected] = useState('staff');
   const [visited, setVisited] = useState<string[]>([]);
-  const pageHeader = (
-    <header className="page-header">
-      <NavBar className="page-navbar" onBack={() => goBack('/more')}>
-        <h1>员工与角色</h1>
-      </NavBar>
-    </header>
-  );
   const canManageUsers = hasPermission(user, 'user:manage');
   const canManageRoles = hasPermission(user, 'role:manage');
   const items = [
@@ -36,8 +30,7 @@ export default function TeamPage() {
   }
   if (!canManageUsers && !canManageRoles) {
     return (
-      <div className="page-sections">
-        {pageHeader}
+      <FullScreenPage title="员工与角色" onBack={() => goBack('/more')}>
         <Card
           className="card-frame"
           headerClassName="section-heading"
@@ -45,12 +38,11 @@ export default function TeamPage() {
         >
           <p className="supporting-text">当前账号没有管理成员或角色的权限。</p>
         </Card>
-      </div>
+      </FullScreenPage>
     );
   }
   return (
-    <div className="page-sections">
-      {pageHeader}
+    <FullScreenPage title="员工与角色" onBack={() => goBack('/more')}>
       <Tabs
         className="content-tabs"
         aria-label="员工与角色"
@@ -71,6 +63,6 @@ export default function TeamPage() {
           <RolePanel />
         </div>
       )}
-    </div>
+    </FullScreenPage>
   );
 }

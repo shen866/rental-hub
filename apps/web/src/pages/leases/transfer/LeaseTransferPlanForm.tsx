@@ -1,19 +1,19 @@
-import { Button, Form, Toast } from 'antd-mobile';
+import { Button, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import usePageBack from '../../../hooks/usePageBack';
 import {
   getRoomsControllerListOptionsQueryKey,
   roomsControllerListOptions,
   useLeaseTransferControllerSchedule,
   type LeaseDetailResponseDto,
 } from '@rental-hub/api-client';
+import Form from '../../../components/Form';
 import DateField from '../../../components/DateField';
 import useCardList from '../../../hooks/useCardList';
 import { businessToday, getErrorMessage } from '../../../lib/format';
 import RoomPicker from '../../rooms/RoomPicker';
-import styles from './LeaseTransfer.module.css';
 
 type PlanFormValues = { handoverDate: string; targetRoomId: string[] };
 
@@ -25,7 +25,7 @@ export default function LeaseTransferPlanForm({
   lease: LeaseDetailResponseDto;
   sourceField: ReactNode;
 }) {
-  const navigate = useNavigate();
+  const goBack = usePageBack();
   const client = useQueryClient();
   const [form] = Form.useForm<PlanFormValues>();
   const [targetKeyword, setTargetKeyword] = useState('');
@@ -52,7 +52,7 @@ export default function LeaseTransferPlanForm({
     mutation: {
       onSuccess: async () => {
         Toast.show({ icon: 'success', content: '已登记待换房' });
-        void navigate(`/leases/${lease.id}`, { replace: true });
+        goBack(`/leases/${lease.id}`);
         await client.invalidateQueries();
       },
       onError: (error) =>
@@ -89,24 +89,23 @@ export default function LeaseTransferPlanForm({
   }
 
   return (
-    <section className={`card-frame ${styles.panel}`}>
+    <section className="task-form-card card-frame">
       <Form
         form={form}
-        layout="vertical"
         initialValues={{ handoverDate: minDate }}
         onValuesChange={changePlan}
         onFinish={submitPlan}
         footer={
-          <Button
+          <Form.Submit
             block
             size="middle"
-            type="submit"
+
             color="primary"
             disabled={schedule.isPending}
             loading={schedule.isPending}
           >
             登记待换房
-          </Button>
+          </Form.Submit>
         }
       >
         {sourceField}

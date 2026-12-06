@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react';
-import { Tabs, NavBar } from 'antd-mobile';
+import { Tabs } from 'antd-mobile';
 import { useScrolledPastHeader } from '../../hooks/useScrolledPastHeader';
+import FullScreenPage from '../FullScreenPage/FullScreenPage';
 import usePageBack from '../../hooks/usePageBack';
 
 /** 详情页页签随内容滚动，完全移出视野后在标题栏显示当前页签。 */
@@ -8,10 +9,12 @@ export default function DetailPageLayout({
   title,
   back,
   tabs,
+  footer,
   children,
 }: {
   title: string;
   back: string;
+  footer?: ReactNode;
   tabs?: {
     items: readonly { key: string; title: string }[];
     activeKey: string;
@@ -28,17 +31,19 @@ export default function DetailPageLayout({
   )?.title;
 
   return (
-    <div className="page-sections [--page-header-background:var(--surface)]">
-      <header ref={headerRef} className="page-header">
-        <NavBar className="page-navbar" onBack={() => goBack(back)}>
-          <h1 title={title}>{title}</h1>
-          {tabsAboveHeader && (
-            <span className="block overflow-hidden text-muted text-ui-meta font-semibold text-ellipsis whitespace-nowrap">
-              {currentTitle}
-            </span>
-          )}
-        </NavBar>
-      </header>
+    <FullScreenPage
+      title={title}
+      onBack={() => goBack(back)}
+      headerRef={headerRef}
+      footer={footer}
+      subtitle={
+        tabsAboveHeader && (
+          <span className="block truncate text-muted text-ui-meta font-semibold">
+            {currentTitle}
+          </span>
+        )
+      }
+    >
       {tabs && (
         <div ref={tabsRef}>
           <Tabs
@@ -53,9 +58,7 @@ export default function DetailPageLayout({
           </Tabs>
         </div>
       )}
-      <div className="page-sections min-w-0 w-full max-w-260 mx-auto">
-        {children}
-      </div>
-    </div>
+      {children}
+    </FullScreenPage>
   );
 }

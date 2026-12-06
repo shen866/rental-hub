@@ -1,10 +1,10 @@
+import FullScreenPage from '../../../../../components/FullScreenPage/FullScreenPage';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useApartmentsControllerGetById,
   useRoomsControllerList,
 } from '@rental-hub/api-client';
-import { NavBar } from 'antd-mobile';
 import { useAuth } from '../../../../../auth/AuthContext';
 import AsyncContent from '../../../../../components/AsyncContent/AsyncContent';
 import usePageBack from '../../../../../hooks/usePageBack';
@@ -31,9 +31,10 @@ export default function BatchRoomsPage() {
     { query: { enabled: allowed && editable } },
   );
   const back = `/apartments/${id}?tab=rooms`;
-  const close = () => void navigate(back, { replace: true });
+  const close = () =>
+    void navigate(back, { replace: true, state: { returnToParent: true } });
   return (
-    <div className="page-sections form-page">
+    <>
       {allowed && editable && rooms.isSuccess ? (
         <BatchRoomsEditor
           key={id}
@@ -43,12 +44,7 @@ export default function BatchRoomsPage() {
           onSaved={() => void cache.invalidateQueries()}
         />
       ) : (
-        <>
-          <header className="page-header">
-            <NavBar className="page-navbar" onBack={() => goBack(back)}>
-              <h1>批量添加房间</h1>
-            </NavBar>
-          </header>
+        <FullScreenPage title="批量添加房间" onBack={() => goBack(back)}>
           <AsyncContent
             loading={apartment.isLoading || rooms.isLoading}
             error={apartment.error ?? rooms.error}
@@ -58,8 +54,8 @@ export default function BatchRoomsPage() {
           >
             <p>当前公寓或账号无法批量添加房间。</p>
           </AsyncContent>
-        </>
+        </FullScreenPage>
       )}
-    </div>
+    </>
   );
 }

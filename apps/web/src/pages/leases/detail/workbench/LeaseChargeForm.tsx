@@ -1,7 +1,10 @@
+import Form from '../../../../components/Form';
 import type { PopupTransition } from '../../../../hooks/usePopupTarget';
-import ResponsivePopup from '../../../../components/ResponsivePopup/ResponsivePopup';
+import ResponsivePopup, {
+  FullScreenTask,
+} from '../../../../components/ResponsivePopup/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
-import { TextArea, Input, Button, Form, Toast } from 'antd-mobile';
+import { TextArea, Input, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   leaseChargesControllerChangePrice,
@@ -35,7 +38,7 @@ export default function LeaseChargeForm({
   transition: PopupTransition;
   onClose: () => void;
 }) {
-  const openingService = !charge;
+  const Container = charge ? ResponsivePopup : FullScreenTask;
   const client = useQueryClient();
   const mutation = useMutation({
     mutationFn: async (values: ChargeFormValues) => {
@@ -65,9 +68,9 @@ export default function LeaseChargeForm({
     },
   });
   return (
-    <ResponsivePopup
+    <Container
       {...transition}
-      formLayout
+      {...(charge && { formLayout: true })}
       label={charge ? '调整后续月费' : '开通合同外月费'}
       onClose={!mutation.isPending ? onClose : undefined}
     >
@@ -85,37 +88,39 @@ export default function LeaseChargeForm({
         }}
         onFinish={(values: ChargeFormValues) => mutation.mutate(values)}
         footer={
-          <Button
-            size="small"
+          <Form.Submit
+            size={charge ? 'small' : 'large'}
+            block={!charge}
             color="primary"
-            fill={openingService ? 'none' : 'solid'}
-            type="submit"
+
             loading={mutation.isPending}
             disabled={mutation.isPending}
           >
-            {!openingService && <CheckOutline aria-hidden="true" />}
+            {charge && <CheckOutline aria-hidden="true" />}
             {charge ? '保存后续月费' : '确认'}
-          </Button>
+          </Form.Submit>
         }
       >
-        <Form.Item
-          name="name"
-          label="费用名称"
-          rules={[{ required: true, whitespace: true }]}
-        >
-          <Input
-            className="field-input"
-            maxLength={50}
-            readOnly={Boolean(charge)}
-          />
-        </Form.Item>
-        <Form.Item
-          name="amount"
-          label="每月金额（元）"
-          rules={[amountRule(0.01), { required: true }]}
-        >
-          <Input className="field-input" inputMode="decimal" />
-        </Form.Item>
+        <div className="form-field-pair">
+          <Form.Item
+            name="name"
+            label="费用名称"
+            rules={[{ required: true, whitespace: true }]}
+          >
+            <Input
+              className="field-input"
+              maxLength={50}
+              readOnly={Boolean(charge)}
+            />
+          </Form.Item>
+          <Form.Item
+            name="amount"
+            label="每月金额（元）"
+            rules={[amountRule(0.01), { required: true }]}
+          >
+            <Input className="field-input" inputMode="decimal" />
+          </Form.Item>
+        </div>
         {!charge && (
           <>
             <Form.Item
@@ -136,6 +141,6 @@ export default function LeaseChargeForm({
           </>
         )}
       </Form>
-    </ResponsivePopup>
+    </Container>
   );
 }

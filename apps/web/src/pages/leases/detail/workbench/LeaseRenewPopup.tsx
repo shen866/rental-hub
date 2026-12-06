@@ -1,6 +1,7 @@
+import Form from '../../../../components/Form';
 import { FullScreenTask } from '../../../../components/ResponsivePopup/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
-import { Input, Selector, Button, Form, Switch, Toast } from 'antd-mobile';
+import { Input, Selector, Switch, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useLeasesControllerRenew,
@@ -85,16 +86,16 @@ export default function LeaseRenewPopup({
         }}
         onFinish={submit}
         footer={
-          <Button
+          <Form.Submit
             size="small"
             color="primary"
-            type="submit"
+
             loading={renew.isPending}
             disabled={renew.isPending}
           >
             <CheckOutline aria-hidden="true" />
             确认续签
-          </Button>
+          </Form.Submit>
         }
       >
         <Form.Item
@@ -118,44 +119,48 @@ export default function LeaseRenewPopup({
             inputMode="decimal"
           />
         </Form.Item>
-        <Form.Item
-          name="waterUnitPrice"
-          label="水费单价"
-          rules={[
-            amountRule(0.01),
-            { required: true, message: '请输入水费单价' },
-          ]}
-        >
-          <Input
-            className="field-input"
+        <div className="form-field-pair">
+          <Form.Item
+            name="waterUnitPrice"
+            label="水费单价"
+            rules={[
+              amountRule(0.01),
+              { required: true, message: '请输入水费单价' },
+            ]}
+          >
+            <Input
+              className="field-input"
 
-            inputMode="decimal"
-          />
-        </Form.Item>
-        <Form.Item
-          name="powerUnitPrice"
-          label="电费单价"
-          rules={[
-            amountRule(0.01),
-            { required: true, message: '请输入电费单价' },
-          ]}
-        >
-          <Input
-            className="field-input"
+              inputMode="decimal"
+            />
+          </Form.Item>
+          <Form.Item
+            name="powerUnitPrice"
+            label="电费单价"
+            rules={[
+              amountRule(0.01),
+              { required: true, message: '请输入电费单价' },
+            ]}
+          >
+            <Input
+              className="field-input"
 
-            inputMode="decimal"
-          />
-        </Form.Item>
-        <Form.Item name="paymentDay" label="每月付款日">
-          <Input className="field-input" type="number" min={1} max={31} />
-        </Form.Item>
-        <Form.Item
-          name="autoRenew"
-          label="到期自动续租"
-          valuePropName="checked"
-        >
-          <Switch />
-        </Form.Item>
+              inputMode="decimal"
+            />
+          </Form.Item>
+        </div>
+        <div className="form-field-pair">
+          <Form.Item name="paymentDay" label="每月付款日">
+            <Input className="field-input" type="number" min={1} max={31} />
+          </Form.Item>
+          <Form.Item
+            name="autoRenew"
+            label="到期自动续租"
+            valuePropName="checked"
+          >
+            <Switch />
+          </Form.Item>
+        </div>
         <Form.Item
           name="fees"
           label="合同内附加费"

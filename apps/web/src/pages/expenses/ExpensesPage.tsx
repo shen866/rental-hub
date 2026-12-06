@@ -4,11 +4,9 @@ import {
   Input,
   Selector,
   Tabs,
-  Button,
   Card,
   InfiniteScroll,
   Dialog,
-  Form,
   Toast,
 } from 'antd-mobile';
 import { useRef, useState } from 'react';
@@ -24,6 +22,7 @@ import {
   type Expense,
   type ExpensesControllerListView,
 } from '@rental-hub/api-client';
+import Form from '../../components/Form';
 import usePopupTarget from '../../hooks/usePopupTarget';
 import { amountRule } from '../../lib/amount-rule';
 
@@ -326,16 +325,16 @@ export default function ExpensesPage() {
               }}
               onFinish={submitPay}
               footer={
-                <Button
+                <Form.Submit
                   size="small"
                   color="primary"
-                  type="submit"
+
                   loading={pay.isPending}
                   disabled={pay.isPending}
                 >
                   <CollectMoneyOutline aria-hidden="true" />
                   确认付款
-                </Button>
+                </Form.Submit>
               }
             >
               <Form.Item
@@ -380,16 +379,16 @@ export default function ExpensesPage() {
               }}
               onFinish={submitRecovery}
               footer={
-                <Button
+                <Form.Submit
                   size="small"
                   color="primary"
-                  type="submit"
+
                   loading={recover.isPending}
                   disabled={recover.isPending}
                 >
                   <CheckOutline aria-hidden="true" />
                   确认追回
-                </Button>
+                </Form.Submit>
               }
             >
               <Form.Item

@@ -1,6 +1,7 @@
+import Form from '../../components/Form';
 import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
 import { UnorderedListOutline } from 'antd-mobile-icons';
-import { Input, Button, Form, Toast } from 'antd-mobile';
+import { Input, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   billingPeriodName,
@@ -106,16 +107,16 @@ export default function BatchMeterReadingPopup({
           key={leaseId}
           onFinish={submit}
           footer={
-            <Button
+            <Form.Submit
               size="small"
               color="primary"
-              type="submit"
+
               loading={batch.isPending}
               disabled={batch.isPending}
             >
               <UnorderedListOutline aria-hidden="true" />
               提交批量读数
-            </Button>
+            </Form.Submit>
           }
         >
           {leaseBills.map((bill) => (

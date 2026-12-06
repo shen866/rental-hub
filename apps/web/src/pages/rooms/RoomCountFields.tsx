@@ -1,5 +1,6 @@
 import { roomCountFields, type RoomCountField } from '@rental-hub/api-client';
-import { Selector, Form } from 'antd-mobile';
+import { Selector } from 'antd-mobile';
+import Form from '../../components/Form';
 
 type RoomCountInput = number[] | string;
 

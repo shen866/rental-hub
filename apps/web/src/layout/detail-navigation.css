@@ -1,0 +1,41 @@
+/* 返回时上一层静止，只有离开的详情页快照向右滑出。 */
+html[data-detail-transition='back']::view-transition-old(root) {
+  display: none;
+}
+html[data-detail-transition='back']::view-transition-new(root) {
+  animation: none;
+}
+html[data-detail-transition='back']::view-transition-group(departing-detail) {
+  z-index: 1;
+  animation-duration: 240ms;
+}
+html[data-detail-transition='back']::view-transition-old(departing-detail) {
+  animation: detail-slide-out 240ms ease-in both;
+  mix-blend-mode: normal;
+}
+@keyframes detail-slide-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* 原页面的快照保持原位，新页面从视口右侧覆盖它。 */
+html[data-detail-transition='forward']::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-detail-transition='forward']::view-transition-new(root) {
+  animation: detail-slide-in 260ms ease-out both;
+  mix-blend-mode: normal;
+}
+@keyframes detail-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}

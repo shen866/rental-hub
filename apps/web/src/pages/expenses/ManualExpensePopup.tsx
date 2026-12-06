@@ -1,3 +1,4 @@
+import Form from '../../components/Form';
 import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
 import { ReceiptOutline } from 'antd-mobile-icons';
 import {
@@ -14,7 +15,7 @@ import {
   type ManualExpenseDtoExpenseType,
 } from '@rental-hub/api-client';
 import { amountRule } from '../../lib/amount-rule';
-import { TextArea, Input, Selector, Button, Form, Toast } from 'antd-mobile';
+import { TextArea, Input, Selector, Toast } from 'antd-mobile';
 import { useAuth } from '../../auth/AuthContext';
 import DateField from '../../components/DateField';
 import ApartmentPicker from '../apartments/ApartmentPicker';
@@ -128,16 +129,16 @@ export default function ManualExpensePopup({
         initialValues={initialValues}
         onFinish={submit}
         footer={
-          <Button
+          <Form.Submit
             size="small"
             color="primary"
-            type="submit"
+
             loading={pending}
             disabled={pending}
           >
             <ReceiptOutline aria-hidden="true" />
             {expense ? '保存调整' : title}
-          </Button>
+          </Form.Submit>
         }
       >
         {fixedApartment ? (
@@ -165,27 +166,29 @@ export default function ManualExpensePopup({
             }))}
           />
         </Form.Item>
-        <Form.Item
-          name="expenseCategory"
-          label="费用名称"
-          rules={[{ required: true }]}
-        >
-          <Input
-            className="field-input"
-            placeholder="如：装修改造费、保洁费、中介服务费"
-          />
-        </Form.Item>
-        <Form.Item
-          name="amount"
-          label="金额"
-          rules={[amountRule(0.01), { required: true }]}
-        >
-          <Input
-            className="field-input"
+        <div className="form-field-pair">
+          <Form.Item
+            name="expenseCategory"
+            label="费用名称"
+            rules={[{ required: true }]}
+          >
+            <Input
+              className="field-input"
+              placeholder="如：装修改造费、保洁费、中介服务费"
+            />
+          </Form.Item>
+          <Form.Item
+            name="amount"
+            label="金额"
+            rules={[amountRule(0.01), { required: true }]}
+          >
+            <Input
+              className="field-input"
 
-            inputMode="decimal"
-          />
-        </Form.Item>
+              inputMode="decimal"
+            />
+          </Form.Item>
+        </div>
         {!expense && (
           <Form.Item name="paid" label="付款状态">
             <Selector

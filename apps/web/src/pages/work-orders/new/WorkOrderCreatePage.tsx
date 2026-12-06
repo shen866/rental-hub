@@ -1,13 +1,5 @@
 import { AddOutline, CalendarOutline } from 'antd-mobile-icons';
-import {
-  Selector,
-  TextArea,
-  Button,
-  Form,
-  Toast,
-  Switch,
-  DatePicker,
-} from 'antd-mobile';
+import { Selector, TextArea, Toast, Switch, DatePicker } from 'antd-mobile';
 import { useRef, useState } from 'react';
 import {
   useWorkOrderMutations,
@@ -17,6 +9,7 @@ import {
   type RoomOptionDto,
 } from '@rental-hub/api-client';
 import dayjs from 'dayjs';
+import Form from '../../../components/Form';
 import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { useSearchParams } from 'react-router-dom';
 import { workOrderCreate } from '../../../lib/navigation';
@@ -83,8 +76,7 @@ export default function WorkOrderCreatePage() {
     <DetailPageLayout title="创建工单" back="/work-orders">
       {canCreate ? (
         <Form
-          layout="vertical"
-          mode="card"
+          className="card-frame bg-surface py-3"
           form={form}
           initialValues={{
             type: [initialType],
@@ -106,120 +98,126 @@ export default function WorkOrderCreatePage() {
             });
           }}
           footer={
-            <Button
+            <Form.Submit
               size="middle"
               block
-              type="submit"
+
               color="primary"
               loading={pending}
               disabled={pending}
             >
               <AddOutline aria-hidden="true" />
               创建工单
-            </Button>
+            </Form.Submit>
           }
         >
-          <Form.Header>工单范围</Form.Header>
-          <Form.Item name="type" label="工单类型" rules={[{ required: true }]}>
-            <Selector
-              className="field-selector"
-              columns={3}
-              options={workOrderTypeOptions}
-              onChange={(next) => {
-                form.setFieldValue('type', next);
-                const type = next[0];
-                if (type) updateDefaultDescription(type, selectedRooms);
-              }}
-            />
-          </Form.Item>
-          <Form.Item
-            name="apartmentId"
-            label="公寓"
-            rules={[{ required: true }]}
-          >
-            <ApartmentPicker
-              onChange={() => {
-                form.setFieldValue('roomIds', []);
-                setSelectedRooms([]);
-                updateDefaultDescription(selectedType, []);
-              }}
-            />
-          </Form.Item>
-          {apartmentId && (
+          <Form.Section title="工单范围">
             <Form.Item
-              name="roomIds"
-              label="影响范围（可多选房间）"
+              name="type"
+              label="工单类型"
               rules={[{ required: true }]}
             >
-              <WorkOrderRoomField
-                key={apartmentId}
-                apartmentId={apartmentId}
-                onChange={(roomIds, rooms) => {
-                  form.setFieldValue('roomIds', roomIds);
-                  setSelectedRooms(rooms);
-                  updateDefaultDescription(selectedType, rooms);
+              <Selector
+                className="field-selector"
+                columns={3}
+                options={workOrderTypeOptions}
+                onChange={(next) => {
+                  form.setFieldValue('type', next);
+                  const type = next[0];
+                  if (type) updateDefaultDescription(type, selectedRooms);
                 }}
               />
             </Form.Item>
-          )}
-          <Form.Item
-            name="affectsRental"
-            label="是否影响出租"
-            valuePropName="checked"
-            extra="开启后，所选房间在工单完成前不可新签租约。"
-          >
-            <Switch />
-          </Form.Item>
-          <Form.Header>办理要求</Form.Header>
-          <Form.Item
-            name="expectedCompletionAt"
-            trigger="onConfirm"
-            label="预期完成时间"
-            rules={[{ required: true }]}
-          >
-            <DatePicker
-              precision="minute"
-              className="[:root_&]:h-[min(300px,calc(75dvh_-_env(safe-area-inset-bottom,0px)))]"
-              visible={selectingTime}
-              onClose={() => setSelectingTime(false)}
+            <Form.Item
+              name="apartmentId"
+              label="公寓"
+              rules={[{ required: true }]}
             >
-              {(date) => (
-                <button
-                  type="button"
-                  className="field-trigger"
-                  aria-haspopup="dialog"
-                  aria-expanded={selectingTime}
-                  aria-label={
-                    date
-                      ? `选择时间，当前 ${dayjs(date).format('YYYY-MM-DD HH:mm')}`
-                      : '请选择时间'
-                  }
-                  onClick={() => setSelectingTime(true)}
-                >
-                  <span className="overflow-hidden whitespace-nowrap text-ellipsis">
-                    {date
-                      ? dayjs(date).format('YYYY-MM-DD HH:mm')
-                      : '请选择时间'}
-                  </span>
-                  <CalendarOutline aria-hidden="true" />
-                </button>
-              )}
-            </DatePicker>
-          </Form.Item>
-          <Form.Item
-            name="description"
-            label="具体事项"
-            extra="已根据工单类型和房间生成默认文本，可按需修改。"
-            rules={[{ required: true, whitespace: true }]}
-          >
-            <TextArea
-              className="field-textarea"
-              rows={3}
-              maxLength={1000}
-              showCount
-              placeholder="描述需要解决的问题和完成要求"
-            />
-          </Form.Item>
+              <ApartmentPicker
+                onChange={() => {
+                  form.setFieldValue('roomIds', []);
+                  setSelectedRooms([]);
+                  updateDefaultDescription(selectedType, []);
+                }}
+              />
+            </Form.Item>
+            {apartmentId && (
+              <Form.Item
+                name="roomIds"
+                label="影响范围（可多选房间）"
+                rules={[{ required: true }]}
+              >
+                <WorkOrderRoomField
+                  key={apartmentId}
+                  apartmentId={apartmentId}
+                  onChange={(roomIds, rooms) => {
+                    form.setFieldValue('roomIds', roomIds);
+                    setSelectedRooms(rooms);
+                    updateDefaultDescription(selectedType, rooms);
+                  }}
+                />
+              </Form.Item>
+            )}
+            <Form.Item
+              name="affectsRental"
+              label="是否影响出租"
+              valuePropName="checked"
+              extra="开启后，所选房间在工单完成前不可新签租约。"
+            >
+              <Switch />
+            </Form.Item>
+          </Form.Section>
+          <Form.Section title="办理要求">
+            <Form.Item
+              name="expectedCompletionAt"
+              trigger="onConfirm"
+              label="预期完成时间"
+              rules={[{ required: true }]}
+            >
+              <DatePicker
+                precision="minute"
+                className="[:root_&]:h-[min(300px,calc(75dvh_-_env(safe-area-inset-bottom,0px)))]"
+                visible={selectingTime}
+                onClose={() => setSelectingTime(false)}
+              >
+                {(date) => (
+                  <button
+                    type="button"
+                    className="field-trigger"
+                    aria-haspopup="dialog"
+                    aria-expanded={selectingTime}
+                    aria-label={
+                      date
+                        ? `选择时间，当前 ${dayjs(date).format('YYYY-MM-DD HH:mm')}`
+                        : '请选择时间'
+                    }
+                    onClick={() => setSelectingTime(true)}
+                  >
+                    <span className="overflow-hidden whitespace-nowrap text-ellipsis">
+                      {date
+                        ? dayjs(date).format('YYYY-MM-DD HH:mm')
+                        : '请选择时间'}
+                    </span>
+                    <CalendarOutline aria-hidden="true" />
+                  </button>
+                )}
+              </DatePicker>
+            </Form.Item>
+            <Form.Item
+              name="description"
+              label="具体事项"
+              extra="已根据工单类型和房间生成默认文本，可按需修改。"
+              rules={[{ required: true, whitespace: true }]}
+            >
+              <TextArea
+                className="field-textarea"
+                rows={3}
+                maxLength={1000}
+                showCount
+                placeholder="描述需要解决的问题和完成要求"
+              />
+            </Form.Item>
+          </Form.Section>
         </Form>
       ) : (
         <p>当前账号没有创建工单的权限。</p>

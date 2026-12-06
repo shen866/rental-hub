@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Button } from 'antd-mobile';
 import { CheckOutline, FilterOutline, UndoOutline } from 'antd-mobile-icons';
+import Form from './Form';
 import useDesktopLayout from '../hooks/useDesktopLayout';
 import ResponsivePopup from './ResponsivePopup/ResponsivePopup';
 
@@ -29,38 +30,44 @@ export default function FilterPanel<Filters extends object>({
     setEdits(null);
   }
 
-  const apply = (
-    <Button size="small" color="primary" type="submit">
-      <CheckOutline aria-hidden="true" />
-      应用筛选
-    </Button>
-  );
   const form = (
-    <form
-      aria-label={label}
+    <div
       role="search"
+      aria-label={label}
       className={
         desktop
-          ? 'flex flex-1 min-w-0 flex-wrap items-end gap-4 rounded-ui-card border border-solid border-line bg-surface p-4'
-          : 'grid gap-3'
+          ? 'min-w-0 flex-1 rounded-ui-card border border-solid border-line bg-surface p-4'
+          : undefined
       }
-      onSubmit={(event) => {
-        event.preventDefault();
-        onApply(draft);
-        close();
-      }}
     >
-      <div className="grid gap-3 lg:flex lg:flex-[1_1_450px] lg:flex-wrap lg:items-end lg:[&>*]:min-w-32">
-        {children(draft, setEdits)}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="small" fill="none" onClick={() => setEdits(empty)}>
-          <UndoOutline aria-hidden="true" />
-          重置
-        </Button>
-        {apply}
-      </div>
-    </form>
+      <Form
+        inlineFooter
+        aria-label={label}
+        onFinish={() => {
+          onApply(draft);
+          close();
+        }}
+        footer={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="small"
+              type="button"
+              fill="none"
+              onClick={() => setEdits(empty)}
+            >
+              <UndoOutline aria-hidden="true" />
+              重置
+            </Button>
+            <Form.Submit size="small" color="primary">
+              <CheckOutline aria-hidden="true" />
+              应用筛选
+            </Form.Submit>
+          </div>
+        }
+      >
+        <div className="form-field-pair">{children(draft, setEdits)}</div>
+      </Form>
+    </div>
   );
 
   return desktop ? (

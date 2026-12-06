@@ -17,6 +17,7 @@ import {
   getFeeTypesControllerListQueryKey,
   useFeeTypesControllerList,
 } from '@rental-hub/api-client';
+import Form from '../../../components/Form';
 import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
 import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
@@ -105,34 +106,37 @@ export default function FeeTypesPage() {
                 {type.name}
               </List.Item>
             ))}
-            <List.Item
-              extra={
-                <Space>
+          </List>
+          <Form
+            onFinish={() => {
+              if (name.trim() && !mutation.isPending)
+                mutation.mutate({ id: editingId, name: name.trim() });
+            }}
+            footer={
+              <Space>
+                <Form.Submit
+                  size="small"
+                  color="primary"
+                  disabled={!name.trim() || mutation.isPending}
+                >
+                  {editingId ? '保存' : '添加'}
+                </Form.Submit>
+                {editingId && (
                   <Button
                     size="small"
-                    color="primary"
-                    disabled={!name.trim() || mutation.isPending}
-                    onClick={() =>
-                      mutation.mutate({ id: editingId, name: name.trim() })
-                    }
+                    disabled={mutation.isPending}
+                    onClick={() => {
+                      setEditingId(undefined);
+                      setName('');
+                    }}
                   >
-                    {editingId ? '保存' : '添加'}
+                    取消
                   </Button>
-                  {editingId && (
-                    <Button
-                      size="small"
-                      disabled={mutation.isPending}
-                      onClick={() => {
-                        setEditingId(undefined);
-                        setName('');
-                      }}
-                    >
-                      取消
-                    </Button>
-                  )}
-                </Space>
-              }
-            >
+                )}
+              </Space>
+            }
+          >
+            <Form.Item label="附加费类型名称">
               <Input
                 className="field-input"
                 aria-label="附加费类型名称"
@@ -142,8 +146,8 @@ export default function FeeTypesPage() {
                 disabled={mutation.isPending}
                 onChange={setName}
               />
-            </List.Item>
-          </List>
+            </Form.Item>
+          </Form>
         </AsyncContent>
       </Card>
     </DetailPageLayout>

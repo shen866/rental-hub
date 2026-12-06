@@ -1,5 +1,5 @@
 import { BillOutline, CheckOutline, SendOutline } from 'antd-mobile-icons';
-import { Input, Button, Tag, Dialog, Form } from 'antd-mobile';
+import { Input, Button, Tag, Dialog } from 'antd-mobile';
 import { useState } from 'react';
 import {
   canTransferWorkOrder,
@@ -12,6 +12,7 @@ import {
   type WorkOrderAction,
   type WorkOrderDto,
 } from '@rental-hub/api-client';
+import Form from '../../components/Form';
 import type { PopupTransition } from '../../hooks/usePopupTarget';
 import { mobileStatusColor } from '../../lib/status-color';
 import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
@@ -127,16 +128,16 @@ export default function WorkOrderDetailsPopup({
                 });
             }}
             footer={
-              <Button
+              <Form.Submit
                 size="small"
-                type="submit"
+
                 color="primary"
                 loading={pending}
                 disabled={pending}
               >
                 <CheckOutline aria-hidden="true" />
                 {workOrderActions[formMode]}
-              </Button>
+              </Form.Submit>
             }
           >
             {formMode === 'transfer' ? (

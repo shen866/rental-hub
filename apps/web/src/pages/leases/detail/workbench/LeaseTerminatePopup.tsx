@@ -1,7 +1,8 @@
+import Form from '../../../../components/Form';
 import { FullScreenTask } from '../../../../components/ResponsivePopup/ResponsivePopup';
 import { SendOutline } from 'antd-mobile-icons';
 import dayjs from 'dayjs';
-import { Selector, Button, Form, NoticeBar, Toast } from 'antd-mobile';
+import { Selector, NoticeBar, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLeasesControllerScheduleCheckout } from '@rental-hub/api-client';
 import type {
@@ -89,15 +90,15 @@ export default function LeaseTerminatePopup({
           })
         }
         footer={
-          <Button
+          <Form.Submit
             size="small"
             color="danger"
-            type="submit"
+
             loading={mutation.isPending}
           >
             <SendOutline aria-hidden="true" />
             确认发起退租
-          </Button>
+          </Form.Submit>
         }
       >
         <Form.Item

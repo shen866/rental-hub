@@ -5,12 +5,13 @@ import {
   invalidateBillQueries,
   paymentsControllerRefund,
 } from '@rental-hub/api-client';
+import Form from '../../../components/Form';
 import { amountRule } from '../../../lib/amount-rule';
 import type {
   BillDetailResponseDto,
   RecordRefundDtoMethod,
 } from '@rental-hub/api-client';
-import { Input, Selector, Button, Form, Toast } from 'antd-mobile';
+import { Input, Selector, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
@@ -140,10 +141,10 @@ export default function BillRefundPopup({
         }}
         onFinish={(values: PaymentForm) => mutation.mutate(values)}
         footer={
-          <Button
+          <Form.Submit
             size="small"
             color="danger"
-            type="submit"
+
             loading={mutation.isPending}
             disabled={
               mutation.isPending ||
@@ -153,7 +154,7 @@ export default function BillRefundPopup({
           >
             <CollectMoneyOutline aria-hidden="true" />
             确认退款
-          </Button>
+          </Form.Submit>
         }
       >
         <Form.Item

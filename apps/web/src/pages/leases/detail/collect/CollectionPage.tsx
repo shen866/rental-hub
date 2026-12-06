@@ -3,7 +3,6 @@ import {
   Button,
   Card,
   Dialog,
-  Form,
   Input,
   Selector,
   Toast,
@@ -19,6 +18,7 @@ import {
   type BillStatementDto,
   type PaymentMethod,
 } from '@rental-hub/api-client';
+import Form from '../../../../components/Form';
 import DetailPageLayout from '../../../../components/DetailPageLayout/DetailPageLayout';
 import useBillStatements from '../../../bills/useBillStatements';
 import { statementStatus } from '../../../bills/statement-status';
@@ -211,11 +211,11 @@ export default function CollectionPage({
     statements.isSuccess &&
     receiptCents > 0 &&
     Number.isFinite(receiptCents) && (
-      <p className="mbs-2 mbe-3 meta-text" aria-live="polite">
+      <span className="meta-text" aria-live="polite">
         预计核销 {formatMoney(Math.min(receiptCents, allocatableCents) / 100)} ·
         未分配转预付款{' '}
         {formatMoney(Math.max(receiptCents - allocatableCents, 0) / 100)}
-      </p>
+      </span>
     );
   const leaseLabel = [
     contract?.room?.apartment?.name,
@@ -483,38 +483,40 @@ export default function CollectionPage({
               }}
               onFinish={(values: CollectionForm) => void submit(values)}
               footer={
-                <Button
+                <Form.Submit
                   block
-                  type="submit"
+
                   color="primary"
                   loading={checking || collection.isPending}
                   disabled={unavailableIds.length > 0 || busy}
                 >
                   {recoveryId ? '确认追缴' : '确认收款'}
-                </Button>
+                </Form.Submit>
               }
             >
-              <Form.Item
-                name="amount"
-                label="收款金额（元）"
-                rules={[
-                  {
-                    required: true,
-                    pattern: /^\d+(\.\d{1,2})?$/,
-                    message: '请输入金额，最多两位小数',
-                  },
-                ]}
-              >
-                <Input className="field-input" inputMode="decimal" />
-              </Form.Item>
-              {preview}
-              <Form.Item
-                name="method"
-                label="收款方式"
-                rules={[{ required: true, type: 'array', min: 1 }]}
-              >
-                <Selector className="field-selector" options={methods} />
-              </Form.Item>
+              <div className="form-field-pair [--form-column-min:21rem]">
+                <Form.Item
+                  name="amount"
+                  label="收款金额（元）"
+                  description={preview}
+                  rules={[
+                    {
+                      required: true,
+                      pattern: /^\d+(\.\d{1,2})?$/,
+                      message: '请输入金额，最多两位小数',
+                    },
+                  ]}
+                >
+                  <Input className="field-input" inputMode="decimal" />
+                </Form.Item>
+                <Form.Item
+                  name="method"
+                  label="收款方式"
+                  rules={[{ required: true, type: 'array', min: 1 }]}
+                >
+                  <Selector className="field-selector" options={methods} />
+                </Form.Item>
+              </div>
               <Form.Item name="note" label="备注">
                 <TextArea className="field-textarea" rows={3} showCount />
               </Form.Item>

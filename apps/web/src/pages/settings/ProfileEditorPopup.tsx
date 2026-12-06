@@ -1,3 +1,4 @@
+import Form from '../../components/Form';
 import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -6,7 +7,7 @@ import {
   type AuthUserDto,
   type UpdateProfileDto,
 } from '@rental-hub/api-client';
-import { Input, Button, Form, Toast } from 'antd-mobile';
+import { Input, Toast } from 'antd-mobile';
 import { CheckOutline, LockOutline } from 'antd-mobile-icons';
 import { getErrorMessage } from '../../lib/format';
 
@@ -55,8 +56,7 @@ export default function ProfileEditorPopup({
         </div>
       </div>
       <Form
-        layout="vertical"
-        className="[--border-top:none] [--border-bottom:none] [--border-inner:none] [--field-padding:var(--space-12)]
+        className="[--field-padding:var(--space-12)]
           [--field-border:var(--line)]"
         initialValues={{ username: user.username }}
         onFinish={({ username }: Pick<UpdateProfileDto, 'username'>) =>
@@ -65,16 +65,16 @@ export default function ProfileEditorPopup({
           })
         }
         footer={
-          <Button
+          <Form.Submit
             size="small"
-            type="submit"
+
             color="primary"
             loading={update.isPending}
             disabled={update.isPending}
           >
             <CheckOutline aria-hidden="true" />
             保存资料
-          </Button>
+          </Form.Submit>
         }
       >
         <Form.Item

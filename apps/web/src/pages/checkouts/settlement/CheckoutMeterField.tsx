@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Form, Input } from 'antd-mobile';
+import { Input } from 'antd-mobile';
+import Form from '../../../components/Form';
 
 /** 登记终读数时在输入框下展示本次交接对应的抄表信息。 */
 export default function CheckoutMeterField({

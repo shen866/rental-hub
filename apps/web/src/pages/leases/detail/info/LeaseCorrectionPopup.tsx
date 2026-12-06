@@ -1,5 +1,6 @@
+import type { PopupTransition } from '../../../../hooks/usePopupTarget';
 import { useState } from 'react';
-import { Button, Form, Input, Selector, TextArea, Toast } from 'antd-mobile';
+import { Button, Input, Selector, TextArea, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ApiError,
@@ -9,6 +10,7 @@ import {
   type LeaseCorrectionPreviewDto,
   type PreviewLeaseCorrectionDto,
 } from '@rental-hub/api-client';
+import Form from '../../../../components/Form';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
 import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
 import { FullScreenTask } from '../../../../components/ResponsivePopup/ResponsivePopup';
@@ -39,9 +41,11 @@ type Values = {
 export default function LeaseCorrectionPopup({
   id,
   onClose,
+  transition,
 }: {
   id: string;
   onClose: () => void;
+  transition: PopupTransition;
 }) {
   const client = useQueryClient();
   const [selected, setSelected] = useState('');
@@ -118,7 +122,7 @@ export default function LeaseCorrectionPopup({
 
   return (
     <FullScreenTask
-      visible
+      {...transition}
       label="更正录入"
       onClose={busy ? undefined : onClose}
     >
@@ -157,15 +161,15 @@ export default function LeaseCorrectionPopup({
               }}
               onFinish={(values: Values) => void submit(values)}
               footer={
-                <Button
+                <Form.Submit
                   size="small"
                   color="primary"
-                  type="submit"
+
                   loading={busy}
                   disabled={busy}
                 >
                   {review ? '确认更正' : '查看影响'}
-                </Button>
+                </Form.Submit>
               }
             >
               <div hidden={Boolean(review)} inert={busy}>

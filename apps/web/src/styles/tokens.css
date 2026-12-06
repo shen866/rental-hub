@@ -82,6 +82,8 @@ html:root {
   --space-24: 24px;
   --space-32: 32px;
   --space-40: 40px;
+  --mobile-page-width: 480px;
+  --content-width: 1200px;
   --page-gutter: var(--space-16);
   --section-gap: var(--space-16);
   --page-header-nav-height: 48px;
@@ -121,6 +123,12 @@ html:root {
 /* Form 使用公开的边框变量配置其渲染的每个字段列表。 */
 :root form {
   --border-top: none;
+}
+
+@media (min-width: 768px) {
+  html:root {
+    --mobile-page-width: 820px;
+  }
 }
 
 @media (min-width: 1024px) {

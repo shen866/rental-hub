@@ -2,10 +2,11 @@ import RecordReadingPage from './pages/meter-readings/new/RecordReadingPage';
 import WorkOrderCreatePage from './pages/work-orders/new/WorkOrderCreatePage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import NotFoundPage from './pages/NotFoundPage';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route } from 'react-router-dom';
 import { AuthProvider, RequireAuth } from './auth/AuthContext';
 import LoginPage from './auth/LoginPage';
 import AppShell from './layout/AppShell';
+import DetailRoutes from './layout/DetailRoutes';
 import ScrollIndicator from './layout/ScrollIndicator';
 import DashboardPage from './pages/dashboard/DashboardPage';
 import ApartmentOperationsPage from './pages/ledger/ApartmentOperationsPage';
@@ -58,7 +59,7 @@ export default function App() {
         <ScrollIndicator />
         <AuthProvider>
           <SetupGate>
-            <Routes>
+            <DetailRoutes>
               <Route path="/setup" element={<SetupPage />} />
               <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="/login" element={<LoginPage />} />
@@ -169,7 +170,7 @@ export default function App() {
                 </Route>
               </Route>
               <Route path="*" element={<NotFoundPage />} />
-            </Routes>
+            </DetailRoutes>
           </SetupGate>
         </AuthProvider>
       </BrowserRouter>

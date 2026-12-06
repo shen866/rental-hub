@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Button, Form, Input, Toast } from 'antd-mobile';
+import { Button, Input, Toast } from 'antd-mobile';
 import dayjs from 'dayjs';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMasterLeasesControllerExit } from '@rental-hub/api-client';
+import Form from '../../../components/Form';
 import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
 import { amountRule } from '../../../lib/amount-rule';
 import { getErrorMessage } from '../../../lib/format';
@@ -61,14 +62,13 @@ export default function ApartmentExitButton({ id }: { id: string }) {
             }}
             onFinish={submit}
             footer={
-              <Button
-                type="submit"
+              <Form.Submit
                 size="small"
                 color="danger"
                 loading={mutation.isPending}
               >
                 确认退出
-              </Button>
+              </Form.Submit>
             }
           >
             <p>
@@ -81,20 +81,22 @@ export default function ApartmentExitButton({ id }: { id: string }) {
             >
               <input className="field-input" type="datetime-local" required />
             </Form.Item>
-            <Form.Item
-              name="income"
-              label="退出结算收入（元）"
-              rules={[{ required: true }, amountRule()]}
-            >
-              <Input className="field-input" inputMode="decimal" />
-            </Form.Item>
-            <Form.Item
-              name="expense"
-              label="退出结算支出（元）"
-              rules={[{ required: true }, amountRule()]}
-            >
-              <Input className="field-input" inputMode="decimal" />
-            </Form.Item>
+            <div className="form-field-pair">
+              <Form.Item
+                name="income"
+                label="退出结算收入（元）"
+                rules={[{ required: true }, amountRule()]}
+              >
+                <Input className="field-input" inputMode="decimal" />
+              </Form.Item>
+              <Form.Item
+                name="expense"
+                label="退出结算支出（元）"
+                rules={[{ required: true }, amountRule()]}
+              >
+                <Input className="field-input" inputMode="decimal" />
+              </Form.Item>
+            </div>
           </Form>
         )}
       </ResponsivePopup>

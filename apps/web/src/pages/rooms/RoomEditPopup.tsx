@@ -1,6 +1,7 @@
 import { CheckOutline } from 'antd-mobile-icons';
-import { Selector, Input, Button, Form, Toast } from 'antd-mobile';
+import { Selector, Input, Toast } from 'antd-mobile';
 import { useRoomsControllerUpdate, type Room } from '@rental-hub/api-client';
+import Form from '../../components/Form';
 import { amountRule } from '../../lib/amount-rule';
 import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
 import { getErrorMessage } from '../../lib/format';
@@ -93,16 +94,16 @@ export default function RoomEditPopup({
         }}
         onFinish={submit}
         footer={
-          <Button
+          <Form.Submit
             size="small"
             color="primary"
-            type="submit"
+
             loading={mutation.isPending}
             disabled={mutation.isPending}
           >
             <CheckOutline aria-hidden="true" />
             保存
-          </Button>
+          </Form.Submit>
         }
       >
         <Form.Item
@@ -115,21 +116,23 @@ export default function RoomEditPopup({
           <Input className="field-input" maxLength={30} />
         </Form.Item>
         <RoomCountFields disabled={mutation.isPending} />
-        <Form.Item name="area" label="面积（㎡）">
-          <Input
-            className="field-input"
-            type="number"
-            inputMode="decimal"
-            min={0}
-          />
-        </Form.Item>
-        <Form.Item
-          name="floor"
-          label="楼层"
-          rules={[{ pattern: /^-?\d+$/, message: '请输入整数楼层' }]}
-        >
-          <Input className="field-input" type="number" step="1" />
-        </Form.Item>
+        <div className="form-field-pair">
+          <Form.Item name="area" label="面积（㎡）">
+            <Input
+              className="field-input"
+              type="number"
+              inputMode="decimal"
+              min={0}
+            />
+          </Form.Item>
+          <Form.Item
+            name="floor"
+            label="楼层"
+            rules={[{ pattern: /^-?\d+$/, message: '请输入整数楼层' }]}
+          >
+            <Input className="field-input" type="number" step="1" />
+          </Form.Item>
+        </div>
         <Form.Item name="furnishings" label="家具家电">
           <Selector
             className="field-selector"

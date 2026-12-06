@@ -1,5 +1,5 @@
 import { CheckOutline } from 'antd-mobile-icons';
-import { TextArea, Input, Selector, Button, Form, Toast } from 'antd-mobile';
+import { TextArea, Input, Selector, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -7,6 +7,7 @@ import {
   useMeterReadingsControllerRecord,
   type MeterReadingTaskDto,
 } from '@rental-hub/api-client';
+import Form from '../../components/Form';
 import type { PopupTransition } from '../../hooks/usePopupTarget';
 import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
 import { getErrorMessage } from '../../lib/format';
@@ -107,17 +108,17 @@ export default function RecordReadingForm({
   const canConfirmTransition = hasPermission(user, 'meter:transition_confirm');
 
   const submitButton = (
-    <Button
+    <Form.Submit
       size={standalone ? 'middle' : 'small'}
       block={standalone}
       color="primary"
-      type="submit"
+
       loading={isPending}
       disabled={isPending}
     >
       <CheckOutline aria-hidden="true" />
       保存并重算
-    </Button>
+    </Form.Submit>
   );
   const fields = (
     <>
@@ -140,8 +141,8 @@ export default function RecordReadingForm({
         </dl>
       </section>
       <Form
+        className={standalone ? 'card-frame bg-surface py-3' : undefined}
         key={task.taskId}
-        layout="vertical"
         initialValues={{
           waterValue: '',
           powerValue: '',
@@ -181,30 +182,32 @@ export default function RecordReadingForm({
             </Form.Item>
             {waterTransitionKind !== 'NORMAL' && (
               <>
-                <Form.Item
-                  name="waterOldFinalValue"
-                  label="旧水表终值 / 回零边界"
-                  rules={[{ required: true, message: '请填写旧表终值' }]}
-                >
-                  <Input
-                    className="field-input"
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                  />
-                </Form.Item>
-                <Form.Item
-                  name="waterNewInitialValue"
-                  label="新水表起值（回零填 0）"
-                  rules={[{ required: true, message: '请填写新表起值' }]}
-                >
-                  <Input
-                    className="field-input"
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                  />
-                </Form.Item>
+                <div className="form-field-pair">
+                  <Form.Item
+                    name="waterOldFinalValue"
+                    label="旧水表终值 / 回零边界"
+                    rules={[{ required: true, message: '请填写旧表终值' }]}
+                  >
+                    <Input
+                      className="field-input"
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                    />
+                  </Form.Item>
+                  <Form.Item
+                    name="waterNewInitialValue"
+                    label="新水表起值（回零填 0）"
+                    rules={[{ required: true, message: '请填写新表起值' }]}
+                  >
+                    <Input
+                      className="field-input"
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                    />
+                  </Form.Item>
+                </div>
                 <Form.Item
                   name="waterTransitionReason"
                   label="水表换表 / 回零原因"
@@ -248,30 +251,32 @@ export default function RecordReadingForm({
             </Form.Item>
             {powerTransitionKind !== 'NORMAL' && (
               <>
-                <Form.Item
-                  name="powerOldFinalValue"
-                  label="旧电表终值 / 回零边界"
-                  rules={[{ required: true, message: '请填写旧表终值' }]}
-                >
-                  <Input
-                    className="field-input"
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                  />
-                </Form.Item>
-                <Form.Item
-                  name="powerNewInitialValue"
-                  label="新电表起值（回零填 0）"
-                  rules={[{ required: true, message: '请填写新表起值' }]}
-                >
-                  <Input
-                    className="field-input"
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                  />
-                </Form.Item>
+                <div className="form-field-pair">
+                  <Form.Item
+                    name="powerOldFinalValue"
+                    label="旧电表终值 / 回零边界"
+                    rules={[{ required: true, message: '请填写旧表终值' }]}
+                  >
+                    <Input
+                      className="field-input"
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                    />
+                  </Form.Item>
+                  <Form.Item
+                    name="powerNewInitialValue"
+                    label="新电表起值（回零填 0）"
+                    rules={[{ required: true, message: '请填写新表起值' }]}
+                  >
+                    <Input
+                      className="field-input"
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                    />
+                  </Form.Item>
+                </div>
                 <Form.Item
                   name="powerTransitionReason"
                   label="电表换表 / 回零原因"

@@ -1,13 +1,4 @@
-import {
-  TextArea,
-  Button,
-  Card,
-  Dialog,
-  Form,
-  Input,
-  Selector,
-  Toast,
-} from 'antd-mobile';
+import { TextArea, Card, Dialog, Input, Selector, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import {
@@ -25,9 +16,11 @@ import {
   type PaymentMethod,
   type TransferLeaseDto,
 } from '@rental-hub/api-client';
+import Form from '../../../../components/Form';
 import type { BookingCollectionDraft } from '../../../bookings/BookingFormPopup';
 import DetailPageLayout from '../../../../components/DetailPageLayout/DetailPageLayout';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
+import usePageBack from '../../../../hooks/usePageBack';
 import { useAuth } from '../../../../auth/AuthContext';
 import { hasPermission } from '../../../../lib/permissions';
 import { formatMoney, getErrorMessage, today } from '../../../../lib/format';
@@ -62,6 +55,7 @@ export default function BusinessCollectionPage({
   const [params] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const goBack = usePageBack();
   const client = useQueryClient();
   const { user } = useAuth();
   const requestId = useRef(crypto.randomUUID());
@@ -156,7 +150,14 @@ export default function BusinessCollectionPage({
               ? '临时收费已收款'
               : '已收款，换房完成',
       );
-      void navigate(destination, { replace: true });
+      if (keys || incidental) goBack(destination);
+      else if (booking) {
+        // 成功后回到预订列表，避免再次展示上一条历史记录中的未提交草稿。
+        void navigate(destination, {
+          replace: true,
+          state: { returnToParent: true },
+        });
+      } else void navigate(destination, { replace: true });
       await client.invalidateQueries();
     },
     onError: (error) =>
@@ -254,19 +255,19 @@ export default function BusinessCollectionPage({
               }}
               onFinish={(values: CollectionForm) => void submit(values)}
               footer={
-                <Button
+                <Form.Submit
                   block
-                  type="submit"
+
                   color="primary"
                   loading={collection.isPending}
                   disabled={collection.isPending || !!confirmation}
                 >
                   {actionLabel}
-                </Button>
+                </Form.Submit>
               }
             >
               {incidental && (
-                <>
+                <div className="form-field-pair">
                   <Form.Item
                     name="name"
                     label="费用名称"
@@ -284,7 +285,7 @@ export default function BusinessCollectionPage({
                       maxDate={today()}
                     />
                   </Form.Item>
-                </>
+                </div>
               )}
               {keys && (
                 <Form.Item

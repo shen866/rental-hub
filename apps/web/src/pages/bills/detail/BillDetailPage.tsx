@@ -1,4 +1,5 @@
-import { Button, Card, List, NavBar, Tag } from 'antd-mobile';
+import FullScreenPage from '../../../components/FullScreenPage/FullScreenPage';
+import { Button, Card, List, Tag } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useBillsControllerStatement } from '@rental-hub/api-client';
@@ -47,12 +48,7 @@ export default function BillDetailPage() {
   }
 
   return (
-    <div className="page-sections">
-      <header className="page-header bg-surface [font-weight:650]">
-        <NavBar className="page-navbar" onBack={() => back('/bills')}>
-          <h1>账单详情</h1>
-        </NavBar>
-      </header>
+    <FullScreenPage title="账单详情" onBack={() => back('/bills')}>
       {canView ? (
         <AsyncContent
           loading={query.isLoading}
@@ -157,6 +153,6 @@ export default function BillDetailPage() {
       ) : (
         <p>当前账号没有查看账单的权限。</p>
       )}
-    </div>
+    </FullScreenPage>
   );
 }

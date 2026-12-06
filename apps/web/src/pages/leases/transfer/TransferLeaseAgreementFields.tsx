@@ -1,6 +1,7 @@
-import { Selector, Form, Input, Switch } from 'antd-mobile';
+import { Selector, Input, Switch } from 'antd-mobile';
 import dayjs from 'dayjs';
 import { LeaseDetailResponseDtoRentCycle } from '@rental-hub/api-client';
+import Form from '../../../components/Form';
 import DateField from '../../../components/DateField';
 import { rentCycleLabels } from '../../../lib/labels';
 import { amountRule } from '../../../lib/amount-rule';
@@ -23,8 +24,7 @@ export default function TransferLeaseAgreementFields({
 }) {
   return (
     <div className={styles.fields}>
-      <section className={styles.group} aria-labelledby="transfer-term-heading">
-        <h3 id="transfer-term-heading">租客与租期</h3>
+      <Form.Section title="租客与租期">
         <div className={styles.pair}>
           <Form.Item label="租客">{tenantName}</Form.Item>
           <Form.Item
@@ -58,9 +58,8 @@ export default function TransferLeaseAgreementFields({
           endDate={endDate}
           onSelect={onEndDateChange}
         />
-      </section>
-      <section className={styles.group} aria-labelledby="transfer-fees-heading">
-        <h3 id="transfer-fees-heading">租金与押金</h3>
+      </Form.Section>
+      <Form.Section title="租金与押金">
         <div className={styles.pair}>
           <Form.Item
             name="rentAmount"
@@ -135,12 +134,8 @@ export default function TransferLeaseAgreementFields({
         >
           <LeaseFeeFields />
         </Form.Item>
-      </section>
-      <section
-        className={styles.group}
-        aria-labelledby="transfer-reading-heading"
-      >
-        <h3 id="transfer-reading-heading">入住表底</h3>
+      </Form.Section>
+      <Form.Section title="入住表底">
         <div className={styles.pair}>
           {(
             [
@@ -170,7 +165,7 @@ export default function TransferLeaseAgreementFields({
             </Form.Item>
           ))}
         </div>
-      </section>
+      </Form.Section>
     </div>
   );
 }

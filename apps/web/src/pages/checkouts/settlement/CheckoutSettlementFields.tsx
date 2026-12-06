@@ -1,6 +1,7 @@
 import type { CheckoutRentPeriodDto } from '@rental-hub/api-client';
+import Form from '../../../components/Form';
 import { amountRule } from '../../../lib/amount-rule';
-import { Button, Form, Input, Radio, TextArea } from 'antd-mobile';
+import { Button, Input, Radio, TextArea } from 'antd-mobile';
 import { Fragment } from 'react';
 import { useLeaseTerminationControllerTransferUtilityContext } from '@rental-hub/api-client';
 import { useAuth } from '../../../auth/AuthContext';
