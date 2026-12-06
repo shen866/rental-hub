@@ -1,9 +1,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, EntityManager, Not } from 'typeorm';
 import { LeaseCheckoutService } from '../../checkouts';
 import { Checkout } from '../../checkouts/entities/checkout.entity';
-import { Settlement } from '../../checkouts/entities/settlement.entity';
+import {
+  Settlement,
+  SettlementStatus,
+} from '../../checkouts/entities/settlement.entity';
 import { LeaseQueryService } from '../../leases';
 import {
   MasterLeaseTerminationTask,
@@ -210,6 +213,9 @@ describe('MasterLeaseTerminationTaskRunner', () => {
 
     await runner.run('task1');
 
+    expect(settlementRepo.findOne).toHaveBeenCalledWith({
+      where: { checkoutId: 'checkout-1', status: Not(SettlementStatus.VOID) },
+    });
     expect(terminateMasterLeaseService.execute).not.toHaveBeenCalled();
     expect(taskRepo.update).toHaveBeenCalledWith(
       { id: 'task1', status: MasterLeaseTerminationTaskStatus.RUNNING },

@@ -1,3 +1,5 @@
+import { NormalizeRentalRelations1797206400000 } from '../src/database/migrations/1797206400000-NormalizeRentalRelations';
+import { saveRoleWithPermissions } from '../src/modules/identity/role-permissions';
 import { TransferContractDates1797120000001 } from '../src/database/migrations/1797120000001-TransferContractDates';
 import { LeaseLifecycleService } from '../src/modules/leases';
 import { randomUUID } from 'node:crypto';
@@ -10,7 +12,6 @@ import { BillCategory } from '../src/modules/bills/entities/receivable.types';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
 import { Checkout } from '../src/modules/checkouts/entities/checkout.entity';
 import { Settlement } from '../src/modules/checkouts/entities/settlement.entity';
-import { Role } from '../src/modules/identity/entities/role.entity';
 import { User } from '../src/modules/identity/entities/user.entity';
 import { Deposit } from '../src/modules/leases/entities/deposit.entity';
 import {
@@ -286,8 +287,11 @@ describe('租约变更和资金回退', () => {
     // 在真实旧版表结构上重放升级，合同照交接计划恢复，结算数据不变。
     const migration = new TransferContractDates1797120000001();
     await db.transaction(async (manager) => {
+      const normalized = new NormalizeRentalRelations1797206400000();
+      await normalized.down(manager.queryRunner!);
       await migration.down(manager.queryRunner!);
       await migration.up(manager.queryRunner!);
+      await normalized.up(manager.queryRunner!);
     });
     expect(await state(newId)).toEqual(next);
     expect((await state(f.id)).lease.status).toBe('TRANSFER_OUT_EARLY');
@@ -498,11 +502,13 @@ describe('租约变更和资金回退', () => {
     const f = await createPaidLease(app, headers);
     const plan = `/api/v1/staff/leases/${f.id}/checkout-plan`;
     const member = await createUser(app);
-    const role = await db.getRepository(Role).save({
-      code: 'checkout_inspector',
-      name: '现场验收',
-      permissions: ['lease:manage'],
-    });
+    const role = await db.transaction((manager) =>
+      saveRoleWithPermissions(manager, {
+        code: 'checkout_inspector',
+        name: '现场验收',
+        permissions: ['lease:manage'],
+      }),
+    );
     await db.getRepository(User).update(member.userId, { roleId: role.id });
     await f.req
       .post(plan)

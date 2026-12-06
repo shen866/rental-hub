@@ -238,7 +238,6 @@ describe('TerminateMasterLeaseService', () => {
     expect(landlordCheckout.createSettlementSnapshot).toHaveBeenCalledWith(
       {
         checkoutId: 'c1',
-        masterLeaseId: 'ml1',
         damageDeduction: 500,
         outstanding: { outstanding: 400, utilityOutstanding: 200 },
         depositSettlement: { applied: 500, returned: 2500 },

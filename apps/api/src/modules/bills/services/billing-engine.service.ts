@@ -22,7 +22,10 @@ import {
 } from '../utils/rent-calculator';
 import { billingValue, utilityAmount } from '../utils/meter-usage';
 import { saveMeterReading } from '../utils/save-meter-reading';
-import { createReceivable } from '../utils/create-receivable';
+import {
+  createReceivable,
+  issueStatementItem,
+} from '../utils/create-receivable';
 import { allocateBillRef } from '../utils/bill-ref';
 import { subMoney } from '../../../common/utils/money.util';
 import {
@@ -572,8 +575,16 @@ export class BillingEngineService {
       billingValue(current),
       price,
     );
+    if (statementId)
+      await issueStatementItem(
+        manager,
+        bill.id,
+        bill.leaseId,
+        statementId,
+        bill.dueDate ?? bill.billingCycleStart,
+        amount,
+      );
     await this.bills(manager).update(bill.id, {
-      statementId,
       totalAmount: amount,
       confirmedAmount: amount,
       confirmation: AmountConfirmation.CONFIRMED,
@@ -729,8 +740,16 @@ export class BillingEngineService {
         statementId,
       );
     }
+    if (statementId && value.amount !== null)
+      await issueStatementItem(
+        manager,
+        bill.id,
+        bill.leaseId,
+        statementId,
+        bill.dueDate ?? bill.billingCycleStart,
+        value.amount,
+      );
     await this.bills(manager).update(bill.id, {
-      statementId,
       totalAmount: value.amount,
       confirmedAmount: value.amount,
       confirmation: value.confirmation,

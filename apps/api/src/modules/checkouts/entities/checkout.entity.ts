@@ -2,6 +2,7 @@ import { ApiHideProperty } from '@nestjs/swagger';
 import { CheckoutExtraFeeDto } from '../dto/checkout-extra-fee.dto';
 import {
   Column,
+  VirtualColumn,
   CreateDateColumn,
   Entity,
   JoinColumn,
@@ -30,7 +31,12 @@ export enum CheckoutStatus {
 /** 退租/退房验收单（双侧共用）：leaseId 与 masterLeaseId 二选一 */
 @Entity('checkouts')
 export class Checkout {
-  @Column('jsonb', { default: () => "'[]'" })
+  @VirtualColumn({
+    type: 'jsonb',
+    query: (checkout) =>
+      `SELECT COALESCE(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('name',f.name,'amount',f.amount,'note',f.note))
+      ORDER BY f.position),'[]') FROM checkout_extra_fees f WHERE f."checkoutId"=${checkout}.id`,
+  })
   extraFees: CheckoutExtraFeeDto[];
 
   @Column('int', { nullable: true })
@@ -103,7 +109,11 @@ export class Checkout {
   depositBillSnapshots: DepositBillSnapshot[];
 
   /** 本次退租逐项费用单，原子作废与结清。 */
-  @Column('uuid', { array: true, default: () => "'{}'" })
+  @VirtualColumn({
+    type: 'uuid',
+    query: (checkout) =>
+      `ARRAY(SELECT "billId" FROM checkout_settlement_bills WHERE "checkoutId"=${checkout}.id ORDER BY position)`,
+  })
   settlementBillIds: string[];
 
   @ManyToOne(() => Lease)

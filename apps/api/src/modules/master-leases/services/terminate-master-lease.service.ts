@@ -109,7 +109,6 @@ export class TerminateMasterLeaseService {
         const settlement = await this.landlordCheckout.createSettlementSnapshot(
           {
             checkoutId: checkout.id,
-            masterLeaseId: id,
             damageDeduction: dto.damageDeduction ?? 0,
             outstanding,
             depositSettlement,

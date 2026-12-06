@@ -185,7 +185,24 @@ export class LeaseLifecycleService {
     leaseId: string,
     checkoutPlan: LeaseCheckoutPlanDto | null,
   ): Promise<void> {
-    await manager.getRepository(Lease).update(leaseId, { checkoutPlan });
+    if (!checkoutPlan) {
+      await manager.query(
+        'DELETE FROM lease_checkout_plans WHERE "leaseId"=$1',
+        [leaseId],
+      );
+      return;
+    }
+    await manager.query(
+      `INSERT INTO lease_checkout_plans ("leaseId","terminateDate","terminationReason",inspection)
+      VALUES ($1,$2,$3,$4) ON CONFLICT ("leaseId") DO UPDATE SET "terminateDate"=EXCLUDED."terminateDate",
+      "terminationReason"=EXCLUDED."terminationReason",inspection=EXCLUDED.inspection`,
+      [
+        leaseId,
+        checkoutPlan.terminateDate,
+        checkoutPlan.terminationReason ?? null,
+        checkoutPlan.inspection ?? null,
+      ],
+    );
   }
 
   /** 完成退租并区分正常到期与提前终止。 */
@@ -214,12 +231,12 @@ export class LeaseLifecycleService {
           : transferStartsOn
             ? new Date(transferStartsOn + 'T00:00:00+08:00')
             : new Date(),
-        checkoutPlan: null,
       },
     );
     if (!result.affected) {
       throw new BadRequestException('租约当前状态无法完成退租');
     }
+    await this.setCheckoutPlan(manager, leaseId, null);
     if (pending) return;
     await this.outbox.record(
       {
@@ -287,20 +304,28 @@ export class LeaseLifecycleService {
   }
 
   /** 建立在住租约快照，起始账期由已校验的接续资料指定。 */
-  createImportedLease(
+  async createImportedLease(
     manager: EntityManager,
-    snapshot: Omit<DeepPartial<Lease>, 'id' | 'status'>,
+    snapshot: Omit<
+      DeepPartial<Lease>,
+      'id' | 'status' | 'checkoutPlan' | 'importHandover'
+    > &
+      Pick<Lease, 'checkoutPlan' | 'importHandover'>,
     status = LeaseStatus.ACTIVE,
   ) {
-    return manager.getRepository(Lease).save({
-      autoRenew: true,
-      ...snapshot,
-      status,
-    });
+    const { importHandover, checkoutPlan, ...terms } = snapshot;
+    const lease = await manager
+      .getRepository(Lease)
+      .save({ autoRenew: true, ...terms, status });
+    if (importHandover)
+      await this.saveImportHandover(manager, lease.id, importHandover);
+    if (checkoutPlan)
+      await this.setCheckoutPlan(manager, lease.id, checkoutPlan);
+    return Object.assign(lease, { importHandover, checkoutPlan });
   }
 
   /** 更新迁入核对时允许调整的租约字段。 */
-  updateImportedLease(
+  async updateImportedLease(
     manager: EntityManager,
     id: string,
     changes: Partial<
@@ -314,7 +339,22 @@ export class LeaseLifecycleService {
       >
     >,
   ) {
-    return manager.getRepository(Lease).update(id, changes);
+    const { importHandover, ...terms } = changes;
+    if (Object.keys(terms).length)
+      await manager.getRepository(Lease).update(id, terms);
+    if (importHandover !== undefined)
+      await this.saveImportHandover(manager, id, importHandover);
+  }
+
+  private saveImportHandover(
+    manager: EntityManager,
+    id: string,
+    handover: Lease['importHandover'],
+  ) {
+    return manager.query('SELECT save_lease_import_handover($1,$2::jsonb)', [
+      id,
+      handover,
+    ]);
   }
 
   addImportedFee(
@@ -403,9 +443,9 @@ export class LeaseLifecycleService {
         status: LeaseStatus.ACTIVE,
         autoRenew: false,
         endDate: LessThan(startOfDay(today).toDate()),
-        importHandover: Raw(
-          (alias) =>
-            `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+        id: Raw(
+          () =>
+            `NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=leases.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED')`,
         ),
       },
       { status: LeaseStatus.EXPIRED },

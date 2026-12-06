@@ -1,3 +1,4 @@
+import { NormalizeRentalRelations1797206400000 } from '../src/database/migrations/1797206400000-NormalizeRentalRelations';
 import { MeterReading } from '../src/modules/bills/entities/meter-reading.entity';
 import request from 'supertest';
 import { NetworkServiceBilling1796601600000 } from '../src/database/migrations/1796601600000-NetworkServiceBilling';
@@ -796,7 +797,10 @@ describe('合同外收费 (e2e)', () => {
       await manager.query(
         'ALTER TABLE lease_charges DROP COLUMN "prepaidThrough"',
       );
+      const normalized = new NormalizeRentalRelations1797206400000();
+      await normalized.down(manager.queryRunner!);
       await new NetworkServiceBilling1796601600000().up(manager.queryRunner!);
+      await normalized.up(manager.queryRunner!);
     });
     const service = await db
       .getRepository(LeaseCharge)

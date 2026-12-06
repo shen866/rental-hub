@@ -80,6 +80,11 @@ it('正式工作簿迁入空库后保留公寓应付、月费进度、换房与�
     await runner.startTransaction();
     try {
       const m = runner.manager;
+      const batchId = randomUUID();
+      await m.query(
+        'INSERT INTO import_batches (id,"fileName") VALUES ($1,$2)',
+        [batchId, '来源资料'],
+      );
       const source = await app.get(MigrationImporter).execute(
         m,
         {
@@ -143,7 +148,7 @@ it('正式工作簿迁入空库后保留公寓应付、月费进度、换房与�
             },
           ],
         },
-        randomUUID(),
+        batchId,
         '来源资料',
         userId,
       );

@@ -35,7 +35,7 @@ export class KeyDepositsService {
     const deposits = await this.deposits.findByLeaseId(leaseId, manager);
     const lease = await manager.findOne(Lease, {
       where: { id: leaseId },
-      select: { importHandover: true },
+      select: { id: true, importHandover: true },
     });
     return summarizeKeys(
       records,

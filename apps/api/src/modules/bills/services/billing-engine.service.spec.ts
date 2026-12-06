@@ -449,7 +449,7 @@ describe('BillingEngineService', () => {
       expect(result.billIds).toHaveLength(3);
       expect(depositService.linkToBill).toHaveBeenCalledWith(
         'd-ROOM',
-        { billId: 'b3' },
+        { billId: result.billIds[2] },
         expect.anything(),
       );
     });
@@ -491,7 +491,9 @@ describe('BillingEngineService', () => {
       const result = await service.billUpTo('l1', {
         horizon: utc('2025-01-01'),
       });
-      expect(result.billIds).toEqual(['b1']);
+      expect(result.billIds).toEqual([
+        (billsRepo.save.mock.calls[0][0] as Bill).id,
+      ]);
       expect(billsRepo.save).toHaveBeenCalledTimes(1);
       expect(billsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ name: '管理费' }),

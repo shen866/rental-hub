@@ -12,6 +12,7 @@ describe('LeaseLifecycleService', () => {
   let service: LeaseLifecycleService;
   let leasesRepo: { find: jest.Mock; update: jest.Mock };
   let manager: {
+    query: jest.Mock;
     getRepository: () => { update: jest.Mock; findOne: jest.Mock };
   };
   let managerUpdate: jest.Mock;
@@ -24,6 +25,7 @@ describe('LeaseLifecycleService', () => {
     managerUpdate = jest.fn().mockResolvedValue({ affected: 1 });
     managerFindOne = jest.fn();
     manager = {
+      query: jest.fn(),
       getRepository: () => ({ update: managerUpdate, findOne: managerFindOne }),
     };
     dataSource = {

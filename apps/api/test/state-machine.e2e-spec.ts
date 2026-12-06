@@ -315,9 +315,10 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
   it('登记退租意向后仍通过数据库唯一索引排除全部占用状态', async () => {
     const fixture = await createPropertyFixture(RoomStatus.OCCUPIED);
     const lease = await createLease(fixture, LeaseStatus.ACTIVE);
-    await dataSource.getRepository(Lease).update(lease.id, {
-      checkoutPlan: { terminateDate: '2026-11-20' },
-    });
+    await dataSource.query(
+      'INSERT INTO lease_checkout_plans ("leaseId","terminateDate") VALUES ($1,$2)',
+      [lease.id, '2026-11-20'],
+    );
 
     for (const status of [
       LeaseStatus.PENDING_PAYMENT,

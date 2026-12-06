@@ -82,7 +82,7 @@ export class ManualExpensesService {
     const expense = await manager.getRepository(Expense).save({
       masterLeaseId: input.masterLeaseId,
       openingSourceId: input.sourceBillId,
-      apartmentId: input.apartmentId,
+      apartmentId: input.masterLeaseId ? null : input.apartmentId,
       source: manual
         ? ExpenseSource.MANUAL
         : category === ExpenseCategory.DEPOSIT
@@ -182,14 +182,18 @@ export class ManualExpensesService {
           .getRepository(ExpenseItem)
           .findBy({ expenseId: id }),
       };
+      const keepContract =
+        expense.masterLeaseId &&
+        (await manager.getRepository(MasterLease).existsBy({
+          id: expense.masterLeaseId,
+          apartmentId: input.apartmentId,
+        }));
       const after = {
         ...expense,
         ...this.values(input),
         // 历史关联用于合同结算；支出改归其他公寓时解除原关联。
-        masterLeaseId:
-          expense.apartmentId === input.apartmentId
-            ? expense.masterLeaseId
-            : null,
+        masterLeaseId: keepContract ? expense.masterLeaseId : null,
+        apartmentId: keepContract ? null : input.apartmentId,
         revision: expense.revision + 1,
         status:
           input.amount === expense.paidAmount
@@ -207,7 +211,7 @@ export class ManualExpensesService {
         before,
         after,
       });
-      return after;
+      return { ...after, apartmentId: input.apartmentId };
     });
   }
 

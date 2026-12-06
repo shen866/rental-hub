@@ -7,6 +7,7 @@ import {
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
+  Unique,
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { LandlordDepositTransaction } from './landlord-deposit-transaction.entity';
@@ -26,6 +27,7 @@ export enum LandlordDepositStatus {
  * 在事务内重算的冗余快照，唯一事实源是流水。
  */
 @Entity('landlord_deposits')
+@Unique('uq_landlord_deposit_contract', ['masterLeaseId'])
 export class LandlordDeposit {
   @PrimaryGeneratedColumn('uuid')
   id: string;

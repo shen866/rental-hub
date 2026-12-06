@@ -120,7 +120,6 @@ describe('Payment refunds with PostgreSQL (integration)', () => {
       paidAmount: 100,
     });
     const payment = await dataSource.getRepository(Payment).save({
-      billId: bill.id,
       leaseId: lease.id,
       requestId: randomUUID(),
       recordedById: operatorId,
@@ -130,6 +129,21 @@ describe('Payment refunds with PostgreSQL (integration)', () => {
       method: PaymentMethod.BANK_TRANSFER,
       paidAt: new Date(),
     });
+    await dataSource.query(
+      'INSERT INTO payment_bills ("paymentId","billId","isPrimary") VALUES ($1,$2,true)',
+      [payment.id, bill.id],
+    );
+    expect(
+      await dataSource
+        .getRepository(Payment)
+        .findOneByOrFail({ id: payment.id }),
+    ).toMatchObject({ billId: bill.id });
+    await expect(
+      dataSource.query(
+        'UPDATE bill_statement_items SET "issuedAmount"=1 WHERE "billId"=$1',
+        [bill.id],
+      ),
+    ).rejects.toThrow('已出具账单的费用及出账金额不能更改');
     await dataSource.getRepository(PaymentAllocation).save({
       paymentId: payment.id,
       billId: bill.id,

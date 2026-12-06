@@ -95,12 +95,14 @@ export class ExpensesService {
       where: { id: In(pageRows.map((row) => row.id)) },
       relations: {
         apartment: true,
-        masterLease: true,
+        masterLease: { apartment: true },
         items: true,
         disbursements: true,
       },
     });
-    const byId = new Map(loaded.map((expense) => [expense.id, expense]));
+    const byId = new Map(
+      loaded.map((expense) => [expense.id, this.withApartment(expense)]),
+    );
     return {
       items: pageRows.map((row) => byId.get(row.id) as Expense),
       total,
@@ -113,13 +115,13 @@ export class ExpensesService {
       where: { id },
       relations: {
         apartment: true,
-        masterLease: true,
+        masterLease: { apartment: true },
         items: true,
         disbursements: true,
       },
     });
     if (!expense) throw new NotFoundException('应付账单不存在');
-    return expense;
+    return this.withApartment(expense);
   }
 
   /**
@@ -295,6 +297,15 @@ export class ExpensesService {
   private inPeriod(date: Date, start: Date, end: Date): boolean {
     const day = dayjs.utc(date);
     return day.isBefore(end, 'day') && !day.isBefore(start, 'day');
+  }
+
+  private withApartment(expense: Expense) {
+    if (!expense.masterLease) return expense;
+    return {
+      ...expense,
+      apartmentId: expense.masterLease.apartmentId,
+      apartment: expense.masterLease.apartment,
+    };
   }
 
   private belongsToApartment(expense: Expense, apartmentId?: string): boolean {

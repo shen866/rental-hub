@@ -5,6 +5,7 @@ import {
   DeleteDateColumn,
   Entity,
   ForeignKey,
+  VirtualColumn,
   Index,
   JoinColumn,
   ManyToOne,
@@ -87,6 +88,7 @@ export const OCCUPYING_LEASE_STATUSES = [
 
 /** 租约：房间与租客之间的一段租赁关系 */
 @Entity('leases')
+@Index('idx_lease_master_contract', ['masterLeaseId'])
 @Index(['roomId', 'status'])
 // 房间排他：同一房间同一时间最多一份生效租约（含到期未退仍占用者）
 @Index('uq_leases_room_active', ['roomId'], {
@@ -116,7 +118,11 @@ export class Lease {
 
   /** 导入收费接续范围；普通签约为 null。 */
   @ApiPropertyOptional({ type: () => ImportHandoverStateDto })
-  @Column({ type: 'jsonb', nullable: true })
+  @VirtualColumn({
+    type: 'jsonb',
+    query: (lease) =>
+      `SELECT details FROM lease_import_details WHERE "leaseId"=${lease}.id`,
+  })
   importHandover?: ImportHandover | null;
 
   /** 租约编号：系统签约与历史迁入共用 ZL 序列；迁入租约与其外部编号一致 */
@@ -147,7 +153,11 @@ export class Lease {
   endDate: Date | null;
 
   /** 退租意向，与租约状态和账期独立。 */
-  @Column({ type: 'jsonb', nullable: true })
+  @VirtualColumn({
+    type: 'jsonb',
+    query: (lease) =>
+      `SELECT jsonb_strip_nulls(to_jsonb(p)-'leaseId') FROM lease_checkout_plans p WHERE p."leaseId"=${lease}.id`,
+  })
   checkoutPlan?: LeaseCheckoutPlanDto | null;
 
   /** 最初签署的固定租期到期日，续约及转不定期时永久保留。 */

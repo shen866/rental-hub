@@ -1,3 +1,4 @@
+import { saveRoleWithPermissions } from '../src/modules/identity/role-permissions';
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DataSource, In } from 'typeorm';
@@ -13,7 +14,6 @@ import { PaymentsService } from '../src/modules/bills';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
 import { PaymentRefund } from '../src/modules/bills/entities/payment-refund.entity';
 import { createReceivable } from '../src/modules/bills/utils/create-receivable';
-import { Role } from '../src/modules/identity/entities/role.entity';
 import { User } from '../src/modules/identity/entities/user.entity';
 import { createTestApp, createUser } from './helpers';
 import { createPaidLease, createUnpaidFee } from './paid-lease.fixture';
@@ -319,11 +319,13 @@ describe('账期、减免与核销追缴 (e2e)', () => {
       reason: '减免尾款',
     };
     const collector = await createUser(app, 'operator');
-    const role = await db.getRepository(Role).save({
-      name: '仅收款',
-      code: randomUUID(),
-      permissions: ['payment:collect'],
-    });
+    const role = await db.transaction((manager) =>
+      saveRoleWithPermissions(manager, {
+        name: '仅收款',
+        code: randomUUID(),
+        permissions: ['payment:collect'],
+      }),
+    );
     await db.getRepository(User).update(collector.userId, { roleId: role.id });
     await f.req.post(url).set(collector.headers).send(adjustment).expect(403);
     await f.req

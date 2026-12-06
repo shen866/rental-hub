@@ -241,8 +241,9 @@ export class LeaseChargesService {
       const rents = manager
         .getRepository(Bill)
         .createQueryBuilder('rent')
+        .leftJoinAndSelect('rent.issuance', 'issuance')
         .leftJoinAndSelect(
-          'rent.statement',
+          'issuance.statement',
           'statement',
           'statement.issueTransaction = txid_current()',
         )
@@ -287,7 +288,7 @@ export class LeaseChargesService {
         if (!period) continue;
         const key = startOfDay(rent.billingCycleStart).format('YYYY-MM-DD');
         const statementId =
-          rent.statement?.id ?? supplements.get(key) ?? randomUUID();
+          rent.issuance?.statement?.id ?? supplements.get(key) ?? randomUUID();
         supplements.set(key, statementId);
         const { bill } = await this.extraBills.create(
           lease,
@@ -303,7 +304,7 @@ export class LeaseChargesService {
           {
             statementId,
             billingCycleStart: rent.billingCycleStart,
-            billingDate: rent.statement
+            billingDate: rent.issuance?.statement
               ? rent.billingDate
               : businessDateStart(),
             dueDate: rent.dueDate,

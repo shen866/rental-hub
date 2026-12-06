@@ -1,3 +1,4 @@
+import { insertMasterLease } from './master-lease-escalations';
 import {
   BadRequestException,
   Injectable,
@@ -144,23 +145,21 @@ export class MasterLeasesService {
     )
       ? MasterLeaseStatus.EXPIRED
       : MasterLeaseStatus.ACTIVE;
-    return manager.getRepository(MasterLease).save(
-      manager.getRepository(MasterLease).create({
-        apartmentId: dto.apartmentId,
-        landlordId: dto.landlordId,
-        startDate: startOfDay(dto.startDate).toDate(),
-        endDate: startOfDay(dto.endDate).toDate(),
-        rentCycle: dto.rentCycle,
-        paymentDay: dto.paymentDay ?? startOfDay(dto.startDate).date(),
-        rentAmount: dto.rentAmount,
-        depositAmount: dto.depositAmount ?? 0,
-        // 起收租日期：有免租期时显式录入；缺省回退 startDate
-        rentStartDate: dto.rentStartDate
-          ? startOfDay(dto.rentStartDate).toDate()
-          : startOfDay(dto.startDate).toDate(),
-        escalations: dto.escalations ?? [],
-        status,
-      }),
-    );
+    return insertMasterLease(manager, {
+      apartmentId: dto.apartmentId,
+      landlordId: dto.landlordId,
+      startDate: startOfDay(dto.startDate).toDate(),
+      endDate: startOfDay(dto.endDate).toDate(),
+      rentCycle: dto.rentCycle,
+      paymentDay: dto.paymentDay ?? startOfDay(dto.startDate).date(),
+      rentAmount: dto.rentAmount,
+      depositAmount: dto.depositAmount ?? 0,
+      // 起收租日期：有免租期时显式录入；缺省回退 startDate
+      rentStartDate: dto.rentStartDate
+        ? startOfDay(dto.rentStartDate).toDate()
+        : startOfDay(dto.startDate).toDate(),
+      escalations: dto.escalations ?? [],
+      status,
+    });
   }
 }

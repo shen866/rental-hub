@@ -28,7 +28,8 @@ export async function createTestApp(
     .query(`UPDATE system_state SET initialized = $1 WHERE key = 'default'`, [
       initialized,
     ]);
-  await app.init();
+  // 共用一个回环监听端口，避免并发请求之间关闭并复用临时监听器。
+  await app.listen(0, '127.0.0.1');
   return app;
 }
 

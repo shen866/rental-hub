@@ -49,7 +49,8 @@ export enum ExpenseBillKind {
 @Entity('expenses')
 @Check(
   'CHK_expense_source',
-  `(source = 'CONTRACT' AND "masterLeaseId" IS NOT NULL) OR (source = 'MANUAL' AND "apartmentId" IS NOT NULL AND "expenseCategory" IS NOT NULL AND "occurredDate" IS NOT NULL) OR (source = 'DEPOSIT' AND "masterLeaseId" IS NOT NULL)`,
+  `num_nonnulls("apartmentId","masterLeaseId")=1 AND ((source IN ('CONTRACT','DEPOSIT') AND "masterLeaseId" IS NOT NULL)
+    OR (source='MANUAL' AND "expenseCategory" IS NOT NULL AND "occurredDate" IS NOT NULL))`,
 )
 @Index(['masterLeaseId', 'billingDate'])
 export class Expense {

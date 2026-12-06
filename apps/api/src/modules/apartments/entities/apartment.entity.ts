@@ -4,6 +4,7 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
+  ForeignKey,
   Index,
   OneToMany,
   PrimaryGeneratedColumn,
@@ -35,6 +36,12 @@ export const RENTABLE_APARTMENT_STATUSES = [ApartmentStatus.OPERATING];
 
 /** 公寓：组织下管理的一栋/一处物业 */
 @Entity('apartments')
+@ForeignKey(
+  'master_leases',
+  ['currentMasterLeaseId', 'id'],
+  ['id', 'apartmentId'],
+  { name: 'fk_apartment_current_contract' },
+)
 // 迁入建档编号批内/跨批次唯一（不区分大小写由查询侧 LOWER 保证），软删后可复用编号
 @Index('uq_apartments_code', ['code'], {
   unique: true,
@@ -81,7 +88,7 @@ export class Apartment {
   defaultPowerUnitPrice?: number | null;
 
   /** 当前生效的拿房合同（由 masterLease.activate 写入、terminate 清空） */
-  @Column({ type: 'varchar', nullable: true })
+  @Column({ type: 'uuid', nullable: true })
   currentMasterLeaseId?: string | null;
 
   @Column({ type: 'int', nullable: true })

@@ -45,9 +45,15 @@ export const refundAvailable = (
     ? 0
     : Math.max(0, subMoney(bill.paidAmount, bill.totalAmount));
 
-export const billMoneyView = (bill: Bill) => ({
-  ...bill,
-  collectibleAmount: collectibleAmount(bill),
-  refundAvailable: refundAvailable(bill),
-  recoverableAmount: recoverableAmount(bill),
-});
+export const billMoneyView = (bill: Bill) => {
+  const { issuance, ...details } = bill;
+  return {
+    ...details,
+    ...(issuance === undefined
+      ? {}
+      : { statement: issuance?.statement ?? null }),
+    collectibleAmount: collectibleAmount(bill),
+    refundAvailable: refundAvailable(bill),
+    recoverableAmount: recoverableAmount(bill),
+  };
+};

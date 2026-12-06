@@ -49,6 +49,8 @@ export type RepoMock = {
 
 export type QueryBuilderMock = {
   where: jest.Mock;
+  distinctOn: jest.Mock;
+  addOrderBy: jest.Mock;
   orderBy: jest.Mock;
   getMany: jest.Mock;
 };
@@ -60,6 +62,8 @@ const createQueryBuilderMock = (): QueryBuilderMock => {
   const builder = {
     where: jest.fn(),
     orderBy: jest.fn(),
+    addOrderBy: jest.fn().mockReturnThis(),
+    distinctOn: jest.fn().mockReturnThis(),
     getMany: jest.fn().mockResolvedValue([]),
   };
   builder.where.mockReturnValue(builder);
@@ -104,6 +108,7 @@ export const createRepoMock = (idPrefix: string): RepoMock => {
 };
 
 export type CheckoutTestHarness = {
+  query: jest.Mock;
   services: {
     checkout: CheckoutService;
     queries: CheckoutQueryService;
@@ -254,9 +259,10 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
     if (!repo) throw new Error(`missing repo mock for ${String(entity)}`);
     return repo;
   });
+  const query = jest.fn().mockResolvedValue([]);
   const manager = {
     getRepository,
-    query: jest.fn().mockResolvedValue([]),
+    query,
   } as unknown as EntityManager;
   const dataSource = {
     getRepository,
@@ -312,6 +318,7 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
     },
     repos,
     settlementQueryBuilder,
+    query,
     rentSettlement,
     depositService,
     paymentsService,

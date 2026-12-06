@@ -255,27 +255,45 @@ export class RoomLifecycleService {
   /** 资料编辑只更新档案字段，房态由业务流程维护。 */
   async saveManualEdit(
     room: Room,
-    { status, ...details }: Partial<Room>,
+    { status, furnishings, ...details }: Partial<Room>,
   ): Promise<void> {
     if (status !== undefined && status !== room.status) {
       throw new BadRequestException('房态由业务流程更新，不能手动修改');
     }
-    if (Object.keys(details).length)
-      await this.roomsRepository.update(room.id, details);
+    if (furnishings === undefined) {
+      if (Object.keys(details).length)
+        await this.roomsRepository.update(room.id, details);
+      return;
+    }
+    await this.roomsRepository.manager.transaction(async (manager) => {
+      await manager
+        .getRepository(Room)
+        .update(room.id, { ...details, updatedAt: new Date() });
+      await manager.query('DELETE FROM room_furnishings WHERE "roomId"=$1', [
+        room.id,
+      ]);
+      if (furnishings?.length)
+        await manager.query(
+          `INSERT INTO room_furnishings ("roomId",position,name)
+          SELECT $1,position,name FROM unnest($2::text[]) WITH ORDINALITY f(name,position)`,
+          [room.id, furnishings],
+        );
+    });
   }
 
   /** 按当前房源的出租单元数平均分摊上游成本。 */
-  async recalculateCostShares(
-    manager: EntityManager,
-    apartmentId: string,
-  ): Promise<void> {
-    const repo = this.roomRepo(manager);
-    const rooms = await repo.find({
-      where: { apartmentId, status: Not(RoomStatus.EXITED) },
-    });
-    if (rooms.length === 0) return;
-    const shareRatio = 1 / rooms.length;
-    await repo.update({ apartmentId }, { shareRatio });
+  async recalculateCostShares(manager: EntityManager, apartmentId: string) {
+    await manager.query(
+      'SELECT id FROM apartments WHERE id=$1 FOR NO KEY UPDATE',
+      [apartmentId],
+    );
+    const rows: { share: number }[] = await manager.query(
+      `WITH changed AS (UPDATE apartments SET "roomCostShare"=COALESCE(
+        (SELECT 1::numeric/nullif(count(*),0) FROM rooms WHERE "apartmentId"=$1 AND "deletedAt" IS NULL AND status<>'EXITED'),
+        "roomCostShare") WHERE id=$1 RETURNING "roomCostShare") SELECT "roomCostShare"::float8 AS share FROM changed`,
+      [apartmentId],
+    );
+    return rows[0].share;
   }
 
   private roomRepo(manager?: EntityManager): Repository<Room> {

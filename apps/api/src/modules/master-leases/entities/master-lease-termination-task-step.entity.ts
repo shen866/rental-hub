@@ -2,7 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
-  Index,
+  VirtualColumn,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -30,9 +30,6 @@ export enum MasterLeaseTerminationStepType {
  * stepKey 稳定（lease:<id> / master-lease），唯一约束保证重试不重复建步。
  */
 @Entity('master_lease_termination_task_steps')
-@Index('IDX_master_lease_termination_steps_task_key', ['taskId', 'stepKey'], {
-  unique: true,
-})
 export class MasterLeaseTerminationTaskStep {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -41,13 +38,17 @@ export class MasterLeaseTerminationTaskStep {
   taskId: string;
 
   /** 稳定步骤标识：lease:<leaseId> 或 master-lease */
-  @Column()
+  @VirtualColumn({
+    type: 'text',
+    query: (step) =>
+      `COALESCE('lease:'||${step}."leaseId"::text,'master-lease')`,
+  })
   stepKey: string;
 
-  @Column({
-    type: 'enum',
-    enum: MasterLeaseTerminationStepType,
-    enumName: 'master_lease_termination_task_steps_type_enum',
+  @VirtualColumn({
+    type: 'text',
+    query: (step) =>
+      `CASE WHEN ${step}."leaseId" IS NULL THEN 'MASTER_LEASE' ELSE 'LEASE' END`,
   })
   stepType: MasterLeaseTerminationStepType;
 

@@ -1,5 +1,6 @@
 import {
   Column,
+  VirtualColumn,
   CreateDateColumn,
   Entity,
   PrimaryGeneratedColumn,
@@ -23,7 +24,11 @@ export class Role {
   description?: string | null;
 
   /** 权限串数组，'*' 表示全部权限 */
-  @Column('text', { array: true })
+  @VirtualColumn({
+    type: 'text',
+    query: (role) =>
+      `ARRAY(SELECT permission FROM role_permissions WHERE "roleId"=${role}.id ORDER BY position)`,
+  })
   permissions: string[];
 
   /** 是否为系统预置角色（预置角色不可修改/删除） */

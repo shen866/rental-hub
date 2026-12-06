@@ -12,7 +12,6 @@ import {
   DataSource,
   EntityManager,
   ILike,
-  IsNull,
   In,
   Not,
   Raw,
@@ -152,13 +151,8 @@ export class LeasesService {
                   : leaseStatusFilter(status),
           }
         : {}),
-      ...(status === 'CHECKOUT_PLANNED' ? { checkoutPlan: Not(IsNull()) } : {}),
       ...(filters?.roomId ? { roomId: filters.roomId } : {}),
       ...(filters?.apartmentId ? { room } : {}),
-      importHandover: Raw(
-        (alias) =>
-          `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
-      ),
     };
     const term = filters?.keyword?.trim();
     const match = ILike(`%${term}%`);
@@ -178,6 +172,13 @@ export class LeasesService {
               { ...where, tenant: { name: match } },
             ]
           : where,
+      );
+    query.andWhere(
+      `NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED')`,
+    );
+    if (status === 'CHECKOUT_PLANNED')
+      query.andWhere(
+        `EXISTS (SELECT FROM lease_checkout_plans p WHERE p."leaseId"=lease.id)`,
       );
     if (filters?.sortBy === 'roomNo') {
       query
@@ -290,8 +291,9 @@ export class LeasesService {
     const stagedOccupancy = await this.leasesRepository
       .createQueryBuilder('lease')
       .where('lease.roomId = :roomId', { roomId: room.id })
-      .andWhere(`lease."importHandover"->>'managementStatus' = 'STAGED'`)
-      .andWhere(`lease."importHandover"->>'occupancy' = '在住'`)
+      .andWhere(
+        `EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus"='STAGED' AND h.occupancy='在住')`,
+      )
       .getExists();
     if (stagedOccupancy)
       throw new BadRequestException('该房间存在待迁入租约，请先完成迁入确认');

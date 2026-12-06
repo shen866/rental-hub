@@ -1,5 +1,6 @@
 import {
   Column,
+  VirtualColumn,
   CreateDateColumn,
   Entity,
   Index,
@@ -42,7 +43,10 @@ export class LeaseContract {
   contentType: string;
 
   /** 文件字节数 */
-  @Column({ type: 'int' })
+  @VirtualColumn({
+    type: 'int',
+    query: (contract) => `octet_length(${contract}.data)`,
+  })
   size: number;
 
   /** 文件内容；select: false —— 列表/详情不加载，仅预览端点显式取出；不出现在 API 契约 */

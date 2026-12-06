@@ -1,10 +1,14 @@
 import {
+  insertMasterLease,
+  type MasterLeaseTerms,
+} from './master-lease-escalations';
+import {
   BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DeepPartial, EntityManager, In } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
@@ -25,14 +29,11 @@ export class MasterLeaseLifecycleService {
   /** 已在履行的合同从接管日对应的账期开始生成应付。 */
   createImportedMasterLease(
     manager: EntityManager,
-    snapshot: Omit<
-      DeepPartial<MasterLease>,
-      'id' | 'status' | 'nextBillingDate'
-    > & {
+    snapshot: Omit<MasterLeaseTerms, 'id' | 'status' | 'nextBillingDate'> & {
       billingFromDate: Date;
     },
   ) {
-    return manager.getRepository(MasterLease).save({
+    return insertMasterLease(manager, {
       ...snapshot,
       nextBillingDate: snapshot.billingFromDate,
       status: MasterLeaseStatus.ACTIVE,

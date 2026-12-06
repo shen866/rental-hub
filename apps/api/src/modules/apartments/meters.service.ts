@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { Meter, MeterScope, MeterType } from './entities/meter.entity';
+import { Meter, MeterType } from './entities/meter.entity';
 
 /** 自动生成表计编号中随机段的长度 */
 const AUTO_CODE_LENGTH = 6;
@@ -17,7 +17,7 @@ export class MetersService {
     manager?: EntityManager,
   ): Promise<Meter | null> {
     return this.meters(manager).findOne({
-      where: { scope: MeterScope.ROOM, roomId, type },
+      where: { roomId, type },
     });
   }
 
@@ -36,7 +36,6 @@ export class MetersService {
       .insert()
       .into(Meter)
       .values({
-        scope: MeterScope.ROOM,
         type,
         roomId,
         apartmentId: null,
@@ -45,7 +44,7 @@ export class MetersService {
       // 唯一索引冲突（并发首建）时忽略，随后重查必然命中
       .orIgnore()
       .execute();
-    return meters.findOneByOrFail({ scope: MeterScope.ROOM, roomId, type });
+    return meters.findOneByOrFail({ roomId, type });
   }
 
   private meters(manager?: EntityManager) {

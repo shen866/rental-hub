@@ -23,7 +23,7 @@ const leaseReceiptsSql = `
 export const operatingReceiptEntriesSql = `
   SELECT l."roomId", cash."occurredAt", cash.amount FROM (${leaseReceiptsSql}) cash
   JOIN leases l ON l.id = cash."leaseId"
-  WHERE l."importHandover" IS NULL OR l."importHandover" @> '{"managementStatus":"MANAGED"}'::jsonb
+  WHERE NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=l.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED')
   UNION ALL
   SELECT b."roomId", b."depositPaidAt", b."depositAmount" FROM bookings b
   WHERE b."depositAmount" IS NOT NULL AND b."paymentId" IS NULL

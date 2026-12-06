@@ -1,3 +1,4 @@
+import { saveRoleWithPermissions } from '../src/modules/identity/role-permissions';
 import { LeaseLifecycleService } from '../src/modules/leases';
 import { BookingsService } from '../src/modules/bookings';
 import { BillingEngineService } from '../src/modules/bills';
@@ -23,7 +24,6 @@ import { LedgerService } from '../src/modules/ledger/ledger.service';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
 import { Deposit } from '../src/modules/leases/entities/deposit.entity';
-import { Role } from '../src/modules/identity/entities/role.entity';
 import { User } from '../src/modules/identity/entities/user.entity';
 import { Tenant } from '../src/modules/tenants/entities/tenant.entity';
 import {
@@ -839,11 +839,13 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       checkInDate: businessToday(),
     };
     const clerk = await createUser(app);
-    const role = await dataSource.getRepository(Role).save({
-      code: 'booking-clerk',
-      name: '签约经办',
-      permissions: ['lease:manage'],
-    });
+    const role = await dataSource.transaction((manager) =>
+      saveRoleWithPermissions(manager, {
+        code: 'booking-clerk',
+        name: '签约经办',
+        permissions: ['lease:manage'],
+      }),
+    );
     await dataSource
       .getRepository(User)
       .update(clerk.userId, { roleId: role.id });

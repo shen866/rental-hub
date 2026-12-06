@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource, EntityManager } from 'typeorm';
+import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { Apartment } from '../../apartments/entities/apartment.entity';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import { ManualExpenseDto, ManualExpenseType } from '../dto/manual-expense.dto';
@@ -47,6 +48,13 @@ describe('ManualExpensesService', () => {
           findOne: jest
             .fn()
             .mockResolvedValue({ id: 'a1', status: 'OPERATING' }),
+        },
+      ],
+      [
+        MasterLease,
+        {
+          existsBy: ({ apartmentId }: { apartmentId: string }) =>
+            apartmentId === dto.apartmentId,
         },
       ],
       [Expense, expenseRepo],
@@ -136,7 +144,7 @@ describe('ManualExpensesService', () => {
       expenseRepo.findOne.mockResolvedValue({
         id: 'e1',
         source: ExpenseSource.MANUAL,
-        apartmentId: dto.apartmentId,
+        apartmentId: null,
         masterLeaseId: 'ml1',
         revision: 0,
         paidAmount: 0,

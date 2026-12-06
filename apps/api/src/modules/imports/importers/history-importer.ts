@@ -7,7 +7,7 @@ import { firstImportedCycle } from '../billing-month';
 import { FEE_FIELDS, readAdditionalFees } from '../lease-fees';
 import { IMPORT_RENT_CYCLES } from '../rent-cycle';
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { EntityManager, Raw, In, IsNull, MoreThan } from 'typeorm';
+import { Not, EntityManager, Raw, In, IsNull, MoreThan } from 'typeorm';
 import {
   businessToday,
   startOfDay,
@@ -254,13 +254,9 @@ export class HistoryImporter {
     leaseRef: string,
     lock = false,
   ): Promise<Lease | null> {
-    // TypeORM 对 jsonb 列传入的 Raw 别名不带引号（Lease.importHandover 被 PG 当成小写表名），
-    // 故显式写带引号的实体别名
     const where = {
-      importHandover: Raw(
-        () => `"Lease"."importHandover"->>'leaseRef' = :leaseRef`,
-        { leaseRef },
-      ),
+      ref: leaseRef,
+      importHandover: Not(IsNull()),
     };
     if (!lock)
       return manager.getRepository(Lease).findOne({

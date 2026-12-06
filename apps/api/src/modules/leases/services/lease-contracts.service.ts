@@ -110,10 +110,10 @@ export class LeaseContractsService {
           side,
           originalName: decodeMultipartFileName(file.originalname),
           contentType: sniffImageContentType(file.buffer)!,
-          size: file.buffer.length,
           data: file.buffer,
         }),
       );
+      contract.size = file.buffer.length;
       return this.toResponseDto(contract);
     });
   }

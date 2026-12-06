@@ -574,7 +574,7 @@ describe('PaymentsService', () => {
         {
           id: 'p1',
           billId: 'b1',
-          bill: { leaseId: 'l1' },
+          leaseId: 'l1',
           amount: 600,
           discountAmount: 0,
           method: PaymentMethod.CASH,
@@ -584,7 +584,7 @@ describe('PaymentsService', () => {
         {
           id: 'p2',
           billId: 'b2',
-          bill: { leaseId: 'l1' },
+          leaseId: 'l1',
           amount: 200,
           discountAmount: 0,
           method: PaymentMethod.CASH,
@@ -611,7 +611,7 @@ describe('PaymentsService', () => {
         {
           id: 'p1',
           billId: 'b1',
-          bill: { leaseId: 'l1' },
+          leaseId: 'l1',
           amount: 800,
           discountAmount: 0,
           method: PaymentMethod.CASH,

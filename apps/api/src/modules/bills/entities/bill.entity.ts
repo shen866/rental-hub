@@ -1,8 +1,10 @@
 import { DepositType } from '../../leases/entities/deposit.entity';
 import { MeterType } from '../../apartments/entities/meter.entity';
-import { BillStatement } from './bill-statement.entity';
+import { BillStatementItem } from './bill-statement-item.entity';
 import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
 import {
+  OneToOne,
+  VirtualColumn,
   Check,
   Column,
   CreateDateColumn,
@@ -11,6 +13,7 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  ManyToMany,
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
@@ -122,22 +125,22 @@ export class Bill {
   @Column({ type: 'integer', nullable: true })
   meterCycleMonths?: number | null;
 
-  @Column({ type: 'uuid', nullable: true })
+  @VirtualColumn({
+    type: 'uuid',
+    query: (bill) =>
+      `SELECT i."statementId" FROM bill_statement_items i WHERE i."billId"=${bill}.id`,
+  })
   statementId?: string | null;
 
   @ApiHideProperty()
-  @ManyToOne(() => BillStatement, {
-    nullable: true,
-    createForeignKeyConstraints: false,
-  })
-  @JoinColumn({ name: 'statementId' })
-  statement?: BillStatement | null;
+  @OneToOne(() => BillStatementItem, (item) => item.bill)
+  issuance?: BillStatementItem | null;
 
-  @Column('decimal', {
-    precision: 12,
-    scale: 2,
-    nullable: true,
+  @VirtualColumn({
+    type: 'numeric',
     transformer: decimalTransformer,
+    query: (bill) =>
+      `SELECT i."issuedAmount" FROM bill_statement_items i WHERE i."billId"=${bill}.id`,
   })
   issuedAmount?: number | null;
 
@@ -303,7 +306,9 @@ export class Bill {
   @JoinColumn({ name: 'leaseId' })
   lease: Lease;
 
-  @OneToMany(() => Payment, (payment) => payment.bill)
+  @ManyToMany(() => Payment, (payment) => payment.primaryBills, {
+    persistence: false,
+  })
   payments: Payment[];
 
   @OneToMany(() => PaymentAllocation, (allocation) => allocation.bill)
@@ -327,7 +332,9 @@ export function requireBillAmount(bill: Pick<Bill, 'totalAmount'>) {
 
 /** 已出账费用按所属整单的交租日归期，未分单及历史费用沿用原日期。 */
 export function receivableDueDate(
-  bill: Pick<Bill, 'statement' | 'dueDate' | 'billingCycleStart'>,
+  bill: Pick<Bill, 'issuance' | 'dueDate' | 'billingCycleStart'>,
 ) {
-  return bill.statement?.dueDate ?? bill.dueDate ?? bill.billingCycleStart;
+  return (
+    bill.issuance?.statement?.dueDate ?? bill.dueDate ?? bill.billingCycleStart
+  );
 }

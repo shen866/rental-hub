@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { NormalizeRentalRelations1797206400000 } from '../src/database/migrations/1797206400000-NormalizeRentalRelations';
 import { AppDataSource } from '../src/database/data-source';
 
 describe('首次安装和重复迁移', () => {
@@ -35,6 +37,111 @@ describe('首次安装和重复迁移', () => {
       `INSERT INTO bookings ("contactName",phone,note) VALUES ('王女士',E' \t',' ') RETURNING "contactName",phone,note`,
     );
     expect(rows).toEqual([{ contactName: '王女士', phone: null, note: null }]);
+  });
+
+  it('旧房间、权限、递增条款和验收单无损往返，归属冲突会回滚切换', async () => {
+    const runner = AppDataSource.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    try {
+      const migration = new NormalizeRentalRelations1797206400000();
+      await migration.down(runner);
+      const apartment = randomUUID(),
+        room = randomUUID(),
+        landlord = randomUUID(),
+        contract = randomUUID();
+      const checkout = randomUUID(),
+        role = randomUUID(),
+        settlement = randomUUID();
+      const tiers = [
+        { startCycle: 2, type: 'RATE', value: 0.025 },
+        { startCycle: 2, type: 'AMOUNT', value: 80 },
+      ];
+      const fees = [
+        { name: '换锁', amount: 25.5 },
+        { name: '换锁', amount: 15, note: '次卧' },
+      ];
+      const furnishings = ['床', '空调', '床'];
+      const grants = ['legacy.permission', 'bill.view'];
+      await runner.query(
+        'INSERT INTO apartments (id,name,address) VALUES ($1,$2,$3)',
+        [apartment, '甲公寓', '测试地址'],
+      );
+      await runner.query(
+        'INSERT INTO rooms (id,"apartmentId","roomNo",furnishings) VALUES ($1,$2,$3,$4)',
+        [room, apartment, '101', furnishings],
+      );
+      await runner.query(
+        'INSERT INTO roles (id,code,name,permissions) VALUES ($1,$2,$3,$4)',
+        [role, 'legacy', '旧角色', grants],
+      );
+      await runner.query('INSERT INTO landlords (id,name) VALUES ($1,$2)', [
+        landlord,
+        '旧业主',
+      ]);
+      await runner.query(
+        `INSERT INTO master_leases (id,"apartmentId","landlordId","rentAmount","startDate","endDate",escalations)
+        VALUES ($1,$2,$3,3000,'2025-01-01','2030-01-01',$4)`,
+        [contract, apartment, landlord, JSON.stringify(tiers)],
+      );
+      await runner.query(
+        `INSERT INTO checkouts (id,"masterLeaseId",status,"extraFees") VALUES ($1,$2,'INSPECTED',$3)`,
+        [checkout, contract, JSON.stringify(fees)],
+      );
+      await runner.query(
+        'INSERT INTO settlements (id,"checkoutId","masterLeaseId") VALUES ($1,$2,$3)',
+        [settlement, checkout, randomUUID()],
+      );
+      await runner.query('SAVEPOINT before_upgrade');
+      await expect(migration.up(runner)).rejects.toThrow(
+        '结算单与验收单的合同归属冲突',
+      );
+      await runner.query('ROLLBACK TO SAVEPOINT before_upgrade');
+      expect(
+        await runner.query(
+          `SELECT furnishings,to_regclass('room_furnishings') AS child FROM rooms WHERE id=$1`,
+          [room],
+        ),
+      ).toEqual([{ furnishings, child: null }]);
+      await runner.query(
+        'UPDATE settlements SET "masterLeaseId"=$1 WHERE id=$2',
+        [contract, settlement],
+      );
+      await migration.up(runner);
+      expect(
+        await runner.query(
+          'SELECT name FROM room_furnishings WHERE "roomId"=$1 ORDER BY position',
+          [room],
+        ),
+      ).toEqual(furnishings.map((name) => ({ name })));
+      expect(
+        await runner.query(
+          'SELECT permission FROM role_permissions WHERE "roleId"=$1 ORDER BY position',
+          [role],
+        ),
+      ).toEqual(grants.map((permission) => ({ permission })));
+      expect(
+        await runner.query(
+          'SELECT c."masterLeaseId" FROM settlements s JOIN checkouts c ON c.id=s."checkoutId" WHERE s.id=$1',
+          [settlement],
+        ),
+      ).toEqual([{ masterLeaseId: contract }]);
+      await migration.down(runner);
+      expect(
+        await runner.query(
+          'SELECT escalations FROM master_leases WHERE id=$1',
+          [contract],
+        ),
+      ).toEqual([{ escalations: tiers }]);
+      expect(
+        await runner.query('SELECT "extraFees" FROM checkouts WHERE id=$1', [
+          checkout,
+        ]),
+      ).toEqual([{ extraFees: fees }]);
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
   });
 
   it('再次执行迁移时没有待执行项', async () => {

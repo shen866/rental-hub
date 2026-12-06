@@ -1,9 +1,9 @@
+import { saveRoleWithPermissions } from '../src/modules/identity/role-permissions';
 import { LeaseCorrections1796860800000 } from '../src/database/migrations/1796860800000-LeaseCorrections';
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { LeaseBillingCursorService } from '../src/modules/leases';
 import { BillingEngineService } from '../src/modules/bills';
-import { Role } from '../src/modules/identity/entities/role.entity';
 import { User } from '../src/modules/identity/entities/user.entity';
 import { DataSource } from 'typeorm';
 import { createPaidLease } from './paid-lease.fixture';
@@ -203,12 +203,14 @@ describe('租约录入更正', () => {
   it('部分收款的应退差额只计实收，租约管理岗位可改备注但不能越权调账', async () => {
     const f = await fixture(1900);
     const account = await createUser(app, 'operator');
-    const role = await db.getRepository(Role).save({
-      code: 'correction-clerk',
-      name: '合同录入',
-      permissions: ['lease:view', 'lease:manage'],
-      system: false,
-    });
+    const role = await db.transaction((manager) =>
+      saveRoleWithPermissions(manager, {
+        code: 'correction-clerk',
+        name: '合同录入',
+        permissions: ['lease:view', 'lease:manage'],
+        system: false,
+      }),
+    );
     await db.getRepository(User).update(account.userId, { roleId: role.id });
     const version = (await f.versions())[0];
     const input = { ...version, rentAmount: 800, reason: '租金更正' };

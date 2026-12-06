@@ -78,11 +78,12 @@ export class LedgerService {
       }>
     >(
       `WITH tenant_leases AS (
-        SELECT l.id FROM leases l JOIN rooms r ON r.id=l."roomId" WHERE r."apartmentId"=$1 AND (l."importHandover" IS NULL OR l."importHandover" @> '{"managementStatus":"MANAGED"}'::jsonb)
+        SELECT l.id FROM leases l JOIN rooms r ON r.id=l."roomId" WHERE r."apartmentId"=$1 AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=l.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))
       ), period_bills AS (
         SELECT b.id, b.status, b."confirmedAmount", b."paidAmount", b."settlementOffsetAmount"
         FROM bills b JOIN tenant_leases l ON l.id=b."leaseId"
-        LEFT JOIN bill_statements s ON s.id=b."statementId"
+        LEFT JOIN bill_statement_items i ON i."billId"=b.id
+        LEFT JOIN bill_statements s ON s.id=i."statementId"
         WHERE b.category <> 'DEPOSIT' AND b."deletedAt" IS NULL AND b.status NOT IN ('VOID','UNVERIFIED') AND b."confirmedAmount" > 0
           AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") >= $4
           AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") < $5
@@ -256,7 +257,7 @@ export class LedgerService {
             status: Not(In([BillStatus.VOID, BillStatus.UNVERIFIED])),
             lease: { roomId: In(roomIds) },
           },
-          relations: { lease: true, statement: true },
+          relations: { lease: true, issuance: { statement: true } },
         })
       : [];
     const periodBills = bills.filter(

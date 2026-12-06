@@ -192,7 +192,27 @@ export class RoomsService {
           status,
         })),
       );
-      await this.roomLifecycle.recalculateCostShares(manager, apartmentId);
+      const furnishings = saved.flatMap((room, index) =>
+        (toCreate[index].furnishings ?? []).map((name, pos) => ({
+          roomId: room.id,
+          position: pos + 1,
+          name,
+        })),
+      );
+      if (furnishings.length)
+        await manager.query(
+          `INSERT INTO room_furnishings ("roomId",position,name)
+          SELECT "roomId",position,name FROM jsonb_to_recordset($1::jsonb) f("roomId" uuid,position int,name text)`,
+          [JSON.stringify(furnishings)],
+        );
+      const shareRatio = await this.roomLifecycle.recalculateCostShares(
+        manager,
+        apartmentId,
+      );
+      for (const [index, room] of saved.entries()) {
+        room.furnishings = toCreate[index].furnishings ?? [];
+        room.shareRatio = shareRatio;
+      }
       return saved;
     });
   }

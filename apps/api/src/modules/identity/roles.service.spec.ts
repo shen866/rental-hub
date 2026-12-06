@@ -53,7 +53,7 @@ describe('RolesService', () => {
     Object.defineProperty(rolesRepo, 'manager', {
       value: {
         transaction: (callback: (manager: unknown) => Promise<unknown>) =>
-          callback({ getRepository: () => rolesRepo }),
+          callback({ getRepository: () => rolesRepo, query: jest.fn() }),
       },
     });
 
@@ -246,6 +246,7 @@ describe('RolesService', () => {
 
       expect(rolesRepo.update).toHaveBeenCalledWith('role-custom', {
         name: '新名称',
+        updatedAt: expect.any(Date),
       });
     });
 

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { EntityManager } from 'typeorm';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import {
@@ -27,11 +28,22 @@ export async function createReceivable(
   const confirmed =
     !fee.confirmation || fee.confirmation === AmountConfirmation.CONFIRMED;
   if (confirmed && amount == null) throw new Error('已确认账单缺少金额');
-  return manager.getRepository(Bill).save(
+  const { statementId, ...terms } = header;
+  const id = header.id ?? randomUUID();
+  if (confirmed && statementId)
+    await issueStatementItem(
+      manager,
+      id,
+      header.leaseId,
+      statementId,
+      header.dueDate ?? header.billingCycleStart,
+      amount!,
+    );
+  const bill = await manager.getRepository(Bill).save(
     manager.getRepository(Bill).create({
-      ...header,
+      ...terms,
+      id,
       ...fee,
-      statementId: confirmed ? header.statementId : null,
       ref: await allocateBillRef(manager, header.billingDate),
       periodStart: fee.periodStart ?? header.billingCycleStart,
       periodEnd: fee.periodEnd ?? header.billingCycleStart,
@@ -45,4 +57,25 @@ export async function createReceivable(
           : BillStatus.UNPAID,
     }),
   );
+  bill.statementId = confirmed ? (statementId ?? bill.id) : null;
+  bill.issuedAmount = bill.totalAmount;
+  return bill;
+}
+
+/** 在费用写入事务内指定整单；单项默认出账由数据库使用同一函数完成。 */
+export async function issueStatementItem(
+  manager: EntityManager,
+  billId: string,
+  leaseId: string,
+  statementId: string,
+  dueDate: Date,
+  amount: number,
+) {
+  await manager.query('SELECT issue_statement_item($1,$2,$3,$4,$5)', [
+    billId,
+    leaseId,
+    statementId,
+    dueDate,
+    amount,
+  ]);
 }

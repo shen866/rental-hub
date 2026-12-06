@@ -8,11 +8,14 @@ import {
   OnApplicationShutdown,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, Not, Repository } from 'typeorm';
 import { LeaseCheckoutService, TerminationReason } from '../../checkouts';
 import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { Checkout } from '../../checkouts/entities/checkout.entity';
-import { Settlement } from '../../checkouts/entities/settlement.entity';
+import {
+  Settlement,
+  SettlementStatus,
+} from '../../checkouts/entities/settlement.entity';
 import { LeaseQueryService } from '../../leases';
 import { Lease, LeaseStatus } from '../../leases/entities/lease.entity';
 import { ForceTerminateMasterLeaseDto } from '../dto/force-terminate-master-lease.dto';
@@ -93,7 +96,9 @@ export class MasterLeaseTerminationTaskRunner
       .where('step.status = :stepStatus', {
         stepStatus: MasterLeaseTerminationStepStatus.RUNNING,
       })
-      .andWhere('lease.checkoutPlan IS NULL');
+      .andWhere(
+        'NOT EXISTS (SELECT FROM lease_checkout_plans p WHERE p."leaseId"=lease.id)',
+      );
     const resumed = await this.tasks
       .createQueryBuilder()
       .update()
@@ -352,8 +357,6 @@ export class MasterLeaseTerminationTaskRunner
       const rows = leases.map((lease) =>
         repo.create({
           taskId: task.id,
-          stepKey: `lease:${lease.id}`,
-          stepType: MasterLeaseTerminationStepType.LEASE,
           leaseId: lease.id,
           roomNo: lease.room?.roomNo ?? null,
           status: MasterLeaseTerminationStepStatus.PENDING,
@@ -362,8 +365,6 @@ export class MasterLeaseTerminationTaskRunner
       rows.push(
         repo.create({
           taskId: task.id,
-          stepKey: 'master-lease',
-          stepType: MasterLeaseTerminationStepType.MASTER_LEASE,
           status: MasterLeaseTerminationStepStatus.PENDING,
         }),
       );
@@ -409,8 +410,7 @@ export class MasterLeaseTerminationTaskRunner
 
   private findSettlement(checkoutId: string): Promise<Settlement | null> {
     return this.settlements.findOne({
-      where: { checkoutId },
-      order: { createdAt: 'DESC' },
+      where: { checkoutId, status: Not(SettlementStatus.VOID) },
     });
   }
 

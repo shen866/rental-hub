@@ -85,7 +85,10 @@ describe('单层退租费用', () => {
       },
       f.manager,
     );
-    expect(result).toEqual({ billIds: ['b1', 'b2'], totalAmount: net });
+    expect(result).toEqual({
+      billIds: f.bills.map((bill) => bill.id),
+      totalAmount: net,
+    });
     expect(
       f.bills.reduce((sum, bill) => sum + bill.settlementOffsetAmount, 0),
     ).toBe(0);

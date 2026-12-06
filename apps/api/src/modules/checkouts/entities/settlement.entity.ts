@@ -1,7 +1,9 @@
 import {
   Column,
+  VirtualColumn,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -25,6 +27,10 @@ export enum SettlementStatus {
  * 不回写、不参与后续汇总，资金事实以流水为准。
  */
 @Entity('settlements')
+@Index('uq_current_checkout_settlement', ['checkoutId'], {
+  unique: true,
+  where: "status <> 'VOID'",
+})
 export class Settlement {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -32,10 +38,18 @@ export class Settlement {
   @Column()
   checkoutId: string;
 
-  @Column({ type: 'varchar', nullable: true })
+  @VirtualColumn({
+    type: 'uuid',
+    query: (settlement) =>
+      `SELECT c."leaseId" FROM checkouts c WHERE c.id=${settlement}."checkoutId"`,
+  })
   leaseId?: string | null;
 
-  @Column({ type: 'varchar', nullable: true })
+  @VirtualColumn({
+    type: 'uuid',
+    query: (settlement) =>
+      `SELECT c."masterLeaseId" FROM checkouts c WHERE c.id=${settlement}."checkoutId"`,
+  })
   masterLeaseId?: string | null;
 
   /** 租金结算模式；历史及房东结算为空 */

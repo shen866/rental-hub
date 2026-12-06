@@ -113,7 +113,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
       // 周期账单与本次结算均已结清，不再保留挂账金额
       expect(harness.repos.settlement.save).toHaveBeenCalledWith(
         expect.objectContaining({
-          leaseId: 'l1',
+          checkoutId: expect.any(String),
           settlementNetAmount: -1300,
           unpaidAmount: 0,
           outstandingAmount: 0,
@@ -128,7 +128,6 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         expect.objectContaining({ status: CheckoutStatus.INSPECTED }),
         expect.objectContaining({
           status: CheckoutStatus.SETTLED,
-          settlementBillIds: expect.any(Array),
         }),
       );
       expect(harness.repos.room.update).toHaveBeenCalledWith(
@@ -145,7 +144,6 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         {
           status: 'TERMINATED_EARLY',
           terminatedAt: expect.any(Date),
-          checkoutPlan: null,
         },
       );
       expect(result.unpaidPeriodicAmount).toBe(0);
@@ -165,7 +163,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
       expect(result.settlementNetAmount).toBe(0);
       expect(harness.repos.checkout.update).toHaveBeenCalledWith(
         expect.objectContaining({ status: CheckoutStatus.INSPECTED }),
-        expect.objectContaining({ settlementBillIds: [] }),
+        expect.objectContaining({ status: CheckoutStatus.SETTLED }),
       );
     });
 
@@ -324,10 +322,14 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
       await expect(service.scheduleCheckout('l1', plan)).resolves.toEqual(plan);
       await service.cancelCheckout('l1');
 
-      expect(harness.repos.lease.update.mock.calls).toEqual([
-        ['l1', { checkoutPlan: plan }],
-        ['l1', { checkoutPlan: null }],
-      ]);
+      expect(harness.query).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO lease_checkout_plans'),
+        ['l1', plan.terminateDate, plan.terminationReason, null],
+      );
+      expect(harness.query).toHaveBeenCalledWith(
+        expect.stringContaining('DELETE FROM lease_checkout_plans'),
+        ['l1'],
+      );
       expect(harness.repos.checkout.create).not.toHaveBeenCalled();
       expect(harness.repos.bill.save).not.toHaveBeenCalled();
       expect(harness.repos.room.update.mock.calls).toEqual([
@@ -381,7 +383,6 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         { id: 'l1', status: expect.anything() },
         expect.objectContaining({
           status: LeaseStatus.TERMINATED_EARLY,
-          checkoutPlan: null,
         }),
       );
     });

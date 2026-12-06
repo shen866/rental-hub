@@ -99,7 +99,11 @@ const setup = () => {
   const repos = new Map<unknown, RepoMock>(
     ENTITIES.map((entity) => [entity, repoMock()]),
   );
+  const query = jest.fn((_sql: string, _params: unknown[]) =>
+    Promise.resolve([]),
+  );
   const manager = {
+    query,
     getRepository: (entity: unknown) => {
       const repo = repos.get(entity);
       if (!repo)
@@ -196,7 +200,15 @@ const setup = () => {
     new MetersService(undefined as never),
     new LeaseChargeAgreementsService(),
   );
-  return { repos, manager, importer, givenApartment, givenRoom, givenLease };
+  return {
+    repos,
+    manager,
+    query,
+    importer,
+    givenApartment,
+    givenRoom,
+    givenLease,
+  };
 };
 
 beforeEach(() => {
@@ -425,7 +437,8 @@ describe('HistoryImporter.check（注入公寓解析）', () => {
 
 describe('HistoryImporter.execute', () => {
   it('新增在住租约：生成编号、押金全额收齐、基准读数按表接续、下账期起出账', async () => {
-    const { manager, repos, importer, givenApartment, givenRoom } = setup();
+    const { manager, query, repos, importer, givenApartment, givenRoom } =
+      setup();
     givenApartment();
     givenRoom();
     const outcome = await importer.execute(
@@ -457,16 +470,14 @@ describe('HistoryImporter.execute', () => {
     // 编号列与迁入编号同步写入
     expect(leaseSave.ref).toBe('ZL0001');
     // 基准读数在租约落库后回填：update 调用携带最终接续资料
-    const handoverUpdate = repos
-      .get(Lease)!
-      .update.mock.calls.find(
-        ([, patch]) => 'importHandover' in (patch as Record<string, unknown>),
-      ) as unknown as [string, { importHandover: Record<string, unknown> }];
+    const handover = query.mock.calls
+      .filter(([sql]) => sql.includes('save_lease_import_handover'))
+      .at(-1)![1][1] as Record<string, unknown>;
     // 2026-01-01 起租月付，首个不早于 2026-09-16 的账期日是 2026-10-01
-    expect(handoverUpdate[1].importHandover.rentFrom).toBe('2026-10-01');
-    expect(handoverUpdate[1].importHandover.managementStatus).toBe('MANAGED');
-    expect(handoverUpdate[1].importHandover.waterBillingMode).toBe('METERED');
-    expect(handoverUpdate[1].importHandover.powerBillingMode).toBe('INCLUDED');
+    expect(handover.rentFrom).toBe('2026-10-01');
+    expect(handover.managementStatus).toBe('MANAGED');
+    expect(handover.waterBillingMode).toBe('METERED');
+    expect(handover.powerBillingMode).toBe('INCLUDED');
 
     expect(repos.get(Deposit)!.save).toHaveBeenCalledWith(
       expect.objectContaining({ paidAmount: 3600, status: 'PAID' }),
@@ -549,7 +560,8 @@ describe('HistoryImporter.execute', () => {
   });
 
   it('结束日期早于今天的行迁入为不定期租约：原结束日留痕、按在住接续出账', async () => {
-    const { manager, repos, importer, givenApartment, givenRoom } = setup();
+    const { manager, query, repos, importer, givenApartment, givenRoom } =
+      setup();
     givenApartment();
     givenRoom();
     await importer.execute(
@@ -567,15 +579,13 @@ describe('HistoryImporter.execute', () => {
     expect(leaseSave.endDate).toBeNull();
     expect(leaseSave.originalEndDate).toEqual(new Date('2026-01-31T00:00:00Z'));
     expect(leaseSave.autoRenewedAt).toBeInstanceOf(Date);
-    const handoverUpdate = repos
-      .get(Lease)!
-      .update.mock.calls.find(
-        ([, patch]) => 'importHandover' in (patch as Record<string, unknown>),
-      ) as unknown as [string, { importHandover: Record<string, unknown> }];
+    const handover = query.mock.calls
+      .filter(([sql]) => sql.includes('save_lease_import_handover'))
+      .at(-1)![1][1] as Record<string, unknown>;
     // 2026-01-01 起租月付，首个不早于 2026-09-16 的账期日是 2026-10-01
-    expect(handoverUpdate[1].importHandover.rentFrom).toBe('2026-10-01');
-    expect(handoverUpdate[1].importHandover.termType).toBe('不定期');
-    expect(handoverUpdate[1].importHandover.occupancy).toBe('在住');
+    expect(handover.rentFrom).toBe('2026-10-01');
+    expect(handover.termType).toBe('不定期');
+    expect(handover.occupancy).toBe('在住');
     expect(repos.get(Room)!.update).toHaveBeenCalledWith(
       'room-1',
       expect.objectContaining({ status: RoomStatus.OCCUPIED }),

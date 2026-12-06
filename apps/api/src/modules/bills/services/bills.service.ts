@@ -84,16 +84,16 @@ interface BillFilters {
 export const isBillOverdue = (
   bill: Pick<
     Bill,
-    'dueDate' | 'statement' | 'status' | 'paidAmount' | 'totalAmount'
+    'dueDate' | 'issuance' | 'status' | 'paidAmount' | 'totalAmount'
   > & {
     confirmedAmount?: number | null;
   },
   today: Date = businessDateStart(),
 ): boolean =>
-  (bill.statement?.dueDate ?? bill.dueDate) != null &&
+  (bill.issuance?.statement?.dueDate ?? bill.dueDate) != null &&
   OPEN_BILL_STATUSES.includes(bill.status) &&
   dayjs
-    .utc(bill.statement?.dueDate ?? bill.dueDate)
+    .utc(bill.issuance?.statement?.dueDate ?? bill.dueDate)
     .startOf('day')
     .isBefore(dayjs.utc(today).startOf('day')) &&
   subMoney(bill.confirmedAmount ?? bill.totalAmount ?? 0, bill.paidAmount) > 0;
@@ -127,10 +127,10 @@ const summarizeLeaseGroup = (
     LeaseBillGroupDto['collectibleStatements'][number]
   >();
   for (const bill of bills) {
-    const dueDate = bill.statement?.dueDate ?? bill.dueDate;
+    const dueDate = bill.issuance?.statement?.dueDate ?? bill.dueDate;
     const amount = collectibleAmount(bill);
-    if (bill.statement && amount > 0) {
-      const { id, ref } = bill.statement;
+    if (bill.issuance?.statement && amount > 0) {
+      const { id, ref } = bill.issuance.statement;
       const statement = statements.get(id) ?? { id, ref, amount: 0 };
       statement.amount = addMoney(statement.amount, amount);
       statements.set(id, statement);
@@ -190,11 +190,12 @@ export class BillsService {
       const qb = this.bills()
         .createQueryBuilder('bill')
         .innerJoin('bill.lease', 'lease')
-        .leftJoin('bill.statement', 'statement')
+        .leftJoin('bill.issuance', 'issuance')
+        .leftJoin('issuance.statement', 'statement')
         .leftJoin('lease.room', 'room')
         .leftJoin('lease.tenant', 'tenant')
         .where(
-          `lease.status <> 'HANDED_OVER' AND (lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
+          `lease.status <> 'HANDED_OVER' AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
         )
         .andWhere('bill.status != :unverifiedStatus', {
           unverifiedStatus: BillStatus.UNVERIFIED,
@@ -243,11 +244,12 @@ export class BillsService {
       const qb = this.bills()
         .createQueryBuilder('bill')
         .innerJoin('bill.lease', 'lease')
-        .leftJoin('bill.statement', 'statement')
+        .leftJoin('bill.issuance', 'issuance')
+        .leftJoin('issuance.statement', 'statement')
         .leftJoin('lease.room', 'room')
         .leftJoin('lease.tenant', 'tenant')
         .where(
-          `lease.status <> 'HANDED_OVER' AND (lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
+          `lease.status <> 'HANDED_OVER' AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
         )
         .andWhere('bill.status != :unverifiedStatus', {
           unverifiedStatus: BillStatus.UNVERIFIED,
@@ -291,11 +293,12 @@ export class BillsService {
       const qb = this.bills()
         .createQueryBuilder('bill')
         .innerJoin('bill.lease', 'lease')
-        .leftJoin('bill.statement', 'statement')
+        .leftJoin('bill.issuance', 'issuance')
+        .leftJoin('issuance.statement', 'statement')
         .leftJoin('lease.room', 'room')
         .leftJoin('lease.tenant', 'tenant')
         .where(
-          `lease.status <> 'HANDED_OVER' AND (lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
+          `lease.status <> 'HANDED_OVER' AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
         )
         .andWhere('bill.status IN (:...openStatuses)', {
           openStatuses: OPEN_BILL_STATUSES,
@@ -339,7 +342,8 @@ export class BillsService {
     const leaseIds = groupRows.map((row) => row.leaseId);
     const billsQb = this.bills()
       .createQueryBuilder('bill')
-      .leftJoinAndSelect('bill.statement', 'statement')
+      .leftJoinAndSelect('bill.issuance', 'issuance')
+      .leftJoinAndSelect('issuance.statement', 'statement')
       .leftJoinAndSelect('bill.lease', 'lease')
       .leftJoinAndSelect('lease.room', 'room')
       .leftJoinAndSelect('room.apartment', 'apartment')
@@ -426,7 +430,7 @@ export class BillsService {
     const details = rows.length
       ? await this.baseBillQuery()
           .leftJoinAndSelect('bill.allocations', 'allocation')
-          .andWhere('bill."statementId" IN (:...ids)', {
+          .andWhere('statement.id IN (:...ids)', {
             ids: rows.map((row) => row.id),
           })
           .orderBy('bill."createdAt"', 'ASC')
@@ -514,9 +518,10 @@ export class BillsService {
     const rows = await this.bills()
       .createQueryBuilder('bill')
       .innerJoin('bill.lease', 'lease')
-      .leftJoin('bill.statement', 'statement')
+      .leftJoin('bill.issuance', 'issuance')
+      .leftJoin('issuance.statement', 'statement')
       .where(
-        `lease.status <> 'HANDED_OVER' AND (lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
+        `lease.status <> 'HANDED_OVER' AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
       )
       .andWhere('bill.status IN (:...openStatuses)', {
         openStatuses: OPEN_BILL_STATUSES,
@@ -557,7 +562,7 @@ export class BillsService {
       relations: {
         lease: { room: { apartment: true }, tenant: true },
         allocations: { payment: true },
-        statement: true,
+        issuance: { statement: true },
       },
     });
     if (!bill || bill.status === BillStatus.UNVERIFIED)
@@ -598,7 +603,7 @@ export class BillsService {
     const original = bill.adjustsBillId
       ? await this.bills().findOne({
           where: { id: bill.adjustsBillId },
-          relations: { statement: true },
+          relations: { issuance: { statement: true } },
         })
       : null;
     return {
@@ -843,10 +848,11 @@ export class BillsService {
     return this.filterCollectibleFees(
       this.bills()
         .createQueryBuilder('bill')
-        .innerJoin('bill.statement', 's')
+        .innerJoin('bill.issuance', 'issuance')
+        .innerJoin('issuance.statement', 's')
         .innerJoin('bill.lease', 'lease')
         .where(
-          `lease.status <> 'HANDED_OVER' AND (lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
+          `lease.status <> 'HANDED_OVER' AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
         ),
     );
   }
@@ -863,14 +869,15 @@ export class BillsService {
   private baseBillQuery() {
     return this.bills()
       .createQueryBuilder('bill')
-      .leftJoinAndSelect('bill.statement', 'statement')
+      .leftJoinAndSelect('bill.issuance', 'issuance')
+      .leftJoinAndSelect('issuance.statement', 'statement')
       .leftJoinAndSelect('bill.lease', 'lease')
       .leftJoinAndSelect('lease.room', 'room')
       .leftJoinAndSelect('room.apartment', 'apartment')
       .leftJoinAndSelect('lease.tenant', 'tenant')
       .leftJoinAndSelect('bill.payments', 'payments')
       .where(
-        `lease.status <> 'HANDED_OVER' AND (lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
+        `lease.status <> 'HANDED_OVER' AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
       )
       .andWhere('bill.status != :unverifiedStatus', {
         unverifiedStatus: BillStatus.UNVERIFIED,

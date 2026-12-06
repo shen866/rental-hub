@@ -1,4 +1,5 @@
 import { DepositType } from '../../leases/entities/deposit.entity';
+import { BillStatementItem } from '../entities/bill-statement-item.entity';
 import { BillStatement } from '../entities/bill-statement.entity';
 import { Bill } from '../entities/bill.entity';
 import { BillCategory } from '../entities/receivable.types';
@@ -39,8 +40,10 @@ describe('合并收款费用顺序', () => {
   it('整单与费用日期跨月时，以所属整单交租日决定先后', () => {
     const first = bill('a', '2026-12-01');
     first.dueDate = new Date('2027-01-10');
-    first.statement = Object.assign(new BillStatement(), {
-      dueDate: new Date('2026-12-10'),
+    first.issuance = Object.assign(new BillStatementItem(), {
+      statement: Object.assign(new BillStatement(), {
+        dueDate: new Date('2026-12-10'),
+      }),
     });
     const later = bill('b', '2026-12-20');
     expect([later, first].sort(compareReceivables)).toEqual([first, later]);

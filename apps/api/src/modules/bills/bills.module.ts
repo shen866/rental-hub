@@ -1,4 +1,5 @@
 import { ContractChargeCorrectionsService } from './services/contract-charge-corrections.service';
+import { BillStatementItem } from './entities/bill-statement-item.entity';
 import { BillStatement } from './entities/bill-statement.entity';
 import { BillDifferencesService } from './services/bill-differences.service';
 import { LeaseChargesController } from './controllers/lease-charges.controller';
@@ -47,6 +48,7 @@ import { PaymentsController } from './controllers/payments.controller';
       BillRefund,
       BillAudit,
       BillStatement,
+      BillStatementItem,
       Bill,
       Payment,
       PaymentAllocation,

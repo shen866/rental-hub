@@ -12,7 +12,7 @@ import { ListCheckoutsQueryDto } from '../dto/list-checkouts-query.dto';
 import { Settlement } from '../entities/settlement.entity';
 import { assertCheckoutView, CheckoutAccess } from './checkout-access';
 
-/** 验收单查询（双侧共用）：列表附带结算快照与结算账单收付状态，详情附带最新结算单 */
+/** 验收单查询（双侧共用）：列表附带结算快照与结算账单收付状态，作废后可查看最后的历史结算单 */
 @Injectable()
 export class CheckoutQueryService {
   constructor(private readonly dataSource: DataSource) {}
@@ -27,7 +27,7 @@ export class CheckoutQueryService {
   ): Promise<
     PaginatedResult<
       Checkout & {
-        /** 结算单快照（最新一张） */
+        /** 当前结算单快照，全部作废时显示最后一张 */
         settlement: Settlement | null;
         /** 结算账单：收付状态载体（待补收 / 待退付 / 已结清） */
         settlementBills: Bill[];
@@ -69,17 +69,10 @@ export class CheckoutQueryService {
     if (checkouts.length === 0) return { ...result, items: [] };
 
     const checkoutIds = checkouts.map((checkout) => checkout.id);
-    const settlements = await this.dataSource
-      .getRepository(Settlement)
-      .createQueryBuilder('settlement')
-      .where('settlement."checkoutId" IN (:...checkoutIds)', { checkoutIds })
-      .orderBy('settlement."createdAt"', 'DESC')
-      .getMany();
-    const settlementByCheckout = new Map<string, Settlement>();
-    for (const settlement of settlements) {
-      if (!settlementByCheckout.has(settlement.checkoutId))
-        settlementByCheckout.set(settlement.checkoutId, settlement);
-    }
+    const settlements = await this.settlementSnapshots(checkoutIds);
+    const settlementByCheckout = new Map(
+      settlements.map((settlement) => [settlement.checkoutId, settlement]),
+    );
 
     const billIds = checkouts.flatMap(
       (checkout) => checkout.settlementBillIds ?? [],
@@ -115,15 +108,28 @@ export class CheckoutQueryService {
     });
     if (!checkout) throw new NotFoundException('验收单不存在');
     assertCheckoutView(checkout, access);
-    const settlement = await this.dataSource.getRepository(Settlement).findOne({
-      where: { checkoutId: id },
-      order: { createdAt: 'DESC' },
-    });
+    const [settlement] = await this.settlementSnapshots([id]);
     const settlementBills = checkout.settlementBillIds?.length
       ? await this.dataSource
           .getRepository(Bill)
           .findBy({ id: In(checkout.settlementBillIds) })
       : [];
     return { ...checkout, settlement: settlement ?? null, settlementBills };
+  }
+  /** 每张验收单取有效结算；仅剩作废凭据时，保留最近一份供查询。 */
+  private settlementSnapshots(checkoutIds: string[]) {
+    return this.dataSource
+      .getRepository(Settlement)
+      .createQueryBuilder('settlement')
+      .distinctOn(['settlement.checkoutId'])
+      .where('settlement."checkoutId" IN (:...checkoutIds)', { checkoutIds })
+      .orderBy('settlement.checkoutId', 'ASC')
+      .addOrderBy(
+        "CASE WHEN settlement.status = 'VOID' THEN 1 ELSE 0 END",
+        'ASC',
+      )
+      .addOrderBy('settlement.createdAt', 'DESC')
+      .addOrderBy('settlement.id', 'DESC')
+      .getMany();
   }
 }

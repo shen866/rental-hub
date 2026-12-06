@@ -373,7 +373,6 @@ export class LeaseCheckoutService {
       manager.getRepository(Checkout).create({
         leaseId: lease.id,
         status: CheckoutStatus.INSPECTED,
-        extraFees: dto.extraFees ?? [],
         returnedKeyCount: dto.returnedKeyCount ?? null,
         keyRefundAmount: dto.keyRefundAmount ?? null,
         inspectionNote: dto.inspectionNote ?? null,
@@ -384,6 +383,14 @@ export class LeaseCheckoutService {
         terminationReason: dto.terminationReason ?? null,
       }),
     );
+    if (dto.extraFees?.length) {
+      await manager.query(
+        `INSERT INTO checkout_extra_fees ("checkoutId",position,name,amount,note)
+        SELECT $1, position, fee->>'name', (fee->>'amount')::numeric, fee->>'note'
+        FROM jsonb_array_elements($2::jsonb) WITH ORDINALITY f(fee,position)`,
+        [checkout.id, JSON.stringify(dto.extraFees)],
+      );
+    }
     return { lease, terminateDate, isEarly, checkout };
   }
 
@@ -510,7 +517,6 @@ export class LeaseCheckoutService {
     return manager.getRepository(Settlement).save(
       manager.getRepository(Settlement).create({
         checkoutId: context.checkout.id,
-        leaseId: context.lease.id,
         terminationReason: dto.terminationReason ?? null,
         isEarly: context.isEarly,
         signedEndDate:
@@ -552,11 +558,17 @@ export class LeaseCheckoutService {
       { id: checkout.id, status: CheckoutStatus.INSPECTED },
       {
         status: CheckoutStatus.SETTLED,
-        settlementBillIds,
       },
     );
     if (!updated.affected) {
       throw new BadRequestException('验收单状态已变化，不能重复完成结算');
+    }
+    if (settlementBillIds.length) {
+      await manager.query(
+        `INSERT INTO checkout_settlement_bills ("checkoutId","billId",position)
+        SELECT $1, id, position FROM unnest($2::uuid[]) WITH ORDINALITY b(id,position)`,
+        [checkout.id, settlementBillIds],
+      );
     }
     await this.roomLifecycle.releaseRoom(manager, lease.roomId, moveOutOn);
     const early = isEarlyTermination(

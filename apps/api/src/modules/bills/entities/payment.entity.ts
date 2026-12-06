@@ -1,9 +1,13 @@
+import { ApiHideProperty } from '@nestjs/swagger';
 import {
   Column,
   CreateDateColumn,
   Entity,
   Index,
   JoinColumn,
+  ManyToMany,
+  JoinTable,
+  VirtualColumn,
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
@@ -17,7 +21,6 @@ import { PaymentMethod } from './payment-method.enum';
 
 /** 收款记录：一笔完整实收；通过核销记录支持抵多张账单，负额仅用于历史退付或冲正。 */
 @Entity('payments')
-@Index(['billId', 'paidAt'])
 @Index(['leaseId', 'paidAt'])
 @Index('IDX_payment_request', ['requestId'])
 @Index('uq_payments_transaction', ['transactionId'], {
@@ -30,7 +33,11 @@ export class Payment {
   id: string;
 
   /** 首个核销账单，仅作展示兼容；完整多对多关系见 allocations。 */
-  @Column({ type: 'uuid', nullable: true })
+  @VirtualColumn({
+    type: 'uuid',
+    query: (payment) =>
+      `SELECT "billId" FROM primary_payment_bills WHERE "paymentId"=${payment}.id`,
+  })
   billId?: string | null;
 
   @Column('uuid')
@@ -92,8 +99,16 @@ export class Payment {
   @Column({ type: 'uuid', nullable: true })
   reversedById?: string | null;
 
-  @ManyToOne(() => Bill, (bill) => bill.payments, { nullable: true })
-  @JoinColumn({ name: 'billId' })
+  @ApiHideProperty()
+  @ManyToMany(() => Bill, (bill) => bill.payments, { persistence: false })
+  @JoinTable({
+    name: 'primary_payment_bills',
+    synchronize: false,
+    joinColumn: { name: 'paymentId' },
+    inverseJoinColumn: { name: 'billId' },
+  })
+  primaryBills?: Bill[];
+
   bill?: Bill | null;
 
   @ManyToOne(() => Lease)

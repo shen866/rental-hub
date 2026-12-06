@@ -11,7 +11,6 @@ export type LandlordCheckoutInput = {
 
 export type LandlordSettlementSnapshotInput = {
   checkoutId: string;
-  masterLeaseId: string;
   damageDeduction: number;
   outstanding: { outstanding: number; utilityOutstanding: number };
   depositSettlement: { applied: number; returned: number };
@@ -46,7 +45,6 @@ export class LandlordCheckoutService {
     return manager.getRepository(Settlement).save(
       manager.getRepository(Settlement).create({
         checkoutId: input.checkoutId,
-        masterLeaseId: input.masterLeaseId,
         unpaidAmount: input.outstanding.outstanding,
         utilityAmount: input.outstanding.utilityOutstanding,
         damageAmount: input.damageDeduction,

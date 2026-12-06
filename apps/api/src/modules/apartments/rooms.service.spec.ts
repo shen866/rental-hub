@@ -76,6 +76,7 @@ describe('RoomsService', () => {
           useValue: {
             transaction: jest.fn((callback) =>
               callback({
+                query: jest.fn().mockResolvedValue([{ share: 0.5 }]),
                 getRepository: (entity: unknown) =>
                   entity === Lease ? leasesRepository : roomsRepository,
               }),

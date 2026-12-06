@@ -44,7 +44,6 @@ describe('LandlordCheckoutService', () => {
     const settlement = await service.createSettlementSnapshot(
       {
         checkoutId: 'c1',
-        masterLeaseId: 'ml1',
         damageDeduction: 100,
         outstanding: { outstanding: 400, utilityOutstanding: 200 },
         depositSettlement: { applied: 100, returned: 900 },
@@ -54,7 +53,6 @@ describe('LandlordCheckoutService', () => {
     expect(settlementRepo.save).toHaveBeenCalledWith(
       expect.objectContaining({
         checkoutId: 'c1',
-        masterLeaseId: 'ml1',
         unpaidAmount: 400,
         utilityAmount: 200,
         damageAmount: 100,

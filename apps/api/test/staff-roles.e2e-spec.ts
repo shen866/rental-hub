@@ -1,3 +1,4 @@
+import { saveRoleWithPermissions } from '../src/modules/identity/role-permissions';
 import type { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
@@ -20,17 +21,19 @@ describe('团队权限与所有权交接', () => {
     const db = app.get(DataSource);
     const http = request(app.getHttpServer());
     const staff = await createUser(app, 'operator');
-    const role = await db.getRepository(Role).save({
-      code: 'custom_expense_clerk',
-      name: '应付制单',
-      system: false,
-      permissions: [
-        'expense:manage',
-        'bill:manage',
-        'room:edit',
-        'reminder:view',
-      ],
-    });
+    const role = await db.transaction((manager) =>
+      saveRoleWithPermissions(manager, {
+        code: 'custom_expense_clerk',
+        name: '应付制单',
+        system: false,
+        permissions: [
+          'expense:manage',
+          'bill:manage',
+          'room:edit',
+          'reminder:view',
+        ],
+      }),
+    );
     await db.getRepository(User).update(staff.userId, { roleId: role.id });
     const id = '8d80ed62-e72e-492d-ae43-42aa8ac34d62';
     const base = '/api/v1/staff';
@@ -68,12 +71,14 @@ describe('团队权限与所有权交接', () => {
     const roles = db.getRepository(Role);
     const partner = await roles.findOneByOrFail({ code: 'partner' });
     const operator = await roles.findOneByOrFail({ code: 'operator' });
-    const reporting = await roles.save({
-      code: 'custom_report',
-      name: '查账',
-      system: false,
-      permissions: ['ledger:view'],
-    });
+    const reporting = await db.transaction((manager) =>
+      saveRoleWithPermissions(manager, {
+        code: 'custom_report',
+        name: '查账',
+        system: false,
+        permissions: ['ledger:view'],
+      }),
+    );
     const path = `/api/v1/staff/users/members/${staff.userId}`;
     const ledger = '/api/v1/staff/ledger/overview?period=2026-11';
     await http

@@ -1,5 +1,6 @@
 import {
   Column,
+  VirtualColumn,
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
@@ -69,7 +70,11 @@ export class MeterReading {
   })
   usageOffset: number;
 
-  @Column({ type: 'jsonb', nullable: true })
+  @VirtualColumn({
+    type: 'jsonb',
+    query: (reading) =>
+      `SELECT to_jsonb(t)-'readingId' FROM meter_transitions t WHERE t."readingId"=${reading}.id`,
+  })
   transition?: MeterTransitionDto | null;
 
   @Column({ type: 'varchar', nullable: true })

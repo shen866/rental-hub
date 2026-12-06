@@ -145,7 +145,7 @@ export class PaymentsService {
       {
         where: this.paymentFilters({ apartmentId, method, paidFrom, paidTo }),
         relations: {
-          bill: true,
+          primaryBills: true,
           allocations: { bill: true },
           lease: { room: { apartment: true }, tenant: true },
           recordedBy: true,
@@ -156,6 +156,8 @@ export class PaymentsService {
       pageSize,
     );
     for (const payment of result.items) {
+      payment.bill = payment.primaryBills?.[0] ?? null;
+      delete payment.primaryBills;
       if (payment.recordedBy) {
         delete (payment.recordedBy as Partial<User>).passwordHash;
       }
@@ -325,7 +327,6 @@ export class PaymentsService {
 
       const reversal = await this.payments(manager).save(
         this.payments(manager).create({
-          billId: payment.billId ?? null,
           leaseId: payment.leaseId,
           recordedById: userId,
           amount: -payment.amount,
@@ -337,6 +338,7 @@ export class PaymentsService {
           reversalOfId: payment.id,
         }),
       );
+      await this.linkPrimaryBill(manager, reversal, payment.billId ?? null);
       for (const allocation of allocations) {
         await this.allocations(manager).save(
           this.allocations(manager).create({
@@ -601,7 +603,6 @@ export class PaymentsService {
         );
       const payment = await this.payments(manager).save(
         this.payments(manager).create({
-          billId,
           leaseId: bill.leaseId,
           recordedById: userId,
           amount: -amount,
@@ -616,6 +617,7 @@ export class PaymentsService {
             : '结算退付（实际退付登记）',
         }),
       );
+      await this.linkPrimaryBill(manager, payment, billId);
       await this.allocations(manager).save(
         this.allocations(manager).create({
           paymentId: payment.id,
@@ -688,7 +690,7 @@ export class PaymentsService {
             ? BillStatus.WRITTEN_OFF
             : In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
         },
-        relations: { statement: true },
+        relations: { issuance: { statement: true } },
         order: { billingDate: 'ASC', id: 'ASC' },
         lock: { mode: 'pessimistic_write', tables: ['bills'] },
       });
@@ -740,7 +742,6 @@ export class PaymentsService {
       const result = allocatePayment(allocatable, paymentAmount);
       const payment = await this.payments(manager).save(
         this.payments(manager).create({
-          billId: result.allocations[0]?.billId ?? null,
           leaseId,
           requestId: request.requestId,
           transactionId: request.transactionId ?? null,
@@ -752,6 +753,11 @@ export class PaymentsService {
           note: request.note ?? null,
           paidAt: request.paidAt ? new Date(request.paidAt) : new Date(),
         }),
+      );
+      await this.linkPrimaryBill(
+        manager,
+        payment,
+        result.allocations[0]?.billId ?? null,
       );
       for (const allocation of result.allocations) {
         await this.allocations(manager).save(
@@ -840,6 +846,20 @@ export class PaymentsService {
     return lease;
   }
 
+  /** 首项按经办人实际核销顺序登记，纯预收款无首项。 */
+  private async linkPrimaryBill(
+    manager: EntityManager,
+    payment: Payment,
+    billId: string | null,
+  ) {
+    if (billId)
+      await manager.query(
+        'INSERT INTO payment_bills ("paymentId","billId","isPrimary") VALUES ($1,$2,true)',
+        [payment.id, billId],
+      );
+    payment.billId = billId;
+  }
+
   private findTransaction(transactionId: string, manager?: EntityManager) {
     return this.payments(manager).findOne({ where: { transactionId } });
   }
@@ -848,12 +868,12 @@ export class PaymentsService {
   private async findRequest(requestId: string, manager?: EntityManager) {
     const payments = await this.payments(manager).find({
       where: { requestId },
-      relations: { bill: true, allocations: true },
+      relations: { primaryBills: true, allocations: true },
     });
     return payments.sort(
       (a, b) =>
-        new Date(a.bill?.billingDate ?? 0).getTime() -
-          new Date(b.bill?.billingDate ?? 0).getTime() ||
+        new Date(a.primaryBills?.[0]?.billingDate ?? 0).getTime() -
+          new Date(b.primaryBills?.[0]?.billingDate ?? 0).getTime() ||
         (a.billId ?? '').localeCompare(b.billId ?? ''),
     );
   }
@@ -879,10 +899,7 @@ export class PaymentsService {
           payments[0].allocations?.some(
             (allocation) => allocation.billId === scope.billId,
           ))
-      : payments.every(
-          (payment) =>
-            (payment.leaseId ?? payment.bill?.leaseId) === scope.leaseId,
-        );
+      : payments.every((payment) => payment.leaseId === scope.leaseId);
     const amount = addMoney(...payments.map((payment) => payment.amount));
     const expectedAmount = roundMoney(
       scope.refund ? -input.amount : input.amount,
@@ -905,14 +922,14 @@ export class PaymentsService {
     if (
       !scopeMatches ||
       (scope.leaseId &&
-        payments.some(
-          (payment) =>
-            (payment.leaseId ?? payment.bill?.leaseId) !== scope.leaseId,
-        )) ||
+        payments.some((payment) => payment.leaseId !== scope.leaseId)) ||
       !payloadMatches
     )
       throw new ConflictException('同一 requestId 不能用于不同收款请求');
-    for (const payment of payments) delete (payment as Partial<Payment>).bill;
+    for (const payment of payments) {
+      payment.bill = payment.primaryBills?.[0] ?? null;
+      delete payment.primaryBills;
+    }
     return payments;
   }
 
@@ -922,7 +939,7 @@ export class PaymentsService {
     if (scope.statementIds?.length)
       return {
         kind: 'statement-payment',
-        targetId: scope.statementIds.join(','),
+        targetId: null,
       };
 
     return {
@@ -944,11 +961,16 @@ export class PaymentsService {
     scope: PaymentReplayScope,
     manager: EntityManager,
   ) {
-    const rows: Array<{ kind: string; targetId: string; paidAt: Date | null }> =
-      await manager.query(
-        `SELECT "kind", "targetId", "paidAt" FROM "cash_request_ids" WHERE "requestId" = $1`,
-        [requestId],
-      );
+    const rows: Array<{
+      kind: string;
+      targetId: string | null;
+      paidAt: Date | null;
+      statementIds: string[];
+    }> = await manager.query(
+      `SELECT kind, "targetId", "paidAt", ARRAY(SELECT s."statementId" FROM cash_request_statements s
+          WHERE s."requestId"=r."requestId" ORDER BY position) AS "statementIds" FROM cash_request_ids r WHERE r."requestId"=$1`,
+      [requestId],
+    );
     if (!rows?.length) return;
     const expected = this.requestDefinition(scope);
     const actualPaidAt = rows[0].paidAt
@@ -960,23 +982,34 @@ export class PaymentsService {
     if (
       rows[0].kind !== expected.kind ||
       rows[0].targetId !== expected.targetId ||
+      (expected.kind === 'statement-payment' &&
+        (rows[0].statementIds.length !== scope.statementIds!.length ||
+          rows[0].statementIds.some(
+            (id, index) => id !== scope.statementIds![index],
+          ))) ||
       actualPaidAt !== expectedPaidAt
     )
       throw new ConflictException('同一 requestId 不能用于不同收款请求');
   }
 
   /** 为新收付款登记请求键，重放请求沿用原流水。 */
-  private claimRequest(
+  private async claimRequest(
     requestId: string,
     input: RecordPaymentInput,
     scope: PaymentReplayScope,
     manager: EntityManager,
   ) {
     const { kind, targetId } = this.requestDefinition(scope);
-    return manager.query(
+    await manager.query(
       `INSERT INTO "cash_request_ids" ("requestId", "kind", "targetId", "paidAt") VALUES ($1, $2, $3, $4)`,
       [requestId, kind, targetId, input.paidAt ? new Date(input.paidAt) : null],
     );
+    if (kind === 'statement-payment')
+      await manager.query(
+        `INSERT INTO cash_request_statements ("requestId",position,"statementId")
+        SELECT $1,position,id FROM unnest($2::uuid[]) WITH ORDINALITY s(id,position)`,
+        [requestId, scope.statementIds],
+      );
   }
 
   private isUniqueViolation(error: unknown) {

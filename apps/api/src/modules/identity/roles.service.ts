@@ -11,6 +11,10 @@ import { ILike, Repository } from 'typeorm';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { paginate } from '../../common/utils/paginate';
 import { ListRolesQueryDto } from './dto/list-roles-query.dto';
+import {
+  replaceRolePermissions,
+  saveRoleWithPermissions,
+} from './role-permissions';
 import { User } from './entities/user.entity';
 import { Role } from './entities/role.entity';
 import {
@@ -117,16 +121,17 @@ export class RolesService implements OnApplicationBootstrap {
 
   /** 启动时同步系统角色，确保高风险权限不会残留在旧角色定义中。 */
   async ensureSystemRoles(): Promise<void> {
-    for (const preset of SYSTEM_ROLE_PRESETS) {
-      const existing = await this.rolesRepository.findOneBy({
-        code: preset.code,
-      });
-      await this.rolesRepository.save(
-        existing
-          ? { ...existing, ...preset }
-          : this.rolesRepository.create(preset),
+    await this.rolesRepository.manager.transaction(async (manager) => {
+      await manager.query(
+        "SELECT pg_advisory_xact_lock(hashtext('rental_hub_system_roles'))",
       );
-    }
+      for (const preset of SYSTEM_ROLE_PRESETS) {
+        const existing = await manager
+          .getRepository(Role)
+          .findOneBy({ code: preset.code });
+        await saveRoleWithPermissions(manager, { ...existing, ...preset });
+      }
+    });
     this.logger.log('系统预置角色已就绪');
   }
 
@@ -164,23 +169,26 @@ export class RolesService implements OnApplicationBootstrap {
     operatorId: string | null = null,
   ): Promise<Role> {
     data.permissions = this.normalizePermissions(data.permissions);
-    const role = await this.rolesRepository.save(
-      this.rolesRepository.create({
+    return this.rolesRepository.manager.transaction(async (manager) => {
+      const role = await saveRoleWithPermissions(manager, {
         code: `custom_${Date.now()}`,
         name: data.name,
         description: data.description ?? null,
         permissions: data.permissions,
         system: false,
-      }),
-    );
-    await this.auditService.record({
-      action: 'role.create',
-      actorId: operatorId,
-      targetType: 'role',
-      targetId: role.id,
-      details: { permissions: role.permissions },
+      });
+      await this.auditService.record(
+        {
+          action: 'role.create',
+          actorId: operatorId,
+          targetType: 'role',
+          targetId: role.id,
+          details: { permissions: role.permissions },
+        },
+        manager,
+      );
+      return role;
     });
-    return role;
   }
 
   /** 更新自定义角色（系统角色不可修改） */
@@ -205,7 +213,11 @@ export class RolesService implements OnApplicationBootstrap {
           after: data.permissions,
           reason: '所有者更新角色权限',
         });
-      await manager.getRepository(Role).update(id, data);
+      const { permissions, ...fields } = data;
+      if (permissions) await replaceRolePermissions(manager, id, permissions);
+      await manager
+        .getRepository(Role)
+        .update(id, { ...fields, updatedAt: new Date() });
       await this.auditService.record(
         {
           action: 'role.update',
@@ -287,7 +299,8 @@ export class RolesService implements OnApplicationBootstrap {
         after: permissions,
         reason: input.reason.trim(),
       });
-      await manager.getRepository(Role).update(id, { permissions });
+      await replaceRolePermissions(manager, id, permissions);
+      await manager.getRepository(Role).update(id, { updatedAt: new Date() });
       await this.auditService.record(
         {
           action: 'role.permissions.repair',

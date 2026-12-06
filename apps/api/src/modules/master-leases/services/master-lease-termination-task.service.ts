@@ -89,7 +89,7 @@ export class MasterLeaseTerminationTaskService {
       where: { id: taskId },
       relations: { steps: true },
       order: {
-        steps: { stepType: 'ASC', roomNo: 'ASC', createdAt: 'ASC' },
+        steps: { roomNo: 'ASC', createdAt: 'ASC', id: 'ASC' },
       },
     });
     if (!task) throw new NotFoundException('清退任务不存在');
@@ -105,7 +105,7 @@ export class MasterLeaseTerminationTaskService {
       relations: { steps: true },
       order: {
         createdAt: 'DESC',
-        steps: { stepType: 'ASC', roomNo: 'ASC', createdAt: 'ASC' },
+        steps: { roomNo: 'ASC', createdAt: 'ASC', id: 'ASC' },
       },
     });
     return task ? this.toDto(task) : null;
@@ -145,17 +145,19 @@ export class MasterLeaseTerminationTaskService {
       createdAt: task.createdAt,
       startedAt: task.startedAt ?? null,
       completedAt: task.completedAt ?? null,
-      steps: (task.steps ?? []).map((step): MasterLeaseTerminationStepDto => ({
-        stepKey: step.stepKey,
-        stepType: step.stepType,
-        leaseId: step.leaseId ?? null,
-        roomNo: step.roomNo ?? null,
-        status: step.status,
-        checkoutId: step.checkoutId ?? null,
-        error: step.error ?? null,
-        startedAt: step.startedAt ?? null,
-        completedAt: step.completedAt ?? null,
-      })),
+      steps: [...(task.steps ?? [])]
+        .sort((a, b) => Number(!a.leaseId) - Number(!b.leaseId))
+        .map((step): MasterLeaseTerminationStepDto => ({
+          stepKey: step.stepKey,
+          stepType: step.stepType,
+          leaseId: step.leaseId ?? null,
+          roomNo: step.roomNo ?? null,
+          status: step.status,
+          checkoutId: step.checkoutId ?? null,
+          error: step.error ?? null,
+          startedAt: step.startedAt ?? null,
+          completedAt: step.completedAt ?? null,
+        })),
     };
   }
 }

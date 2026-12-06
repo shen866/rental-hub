@@ -1,8 +1,10 @@
 import {
   Column,
+  VirtualColumn,
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
+  Unique,
   Index,
   JoinColumn,
   ManyToOne,
@@ -50,6 +52,7 @@ export class MasterLeaseEscalation {
 
 /** 拿房合同：二房东从房东处整租公寓的一段契约 */
 @Entity('master_leases')
+@Unique('uq_master_lease_apartment', ['id', 'apartmentId'])
 // 公寓排他：同一公寓同一时间最多一份生效拿房合同
 @Index('IDX_master_leases_apartment_occupying', ['apartmentId'], {
   unique: true,
@@ -106,7 +109,12 @@ export class MasterLease {
   billingFromDate?: Date | null;
 
   /** 递增档位（多档按 startCycle 升序依次应用，见 §5.5） */
-  @Column('jsonb', { default: '[]' })
+  @VirtualColumn({
+    type: 'jsonb',
+    query: (contract) =>
+      `SELECT COALESCE(jsonb_agg(jsonb_build_object('startCycle', e."startCycle",'type',e.type,'value',e.value)
+      ORDER BY e.position),'[]') FROM master_lease_escalations e WHERE e."masterLeaseId"=${contract}.id`,
+  })
   escalations: MasterLeaseEscalation[];
 
   @Column({ type: 'date' })

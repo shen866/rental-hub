@@ -9,7 +9,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, In, MoreThanOrEqual } from 'typeorm';
+import { DataSource, EntityManager, In, MoreThanOrEqual, Not } from 'typeorm';
 import { RoomLifecycleService, ApartmentsService } from '../../apartments';
 import { MasterLeaseLifecycleService } from '../../master-leases';
 import {
@@ -73,8 +73,7 @@ export class CheckoutVoidService {
 
       const settlementRepo = manager.getRepository(Settlement);
       const settlement = await settlementRepo.findOne({
-        where: { checkoutId: id },
-        order: { createdAt: 'DESC' },
+        where: { checkoutId: id, status: Not(SettlementStatus.VOID) },
       });
       if (checkout.leaseId) {
         await this.revertLeaseTermination(checkout, manager);
@@ -82,7 +81,7 @@ export class CheckoutVoidService {
         await this.revertMasterLeaseTermination(checkout, manager);
       }
 
-      if (settlement && settlement.status !== SettlementStatus.VOID) {
+      if (settlement) {
         await settlementRepo.update(settlement.id, {
           status: SettlementStatus.VOID,
           voidedAt: new Date(),

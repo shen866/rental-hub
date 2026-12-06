@@ -26,11 +26,6 @@ describe('CheckoutQueryService（验收单查询）', () => {
       checkoutId: 'c1',
       createdAt: utc('2025-02-01'),
     };
-    const olderFirst = {
-      id: 's2',
-      checkoutId: 'c1',
-      createdAt: utc('2025-01-01'),
-    };
     const latestSecond = {
       id: 's3',
       checkoutId: 'c2',
@@ -38,7 +33,6 @@ describe('CheckoutQueryService（验收单查询）', () => {
     };
     harness.settlementQueryBuilder.getMany.mockResolvedValue([
       latestFirst,
-      olderFirst,
       latestSecond,
     ]);
     harness.repos.bill.find.mockResolvedValueOnce([{ id: 'b1' }]);
@@ -55,10 +49,9 @@ describe('CheckoutQueryService（验收单查询）', () => {
         take: 10,
       }),
     );
-    expect(harness.settlementQueryBuilder.orderBy).toHaveBeenCalledWith(
-      'settlement."createdAt"',
-      'DESC',
-    );
+    expect(harness.settlementQueryBuilder.distinctOn).toHaveBeenCalledWith([
+      'settlement.checkoutId',
+    ]);
     expect(result).toEqual({
       items: [
         {
@@ -114,7 +107,7 @@ describe('CheckoutQueryService（验收单查询）', () => {
 
   it('getById：返回验收单与最新结算单', async () => {
     harness.repos.checkout.findOne.mockResolvedValue({ id: 'c1' });
-    harness.repos.settlement.findOne.mockResolvedValue({ id: 's1' });
+    harness.settlementQueryBuilder.getMany.mockResolvedValue([{ id: 's1' }]);
 
     await expect(service.getById('c1', CHECKOUT_ALL_ACCESS)).resolves.toEqual({
       id: 'c1',
@@ -124,10 +117,10 @@ describe('CheckoutQueryService（验收单查询）', () => {
     expect(harness.repos.checkout.findOne).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 'c1' } }),
     );
-    expect(harness.repos.settlement.findOne).toHaveBeenCalledWith({
-      where: { checkoutId: 'c1' },
-      order: { createdAt: 'DESC' },
-    });
+    expect(harness.settlementQueryBuilder.where).toHaveBeenCalledWith(
+      'settlement."checkoutId" IN (:...checkoutIds)',
+      { checkoutIds: ['c1'] },
+    );
   });
 
   it('getById：验收单不存在时抛出 NotFoundException', async () => {
@@ -136,6 +129,6 @@ describe('CheckoutQueryService（验收单查询）', () => {
     await expect(
       service.getById('missing', CHECKOUT_ALL_ACCESS),
     ).rejects.toThrow(NotFoundException);
-    expect(harness.repos.settlement.findOne).not.toHaveBeenCalled();
+    expect(harness.settlementQueryBuilder.getMany).not.toHaveBeenCalled();
   });
 });

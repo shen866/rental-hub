@@ -95,15 +95,27 @@ export async function saveMeterReading(
         .filter(Boolean)
         .join('；')
     : input.note;
-  return repo.save(
+  const reading = await repo.save(
     repo.create({
       ...input,
       month,
       note,
       usageOffset,
-      transition: transition ?? null,
     }),
   );
+  if (transition)
+    await manager.query(
+      `INSERT INTO meter_transitions ("readingId",kind,"oldFinalValue","newInitialValue",reason) VALUES ($1,$2,$3,$4,$5)`,
+      [
+        reading.id,
+        transition.kind,
+        transition.oldFinalValue,
+        transition.newInitialValue,
+        transition.reason,
+      ],
+    );
+  reading.transition = transition ?? null;
+  return reading;
 }
 
 /** 更新迁入校验已允许调整的期初读数。 */

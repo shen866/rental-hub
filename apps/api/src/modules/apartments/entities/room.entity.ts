@@ -106,7 +106,11 @@ export class Room {
   area?: number | null;
 
   /** 配套家具家电 */
-  @Column('text', { array: true, default: '{}' })
+  @VirtualColumn({
+    type: 'text',
+    query: (room) =>
+      `ARRAY(SELECT name FROM room_furnishings WHERE "roomId"=${room}.id ORDER BY position)`,
+  })
   furnishings: string[];
 
   @Column({ type: 'enum', enum: RoomStatus, default: RoomStatus.VACANT })
@@ -119,11 +123,11 @@ export class Room {
   @Column({ type: 'timestamptz', nullable: true })
   vacantSince?: Date | null;
 
-  @Column('decimal', {
-    precision: 10,
-    scale: 6,
-    default: 1,
+  @VirtualColumn({
+    type: 'numeric',
     transformer: decimalTransformer,
+    query: (room) =>
+      `SELECT a."roomCostShare" FROM apartments a WHERE a.id=${room}."apartmentId"`,
   })
   shareRatio: number;
 
