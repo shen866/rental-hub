@@ -1,3 +1,4 @@
+import { ApartmentManagement1797552000000 } from '../src/database/migrations/1797552000000-ApartmentManagement';
 import { randomUUID } from 'node:crypto';
 import type { EntityManager, QueryRunner } from 'typeorm';
 import { CheckoutQueryService } from '../src/modules/checkouts/services/checkout-query.service';
@@ -89,8 +90,9 @@ const counterexamples = [
   },
   {
     name: '甲公寓指定乙公寓的当前合同',
-    constraint: 'fk_apartment_current_contract',
-    sql: 'UPDATE apartments SET "currentMasterLeaseId"=$1 WHERE id=$2',
+    constraint: 'fk_management_current_contract',
+    legacySql: 'UPDATE apartments SET "currentMasterLeaseId"=$1 WHERE id=$2',
+    sql: 'INSERT INTO apartment_management ("currentMasterLeaseId","apartmentId") VALUES ($1,$2)',
     params: (a: Property, b: Property) => [b.master, a.apt],
   },
   {
@@ -281,11 +283,17 @@ describe('停机迁移的七项数据库约束', () => {
     '旧库存在「$name」时整次迁移回滚',
     async ({ legacySql, sql, params, constraint }) => {
       const migration = new NormalizeRentalRelations1797206400000();
+      await new ApartmentManagement1797552000000().down(runner);
       await migration.down(runner);
       await runner.query(legacySql ?? sql, params(a, b));
       await runner.query('SAVEPOINT old_schema');
       await expect(migration.up(runner)).rejects.toMatchObject({
-        driverError: { constraint },
+        driverError: {
+          constraint:
+            constraint === 'fk_management_current_contract'
+              ? 'fk_apartment_current_contract'
+              : constraint,
+        },
       });
       await runner.query('ROLLBACK TO SAVEPOINT old_schema');
       expect(
@@ -293,7 +301,12 @@ describe('停机迁移的七项数据库约束', () => {
       ).toEqual([{ relation: null }]);
       // 回滚保留了原始业务记录，原样重试仍应报告同一条约束。
       await expect(migration.up(runner)).rejects.toMatchObject({
-        driverError: { constraint },
+        driverError: {
+          constraint:
+            constraint === 'fk_management_current_contract'
+              ? 'fk_apartment_current_contract'
+              : constraint,
+        },
       });
     },
   );

@@ -16,13 +16,13 @@ function setup() {
   const expenses = step('应付出账');
   const job = new DailyBillingJob(
     {
-      autoRenewExpiredLeases: renew,
       expireLeases: expire,
       completeDueHandovers: step('房间交接'),
     } as never,
     { expireMasterLeases: expireMaster } as never,
     { generateCurrentBills: bills } as never,
     { generateExpenses: expenses } as never,
+    { autoRenewExpiredLeases: renew } as never,
   );
   return { job, steps, renew, expire, expireMaster, bills, expenses };
 }

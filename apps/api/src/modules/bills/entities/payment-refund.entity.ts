@@ -9,7 +9,7 @@ import {
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { User } from '../../identity/entities/user.entity';
-import { PaymentMethod } from './payment-method.enum';
+import { PaymentMethod } from '../../../shared/payment-method.enum';
 import { Payment } from './payment.entity';
 
 /** 实际退款：独立记录并关联原收款，原收款金额与核销历史保持不变。 */

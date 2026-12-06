@@ -484,7 +484,7 @@ export default function LeaseCreateForm({
               name="autoRenew"
               label="自动续租"
               valuePropName="checked"
-              description="开启后，到期且双方未提出退租时自动转入不定期。"
+              description="期满且没有退房或换房计划时，自动生成无固定期限的新租约。"
             >
               <Switch />
             </Form.Item>

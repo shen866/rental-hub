@@ -1,22 +1,30 @@
+import { ApartmentManagement1797552000000 } from '../src/database/migrations/1797552000000-ApartmentManagement';
+import { LeaseContractLifecycle1797379200000 } from '../src/database/migrations/1797379200000-LeaseContractLifecycle';
+import * as businessDates from '../src/common/utils/date.util';
 import { NormalizeRentalRelations1797206400000 } from '../src/database/migrations/1797206400000-NormalizeRentalRelations';
-import { MeterReading } from '../src/modules/bills/entities/meter-reading.entity';
+import { MeterReading } from '../src/modules/apartments/entities/meter-reading.entity';
 import request from 'supertest';
 import { NetworkServiceBilling1796601600000 } from '../src/database/migrations/1796601600000-NetworkServiceBilling';
 import { User } from '../src/modules/identity/entities/user.entity';
 import { Role } from '../src/modules/identity/entities/role.entity';
 import { MeterType } from '../src/modules/apartments/entities/meter.entity';
-import { requireBillAmount } from '../src/modules/bills/entities/bill.entity';
+import {
+  requireBillAmount,
+  Bill,
+  BillSource,
+  BillStatus,
+} from '../src/modules/bills/entities/bill.entity';
 import { ExpenseEngineService } from '../src/modules/expenses';
 import { Expense } from '../src/modules/expenses/entities/expense.entity';
-import { LeaseCharge } from '../src/modules/leases/entities/lease-charge.entity';
+import { LeaseCharge } from '../src/modules/bills/entities/lease-charge.entity';
 import { MasterLeaseTerminationTaskStatus } from '../src/modules/master-leases/entities/master-lease-termination-task.entity';
 import { setTimeout as delay } from 'node:timers/promises';
-import { MasterLeaseTerminationTaskService } from '../src/modules/master-leases/services/master-lease-termination-task.service';
-import { MasterLeaseTerminationTaskRunner } from '../src/modules/master-leases/services/master-lease-termination-task.runner';
+import { MasterLeaseTerminationTaskService } from '../src/modules/accounting/landlord/master-lease-termination-task.service';
+import { MasterLeaseTerminationTaskRunner } from '../src/modules/accounting/landlord/master-lease-termination-task.runner';
 import {
   Checkout,
   CheckoutStatus,
-} from '../src/modules/checkouts/entities/checkout.entity';
+} from '../src/modules/inspections/entities/checkout.entity';
 import { BillCategory } from '../src/modules/bills/entities/receivable.types';
 import { LeaseFee } from '../src/modules/leases/entities/lease-fee.entity';
 import { INestApplication } from '@nestjs/common';
@@ -25,20 +33,15 @@ import { createPaidLease, createUnpaidFee } from './paid-lease.fixture';
 import { DataSource, In } from 'typeorm';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
 import { Room } from '../src/modules/apartments/entities/room.entity';
-import {
-  Bill,
-  BillSource,
-  BillStatus,
-} from '../src/modules/bills/entities/bill.entity';
 import { LeaseBillingCursorService } from '../src/modules/leases';
 import {
   Lease,
-  LeaseStatus,
+  LegacyLeaseStage,
 } from '../src/modules/leases/entities/lease.entity';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
 import { PaymentRefund } from '../src/modules/bills/entities/payment-refund.entity';
 import { Settlement } from '../src/modules/checkouts/entities/settlement.entity';
-import { Deposit } from '../src/modules/leases/entities/deposit.entity';
+import { Deposit } from '../src/modules/deposit-accounts/entities/deposit.entity';
 import { BillingEngineService } from '../src/modules/bills';
 import { createTestApp, createUser } from './helpers';
 
@@ -55,6 +58,7 @@ describe('合同外收费 (e2e)', () => {
     db = app.get(DataSource);
     headers = (await createUser(app, 'owner')).headers;
   });
+  afterEach(() => jest.restoreAllMocks());
   afterAll(async () => {
     await app.close();
   });
@@ -798,9 +802,15 @@ describe('合同外收费 (e2e)', () => {
         'ALTER TABLE lease_charges DROP COLUMN "prepaidThrough"',
       );
       const normalized = new NormalizeRentalRelations1797206400000();
+      const lifecycle = new LeaseContractLifecycle1797379200000();
+      const management = new ApartmentManagement1797552000000();
+      await management.down(manager.queryRunner!);
+      await lifecycle.down(manager.queryRunner!);
       await normalized.down(manager.queryRunner!);
       await new NetworkServiceBilling1796601600000().up(manager.queryRunner!);
       await normalized.up(manager.queryRunner!);
+      await lifecycle.up(manager.queryRunner!);
+      await management.up(manager.queryRunner!);
     });
     const service = await db
       .getRepository(LeaseCharge)
@@ -1701,7 +1711,7 @@ describe('合同外收费 (e2e)', () => {
     ).toMatchObject({ status: 'VACANT' });
     expect(
       await db.getRepository(Lease).findOneByOrFail({ id: f.id }),
-    ).toMatchObject({ status: 'TERMINATED_EARLY' });
+    ).toMatchObject({ status: 'TERMINATED' });
     const refunds = (await cash.findBy({ leaseId: f.id })).filter(
       (payment) => payment.amount < 0,
     );
@@ -1779,7 +1789,7 @@ describe('合同外收费 (e2e)', () => {
       f.req
         .get('/api/v1/staff/leases')
         .query({
-          status: 'EFFECTIVE',
+          activity: 'EFFECTIVE',
           roomId: rent.roomId,
           keyword: rent.ref,
         })
@@ -1788,7 +1798,7 @@ describe('合同外收费 (e2e)', () => {
     expect((await select()).body.data.items).toMatchObject([{ id: f.id }]);
     await db
       .getRepository(Lease)
-      .update(f.id, { status: LeaseStatus.PENDING_PAYMENT });
+      .update(f.id, { legacyStage: LegacyLeaseStage.PENDING_PAYMENT });
     expect((await select()).body.data.items).toEqual([]);
   });
 
@@ -1865,9 +1875,16 @@ describe('合同外收费 (e2e)', () => {
       .getRepository(Room)
       .findOneByOrFail({ apartmentId: old.room.apartmentId, roomNo: '102' });
     const transferPath = `/api/v1/staff/leases/${f.id}/transfer`;
+    const handoverDate = now.add(1, 'day').format('YYYY-MM-DD');
+    await f.req
+      .post(transferPath + '-plan')
+      .set(headers)
+      .send({ handoverDate, targetRoomId: room.id })
+      .expect(201);
+    jest.spyOn(businessDates, 'businessToday').mockReturnValue(handoverDate);
     const transfer = {
       targetRoomId: room.id,
-      terminateDate: date,
+      handoverDate,
       newEndDate: now.add(1, 'year').format('YYYY-MM-DD'),
       returnedKeyCount: 2,
       keyRefundAmount: 100,
@@ -2186,9 +2203,10 @@ describe('合同外收费 (e2e)', () => {
     expect(
       await db.getRepository(Lease).findOneByOrFail({ id: f.id }),
     ).toMatchObject({
-      status: 'HANDED_OVER',
+      status: 'TERMINATED',
+      managementHandoverId: before.masterLeaseId,
       endDate: before.endDate,
-      terminatedAt: null,
+      occupiesRoom: false,
     });
     expect(
       (await db.getRepository(Room).findOneByOrFail({ id: room.id })).status,

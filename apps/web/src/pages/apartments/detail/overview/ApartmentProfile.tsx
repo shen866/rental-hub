@@ -1,7 +1,19 @@
 import { Tag } from 'antd-mobile';
-import type { Apartment } from '@rental-hub/api-client';
+import {
+  useMasterLeasesControllerList,
+  useMasterLeasesControllerGetById,
+  type Apartment,
+} from '@rental-hub/api-client';
+import { useAuth } from '../../../../auth/AuthContext';
+import { hasPermission } from '../../../../lib/permissions';
+import { formatDate } from '../../../../lib/format';
 import { mobileStatusColor } from '../../../../lib/status-color';
-import { apartmentStatusLabels } from '../../../../lib/labels';
+import {
+  apartmentStatusLabels,
+  masterLeaseStatusLabels,
+  masterLeaseExitMethods,
+  masterLeaseExitLabels,
+} from '../../../../lib/labels';
 
 /** 在概览卡片标题展示公寓名称和状态，下一行显示地址与房间数。 */
 export default function ApartmentProfile({
@@ -9,6 +21,26 @@ export default function ApartmentProfile({
 }: {
   apartment: Apartment;
 }) {
+  const { user } = useAuth();
+  const canView = hasPermission(user, 'master_lease:view');
+  const currentId = apartment.currentMasterLeaseId;
+  const current = useMasterLeasesControllerGetById(currentId ?? '', {
+    query: { enabled: canView && !!currentId },
+  });
+  const contracts = useMasterLeasesControllerList(
+    { apartmentId: apartment.id, pageSize: 1 },
+    {
+      query: {
+        enabled: canView && !currentId && apartment.status === 'CLOSED',
+      },
+    },
+  );
+  const lease =
+    (canView &&
+      (currentId
+        ? current.data?.data
+        : apartment.status === 'CLOSED' && contracts.data?.data.items[0])) ||
+    undefined;
   const roomCount = apartment.rooms?.length ?? 0;
 
   return (
@@ -22,6 +54,19 @@ export default function ApartmentProfile({
         >
           {apartmentStatusLabels[apartment.status] ?? apartment.status}
         </Tag>
+        {lease && (
+          <Tag fill="outline">合同{masterLeaseStatusLabels[lease.status]}</Tag>
+        )}
+        {lease?.performanceStatus === 'AWAITING_TAKEOVER' && (
+          <Tag fill="outline">待接管</Tag>
+        )}
+        {lease?.exitMethod && (
+          <span>
+            {masterLeaseExitMethods[lease.exitMethod]} ·{' '}
+            {masterLeaseExitLabels[lease.exitProgress]}
+            {lease.terminatedAt && ' · ' + formatDate(lease.terminatedAt)}
+          </span>
+        )}
       </div>
       <p className="text-muted text-ui-meta [overflow-wrap:anywhere]">
         {apartment.address} · {roomCount} 间房

@@ -47,7 +47,7 @@ export default function LeaseListCard({
   const hasBalance = !!pending && pending.pending > 0;
   const checkoutDate =
     lease.status !== 'TERMINATED' &&
-    lease.status !== 'HANDED_OVER' &&
+    !lease.managementHandoverId &&
     lease.checkoutPlan?.terminateDate;
   const collect = canCollect && hasBalance && pending.collectible > 0;
   return (
@@ -154,9 +154,14 @@ export default function LeaseListCard({
           租期 {formatDate(lease.startDate)}{' '}
           {lease.endDate ? `至 ${formatDate(lease.endDate)}` : '起 · 不定期'}
         </span>
+        {lease.plannedTransferDate && (
+          <strong className="[flex-basis:100%] text-status-warning font-semibold">
+            待换房 · {formatDate(lease.plannedTransferDate)}
+          </strong>
+        )}
         {checkoutDate && (
           <strong className="[flex-basis:100%] text-status-warning font-semibold">
-            约定退租日 {formatDate(checkoutDate)}
+            待退房 · {formatDate(checkoutDate)}
           </strong>
         )}
       </footer>

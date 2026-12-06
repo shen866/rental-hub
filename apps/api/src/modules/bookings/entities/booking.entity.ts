@@ -1,5 +1,5 @@
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
-import { PaymentMethod } from '../../bills/entities/payment-method.enum';
+import { PaymentMethod } from '../../../shared/payment-method.enum';
 import { ApiProperty } from '@nestjs/swagger';
 import {
   Column,

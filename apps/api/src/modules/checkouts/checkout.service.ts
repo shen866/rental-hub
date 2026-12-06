@@ -1,4 +1,3 @@
-import { LeaseCheckoutPlanDto } from '../../shared/lease-checkout-plan.dto';
 import type { settlementCashPermissions } from '../identity/permissions.constants';
 import { Injectable } from '@nestjs/common';
 import { ListCheckoutsQueryDto } from './dto/list-checkouts-query.dto';
@@ -29,14 +28,6 @@ export class CheckoutService {
   /** 验收单详情（含结算单快照与双侧关联） */
   getById(id: string, user: User) {
     return this.checkoutQueries.getById(id, checkoutAccessOf(user));
-  }
-
-  scheduleCheckout(leaseId: string, plan: LeaseCheckoutPlanDto) {
-    return this.leaseCheckout.scheduleCheckout(leaseId, plan);
-  }
-
-  cancelCheckout(leaseId: string) {
-    return this.leaseCheckout.cancelCheckout(leaseId);
   }
 
   prepareCheckoutBills(leaseId: string) {

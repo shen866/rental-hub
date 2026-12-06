@@ -17,7 +17,7 @@ import { User } from '../../identity/entities/user.entity';
 import { Lease } from '../../leases/entities/lease.entity';
 import { PaymentAllocation } from './payment-allocation.entity';
 import { Bill } from './bill.entity';
-import { PaymentMethod } from './payment-method.enum';
+import { PaymentMethod } from '../../../shared/payment-method.enum';
 
 /** 收款记录：一笔完整实收；通过核销记录支持抵多张账单，负额仅用于历史退付或冲正。 */
 @Entity('payments')

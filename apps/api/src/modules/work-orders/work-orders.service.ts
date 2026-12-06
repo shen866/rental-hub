@@ -4,10 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager, In, IsNull } from 'typeorm';
-import { businessDateStart, startOfDay } from '../../common/utils/date.util';
 import { resolvePagination } from '../../common/utils/paginate';
 import { Room } from '../apartments/entities/room.entity';
-import { ManualExpensesService, ManualExpenseType } from '../expenses';
 import { User } from '../identity/entities/user.entity';
 import { SystemSettingsService } from '../setup';
 import {
@@ -16,12 +14,8 @@ import {
   ListWorkOrdersQueryDto,
   WorkOrderScope,
 } from './dto/work-order.dto';
-import {
-  WorkOrder,
-  WorkOrderStatus,
-  WorkOrderType,
-} from './entities/work-order.entity';
-import { getWorkOrderFeeName, toWorkOrderDto } from './work-order-details';
+import { WorkOrder, WorkOrderStatus } from './entities/work-order.entity';
+import { toWorkOrderDto } from './work-order-details';
 
 const OPEN_STATUSES = [
   WorkOrderStatus.IN_PROGRESS,
@@ -32,7 +26,6 @@ const OPEN_STATUSES = [
 export class WorkOrdersService {
   constructor(
     private readonly dataSource: DataSource,
-    private readonly manualExpenses: ManualExpensesService,
     private readonly settings: SystemSettingsService,
   ) {}
 
@@ -137,7 +130,6 @@ export class WorkOrdersService {
       const completed = settings.skipWorkOrderAcceptance && cost === 0;
       await manager.getRepository(WorkOrder).update(id, {
         cost,
-        expenseId: null,
         status: completed
           ? WorkOrderStatus.COMPLETED
           : WorkOrderStatus.PENDING_ACCEPTANCE,
@@ -147,58 +139,27 @@ export class WorkOrdersService {
     });
   }
 
-  /** 验收负责人在待验收阶段确认通过，工单才进入最终完成状态。 */
-  async accept(id: string, operatorId: string) {
-    return this.dataSource.transaction(async (manager) => {
-      const order = await this.lockOrder(manager, id);
-      if (order.status !== WorkOrderStatus.PENDING_ACCEPTANCE)
-        throw new BadRequestException('仅待验收工单可以验收');
-      const expenseId =
-        order.expenseId ??
-        (order.cost != null && order.cost > 0
-          ? await this.createExpense(manager, order, order.cost, operatorId)
-          : null);
-      const now = new Date();
-      await manager.getRepository(WorkOrder).update(id, {
-        status: WorkOrderStatus.COMPLETED,
-        expenseId,
-        acceptedById: operatorId,
-        acceptedAt: now,
-        completedAt: now,
-      });
-      return this.getById(manager, id);
-    });
+  async lockForAcceptance(manager: EntityManager, id: string) {
+    const order = await this.lockOrder(manager, id);
+    if (order.status !== WorkOrderStatus.PENDING_ACCEPTANCE)
+      throw new BadRequestException('仅待验收工单可以验收');
+    return order;
   }
 
-  /** 工单支出由当前执行负责人收款，并与工单完成动作保持同一事务。 */
-  private async createExpense(
+  /** 调用方已锁定待验收工单，记录验收人及完成时间。 */
+  async finishAcceptance(
     manager: EntityManager,
-    order: WorkOrder,
-    cost: number,
+    id: string,
     operatorId: string,
   ) {
-    const today = startOfDay(businessDateStart()).format('YYYY-MM-DD');
-    const expenseType =
-      order.type === WorkOrderType.REPAIR
-        ? ManualExpenseType.MAINTENANCE
-        : order.type === WorkOrderType.CLEANING
-          ? ManualExpenseType.HOUSEKEEPING
-          : ManualExpenseType.RENOVATION;
-    const expense = await this.manualExpenses.createUnpaid(
-      {
-        apartmentId: order.apartmentId,
-        payee: order.assignee ?? undefined,
-        expenseCategory: getWorkOrderFeeName(order.type),
-        expenseType,
-        amount: cost,
-        occurredDate: today,
-        dueDate: today,
-        note: `工单 ${order.id}：${order.description}`,
-      },
-      operatorId,
-      manager,
-    );
-    return expense.id;
+    const now = new Date();
+    await manager.getRepository(WorkOrder).update(id, {
+      status: WorkOrderStatus.COMPLETED,
+      acceptedById: operatorId,
+      acceptedAt: now,
+      completedAt: now,
+    });
+    return this.getById(manager, id);
   }
 
   private async lockOrder(manager: EntityManager, id: string) {

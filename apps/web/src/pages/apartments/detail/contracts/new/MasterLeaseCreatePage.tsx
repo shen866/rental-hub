@@ -35,11 +35,12 @@ export default function MasterLeaseCreatePage() {
   const canRecord =
     canSign &&
     record &&
-    record.status !== 'OPERATING' &&
     (!canView ||
       (contracts.isSuccess &&
         !contracts.data.data.items.some(
-          (lease) => lease.status === 'ACTIVE' || lease.isTerminating,
+          (lease) =>
+            lease.status === 'ACTIVE' ||
+            (lease.exitMethod && lease.exitProgress !== 'COMPLETED'),
         )));
   const back = `/apartments/${id}?tab=contracts`;
   const close = () => void navigate(back, { replace: true });
@@ -49,6 +50,7 @@ export default function MasterLeaseCreatePage() {
         <MasterLeaseSignForm
           key={id}
           apartmentId={id}
+          continuing={record.status === 'OPERATING'}
           onClose={close}
           onSuccess={async () => {
             await cache.invalidateQueries();

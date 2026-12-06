@@ -1,15 +1,17 @@
 import { BadRequestException } from '@nestjs/common';
 import { BillCategory } from '../../bills/entities/receivable.types';
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
-import { Checkout } from '../entities/checkout.entity';
+import { Checkout } from '../../inspections/entities/checkout.entity';
 import { Settlement } from '../entities/settlement.entity';
 import { TerminationReason } from '../../../shared/termination-reason.enum';
 import {
   assertEarlyTerminationReason,
-  buildLiabilityItems,
-  buildTerminationResult,
   isEarlyTermination,
   terminationLiabilityEndDate,
+} from '../../leases';
+import {
+  buildLiabilityItems,
+  buildTerminationResult,
   resolvePenaltyAmounts,
   settlementNetAmountOf,
 } from './checkout-settlement';

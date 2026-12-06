@@ -1,4 +1,4 @@
-import { DepositType } from '../../leases/entities/deposit.entity';
+import { DepositType } from '../../deposit-accounts/entities/deposit.entity';
 import { MeterType } from '../../apartments/entities/meter.entity';
 import { BillStatementItem } from './bill-statement-item.entity';
 import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';

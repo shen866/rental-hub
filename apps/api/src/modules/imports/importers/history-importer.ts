@@ -2,7 +2,12 @@ import {
   readServiceAgreements,
   readCheckoutPlan,
 } from '../formal-lease-snapshot';
-import { LeaseChargeAgreementsService } from '../../leases';
+import { LeaseChargeAgreementsService } from '../../bills';
+import {
+  saveMeterReading,
+  updateImportedBaselineReading,
+  MetersService,
+} from '../../apartments';
 import { firstImportedCycle } from '../billing-month';
 import { FEE_FIELDS, readAdditionalFees } from '../lease-fees';
 import { IMPORT_RENT_CYCLES } from '../rent-cycle';
@@ -23,31 +28,30 @@ import {
 } from '../../apartments/entities/apartment.entity';
 import { Meter, MeterType } from '../../apartments/entities/meter.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
-import { MetersService, RoomLifecycleService } from '../../apartments';
+import { RoomLifecycleService } from '../../rental-properties';
 import { TenantsService } from '../../tenants';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import {
   Lease,
   LeaseStatus,
+  LegacyLeaseStage,
   CYCLE_MONTHS,
 } from '../../leases/entities/lease.entity';
+import { DepositService, keyDepositBalances } from '../../deposit-accounts';
 import {
-  DepositService,
-  keyDepositBalances,
   LeaseLifecycleService,
   nextLeaseRef,
   LEASE_REF_PREFIX,
 } from '../../leases';
 import { LeaseFeeCategory } from '../../leases/entities/lease-fee.entity';
-import { DepositType } from '../../leases/entities/deposit.entity';
+import { DepositType } from '../../deposit-accounts/entities/deposit.entity';
 import { Bill } from '../../bills/entities/bill.entity';
-import { MeterReading } from '../../bills/entities/meter-reading.entity';
+import { MeterReading } from '../../apartments/entities/meter-reading.entity';
 import {
   networkFeeNames,
   isNetworkFee,
 } from '../../leases/entities/network-fee';
-import { LeaseCharge } from '../../leases/entities/lease-charge.entity';
-import { saveMeterReading, updateImportedBaselineReading } from '../../bills';
+import { LeaseCharge } from '../../bills/entities/lease-charge.entity';
 import type { ImportHandover } from '../../leases/entities/import-handover';
 import type {
   ImportBatchRow,
@@ -564,9 +568,7 @@ export class HistoryImporter {
         ? startOfDay(businessToday(lease.terminatedAt))
             .subtract(1, 'day')
             .format('YYYY-MM-DD')
-        : lease.status === LeaseStatus.RENEWED && lease.endDate
-          ? dateKeyOf(lease.endDate)
-          : null;
+        : null;
       if (
         (!previousEnd || start <= previousEnd) &&
         (!end || end >= dateKeyOf(lease.startDate))
@@ -643,10 +645,7 @@ export class HistoryImporter {
     );
     const endKey = row.endDate ? normalizeHistoryDate(row.endDate) : null;
     const endDate = endKey ? new Date(`${endKey}T00:00:00Z`) : null;
-    // 结束日期早于今天 = 与到期自动续租同形态：转为不定期，原结束日留痕、持续占用出账
-    const toOpenEnded =
-      row.handoverState !== '换房待交接' && endKey !== null && endKey < today;
-    const termType = endKey && !toOpenEnded ? '固定期限' : '不定期';
+    const termType = endKey ? '固定期限' : '不定期';
     const handover = this.buildHandover(
       row,
       leaseRef,
@@ -660,7 +659,7 @@ export class HistoryImporter {
     const transferDay =
       row.handoverState === '换房待交接' ? room.handoverOn : null;
     const transferPending = transferDay && transferDay > today;
-    const early = row.settledStatus === LeaseStatus.TERMINATED_EARLY;
+    const early = row.settledStatus === 'TERMINATED_EARLY';
     const lease = await this.leases.createImportedLease(
       manager,
       {
@@ -672,12 +671,15 @@ export class HistoryImporter {
         startDate,
         endDate: transferDay
           ? startOfDay(transferDay).subtract(1, 'day').toDate()
-          : toOpenEnded
-            ? null
-            : endDate,
+          : endDate,
         signedEndDate: endDate,
-        originalEndDate: toOpenEnded ? endDate : null,
-        autoRenewedAt: toOpenEnded ? new Date() : null,
+        legacyStage: transferPending
+          ? early
+            ? LegacyLeaseStage.TRANSFER_OUT_EARLY
+            : LegacyLeaseStage.TRANSFER_OUT
+          : row.handoverState === '待入住' && dateKeyOf(startDate) > today
+            ? LegacyLeaseStage.PENDING_START
+            : null,
         rentAmount: row.rentAmount!,
         rentCycle: IMPORT_RENT_CYCLES[row.rentCycle ?? '月付'],
         paymentDay: row.paymentDay ?? startDate.getUTCDate(),
@@ -693,16 +695,12 @@ export class HistoryImporter {
             ? new Date(transferDay + 'T00:00:00+08:00')
             : null,
       },
-      transferDay
-        ? transferPending
-          ? early
-            ? LeaseStatus.TRANSFER_OUT_EARLY
-            : LeaseStatus.TRANSFER_OUT
-          : early
-            ? LeaseStatus.TERMINATED_EARLY
-            : LeaseStatus.TERMINATED
-        : row.handoverState === '待入住' && dateKeyOf(startDate) > today
-          ? LeaseStatus.PENDING_START
+      transferDay && !transferPending
+        ? early || !endKey
+          ? LeaseStatus.TERMINATED
+          : LeaseStatus.EXPIRED
+        : endKey && endKey < today && row.autoRenew === '否'
+          ? LeaseStatus.EXPIRED
           : LeaseStatus.ACTIVE,
     );
     for (const [field, type, name] of FEE_FIELDS)

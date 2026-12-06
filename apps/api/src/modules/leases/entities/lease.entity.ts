@@ -1,5 +1,7 @@
+import { ManagementHandover } from '../../master-leases/entities/management-handover.entity';
 import type { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
 import {
+  Check,
   Column,
   CreateDateColumn,
   DeleteDateColumn,
@@ -19,7 +21,7 @@ import type { ImportHandover } from './import-handover';
 import { ImportHandoverStateDto } from '../dto/import-handover-state.dto';
 import { Room } from '../../apartments/entities/room.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
-import { Deposit } from './deposit.entity';
+import { Deposit } from '../../deposit-accounts/entities/deposit.entity';
 import { LeaseContract } from './lease-contract.entity';
 import { LeaseFee } from './lease-fee.entity';
 
@@ -37,64 +39,54 @@ export const CYCLE_MONTHS: Record<RentCycle, number> = {
   [RentCycle.YEARLY]: 12,
 };
 
-/** 租约状态（RENEWED = 续租接替终态：不生效、不占用资源、退出排他） */
+/** 合同从签约到结束的履约状态。 */
 export enum LeaseStatus {
+  ACTIVE = 'ACTIVE',
+  TERMINATED = 'TERMINATED',
+  EXPIRED = 'EXPIRED',
+}
+
+/** 升级前仍需处理或查阅的业务记录。新签约不使用此字段。 */
+export enum LegacyLeaseStage {
   DRAFT = 'DRAFT',
+  PENDING_PAYMENT = 'PENDING_PAYMENT',
   PENDING_START = 'PENDING_START',
   TRANSFER_OUT = 'TRANSFER_OUT',
   TRANSFER_OUT_EARLY = 'TRANSFER_OUT_EARLY',
-  PENDING_PAYMENT = 'PENDING_PAYMENT',
-  HANDED_OVER = 'HANDED_OVER',
-  ACTIVE = 'ACTIVE',
-  RENEWING = 'RENEWING',
-  TERMINATED = 'TERMINATED',
-  TERMINATED_EARLY = 'TERMINATED_EARLY',
-  EXPIRED = 'EXPIRED',
-  RENEWED = 'RENEWED',
   VOID = 'VOID',
 }
 
-/** 移交后原有账务只供查阅。 */
-export const isHandedOver = (lease?: Pick<Lease, 'status'> | null) =>
-  lease?.status === LeaseStatus.HANDED_OVER;
+export const TRANSFER_OUT_STAGES = [
+  LegacyLeaseStage.TRANSFER_OUT,
+  LegacyLeaseStage.TRANSFER_OUT_EARLY,
+];
 
-/**
- * 「不定期租约」= 无固定结束日（F-21 自动续租后的形态）：
- * 到期双方均未提出退租时自动转入，持续出账占用，退租不构成违约。
- */
-export const isOpenEndedLease = (lease: { endDate: Date | null }): boolean =>
+export const isHandedOver = (
+  lease?: Pick<Lease, 'managementHandoverId'> | null,
+) => !!lease?.managementHandoverId;
+
+export const isOpenEndedLease = (lease: { endDate: Date | null }) =>
   lease.endDate === null;
 
-/** 可继续出账并办理退租的租约状态。 */
-export const EFFECTIVE_LEASE_STATUSES = [
-  LeaseStatus.ACTIVE,
-  LeaseStatus.RENEWING,
-  LeaseStatus.EXPIRED,
-];
-
-/** 已结算的换房旧约在计租末日结束后退出，期间保持占用。 */
-export const TRANSFER_OUT_STATUSES = [
-  LeaseStatus.TRANSFER_OUT,
-  LeaseStatus.TRANSFER_OUT_EARLY,
-];
-
-/** 排他签约范围包括换房旧约和为待生效合同预留的新房。 */
-export const OCCUPYING_LEASE_STATUSES = [
-  LeaseStatus.PENDING_PAYMENT,
-  ...EFFECTIVE_LEASE_STATUSES,
-  ...TRANSFER_OUT_STATUSES,
-  LeaseStatus.PENDING_START,
-];
+/** 现场业务须同时核对本租约的占用和历史已结算交接。 */
+export const canSettleLease = (lease: Lease) =>
+  (lease.status === LeaseStatus.ACTIVE ||
+    lease.status === LeaseStatus.EXPIRED) &&
+  !lease.terminatedAt &&
+  !lease.legacyStage;
 
 /** 租约：房间与租客之间的一段租赁关系 */
 @Entity('leases')
+@Check(
+  'chk_lease_contract_status',
+  "status IN ('ACTIVE','TERMINATED','EXPIRED')",
+)
 @Index('idx_lease_master_contract', ['masterLeaseId'])
 @Index(['roomId', 'status'])
 // 房间排他：同一房间同一时间最多一份生效租约（含到期未退仍占用者）
 @Index('uq_leases_room_active', ['roomId'], {
   unique: true,
-  where:
-    "status IN ('PENDING_PAYMENT','ACTIVE','RENEWING','EXPIRED','PENDING_START','TRANSFER_OUT','TRANSFER_OUT_EARLY','TERMINATING')",
+  where: '"occupiesRoom" AND "deletedAt" IS NULL',
 })
 // 编号唯一：在用租约（未软删）内唯一，软删租约的编号不复用
 @Index('uq_leases_ref', ['ref'], {
@@ -102,6 +94,40 @@ export const OCCUPYING_LEASE_STATUSES = [
   where: '"deletedAt" IS NULL',
 })
 export class Lease {
+  @ApiHideProperty()
+  @Column({ type: 'varchar', nullable: true })
+  legacyStage?: LegacyLeaseStage | null;
+
+  /** 该租约是否仍持有房间。自然到期后须等清退或新约接续才解除占用。 */
+  @Column({
+    type: 'boolean',
+    asExpression: `"terminatedAt" IS NULL AND status IN ('ACTIVE','EXPIRED')`,
+    generatedType: 'STORED',
+    insert: false,
+    update: false,
+  })
+  occupiesRoom: boolean;
+
+  @Index('uq_lease_renewed_from', {
+    unique: true,
+    where: '"renewedFromLeaseId" IS NOT NULL',
+  })
+  @ForeignKey(() => Lease, { name: 'fk_lease_renewed_from' })
+  @Column({ type: 'uuid', nullable: true })
+  renewedFromLeaseId?: string | null;
+
+  /** 自动续住首期水电从原固定期最后一个账期的读数接续。 */
+  @ApiHideProperty()
+  @Column({ type: 'date', nullable: true })
+  openingUsageFrom?: Date | null;
+
+  @ForeignKey(() => ManagementHandover, {
+    name: 'fk_lease_management_handover',
+    deferrable: 'INITIALLY DEFERRED',
+  })
+  @Column({ type: 'uuid', nullable: true })
+  managementHandoverId?: string | null;
+
   /** 换房新约关联原合同，两份合同的交接不可单独作废。 */
   @ApiHideProperty()
   @ForeignKey(() => Lease, { name: 'fk_leases_transfer_from' })
@@ -111,6 +137,24 @@ export class Lease {
   })
   @Column({ type: 'uuid', nullable: true })
   transferFromLeaseId?: string | null;
+
+  /** 已登记的换房日，结算或取消后清空。 */
+  @ApiPropertyOptional({ type: String, format: 'date', nullable: true })
+  @VirtualColumn({
+    type: 'date',
+    query: (lease) =>
+      `SELECT "handoverDate" FROM lease_transfer_plans WHERE "leaseId"=${lease}.id`,
+  })
+  plannedTransferDate?: string | null;
+
+  /** 意向目标房间，办结时重新校验可出租条件。 */
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
+  @VirtualColumn({
+    type: 'uuid',
+    query: (lease) =>
+      `SELECT "targetRoomId" FROM lease_transfer_plans WHERE "leaseId"=${lease}.id`,
+  })
+  plannedTransferRoomId?: string | null;
 
   /** 最近一次固定期续约；首次签约时为空。 */
   @Column({ type: 'uuid', nullable: true })
@@ -225,10 +269,10 @@ export class Lease {
   })
   powerUnitPrice: number;
 
-  @Column({ type: 'enum', enum: LeaseStatus, default: LeaseStatus.DRAFT })
+  @Column({ type: 'enum', enum: LeaseStatus, default: LeaseStatus.ACTIVE })
   status: LeaseStatus;
 
-  /** 退租时间 */
+  /** 本租约占用结束的时间，包括退租、自动续住接替和交割。 */
   @Column({ type: 'timestamptz', nullable: true })
   terminatedAt?: Date | null;
 

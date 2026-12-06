@@ -1,4 +1,4 @@
-import type { DepositType } from '../../leases/entities/deposit.entity';
+import type { DepositType } from '../../deposit-accounts/entities/deposit.entity';
 import type { MeterType } from '../../apartments/entities/meter.entity';
 import type { BillAdjustmentType } from './bill.entity';
 

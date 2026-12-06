@@ -68,6 +68,7 @@ const setup = () => {
     apartmentImporter as never,
     historyImporter as never,
     operationImporter as never,
+    { continueExpiredLease: jest.fn() } as never,
   );
   return {
     manager,

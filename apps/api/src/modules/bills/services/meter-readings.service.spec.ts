@@ -1,3 +1,4 @@
+import { businessDateStart } from '../../../common/utils/date.util';
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import dayjs from 'dayjs';
@@ -14,7 +15,7 @@ import { LeaseStatus } from '../../leases/entities/lease.entity';
 import { LeaseQueryService } from '../../leases';
 import { BillingEngineService } from './billing-engine.service';
 import { Bill } from '../entities/bill.entity';
-import { MeterReading } from '../entities/meter-reading.entity';
+import { MeterReading } from '../../apartments/entities/meter-reading.entity';
 import { MeterReadingsService } from './meter-readings.service';
 
 dayjs.extend(utc);
@@ -651,7 +652,7 @@ describe('MeterReadingsService', () => {
       value,
     });
 
-    const startOfThisMonth = dayjs.utc().startOf('month');
+    const startOfThisMonth = dayjs.utc(businessDateStart()).startOf('month');
     const monthAt = (offset: number) =>
       startOfThisMonth.add(offset, 'month').format('YYYY-MM');
     /** 应抄月份：月首即该月出账日，偏移为负即已逾期 */
@@ -699,7 +700,7 @@ describe('MeterReadingsService', () => {
       meterReadingsRepo.find.mockResolvedValue([]);
       const dueToday = {
         month: startOfThisMonth.toDate(),
-        billingDate: dayjs.utc().startOf('day').toDate(),
+        billingDate: businessDateStart(),
       };
       mockRequired({ l1: [requiredAt(-2), requiredAt(-1), dueToday] });
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { DepositType } from '../../leases/entities/deposit.entity';
+import { DepositType } from '../../deposit-accounts/entities/deposit.entity';
 import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
 import { serviceChargePeriod } from '../utils/service-charge';
 import { mulMoney } from '../../../common/utils/money.util';
@@ -11,17 +11,11 @@ import {
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
-import {
-  EFFECTIVE_LEASE_STATUSES,
-  Lease,
-} from '../../leases/entities/lease.entity';
-import { LeaseChargeAgreementsService } from '../../leases';
-import {
-  DepositService,
-  KeyDepositsService,
-  isImportedLeaseManaged,
-} from '../../leases';
-import { LeaseCharge } from '../../leases/entities/lease-charge.entity';
+import { canSettleLease, Lease } from '../../leases/entities/lease.entity';
+import { LeaseChargeAgreementsService } from './lease-charge-agreements.service';
+import { DepositService, KeyDepositsService } from '../../deposit-accounts';
+import { isImportedLeaseManaged } from '../../leases';
+import { LeaseCharge } from '../entities/lease-charge.entity';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { Payment } from '../entities/payment.entity';
 import { BillCategory } from '../entities/receivable.types';
@@ -337,10 +331,7 @@ export class LeaseChargesService {
       .getRepository(Lease)
       .findOne({ where: { id: leaseId }, lock: { mode: 'pessimistic_write' } });
     if (!lease) throw new NotFoundException('租约不存在');
-    if (
-      !isImportedLeaseManaged(lease.importHandover) ||
-      !EFFECTIVE_LEASE_STATUSES.includes(lease.status)
-    )
+    if (!isImportedLeaseManaged(lease.importHandover) || !canSettleLease(lease))
       throw new BadRequestException('仅生效租约可以操作费用');
     return manager.getRepository(Lease).findOneOrFail({
       where: { id: leaseId },

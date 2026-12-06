@@ -1,6 +1,9 @@
 import { BillRefund } from '../entities/bill-refund.entity';
 import { BillAudit } from '../entities/bill-audit.entity';
-import { Deposit } from '../../leases/entities/deposit.entity';
+import {
+  Deposit,
+  DepositStatus,
+} from '../../deposit-accounts/entities/deposit.entity';
 import {
   BadRequestException,
   ConflictException,
@@ -8,14 +11,14 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
-import { DepositStatus } from '../../leases/entities/deposit.entity';
 import { Lease } from '../../leases/entities/lease.entity';
-import { DepositService, LeaseLifecycleService } from '../../leases';
+import { DepositService } from '../../deposit-accounts';
+import { LeaseLifecycleService } from '../../leases';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { Payment } from '../entities/payment.entity';
 import { PaymentAllocation } from '../entities/payment-allocation.entity';
 import { PaymentRefund } from '../entities/payment-refund.entity';
-import { PaymentMethod } from '../entities/payment-method.enum';
+import { PaymentMethod } from '../../../shared/payment-method.enum';
 import {
   assertBillPaymentAllowed,
   assertPaymentReversible,

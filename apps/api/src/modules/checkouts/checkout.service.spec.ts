@@ -1,4 +1,4 @@
-import { CheckoutStatus } from './entities/checkout.entity';
+import { CheckoutStatus } from '../inspections/entities/checkout.entity';
 import { CheckoutService } from './checkout.service';
 import { User } from '../identity/entities/user.entity';
 import { CHECKOUT_ALL_ACCESS } from './services/checkout-access';

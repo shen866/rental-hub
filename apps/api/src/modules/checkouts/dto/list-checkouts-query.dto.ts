@@ -1,6 +1,6 @@
 import { IsEnum, IsOptional, IsUUID } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
-import { CheckoutStatus } from '../entities/checkout.entity';
+import { CheckoutStatus } from '../../inspections/entities/checkout.entity';
 
 /** 验收单列表查询参数 */
 export class ListCheckoutsQueryDto extends PaginationQueryDto {

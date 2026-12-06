@@ -1,6 +1,7 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { recordInspection, settleInspection } from '../../inspections';
+import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { Checkout, CheckoutStatus } from '../entities/checkout.entity';
+import { Checkout } from '../../inspections/entities/checkout.entity';
 import { Settlement, SettlementStatus } from '../entities/settlement.entity';
 
 export type LandlordCheckoutInput = {
@@ -27,14 +28,11 @@ export class LandlordCheckoutService {
     input: LandlordCheckoutInput,
     manager: EntityManager,
   ): Promise<Checkout> {
-    return manager.getRepository(Checkout).save(
-      manager.getRepository(Checkout).create({
-        masterLeaseId: input.masterLeaseId,
-        status: CheckoutStatus.INSPECTED,
-        inspectionNote: input.inspectionNote ?? null,
-        damageDeduction: input.damageDeduction ?? 0,
-      }),
-    );
+    return recordInspection(manager, {
+      masterLeaseId: input.masterLeaseId,
+      inspectionNote: input.inspectionNote ?? null,
+      damageDeduction: input.damageDeduction ?? 0,
+    });
   }
 
   /** 创建房东侧结算单只读快照并置 SETTLED */
@@ -61,14 +59,6 @@ export class LandlordCheckoutService {
     checkoutId: string,
     manager: EntityManager,
   ): Promise<void> {
-    const result = await manager
-      .getRepository(Checkout)
-      .update(
-        { id: checkoutId, status: CheckoutStatus.INSPECTED },
-        { status: CheckoutStatus.SETTLED },
-      );
-    if (!result.affected) {
-      throw new BadRequestException('仅待结算验收单可以完成结算');
-    }
+    await settleInspection(manager, checkoutId, '仅待结算验收单可以完成结算');
   }
 }

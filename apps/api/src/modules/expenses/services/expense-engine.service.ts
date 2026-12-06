@@ -331,6 +331,7 @@ export class ExpenseEngineService {
   ): boolean {
     return (
       EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status) &&
+      !masterLease.terminatedAt &&
       (!masterLease.isTerminating || forTermination)
     );
   }

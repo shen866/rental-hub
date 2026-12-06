@@ -1,10 +1,10 @@
 import { BillSource, BillStatus } from '../../bills/entities/bill.entity';
 import { BillCategory } from '../../bills/entities/receivable.types';
-import { PaymentMethod } from '../../bills/entities/payment-method.enum';
+import { PaymentMethod } from '../../../shared/payment-method.enum';
 import {
   DepositStatus,
   DepositType,
-} from '../../leases/entities/deposit.entity';
+} from '../../deposit-accounts/entities/deposit.entity';
 import { DepositSettlementService } from './deposit-settlement.service';
 import {
   CheckoutTestHarness,

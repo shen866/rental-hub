@@ -6,7 +6,7 @@ import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
 import { LeaseLifecycleService } from './lease-lifecycle.service';
-import { RoomLifecycleService } from '../../apartments';
+import { RoomLifecycleService } from '../../rental-properties';
 
 describe('LeaseLifecycleService', () => {
   let service: LeaseLifecycleService;
@@ -89,16 +89,15 @@ describe('LeaseLifecycleService', () => {
       );
     });
 
-    it('非 ACTIVE 状态（DRAFT/TERMINATED/EXPIRED）即使过了结束日也不算过期', () => {
+    it('已到期合同持续标记到期，提前解约合同保留解约结果', () => {
       const today = new Date('2025-02-01T00:00:00Z');
       const endDate = new Date('2025-01-01');
-      for (const status of [
-        LeaseStatus.DRAFT,
-        LeaseStatus.TERMINATED,
-        LeaseStatus.EXPIRED,
-      ]) {
-        expect(service.hasExpired({ status, endDate }, today)).toBe(false);
-      }
+      expect(
+        service.hasExpired({ status: LeaseStatus.TERMINATED, endDate }, today),
+      ).toBe(false);
+      expect(
+        service.hasExpired({ status: LeaseStatus.EXPIRED, endDate }, today),
+      ).toBe(true);
     });
   });
 
@@ -136,7 +135,7 @@ describe('LeaseLifecycleService', () => {
       await service.completeTermination(txManager(), 'l1');
 
       expect(managerUpdate).toHaveBeenCalledWith(
-        { id: 'l1', status: expect.anything() },
+        { id: 'l1', occupiesRoom: true, legacyStage: expect.anything() },
         expect.objectContaining({
           status: LeaseStatus.TERMINATED,
           terminatedAt: expect.any(Date),
@@ -159,101 +158,6 @@ describe('LeaseLifecycleService', () => {
         service.completeTermination(txManager(), 'l1'),
       ).rejects.toThrow(BadRequestException);
       expect(outbox.record).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('autoRenewExpiredLeases', () => {
-    it('结束日已过且开启自动续租的租约转入不定期，并记录域事件', async () => {
-      const candidates = [
-        { id: 'l1', endDate: new Date('2025-01-31') },
-        { id: 'l2', endDate: new Date('2025-01-15') },
-      ];
-      leasesRepo.find.mockResolvedValue(candidates);
-
-      const result = await service.autoRenewExpiredLeases(
-        new Date('2025-02-01T10:00:00Z'),
-      );
-
-      expect(leasesRepo.find).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            status: LeaseStatus.ACTIVE,
-            autoRenew: true,
-          }),
-        }),
-      );
-      // 结束日条件为 LessThan（今天 UTC 零点）
-      const criteria = leasesRepo.find.mock.calls[0][0].where;
-      expect(criteria.endDate._type).toBe('lessThan');
-      expect(criteria.endDate._value.toISOString()).toBe(
-        '2025-02-01T00:00:00.000Z',
-      );
-
-      const update = managerUpdate;
-      expect(update).toHaveBeenCalledTimes(2);
-      expect(update).toHaveBeenNthCalledWith(
-        1,
-        expect.objectContaining({
-          id: 'l1',
-          status: LeaseStatus.ACTIVE,
-          autoRenew: true,
-        }),
-        {
-          endDate: null,
-          status: LeaseStatus.RENEWING,
-          originalEndDate: new Date('2025-01-31'),
-          autoRenewedAt: expect.any(Date),
-        },
-      );
-      expect(update).toHaveBeenNthCalledWith(
-        2,
-        expect.objectContaining({
-          id: 'l2',
-          status: LeaseStatus.ACTIVE,
-          autoRenew: true,
-        }),
-        {
-          endDate: null,
-          status: LeaseStatus.RENEWING,
-          originalEndDate: new Date('2025-01-15'),
-          autoRenewedAt: expect.any(Date),
-        },
-      );
-
-      expect(outbox.record).toHaveBeenCalledTimes(2);
-      expect(outbox.record).toHaveBeenCalledWith(
-        expect.objectContaining({
-          eventType: DomainEventType.LeaseAutoRenewed,
-          aggregateType: AggregateType.Lease,
-          aggregateId: 'l1',
-          payload: { leaseId: 'l1' },
-        }),
-        manager,
-      );
-
-      expect(result.renewedCount).toBe(2);
-      expect(result.leaseIds).toEqual(['l1', 'l2']);
-    });
-
-    it('候选读取后状态已变化时不转不定期、不发事件', async () => {
-      leasesRepo.find.mockResolvedValue([
-        { id: 'l1', endDate: new Date('2025-01-31') },
-      ]);
-      managerUpdate.mockResolvedValue({ affected: 0 });
-
-      const result = await service.autoRenewExpiredLeases(
-        new Date('2025-02-01T10:00:00Z'),
-      );
-
-      expect(result).toEqual({ renewedCount: 0, leaseIds: [] });
-      expect(outbox.record).not.toHaveBeenCalled();
-    });
-
-    it('无候选项时直接返回 0，不进入事务', async () => {
-      leasesRepo.find.mockResolvedValue([]);
-      const result = await service.autoRenewExpiredLeases();
-      expect(result).toEqual({ renewedCount: 0, leaseIds: [] });
-      expect(dataSource.transaction).not.toHaveBeenCalled();
     });
   });
 

@@ -154,7 +154,7 @@ export default function BusinessCollectionPage({
             ? '钥匙发放已登记'
             : incidental
               ? '临时收费已收款'
-              : '结算收款已登记',
+              : '已收款，换房完成',
       );
       void navigate(destination, { replace: true });
       await client.invalidateQueries();

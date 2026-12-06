@@ -46,7 +46,7 @@ export default function LeaseDetailPage() {
     canManage &&
     !!lease &&
     lease.status !== 'TERMINATED' &&
-    lease.status !== 'HANDED_OVER';
+    !lease.managementHandoverId;
   const title = lease
     ? `${lease.room?.apartment?.name ?? '公寓'} ${lease.room?.roomNo ?? '房间'} · ${lease.tenant?.name ?? '租客'}`
     : '租约详情';

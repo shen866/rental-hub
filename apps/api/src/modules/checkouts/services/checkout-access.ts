@@ -4,7 +4,7 @@ import {
   hasPermission,
   PERMISSIONS,
 } from '../../identity/permissions.constants';
-import { Checkout } from '../entities/checkout.entity';
+import { Checkout } from '../../inspections/entities/checkout.entity';
 
 export type CheckoutAccess = {
   leaseView: boolean;

@@ -1,35 +1,30 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Lease } from '../leases/entities/lease.entity';
-import { MasterLease } from '../master-leases/entities/master-lease.entity';
 import { WorkOrderAvailabilityDataModule } from '../work-orders/work-order-availability-data.module';
-import { ApartmentsController } from './apartments.controller';
 import { ApartmentsService } from './apartments.service';
 import { Apartment } from './entities/apartment.entity';
 import { Meter } from './entities/meter.entity';
 import { Room } from './entities/room.entity';
 import { MetersService } from './meters.service';
-import { RoomsController } from './rooms.controller';
-import { RoomsService } from './rooms.service';
-import { RoomLifecycleService } from './services/room-lifecycle.service';
+import { RoomRecordsService } from './room-records.service';
+import { PropertyRoomRecords } from './services/property-room-records';
 
 @Module({
   imports: [
     WorkOrderAvailabilityDataModule,
-    TypeOrmModule.forFeature([Apartment, Room, Meter, Lease, MasterLease]),
+    TypeOrmModule.forFeature([Apartment, Room, Meter]),
   ],
-  controllers: [ApartmentsController, RoomsController],
   providers: [
     ApartmentsService,
-    RoomsService,
+    RoomRecordsService,
     MetersService,
-    RoomLifecycleService,
+    PropertyRoomRecords,
   ],
   exports: [
-    RoomsService,
+    RoomRecordsService,
     ApartmentsService,
     MetersService,
-    RoomLifecycleService,
+    PropertyRoomRecords,
   ],
 })
 export class ApartmentsModule {}

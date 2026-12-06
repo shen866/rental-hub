@@ -1,20 +1,20 @@
 import { firstCycleFrom } from '../billing-month';
-import { ApartmentsService } from '../../apartments';
+import { ApartmentsService, saveMeterReading } from '../../apartments';
 import { MasterLeaseLifecycleService } from '../../master-leases';
 import { LandlordsService } from '../../landlords';
 import type { EntityManager } from 'typeorm';
 import { Apartment } from '../../apartments/entities/apartment.entity';
-import { MeterReading } from '../../bills/entities/meter-reading.entity';
+import { MeterReading } from '../../apartments/entities/meter-reading.entity';
 import { Landlord } from '../../landlords/entities/landlord.entity';
 import { RentCycle } from '../../leases/entities/lease.entity';
-import { LandlordDepositTransactionType } from '../../master-leases/entities/landlord-deposit-transaction.entity';
+import { LandlordDepositTransactionType } from '../../deposit-accounts/entities/landlord-deposit-transaction.entity';
 import {
   MasterLease,
   MasterLeaseStatus,
 } from '../../master-leases/entities/master-lease.entity';
 
-jest.mock('../../bills', () => {
-  const actual = jest.requireActual('../../bills');
+jest.mock('../../apartments', () => {
+  const actual = jest.requireActual('../../apartments');
   return {
     ...actual,
     saveMeterReading: jest.fn((_manager: unknown, input: object) =>
@@ -28,7 +28,6 @@ jest.mock('../../../common/utils/date.util', () => {
   return { ...actual, businessToday: () => '2026-09-16' };
 });
 
-import { saveMeterReading } from '../../bills';
 import {
   ApartmentMasterLeaseImporter,
   predictApartmentImportWarnings,
@@ -116,17 +115,13 @@ const setup = () => {
   const apartments = new ApartmentsService(
     undefined as never,
     undefined as never,
-    undefined as never,
-    undefined as never,
-    undefined as never,
   );
   const apartmentsService = {
     createImportedApartment:
       apartments.createImportedApartment.bind(apartments),
     setImportedApartmentCode:
       apartments.setImportedApartmentCode.bind(apartments),
-    setCurrentMasterLease: jest.fn(),
-    updateStatusFromMasterLease: jest.fn(),
+    register: jest.fn(),
   };
   const landlordDepositService = {
     create: jest.fn((input: object) =>
@@ -143,6 +138,7 @@ const setup = () => {
       undefined as never,
       undefined as never,
     ),
+    apartmentsService as never,
   );
   /** 公寓编号命中（DB apartments.code） */
   const givenApartmentByCode = (hit: object | null) => {
@@ -324,12 +320,10 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
     expect(leaseSave.rentStartDate).toEqual(new Date('2024-03-01T00:00:00Z'));
     expect(leaseSave.rentCycle).toBe(RentCycle.MONTHLY);
 
-    expect(apartmentsService.setCurrentMasterLease).toHaveBeenCalledWith(
-      'saved-1',
-      'saved-1',
+    expect(apartmentsService.register).toHaveBeenCalledWith(
       manager,
+      expect.objectContaining({ id: 'saved-1' }),
     );
-    expect(apartmentsService.updateStatusFromMasterLease).toHaveBeenCalled();
     expect(outcomes[0]).toEqual({
       rowNumber: 2,
       apartmentId: 'saved-1',

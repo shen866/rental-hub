@@ -11,26 +11,25 @@ import {
   DeepPartial,
   EntityManager,
   In,
+  IsNull,
   LessThan,
   LessThanOrEqual,
   Repository,
   Raw,
 } from 'typeorm';
 import {
-  businessToday,
   dateKeyOf,
   businessDateStart,
   startOfDay,
 } from '../../../common/utils/date.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
-import { RoomLifecycleService } from '../../apartments';
+import { RoomLifecycleService } from '../../rental-properties';
 import {
-  EFFECTIVE_LEASE_STATUSES,
   Lease,
   LeaseStatus,
-  OCCUPYING_LEASE_STATUSES,
-  TRANSFER_OUT_STATUSES,
+  LegacyLeaseStage,
+  TRANSFER_OUT_STAGES,
 } from '../entities/lease.entity';
 
 import { LeaseFee } from '../entities/lease-fee.entity';
@@ -39,13 +38,7 @@ type ExpirableLease = { status: LeaseStatus; endDate: Date | null };
 
 export type LeaseWithExpiredFlag<T> = T & { hasExpired: boolean };
 
-/**
- * 租约生命周期（到期派生标记 + 到期分流）。
- *
- * 到期分流（F-21 自动续租）：结束日已过的生效租约在每日定时任务里二选一——
- * - 开启自动续租 → 转入「不定期」：清空 endDate，原结束日落 originalEndDate 留痕，状态转为 RENEWING（续约中）；
- * - 关闭自动续租 → 转为 EXPIRED（仍占用房间，出账到退租为止）。
- */
+/** 在合同到期、退租结算与经营交割时同步登记合同结果和占用归属。 */
 @Injectable()
 export class LeaseLifecycleService {
   constructor(
@@ -66,12 +59,10 @@ export class LeaseLifecycleService {
       lock: { mode: 'pessimistic_write' },
     });
     if (!lease) throw new NotFoundException('租约不存在，无法作废退租');
-    if (lease.status === LeaseStatus.RENEWED) {
-      throw new ConflictException('租约已续租，不能作废原退租并恢复合同');
-    }
     if (
-      lease.status !== LeaseStatus.TERMINATED &&
-      lease.status !== LeaseStatus.TERMINATED_EARLY
+      lease.managementHandoverId ||
+      !lease.terminatedAt ||
+      lease.status === LeaseStatus.ACTIVE
     ) {
       throw new ConflictException(
         `租约当前状态 ${lease.status} 不允许恢复，不能作废退租`,
@@ -80,18 +71,19 @@ export class LeaseLifecycleService {
     if (
       await manager
         .getRepository(Lease)
-        .existsBy({ transferFromLeaseId: leaseId })
+        .existsBy([
+          { transferFromLeaseId: leaseId },
+          { renewedFromLeaseId: leaseId },
+        ])
     ) {
-      throw new ConflictException('换房新约已签订，不能单独作废旧约结算');
+      throw new ConflictException('已有接续的新约，不能单独作废旧约结算');
     }
     const previousStatus = lease.status;
     const restored =
       lease.endDate !== null &&
       startOfDay(lease.endDate).isBefore(startOfDay(businessDateStart()), 'day')
         ? LeaseStatus.EXPIRED
-        : lease.endDate === null
-          ? LeaseStatus.RENEWING
-          : LeaseStatus.ACTIVE;
+        : LeaseStatus.ACTIVE;
     const result = await manager.getRepository(Lease).update(
       { id: lease.id, status: previousStatus },
       {
@@ -106,27 +98,41 @@ export class LeaseLifecycleService {
   }
 
   /** 锁定公寓内仍占用房间的租约并标记交割，保留合同、房态与租客资金流水。 */
-  async handOverApartment(manager: EntityManager, apartmentId: string) {
+  async handOverApartment(
+    manager: EntityManager,
+    apartmentId: string,
+    managementHandoverId: string,
+  ) {
     const repo = manager.getRepository(Lease);
     const leases = await repo
       .createQueryBuilder('lease')
       .innerJoinAndSelect('lease.room', 'room')
       .innerJoinAndSelect('lease.tenant', 'tenant')
       .where('room.apartmentId = :apartmentId', { apartmentId })
-      .andWhere('lease.status IN (:...statuses)', {
-        statuses: OCCUPYING_LEASE_STATUSES,
-      })
+      .andWhere('lease.occupiesRoom')
       .orderBy('lease.id', 'ASC')
       .setLock('pessimistic_write', undefined, ['lease'])
       .getMany();
-    if (leases.some((lease) => lease.checkoutPlan))
+    const plans = leases.length
+      ? await repo.findBy({ id: In(leases.map((lease) => lease.id)) })
+      : [];
+    if (plans.some((lease) => lease.plannedTransferDate))
+      throw new ConflictException(
+        '有租约已登记换房，请先办理或取消换房计划再交割',
+      );
+    if (plans.some((lease) => lease.checkoutPlan))
       throw new ConflictException(
         '有租约已登记退租，请先结算或取消退租计划再交割',
       );
     if (leases.length)
       await repo.update(
         { id: In(leases.map((lease) => lease.id)) },
-        { status: LeaseStatus.HANDED_OVER },
+        {
+          status: LeaseStatus.TERMINATED,
+          managementHandoverId,
+          terminatedAt: new Date(),
+          legacyStage: null,
+        },
       );
     return leases;
   }
@@ -137,13 +143,13 @@ export class LeaseLifecycleService {
     leaseId: string,
   ): Promise<void> {
     const lease = await manager.getRepository(Lease).findOne({
-      where: { id: leaseId, status: LeaseStatus.PENDING_PAYMENT },
+      where: { id: leaseId, legacyStage: LegacyLeaseStage.PENDING_PAYMENT },
       lock: { mode: 'pessimistic_write' },
     });
     if (!lease) return;
     await this.roomLifecycle.assertOccupied(manager, lease.roomId);
     await manager.getRepository(Lease).update(leaseId, {
-      status: LeaseStatus.ACTIVE,
+      legacyStage: null,
       reservedUntil: null,
     });
     await this.outbox.record(
@@ -162,6 +168,7 @@ export class LeaseLifecycleService {
     lease: ExpirableLease,
     today: Date = businessDateStart(),
   ): boolean {
+    if (lease.status === LeaseStatus.EXPIRED) return true;
     if (lease.endDate === null) return false;
     return (
       lease.status === LeaseStatus.ACTIVE &&
@@ -209,35 +216,27 @@ export class LeaseLifecycleService {
   async completeTermination(
     manager: EntityManager,
     leaseId: string,
-    early = false,
+    fulfilled = false,
     transferStartsOn?: string,
   ): Promise<void> {
-    const pending = transferStartsOn && transferStartsOn > businessToday();
-    const finalStatus = early
-      ? LeaseStatus.TERMINATED_EARLY
-      : LeaseStatus.TERMINATED;
-    const pendingStatus = early
-      ? LeaseStatus.TRANSFER_OUT_EARLY
-      : LeaseStatus.TRANSFER_OUT;
     const result = await manager.getRepository(Lease).update(
-      { id: leaseId, status: In(EFFECTIVE_LEASE_STATUSES) },
+      { id: leaseId, occupiesRoom: true, legacyStage: IsNull() },
       {
-        status: pending ? pendingStatus : finalStatus,
-        ...(transferStartsOn && {
-          endDate: startOfDay(transferStartsOn).subtract(1, 'day').toDate(),
-        }),
-        terminatedAt: pending
-          ? null
-          : transferStartsOn
-            ? new Date(transferStartsOn + 'T00:00:00+08:00')
-            : new Date(),
+        status: fulfilled ? LeaseStatus.EXPIRED : LeaseStatus.TERMINATED,
+        terminatedAt: transferStartsOn
+          ? new Date(transferStartsOn + 'T00:00:00+08:00')
+          : new Date(),
       },
     );
     if (!result.affected) {
       throw new BadRequestException('租约当前状态无法完成退租');
     }
+    if (transferStartsOn)
+      await manager.query(
+        'DELETE FROM lease_transfer_plans WHERE "leaseId"=$1',
+        [leaseId],
+      );
     await this.setCheckoutPlan(manager, leaseId, null);
-    if (pending) return;
     await this.outbox.record(
       {
         eventType: DomainEventType.LeaseTerminated,
@@ -249,16 +248,16 @@ export class LeaseLifecycleService {
     );
   }
 
-  /** 按合约约定日期在同一事务内交接，停机补跑也保留实际生效边界。 */
+  /** 处理升级前已结算的换房交接，以及普通租约的到日入住。 */
   async completeDueHandovers(today: Date) {
     const day = dateKeyOf(today);
     await this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(Lease);
       const due = await repo.find({
         where: [
-          { status: In(TRANSFER_OUT_STATUSES), endDate: LessThan(today) },
+          { legacyStage: In(TRANSFER_OUT_STAGES), endDate: LessThan(today) },
           {
-            status: LeaseStatus.PENDING_START,
+            legacyStage: LegacyLeaseStage.PENDING_START,
             startDate: LessThanOrEqual(today),
           },
         ],
@@ -266,9 +265,9 @@ export class LeaseLifecycleService {
         lock: { mode: 'pessimistic_write' },
       });
       for (const lease of due) {
-        const entering = lease.status === LeaseStatus.PENDING_START;
+        const entering = lease.legacyStage === LegacyLeaseStage.PENDING_START;
         if (entering) {
-          await repo.update(lease.id, { status: LeaseStatus.ACTIVE });
+          await repo.update(lease.id, { legacyStage: null });
         } else {
           const terminatedAt = new Date(
             startOfDay(lease.endDate!).add(1, 'day').format('YYYY-MM-DD') +
@@ -276,10 +275,12 @@ export class LeaseLifecycleService {
           );
           await repo.update(lease.id, {
             status:
-              lease.status === LeaseStatus.TRANSFER_OUT_EARLY
-                ? LeaseStatus.TERMINATED_EARLY
-                : LeaseStatus.TERMINATED,
+              lease.legacyStage === LegacyLeaseStage.TRANSFER_OUT_EARLY ||
+              !lease.signedEndDate
+                ? LeaseStatus.TERMINATED
+                : LeaseStatus.EXPIRED,
             terminatedAt,
+            legacyStage: null,
           });
           await this.roomLifecycle.releaseTransferredRoom(
             manager,
@@ -370,68 +371,6 @@ export class LeaseLifecycleService {
   }
 
   /**
-   * 到期自动续租（幂等）：结束日已过且开启自动续租的生效租约 → 转为不定期租约。
-   * 不定期租约 endDate 为 null，不会再次命中；停机跨天后补跑同样只处理一次。
-   */
-  async autoRenewExpiredLeases(
-    today: Date = businessDateStart(),
-  ): Promise<{ renewedCount: number; leaseIds: string[] }> {
-    const candidates = await this.leasesRepository.find({
-      where: {
-        status: LeaseStatus.ACTIVE,
-        autoRenew: true,
-        endDate: LessThan(startOfDay(today).toDate()),
-      },
-      select: { id: true, endDate: true, importHandover: true },
-    });
-    if (candidates.length === 0) return { renewedCount: 0, leaseIds: [] };
-
-    const renewedAt = new Date();
-    const renewedIds: string[] = [];
-    await this.dataSource.transaction(async (manager) => {
-      for (const candidate of candidates) {
-        if (!candidate.endDate) continue;
-        if (
-          candidate.importHandover &&
-          candidate.importHandover.managementStatus !== 'MANAGED'
-        )
-          continue;
-        // 候选读取后可能已退租或续租；仅状态与结束日均未变化时才转不定期。
-        const updated = await manager.getRepository(Lease).update(
-          {
-            id: candidate.id,
-            status: LeaseStatus.ACTIVE,
-            autoRenew: true,
-            endDate: candidate.endDate,
-          },
-          {
-            status: LeaseStatus.RENEWING,
-            endDate: null,
-            originalEndDate: candidate.endDate,
-            autoRenewedAt: renewedAt,
-          },
-        );
-        if (!updated.affected) continue;
-        renewedIds.push(candidate.id);
-        await this.outbox.record(
-          {
-            eventType: DomainEventType.LeaseAutoRenewed,
-            aggregateType: AggregateType.Lease,
-            aggregateId: candidate.id,
-            payload: { leaseId: candidate.id },
-          },
-          manager,
-        );
-      }
-    });
-
-    return {
-      renewedCount: renewedIds.length,
-      leaseIds: renewedIds,
-    };
-  }
-
-  /**
    * 到期未续：关闭自动续租且已过结束日的生效租约 → EXPIRED
    * （仍占用房间、继续出账，等待退租结算释放）。
    */
@@ -442,6 +381,7 @@ export class LeaseLifecycleService {
       {
         status: LeaseStatus.ACTIVE,
         autoRenew: false,
+        legacyStage: IsNull(),
         endDate: LessThan(startOfDay(today).toDate()),
         id: Raw(
           () =>

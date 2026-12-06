@@ -17,7 +17,13 @@ import {
   readingTaskStatusRank,
   resolveReadingTaskStatus,
 } from '../../../common/utils/reading-task-status';
-import { MeterTransitionDto } from '../dto/meter-transition.dto';
+import {
+  MeterTransitionDto,
+  correctMeterReading,
+  saveMeterReading,
+  billingValue,
+  MetersService,
+} from '../../apartments';
 import { CorrectMeterReadingDto } from '../dto/correct-meter-reading.dto';
 import { CorrectMeterReadingResultDto } from '../dto/correct-meter-reading-result.dto';
 import {
@@ -31,9 +37,7 @@ import {
 } from '../dto/meter-reading-response.dto';
 import { MeterReadingTaskDto } from '../dto/meter-reading-task.dto';
 import { lockRoomMeters } from '../utils/lock-meter-bills';
-import { correctMeterReading } from '../utils/correct-meter-reading';
-import { saveMeterReading } from '../utils/save-meter-reading';
-import { billingValue, utilityAmount } from '../utils/meter-usage';
+import { utilityAmount } from '../utils/utility-amount';
 import {
   BadRequestException,
   Injectable,
@@ -60,18 +64,13 @@ import {
   MeterType,
   type Meter,
 } from '../../apartments/entities/meter.entity';
-import { MetersService } from '../../apartments';
 import { Room } from '../../apartments/entities/room.entity';
-import {
-  CYCLE_MONTHS,
-  Lease,
-  LeaseStatus,
-} from '../../leases/entities/lease.entity';
+import { CYCLE_MONTHS, Lease } from '../../leases/entities/lease.entity';
 import { isImportedLeaseManaged, LeaseQueryService } from '../../leases';
 import { BillingEngineService } from './billing-engine.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { AmountConfirmation, BillCategory } from '../entities/receivable.types';
-import { MeterReading } from '../entities/meter-reading.entity';
+import { MeterReading } from '../../apartments/entities/meter-reading.entity';
 import {
   hasPermission,
   PERMISSIONS,
@@ -599,7 +598,7 @@ export class MeterReadingsService {
       const lease = bill.lease;
       if (
         !lease ||
-        lease.status === LeaseStatus.HANDED_OVER ||
+        lease.managementHandoverId ||
         !isImportedLeaseManaged(lease.importHandover)
       )
         return false;
@@ -701,31 +700,47 @@ export class MeterReadingsService {
       const billableTypes = billableMeterTypes(lease);
       if (billableTypes.length === 0) continue;
       const byType = historyByLease.get(lease.id);
-      const recorded = recordedMonths.get(lease.id);
-      const cycle = CYCLE_MONTHS[lease.rentCycle];
+      const cycle = bill.meterCycleMonths ?? CYCLE_MONTHS[lease.rentCycle];
       const currentMonth = monthOf(bill.billingCycleStart);
-      const previousMonth = monthShift(currentMonth, -cycle);
-      const missing = (month: Date) =>
+      const opening =
+        lease.openingUsageFrom &&
+        lease.renewedFromLeaseId &&
+        monthKeyOf(lease.startDate) === monthKeyOf(bill.billingCycleStart);
+      const previousMonth = opening
+        ? monthOf(lease.openingUsageFrom!)
+        : monthShift(currentMonth, -cycle);
+      const previousId = opening ? lease.renewedFromLeaseId! : lease.id;
+      const missing = (month: Date, ownerId: string) =>
         billableTypes.some(
-          (type) => !recorded?.has(`${type}|${monthKeyOf(month)}`),
+          (type) =>
+            !recordedMonths.get(ownerId)?.has(`${type}|${monthKeyOf(month)}`),
         );
       const status = resolveReadingTaskStatus({
         missingInitial: false,
         overdue: dayjs.utc(bill.billingDate).isBefore(today, 'day'),
         ready: false,
       });
-      if (missing(previousMonth))
-        push(
-          buildMeterReadingTask({
-            lease,
-            byType,
-            month: previousMonth,
-            billingDate: bill.billingDate,
-            previousMonth: monthShift(previousMonth, -cycle),
-            status,
-          }),
-        );
-      if (missing(currentMonth)) {
+      if (missing(previousMonth, previousId)) {
+        const owner =
+          leaseById.get(previousId) ??
+          (await this.leaseQueries.findById(previousId, {
+            room: { apartment: true },
+          }));
+        if (owner) {
+          leaseById.set(previousId, owner);
+          push(
+            buildMeterReadingTask({
+              lease: owner,
+              byType: historyByLease.get(previousId),
+              month: previousMonth,
+              billingDate: bill.billingDate,
+              previousMonth: monthShift(previousMonth, -cycle),
+              status,
+            }),
+          );
+        }
+      }
+      if (missing(currentMonth, lease.id)) {
         push(
           buildMeterReadingTask({
             lease,
@@ -797,7 +812,9 @@ export class MeterReadingsService {
       throw new BadRequestException('目标租约不属于该房间');
     if (
       month < monthOf(lease.startDate) ||
-      (lease.endDate && month > monthOf(lease.endDate))
+      (lease.endDate &&
+        !lease.occupiesRoom &&
+        month > monthOf(lease.terminatedAt ?? lease.endDate))
     )
       throw new BadRequestException('读数月份不在目标租约合同区间内');
     return lease;
@@ -808,6 +825,6 @@ export class MeterReadingsService {
     const lease = await this.leaseQueries.findById(leaseId, {
       room: { apartment: true },
     });
-    return lease && lease.status !== LeaseStatus.HANDED_OVER ? [lease] : [];
+    return lease && !lease.managementHandoverId ? [lease] : [];
   }
 }

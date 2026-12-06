@@ -1,6 +1,3 @@
-import type { Lease } from '../../leases/entities/lease.entity';
-import { BadRequestException } from '@nestjs/common';
-import { startOfDay } from '../../../common/utils/date.util';
 import { addMoney } from '../../../common/utils/money.util';
 import {
   BillCategory,
@@ -15,42 +12,6 @@ import type {
   PenaltyAmounts,
   TerminationContext,
 } from './checkout-settlement.types';
-
-/** 原约及后续固定期承诺取最晚到期日，改状态或缩短展示日期不能免除原约责任。 */
-export function terminationLiabilityEndDate(
-  lease: Pick<Lease, 'endDate' | 'originalEndDate' | 'signedEndDate'>,
-) {
-  const dates = [
-    lease.endDate,
-    lease.originalEndDate,
-    lease.signedEndDate,
-  ].filter((date): date is Date => date != null);
-  if (!dates.length) return null;
-  return dates.reduce((latest, date) =>
-    startOfDay(date).isAfter(startOfDay(latest), 'day') ? date : latest,
-  );
-}
-
-/** 按约定期限判断提前解约；自动续约后仍可核对历史退租日期 */
-export function isEarlyTermination(
-  leaseEndDate: Date | null,
-  terminateDate: Date,
-): boolean {
-  return (
-    leaseEndDate !== null &&
-    startOfDay(terminateDate).isBefore(startOfDay(leaseEndDate), 'day')
-  );
-}
-
-/** 提前退租必须选择发起方式（决定违约金/赔偿口径），非提前退租不限制 */
-export function assertEarlyTerminationReason(
-  isEarly: boolean,
-  terminationReason?: TerminationReason | null,
-): void {
-  if (isEarly && !terminationReason) {
-    throw new BadRequestException('提前退租请选择退租发起方式');
-  }
-}
 
 /** 提前退租违约金/赔偿：租客单方罚押金等额，房东单方赔押金等额 */
 export function resolvePenaltyAmounts(input: {

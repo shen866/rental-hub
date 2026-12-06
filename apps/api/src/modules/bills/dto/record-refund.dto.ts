@@ -1,5 +1,5 @@
 import { IsEnum, IsNumber, Min, IsUUID } from 'class-validator';
-import { PaymentMethod } from '../entities/payment-method.enum';
+import { PaymentMethod } from '../../../shared/payment-method.enum';
 
 /** 登记已经实际退付的款项；不发起银行转账。 */
 export class RecordRefundDto {

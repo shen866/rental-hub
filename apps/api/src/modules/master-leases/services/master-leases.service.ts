@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, DataSource, EntityManager, Repository } from 'typeorm';
+import { Between, Not, DataSource, EntityManager, Repository } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { paginate } from '../../../common/utils/paginate';
@@ -54,7 +54,7 @@ export class MasterLeasesService {
           ...(filters?.landlordId ? { landlordId: filters.landlordId } : {}),
         },
         relations: { apartment: true, landlord: true },
-        order: { createdAt: 'DESC' },
+        order: { createdAt: 'DESC', id: 'DESC' },
       },
       page,
       pageSize,
@@ -91,7 +91,10 @@ export class MasterLeasesService {
         order: { endDate: 'ASC' },
       }),
       this.masterLeasesRepository.find({
-        where: { status: MasterLeaseStatus.EXPIRED },
+        where: {
+          status: MasterLeaseStatus.EXPIRED,
+          performanceStatus: Not('ENDED'),
+        },
         relations: { apartment: true, landlord: true },
         order: { endDate: 'ASC' },
       }),
@@ -146,6 +149,7 @@ export class MasterLeasesService {
       ? MasterLeaseStatus.EXPIRED
       : MasterLeaseStatus.ACTIVE;
     return insertMasterLease(manager, {
+      takenOverAt: dto.confirmTakeover ? new Date() : null,
       apartmentId: dto.apartmentId,
       landlordId: dto.landlordId,
       startDate: startOfDay(dto.startDate).toDate(),

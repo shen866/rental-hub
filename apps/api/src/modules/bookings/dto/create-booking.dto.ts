@@ -13,7 +13,7 @@ import {
   MaxLength,
 } from 'class-validator';
 
-import { PaymentMethod } from '../../bills/entities/payment-method.enum';
+import { PaymentMethod } from '../../../shared/payment-method.enum';
 
 export class CreateBookingDto {
   /** 同一次定金登记重试时复用，兼作预订编号。 */

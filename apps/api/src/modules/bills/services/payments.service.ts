@@ -1,4 +1,8 @@
-import { collectibleAmount, recoverableAmount } from '../utils/bill-amounts';
+import {
+  collectibleAmount,
+  recoverableAmount,
+  isAmountConfirmed,
+} from '../utils/bill-amounts';
 import { compareReceivables } from '../utils/receivable-order';
 import {
   BadRequestException,
@@ -8,7 +12,6 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { BillRefund } from '../entities/bill-refund.entity';
-import { isAmountConfirmed } from '../utils/bill-amounts';
 import { recordBillAudit } from '../utils/bill-audit';
 import {
   And,
@@ -30,20 +33,17 @@ import {
   subMoney,
 } from '../../../common/utils/money.util';
 import { allocatePayment } from './allocation';
-import { DepositStatus } from '../../leases/entities/deposit.entity';
-import { Lease, LeaseStatus } from '../../leases/entities/lease.entity';
-import {
-  DepositService,
-  isImportedLeaseManaged,
-  LeaseLifecycleService,
-} from '../../leases';
+import { DepositStatus } from '../../deposit-accounts/entities/deposit.entity';
+import { Lease } from '../../leases/entities/lease.entity';
+import { DepositService } from '../../deposit-accounts';
+import { isImportedLeaseManaged, LeaseLifecycleService } from '../../leases';
 import { User } from '../../identity/entities/user.entity';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { Payment } from '../entities/payment.entity';
 import { BillStatement } from '../entities/bill-statement.entity';
 import { PaymentAllocation } from '../entities/payment-allocation.entity';
 import { PaymentRefund } from '../entities/payment-refund.entity';
-import { PaymentMethod } from '../entities/payment-method.enum';
+import { PaymentMethod } from '../../../shared/payment-method.enum';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
@@ -841,7 +841,7 @@ export class PaymentsService {
       where: { id: leaseId },
       lock: { mode: 'pessimistic_write' },
     });
-    if (lease?.status === LeaseStatus.HANDED_OVER)
+    if (lease?.managementHandoverId)
       throw new BadRequestException('租约已交割，不能登记收退');
     return lease;
   }

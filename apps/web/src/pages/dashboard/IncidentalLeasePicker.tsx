@@ -22,7 +22,7 @@ export default function IncidentalLeasePicker({
     leasesControllerList,
     getLeasesControllerListQueryKey,
     {
-      status: 'EFFECTIVE',
+      activity: 'EFFECTIVE',
       keyword: keyword.trim() || undefined,
       pageSize: 40,
     },

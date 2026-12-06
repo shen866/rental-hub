@@ -1,3 +1,4 @@
+import { LeaseContinuationService } from '../../accounting/lease-continuation.module';
 import {
   MasterLease,
   MasterLeaseStatus,
@@ -16,8 +17,15 @@ import {
   Apartment,
   ApartmentStatus,
 } from '../../apartments/entities/apartment.entity';
-import type { MigrationBatchRows } from '../types/migration-batch.type';
-import type { ImportBatchRow, ImportRowError } from '../types/history-row.type';
+import type {
+  MigrationBatchRows,
+  MigrationBatchResult,
+} from '../types/migration-batch.type';
+import type {
+  ImportBatchRow,
+  ImportRowError,
+  ImportRowWarning,
+} from '../types/history-row.type';
 import {
   APARTMENTS_SHEET,
   LEASES_SHEET,
@@ -33,8 +41,6 @@ import {
   type LeaseApartmentResolution,
 } from './history-importer';
 import type { ApartmentImportRow } from '../types/apartment-row.type';
-import type { MigrationBatchResult } from '../types/migration-batch.type';
-import type { ImportRowWarning } from '../types/history-row.type';
 
 /**
  * 合并迁入编排器：单 Excel 双工作表（公寓台账 + 租约台账）一个批次。
@@ -48,6 +54,7 @@ export class MigrationImporter {
     private readonly apartmentImporter: ApartmentMasterLeaseImporter,
     private readonly historyImporter: HistoryImporter,
     private readonly operationImporter: OperationImporter,
+    private readonly continuation: LeaseContinuationService,
   ) {}
 
   /** 数据库约束校验（只读）：聚合公寓与租约两类错误（按工作表定位），全部通过方可提交 */
@@ -425,6 +432,10 @@ export class MigrationImporter {
       batchId,
       operatorId,
     );
+    for (const outcome of leaseResult.outcomes) {
+      if (outcome.action === 'CREATED')
+        await this.continuation.continueExpiredLease(manager, outcome.leaseId);
+    }
     return {
       outcomes: {
         apartments: apartmentResult.outcomes,

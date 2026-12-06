@@ -32,7 +32,7 @@ export default function LeaseWorkbench({
   const canCollect =
     managed &&
     canViewBills &&
-    lease.status !== 'HANDED_OVER' &&
+    !lease.managementHandoverId &&
     hasPermission(user, 'payment:collect');
   const canRenewOrTerminate = canChangeLease(lease);
   const settlementDue =
@@ -44,9 +44,7 @@ export default function LeaseWorkbench({
     { query: { enabled: canCollect && !settlementDue } },
   );
   const chargeEndDate =
-    lease.status === 'PENDING_CHECKOUT'
-      ? undefined
-      : lease.endDate?.slice(0, 10);
+    lease.status === 'EXPIRED' ? undefined : lease.endDate?.slice(0, 10);
   const collectible =
     canCollect && !settlementDue
       ? (receivables.data?.data.items[0]?.collectibleRemaining ?? 0)

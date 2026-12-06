@@ -4,10 +4,10 @@ import { normalizeHistoryDate } from '../validators/history-row.validator';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { Apartment } from '../../apartments/entities/apartment.entity';
-import { RoomLifecycleService } from '../../apartments';
+import { RoomLifecycleService } from '../../rental-properties';
 import { BillingEngineService } from '../../bills';
 import { ManualExpensesService } from '../../expenses';
-import { DepositType } from '../../leases/entities/deposit.entity';
+import { DepositType } from '../../deposit-accounts/entities/deposit.entity';
 import { Lease } from '../../leases/entities/lease.entity';
 import {
   MasterLease,

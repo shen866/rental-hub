@@ -36,10 +36,7 @@ export default tseslint.config(
   },
   {
     // 浏览器端（React + Vite、契约层客户端）
-    files: [
-      'apps/web/**/*.{ts,tsx}',
-      'packages/api-client/**/*.ts',
-    ],
+    files: ['apps/web/**/*.{ts,tsx}', 'packages/api-client/**/*.ts'],
     languageOptions: {
       globals: globals.browser,
       sourceType: 'module',
@@ -124,6 +121,32 @@ export default tseslint.config(
                 ],
               },
             },
+            // 实体关系映射由 TypeORM 全局加载；业务、模块装配与公开门面只能向下依赖。
+            ...[
+              [
+                '@(apartments|work-orders)',
+                '@(rental-properties|leases|master-leases|bookings|tenants|landlords|inspections)',
+              ],
+              [
+                '@(apartments|work-orders|rental-properties|leases|master-leases|bookings|tenants|landlords|inspections)',
+                '@(accounting|deposit-accounts|bills|expenses|ledger|checkouts)',
+              ],
+            ].map(([lower, upper]) => ({
+              from: {
+                element: {
+                  type: 'domain',
+                  captured: { domain: lower },
+                  fileInternalPath: '!entities/**',
+                },
+              },
+              disallow: {
+                to: {
+                  element: { type: 'domain', captured: { domain: upper } },
+                },
+              },
+              message:
+                '下层业务不能依赖上层（{{ from.element.captured.domain }} → {{ to.element.captured.domain }}）。由最高参与层发起操作。',
+            })),
           ],
         },
       ],

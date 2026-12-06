@@ -1,10 +1,17 @@
-import { Form, ProgressBar } from 'antd-mobile';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button, Dialog, Form, Toast } from 'antd-mobile';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { useLeasesControllerGetById } from '@rental-hub/api-client';
+import {
+  useRoomsControllerGetById,
+  useLeaseTransferControllerCancel,
+  useLeasesControllerGetById,
+} from '@rental-hub/api-client';
 import { useAuth } from '../../../auth/AuthContext';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { hasPermission } from '../../../lib/permissions';
+import { businessToday, getErrorMessage } from '../../../lib/format';
+import LeaseTransferPlanForm from './LeaseTransferPlanForm';
 import { canChangeLease } from '../lease';
 import LeaseTransferForm from './LeaseTransferForm';
 import TransferSourceField from './TransferSourceField';
@@ -19,6 +26,7 @@ export default function LeaseTransferPage() {
   const selected = location.state as { leaseId?: string } | null;
   const id = entryLeaseId || selected?.leaseId || '';
   const { user } = useAuth();
+  const client = useQueryClient();
   const allowed = ['lease:view', 'lease:manage', 'room:view'].every(
     (permission) => hasPermission(user, permission),
   );
@@ -26,6 +34,22 @@ export default function LeaseTransferPage() {
     query: { enabled: allowed && !!id },
   });
   const lease = query.data?.data || undefined;
+  const handoverDate = lease?.plannedTransferDate;
+  const targetId = lease?.plannedTransferRoomId;
+  const target = useRoomsControllerGetById(targetId || '', {
+    query: { enabled: allowed && !!targetId },
+  });
+  const cancel = useLeaseTransferControllerCancel({
+    mutation: {
+      onSuccess: async () => {
+        Toast.show('已取消换房计划');
+        void navigate(`/leases/${id}`, { replace: true });
+        await client.invalidateQueries();
+      },
+      onError: (error) =>
+        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
+    },
+  });
   const eligible =
     allowed && lease && !lease.checkoutPlan && canChangeLease(lease);
   function selectLease(leaseId: string) {
@@ -33,6 +57,17 @@ export default function LeaseTransferPage() {
       { pathname: location.pathname, search: location.search },
       { replace: true, state: { leaseId } },
     );
+  }
+
+  async function cancelPlan() {
+    if (
+      await Dialog.confirm({
+        content: '确认取消这次换房计划？',
+        confirmText: '取消计划',
+        cancelText: '返回',
+      })
+    )
+      cancel.mutate({ id });
   }
 
   const sourceField =
@@ -50,20 +85,13 @@ export default function LeaseTransferPage() {
 
   return (
     <DetailPageLayout
-      title="同租客换房"
+      title={handoverDate ? '换房结算' : '登记换房计划'}
       back={
         entryLeaseId ? `/leases/${encodeURIComponent(entryLeaseId)}` : '/leases'
       }
     >
       {allowed && !id ? (
         <section className={`card-frame ${styles.panel}`}>
-          <header className={styles.header}>
-            <div className={styles.step}>
-              <h2>选择房间</h2>
-              <span>1 / 4</span>
-            </div>
-            <ProgressBar percent={25} />
-          </header>
           <Form layout="vertical">{sourceField}</Form>
         </section>
       ) : (
@@ -76,13 +104,56 @@ export default function LeaseTransferPage() {
           }
           onRetry={() => void query.refetch()}
         >
-          {eligible && (
-            <LeaseTransferForm
-              key={id}
-              lease={lease}
-              sourceField={sourceField}
-            />
-          )}
+          {eligible &&
+            (handoverDate && targetId ? (
+              <>
+                <section className={`card-frame ${styles.panel} p-4`}>
+                  <h2>待换房 · {handoverDate}</h2>
+                  <p>
+                    {[lease.room?.apartment?.name, lease.room?.roomNo]
+                      .filter(Boolean)
+                      .join(' ')}{' '}
+                    →{' '}
+                    {target.data?.data
+                      ? [
+                          target.data.data.apartment?.name,
+                          target.data.data.roomNo,
+                        ]
+                          .filter(Boolean)
+                          .join(' ')
+                      : '目标房间'}
+                  </p>
+                  {target.isError && (
+                    <Button size="small" onClick={() => void target.refetch()}>
+                      重新加载目标房间
+                    </Button>
+                  )}
+                  <Button
+                    size="small"
+                    fill="outline"
+                    disabled={cancel.isPending}
+                    loading={cancel.isPending}
+                    onClick={() => void cancelPlan()}
+                  >
+                    取消换房计划
+                  </Button>
+                </section>
+                {handoverDate <= businessToday() && (
+                  <LeaseTransferForm
+                    key={id + handoverDate + targetId}
+                    lease={lease}
+                    newStartDate={handoverDate}
+                    selectedRoomId={targetId}
+                  />
+                )}
+              </>
+            ) : (
+              <LeaseTransferPlanForm
+                key={id}
+                lease={lease}
+                sourceField={sourceField}
+              />
+            ))}
         </AsyncContent>
       )}
     </DetailPageLayout>

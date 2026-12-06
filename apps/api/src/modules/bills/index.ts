@@ -7,13 +7,7 @@ export { SettlementBillService } from './services/settlement-bill.service';
 export { MeterReadingsService } from './services/meter-readings.service';
 export { BillsService } from './services/bills.service';
 export { allocateBillRef } from './utils/bill-ref';
-export { MeterTransitionDto } from './dto/meter-transition.dto';
-export { billingValue, utilityAmount } from './utils/meter-usage';
-export {
-  saveMeterReading,
-  updateImportedBaselineReading,
-} from './utils/save-meter-reading';
-export { correctMeterReading } from './utils/correct-meter-reading';
+export { utilityAmount } from './utils/utility-amount';
 export { CorrectMeterReadingDto } from './dto/correct-meter-reading.dto';
 export {
   calculateSettledRent,
@@ -23,3 +17,4 @@ export {
   rentMonthStart,
 } from './utils/rent-calculator';
 export { LeaseChargesService } from './services/lease-charges.service';
+export { LeaseChargeAgreementsService } from './services/lease-charge-agreements.service';

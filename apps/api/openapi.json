@@ -927,7 +927,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["PREPARING", "OPERATING", "PENDING", "CLOSED"]
+              "enum": ["PREPARING", "OPERATING", "CLOSED"]
             }
           }
         ],
@@ -3507,6 +3507,118 @@
         "tags": ["Payments"]
       }
     },
+    "/api/v1/staff/deposits": {
+      "get": {
+        "operationId": "DepositsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["UNPAID", "PARTIAL", "PAID", "REFUNDED", "DEDUCTED"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedDeposit"
+                }
+              }
+            }
+          }
+        },
+        "summary": "收租客押金台账（服务端分页，含流水，可按状态筛选）",
+        "tags": ["Deposits"]
+      }
+    },
+    "/api/v1/staff/leases/{id}/checkout-plan": {
+      "post": {
+        "operationId": "LeasesController_scheduleCheckout",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaseCheckoutPlanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaseCheckoutPlanDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "发起退租",
+        "tags": ["Leases"]
+      },
+      "delete": {
+        "operationId": "LeasesController_cancelCheckout",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "取消退租",
+        "tags": ["Leases"]
+      }
+    },
     "/api/v1/staff/bookings": {
       "get": {
         "operationId": "BookingsController_list",
@@ -3624,120 +3736,6 @@
         "tags": ["Bookings"]
       }
     },
-    "/api/v1/staff/fee-types": {
-      "get": {
-        "operationId": "FeeTypesController_list",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ListOptionDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "summary": "查询可选租约附加费类型",
-        "tags": ["FeeTypes"]
-      },
-      "post": {
-        "operationId": "FeeTypesController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FeeTypeNameDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListOptionDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": ["FeeTypes"]
-      }
-    },
-    "/api/v1/staff/fee-types/{id}": {
-      "patch": {
-        "operationId": "FeeTypesController_rename",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FeeTypeNameDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListOptionDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": ["FeeTypes"]
-      },
-      "delete": {
-        "operationId": "FeeTypesController_remove",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": ["FeeTypes"]
-      }
-    },
     "/api/v1/staff/leases": {
       "get": {
         "operationId": "LeasesController_list",
@@ -3771,16 +3769,19 @@
             "in": "query",
             "schema": {
               "type": "string",
+              "enum": ["ACTIVE", "TERMINATED", "EXPIRED"]
+            }
+          },
+          {
+            "name": "activity",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
               "enum": [
-                "PENDING_START",
-                "TRANSFER_OUT",
-                "HANDED_OVER",
-                "ACTIVE",
-                "PENDING_CHECKOUT",
-                "TERMINATED",
-                "RENEWING",
                 "OCCUPIED",
                 "EFFECTIVE",
+                "TRANSFER_PLANNED",
                 "CHECKOUT_PLANNED"
               ]
             }
@@ -4077,6 +4078,142 @@
         "tags": ["Leases"]
       }
     },
+    "/api/v1/staff/leases/{id}/transfer-plan": {
+      "post": {
+        "operationId": "LeaseTransferController_schedule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaseTransferPlanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaseTransferPlanDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "登记待换房日期和目标房间",
+        "tags": ["Leases"]
+      },
+      "delete": {
+        "operationId": "LeaseTransferController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "取消待换房计划",
+        "tags": ["Leases"]
+      }
+    },
+    "/api/v1/staff/leases/{id}/transfer/preview": {
+      "post": {
+        "operationId": "LeaseTransferController_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferSettlementPreviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferSettlementQuoteDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "按原房租金、水电、其他费用及应退钥匙押金试算换房净额",
+        "tags": ["Leases"]
+      }
+    },
+    "/api/v1/staff/leases/{id}/transfer": {
+      "post": {
+        "operationId": "LeaseTransferController_transfer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferLeaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferLeaseResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Leases"]
+      }
+    },
     "/api/v1/staff/leases/{leaseId}/contracts": {
       "get": {
         "operationId": "LeaseContractsController_list",
@@ -4239,117 +4376,37 @@
         "tags": ["Leases"]
       }
     },
-    "/api/v1/staff/deposits": {
+    "/api/v1/staff/fee-types": {
       "get": {
-        "operationId": "DepositsController_list",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "description": "页码，从 1 开始",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "description": "每页条数",
-            "schema": {
-              "minimum": 1,
-              "maximum": 1000,
-              "default": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "status",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": ["UNPAID", "PARTIAL", "PAID", "REFUNDED", "DEDUCTED"]
-            }
-          }
-        ],
+        "operationId": "FeeTypesController_list",
+        "parameters": [],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedDeposit"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ListOptionDto"
+                  }
                 }
               }
             }
           }
         },
-        "summary": "收租客押金台账（服务端分页，含流水，可按状态筛选）",
-        "tags": ["Deposits"]
-      }
-    },
-    "/api/v1/staff/leases/{id}/transfer/preview": {
+        "summary": "查询可选租约附加费类型",
+        "tags": ["FeeTypes"]
+      },
       "post": {
-        "operationId": "LeaseTransferController_preview",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "operationId": "FeeTypesController_create",
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TransferSettlementPreviewDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TransferSettlementQuoteDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "按原房租金、水电、其他费用及应退钥匙押金试算换房净额",
-        "tags": ["Leases"]
-      }
-    },
-    "/api/v1/staff/leases/{id}/transfer": {
-      "post": {
-        "operationId": "LeaseTransferController_transfer",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TransferLeaseDto"
+                "$ref": "#/components/schemas/FeeTypeNameDto"
               }
             }
           }
@@ -4360,13 +4417,77 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TransferLeaseResultDto"
+                  "$ref": "#/components/schemas/ListOptionDto"
                 }
               }
             }
           }
         },
-        "tags": ["Leases"]
+        "tags": ["FeeTypes"]
+      }
+    },
+    "/api/v1/staff/fee-types/{id}": {
+      "patch": {
+        "operationId": "FeeTypesController_rename",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeeTypeNameDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOptionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["FeeTypes"]
+      },
+      "delete": {
+        "operationId": "FeeTypesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["FeeTypes"]
       }
     },
     "/api/v1/staff/checkouts": {
@@ -4559,65 +4680,6 @@
           }
         },
         "summary": "查询换房时原房水电试算依据",
-        "tags": ["Leases"]
-      }
-    },
-    "/api/v1/staff/leases/{id}/checkout-plan": {
-      "post": {
-        "operationId": "LeasesController_scheduleCheckout",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LeaseCheckoutPlanDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LeaseCheckoutPlanDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "发起退租",
-        "tags": ["Leases"]
-      },
-      "delete": {
-        "operationId": "LeasesController_cancelCheckout",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": ""
-          }
-        },
-        "summary": "取消退租",
         "tags": ["Leases"]
       }
     },
@@ -4917,6 +4979,60 @@
         },
         "summary": "删除房东",
         "tags": ["Landlords"]
+      }
+    },
+    "/api/v1/staff/master-leases/{id}/takeover": {
+      "post": {
+        "operationId": "MasterLeasesController_takeOver",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "确认实际接管公寓",
+        "tags": ["MasterLeases"]
+      }
+    },
+    "/api/v1/staff/master-leases/{id}/exit-plan": {
+      "post": {
+        "operationId": "MasterLeasesController_planExit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExitPlanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "登记或取消承包退出计划",
+        "tags": ["MasterLeases"]
       }
     },
     "/api/v1/staff/master-leases/{id}/handover": {
@@ -8182,15 +8298,18 @@
           "currentMasterLeaseId": {
             "type": "string",
             "nullable": true,
-            "description": "当前生效的拿房合同（由 masterLease.activate 写入、terminate 清空）"
+            "description": "当前承包合同；到期且仍在管理时继续关联。"
           },
           "floors": {
             "type": "number",
             "nullable": true
           },
           "status": {
-            "enum": ["PREPARING", "OPERATING", "PENDING", "CLOSED"],
+            "enum": ["PREPARING", "OPERATING", "CLOSED"],
             "type": "string"
+          },
+          "canRent": {
+            "type": "boolean"
           },
           "rooms": {
             "type": "array",
@@ -8217,6 +8336,7 @@
           "name",
           "address",
           "status",
+          "canRent",
           "rooms",
           "createdAt",
           "updatedAt"
@@ -9377,6 +9497,18 @@
       "Lease": {
         "type": "object",
         "properties": {
+          "plannedTransferDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "已登记的换房日，结算或取消后清空。",
+            "format": "date"
+          },
+          "plannedTransferRoomId": {
+            "type": "string",
+            "nullable": true,
+            "description": "意向目标房间，办结时重新校验可出租条件。",
+            "format": "uuid"
+          },
           "importHandover": {
             "nullable": true,
             "description": "导入收费接续范围；普通签约为 null。",
@@ -9386,6 +9518,18 @@
                 "$ref": "#/components/schemas/ImportHandoverStateDto"
               }
             ]
+          },
+          "occupiesRoom": {
+            "type": "boolean",
+            "description": "该租约是否仍持有房间。自然到期后须等清退或新约接续才解除占用。"
+          },
+          "renewedFromLeaseId": {
+            "type": "string",
+            "nullable": true
+          },
+          "managementHandoverId": {
+            "type": "string",
+            "nullable": true
           },
           "termsVersionId": {
             "type": "string",
@@ -9487,27 +9631,13 @@
           },
           "status": {
             "type": "string",
-            "enum": [
-              "DRAFT",
-              "PENDING_START",
-              "TRANSFER_OUT",
-              "TRANSFER_OUT_EARLY",
-              "PENDING_PAYMENT",
-              "HANDED_OVER",
-              "ACTIVE",
-              "RENEWING",
-              "TERMINATED",
-              "TERMINATED_EARLY",
-              "EXPIRED",
-              "RENEWED",
-              "VOID"
-            ]
+            "enum": ["ACTIVE", "TERMINATED", "EXPIRED"]
           },
           "terminatedAt": {
             "format": "date-time",
             "type": "string",
             "nullable": true,
-            "description": "退租时间"
+            "description": "本租约占用结束的时间，包括退租、自动续住接替和交割。"
           },
           "note": {
             "type": "string",
@@ -9553,6 +9683,7 @@
           }
         },
         "required": [
+          "occupiesRoom",
           "ref",
           "id",
           "roomId",
@@ -12218,6 +12349,21 @@
         },
         "required": ["note"]
       },
+      "PaginatedDeposit": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Deposit"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
+      },
       "Booking": {
         "type": "object",
         "properties": {
@@ -12365,16 +12511,6 @@
           "checkInDate"
         ]
       },
-      "FeeTypeNameDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 50
-          }
-        },
-        "required": ["name"]
-      },
       "MonthlyFixedFeeItemDto": {
         "type": "object",
         "properties": {
@@ -12401,6 +12537,28 @@
                 "$ref": "#/components/schemas/ImportHandoverStateDto"
               }
             ]
+          },
+          "renewedFromLeaseId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "managementHandoverId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "plannedTransferDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "待换房标记，值为约定换房日。",
+            "format": "date"
+          },
+          "plannedTransferRoomId": {
+            "type": "string",
+            "nullable": true,
+            "description": "已约定的换入房间。",
+            "format": "uuid"
           },
           "checkoutPlan": {
             "nullable": true,
@@ -12473,7 +12631,7 @@
           },
           "autoRenew": {
             "type": "boolean",
-            "description": "到期是否自动续租（true：到期未提出退租则自动转入不定期）"
+            "description": "到期是否自动续租（true：到期未登记退房或换房计划则新签无固定期限约）"
           },
           "autoRenewedAt": {
             "format": "date-time",
@@ -12516,21 +12674,20 @@
           "status": {
             "type": "string",
             "description": "租约状态",
-            "enum": [
-              "PENDING_START",
-              "TRANSFER_OUT",
-              "HANDED_OVER",
-              "ACTIVE",
-              "PENDING_CHECKOUT",
-              "TERMINATED",
-              "RENEWING"
-            ]
+            "enum": ["ACTIVE", "TERMINATED", "EXPIRED"]
+          },
+          "occupiesRoom": {
+            "type": "boolean"
+          },
+          "canSettle": {
+            "type": "boolean",
+            "description": "当前占用是否可办理退租或换房。"
           },
           "terminatedAt": {
             "format": "date-time",
             "type": "string",
             "nullable": true,
-            "description": "退租时间"
+            "description": "此租约占用房间的结束时间。"
           },
           "note": {
             "type": "string",
@@ -12539,7 +12696,7 @@
           },
           "hasExpired": {
             "type": "boolean",
-            "description": "ACTIVE 且结束日早于今天（UTC）时为 true"
+            "description": "合同已到期或其固定期限已届满。"
           },
           "createdAt": {
             "format": "date-time",
@@ -12577,6 +12734,8 @@
           "waterUnitPrice",
           "powerUnitPrice",
           "status",
+          "occupiesRoom",
+          "canSettle",
           "hasExpired",
           "createdAt",
           "updatedAt"
@@ -12840,6 +12999,28 @@
               }
             ]
           },
+          "renewedFromLeaseId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "managementHandoverId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "plannedTransferDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "待换房标记，值为约定换房日。",
+            "format": "date"
+          },
+          "plannedTransferRoomId": {
+            "type": "string",
+            "nullable": true,
+            "description": "已约定的换入房间。",
+            "format": "uuid"
+          },
           "checkoutPlan": {
             "nullable": true,
             "description": "已登记的退租意向。",
@@ -12922,7 +13103,7 @@
           },
           "autoRenew": {
             "type": "boolean",
-            "description": "到期是否自动续租（true：到期未提出退租则自动转入不定期）"
+            "description": "到期是否自动续租（true：到期未登记退房或换房计划则新签无固定期限约）"
           },
           "autoRenewedAt": {
             "format": "date-time",
@@ -12964,22 +13145,21 @@
           },
           "status": {
             "description": "租约状态",
-            "enum": [
-              "PENDING_START",
-              "TRANSFER_OUT",
-              "HANDED_OVER",
-              "ACTIVE",
-              "PENDING_CHECKOUT",
-              "TERMINATED",
-              "RENEWING"
-            ],
+            "enum": ["ACTIVE", "TERMINATED", "EXPIRED"],
             "type": "string"
+          },
+          "occupiesRoom": {
+            "type": "boolean"
+          },
+          "canSettle": {
+            "type": "boolean",
+            "description": "当前占用是否可办理退租或换房。"
           },
           "terminatedAt": {
             "format": "date-time",
             "type": "string",
             "nullable": true,
-            "description": "退租时间"
+            "description": "此租约占用房间的结束时间。"
           },
           "note": {
             "type": "string",
@@ -12988,7 +13168,7 @@
           },
           "hasExpired": {
             "type": "boolean",
-            "description": "ACTIVE 且结束日早于今天（UTC）时为 true"
+            "description": "合同已到期或其固定期限已届满。"
           },
           "createdAt": {
             "format": "date-time",
@@ -13027,6 +13207,8 @@
           "waterUnitPrice",
           "powerUnitPrice",
           "status",
+          "occupiesRoom",
+          "canSettle",
           "hasExpired",
           "createdAt",
           "updatedAt"
@@ -13339,20 +13521,21 @@
         },
         "required": ["leaseId", "carried"]
       },
-      "PaginatedDeposit": {
+      "LeaseTransferPlanDto": {
         "type": "object",
         "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Deposit"
-            }
+          "handoverDate": {
+            "type": "string",
+            "description": "约定换房日，也是新房起租日。",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
-          "total": {
-            "type": "number"
+          "targetRoomId": {
+            "type": "string",
+            "description": "约定换入的房间。",
+            "format": "uuid"
           }
         },
-        "required": ["items", "total"]
+        "required": ["handoverDate", "targetRoomId"]
       },
       "CheckoutExtraFeeDto": {
         "type": "object",
@@ -13395,10 +13578,6 @@
             "description": "本次实际退还的钥匙押金总额，未退填 0。",
             "minimum": 0
           },
-          "terminateDate": {
-            "type": "string",
-            "description": "退租日（缺省今天，YYYY-MM-DD）。"
-          },
           "roomDepositAmount": {
             "type": "number",
             "description": "房租押金，续约时须与原合同一致。",
@@ -13414,13 +13593,18 @@
             "minimum": 0,
             "description": "原房电表终读数（度），用于尾期电费结算"
           },
+          "handoverDate": {
+            "type": "string",
+            "description": "约定换房日，也是新房起租日。",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
           "transferFeeAmount": {
             "type": "number",
             "description": "双方协商的换房费用（元），计入原房结算。缺省或为零时不收费。",
             "minimum": 0
           }
         },
-        "required": ["finalWaterReading", "finalPowerReading"]
+        "required": ["finalWaterReading", "finalPowerReading", "handoverDate"]
       },
       "TransferSettlementQuoteDto": {
         "type": "object",
@@ -13507,16 +13691,6 @@
             "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
             "type": "string"
           },
-          "terminationReason": {
-            "nullable": true,
-            "description": "提前退租时用于判断违约金或赔偿。",
-            "enum": ["TENANT", "LANDLORD", "MUTUAL"],
-            "type": "string"
-          },
-          "terminateDate": {
-            "type": "string",
-            "description": "退租日（缺省今天，YYYY-MM-DD）。"
-          },
           "fees": {
             "description": "附加费与新签、变更口径一致；不传沿用原约，空数组清空。",
             "maxItems": 20,
@@ -13578,10 +13752,6 @@
             "minimum": 0,
             "description": "新房电表起始读数（度）"
           },
-          "targetRoomId": {
-            "type": "string",
-            "format": "uuid"
-          },
           "newEndDate": {
             "type": "string"
           },
@@ -13589,6 +13759,16 @@
             "type": "number",
             "description": "双方协商的换房费用（元），计入原房结算。缺省或为零时不收费。",
             "minimum": 0
+          },
+          "handoverDate": {
+            "type": "string",
+            "description": "约定换房日，也是新房起租日。",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "targetRoomId": {
+            "type": "string",
+            "description": "约定换入的房间。",
+            "format": "uuid"
           }
         },
         "required": [
@@ -13596,8 +13776,9 @@
           "finalPowerReading",
           "initialWaterReading",
           "initialPowerReading",
-          "targetRoomId",
-          "newEndDate"
+          "newEndDate",
+          "handoverDate",
+          "targetRoomId"
         ]
       },
       "TerminateLeaseResultDto": {
@@ -13720,6 +13901,16 @@
         },
         "required": ["checkout", "renewal"]
       },
+      "FeeTypeNameDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 50
+          }
+        },
+        "required": ["name"]
+      },
       "MasterLeaseEscalation": {
         "type": "object",
         "properties": {
@@ -13790,6 +13981,25 @@
       "MasterLease": {
         "type": "object",
         "properties": {
+          "exitMethod": {
+            "nullable": true,
+            "enum": ["RETURN", "HANDOVER"],
+            "type": "string"
+          },
+          "performanceStatus": {
+            "enum": ["AWAITING_TAKEOVER", "OPERATING", "ENDED"],
+            "type": "string"
+          },
+          "exitProgress": {
+            "enum": ["NONE", "PENDING", "CLEARING", "COMPLETED"],
+            "type": "string"
+          },
+          "takenOverAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "实际确认接管时间。"
+          },
           "isTerminating": {
             "type": "boolean",
             "description": "后台清退任务进行中；这是操作进度，不是合同状态。"
@@ -13884,6 +14094,8 @@
           }
         },
         "required": [
+          "performanceStatus",
+          "exitProgress",
           "isTerminating",
           "id",
           "apartmentId",
@@ -14529,6 +14741,16 @@
           }
         }
       },
+      "ExitPlanDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "enum": ["RETURN", "HANDOVER", "CANCEL"],
+            "type": "string"
+          }
+        },
+        "required": ["method"]
+      },
       "HandoverBill": {
         "type": "object",
         "properties": {
@@ -14720,6 +14942,10 @@
       "SignMasterLeaseDto": {
         "type": "object",
         "properties": {
+          "confirmTakeover": {
+            "type": "boolean",
+            "description": "签约时同时确认已接管，省略时等待单独确认。"
+          },
           "apartmentId": {
             "type": "string",
             "format": "uuid"

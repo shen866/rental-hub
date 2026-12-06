@@ -1,0 +1,121 @@
+import { presentRoom } from './services/room-presentation';
+import { WorkOrderAvailabilityService } from '../work-orders';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import {
+  DataSource,
+  EntityManager,
+  In,
+  IsNull,
+  Not,
+  Repository,
+} from 'typeorm';
+import { ApartmentsService } from './apartments.service';
+import { ApartmentStatus } from './entities/apartment.entity';
+import { Room, RoomStatus } from './entities/room.entity';
+import { PropertyRoomRecords } from './services/property-room-records';
+
+@Injectable()
+export class RoomRecordsService {
+  constructor(
+    @InjectRepository(Room)
+    protected readonly roomsRepository: Repository<Room>,
+    private readonly apartmentsService: ApartmentsService,
+    private readonly roomLifecycle: PropertyRoomRecords,
+    private readonly dataSource: DataSource,
+    protected readonly workOrderAvailability: WorkOrderAvailabilityService,
+  ) {}
+
+  /** 查询房间并补齐当前出租、维护两个维度。 */
+  async getById(roomId: string): Promise<Room> {
+    const room = await this.roomsRepository.findOne({
+      where: [
+        { id: roomId, importBatchId: IsNull() },
+        { id: roomId, managedAt: Not(IsNull()) },
+      ],
+      relations: { apartment: true },
+    });
+    if (!room) throw new NotFoundException('房间不存在');
+    return presentRoom(room, await this.workOrderAvailability.blockedRoomIds());
+  }
+
+  /** 批量创建出租单元并在同一事务内重算上游成本分摊比例。 */
+  async batchCreate(
+    apartmentId: string,
+    rooms: Array<Partial<Room>>,
+  ): Promise<Room[]> {
+    const apartment =
+      await this.apartmentsService.assertApartmentEditable(apartmentId);
+    const deduped = rooms.filter(
+      (room, index) =>
+        rooms.findIndex((item) => item.roomNo === room.roomNo) === index,
+    );
+    const existing = await this.roomsRepository.find({
+      where: {
+        apartmentId,
+        roomNo: In(deduped.map((room) => room.roomNo as string)),
+      },
+    });
+    const existingNos = new Set(existing.map((room) => room.roomNo));
+    const toCreate = deduped.filter(
+      (room) => !existingNos.has(room.roomNo as string),
+    );
+    if (toCreate.length === 0) return [];
+
+    return this.dataSource.transaction(async (manager) => {
+      const status =
+        apartment.status === ApartmentStatus.OPERATING
+          ? RoomStatus.VACANT
+          : RoomStatus.PENDING_START;
+      const saved = await manager.getRepository(Room).save(
+        toCreate.map((room) => ({
+          ...room,
+          apartmentId,
+          status,
+        })),
+      );
+      const furnishings = saved.flatMap((room, index) =>
+        (toCreate[index].furnishings ?? []).map((name, pos) => ({
+          roomId: room.id,
+          position: pos + 1,
+          name,
+        })),
+      );
+      if (furnishings.length)
+        await manager.query(
+          `INSERT INTO room_furnishings ("roomId",position,name)
+          SELECT "roomId",position,name FROM jsonb_to_recordset($1::jsonb) f("roomId" uuid,position int,name text)`,
+          [JSON.stringify(furnishings)],
+        );
+      const shareRatio = await this.roomLifecycle.recalculateCostShares(
+        manager,
+        apartmentId,
+      );
+      for (const [index, room] of saved.entries()) {
+        room.furnishings = toCreate[index].furnishings ?? [];
+        room.shareRatio = shareRatio;
+      }
+      return saved;
+    });
+  }
+
+  async update(roomId: string, data: Partial<Room>): Promise<void> {
+    const room = await this.getById(roomId);
+    await this.apartmentsService.assertApartmentEditable(room.apartmentId);
+    if (data.roomNo && data.roomNo !== room.roomNo) {
+      const duplicates = await this.roomsRepository.count({
+        where: { apartmentId: room.apartmentId, roomNo: data.roomNo },
+      });
+      if (duplicates > 0) throw new ConflictException('房间号已存在');
+    }
+    await this.roomLifecycle.saveManualEdit(room, data);
+  }
+
+  async archive(manager: EntityManager, roomId: string) {
+    await manager.getRepository(Room).softDelete(roomId);
+  }
+}

@@ -1,5 +1,5 @@
 import { IsNull, LessThan, Repository } from 'typeorm';
-import { MeterReading } from '../../modules/bills/entities/meter-reading.entity';
+import { MeterReading } from '../../modules/apartments/entities/meter-reading.entity';
 import { monthOf, startOfMonth } from './date.util';
 
 export type UtilityReadings = {

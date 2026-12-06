@@ -1,5 +1,5 @@
 import { IsNumber, IsOptional, Min } from 'class-validator';
-import { MeterType } from '../entities/meter-reading.entity';
+import { MeterType } from '../../apartments/entities/meter-reading.entity';
 
 /** 仅录入当前账单对应的表计读数。 */
 export class UtilityReadingDto {

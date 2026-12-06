@@ -1,5 +1,5 @@
 import { exportedBillingMonth } from '../billing-month';
-import { summarizeKeys } from '../../leases';
+import { summarizeKeys } from '../../deposit-accounts';
 import { KeyRecord } from '../../leases/entities/key-record.entity';
 import {
   openingBillChoices,
@@ -8,7 +8,7 @@ import {
 } from '../../../shared/opening-bill-categories';
 import { rentCycleLabels } from '../rent-cycle';
 import { FEE_FIELDS } from '../lease-fees';
-import { LeaseCharge } from '../../leases/entities/lease-charge.entity';
+import { LeaseCharge } from '../../bills/entities/lease-charge.entity';
 import { isNetworkFee } from '../../leases/entities/network-fee';
 import { rentMonthStart } from '../../bills';
 import { In, IsNull, type EntityManager } from 'typeorm';
@@ -22,25 +22,25 @@ import { MeterType } from '../../apartments/entities/meter.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
 import { Bill, BillStatus } from '../../bills/entities/bill.entity';
 import { AmountConfirmation } from '../../bills/entities/receivable.types';
-import { MeterReading } from '../../bills/entities/meter-reading.entity';
+import { MeterReading } from '../../apartments/entities/meter-reading.entity';
 import {
   Expense,
   ExpenseSource,
   ExpenseStatus,
 } from '../../expenses/entities/expense.entity';
-import { DepositType } from '../../leases/entities/deposit.entity';
+import { DepositType } from '../../deposit-accounts/entities/deposit.entity';
 import {
   Lease,
-  EFFECTIVE_LEASE_STATUSES,
+  LegacyLeaseStage,
   LeaseStatus,
-  TRANSFER_OUT_STATUSES,
+  TRANSFER_OUT_STAGES,
   CYCLE_MONTHS,
 } from '../../leases/entities/lease.entity';
 import {
   MasterLease,
   MasterLeaseStatus,
 } from '../../master-leases/entities/master-lease.entity';
-import { LandlordDeposit } from '../../master-leases/entities/landlord-deposit.entity';
+import { LandlordDeposit } from '../../deposit-accounts/entities/landlord-deposit.entity';
 import { ROOM_IMPORT_STATUSES } from '../types/operation-import-row.type';
 import type { MigrationBatchRows } from '../types/migration-batch.type';
 
@@ -73,11 +73,7 @@ export async function loadMigrationRows(
   const leases = await manager.find(Lease, {
     where: {
       masterLeaseId: In(ids),
-      status: In([
-        ...EFFECTIVE_LEASE_STATUSES,
-        ...TRANSFER_OUT_STATUSES,
-        LeaseStatus.PENDING_START,
-      ]),
+      occupiesRoom: true,
     },
     relations: { room: true, tenant: true, fees: true, deposits: true },
     order: { ref: 'ASC' },
@@ -262,9 +258,9 @@ export function migrationRows(
         sourceTenantId: l.tenantId,
         newLeaseRef: l.ref,
         settledStatus:
-          l.status === LeaseStatus.TRANSFER_OUT_EARLY
-            ? LeaseStatus.TERMINATED_EARLY
-            : l.status === LeaseStatus.TRANSFER_OUT
+          l.legacyStage === LegacyLeaseStage.TRANSFER_OUT_EARLY
+            ? 'TERMINATED_EARLY'
+            : l.legacyStage === LegacyLeaseStage.TRANSFER_OUT
               ? LeaseStatus.TERMINATED
               : undefined,
         handoverState:
@@ -311,7 +307,7 @@ export function migrationRows(
         emergencyContact: l.tenant.emergencyContact ?? undefined,
         startDate: date(l.startDate),
         endDate: date(
-          TRANSFER_OUT_STATUSES.includes(l.status)
+          l.legacyStage && TRANSFER_OUT_STAGES.includes(l.legacyStage)
             ? (l.signedEndDate ?? l.endDate)
             : l.endDate,
         ),

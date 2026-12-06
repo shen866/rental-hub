@@ -1,6 +1,6 @@
 import { Room } from '../../apartments/entities/room.entity';
 import { Lease } from '../../leases/entities/lease.entity';
-import { MeterReading } from '../entities/meter-reading.entity';
+import { MeterReading } from '../../apartments/entities/meter-reading.entity';
 
 /** 录入房间抄表读数的结果 */
 export class RecordMeterReadingResultDto {

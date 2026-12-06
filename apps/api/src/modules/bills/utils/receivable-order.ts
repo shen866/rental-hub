@@ -1,4 +1,4 @@
-import { DepositType } from '../../leases/entities/deposit.entity';
+import { DepositType } from '../../deposit-accounts/entities/deposit.entity';
 import { startOfDay } from '../../../common/utils/date.util';
 import { Bill, receivableDueDate } from '../entities/bill.entity';
 import { BillCategory } from '../entities/receivable.types';

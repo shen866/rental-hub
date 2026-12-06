@@ -1,3 +1,4 @@
+import { ApartmentManagementService } from '../../master-leases';
 import { firstImportedCycle } from '../billing-month';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
@@ -6,15 +7,13 @@ import { Apartment } from '../../apartments/entities/apartment.entity';
 import { ApartmentsService } from '../../apartments';
 import { Landlord } from '../../landlords/entities/landlord.entity';
 import { RentCycle } from '../../leases/entities/lease.entity';
-import { LandlordDepositTransactionType } from '../../master-leases/entities/landlord-deposit-transaction.entity';
+import { LandlordDepositTransactionType } from '../../deposit-accounts/entities/landlord-deposit-transaction.entity';
 import {
   MasterLease,
   OCCUPYING_MASTER_LEASE_STATUSES,
 } from '../../master-leases/entities/master-lease.entity';
-import {
-  LandlordDepositService,
-  MasterLeaseLifecycleService,
-} from '../../master-leases';
+import { LandlordDepositService } from '../../deposit-accounts';
+import { MasterLeaseLifecycleService } from '../../master-leases';
 import { LandlordsService } from '../../landlords';
 import type {
   ApartmentImportOutcome,
@@ -87,6 +86,7 @@ export class ApartmentMasterLeaseImporter {
     private readonly landlordDepositService: LandlordDepositService,
     private readonly masterLeases: MasterLeaseLifecycleService,
     private readonly landlords: LandlordsService,
+    private readonly management: ApartmentManagementService,
   ) {}
 
   /**
@@ -135,15 +135,7 @@ export class ApartmentMasterLeaseImporter {
         landlord,
         anchor,
       );
-      await this.apartmentsService.setCurrentMasterLease(
-        apartment.id,
-        masterLease.id,
-        manager,
-      );
-      await this.apartmentsService.updateStatusFromMasterLease(
-        masterLease,
-        manager,
-      );
+      await this.management.register(manager, masterLease);
       if ((row.depositAmount ?? 0) > 0)
         await this.createPaidDeposit(
           manager,

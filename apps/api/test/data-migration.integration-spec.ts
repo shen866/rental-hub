@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
-import { KeyDepositsService } from '../src/modules/leases';
+import { KeyDepositsService } from '../src/modules/deposit-accounts';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
 import {
   Bill,
@@ -9,7 +9,7 @@ import {
   requireBillAmount,
 } from '../src/modules/bills/entities/bill.entity';
 import { PaymentsService } from '../src/modules/bills';
-import { PaymentMethod } from '../src/modules/bills/entities/payment-method.enum';
+import { PaymentMethod } from '../src/shared/payment-method.enum';
 import { ExpensePaymentsService } from '../src/modules/expenses';
 import {
   Expense,

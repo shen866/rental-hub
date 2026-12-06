@@ -1,23 +1,11 @@
 import { ActionSheet } from 'antd-mobile';
-import { useQueries } from '@tanstack/react-query';
 import { Navigate, useNavigate } from 'react-router-dom';
-import {
-  getLeasesControllerListQueryOptions,
-  type Room,
-} from '@rental-hub/api-client';
+import { useLeasesControllerList, type Room } from '@rental-hub/api-client';
 import usePopupVisible from '../../../../hooks/usePopupVisible';
 import type { PopupTransition } from '../../../../hooks/usePopupTarget';
 import { useAuth } from '../../../../auth/AuthContext';
 import { hasPermission } from '../../../../lib/permissions';
 import { rentalStatusOf } from '../../../rooms/room';
-
-const occupyingStatuses = [
-  'ACTIVE',
-  'RENEWING',
-  'PENDING_CHECKOUT',
-  'TRANSFER_OUT',
-  'PENDING_START',
-] as const;
 
 /** 只为选中的已出租房间读取在住租约，操作沿用房间和租约权限。 */
 export default function RoomActionSheet({
@@ -44,19 +32,14 @@ export default function RoomActionSheet({
   const popupVisible = usePopupVisible(transition.visible);
   const rented = rentalStatusOf(room) !== 'UNRENTED';
   const canViewLease = rented && hasPermission(user, 'lease:view');
-  const leases = useQueries({
-    queries: occupyingStatuses.map((status) =>
-      getLeasesControllerListQueryOptions(
-        { roomId: room.id, status, pageSize: 1 },
-        { query: { enabled: canViewLease } },
-      ),
-    ),
-  });
-  const current = leases
-    .map((query) => query.data?.data.items[0])
-    .find(Boolean);
+  const leases = useLeasesControllerList(
+    { roomId: room.id, activity: 'OCCUPIED', pageSize: 1 },
+    { query: { enabled: canViewLease } },
+  );
+  const current = leases.data?.data.items[0];
   const canSign =
     operating &&
+    room.apartment?.canRent &&
     !rented &&
     room.status === 'VACANT' &&
     !room.hasOpenBooking &&
@@ -100,7 +83,7 @@ export default function RoomActionSheet({
       : []),
   ];
   if (transition.visible && actions.length === 1) {
-    if (canViewLease && leases.some((query) => query.isPending)) return null;
+    if (canViewLease && leases.isPending) return null;
     return <Navigate to={`/rooms/${room.id}`} />;
   }
   return (

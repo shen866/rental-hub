@@ -11,7 +11,7 @@ import {
   IsUUID,
 } from 'class-validator';
 import { ApiHideProperty } from '@nestjs/swagger';
-import { PaymentMethod } from '../entities/payment-method.enum';
+import { PaymentMethod } from '../../../shared/payment-method.enum';
 
 /** 收款请求（账单级与租约级共用） */
 export class CashReceiptDto {

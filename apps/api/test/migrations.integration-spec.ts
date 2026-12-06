@@ -1,3 +1,4 @@
+import { ApartmentManagement1797552000000 } from '../src/database/migrations/1797552000000-ApartmentManagement';
 import { randomUUID } from 'node:crypto';
 import { NormalizeRentalRelations1797206400000 } from '../src/database/migrations/1797206400000-NormalizeRentalRelations';
 import { AppDataSource } from '../src/database/data-source';
@@ -27,7 +28,7 @@ describe('首次安装和重复迁移', () => {
   it('空库直接使用当前业务字段', async () => {
     const obsolete =
       (await AppDataSource.query(`SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='public' AND (table_name,column_name) IN (
-      ('leases','occupiedUntil'),('tenants','isPlaceholder'),('leases','keyDepositAmount'),('leases','managementFee'),('apartments','pricingMode'),('rooms','layout'),
+      ('leases','occupiedUntil'),('tenants','isPlaceholder'),('leases','keyDepositAmount'),('leases','managementFee'),('apartments','pricingMode'),('apartments','status'),('apartments','currentMasterLeaseId'),('rooms','layout'),
       ('master_leases','utilityBillingMode'),('master_leases','waterUnitPrice'),('master_leases','powerUnitPrice'),('master_leases','freeRentDays'))`)) as unknown[];
     expect(obsolete).toEqual([]);
   });
@@ -45,6 +46,7 @@ describe('首次安装和重复迁移', () => {
     await runner.startTransaction();
     try {
       const migration = new NormalizeRentalRelations1797206400000();
+      await new ApartmentManagement1797552000000().down(runner);
       await migration.down(runner);
       const apartment = randomUUID(),
         room = randomUUID(),

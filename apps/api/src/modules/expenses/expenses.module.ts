@@ -7,7 +7,7 @@ import { BillingAttempt } from '../../shared/database/billing-attempt.entity';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MasterLeaseDataModule } from '../master-leases/master-lease-data.module';
-import { MasterLeaseDepositModule } from '../master-leases/master-lease-deposit.module';
+import { MasterLeaseDepositModule } from '../deposit-accounts/master-lease-deposit.module';
 import { MasterLeaseLifecycleModule } from '../master-leases/master-lease-lifecycle.module';
 import { DisbursementsController } from './controllers/disbursements.controller';
 import { ExpensesController } from './controllers/expenses.controller';

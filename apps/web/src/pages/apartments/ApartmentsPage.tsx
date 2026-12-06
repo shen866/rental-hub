@@ -22,8 +22,7 @@ import ApartmentCreatePopup from './ApartmentCreatePopup';
 const statusOptions = [
   { value: 'ALL', label: '全部' },
   { value: 'OPERATING', label: '经营中' },
-  { value: 'PREPARING', label: '筹备中' },
-  { value: 'PENDING', label: '待处理' },
+  { value: 'PREPARING', label: '待经营' },
   { value: 'CLOSED', label: '已结束' },
 ] satisfies { value: ApartmentsControllerListStatus | 'ALL'; label: string }[];
 const PAGE_SIZE = 20;

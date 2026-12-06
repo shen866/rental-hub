@@ -1,11 +1,5 @@
 import { WorkOrderDto } from './dto/work-order.dto';
-import { WorkOrder, WorkOrderType } from './entities/work-order.entity';
-
-const feeNames: Record<WorkOrderType, string> = {
-  [WorkOrderType.REPAIR]: '维修费',
-  [WorkOrderType.CLEANING]: '保洁费',
-  [WorkOrderType.RENOVATION]: '装修费',
-};
+import { WorkOrder } from './entities/work-order.entity';
 
 /** 列表和操作响应只返回显示工单所需的位置、负责人及验收信息。 */
 export function toWorkOrderDto(
@@ -29,7 +23,7 @@ export function toWorkOrderDto(
     affectsRental: order.affectsRental,
     expectedCompletionAt: order.expectedCompletionAt,
     cost: order.cost,
-    expenseId: order.expenseId,
+    expenseId: null,
     createdById: order.createdById,
     createdByName,
     createdAt: order.createdAt,
@@ -38,8 +32,4 @@ export function toWorkOrderDto(
     acceptedById: order.acceptedById,
     acceptedAt: order.acceptedAt,
   };
-}
-
-export function getWorkOrderFeeName(type: WorkOrderType) {
-  return feeNames[type];
 }

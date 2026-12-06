@@ -1,17 +1,14 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   Query,
-  HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
-  ApiNoContentResponse,
   ApiOperation,
   ApiOkResponse,
   ApiTags,
@@ -22,7 +19,6 @@ import {
 } from '../dto/transfer-utility-context.dto';
 import { RentSettlementService } from '../services/rent-settlement.service';
 import { Bill } from '../../bills/entities/bill.entity';
-import { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
 import { CheckoutPaymentQuoteDto } from '../dto/checkout-payment-quote.dto';
 import { SettleCheckoutDto } from '../dto/settle-checkout.dto';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
@@ -52,32 +48,6 @@ export class LeaseTerminationController {
     @Query() query: TransferUtilityContextQueryDto,
   ) {
     return this.rentSettlement.transferUtilityContext(id, query.terminateDate);
-  }
-
-  @Post(':id/checkout-plan')
-  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
-  @ApiOperation({
-    operationId: 'LeasesController_scheduleCheckout',
-    summary: '发起退租',
-  })
-  @ApiCreatedResponse({ type: LeaseCheckoutPlanDto })
-  scheduleCheckout(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() plan: LeaseCheckoutPlanDto,
-  ) {
-    return this.checkoutService.scheduleCheckout(id, plan);
-  }
-
-  @Delete(':id/checkout-plan')
-  @HttpCode(204)
-  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
-  @ApiOperation({
-    operationId: 'LeasesController_cancelCheckout',
-    summary: '取消退租',
-  })
-  @ApiNoContentResponse()
-  cancelCheckout(@Param('id', ParseUUIDPipe) id: string) {
-    return this.checkoutService.cancelCheckout(id);
   }
 
   @Post(':id/checkout-plan/bills')

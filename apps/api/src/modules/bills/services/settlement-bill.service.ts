@@ -4,8 +4,8 @@ import { EntityManager, In } from 'typeorm';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
-import type { DepositBillSnapshot } from '../../checkouts/entities/checkout.entity';
-import { Deposit } from '../../leases/entities/deposit.entity';
+import type { DepositBillSnapshot } from '../../inspections/entities/checkout.entity';
+import { Deposit } from '../../deposit-accounts/entities/deposit.entity';
 import { Lease } from '../../leases/entities/lease.entity';
 import {
   Bill,

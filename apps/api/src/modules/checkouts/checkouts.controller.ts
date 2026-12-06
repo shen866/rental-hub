@@ -26,7 +26,7 @@ import { ListCheckoutsQueryDto } from './dto/list-checkouts-query.dto';
 import { VoidCheckoutDto } from './dto/void-checkout.dto';
 import { CheckoutService } from './checkout.service';
 import { CheckoutDetailDto } from './dto/checkout-detail.dto';
-import { Checkout } from './entities/checkout.entity';
+import { Checkout } from '../inspections/entities/checkout.entity';
 import { Settlement } from './entities/settlement.entity';
 
 /** 退房验收单接口（B-7/B-8：查询 + 结算作废重算） */

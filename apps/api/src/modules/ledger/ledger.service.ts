@@ -27,12 +27,13 @@ import {
   rentMonthStart,
   rentalMonthIndex,
 } from '../bills';
-import { DepositTransactionType } from '../leases/entities/deposit-transaction.entity';
-import { Deposit } from '../leases/entities/deposit.entity';
+import { DepositTransactionType } from '../deposit-accounts/entities/deposit-transaction.entity';
+import { Deposit } from '../deposit-accounts/entities/deposit.entity';
 import {
   CYCLE_MONTHS,
   Lease,
   LeaseStatus,
+  LegacyLeaseStage,
 } from '../leases/entities/lease.entity';
 import { isImportedLeaseManaged } from '../leases';
 import { ExpenseCategory } from '../expenses/entities/expense-item.entity';
@@ -43,8 +44,8 @@ import {
   ExpenseStatus,
 } from '../expenses/entities/expense.entity';
 import { ExpenseEngineService } from '../expenses';
-import { LandlordDepositTransactionType } from '../master-leases/entities/landlord-deposit-transaction.entity';
-import { LandlordDeposit } from '../master-leases/entities/landlord-deposit.entity';
+import { LandlordDepositTransactionType } from '../deposit-accounts/entities/landlord-deposit-transaction.entity';
+import { LandlordDeposit } from '../deposit-accounts/entities/landlord-deposit.entity';
 import { MasterLease } from '../master-leases/entities/master-lease.entity';
 
 dayjs.extend(utc);
@@ -226,11 +227,12 @@ export class LedgerService {
       })
     ).filter(
       (lease) =>
-        ![
-          LeaseStatus.DRAFT,
-          LeaseStatus.PENDING_PAYMENT,
-          LeaseStatus.VOID,
-        ].includes(lease.status) &&
+        (!lease.legacyStage ||
+          ![
+            LegacyLeaseStage.DRAFT,
+            LegacyLeaseStage.PENDING_PAYMENT,
+            LegacyLeaseStage.VOID,
+          ].includes(lease.legacyStage)) &&
         isImportedLeaseManaged(lease.importHandover) &&
         this.overlapsPeriod(lease.startDate, lease.endDate, start, end),
     );
@@ -443,13 +445,7 @@ export class LedgerService {
     let rent = 0;
     let feeIncome = 0;
     for (const lease of leases) {
-      if (
-        ![
-          LeaseStatus.ACTIVE,
-          LeaseStatus.RENEWING,
-          LeaseStatus.EXPIRED,
-        ].includes(lease.status)
-      )
+      if (![LeaseStatus.ACTIVE, LeaseStatus.EXPIRED].includes(lease.status))
         continue;
       const months = CYCLE_MONTHS[lease.rentCycle];
       let index = Math.max(

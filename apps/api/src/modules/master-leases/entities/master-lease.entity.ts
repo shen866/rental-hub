@@ -1,3 +1,4 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   Column,
   VirtualColumn,
@@ -59,6 +60,34 @@ export class MasterLeaseEscalation {
   where: 'status = \'ACTIVE\' OR "isTerminating" = true',
 })
 export class MasterLease {
+  /** 实际确认接管时间。 */
+  @Column({ name: 'deliveredAt', type: 'timestamptz', nullable: true })
+  takenOverAt?: Date | null;
+
+  @ApiPropertyOptional({ enum: ['RETURN', 'HANDOVER'], nullable: true })
+  @Column({ type: 'text', nullable: true })
+  exitMethod?: 'RETURN' | 'HANDOVER' | null;
+
+  @ApiProperty({ enum: ['AWAITING_TAKEOVER', 'OPERATING', 'ENDED'] })
+  @VirtualColumn({
+    type: 'text',
+    query: (m) => `SELECT CASE
+    WHEN ${m}."terminatedAt" IS NOT NULL OR NOT EXISTS
+      (SELECT 1 FROM apartment_management r WHERE r."currentMasterLeaseId"=${m}.id)
+      THEN 'ENDED' WHEN ${m}."deliveredAt" IS NULL THEN 'AWAITING_TAKEOVER' ELSE 'OPERATING' END`,
+  })
+  performanceStatus: 'AWAITING_TAKEOVER' | 'OPERATING' | 'ENDED';
+
+  @ApiProperty({ enum: ['NONE', 'PENDING', 'CLEARING', 'COMPLETED'] })
+  @VirtualColumn({
+    type: 'text',
+    query: (
+      m,
+    ) => `SELECT CASE WHEN ${m}."terminatedAt" IS NOT NULL THEN 'COMPLETED'
+    WHEN ${m}."isTerminating" THEN 'CLEARING' WHEN ${m}."exitMethod" IS NOT NULL THEN 'PENDING' ELSE 'NONE' END`,
+  })
+  exitProgress: 'NONE' | 'PENDING' | 'CLEARING' | 'COMPLETED';
+
   /** 后台清退任务进行中；这是操作进度，不是合同状态。 */
   @Column({ default: false })
   isTerminating: boolean;

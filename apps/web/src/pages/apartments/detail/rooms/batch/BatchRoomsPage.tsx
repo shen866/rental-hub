@@ -25,7 +25,7 @@ export default function BatchRoomsPage() {
     query: { enabled: allowed },
   });
   const status = (apartment.data?.data || null)?.status;
-  const editable = !!status && status !== 'PENDING' && status !== 'CLOSED';
+  const editable = !!status && status !== 'CLOSED';
   const rooms = useRoomsControllerList(
     { apartmentId: id, pageSize: 1000 },
     { query: { enabled: allowed && editable } },

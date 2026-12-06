@@ -7,10 +7,10 @@ import { Room } from '../src/modules/apartments/entities/room.entity';
 import {
   Deposit,
   DepositType,
-} from '../src/modules/leases/entities/deposit.entity';
+} from '../src/modules/deposit-accounts/entities/deposit.entity';
 import { BillingEngineService } from '../src/modules/bills';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
-import { PaymentMethod } from '../src/modules/bills/entities/payment-method.enum';
+import { PaymentMethod } from '../src/shared/payment-method.enum';
 import {
   ExpensePaymentsService,
   ManualExpenseType,
@@ -18,7 +18,7 @@ import {
 } from '../src/modules/expenses';
 import { Expense } from '../src/modules/expenses/entities/expense.entity';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
-import { LeaseCharge } from '../src/modules/leases/entities/lease-charge.entity';
+import { LeaseCharge } from '../src/modules/bills/entities/lease-charge.entity';
 import { LedgerService } from '../src/modules/ledger/ledger.service';
 import { ImportsService } from '../src/modules/imports/imports.service';
 import { MigrationImporter } from '../src/modules/imports/importers/migration-importer';
@@ -221,7 +221,8 @@ it('正式工作簿迁入空库后保留公寓应付、月费进度、换房与�
     const [old, next, planned, signed] = leases;
     expect(old).toMatchObject({
       tenantId: next.tenantId,
-      status: 'TRANSFER_OUT_EARLY',
+      status: 'ACTIVE',
+      legacyStage: 'TRANSFER_OUT_EARLY',
       room: { status: 'PENDING_MOVE_OUT', handoverOn: tomorrow },
     });
     expect(next.room).toMatchObject({

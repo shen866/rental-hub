@@ -6,17 +6,10 @@ import {
   In,
   IsNull,
   LessThanOrEqual,
-  MoreThanOrEqual,
   Raw,
   Repository,
 } from 'typeorm';
-import {
-  EFFECTIVE_LEASE_STATUSES,
-  OCCUPYING_LEASE_STATUSES,
-  TRANSFER_OUT_STATUSES,
-  Lease,
-  LeaseStatus,
-} from '../entities/lease.entity';
+import { Lease } from '../entities/lease.entity';
 
 @Injectable()
 export class LeaseQueryService {
@@ -47,7 +40,7 @@ export class LeaseQueryService {
     return this.leasesRepository.find({
       where: {
         tenantId: In(tenantIds),
-        status: In([...EFFECTIVE_LEASE_STATUSES, ...TRANSFER_OUT_STATUSES]),
+        occupiesRoom: true,
         importHandover: Raw(
           (alias) =>
             `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
@@ -70,7 +63,8 @@ export class LeaseQueryService {
     return this.leasesRepository.find({
       where: {
         ...(Object.keys(room).length ? { room } : {}),
-        status: In(EFFECTIVE_LEASE_STATUSES),
+        occupiesRoom: true,
+        legacyStage: IsNull(),
         importHandover: Raw(
           (alias) =>
             `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
@@ -81,63 +75,34 @@ export class LeaseQueryService {
     });
   }
 
-  findEffectiveByApartment(apartmentId: string): Promise<Lease[]> {
-    return this.findByApartmentStatuses(apartmentId, [
-      ...EFFECTIVE_LEASE_STATUSES,
-      ...TRANSFER_OUT_STATUSES,
-    ]);
-  }
-
   /** 上游退出使用占用口径，包含待首款与退租中的租约。 */
   findOccupyingByApartment(apartmentId: string): Promise<Lease[]> {
-    return this.findByApartmentStatuses(apartmentId, OCCUPYING_LEASE_STATUSES);
-  }
-
-  /**
-   * 查找抄表日期内房间归属的租约（可能为空，如入住前初始读数）。
-   * 自动续租的不定期租约无固定结束日，视为在其后的任意日期仍生效。
-   */
-  findByRoomOnDate(roomId: string, date: Date): Promise<Lease | null> {
-    return this.leasesRepository.findOne({
-      where: [
-        {
-          roomId,
-          startDate: LessThanOrEqual(date),
-          endDate: MoreThanOrEqual(date),
-          importHandover: Raw(
-            (alias) =>
-              `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
-          ),
-        },
-        {
-          roomId,
-          startDate: LessThanOrEqual(date),
-          endDate: IsNull(),
-          importHandover: Raw(
-            (alias) =>
-              `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
-          ),
-        },
-      ],
-      order: { startDate: 'DESC' },
-    });
-  }
-
-  private findByApartmentStatuses(
-    apartmentId: string,
-    statuses: LeaseStatus[],
-  ): Promise<Lease[]> {
     return this.leasesRepository.find({
-      where: statuses.map((status) => ({
-        status,
+      where: {
+        occupiesRoom: true,
         room: { apartmentId },
         importHandover: Raw(
           (alias) =>
             `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
         ),
-      })),
+      },
       relations: { room: true },
       order: { startDate: 'DESC' },
+    });
+  }
+
+  /** 当日现场抄表归属实际占房的租约；起租前的读数可无租约。 */
+  findByRoomOnDate(roomId: string, date: Date): Promise<Lease | null> {
+    return this.leasesRepository.findOne({
+      where: {
+        roomId,
+        occupiesRoom: true,
+        startDate: LessThanOrEqual(date),
+        importHandover: Raw(
+          (alias) =>
+            `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+        ),
+      },
     });
   }
 }

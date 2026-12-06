@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsRelations, Repository } from 'typeorm';
+import { FindOptionsRelations, IsNull, Repository } from 'typeorm';
 import {
   EFFECTIVE_MASTER_LEASE_STATUSES,
   MasterLease,
@@ -36,6 +36,7 @@ export class MasterLeaseQueryService {
     return this.masterLeasesRepository.find({
       where: EFFECTIVE_MASTER_LEASE_STATUSES.map((status) => ({
         status,
+        terminatedAt: IsNull(),
         isTerminating: false,
       })),
       relations,

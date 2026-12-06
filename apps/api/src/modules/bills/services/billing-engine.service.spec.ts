@@ -5,7 +5,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { Meter, MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments';
-import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
+import {
+  Deposit,
+  DepositType,
+} from '../../deposit-accounts/entities/deposit.entity';
 import type { ImportHandover } from '../../leases/entities/import-handover';
 import {
   LeaseFee,
@@ -16,15 +19,12 @@ import {
   LeaseStatus,
   RentCycle,
 } from '../../leases/entities/lease.entity';
-import {
-  DepositService,
-  LeaseBillingCursorService,
-  LeaseQueryService,
-} from '../../leases';
+import { DepositService } from '../../deposit-accounts';
+import { LeaseBillingCursorService, LeaseQueryService } from '../../leases';
 import { BillingEngineService } from './billing-engine.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { BillCategory } from '../entities/receivable.types';
-import { MeterReading } from '../entities/meter-reading.entity';
+import { MeterReading } from '../../apartments/entities/meter-reading.entity';
 import { PaymentsService } from './payments.service';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { SystemState } from '../../setup/entities/system-state.entity';
@@ -500,14 +500,11 @@ describe('BillingEngineService', () => {
       );
     });
 
-    it.each([LeaseStatus.DRAFT, LeaseStatus.TERMINATED, LeaseStatus.VOID])(
-      '状态 %s 不出账',
-      async (status) => {
-        leasesRepo.findOne.mockResolvedValue(buildLease({ status }));
-        expect(await service.billUpTo('l1')).toEqual({ billIds: [] });
-        expect(billsRepo.save).not.toHaveBeenCalled();
-      },
-    );
+    it.each([LeaseStatus.TERMINATED])('状态 %s 不出账', async (status) => {
+      leasesRepo.findOne.mockResolvedValue(buildLease({ status }));
+      expect(await service.billUpTo('l1')).toEqual({ billIds: [] });
+      expect(billsRepo.save).not.toHaveBeenCalled();
+    });
 
     it('日常补出最多十二期，按费用分别计数', async () => {
       leasesRepo.findOne.mockResolvedValue(buildLease({ endDate: null }));
@@ -520,7 +517,7 @@ describe('BillingEngineService', () => {
 
     it('终止结算允许补齐超过十二期', async () => {
       leasesRepo.findOne.mockResolvedValue(
-        buildLease({ status: LeaseStatus.RENEWING, endDate: null }),
+        buildLease({ status: LeaseStatus.ACTIVE, endDate: null }),
       );
       meterReadingsRepo.findOne.mockResolvedValue(null);
       const result = await service.billUpTo('l1', {

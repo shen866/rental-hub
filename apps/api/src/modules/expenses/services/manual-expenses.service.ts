@@ -55,6 +55,37 @@ export class ManualExpensesService {
     return expense;
   }
 
+  /** 按本页工单批量还原应付关联，兼容已验收的历史工单。 */
+  async workOrderExpenses(ids: string[], manager = this.dataSource.manager) {
+    if (!ids.length) return new Map<string, string>();
+    const rows = await manager.query<
+      Array<{ workOrderId: string; expenseId: string }>
+    >(
+      'SELECT "workOrderId","expenseId" FROM work_order_expense_sources WHERE "workOrderId"=ANY($1::uuid[]) AND "expenseId" IS NOT NULL',
+      [ids],
+    );
+    return new Map(rows.map((row) => [row.workOrderId, row.expenseId]));
+  }
+
+  /** 接受工单时调用方持有工单锁，生成应付和绑定来源共用该事务。 */
+  async recordWorkOrderExpense(
+    manager: EntityManager,
+    workOrderId: string,
+    input: ManualExpenseDto,
+    operatorId: string,
+  ) {
+    const existing = (await this.workOrderExpenses([workOrderId], manager)).get(
+      workOrderId,
+    );
+    if (existing) return existing;
+    const expense = await this.createUnpaid(input, operatorId, manager);
+    await manager.query(
+      'UPDATE expenses SET "sourceWorkOrderId"=$2 WHERE id=$1',
+      [expense.id, workOrderId],
+    );
+    return expense.id;
+  }
+
   /** 创建切换日未结应付，历史已核销金额只作快照，不虚构付款流水。 */
   async createOpeningPayable(
     input: {

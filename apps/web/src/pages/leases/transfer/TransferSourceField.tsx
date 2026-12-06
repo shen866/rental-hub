@@ -21,7 +21,7 @@ export default function TransferSourceField({
   const leases = useCardList(
     leasesControllerList,
     getLeasesControllerListQueryKey,
-    { status: 'OCCUPIED', keyword: keyword || undefined, pageSize: 40 },
+    { activity: 'OCCUPIED', keyword: keyword || undefined, pageSize: 40 },
   );
   const sourceRooms = (leases.data?.data.items ?? [])
     .filter((item) => item.room && !item.checkoutPlan && canChangeLease(item))

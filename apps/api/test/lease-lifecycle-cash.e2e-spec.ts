@@ -1,3 +1,6 @@
+import { ApartmentManagement1797552000000 } from '../src/database/migrations/1797552000000-ApartmentManagement';
+import { LeaseContractLifecycle1797379200000 } from '../src/database/migrations/1797379200000-LeaseContractLifecycle';
+import * as businessDates from '../src/common/utils/date.util';
 import { NormalizeRentalRelations1797206400000 } from '../src/database/migrations/1797206400000-NormalizeRentalRelations';
 import { saveRoleWithPermissions } from '../src/modules/identity/role-permissions';
 import { TransferContractDates1797120000001 } from '../src/database/migrations/1797120000001-TransferContractDates';
@@ -6,17 +9,20 @@ import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
-import { Room } from '../src/modules/apartments/entities/room.entity';
+import {
+  Room,
+  RoomStatus,
+} from '../src/modules/apartments/entities/room.entity';
 import { Bill, BillStatus } from '../src/modules/bills/entities/bill.entity';
 import { BillCategory } from '../src/modules/bills/entities/receivable.types';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
-import { Checkout } from '../src/modules/checkouts/entities/checkout.entity';
+import { Checkout } from '../src/modules/inspections/entities/checkout.entity';
 import { Settlement } from '../src/modules/checkouts/entities/settlement.entity';
 import { User } from '../src/modules/identity/entities/user.entity';
-import { Deposit } from '../src/modules/leases/entities/deposit.entity';
+import { Deposit } from '../src/modules/deposit-accounts/entities/deposit.entity';
 import {
   Lease,
-  LeaseStatus,
+  LegacyLeaseStage,
 } from '../src/modules/leases/entities/lease.entity';
 import { LeaseAmendment } from '../src/modules/leases/entities/lease-amendment.entity';
 import { createTestApp, createUser } from './helpers';
@@ -34,6 +40,7 @@ describe('租约变更和资金回退', () => {
     db = app.get(DataSource);
     headers = (await createUser(app, 'owner')).headers;
   });
+  afterEach(() => jest.restoreAllMocks());
   afterAll(() => app.close());
 
   /** 从库中读取合同、房态和资金事实，以稳定顺序逐项核对回滚和重放。 */
@@ -71,7 +78,7 @@ describe('租约变更和资金回退', () => {
     ]);
     await db
       .getRepository(Lease)
-      .update(f.id, { status: LeaseStatus.PENDING_PAYMENT });
+      .update(f.id, { legacyStage: LegacyLeaseStage.PENDING_PAYMENT });
     const before = await state(f.id);
     const rejected = await f.req
       .post(`/api/v1/staff/leases/${f.id}/void`)
@@ -177,6 +184,16 @@ describe('租约变更和资金回退', () => {
             requestId: randomUUID(),
           })
           .expect(201);
+      const target = await db
+        .getRepository(Room)
+        .findOneByOrFail({ apartmentId: f.apartmentId, roomNo: '102' });
+      const handoverDate = last.add(1, 'day').format('YYYY-MM-DD');
+      jest.spyOn(businessDates, 'businessToday').mockReturnValue(handoverDate);
+      await f.req
+        .post(`/api/v1/staff/leases/${f.id}/transfer-plan`)
+        .set(headers)
+        .send({ handoverDate, targetRoomId: target.id })
+        .expect(201);
       const before = await state(f.id);
       const path = `/api/v1/staff/leases/${f.id}/transfer`;
       const prepaidRent = before.bills
@@ -187,7 +204,7 @@ describe('租约变更和资金回退', () => {
         )
         .reduce((sum, bill) => sum + Number(bill.totalAmount), 0);
       const facts = {
-        terminateDate: last.format('YYYY-MM-DD'),
+        handoverDate,
         finalWaterReading: 1.25,
         finalPowerReading: 12.5,
         transferFeeAmount: prepaidRent + 5.5,
@@ -206,9 +223,6 @@ describe('租约变更和资金回退', () => {
         roomDepositDifference: 0,
       });
       expect(await state(f.id)).toEqual(before);
-      const target = await db
-        .getRepository(Room)
-        .findOneByOrFail({ apartmentId: f.apartmentId, roomNo: '102' });
       const data = {
         ...facts,
         returnedKeyCount: keyRefundAmount ? 1 : 0,
@@ -239,7 +253,7 @@ describe('租约变更和资金回退', () => {
     },
   );
 
-  it('周期中途预约换房，交接前锁住两间房，到日自动退旧入新，重复执行不再出账', async () => {
+  it('登记和取消只改变计划，到日仍须现场结算，并发提交只交接一次', async () => {
     const f = await createPaidLease(app, headers);
     const before = await state(f.id);
     const rooms = db.getRepository(Room);
@@ -247,57 +261,183 @@ describe('租约变更和资金回退', () => {
       apartmentId: f.apartmentId,
       roomNo: '102',
     });
+    const path = `/api/v1/staff/leases/${f.id}`;
     const handover = today.add(4, 'day');
-    const last = handover.subtract(1, 'day');
+    const plan = {
+      targetRoomId: target.id,
+      handoverDate: handover.format('YYYY-MM-DD'),
+    };
+    const data = {
+      ...plan,
+      newEndDate: today.add(1, 'year').format('YYYY-MM-DD'),
+      finalWaterReading: 0,
+      finalPowerReading: 0,
+      initialWaterReading: 0,
+      initialPowerReading: 0,
+      refundMethod: 'CASH',
+    };
+    const register = () =>
+      f.req
+        .post(path + '/transfer-plan')
+        .set(headers)
+        .send(plan);
+    const transfer = () =>
+      f.req
+        .post(path + '/transfer')
+        .set(headers)
+        .send(data);
+    await transfer().expect(400);
+    const attempts = await Promise.all([register(), register()]);
+    expect(attempts.map((r) => r.status).sort()).toEqual([201, 400]);
+    const planned = await state(f.id);
+    expect(planned).toEqual({
+      ...before,
+      lease: {
+        ...before.lease,
+        plannedTransferDate: plan.handoverDate,
+        plannedTransferRoomId: target.id,
+        updatedAt: expect.any(Date),
+      },
+    });
+    await f.req
+      .post(path + '/checkout-plan')
+      .set(headers)
+      .send({ terminateDate: plan.handoverDate, terminationReason: 'MUTUAL' })
+      .expect(400);
+    const filtered = await f.req
+      .get('/api/v1/staff/leases')
+      .query({ activity: 'TRANSFER_PLANNED', apartmentId: f.apartmentId })
+      .set(headers)
+      .expect(200);
+    expect(filtered.body.data.items).toMatchObject([
+      { id: f.id, status: 'ACTIVE', plannedTransferDate: plan.handoverDate },
+    ]);
+    await f.req
+      .post(path + '/transfer/preview')
+      .set(headers)
+      .send(data)
+      .expect(400);
+    await transfer().expect(400);
+    await f.req
+      .delete(path + '/transfer-plan')
+      .set(headers)
+      .expect(204);
+    expect(await state(f.id)).toEqual({
+      ...before,
+      lease: { ...before.lease, updatedAt: expect.any(Date) },
+    });
+    await register().expect(201);
+    const lifecycle = app.get(LeaseLifecycleService);
+    await lifecycle.completeDueHandovers(handover.toDate());
+    expect(await rooms.findOneByOrFail({ id: target.id })).toEqual(target);
+    expect(await db.getRepository(Lease).countBy({ roomId: target.id })).toBe(
+      0,
+    );
+    expect((await state(f.id)).checkouts).toEqual([]);
+    jest
+      .spyOn(businessDates, 'businessToday')
+      .mockReturnValue(plan.handoverDate);
+    // 同一目标在预约后可以改变用途。签约失败时旧房结算和押金仍完整保留。
+    await rooms.update(target.id, { status: RoomStatus.EXITED });
+    const waiting = await state(f.id);
+    await transfer().expect(400);
+    expect(await state(f.id)).toEqual(waiting);
+    expect(await db.getRepository(Lease).countBy({ roomId: target.id })).toBe(
+      0,
+    );
+    await rooms.update(target.id, { status: RoomStatus.VACANT });
+    const results = await Promise.all([transfer(), transfer()]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 400]);
+    const newId = results.find((r) => r.status === 201)!.body.data.renewal
+      .leaseId as string;
+    expect((await state(f.id)).lease).toMatchObject({
+      status: 'TERMINATED',
+      plannedTransferDate: null,
+      plannedTransferRoomId: null,
+      endDate: before.lease.endDate,
+    });
+    expect((await state(f.id)).room.status).toBe('VACANT');
+    expect(await state(newId)).toMatchObject({
+      lease: {
+        status: 'ACTIVE',
+        startDate: plan.handoverDate,
+        transferFromLeaseId: f.id,
+      },
+      room: { status: 'OCCUPIED' },
+    });
+  });
+
+  it('升级前已经结算的换房保留约定日期，交接时不重复结算', async () => {
+    const f = await createPaidLease(app, headers);
+    const before = await state(f.id);
+    const rooms = db.getRepository(Room);
+    const target = await rooms.findOneByOrFail({
+      apartmentId: f.apartmentId,
+      roomNo: '102',
+    });
+    const path = `/api/v1/staff/leases/${f.id}`;
+    const handover = today.add(4, 'day');
+    const handoverDate = handover.format('YYYY-MM-DD');
+    jest.spyOn(businessDates, 'businessToday').mockReturnValue(handoverDate);
+    const plan = { targetRoomId: target.id, handoverDate };
+    await f.req
+      .post(path + '/transfer-plan')
+      .set(headers)
+      .send(plan)
+      .expect(201);
     const response = await f.req
-      .post(`/api/v1/staff/leases/${f.id}/transfer`)
+      .post(path + '/transfer')
       .set(headers)
       .send({
-        targetRoomId: target.id,
-        terminateDate: last.format('YYYY-MM-DD'),
+        ...plan,
         newEndDate: today.add(1, 'year').format('YYYY-MM-DD'),
         finalWaterReading: 0,
         finalPowerReading: 0,
         initialWaterReading: 0,
         initialPowerReading: 0,
+        refundMethod: 'CASH',
       })
       .expect(201);
     const newId = response.body.data.renewal.leaseId as string;
+    // 重建升级前已签订两份合同、资金已办结、房间尚待交接的状态。
+    await db.query(
+      `UPDATE leases SET status='ACTIVE',"legacyStage"='TRANSFER_OUT_EARLY',"endDate"=$2,"terminatedAt"=NULL WHERE id=$1`,
+      [f.id, handover.subtract(1, 'day').format('YYYY-MM-DD')],
+    );
+    await db.query(
+      `UPDATE leases SET "legacyStage"='PENDING_START' WHERE id=$1`,
+      [newId],
+    );
+    await db.query(
+      `UPDATE rooms SET status='PENDING_MOVE_OUT',"handoverOn"=$2,"vacantSince"=NULL WHERE id=$1`,
+      [before.room.id, handoverDate],
+    );
+    await db.query(
+      `UPDATE rooms SET status='PENDING_MOVE_IN',"handoverOn"=$2 WHERE id=$1`,
+      [target.id, handoverDate],
+    );
     const next = await state(newId);
-    expect(next.lease.startDate).toBe(handover.format('YYYY-MM-DD'));
     const lifecycle = app.get(LeaseLifecycleService);
-    await lifecycle.completeDueHandovers(last.toDate());
-    expect(await rooms.findOneByOrFail({ id: before.room.id })).toMatchObject({
-      status: 'PENDING_MOVE_OUT',
-      handoverOn: handover.format('YYYY-MM-DD'),
-    });
-    expect(await rooms.findOneByOrFail({ id: target.id })).toMatchObject({
-      status: 'PENDING_MOVE_IN',
-      handoverOn: handover.format('YYYY-MM-DD'),
-    });
-    expect((await state(f.id)).lease).toMatchObject({
-      status: 'TRANSFER_OUT_EARLY',
-      endDate: last.format('YYYY-MM-DD'),
-      terminatedAt: null,
-    });
-    expect(next.lease).toMatchObject({
-      status: 'PENDING_START',
-      transferFromLeaseId: f.id,
-    });
     // 在真实旧版表结构上重放升级，合同照交接计划恢复，结算数据不变。
     const migration = new TransferContractDates1797120000001();
     await db.transaction(async (manager) => {
       const normalized = new NormalizeRentalRelations1797206400000();
+      const lifecycleMigration = new LeaseContractLifecycle1797379200000();
+      const management = new ApartmentManagement1797552000000();
+      await management.down(manager.queryRunner!);
+      await lifecycleMigration.down(manager.queryRunner!);
       await normalized.down(manager.queryRunner!);
       await migration.down(manager.queryRunner!);
       await migration.up(manager.queryRunner!);
       await normalized.up(manager.queryRunner!);
+      await lifecycleMigration.up(manager.queryRunner!);
+      await management.up(manager.queryRunner!);
     });
     expect(await state(newId)).toEqual(next);
-    expect((await state(f.id)).lease.status).toBe('TRANSFER_OUT_EARLY');
+    expect((await state(f.id)).lease.legacyStage).toBe('TRANSFER_OUT_EARLY');
     for (const [id, status] of [
-      [f.id, 'TRANSFER_OUT'],
-      [newId, 'PENDING_START'],
+      [f.id, 'ACTIVE'],
+      [newId, 'ACTIVE'],
     ]) {
       const detail = await f.req
         .get('/api/v1/staff/leases/' + id)
@@ -322,7 +462,7 @@ describe('租约变更和资金回退', () => {
       handoverOn: null,
     });
     expect((await state(f.id)).lease).toMatchObject({
-      status: 'TERMINATED_EARLY',
+      status: 'TERMINATED',
       terminatedAt: new Date(handover.format('YYYY-MM-DD') + 'T00:00:00+08:00'),
     });
     expect((await state(newId)).lease.status).toBe('ACTIVE');
@@ -339,15 +479,22 @@ describe('租约变更和资金回退', () => {
         startDate: first.format('YYYY-MM-DD'),
         autoRenew: false,
       });
-      const old = await state(f.id);
       const target = await db
         .getRepository(Room)
         .findOneByOrFail({ apartmentId: f.apartmentId, roomNo: '102' });
+      const handoverDate = last.add(1, 'day').format('YYYY-MM-DD');
+      jest.spyOn(businessDates, 'businessToday').mockReturnValue(handoverDate);
+      await f.req
+        .post(`/api/v1/staff/leases/${f.id}/transfer-plan`)
+        .set(headers)
+        .send({ handoverDate, targetRoomId: target.id })
+        .expect(201);
+      const old = await state(f.id);
       const preview = await f.req
         .post(`/api/v1/staff/leases/${f.id}/transfer/preview`)
         .set(headers)
         .send({
-          terminateDate: last.format('YYYY-MM-DD'),
+          handoverDate,
           finalWaterReading: 0,
           finalPowerReading: 0,
           roomDepositAmount: requested,
@@ -362,7 +509,7 @@ describe('租约变更和资金回退', () => {
           .set(headers)
           .send({
             targetRoomId: target.id,
-            terminateDate: last.format('YYYY-MM-DD'),
+            handoverDate,
             newEndDate,
             terminationReason: 'MUTUAL',
             finalWaterReading: 0,
@@ -389,13 +536,8 @@ describe('租约变更和资金回退', () => {
       const newId = result.body.data.renewal.leaseId as string;
       const previous = await state(f.id);
       const next = await state(newId);
-      const pending = !last.isBefore(today, 'day');
-      expect(previous.room.status).toBe(
-        pending ? 'PENDING_MOVE_OUT' : 'VACANT',
-      );
-      expect(previous.lease.status).toBe(
-        pending ? 'TRANSFER_OUT_EARLY' : 'TERMINATED_EARLY',
-      );
+      expect(previous.room.status).toBe('VACANT');
+      expect(previous.lease.status).toBe('TERMINATED');
       expect(previous.deposits).toEqual([
         expect.objectContaining({
           paidAmount: 1000,
@@ -405,7 +547,7 @@ describe('租约变更和资金回退', () => {
       ]);
       expect(next.room).toMatchObject({
         id: target.id,
-        status: pending ? 'PENDING_MOVE_IN' : 'OCCUPIED',
+        status: 'OCCUPIED',
       });
       expect(next.deposits).toEqual(
         requested
@@ -418,7 +560,7 @@ describe('租约变更和资金回退', () => {
           : [],
       );
       expect(next.lease).toMatchObject({
-        status: pending ? 'PENDING_START' : 'ACTIVE',
+        status: 'ACTIVE',
         depositAmount: requested,
         autoRenew: false,
       });

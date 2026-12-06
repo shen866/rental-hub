@@ -4,7 +4,6 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
-  ForeignKey,
   Index,
   OneToMany,
   PrimaryGeneratedColumn,
@@ -15,12 +14,10 @@ import { Room } from './room.entity';
 
 /** 公寓使用权随拿房合同生效、到期和终止变化。 */
 export enum ApartmentStatus {
-  /** 尚无生效拿房合同，可维护房间评估收益。 */
+  /** 尚未实际接管，可维护房间评估收益。 */
   PREPARING = 'PREPARING',
-  /** 合同期内，可正常出租。 */
+  /** 已实际接管且仍持有经营权。 */
   OPERATING = 'OPERATING',
-  /** 合同已到期，保留现有租客和账务，等待续租或退房。 */
-  PENDING = 'PENDING',
   /** 拿房合同已终止并完成清算。 */
   CLOSED = 'CLOSED',
 }
@@ -31,17 +28,8 @@ export const EDITABLE_APARTMENT_STATUSES = [
   ApartmentStatus.OPERATING,
 ];
 
-/** 允许新增出租的公寓状态。 */
-export const RENTABLE_APARTMENT_STATUSES = [ApartmentStatus.OPERATING];
-
-/** 公寓：组织下管理的一栋/一处物业 */
-@Entity('apartments')
-@ForeignKey(
-  'master_leases',
-  ['currentMasterLeaseId', 'id'],
-  ['id', 'apartmentId'],
-  { name: 'fk_apartment_current_contract' },
-)
+/** 基础档案可写；经营状态、可签资格和当前承包关系为只读投影。 */
+@Entity('apartment_overview')
 // 迁入建档编号批内/跨批次唯一（不区分大小写由查询侧 LOWER 保证），软删后可复用编号
 @Index('uq_apartments_code', ['code'], {
   unique: true,
@@ -87,19 +75,22 @@ export class Apartment {
   })
   defaultPowerUnitPrice?: number | null;
 
-  /** 当前生效的拿房合同（由 masterLease.activate 写入、terminate 清空） */
-  @Column({ type: 'uuid', nullable: true })
+  /** 当前承包合同；到期且仍在管理时继续关联。 */
+  @Column({ type: 'uuid', nullable: true, insert: false, update: false })
   currentMasterLeaseId?: string | null;
 
   @Column({ type: 'int', nullable: true })
   floors?: number | null;
 
   @Column({
-    type: 'enum',
-    enum: ApartmentStatus,
-    default: ApartmentStatus.PREPARING,
+    type: 'text',
+    insert: false,
+    update: false,
   })
   status: ApartmentStatus;
+
+  @Column({ type: 'boolean', insert: false, update: false })
+  canRent: boolean;
 
   @OneToMany(() => Room, (room) => room.apartment)
   rooms: Room[];

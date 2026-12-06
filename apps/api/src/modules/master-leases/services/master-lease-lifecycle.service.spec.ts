@@ -32,7 +32,7 @@ describe('MasterLeaseLifecycleService', () => {
     await service.startTermination(manager, 'ml1');
     expect(repo.update).toHaveBeenCalledWith(
       { id: 'ml1', status: expect.anything(), isTerminating: false },
-      { isTerminating: true },
+      { isTerminating: true, exitMethod: 'RETURN' },
     );
     expect(outbox.record).not.toHaveBeenCalled();
   });
@@ -47,7 +47,7 @@ describe('MasterLeaseLifecycleService', () => {
   it('completeTermination：TERMINATING → TERMINATED 并发布事件', async () => {
     await service.completeTermination(manager, 'ml1');
     expect(repo.update).toHaveBeenCalledWith(
-      { id: 'ml1', status: expect.anything() },
+      { id: 'ml1', status: expect.anything(), terminatedAt: expect.anything() },
       expect.objectContaining({
         status: MasterLeaseStatus.TERMINATED,
         terminatedAt: expect.any(Date),

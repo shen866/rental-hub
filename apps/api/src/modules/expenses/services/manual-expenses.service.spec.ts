@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource, EntityManager } from 'typeorm';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { Apartment } from '../../apartments/entities/apartment.entity';
-import { PaymentMethod } from '../../bills/entities/payment-method.enum';
+import { PaymentMethod } from '../../../shared/payment-method.enum';
 import { ManualExpenseDto, ManualExpenseType } from '../dto/manual-expense.dto';
 import { ExpenseAudit } from '../entities/expense-audit.entity';
 import { ExpenseItem } from '../entities/expense-item.entity';

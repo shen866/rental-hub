@@ -1,7 +1,4 @@
-import {
-  Checkout,
-  type DepositBillSnapshot,
-} from '../entities/checkout.entity';
+import { type DepositBillSnapshot } from '../../inspections/entities/checkout.entity';
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import {
@@ -14,13 +11,13 @@ import {
   BillCategory,
   ReceivableDraft,
 } from '../../bills/entities/receivable.types';
-import { PaymentMethod } from '../../bills/entities/payment-method.enum';
+import { PaymentMethod } from '../../../shared/payment-method.enum';
 import {
   DepositStatus,
   DepositType,
-} from '../../leases/entities/deposit.entity';
+} from '../../deposit-accounts/entities/deposit.entity';
 import { Lease } from '../../leases/entities/lease.entity';
-import { DepositService } from '../../leases';
+import { DepositService } from '../../deposit-accounts';
 import type { DepositSettlementResult } from './checkout-settlement.types';
 
 /**
@@ -134,9 +131,10 @@ export class DepositSettlementService {
         periodEnd: terminateDate,
       });
     if (snapshots.size)
-      await manager
-        .getRepository(Checkout)
-        .update(checkoutId, { depositBillSnapshots: [...snapshots.values()] });
+      await manager.query(
+        'UPDATE checkout_deposit_snapshots SET snapshots=$1::jsonb WHERE id=$2',
+        [JSON.stringify([...snapshots.values()]), checkoutId],
+      );
     return { items, refundedAmount };
   }
 }

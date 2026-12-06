@@ -7,6 +7,7 @@ import {
   collectibleAmount,
   recoverableAmount,
   refundAvailable,
+  billMoneyView,
 } from '../utils/bill-amounts';
 import {
   monthKeyOf,
@@ -18,7 +19,6 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { billMoneyView } from '../utils/bill-amounts';
 import { recordBillAudit } from '../utils/bill-audit';
 import { BillAudit } from '../entities/bill-audit.entity';
 import dayjs from 'dayjs';
@@ -37,9 +37,9 @@ import {
   subMoney,
 } from '../../../common/utils/money.util';
 import { resolvePagination } from '../../../common/utils/paginate';
-import { DepositStatus } from '../../leases/entities/deposit.entity';
+import { DepositStatus } from '../../deposit-accounts/entities/deposit.entity';
+import { DepositService } from '../../deposit-accounts';
 import {
-  DepositService,
   LeaseBillingCursorService,
   isImportedLeaseManaged,
 } from '../../leases';
@@ -195,7 +195,7 @@ export class BillsService {
         .leftJoin('lease.room', 'room')
         .leftJoin('lease.tenant', 'tenant')
         .where(
-          `lease.status <> 'HANDED_OVER' AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
+          `lease."managementHandoverId" IS NULL AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
         )
         .andWhere('bill.status != :unverifiedStatus', {
           unverifiedStatus: BillStatus.UNVERIFIED,
@@ -249,7 +249,7 @@ export class BillsService {
         .leftJoin('lease.room', 'room')
         .leftJoin('lease.tenant', 'tenant')
         .where(
-          `lease.status <> 'HANDED_OVER' AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
+          `lease."managementHandoverId" IS NULL AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
         )
         .andWhere('bill.status != :unverifiedStatus', {
           unverifiedStatus: BillStatus.UNVERIFIED,
@@ -298,7 +298,7 @@ export class BillsService {
         .leftJoin('lease.room', 'room')
         .leftJoin('lease.tenant', 'tenant')
         .where(
-          `lease.status <> 'HANDED_OVER' AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
+          `lease."managementHandoverId" IS NULL AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
         )
         .andWhere('bill.status IN (:...openStatuses)', {
           openStatuses: OPEN_BILL_STATUSES,
@@ -521,7 +521,7 @@ export class BillsService {
       .leftJoin('bill.issuance', 'issuance')
       .leftJoin('issuance.statement', 'statement')
       .where(
-        `lease.status <> 'HANDED_OVER' AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
+        `lease."managementHandoverId" IS NULL AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
       )
       .andWhere('bill.status IN (:...openStatuses)', {
         openStatuses: OPEN_BILL_STATUSES,
@@ -852,7 +852,7 @@ export class BillsService {
         .innerJoin('issuance.statement', 's')
         .innerJoin('bill.lease', 'lease')
         .where(
-          `lease.status <> 'HANDED_OVER' AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
+          `lease."managementHandoverId" IS NULL AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
         ),
     );
   }
@@ -877,7 +877,7 @@ export class BillsService {
       .leftJoinAndSelect('lease.tenant', 'tenant')
       .leftJoinAndSelect('bill.payments', 'payments')
       .where(
-        `lease.status <> 'HANDED_OVER' AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
+        `lease."managementHandoverId" IS NULL AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
       )
       .andWhere('bill.status != :unverifiedStatus', {
         unverifiedStatus: BillStatus.UNVERIFIED,

@@ -1,5 +1,5 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { CheckoutStatus } from '../entities/checkout.entity';
+import { CheckoutStatus } from '../../inspections/entities/checkout.entity';
 import { CheckoutQueryService } from './checkout-query.service';
 import { CHECKOUT_ALL_ACCESS } from './checkout-access';
 import {

@@ -77,7 +77,7 @@ export default function LeaseRenewPopup({
       onClose={onClose}
     >
       <p className="supporting-text form-hint">
-        续约沿用原合同、押金和历史账单；未约定退房时到期自动转为不定期租约
+        续约沿用原合同、押金和历史账单；约定自动续住时，到期后生成无固定期限的新租约
       </p>
       <SheetForm
         initialValues={{

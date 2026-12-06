@@ -11,7 +11,7 @@ import {
   Min,
   Matches,
 } from 'class-validator';
-import { PaymentMethod } from '../../bills/entities/payment-method.enum';
+import { PaymentMethod } from '../../../shared/payment-method.enum';
 
 import { ManualExpenseType } from '../../../shared/opening-bill-categories';
 export { ManualExpenseType } from '../../../shared/opening-bill-categories';

@@ -10,7 +10,7 @@ import { SystemReadyGuard } from './common/guards/system-ready.guard';
 import { EventsModule } from './modules/events/events.module';
 import databaseConfig from './config/database.config';
 import { validateEnv } from './config/env.validation';
-import { ApartmentsModule } from './modules/apartments/apartments.module';
+import { RentalPropertiesModule } from './modules/rental-properties/rental-properties.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BillsModule } from './modules/bills/bills.module';
@@ -18,9 +18,9 @@ import { BookingsModule } from './modules/bookings/bookings.module';
 import { CheckoutsModule } from './modules/checkouts/checkouts.module';
 import { ExpensesModule } from './modules/expenses/expenses.module';
 import { LandlordsModule } from './modules/landlords/landlords.module';
-import { LeasesModule } from './modules/leases/leases.module';
+import { TenantAccountingModule } from './modules/accounting/leases-accounting.module';
 import { LedgerModule } from './modules/ledger/ledger.module';
-import { MasterLeasesModule } from './modules/master-leases/master-leases.module';
+import { LandlordAccountingModule } from './modules/accounting/master-leases-accounting.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { ImportsModule } from './modules/imports/imports.module';
 import { SetupModule } from './modules/setup/setup.module';
@@ -28,7 +28,7 @@ import { TenantsModule } from './modules/tenants/tenants.module';
 import { DatabaseModule } from './shared/database/database.module';
 import { HealthModule } from './health/health.module';
 import { RemindersModule } from './modules/reminders/reminders.module';
-import { WorkOrdersModule } from './modules/work-orders/work-orders.module';
+import { WorkOrderAccountingModule } from './modules/accounting/work-orders-accounting.module';
 
 @Module({
   imports: [
@@ -48,18 +48,18 @@ import { WorkOrdersModule } from './modules/work-orders/work-orders.module';
     IdentityModule,
     AuthModule,
     SetupModule,
-    ApartmentsModule,
+    RentalPropertiesModule,
     TenantsModule,
     BillsModule,
     BookingsModule,
-    LeasesModule,
+    TenantAccountingModule,
     CheckoutsModule,
     LandlordsModule,
-    MasterLeasesModule,
+    LandlordAccountingModule,
     ExpensesModule,
     LedgerModule,
     RemindersModule,
-    WorkOrdersModule,
+    WorkOrderAccountingModule,
     ImportsModule,
     DailyBillingModule,
   ],

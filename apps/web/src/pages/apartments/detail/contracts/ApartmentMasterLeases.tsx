@@ -43,11 +43,12 @@ export default function ApartmentMasterLeases({
   const history = leases.filter((lease) => lease.id !== currentId);
   const canRecord =
     canSign &&
-    apartment.status !== 'OPERATING' &&
     (!canView ||
       (list.isSuccess &&
         !leases.some(
-          (item) => item.status === 'ACTIVE' || item.isTerminating,
+          (item) =>
+            item.status === 'ACTIVE' ||
+            (item.exitMethod && item.exitProgress !== 'COMPLETED'),
         )));
 
   return (
@@ -98,11 +99,7 @@ export default function ApartmentMasterLeases({
                     key={lease.id}
                     onClick={() => void navigate(`/master-leases/${lease.id}`)}
                     description={`每期租金 ${formatMoney(lease.rentAmount)} · 房东 ${lease.landlord?.name ?? '—'}`}
-                    extra={
-                      lease.isTerminating
-                        ? '清退中'
-                        : masterLeaseStatusLabels[lease.status]
-                    }
+                    extra={masterLeaseStatusLabels[lease.status]}
                   >
                     {formatDate(lease.startDate)} 至 {formatDate(lease.endDate)}
                   </List.Item>

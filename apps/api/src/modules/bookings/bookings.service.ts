@@ -7,8 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Cron } from '@nestjs/schedule';
-import { PaymentsService } from '../bills';
-import { RoomLifecycleService, RoomsService } from '../apartments';
+import { RoomLifecycleService, RoomsService } from '../rental-properties';
 import { RoomStatus, type Room } from '../apartments/entities/room.entity';
 import { Raw, Or, EntityManager, ILike, IsNull, Repository } from 'typeorm';
 import { ListBookingsQueryDto } from './dto/list-bookings-query.dto';
@@ -23,7 +22,6 @@ export class BookingsService {
     private readonly bookings: Repository<Booking>,
     private readonly rooms: RoomsService,
     private readonly roomLifecycle: RoomLifecycleService,
-    private readonly payments: PaymentsService,
   ) {}
 
   /** 按预订状态与联系人信息筛选后分页。 */
@@ -159,33 +157,8 @@ export class BookingsService {
     return booking;
   }
 
-  /** 出账后将原定金按实收日期和方式核销，关联流水与签约一起提交。 */
-  async applyDeposit(
-    manager: EntityManager,
-    booking: Booking,
-    leaseId: string,
-  ) {
-    if (
-      !booking.depositAmount ||
-      !booking.depositMethod ||
-      !booking.recordedById ||
-      !booking.depositPaidAt
-    )
-      return;
-    const [payment] = await this.payments.recordLeasePayment(
-      leaseId,
-      booking.recordedById,
-      {
-        amount: booking.depositAmount,
-        method: booking.depositMethod,
-        paidAt: booking.depositPaidAt,
-        note: '预订定金转入',
-      },
-      manager,
-    );
-    await manager
-      .getRepository(Booking)
-      .update(booking.id, { paymentId: payment.id });
+  linkPayment(manager: EntityManager, id: string, paymentId: string) {
+    return manager.getRepository(Booking).update(id, { paymentId });
   }
 
   /** 历史意向可手动结束，已收定金的预订由签约或到期结转。 */

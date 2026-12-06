@@ -8,6 +8,7 @@ import { Cron } from '@nestjs/schedule';
 import { businessDateStart, dateKeyOf } from '../common/utils/date.util';
 import { BillingEngineService } from '../modules/bills';
 import { ExpenseEngineService } from '../modules/expenses';
+import { LeaseContinuationService } from '../modules/accounting/lease-continuation.module';
 import { LeaseLifecycleService } from '../modules/leases';
 import { ExpireMasterLeasesService } from '../modules/master-leases';
 
@@ -29,6 +30,7 @@ export class DailyBillingJob
     private readonly masterLeases: ExpireMasterLeasesService,
     private readonly bills: BillingEngineService,
     private readonly expenses: ExpenseEngineService,
+    private readonly continuation: LeaseContinuationService,
   ) {}
 
   /** 启动时先等到期状态补齐，出账可在后台继续。 */
@@ -70,7 +72,7 @@ export class DailyBillingJob
       '租约交接与到期流转',
       async () => {
         await this.leases.completeDueHandovers(today);
-        await this.leases.autoRenewExpiredLeases(today);
+        await this.continuation.autoRenewExpiredLeases(today);
         await this.leases.expireLeases(today);
       },
     );

@@ -8,7 +8,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EntityManager, In } from 'typeorm';
+import { EntityManager, In, IsNull } from 'typeorm';
 import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
@@ -31,12 +31,16 @@ export class MasterLeaseLifecycleService {
     manager: EntityManager,
     snapshot: Omit<MasterLeaseTerms, 'id' | 'status' | 'nextBillingDate'> & {
       billingFromDate: Date;
+      endDate: Date;
     },
   ) {
     return insertMasterLease(manager, {
       ...snapshot,
+      takenOverAt: new Date(),
       nextBillingDate: snapshot.billingFromDate,
-      status: MasterLeaseStatus.ACTIVE,
+      status: startOfDay(snapshot.endDate).isBefore(businessDateStart(), 'day')
+        ? MasterLeaseStatus.EXPIRED
+        : MasterLeaseStatus.ACTIVE,
     });
   }
 
@@ -51,7 +55,7 @@ export class MasterLeaseLifecycleService {
         status: In(EFFECTIVE_MASTER_LEASE_STATUSES),
         isTerminating: false,
       },
-      { isTerminating: true },
+      { isTerminating: true, exitMethod: 'RETURN' },
     );
     if (!result.affected) {
       throw new BadRequestException('仅生效中的拿房合同可以强制清退');
@@ -59,20 +63,22 @@ export class MasterLeaseLifecycleService {
   }
 
   /**
-   * 完成终止：ACTIVE/EXPIRED → TERMINATED，并发布 MasterLeaseTerminated。
+   * 办结退出并保存最终合同效力，发布 MasterLeaseTerminated。
    * 已是 TERMINATED 时幂等返回（供任务重试恢复），不重复发布事件。
    */
   async completeTermination(
     manager: EntityManager,
     masterLeaseId: string,
+    finalStatus = MasterLeaseStatus.TERMINATED,
   ): Promise<void> {
     const result = await manager.getRepository(MasterLease).update(
       {
         id: masterLeaseId,
+        terminatedAt: IsNull(),
         status: In(EFFECTIVE_MASTER_LEASE_STATUSES),
       },
       {
-        status: MasterLeaseStatus.TERMINATED,
+        status: finalStatus,
         isTerminating: false,
         terminatedAt: new Date(),
       },
@@ -81,7 +87,11 @@ export class MasterLeaseLifecycleService {
       const current = await manager
         .getRepository(MasterLease)
         .findOneBy({ id: masterLeaseId });
-      if (current?.status === MasterLeaseStatus.TERMINATED) return;
+      if (
+        current?.terminatedAt ||
+        current?.status === MasterLeaseStatus.TERMINATED
+      )
+        return;
       throw new BadRequestException('拿房合同当前状态不允许终止');
     }
     await this.outbox.record(
@@ -115,6 +125,7 @@ export class MasterLeaseLifecycleService {
       throw new NotFoundException('拿房合同不存在，无法作废退房');
     }
     if (
+      !masterLease.terminatedAt &&
       masterLease.status !== MasterLeaseStatus.TERMINATED &&
       !masterLease.isTerminating
     ) {

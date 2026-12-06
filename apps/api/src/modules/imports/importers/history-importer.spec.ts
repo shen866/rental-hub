@@ -1,10 +1,12 @@
-import { LeaseChargeAgreementsService } from '../../leases';
+import { LeaseChargeAgreementsService } from '../../bills';
+import { saveMeterReading, MetersService } from '../../apartments';
 import { WorkOrderAvailabilityService } from '../../work-orders';
 import type { EntityManager, Repository } from 'typeorm';
 import { BadRequestException } from '@nestjs/common';
-import { DepositService, LeaseLifecycleService } from '../../leases';
+import { DepositService } from '../../deposit-accounts';
+import { LeaseLifecycleService } from '../../leases';
 import { TenantsService } from '../../tenants';
-import { MetersService, RoomLifecycleService } from '../../apartments';
+import { RoomLifecycleService } from '../../rental-properties';
 import {
   Apartment,
   ApartmentStatus,
@@ -18,16 +20,16 @@ import {
   RentCycle,
 } from '../../leases/entities/lease.entity';
 import { LeaseFee } from '../../leases/entities/lease-fee.entity';
-import { Deposit } from '../../leases/entities/deposit.entity';
+import { Deposit } from '../../deposit-accounts/entities/deposit.entity';
 import {
   DepositTransaction,
   DepositTransactionType,
-} from '../../leases/entities/deposit-transaction.entity';
+} from '../../deposit-accounts/entities/deposit-transaction.entity';
 import { Bill } from '../../bills/entities/bill.entity';
-import { MeterReading } from '../../bills/entities/meter-reading.entity';
+import { MeterReading } from '../../apartments/entities/meter-reading.entity';
 
-jest.mock('../../bills', () => {
-  const actual = jest.requireActual('../../bills');
+jest.mock('../../apartments', () => {
+  const actual = jest.requireActual('../../apartments');
   return {
     ...actual,
     saveMeterReading: jest.fn((_manager: unknown, input: object) =>
@@ -44,7 +46,6 @@ jest.mock('../../../common/utils/date.util', () => {
   return { ...actual, businessToday: () => '2026-09-16' };
 });
 
-import { saveMeterReading } from '../../bills';
 import { HistoryImporter } from './history-importer';
 import type { ImportBatchRow } from '../types/history-row.type';
 
@@ -559,7 +560,7 @@ describe('HistoryImporter.execute', () => {
     );
   });
 
-  it('结束日期早于今天的行迁入为不定期租约：原结束日留痕、按在住接续出账', async () => {
+  it('迁入保留原签的固定期限，供到期任务建立新约', async () => {
     const { manager, query, repos, importer, givenApartment, givenRoom } =
       setup();
     givenApartment();
@@ -576,15 +577,13 @@ describe('HistoryImporter.execute', () => {
       unknown
     >;
     expect(leaseSave.status).toBe(LeaseStatus.ACTIVE);
-    expect(leaseSave.endDate).toBeNull();
-    expect(leaseSave.originalEndDate).toEqual(new Date('2026-01-31T00:00:00Z'));
-    expect(leaseSave.autoRenewedAt).toBeInstanceOf(Date);
+    expect(leaseSave.endDate).toEqual(new Date('2026-01-31T00:00:00Z'));
     const handover = query.mock.calls
       .filter(([sql]) => sql.includes('save_lease_import_handover'))
       .at(-1)![1][1] as Record<string, unknown>;
     // 2026-01-01 起租月付，首个不早于 2026-09-16 的账期日是 2026-10-01
     expect(handover.rentFrom).toBe('2026-10-01');
-    expect(handover.termType).toBe('不定期');
+    expect(handover.termType).toBe('固定期限');
     expect(handover.occupancy).toBe('在住');
     expect(repos.get(Room)!.update).toHaveBeenCalledWith(
       'room-1',

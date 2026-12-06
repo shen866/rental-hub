@@ -1,4 +1,4 @@
-import { KeyRecordViewDto } from '../../leases';
+import { KeyRecordViewDto } from '../../deposit-accounts';
 import {
   IsDateString,
   IsEnum,
@@ -12,8 +12,8 @@ import {
   MinLength,
   Matches,
 } from 'class-validator';
-import { LeaseCharge } from '../../leases/entities/lease-charge.entity';
-import { PaymentMethod } from '../entities/payment-method.enum';
+import { LeaseCharge } from '../entities/lease-charge.entity';
+import { PaymentMethod } from '../../../shared/payment-method.enum';
 
 export class CreateLeaseChargeDto {
   @IsString() @MinLength(1) @MaxLength(50) name: string;

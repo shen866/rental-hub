@@ -1,7 +1,14 @@
 import { Type } from 'class-transformer';
-import { Matches, ValidateNested } from 'class-validator';
-import { MeterTransitionDto } from './meter-transition.dto';
-import { IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
+import {
+  Matches,
+  ValidateNested,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Min,
+} from 'class-validator';
+import { MeterTransitionDto } from '../../apartments';
 
 /** 录入抄表读数请求（每表计每租约每月一条；month 为 YYYY-MM，可提前录入下月） */
 export class RecordMeterReadingDto {

@@ -1,5 +1,6 @@
 import {
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsInt,
@@ -17,6 +18,11 @@ import { EscalationStepDto } from './escalation-step.dto';
 
 /** 录入已签署的拿房合同 */
 export class SignMasterLeaseDto {
+  /** 签约时同时确认已接管，省略时等待单独确认。 */
+  @IsOptional()
+  @IsBoolean()
+  confirmTakeover?: boolean;
+
   @IsUUID()
   apartmentId: string;
 

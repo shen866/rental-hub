@@ -1,5 +1,8 @@
 import { EntityManager } from 'typeorm';
-import { Checkout, CheckoutStatus } from '../entities/checkout.entity';
+import {
+  Checkout,
+  CheckoutStatus,
+} from '../../inspections/entities/checkout.entity';
 import { SettlementStatus } from '../entities/settlement.entity';
 import { LandlordCheckoutService } from './landlord-checkout.service';
 

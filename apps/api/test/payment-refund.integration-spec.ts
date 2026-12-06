@@ -1,10 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
-import {
-  Apartment,
-  ApartmentStatus,
-} from '../src/modules/apartments/entities/apartment.entity';
+import { Apartment } from '../src/modules/apartments/entities/apartment.entity';
 import {
   Room,
   RoomStatus,
@@ -18,7 +15,7 @@ import { BillCategory } from '../src/modules/bills/entities/receivable.types';
 import { PaymentRefund } from '../src/modules/bills/entities/payment-refund.entity';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
 import { PaymentAllocation } from '../src/modules/bills/entities/payment-allocation.entity';
-import { PaymentMethod } from '../src/modules/bills/entities/payment-method.enum';
+import { PaymentMethod } from '../src/shared/payment-method.enum';
 import { PaymentsService } from '../src/modules/bills/services/payments.service';
 import { Landlord } from '../src/modules/landlords/entities/landlord.entity';
 import {
@@ -58,7 +55,6 @@ describe('Payment refunds with PostgreSQL (integration)', () => {
     const apartment = await dataSource.getRepository(Apartment).save({
       name: '退款测试公寓',
       address: '退款测试地址',
-      status: ApartmentStatus.OPERATING,
     });
     const masterLease = await dataSource.getRepository(MasterLease).save({
       apartmentId: apartment.id,
@@ -71,10 +67,12 @@ describe('Payment refunds with PostgreSQL (integration)', () => {
       startDate: date('2026-01-01'),
       endDate: date('2099-12-31'),
       status: MasterLeaseStatus.ACTIVE,
+      takenOverAt: new Date(),
     });
-    await dataSource.getRepository(Apartment).update(apartment.id, {
-      currentMasterLeaseId: masterLease.id,
-    });
+    await dataSource.query(
+      'INSERT INTO apartment_management ("apartmentId","currentMasterLeaseId") VALUES ($1,$2)',
+      [apartment.id, masterLease.id],
+    );
     const room = await dataSource.getRepository(Room).save({
       apartmentId: apartment.id,
       roomNo: '101',

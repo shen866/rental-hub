@@ -8,7 +8,10 @@ import {
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource, EntityManager, In, Not, LessThanOrEqual } from 'typeorm';
-import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
+import {
+  Deposit,
+  DepositType,
+} from '../../deposit-accounts/entities/deposit.entity';
 import {
   addMoney,
   subMoney,

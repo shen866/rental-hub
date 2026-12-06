@@ -14,13 +14,21 @@ type StatusLease = Pick<
   | 'startDate'
   | 'endDate'
   | 'terminatedAt'
-  | 'originalEndDate'
+  | 'occupiesRoom'
+  | 'canSettle'
+  | 'managementHandoverId'
+  | 'plannedTransferDate'
   | 'checkoutPlan'
   | 'importHandover'
 >;
 
 /** 根据对外合同状态和独立的退租计划选择当前阶段与对应日期。 */
 function describeLease(lease: StatusLease, plan: StatusLease['checkoutPlan']) {
+  if (lease.plannedTransferDate)
+    return {
+      title: '待换房',
+      detail: `约定换房日 ${formatDate(lease.plannedTransferDate)}`,
+    };
   if (plan) {
     const due = isCheckoutSettlementDue(plan.terminateDate);
     return {
@@ -34,10 +42,6 @@ function describeLease(lease: StatusLease, plan: StatusLease['checkoutPlan']) {
   }
   const period = `租期 ${formatDate(lease.startDate)} 起${lease.endDate ? `，至 ${formatDate(lease.endDate)}` : '，无固定到期日'}`;
   switch (lease.status) {
-    case 'TRANSFER_OUT':
-      return { title: '换房已办理，原租约履行中', detail: period };
-    case 'PENDING_START':
-      return { title: '等待新租约起租', detail: period };
     case 'ACTIVE':
       return {
         title:
@@ -46,24 +50,18 @@ function describeLease(lease: StatusLease, plan: StatusLease['checkoutPlan']) {
             : '租约履行中',
         detail: period,
       };
-    case 'PENDING_CHECKOUT':
-      return { title: '租期已满，待办理退房或续约', detail: period };
-    case 'RENEWING':
+    case 'EXPIRED':
       return {
-        title: lease.endDate ? '租约续期中' : '不定期续租',
-        detail: lease.originalEndDate
-          ? `原约到期日 ${formatDate(lease.originalEndDate)}`
-          : period,
+        title: lease.occupiesRoom ? '房间仍在占用，待管家清退' : '租期已满',
+        detail: period,
       };
     case 'TERMINATED':
       return {
-        title: '租约已结束',
+        title: lease.managementHandoverId ? '随公寓交割解约' : '租约已解约',
         detail: lease.terminatedAt
-          ? `退租日期 ${formatDate(lease.terminatedAt)}`
+          ? `${lease.managementHandoverId ? '交割日期' : '解约日期'} ${formatDate(lease.terminatedAt)}`
           : period,
       };
-    case 'HANDED_OVER':
-      return { title: '租约已交割', detail: period };
   }
 }
 
@@ -80,7 +78,7 @@ export default function LeaseStatusSection({
   onScheduleCheckout?: () => void;
 }) {
   const navigate = useNavigate();
-  const ended = lease.status === 'HANDED_OVER' || lease.status === 'TERMINATED';
+  const ended = !lease.occupiesRoom;
   const staged = lease.importHandover?.managementStatus === 'STAGED';
   const plan = ended ? null : lease.checkoutPlan;
   const { title, detail } = describeLease(lease, plan);
@@ -89,7 +87,9 @@ export default function LeaseStatusSection({
     canManage &&
     !staged &&
     !plan &&
-    lease.status === 'PENDING_CHECKOUT' &&
+    !lease.plannedTransferDate &&
+    lease.canSettle &&
+    lease.status === 'EXPIRED' &&
     onScheduleCheckout;
   return (
     <Card className="card-frame">
@@ -124,7 +124,7 @@ export default function LeaseStatusSection({
             )}
             {canSchedule && (
               <Button size="small" color="primary" onClick={onScheduleCheckout}>
-                发起退租
+                办理清退
               </Button>
             )}
             {managedPlan && (

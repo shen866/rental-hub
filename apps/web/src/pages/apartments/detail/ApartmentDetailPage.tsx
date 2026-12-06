@@ -73,7 +73,6 @@ export default function ApartmentDetailPage() {
     import('@rental-hub/api-client').Apartment | undefined;
   const evaluating = apartment?.status === 'PREPARING';
   const terminated = apartment?.status === 'CLOSED';
-  const expired = apartment?.status === 'PENDING';
 
   /** 当前拿房合同在到期后仍保留关联，解约后才允许进入删除确认。 */
   const deleteApartment = async () => {
@@ -89,7 +88,7 @@ export default function ApartmentDetailPage() {
   };
   const roomMode = evaluating
     ? 'evaluating'
-    : expired || terminated
+    : terminated
       ? 'terminated'
       : 'operating';
 

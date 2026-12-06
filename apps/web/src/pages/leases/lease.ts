@@ -21,10 +21,7 @@ export function isCheckoutSettlementDue(terminateDate?: string) {
 
 /** 已纳管且仍能办理续约、退租或换房的租约。 */
 export function canChangeLease(
-  lease: Pick<LeaseDetailResponseDto, 'status' | 'importHandover'>,
+  lease: Pick<LeaseDetailResponseDto, 'canSettle' | 'importHandover'>,
 ) {
-  return (
-    lease.importHandover?.managementStatus !== 'STAGED' &&
-    ['ACTIVE', 'PENDING_CHECKOUT', 'RENEWING'].includes(lease.status)
-  );
+  return lease.importHandover?.managementStatus !== 'STAGED' && lease.canSettle;
 }

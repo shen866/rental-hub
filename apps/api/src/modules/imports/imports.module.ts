@@ -1,13 +1,14 @@
+import { LeaseContinuationModule } from '../accounting/lease-continuation.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ApartmentsModule } from '../apartments/apartments.module';
+import { RentalPropertiesModule } from '../rental-properties/rental-properties.module';
 import { AuditModule } from '../audit/audit.module';
 import { LandlordsModule } from '../landlords/landlords.module';
-import { LeaseDepositModule } from '../leases/lease-deposit.module';
+import { LeaseDepositModule } from '../deposit-accounts/lease-deposit.module';
 import { LeaseLifecycleModule } from '../leases/lease-lifecycle.module';
 import { MasterLeaseLifecycleModule } from '../master-leases/master-lease-lifecycle.module';
 import { TenantsModule } from '../tenants/tenants.module';
-import { MasterLeaseDepositModule } from '../master-leases/master-lease-deposit.module';
+import { MasterLeaseDepositModule } from '../deposit-accounts/master-lease-deposit.module';
 import { BillsModule } from '../bills/bills.module';
 import { ExpensesModule } from '../expenses/expenses.module';
 import { ImportBatch } from './entities/import-batch.entity';
@@ -30,11 +31,12 @@ import { ImportsService } from './imports.service';
   imports: [
     AuditModule,
     TypeOrmModule.forFeature([ImportBatch]),
-    ApartmentsModule,
+    RentalPropertiesModule,
     MasterLeaseDepositModule,
     MasterLeaseLifecycleModule,
     LeaseDepositModule,
     LeaseLifecycleModule,
+    LeaseContinuationModule,
     TenantsModule,
     LandlordsModule,
     BillsModule,

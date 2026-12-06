@@ -1,4 +1,4 @@
-import { MeterReading } from '../entities/meter-reading.entity';
+import { MeterReading } from '../../apartments/entities/meter-reading.entity';
 
 /** 更正房间抄表读数的结果 */
 export class CorrectMeterReadingResultDto {

@@ -1,6 +1,6 @@
 import { MeterScope, MeterType } from '../../apartments/entities/meter.entity';
-import { MeterReading } from '../entities/meter-reading.entity';
-import { MeterTransitionDto } from './meter-transition.dto';
+import { MeterReading } from '../../apartments/entities/meter-reading.entity';
+import { MeterTransitionDto } from '../../apartments';
 
 /**
  * 抄表读数响应（扁平化归属信息）：让用户一眼知道是哪个公寓哪个房间、哪个月份的

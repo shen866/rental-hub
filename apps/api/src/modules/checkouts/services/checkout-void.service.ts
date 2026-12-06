@@ -1,8 +1,6 @@
-import {
-  DepositService,
-  KeyDepositsService,
-  LeaseLifecycleService,
-} from '../../leases';
+import { voidInspection } from '../../inspections';
+import { DepositService, KeyDepositsService } from '../../deposit-accounts';
+import { LeaseLifecycleService } from '../../leases';
 import { SettlementBillService } from '../../bills';
 import {
   BadRequestException,
@@ -10,14 +8,18 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager, In, MoreThanOrEqual, Not } from 'typeorm';
-import { RoomLifecycleService, ApartmentsService } from '../../apartments';
+import { ApartmentManagementService } from '../../master-leases';
+import { RoomLifecycleService } from '../../rental-properties';
 import { MasterLeaseLifecycleService } from '../../master-leases';
 import {
   LandlordDepositTransaction,
   LandlordDepositTransactionType,
-} from '../../master-leases/entities/landlord-deposit-transaction.entity';
+} from '../../deposit-accounts/entities/landlord-deposit-transaction.entity';
 import { Disbursement } from '../../expenses/entities/disbursement.entity';
-import { Checkout, CheckoutStatus } from '../entities/checkout.entity';
+import {
+  Checkout,
+  CheckoutStatus,
+} from '../../inspections/entities/checkout.entity';
 import { Settlement, SettlementStatus } from '../entities/settlement.entity';
 import { CheckoutQueryService } from './checkout-query.service';
 import { AuditService } from '../../audit';
@@ -32,7 +34,7 @@ export class CheckoutVoidService {
     private readonly leaseLifecycle: LeaseLifecycleService,
     private readonly settlementBills: SettlementBillService,
     private readonly keyDeposits: KeyDepositsService,
-    private readonly apartmentsService: ApartmentsService,
+    private readonly apartmentsService: ApartmentManagementService,
     private readonly roomLifecycle: RoomLifecycleService,
     private readonly masterLeaseLifecycle: MasterLeaseLifecycleService,
     private readonly checkoutQueries: CheckoutQueryService,
@@ -88,9 +90,7 @@ export class CheckoutVoidService {
           voidReason: reason,
         });
       }
-      await manager.getRepository(Checkout).update(id, {
-        status: CheckoutStatus.VOID,
-      });
+      await voidInspection(manager, id);
 
       await this.audit.record(
         {
@@ -146,16 +146,7 @@ export class CheckoutVoidService {
         checkout.masterLeaseId!,
       );
     await this.assertMasterLeaseCashRevertible(checkout, manager);
-    await this.apartmentsService.restoreCurrentMasterLease(
-      restored.apartmentId,
-      checkout.masterLeaseId!,
-      manager,
-    );
-    await this.apartmentsService.updateStatusFromMasterLease(
-      restored.restoredMasterLease,
-      manager,
-    );
-    await this.roomLifecycle.restoreExitedRooms(manager, restored.apartmentId);
+    await this.apartmentsService.restore(manager, restored.restoredMasterLease);
   }
 
   /** 本次终止后的付款与押金清算无法对称回退，必须在父合同锁内拒绝作废。 */

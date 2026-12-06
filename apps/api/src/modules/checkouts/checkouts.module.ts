@@ -5,10 +5,10 @@ import { DepositSettlementService } from './services/deposit-settlement.service'
 import { LandlordCheckoutService } from './services/landlord-checkout.service';
 import { LeaseCheckoutService } from './services/lease-checkout.service';
 import { Module } from '@nestjs/common';
-import { ApartmentsModule } from '../apartments/apartments.module';
+import { RentalPropertiesModule } from '../rental-properties/rental-properties.module';
 import { AuditModule } from '../audit/audit.module';
 import { BillsModule } from '../bills/bills.module';
-import { LeaseDepositModule } from '../leases/lease-deposit.module';
+import { LeaseDepositModule } from '../deposit-accounts/lease-deposit.module';
 import { LeaseLifecycleModule } from '../leases/lease-lifecycle.module';
 import { MasterLeaseLifecycleModule } from '../master-leases/master-lease-lifecycle.module';
 import { CheckoutsController } from './checkouts.controller';
@@ -22,7 +22,7 @@ import { CheckoutService } from './checkout.service';
     LeaseDepositModule,
     LeaseLifecycleModule,
     MasterLeaseLifecycleModule,
-    ApartmentsModule,
+    RentalPropertiesModule,
     AuditModule,
   ],
   controllers: [CheckoutsController, LeaseTerminationController],

@@ -1,15 +1,16 @@
-import { LeaseCharge } from './entities/lease-charge.entity';
-import { LeaseChargeAgreementsService } from './services/lease-charge-agreements.service';
+import { LeaseCheckoutPlansController } from './controllers/lease-checkout-plans.controller';
+import { LeaseCheckoutPlansService } from './services/lease-checkout-plans.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Lease } from './entities/lease.entity';
 import { LeaseLifecycleService } from './services/lease-lifecycle.service';
-import { ApartmentsModule } from '../apartments/apartments.module';
+import { RentalPropertiesModule } from '../rental-properties/rental-properties.module';
 
 /** 租约生命周期写入模块：首款激活、退租状态流转与到期分流。 */
 @Module({
-  imports: [TypeOrmModule.forFeature([Lease, LeaseCharge]), ApartmentsModule],
-  providers: [LeaseLifecycleService, LeaseChargeAgreementsService],
-  exports: [LeaseLifecycleService, LeaseChargeAgreementsService],
+  controllers: [LeaseCheckoutPlansController],
+  imports: [TypeOrmModule.forFeature([Lease]), RentalPropertiesModule],
+  providers: [LeaseCheckoutPlansService, LeaseLifecycleService],
+  exports: [LeaseCheckoutPlansService, LeaseLifecycleService],
 })
 export class LeaseLifecycleModule {}

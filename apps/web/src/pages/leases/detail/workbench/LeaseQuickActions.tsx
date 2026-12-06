@@ -16,6 +16,7 @@ import {
 } from '@rental-hub/api-client';
 import { useNavigate } from 'react-router-dom';
 import usePopupTarget from '../../../../hooks/usePopupTarget';
+import { businessToday } from '../../../../lib/format';
 import KeyDepositForm from './KeyDepositForm';
 import LeaseChargeForm from './LeaseChargeForm';
 
@@ -83,11 +84,15 @@ export default function LeaseQuickActions({
     {
       title: '原合同续约',
       icon: <RedoOutline />,
-      visible: active && canManage,
+      visible: active && canManage && lease.status === 'ACTIVE',
       onClick: () => onAction('renew'),
     },
     {
-      title: '换房',
+      title: lease.plannedTransferDate
+        ? lease.plannedTransferDate <= businessToday()
+          ? '办理换房结算'
+          : '查看换房计划'
+        : '登记换房',
       icon: <LoopOutline />,
       visible: active && canManage && canViewRooms && !lease.checkoutPlan,
       onClick: () =>
@@ -102,7 +107,8 @@ export default function LeaseQuickActions({
         active &&
         canManage &&
         !lease.checkoutPlan &&
-        lease.status !== 'PENDING_CHECKOUT',
+        !lease.plannedTransferDate &&
+        lease.status !== 'EXPIRED',
       onClick: () => onAction('terminate'),
     },
     {

@@ -12,6 +12,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   leasesControllerList,
   getLeasesControllerListQueryKey,
+  useLeasesControllerList,
   useBillsControllerPendingByLease,
 } from '@rental-hub/api-client';
 import ApartmentPicker from '../apartments/ApartmentPicker';
@@ -25,9 +26,16 @@ import LeaseListCard from './LeaseListCard';
 
 const segments = [
   { key: 'ALL', label: '全部' },
-  { key: 'OCCUPIED', label: '在住' },
-  { key: 'CHECKOUT_PLANNED', label: '待退房' },
+  { key: 'ACTIVE', label: '已生效' },
+  { key: 'EXPIRED', label: '已到期' },
   { key: 'TERMINATED', label: '已解约' },
+] as const;
+
+const activities = [
+  { value: 'ALL', label: '不限' },
+  { value: 'OCCUPIED', label: '占用中' },
+  { value: 'CHECKOUT_PLANNED', label: '待退房' },
+  { value: 'TRANSFER_PLANNED', label: '待换房' },
 ] as const;
 
 const sortOptions = [
@@ -49,6 +57,8 @@ export default function LeasesPage() {
     () =>
       segments.find(({ key }) => key === params.get('status'))?.key ?? 'ALL',
   );
+  const [activity, setActivity] =
+    useState<(typeof activities)[number]['value']>('ALL');
   const [sortBy, setSortBy] = useState<(typeof sortOptions)[number]['value']>(
     () => (params.get('sortBy') === 'createdAt' ? 'createdAt' : 'roomNo'),
   );
@@ -58,6 +68,7 @@ export default function LeasesPage() {
   const canViewApartments = hasPermission(user, 'apartment:view');
   const apartmentId = canViewApartments ? selectedApartmentId : undefined;
   const filters = {
+    activity: activity === 'ALL' ? undefined : activity,
     apartmentId,
     keyword: keyword.trim() || undefined,
   };
@@ -79,6 +90,15 @@ export default function LeasesPage() {
     getLeasesControllerListQueryKey,
     canView,
   );
+  const pendingCheckouts = useLeasesControllerList(
+    {
+      apartmentId,
+      keyword: filters.keyword,
+      activity: 'CHECKOUT_PLANNED',
+      pageSize: 1,
+    },
+    { query: { enabled: canView } },
+  );
   const canViewBills = canView && hasPermission(user, 'bill:view');
   const pending = useBillsControllerPendingByLease({
     query: {
@@ -91,7 +111,7 @@ export default function LeasesPage() {
   const canCreateLease = canManage && canViewRooms;
 
   const hasFilters = Boolean(
-    filters.keyword || apartmentId || segment !== 'ALL',
+    filters.keyword || apartmentId || segment !== 'ALL' || activity !== 'ALL',
   );
   const canCollect =
     canViewBills && hasPermission(user, 'payment:collect') && pending.isSuccess;
@@ -120,7 +140,7 @@ export default function LeasesPage() {
               <div className="flex items-baseline gap-1">
                 <dt>待退房数</dt>
                 <dd className="m-0 font-semibold text-ink">
-                  {countForStatus('CHECKOUT_PLANNED') ?? '—'}
+                  {pendingCheckouts.data?.data.total ?? '—'}
                 </dd>
               </div>
             </dl>
@@ -182,6 +202,12 @@ export default function LeasesPage() {
               className="flex items-center gap-2 flex-wrap min-w-0 [--field-height:32px]
               [--field-border:var(--line)]"
             >
+              <Segmented
+                aria-label="房间占用与办理计划"
+                options={[...activities]}
+                value={activity}
+                onChange={(value) => setActivity(value as typeof activity)}
+              />
               <Segmented
                 aria-label="排序方式"
                 options={sortOptions}

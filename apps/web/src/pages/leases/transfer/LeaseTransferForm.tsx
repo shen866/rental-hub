@@ -1,11 +1,9 @@
 import { Button, Form, Input, ProgressBar, Toast } from 'antd-mobile';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
-import { type ReactNode, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  roomsControllerListOptions,
-  getRoomsControllerListOptionsQueryKey,
   leaseTransferControllerTransfer,
   getLeaseTransferControllerPreviewUrl,
   leaseTransferControllerPreview,
@@ -14,13 +12,10 @@ import {
   type LeaseDetailResponseDto,
   type TransferLeaseDto,
 } from '@rental-hub/api-client';
-import useCardList from '../../../hooks/useCardList';
 import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
 import { amountRule } from '../../../lib/amount-rule';
-import DateField from '../../../components/DateField';
-import RoomPicker from '../../rooms/RoomPicker';
-import { businessToday, getErrorMessage } from '../../../lib/format';
+import { getErrorMessage } from '../../../lib/format';
 import CheckoutInspectionFeeFields from '../../checkouts/settlement/CheckoutInspectionFeeFields';
 import CheckoutKeyCountField from '../../checkouts/settlement/CheckoutKeyCountField';
 import LeaseTransferUtilities from './LeaseTransferUtilities';
@@ -39,14 +34,12 @@ import {
 import styles from './LeaseTransfer.module.css';
 
 export interface TransferFormValues extends CheckoutSettlementFormValues {
-  targetRoomId: string[];
   autoRenew: boolean;
   initialWaterReading?: string;
   initialPowerReading?: string;
   newEndDate: string;
   paymentDay: string;
   rentCycle: LeaseDetailResponseDto['rentCycle'][];
-  handoverDate: string;
   transferFeeAmount?: string;
   rentAmount: string;
   roomDepositAmount: string;
@@ -55,15 +48,17 @@ export interface TransferFormValues extends CheckoutSettlementFormValues {
   fees?: LeaseFeeFormValue[];
 }
 
-const steps = ['选择房间', '旧房结算', '新房租约', '确认收退'];
+const steps = ['旧房结算', '新房租约', '确认收退'];
 
 /** 各步只挂载本步字段；通过校验后保留表单值，最终一次提交换房。 */
 export default function LeaseTransferForm({
   lease,
-  sourceField,
+  newStartDate,
+  selectedRoomId,
 }: {
   lease: LeaseDetailResponseDto;
-  sourceField: ReactNode;
+  newStartDate: string;
+  selectedRoomId: string;
 }) {
   const { user } = useAuth();
   const location = useLocation();
@@ -71,48 +66,26 @@ export default function LeaseTransferForm({
   const queryClient = useQueryClient();
   const draft = location.state as {
     leaseId?: string;
-    transferForm?: TransferFormValues & { terminateDate?: string };
+    handoverDate?: string;
+    targetRoomId?: string;
+    transferForm?: TransferFormValues;
   } | null;
-  const resume = draft?.leaseId === lease.id ? draft.transferForm : undefined;
+  const resume =
+    draft?.leaseId === lease.id &&
+    draft.handoverDate === newStartDate &&
+    draft.targetRoomId === selectedRoomId
+      ? draft.transferForm
+      : undefined;
   const [form] = Form.useForm<TransferFormValues>();
   const [step, setStep] = useState(resume ? steps.length - 1 : 0);
   const finalStep = step === steps.length - 1;
-  const [targetKeyword, setTargetKeyword] = useState('');
-  const selectedRoomId = Form.useWatch('targetRoomId', {
-    form,
-    preserve: true,
-  })?.[0];
   const heading = useRef<HTMLHeadingElement>(null);
-  const transferDate = Form.useWatch('handoverDate', { form, preserve: true });
   const newEndDate = Form.useWatch('newEndDate', { form, preserve: true });
   const water = Form.useWatch('finalWaterReading', { form, preserve: true });
   const power = Form.useWatch('finalPowerReading', { form, preserve: true });
-  const earliestHandover = dayjs(lease.startDate)
-    .add(1, 'day')
-    .format('YYYY-MM-DD');
-  const today = businessToday();
-  const initialTransferDate =
-    resume?.handoverDate ??
-    (resume?.terminateDate
-      ? dayjs(resume.terminateDate).add(1, 'day').format('YYYY-MM-DD')
-      : today < earliestHandover
-        ? earliestHandover
-        : today);
-  const newStartDate = transferDate || initialTransferDate;
   const oldEndDate = dayjs(newStartDate)
     .subtract(1, 'day')
     .format('YYYY-MM-DD');
-  const rooms = useCardList(
-    roomsControllerListOptions,
-    getRoomsControllerListOptionsQueryKey,
-    {
-      status: 'VACANT',
-      keyword: targetKeyword || undefined,
-      pageSize: 50,
-      availableFrom: newStartDate,
-    },
-    { query: { enabled: step === 0 } },
-  );
   const availability = useRoomsControllerListOptions(
     {
       status: 'VACANT',
@@ -120,18 +93,16 @@ export default function LeaseTransferForm({
       pageSize: 1,
       availableFrom: newStartDate,
       availableTo:
-        step !== 0 && newEndDate && newEndDate > newStartDate
-          ? newEndDate
-          : newStartDate,
+        newEndDate && newEndDate > newStartDate ? newEndDate : newStartDate,
     },
     { query: { enabled: !!selectedRoomId } },
   );
   const keys = useLeaseChargesControllerSummary(lease.id, {
-    query: { enabled: step === 1 },
+    query: { enabled: step === 0 },
   });
   const values = form.getFieldsValue(true) as Partial<TransferFormValues>;
   const previewInput = {
-    terminateDate: oldEndDate,
+    handoverDate: newStartDate,
     finalWaterReading: Number(values.finalWaterReading),
     finalPowerReading: Number(values.finalPowerReading),
     transferFeeAmount: Number(values.transferFeeAmount || 0),
@@ -167,10 +138,7 @@ export default function LeaseTransferForm({
     onSuccess: async ({ data }) => {
       Toast.show({
         icon: 'success',
-        content:
-          newStartDate > businessToday()
-            ? `换房已办理，${newStartDate} 交接`
-            : '换房完成',
+        content: '换房完成',
       });
       void navigate(`/leases/${data.renewal.leaseId}`, { replace: true });
       await queryClient.invalidateQueries();
@@ -180,9 +148,6 @@ export default function LeaseTransferForm({
       void quote.refetch();
     },
   });
-  const targetRooms = (rooms.data?.data.items ?? []).filter(
-    (room) => room.id !== lease.roomId,
-  );
   const utilityInputs = {
     leaseId: lease.id,
     terminateDate: oldEndDate,
@@ -192,25 +157,18 @@ export default function LeaseTransferForm({
   const priorRoom = [lease.room?.apartment?.name, lease.room?.roomNo]
     .filter(Boolean)
     .join(' ');
-  const selectedRoom = availability.data?.data.items.find(
-    (room) => room.id === selectedRoomId,
-  );
-  const targetRoom = selectedRoom
-    ? {
-        value: selectedRoom.id,
-        label: [selectedRoom.apartmentName, selectedRoom.roomNo]
-          .filter(Boolean)
-          .join(' '),
-      }
-    : undefined;
+  const targetRoom = availability.data?.data.items[0];
+  const targetLabel =
+    targetRoom &&
+    [targetRoom.apartmentName, targetRoom.roomNo].filter(Boolean).join(' ');
   const canContinue =
     (!finalStep ||
       (quote.isSuccess &&
         !quote.isFetching &&
         net != null &&
         !permissionHint)) &&
-    (step !== 1 || keys.isSuccess) &&
-    (step !== 2 || (availability.isSuccess && !availability.isFetching));
+    (step !== 0 || keys.isSuccess) &&
+    (step !== 1 || (availability.isSuccess && !availability.isFetching));
 
   function changeStep(next: number) {
     setStep(next);
@@ -221,9 +179,8 @@ export default function LeaseTransferForm({
   function handleFinish() {
     if (mutation.isPending || !canContinue) return;
     if (!finalStep) {
-      if (step === 2 && !targetRoom) {
-        Toast.show('目标房间在新租期内不可用，请重新选择');
-        changeStep(0);
+      if (step === 1 && !targetRoom) {
+        Toast.show('目标房间在新租期内不可用，请调整租期或取消换房计划');
         return;
       }
       changeStep(step + 1);
@@ -234,7 +191,7 @@ export default function LeaseTransferForm({
     const { finalWaterReading, finalPowerReading } = settlement;
     if (finalWaterReading == null || finalPowerReading == null) {
       Toast.show('请补齐原房水表和电表终读数');
-      changeStep(1);
+      changeStep(0);
       return;
     }
     if (
@@ -242,7 +199,7 @@ export default function LeaseTransferForm({
       !fields.initialPowerReading?.trim()
     ) {
       Toast.show('请补齐新房水表和电表起始读数');
-      changeStep(2);
+      changeStep(1);
       return;
     }
     const data = {
@@ -253,9 +210,9 @@ export default function LeaseTransferForm({
       initialPowerReading: Number(fields.initialPowerReading),
       finalWaterReading,
       finalPowerReading,
-      targetRoomId: fields.targetRoomId[0],
+      targetRoomId: selectedRoomId,
       newEndDate: fields.newEndDate,
-      terminateDate: oldEndDate,
+      handoverDate: newStartDate,
       transferFeeAmount: fields.transferFeeAmount?.trim()
         ? Number(fields.transferFeeAmount)
         : undefined,
@@ -274,7 +231,12 @@ export default function LeaseTransferForm({
         { pathname: location.pathname, search: location.search },
         {
           replace: true,
-          state: { leaseId: lease.id, transferForm: fields },
+          state: {
+            leaseId: lease.id,
+            transferForm: fields,
+            handoverDate: newStartDate,
+            targetRoomId: selectedRoomId,
+          },
         },
       );
       void navigate(`/leases/${lease.id}/collect?purpose=transfer`, {
@@ -290,15 +252,15 @@ export default function LeaseTransferForm({
       <header className={styles.header}>
         <p>
           {lease.tenant?.name ?? '租客'} ·{' '}
-          {step === 2 ? (targetRoom?.label ?? '新房间') : priorRoom || '原房间'}
+          {step === 1 ? (targetLabel ?? '新房间') : priorRoom || '原房间'}
         </p>
         <div className={styles.step}>
           <h2 ref={heading} tabIndex={-1}>
             {steps[step]}
           </h2>
-          <span aria-label={`第 ${step + 1} 步，共 4 步`}>{step + 1} / 4</span>
+          <span aria-label={`第 ${step + 1} 步，共 3 步`}>{step + 1} / 3</span>
         </div>
-        <ProgressBar percent={((step + 1) / 4) * 100} />
+        <ProgressBar percent={((step + 1) / 3) * 100} />
       </header>
       <Form
         form={form}
@@ -306,7 +268,6 @@ export default function LeaseTransferForm({
         initialValues={{
           ...createCheckoutSettlementInitialValues(),
           autoRenew: lease.autoRenew,
-          handoverDate: initialTransferDate,
           newEndDate: (lease.endDate ?? '').slice(0, 10),
           rentAmount: String(lease.rentAmount),
           rentCycle: [lease.rentCycle],
@@ -316,14 +277,6 @@ export default function LeaseTransferForm({
           powerUnitPrice: String(lease.powerUnitPrice),
           fees: toLeaseFeeFormValues(lease.fees),
           ...resume,
-        }}
-        onValuesChange={(changes: Partial<TransferFormValues>) => {
-          if ('handoverDate' in changes) form.setFieldValue('targetRoomId', []);
-          if ('targetRoomId' in changes || 'handoverDate' in changes)
-            form.setFieldsValue({
-              initialWaterReading: '',
-              initialPowerReading: '',
-            });
         }}
         onFinish={handleFinish}
         footer={
@@ -358,65 +311,6 @@ export default function LeaseTransferForm({
         }
       >
         {step === 0 && (
-          <>
-            {sourceField}
-            <Form.Item
-              name="handoverDate"
-              label="换房交接日"
-              description={`原合同有效至 ${oldEndDate}。交接日原合同结束并释放旧房，新合同生效并入住新房。`}
-              rules={[{ required: true }]}
-            >
-              <DateField minDate={earliestHandover} />
-            </Form.Item>
-            <Form.Item
-              name="targetRoomId"
-              label="新房间"
-              rules={[
-                {
-                  required: true,
-                  type: 'array',
-                  min: 1,
-                  message: '请选择空置房间',
-                },
-                {
-                  validator: (_, ids?: string[]) =>
-                    !ids?.length ||
-                    targetRoom?.value === ids[0] ||
-                    targetRooms.some((room) => room.id === ids[0])
-                      ? Promise.resolve()
-                      : Promise.reject(
-                          new Error('请重新选择该租期内的空置房间'),
-                        ),
-                },
-              ]}
-            >
-              <RoomPicker
-                title="选择空置房间"
-                onSearch={setTargetKeyword}
-                selectedOption={targetRoom}
-                listFooter={
-                  rooms.hasNextPage && (
-                    <Button
-                      type="button"
-                      size="small"
-                      fill="none"
-                      loading={rooms.isFetchingNextPage}
-                      onClick={() => void rooms.fetchNextPage()}
-                    >
-                      加载更多
-                    </Button>
-                  )
-                }
-                placeholder="选择新租期内的空房"
-                rooms={targetRooms}
-                loading={rooms.isLoading}
-                error={rooms.error}
-                onRetry={() => void rooms.refetch()}
-              />
-            </Form.Item>
-          </>
-        )}
-        {step === 1 && (
           <div className={styles.fields}>
             <section className={styles.group} aria-label="水电结算">
               <h3>水电结算</h3>
@@ -456,7 +350,7 @@ export default function LeaseTransferForm({
             </section>
           </div>
         )}
-        {step === 2 && (
+        {step === 1 && (
           <>
             {availability.isError && (
               <p className="py-2 px-4 text-muted text-ui-meta" role="alert">
@@ -487,7 +381,7 @@ export default function LeaseTransferForm({
               values={values}
               oldEndDate={oldEndDate}
               priorRoom={priorRoom}
-              targetRoom={targetRoom?.label}
+              targetRoom={targetLabel}
               newStartDate={newStartDate}
               leaseId={lease.id}
             />

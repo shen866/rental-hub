@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { PaymentMethod } from '../../bills/entities/payment-method.enum';
+import { PaymentMethod } from '../../../shared/payment-method.enum';
 import { ExpenseCategory } from '../entities/expense-item.entity';
 import { ExpenseEngineService } from './expense-engine.service';
 import { ExpensePaymentsService } from './expense-payments.service';

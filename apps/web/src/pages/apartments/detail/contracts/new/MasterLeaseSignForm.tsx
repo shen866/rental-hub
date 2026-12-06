@@ -20,10 +20,12 @@ const rentCycles = [
 /** 录入拿房合同条款并提交签约，仅递增条款可选。 */
 export default function MasterLeaseSignForm({
   apartmentId,
+  continuing,
   onClose,
   onSuccess,
 }: {
   apartmentId: string;
+  continuing: boolean;
   onClose: () => void;
   onSuccess: () => Promise<void>;
 }) {
@@ -42,6 +44,7 @@ export default function MasterLeaseSignForm({
     landlordId: string[];
     startDate: string;
     endDate: string;
+    takeover?: string[];
     rentCycle?: string[];
     rentAmount: string;
     paymentDay?: string;
@@ -52,6 +55,7 @@ export default function MasterLeaseSignForm({
     const rentCycle = values.rentCycle?.[0] ?? 'MONTHLY';
     const data: SignMasterLeaseDto = {
       apartmentId,
+      confirmTakeover: continuing || values.takeover?.[0] === 'YES',
       landlordId: values.landlordId[0],
       startDate: values.startDate,
       endDate: values.endDate,
@@ -117,17 +121,30 @@ export default function MasterLeaseSignForm({
             <DateField maxDate="9999-12-31" />
           </Form.Item>
         </div>
+        {continuing ? (
+          <Form.Item label="实际接管">承接原合同，继续经营</Form.Item>
+        ) : (
+          <Form.Item
+            name="takeover"
+            label="实际接管"
+            initialValue={['NO']}
+            rules={[{ required: true }]}
+          >
+            <Selector
+              options={[
+                { label: '尚未接管', value: 'NO' },
+                { label: '已接管', value: 'YES' },
+              ]}
+            />
+          </Form.Item>
+        )}
         <Form.Header>租金与付款约定</Form.Header>
         <Form.Item
           name="rentAmount"
           label="每期租金"
           rules={[amountRule(1), { required: true }]}
         >
-          <Input
-            className="field-input"
-
-            inputMode="decimal"
-          />
+          <Input className="field-input" inputMode="decimal" />
         </Form.Item>
         <Form.Item
           name="rentCycle"
@@ -160,11 +177,7 @@ export default function MasterLeaseSignForm({
             label="付房东押金"
             rules={[amountRule(), { required: true }]}
           >
-            <Input
-              className="field-input"
-
-              inputMode="decimal"
-            />
+            <Input className="field-input" inputMode="decimal" />
           </Form.Item>
         </div>
         <Form.Item

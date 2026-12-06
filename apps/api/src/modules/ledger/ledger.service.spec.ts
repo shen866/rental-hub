@@ -4,14 +4,13 @@ import { Apartment } from '../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import { BillCategory } from '../bills/entities/receivable.types';
 import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
-import { DepositTransactionType } from '../leases/entities/deposit-transaction.entity';
-import { Deposit } from '../leases/entities/deposit.entity';
-import { LeaseStatus, RentCycle } from '../leases/entities/lease.entity';
-import { Lease } from '../leases/entities/lease.entity';
+import { DepositTransactionType } from '../deposit-accounts/entities/deposit-transaction.entity';
+import { Deposit } from '../deposit-accounts/entities/deposit.entity';
+import { LeaseStatus, RentCycle, Lease } from '../leases/entities/lease.entity';
 import { ExpenseCategory } from '../expenses/entities/expense-item.entity';
 import { Expense } from '../expenses/entities/expense.entity';
-import { LandlordDepositTransactionType } from '../master-leases/entities/landlord-deposit-transaction.entity';
-import { LandlordDeposit } from '../master-leases/entities/landlord-deposit.entity';
+import { LandlordDepositTransactionType } from '../deposit-accounts/entities/landlord-deposit-transaction.entity';
+import { LandlordDeposit } from '../deposit-accounts/entities/landlord-deposit.entity';
 import {
   MasterLease,
   MasterLeaseStatus,

@@ -71,9 +71,6 @@ export class WorkOrder {
   })
   cost: number | null;
 
-  @Column({ type: 'uuid', nullable: true })
-  expenseId?: string | null;
-
   @Column({ type: 'uuid' })
   createdById: string;
 

@@ -1,4 +1,4 @@
-import { DepositType } from '../../leases/entities/deposit.entity';
+import { DepositType } from '../../deposit-accounts/entities/deposit.entity';
 import { BillStatementItem } from '../entities/bill-statement-item.entity';
 import { BillStatement } from '../entities/bill-statement.entity';
 import { Bill } from '../entities/bill.entity';

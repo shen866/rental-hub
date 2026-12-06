@@ -1,10 +1,18 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsArray, IsInt, ValidateNested } from 'class-validator';
-import { CheckoutExtraFeeDto } from './checkout-extra-fee.dto';
-import { IsEnum, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import {
+  IsArray,
+  IsInt,
+  ValidateNested,
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Min,
+} from 'class-validator';
+import { CheckoutExtraFeeDto } from '../../inspections';
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
-import { PaymentMethod } from '../../bills/entities/payment-method.enum';
+import { PaymentMethod } from '../../../shared/payment-method.enum';
 
 /** 现场验收与收退信息。 */
 export class SettleCheckoutDto {

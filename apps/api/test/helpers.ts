@@ -59,6 +59,7 @@ export async function activateApartment(
     .send({
       apartmentId,
       landlordId: landlord.body.data.id,
+      confirmTakeover: true,
       startDate,
       endDate: dayjs.utc(startDate).add(10, 'year').format('YYYY-MM-DD'),
       rentCycle: 'MONTHLY',

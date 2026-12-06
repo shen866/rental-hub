@@ -7,7 +7,7 @@ import { DataSource, In, IsNull, Not } from 'typeorm';
 import { paginate } from '../../../common/utils/paginate';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { Bill } from '../../bills/entities/bill.entity';
-import { Checkout } from '../entities/checkout.entity';
+import { Checkout } from '../../inspections/entities/checkout.entity';
 import { ListCheckoutsQueryDto } from '../dto/list-checkouts-query.dto';
 import { Settlement } from '../entities/settlement.entity';
 import { assertCheckoutView, CheckoutAccess } from './checkout-access';

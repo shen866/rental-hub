@@ -1,14 +1,15 @@
-import { randomUUID } from 'node:crypto';
-import { receivableCategoryLabels } from '../../../shared/opening-bill-categories';
-import { assertBillAmountEditable } from '../utils/bill-amount-lock';
-import { LeaseChargesService } from './lease-charges.service';
 import {
+  dateKeyOf,
   businessDateStart,
   startOfDay,
   monthOf,
   monthShift,
   monthKeyOf,
 } from '../../../common/utils/date.util';
+import { randomUUID } from 'node:crypto';
+import { receivableCategoryLabels } from '../../../shared/opening-bill-categories';
+import { assertBillAmountEditable } from '../utils/bill-amount-lock';
+import { LeaseChargesService } from './lease-charges.service';
 import { BillDifferencesService } from './bill-differences.service';
 import {
   runBillingTarget,
@@ -20,8 +21,12 @@ import {
   rentMonthStart,
   rentalMonthIndex,
 } from '../utils/rent-calculator';
-import { billingValue, utilityAmount } from '../utils/meter-usage';
-import { saveMeterReading } from '../utils/save-meter-reading';
+import { utilityAmount } from '../utils/utility-amount';
+import {
+  billingValue,
+  saveMeterReading,
+  MetersService,
+} from '../../apartments';
 import {
   createReceivable,
   issueStatementItem,
@@ -35,15 +40,19 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager, In, Not } from 'typeorm';
-import { MetersService } from '../../apartments';
-import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
-import { DepositService, LeaseBillingCursorService } from '../../leases';
+import {
+  Deposit,
+  DepositType,
+} from '../../deposit-accounts/entities/deposit.entity';
+import { DepositService } from '../../deposit-accounts';
+import { LeaseBillingCursorService, LeaseQueryService } from '../../leases';
 import {
   CYCLE_MONTHS,
   Lease,
+  LegacyLeaseStage,
+  TRANSFER_OUT_STAGES,
   LeaseStatus,
 } from '../../leases/entities/lease.entity';
-import { LeaseQueryService } from '../../leases';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
@@ -56,7 +65,10 @@ import {
   DEPOSIT_ITEM_NAMES,
   UTILITY_ITEM_NAMES,
 } from '../entities/receivable.types';
-import { MeterReading, MeterType } from '../entities/meter-reading.entity';
+import {
+  MeterReading,
+  MeterType,
+} from '../../apartments/entities/meter-reading.entity';
 import {
   ApplyUtilityReadingsBatchDto,
   UtilityReadingBatchItemResultDto,
@@ -98,6 +110,16 @@ type BillingPeriods = ReturnType<
 
 /** 出账读数解析结果：读数 + 分表存在性（表计缺失的水电不属于按表计费口径） */
 type BillingReadings = UtilityReadings;
+
+/** 新约首期后付水电以原租约末期的真实读数作为上期。 */
+function openingUsage(lease: Lease, billingDate: Date) {
+  if (
+    lease.renewedFromLeaseId &&
+    lease.openingUsageFrom &&
+    dateKeyOf(billingDate) === dateKeyOf(lease.startDate)
+  )
+    return { leaseId: lease.renewedFromLeaseId, from: lease.openingUsageFrom };
+}
 
 /** 预付条目：当期房租 + 所有按期附加费，统一归入 FEE 类目 */
 function buildPrepaidItems(
@@ -160,7 +182,7 @@ export class BillingEngineService {
     );
     // 无固定结束日 / 到期未退仍占用：账期不收窄，按完整周期出账
     const prepaidEndClamped =
-      lease.status !== LeaseStatus.EXPIRED &&
+      (lease.status !== LeaseStatus.EXPIRED || !!lease.terminatedAt) &&
       leaseEnd !== null &&
       prepaidEnd.isAfter(leaseEnd, 'day')
         ? leaseEnd
@@ -172,10 +194,12 @@ export class BillingEngineService {
         end: prepaidEndClamped.toDate(),
       },
       postpaid: {
-        start: (postpaidStart.isBefore(leaseStart, 'day')
-          ? leaseStart
-          : postpaidStart
-        ).toDate(),
+        start:
+          openingUsage(lease, billingDate)?.from ??
+          (postpaidStart.isBefore(leaseStart, 'day')
+            ? leaseStart
+            : postpaidStart
+          ).toDate(),
         end: billingDay.subtract(1, 'day').toDate(),
       },
     };
@@ -190,7 +214,7 @@ export class BillingEngineService {
     lease: Lease,
     today: Date = businessDateStart(),
   ): Date[] {
-    if (lease.status === LeaseStatus.HANDED_OVER) return [];
+    if (lease.managementHandoverId) return [];
     if (
       lease.importHandover &&
       lease.importHandover.managementStatus !== 'MANAGED'
@@ -199,7 +223,7 @@ export class BillingEngineService {
     const months = CYCLE_MONTHS[lease.rentCycle];
     const leaseEnd = lease.endDate ? startOfDay(lease.endDate) : null;
     const end =
-      lease.status === LeaseStatus.EXPIRED ||
+      (lease.status === LeaseStatus.EXPIRED && !lease.terminatedAt) ||
       leaseEnd === null ||
       startOfDay(today).isBefore(leaseEnd, 'day')
         ? startOfDay(today)
@@ -297,7 +321,8 @@ export class BillingEngineService {
       lease.nextBillingDate ?? this.firstBillingDate(lease),
     );
     const leadDays =
-      lease.status === LeaseStatus.PENDING_PAYMENT || options.forTermination
+      lease.legacyStage === LegacyLeaseStage.PENDING_PAYMENT ||
+      options.forTermination
         ? 0
         : await this.billingLeadDays(manager);
     const horizon = startOfDay(options?.horizon ?? businessDateStart()).add(
@@ -447,48 +472,6 @@ export class BillingEngineService {
     );
   }
 
-  /** 写入租约的初始水电读数（month 为起租日所在月）；未提供的读数跳过 */
-  async saveInitialReadings(
-    lease: Lease,
-    waterValue?: number,
-    powerValue?: number,
-    manager?: EntityManager,
-  ): Promise<void> {
-    if (!manager)
-      return this.dataSource.transaction((transaction) =>
-        this.saveInitialReadings(lease, waterValue, powerValue, transaction),
-      );
-    const month = monthOf(lease.startDate);
-    const base = {
-      leaseId: lease.id,
-      month,
-    };
-    if (waterValue !== undefined) {
-      const meter = await this.metersService.findOrCreateRoomMeter(
-        lease.roomId,
-        MeterType.WATER,
-        manager,
-      );
-      await saveMeterReading(manager, {
-        ...base,
-        meterId: meter.id,
-        value: waterValue,
-      });
-    }
-    if (powerValue !== undefined) {
-      const meter = await this.metersService.findOrCreateRoomMeter(
-        lease.roomId,
-        MeterType.POWER,
-        manager,
-      );
-      await saveMeterReading(manager, {
-        ...base,
-        meterId: meter.id,
-        value: powerValue,
-      });
-    }
-  }
-
   /** 统计某租约的抄表读数条数 */
   async countLeaseReadings(
     leaseId: string,
@@ -523,7 +506,7 @@ export class BillingEngineService {
       relations: { lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
-    if (bill.lease?.status === LeaseStatus.HANDED_OVER)
+    if (bill.lease?.managementHandoverId)
       throw new BadRequestException('租约已交割，账单只供查阅');
     assertBillAmountEditable(bill);
     if (
@@ -540,7 +523,10 @@ export class BillingEngineService {
     const meterType = utilityMeterType(bill);
     const months = bill.meterCycleMonths ?? CYCLE_MONTHS[bill.lease.rentCycle];
     const currentMonth = monthOf(bill.billingCycleStart);
-    const previousMonth = monthShift(currentMonth, -months);
+    const opening = openingUsage(bill.lease, bill.billingCycleStart);
+    const previousMonth = opening
+      ? monthOf(opening.from)
+      : monthShift(currentMonth, -months);
     const meter = await this.metersService.findOrCreateRoomMeter(
       bill.lease.roomId,
       meterType,
@@ -548,7 +534,7 @@ export class BillingEngineService {
     );
     const previous = await this.resolvePreviousReading(
       {
-        leaseId: bill.leaseId,
+        leaseId: opening?.leaseId ?? bill.leaseId,
         meterId: meter.id,
         month: previousMonth,
         value: readings.previousReading,
@@ -607,13 +593,16 @@ export class BillingEngineService {
       relations: { lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
-    if (bill.lease?.status === LeaseStatus.HANDED_OVER)
+    if (bill.lease?.managementHandoverId)
       throw new BadRequestException('租约已交割，账单只供查阅');
     // 与补录口径一致：本期 = 出账日所在月，上期 = 前推一个付款周期
     const months = bill.meterCycleMonths ?? CYCLE_MONTHS[bill.lease.rentCycle];
     const currentMonth = monthOf(bill.billingCycleStart);
-    const previousMonth = monthShift(currentMonth, -months);
-    const tenancy = { leaseId: bill.leaseId };
+    const opening = openingUsage(bill.lease, bill.billingCycleStart);
+    const previousMonth = opening
+      ? monthOf(opening.from)
+      : monthShift(currentMonth, -months);
+    const tenancy = { leaseId: opening?.leaseId ?? bill.leaseId };
     const meterType = utilityMeterType(bill);
     const meter = await this.metersService.findRoomMeter(
       bill.lease.roomId,
@@ -708,7 +697,7 @@ export class BillingEngineService {
       relations: { lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
-    if (bill.lease?.status === LeaseStatus.HANDED_OVER)
+    if (bill.lease?.managementHandoverId)
       throw new BadRequestException('租约已交割，账单只供查阅');
     if (!correction && statementId && bill.statementId) return bill;
     if (!correction) assertBillAmountEditable(bill);
@@ -780,26 +769,34 @@ export class BillingEngineService {
       monthKeyOf(reading.month),
       monthKeyOf(reading.previousMonth ?? reading.month),
     ]);
+    const agreement = {
+      meterType,
+      source: In([BillSource.INITIAL, BillSource.PERIODIC]),
+      status: Not(
+        In([BillStatus.VOID, BillStatus.WRITTEN_OFF, BillStatus.UNVERIFIED]),
+      ),
+      supersededByCheckout: false,
+    };
     const fees = await this.bills(manager).find({
-      where: {
-        leaseId: lease.id,
-        meterType,
-        source: In([BillSource.INITIAL, BillSource.PERIODIC]),
-        status: Not(
-          In([BillStatus.VOID, BillStatus.WRITTEN_OFF, BillStatus.UNVERIFIED]),
-        ),
-        supersededByCheckout: false,
-      },
+      where: [
+        { ...agreement, leaseId: lease.id },
+        { ...agreement, lease: { renewedFromLeaseId: lease.id } },
+      ],
+      relations: { lease: true },
       order: { billingCycleStart: 'ASC', id: 'ASC' },
     });
     const statementId = randomUUID();
     const changed: string[] = [];
     for (const fee of fees) {
       const current = monthOf(fee.billingCycleStart);
-      const previous = monthShift(
-        current,
-        -(fee.meterCycleMonths ?? CYCLE_MONTHS[lease.rentCycle]),
-      );
+      const opening = openingUsage(fee.lease ?? lease, fee.billingCycleStart);
+      if (fee.leaseId !== lease.id && opening?.leaseId !== lease.id) continue;
+      const previous = opening
+        ? monthOf(opening.from)
+        : monthShift(
+            current,
+            -(fee.meterCycleMonths ?? CYCLE_MONTHS[lease.rentCycle]),
+          );
       if (!months.has(monthKeyOf(current)) && !months.has(monthKeyOf(previous)))
         continue;
       const updated = await this.retryBillBilling(
@@ -860,7 +857,11 @@ export class BillingEngineService {
     months = CYCLE_MONTHS[lease.rentCycle],
   ): Promise<BillingReadings> {
     const currentMonth = monthOf(billingDate);
-    const previousMonth = monthShift(currentMonth, -months);
+    const opening = openingUsage(lease, billingDate);
+    const previousMonth = opening
+      ? monthOf(opening.from)
+      : monthShift(currentMonth, -months);
+    const previousTenancy = { leaseId: opening?.leaseId ?? lease.id };
     const tenancy = { leaseId: lease.id };
     const result: BillingReadings = {
       previousWater: null,
@@ -890,7 +891,7 @@ export class BillingEngineService {
         this.meterReadings(manager),
         waterMeter.id,
         previousMonth,
-        tenancy,
+        previousTenancy,
       );
       result.currentWater = await findTenancyReadingAtMonth(
         this.meterReadings(manager),
@@ -904,7 +905,7 @@ export class BillingEngineService {
         this.meterReadings(manager),
         powerMeter.id,
         previousMonth,
-        tenancy,
+        previousTenancy,
       );
       result.currentPower = await findTenancyReadingAtMonth(
         this.meterReadings(manager),
@@ -919,16 +920,9 @@ export class BillingEngineService {
   /** 待首款租约只生成首期账单，生效租约生成周期账单，终止结算允许完整补账。 */
   private isBillable(lease: Lease): boolean {
     if (
-      [
-        LeaseStatus.HANDED_OVER,
-        LeaseStatus.DRAFT,
-        LeaseStatus.TRANSFER_OUT,
-        LeaseStatus.TRANSFER_OUT_EARLY,
-        LeaseStatus.TERMINATED,
-        LeaseStatus.TERMINATED_EARLY,
-        LeaseStatus.RENEWED,
-        LeaseStatus.VOID,
-      ].includes(lease.status)
+      lease.status === LeaseStatus.TERMINATED ||
+      !!lease.terminatedAt ||
+      (lease.legacyStage && TRANSFER_OUT_STAGES.includes(lease.legacyStage))
     )
       return false;
     const handover = lease.importHandover;
@@ -964,11 +958,11 @@ export class BillingEngineService {
 
   /** 待首款只出首期；其他状态按当前出账提前期推进，且不超过固定租期。 */
   private billingBound(lease: Lease, horizon: Date): Date {
-    if (lease.status === LeaseStatus.PENDING_PAYMENT)
+    if (lease.legacyStage === LegacyLeaseStage.PENDING_PAYMENT)
       return startOfDay(lease.startDate).toDate();
     const leaseEnd = lease.endDate ? startOfDay(lease.endDate) : null;
     if (
-      lease.status !== LeaseStatus.EXPIRED &&
+      (lease.status !== LeaseStatus.EXPIRED || !!lease.terminatedAt) &&
       leaseEnd &&
       startOfDay(horizon).isAfter(leaseEnd, 'day')
     )
@@ -985,10 +979,9 @@ export class BillingEngineService {
   ): Promise<Bill[]> {
     const billingDay = startOfDay(billingDate).toDate();
     const periods = this.calculateBillingPeriods(lease, billingDate);
-    const hasPostpaid = !startOfDay(billingDate).isSame(
-      startOfDay(lease.startDate),
-      'day',
-    );
+    const hasPostpaid =
+      !!openingUsage(lease, billingDate) ||
+      !startOfDay(billingDate).isSame(startOfDay(lease.startDate), 'day');
     const { items, pendingDeposits } = await this.computeReceivableDrafts(
       lease,
       periods,
@@ -1183,7 +1176,7 @@ export class BillingEngineService {
       : BillSource.PERIODIC;
     const leadDays = await this.billingLeadDays(manager);
     const issueDate =
-      lease.status === LeaseStatus.PENDING_PAYMENT
+      lease.legacyStage === LegacyLeaseStage.PENDING_PAYMENT
         ? businessDateStart()
         : startOfDay(billingDay).subtract(leadDays, 'day').toDate();
     const bills: Bill[] = [];

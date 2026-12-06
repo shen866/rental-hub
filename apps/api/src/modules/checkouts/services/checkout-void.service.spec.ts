@@ -1,6 +1,5 @@
-import { RoomStatus } from '../../apartments/entities/room.entity';
 import { MasterLeaseStatus } from '../../master-leases/entities/master-lease.entity';
-import { CheckoutStatus } from '../entities/checkout.entity';
+import { CheckoutStatus } from '../../inspections/entities/checkout.entity';
 import { CheckoutVoidService } from './checkout-void.service';
 import { CHECKOUT_ALL_ACCESS } from './checkout-access';
 import {
@@ -51,12 +50,7 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
     await expect(
       service.void('c1', '重算', 'u1', CHECKOUT_ALL_ACCESS),
     ).rejects.toThrow('本次退房已发生付款或押金清算，不能作废');
-    expect(
-      harness.apartmentsService.restoreCurrentMasterLease,
-    ).not.toHaveBeenCalled();
-    expect(
-      harness.apartmentsService.updateStatusFromMasterLease,
-    ).not.toHaveBeenCalled();
+    expect(harness.apartmentsService.restore).not.toHaveBeenCalled();
     expect(harness.repos.settlement.update).not.toHaveBeenCalled();
     expect(harness.repos.checkout.update).not.toHaveBeenCalled();
   });
@@ -83,12 +77,7 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
     expect(harness.repos.masterLease.update).not.toHaveBeenCalled();
     expect(harness.repos.settlement.update).not.toHaveBeenCalled();
     expect(harness.repos.checkout.update).not.toHaveBeenCalled();
-    expect(
-      harness.apartmentsService.restoreCurrentMasterLease,
-    ).not.toHaveBeenCalled();
-    expect(
-      harness.apartmentsService.updateStatusFromMasterLease,
-    ).not.toHaveBeenCalled();
+    expect(harness.apartmentsService.restore).not.toHaveBeenCalled();
   });
 
   it('房东侧：合同回退生效并恢复当前合同指针', async () => {
@@ -117,24 +106,9 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
         terminatedAt: null,
       },
     );
-    expect(
-      harness.apartmentsService.restoreCurrentMasterLease,
-    ).toHaveBeenCalledWith('a1', 'ml1', expect.anything());
-    expect(
-      harness.apartmentsService.updateStatusFromMasterLease,
-    ).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: 'ml1',
-        apartmentId: 'a1',
-        status: MasterLeaseStatus.ACTIVE,
-        isTerminating: false,
-        terminatedAt: null,
-      }),
+    expect(harness.apartmentsService.restore).toHaveBeenCalledWith(
       expect.anything(),
-    );
-    expect(harness.repos.room.update).toHaveBeenCalledWith(
-      { apartmentId: 'a1', status: RoomStatus.EXITED },
-      { status: RoomStatus.VACANT, vacantSince: expect.any(Date) },
+      expect.objectContaining({ id: 'ml1', status: MasterLeaseStatus.ACTIVE }),
     );
   });
 });

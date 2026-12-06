@@ -5,10 +5,9 @@ import type {
 } from '@rental-hub/api-client';
 
 export const apartmentStatusLabels: Record<string, string> = {
-  PREPARING: '筹备中',
+  PREPARING: '待经营',
   OPERATING: '经营中',
-  PENDING: '待处理',
-  CLOSED: '已结束承包',
+  CLOSED: '已退出',
 };
 
 export const roomStatusLabels: Record<string, string> = {
@@ -33,12 +32,8 @@ export const billStatusLabels: Record<string, string> = {
 
 export const leaseStatusLabels: Record<string, string> = {
   ACTIVE: '已生效',
-  PENDING_CHECKOUT: '到期未退房',
-  TRANSFER_OUT: '换房待交接',
-  PENDING_START: '待生效',
-  HANDED_OVER: '已交割',
   TERMINATED: '已解约',
-  RENEWING: '续约中',
+  EXPIRED: '已到期',
 };
 
 export const checkoutStatusLabels: Record<string, string> = {
@@ -62,6 +57,21 @@ export const rentCycleLabels: Record<string, string> = {
   YEARLY: '年付',
 };
 
+export const masterLeasePerformanceLabels = {
+  AWAITING_TAKEOVER: '待接管',
+  OPERATING: '经营中',
+  ENDED: '履约已结束',
+};
+export const masterLeaseExitLabels = {
+  NONE: '无办理',
+  PENDING: '待交接',
+  CLEARING: '清退中',
+  COMPLETED: '已办结',
+};
+export const masterLeaseExitMethods = {
+  RETURN: '交还房东',
+  HANDOVER: '带租约交割',
+};
 export const masterLeaseStatusLabels: Record<string, string> = {
   ACTIVE: '生效',
   EXPIRED: '到期',

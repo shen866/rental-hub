@@ -59,7 +59,10 @@ export type AggregateType = (typeof AggregateType)[keyof typeof AggregateType];
 export type DomainEventPayloadMap = {
   [DomainEventType.LeaseSigned]: { leaseId: string };
   [DomainEventType.LeaseActivated]: { leaseId: string };
-  [DomainEventType.LeaseAutoRenewed]: { leaseId: string };
+  [DomainEventType.LeaseAutoRenewed]: {
+    leaseId: string;
+    previousLeaseId: string;
+  };
   [DomainEventType.LeaseTerminated]: { leaseId: string };
   [DomainEventType.MasterLeaseSigned]: { masterLeaseId: string };
   [DomainEventType.BillGenerated]: { billId: string; leaseId: string };

@@ -30,11 +30,9 @@ import {
   allocateOldestFirst,
   hidePasswordHash,
 } from '../../../common/utils/settlement.util';
-import { PaymentMethod } from '../../bills/entities/payment-method.enum';
-import {
-  LandlordDepositService,
-  MasterLeaseQueryService,
-} from '../../master-leases';
+import { PaymentMethod } from '../../../shared/payment-method.enum';
+import { LandlordDepositService } from '../../deposit-accounts';
+import { MasterLeaseQueryService } from '../../master-leases';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { Disbursement } from '../entities/disbursement.entity';
 import {

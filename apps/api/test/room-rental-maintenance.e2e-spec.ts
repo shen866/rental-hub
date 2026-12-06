@@ -1,8 +1,11 @@
+import { LeaseContractLifecycle1797379200000 } from '../src/database/migrations/1797379200000-LeaseContractLifecycle';
 import { saveRoleWithPermissions } from '../src/modules/identity/role-permissions';
+import { LeaseContinuationService } from '../src/modules/accounting/lease-continuation.module';
 import { LeaseLifecycleService } from '../src/modules/leases';
+import { WorkOrdersService } from '../src/modules/work-orders';
 import { BookingsService } from '../src/modules/bookings';
-import { BillingEngineService } from '../src/modules/bills';
-import { Checkout } from '../src/modules/checkouts/entities/checkout.entity';
+import { BillingEngineService, PaymentsService } from '../src/modules/bills';
+import { Checkout } from '../src/modules/inspections/entities/checkout.entity';
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -19,11 +22,10 @@ import {
 import { Apartment } from '../src/modules/apartments/entities/apartment.entity';
 import { Booking } from '../src/modules/bookings/entities/booking.entity';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
-import { PaymentsService } from '../src/modules/bills';
 import { LedgerService } from '../src/modules/ledger/ledger.service';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
-import { Deposit } from '../src/modules/leases/entities/deposit.entity';
+import { Deposit } from '../src/modules/deposit-accounts/entities/deposit.entity';
 import { User } from '../src/modules/identity/entities/user.entity';
 import { Tenant } from '../src/modules/tenants/entities/tenant.entity';
 import {
@@ -396,7 +398,27 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       cost: 20,
       expenseId: null,
     });
-    await f.req.post(`${url}/${id}/accept`).set(headers).expect(201);
+    const orders = app.get(WorkOrdersService);
+    const finish = jest
+      .spyOn(orders, 'finishAcceptance')
+      .mockRejectedValueOnce(new Error('测试验收失败'));
+    try {
+      await f.req.post(`${url}/${id}/accept`).set(headers).expect(500);
+    } finally {
+      finish.mockRestore();
+    }
+    const expenses = () =>
+      dataSource.query<Array<{ id: string }>>(
+        'SELECT id FROM expenses WHERE "sourceWorkOrderId"=$1',
+        [id],
+      );
+    expect(await expenses()).toEqual([]);
+    const attempts = await Promise.all(
+      [1, 2].map(() => f.req.post(`${url}/${id}/accept`).set(headers)),
+    );
+    expect(attempts.map((r) => r.status).sort()).toEqual([201, 400]);
+    const accepted = attempts.find((r) => r.status === 201)!;
+    expect(await expenses()).toEqual([{ id: accepted.body.data.expenseId }]);
     const finished = await f.req
       .get(url)
       .set(headers)
@@ -722,7 +744,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     expect(detail.body.data.amendments).toHaveLength(1);
   });
 
-  it('未约定退房则到期自动沿用原合同，转为不定期续约并继续占用', async () => {
+  it('固定期满自动生成唯一无固定期限新约，原合同到期且房间继续占用', async () => {
     const f = await fixture();
     const signed = await f.req
       .post('/api/v1/staff/leases')
@@ -735,7 +757,13 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       endDate: today.subtract(1, 'day').toDate(),
       signedEndDate: today.subtract(1, 'day').toDate(),
     });
-    await app.get(LeaseLifecycleService).autoRenewExpiredLeases(today.toDate());
+    await Promise.all(
+      [1, 2].map(() =>
+        app
+          .get(LeaseContinuationService)
+          .autoRenewExpiredLeases(today.toDate()),
+      ),
+    );
     const detail = await f.req
       .get(`/api/v1/staff/leases/${id}`)
       .set(headers)
@@ -743,19 +771,191 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     expect(detail.body.data).toMatchObject({
       id,
       ref: signed.body.data.ref,
-      status: 'RENEWING',
-      endDate: null,
-      originalEndDate: key(-1),
+      status: 'EXPIRED',
+      endDate: key(-1),
+      occupiesRoom: false,
     });
     expect(
       await dataSource.getRepository(Lease).countBy({ roomId: f.rooms[0].id }),
-    ).toBe(1);
+    ).toBe(2);
+    const successor = await dataSource
+      .getRepository(Lease)
+      .findOneByOrFail({ renewedFromLeaseId: id });
+    expect(successor).toMatchObject({
+      status: 'ACTIVE',
+      startDate: key(0),
+      endDate: null,
+      occupiesRoom: true,
+    });
+    expect(successor.ref).not.toBe(signed.body.data.ref);
+    expect(
+      (
+        await f.req
+          .post(`/api/v1/staff/leases/${id}/checkout-plan`)
+          .set(headers)
+          .send({ terminateDate: key(0) })
+      ).status,
+    ).toBe(400);
     const room = await f.req
       .get(`/api/v1/staff/rooms/${f.rooms[0].id}`)
       .set(headers)
       .expect(200);
     expect(room.body.data.rentalStatus).toBe('RENTED');
   });
+  it('续住期间办理的退房意向随新租约接续，原约正常到期', async () => {
+    const f = await fixture();
+    const { body } = await f.req
+      .post('/api/v1/staff/leases')
+      .set(headers)
+      .send(f.lease)
+      .expect(201);
+    const id = body.data.id as string;
+    const plan = { terminateDate: key(36) };
+    await f.req
+      .post('/api/v1/staff/leases/' + id + '/checkout-plan')
+      .set(headers)
+      .send(plan)
+      .expect(201);
+    await dataSource.transaction((manager) =>
+      app
+        .get(LeaseContinuationService)
+        .continueExpiredLease(manager, id, today.add(31, 'day').toDate()),
+    );
+    const leases = dataSource.getRepository(Lease);
+    expect(await leases.findOneByOrFail({ id })).toMatchObject({
+      status: 'EXPIRED',
+      occupiesRoom: false,
+      checkoutPlan: null,
+    });
+    expect(
+      await leases.findOneByOrFail({ renewedFromLeaseId: id }),
+    ).toMatchObject({
+      status: 'ACTIVE',
+      occupiesRoom: true,
+      checkoutPlan: plan,
+    });
+  });
+
+  it('升级已转不定期的旧合同保留编号和账单，新合同接续押金', async () => {
+    const f = await fixture();
+    const signed = await f.req
+      .post('/api/v1/staff/leases')
+      .set(headers)
+      .send(f.lease)
+      .expect(201);
+    const { id, ref } = signed.body.data;
+    const runner = dataSource.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    try {
+      const migration = new LeaseContractLifecycle1797379200000();
+      const bills = await runner.manager
+        .getRepository(Bill)
+        .countBy({ leaseId: id });
+      const deposits = await runner.manager
+        .getRepository(Deposit)
+        .countBy({ leaseId: id });
+      expect(bills).toBeGreaterThan(0);
+      expect(deposits).toBeGreaterThan(0);
+      await migration.down(runner);
+      await runner.query(
+        `UPDATE leases SET status='RENEWING',"startDate"=$2,"originalEndDate"=$3,"signedEndDate"=$3,"endDate"=NULL WHERE id=$1`,
+        [id, key(-31), key(-1)],
+      );
+      await migration.up(runner);
+      const leases = runner.manager.getRepository(Lease);
+      expect(await leases.findOneByOrFail({ id })).toMatchObject({
+        ref,
+        status: 'EXPIRED',
+        endDate: key(-1),
+        occupiesRoom: false,
+      });
+      const successor = await leases.findOneByOrFail({
+        renewedFromLeaseId: id,
+      });
+      expect(successor).toMatchObject({
+        status: 'ACTIVE',
+        startDate: key(0),
+        endDate: null,
+        occupiesRoom: true,
+      });
+      expect(successor.ref).not.toBe(ref);
+      expect(
+        await runner.manager
+          .getRepository(Deposit)
+          .countBy({ leaseId: successor.id }),
+      ).toBe(deposits);
+      expect(
+        await runner.manager.getRepository(Bill).countBy({ leaseId: id }),
+      ).toBe(bills);
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  });
+
+  it('未约定续住时原租约到期，退房结算只解除占用，允许同房重新签约', async () => {
+    const f = await fixture();
+    const signed = await f.req
+      .post('/api/v1/staff/leases')
+      .set(headers)
+      .send({
+        ...f.lease,
+        startDate: key(-3),
+        endDate: key(-1),
+        autoRenew: false,
+        roomDepositAmount: 0,
+      })
+      .expect(201);
+    const { id } = signed.body.data;
+    expect(signed.body.data).toMatchObject({
+      status: 'EXPIRED',
+      occupiesRoom: true,
+      checkoutPlan: null,
+    });
+    const path = `/api/v1/staff/leases/${id}`;
+    await f.req
+      .post(path + '/checkout-plan')
+      .set(headers)
+      .send({ terminateDate: key(0) })
+      .expect(201);
+    const selected = await f.req
+      .get('/api/v1/staff/leases')
+      .set(headers)
+      .query({
+        roomId: f.rooms[0].id,
+        status: 'EXPIRED',
+        activity: 'CHECKOUT_PLANNED',
+      })
+      .expect(200);
+    expect(selected.body.data.total).toBe(1);
+    await f.req
+      .post(path + '/payments')
+      .set(headers)
+      .send({ requestId: randomUUID(), amount: 1000, method: 'CASH' })
+      .expect(201);
+    await f.req
+      .post(path + '/checkout-plan/settle')
+      .set(headers)
+      .send({
+        finalWaterReading: 0,
+        finalPowerReading: 0,
+        refundMethod: 'CASH',
+        paymentMethod: 'CASH',
+      })
+      .expect(201);
+    expect((await f.req.get(path).set(headers)).body.data).toMatchObject({
+      status: 'EXPIRED',
+      occupiesRoom: false,
+      checkoutPlan: null,
+    });
+    await f.req
+      .post('/api/v1/staff/leases')
+      .set(headers)
+      .send(f.lease)
+      .expect(201);
+  });
+
   it('退租意向独立于租约期限与出账，取消仅清除意向', async () => {
     const f = await fixture();
     const signed = await f.req

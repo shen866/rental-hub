@@ -7,7 +7,7 @@ import { BillsService, MeterReadingsService } from '../bills';
 import { ApartmentStatus } from '../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import {
-  EFFECTIVE_LEASE_STATUSES,
+  LegacyLeaseStage,
   Lease,
   LeaseStatus,
 } from '../leases/entities/lease.entity';
@@ -45,7 +45,7 @@ export class RemindersService {
     ] = await Promise.all([
       allowed(PERMISSIONS.LEASE_VIEW)
         ? this.dataSource.getRepository(Lease).find({
-            where: { status: LeaseStatus.PENDING_PAYMENT },
+            where: { legacyStage: LegacyLeaseStage.PENDING_PAYMENT },
             relations: { room: true, tenant: true },
           })
         : [],
@@ -53,7 +53,8 @@ export class RemindersService {
       allowed(PERMISSIONS.LEASE_VIEW)
         ? this.dataSource.getRepository(Lease).find({
             where: {
-              status: LeaseStatus.ACTIVE,
+              occupiesRoom: true,
+              status: In([LeaseStatus.ACTIVE, LeaseStatus.EXPIRED]),
               endDate: LessThanOrEqual(today.add(30, 'day').toDate()),
             },
             relations: { room: true, tenant: true },
@@ -81,7 +82,7 @@ export class RemindersService {
       allowed(PERMISSIONS.LEASE_VIEW)
         ? this.dataSource.getRepository(Lease).find({
             where: {
-              status: In(EFFECTIVE_LEASE_STATUSES),
+              occupiesRoom: true,
               checkoutPlan: Raw(
                 (column) => `(${column}) ->> 'terminateDate' <= :today`,
                 {
@@ -108,7 +109,7 @@ export class RemindersService {
         level: 3,
         windowDays: null,
         title: `${lease.room.roomNo} · ${lease.tenant.name}`,
-        description: '首期款待确认，到账核销后租约才会生效',
+        description: '首期款待核销',
         path: `/leases/${lease.id}`,
         dueDate: lease.reservedUntil ?? null,
         metadata: { leaseId: lease.id },
@@ -131,14 +132,17 @@ export class RemindersService {
     for (const lease of leases) {
       if (!lease.endDate) continue;
       const days = today.diff(startOfDay(lease.endDate), 'day') * -1;
-      if (days < 0 || days > 30) continue;
+      if (days > 30) continue;
       items.push({
         id: `lease-expiring-${lease.id}`,
         type: ReminderType.LEASE_EXPIRING,
         level: days <= 7 ? 2 : 1,
         windowDays: days <= 7 ? 7 : 30,
         title: `${lease.room.roomNo} · ${lease.tenant.name}`,
-        description: `${days} 天后租约到期`,
+        description:
+          days < 0
+            ? `租约已到期 ${-days} 天，房间仍在占用，请办理清退`
+            : `${days} 天后租约到期`,
         path: `/leases/${lease.id}`,
         dueDate: lease.endDate,
         metadata: { leaseId: lease.id },
@@ -151,7 +155,7 @@ export class RemindersService {
         ? await this.dataSource.getRepository(Lease).find({
             where: {
               room: { apartmentId: master.apartmentId },
-              status: In([LeaseStatus.ACTIVE, LeaseStatus.EXPIRED]),
+              occupiesRoom: true,
             },
             relations: { room: true, tenant: true },
           })

@@ -1,3 +1,4 @@
+import { LeaseChargeAgreementsService } from './services/lease-charge-agreements.service';
 import { ContractChargeCorrectionsService } from './services/contract-charge-corrections.service';
 import { BillStatementItem } from './entities/bill-statement-item.entity';
 import { BillStatement } from './entities/bill-statement.entity';
@@ -10,10 +11,10 @@ import { BillAudit } from './entities/bill-audit.entity';
 import { BillingAttempt } from '../../shared/database/billing-attempt.entity';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ApartmentsModule } from '../apartments/apartments.module';
+import { RentalPropertiesModule } from '../rental-properties/rental-properties.module';
 import { Room } from '../apartments/entities/room.entity';
 import { LeaseDataModule } from '../leases/lease-data.module';
-import { LeaseDepositModule } from '../leases/lease-deposit.module';
+import { LeaseDepositModule } from '../deposit-accounts/lease-deposit.module';
 import { LeaseBillingCursorModule } from '../leases/lease-billing-cursor.module';
 import { LeaseLifecycleModule } from '../leases/lease-lifecycle.module';
 import { BillsService } from './services/bills.service';
@@ -21,7 +22,7 @@ import { MeterReadingsService } from './services/meter-readings.service';
 import { PaymentsService } from './services/payments.service';
 import { SettlementBillService } from './services/settlement-bill.service';
 import { Bill } from './entities/bill.entity';
-import { MeterReading } from './entities/meter-reading.entity';
+import { MeterReading } from '../apartments/entities/meter-reading.entity';
 import { Payment } from './entities/payment.entity';
 import { PaymentAllocation } from './entities/payment-allocation.entity';
 import { PaymentRefund } from './entities/payment-refund.entity';
@@ -38,7 +39,7 @@ import { PaymentsController } from './controllers/payments.controller';
  */
 @Module({
   imports: [
-    ApartmentsModule,
+    RentalPropertiesModule,
     LeaseDataModule,
     LeaseDepositModule,
     LeaseBillingCursorModule,
@@ -65,6 +66,7 @@ import { PaymentsController } from './controllers/payments.controller';
     PaymentsController,
   ],
   providers: [
+    LeaseChargeAgreementsService,
     ContractChargeCorrectionsService,
     LeaseChargesService,
     ExtraBillsService,
@@ -76,6 +78,7 @@ import { PaymentsController } from './controllers/payments.controller';
     SettlementBillService,
   ],
   exports: [
+    LeaseChargeAgreementsService,
     ContractChargeCorrectionsService,
     LeaseChargesService,
     BillingEngineService,

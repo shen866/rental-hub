@@ -1,11 +1,9 @@
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
-import { ApartmentsService, RoomLifecycleService } from '../../apartments';
+import { ApartmentsService } from '../../apartments';
+import { RoomLifecycleService } from '../../rental-properties';
 import { Room } from '../../apartments/entities/room.entity';
-import { LeaseChargeQueryService } from './lease-charge-query.service';
-import { BillsService } from '../../bills';
-import { TenantsService } from '../../tenants';
 import { LeaseAmendment } from '../entities/lease-amendment.entity';
 import { Lease, LeaseStatus, RentCycle } from '../entities/lease.entity';
 import { LeaseLifecycleService } from './lease-lifecycle.service';
@@ -28,7 +26,7 @@ describe('LeasesService 合同变更历史', () => {
       masterLeaseId: 'master-1',
       status: LeaseStatus.ACTIVE,
       startDate: utc('2025-01-01'),
-      endDate: utc('2025-12-31'),
+      endDate: utc('2098-12-31'),
       rentCycle: RentCycle.MONTHLY,
       paymentDay: 1,
       rentAmount: 3000,
@@ -88,12 +86,9 @@ describe('LeasesService 合同变更历史', () => {
         LeasesService,
         { provide: getRepositoryToken(Lease), useValue: leaseRepo },
         { provide: getRepositoryToken(Room), useValue: {} },
-        { provide: TenantsService, useValue: {} },
         { provide: DataSource, useValue: dataSource },
         { provide: ApartmentsService, useValue: {} },
         { provide: RoomLifecycleService, useValue: {} },
-        { provide: BillsService, useValue: {} },
-        { provide: LeaseChargeQueryService, useValue: {} },
         {
           provide: LeaseLifecycleService,
           useValue: { hasExpired: jest.fn().mockReturnValue(false) },

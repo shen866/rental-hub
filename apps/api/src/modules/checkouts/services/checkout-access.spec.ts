@@ -1,5 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
-import { Checkout } from '../entities/checkout.entity';
+import { Checkout } from '../../inspections/entities/checkout.entity';
 import {
   assertCheckoutManage,
   assertCheckoutView,

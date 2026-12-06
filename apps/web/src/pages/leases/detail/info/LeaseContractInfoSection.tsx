@@ -4,7 +4,7 @@ import { useAuth } from '../../../../auth/AuthContext';
 import { hasPermission } from '../../../../lib/permissions';
 import LeaseCorrectionPopup from './LeaseCorrectionPopup';
 import { correctionChanges } from './lease-correction-fields';
-import { Button, Card, Tag, Space } from 'antd-mobile';
+import { Button, Card, Tag } from 'antd-mobile';
 import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../../../lib/status-color';
 import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
@@ -26,11 +26,10 @@ export default function LeaseContractInfoSection({
   const { user } = useAuth();
   const [editing, setEditing] = useState(false);
   const canCorrect =
-    hasPermission(user, 'lease:manage') &&
-    ['ACTIVE', 'RENEWING', 'PENDING_CHECKOUT'].includes(lease.status);
+    hasPermission(user, 'lease:manage') && lease.status === 'ACTIVE';
   const signedEndDate =
     lease.signedEndDate ?? lease.originalEndDate ?? lease.endDate;
-  const isAutoRenewing = lease.status === 'RENEWING' && lease.endDate === null;
+
   return (
     <Card
       extra={
@@ -84,23 +83,52 @@ export default function LeaseContractInfoSection({
           },
           { label: '付款日', value: `每月 ${lease.paymentDay} 日` },
           { label: '约定房租押金', value: formatMoney(lease.depositAmount) },
-          {
-            label: '自动续租',
-            value: (
-              <Space wrap align="center">
-                <span>{lease.autoRenew ? '开启' : '关闭'}</span>
-                {isAutoRenewing && (
-                  <Tag
-                    className="status-tag"
-                    color={mobileStatusColor('RENEWING')}
-                    fill="outline"
-                  >
-                    自动续期中
-                  </Tag>
-                )}
-              </Space>
-            ),
-          },
+          ...(lease.endDate
+            ? [
+                {
+                  label: '到期自动续住',
+                  value: lease.autoRenew ? '已约定' : '未约定',
+                },
+              ]
+            : []),
+          ...(lease.renewedFromLeaseId
+            ? [
+                {
+                  label: '续住来源',
+                  value: (
+                    <Button
+                      size="small"
+                      fill="none"
+                      onClick={() =>
+                        navigate(`/leases/${lease.renewedFromLeaseId}`)
+                      }
+                    >
+                      查看原租约
+                    </Button>
+                  ),
+                },
+              ]
+            : []),
+          ...(lease.managementHandoverId
+            ? [
+                {
+                  label: '解约原因',
+                  value: hasPermission(user, 'master_lease:view') ? (
+                    <Button
+                      size="small"
+                      fill="none"
+                      onClick={() =>
+                        navigate(`/master-leases/${lease.managementHandoverId}`)
+                      }
+                    >
+                      查看交割档案
+                    </Button>
+                  ) : (
+                    '公寓交割'
+                  ),
+                },
+              ]
+            : []),
           ...(lease.autoRenewedAt
             ? [
                 {
@@ -121,7 +149,7 @@ export default function LeaseContractInfoSection({
               ]
             : []),
           ...(lease.terminatedAt
-            ? [{ label: '退租时间', value: formatDate(lease.terminatedAt) }]
+            ? [{ label: '占用结束时间', value: formatDate(lease.terminatedAt) }]
             : []),
           ...(lease.importHandover
             ? [

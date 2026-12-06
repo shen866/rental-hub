@@ -1,4 +1,3 @@
-import { ApartmentsService } from '../../apartments';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
@@ -12,7 +11,6 @@ describe('ExpireMasterLeasesService', () => {
   let service: ExpireMasterLeasesService;
   let masterLeasesRepo: { find: jest.Mock };
   let masterLeasesManager: { update: jest.Mock };
-  let apartments: { expireApartment: jest.Mock };
   let outbox: { record: jest.Mock };
 
   /** 业务今日 2026-09-14（上海日界） */
@@ -23,13 +21,11 @@ describe('ExpireMasterLeasesService', () => {
     masterLeasesManager = {
       update: jest.fn().mockResolvedValue({ affected: 1 }),
     };
-    apartments = { expireApartment: jest.fn() };
     outbox = { record: jest.fn().mockResolvedValue(undefined) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ExpireMasterLeasesService,
-        { provide: ApartmentsService, useValue: apartments },
         { provide: 'MasterLeaseRepository', useValue: masterLeasesRepo },
         {
           provide: DataSource,
@@ -70,16 +66,6 @@ describe('ExpireMasterLeasesService', () => {
       }),
       { status: MasterLeaseStatus.EXPIRED },
     );
-    expect(apartments.expireApartment).toHaveBeenCalledWith(
-      'a1',
-      'ml-1',
-      expect.anything(),
-    );
-    expect(apartments.expireApartment).toHaveBeenCalledWith(
-      'a2',
-      'ml-2',
-      expect.anything(),
-    );
     expect(outbox.record).toHaveBeenCalledTimes(2);
     expect(outbox.record).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -101,7 +87,6 @@ describe('ExpireMasterLeasesService', () => {
     expect(result).toEqual({ expiredCount: 0, masterLeaseIds: [] });
     expect(masterLeasesManager.update).not.toHaveBeenCalled();
     expect(outbox.record).not.toHaveBeenCalled();
-    expect(apartments.expireApartment).not.toHaveBeenCalled();
   });
 
   it('幂等：EXPIRED 合同再次执行不再命中', async () => {
@@ -126,6 +111,5 @@ describe('ExpireMasterLeasesService', () => {
 
     expect(result).toEqual({ expiredCount: 0, masterLeaseIds: [] });
     expect(outbox.record).not.toHaveBeenCalled();
-    expect(apartments.expireApartment).not.toHaveBeenCalled();
   });
 });

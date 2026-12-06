@@ -1,1 +1,9 @@
 export { WorkOrderAvailabilityService } from './services/work-order-availability.service';
+export { WorkOrdersService } from './work-orders.service';
+export {
+  CompleteWorkOrderDto,
+  CreateWorkOrderDto,
+  ListWorkOrdersQueryDto,
+  TransferWorkOrderDto,
+  WorkOrderDto,
+} from './dto/work-order.dto';

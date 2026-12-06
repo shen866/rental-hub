@@ -1,9 +1,11 @@
-import { KeyDepositsService } from '../../leases';
+import { LeaseCheckoutPlansService, LeaseLifecycleService } from '../../leases';
+import { KeyDepositsService, DepositService } from '../../deposit-accounts';
 import { WorkOrderAvailabilityService } from '../../work-orders';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
-import { ApartmentsService, RoomLifecycleService } from '../../apartments';
+import { ApartmentManagementService } from '../../master-leases';
+import { RoomLifecycleService } from '../../rental-properties';
 import { Room } from '../../apartments/entities/room.entity';
 import { Bill, BillStatus } from '../../bills/entities/bill.entity';
 import {
@@ -11,11 +13,10 @@ import {
   PaymentsService,
   SettlementBillService,
 } from '../../bills';
-import { DepositTransaction } from '../../leases/entities/deposit-transaction.entity';
+import { DepositTransaction } from '../../deposit-accounts/entities/deposit-transaction.entity';
 import { Lease } from '../../leases/entities/lease.entity';
-import { DepositService, LeaseLifecycleService } from '../../leases';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
-import { LandlordDepositTransaction } from '../../master-leases/entities/landlord-deposit-transaction.entity';
+import { LandlordDepositTransaction } from '../../deposit-accounts/entities/landlord-deposit-transaction.entity';
 import { Disbursement } from '../../expenses/entities/disbursement.entity';
 import { Payment } from '../../bills/entities/payment.entity';
 import { PaymentAllocation } from '../../bills/entities/payment-allocation.entity';
@@ -23,7 +24,7 @@ import { MasterLeaseLifecycleService } from '../../master-leases';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { AuditService } from '../../audit';
 import { CheckoutService } from '../checkout.service';
-import { Checkout } from '../entities/checkout.entity';
+import { Checkout } from '../../inspections/entities/checkout.entity';
 import { Settlement } from '../entities/settlement.entity';
 import { CheckoutQueryService } from '../services/checkout-query.service';
 import { CheckoutVoidService } from '../services/checkout-void.service';
@@ -112,6 +113,7 @@ export type CheckoutTestHarness = {
   services: {
     checkout: CheckoutService;
     queries: CheckoutQueryService;
+    plans: LeaseCheckoutPlansService;
     leaseCheckout: LeaseCheckoutService;
     voids: CheckoutVoidService;
     depositSettlement: DepositSettlementService;
@@ -144,8 +146,7 @@ export type CheckoutTestHarness = {
     recordRefund: jest.Mock;
   };
   apartmentsService: {
-    restoreCurrentMasterLease: jest.Mock;
-    updateStatusFromMasterLease: jest.Mock;
+    restore: jest.Mock;
   };
   outbox: { record: jest.Mock };
   manager: EntityManager;
@@ -235,8 +236,7 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
     }),
   };
   const apartmentsService = {
-    restoreCurrentMasterLease: jest.fn(),
-    updateStatusFromMasterLease: jest.fn(),
+    restore: jest.fn(),
   };
   const outbox = { record: jest.fn() };
 
@@ -288,6 +288,7 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
       },
       CheckoutService,
       CheckoutQueryService,
+      LeaseCheckoutPlansService,
       LeaseCheckoutService,
       CheckoutVoidService,
       DepositSettlementService,
@@ -302,7 +303,7 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
       { provide: BillingEngineService, useValue: { billUpTo: jest.fn() } },
       { provide: PaymentsService, useValue: paymentsService },
       { provide: DepositService, useValue: depositService },
-      { provide: ApartmentsService, useValue: apartmentsService },
+      { provide: ApartmentManagementService, useValue: apartmentsService },
       { provide: OutboxPublisher, useValue: outbox },
       { provide: AuditService, useValue: { record: jest.fn() } },
     ],
@@ -312,6 +313,7 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
     services: {
       checkout: module.get(CheckoutService),
       queries: module.get(CheckoutQueryService),
+      plans: module.get(LeaseCheckoutPlansService),
       leaseCheckout: module.get(LeaseCheckoutService),
       voids: module.get(CheckoutVoidService),
       depositSettlement: module.get(DepositSettlementService),

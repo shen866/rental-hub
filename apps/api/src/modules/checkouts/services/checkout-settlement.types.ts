@@ -2,7 +2,7 @@ import type { TerminateLeaseDto } from '../dto/terminate-lease.dto';
 import type { ReceivableDraft } from '../../bills/entities/receivable.types';
 import type { Lease } from '../../leases/entities/lease.entity';
 import type { RentSettlementMode } from '../../../shared/rent-settlement-mode';
-import type { Checkout } from '../entities/checkout.entity';
+import type { Checkout } from '../../inspections/entities/checkout.entity';
 
 /** 退租上下文：锁定后的租约、退租日与已生成的验收单 */
 export type TerminationContext = {

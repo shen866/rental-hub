@@ -1,3 +1,5 @@
+import { saveMeterReading } from './utils/save-meter-reading';
+import { monthOf } from '../../common/utils/date.util';
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { Meter, MeterType } from './entities/meter.entity';
@@ -45,6 +47,48 @@ export class MetersService {
       .orIgnore()
       .execute();
     return meters.findOneByOrFail({ roomId, type });
+  }
+
+  /** 写入租约的初始水电读数（month 为起租日所在月）；未提供的读数跳过 */
+  async saveInitialReadings(
+    lease: { id: string; startDate: Date; roomId: string },
+    waterValue?: number,
+    powerValue?: number,
+    manager?: EntityManager,
+  ): Promise<void> {
+    if (!manager)
+      return this.dataSource.transaction((transaction) =>
+        this.saveInitialReadings(lease, waterValue, powerValue, transaction),
+      );
+    const month = monthOf(lease.startDate);
+    const base = {
+      leaseId: lease.id,
+      month,
+    };
+    if (waterValue !== undefined) {
+      const meter = await this.findOrCreateRoomMeter(
+        lease.roomId,
+        MeterType.WATER,
+        manager,
+      );
+      await saveMeterReading(manager, {
+        ...base,
+        meterId: meter.id,
+        value: waterValue,
+      });
+    }
+    if (powerValue !== undefined) {
+      const meter = await this.findOrCreateRoomMeter(
+        lease.roomId,
+        MeterType.POWER,
+        manager,
+      );
+      await saveMeterReading(manager, {
+        ...base,
+        meterId: meter.id,
+        value: powerValue,
+      });
+    }
   }
 
   private meters(manager?: EntityManager) {

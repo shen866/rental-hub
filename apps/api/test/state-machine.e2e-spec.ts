@@ -1,21 +1,19 @@
+import { AcceptWorkOrderService } from '../src/modules/accounting/accept-work-order.service';
 import { BadRequestException, INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import {
-  Apartment,
-  ApartmentStatus,
-} from '../src/modules/apartments/entities/apartment.entity';
+import { Apartment } from '../src/modules/apartments/entities/apartment.entity';
 import {
   Room,
   RoomStatus,
 } from '../src/modules/apartments/entities/room.entity';
-import { PaymentMethod } from '../src/modules/bills/entities/payment-method.enum';
+import { PaymentMethod } from '../src/shared/payment-method.enum';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
 import {
   Checkout,
   CheckoutStatus,
-} from '../src/modules/checkouts/entities/checkout.entity';
+} from '../src/modules/inspections/entities/checkout.entity';
 import {
   Settlement,
   SettlementStatus,
@@ -79,7 +77,6 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
     const apartment = await dataSource.getRepository(Apartment).save({
       name: '状态机测试公寓',
       address: '状态机测试地址',
-      status: ApartmentStatus.OPERATING,
     });
     const masterLease = await dataSource.getRepository(MasterLease).save({
       apartmentId: apartment.id,
@@ -92,10 +89,12 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
       startDate: date('2026-01-01'),
       endDate: date('2099-12-31'),
       status: MasterLeaseStatus.ACTIVE,
+      takenOverAt: new Date(),
     });
-    await dataSource.getRepository(Apartment).update(apartment.id, {
-      currentMasterLeaseId: masterLease.id,
-    });
+    await dataSource.query(
+      'INSERT INTO apartment_management ("apartmentId","currentMasterLeaseId") VALUES ($1,$2)',
+      [apartment.id, masterLease.id],
+    );
     const room = await dataSource.getRepository(Room).save({
       apartmentId: apartment.id,
       roomNo: '101',
@@ -129,10 +128,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
       waterUnitPrice: 4,
       powerUnitPrice: 0.8,
       status,
-      terminatedAt: [
-        LeaseStatus.TERMINATED,
-        LeaseStatus.TERMINATED_EARLY,
-      ].includes(status)
+      terminatedAt: [LeaseStatus.TERMINATED].includes(status)
         ? new Date()
         : null,
     });
@@ -320,12 +316,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
       [lease.id, '2026-11-20'],
     );
 
-    for (const status of [
-      LeaseStatus.PENDING_PAYMENT,
-      LeaseStatus.ACTIVE,
-      LeaseStatus.EXPIRED,
-      LeaseStatus.RENEWING,
-    ]) {
+    for (const status of [LeaseStatus.ACTIVE, LeaseStatus.EXPIRED]) {
       await expect(createLease(fixture, status)).rejects.toMatchObject({
         code: '23505',
         constraint: 'uq_leases_room_active',
@@ -376,7 +367,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
       assigneeId: assignee.id,
     });
 
-    await service.accept(order.id, operatorId);
+    await app.get(AcceptWorkOrderService).accept(order.id, operatorId);
     await expect(service.transfer(order.id, operatorId)).rejects.toBeInstanceOf(
       BadRequestException,
     );

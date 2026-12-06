@@ -24,14 +24,6 @@ import LeaseStatusSection from '../../leases/LeaseStatusSection';
 import RoomLeaseRecords from './leases/RoomLeaseRecords';
 import RoomProfitSection from './overview/RoomProfitSection';
 
-const currentLeaseStatuses = [
-  'PENDING_START',
-  'TRANSFER_OUT',
-  'ACTIVE',
-  'RENEWING',
-  'PENDING_CHECKOUT',
-];
-
 /** 房间详情展示经营数据、租约、基础资料和历史记录。 */
 export default function RoomDetailPage() {
   const goBack = usePageBack();
@@ -71,9 +63,7 @@ export default function RoomDetailPage() {
 
   const canViewBills = hasPermission(user, 'bill:view');
   const leases = leasesQuery.data?.data.items ?? [];
-  const current = leases.find((lease) =>
-    currentLeaseStatuses.includes(lease.status),
-  );
+  const current = leases.find((lease) => lease.occupiesRoom);
 
   const canManageLease = hasPermission(user, 'lease:manage');
   const settlementDue =
@@ -156,7 +146,7 @@ export default function RoomDetailPage() {
               <>
                 {room.status === 'VACANT' &&
                   !room.hasOpenBooking &&
-                  room.apartment?.status === 'OPERATING' &&
+                  room.apartment?.canRent &&
                   canManageLease && (
                     <Button
                       block
