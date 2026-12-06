@@ -1,10 +1,8 @@
-import { FindOperator, EntityManager, In, Not, Repository } from 'typeorm';
-import { businessToday, dateKeyOf } from '../../../common/utils/date.util';
+import { EntityManager, In, Not, Repository } from 'typeorm';
 import type { RoomCounts } from '../../../shared/room-layout';
 import { WorkOrderAvailabilityService } from '../../work-orders';
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -19,80 +17,11 @@ export class PropertyRoomRecords {
     protected readonly workOrderAvailability: WorkOrderAvailabilityService,
   ) {}
 
-  async assertOccupied(manager: EntityManager, roomId: string): Promise<void> {
-    const room = await this.lockRoom(manager, roomId);
-    if (!HELD_ROOM_STATUSES.includes(room.status))
-      throw new ConflictException('房间未被租约占用，不能激活租约');
-  }
-
-  /** 换房或退房结算完成后立即释放旧房。 */
-  async releaseRoom(manager: EntityManager, roomId: string): Promise<void> {
-    const result = await this.roomRepo(manager).update(
-      { id: roomId, status: In(HELD_ROOM_STATUSES) },
-      {
-        status: RoomStatus.VACANT,
-        handoverOn: null,
-        vacantSince: new Date(),
-      },
-    );
-    if (!result.affected) {
-      throw new ConflictException('房间当前不在租，不能完成退租');
-    }
-  }
-
-  /** 租约锁内同步退租意向；撤回时按原起租日恢复入住进度。 */
-  async setCheckoutPlanned(
-    manager: EntityManager,
-    roomId: string,
-    startDate: Date,
-    planned: boolean,
-  ) {
-    const moveInOn = dateKeyOf(startDate);
-    const pendingMoveIn = !planned && moveInOn > businessToday();
-    const result = await this.roomRepo(manager).update(
-      { id: roomId, status: In(HELD_ROOM_STATUSES) },
-      {
-        status: planned
-          ? RoomStatus.PENDING_MOVE_OUT
-          : pendingMoveIn
-            ? RoomStatus.PENDING_MOVE_IN
-            : RoomStatus.OCCUPIED,
-        handoverOn: pendingMoveIn ? moveInOn : null,
-      },
-    );
-    if (!result.affected) throw new ConflictException('房间占用状态已变化');
-  }
-
-  /** 交接日按已失效的旧合同释放房间，停机补跑仍从原交接日计算空置。 */
-  async releaseTransferredRoom(
-    manager: EntityManager,
-    roomId: string,
-    effectiveAt: Date,
-  ) {
-    const result = await this.roomRepo(manager).update(
-      { id: roomId, status: RoomStatus.PENDING_MOVE_OUT },
-      { status: RoomStatus.VACANT, vacantSince: effectiveAt, handoverOn: null },
-    );
-    if (!result.affected)
-      throw new ConflictException('换房旧约与房间状态不一致');
-  }
-
   /** 上游退出后，全部出租单元进入终态。 */
   async exitRooms(manager: EntityManager, apartmentId: string): Promise<void> {
     await this.roomRepo(manager).update(
       { apartmentId, status: Not(RoomStatus.EXITED) },
       { status: RoomStatus.EXITED, vacantSince: null, handoverOn: null },
-    );
-  }
-
-  /** 作废上游退出时，将未重新使用的单元恢复为可出租。 */
-  async restoreExitedRooms(
-    manager: EntityManager,
-    apartmentId: string,
-  ): Promise<void> {
-    await this.roomRepo(manager).update(
-      { apartmentId, status: RoomStatus.EXITED },
-      { status: RoomStatus.VACANT, vacantSince: new Date() },
     );
   }
 
@@ -231,38 +160,7 @@ export class PropertyRoomRecords {
     if (!room) throw new NotFoundException('房间不存在');
     return room;
   }
-  protected async recordMoveIn(
-    manager: EntityManager,
-    roomId: string,
-    moveInOn: string | null,
-  ) {
-    await this.roomRepo(manager).update(roomId, {
-      status: moveInOn ? RoomStatus.PENDING_MOVE_IN : RoomStatus.OCCUPIED,
-      handoverOn: moveInOn,
-      vacantSince: null,
-    });
-  }
-
-  protected async restoreVacantRoom(manager: EntityManager, roomId: string) {
-    const result = await this.roomRepo(manager).update(
-      { id: roomId, status: RoomStatus.VACANT },
-      { status: RoomStatus.OCCUPIED, vacantSince: null },
-    );
-    if (!result.affected) {
-      throw new ConflictException('房间已被重新使用，不能恢复历史租约');
-    }
-  }
-
   protected async markManaged(manager: EntityManager, id: string) {
     await this.roomRepo(manager).update(id, { managedAt: new Date() });
-  }
-  protected async recordDueMoveIns(
-    manager: EntityManager,
-    roomIds: FindOperator<string>,
-  ) {
-    await this.roomRepo(manager).update(
-      { status: RoomStatus.PENDING_MOVE_IN, id: roomIds },
-      { status: RoomStatus.OCCUPIED, handoverOn: null, vacantSince: null },
-    );
   }
 }

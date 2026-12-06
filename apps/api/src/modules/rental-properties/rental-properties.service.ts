@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { ApartmentsService } from '../apartments';
+import { ApartmentsService, ListApartmentsQueryDto } from '../apartments';
 import { RoomsService } from './rooms.service';
 import { RoomLifecycleService } from './room-lifecycle.service';
 import { RoomStatus } from '../apartments/entities/room.entity';
@@ -14,6 +14,21 @@ export class RentalPropertiesService {
     private readonly rooms: RoomsService,
     private readonly roomLifecycle: RoomLifecycleService,
   ) {}
+  /** 一次读出本页公寓内的预订标记，保留分页顺序。 */
+  async listApartments(query: ListApartmentsQueryDto) {
+    const page = await this.apartments.list(query);
+    const rooms = await this.rooms.withBookingFlags(
+      page.items.flatMap((a) => a.rooms ?? []),
+    );
+    const byId = new Map(rooms.map((r) => [r.id, r]));
+    return {
+      ...page,
+      items: page.items.map((a) => ({
+        ...a,
+        rooms: a.rooms.map((r) => byId.get(r.id)!),
+      })),
+    };
+  }
   /** 根据房东查看权限补齐当前承包合同的联系人。 */
   async getApartment(id: string, includeLandlord: boolean) {
     const apartment = await this.apartments.getById(id);
@@ -30,6 +45,7 @@ export class RentalPropertiesService {
           phone: lease.landlord.phone,
         };
     }
+    apartment.rooms = await this.rooms.withBookingFlags(apartment.rooms);
     return apartment;
   }
   /** 仍有租约占用的公寓须先办理退租。 */

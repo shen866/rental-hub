@@ -1219,6 +1219,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       .send({ ...data, requestId: id, depositAmount: 1 })
       .expect(409);
     expect(await availableRooms(f, 0, 30)).not.toContain(roomId);
+    await dataSource.getRepository(Booking).save({ contactName: '尚未选房' });
     const candidates = await f.req
       .get('/api/v1/staff/rooms')
       .set(headers)

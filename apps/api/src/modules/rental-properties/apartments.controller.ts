@@ -56,7 +56,7 @@ export class ApartmentsController {
   @ApiOperation({ summary: '公寓列表（服务端分页；可按状态/关键词筛选）' })
   @ApiOkResponse({ type: PaginatedResponse(Apartment) })
   list(@Query() query: ListApartmentsQueryDto) {
-    return this.apartmentsService.list(query);
+    return this.rental.listApartments(query);
   }
 
   @Get('options')

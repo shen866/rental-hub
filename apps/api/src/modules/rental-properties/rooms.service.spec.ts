@@ -19,6 +19,7 @@ describe('RoomsService', () => {
   let rental: RentalPropertiesService;
   let service: RoomsService;
   let roomsRepository: {
+    manager: { query: jest.Mock };
     find: jest.Mock;
     findAndCount: jest.Mock;
     findOne: jest.Mock;
@@ -38,6 +39,7 @@ describe('RoomsService', () => {
 
   beforeEach(async () => {
     roomsRepository = {
+      manager: { query: jest.fn().mockResolvedValue([]) },
       find: jest.fn(),
       findAndCount: jest.fn(),
       findOne: jest.fn(),
