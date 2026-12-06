@@ -75,7 +75,7 @@ export default function LeaseChargeForm({
       <p className="supporting-text form-hint">
         {charge
           ? '仅调整未出账月份，已有账单保持原金额。'
-          : '从开通日计费，首个租赁月按剩余天数折算，之后按月收取。'}
+          : '从开通后的第一个完整账期随租约出账，账期首日开通则计入当期。零头费用请通过「临时收费」手动收取。'}
       </p>
       <SheetForm
         initialValues={{

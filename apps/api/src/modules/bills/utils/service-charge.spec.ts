@@ -1,14 +1,17 @@
-import { firstServiceMonthAmount } from './service-charge';
+import { serviceChargePeriod } from './service-charge';
 
-describe('首月网费按实际账期天数', () => {
+describe('服务费沿用租金账期', () => {
   it.each([
-    ['2026-12-15', '2027-01-05', 9.68],
-    ['2026-11-15', '2026-11-15', 30],
-    ['2026-11-15', '2026-12-14', 1],
-    ['2026-01-31', '2026-02-01', 28.93],
-    ['2024-01-31', '2024-02-01', 28.97],
-    ['2026-01-31', '2026-03-30', 0.97],
-  ])('%s 起租、%s 开通，月费30元首月为 %s', (start, opening, expected) => {
-    expect(firstServiceMonthAmount(30, start, opening)).toBe(expected);
+    ['2024-01-31', '2024-02-28', 1],
+    ['2024-02-29', '2024-03-30', 1],
+    ['2024-01-31', '2024-04-29', 3],
+    ['2024-01-31', '2024-02-15', 0],
+  ] as const)('月末起租，%s 至 %s 包含 %i 个完整月', (start, end, months) => {
+    const period = serviceChargePeriod(
+      '2024-01-31',
+      { periodStart: start, periodEnd: end },
+      null,
+    );
+    expect(period?.months ?? 0).toBe(months);
   });
 });

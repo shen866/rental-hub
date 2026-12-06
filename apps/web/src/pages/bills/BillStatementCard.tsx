@@ -1,5 +1,5 @@
 import { Tag } from 'antd-mobile';
-import { RightOutline } from 'antd-mobile-icons';
+import { BillOutline, RightOutline } from 'antd-mobile-icons';
 import { billName, type BillStatementDto } from '@rental-hub/api-client';
 import ActionCard from '../../components/ActionCard';
 import { formatDate, formatMoney } from '../../lib/format';
@@ -7,7 +7,7 @@ import ShareBillPopup from './ShareBillPopup';
 import useStatementCardActions from './useStatementCardActions';
 import { statementStatus, statementStatusColor } from './statement-status';
 
-/** 按租客和房间展示当前待收余额及收款入口。 */
+/** 按房间标识账单，展示租客、当前余额及可用操作。 */
 export default function BillStatementCard({
   statement,
 }: {
@@ -17,91 +17,64 @@ export default function BillStatementCard({
     useStatementCardActions(statement);
   const lease = statement.fees[0]?.lease;
   const status = statementStatus(statement);
-  const tenant = lease?.tenant?.name || '租客';
-  const room = [lease?.room?.apartment?.name, lease?.room?.roomNo]
-    .filter(Boolean)
-    .join(' · ');
-  const isSettled = status === '已结清';
-  const showRefund =
-    statement.collectibleAmount === 0 && statement.refundAmount > 0;
-  const balance = isSettled
-    ? { label: '实际收款', amount: statement.paidAmount }
-    : showRefund
-      ? { label: '待退金额', amount: statement.refundAmount }
-      : { label: '当前待收', amount: statement.collectibleAmount };
+  const tenant = lease?.tenant?.name;
+  const room =
+    [lease?.room?.apartment?.name, lease?.room?.roomNo]
+      .filter(Boolean)
+      .join(' · ') || '房间信息缺失';
   return (
     <>
       <ActionCard
         onView={onView}
         actions={actions}
-        aria-label={`账单 ${statement.ref} 的操作`}
+        aria-label={`${room} 账单 ${statement.ref} 的操作`}
         className="self-stretch min-w-0 [overflow-wrap:anywhere] card-frame relative isolate"
       >
-        <header className="flex items-center gap-3">
+        <header className="mb-3 flex items-center gap-3 [border-bottom:1px_dashed_var(--line)] pb-3 max-lg:mb-2 max-lg:pb-2">
           <span
-            className="w-10 h-10 rounded-[12px] grid place-items-center bg-surface-warning text-status-warning font-bold"
+            className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-surface-info text-xl text-primary"
             aria-hidden="true"
           >
-            {tenant.slice(0, 1)}
+            <BillOutline />
           </span>
-          <div className="flex-1 min-w-0 [&_strong]:text-[16px] [&_strong]:mr-1 [&>span]:text-muted [&>span]:text-[12px]">
-            <div>
-              <strong>{tenant}</strong>{' '}
-              <Tag fill="outline" color={statementStatusColor(status)}>
-                {status}
-              </Tag>
+          <div className="min-w-0 flex-1">
+            <strong className="block text-base tabular-nums">{room}</strong>
+            <div className="flex flex-wrap gap-x-3 text-xs text-muted">
+              {tenant && <span className="truncate">租客 {tenant}</span>}
+              <span className="tabular-nums">账单号 {statement.ref}</span>
             </div>
-            <span>{room}</span>
           </div>
+          <Tag
+            className="shrink-0"
+            fill="outline"
+            color={statementStatusColor(status)}
+          >
+            {status}
+          </Tag>
           <RightOutline
             aria-hidden="true"
             className="flex-none text-muted pointer-events-none"
           />
         </header>
         <dl
-          className="[&_dt]:text-muted [&_dt]:text-[12px] grid grid-cols-[1.2fr_1fr] gap-3 my-3 mx-0 pt-3
-        [border-top:1px_dashed_var(--line)] [&_dd]:[margin:3px_0_0] [&_dd]:[font-weight:550] [&_dd]:tabular-nums
-        [&>div:nth-child(2)]:text-right max-lg:mbs-2 max-lg:mbe-1 max-lg:pt-2"
+          className="m-0 grid grid-cols-2 gap-x-3 [&_dt]:mb-0.5 [&_dt]:text-[11px] [&_dt]:leading-tight [&_dt]:font-light [&_dt]:text-muted
+            [&_dd]:m-0 [&_dd]:text-xl [&_dd]:leading-tight [&_dd]:font-semibold [&_dd]:tabular-nums"
         >
           <div>
-            <dt>账单号</dt>
-            <dd>{statement.ref}</dd>
+            <dt>账单总金额</dt>
+            <dd className="text-[color:color-mix(in_srgb,var(--brand-ink)_80%,black)]">
+              {formatMoney(statement.totalAmount)}
+            </dd>
           </div>
-          <div>
-            <dt>应收截止日</dt>
-            <dd>
-              {formatDate(statement.dueDate).slice(5).replace('-', ' 月 ')} 日
+          <div className="text-right">
+            <dt>待收金额</dt>
+            <dd className="text-primary">
+              {formatMoney(statement.collectibleAmount)}
             </dd>
           </div>
         </dl>
-        <div
-          className="scope-bill-statement-card-balance flex items-center gap-3 [&_small]:text-muted [&_small]:text-[12px]
-        justify-between py-1 px-0 [&_small]:block [&_small]:mt-0.5 [&_strong]:text-[1.25rem]
-        [&_strong]:tabular-nums [&_strong]:[letter-spacing:-0.03em] [&_strong]:text-primary max-lg:py-0"
-        >
-          <div>
-            {balance.label}
-            <small>
-              {isSettled
-                ? `账单金额 ${formatMoney(statement.totalAmount)}`
-                : `已收 ${formatMoney(statement.paidAmount)}`}
-              {!showRefund &&
-                statement.refundAmount > 0 &&
-                ` · 待退 ${formatMoney(statement.refundAmount)}`}
-            </small>
-          </div>
-          <strong
-            className={
-              isSettled
-                ? '[.scope-bill-statement-card-balance_&]:text-status-success'
-                : undefined
-            }
-          >
-            {formatMoney(balance.amount)}
-          </strong>
-        </div>
-        <div className="mt-3 pt-2.5 [border-top:1px_solid_var(--line)]">
-          <div className="flex gap-1 flex-wrap [flex:1_1_100px]">
+        <footer className="mt-2 flex flex-wrap items-end gap-x-3 gap-y-2 pt-1.5 [border-top:1px_solid_var(--line)]">
+          <div className="flex min-w-0 flex-wrap gap-1">
             {statement.fees.slice(0, 3).map((fee) => (
               <Tag key={fee.id} fill="outline">
                 {billName(fee)}
@@ -111,7 +84,13 @@ export default function BillStatementCard({
               <Tag fill="outline">+{statement.fees.length - 3}</Tag>
             )}
           </div>
-        </div>
+          <dl className="m-0 ml-auto flex gap-1 whitespace-nowrap text-xs text-muted">
+            <dt>应收截止日</dt>
+            <dd className="m-0 tabular-nums">
+              {formatDate(statement.dueDate).slice(5).replace('-', ' 月 ')} 日
+            </dd>
+          </dl>
+        </footer>
       </ActionCard>
       <ShareBillPopup
         statement={statement}

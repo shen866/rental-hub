@@ -25,35 +25,35 @@ export default function ApartmentCard({
         card-frame"
     >
       <div className="py-3 px-4 [@media(max-width:380px)]:px-4">
-        <header className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-2 min-w-0">
-            <span className="grid flex-none w-8 h-8 place-items-center rounded-[11px] [background:var(--adm-color-wathet)] text-primary text-[19px]">
-              <LocationOutline />
+        <header className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-stretch gap-2">
+            <span className="grid w-10 flex-none place-items-center rounded-[11px] bg-surface-info text-2xl text-primary">
+              <LocationOutline aria-hidden="true" />
             </span>
-            <div className="min-w-0 [&_p]:mt-1 [&_p]:text-muted [&_p]:text-ui-meta [&_p]:leading-ui-body">
+            <div className="min-w-0 [overflow-wrap:anywhere]">
               <h3>{apartment.name}</h3>
-              <p>{apartment.address}</p>
+              <p className="mt-0.5 text-ui-meta leading-ui-body text-muted">
+                {apartment.address}
+              </p>
             </div>
           </div>
-          <div className="flex flex-none items-center gap-1">
-            <div className="flex flex-col items-end gap-1 whitespace-nowrap">
+          <div className="flex flex-none items-center gap-1 whitespace-nowrap">
+            <Tag
+              className="status-tag"
+              color={mobileStatusColor(apartment.status)}
+              fill="outline"
+            >
+              {apartmentStatusLabels[apartment.status] ?? apartment.status}
+            </Tag>
+            {apartment.isRenovating && (
               <Tag
                 className="status-tag"
-                color={mobileStatusColor(apartment.status)}
+                color="var(--status-warning)"
                 fill="outline"
               >
-                {apartmentStatusLabels[apartment.status] ?? apartment.status}
+                工单占用
               </Tag>
-              {apartment.isRenovating && (
-                <Tag
-                  className="status-tag"
-                  color="var(--status-warning)"
-                  fill="outline"
-                >
-                  工单占用
-                </Tag>
-              )}
-            </div>
+            )}
             <RightOutline className="[color:var(--adm-color-weak)] text-[15px]" />
           </div>
         </header>

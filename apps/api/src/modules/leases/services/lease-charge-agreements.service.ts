@@ -6,9 +6,9 @@ import {
 import { EntityManager } from 'typeorm';
 import { businessToday, startOfDay } from '../../../common/utils/date.util';
 import { LeaseCharge } from '../entities/lease-charge.entity';
-import { Lease, LeaseStatus } from '../entities/lease.entity';
+import { CYCLE_MONTHS, Lease, LeaseStatus } from '../entities/lease.entity';
 import { isNetworkFee } from '../entities/network-fee';
-import { rentalMonthIndex } from '../entities/rental-month';
+import { rentalMonthIndex, rentMonthStart } from '../entities/rental-month';
 @Injectable()
 export class LeaseChargeAgreementsService {
   /** 已核对的服务快照随新增租约落地，保留覆盖日和下一期，不触发出账。 */
@@ -64,7 +64,7 @@ export class LeaseChargeAgreementsService {
     return true;
   }
 
-  /** 按租赁月开通独立服务，到开通日才计收首期。 */
+  /** 保存实际开通日，供出账时筛选首个完整租金账期。 */
   async create(
     manager: EntityManager,
     lease: Lease,
@@ -102,6 +102,7 @@ export class LeaseChargeAgreementsService {
         continue;
       nextMonth = Math.max(
         nextMonth,
+        previous.nextMonth,
         rentalMonthIndex(lease.startDate, previous.stopDate) + 1,
       );
     }
@@ -135,11 +136,15 @@ export class LeaseChargeAgreementsService {
     } else {
       this.assertServiceDate(lease, date);
     }
+    const cycleMonths = CYCLE_MONTHS[lease.rentCycle];
+    const stopCycle = Math.floor(
+      rentalMonthIndex(lease.startDate, date) / cycleMonths,
+    );
     if (
       date >= charge.startDate &&
-      rentalMonthIndex(lease.startDate, date) + 1 < charge.nextMonth
+      (stopCycle + 1) * cycleMonths < charge.nextMonth
     )
-      throw new BadRequestException('停用月份之后已有账单，请核对最后使用日期');
+      throw new BadRequestException('停用账期之后已有账单，请核对最后使用日期');
     charge.stopDate = date;
     await manager.getRepository(LeaseCharge).save(charge);
     return charge;
@@ -165,6 +170,8 @@ export class LeaseChargeAgreementsService {
   async transfer(manager: EntityManager, oldLeaseId: string, lease: Lease) {
     const repo = manager.getRepository(LeaseCharge);
     const charges = await repo.findBy({ leaseId: oldLeaseId });
+    if (!charges.length) return;
+    const old = await manager.findOneByOrFail(Lease, { id: oldLeaseId });
     const newStart = startOfDay(lease.startDate);
     for (const charge of charges) {
       if (
@@ -173,8 +180,18 @@ export class LeaseChargeAgreementsService {
           startOfDay(charge.stopDate).isBefore(newStart))
       )
         continue;
+      // 提前出具且已结算的服务费可覆盖交接日之后，换房时带入其截止日。
+      const coveredEnd = rentMonthStart(old.startDate, charge.nextMonth)
+        .subtract(1, 'day')
+        .format('YYYY-MM-DD');
+      const prepaidThrough =
+        coveredEnd >= charge.startDate &&
+        (!charge.prepaidThrough || coveredEnd > charge.prepaidThrough)
+          ? coveredEnd
+          : charge.prepaidThrough;
       await repo.update(charge.id, {
         leaseId: lease.id,
+        prepaidThrough,
         nextMonth: Math.max(
           0,
           rentalMonthIndex(lease.startDate, charge.startDate),

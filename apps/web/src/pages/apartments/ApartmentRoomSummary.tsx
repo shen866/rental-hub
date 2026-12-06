@@ -45,17 +45,17 @@ export default function ApartmentRoomSummary({
   const occupancy = total > 0 ? occupied / total : null;
   return (
     <section
-      className="flex flex-wrap items-center gap-y-1 gap-x-2 mt-3 py-2 px-3 [background:var(--adm-color-fill-content)] rounded-field"
+      className="flex flex-wrap items-end gap-y-1 gap-x-2 mt-2 py-2 px-3 [background:var(--adm-color-fill-content)] rounded-field"
       aria-label="房间经营概览"
     >
-      <span className="inline-flex flex-wrap items-baseline gap-y-0.5 gap-x-1 min-w-0">
+      <span className="inline-flex flex-wrap items-end gap-y-0.5 gap-x-1 min-w-0">
         <span className="meta-text">出租率</span>
         <strong className="text-ui-metric font-semibold leading-ui-display [overflow-wrap:anywhere] text-primary">
           {occupancy === null ? '—' : formatPercent(occupancy)}
         </strong>
       </span>
       <ProgressBar
-        className="[:root_&]:[--track-width:5px] [:root_&]:[--track-color:var(--adm-color-border)]
+        className="self-center [:root_&]:[--track-width:5px] [:root_&]:[--track-color:var(--adm-color-border)]
           [:root_&]:[--fill-color:var(--adm-color-primary)] [:root_&]:[flex:1_0_32px]"
         percent={(occupancy ?? 0) * PERCENT_BASE}
         rounded

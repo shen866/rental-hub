@@ -6,13 +6,14 @@ import { LeaseContractStatus } from './lease-response.dto';
 export const LeaseListStatus = {
   ...LeaseContractStatus,
   OCCUPIED: 'OCCUPIED',
+  EFFECTIVE: 'EFFECTIVE',
   CHECKOUT_PLANNED: 'CHECKOUT_PLANNED',
 } as const;
 
 type LeaseListStatus = (typeof LeaseListStatus)[keyof typeof LeaseListStatus];
 
 const startPeriods = ['WEEK', 'MONTH'] as const;
-const sortFields = ['createdAt', 'updatedAt'] as const;
+const sortFields = ['roomNo', 'createdAt'] as const;
 
 /** 租约列表查询条件 */
 export class ListLeasesQueryDto extends PaginationQueryDto {
@@ -35,7 +36,8 @@ export class ListLeasesQueryDto extends PaginationQueryDto {
 
   @ApiPropertyOptional({
     enum: [...sortFields],
-    description: '降序排序字段，默认创建时间。',
+    description:
+      '房间号按自然顺序升序排列，签约时间按租约创建时间倒序排列。省略时按签约时间。',
   })
   @IsOptional()
   @IsIn(sortFields)

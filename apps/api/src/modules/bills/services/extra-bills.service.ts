@@ -16,22 +16,6 @@ export class ExtraBillsService {
     private readonly outbox: OutboxPublisher,
   ) {}
 
-  /** 周期服务按租赁月计费，与同次出账的当期费用共用单号。 */
-  async recurring(
-    lease: Lease,
-    item: Partial<ReceivableDraft>,
-    periodStart: Date,
-    manager: EntityManager,
-    statementId: string,
-  ) {
-    return (
-      await this.create(lease, item, manager, {
-        billingCycleStart: periodStart,
-        statementId,
-      })
-    ).bill;
-  }
-
   /** 独立费用与押金收退共用标准账单和现金流水，不改写合同条款。 */
   async create(
     lease: Lease,
@@ -42,6 +26,8 @@ export class ExtraBillsService {
       id?: string;
       statementId?: string;
       billingCycleStart?: Date;
+      billingDate?: Date;
+      dueDate?: Date | null;
     } = {},
   ) {
     const date = businessDateStart();
@@ -52,10 +38,10 @@ export class ExtraBillsService {
         id: options.id,
         statementId: options.statementId,
         leaseId: lease.id,
-        billingDate: date,
+        billingDate: options.billingDate ?? date,
         billingCycleStart:
           options.billingCycleStart ?? draft.periodStart ?? date,
-        dueDate: date,
+        dueDate: options.dueDate === undefined ? date : options.dueDate,
         source: options.source ?? BillSource.EXTRA,
       },
       draft,

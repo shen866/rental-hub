@@ -106,9 +106,20 @@ class LeaseWithRelationsDto extends LeaseResponseDto {
   fees: LeaseFee[];
 }
 
+export class MonthlyFixedFeeItemDto {
+  /** 收费项目名称。 */
+  name: string;
+
+  /** 折算后的月金额，单位为元。 */
+  amount: number;
+}
+
 export class LeaseListItemResponseDto extends LeaseWithRelationsDto {
   /** 每月固定费用：每期租金与合同附加费折月，加上当前生效的合同外服务月费。 */
   monthlyFixedAmount: number;
+
+  /** 按租金、合同附加费、生效服务月费排列，合计等于每月固定费用。 */
+  monthlyFixedItems: MonthlyFixedFeeItemDto[];
 }
 
 export class CheckoutRentPeriodDto {

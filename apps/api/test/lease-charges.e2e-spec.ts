@@ -30,15 +30,15 @@ import {
   BillStatus,
 } from '../src/modules/bills/entities/bill.entity';
 import { LeaseBillingCursorService } from '../src/modules/leases';
-import { Lease } from '../src/modules/leases/entities/lease.entity';
+import {
+  Lease,
+  LeaseStatus,
+} from '../src/modules/leases/entities/lease.entity';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
 import { PaymentRefund } from '../src/modules/bills/entities/payment-refund.entity';
 import { Settlement } from '../src/modules/checkouts/entities/settlement.entity';
 import { Deposit } from '../src/modules/leases/entities/deposit.entity';
-import {
-  BillingEngineService,
-  LeaseChargesService,
-} from '../src/modules/bills';
+import { BillingEngineService } from '../src/modules/bills';
 import { createTestApp, createUser } from './helpers';
 
 /** 使用真实数据库验证合同外费用、钥匙资金及退租轧差。 */
@@ -774,7 +774,7 @@ describe('合同外收费 (e2e)', () => {
       .expect(/合同条款/);
   });
 
-  it('已收季度网费转换为月费，覆盖期内可停用、重开，期满才出首张月单', async () => {
+  it('已收季度网费转换为月费，覆盖期内可停用、重开，覆盖期后随季度租金出账', async () => {
     const f = await createPaidLease(app, headers, {
       startDate: date,
       rentCycle: 'QUARTERLY',
@@ -822,7 +822,7 @@ describe('合同外收费 (e2e)', () => {
       .expect(201);
     const engine = app.get(BillingEngineService);
     await engine.billUpTo(f.id, {
-      horizon: startOfDay(original.periodEnd).toDate(),
+      horizon: startOfDay(original.periodEnd).subtract(8, 'day').toDate(),
     });
     expect(
       await billRepo.countBy({ leaseId: f.id, source: BillSource.EXTRA }),
@@ -835,7 +835,7 @@ describe('合同外收费 (e2e)', () => {
     ).toEqual([
       expect.objectContaining({
         name: '网费',
-        totalAmount: 30,
+        totalAmount: 90,
         periodStart: now.add(3, 'month').format('YYYY-MM-DD'),
       }),
     ]);
@@ -845,12 +845,16 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it.each(['QUARTERLY', 'YEARLY'] as const)(
-    '%s 租约预约开通、停用和重新开通均按租赁月计费',
+    '%s 租约按原周期出账，跳过首段并支持预约取消、停用及重开',
     async (rentCycle) => {
       const f = await createPaidLease(app, headers, {
         startDate: date,
         rentCycle,
       });
+      const cycle = rentCycle === 'QUARTERLY' ? 3 : 12;
+      await db
+        .getRepository(Lease)
+        .update(f.id, { endDate: now.add(4, 'year').toDate() });
       const month = (n: number, day = 0) => now.add(n, 'month').add(day, 'day');
       const open = (start: string) =>
         f.req
@@ -885,26 +889,25 @@ describe('合同外收费 (e2e)', () => {
         .expect(201);
       await until(1, 2);
       expect(await bills()).toHaveLength(0);
-      await until(3);
-      const firstBills = await bills();
-      expect(firstBills).toHaveLength(2);
-      expect(firstBills).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ totalAmount: 30 }),
-          expect.objectContaining({
-            periodStart: scheduledStart,
-            totalAmount:
-              Math.round(
-                (3000 * month(2).diff(month(1, 3), 'day')) /
-                  month(2).diff(month(1), 'day'),
-              ) / 100,
-          }),
-        ]),
-      );
-      await open(month(4).format('YYYY-MM-DD')).expect(201);
-      await until(4);
-      await until(4);
-      expect(await bills()).toHaveLength(3);
+      await until(2, 6);
+      expect(await bills()).toHaveLength(0);
+      await open(month(cycle).format('YYYY-MM-DD')).expect(201);
+      await until(cycle);
+      await until(cycle);
+      const rent = await db.getRepository(Bill).findOneByOrFail({
+        leaseId: f.id,
+        category: BillCategory.RENT,
+        billingCycleStart: month(cycle).toDate(),
+      });
+      expect(await bills()).toMatchObject([
+        {
+          statementId: rent.statementId,
+          dueDate: rent.dueDate,
+          periodStart: rent.periodStart,
+          periodEnd: rent.periodEnd,
+          totalAmount: 30 * cycle,
+        },
+      ]);
     },
   );
 
@@ -930,44 +933,57 @@ describe('合同外收费 (e2e)', () => {
     ).toBe(false);
   });
 
-  it('首月按账期实际天数计费；整月续费幂等；停用不删除旧账单', async () => {
+  it('账期中途开通只从下一完整账期收费；零头可手动收取指定金额', async () => {
     const f = await fixture();
+    const repo = db.getRepository(Bill);
+    const fees = { leaseId: f.id, source: BillSource.EXTRA };
     await f.req
       .post(`${f.path}/recurring`)
       .set(headers)
       .send({ name: '网费', monthlyAmount: 30, startDate: date })
       .expect(201);
-    const lease = await db.getRepository(Lease).findOneByOrFail({ id: f.id });
-    const days = startOfDay(lease.startDate)
-      .add(1, 'month')
-      .diff(startOfDay(lease.startDate), 'day');
-    let bills = await db
-      .getRepository(Bill)
-      .findBy({ leaseId: f.id, source: BillSource.EXTRA });
-    expect(bills).toHaveLength(1);
-    expect(bills[0].totalAmount).toBe(
-      Math.round(((30 * (days - 10)) / days) * 100) / 100,
-    );
-    await db.transaction((manager) =>
-      app
-        .get(LeaseChargesService)
-        .generate(lease, manager, businessDateStart()),
-    );
-    bills = await db
-      .getRepository(Bill)
-      .findBy({ leaseId: f.id, source: BillSource.EXTRA });
-    expect(bills).toHaveLength(1);
-    const chargeSummary = await f.req.get(f.path).set(headers).expect(200);
+    expect(await repo.countBy(fees)).toBe(0);
     await f.req
-      .post(`${f.path}/recurring/${chargeSummary.body.data.charges[0].id}/stop`)
+      .post(`${f.path}/incidental`)
       .set(headers)
-      .send({ stopDate: date })
+      .send({
+        name: '网费零头',
+        amount: 8.5,
+        date,
+        method: 'CASH',
+        requestId: randomUUID(),
+      })
       .expect(201);
+    const lease = await db.getRepository(Lease).findOneByOrFail({ id: f.id });
+    const issue = () =>
+      app.get(BillingEngineService).billUpTo(f.id, {
+        horizon: startOfDay(lease.startDate)
+          .add(1, 'month')
+          .subtract(1, 'day')
+          .toDate(),
+      });
+    await issue();
+    await issue();
+    const rent = await repo.findOneByOrFail({
+      leaseId: f.id,
+      source: BillSource.PERIODIC,
+      category: BillCategory.RENT,
+    });
+    expect(await repo.findBy(fees)).toHaveLength(2);
+    expect(await repo.findOneByOrFail({ ...fees, name: '网费' })).toMatchObject(
+      {
+        totalAmount: 30,
+        paidAmount: 0,
+        periodStart: rent.periodStart,
+        periodEnd: rent.periodEnd,
+        billingDate: rent.billingDate,
+        dueDate: rent.dueDate,
+        statementId: rent.statementId,
+      },
+    );
     expect(
-      await db
-        .getRepository(Bill)
-        .countBy({ leaseId: f.id, source: BillSource.EXTRA }),
-    ).toBe(1);
+      await repo.findOneByOrFail({ ...fees, name: '网费零头' }),
+    ).toMatchObject({ totalAmount: 8.5, paidAmount: 8.5 });
   });
 
   it('发放和退还手填数量、押金总额，重试不重复记账', async () => {
@@ -1752,6 +1768,26 @@ describe('合同外收费 (e2e)', () => {
     expect(deposit).toMatchObject({ refundedAmount: 100, deductedAmount: 50 });
   });
 
+  it('工作台按房间选择临时收费租约，仅返回已生效的合同', async () => {
+    const f = await fixture(date);
+    const rent = await db.getRepository(Lease).findOneByOrFail({ id: f.id });
+    const select = () =>
+      f.req
+        .get('/api/v1/staff/leases')
+        .query({
+          status: 'EFFECTIVE',
+          roomId: rent.roomId,
+          keyword: rent.ref,
+        })
+        .set(headers)
+        .expect(200);
+    expect((await select()).body.data.items).toMatchObject([{ id: f.id }]);
+    await db
+      .getRepository(Lease)
+      .update(f.id, { status: LeaseStatus.PENDING_PAYMENT });
+    expect((await select()).body.data.items).toEqual([]);
+  });
+
   it('临时收费一次收清，并发重试只登记一笔实收', async () => {
     const f = await fixture(date, 600);
     const requestId = randomUUID();
@@ -1794,6 +1830,10 @@ describe('合同外收费 (e2e)', () => {
     const netBill = await db
       .getRepository(Bill)
       .findOneByOrFail({ leaseId: f.id, source: BillSource.EXTRA });
+    expect(netBill).toMatchObject({
+      totalAmount: 30,
+      periodStart: now.add(1, 'day').format('YYYY-MM-DD'),
+    });
     await f.req
       .post(`/api/v1/staff/leases/${f.id}/payments`)
       .set(headers)
@@ -1904,7 +1944,8 @@ describe('合同外收费 (e2e)', () => {
         name: '网费',
         monthlyAmount: 30,
         startDate: date,
-        nextMonth: 1,
+        prepaidThrough: netBill.periodEnd,
+        nextMonth: 0,
       }),
     ]);
     expect(chargeSummary.body.data.keyRecords).toEqual([]);
@@ -1916,24 +1957,19 @@ describe('合同外收费 (e2e)', () => {
       where: { id: newId },
       relations: { room: { apartment: true } },
     });
-    await db.transaction((manager) =>
-      app
-        .get(LeaseChargesService)
-        .generate(newLease, manager, now.add(1, 'day').toDate()),
-    );
-    const nextBills = await db.getRepository(Bill).findBy({ leaseId: newId });
-    expect(nextBills).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ name: '网费', totalAmount: 30 }),
-        expect.objectContaining({
-          category: BillCategory.RENT,
-          totalAmount: 1000,
-        }),
-      ]),
-    );
+    const newFees = { leaseId: newId, name: '网费' };
+    expect(await db.getRepository(Bill).countBy(newFees)).toBe(0);
     await app.get(BillingEngineService).billUpTo(newId, {
       horizon: startOfDay(newLease.startDate).add(1, 'month').toDate(),
     });
+    expect(await db.getRepository(Bill).findBy(newFees)).toMatchObject([
+      {
+        totalAmount: 30,
+        periodStart: startOfDay(netBill.periodEnd)
+          .add(1, 'day')
+          .format('YYYY-MM-DD'),
+      },
+    ]);
     for (const [meterType, previousReading, currentReading, amount] of [
       [MeterType.WATER, 120.5, 123, 10],
       [MeterType.POWER, 240, 250, 8],
@@ -1953,7 +1989,7 @@ describe('合同外收费 (e2e)', () => {
     }
   });
   it('房租已部分收款时补开网费单，不重新分配已经收取的押金', async () => {
-    const f = await fixture(undefined, 1050);
+    const f = await fixture(date, 1050);
     const before = await db
       .getRepository(Deposit)
       .findOneByOrFail({ leaseId: f.id, type: 'ROOM' as never });

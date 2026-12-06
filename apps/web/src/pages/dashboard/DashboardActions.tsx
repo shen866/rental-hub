@@ -1,6 +1,7 @@
 import { Button } from 'antd-mobile';
 import {
   FileOutline,
+  CollectMoneyOutline,
   CalendarOutline,
   SetOutline,
   HistogramOutline,
@@ -10,6 +11,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import usePopupTarget from '../../hooks/usePopupTarget';
+import IncidentalLeasePicker from './IncidentalLeasePicker';
 import ManualExpensePopup from '../expenses/ManualExpensePopup';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -23,6 +25,16 @@ export default function DashboardActions() {
   const queryClient = useQueryClient();
   const [registeringExpense, setRegisteringExpense] = useState(
     () => params.get('action') === 'register-expense',
+  );
+  const [choosingLease, setChoosingLease] = useState(false);
+  const canCollectIncidental = [
+    'lease:view',
+    'bill:view',
+    'bill:manage',
+    'payment:collect',
+  ].every((permission) => hasPermission(user, permission));
+  const [showLeasePicker, leaseTransition] = usePopupTarget(
+    canCollectIncidental && choosingLease,
   );
   const canRegisterExpense =
     hasPermission(user, 'expense:manage') &&
@@ -65,6 +77,13 @@ export default function DashboardActions() {
       tone: 'text-primary',
       visible:
         hasPermission(user, 'bill:view') && hasPermission(user, 'meter:record'),
+    },
+    {
+      title: '临时收费',
+      onClick: () => setChoosingLease(true),
+      icon: <CollectMoneyOutline />,
+      tone: 'text-primary',
+      visible: canCollectIncidental,
     },
     {
       title: '登记支出',
@@ -111,6 +130,12 @@ export default function DashboardActions() {
           </Button>
         ))}
       </div>
+      {canCollectIncidental && showLeasePicker && (
+        <IncidentalLeasePicker
+          {...leaseTransition}
+          onClose={() => setChoosingLease(false)}
+        />
+      )}
       {canRegisterExpense && showExpense && (
         <ManualExpensePopup
           {...expenseTransition}

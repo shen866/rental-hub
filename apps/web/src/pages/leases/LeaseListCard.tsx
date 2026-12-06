@@ -1,5 +1,5 @@
 import { Tag } from 'antd-mobile';
-import { RightOutline } from 'antd-mobile-icons';
+import { FileOutline, RightOutline } from 'antd-mobile-icons';
 import type {
   LeaseListItemResponseDto,
   LeasePendingSummaryDto,
@@ -37,14 +37,14 @@ export default function LeaseListCard({
   lease: LeaseListItemResponseDto;
   keyword?: string;
   canCollect: boolean;
-  pending?: LeasePendingSummaryDto;
+  pending?: LeasePendingSummaryDto | null;
 }) {
   const navigate = useNavigate();
   const room = lease.room?.roomNo ?? '未知房间';
   const apartment = lease.room?.apartment?.name ?? '未知公寓';
   const tenant = lease.tenant?.name ?? '未知租客';
+  const monthlyItems = lease.monthlyFixedItems ?? [];
   const hasBalance = !!pending && pending.pending > 0;
-  const overdue = hasBalance && pending.hasOverdue;
   const checkoutDate =
     lease.status !== 'TERMINATED' &&
     lease.status !== 'HANDED_OVER' &&
@@ -67,18 +67,28 @@ export default function LeaseListCard({
           : undefined
       }
     >
-      <header className="flex justify-between gap-2 items-start [&>div]:min-w-0 [&>:last-child]:flex-none [&_h2]:text-ui-section [&_p]:mt-1">
-        <div>
-          <h2>
-            {highlightMatch(apartment, keyword)} ·{' '}
-            {highlightMatch(room, keyword)}
-          </h2>
-          <p className="text-muted text-ui-meta">
-            {highlightMatch(lease.ref, keyword)} · 更新于{' '}
-            {formatDateTime(lease.updatedAt)}
+      <header className="flex items-center">
+        <span
+          className="mr-2 grid size-10 shrink-0 place-items-center rounded-[12px] bg-surface-info text-xl text-primary"
+          aria-hidden="true"
+        >
+          <FileOutline />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <h2 className="text-ui-section">
+              {highlightMatch(apartment, keyword)} ·{' '}
+              {highlightMatch(room, keyword)}
+            </h2>
+            <span className="text-muted text-ui-meta">
+              {highlightMatch(lease.ref, keyword)}
+            </span>
+          </div>
+          <p className="m-0 text-ui-meta text-muted">
+            签约日期 {formatDateTime(lease.createdAt).split(' ')[0]}
           </p>
         </div>
-        <div className="flex flex-none items-center gap-1 text-muted">
+        <div className="ml-3 flex shrink-0 items-center gap-1 text-muted">
           <Tag
             className="status-tag"
             color={mobileStatusColor(lease.status)}
@@ -92,18 +102,51 @@ export default function LeaseListCard({
           />
         </div>
       </header>
-      <div className="flex justify-between gap-2 [&>div]:min-w-0 items-center mt-3">
-        <div>
-          <span className="text-muted text-ui-meta">每月固定费用</span>
-          <strong className="block text-[1.25rem] leading-ui-display my-0.5">
+      <div className="mt-2 flex flex-wrap items-end gap-2">
+        <div className="flex min-w-0 flex-1 basis-auto items-end gap-2 tabular-nums">
+          <strong className="text-xl leading-ui-display">
+            <span className="sr-only">每月固定费用</span>
             {formatMoney(lease.monthlyFixedAmount)}
           </strong>
-          {overdue && (
-            <small className="text-muted text-ui-meta text-status-error">
-              逾期 {pending.overdueDays} 天
-            </small>
+          {monthlyItems.length > 0 && (
+            <>
+              <span className="text-ui-meta text-muted">=</span>
+              <div className="flex min-w-0 flex-wrap items-end gap-x-2 gap-y-1">
+                {monthlyItems.map((item, index) => (
+                  <div key={index} className="flex max-w-full items-end gap-1">
+                    {index > 0 && (
+                      <span className="text-ui-meta text-muted">+</span>
+                    )}
+                    <div className="min-w-0">
+                      <span className="block text-[11px] leading-tight text-muted">
+                        {item.name}
+                      </span>
+                      <span className="block text-ui-meta">
+                        {formatMoney(item.amount)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
         </div>
+        {hasBalance && (
+          <div className="ml-auto text-right">
+            <span className="text-muted text-ui-meta">未付账单金额</span>
+            <div className="my-0.5 flex flex-wrap items-center justify-end gap-1 leading-ui-display">
+              <span>{formatMoney(pending.pending)}</span>
+              {pending.hasOverdue && (
+                <Tag className="status-tag" color="danger" fill="outline">
+                  逾期 {pending.overdueDays} 天
+                </Tag>
+              )}
+            </div>
+          </div>
+        )}
+        {pending !== undefined && !hasBalance && (
+          <span className="ml-auto text-muted text-ui-meta">已结清</span>
+        )}
       </div>
       <footer className="flex justify-between gap-2 text-muted text-ui-meta items-baseline flex-wrap mt-2 pt-2 [border-top:1px_solid_var(--line)]">
         <span>租客：{highlightMatch(tenant, keyword)}</span>

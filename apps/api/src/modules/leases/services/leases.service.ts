@@ -19,7 +19,7 @@ import {
   Repository,
 } from 'typeorm';
 import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
-import { paginate } from '../../../common/utils/paginate';
+import { resolvePagination } from '../../../common/utils/paginate';
 import { addMoney, mulMoney } from '../../../common/utils/money.util';
 import { ApartmentsService, RoomLifecycleService } from '../../apartments';
 import { LeaseChargeQueryService } from './lease-charge-query.service';
@@ -147,7 +147,9 @@ export class LeasesService {
             status:
               status === 'OCCUPIED' || status === 'CHECKOUT_PLANNED'
                 ? In(OCCUPYING_LEASE_STATUSES)
-                : leaseStatusFilter(status),
+                : status === 'EFFECTIVE'
+                  ? In(EFFECTIVE_LEASE_STATUSES)
+                  : leaseStatusFilter(status),
           }
         : {}),
       ...(status === 'CHECKOUT_PLANNED' ? { checkoutPlan: Not(IsNull()) } : {}),
@@ -160,10 +162,15 @@ export class LeasesService {
     };
     const term = filters?.keyword?.trim();
     const match = ILike(`%${term}%`);
-    const result = await paginate(
-      this.leasesRepository,
-      {
-        where: term
+    const { skip, take } = resolvePagination(filters?.page, filters?.pageSize);
+    const query = this.leasesRepository
+      .createQueryBuilder('lease')
+      .leftJoinAndSelect('lease.room', 'room')
+      .leftJoinAndSelect('room.apartment', 'apartment')
+      .leftJoinAndSelect('lease.tenant', 'tenant')
+      .leftJoinAndSelect('lease.fees', 'fees')
+      .where(
+        term
           ? [
               { ...where, ref: match },
               { ...where, room: { ...room, roomNo: match } },
@@ -171,28 +178,54 @@ export class LeasesService {
               { ...where, tenant: { name: match } },
             ]
           : where,
-        relations: { room: { apartment: true }, tenant: true, fees: true },
-        order: { [filters?.sortBy ?? 'createdAt']: 'DESC', id: 'DESC' },
-      },
-      filters?.page,
-      filters?.pageSize,
-    );
-    const monthlyServiceTotals = await this.chargeQuery.currentMonthlyTotals(
-      result.items
+      );
+    if (filters?.sortBy === 'roomNo') {
+      query
+        .addSelect('room."roomNo" COLLATE room_number_natural', 'room_order')
+        .orderBy('room_order', 'ASC');
+    }
+    const [items, total] = await query
+      .addOrderBy('lease.createdAt', 'DESC')
+      .addOrderBy('lease.id', 'DESC')
+      .skip(skip)
+      .take(take)
+      .getManyAndCount();
+    const serviceItems = await this.chargeQuery.currentMonthlyItems(
+      items
         .filter((lease) => EFFECTIVE_LEASE_STATUSES.includes(lease.status))
         .map((lease) => lease.id),
     );
     return {
-      items: this.lifecycle.withLeaseExpiredFlag(result.items).map((lease) => ({
-        ...lease,
-        monthlyFixedAmount: addMoney(
-          addMoney(lease.rentAmount, ...lease.fees.map((fee) => fee.amount)) /
-            CYCLE_MONTHS[lease.rentCycle],
-          monthlyServiceTotals.get(lease.id) ?? 0,
-        ),
-      })),
-      total: result.total,
+      items: this.lifecycle.withLeaseExpiredFlag(items).map((lease) => {
+        const monthlyFixedItems = [
+          ...this.monthlyContractItems(lease),
+          ...(serviceItems.get(lease.id) ?? []),
+        ];
+        return {
+          ...lease,
+          monthlyFixedItems,
+          monthlyFixedAmount: addMoney(
+            ...monthlyFixedItems.map((item) => item.amount),
+          ),
+        };
+      }),
+      total,
     };
+  }
+
+  /** 按累计金额折月取整到分，避免逐项四舍五入使明细与合同月均总额相差一分。 */
+  private monthlyContractItems(lease: Lease) {
+    const months = CYCLE_MONTHS[lease.rentCycle];
+    const fees = [...lease.fees].sort((a, b) => a.id.localeCompare(b.id));
+    let periodCents = 0;
+    let monthlyCents = 0;
+    return [{ name: '租金', amount: lease.rentAmount }, ...fees].map((fee) => {
+      periodCents += Math.round(fee.amount * 100);
+      const nextMonthlyCents = Math.round(periodCents / months);
+      const amount = (nextMonthlyCents - monthlyCents) / 100;
+      monthlyCents = nextMonthlyCents;
+      return { name: fee.name, amount };
+    });
   }
 
   /** 按业务日历计算起租日期范围；传日期字符串与数据库 date 列直接比较。 */

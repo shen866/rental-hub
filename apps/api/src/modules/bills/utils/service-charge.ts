@@ -1,17 +1,21 @@
-import { roundMoney } from '../../../common/utils/money.util';
-import { rentDay, rentalMonthIndex, rentMonthStart } from './rent-calculator';
+import { rentalMonthIndex, rentDay, rentMonthStart } from './rent-calculator';
 
-/** 首月按实际租赁月天数计费，开通当天计入，最后统一四舍五入到分。 */
-export function firstServiceMonthAmount(
-  monthlyAmount: number,
+/** 仅收租金账期覆盖的整月。预约停用时仍依原规则收取停用当月。 */
+export function serviceChargePeriod(
   leaseStart: Date | string,
-  openingDate: Date | string,
+  rent: { periodStart: Date | string; periodEnd: Date | string },
+  stopDate: string | null,
 ) {
-  const month = rentalMonthIndex(leaseStart, openingDate);
-  const start = rentMonthStart(leaseStart, month);
-  const next = rentMonthStart(leaseStart, month + 1);
-  return roundMoney(
-    (monthlyAmount * next.diff(rentDay(openingDate), 'day')) /
-      next.diff(start, 'day'),
-  );
+  const month = rentalMonthIndex(leaseStart, rent.periodStart);
+  const end = rentDay(rent.periodEnd).add(1, 'day');
+  const contractNextMonth = rentalMonthIndex(leaseStart, end.toDate());
+  const nextMonth = stopDate
+    ? Math.min(contractNextMonth, rentalMonthIndex(leaseStart, stopDate) + 1)
+    : contractNextMonth;
+  if (nextMonth <= month) return null;
+  return {
+    months: nextMonth - month,
+    end: rentMonthStart(leaseStart, nextMonth).subtract(1, 'day').toDate(),
+    nextMonth,
+  };
 }

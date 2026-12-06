@@ -30,15 +30,10 @@ const segments = [
   { key: 'TERMINATED', label: '已解约' },
 ] as const;
 
-const startPeriods = [
-  { value: 'ALL', label: '全部时间' },
-  { value: 'WEEK', label: '本周起租' },
-  { value: 'MONTH', label: '本月起租' },
-] as const;
 const sortOptions = [
-  { value: 'updatedAt', label: '按更新时间排序' },
-  { value: 'createdAt', label: '按创建时间排序' },
-] satisfies { value: 'updatedAt' | 'createdAt'; label: string }[];
+  { value: 'roomNo', label: '按房间号顺序' },
+  { value: 'createdAt', label: '按签约时间顺序' },
+] satisfies { value: 'roomNo' | 'createdAt'; label: string }[];
 
 /** 合同列表支持按公寓和履约状态组合筛选。 */
 export default function LeasesPage() {
@@ -54,13 +49,8 @@ export default function LeasesPage() {
     () =>
       segments.find(({ key }) => key === params.get('status'))?.key ?? 'ALL',
   );
-  const [period, setPeriod] = useState(
-    () =>
-      startPeriods.find(({ value }) => value === params.get('startPeriod'))
-        ?.value ?? 'ALL',
-  );
   const [sortBy, setSortBy] = useState<(typeof sortOptions)[number]['value']>(
-    () => (params.get('sortBy') === 'createdAt' ? 'createdAt' : 'updatedAt'),
+    () => (params.get('sortBy') === 'createdAt' ? 'createdAt' : 'roomNo'),
   );
 
   const canView = hasPermission(user, 'lease:view');
@@ -70,7 +60,6 @@ export default function LeasesPage() {
   const filters = {
     apartmentId,
     keyword: keyword.trim() || undefined,
-    startPeriod: period === 'ALL' ? undefined : period,
   };
   const leaseList = useCardList(
     leasesControllerList,
@@ -102,7 +91,7 @@ export default function LeasesPage() {
   const canCreateLease = canManage && canViewRooms;
 
   const hasFilters = Boolean(
-    filters.keyword || apartmentId || segment !== 'ALL' || period !== 'ALL',
+    filters.keyword || apartmentId || segment !== 'ALL',
   );
   const canCollect =
     canViewBills && hasPermission(user, 'payment:collect') && pending.isSuccess;
@@ -193,61 +182,30 @@ export default function LeasesPage() {
               className="flex items-center gap-2 flex-wrap min-w-0 [--field-height:32px]
               [--field-border:var(--line)]"
             >
-              <div
-                role="group"
-                aria-label="起租时间"
-                className="scope-leases-page-periods flex items-center gap-2 flex-wrap min-w-0"
-              >
-                {startPeriods.map(({ value, label }) => (
-                  <Button
-                    key={value}
-                    size="small"
-                    className="[.scope-leases-page-periods_&]:text-ui-meta [.scope-leases-page-periods_&]:inline-flex
-                      [.scope-leases-page-periods_&]:items-center [.scope-leases-page-periods_&]:min-h-8
-                      [.scope-leases-page-periods_&]:py-1 [.scope-leases-page-periods_&]:px-2
-                      [.scope-leases-page-periods_&]:border [.scope-leases-page-periods_&]:border-solid
-                      [.scope-leases-page-periods_&]:border-line [.scope-leases-page-periods_&]:bg-surface
-                      [.scope-leases-page-periods_&]:rounded-field [.scope-leases-page-periods_&]:text-muted
-                      [.scope-leases-page-periods_&[aria-pressed=true]]:[background:var(--brand-tint)]
-                      [.scope-leases-page-periods_&[aria-pressed=true]]:border-brand-ink
-                      [.scope-leases-page-periods_&[aria-pressed=true]]:text-brand-ink
-                      focus-visible:[outline:2px_solid_var(--field-focus)]"
-                    aria-pressed={period === value}
-                    onClick={() => setPeriod(value)}
-                  >
-                    {label}
-                  </Button>
-                ))}
-              </div>
+              <Segmented
+                aria-label="排序方式"
+                options={sortOptions}
+                value={sortBy}
+                onChange={(value) => setSortBy(value as typeof sortBy)}
+              />
               {canViewApartments && (
                 <div className="ms-auto max-w-full min-w-0 w-fit">
                   <ApartmentPicker
                     title="公寓"
                     clearable
-
                     value={apartmentId}
                     onChange={(id) => setApartmentId(id || undefined)}
                   />
                 </div>
               )}
             </div>
-            <div className="flex items-center gap-2 flex-wrap min-w-0 text-muted text-ui-meta">
-              <span role="status">
-                {leaseList.data
-                  ? `共 ${leaseList.data.data.total} 份租约`
-                  : leaseList.isLoading
-                    ? '正在加载…'
-                    : '数量暂不可用'}
-              </span>
-              <div className="ms-auto">
-                <Segmented
-                  aria-label="排序方式"
-                  options={sortOptions}
-                  value={sortBy}
-                  onChange={(value) => setSortBy(value as typeof sortBy)}
-                />
-              </div>
-            </div>
+            <p role="status" className="-my-2 text-muted text-ui-meta">
+              {leaseList.data
+                ? `共 ${leaseList.data.data.total} 份租约`
+                : leaseList.isLoading
+                  ? '正在加载…'
+                  : '数量暂不可用'}
+            </p>
             {canViewBills && pending.isError && (
               <p role="alert">待收信息加载失败。</p>
             )}
@@ -274,7 +232,9 @@ export default function LeasesPage() {
                   lease={lease}
                   keyword={filters.keyword}
                   pending={
-                    canViewBills ? pending.data?.get(lease.id) : undefined
+                    canViewBills && pending.data
+                      ? (pending.data.get(lease.id) ?? null)
+                      : undefined
                   }
                   canCollect={canCollect}
                 />

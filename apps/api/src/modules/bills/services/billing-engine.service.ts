@@ -309,7 +309,6 @@ export class BillingEngineService {
     let index = Math.max(0, rentalMonthIndex(lease.startDate, cursor.toDate()));
 
     const billIds: string[] = [];
-    const statements = new Map<string, string>();
     const processLimit = options.forTermination
       ? Number.POSITIVE_INFINITY
       : BILLING_CATCH_UP_LIMIT;
@@ -317,7 +316,6 @@ export class BillingEngineService {
     while (!cursor.isAfter(bound, 'day') && processed < processLimit) {
       if (!rentFrom || !cursor.isBefore(rentFrom, 'day')) {
         const statementId = randomUUID();
-        statements.set(cursor.format('YYYY-MM-DD'), statementId);
         const bills = await this.createBillsForBillingDate(
           lease,
           cursor.toDate(),
@@ -334,11 +332,7 @@ export class BillingEngineService {
       ...(await this.leaseCharges.generate(
         lease,
         manager,
-        options?.horizon ?? businessDateStart(),
-        {
-          forCheckout: options.forTermination,
-          statements,
-        },
+        options.forTermination ? bound.toDate() : undefined,
       )),
     );
     await this.billingCursor.advance(manager, lease.id, cursor.toDate());

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { DepositType } from '../../leases/entities/deposit.entity';
 import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
-import { firstServiceMonthAmount } from '../utils/service-charge';
+import { serviceChargePeriod } from '../utils/service-charge';
+import { mulMoney } from '../../../common/utils/money.util';
 import {
   BadRequestException,
   ConflictException,
@@ -13,7 +14,6 @@ import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import {
   EFFECTIVE_LEASE_STATUSES,
   Lease,
-  LeaseStatus,
 } from '../../leases/entities/lease.entity';
 import { LeaseChargeAgreementsService } from '../../leases';
 import {
@@ -22,7 +22,7 @@ import {
   isImportedLeaseManaged,
 } from '../../leases';
 import { LeaseCharge } from '../../leases/entities/lease-charge.entity';
-import { Bill, BillSource } from '../entities/bill.entity';
+import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { Payment } from '../entities/payment.entity';
 import { BillCategory } from '../entities/receivable.types';
 import {
@@ -31,7 +31,7 @@ import {
   IssueKeysDto,
   ReturnKeysDto,
 } from '../dto/lease-charges.dto';
-import { rentalMonthIndex, rentMonthStart } from '../utils/rent-calculator';
+import { rentMonthStart } from '../utils/rent-calculator';
 import { ExtraBillsService } from './extra-bills.service';
 import { PaymentsService } from './payments.service';
 
@@ -71,7 +71,7 @@ export class LeaseChargesService {
     return this.dataSource.transaction(async (manager) => {
       const lease = await this.lockLease(leaseId, manager);
       const charge = await this.agreements.create(manager, lease, dto);
-      await this.generate(lease, manager, businessDateStart());
+      await this.generate(lease, manager);
       return manager.findOneByOrFail(LeaseCharge, { id: charge.id });
     });
   }
@@ -81,7 +81,7 @@ export class LeaseChargesService {
     return this.dataSource.transaction(async (manager) => {
       const lease = await this.lockLease(leaseId, manager);
       const charge = await this.agreements.stop(manager, lease, id, date);
-      await this.generate(lease, manager, businessDateStart());
+      await this.generate(lease, manager);
       return charge;
     });
   }
@@ -232,78 +232,91 @@ export class LeaseChargesService {
     });
   }
 
-  /** 在租约锁内推进服务账期，游标和账单同事务提交以保证幂等。 */
-  async generate(
-    lease: Lease,
-    manager: EntityManager,
-    horizon: Date,
-    options: { forCheckout?: boolean; statements?: Map<string, string> } = {},
-  ) {
-    const repo = manager.getRepository(LeaseCharge);
-    const charges = await repo.find({
-      where: { leaseId: lease.id },
-      order: { id: 'ASC' },
-    });
+  /** 按已出具的租金账期生成服务费；与租金同事务时合单，已出具的历史账单单独补费。 */
+  async generate(lease: Lease, manager: EntityManager, checkoutDate?: Date) {
+    const charges = await manager.findBy(LeaseCharge, { leaseId: lease.id });
     const billIds: string[] = [];
-    const statements = options.statements ?? new Map<string, string>();
+    const supplements = new Map<string, string>();
     for (const charge of charges) {
-      const stop = charge.stopDate ? startOfDay(charge.stopDate) : null;
-      const uncovered = charge.prepaidThrough
-        ? startOfDay(charge.prepaidThrough).add(1, 'day')
-        : null;
-      const opening = uncovered?.isAfter(startOfDay(charge.startDate))
-        ? uncovered
-        : startOfDay(charge.startDate);
-      const firstMonth = rentalMonthIndex(lease.startDate, opening.toDate());
-      let month = Math.max(charge.nextMonth, firstMonth);
-      let processed = 0;
-      while (options.forCheckout || processed < BILLING_CATCH_UP_LIMIT) {
-        const start = rentMonthStart(lease.startDate, month);
-        const first = firstMonth === month;
-        const from = first ? opening : start;
-        const next = rentMonthStart(lease.startDate, month + 1);
-        if (
-          from.isAfter(startOfDay(horizon)) ||
-          (stop && from.isAfter(stop)) ||
-          (lease.status !== LeaseStatus.EXPIRED &&
-            lease.endDate &&
-            from.isAfter(startOfDay(lease.endDate)))
+      const rents = manager
+        .getRepository(Bill)
+        .createQueryBuilder('rent')
+        .leftJoinAndSelect(
+          'rent.statement',
+          'statement',
+          'statement.issueTransaction = txid_current()',
         )
-          break;
-        const amount = first
-          ? firstServiceMonthAmount(
-              charge.monthlyAmount,
-              lease.startDate,
-              opening.toDate(),
-            )
-          : charge.monthlyAmount;
-        const key = start.format('YYYY-MM-DD');
-        const statementId = statements.get(key) ?? randomUUID();
-        statements.set(key, statementId);
-        const bill = await this.extraBills.recurring(
+        .where('rent.leaseId = :leaseId', { leaseId: lease.id })
+        .andWhere(
+          'rent.category = :category AND rent.source IN (:...sources)',
+          {
+            category: BillCategory.RENT,
+            sources: [BillSource.INITIAL, BillSource.PERIODIC],
+          },
+        )
+        .andWhere('rent.status <> :void', { void: BillStatus.VOID })
+        .andWhere('rent.billingCycleStart >= :opening', {
+          opening: charge.startDate,
+        })
+        .andWhere('rent.billingCycleStart >= :cursor', {
+          cursor: rentMonthStart(lease.startDate, charge.nextMonth).format(
+            'YYYY-MM-DD',
+          ),
+        })
+        .orderBy('rent.billingCycleStart', 'ASC');
+      if (charge.prepaidThrough)
+        rents.andWhere('rent.billingCycleStart > :paid', {
+          paid: charge.prepaidThrough,
+        });
+      if (charge.stopDate)
+        rents.andWhere('rent.billingCycleStart <= :stop', {
+          stop: charge.stopDate,
+        });
+      if (checkoutDate)
+        rents.andWhere('rent.billingCycleStart <= :checkout', {
+          checkout: checkoutDate,
+        });
+      else rents.take(BILLING_CATCH_UP_LIMIT);
+
+      for (const rent of await rents.getMany()) {
+        const period = serviceChargePeriod(
+          lease.startDate,
+          rent,
+          charge.stopDate,
+        );
+        if (!period) continue;
+        const key = startOfDay(rent.billingCycleStart).format('YYYY-MM-DD');
+        const statementId =
+          rent.statement?.id ?? supplements.get(key) ?? randomUUID();
+        supplements.set(key, statementId);
+        const { bill } = await this.extraBills.create(
           lease,
           {
             category: BillCategory.FEE,
             name: charge.name,
-            amount,
-            periodStart: from.toDate(),
-            periodEnd: next.subtract(1, 'day').toDate(),
-            note: first ? '首月按账期实际天数计算' : '按租赁月收取，已收不退',
+            amount: mulMoney(charge.monthlyAmount, period.months),
+            periodStart: rent.periodStart,
+            periodEnd: period.end,
+            note: '随租约账期收取，已收不退',
           },
-          start.toDate(),
           manager,
-          statementId,
+          {
+            statementId,
+            billingCycleStart: rent.billingCycleStart,
+            billingDate: rent.statement
+              ? rent.billingDate
+              : businessDateStart(),
+            dueDate: rent.dueDate,
+          },
         );
         billIds.push(bill.id);
-        month += 1;
-        processed += 1;
-        await this.agreements.advance(manager, charge.id, month);
+        await this.agreements.advance(manager, charge.id, period.nextMonth);
       }
     }
     return billIds;
   }
 
-  /** 换房延续服务，新合同首期正常收整月，原房账期结束无重叠收费。 */
+  /** 换房延续服务，在新合同下跳过原房已覆盖的租赁月。 */
   async transfer(
     oldLeaseId: string,
     newLeaseId: string,
@@ -314,7 +327,7 @@ export class LeaseChargesService {
       relations: { room: { apartment: true } },
     });
     await this.agreements.transfer(manager, oldLeaseId, lease);
-    await this.generate(lease, manager, startOfDay(lease.startDate).toDate());
+    await this.generate(lease, manager);
   }
 
   /** 统一锁定租约，阻止与退租和并发收费交错。 */

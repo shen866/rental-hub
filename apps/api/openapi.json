@@ -3778,6 +3778,7 @@
                 "TERMINATED",
                 "RENEWING",
                 "OCCUPIED",
+                "EFFECTIVE",
                 "CHECKOUT_PLANNED"
               ]
             }
@@ -3796,10 +3797,10 @@
             "name": "sortBy",
             "required": false,
             "in": "query",
-            "description": "降序排序字段，默认创建时间。",
+            "description": "房间号按自然顺序升序排列，签约时间按租约创建时间倒序排列。省略时按签约时间。",
             "schema": {
               "type": "string",
-              "enum": ["createdAt", "updatedAt"]
+              "enum": ["roomNo", "createdAt"]
             }
           },
           {
@@ -12374,6 +12375,20 @@
         },
         "required": ["name"]
       },
+      "MonthlyFixedFeeItemDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "收费项目名称。"
+          },
+          "amount": {
+            "type": "number",
+            "description": "折算后的月金额，单位为元。"
+          }
+        },
+        "required": ["name", "amount"]
+      },
       "LeaseListItemResponseDto": {
         "type": "object",
         "properties": {
@@ -12400,6 +12415,13 @@
           "monthlyFixedAmount": {
             "type": "number",
             "description": "每月固定费用：每期租金与合同附加费折月，加上当前生效的合同外服务月费。"
+          },
+          "monthlyFixedItems": {
+            "description": "按租金、合同附加费、生效服务月费排列，合计等于每月固定费用。",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthlyFixedFeeItemDto"
+            }
           },
           "room": {
             "$ref": "#/components/schemas/Room"
@@ -12533,6 +12555,7 @@
         },
         "required": [
           "monthlyFixedAmount",
+          "monthlyFixedItems",
           "room",
           "tenant",
           "fees",
