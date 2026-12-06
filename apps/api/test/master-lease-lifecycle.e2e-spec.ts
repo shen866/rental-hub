@@ -79,7 +79,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     };
   }
 
-  it('未接管不能出租；接管、退出计划及取消各自独立，重复确认保留首次接管时间', async () => {
+  it('未接管不能出租，重复确认保留首次接管时间', async () => {
     const f = await recordContract(0, false);
     const req = request(app.getHttpServer());
     const url = '/api/v1/staff/master-leases/' + f.id;
@@ -114,32 +114,6 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
       status: 'OPERATING',
       canRent: true,
     });
-    await req
-      .post(url + '/exit-plan')
-      .set(headers)
-      .send({ method: 'HANDOVER' })
-      .expect(204);
-    expect((await apartment()).body.data).toMatchObject({
-      status: 'OPERATING',
-      canRent: false,
-    });
-    expect((await req.get(url).set(headers)).body.data).toMatchObject({
-      status: 'ACTIVE',
-      performanceStatus: 'OPERATING',
-      exitProgress: 'PENDING',
-      exitMethod: 'HANDOVER',
-    });
-    await req
-      .post(url + '/exit-plan')
-      .set(headers)
-      .send({ method: 'RETURN' })
-      .expect(409);
-    await req
-      .post(url + '/exit-plan')
-      .set(headers)
-      .send({ method: 'CANCEL' })
-      .expect(204);
-    expect((await apartment()).body.data.canRent).toBe(true);
   });
 
   it('房东押金应付与实付归入押金台账，经营收付不计押金', async () => {
@@ -303,12 +277,8 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
       performanceStatus: 'ENDED',
     });
     await expect(
-      dataSource.transaction((manager) =>
-        app
-          .get(ApartmentManagementService)
-          .close(manager, fixture.result, 'RETURN'),
-      ),
-    ).rejects.toThrow('公寓已由新合同接管');
+      app.get(ApartmentManagementService).exit(fixture.id, new Date(), 0, 0),
+    ).rejects.toThrow('合同已结束');
     await expect(
       dataSource.transaction((manager) =>
         app.get(ApartmentManagementService).restore(manager, fixture.result),
@@ -324,55 +294,13 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     });
   });
 
-  it('到期后交还房东保留到期效力，撤回交还后恢复经营但仍不可新增出租', async () => {
-    const fixture = await recordContract();
-    const req = request(app.getHttpServer());
-    await dataSource.getRepository(MasterLease).update(fixture.id, {
-      startDate: today.subtract(1, 'year').toDate(),
-      endDate: today.subtract(1, 'day').toDate(),
-    });
-    await app.get(ExpireMasterLeasesService).expireMasterLeases(today.toDate());
-    const url = '/api/v1/staff/master-leases/' + fixture.id;
-    const exit = await req
-      .post(url + '/terminate')
-      .set(headers)
-      .send({})
-      .expect(201);
-    expect(exit.body.data.masterLease).toMatchObject({
-      status: 'EXPIRED',
-      performanceStatus: 'ENDED',
-      exitMethod: 'RETURN',
-      exitProgress: 'COMPLETED',
-    });
-    await req
-      .post('/api/v1/staff/checkouts/' + exit.body.data.checkout.id + '/void')
-      .set(headers)
-      .send({ reason: '修正实际交还记录' })
-      .expect(201);
-    expect(
-      (await req.get(url).set(headers).expect(200)).body.data,
-    ).toMatchObject({
-      status: 'EXPIRED',
-      performanceStatus: 'OPERATING',
-      exitProgress: 'NONE',
-    });
-    expect(
-      (
-        await req
-          .get('/api/v1/staff/apartments/' + fixture.apartmentId)
-          .set(headers)
-          .expect(200)
-      ).body.data,
-    ).toMatchObject({ status: 'OPERATING', canRent: false });
-  });
-
   it('合同期内可终止，公寓与房间同步退出经营', async () => {
     const fixture = await recordContract();
     await request(app.getHttpServer())
-      .post(`/api/v1/staff/master-leases/${fixture.id}/terminate`)
+      .post(`/api/v1/staff/master-leases/${fixture.id}/exit`)
       .set(headers)
-      .send({})
-      .expect(201);
+      .send({ exitedAt: new Date().toISOString(), income: 125, expense: 30 })
+      .expect(204);
     expect(
       await dataSource
         .getRepository(MasterLease)

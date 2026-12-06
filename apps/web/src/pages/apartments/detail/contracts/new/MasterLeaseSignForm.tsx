@@ -1,16 +1,16 @@
 import { FileOutline } from 'antd-mobile-icons';
 import { Input, Selector, Button, Form, Toast, NavBar } from 'antd-mobile';
-import { useState } from 'react';
 import {
   useMasterLeasesControllerSign,
-  type EscalationStepDto,
   type SignMasterLeaseDto,
 } from '@rental-hub/api-client';
 import { amountRule } from '../../../../../lib/amount-rule';
 import DateField from '../../../../../components/DateField';
 import { getErrorMessage } from '../../../../../lib/format';
 import MasterLeaseLandlordField from './MasterLeaseLandlordField';
-import MasterLeaseEscalationFields from './MasterLeaseEscalationFields';
+import MasterLeaseEscalationFields, {
+  type EscalationRow,
+} from './MasterLeaseEscalationFields';
 
 const rentCycles = [
   { label: '月付', value: 'MONTHLY' },
@@ -29,7 +29,6 @@ export default function MasterLeaseSignForm({
   onClose: () => void;
   onSuccess: () => Promise<void>;
 }) {
-  const [escalations, setEscalations] = useState<EscalationStepDto[]>([]);
   const sign = useMasterLeasesControllerSign({
     mutation: {
       onSuccess: async () => {
@@ -41,6 +40,7 @@ export default function MasterLeaseSignForm({
   });
   /** 转换合同表单并提交签约。 */
   const submit = (values: {
+    escalations?: EscalationRow[];
     landlordId: string[];
     startDate: string;
     endDate: string;
@@ -66,7 +66,12 @@ export default function MasterLeaseSignForm({
         ? { depositAmount: Number(values.depositAmount) }
         : {}),
       ...(values.rentStartDate ? { rentStartDate: values.rentStartDate } : {}),
-      escalations,
+      escalations: (values.escalations ?? []).map((row) => ({
+        startCycle: Number(row.cycle),
+        type: row.type,
+        value:
+          row.type === 'RATE' ? Number(row.amount) / 100 : Number(row.amount),
+      })),
     };
     sign.mutate({ data });
   };
@@ -187,10 +192,36 @@ export default function MasterLeaseSignForm({
         >
           <DateField />
         </Form.Item>
-        <MasterLeaseEscalationFields
-          value={escalations}
-          onChange={setEscalations}
-        />
+        <Form.Item
+          name="escalations"
+          label="租金递增"
+          rules={[
+            {
+              /** 报告首个未填完整的递增档位。 */
+              validator(_, rows: EscalationRow[] = []) {
+                for (const [index, row] of rows.entries()) {
+                  if (
+                    !Number.isSafeInteger(Number(row.cycle)) ||
+                    Number(row.cycle) < 1
+                  )
+                    return Promise.reject(
+                      new Error(`档位 ${index + 1} 的起始期数须为正整数`),
+                    );
+                  if (
+                    !/^\d+(?:\.\d+)?$/.test(row.amount) ||
+                    !Number.isFinite(Number(row.amount))
+                  )
+                    return Promise.reject(
+                      new Error(`请为档位 ${index + 1} 填写有效的非负递增数值`),
+                    );
+                }
+                return Promise.resolve();
+              },
+            },
+          ]}
+        >
+          <MasterLeaseEscalationFields />
+        </Form.Item>
       </Form>
     </>
   );

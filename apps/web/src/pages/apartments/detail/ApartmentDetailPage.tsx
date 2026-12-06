@@ -74,15 +74,17 @@ export default function ApartmentDetailPage() {
   const evaluating = apartment?.status === 'PREPARING';
   const terminated = apartment?.status === 'CLOSED';
 
-  /** 当前拿房合同在到期后仍保留关联，解约后才允许进入删除确认。 */
+  /** 明示删除范围，确认后调用永久删除接口。 */
   const deleteApartment = async () => {
     if (!apartment || remove.isPending) return;
-    if (apartment.currentMasterLeaseId) {
-      Toast.show({ content: '有未解约的合同，无法删除公寓。' });
-      return;
-    }
     if (
-      await Dialog.confirm({ content: `确认删除公寓「${apartment.name}」？` })
+      await Dialog.confirm({
+        title: `永久删除「${apartment.name}」？`,
+        content:
+          '仅用于纠正误录。该公寓的房间、拿房合同、租约、账单、收付款及退出记录都将永久删除，无法恢复。',
+        confirmText: '永久删除',
+        cancelText: '取消',
+      })
     )
       remove.mutate({ id });
   };

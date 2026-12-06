@@ -13,7 +13,6 @@ import {
   Query,
 } from '@nestjs/common';
 import {
-  ApiBadRequestResponse,
   ApiConflictResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -110,10 +109,9 @@ export class ApartmentsController {
 
   @Delete(':id')
   @RequirePermissions(PERMISSIONS.APARTMENT_MANAGE)
-  @ApiOperation({ summary: '删除公寓' })
+  @ApiOperation({ summary: '永久删除公寓及其经营记录' })
   @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '公寓不存在' })
-  @ApiBadRequestResponse({ description: '公寓内存在生效中的租约，无法删除' })
   async remove(@Param('id', ParseUUIDPipe) id: string) {
     await this.rental.removeApartment(id);
     return { success: true };

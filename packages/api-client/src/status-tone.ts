@@ -10,7 +10,6 @@ import type {
   LeaseStatus,
   LeaseDetailResponseDtoStatus,
   MasterLeaseStatus,
-  MasterLeaseTerminationStepDtoStatus,
   MeterReadingTaskDtoReadingStatus,
   OutboxEventStatus,
   RoomStatus,
@@ -32,7 +31,6 @@ type ObjectStatus =
   | LeaseStatus
   | LeaseDetailResponseDtoStatus
   | MasterLeaseStatus
-  | MasterLeaseTerminationStepDtoStatus
   | MeterReadingTaskDtoReadingStatus
   | OutboxEventStatus
   | RoomStatus
@@ -62,14 +60,12 @@ const tones = {
   SETTLED: 'success',
   REFUNDED: 'success',
   DEDUCTED: 'success',
-  SUCCEEDED: 'success',
   CONFIRMED: 'success',
   DISPATCHED: 'success',
   MANAGED: 'success',
   ENABLED: 'success',
   IN_PROGRESS: 'processing',
   PREPARING: 'processing',
-  RUNNING: 'processing',
   TERMINATING: 'processing',
   FOLLOWING: 'processing',
   PENDING: 'warning',
@@ -97,7 +93,6 @@ const tones = {
   NONE: 'success',
   UNRENTED: 'warning',
   VACANT: 'warning',
-  SKIPPED: 'default',
   DISABLED: 'default',
   REVERSED: 'default',
 } as const satisfies Record<

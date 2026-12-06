@@ -18,7 +18,6 @@ import {
 import { RoomLifecycleService } from './room-lifecycle.service';
 
 describe('ApartmentsService', () => {
-  let rental: RentalPropertiesService;
   let service: ApartmentsService;
   let roomLifecycle: { exitRooms: jest.Mock; activateRooms: jest.Mock };
   let apartmentsRepository: {
@@ -76,7 +75,6 @@ describe('ApartmentsService', () => {
         { provide: RoomLifecycleService, useValue: roomLifecycle },
       ],
     }).compile();
-    rental = module.get(RentalPropertiesService);
     service = module.get(ApartmentsService);
   });
 
@@ -169,29 +167,6 @@ describe('ApartmentsService', () => {
       });
       await service.update('a1', { name: '旧名称' });
       expect(apartmentsRepository.count).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('remove', () => {
-    it('无生效租约时软删除', async () => {
-      apartmentsRepository.findOne.mockResolvedValue({ id: 'a1' });
-      leasesRepository.count.mockResolvedValue(0);
-      await rental.removeApartment('a1');
-      expect(apartmentsRepository.softDelete).toHaveBeenCalledWith('a1');
-    });
-
-    it('存在生效租约时拒绝删除', async () => {
-      apartmentsRepository.findOne.mockResolvedValue({ id: 'a1' });
-      leasesRepository.count.mockResolvedValue(2);
-      await expect(rental.removeApartment('a1')).rejects.toThrow(
-        BadRequestException,
-      );
-      expect(leasesRepository.count).toHaveBeenCalledWith({
-        where: {
-          room: { apartmentId: 'a1' },
-          occupiesRoom: true,
-        },
-      });
     });
   });
 

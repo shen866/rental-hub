@@ -97,46 +97,6 @@ export class LeaseLifecycleService {
     return lease.roomId;
   }
 
-  /** 锁定公寓内仍占用房间的租约并标记交割，保留合同、房态与租客资金流水。 */
-  async handOverApartment(
-    manager: EntityManager,
-    apartmentId: string,
-    managementHandoverId: string,
-  ) {
-    const repo = manager.getRepository(Lease);
-    const leases = await repo
-      .createQueryBuilder('lease')
-      .innerJoinAndSelect('lease.room', 'room')
-      .innerJoinAndSelect('lease.tenant', 'tenant')
-      .where('room.apartmentId = :apartmentId', { apartmentId })
-      .andWhere('lease.occupiesRoom')
-      .orderBy('lease.id', 'ASC')
-      .setLock('pessimistic_write', undefined, ['lease'])
-      .getMany();
-    const plans = leases.length
-      ? await repo.findBy({ id: In(leases.map((lease) => lease.id)) })
-      : [];
-    if (plans.some((lease) => lease.plannedTransferDate))
-      throw new ConflictException(
-        '有租约已登记换房，请先办理或取消换房计划再交割',
-      );
-    if (plans.some((lease) => lease.checkoutPlan))
-      throw new ConflictException(
-        '有租约已登记退租，请先结算或取消退租计划再交割',
-      );
-    if (leases.length)
-      await repo.update(
-        { id: In(leases.map((lease) => lease.id)) },
-        {
-          status: LeaseStatus.TERMINATED,
-          managementHandoverId,
-          terminatedAt: new Date(),
-          legacyStage: null,
-        },
-      );
-    return leases;
-  }
-
   /** 首期账单全额核销后激活租约；部分收款、冲正及其他账单不会触发。 */
   async activateAfterInitialPayment(
     manager: EntityManager,
@@ -210,6 +170,41 @@ export class LeaseLifecycleService {
         checkoutPlan.inspection ?? null,
       ],
     );
+  }
+
+  /** 将在履约的合同按同一退出时点解约，并取消与退出房间关联的计划。 */
+  async terminateForApartmentExit(
+    manager: EntityManager,
+    apartmentId: string,
+    exitedAt: Date,
+  ) {
+    const ended = await manager.query<{ id: string }[]>(
+      `
+        WITH ended AS (UPDATE leases SET status='TERMINATED',"terminatedAt"=$2,"legacyStage"=NULL,"updatedAt"=now()
+        WHERE "occupiesRoom" AND "deletedAt" IS NULL AND "roomId" IN (SELECT id FROM rooms WHERE "apartmentId"=$1)
+        RETURNING id) SELECT id FROM ended`,
+      [apartmentId, exitedAt],
+    );
+    const ids = ended.map((row) => row.id);
+    await manager.query(
+      'DELETE FROM lease_transfer_plans WHERE "leaseId"=ANY($1::uuid[]) OR "targetRoomId" IN (SELECT id FROM rooms WHERE "apartmentId"=$2)',
+      [ids, apartmentId],
+    );
+    await manager.query(
+      'DELETE FROM lease_checkout_plans WHERE "leaseId"=ANY($1::uuid[])',
+      [ids],
+    );
+    for (const leaseId of ids) {
+      await this.outbox.record(
+        {
+          eventType: DomainEventType.LeaseTerminated,
+          aggregateType: AggregateType.Lease,
+          aggregateId: leaseId,
+          payload: { leaseId },
+        },
+        manager,
+      );
+    }
   }
 
   /** 完成退租并区分正常到期与提前终止。 */

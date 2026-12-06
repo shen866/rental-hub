@@ -28,22 +28,6 @@ describe('MasterLeaseLifecycleService', () => {
     );
   });
 
-  it('startTermination：锁定合同，保留业务状态', async () => {
-    await service.startTermination(manager, 'ml1');
-    expect(repo.update).toHaveBeenCalledWith(
-      { id: 'ml1', status: expect.anything(), isTerminating: false },
-      { isTerminating: true, exitMethod: 'RETURN' },
-    );
-    expect(outbox.record).not.toHaveBeenCalled();
-  });
-
-  it('startTermination：非生效合同拒绝', async () => {
-    repo.update.mockResolvedValue({ affected: 0 });
-    await expect(service.startTermination(manager, 'ml1')).rejects.toThrow(
-      BadRequestException,
-    );
-  });
-
   it('completeTermination：TERMINATING → TERMINATED 并发布事件', async () => {
     await service.completeTermination(manager, 'ml1');
     expect(repo.update).toHaveBeenCalledWith(

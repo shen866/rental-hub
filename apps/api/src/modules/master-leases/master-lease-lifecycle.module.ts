@@ -1,3 +1,4 @@
+import { LeaseLifecycleModule } from '../leases/lease-lifecycle.module';
 import { ApartmentManagementService } from './services/apartment-management.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -8,7 +9,11 @@ import { MasterLeaseLifecycleService } from './services/master-lease-lifecycle.s
 
 /** 拿房合同生命周期写入模块：到期、终止与作废恢复。 */
 @Module({
-  imports: [TypeOrmModule.forFeature([MasterLease]), RentalPropertiesModule],
+  imports: [
+    TypeOrmModule.forFeature([MasterLease]),
+    RentalPropertiesModule,
+    LeaseLifecycleModule,
+  ],
   providers: [
     ApartmentManagementService,
     MasterLeaseLifecycleService,

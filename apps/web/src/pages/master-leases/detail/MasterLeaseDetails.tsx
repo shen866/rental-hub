@@ -1,11 +1,9 @@
+import ApartmentExitButton from './ApartmentExitButton';
 import { Button, Card, Tag, Toast } from 'antd-mobile';
-import { StopOutline } from 'antd-mobile-icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 import {
   useMasterLeasesControllerGetDeposit,
   useMasterLeasesControllerTakeOver,
-  useMasterLeasesControllerPlanExit,
   type MasterLease,
 } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../../lib/status-color';
@@ -13,7 +11,12 @@ import ContractCheckouts from '../../checkouts/ContractCheckouts';
 import { useAuth } from '../../../auth/AuthContext';
 import ContractDepositRecords from '../../deposits/ContractDepositRecords';
 import DescriptionList from '../../../components/DescriptionList/DescriptionList';
-import { formatDate, formatMoney, getErrorMessage } from '../../../lib/format';
+import {
+  formatDateTime,
+  formatDate,
+  formatMoney,
+  getErrorMessage,
+} from '../../../lib/format';
 import {
   landlordDepositStatusLabels,
   masterLeaseStatusLabels,
@@ -23,9 +26,7 @@ import {
   rentCycleLabels,
 } from '../../../lib/labels';
 import { hasPermission } from '../../../lib/permissions';
-import ReturnApartmentButton from './ReturnApartmentButton';
 import HandoverArchive from './HandoverArchive';
-import MasterLeaseTerminationPopup from './MasterLeaseTerminationPopup';
 
 /** 按生效周期展示合同约定的租金递增档位。 */
 function formatEscalations(lease: MasterLease) {
@@ -50,16 +51,10 @@ export default function MasterLeaseDetails({
 }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const [terminateVisible, setTerminateVisible] = useState(false);
-  const canTerminate =
-    hasPermission(user, 'master_lease:exit') &&
-    (lease.isTerminating || (isCurrent && lease.exitMethod !== 'RETURN'));
-  const canReturn =
+  const canExit =
     isCurrent &&
     !lease.isTerminating &&
-    lease.exitMethod !== 'HANDOVER' &&
-    lease.status !== 'TERMINATED' &&
-    hasPermission(user, 'master_lease:manage');
+    hasPermission(user, 'master_lease:exit');
   const hasDeposit = lease.depositAmount > 0;
   const depositQuery = useMasterLeasesControllerGetDeposit(lease.id, {
     query: { enabled: hasDeposit },
@@ -71,11 +66,6 @@ export default function MasterLeaseDetails({
     onError: (error: Error) => Toast.show(getErrorMessage(error)),
   };
   const takeover = useMasterLeasesControllerTakeOver({ mutation: onMutation });
-  const plan = useMasterLeasesControllerPlanExit({ mutation: onMutation });
-  const canPlan =
-    isCurrent &&
-    !lease.isTerminating &&
-    hasPermission(user, 'master_lease:exit');
   const canTakeOver =
     isCurrent &&
     lease.performanceStatus === 'AWAITING_TAKEOVER' &&
@@ -83,7 +73,6 @@ export default function MasterLeaseDetails({
     hasPermission(user, 'master_lease:manage');
   const status = lease.status;
   const statusLabel = masterLeaseStatusLabels[lease.status];
-  const terminationLabel = lease.isTerminating ? '查看清退进度' : '办理交割';
 
   return (
     <>
@@ -129,8 +118,25 @@ export default function MasterLeaseDetails({
                   },
                 ]
               : []),
+            ...(lease.exitIncome != null
+              ? [
+                  {
+                    label: '退出结算收入',
+                    value: formatMoney(lease.exitIncome),
+                  },
+                  {
+                    label: '退出结算支出',
+                    value: formatMoney(lease.exitExpense ?? 0),
+                  },
+                ]
+              : []),
             ...(lease.terminatedAt
-              ? [{ label: '退出日期', value: formatDate(lease.terminatedAt) }]
+              ? [
+                  {
+                    label: '退出时间',
+                    value: formatDateTime(lease.terminatedAt),
+                  },
+                ]
               : []),
             { label: '房东', value: lease.landlord?.name ?? '—' },
             {
@@ -165,11 +171,7 @@ export default function MasterLeaseDetails({
             { label: '租金递增', value: formatEscalations(lease) },
           ]}
         />
-        {(hasDeposit ||
-          canTerminate ||
-          canReturn ||
-          canPlan ||
-          canTakeOver) && (
+        {(hasDeposit || canExit || canTakeOver) && (
           <div className="card-actions">
             {hasDeposit && (
               <ContractDepositRecords
@@ -188,69 +190,13 @@ export default function MasterLeaseDetails({
                 确认已接管
               </Button>
             )}
-            {canPlan &&
-              (lease.exitMethod ? (
-                <Button
-                  size="small"
-                  disabled={plan.isPending}
-                  onClick={() =>
-                    plan.mutate({ id: lease.id, data: { method: 'CANCEL' } })
-                  }
-                >
-                  取消退出计划
-                </Button>
-              ) : (
-                <>
-                  <Button
-                    size="small"
-                    disabled={plan.isPending}
-                    onClick={() =>
-                      plan.mutate({ id: lease.id, data: { method: 'RETURN' } })
-                    }
-                  >
-                    计划交还房东
-                  </Button>
-                  <Button
-                    size="small"
-                    disabled={plan.isPending}
-                    onClick={() =>
-                      plan.mutate({
-                        id: lease.id,
-                        data: { method: 'HANDOVER' },
-                      })
-                    }
-                  >
-                    计划带租约交割
-                  </Button>
-                </>
-              ))}
-            {canReturn && <ReturnApartmentButton id={lease.id} />}
-            {canTerminate && (
-              <Button
-                size="small"
-                color="danger"
-                fill="outline"
-                onClick={() => setTerminateVisible(true)}
-              >
-                <StopOutline aria-hidden="true" />
-                {terminationLabel}
-              </Button>
-            )}
+            {canExit && <ApartmentExitButton id={lease.id} />}
           </div>
         )}
       </Card>
       {lease.exitMethod === 'HANDOVER' &&
         lease.exitProgress === 'COMPLETED' && <HandoverArchive id={lease.id} />}
       <ContractCheckouts contract={{ masterLeaseId: lease.id }} />
-      {canTerminate && (
-        <MasterLeaseTerminationPopup
-          lease={lease}
-          visible={terminateVisible}
-          onClose={() => setTerminateVisible(false)}
-          canView
-          onSuccess={() => queryClient.invalidateQueries()}
-        />
-      )}
     </>
   );
 }

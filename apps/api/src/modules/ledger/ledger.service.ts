@@ -103,10 +103,10 @@ export class LedgerService {
       SELECT
         (SELECT COALESCE(SUM(cash.amount),0) FROM (${operatingReceiptEntriesSql}) cash
           JOIN rooms r ON r.id=cash."roomId"
-          WHERE r."apartmentId"=$1 AND cash."occurredAt">=$2 AND cash."occurredAt"<$3) AS received,
+          WHERE r."apartmentId"=$1 AND cash."occurredAt">=$2 AND cash."occurredAt"<$3) + (SELECT COALESCE(SUM("exitIncome"),0) FROM master_leases WHERE "apartmentId"=$1 AND "terminatedAt">=$2 AND "terminatedAt"<$3) AS received,
         (SELECT COALESCE(SUM(d.amount),0) FROM disbursements d JOIN expenses e ON e.id=d."expenseId"
           LEFT JOIN master_leases m ON m.id=e."masterLeaseId"
-          WHERE COALESCE(e."apartmentId",m."apartmentId")=$1 AND e.source <> 'DEPOSIT' AND d."paidAt">=$2 AND d."paidAt"<$3) AS paid,
+          WHERE COALESCE(e."apartmentId",m."apartmentId")=$1 AND e.source <> 'DEPOSIT' AND d."paidAt">=$2 AND d."paidAt"<$3) + (SELECT COALESCE(SUM("exitExpense"),0) FROM master_leases WHERE "apartmentId"=$1 AND "terminatedAt">=$2 AND "terminatedAt"<$3) AS paid,
         COALESCE(SUM(GREATEST(balance,0)) FILTER (WHERE status IN ('UNPAID','PARTIAL','PENDING')),0) AS remaining,
         COALESCE(SUM(due),0) AS "billReceivable",
         COALESCE(SUM(due - GREATEST(balance,0)),0) AS "billReceived",

@@ -1,3 +1,5 @@
+import { LeaseLifecycleService } from '../../leases';
+import { MasterLeaseLifecycleService } from './master-lease-lifecycle.service';
 import { lockMasterLease } from './lock-master-lease';
 import {
   BadRequestException,
@@ -12,6 +14,8 @@ import { MasterLease } from '../entities/master-lease.entity';
 export class ApartmentManagementService {
   constructor(
     private readonly db: DataSource,
+    private readonly leases: LeaseLifecycleService,
+    private readonly lifecycle: MasterLeaseLifecycleService,
     private readonly rooms: RoomLifecycleService,
   ) {}
 
@@ -68,41 +72,38 @@ export class ApartmentManagementService {
     });
   }
 
-  /** 登记或取消退出意向，开始逐户清退后须沿原办理流程继续。 */
-  async planExit(id: string, method: 'RETURN' | 'HANDOVER' | null) {
-    return this.db.transaction(async (manager) => {
-      const contract = await this.lockCurrent(manager, id);
-      if (contract.isTerminating)
-        throw new ConflictException('清退中，不能变更退出方式');
-      if (contract.exitMethod && method && contract.exitMethod !== method)
-        throw new ConflictException('请先取消原退出计划');
-      await manager
-        .getRepository(MasterLease)
-        .update(id, { exitMethod: method });
-    });
-  }
-
-  /** 完成房东退房或交割，只有仍持有该公寓的合同才能结束经营。 */
-  async close(
-    manager: EntityManager,
-    contract: MasterLease,
-    method: 'RETURN' | 'HANDOVER',
-  ) {
-    if (contract.exitMethod && contract.exitMethod !== method)
-      throw new ConflictException('退出方式与计划不符');
-    const rows = await manager.query<{ id: string }[]>(
-      `WITH closed AS (
-      UPDATE apartment_management SET "lastEndedMasterLeaseId"="currentMasterLeaseId","currentMasterLeaseId"=NULL WHERE "apartmentId"=$1 AND "currentMasterLeaseId"=$2 RETURNING "apartmentId" AS id)
-      SELECT id FROM closed`,
-      [contract.apartmentId, contract.id],
-    );
-    if (!rows.length)
-      throw new ConflictException('公寓已由新合同接管，不能办理历史合同退出');
-    await manager
-      .getRepository(MasterLease)
-      .update(contract.id, { exitMethod: method });
-    if (method === 'RETURN')
+  /** 锁住当前合同，在同一事务内结束经营、解约并登记退出收支。 */
+  async exit(id: string, exitedAt: Date, income: number, expense: number) {
+    await this.db.transaction(async (manager) => {
+      const contract = await lockMasterLease(manager, id);
+      if (
+        contract.exitIncome != null &&
+        contract.terminatedAt?.getTime() === exitedAt.getTime() &&
+        Number(contract.exitIncome) === income &&
+        Number(contract.exitExpense) === expense
+      )
+        return;
+      if (contract.performanceStatus === 'ENDED' || contract.isTerminating)
+        throw new ConflictException('合同已结束或仍有清退任务在执行');
+      if (exitedAt.getTime() > Date.now())
+        throw new BadRequestException('退出时间不能晚于当前时间');
+      await this.leases.terminateForApartmentExit(
+        manager,
+        contract.apartmentId,
+        exitedAt,
+      );
+      await manager.query(
+        'UPDATE apartment_management SET "lastEndedMasterLeaseId"="currentMasterLeaseId","currentMasterLeaseId"=NULL WHERE "currentMasterLeaseId"=$1',
+        [id],
+      );
+      await manager.getRepository(MasterLease).update(id, {
+        exitMethod: null,
+        exitIncome: income,
+        exitExpense: expense,
+      });
+      await this.lifecycle.completeTermination(manager, id, exitedAt);
       await this.rooms.exitRooms(manager, contract.apartmentId);
+    });
   }
 
   /** 撤回退房时只恢复空闲的经营关系，保留当初是否已确认接管。 */

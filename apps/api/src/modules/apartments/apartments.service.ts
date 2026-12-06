@@ -207,11 +207,6 @@ export class ApartmentsService {
     return apartment;
   }
 
-  /** 归档已经确认可以删除的公寓 */
-  async archive(id: string): Promise<void> {
-    await this.apartmentsRepository.softDelete(id);
-  }
-
   /** 过滤掉未纳入管理（导入未确认）的房间 */
   private withVisibleRooms(
     apartment: Apartment,

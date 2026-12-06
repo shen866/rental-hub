@@ -44,24 +44,6 @@ export class MasterLeaseLifecycleService {
     });
   }
 
-  /** 创建强制清退任务时锁定合同，合同业务状态保持不变。 */
-  async startTermination(
-    manager: EntityManager,
-    masterLeaseId: string,
-  ): Promise<void> {
-    const result = await manager.getRepository(MasterLease).update(
-      {
-        id: masterLeaseId,
-        status: In(EFFECTIVE_MASTER_LEASE_STATUSES),
-        isTerminating: false,
-      },
-      { isTerminating: true, exitMethod: 'RETURN' },
-    );
-    if (!result.affected) {
-      throw new BadRequestException('仅生效中的拿房合同可以强制清退');
-    }
-  }
-
   /**
    * 办结退出并保存最终合同效力，发布 MasterLeaseTerminated。
    * 已是 TERMINATED 时幂等返回（供任务重试恢复），不重复发布事件。
@@ -69,7 +51,7 @@ export class MasterLeaseLifecycleService {
   async completeTermination(
     manager: EntityManager,
     masterLeaseId: string,
-    finalStatus = MasterLeaseStatus.TERMINATED,
+    exitedAt = new Date(),
   ): Promise<void> {
     const result = await manager.getRepository(MasterLease).update(
       {
@@ -78,9 +60,9 @@ export class MasterLeaseLifecycleService {
         status: In(EFFECTIVE_MASTER_LEASE_STATUSES),
       },
       {
-        status: finalStatus,
+        status: MasterLeaseStatus.TERMINATED,
         isTerminating: false,
-        terminatedAt: new Date(),
+        terminatedAt: exitedAt,
       },
     );
     if (!result.affected) {

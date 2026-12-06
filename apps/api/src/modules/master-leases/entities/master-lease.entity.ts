@@ -166,6 +166,24 @@ export class MasterLease {
   })
   status: MasterLeaseStatus;
 
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    nullable: true,
+    transformer: decimalTransformer,
+  })
+  exitIncome?: number | null;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    nullable: true,
+    transformer: decimalTransformer,
+  })
+  exitExpense?: number | null;
+
   /** 退房时间 */
   @Column({ type: 'timestamptz', nullable: true })
   terminatedAt?: Date | null;

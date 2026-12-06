@@ -1,3 +1,4 @@
+import { deleteApartment } from './delete-apartment';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ApartmentsService, ListApartmentsQueryDto } from '../apartments';
@@ -48,21 +49,10 @@ export class RentalPropertiesService {
     apartment.rooms = await this.rooms.withBookingFlags(apartment.rooms);
     return apartment;
   }
-  /** 仍有租约占用的公寓须先办理退租。 */
-  async removeApartment(id: string) {
-    const apartment = await this.apartments.getById(id);
-    if (apartment.currentMasterLeaseId)
-      throw new BadRequestException('公寓仍有关联的当前承包合同，不能归档');
-    const activeLeases = await this.db.getRepository(Lease).count({
-      where: {
-        room: { apartmentId: id },
-        occupiesRoom: true,
-      },
-    });
-    if (activeLeases > 0) {
-      throw new BadRequestException('公寓内存在生效中的租约，无法删除');
-    }
-    await this.apartments.archive(id);
+  removeApartment(id: string) {
+    return this.db.transaction('SERIALIZABLE', (manager) =>
+      deleteApartment(manager, id),
+    );
   }
   /** 删除未使用单元后重算分摊；有待首款或生效租约时禁止删除。 */
   async removeRoom(roomId: string): Promise<void> {
