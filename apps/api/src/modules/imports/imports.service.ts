@@ -13,6 +13,10 @@ import {
   resolveWorkbookRows,
   workbookApartmentCode,
 } from './apartment-workbook';
+import { MigrationBatchDetailDto } from './dto/migration-batch-detail.dto';
+import { standardFeeRates } from './apartment-lease-defaults';
+import { monthlyFeesSchema } from './lease-fees';
+import { migrationReview } from './migration-review';
 import { migrationSheets } from './migration-sheets';
 import {
   ImportBatch,
@@ -40,6 +44,7 @@ import {
   LEASES_SHEET,
   type MigrationSheetKey,
 } from './types/migration-sheet.type';
+import { MAX_IMPORT_ROWS } from './types/history-row.type';
 import type {
   ImportBatchRow,
   ImportRowError,
@@ -78,10 +83,31 @@ export class ImportsService {
     fileName: string,
     operatorId: string,
   ): Promise<ImportBatch> {
-    const rows = this.parser.parseMigrationWorkbook(buffer);
+    return this.saveNewBatch(
+      this.parser.parseMigrationWorkbook(buffer),
+      this.sanitizeFileName(fileName),
+      operatorId,
+    );
+  }
+
+  /** 在线录入从可续办的空批次开始。 */
+  createDraft(operatorId: string) {
+    return this.saveNewBatch(
+      { apartments: [], rooms: [], leases: [], openingBills: [] },
+      '在线录入公寓',
+      operatorId,
+    );
+  }
+
+  /** 两种来源共用批次状态、校验及审计。 */
+  private async saveNewBatch(
+    rows: MigrationBatchRows,
+    fileName: string,
+    operatorId: string,
+  ) {
     const batch = await this.dataSource.getRepository(ImportBatch).save({
       kind: KIND,
-      fileName: this.sanitizeFileName(fileName),
+      fileName,
       rows,
       totalRows: this.totalOf(rows),
       status: ImportBatchStatus.PENDING,
@@ -154,8 +180,24 @@ export class ImportsService {
   }
 
   /** 批次详情：行数据 + 最近一次校验结果 */
-  async getDetail(batchId: string): Promise<ImportBatch> {
-    return this.findBatch(batchId);
+  async getDetail(batchId: string): Promise<MigrationBatchDetailDto> {
+    const batch = await this.findBatch(batchId);
+    if (batch.status !== ImportBatchStatus.PENDING) return batch;
+    const rows = this.migrationRows(batch);
+    const review = migrationReview(resolveWorkbookRows(rows));
+    const apartment = rows.apartments[0];
+    if (apartment?.apartmentName) {
+      const matches = await this.findByApartmentName(
+        this.dataSource.manager,
+        apartment.apartmentName,
+      );
+      if (matches.length === 1) {
+        review.matchedApartmentId = matches[0].id;
+        review.matchedApartmentName = matches[0].name;
+        review.matchedAddress = matches[0].address;
+      }
+    }
+    return { ...batch, review };
   }
 
   /** 在线新增一行（按工作表补录），行号在该工作表内顺延 */
@@ -168,6 +210,8 @@ export class ImportsService {
     await this.mutatePendingBatch(batchId, async (manager, batch) => {
       const rows = this.migrationRows(batch);
       const list = rows[target] as AnyImportRow[];
+      if (list.length >= MAX_IMPORT_ROWS)
+        throw new BadRequestException(`每张明细表最多 ${MAX_IMPORT_ROWS} 行`);
       const rowNumber =
         list.reduce((max, row) => Math.max(max, row.rowNumber), 1) + 1;
       const values = Object.entries(this.normalizeSet(target, set)).filter(
@@ -175,6 +219,15 @@ export class ImportsService {
       );
       list.push({ rowNumber, ...Object.fromEntries(values) });
       await this.saveRows(manager, batch.id, rows);
+      if (
+        target === 'apartments' &&
+        batch.fileName === '在线录入公寓' &&
+        rows.apartments[0]?.apartmentName
+      ) {
+        await manager.getRepository(ImportBatch).update(batch.id, {
+          fileName: `在线录入 · ${rows.apartments[0].apartmentName}`,
+        });
+      }
     });
     return this.revalidate(batchId);
   }
@@ -198,6 +251,12 @@ export class ImportsService {
       for (const [field, value] of Object.entries(values)) {
         if (value === null || value === '') delete merged[field];
         else merged[field] = value;
+      }
+      for (const fee of standardFeeRates) {
+        if (target === 'apartments' && values[fee.defaultMonthly] != null)
+          delete merged[fee.defaultPeriodic];
+        if (target === 'leases' && values[fee.monthly] != null)
+          delete merged[fee.periodic];
       }
       await this.saveRows(
         manager,
@@ -358,6 +417,7 @@ export class ImportsService {
       outcomes.leases.filter((outcome) => outcome.action === action).length;
     return {
       batchId,
+      apartmentId: outcomes.apartments[0]?.apartmentId,
       rooms: rows.rooms?.length ?? 0,
       openingBills: rows.openingBills?.length ?? 0,
       apartments: {
@@ -444,6 +504,15 @@ export class ImportsService {
     if (!entries.length) throw new BadRequestException('请提供要修改的列');
     const values: Record<string, unknown> = {};
     for (const [field, value] of entries) {
+      if (sheet === 'leases' && field === 'monthlyFees') {
+        const fees = monthlyFeesSchema.safeParse(value ?? []);
+        if (!fees.success)
+          throw new BadRequestException(
+            '请核对自定义月费名称和金额，名称不能重复',
+          );
+        values[field] = fees.data.length ? fees.data : null;
+        continue;
+      }
       if (!fieldWhitelist.has(field))
         throw new BadRequestException(`未知列：${field}`);
       if (value === null || value === '') {
@@ -527,21 +596,23 @@ export class ImportsService {
     const apartment = rows.apartments[0];
     if (!apartment) return resolveWorkbookRows(rows);
     const existing = apartment.apartmentName
-      ? await manager.getRepository(Apartment).find({
-          select: { code: true },
-          where: {
-            name: Raw((alias) => `LOWER(${alias}) = LOWER(:name)`, {
-              name: apartment.apartmentName,
-            }),
-          },
-          take: 2,
-        })
+      ? await this.findByApartmentName(manager, apartment.apartmentName)
       : [];
     const code = existing.length === 1 ? existing[0].code : null;
     return resolveWorkbookRows(
       rows,
       code ?? `GY-${batch.id.replaceAll('-', '')}`,
     );
+  }
+
+  private findByApartmentName(manager: EntityManager, name: string) {
+    return manager.getRepository(Apartment).find({
+      select: { id: true, name: true, address: true, code: true },
+      where: {
+        name: Raw((alias) => `LOWER(${alias}) = LOWER(:name)`, { name }),
+      },
+      take: 2,
+    });
   }
 
   /** 格式校验：两个工作表各自的格式规则 + 跨工作表编号关联（错误按工作表定位） */

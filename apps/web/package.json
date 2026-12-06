@@ -19,6 +19,7 @@
     "antd-mobile": "5.43.0",
     "antd-mobile-icons": "^0.3.0",
     "dayjs": "^1.11.21",
+    "rc-field-form": "1.44.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.2"

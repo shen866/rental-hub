@@ -4,9 +4,9 @@ import { HistoryExcelParser } from '../parsers/history-excel.parser';
 import { migrationRows } from './system-data-export';
 import type { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import type { Lease } from '../../leases/entities/lease.entity';
-import type { Bill } from '../../bills/entities/bill.entity';
+import { BillStatus, type Bill } from '../../bills/entities/bill.entity';
 
-it('迁移导出使用模板表头，回读后保留房号及未结金额', () => {
+it('迁移导出使用模板表头，回读后保留房号及已结清账单', () => {
   const contract = {
     id: 'contract',
     apartmentId: 'a1',
@@ -32,7 +32,15 @@ it('迁移导出使用模板表头，回读后保留房号及未结金额', () =
     dueDate: new Date('2026-08-15'),
   } as Bill;
   const parser = new HistoryExcelParser();
-  const rows = migrationRows([contract], [], [lease], [], [bill], [], []);
+  const rows = migrationRows(
+    [contract],
+    [],
+    [lease],
+    [],
+    [bill, { ...bill, paidAmount: 1100, status: BillStatus.PAID }],
+    [],
+    [],
+  );
   const exported = parser.buildMigrationWorkbook(rows);
   const book = parser.readWorkbook(exported);
   const template = parser.readWorkbook(parser.buildMigrationTemplate());
@@ -52,12 +60,13 @@ it('迁移导出使用模板表头，回读后保留房号及未结金额', () =
     roomNo: '001',
     apartmentCode: 'a1',
   });
+  expect(parsed.openingBills).toHaveLength(1);
   expect(parsed.openingBills?.[0]).toMatchObject({
     roomNo: '001',
     billType: '租金',
     sourceBillName: '十一月房租',
     amount: 1100,
-    settledAmount: 800,
+    settledAmount: 1100,
   });
 });
 

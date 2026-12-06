@@ -3,7 +3,6 @@ import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup
 import { TextArea, Button, Form, Input } from 'antd-mobile';
 import { AddOutline, DeleteOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
-import SheetForm from '../../../components/SheetForm';
 import { formatMoney } from '../../../lib/format';
 import type { CheckoutSettlementFormValues } from './checkout-settlement';
 
@@ -77,10 +76,10 @@ export default function CheckoutExtraFeeFields({
           label={value[formIndex] ? '编辑费用' : '添加费用'}
           onClose={close}
         >
-          <SheetForm
+          <Form
             initialValues={value[formIndex]}
             onFinish={saveFee}
-            submitAction={
+            footer={
               <Button type="submit" size="small" color="primary">
                 保存费用
               </Button>
@@ -128,7 +127,7 @@ export default function CheckoutExtraFeeFields({
                 maxLength={500}
               />
             </Form.Item>
-          </SheetForm>
+          </Form>
         </ResponsivePopup>
       )}
     </>

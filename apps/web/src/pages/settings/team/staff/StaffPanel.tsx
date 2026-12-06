@@ -1,4 +1,4 @@
-import ResponsivePopup from '../../../../components/ResponsivePopup/ResponsivePopup';
+import { FullScreenTask } from '../../../../components/ResponsivePopup/ResponsivePopup';
 import { AddOutline, UserAddOutline } from 'antd-mobile-icons';
 import {
   Input,
@@ -19,7 +19,6 @@ import {
   usersControllerListUsers,
   getUsersControllerListUsersQueryKey,
 } from '@rental-hub/api-client';
-import SheetForm from '../../../../components/SheetForm';
 import useCardList from '../../../../hooks/useCardList';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
 import { getErrorMessage } from '../../../../lib/format';
@@ -164,13 +163,12 @@ export default function StaffPanel() {
           />
         )}
       </div>
-      <ResponsivePopup
-        formLayout
+      <FullScreenTask
         label="添加系统成员"
         visible={visible}
         onClose={() => setVisible(false)}
       >
-        <SheetForm
+        <Form
           onFinish={(values: MemberForm) =>
             add.mutate({
               data: {
@@ -182,7 +180,7 @@ export default function StaffPanel() {
               },
             })
           }
-          submitAction={
+          footer={
             <Button
               size="small"
               color="primary"
@@ -234,8 +232,8 @@ export default function StaffPanel() {
               </Space>
             </Checkbox.Group>
           </Form.Item>
-        </SheetForm>
-      </ResponsivePopup>
+        </Form>
+      </FullScreenTask>
     </>
   );
 }

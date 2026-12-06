@@ -9,7 +9,7 @@ import {
 } from 'antd-mobile-icons';
 import { Button, Card, Dialog, Toast, NavBar } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   migrationSheets,
   type MigrationSheetKey as Sheet,
@@ -24,12 +24,11 @@ import {
   useMigrationImportsControllerUpdateBatchRow,
   useMigrationImportsControllerUploadBatchFile,
 } from '@rental-hub/api-client';
-import usePopupTarget from '../../../../hooks/usePopupTarget';
 import { useAuth } from '../../../../auth/AuthContext';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
 import usePageBack from '../../../../hooks/usePageBack';
 import DetailPageLayout from '../../../../components/DetailPageLayout/DetailPageLayout';
-import { getErrorMessage } from '../../../../lib/format';
+import { formatMoney, getErrorMessage } from '../../../../lib/format';
 import { hasPermission } from '../../../../lib/permissions';
 import MigrationRecord from './MigrationRecord';
 import MigrationRowEditor from './MigrationRowEditor';
@@ -88,15 +87,17 @@ function rowMessages(
 /** 编辑指定迁入批次的工作表并提交校验通过的数据。 */
 export default function MigrationBatchPage() {
   const goBack = usePageBack();
-  const { batchId = '' } = useParams();
+  const { batchId = '', editSheet, editRow } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
-  const [sheet, setSheet] = useState<Sheet>('apartments');
-  const [editing, setEditing] = useState<BatchRow | 'new' | null>(null);
-  const [formTarget, rowTransition] = usePopupTarget(editing);
-  const formRow = formTarget === 'new' ? null : formTarget;
+  const [activeSheet, setSheet] = useState<Sheet>('apartments');
+  const editorSheet = migrationSheets.find(
+    (config) => config.key === editSheet,
+  );
+  const sheet = editorSheet?.key ?? activeSheet;
   const [downloadPending, setDownloadPending] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -133,17 +134,22 @@ export default function MigrationBatchPage() {
   });
   const confirmBatch = useMigrationImportsControllerConfirmBatch({
     mutation: {
-      onSuccess: async () => {
+      onSuccess: async ({ data }) => {
         Toast.show({ icon: 'success', content: '迁入已完成' });
-        await refreshBatch();
+        await queryClient.invalidateQueries();
+        if (data.apartmentId && hasPermission(user, 'apartment:view'))
+          void navigate(`/apartments/${data.apartmentId}`, { replace: true });
       },
-      onError: showError,
+      onError: (error) => {
+        showError(error);
+        void refreshBatch();
+      },
     },
   });
   const addRow = useMigrationImportsControllerAddBatchRow({
     mutation: {
       onSuccess: async () => {
-        setEditing(null);
+        closeRowEditor();
         await refreshBatch();
       },
       onError: showError,
@@ -152,7 +158,7 @@ export default function MigrationBatchPage() {
   const updateRow = useMigrationImportsControllerUpdateBatchRow({
     mutation: {
       onSuccess: async () => {
-        setEditing(null);
+        closeRowEditor();
         await refreshBatch();
       },
       onError: showError,
@@ -165,8 +171,25 @@ export default function MigrationBatchPage() {
   const sheetConfig = migrationSheets.find((entry) => entry.key === sheet);
   const definitions = sheetConfig.fields;
   const batch = batchQuery.data?.data;
+  const review = batch?.review;
+  const contractRows =
+    sheet === 'apartments'
+      ? review?.apartments
+      : sheet === 'leases'
+        ? review?.leases
+        : undefined;
+  const contracts = new Map(contractRows?.map((row) => [row.rowNumber, row]));
   const rows = batch ? getSheetRows(batch.rows, sheet) : [];
 
+  const editing =
+    editRow === 'new'
+      ? 'new'
+      : rows.find((row) => String(row.rowNumber) === editRow);
+  function openRowEditor(row: number | 'new') {
+    void navigate(`/imports/migration/${batchId}/${sheet}/${row}`, {
+      state: { fromBatch: batchId },
+    });
+  }
   const download = async (url: string, filename: string) => {
     setDownloadPending(true);
     try {
@@ -178,11 +201,17 @@ export default function MigrationBatchPage() {
     }
   };
   /** 按当前工作表提交新增或编辑的行。 */
-  const submitRow = (values: Record<string, string>) => {
+  const submitRow = (
+    values: Record<string, string>,
+    monthlyFees?: { name: string; amount: number }[],
+  ) => {
     if (!batchId) return;
-    const set = Object.fromEntries(
-      definitions.map(({ field }) => [field, values[field] ?? null]),
-    );
+    const set = {
+      ...(monthlyFees ? { monthlyFees } : {}),
+      ...Object.fromEntries(
+        definitions.map(({ field }) => [field, values[field] ?? null]),
+      ),
+    };
     if (!editing) return;
     if (editing !== 'new') {
       updateRow.mutate({
@@ -201,15 +230,25 @@ export default function MigrationBatchPage() {
       return;
     const accepted = await Dialog.confirm({
       title: `提交迁入 ${batch.totalRows} 行数据？`,
-      content:
-        '确认后将按后端迁入规则创建或更新公寓与租约，并启用后续经营流程。',
+      content: review
+        ? `共 ${review.roomCount} 间房、${review.leaseCount} 份租约。历史实收 ${formatMoney(review.received)}，实付 ${formatMoney(review.paid)}。确认后启用经营。`
+        : '确认后启用经营。',
       confirmText: '确认迁入',
       cancelText: '继续核对',
     });
     if (accepted) confirmBatch.mutate({ batchId });
   };
   function closeRowEditor() {
-    setEditing(null);
+    setSheet(sheet);
+    const origin: unknown = location.state;
+    if (
+      origin &&
+      typeof origin === 'object' &&
+      'fromBatch' in origin &&
+      origin.fromBatch === batchId
+    )
+      void navigate(-1);
+    else void navigate(`/imports/migration/${batchId}`, { replace: true });
   }
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -244,6 +283,41 @@ export default function MigrationBatchPage() {
   const completed = batch?.status === 'COMPLETED';
   const editable = batch?.status === 'PENDING';
   const batchReady = !batchQuery.isLoading && !batchQuery.isError;
+  if (editSheet) {
+    if (batchQuery.isLoading || batchQuery.isError)
+      return (
+        <AsyncContent
+          loading={batchQuery.isLoading}
+          error={batchQuery.error}
+          onRetry={() => void batchQuery.refetch()}
+        >
+          {null}
+        </AsyncContent>
+      );
+    if (
+      !editorSheet ||
+      !editable ||
+      !editing ||
+      (sheet === 'apartments' && editing === 'new' && rows.length > 0)
+    )
+      return (
+        <>
+          <p>当前记录无法编辑。</p>
+          <Button onClick={closeRowEditor}>返回迁入详情</Button>
+        </>
+      );
+    return (
+      <MigrationRowEditor
+        key={location.pathname}
+        sheet={editorSheet}
+        rowNumber={editing === 'new' ? undefined : editing.rowNumber}
+        initialValues={editing === 'new' ? {} : rowValues(editing)}
+        pending={addRow.isPending || updateRow.isPending}
+        onSave={submitRow}
+        onClose={closeRowEditor}
+      />
+    );
+  }
   return (
     <DetailPageLayout
       title="迁入详情"
@@ -291,6 +365,54 @@ export default function MigrationBatchPage() {
           </MigrationBatchSummary>
         )}
       </AsyncContent>
+      {review && editable && batchReady && batch.totalRows > 0 && (
+        <Card className="card-frame" title="接管核对">
+          <p>
+            {review.matchedApartmentId
+              ? `复用公寓 · ${review.matchedApartmentName} · ${review.matchedAddress}`
+              : getSheetRows(batch.rows, 'apartments').length === 1 &&
+                  !batch.failedRows
+                ? '将建立公寓档案'
+                : '请核对公寓台账'}
+          </p>
+          {review.matchedApartmentId &&
+            hasPermission(user, 'apartment:view') && (
+              <Button
+                size="small"
+                onClick={() =>
+                  void navigate(`/apartments/${review.matchedApartmentId}`)
+                }
+              >
+                查看已有公寓
+              </Button>
+            )}
+          <p>
+            {review.roomCount} 间房 · {review.leaseCount} 份租约 ·{' '}
+            {review.vacantRooms} 间空房
+          </p>
+          <p>
+            历史实收 {formatMoney(review.received)} · 实付{' '}
+            {formatMoney(review.paid)}
+          </p>
+          <p>
+            押金实收 {formatMoney(review.tenantDeposits)} · 付房东押金余额{' '}
+            {formatMoney(review.landlordDeposit)}
+          </p>
+          {migrationSheets
+            .filter((item) =>
+              batch.errors?.some((error) => error.sheet === item.key),
+            )
+            .map((item) => (
+              <Button
+                key={item.key}
+                size="small"
+                onClick={() => setSheet(item.key)}
+              >
+                核对{item.title}问题
+              </Button>
+            ))}
+        </Card>
+      )}
       {batch && completed && batchReady && (
         <section
           className="bg-surface rounded-ui-card border border-solid border-line py-0 px-4.5 [&_header]:flex
@@ -327,9 +449,9 @@ export default function MigrationBatchPage() {
             <h2>台账记录</h2>
             <div className="flex flex-wrap items-center gap-2">
               {(sheet !== 'apartments' || rows.length === 0) && (
-                <Button size="small" onClick={() => setEditing('new')}>
+                <Button size="small" onClick={() => openRowEditor('new')}>
                   <AddOutline aria-hidden="true" />
-                  新增一行
+                  添加{sheetConfig.rowLabel}
                 </Button>
               )}
               <Button
@@ -374,10 +496,11 @@ export default function MigrationBatchPage() {
                 sheet={sheet}
                 compact={compact}
                 values={rowValues(row)}
+                review={contracts.get(row.rowNumber)}
                 rowNumber={row.rowNumber}
                 errors={rowMessages(batch.errors, sheet, row.rowNumber)}
                 warnings={rowMessages(batch.warnings, sheet, row.rowNumber)}
-                onEdit={() => setEditing(row)}
+                onEdit={() => openRowEditor(row.rowNumber)}
                 deleting={deleteRow.isPending}
                 onDelete={() => {
                   if (deleteRow.isPending) return;
@@ -404,19 +527,6 @@ export default function MigrationBatchPage() {
         accept=".xlsx"
         onChange={handleFileChange}
       />
-      {formTarget && (
-        <MigrationRowEditor
-          key={`${sheet}-${formRow?.rowNumber ?? 'new'}`}
-          definitions={definitions}
-          sections={sheetConfig.sections}
-          transition={rowTransition}
-          rowNumber={formRow?.rowNumber}
-          initialValues={formRow ? rowValues(formRow) : {}}
-          pending={addRow.isPending || updateRow.isPending}
-          onSave={submitRow}
-          onClose={closeRowEditor}
-        />
-      )}
     </DetailPageLayout>
   );
 }

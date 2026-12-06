@@ -1,4 +1,4 @@
-import ResponsivePopup from '../../../../components/ResponsivePopup/ResponsivePopup';
+import { FullScreenTask } from '../../../../components/ResponsivePopup/ResponsivePopup';
 import { SendOutline } from 'antd-mobile-icons';
 import dayjs from 'dayjs';
 import { Selector, Button, Form, NoticeBar, Toast } from 'antd-mobile';
@@ -8,7 +8,6 @@ import type {
   LeaseDetailResponseDto,
   LeaseCheckoutPlanDtoTerminationReason,
 } from '@rental-hub/api-client';
-import SheetForm from '../../../../components/SheetForm';
 import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
 import DateField from '../../../../components/DateField';
 import { getErrorMessage, today } from '../../../../lib/format';
@@ -55,12 +54,7 @@ export default function LeaseTerminatePopup({
     },
   });
   return (
-    <ResponsivePopup
-      formLayout
-      label="发起退租"
-      visible={visible}
-      onClose={onClose}
-    >
+    <FullScreenTask label="发起退租" visible={visible} onClose={onClose}>
       <p className="supporting-text form-hint">
         登记约定退租日，届时在租约详情办理验收和结算。期间正常出账。
       </p>
@@ -79,7 +73,7 @@ export default function LeaseTerminatePopup({
       {!early && (
         <NoticeBar content="已达到约定期限，本次不自动产生提前解约赔偿；押金按结算退还。" />
       )}
-      <SheetForm
+      <Form
         form={form}
         initialValues={{
           terminateDate: today(),
@@ -94,7 +88,7 @@ export default function LeaseTerminatePopup({
             },
           })
         }
-        submitAction={
+        footer={
           <Button
             size="small"
             color="danger"
@@ -127,7 +121,7 @@ export default function LeaseTerminatePopup({
             ]}
           />
         </Form.Item>
-      </SheetForm>
-    </ResponsivePopup>
+      </Form>
+    </FullScreenTask>
   );
 }

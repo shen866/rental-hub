@@ -92,10 +92,20 @@ export const OPENING_BILL_IMPORT_COLUMNS: ImportColumnDescriptor[] = [
   },
   { header: '公寓直接应付来源', field: 'payableSource', systemManaged: true },
   { header: '关联押金台账', field: 'depositType', systemManaged: true },
-  { header: '来源费用名称', field: 'sourceBillName', systemManaged: true },
+  {
+    header: '来源费用名称',
+    field: 'sourceBillName',
+    note: '补录接续月份已收的固定费用或水电时，填写合同中的具体费用名，如管理费、水费。',
+  },
   { header: '费用类型', field: 'billType', required: true },
   { header: '费用账期', field: 'period', date: true, required: true },
   { header: '账单金额', field: 'amount', numeric: true, required: true },
-  { header: '已核销金额', field: 'settledAmount', numeric: true },
+  {
+    header: '已结清金额',
+    field: 'settledAmount',
+    numeric: true,
+    required: true,
+    note: '仅填写已全额收付的账单，金额须等于账单金额。',
+  },
   { header: '付款截止日', field: 'dueDate', date: true, required: true },
 ];

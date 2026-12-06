@@ -1,0 +1,11 @@
+@reference "../../global.css";
+
+@layer components {
+  .section {
+    @apply min-w-0 py-3;
+  }
+
+  .section + .section {
+    border-top: 1px solid var(--line);
+  }
+}

@@ -9,7 +9,6 @@ import {
   useCheckoutsControllerVoid,
 } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../../lib/status-color';
-import SheetForm from '../../../components/SheetForm';
 import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { leaseLiabilityEndDate } from '../../leases/lease';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
@@ -236,14 +235,14 @@ export default function CheckoutPage() {
             <p className="supporting-text form-hint">
               作废原因会留存在结算记录中，并允许重新办理。
             </p>
-            <SheetForm
+            <Form
               onFinish={(values: { reason: string }) =>
                 voidMutation.mutate({
                   id,
                   data: { reason: values.reason.trim() },
                 })
               }
-              submitAction={
+              footer={
                 <Button
                   size="small"
                   color="danger"
@@ -267,7 +266,7 @@ export default function CheckoutPage() {
                   placeholder="请输入原因"
                 />
               </Form.Item>
-            </SheetForm>
+            </Form>
           </ResponsivePopup>
         </>
       ) : (

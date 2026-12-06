@@ -2,6 +2,7 @@ import type { ApartmentImportRowField } from './types/apartment-row.type';
 
 export const apartmentFormSections: {
   title: string;
+  note?: string;
   fields: ApartmentImportRowField[][];
 }[] = [
   {
@@ -10,13 +11,14 @@ export const apartmentFormSections: {
   },
   {
     title: '租客通用费用',
+    note: '租约留空时继承，填 0 表示免收',
     fields: [
       [
         'defaultWaterUnitPrice',
         'defaultPowerUnitPrice',
-        'defaultManagementFee',
-        'defaultNetworkFee',
-        'defaultSanitationFee',
+        'defaultMonthlyManagementFee',
+        'defaultMonthlyNetworkFee',
+        'defaultMonthlySanitationFee',
       ],
     ],
   },
@@ -26,11 +28,12 @@ export const apartmentFormSections: {
       ['startDate', 'endDate', 'rentAmount', 'rentCycle', 'paymentDay'],
       [
         'rentStartDate',
-        'billedThroughMonth',
+        'settledThroughMonth',
         'depositAmount',
         'depositPaidAmount',
         'escalations',
       ],
+      ['takenOverOn'],
     ],
   },
 ];

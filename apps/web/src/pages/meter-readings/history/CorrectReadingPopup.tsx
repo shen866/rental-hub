@@ -8,7 +8,6 @@ import {
 import type { PopupTransition } from '../../../hooks/usePopupTarget';
 import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
 import MonthField from '../../../components/MonthField';
-import SheetForm from '../../../components/SheetForm';
 import { getErrorMessage } from '../../../lib/format';
 
 /** 只提交有变化的月份与读数，更正原因随变更一并记录。 */
@@ -68,10 +67,10 @@ export default function CorrectReadingPopup({
       label={`更正${reading.meterType === 'WATER' ? '水表' : '电表'}读数`}
       onClose={correct.isPending ? undefined : onClose}
     >
-      <SheetForm
+      <Form
         initialValues={{ value: String(reading.value), month }}
         onFinish={submit}
-        submitAction={
+        footer={
           <Button
             size="small"
             type="submit"
@@ -98,7 +97,7 @@ export default function CorrectReadingPopup({
             maxLength={200}
           />
         </Form.Item>
-      </SheetForm>
+      </Form>
     </ResponsivePopup>
   );
 }

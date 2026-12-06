@@ -25,8 +25,8 @@ import {
   paymentDateOf,
   recoverableAmount,
   rentMonthStart,
-  rentalMonthIndex,
 } from '../bills';
+import { billingCycleIndex, firstBillingMonthIndex } from '../leases';
 import { DepositTransactionType } from '../deposit-accounts/entities/deposit-transaction.entity';
 import { Deposit } from '../deposit-accounts/entities/deposit.entity';
 import {
@@ -449,8 +449,8 @@ export class LedgerService {
         continue;
       const months = CYCLE_MONTHS[lease.rentCycle];
       let index = Math.max(
-        0,
-        Math.floor(rentalMonthIndex(lease.startDate, start) / months) * months,
+        firstBillingMonthIndex(lease),
+        billingCycleIndex(lease, start),
       );
       let cursor = rentMonthStart(lease.startDate, index);
       while (
@@ -613,12 +613,11 @@ export class LedgerService {
       (bill) =>
         bill.leaseId === leaseId &&
         bill.status !== BillStatus.VOID &&
-        [bill].some(
-          (item) =>
-            item.name === name &&
-            item.category === category &&
-            monthKeyOf(item.periodStart) === monthKeyOf(periodStart),
-        ),
+        (bill.name === name ||
+          (bill.source === BillSource.HISTORY &&
+            category === BillCategory.RENT)) &&
+        bill.category === category &&
+        monthKeyOf(bill.periodStart) === monthKeyOf(periodStart),
     );
   }
 

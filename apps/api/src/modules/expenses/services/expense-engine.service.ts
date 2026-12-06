@@ -4,7 +4,14 @@ import {
   pendingBillingAttempts,
 } from '../../../common/utils/billing-attempt';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { DataSource, EntityManager, IsNull, Not } from 'typeorm';
+import {
+  Between,
+  DataSource,
+  EntityManager,
+  IsNull,
+  MoreThan,
+  Not,
+} from 'typeorm';
 import { roundMoney } from '../../../common/utils/money.util';
 import { CYCLE_MONTHS } from '../../leases/entities/lease.entity';
 import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
@@ -408,6 +415,17 @@ export class ExpenseEngineService {
           source: ExpenseSource.CONTRACT,
           status: Not(ExpenseStatus.VOID),
           billKind: IsNull(),
+        },
+        {
+          masterLeaseId,
+          source: ExpenseSource.CONTRACT,
+          billKind: ExpenseBillKind.RENT,
+          periodStart: Between(
+            startOfDay(billingDate).startOf('month').toDate(),
+            startOfDay(billingDate).endOf('month').toDate(),
+          ),
+          status: ExpenseStatus.PAID,
+          openingPaidAmount: MoreThan(0),
         },
       ],
       select: { id: true, billKind: true },

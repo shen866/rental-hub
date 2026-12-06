@@ -1,4 +1,4 @@
-import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
+import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
 import { UnorderedListOutline } from 'antd-mobile-icons';
 import { Input, Button, Form, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,7 +9,6 @@ import {
   type UtilityReadingBatchItemResultDto,
 } from '@rental-hub/api-client';
 import { useState, type ComponentProps } from 'react';
-import SheetForm from '../../components/SheetForm';
 import RoomPicker from '../rooms/RoomPicker';
 import { getErrorMessage } from '../../lib/format';
 
@@ -67,8 +66,7 @@ export default function BatchMeterReadingPopup({
   };
 
   return (
-    <ResponsivePopup
-      formLayout
+    <FullScreenTask
       label="批量补录水电读数"
       visible={visible}
       onClose={onClose}
@@ -104,10 +102,10 @@ export default function BatchMeterReadingPopup({
         </div>
       )}
       {leaseBills.length > 0 && (
-        <SheetForm
+        <Form
           key={leaseId}
           onFinish={submit}
-          submitAction={
+          footer={
             <Button
               size="small"
               color="primary"
@@ -135,8 +133,8 @@ export default function BatchMeterReadingPopup({
               </Form.Item>
             </div>
           ))}
-        </SheetForm>
+        </Form>
       )}
-    </ResponsivePopup>
+    </FullScreenTask>
   );
 }

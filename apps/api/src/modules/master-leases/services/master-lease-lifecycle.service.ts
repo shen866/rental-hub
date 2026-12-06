@@ -36,7 +36,7 @@ export class MasterLeaseLifecycleService {
   ) {
     return insertMasterLease(manager, {
       ...snapshot,
-      takenOverAt: new Date(),
+      takenOverAt: snapshot.takenOverAt ?? new Date(),
       nextBillingDate: snapshot.billingFromDate,
       status: startOfDay(snapshot.endDate).isBefore(businessDateStart(), 'day')
         ? MasterLeaseStatus.EXPIRED

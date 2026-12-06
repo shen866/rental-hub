@@ -4,7 +4,6 @@ import dayjs from 'dayjs';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMasterLeasesControllerExit } from '@rental-hub/api-client';
 import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
-import SheetForm from '../../../components/SheetForm';
 import { amountRule } from '../../../lib/amount-rule';
 import { getErrorMessage } from '../../../lib/format';
 
@@ -54,14 +53,14 @@ export default function ApartmentExitButton({ id }: { id: string }) {
         onClose={() => setOpen(false)}
       >
         {open && (
-          <SheetForm
+          <Form
             initialValues={{
               exitedAt: dayjs().format('YYYY-MM-DDTHH:mm'),
               income: '0',
               expense: '0',
             }}
             onFinish={submit}
-            submitAction={
+            footer={
               <Button
                 type="submit"
                 size="small"
@@ -96,7 +95,7 @@ export default function ApartmentExitButton({ id }: { id: string }) {
             >
               <Input className="field-input" inputMode="decimal" />
             </Form.Item>
-          </SheetForm>
+          </Form>
         )}
       </ResponsivePopup>
     </>

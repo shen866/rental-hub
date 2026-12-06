@@ -370,6 +370,9 @@ export class ApartmentMasterLeaseImporter {
       rentStartDate: new Date(`${rentStartKey}T00:00:00Z`),
       startDate: new Date(`${startKey}T00:00:00Z`),
       endDate: new Date(`${endKey}T00:00:00Z`),
+      takenOverAt: row.takenOverOn
+        ? new Date(normalizeHistoryDate(row.takenOverOn)! + 'T00:00:00Z')
+        : undefined,
       billingFromDate: new Date(`${anchor}T00:00:00Z`),
     });
   }

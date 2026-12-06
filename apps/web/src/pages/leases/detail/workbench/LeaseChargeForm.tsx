@@ -9,7 +9,6 @@ import {
   leaseChargesControllerCreate,
 } from '@rental-hub/api-client';
 import { amountRule } from '../../../../lib/amount-rule';
-import SheetForm from '../../../../components/SheetForm';
 import DateField from '../../../../components/DateField';
 import { getErrorMessage, today } from '../../../../lib/format';
 
@@ -77,7 +76,7 @@ export default function LeaseChargeForm({
           ? '仅调整未出账月份，已有账单保持原金额。'
           : '从开通后的第一个完整账期随租约出账，账期首日开通则计入当期。零头费用请通过「临时收费」手动收取。'}
       </p>
-      <SheetForm
+      <Form
         initialValues={{
           name: charge?.name ?? '网费',
           amount: charge ? String(charge.monthlyAmount) : '',
@@ -85,7 +84,7 @@ export default function LeaseChargeForm({
             startDate.slice(0, 10) > today() ? startDate.slice(0, 10) : today(),
         }}
         onFinish={(values: ChargeFormValues) => mutation.mutate(values)}
-        submitAction={
+        footer={
           <Button
             size="small"
             color="primary"
@@ -136,7 +135,7 @@ export default function LeaseChargeForm({
             </Form.Item>
           </>
         )}
-      </SheetForm>
+      </Form>
     </ResponsivePopup>
   );
 }

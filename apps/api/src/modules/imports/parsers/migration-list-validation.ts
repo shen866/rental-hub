@@ -28,6 +28,7 @@ export function registerImportChoices(
 export function registerBillTypeChoices(
   sheet: WorkSheet,
   columns: ImportColumnDescriptor[],
+  firstData: number,
 ) {
   const typeIndex = columns.findIndex(({ field }) => field === 'billType');
   if (typeIndex < 0) return;
@@ -41,16 +42,16 @@ export function registerBillTypeChoices(
     utils.sheet_add_aoa(
       sheet,
       choices.map((choice) => [choice]),
-      { origin: { r: 1, c } },
+      { origin: { r: firstData - 1, c } },
     );
     sheet['!cols']![c] = { hidden: true };
-    return `$${col}$2:$${col}$${choices.length + 1}`;
+    return `$${col}$${firstData}:$${col}$${choices.length + firstData - 1}`;
   });
   const blank = `$${utils.encode_col(columns.length)}$1`;
   const rules = sheet['!importLists'] as ListRule[];
   rules.push({
-    address: `${type}2:${type}${MAX_IMPORT_ROWS + 1}`,
-    formula: `IF($${direction}2="应收",${ranges[0]},IF($${direction}2="应付",${ranges[1]},${blank}))`,
+    address: `${type}${firstData}:${type}${firstData + MAX_IMPORT_ROWS - 1}`,
+    formula: `IF($${direction}${firstData}="应收",${ranges[0]},IF($${direction}${firstData}="应付",${ranges[1]},${blank}))`,
   });
 }
 

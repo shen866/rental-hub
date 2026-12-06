@@ -6356,6 +6356,12 @@
                 "required": true
               },
               {
+                "header": "实际接管日",
+                "field": "takenOverOn",
+                "date": true,
+                "note": "留空时按确认迁入日登记。"
+              },
+              {
                 "header": "整租租金",
                 "field": "rentAmount",
                 "numeric": true,
@@ -6372,9 +6378,9 @@
                 }
               },
               {
-                "header": "已出账至月份",
-                "field": "billedThroughMonth",
-                "note": "填写 YYYY-MM（含该月）或「尚未出账」。尚未出账从合同首期开始；留空按迁入日接续。"
+                "header": "账单已结清月份",
+                "field": "settledThroughMonth",
+                "note": "填写所有账单均已结清的最后一个月（YYYY-MM），从次月按合同出账。填「尚未结清」从首期开始，留空按迁入日接续。"
               },
               {
                 "header": "每期付款日",
@@ -6413,20 +6419,20 @@
                 "note": "同公寓租约留空时使用，租约可单独填写。"
               },
               {
-                "header": "租客通用管理费",
-                "field": "defaultManagementFee",
+                "header": "租客通用管理费（元/月）",
+                "field": "defaultMonthlyManagementFee",
                 "numeric": true,
                 "note": "同公寓租约留空时使用，租约可单独填写。"
               },
               {
-                "header": "租客通用网费",
-                "field": "defaultNetworkFee",
+                "header": "租客通用网费（元/月）",
+                "field": "defaultMonthlyNetworkFee",
                 "numeric": true,
                 "note": "同公寓租约留空时使用，租约可单独填写。"
               },
               {
-                "header": "租客通用卫生费",
-                "field": "defaultSanitationFee",
+                "header": "租客通用卫生费（元/月）",
+                "field": "defaultMonthlySanitationFee",
                 "numeric": true,
                 "note": "同公寓租约留空时使用，租约可单独填写。"
               }
@@ -6443,12 +6449,13 @@
               },
               {
                 "title": "租客通用费用",
+                "note": "租约留空时继承，填 0 表示免收",
                 "fields": [
                   "defaultWaterUnitPrice",
                   "defaultPowerUnitPrice",
-                  "defaultManagementFee",
-                  "defaultNetworkFee",
-                  "defaultSanitationFee"
+                  "defaultMonthlyManagementFee",
+                  "defaultMonthlyNetworkFee",
+                  "defaultMonthlySanitationFee"
                 ]
               },
               {
@@ -6460,10 +6467,11 @@
                   "rentCycle",
                   "paymentDay",
                   "rentStartDate",
-                  "billedThroughMonth",
+                  "settledThroughMonth",
                   "depositAmount",
                   "depositPaidAmount",
-                  "escalations"
+                  "escalations",
+                  "takenOverOn"
                 ]
               }
             ]
@@ -6516,6 +6524,23 @@
                 "field": "vacantSince",
                 "date": true
               }
+            ],
+            "sections": [
+              {
+                "title": "房间与户型",
+                "note": "每间房一行，按实际户型填数量",
+                "fields": [
+                  "roomNo",
+                  "bedroomCount",
+                  "bathroomCount",
+                  "livingRoomCount"
+                ]
+              },
+              {
+                "title": "房态交接",
+                "note": "按接管时的房态填写相关日期",
+                "fields": ["status", "handoverOn", "vacantSince"]
+              }
             ]
           },
           {
@@ -6523,17 +6548,6 @@
             "title": "租约台账",
             "rowLabel": "租约",
             "columns": [
-              {
-                "header": "付款周期",
-                "field": "rentCycle",
-                "note": "月付、季付或年付，新增时默认月付。",
-                "choices": ["月付", "季付", "年付"],
-                "aliases": {
-                  "MONTHLY": "月付",
-                  "QUARTERLY": "季付",
-                  "YEARLY": "年付"
-                }
-              },
               {
                 "header": "房间号",
                 "field": "roomNo",
@@ -6548,20 +6562,6 @@
                 "field": "tenantPhone"
               },
               {
-                "header": "紧急联系人",
-                "field": "emergencyContact"
-              },
-              {
-                "header": "已出账至月份",
-                "field": "billedThroughMonth",
-                "note": "填写 YYYY-MM（含该月）或「尚未出账」。尚未出账从合同首期开始；留空按迁入日接续。"
-              },
-              {
-                "header": "每期付款日",
-                "field": "paymentDay",
-                "numeric": true
-              },
-              {
                 "header": "租约开始日期",
                 "field": "startDate",
                 "date": true,
@@ -6573,26 +6573,37 @@
                 "date": true
               },
               {
+                "header": "到期自动续租",
+                "field": "autoRenew",
+                "note": "新增时填写是或否，留空默认是。",
+                "choices": ["是", "否"]
+              },
+              {
                 "header": "租金",
                 "field": "rentAmount",
                 "numeric": true,
                 "required": true
               },
               {
-                "header": "管理费",
-                "field": "managementFee",
+                "header": "付款周期",
+                "field": "rentCycle",
+                "note": "月付、季付或年付，新增时默认月付。",
+                "choices": ["月付", "季付", "年付"],
+                "aliases": {
+                  "MONTHLY": "月付",
+                  "QUARTERLY": "季付",
+                  "YEARLY": "年付"
+                }
+              },
+              {
+                "header": "每期付款日",
+                "field": "paymentDay",
                 "numeric": true
               },
               {
-                "header": "网费",
-                "field": "networkFee",
-                "numeric": true,
-                "note": "原台账每个付款周期的网费。迁入后除以付款周期月数，按月收费。"
-              },
-              {
-                "header": "卫生费",
-                "field": "sanitationFee",
-                "numeric": true
+                "header": "账单已结清月份",
+                "field": "settledThroughMonth",
+                "note": "填写所有账单均已结清的最后一个月（YYYY-MM），从次月按合同出账。填「尚未结清」从首期开始，留空按迁入日接续。"
               },
               {
                 "header": "房租押金",
@@ -6618,16 +6629,16 @@
                 "note": "留空使用公寓通用单价。"
               },
               {
-                "header": "电费单价",
-                "field": "powerUnitPrice",
-                "numeric": true,
-                "note": "留空使用公寓通用单价。"
-              },
-              {
                 "header": "水表上期读数",
                 "field": "waterBaseline",
                 "numeric": true,
                 "required": true
+              },
+              {
+                "header": "电费单价",
+                "field": "powerUnitPrice",
+                "numeric": true,
+                "note": "留空使用公寓通用单价。"
               },
               {
                 "header": "电表上期读数",
@@ -6636,31 +6647,68 @@
                 "required": true
               },
               {
-                "header": "其他周期费用JSON",
-                "field": "additionalFees",
-                "note": "新增时填写其他随租金收取的费用，例如 [{\"name\":\"电梯费\",\"amount\":20}]。"
+                "header": "管理费（元/月）",
+                "field": "monthlyManagementFee",
+                "numeric": true
               },
               {
-                "header": "到期自动续租",
-                "field": "autoRenew",
-                "note": "新增时填写是或否，留空默认是。",
-                "choices": ["是", "否"]
+                "header": "卫生费（元/月）",
+                "field": "monthlySanitationFee",
+                "numeric": true
               },
               {
-                "header": "合同外月费约定JSON",
-                "field": "serviceAgreements",
-                "note": "每项保留名称、月价、开停日期、预付截止日与下期序号。"
+                "header": "网费（元/月）",
+                "field": "monthlyNetworkFee",
+                "numeric": true,
+                "note": "填写每月金额，按租金周期出账。"
+              }
+            ],
+            "sections": [
+              {
+                "title": "房间与租客",
+                "note": "每份在住租约填一行，房间号保留前导零",
+                "fields": ["roomNo", "tenantName", "tenantPhone"]
               },
               {
-                "header": "网费最后使用日",
-                "field": "networkStopDate",
-                "date": true
+                "title": "租期与租金",
+                "note": "按合同填写起止日、每期租金及付款周期",
+                "fields": [
+                  "startDate",
+                  "endDate",
+                  "autoRenew",
+                  "rentAmount",
+                  "rentCycle",
+                  "paymentDay"
+                ]
               },
               {
-                "header": "网费已出账至日期",
-                "field": "networkPrepaidThrough",
-                "date": true,
-                "note": "含当日，留空按原租金账期接续。"
+                "title": "账务与钥匙交接",
+                "note": "填最后全部收齐的月份、押金和持有钥匙数，从次月接续出账",
+                "fields": [
+                  "settledThroughMonth",
+                  "depositAmount",
+                  "keyDepositAmount",
+                  "keyHolding"
+                ]
+              },
+              {
+                "title": "水电计费",
+                "note": "逐表核对单价和上期读数，单价留空沿用公寓标准",
+                "fields": [
+                  "waterUnitPrice",
+                  "waterBaseline",
+                  "powerUnitPrice",
+                  "powerBaseline"
+                ]
+              },
+              {
+                "title": "附加月费",
+                "note": "按月填金额。其他费用点「添加自定义月费」，填写费用名称和每月金额。",
+                "fields": [
+                  "monthlyManagementFee",
+                  "monthlySanitationFee",
+                  "monthlyNetworkFee"
+                ]
               }
             ]
           },
@@ -6680,6 +6728,11 @@
                 "field": "roomNo",
                 "requiredForDirection": "应收",
                 "note": "应收填写本文件在住租约的房间号，应付留空。"
+              },
+              {
+                "header": "来源费用名称",
+                "field": "sourceBillName",
+                "note": "补录接续月份已收的固定费用或水电时，填写合同中的具体费用名，如管理费、水费。"
               },
               {
                 "header": "费用类型",
@@ -6721,15 +6774,34 @@
                 "required": true
               },
               {
-                "header": "已核销金额",
+                "header": "已结清金额",
                 "field": "settledAmount",
-                "numeric": true
+                "numeric": true,
+                "required": true,
+                "note": "仅填写已全额收付的账单，金额须等于账单金额。"
               },
               {
                 "header": "付款截止日",
                 "field": "dueDate",
                 "date": true,
                 "required": true
+              }
+            ],
+            "sections": [
+              {
+                "title": "账单归属",
+                "note": "应收填房间号，应付留空",
+                "fields": ["direction", "roomNo"]
+              },
+              {
+                "title": "费用与账期",
+                "note": "按原账单填写费用和所属账期",
+                "fields": ["sourceBillName", "billType", "period"]
+              },
+              {
+                "title": "结清记录",
+                "note": "仅录入已全额收付的账单，可补录当月",
+                "fields": ["amount", "settledAmount", "dueDate"]
               }
             ]
           }
@@ -6847,6 +6919,26 @@
         "tags": ["migration-imports"]
       }
     },
+    "/api/v1/staff/imports/migration/batches/draft": {
+      "post": {
+        "operationId": "MigrationImportsController_createDraft",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportBatch"
+                }
+              }
+            }
+          }
+        },
+        "summary": "在线填写：创建空的待提交迁入批次",
+        "tags": ["migration-imports"]
+      }
+    },
     "/api/v1/staff/imports/migration/batches/{batchId}": {
       "get": {
         "operationId": "MigrationImportsController_getBatch",
@@ -6866,7 +6958,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ImportBatch"
+                  "$ref": "#/components/schemas/MigrationBatchDetailDto"
                 }
               }
             }
@@ -16271,6 +16363,165 @@
         },
         "required": ["items", "total"]
       },
+      "MigrationContractReviewDto": {
+        "type": "object",
+        "properties": {
+          "rowNumber": {
+            "type": "number"
+          },
+          "nextCycle": {
+            "type": "string"
+          },
+          "settledAmount": {
+            "type": "number"
+          }
+        },
+        "required": ["rowNumber", "settledAmount"]
+      },
+      "MigrationReviewDto": {
+        "type": "object",
+        "properties": {
+          "matchedApartmentId": {
+            "type": "string"
+          },
+          "matchedApartmentName": {
+            "type": "string"
+          },
+          "matchedAddress": {
+            "type": "string"
+          },
+          "roomCount": {
+            "type": "number"
+          },
+          "vacantRooms": {
+            "type": "number"
+          },
+          "leaseCount": {
+            "type": "number"
+          },
+          "received": {
+            "type": "number"
+          },
+          "paid": {
+            "type": "number"
+          },
+          "tenantDeposits": {
+            "type": "number"
+          },
+          "landlordDeposit": {
+            "type": "number"
+          },
+          "apartments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MigrationContractReviewDto"
+            }
+          },
+          "leases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MigrationContractReviewDto"
+            }
+          }
+        },
+        "required": [
+          "roomCount",
+          "vacantRooms",
+          "leaseCount",
+          "received",
+          "paid",
+          "tenantDeposits",
+          "landlordDeposit",
+          "apartments",
+          "leases"
+        ]
+      },
+      "MigrationBatchDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "迁入类型：决定行结构、校验规则与提交动作。\n现行入口一律显式写入 MIGRATION；列缺省值保持 TENANT_HISTORY\n（PG 不允许在同一事务内使用新枚举值，改缺省值需独立维护，收益为零）。",
+            "enum": ["TENANT_HISTORY", "APARTMENT_MASTER_LEASE", "MIGRATION"],
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string",
+            "description": "来源文件名，同时作为迁入资料的来源标识"
+          },
+          "status": {
+            "description": "批次状态",
+            "enum": ["PENDING", "COMPLETED", "FAILED"],
+            "type": "string"
+          },
+          "rows": {
+            "type": "object",
+            "nullable": true,
+            "description": "待提交批次按工作表记录待迁入数据。"
+          },
+          "errors": {
+            "nullable": true,
+            "description": "最近一次校验的错误（定位到行与字段）",
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "warnings": {
+            "nullable": true,
+            "description": "自动规则的提示（待补录租客、转不定期租约等）",
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "result": {
+            "type": "object",
+            "nullable": true,
+            "description": "提交后按工作表记录迁入结果。"
+          },
+          "totalRows": {
+            "type": "number",
+            "description": "总行数"
+          },
+          "failedRows": {
+            "type": "number",
+            "description": "未通过校验的行数"
+          },
+          "operatorId": {
+            "type": "string",
+            "nullable": true,
+            "description": "操作人 ID"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "review": {
+            "$ref": "#/components/schemas/MigrationReviewDto"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "fileName",
+          "status",
+          "rows",
+          "errors",
+          "warnings",
+          "result",
+          "totalRows",
+          "failedRows",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
       "ImportRowSetDto": {
         "type": "object",
         "properties": {
@@ -16323,6 +16574,10 @@
               }
             },
             "required": ["created", "updated", "unchanged", "outcomes"]
+          },
+          "apartmentId": {
+            "type": "string",
+            "description": "本次接管的公寓，补录明细时可能为空。"
           },
           "rooms": {
             "type": "number",

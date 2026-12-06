@@ -8,7 +8,6 @@ import {
 } from '@rental-hub/api-client';
 import { Input, Button, Form, Toast } from 'antd-mobile';
 import { CheckOutline, LockOutline } from 'antd-mobile-icons';
-import SheetForm from '../../components/SheetForm';
 import { getErrorMessage } from '../../lib/format';
 
 /** 展示只读账号，编辑用户姓名。 */
@@ -55,7 +54,7 @@ export default function ProfileEditorPopup({
           <strong>{user.account || '账号信息暂未获取'}</strong>
         </div>
       </div>
-      <SheetForm
+      <Form
         layout="vertical"
         className="[--border-top:none] [--border-bottom:none] [--border-inner:none] [--field-padding:var(--space-12)]
           [--field-border:var(--line)]"
@@ -65,7 +64,7 @@ export default function ProfileEditorPopup({
             data: { username: username.trim() },
           })
         }
-        submitAction={
+        footer={
           <Button
             size="small"
             type="submit"
@@ -90,7 +89,7 @@ export default function ProfileEditorPopup({
             placeholder="请输入姓名"
           />
         </Form.Item>
-      </SheetForm>
+      </Form>
     </ResponsivePopup>
   );
 }

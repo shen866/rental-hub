@@ -22,7 +22,6 @@ import {
   useRolesControllerUpdateRole,
 } from '@rental-hub/api-client';
 import type { Role } from '@rental-hub/api-client';
-import SheetForm from '../../../../components/SheetForm';
 import EntityPicker from '../../../../components/EntityPicker/EntityPicker';
 import useCardList from '../../../../hooks/useCardList';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
@@ -323,14 +322,14 @@ export default function RolePanel() {
         visible={visible}
         onClose={() => setVisible(false)}
       >
-        <SheetForm
+        <Form
           initialValues={{
             name: editing?.name ?? '',
             description: editing?.description ?? '',
             permissions: editing?.permissions ?? [],
           }}
           onFinish={submitRole}
-          submitAction={
+          footer={
             <Button
               size="small"
               color="primary"
@@ -362,7 +361,7 @@ export default function RolePanel() {
               searchPlaceholder="搜索模块或权限"
             />
           </Form.Item>
-        </SheetForm>
+        </Form>
       </ResponsivePopup>
       <ResponsivePopup
         formLayout
@@ -375,7 +374,7 @@ export default function RolePanel() {
           含已失效的权限标识。请从后端权限目录重新选择，并记录修复原因。
         </p>
         {repairing && (
-          <SheetForm
+          <Form
             key={repairing.id}
             initialValues={{
               permissions: repairing.permissions.filter((permission) =>
@@ -391,7 +390,7 @@ export default function RolePanel() {
                 },
               })
             }
-            submitAction={
+            footer={
               <Button
                 size="small"
                 color="primary"
@@ -429,7 +428,7 @@ export default function RolePanel() {
                 maxLength={500}
               />
             </Form.Item>
-          </SheetForm>
+          </Form>
         )}
       </ResponsivePopup>
       <RolePermissionHistoryPopup

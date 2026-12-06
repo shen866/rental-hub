@@ -26,9 +26,15 @@ const filters = (Object.keys(statuses) as Filter[]).map((key) => ({
 }));
 
 /** 按状态浏览迁入批次，滚动到底部继续加载。 */
-export default function MigrationBatchHistory() {
+export default function MigrationBatchHistory({
+  pendingFirst,
+}: {
+  pendingFirst: boolean;
+}) {
   const navigate = useNavigate();
-  const [filter, setFilter] = useState<Filter>('ALL');
+  const [filter, setFilter] = useState<Filter>(
+    pendingFirst ? 'PENDING' : 'ALL',
+  );
   const batches = useCardList(
     migrationImportsControllerListBatches,
     getMigrationImportsControllerListBatchesQueryKey,
@@ -40,7 +46,7 @@ export default function MigrationBatchHistory() {
   const items = batches.data?.data.items ?? [];
   return (
     <section className="[&_h2]:[margin:var(--space-4)_0_var(--space-8)]">
-      <h2>迁入批次</h2>
+      <h2>{pendingFirst ? '继续办理 / 查看记录' : '迁入批次'}</h2>
       <div className="rounded-ui-card bg-surface overflow-hidden">
         <Tabs
           className="content-tabs"

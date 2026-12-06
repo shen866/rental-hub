@@ -1,4 +1,4 @@
-import ResponsivePopup from '../../../../components/ResponsivePopup/ResponsivePopup';
+import { FullScreenTask } from '../../../../components/ResponsivePopup/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
 import { Input, Selector, Button, Form, Switch, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
@@ -8,7 +8,6 @@ import {
   type RenewLeaseDto,
 } from '@rental-hub/api-client';
 import { amountRule } from '../../../../lib/amount-rule';
-import SheetForm from '../../../../components/SheetForm';
 import DateField from '../../../../components/DateField';
 import { getErrorMessage } from '../../../../lib/format';
 import LeaseFeeFields from '../../LeaseFeeFields';
@@ -70,16 +69,11 @@ export default function LeaseRenewPopup({
   };
 
   return (
-    <ResponsivePopup
-      formLayout
-      label="续签合同"
-      visible={visible}
-      onClose={onClose}
-    >
+    <FullScreenTask label="续签合同" visible={visible} onClose={onClose}>
       <p className="supporting-text form-hint">
         续约沿用原合同、押金和历史账单；约定自动续住时，到期后生成无固定期限的新租约
       </p>
-      <SheetForm
+      <Form
         initialValues={{
           rentCycle: [lease.rentCycle],
           rentAmount: String(lease.rentAmount),
@@ -90,7 +84,7 @@ export default function LeaseRenewPopup({
           fees: toLeaseFeeFormValues(lease.fees),
         }}
         onFinish={submit}
-        submitAction={
+        footer={
           <Button
             size="small"
             color="primary"
@@ -170,7 +164,7 @@ export default function LeaseRenewPopup({
         >
           <LeaseFeeFields />
         </Form.Item>
-      </SheetForm>
-    </ResponsivePopup>
+      </Form>
+    </FullScreenTask>
   );
 }

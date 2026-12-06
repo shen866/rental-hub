@@ -21,6 +21,7 @@ import {
   rentMonthStart,
   rentalMonthIndex,
 } from '../utils/rent-calculator';
+import { firstBillingMonthIndex } from '../../leases';
 import { utilityAmount } from '../utils/utility-amount';
 import {
   billingValue,
@@ -39,7 +40,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, In, Not } from 'typeorm';
+import { Between, DataSource, EntityManager, In, Not } from 'typeorm';
 import {
   Deposit,
   DepositType,
@@ -229,14 +230,10 @@ export class BillingEngineService {
         ? startOfDay(today)
         : leaseEnd;
     const dates: Date[] = [];
-    let index = 0;
-    let cursor = rentMonthStart(lease.startDate, index);
-    while (cursor.isBefore(end, 'day') || cursor.isSame(end, 'day')) {
-      if (
-        !lease.importHandover?.rentFrom ||
-        !cursor.isBefore(startOfDay(lease.importHandover.rentFrom), 'day')
-      )
-        dates.push(cursor.toDate());
+    let cursor = startOfDay(this.firstBillingDate(lease));
+    let index = rentalMonthIndex(lease.startDate, cursor.toDate());
+    while (!cursor.isAfter(end, 'day')) {
+      dates.push(cursor.toDate());
       index += months;
       cursor = rentMonthStart(lease.startDate, index);
     }
@@ -943,17 +940,10 @@ export class BillingEngineService {
 
   /** 序列首日出账日：startDate 对齐的首个周期日；迁入租约钳到 rentFrom 起首个周期日 */
   private firstBillingDate(lease: Lease): Date {
-    const months = CYCLE_MONTHS[lease.rentCycle];
-    const rentFrom = lease.importHandover?.rentFrom
-      ? startOfDay(lease.importHandover.rentFrom)
-      : null;
-    let index = 0;
-    let cursor = rentMonthStart(lease.startDate, index);
-    while (rentFrom && cursor.isBefore(rentFrom, 'day')) {
-      index += months;
-      cursor = rentMonthStart(lease.startDate, index);
-    }
-    return cursor.toDate();
+    return rentMonthStart(
+      lease.startDate,
+      firstBillingMonthIndex(lease),
+    ).toDate();
   }
 
   /** 待首款只出首期；其他状态按当前出账提前期推进，且不超过固定租期。 */
@@ -1197,10 +1187,30 @@ export class BillingEngineService {
             ? { depositType: item.depositType }
             : { name: item.name }),
       };
+      const matching = [
+        original,
+        ...(item.category === BillCategory.FEE
+          ? [{ ...cycle, addedFeeName: item.name }]
+          : []),
+      ];
+      const month = startOfDay(billingDay);
+      const historical = {
+        leaseId: lease.id,
+        source: BillSource.HISTORY,
+        status: BillStatus.PAID,
+        category: item.category,
+        billingCycleStart: Between(
+          month.startOf('month').toDate(),
+          month.endOf('month').toDate(),
+        ),
+        ...(item.category === BillCategory.RENT ? {} : { name: item.name }),
+      };
       const existing = await this.bills(manager).findOneBy(
-        item.category === BillCategory.FEE
-          ? [original, { ...cycle, addedFeeName: item.name }]
-          : original,
+        lease.importHandover
+          ? [...matching, historical]
+          : matching.length === 1
+            ? original
+            : matching,
       );
       if (existing) continue;
       const bill = await createReceivable(

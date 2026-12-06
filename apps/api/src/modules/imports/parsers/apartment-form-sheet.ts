@@ -1,4 +1,4 @@
-import { exportedBillingMonth } from '../billing-month';
+import { standardFeeRates } from '../apartment-lease-defaults';
 import { registerImportChoices } from './migration-list-validation';
 import { BadRequestException } from '@nestjs/common';
 import * as XLSX from 'xlsx';
@@ -21,12 +21,17 @@ const columns = new Map(
   APARTMENT_IMPORT_COLUMNS.map((column) => [column.field, column]),
 );
 
+function legacyFeeColumn(field: ApartmentImportRowField) {
+  const rate = standardFeeRates.find((fee) => fee.defaultMonthly === field);
+  return rate && columns.get(rate.defaultPeriodic);
+}
+
 /** 标签、输入格及问题表共用同一组坐标。 */
 function formLayout(withLegacyCode = false) {
   const bands = [
     {
       r: 0,
-      text: '填写说明｜每个文件填写一套公寓。请在浅蓝色格内填写，有下拉选项时可直接选择，* 为必填，新建公寓须填地址，日期用 YYYY-MM-DD。\n租约费用留空时沿用公寓通用标准，填 0 表示免收。公寓和租约编号由系统生成。历史账单可选填，应收按房间号关联，应付归属本公寓。\n已出账至月份填 YYYY-MM 或「尚未出账」，留空按迁入日接续。租约按房间自动建档。',
+      text: '填写说明｜每个文件填写一套公寓。请在浅蓝色格内填写，有下拉选项时可直接选择，* 为必填，新建公寓须填地址，日期用 YYYY-MM-DD。\n管理费、卫生费和网费按月填写，跟随租金周期出账。租约费用留空时沿用公寓通用标准，填 0 表示免收。公寓和租约编号由系统生成。历史账单可选填，仅填写全额结清的明细，可包含当月，应收按房间号关联，应付归属本公寓。租约台账可自行加列：列名填费用名称，金额填每月单价，按租金周期合并出账。\n账单已结清月份指该月及以前的账单均已结清，从次月接续。填 YYYY-MM 或「尚未结清」，留空按迁入日接续。租约按房间自动建档。',
       tone: 'hint' as SheetTone,
     },
     { r: 1, text: title, tone: 'title' as SheetTone },
@@ -41,10 +46,9 @@ function formLayout(withLegacyCode = false) {
   for (const section of apartmentFormSections) {
     bands.push({
       r: r++,
-      text:
-        section.title === '租客通用费用'
-          ? section.title + '　｜　租约留空时继承，填 0 表示免收'
-          : section.title,
+      text: section.note
+        ? section.title + '　｜　' + section.note
+        : section.title,
       tone: 'section',
     });
     for (const group of section.fields) {
@@ -103,22 +107,28 @@ export function buildApartmentForm(row?: ApartmentImportRow) {
       s: cellStyle(tone),
     };
   }
-  for (const { field, column, label, input } of layout.fields) {
+  for (const entry of layout.fields) {
+    const { label, input } = entry;
+    const legacy =
+      entry.field === 'settledThroughMonth' &&
+      !row?.settledThroughMonth &&
+      row?.nextBillingDate
+        ? columns.get('nextBillingDate')
+        : entry.field.startsWith('defaultMonthly') && row?.[entry.field] == null
+          ? legacyFeeColumn(entry.field)
+          : undefined;
+    const column =
+      legacy && row?.[legacy.field as ApartmentImportRowField] != null
+        ? legacy
+        : entry.column;
+    const field = column.field as ApartmentImportRowField;
     registerImportChoices(sheet, field, input);
     sheet[label] = {
       t: 's',
       v: migrationColumnTitle(column),
-      s: cellStyle('label'),
+      s: cellStyle(column.required ? 'required' : 'label'),
     };
-    const value =
-      row?.[field] ??
-      (field === 'billedThroughMonth' && row?.nextBillingDate
-        ? exportedBillingMonth(
-            row.nextBillingDate,
-            row.rentStartDate ?? row.startDate,
-            row.rentCycle,
-          )
-        : '');
+    const value = row?.[field] ?? '';
     sheet[input] = {
       t: typeof value === 'number' ? 'n' : 's',
       v: value,
@@ -140,14 +150,18 @@ export function apartmentTable(sheet: XLSX.WorkSheet) {
   const inputLayout = {
     ...base,
     fields: base.fields.map((entry) =>
-      entry.field === 'billedThroughMonth' &&
+      entry.field === 'settledThroughMonth' &&
       (sheet[entry.label] as XLSX.CellObject | undefined)?.v === '下次出账日'
         ? {
             ...entry,
             field: 'nextBillingDate' as const,
             column: columns.get('nextBillingDate')!,
           }
-        : entry,
+        : entry.field.startsWith('defaultMonthly') &&
+            (sheet[entry.label] as XLSX.CellObject | undefined)?.v ===
+              legacyFeeColumn(entry.field)?.header
+          ? { ...entry, column: legacyFeeColumn(entry.field)! }
+          : entry,
     ),
   };
   const formAddresses = addressesFor(inputLayout);
@@ -175,6 +189,8 @@ export function apartmentTable(sheet: XLSX.WorkSheet) {
     e: { r: 1, c: inputLayout.fields.length - 1 },
   });
   inputLayout.fields.forEach(({ label, input, column }, c) => {
+    if (column.field === 'takenOverOn' && !sheet[label] && !sheet[input])
+      return;
     if (
       (sheet[label] as XLSX.CellObject | undefined)?.v !==
       (column.field === 'apartmentCode'

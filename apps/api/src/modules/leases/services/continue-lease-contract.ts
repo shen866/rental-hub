@@ -1,9 +1,9 @@
 import { EntityManager } from 'typeorm';
-import { Lease, LeaseStatus, CYCLE_MONTHS } from '../entities/lease.entity';
+import { Lease, LeaseStatus } from '../entities/lease.entity';
 import { LeaseFee } from '../entities/lease-fee.entity';
 import { KeyRecord } from '../entities/key-record.entity';
 import { allocateLeaseRef } from './lease-ref';
-import { rentalMonthIndex, rentMonthStart } from '../entities/rental-month';
+import { billingCycleIndex, rentMonthStart } from '../entities/rental-month';
 import { dateKeyOf } from '../../../common/utils/date.util';
 
 /** 在已锁定的原约上建立接续合同，并交接钥匙、附加费和办理计划。 */
@@ -19,9 +19,7 @@ export async function continueLeaseContract(
     status: LeaseStatus.EXPIRED,
     terminatedAt: new Date(dateKeyOf(startDate) + 'T00:00:00+08:00'),
   });
-  const months = CYCLE_MONTHS[old.rentCycle];
-  const lastCycle =
-    Math.floor(rentalMonthIndex(old.startDate, endDate) / months) * months;
+  const lastCycle = billingCycleIndex(old, endDate);
   const lastCycleStart = rentMonthStart(old.startDate, lastCycle).toDate();
   const successor = await repo.save(
     repo.create({

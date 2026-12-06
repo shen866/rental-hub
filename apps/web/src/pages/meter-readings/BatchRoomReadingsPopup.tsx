@@ -14,7 +14,7 @@ import {
   useMeterReadingsControllerRecordBatch,
 } from '@rental-hub/api-client';
 import type { PopupTransition } from '../../hooks/usePopupTarget';
-import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
+import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
 import { getErrorMessage } from '../../lib/format';
 import {
   downloadReadingTemplate,
@@ -129,9 +129,8 @@ export default function BatchRoomReadingsPopup({
     });
   };
   return (
-    <ResponsivePopup
+    <FullScreenTask
       {...transition}
-      formLayout
       label="导入抄表记录"
       onClose={busy ? undefined : onClose}
       action={
@@ -245,6 +244,6 @@ export default function BatchRoomReadingsPopup({
           )}
         </>
       )}
-    </ResponsivePopup>
+    </FullScreenTask>
   );
 }

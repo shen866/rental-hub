@@ -9,19 +9,15 @@ import {
 import { rentCycleLabels } from '../rent-cycle';
 import { FEE_FIELDS } from '../lease-fees';
 import { LeaseCharge } from '../../bills/entities/lease-charge.entity';
+import { LeaseFeeCategory } from '../../leases/entities/lease-fee.entity';
 import { isNetworkFee } from '../../leases/entities/network-fee';
 import { rentMonthStart } from '../../bills';
 import { In, IsNull, type EntityManager } from 'typeorm';
 import { businessToday, dateKeyOf } from '../../../common/utils/date.util';
-import {
-  mulMoney,
-  addMoney,
-  depositAvailable,
-} from '../../../common/utils/money.util';
+import { addMoney, depositAvailable } from '../../../common/utils/money.util';
 import { MeterType } from '../../apartments/entities/meter.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
 import { Bill, BillStatus } from '../../bills/entities/bill.entity';
-import { AmountConfirmation } from '../../bills/entities/receivable.types';
 import { MeterReading } from '../../apartments/entities/meter-reading.entity';
 import {
   Expense,
@@ -93,7 +89,6 @@ export async function loadMigrationRows(
   const bills = await manager.find(Bill, {
     where: {
       leaseId: In(leaseIds),
-      confirmation: AmountConfirmation.CONFIRMED,
       status: In([
         BillStatus.UNPAID,
         BillStatus.PARTIAL,
@@ -186,6 +181,31 @@ export function migrationRows(
     waterBaseline: latest.get(`${id}:${MeterType.WATER}`),
     powerBaseline: latest.get(`${id}:${MeterType.POWER}`),
   });
+  const unpaidRenters = new Map<string, string>();
+  const unpaidContracts = new Map<string, string>();
+  function recordUnsettled(
+    map: Map<string, string>,
+    id: string,
+    period?: string,
+  ) {
+    if (period && period < (map.get(id) ?? '9999')) map.set(id, period);
+  }
+  for (const bill of bills) {
+    if (bill.status !== BillStatus.PAID)
+      recordUnsettled(
+        unpaidRenters,
+        bill.leaseId,
+        date(bill.billingCycleStart ?? bill.dueDate),
+      );
+  }
+  for (const expense of expenses) {
+    if (expense.masterLeaseId && expense.status !== ExpenseStatus.PAID)
+      recordUnsettled(
+        unpaidContracts,
+        expense.masterLeaseId,
+        date(expense.periodStart),
+      );
+  }
   return {
     apartments: contracts.map((c, i) => ({
       rowNumber: i + 2,
@@ -196,10 +216,11 @@ export function migrationRows(
       landlordPhone: c.landlord.phone ?? undefined,
       startDate: date(c.startDate),
       endDate: date(c.endDate),
-      billedThroughMonth: exportedBillingMonth(
-        date(c.nextBillingDate),
+      takenOverOn: date(c.takenOverAt),
+      settledThroughMonth: exportedBillingMonth(
+        date(c.nextBillingDate ?? c.billingFromDate),
         date(c.rentStartDate ?? c.startDate),
-        c.rentCycle,
+        unpaidContracts.get(c.id),
       ),
       rentAmount: c.rentAmount,
       rentCycle: rentCycleLabels[c.rentCycle],
@@ -233,8 +254,20 @@ export function migrationRows(
           const amounts = l.fees
             .filter((fee) => fee.type === type)
             .map((fee) => fee.amount);
-          return [field, amounts.length ? addMoney(...amounts) : undefined];
+          const monthlyField =
+            field === 'managementFee'
+              ? 'monthlyManagementFee'
+              : 'monthlySanitationFee';
+          return [
+            monthlyField,
+            amounts.length
+              ? addMoney(...amounts) / CYCLE_MONTHS[l.rentCycle]
+              : undefined,
+          ];
         }),
+      );
+      const network = l.fees.find(
+        (item) => item.type === LeaseFeeCategory.NETWORK,
       );
       const agreements = charges.filter((c) => c.leaseId === l.id);
       const service = agreements.find(
@@ -249,8 +282,15 @@ export function migrationRows(
           .subtract(1, 'day')
           .format('YYYY-MM-DD');
       const extra = l.fees
-        .filter((fee) => !FEE_FIELDS.some(([, type]) => fee.type === type))
-        .map(({ name, amount, type }) => ({ name, amount, type }));
+        .filter(
+          (fee) =>
+            !FEE_FIELDS.some(([, type]) => fee.type === type) &&
+            fee.type !== LeaseFeeCategory.NETWORK,
+        )
+        .map(({ name, amount }) => ({
+          name,
+          amount: amount / CYCLE_MONTHS[l.rentCycle],
+        }));
       return {
         rowNumber: i + 2,
         apartmentCode: contractCodes.get(l.masterLeaseId),
@@ -304,24 +344,25 @@ export function migrationRows(
         ),
         tenantName: l.tenant.name ?? undefined,
         tenantPhone: l.tenant.phone ?? undefined,
-        emergencyContact: l.tenant.emergencyContact ?? undefined,
+
         startDate: date(l.startDate),
         endDate: date(
           l.legacyStage && TRANSFER_OUT_STAGES.includes(l.legacyStage)
             ? (l.signedEndDate ?? l.endDate)
             : l.endDate,
         ),
-        billedThroughMonth: exportedBillingMonth(
+        settledThroughMonth: exportedBillingMonth(
           date(l.nextBillingDate) ?? l.importHandover?.rentFrom ?? undefined,
           date(l.startDate),
-          l.rentCycle,
+          unpaidRenters.get(l.id),
         ),
         rentAmount: l.rentAmount,
         rentCycle: rentCycleLabels[l.rentCycle],
         paymentDay: l.paymentDay,
         ...standardFees,
-        networkFee:
-          service && mulMoney(service.monthlyAmount, CYCLE_MONTHS[l.rentCycle]),
+        monthlyNetworkFee:
+          service?.monthlyAmount ??
+          (network && network.amount / CYCLE_MONTHS[l.rentCycle]),
         networkStopDate: service?.stopDate ?? undefined,
         networkPrepaidThrough:
           service?.prepaidThrough &&
@@ -329,7 +370,7 @@ export function migrationRows(
           service.prepaidThrough > billedThrough
             ? service.prepaidThrough
             : billedThrough,
-        additionalFees: extra.length ? JSON.stringify(extra) : undefined,
+        monthlyFees: extra.length ? extra : undefined,
         autoRenew: l.autoRenew ? '是' : '否',
         depositAmount: l.depositAmount,
         keyDepositAmount: keySnapshot.outstandingDepositAmount,
@@ -346,8 +387,8 @@ export function migrationRows(
           (b): b is Bill & { confirmedAmount: number } =>
             b.confirmedAmount !== null &&
             b.confirmedAmount > 0 &&
-            b.confirmedAmount >= b.paidAmount &&
-            b.paidAmount >= 0,
+            b.confirmedAmount === b.paidAmount &&
+            b.status === BillStatus.PAID,
         )
         .map((b) => ({
           sourceBillId: `bill-${b.id}`,
@@ -368,8 +409,8 @@ export function migrationRows(
         .filter(
           (e) =>
             e.totalAmount > 0 &&
-            e.totalAmount >= e.paidAmount &&
-            e.paidAmount >= 0,
+            e.totalAmount === e.paidAmount &&
+            e.status === ExpenseStatus.PAID,
         )
         .map((e) => ({
           sourceBillId: e.openingSourceId ?? `expense-${e.id}`,

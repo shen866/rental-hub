@@ -2,7 +2,12 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import * as XLSX from 'xlsx';
 import { workbookApartmentCode } from '../apartment-workbook';
 import { APARTMENT_IMPORT_COLUMNS } from '../apartment-import-columns';
-import { IMPORT_COLUMNS } from '../history-columns';
+import {
+  cycleMonths,
+  monthlyFeeHeader,
+  readAdditionalFees,
+} from '../lease-fees';
+import { IMPORT_COLUMNS, legacyLeaseColumns } from '../history-columns';
 import {
   OPENING_BILL_IMPORT_COLUMNS,
   OPENING_BILLS_SHEET_NAME,
@@ -22,6 +27,8 @@ import {
 import {
   migrationColumnTitle,
   styleDetailSheet,
+  hasDetailSections,
+  isDetailSectionRow,
 } from './migration-sheet-style';
 import { preflightXlsxZip } from './xlsx-zip-preflight';
 import {
@@ -55,7 +62,7 @@ const MAX_HEADER_HINT = 10;
 
 @Injectable()
 export class HistoryExcelParser {
-  /** 空白模板：公寓、出租单元、租约、期初未结账单。 */
+  /** 空白模板：公寓、出租单元、租约、已结清账单。 */
   buildMigrationTemplate(): Buffer {
     return this.buildMigrationWorkbook({
       apartments: [],
@@ -92,7 +99,7 @@ export class HistoryExcelParser {
       ROOM_IMPORT_COLUMNS,
       rows.rooms ?? [],
     );
-    this.appendSheet(book, LEASE_SHEET_NAME, IMPORT_COLUMNS, rows.leases);
+    this.appendLeaseSheet(book, rows.leases);
     this.appendSheet(
       book,
       OPENING_BILLS_SHEET_NAME,
@@ -118,6 +125,43 @@ export class HistoryExcelParser {
     return writeMigrationWorkbook(book);
   }
 
+  /** 每个费用名称占一列，每行仅填写本租约适用的月金额。 */
+  private appendLeaseSheet(book: XLSX.WorkBook, leases: ImportBatchRow[]) {
+    const columns = new Map<string, ImportColumnDescriptor>();
+    const rows = leases.map((row) => {
+      const values: Record<string, unknown> = { ...row };
+      const fees = [...(row.monthlyFees ?? [])];
+      for (const fee of readAdditionalFees(row.additionalFees ?? '[]') ?? [])
+        fees.push({
+          name: fee.name,
+          amount: fee.amount / cycleMonths(row.rentCycle),
+        });
+      for (const fee of fees) {
+        const field = 'monthlyFee:' + fee.name;
+        columns.set(field, {
+          field,
+          header: monthlyFeeHeader(fee.name),
+          numeric: true,
+        });
+        values[field] = Number(values[field] ?? 0) + fee.amount;
+      }
+      return values;
+    });
+    this.appendSheet(
+      book,
+      LEASE_SHEET_NAME,
+      [
+        ...IMPORT_COLUMNS,
+        ...columns.values(),
+        ...legacyLeaseColumns.filter(
+          (col) =>
+            col.field !== 'additionalFees' && col.field !== 'emergencyContact',
+        ),
+      ],
+      rows,
+    );
+  }
+
   /** 下载文件按实际输出位置定位问题，公寓首页使用单元格地址。 */
   private issueLocation(rows: MigrationBatchRows, issue: ImportRowError) {
     if (!issue.sheet) return issue.rowNumber;
@@ -125,10 +169,12 @@ export class HistoryExcelParser {
       return apartmentInputAddress(issue.field) ?? '公寓台账';
     const records: ImportSheetRow[] = rows[issue.sheet] ?? [];
     const index = records.findIndex((row) => row.rowNumber === issue.rowNumber);
-    return index >= 0 ? index + 2 : issue.rowNumber;
+    return index >= 0
+      ? index + (issue.sheet === 'apartments' ? 2 : 3)
+      : issue.rowNumber;
   }
 
-  /** 追加一个业务工作表：首行为表头，数据行按列序取行字段值 */
+  /** 追加一个业务工作表：明细字段行上方展示填写分组，数据行按列序取值 */
   private appendSheet(
     book: XLSX.WorkBook,
     sheetName: string,
@@ -147,6 +193,7 @@ export class HistoryExcelParser {
       (a, b) => Number(!!a.systemManaged) - Number(!!b.systemManaged),
     );
     const sheet = XLSX.utils.aoa_to_sheet([
+      ...(hasDetailSections(sheetName) ? [[]] : []),
       columns.map(migrationColumnTitle),
       ...rows.map((row) =>
         columns.map(
@@ -154,7 +201,7 @@ export class HistoryExcelParser {
         ),
       ),
     ]);
-    styleDetailSheet(sheet, columns, rows.length);
+    styleDetailSheet(sheet, columns, rows.length, sheetName);
     columns.forEach((column, index) => {
       if (column.systemManaged) sheet['!cols']![index].hidden = true;
     });
@@ -180,7 +227,7 @@ export class HistoryExcelParser {
 
   /**
    * 解析公寓、单元、租约与期初账单。公寓和租约工作表须存在（允许仅表头），
-   * 表头偏离模板都指名报错，不静默丢弃。行号从 2 起（与 Excel 展示一致），
+   * 表头偏离模板都指名报错，不静默丢弃。行号与 Excel 实际位置一致，
    * 各工作表行号独立。所有工作表均为空时报错。
    */
   parseMigrationWorkbook(buffer: Buffer): MigrationBatchRows {
@@ -303,7 +350,7 @@ export class HistoryExcelParser {
     const range = XLSX.utils.decode_range(ref);
     const rows = range.e.r - range.s.r + 1;
     const columns = range.e.c - range.s.c + 1;
-    if (rows > MAX_IMPORT_ROWS + 1 || columns > 100) {
+    if (rows > MAX_IMPORT_ROWS + 2 || columns > 100) {
       throw new BadRequestException(
         `工作表范围超过上限（最多 ${MAX_IMPORT_ROWS} 行、100 列）`,
       );
@@ -332,12 +379,17 @@ export class HistoryExcelParser {
           `「${sheetName}」${address} 的公式没有计算值，请先在 Excel 中计算并保存`,
         );
     }
-    const headerRow = rows[0].map((cell) =>
+    const headerIndex = isDetailSectionRow(sheetName, rows[0]) ? 1 : 0;
+    if (rows.length - headerIndex - 1 > MAX_IMPORT_ROWS)
+      throw new BadRequestException(
+        `工作表范围超过上限（最多 ${MAX_IMPORT_ROWS} 行）`,
+      );
+    const headerRow = rows[headerIndex].map((cell) =>
       typeof cell === 'string'
         ? cell
             .trim()
             .replace(/^\*\s*/, '')
-            .replace(/（应[收付]时）$/, '')
+            .replace(/^(房间号)（应[收付]时）$/, '$1')
         : '',
     );
     if (
@@ -345,6 +397,33 @@ export class HistoryExcelParser {
       headerRow.filter(Boolean).length
     )
       throw new BadRequestException(`「${sheetName}」有重复列名`);
+    if (headerRow.includes('已出账至月份'))
+      throw new BadRequestException(
+        '请核对旧台账的收付情况，将「已出账至月份」更新为「账单已结清月份」后重新上传',
+      );
+    const customColumns: ImportColumnDescriptor[] = [];
+    if (sheetName === LEASE_SHEET_NAME) {
+      columns = [...columns, ...legacyLeaseColumns];
+      const known = new Set(
+        columns.map((col) => col.header).concat(['押金', '钥匙押金']),
+      );
+      const names = new Set<string>();
+      for (const header of headerRow.filter(Boolean)) {
+        if (known.has(header)) continue;
+        const name = header.replace(/^月费：/, '').trim();
+        if (!name || name.length > 100 || names.has(name))
+          throw new BadRequestException(
+            `租约台账的月费名称无效或重复：「${header}」`,
+          );
+        names.add(name);
+        customColumns.push({
+          header,
+          field: 'monthlyFee:' + name,
+          numeric: true,
+        });
+      }
+      columns = [...columns, ...customColumns];
+    }
     const columnIndexMap = this.buildColumnIndexMap(headerRow, columns);
 
     const missingColumns = columns
@@ -357,8 +436,17 @@ export class HistoryExcelParser {
     }
 
     const result: T[] = [];
-    for (let i = 1; i < rows.length; i++) {
+    for (let i = headerIndex + 1; i < rows.length; i++) {
       const raw = [...rows[i]];
+      if (
+        sheetName === LEASE_SHEET_NAME &&
+        raw.some(
+          (value, index) => !headerRow[index] && this.isFilledCell(value),
+        )
+      )
+        throw new BadRequestException(
+          `租约台账第 ${i + 1} 行有金额或内容缺少列名，请填写费用名称`,
+        );
       for (const col of columns.filter(
         (column) => !column.numeric && !column.date,
       )) {
@@ -372,7 +460,17 @@ export class HistoryExcelParser {
         if (cell?.t === 'n' && cell.w) raw[index] = cell.w;
       }
       if (this.isEmptyRow(raw, columnIndexMap)) continue;
-      result.push(this.mapRow<T>(i + 1, raw, columns, columnIndexMap));
+      const row = this.mapRow<T>(i + 1, raw, columns, columnIndexMap);
+      const values = row as Record<string, unknown>;
+      const fees = customColumns.flatMap(({ field }) => {
+        const amount = values[field];
+        delete values[field];
+        return typeof amount === 'number'
+          ? [{ name: field.slice('monthlyFee:'.length), amount }]
+          : [];
+      });
+      if (fees.length) values.monthlyFees = fees;
+      result.push(row);
     }
     return result;
   }
@@ -391,21 +489,23 @@ export class HistoryExcelParser {
     headerRow: string[],
     columns: ImportColumnDescriptor[],
   ): Partial<Record<string, number>> {
-    const indexByHeader: Record<string, number> = {};
+    const indexByHeader = new Map<string, number>();
     headerRow.forEach((name, index) => {
-      indexByHeader[name] = index;
+      indexByHeader.set(name, index);
     });
     const map: Partial<Record<string, number>> = {};
     for (const col of columns) {
       const legacyHeader =
-        col.field === 'depositAmount'
-          ? '押金'
-          : col.field === 'keyDepositAmount'
-            ? '钥匙押金'
-            : '';
+        col.field === 'settledAmount'
+          ? '已核销金额'
+          : col.field === 'depositAmount'
+            ? '押金'
+            : col.field === 'keyDepositAmount'
+              ? '钥匙押金'
+              : '';
       const index =
-        indexByHeader[col.header] ??
-        (legacyHeader ? indexByHeader[legacyHeader] : undefined);
+        indexByHeader.get(col.header) ??
+        (legacyHeader ? indexByHeader.get(legacyHeader) : undefined);
       if (index !== undefined) map[col.field] = index;
     }
     return map;
@@ -445,7 +545,7 @@ export class HistoryExcelParser {
             `第 ${rowNumber} 行「${col.header}」须为有效数字`,
           );
         row[col.field] = number;
-      } else if (col.field === 'billedThroughMonth' && value instanceof Date) {
+      } else if (col.field === 'settledThroughMonth' && value instanceof Date) {
         row[col.field] = this.formatDate(value).slice(0, 7);
       } else if (col.date) {
         row[col.field] = this.toDateString(value);

@@ -119,14 +119,14 @@ export class OperationImporter {
           message: '账期、截止日和大于零的账单金额必填',
         });
       if (
-        !Number.isFinite(row.settledAmount ?? 0) ||
-        (row.settledAmount ?? 0) < 0 ||
-        (row.settledAmount ?? 0) > (row.amount ?? 0)
+        !Number.isFinite(row.settledAmount) ||
+        row.settledAmount !== row.amount
       )
         errors.push({
           rowNumber: row.rowNumber,
           sheet: 'openingBills',
-          message: '已核销金额必须在 0 与账单金额之间',
+          field: 'settledAmount',
+          message: '只能迁入已结清账单，已结清金额须等于账单金额',
         });
     }
     return errors;
@@ -200,7 +200,13 @@ export class OperationImporter {
   ) {
     const period = new Date(`${normalizeHistoryDate(row.period!)}T00:00:00Z`);
     const dueDate = new Date(`${normalizeHistoryDate(row.dueDate!)}T00:00:00Z`);
-    const settledAmount = row.settledAmount ?? 0;
+    const settledAmount = row.settledAmount;
+    if (
+      settledAmount == null ||
+      settledAmount !== row.amount ||
+      settledAmount <= 0
+    )
+      throw new BadRequestException('只能迁入全额结清的账单');
     if (row.direction === '应收') {
       if (!row.leaseRef)
         throw new BadRequestException('历史应收未能关联在住租约，请核对房间号');
@@ -225,7 +231,7 @@ export class OperationImporter {
           name: row.sourceBillName,
           period,
           dueDate,
-          amount: row.amount!,
+          amount: row.amount,
           settledAmount,
           operatorId,
         },
@@ -255,7 +261,7 @@ export class OperationImporter {
         name: row.sourceBillName,
         period,
         dueDate,
-        amount: row.amount!,
+        amount: row.amount,
         settledAmount,
         operatorId,
       },

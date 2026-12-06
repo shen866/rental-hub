@@ -11,8 +11,7 @@ import {
 } from '@rental-hub/api-client';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
 import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
-import ResponsivePopup from '../../../../components/ResponsivePopup/ResponsivePopup';
-import SheetForm from '../../../../components/SheetForm';
+import { FullScreenTask } from '../../../../components/ResponsivePopup/ResponsivePopup';
 import { formatMoney, getErrorMessage } from '../../../../lib/format';
 import { amountRule } from '../../../../lib/amount-rule';
 import LeaseFeeFields from '../../LeaseFeeFields';
@@ -118,9 +117,8 @@ export default function LeaseCorrectionPopup({
   }
 
   return (
-    <ResponsivePopup
+    <FullScreenTask
       visible
-      formLayout
       label="更正录入"
       onClose={busy ? undefined : onClose}
     >
@@ -147,7 +145,7 @@ export default function LeaseCorrectionPopup({
                 }}
               />
             )}
-            <SheetForm
+            <Form
               key={version.revision}
               initialValues={{
                 ...version,
@@ -158,7 +156,7 @@ export default function LeaseCorrectionPopup({
                 ...retryValues,
               }}
               onFinish={(values: Values) => void submit(values)}
-              submitAction={
+              footer={
                 <Button
                   size="small"
                   color="primary"
@@ -258,10 +256,10 @@ export default function LeaseCorrectionPopup({
                   </Button>
                 </>
               )}
-            </SheetForm>
+            </Form>
           </>
         )}
       </AsyncContent>
-    </ResponsivePopup>
+    </FullScreenTask>
   );
 }

@@ -20,7 +20,6 @@ import {
 } from '@rental-hub/api-client';
 import type { BillDetailResponseDto } from '@rental-hub/api-client';
 import { useState } from 'react';
-import SheetForm from '../../../components/SheetForm';
 import { getErrorMessage } from '../../../lib/format';
 import MeterReadingPopup from './MeterReadingPopup';
 import BillRefundPopup from './BillRefundPopup';
@@ -239,14 +238,14 @@ export default function BillActions({
         <p className="supporting-text form-hint">
           请确认这笔未收余额已无法收回，并填写原因。
         </p>
-        <SheetForm
+        <Form
           onFinish={(values: { note: string }) =>
             writeOffMutation.mutate({
               id: bill.id,
               data: { note: values.note.trim() },
             })
           }
-          submitAction={
+          footer={
             <Button
               size="small"
               color="danger"
@@ -272,7 +271,7 @@ export default function BillActions({
               maxLength={500}
             />
           </Form.Item>
-        </SheetForm>
+        </Form>
       </ResponsivePopup>
       {refundOpen && canRefund && (
         <BillRefundPopup

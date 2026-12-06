@@ -7,6 +7,8 @@ export {
   rentDay,
   rentMonthStart,
   rentalMonthIndex,
+  billingCycleIndex,
+  firstBillingMonthIndex,
 } from './entities/rental-month';
 export { LeasesService } from './services/leases.service';
 export {

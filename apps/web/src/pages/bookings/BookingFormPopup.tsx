@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { amountRule } from '../../lib/amount-rule';
 import type { PopupTransition } from '../../hooks/usePopupTarget';
-import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
+import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
 import { RightOutline } from 'antd-mobile-icons';
 import { InfiniteScroll, Input, TextArea, Button, Form } from 'antd-mobile';
 import {
@@ -13,7 +13,6 @@ import { businessToday } from '../../lib/format';
 import DateField from '../../components/DateField';
 import RoomPicker from '../rooms/RoomPicker';
 import useCardList from '../../hooks/useCardList';
-import SheetForm from '../../components/SheetForm';
 
 export type BookingCollectionDraft = Omit<CreateBookingDto, 'depositMethod'> & {
   roomLabel?: string;
@@ -68,13 +67,8 @@ export default function BookingFormPopup({
     });
   }
   return (
-    <ResponsivePopup
-      {...transition}
-      formLayout
-      label="新增预订"
-      onClose={onClose}
-    >
-      <SheetForm
+    <FullScreenTask {...transition} label="新增预订" onClose={onClose}>
+      <Form
         form={form}
         initialValues={
           draft && {
@@ -84,7 +78,7 @@ export default function BookingFormPopup({
           }
         }
         onFinish={submit}
-        submitAction={
+        footer={
           <Button size="small" color="primary" type="submit">
             <RightOutline aria-hidden="true" />
             前往登记收款
@@ -170,7 +164,7 @@ export default function BookingFormPopup({
             maxLength={500}
           />
         </Form.Item>
-      </SheetForm>
-    </ResponsivePopup>
+      </Form>
+    </FullScreenTask>
   );
 }

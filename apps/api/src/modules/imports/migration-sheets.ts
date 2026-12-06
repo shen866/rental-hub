@@ -1,4 +1,5 @@
 import { openingBillChoices } from '../../shared/opening-bill-categories';
+import { detailFormSections } from './detail-form-sections';
 import { choicesForField } from './import-choices';
 import { rentCycleLabels } from './rent-cycle';
 import { apartmentFormSections } from './apartment-form-sections';
@@ -28,8 +29,9 @@ export const migrationSheets = [
     title: '公寓台账',
     rowLabel: '公寓',
     columns: editableColumns(APARTMENT_IMPORT_COLUMNS),
-    sections: apartmentFormSections.map(({ title, fields }) => ({
+    sections: apartmentFormSections.map(({ title, note, fields }) => ({
       title,
+      note,
       fields: fields.flat(),
     })),
   },
@@ -38,17 +40,20 @@ export const migrationSheets = [
     title: '出租单元',
     rowLabel: '房间',
     columns: editableColumns(ROOM_IMPORT_COLUMNS),
+    sections: detailFormSections('出租单元', ROOM_IMPORT_COLUMNS),
   },
   {
     key: 'leases',
     title: '租约台账',
     rowLabel: '租约',
     columns: editableColumns(IMPORT_COLUMNS),
+    sections: detailFormSections('租约台账', IMPORT_COLUMNS),
   },
   {
     key: 'openingBills',
     title: '账单',
     rowLabel: '账单',
     columns: editableColumns(OPENING_BILL_IMPORT_COLUMNS),
+    sections: detailFormSections('账单', OPENING_BILL_IMPORT_COLUMNS),
   },
 ] as const;

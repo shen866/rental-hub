@@ -7,7 +7,6 @@ import {
   type LeaseCharge,
 } from '@rental-hub/api-client';
 import DateField from '../../../../components/DateField';
-import SheetForm from '../../../../components/SheetForm';
 import { getErrorMessage, today } from '../../../../lib/format';
 
 /** 最后使用日所在租赁月照常计费；尚未开始的预约可直接取消。 */
@@ -46,13 +45,13 @@ export default function LeaseChargeStopForm({
       label={`停用${charge.name}`}
       onClose={stop.isPending ? undefined : onClose}
     >
-      <SheetForm
+      <Form
         initialValues={{
           date:
             charge.stopDate ?? (pendingOpening ? charge.startDate : today()),
         }}
         onFinish={({ date }: { date: string }) => submit(date)}
-        submitAction={
+        footer={
           <Button
             size="small"
             type="submit"
@@ -86,7 +85,7 @@ export default function LeaseChargeStopForm({
             取消开通预约
           </Button>
         )}
-      </SheetForm>
+      </Form>
     </ResponsivePopup>
   );
 }

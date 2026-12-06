@@ -27,7 +27,6 @@ import {
 import usePopupTarget from '../../hooks/usePopupTarget';
 import { amountRule } from '../../lib/amount-rule';
 
-import SheetForm from '../../components/SheetForm';
 import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import MonthlyExpenseStats from './MonthlyExpenseStats';
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
@@ -320,13 +319,13 @@ export default function ExpensesPage() {
               · 尚待支付
               {formatMoney(selected.totalAmount - selected.paidAmount)}
             </p>
-            <SheetForm
+            <Form
               initialValues={{
                 amount: (selected.totalAmount - selected.paidAmount).toFixed(2),
                 method: ['BANK_TRANSFER'],
               }}
               onFinish={submitPay}
-              submitAction={
+              footer={
                 <Button
                   size="small"
                   color="primary"
@@ -364,7 +363,7 @@ export default function ExpensesPage() {
               <Form.Item name="note" label="备注">
                 <TextArea rows={3} showCount className="field-textarea" />
               </Form.Item>
-            </SheetForm>
+            </Form>
           </>
         )}
         {action === 'recover' && selected && (
@@ -374,13 +373,13 @@ export default function ExpensesPage() {
               {formatMoney(selected.paidAmount - selected.totalAmount)}
               。只有服务端标记为待追回的应付可以登记负向付款流水。
             </p>
-            <SheetForm
+            <Form
               initialValues={{
                 amount: (selected.paidAmount - selected.totalAmount).toFixed(2),
                 method: ['BANK_TRANSFER'],
               }}
               onFinish={submitRecovery}
-              submitAction={
+              footer={
                 <Button
                   size="small"
                   color="primary"
@@ -426,7 +425,7 @@ export default function ExpensesPage() {
               <Form.Item name="note" label="备注">
                 <TextArea rows={3} showCount className="field-textarea" />
               </Form.Item>
-            </SheetForm>
+            </Form>
           </>
         )}
       </ResponsivePopup>

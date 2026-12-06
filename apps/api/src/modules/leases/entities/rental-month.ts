@@ -21,15 +21,36 @@ export function rentalMonthIndex(start: Date | string, date: Date | string) {
   return index;
 }
 
+type BillingTerms = Pick<Lease, 'startDate' | 'rentCycle' | 'importHandover'>;
+
+/** 迁入时从交接日所在的租赁月出账，旧台账中的非账期日期仍向后对齐合同周期。 */
+export function firstBillingMonthIndex(lease: BillingTerms) {
+  const from = lease.importHandover?.rentFrom;
+  if (!from || rentDay(from).isBefore(rentDay(lease.startDate))) return 0;
+  const index = rentalMonthIndex(lease.startDate, from);
+  if (rentMonthStart(lease.startDate, index).isSame(rentDay(from)))
+    return index;
+  const months = CYCLE_MONTHS[lease.rentCycle];
+  return (Math.floor(index / months) + 1) * months;
+}
+
+/** 合同出账月份按接续起点推进，接管前的结算保留原合同周期。 */
+export function billingCycleIndex(lease: BillingTerms, date: Date | string) {
+  const month = rentalMonthIndex(lease.startDate, date);
+  const first = firstBillingMonthIndex(lease);
+  const origin = month >= first ? first : 0;
+  const months = CYCLE_MONTHS[lease.rentCycle];
+  return origin + Math.floor((month - origin) / months) * months;
+}
+
 /** 以起租日锚定付款周期，入住天数包含退租当天。固定租期内的末期以合同到期日截止。 */
 export function checkoutRentPeriod(
-  lease: Pick<Lease, 'startDate' | 'endDate' | 'rentCycle'>,
+  lease: BillingTerms & Pick<Lease, 'endDate'>,
   date: Date | string,
 ) {
   const day = rentDay(date);
   const months = CYCLE_MONTHS[lease.rentCycle];
-  const index =
-    Math.floor(rentalMonthIndex(lease.startDate, date) / months) * months;
+  const index = billingCycleIndex(lease, date);
   const start = rentMonthStart(lease.startDate, index);
   const next = rentMonthStart(lease.startDate, index + months);
   const contractEnd = lease.endDate && rentDay(lease.endDate);

@@ -15,7 +15,8 @@ export interface ApartmentImportRowFields extends ApartmentLeaseDefaults {
   landlordPhone: string;
   startDate: string;
   endDate: string;
-  billedThroughMonth: string;
+  takenOverOn: string;
+  settledThroughMonth: string;
   nextBillingDate: string;
   rentAmount: number;
   rentCycle: string;

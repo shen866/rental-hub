@@ -24,6 +24,7 @@ export interface ImportColumnDescriptor {
 export interface ImportBatchRowFields {
   leaseRef: string;
   newLeaseRef: string;
+  monthlyFees: { name: string; amount: number }[];
   additionalFees: string;
   serviceAgreements: string;
   handoverState: string;
@@ -40,14 +41,17 @@ export interface ImportBatchRowFields {
   emergencyContact: string;
   startDate: string;
   endDate: string;
-  billedThroughMonth: string;
+  settledThroughMonth: string;
   nextBillingDate: string;
   rentAmount: number;
   paymentDay: number;
+  monthlyManagementFee: number;
   managementFee: number;
+  monthlyNetworkFee: number;
   networkFee: number;
   networkPrepaidThrough: string;
   networkStopDate: string;
+  monthlySanitationFee: number;
   sanitationFee: number;
   depositAmount: number;
   depositPaidAmount: number;

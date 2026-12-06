@@ -54,7 +54,7 @@ export function migrationFieldChoices(field: ImportFieldDef, direction: unknown)
   if (!field.choicesByDirection) return field.choices;
   return direction === '应收' || direction === '应付' ? field.choicesByDirection[direction] : [];
 }
-export const migrationSheets: { key: MigrationSheetKey; title: string; rowLabel: string; sections?: {title:string; fields:string[]}[]; fields: ImportFieldDef[] }[] = ${JSON.stringify(fields, null, 2)};
+export const migrationSheets: { key: MigrationSheetKey; title: string; rowLabel: string; sections: {title:string; note?:string; fields:string[]}[]; fields: ImportFieldDef[] }[] = ${JSON.stringify(fields, null, 2)};
 `,
 );
 

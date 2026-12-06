@@ -1,4 +1,4 @@
-import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
+import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
 import { ReceiptOutline } from 'antd-mobile-icons';
 import {
   expenseName,
@@ -15,7 +15,6 @@ import {
 } from '@rental-hub/api-client';
 import { amountRule } from '../../lib/amount-rule';
 import { TextArea, Input, Selector, Button, Form, Toast } from 'antd-mobile';
-import SheetForm from '../../components/SheetForm';
 import { useAuth } from '../../auth/AuthContext';
 import DateField from '../../components/DateField';
 import ApartmentPicker from '../apartments/ApartmentPicker';
@@ -118,18 +117,17 @@ export default function ManualExpensePopup({
   };
 
   return (
-    <ResponsivePopup
-      formLayout
+    <FullScreenTask
       label={title}
       visible={visible}
       afterClose={afterClose}
       onClose={!pending ? close : undefined}
     >
-      <SheetForm
+      <Form
         form={form}
         initialValues={initialValues}
         onFinish={submit}
-        submitAction={
+        footer={
           <Button
             size="small"
             color="primary"
@@ -236,7 +234,7 @@ export default function ManualExpensePopup({
             <TextArea rows={3} showCount className="field-textarea" />
           </Form.Item>
         )}
-      </SheetForm>
-    </ResponsivePopup>
+      </Form>
+    </FullScreenTask>
   );
 }

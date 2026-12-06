@@ -21,7 +21,6 @@ import {
   type Disbursement,
   type Payment,
 } from '@rental-hub/api-client';
-import SheetForm from '../../components/SheetForm';
 
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
@@ -231,7 +230,7 @@ export default function FlowsPage() {
             {formatMoney(reverseTarget.amount)}
             。系统会保留原记录，并新增一笔同金额的负数记录来抵消它。
           </p>
-          <SheetForm
+          <Form
             onFinish={(values: { note: string }) => {
               void Dialog.confirm({
                 content: '确定撤销整笔记录？',
@@ -240,7 +239,7 @@ export default function FlowsPage() {
                 if (confirmed) submit(values);
               });
             }}
-            submitAction={
+            footer={
               <Button
                 size="small"
                 color="danger"
@@ -265,7 +264,7 @@ export default function FlowsPage() {
                 placeholder="请填写原因"
               />
             </Form.Item>
-          </SheetForm>
+          </Form>
         </ResponsivePopup>
       )}
     </DetailPageLayout>

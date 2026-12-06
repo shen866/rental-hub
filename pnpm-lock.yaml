@@ -179,6 +179,9 @@ importers:
       dayjs:
         specifier: ^1.11.21
         version: 1.11.21
+      rc-field-form:
+        specifier: 1.44.0
+        version: 1.44.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       react:
         specifier: ^19.2.8
         version: 19.2.8

@@ -11,7 +11,6 @@ import {
   type BillDetailResponseDto,
 } from '@rental-hub/api-client';
 import { amountRule } from '../../../lib/amount-rule';
-import SheetForm from '../../../components/SheetForm';
 import { getErrorMessage } from '../../../lib/format';
 
 /** 为已出账费用开具独立的差额账单。 */
@@ -71,13 +70,13 @@ export default function BillAdjustmentPopup({
       <p className="supporting-text form-hint">
         原费用 {bill.ref}。减免优先抵扣该项欠费，剩余应退金额可登记退付。
       </p>
-      <SheetForm
+      <Form
         initialValues={{
           amount: '',
           type: ['SUPPLEMENT'],
         }}
         onFinish={submit}
-        submitAction={
+        footer={
           <Button
             size="small"
             color="primary"
@@ -120,7 +119,7 @@ export default function BillAdjustmentPopup({
             maxLength={1000}
           />
         </Form.Item>
-      </SheetForm>
+      </Form>
     </ResponsivePopup>
   );
 }

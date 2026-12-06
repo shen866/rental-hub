@@ -11,7 +11,6 @@ import type {
   BillDetailResponseDto,
   UtilityReadingContextDto,
 } from '@rental-hub/api-client';
-import SheetForm from '../../../components/SheetForm';
 import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
 import { getErrorMessage } from '../../../lib/format';
 
@@ -104,9 +103,9 @@ export default function MeterReadingPopup({
           </p>
         )}
       </div>
-      <SheetForm
+      <Form
         onFinish={submit}
-        submitAction={
+        footer={
           <Button
             size="small"
             color="primary"
@@ -135,7 +134,7 @@ export default function MeterReadingPopup({
             min={0}
           />
         </Form.Item>
-      </SheetForm>
+      </Form>
     </ResponsivePopup>
   );
 }

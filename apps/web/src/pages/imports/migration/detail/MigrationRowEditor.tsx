@@ -1,71 +1,90 @@
-import type { PopupTransition } from '../../../../hooks/usePopupTarget';
-import ResponsivePopup from '../../../../components/ResponsivePopup/ResponsivePopup';
+import { Fragment } from 'react';
+import { amountRule } from '../../../../lib/amount-rule';
+import { FullScreenTask } from '../../../../components/ResponsivePopup/ResponsivePopup';
 import {
   migrationFieldChoices,
-  type ImportFieldDef,
+  type migrationSheets,
 } from '@rental-hub/api-client';
 import { Input, TextArea, Button, Form, Selector } from 'antd-mobile';
-import SheetForm from '../../../../components/SheetForm';
+import FormSection from '../../../../components/FormSection/FormSection';
 import PickerField from '../../../../components/PickerField/PickerField';
 
 /** 编辑当前工作表的一行，按收付方向标记关联字段，保存后由服务端重新核对。 */
 export default function MigrationRowEditor({
-  definitions,
-  sections,
+  sheet,
   rowNumber,
   initialValues,
   pending,
   onSave,
-  transition,
   onClose,
 }: {
-  definitions: ImportFieldDef[];
-  sections?: { title: string; fields: string[] }[];
+  sheet: (typeof migrationSheets)[number];
   rowNumber?: number;
   initialValues: Record<string, unknown>;
   pending: boolean;
-  onSave: (values: Record<string, string>) => void;
-  transition: PopupTransition;
+  onSave: (
+    values: Record<string, string>,
+    fees?: { name: string; amount: number }[],
+  ) => void;
   onClose: () => void;
 }) {
-  const groups = sections ?? [
-    { title: '', fields: definitions.map((field) => field.field) },
-  ];
+  const { fields: definitions, sections: groups } = sheet;
+  const lease = sheet.key === 'leases';
+  const byField = new Map(definitions.map((def) => [def.field, def]));
   const [form] = Form.useForm();
   const direction: unknown = Form.useWatch('direction', form);
   return (
-    <ResponsivePopup
-      {...transition}
-      formLayout
+    <FullScreenTask
+      visible
       label={
-        sections
+        sheet.key === 'apartments'
           ? '公寓迁入登记表'
           : rowNumber
             ? `编辑第 ${rowNumber} 行`
             : '新增台账行'
       }
-      onClose={onClose}
+      onClose={pending ? undefined : onClose}
     >
-      <SheetForm
+      <Form
+        layout="vertical"
+        className="standard-form"
         form={form}
-        initialValues={Object.fromEntries(
-          definitions.map(({ field, aliases }) => {
-            const value = initialValues[field];
-            return [
-              field,
-              typeof value === 'string' &&
-              aliases &&
-              Object.hasOwn(aliases, value)
-                ? aliases[value]
-                : value,
-            ];
-          }),
-        )}
-        onFinish={onSave}
+        initialValues={{
+          monthlyFees: initialValues.monthlyFees,
+          ...Object.fromEntries(
+            definitions.map(({ field, aliases }) => {
+              const value = initialValues[field];
+              return [
+                field,
+                typeof value === 'string' &&
+                aliases &&
+                Object.hasOwn(aliases, value)
+                  ? aliases[value]
+                  : value,
+              ];
+            }),
+          ),
+        }}
+        onFinish={({
+          monthlyFees,
+          ...values
+        }: Record<string, string> & {
+          monthlyFees?: { name: string; amount: string }[];
+        }) =>
+          onSave(
+            values,
+            lease
+              ? (monthlyFees ?? []).map((fee) => ({
+                  name: fee.name.trim(),
+                  amount: Number(fee.amount),
+                }))
+              : undefined,
+          )
+        }
         onValuesChange={(changed) => {
           if ('direction' in changed) form.setFieldValue('billType', undefined);
         }}
-        submitAction={
+        footer={
           <Button
             size="small"
             color="primary"
@@ -77,13 +96,15 @@ export default function MigrationRowEditor({
           </Button>
         }
       >
-        {groups.flatMap((group) => [
-          ...(group.title
-            ? [<Form.Header key={group.title}>{group.title}</Form.Header>]
-            : []),
-          ...definitions
-            .filter((field) => group.fields.includes(field.field))
-            .map((definition) => {
+        {groups.map((group) => (
+          <FormSection
+            key={group.title}
+            title={group.title}
+            note={group.note}
+            columns={group.fields.includes('waterBaseline') ? 2 : 1}
+          >
+            {group.fields.map((key) => {
+              const definition = byField.get(key);
               const {
                 field,
                 label,
@@ -141,7 +162,7 @@ export default function MigrationRowEditor({
                         ]}
                       />
                     )
-                  ) : ['escalations', 'additionalFees'].includes(field) ? (
+                  ) : field === 'escalations' ? (
                     <TextArea
                       showCount
                       className="field-textarea"
@@ -157,9 +178,53 @@ export default function MigrationRowEditor({
                   )}
                 </Form.Item>
               );
-            }),
-        ])}
-      </SheetForm>
-    </ResponsivePopup>
+            })}
+            {lease && group.fields.includes('monthlyManagementFee') && (
+              <Form.Array
+                name="monthlyFees"
+                renderAdd={() => (
+                  <Button type="button" size="small">
+                    添加自定义月费
+                  </Button>
+                )}
+                renderHeader={({ index }, { remove }) => (
+                  <div className="flex items-center justify-between">
+                    月费 {index + 1}
+                    <Button
+                      type="button"
+                      size="small"
+                      onClick={() => remove(index)}
+                    >
+                      删除费用
+                    </Button>
+                  </div>
+                )}
+              >
+                {(fields) =>
+                  fields.map(({ key, index }) => (
+                    <Fragment key={key}>
+                      <Form.Item
+                        name={[index, 'name']}
+                        label="费用名称"
+                        rules={[{ required: true, whitespace: true }]}
+                      >
+                        <Input className="field-input" maxLength={100} />
+                      </Form.Item>
+                      <Form.Item
+                        name={[index, 'amount']}
+                        label="每月金额（元）"
+                        rules={[{ required: true }, amountRule(0)]}
+                      >
+                        <Input className="field-input" inputMode="decimal" />
+                      </Form.Item>
+                    </Fragment>
+                  ))
+                }
+              </Form.Array>
+            )}
+          </FormSection>
+        ))}
+      </Form>
+    </FullScreenTask>
   );
 }

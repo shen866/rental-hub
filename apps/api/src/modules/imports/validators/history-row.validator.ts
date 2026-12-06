@@ -1,10 +1,15 @@
+import { standardFeeRates } from '../apartment-lease-defaults';
 import {
   readServiceAgreements,
   readCheckoutPlan,
 } from '../formal-lease-snapshot';
 import { validBillingMonth } from '../billing-month';
 import { importChoices } from '../import-choices';
-import { readAdditionalFees } from '../lease-fees';
+import {
+  cycleMonths,
+  monthlyFeesSchema,
+  readAdditionalFees,
+} from '../lease-fees';
 import { IMPORT_RENT_CYCLES } from '../rent-cycle';
 import { Injectable } from '@nestjs/common';
 import { businessToday } from '../../../common/utils/date.util';
@@ -33,17 +38,18 @@ export function normalizeHistoryDate(value: string): string | null {
 const MAX_AMOUNT = 99_999_999;
 
 /** 文本字段长度上限：数据库存在性检查由批次服务另行执行 */
-const TEXT_LIMITS: Partial<Record<ImportBatchRowField, number>> = {
+const TEXT_LIMITS = {
   leaseRef: 40,
   newLeaseRef: 40,
   apartmentCode: 50,
   roomNo: 50,
   tenantName: 50,
   tenantPhone: 20,
-};
+} satisfies Partial<Record<ImportBatchRowField, number>>;
 
 const AMOUNT_FIELDS = [
   'rentAmount',
+  ...standardFeeRates.map(({ monthly }) => monthly),
   'managementFee',
   'networkFee',
   'sanitationFee',
@@ -121,6 +127,21 @@ export class HistoryRowValidator {
       errors.push(
         this.error(row.rowNumber, 'checkoutPlan', '计划退租须提供有效退租意向'),
       );
+    if (
+      row.monthlyFees &&
+      (!monthlyFeesSchema.safeParse(row.monthlyFees).success ||
+        row.monthlyFees.some(
+          (fee) => fee.amount * cycleMonths(row.rentCycle) > MAX_AMOUNT,
+        ))
+    ) {
+      errors.push(
+        this.error(
+          row.rowNumber,
+          'monthlyFees',
+          '自定义月费须有唯一名称和非负金额，折算后每期金额不得超过 99999999 元',
+        ),
+      );
+    }
     if (row.additionalFees && !readAdditionalFees(row.additionalFees))
       errors.push(
         this.error(
@@ -133,7 +154,8 @@ export class HistoryRowValidator {
       errors.push(this.error(row.rowNumber, 'autoRenew', '请填写是或否'));
     if (
       row.leaseRef &&
-      (row.additionalFees ||
+      (row.monthlyFees?.length ||
+        row.additionalFees ||
         row.serviceAgreements ||
         row.handoverState ||
         row.checkoutPlan ||
@@ -160,7 +182,7 @@ export class HistoryRowValidator {
     if (!row.roomNo)
       errors.push(this.error(row.rowNumber, 'roomNo', '请填写房间号'));
     for (const [field, limit] of Object.entries(TEXT_LIMITS) as [
-      ImportBatchRowField,
+      keyof typeof TEXT_LIMITS,
       number,
     ][]) {
       const value = row[field];
@@ -235,12 +257,24 @@ export class HistoryRowValidator {
           ),
         );
     }
-    if (row.billedThroughMonth && !validBillingMonth(row.billedThroughMonth))
+    if (
+      'billedThroughMonth' in row &&
+      row.billedThroughMonth &&
+      !row.settledThroughMonth
+    )
       errors.push(
         this.error(
           row.rowNumber,
-          'billedThroughMonth',
-          '请填写 YYYY-MM 或「尚未出账」',
+          'settledThroughMonth',
+          '请核对旧草稿，填写实际已结清月份或「尚未结清」',
+        ),
+      );
+    if (row.settledThroughMonth && !validBillingMonth(row.settledThroughMonth))
+      errors.push(
+        this.error(
+          row.rowNumber,
+          'settledThroughMonth',
+          '请填写 YYYY-MM 或「尚未结清」',
         ),
       );
     const start = row.startDate ? normalizeHistoryDate(row.startDate) : null;
@@ -278,7 +312,7 @@ export class HistoryRowValidator {
       errors.push(
         this.error(row.rowNumber, 'keyHolding', '持有钥匙数须为非负整数'),
       );
-    if (row.leaseRef && (row.keyHolding != null || row.billedThroughMonth))
+    if (row.leaseRef && (row.keyHolding != null || row.settledThroughMonth))
       errors.push(
         this.error(
           row.rowNumber,
@@ -299,6 +333,20 @@ export class HistoryRowValidator {
       );
     if (row.rentAmount === undefined)
       errors.push(this.error(row.rowNumber, 'rentAmount', '请填写每期租金'));
+    for (const { monthly } of standardFeeRates) {
+      if (
+        !row.leaseRef &&
+        row[monthly] != null &&
+        row[monthly] * cycleMonths(row.rentCycle) > 99999999.99
+      )
+        errors.push(
+          this.error(
+            row.rowNumber,
+            monthly,
+            '折算后每期金额不能超过 99999999.99 元',
+          ),
+        );
+    }
     for (const field of AMOUNT_FIELDS) {
       const value = row[field];
       if (value === undefined) continue;

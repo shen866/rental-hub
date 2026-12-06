@@ -9,6 +9,7 @@ import AppShell from './layout/AppShell';
 import ScrollIndicator from './layout/ScrollIndicator';
 import DashboardPage from './pages/dashboard/DashboardPage';
 import ApartmentOperationsPage from './pages/ledger/ApartmentOperationsPage';
+import ApartmentCreatePage from './pages/apartments/ApartmentCreatePage';
 import ApartmentsPage from './pages/apartments/ApartmentsPage';
 import ApartmentDetailPage from './pages/apartments/detail/ApartmentDetailPage';
 import LeaseCreatePage from './pages/rooms/detail/lease/new/LeaseCreatePage';
@@ -70,6 +71,10 @@ export default function App() {
                   <Route path="/dashboard" element={<DashboardPage />} />
                   <Route path="/more" element={<MyPage />} />
                   <Route path="/apartments" element={<ApartmentsPage />} />
+                  <Route
+                    path="/apartments/add/new"
+                    element={<ApartmentCreatePage />}
+                  />
                   <Route path="/leases" element={<LeasesPage />} />
                   <Route path="/bills" element={<BillsPage />} />
                 </Route>
@@ -106,6 +111,10 @@ export default function App() {
                   <Route path="/work-orders" element={<WorkOrdersPage />} />
                   <Route path="/checkouts/:id" element={<CheckoutPage />} />
                   <Route
+                    path="/apartments/add/operating"
+                    element={<MigrationImportPage onboarding />}
+                  />
+                  <Route
                     path="/imports/migration"
                     element={<MigrationImportPage />}
                   />
@@ -122,7 +131,7 @@ export default function App() {
                     element={<MasterLeasePage />}
                   />
                   <Route
-                    path="/imports/migration/:batchId"
+                    path="/imports/migration/:batchId/:editSheet?/:editRow?"
                     element={<MigrationBatchPage />}
                   />
                   <Route

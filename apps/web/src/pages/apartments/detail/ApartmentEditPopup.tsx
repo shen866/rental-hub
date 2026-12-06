@@ -1,12 +1,11 @@
-import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
+import { FullScreenTask } from '../../../components/ResponsivePopup/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
-import { Button, Toast } from 'antd-mobile';
+import { Form, Button, Toast } from 'antd-mobile';
 import {
   useApartmentsControllerUpdate,
   type Apartment,
   type UpdateApartmentDto,
 } from '@rental-hub/api-client';
-import SheetForm from '../../../components/SheetForm';
 import { getErrorMessage } from '../../../lib/format';
 
 import ApartmentFields, { type ApartmentFormValues } from '../ApartmentFields';
@@ -55,13 +54,12 @@ export default function ApartmentEditPopup({
   };
 
   return (
-    <ResponsivePopup
-      formLayout
+    <FullScreenTask
       label="编辑公寓基本信息"
       visible={visible}
       onClose={mutation.isPending ? undefined : onClose}
     >
-      <SheetForm
+      <Form
         initialValues={{
           name: apartment.name,
           address: apartment.address,
@@ -69,7 +67,7 @@ export default function ApartmentEditPopup({
           defaultPowerUnitPrice: apartment.defaultPowerUnitPrice?.toString(),
         }}
         onFinish={submit}
-        submitAction={
+        footer={
           <Button
             size="small"
             color="primary"
@@ -83,7 +81,7 @@ export default function ApartmentEditPopup({
         }
       >
         <ApartmentFields />
-      </SheetForm>
-    </ResponsivePopup>
+      </Form>
+    </FullScreenTask>
   );
 }

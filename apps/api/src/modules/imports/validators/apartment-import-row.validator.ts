@@ -1,5 +1,8 @@
 import { validBillingMonth } from '../billing-month';
-import { apartmentLeaseDefaults } from '../apartment-lease-defaults';
+import {
+  apartmentLeaseDefaults,
+  legacyFeeDefaults,
+} from '../apartment-lease-defaults';
 import { Injectable } from '@nestjs/common';
 import { businessToday } from '../../../common/utils/date.util';
 import { IMPORT_RENT_CYCLES } from '../rent-cycle';
@@ -23,7 +26,7 @@ const TEXT_LIMITS: Partial<Record<ApartmentImportRowField, number>> = {
 };
 
 const AMOUNT_FIELDS = [
-  ...apartmentLeaseDefaults.map(([field]) => field),
+  ...[...apartmentLeaseDefaults, ...legacyFeeDefaults].map(([field]) => field),
   'rentAmount',
   'depositAmount',
 ] as const;
@@ -127,17 +130,30 @@ export class ApartmentImportRowValidator {
     today: string,
     errors: ImportRowError[],
   ): void {
-    if (row.billedThroughMonth && !validBillingMonth(row.billedThroughMonth))
+    if (
+      'billedThroughMonth' in row &&
+      row.billedThroughMonth &&
+      !row.settledThroughMonth
+    )
       errors.push(
         this.error(
           row.rowNumber,
-          'billedThroughMonth',
-          '请填写 YYYY-MM 或「尚未出账」',
+          'settledThroughMonth',
+          '请核对旧草稿，填写实际已结清月份或「尚未结清」',
+        ),
+      );
+    if (row.settledThroughMonth && !validBillingMonth(row.settledThroughMonth))
+      errors.push(
+        this.error(
+          row.rowNumber,
+          'settledThroughMonth',
+          '请填写 YYYY-MM 或「尚未结清」',
         ),
       );
     for (const field of [
       'startDate',
       'endDate',
+      'takenOverOn',
       'rentStartDate',
       'nextBillingDate',
     ] as const) {
@@ -151,6 +167,13 @@ export class ApartmentImportRowValidator {
           ),
         );
     }
+    if (
+      row.takenOverOn &&
+      (normalizeHistoryDate(row.takenOverOn) ?? '') > today
+    )
+      errors.push(
+        this.error(row.rowNumber, 'takenOverOn', '实际接管日不能晚于今天'),
+      );
     const start = row.startDate ? normalizeHistoryDate(row.startDate) : null;
     if (row.startDate === undefined)
       errors.push(this.error(row.rowNumber, 'startDate', '请填写合同开始日期'));

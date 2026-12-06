@@ -1,5 +1,5 @@
 import type { PopupTransition } from '../../../../hooks/usePopupTarget';
-import ResponsivePopup from '../../../../components/ResponsivePopup/ResponsivePopup';
+import { FullScreenTask } from '../../../../components/ResponsivePopup/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
 import { TextArea, Input, Selector, Button, Form, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -9,7 +9,6 @@ import {
   leaseChargesControllerReturnKeys,
 } from '@rental-hub/api-client';
 import { amountRule } from '../../../../lib/amount-rule';
-import SheetForm from '../../../../components/SheetForm';
 import { expensePaymentMethods } from '../../../expenses/expense-payment-methods';
 import { formatMoney, getErrorMessage } from '../../../../lib/format';
 
@@ -62,9 +61,8 @@ export default function KeyDepositForm({
     },
   });
   return (
-    <ResponsivePopup
+    <FullScreenTask
       {...transition}
-      formLayout
       label="退还钥匙"
       onClose={mutation.isPending ? undefined : onClose}
     >
@@ -72,14 +70,14 @@ export default function KeyDepositForm({
         {holding == null ? '历史钥匙数量未记录' : `未退回 ${holding} 把`}
         ，未退押金 {formatMoney(balance)}
       </p>
-      <SheetForm
+      <Form
         form={form}
         initialValues={{
           quantity: holding !== 0 ? '1' : '0',
           amount: '',
         }}
         onFinish={(values: KeyFormValues) => mutation.mutate(values)}
-        submitAction={
+        footer={
           <Button
             size="small"
             color="primary"
@@ -137,7 +135,7 @@ export default function KeyDepositForm({
             maxLength={500}
           />
         </Form.Item>
-      </SheetForm>
-    </ResponsivePopup>
+      </Form>
+    </FullScreenTask>
   );
 }

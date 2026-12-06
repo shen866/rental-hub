@@ -13,7 +13,6 @@ import type {
 import { Input, Selector, Button, Form, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import SheetForm from '../../../components/SheetForm';
 import ResponsivePopup from '../../../components/ResponsivePopup/ResponsivePopup';
 import PickerField from '../../../components/PickerField/PickerField';
 import { formatDate, formatMoney, getErrorMessage } from '../../../lib/format';
@@ -133,14 +132,14 @@ export default function BillRefundPopup({
           )}
         </div>
       )}
-      <SheetForm
+      <Form
         key={selectedPayment?.id ?? 'none'}
         initialValues={{
           amount: String(maxAmount),
           method: ['BANK_TRANSFER'],
         }}
         onFinish={(values: PaymentForm) => mutation.mutate(values)}
-        submitAction={
+        footer={
           <Button
             size="small"
             color="danger"
@@ -171,7 +170,7 @@ export default function BillRefundPopup({
         <Form.Item name="method" label="支付方式">
           <Selector className="field-selector" options={options} columns={3} />
         </Form.Item>
-      </SheetForm>
+      </Form>
     </ResponsivePopup>
   );
 }

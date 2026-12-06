@@ -169,7 +169,7 @@ it('正式工作簿迁入空库后保留公寓应付、月费进度、换房与�
         .recordExpensePayment(
           manual.id,
           userId,
-          { amount: 200, method: PaymentMethod.CASH },
+          { amount: 500, method: PaymentMethod.CASH },
           m,
         );
       const signed = source.outcomes.leases.find((l) => l.rowNumber === 5)!;
@@ -182,7 +182,7 @@ it('正式工作簿迁入空库后保留公寓应付、月费进度、换房与�
         expect.objectContaining({
           sourceBillId: 'expense-' + manual.id,
           amount: 500,
-          settledAmount: 200,
+          settledAmount: 500,
         }),
       ]);
       workbook = Buffer.from(
@@ -212,7 +212,7 @@ it('正式工作簿迁入空库后保留公寓应付、月费进度、换房与�
         payableSource: 'MANUAL',
       }),
     );
-    expect(expense.totalAmount - expense.paidAmount).toBe(300);
+    expect(expense.totalAmount - expense.paidAmount).toBe(0);
     expect(await db.query('SELECT * FROM disbursements')).toHaveLength(0);
     const leases = await db.manager.find(Lease, {
       relations: { room: true },

@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { apartmentLeaseDefaults } from './apartment-lease-defaults';
+import { standardFeeRates, utilityDefaults } from './apartment-lease-defaults';
 import type { MigrationBatchRows } from './types/migration-batch.type';
 import { normalizeApartmentCode } from './validators/migration-cross-sheet.validator';
 
@@ -52,9 +52,21 @@ export function resolveWorkbookRows(
     })),
     leases: rows.leases.map((row) => {
       const lease = { ...row, apartmentCode: code };
-      for (const [source, target] of apartmentLeaseDefaults) {
+      for (const [source, target] of utilityDefaults) {
         if (lease[target] == null && apartment?.[source] != null)
           lease[target] = apartment[source];
+      }
+      for (const {
+        monthly,
+        periodic,
+        defaultMonthly,
+        defaultPeriodic,
+      } of standardFeeRates) {
+        if (lease[monthly] != null || lease[periodic] != null) continue;
+        if (apartment?.[defaultMonthly] != null)
+          lease[monthly] = apartment[defaultMonthly];
+        else if (apartment?.[defaultPeriodic] != null)
+          lease[periodic] = apartment[defaultPeriodic];
       }
       return lease;
     }),

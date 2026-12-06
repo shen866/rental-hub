@@ -143,7 +143,7 @@ export class ManualExpensesService {
       paidAmount: input.settledAmount,
       openingPaidAmount: input.settledAmount,
       recordedById: input.operatorId,
-      note: '历史未结应付，已核销金额非当日现金流水',
+      note: '历史应付，迁入前已付金额按原台账登记',
     });
     await manager.getRepository(ExpenseItem).save({
       expenseId: expense.id,

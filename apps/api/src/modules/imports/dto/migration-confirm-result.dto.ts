@@ -7,6 +7,9 @@ export class MigrationConfirmResultDto {
   @ApiProperty()
   batchId: string;
 
+  /** 本次接管的公寓，补录明细时可能为空。 */
+  apartmentId?: string;
+
   /** 实际迁入的出租单元行数 */
   rooms: number;
   /** 实际迁入的历史账单行数 */

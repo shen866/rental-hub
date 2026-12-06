@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import type { MigrationSheetKey } from '@rental-hub/api-client';
+import type {
+  MigrationContractReviewDto,
+  MigrationSheetKey,
+} from '@rental-hub/api-client';
 import ActionCard from '../../../../components/ActionCard';
 import ResponsivePopup from '../../../../components/ResponsivePopup/ResponsivePopup';
 import { formatMoney } from '../../../../lib/format';
@@ -33,6 +36,16 @@ function summarize(sheet: MigrationSheetKey, values: Record<string, unknown>) {
         { label: '地址', value: text('address'), wide: true },
         { label: '房东', value: text('landlordName') },
         { label: '联系电话', value: text('landlordPhone') },
+        { label: '实际接管日', value: text('takenOverOn') || '确认迁入日' },
+        {
+          label: '账单已结清月份',
+          value: text('settledThroughMonth') || '按迁入日接续',
+        },
+        { label: '约定押金', value: money('depositAmount') },
+        {
+          label: '押金实付',
+          value: money('depositPaidAmount') || money('depositAmount'),
+        },
         { label: '合同期限', value: term, wide: true },
       ];
       break;
@@ -59,9 +72,32 @@ function summarize(sheet: MigrationSheetKey, values: Record<string, unknown>) {
       details = [
         { label: '租金', value: money('rentAmount') },
         { label: '付款周期', value: text('rentCycle') },
+        { label: '约定房屋押金', value: money('depositAmount') },
+        {
+          label: '房屋押金实收',
+          value: money('depositPaidAmount') || money('depositAmount'),
+        },
         { label: '租约期限', value: term, wide: true },
-        { label: '已出账至月份', value: text('billedThroughMonth') },
+        { label: '账单已结清月份', value: text('settledThroughMonth') },
       ];
+      for (const [field, label] of [
+        ['monthlyManagementFee', '管理费'],
+        ['monthlySanitationFee', '卫生费'],
+        ['monthlyNetworkFee', '网费'],
+      ]) {
+        if (text(field)) details.push({ label, value: money(field) + ' / 月' });
+      }
+      if (Array.isArray(values.monthlyFees)) {
+        for (const fee of values.monthlyFees as {
+          name: string;
+          amount: number;
+        }[]) {
+          details.push({
+            label: fee.name,
+            value: `${formatMoney(fee.amount)} / 月`,
+          });
+        }
+      }
       break;
     case 'openingBills':
       title =
@@ -71,7 +107,7 @@ function summarize(sheet: MigrationSheetKey, values: Record<string, unknown>) {
       details = [
         { label: '账单金额', value: money('amount') },
         {
-          label: '已核销金额',
+          label: '已结清金额',
           value: money('settledAmount') || formatMoney(0),
         },
         { label: '费用账期', value: text('period') },
@@ -85,6 +121,7 @@ function summarize(sheet: MigrationSheetKey, values: Record<string, unknown>) {
 export default function MigrationRecord({
   sheet,
   values,
+  review,
   rowNumber,
   errors,
   warnings,
@@ -95,6 +132,7 @@ export default function MigrationRecord({
 }: {
   sheet: MigrationSheetKey;
   values: Record<string, unknown>;
+  review?: MigrationContractReviewDto;
   rowNumber: number;
   errors: string[];
   warnings: string[];
@@ -105,6 +143,15 @@ export default function MigrationRecord({
 }) {
   const [showDetails, setShowDetails] = useState(false);
   const { title, details } = summarize(sheet, values);
+  if (review) {
+    details.push(
+      { label: '下一账期起算日', value: review.nextCycle ?? '待核对' },
+      {
+        label: sheet === 'leases' ? '历史实收' : '历史实付',
+        value: formatMoney(review.settledAmount),
+      },
+    );
+  }
   const content = (
     <>
       <header

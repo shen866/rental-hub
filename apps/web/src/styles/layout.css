@@ -53,7 +53,6 @@
 
     &.sheet-detail {
       height: 75dvh;
-      --sheet-scroll-height: 100%;
     }
 
     &.sheet-side {
@@ -68,8 +67,7 @@
 
   .sheet-scroll {
     --form-popup-gutter: var(--space-16);
-    @apply max-h-[inherit] overflow-y-auto overscroll-contain;
-    height: var(--sheet-scroll-height, auto);
+    @apply min-w-0;
     padding: 0 var(--form-popup-gutter)
       calc(var(--space-24) + env(safe-area-inset-bottom, 0px));
     -webkit-overflow-scrolling: touch;
@@ -89,5 +87,20 @@
 
   & > :is([role='status'], [role='alert']) {
     grid-column: 1 / -1;
+  }
+}
+
+/* 纵向分组表单使用控件边框，相邻分组之间单独绘制分隔线。 */
+:root form.standard-form {
+  --border-top: none;
+  --border-bottom: none;
+  --border-inner: none;
+}
+
+@layer components {
+  .task-full-page {
+    @apply fixed inset-x-0 top-0 h-dvh overflow-y-auto overscroll-contain bg-surface;
+    z-index: var(--adm-popup-z-index, 1000);
+    padding-top: env(safe-area-inset-top);
   }
 }

@@ -9,6 +9,7 @@ import {
   getMigrationImportsControllerExportSystemDataUrl,
   getMigrationImportsControllerListBatchesQueryKey,
   useMigrationImportsControllerCreateBatch,
+  useMigrationImportsControllerCreateDraft,
 } from '@rental-hub/api-client';
 import { useAuth } from '../../../auth/AuthContext';
 import usePageBack from '../../../hooks/usePageBack';
@@ -18,7 +19,11 @@ import MigrationBatchHistory from './MigrationBatchHistory';
 import { downloadFile, readWorkbook } from './migration-file';
 
 /** 上传迁入工作簿、下载模板并查看批次历史。 */
-export default function MigrationImportPage() {
+export default function MigrationImportPage({
+  onboarding = false,
+}: {
+  onboarding?: boolean;
+}) {
   const goBack = usePageBack();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -32,17 +37,19 @@ export default function MigrationImportPage() {
   const showError = (error: unknown) =>
     Toast.show({ icon: 'fail', content: getErrorMessage(error) });
 
+  const openBatch = async (response: { data: { id: string } }) => {
+    await queryClient.invalidateQueries({
+      queryKey: getMigrationImportsControllerListBatchesQueryKey(),
+    });
+    void navigate(`/imports/migration/${response.data.id}`);
+  };
   const createBatch = useMigrationImportsControllerCreateBatch({
-    mutation: {
-      onSuccess: async (response) => {
-        await queryClient.invalidateQueries({
-          queryKey: getMigrationImportsControllerListBatchesQueryKey(),
-        });
-        void navigate(`/imports/migration/${response.data.id}`);
-      },
-      onError: showError,
-    },
+    mutation: { onSuccess: openBatch, onError: showError },
   });
+  const createDraft = useMigrationImportsControllerCreateDraft({
+    mutation: { onSuccess: openBatch, onError: showError },
+  });
+  const starting = createBatch.isPending || createDraft.isPending;
   const canExport = hasPermission(user, 'data:export');
   /** 下载导入模板，并在请求结束时恢复按钮状态。 */
   const downloadTemplate = async () => {
@@ -79,12 +86,15 @@ export default function MigrationImportPage() {
   };
   const pageHeader = (
     <header className="page-header">
-      <NavBar className="page-navbar" onBack={() => goBack('/more')}>
-        <h1>数据迁移</h1>
+      <NavBar
+        className="page-navbar"
+        onBack={() => goBack(onboarding ? '/apartments' : '/more')}
+      >
+        <h1>{onboarding ? '录入在营公寓' : '数据迁移'}</h1>
       </NavBar>
     </header>
   );
-  if (!canManage && !canExport) {
+  if (!canManage && (onboarding || !canExport)) {
     return (
       <div className="page-sections">
         {pageHeader}
@@ -107,7 +117,7 @@ export default function MigrationImportPage() {
             <span className="grid place-items-center bg-surface text-primary text-[23px] w-10 h-10 rounded-[12px]">
               <FileOutline />
             </span>
-            <h2>迁入公寓</h2>
+            <h2>准备公寓台账</h2>
             <Button
               size="small"
               type="button"
@@ -123,11 +133,13 @@ export default function MigrationImportPage() {
                       </p>
                       <p>
                         <strong>出租单元与租约</strong>
-                        每份在住租约填一行，房间自动建档。空房或需补充户型时填写出租单元。
+                        每份在住租约填一行，房间自动建档。管理费、卫生费、网费和自定义月费都填每月金额，季付乘
+                        3、年付乘
+                        12。自定义月费直接以费用名新增一列。空房填写出租单元。
                       </p>
                       <p>
                         <strong>历史账单（选填）</strong>
-                        应收按房间号关联租约，应付关联拿房合同。
+                        仅填写全额结清的账单，可补录当月流水。应收按房间号关联租约，应付关联拿房合同。「账单已结清月份」填该户全部账单已收齐的最后一个月，系统从次月开始出账。
                       </p>
                       <p>
                         每张明细表最多 1000 行。上传后核对批次，再确认迁入。
@@ -151,6 +163,7 @@ export default function MigrationImportPage() {
             <Button
               size="small"
               color="primary"
+              disabled={starting}
               loading={createBatch.isPending}
               onClick={() => inputRef.current?.click()}
             >
@@ -166,6 +179,15 @@ export default function MigrationImportPage() {
               下载模板
             </Button>
           </div>
+          <Button
+            block
+            className="mt-3"
+            disabled={starting}
+            loading={createDraft.isPending}
+            onClick={() => createDraft.mutate()}
+          >
+            在线填写
+          </Button>
           <input
             ref={inputRef}
             hidden
@@ -175,7 +197,7 @@ export default function MigrationImportPage() {
           />
         </section>
       )}
-      {canExport && (
+      {canExport && !onboarding && (
         <section
           className="rounded-ui-card bg-surface overflow-hidden flex gap-2 items-center
           [&_p]:[margin:var(--space-8)_0_var(--space-16)] [&_p]:text-muted [&_p]:text-ui-meta py-4 px-4
@@ -195,7 +217,7 @@ export default function MigrationImportPage() {
           </Button>
         </section>
       )}
-      {canManage && <MigrationBatchHistory />}
+      {canManage && <MigrationBatchHistory pendingFirst={onboarding} />}
     </div>
   );
 }

@@ -1,8 +1,13 @@
 import { AddOutline } from 'antd-mobile-icons';
-import { Button, InfiniteScroll, SearchBar, Tabs } from 'antd-mobile';
+import {
+  ActionSheet,
+  Button,
+  InfiniteScroll,
+  SearchBar,
+  Tabs,
+} from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
 import {
   apartmentsControllerList,
   getApartmentsControllerListQueryKey,
@@ -17,7 +22,6 @@ import useCardList from '../../hooks/useCardList';
 import useListStatusCounts from '../../hooks/useListStatusCounts';
 import { hasPermission } from '../../lib/permissions';
 import ApartmentCard from './ApartmentCard';
-import ApartmentCreatePopup from './ApartmentCreatePopup';
 
 const statusOptions = [
   { value: 'ALL', label: '全部' },
@@ -31,11 +35,9 @@ const MASTER_LEASES_PAGE_SIZE = 1000;
 /** 按经营阶段筛选公寓，并展示各阶段的公寓数量。 */
 export default function ApartmentsPage() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { user } = useAuth();
   const [params] = useSearchParams();
 
-  const [creating, setCreating] = useState(false);
   const [keyword, setKeyword] = useState(() => params.get('keyword') ?? '');
   const [status, setStatus] = useState(
     () =>
@@ -73,6 +75,7 @@ export default function ApartmentsPage() {
   );
 
   const canManage = hasPermission(user, 'apartment:manage');
+  const canImport = hasPermission(user, 'import:manage');
   const items = list.data?.data.items ?? [];
 
   const findMasterLease = (apartment: Apartment) => {
@@ -88,11 +91,36 @@ export default function ApartmentsPage() {
       statusOptions.find(({ value }) => value === next)?.value ?? 'ALL',
     );
   };
-  const handleApartmentCreated = () => {
-    setKeyword('');
-    setStatus('PREPARING');
-    void queryClient.invalidateQueries({
-      queryKey: getApartmentsControllerListQueryKey(),
+  /** 按经办权限展示建档与在营迁入路径。 */
+  const addApartment = () => {
+    ActionSheet.show({
+      extra: '添加公寓',
+      cancelText: '取消',
+      closeOnAction: true,
+      actions: [
+        ...(canManage
+          ? [
+              {
+                key: 'new',
+                text: '开始承包',
+                description: '先建公寓档案，再录入拿房合同',
+              },
+            ]
+          : []),
+        ...(canImport
+          ? [
+              {
+                key: 'operating',
+                text: '录入在营公寓',
+                description: '接续已有合同、房态和账目',
+              },
+            ]
+          : []),
+      ],
+      onAction: ({ key }) => {
+        if (key === 'new') void navigate('/apartments/add/new');
+        else void navigate('/apartments/add/operating');
+      },
     });
   };
 
@@ -107,7 +135,7 @@ export default function ApartmentsPage() {
       {!canView && (
         <p className="supporting-text">当前账号没有查看公寓的权限。</p>
       )}
-      {(canView || canManage) && (
+      {(canView || canManage || canImport) && (
         <div className="flex items-center justify-between gap-3">
           {canView && (
             <SearchBar
@@ -118,9 +146,9 @@ export default function ApartmentsPage() {
               onChange={setKeyword}
             />
           )}
-          {canManage && (
-            <Button color="primary" onClick={() => setCreating(true)}>
-              <AddOutline aria-hidden="true" /> 新增公寓
+          {(canManage || canImport) && (
+            <Button color="primary" onClick={addApartment}>
+              <AddOutline aria-hidden="true" /> 添加公寓
             </Button>
           )}
         </div>
@@ -179,13 +207,6 @@ export default function ApartmentsPage() {
           key={list.listKey}
           hasMore={list.hasNextPage}
           loadMore={list.loadMore}
-        />
-      )}
-      {canManage && (
-        <ApartmentCreatePopup
-          visible={creating}
-          onClose={() => setCreating(false)}
-          onSaved={handleApartmentCreated}
         />
       )}
     </div>

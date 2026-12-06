@@ -37,6 +37,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../identity/entities/user.entity';
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { ImportBatch } from './entities/import-batch.entity';
+import { MigrationBatchDetailDto } from './dto/migration-batch-detail.dto';
 import { MigrationConfirmResultDto } from './dto/migration-confirm-result.dto';
 import { ImportRowSetDto } from './dto/import-row-set.dto';
 import { ListImportBatchesQueryDto } from './dto/list-import-batches-query.dto';
@@ -124,6 +125,12 @@ export class MigrationImportsController {
     return this.importsService.createBatch(buffer, filename, user.id);
   }
 
+  @Post('batches/draft')
+  @ApiOperation({ summary: '在线填写：创建空的待提交迁入批次' })
+  createDraft(@CurrentUser() user: User): Promise<ImportBatch> {
+    return this.importsService.createDraft(user.id);
+  }
+
   @Get('batches')
   @ApiOperation({ summary: '分页查看迁入批次（可按状态筛选）' })
   @ApiOkResponse({ type: PaginatedResponse(ImportBatch) })
@@ -133,8 +140,10 @@ export class MigrationImportsController {
 
   @Get('batches/:batchId')
   @ApiOperation({ summary: '批次详情：行数据与最近一次校验结果' })
-  @ApiOkResponse({ type: ImportBatch })
-  getBatch(@Param('batchId', ParseUUIDPipe) batchId: string) {
+  @ApiOkResponse({ type: MigrationBatchDetailDto })
+  getBatch(
+    @Param('batchId', ParseUUIDPipe) batchId: string,
+  ): Promise<MigrationBatchDetailDto> {
     return this.importsService.getDetail(batchId);
   }
 

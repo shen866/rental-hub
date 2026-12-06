@@ -1,8 +1,7 @@
-import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
+import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
 import { DeleteOutline, CheckOutline } from 'antd-mobile-icons';
 import { TextArea, Input, Button, Form } from 'antd-mobile';
 import type { Landlord, Tenant } from '@rental-hub/api-client';
-import SheetForm from '../../components/SheetForm';
 
 export type PersonFields = {
   name: string;
@@ -55,8 +54,7 @@ export default function PersonFormPopup({
         }),
   };
   return (
-    <ResponsivePopup
-      formLayout
+    <FullScreenTask
       label={
         person
           ? `编辑${isLandlord ? '房东' : '租客'}`
@@ -65,41 +63,40 @@ export default function PersonFormPopup({
       visible={visible}
       onClose={onClose}
     >
-      <SheetForm
+      <Form
         key={person?.id ?? 'new'}
         initialValues={initialValues}
         onFinish={(values: PersonFields) =>
           void onSubmit(values).catch(() => undefined)
         }
-        submitAction={
-          canManage && (
-            <Button
-              size="small"
-              color="primary"
-              type="submit"
-              loading={pending}
-              disabled={pending}
-            >
-              <CheckOutline aria-hidden="true" />
-              保存
-            </Button>
-          )
-        }
         footer={
-          canManage &&
-          onRemove && (
-            <Button
-              size="small"
-              color="danger"
-              fill="outline"
-              loading={pending}
-              disabled={pending}
-              onClick={onRemove}
-            >
-              <DeleteOutline aria-hidden="true" />
-              删除档案
-            </Button>
-          )
+          <div className="flex flex-wrap gap-2">
+            {canManage && (
+              <Button
+                size="small"
+                color="primary"
+                type="submit"
+                loading={pending}
+                disabled={pending}
+              >
+                <CheckOutline aria-hidden="true" />
+                保存
+              </Button>
+            )}
+            {canManage && onRemove && (
+              <Button
+                size="small"
+                color="danger"
+                fill="outline"
+                loading={pending}
+                disabled={pending}
+                onClick={onRemove}
+              >
+                <DeleteOutline aria-hidden="true" />
+                删除档案
+              </Button>
+            )}
+          </div>
         }
       >
         <div className="form-field-pair">
@@ -149,7 +146,7 @@ export default function PersonFormPopup({
             readOnly={!canManage}
           />
         </Form.Item>
-      </SheetForm>
-    </ResponsivePopup>
+      </Form>
+    </FullScreenTask>
   );
 }

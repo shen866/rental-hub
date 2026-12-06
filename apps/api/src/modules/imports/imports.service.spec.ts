@@ -369,6 +369,7 @@ describe('ImportsService.confirm', () => {
     });
     const result = await service.confirm('batch-1', 'op-1');
     expect(result).toEqual({
+      apartmentId: 'apt-1',
       rooms: 0,
       openingBills: 0,
       batchId: 'batch-1',

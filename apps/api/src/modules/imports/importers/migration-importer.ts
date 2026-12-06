@@ -6,7 +6,7 @@ import {
 import { businessToday, dateKeyOf } from '../../../common/utils/date.util';
 import { normalizeHistoryDate } from '../validators/history-row.validator';
 import {
-  NEVER_BILLED,
+  NEVER_SETTLED,
   exportedBillingMonth,
   firstImportedCycle,
 } from '../billing-month';
@@ -119,17 +119,13 @@ export class MigrationImporter {
           ? (rows.apartments[0]?.rentStartDate ?? start)
           : start;
       const month =
-        contract.billedThroughMonth ??
+        contract.settledThroughMonth ??
         (rentStart
           ? exportedBillingMonth(
               firstImportedCycle(contract, rentStart, today),
               rentStart,
-              contract.rentCycle,
             )
           : undefined);
-      const periodic = ['租金', '租赁费用', '固定费用', '水电费用'].includes(
-        bill.billType ?? '',
-      );
       if (
         (start && period.slice(0, 7) < start.slice(0, 7)) ||
         (end && !openEnded && period.slice(0, 7) > end.slice(0, 7))
@@ -141,16 +137,19 @@ export class MigrationImporter {
           message: '账期不在对应合同有效月份内',
         });
       else if (
-        periodic &&
+        bill.direction === '应收' &&
+        ['固定费用', '水电费用'].includes(bill.billType ?? '') &&
+        !bill.sourceBillName &&
         month &&
-        (month === NEVER_BILLED || period.slice(0, 7) > month)
-      )
+        (month === NEVER_SETTLED || period.slice(0, 7) > month)
+      ) {
         errors.push({
           sheet: 'openingBills',
           rowNumber: bill.rowNumber,
-          field: 'period',
-          message: '周期费用的账期超出对应合同的已出账至月份',
+          field: 'sourceBillName',
+          message: '请填写合同中的费用名称，以便接续出账时识别已收项目',
         });
+      }
     }
     return errors;
   }
@@ -195,12 +194,11 @@ export class MigrationImporter {
           endDate: dateKeyOf(contract.endDate),
           rentStartDate: start,
           rentCycle: contract.rentCycle,
-          billedThroughMonth: exportedBillingMonth(
+          settledThroughMonth: exportedBillingMonth(
             contract.nextBillingDate
               ? dateKeyOf(contract.nextBillingDate)
               : undefined,
             start,
-            contract.rentCycle,
           ),
         },
       ],
@@ -260,12 +258,11 @@ export class MigrationImporter {
               roomNo: lease.room.roomNo,
               startDate: start,
               endDate: lease.endDate ? dateKeyOf(lease.endDate) : undefined,
-              billedThroughMonth: exportedBillingMonth(
+              settledThroughMonth: exportedBillingMonth(
                 lease.nextBillingDate
                   ? dateKeyOf(lease.nextBillingDate)
                   : (lease.importHandover?.rentFrom ?? undefined),
                 start,
-                lease.rentCycle,
               ),
             },
           ],

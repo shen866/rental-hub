@@ -14,8 +14,7 @@ import {
 } from '@rental-hub/api-client';
 import type { PopupTransition } from '../../hooks/usePopupTarget';
 import { mobileStatusColor } from '../../lib/status-color';
-import SheetForm from '../../components/SheetForm';
-import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
+import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
 import PickerField from '../../components/PickerField/PickerField';
 import { formatDateTime, formatMoney } from '../../lib/format';
 
@@ -70,10 +69,8 @@ export default function WorkOrderDetailsPopup({
   };
 
   return (
-    <ResponsivePopup
+    <FullScreenTask
       {...transition}
-      formLayout
-      detail
       label="工单详情"
       onClose={pending ? undefined : onClose}
     >
@@ -114,7 +111,7 @@ export default function WorkOrderDetailsPopup({
           )}
         </div>
         {formMode ? (
-          <SheetForm
+          <Form
             form={form}
             initialValues={{
               assigneeId: order.assigneeId ? [order.assigneeId] : [],
@@ -129,7 +126,7 @@ export default function WorkOrderDetailsPopup({
                   completion: { cost: Number(cost) },
                 });
             }}
-            submitAction={
+            footer={
               <Button
                 size="small"
                 type="submit"
@@ -170,7 +167,7 @@ export default function WorkOrderDetailsPopup({
                 <Input className="field-input" inputMode="decimal" />
               </Form.Item>
             )}
-          </SheetForm>
+          </Form>
         ) : (
           <>
             {action === 'complete' && (
@@ -213,6 +210,6 @@ export default function WorkOrderDetailsPopup({
           </>
         )}
       </div>
-    </ResponsivePopup>
+    </FullScreenTask>
   );
 }

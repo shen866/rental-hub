@@ -2,9 +2,9 @@ import { rentDay, rentMonthStart } from '../bills';
 import { CYCLE_MONTHS, RentCycle } from '../leases/entities/lease.entity';
 import { IMPORT_RENT_CYCLES } from './rent-cycle';
 
-export const NEVER_BILLED = '尚未出账';
+export const NEVER_SETTLED = '尚未结清';
 export function validBillingMonth(value: string) {
-  return value === NEVER_BILLED || /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+  return value === NEVER_SETTLED || /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 }
 
 /** 从指定月结束后的第一个合同周期接续，旧文件缺失截止月时沿用接管日规则。 */
@@ -14,23 +14,26 @@ export function billingBoundary(
   legacyBoundary: string,
 ) {
   if (!month || !validBillingMonth(month)) return legacyBoundary;
-  return month === NEVER_BILLED
+  return month === NEVER_SETTLED
     ? start
     : rentDay(month + '-01')
         .add(1, 'month')
         .format('YYYY-MM-DD');
 }
 
-/** 按下个周期起点反推覆盖截止月；从首期开始时明确标为尚未出账。 */
+/** 按下个周期起点反推覆盖截止月；从首期开始时明确标为尚未结清。 */
 export function exportedBillingMonth(
   next: string | undefined,
   start: string | undefined,
-  rentCycle?: string,
+  earliestUnsettled?: string,
 ) {
-  if (!next || !start || next <= start) return NEVER_BILLED;
-  const step =
-    CYCLE_MONTHS[IMPORT_RENT_CYCLES[rentCycle ?? '月付'] ?? RentCycle.MONTHLY];
-  return rentDay(next).subtract(step, 'month').format('YYYY-MM');
+  const boundary =
+    earliestUnsettled && next && earliestUnsettled < next
+      ? earliestUnsettled
+      : next;
+  if (!boundary || !start || boundary.slice(0, 7) <= start.slice(0, 7))
+    return NEVER_SETTLED;
+  return rentDay(boundary).subtract(1, 'month').format('YYYY-MM');
 }
 
 /** 租客与房东均按合同周期对齐，月底以合同原始日期为锚点。 */
@@ -48,7 +51,7 @@ export function firstCycleFrom(start: string, step: number, boundary: string) {
 export function firstImportedCycle(
   row: {
     rentCycle?: string;
-    billedThroughMonth?: string;
+    settledThroughMonth?: string;
     nextBillingDate?: string;
   },
   start: string,
@@ -62,9 +65,9 @@ export function firstImportedCycle(
     ];
   return firstCycleFrom(
     start,
-    step,
+    row.settledThroughMonth ? 1 : step,
     billingBoundary(
-      row.billedThroughMonth,
+      row.settledThroughMonth,
       start,
       legacy && legacy > today ? legacy : today,
     ),

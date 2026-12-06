@@ -1,4 +1,5 @@
 import { Form, Input } from 'antd-mobile';
+import FormSection from '../../components/FormSection/FormSection';
 import { amountRule } from '../../lib/amount-rule';
 
 export type ApartmentFormValues = {
@@ -9,8 +10,12 @@ export type ApartmentFormValues = {
 };
 
 /** 新建和编辑公寓都填写基本资料及新签租约默认费率。 */
-export default function ApartmentFields() {
-  return (
+export default function ApartmentFields({
+  grouped = false,
+}: {
+  grouped?: boolean;
+}) {
+  const identity = (
     <>
       <Form.Item
         name="name"
@@ -28,30 +33,45 @@ export default function ApartmentFields() {
       >
         <Input className="field-input" maxLength={200} />
       </Form.Item>
-      <div className="form-field-pair">
-        <Form.Item
-          name="defaultWaterUnitPrice"
-          label="默认水费单价（元/吨）"
-          rules={[amountRule(0.01, 99999999.99)]}
-        >
-          <Input
-            className="field-input"
-            inputMode="decimal"
-            placeholder="未设置"
-          />
-        </Form.Item>
-        <Form.Item
-          name="defaultPowerUnitPrice"
-          label="默认电费单价（元/度）"
-          rules={[amountRule(0.01, 99999999.99)]}
-        >
-          <Input
-            className="field-input"
-            inputMode="decimal"
-            placeholder="未设置"
-          />
-        </Form.Item>
-      </div>
+    </>
+  );
+  const rates = (
+    <>
+      <Form.Item
+        name="defaultWaterUnitPrice"
+        label="默认水费单价（元/吨）"
+        rules={[amountRule(0.01, 99999999.99)]}
+      >
+        <Input
+          className="field-input"
+          inputMode="decimal"
+          placeholder="未设置"
+        />
+      </Form.Item>
+      <Form.Item
+        name="defaultPowerUnitPrice"
+        label="默认电费单价（元/度）"
+        rules={[amountRule(0.01, 99999999.99)]}
+      >
+        <Input
+          className="field-input"
+          inputMode="decimal"
+          placeholder="未设置"
+        />
+      </Form.Item>
+    </>
+  );
+  return grouped ? (
+    <>
+      <FormSection title="公寓基本信息">{identity}</FormSection>
+      <FormSection title="默认水电单价" columns={2}>
+        {rates}
+      </FormSection>
+    </>
+  ) : (
+    <>
+      {identity}
+      <div className="form-field-pair">{rates}</div>
     </>
   );
 }

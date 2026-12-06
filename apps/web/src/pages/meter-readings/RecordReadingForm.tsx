@@ -8,8 +8,7 @@ import {
   type MeterReadingTaskDto,
 } from '@rental-hub/api-client';
 import type { PopupTransition } from '../../hooks/usePopupTarget';
-import SheetForm from '../../components/SheetForm';
-import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
+import { FullScreenTask } from '../../components/ResponsivePopup/ResponsivePopup';
 import { getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -140,7 +139,7 @@ export default function RecordReadingForm({
           </div>
         </dl>
       </section>
-      <SheetForm
+      <Form
         key={task.taskId}
         layout="vertical"
         initialValues={{
@@ -150,8 +149,7 @@ export default function RecordReadingForm({
           powerTransitionKind: ['NORMAL'],
         }}
         onFinish={save}
-        footer={standalone && submitButton}
-        submitAction={!standalone && submitButton}
+        footer={submitButton}
       >
         <Form.Item label="抄表月份">
           <span>{task.month}</span>
@@ -293,19 +291,18 @@ export default function RecordReadingForm({
         <Form.Item name="note" label="备注">
           <TextArea rows={3} showCount className="field-textarea" />
         </Form.Item>
-      </SheetForm>
+      </Form>
     </>
   );
   return standalone ? (
     fields
   ) : (
-    <ResponsivePopup
+    <FullScreenTask
       {...transition}
-      formLayout
       label="录入水电读数"
       onClose={isPending ? undefined : onClose}
     >
       {fields}
-    </ResponsivePopup>
+    </FullScreenTask>
   );
 }

@@ -2,7 +2,6 @@ import ResponsivePopup from '../../components/ResponsivePopup/ResponsivePopup';
 import { CheckOutline } from 'antd-mobile-icons';
 import { Selector, Input, Button, Form } from 'antd-mobile';
 import { useId, useState } from 'react';
-import SheetForm from '../../components/SheetForm';
 
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 
@@ -89,11 +88,11 @@ export default function ReadingTaskFilter({
         visible={visible}
         onClose={close}
       >
-        <SheetForm
+        <Form
           form={form}
           initialValues={{ days: String(value) }}
           onFinish={submit}
-          submitAction={
+          footer={
             <Button size="small" color="primary" type="submit">
               <CheckOutline aria-hidden="true" />
               确定
@@ -132,7 +131,7 @@ export default function ReadingTaskFilter({
               placeholder="请输入天数"
             />
           </Form.Item>
-        </SheetForm>
+        </Form>
       </ResponsivePopup>
     </>
   );

@@ -1,3 +1,4 @@
+import { standardFeeRates } from '../apartment-lease-defaults';
 import {
   readServiceAgreements,
   readCheckoutPlan,
@@ -9,7 +10,13 @@ import {
   MetersService,
 } from '../../apartments';
 import { firstImportedCycle } from '../billing-month';
-import { FEE_FIELDS, readAdditionalFees } from '../lease-fees';
+import {
+  cycleMonths,
+  standardFeesForCycle,
+  FEE_FIELDS,
+  readAdditionalFees,
+} from '../lease-fees';
+import { mulMoney } from '../../../common/utils/money.util';
 import { IMPORT_RENT_CYCLES } from '../rent-cycle';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Not, EntityManager, Raw, In, IsNull, MoreThan } from 'typeorm';
@@ -317,6 +324,13 @@ export class HistoryImporter {
       );
       return;
     }
+    row = standardFeesForCycle(row, CYCLE_MONTHS[lease.rentCycle]);
+    for (const { monthly, periodic } of standardFeeRates) {
+      if (row[monthly] != null && row[periodic]! > 99999999.99)
+        errors.push(
+          this.error(row, monthly, '折算后每期金额不能超过 99999999.99 元'),
+        );
+    }
     if (row.rentCycle && IMPORT_RENT_CYCLES[row.rentCycle] !== lease.rentCycle)
       errors.push(this.error(row, 'rentCycle', '更新时不能变更付款周期'));
     if (
@@ -373,8 +387,10 @@ export class HistoryImporter {
     if (hasBills && row.networkFee !== undefined) {
       const current = await this.importedNetworkFee(manager, lease.id);
       if (
-        cents(row.networkFee / CYCLE_MONTHS[lease.rentCycle]) !==
-        (current?.monthlyAmount ?? 0)
+        current
+          ? cents(row.networkFee / CYCLE_MONTHS[lease.rentCycle]) !==
+            current.monthlyAmount
+          : this.feeDiffers(lease, LeaseFeeCategory.NETWORK, row.networkFee)
       )
         this.guardBillLock(
           row,
@@ -633,6 +649,7 @@ export class HistoryImporter {
     operatorId: string,
     warnings: ImportRowWarning[],
   ): Promise<ImportRowOutcome> {
+    row = standardFeesForCycle(row, cycleMonths(row.rentCycle));
     const room = await this.resolveRoom(manager, row, apartment, batchId);
     const tenant = await this.resolveTenant(manager, row, batchId);
     if (!row.tenantName || !row.tenantPhone)
@@ -721,6 +738,13 @@ export class HistoryImporter {
         type: fee.type ?? null,
       });
     }
+    for (const fee of row.monthlyFees ?? []) {
+      await this.leases.addImportedFee(manager, lease.id, {
+        name: fee.name,
+        type: null,
+        amount: mulMoney(fee.amount, cycleMonths(row.rentCycle)),
+      });
+    }
     const agreements =
       row.serviceAgreements && readServiceAgreements(row.serviceAgreements);
     if (agreements)
@@ -728,19 +752,29 @@ export class HistoryImporter {
     if (
       networkAmount > 0 &&
       !(agreements && agreements.some((c) => isNetworkFee(c.name)))
-    )
-      await this.charges.importNetworkFee(
-        manager,
-        lease,
-        cents(networkAmount / CYCLE_MONTHS[lease.rentCycle]),
-        row.networkPrepaidThrough
-          ? normalizeHistoryDate(row.networkPrepaidThrough)
-          : startOfDay(handover.rentFrom!)
-              .subtract(1, 'day')
-              .format('YYYY-MM-DD'),
-        undefined,
-        row.networkStopDate ? normalizeHistoryDate(row.networkStopDate) : null,
-      );
+    ) {
+      if (!row.networkPrepaidThrough && !row.networkStopDate) {
+        await this.leases.addImportedFee(manager, lease.id, {
+          type: LeaseFeeCategory.NETWORK,
+          name: '网费',
+          amount: networkAmount,
+        });
+      } else
+        await this.charges.importNetworkFee(
+          manager,
+          lease,
+          cents(networkAmount / CYCLE_MONTHS[lease.rentCycle]),
+          row.networkPrepaidThrough
+            ? normalizeHistoryDate(row.networkPrepaidThrough)
+            : startOfDay(handover.rentFrom!)
+                .subtract(1, 'day')
+                .format('YYYY-MM-DD'),
+          undefined,
+          row.networkStopDate
+            ? normalizeHistoryDate(row.networkStopDate)
+            : null,
+        );
+    }
     handover.openingKeyDepositId = await this.createOpeningDeposits(
       manager,
       row,
@@ -975,6 +1009,7 @@ export class HistoryImporter {
       throw new BadRequestException(
         `租约编号「${row.leaseRef}」不存在（第 ${row.rowNumber} 行）`,
       );
+    row = standardFeesForCycle(row, CYCLE_MONTHS[lease.rentCycle]);
     let changed = false;
     if (row.tenantName !== undefined || row.tenantPhone !== undefined) {
       const tenant = await manager.getRepository(Tenant).findOneOrFail({
@@ -1010,18 +1045,39 @@ export class HistoryImporter {
       }
       if (row.networkFee !== undefined) {
         const current = await this.importedNetworkFee(manager, lease.id);
-        const updated = await this.charges.importNetworkFee(
-          manager,
-          lease,
-          cents(row.networkFee / CYCLE_MONTHS[lease.rentCycle]),
-          lease.importHandover?.rentFrom
-            ? startOfDay(lease.importHandover.rentFrom)
-                .subtract(1, 'day')
-                .format('YYYY-MM-DD')
-            : null,
-          current,
-        );
-        if (updated) changed = true;
+        if (current) {
+          const updated = await this.charges.importNetworkFee(
+            manager,
+            lease,
+            cents(row.networkFee / CYCLE_MONTHS[lease.rentCycle]),
+            lease.importHandover?.rentFrom
+              ? startOfDay(lease.importHandover.rentFrom)
+                  .subtract(1, 'day')
+                  .format('YYYY-MM-DD')
+              : null,
+            current,
+          );
+          if (updated) changed = true;
+        } else if (
+          this.feeDiffers(lease, LeaseFeeCategory.NETWORK, row.networkFee)
+        ) {
+          const fee = lease.fees.find(
+            (item) => item.type === LeaseFeeCategory.NETWORK,
+          );
+          if (fee)
+            await this.leases.updateImportedFeeAmount(
+              manager,
+              fee.id,
+              row.networkFee,
+            );
+          else
+            await this.leases.addImportedFee(manager, lease.id, {
+              type: LeaseFeeCategory.NETWORK,
+              name: '网费',
+              amount: row.networkFee,
+            });
+          changed = true;
+        }
       }
       for (const [field, type, name] of FEE_FIELDS) {
         if (row[field] === undefined) continue;

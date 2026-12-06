@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button } from 'antd-mobile';
 import { CheckOutline, FilterOutline, UndoOutline } from 'antd-mobile-icons';
 import useDesktopLayout from '../hooks/useDesktopLayout';
@@ -19,7 +19,6 @@ export default function FilterPanel<Filters extends object>({
   children: (draft: Filters, setDraft: (draft: Filters) => void) => ReactNode;
 }) {
   const desktop = useDesktopLayout();
-  const formId = useId();
   const [open, setOpen] = useState(false);
   const [edits, setEdits] = useState<Filters | null>(null);
   const draft = edits ?? filters;
@@ -31,14 +30,13 @@ export default function FilterPanel<Filters extends object>({
   }
 
   const apply = (
-    <Button size="small" color="primary" type="submit" form={formId}>
+    <Button size="small" color="primary" type="submit">
       <CheckOutline aria-hidden="true" />
       应用筛选
     </Button>
   );
   const form = (
     <form
-      id={formId}
       aria-label={label}
       role="search"
       className={
@@ -60,7 +58,7 @@ export default function FilterPanel<Filters extends object>({
           <UndoOutline aria-hidden="true" />
           重置
         </Button>
-        {desktop && apply}
+        {apply}
       </div>
     </form>
   );
@@ -80,13 +78,7 @@ export default function FilterPanel<Filters extends object>({
         <FilterOutline aria-hidden="true" />
         {count ? `筛选 (${count})` : '筛选'}
       </Button>
-      <ResponsivePopup
-        formLayout
-        action={apply}
-        label={label}
-        visible={open}
-        onClose={close}
-      >
+      <ResponsivePopup formLayout label={label} visible={open} onClose={close}>
         {form}
       </ResponsivePopup>
     </>
