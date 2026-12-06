@@ -10,7 +10,11 @@
 - `apps/web`：React 19 + Vite 8 响应式 SPA（`@rental-hub/web`），手机与桌面共用 antd-mobile 5、路由和业务页面
 - `packages/api-client`：由后端 OpenAPI 生成的 API 客户端与类型（orval + @tanstack/react-query，`@rental-hub/api-client`）
 
-各层 `AGENTS.md` 只维护工程规范。业务对象、状态和计算规则维护在[领域设计](docs/领域设计.md)，角色需求见[用户故事](docs/用户故事.md)，办理步骤见[业务流程图](docs/业务流程图.md)。
+各层 `AGENTS.md` 只维护工程规范。[领域模型](docs/领域模型.md)统一业务术语及概念关系，[用户故事](docs/用户故事.md)记录各角色的需求，[业务流程图](docs/业务流程图.md)说明需求的办理条件、步骤、分支、计算规则和结果。
+
+## 文档变更
+
+项目文档仅限各级 `AGENTS.md`、`apps/web/UI-GUIDELINES.md`、`docs/` 下的文档，以及部署与运维文档（见[部署与运维手册](deploy/README.md)）。Agent 新增、修改或删除文档，须有用户明确要求或事先确认。开发、修复、测试或评审中发现文档需要同步时，先向用户说明涉及的文件和改动，确认后再动手。此规则同样适用于各端规范中的文档同步要求。
 
 ## 目录结构
 
@@ -37,9 +41,9 @@ rental-hub/
 
 ## 快速开始（开发模式）
 
-安装 Docker，执行 `nvm install`、`corepack enable`。日常使用 `pnpm dev` 启动数据库、迁移、生成客户端并运行 API 和 Web。`pnpm dev:setup` 只准备依赖、数据库和客户端，适合随后单独启动某一端。全容器开发使用 `pnpm dev:docker` 开启 Compose Watch，`pnpm dev:down` 停止容器。完整说明见 `README.md`。
+安装 Docker，执行 `nvm install`、`corepack enable`。日常使用 `pnpm dev` 启动数据库、迁移、生成客户端并运行 API 和 Web。`pnpm dev:setup` 只准备依赖、数据库和客户端，适合随后单独启动某一端。全容器开发使用 `pnpm dev:docker` 开启 Compose Watch，`pnpm dev:down` 停止容器。
 
-GitHub CI 校验 PR 和 main。生产发布时推送到 GitHub 的 main，等 Gitee 镜像同步后，在对应的 Gitee Go 流水线运行中核对提交号并手动执行「部署 production」。腾讯云 Agent 从该提交构建并安装。首次配置、备份与恢复步骤见 `deploy/README.md`。
+GitHub CI 校验 PR 和 main。生产发布时推送到 GitHub 的 main，等 Gitee 镜像同步后，在对应的 Gitee Go 流水线运行中核对提交号并手动执行「部署 production」。腾讯云 Agent 从该提交构建并安装。首次配置、备份与恢复步骤见[部署与运维手册](deploy/README.md)。
 
 ## API 契约工作流（重要）
 

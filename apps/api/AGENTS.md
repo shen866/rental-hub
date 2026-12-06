@@ -56,7 +56,7 @@ apps/api/
   3. 对方的 `index.ts` 门面 barrel（仅导出服务/类型/纯函数，**严禁导出模块类**，避免 ESM 循环加载）；
   4. `identity/permissions.constants.ts` 共享权限常量。
 - 跨域只读查询经对方的 Data 模块，该模块只提供查询。
-- 跨域写入通过归属域的公开写入模块，具体入口见[领域设计](../../docs/领域设计.md#数据归属与唯一写入口)。
+- 跨域写入通过归属域的公开写入模块，具体入口以该域的模块导出和门面为准。
 - 规则已是 error 级（ESLint `boundaries/dependencies`，见根目录 `eslint.config.mjs`），新增跨域依赖必须走上述通道，CI 会直接拦截。
 - 实体读取共享不等于可以跨域写入：`domain-writes/no-cross-domain-writes` 会拦截直接 Repository 写入。跨域变更必须调用数据归属域的公开服务。
 - 必须在请求数据库事务内完成的跨域变更使用同步公开服务；Outbox 事件只用于允许稍后处理的审计、通知、报表等下游。异步消费者必须等待处理完成、向 dispatcher 传递异常，并保证重复投递不会重复产生业务结果。
