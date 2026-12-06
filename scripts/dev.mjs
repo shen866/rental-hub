@@ -37,10 +37,18 @@ function serve(command, ...args) {
     stdio: 'inherit',
     shell: !posix,
   });
-  for (const signal of ['SIGINT', 'SIGTERM']) {
+  const signals = posix
+    ? ['SIGINT', 'SIGTERM', 'SIGHUP']
+    : ['SIGINT', 'SIGTERM'];
+  for (const signal of signals) {
     process.once(signal, () => {
-      if (posix) process.kill(-child.pid, signal);
-      else child.kill(signal);
+      if (!posix) return child.kill(signal);
+      // The detached group does not receive the terminal hangup itself.
+      try {
+        process.kill(-child.pid, signal === 'SIGHUP' ? 'SIGTERM' : signal);
+      } catch (error) {
+        if (error.code !== 'ESRCH') throw error;
+      }
     });
   }
   child.on('error', (error) => {
