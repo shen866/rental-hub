@@ -18,11 +18,9 @@ export async function deleteOperatingRecords(
   const masterLeases =
     target === 'apartment'
       ? 'SELECT id FROM master_leases WHERE "apartmentId"=$1'
-      : target === 'landlord'
-        ? 'SELECT id FROM master_leases WHERE "landlordId"=$1'
-        : target === 'masterLease'
-          ? 'SELECT $1::uuid AS id'
-          : empty;
+      : target === 'masterLease'
+        ? 'SELECT $1::uuid AS id'
+        : empty;
   const affectedManagement = await manager.query<{ apartmentId: string }[]>(
     `WITH deletion_args AS (SELECT $1::uuid)
      SELECT "apartmentId" FROM apartment_management
@@ -186,7 +184,6 @@ async function deleteDependents(manager: EntityManager, scope: DeletionScope) {
       'DELETE FROM apartments WHERE id=$1',
     );
   if (target === 'tenant') queries.push('DELETE FROM tenants WHERE id=$1');
-  if (target === 'landlord') queries.push('DELETE FROM landlords WHERE id=$1');
   for (const query of queries) {
     // 始终绑定两个参数，避免作用域切换时出现无类型或缺失的参数。
     await manager.query(

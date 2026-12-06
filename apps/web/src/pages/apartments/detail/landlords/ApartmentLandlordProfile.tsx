@@ -1,10 +1,8 @@
-import { confirmDeletion } from '../../../../lib/confirm-deletion';
-import { Button, Card, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { Button, Card, Toast } from 'antd-mobile';
 import {
   useLandlordsControllerGetById,
-  useLandlordsControllerRemove,
   useLandlordsControllerUpdate,
 } from '@rental-hub/api-client';
 import { useAuth } from '../../../../auth/AuthContext';
@@ -12,12 +10,11 @@ import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
 import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
 import { formatDate, getErrorMessage } from '../../../../lib/format';
 import { hasPermission } from '../../../../lib/permissions';
-import { peopleDeletionCopy } from '../../../people/people-deletion-copy';
 import PersonFormPopup, {
   type PersonFields,
 } from '../../../people/PersonFormPopup';
 
-/** 展示当前拿房合同关联的房东资料，管理人员可编辑或删除档案。 */
+/** 展示当前拿房合同关联的房东资料，管理人员可编辑档案。 */
 export default function ApartmentLandlordProfile({
   landlordId,
 }: {
@@ -39,43 +36,14 @@ export default function ApartmentLandlordProfile({
   const update = useLandlordsControllerUpdate({
     mutation: { onSuccess, onError },
   });
-  const remove = useLandlordsControllerRemove({
-    mutation: { onSuccess, onError },
-  });
   const person = query.data?.status === 200 ? query.data.data : undefined;
   const canManage = hasPermission(user, 'landlord:manage');
-  const canDelete = hasPermission(user, 'data:purge');
-  const pending = update.isPending || remove.isPending;
+  const pending = update.isPending;
 
   async function save(fields: PersonFields) {
     if (person && !pending)
       await update.mutateAsync({ id: person.id, data: fields });
   }
-
-  async function confirmRemove() {
-    if (!person || pending) return;
-    if (
-      await confirmDeletion(
-        `永久删除房东「${person.name}」？`,
-        peopleDeletionCopy.landlord.description,
-      )
-    )
-      remove.mutate({ id: person.id });
-  }
-
-  const deleteButton = canDelete && (
-    <Button
-      size={canManage ? 'small' : 'middle'}
-      color="danger"
-      fill="solid"
-      block={!canManage}
-      loading={remove.isPending}
-      disabled={pending}
-      onClick={() => void confirmRemove()}
-    >
-      删除房东
-    </Button>
-  );
 
   return (
     <section aria-label="房东档案" className="flex flex-col gap-3">
@@ -113,10 +81,8 @@ export default function ApartmentLandlordProfile({
                 >
                   编辑档案
                 </Button>
-                {deleteButton}
               </div>
             )}
-            {!canManage && deleteButton}
             {canManage && (
               <PersonFormPopup
                 kind="landlords"

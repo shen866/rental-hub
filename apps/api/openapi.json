@@ -5081,36 +5081,6 @@
         },
         "summary": "更新房东",
         "tags": ["Landlords"]
-      },
-      "delete": {
-        "operationId": "LandlordsController_remove",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "房东不存在"
-          }
-        },
-        "summary": "永久删除房东及其下游记录",
-        "tags": ["Landlords"]
       }
     },
     "/api/v1/staff/master-leases/{id}/takeover": {

@@ -112,31 +112,40 @@ describe('经营记录永久删除 (e2e)', () => {
     ).toBe(1);
   });
 
-  it('删除现任房东保留公寓和房间，并清理合同与租约', async () => {
+  it('房东可编辑但不可删除，仍可单独删除拿房合同', async () => {
     const { req, id, apartmentId } = await createPaidLease(app, headers);
     const lease = await db.getRepository(Lease).findOneByOrFail({ id });
-    const [{ landlordId }] = await db.query<{ landlordId: string }[]>(
-      'SELECT "landlordId" FROM master_leases WHERE id=$1',
-      [lease.masterLeaseId],
-    );
+    const contractUrl = `/api/v1/staff/master-leases/${lease.masterLeaseId}`;
+    const contract = await req.get(contractUrl).set(headers).expect(200);
+    const landlordUrl = `/api/v1/staff/landlords/${contract.body.data.landlordId}`;
+
+    await req.delete(landlordUrl).set(headers).expect(404);
     await req
-      .delete(`/api/v1/staff/landlords/${landlordId}`)
+      .patch(landlordUrl)
       .set(headers)
+      .send({ name: '更新后的房东' })
       .expect(200);
+    const landlord = await req.get(landlordUrl).set(headers).expect(200);
+    expect(landlord.body.data.name).toBe('更新后的房东');
+    await req.get(contractUrl).set(headers).expect(200);
     const result = await req
       .get(`/api/v1/staff/apartments/${apartmentId}`)
       .set(headers)
       .expect(200);
     expect(result.body.data).toMatchObject({
-      status: 'PREPARING',
-      currentMasterLeaseId: null,
+      status: 'OPERATING',
+      currentMasterLeaseId: lease.masterLeaseId,
     });
-    expect(await db.getRepository(Lease).existsBy({ id })).toBe(false);
+    expect(await db.getRepository(Lease).existsBy({ id })).toBe(true);
     expect(
       await db.getRepository(Room).findOneByOrFail({ id: lease.roomId }),
     ).toMatchObject({
-      status: 'PENDING_START',
+      status: 'OCCUPIED',
     });
+
+    await req.delete(contractUrl).set(headers).expect(200);
+    await req.get(contractUrl).set(headers).expect(404);
+    await req.get(landlordUrl).set(headers).expect(200);
   });
 
   it('删除租客同时清除续租换房下游租约和来源预订', async () => {

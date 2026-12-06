@@ -16,7 +16,6 @@ import {
   getTenantsControllerListQueryKey,
   landlordsControllerList,
   tenantsControllerList,
-  useLandlordsControllerRemove,
   useTenantsControllerRemove,
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
@@ -29,18 +28,18 @@ import useCardList from '../../hooks/useCardList';
 import { confirmDeletion } from '../../lib/confirm-deletion';
 import { getErrorMessage } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
-import { peopleDeletionCopy } from './people-deletion-copy';
 
-/** 可查找和删除仍有关联合同或仅存档案的租客与房东。 */
+/** 查找租客与房东档案，并提供租客档案删除入口。 */
 export default function PeoplePage() {
   const { user } = useAuth();
   const cache = useQueryClient();
   const [kind, setKind] = useState<'tenant' | 'landlord'>('tenant');
   const [keyword, setKeyword] = useState('');
-  const [selected, setSelected] = useState<Landlord | TenantListItemDto | null>(
-    null,
-  );
-  const [person, detailTransition] = usePopupTarget(selected);
+  const [selected, setSelected] = useState<{
+    kind: 'tenant' | 'landlord';
+    person: Landlord | TenantListItemDto;
+  } | null>(null);
+  const [detail, detailTransition] = usePopupTarget(selected);
   const canDelete = hasPermission(user, 'data:purge');
   const params = { keyword: keyword.trim() || undefined, pageSize: 20 };
   const tenants = useCardList(
@@ -59,34 +58,36 @@ export default function PeoplePage() {
       query: { enabled: canDelete && kind === 'landlord' },
     },
   );
-  const mutation = {
-    onSuccess: async () => {
-      setSelected(null);
-      Toast.show({ icon: 'success', content: '档案已删除' });
-      await cache.invalidateQueries();
+  const removeTenant = useTenantsControllerRemove({
+    mutation: {
+      onSuccess: async () => {
+        setSelected(null);
+        Toast.show({ icon: 'success', content: '档案已删除' });
+        await cache.invalidateQueries();
+      },
+      onError: (error) =>
+        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
     },
-    onError: (error: unknown) =>
-      Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
-  };
-  const removeTenant = useTenantsControllerRemove({ mutation });
-  const removeLandlord = useLandlordsControllerRemove({ mutation });
+  });
   const list = kind === 'tenant' ? tenants : landlords;
-  const remove = kind === 'tenant' ? removeTenant : removeLandlord;
   const records = (list.data?.data.items ?? []) as (
     Landlord | TenantListItemDto
   )[];
-  const pending = removeTenant.isPending || removeLandlord.isPending;
-  const { label, description } = peopleDeletionCopy[kind];
+  const label = kind === 'tenant' ? '租客' : '房东';
 
-  async function handleDelete(person: { id: string; name?: string | null }) {
-    if (pending) return;
+  /** 经确认后永久删除所选租客档案及其关联经营记录。 */
+  async function handleDeleteTenant(person: {
+    id: string;
+    name?: string | null;
+  }) {
+    if (removeTenant.isPending) return;
     if (
       await confirmDeletion(
-        `永久删除${label}「${person.name || '待补录'}」？`,
-        description,
+        `永久删除租客「${person.name || '待补录'}」？`,
+        '该租客的全部租约及续租换房后续合同、账单、收退款、押金和退房结算将一起删除，无法恢复。',
       )
     )
-      remove.mutate({ id: person.id });
+      removeTenant.mutate({ id: person.id });
   }
 
   if (!canDelete) return <Navigate to="/more" replace />;
@@ -118,7 +119,7 @@ export default function PeoplePage() {
             <List.Item
               key={person.id}
               description={person.phone || '未填写手机号'}
-              onClick={() => setSelected(person)}
+              onClick={() => setSelected({ kind, person })}
             >
               {person.name || '待补录'}
             </List.Item>
@@ -130,30 +131,32 @@ export default function PeoplePage() {
         hasMore={list.hasNextPage}
         loadMore={list.loadMore}
       />
-      {person && (
+      {detail && (
         <RecordDetailOverlay
           {...detailTransition}
-          label={`${label}档案`}
+          label={detail.kind === 'tenant' ? '租客档案' : '房东档案'}
           onClose={() => setSelected(null)}
         >
           <DescriptionList
             items={[
-              { label: '姓名', value: person.name || '待补录' },
-              { label: '手机号', value: person.phone || '未填写' },
+              { label: '姓名', value: detail.person.name || '待补录' },
+              { label: '手机号', value: detail.person.phone || '未填写' },
             ]}
           />
-          <Button
-            size="middle"
-            color="danger"
-            fill="solid"
-            block
-            className="mt-4"
-            loading={pending}
-            disabled={pending}
-            onClick={() => void handleDelete(person)}
-          >
-            删除{label}
-          </Button>
+          {detail.kind === 'tenant' && (
+            <Button
+              size="middle"
+              color="danger"
+              fill="solid"
+              block
+              className="mt-4"
+              loading={removeTenant.isPending}
+              disabled={removeTenant.isPending}
+              onClick={() => void handleDeleteTenant(detail.person)}
+            >
+              删除租客
+            </Button>
+          )}
         </RecordDetailOverlay>
       )}
     </DetailPageLayout>

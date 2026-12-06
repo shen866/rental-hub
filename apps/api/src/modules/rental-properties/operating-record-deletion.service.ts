@@ -14,7 +14,6 @@ const roots = {
   lease: ['leases', '租约'],
   masterLease: ['master_leases', '拿房合同'],
   tenant: ['tenants', '租客'],
-  landlord: ['landlords', '房东'],
   booking: ['bookings', '预订'],
   workOrder: ['maintenance_work_orders', '工单'],
 } as const;
