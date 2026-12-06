@@ -283,7 +283,11 @@ export default function LeaseCreateForm({
   }
 
   return (
-    <DetailPageFrame title="创建租约" back={() => goBack(`/rooms/${roomId}`)}>
+    <DetailPageFrame
+      desktopDrawer
+      title="创建租约"
+      back={() => goBack(`/rooms/${roomId}`)}
+    >
       <div className="flex items-center justify-between gap-3 font-semibold [overflow-wrap:anywhere]">
         <span>
           {room.apartment?.name} {room.roomNo}

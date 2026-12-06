@@ -88,6 +88,7 @@ export default function MigrationImportPage({
   if (!canManage && (onboarding || !canExport)) {
     return (
       <DetailPageFrame
+        desktopDrawer
         title={onboarding ? '录入在营公寓' : '数据迁移'}
         back={() => goBack(onboarding ? '/apartments' : '/more')}
       >
@@ -103,6 +104,7 @@ export default function MigrationImportPage({
   }
   return (
     <DetailPageFrame
+      desktopDrawer
       title={onboarding ? '录入在营公寓' : '数据迁移'}
       back={() => goBack(onboarding ? '/apartments' : '/more')}
     >

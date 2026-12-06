@@ -44,7 +44,11 @@ export default function BatchRoomsPage() {
           onSaved={() => void cache.invalidateQueries()}
         />
       ) : (
-        <DetailPageFrame title="批量添加房间" back={() => goBack(back)}>
+        <DetailPageFrame
+          desktopDrawer
+          title="批量添加房间"
+          back={() => goBack(back)}
+        >
           <AsyncContent
             loading={apartment.isLoading || rooms.isLoading}
             error={apartment.error ?? rooms.error}

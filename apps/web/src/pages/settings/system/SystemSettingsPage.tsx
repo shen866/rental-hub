@@ -11,7 +11,11 @@ export default function SystemSettingsPage() {
   const { user } = useAuth();
   const canManage = hasPermission(user, 'settings:manage');
   return (
-    <DetailPageFrame title="系统设置" back={() => goBack('/more')}>
+    <DetailPageFrame
+      desktopDrawer
+      title="系统设置"
+      back={() => goBack('/more')}
+    >
       {canManage ? (
         <SystemSettingsForm />
       ) : (

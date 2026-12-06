@@ -16,9 +16,8 @@ import { createPortal } from 'react-dom';
 import { FormProvider } from 'rc-field-form';
 import DetailPageFrame from '../DetailPageFrame/DetailPageFrame';
 import { PageFooterContext } from '../DetailPageFrame/footer-context';
+import { trapTabFocus } from '../../lib/trap-tab-focus';
 import TaskLayout from './TaskLayout';
-
-const focusable = 'button, input, select, textarea, a[href], [tabindex]';
 
 type TaskProps = {
   routePage?: boolean;
@@ -32,19 +31,19 @@ type TaskProps = {
   children: ReactNode;
 };
 
-/** 内容固定且一屏可见的弹层；空间不足时保留输入并切换至全屏视图。 */
+/** 短任务在移动端使用弹层，桌面表单使用对话框，桌面详情从右侧打开。 */
 export default function ResponsivePopup(props: TaskProps) {
   return <TaskSurface {...props} fullPage={false} />;
 }
 
-/** 多分组、批量或动态明细任务直接打开全屏页面，关闭后回到原业务上下文。 */
+/** 多分组、批量或动态明细任务在移动端使用全屏页面，桌面端使用抽屉。 */
 export function FullScreenTask(
   props: Omit<TaskProps, 'formLayout' | 'detail'>,
 ) {
   return <TaskSurface {...props} formLayout fullPage />;
 }
 
-/** 共用任务正文和校验状态，展示容器变化时只移动其挂载节点。 */
+/** 共用任务的关闭确认、焦点恢复与表单提交布局。 */
 function TaskSurface({
   visible,
   detail = false,
@@ -59,13 +58,15 @@ function TaskSurface({
 }: TaskProps & { fullPage: boolean }) {
   const desktop = useDesktopLayout();
   const side = desktop && detail;
-  const popupVisible = usePopupVisible(visible);
+  const centered = desktop && formLayout && !detail;
+  const popupVisible = usePopupVisible(!fullPage && visible);
   const [pageFooter, setPageFooter] = useState<HTMLDivElement | null>(null);
+  const [dialogHost] = useState(() =>
+    formLayout && !fullPage && !detail ? document.createElement('div') : null,
+  );
   const panel = useRef<HTMLDivElement>(null);
+  const dialogInput = useRef<HTMLElement | null>(null);
 
-  const [host] = useState(() => document.createElement('div'));
-  const [expanded, setExpanded] = useState(false);
-  const page = fullPage || expanded;
   const previousVisible = useRef(false);
   const returnFocus = useRef<HTMLElement | null>(null);
   const viewport = window.visualViewport;
@@ -77,7 +78,7 @@ function TaskSurface({
   // 保存成功和手动关闭都通过 visible 退场，保留正文与 footer 直到动画结束。
   useLayoutEffect(() => {
     if (visible || !retainedPage) {
-      setRetainedPage(visible && page && !routePage);
+      setRetainedPage(visible && fullPage && !routePage);
       return;
     }
     if (
@@ -96,7 +97,7 @@ function TaskSurface({
       () => {},
     );
     return () => exit.cancel();
-  }, [visible, retainedPage, page, routePage]);
+  }, [visible, retainedPage, fullPage, routePage]);
 
   /** 关闭入口、遮罩和 Escape 共用放弃修改确认。成功提交由调用方直接关闭。 */
   async function requestClose() {
@@ -120,30 +121,16 @@ function TaskSurface({
     onClose();
   }
 
-  const lastInput = useRef<HTMLElement | null>(null);
-  const mountContent = useCallback(
-    (element: HTMLDivElement | null) => {
-      if (element) {
-        element.appendChild(host);
-        if (lastInput.current?.isConnected)
-          lastInput.current.focus({ preventScroll: true });
-      }
-    },
-    [host],
-  );
-
   const finishPageClose = useEffectEvent(() => {
-    if (page) afterClose?.();
+    if (fullPage) afterClose?.();
   });
   useLayoutEffect(() => {
     if (!shown) {
       if (previousVisible.current) finishPageClose();
       previousVisible.current = false;
-      lastInput.current = null;
       dirty.current = false;
       return;
     }
-    setExpanded(false);
     previousVisible.current = true;
     returnFocus.current =
       document.activeElement instanceof HTMLElement
@@ -153,50 +140,13 @@ function TaskSurface({
   }, [shown]);
 
   useLayoutEffect(() => {
-    if (!visible || page) return;
-    function measure() {
-      const available = viewport?.height ?? window.innerHeight;
-      const limit = side
-        ? available
-        : desktop
-          ? available - 64
-          : available * 0.75;
-      const bounds = host.getBoundingClientRect();
-      const keyboardObscuresContent =
-        viewport &&
-        viewport.height + 1 < window.innerHeight &&
-        bounds.bottom > viewport.offsetTop + available + 1;
-      if (bounds.height > limit + 1 || keyboardObscuresContent) {
-        const focused = document.activeElement;
-        lastInput.current =
-          focused instanceof HTMLElement && host.contains(focused)
-            ? focused
-            : null;
-        setExpanded(true);
-      }
-    }
-    const observer = new ResizeObserver(measure);
-    observer.observe(host);
-    viewport?.addEventListener('resize', measure);
-    viewport?.addEventListener('scroll', measure);
-    window.addEventListener('resize', measure);
-    measure();
-    return () => {
-      observer.disconnect();
-      viewport?.removeEventListener('resize', measure);
-      viewport?.removeEventListener('scroll', measure);
-      window.removeEventListener('resize', measure);
-    };
-  }, [visible, page, host, side, desktop, viewport]);
-
-  useLayoutEffect(() => {
-    if (!shown || !page) return;
+    if (!shown || !fullPage) return;
     const frame = panel.current;
     if (!frame) return;
     const background = Array.from(document.body.children).filter(
       (el): el is HTMLElement =>
         el instanceof HTMLElement &&
-        el !== frame &&
+        !el.contains(frame) &&
         !el.inert &&
         !['SCRIPT', 'STYLE', 'LINK'].includes(el.tagName),
     );
@@ -210,9 +160,7 @@ function TaskSurface({
     size();
     viewport?.addEventListener('resize', size);
     viewport?.addEventListener('scroll', size);
-    (lastInput.current?.isConnected ? lastInput.current : frame).focus({
-      preventScroll: true,
-    });
+    frame.focus({ preventScroll: true });
     return () => {
       for (const el of background) el.inert = false;
       document.body.style.overflow = overflow;
@@ -220,54 +168,42 @@ function TaskSurface({
       viewport?.removeEventListener('scroll', size);
       returnFocus.current?.focus({ preventScroll: true });
     };
-  }, [page, shown, viewport]);
+  }, [desktop, fullPage, shown, viewport]);
 
-  const focusPanel = useCallback((element: HTMLDivElement | null) => {
-    if (!element) return;
-    const trigger = document.activeElement;
-    element.focus({ preventScroll: true });
-    return () => {
-      if (trigger instanceof HTMLElement && trigger.isConnected)
-        trigger.focus({ preventScroll: true });
-    };
-  }, []);
+  const focusPanel = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (!element) return;
+      const trigger = document.activeElement;
+      if (dialogHost) element.appendChild(dialogHost);
+      const focused = dialogInput.current;
+      (focused?.isConnected ? focused : element).focus({ preventScroll: true });
+      dialogInput.current = null;
+      return () => {
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && dialogHost?.contains(active))
+          dialogInput.current = active;
+        if (trigger instanceof HTMLElement && trigger.isConnected)
+          trigger.focus({ preventScroll: true });
+      };
+    },
+    [dialogHost],
+  );
 
   /** 详情面板允许 Tab 返回列表，模态表单内的 Tab 在首尾循环。 */
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (!(panel.current ?? event.currentTarget).contains(event.target as Node))
-      return;
+    const container = panel.current ?? event.currentTarget;
+    if (!container.contains(event.target as Node)) return;
     if (event.key === 'Escape') {
       event.stopPropagation();
       void requestClose();
       return;
     }
-    if ((!page && side) || event.key !== 'Tab') return;
-    const items = [
-      ...(panel.current ?? event.currentTarget).querySelectorAll<HTMLElement>(
-        focusable,
-      ),
-    ].filter(
-      (item) =>
-        item.tabIndex >= 0 &&
-        !item.matches(':disabled') &&
-        item.getClientRects().length,
-    );
-    const first = items[0];
-    const last = items.at(-1);
-    if (
-      !first ||
-      (event.shiftKey
-        ? event.target === first || event.target === panel.current
-        : event.target === last)
-    ) {
-      event.preventDefault();
-      (event.shiftKey ? last : first)?.focus();
-    }
+    if (!side) trapTabFocus(event, container);
   }
 
   const close = onClose ? () => void requestClose() : undefined;
   const content = (
-    <PageFooterContext.Provider value={page ? pageFooter : null}>
+    <PageFooterContext.Provider value={fullPage ? pageFooter : null}>
       <FormProvider
         onFormChange={(_, { changedFields }) => {
           if (changedFields.some((field) => field.touched))
@@ -277,7 +213,7 @@ function TaskSurface({
         <div onKeyDown={handleKeyDown}>
           {formLayout ? (
             <TaskLayout
-              fullPage={page}
+              fullPage={fullPage}
               title={label}
               onClose={close}
               action={action}
@@ -286,7 +222,7 @@ function TaskSurface({
             </TaskLayout>
           ) : (
             <>
-              {!page && close && (
+              {close && (
                 <div className="flex justify-end">
                   <Button
                     onClick={close}
@@ -305,29 +241,69 @@ function TaskSurface({
       </FormProvider>
     </PageFooterContext.Provider>
   );
+  if (fullPage) {
+    return (
+      shown &&
+      createPortal(
+        <DetailPageFrame
+          desktopDrawer
+          localTask={!routePage}
+          title={label}
+          back={close}
+          backLabel={`关闭${label}`}
+          ref={panel}
+          inert={!visible}
+          role="main"
+          tabIndex={-1}
+          onKeyDown={handleKeyDown}
+          footerRef={setPageFooter}
+          footer={action || undefined}
+        >
+          {content}
+        </DetailPageFrame>,
+        document.body,
+      )
+    );
+  }
+
+  const dialogContent = (
+    <div
+      onKeyDown={(event) => {
+        if (event.target === event.currentTarget) handleKeyDown(event);
+      }}
+      ref={focusPanel}
+      tabIndex={-1}
+      inert={!visible}
+      role={centered ? undefined : 'dialog'}
+      aria-modal={!centered && !side ? true : undefined}
+      aria-label={centered ? undefined : label}
+      data-detail-panel={side && visible ? '' : undefined}
+      className={
+        centered
+          ? 'outline-none'
+          : 'max-h-[inherit] overflow-y-auto overscroll-contain outline-none'
+      }
+    >
+      {!dialogHost && (shown || popupVisible) && content}
+    </div>
+  );
   return (
     <>
-      {(shown || popupVisible) && createPortal(content, host)}
-      {page ? (
-        shown &&
-        createPortal(
-          <DetailPageFrame
-            localTask={!routePage}
-            title={label}
-            back={close}
-            backLabel={`关闭${label}`}
-            ref={panel}
-            inert={!visible}
-            role="main"
-            tabIndex={-1}
-            onKeyDown={handleKeyDown}
-            footerRef={setPageFooter}
-            footer={action || undefined}
-          >
-            <div ref={mountContent} />
-          </DetailPageFrame>,
-          document.body,
-        )
+      {dialogHost &&
+        (shown || popupVisible) &&
+        createPortal(content, dialogHost)}
+      {centered ? (
+        <Dialog
+          visible={popupVisible}
+          destroyOnClose
+          getContainer={() => document.body}
+          closeOnMaskClick
+          aria-label={label}
+          onClose={close}
+          afterClose={afterClose}
+          style={{ '--max-width': 'min(560px, calc(100vw - 48px))' }}
+          content={dialogContent}
+        />
       ) : (
         <Popup
           visible={popupVisible}
@@ -338,23 +314,10 @@ function TaskSurface({
           closeOnMaskClick
           afterClose={afterClose}
           onClose={close}
+          style={{ touchAction: 'auto' }}
           bodyClassName={`bottom-sheet ${detail ? 'sheet-detail' : ''} ${side ? 'sheet-side' : 'lg:max-w-140'}`}
         >
-          <div
-            onKeyDown={(event) => {
-              if (event.target === event.currentTarget) handleKeyDown(event);
-            }}
-            ref={focusPanel}
-            tabIndex={-1}
-            inert={!visible}
-            role="dialog"
-            aria-modal={side ? undefined : true}
-            aria-label={label}
-            data-detail-panel={side && visible ? '' : undefined}
-            className="[outline:none]"
-          >
-            <div ref={mountContent} />
-          </div>
+          {dialogContent}
         </Popup>
       )}
     </>

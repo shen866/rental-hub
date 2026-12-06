@@ -73,7 +73,7 @@ export default function WorkOrderCreatePage() {
   };
 
   return (
-    <DetailPageFrame title="创建工单" back="/work-orders">
+    <DetailPageFrame desktopDrawer title="创建工单" back="/work-orders">
       {canCreate ? (
         <Form
           className="card-frame bg-surface py-3"

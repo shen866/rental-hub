@@ -530,7 +530,7 @@ export default function CollectionPage({
   return onCollected ? (
     content
   ) : (
-    <DetailPageFrame title="登记收款" back={`/leases/${id}`}>
+    <DetailPageFrame desktopDrawer title="登记收款" back={`/leases/${id}`}>
       {content}
     </DetailPageFrame>
   );

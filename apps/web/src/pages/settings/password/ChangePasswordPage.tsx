@@ -45,7 +45,11 @@ export default function ChangePasswordPage() {
     });
   };
   return (
-    <DetailPageFrame title="修改密码" back={() => goBack('/more')}>
+    <DetailPageFrame
+      desktopDrawer
+      title="修改密码"
+      back={() => goBack('/more')}
+    >
       <Card
         className="card-frame"
         headerClassName="section-heading"

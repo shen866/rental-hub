@@ -88,6 +88,7 @@ export default function LeaseTransferPage() {
 
   return (
     <DetailPageFrame
+      desktopDrawer
       title={handoverDate ? '换房结算' : '登记换房计划'}
       back={
         entryLeaseId ? `/leases/${encodeURIComponent(entryLeaseId)}` : '/leases'

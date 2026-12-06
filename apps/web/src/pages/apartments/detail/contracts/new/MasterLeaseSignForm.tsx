@@ -80,6 +80,7 @@ export default function MasterLeaseSignForm({
 
   return (
     <DetailPageFrame
+      desktopDrawer
       title="录入拿房合同"
       back={() => {
         if (!sign.isPending) onClose();

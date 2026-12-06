@@ -205,7 +205,11 @@ export default function BusinessCollectionPage({
     collection.mutate(values);
   }
   return (
-    <DetailPageFrame title={title} back={id ? `/leases/${id}` : '/bookings'}>
+    <DetailPageFrame
+      desktopDrawer
+      title={title}
+      back={id ? `/leases/${id}` : '/bookings'}
+    >
       {!allowed || !validContext ? (
         <p>
           {allowed ? '请从对应业务重新进入收款页。' : '当前账号没有办理权限。'}

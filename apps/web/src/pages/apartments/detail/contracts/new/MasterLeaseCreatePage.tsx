@@ -59,7 +59,11 @@ export default function MasterLeaseCreatePage() {
           }}
         />
       ) : (
-        <DetailPageFrame title="录入拿房合同" back={() => goBack(back)}>
+        <DetailPageFrame
+          desktopDrawer
+          title="录入拿房合同"
+          back={() => goBack(back)}
+        >
           <AsyncContent
             loading={apartment.isLoading || contracts.isLoading}
             error={apartment.error ?? contracts.error}

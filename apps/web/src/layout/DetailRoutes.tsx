@@ -74,7 +74,12 @@ export default function DetailRoutes({ children }: { children: ReactNode }) {
       if (!active) return;
       if (frame) frame.style.removeProperty('view-transition-name');
       flushSync(show);
-      if (!restored && !document.querySelector('[data-detail-page-frame]')) {
+      if (
+        !restored &&
+        !document.querySelector(
+          '[data-detail-page-frame]:not([data-desktop-drawer])',
+        )
+      ) {
         transition.skipTransition();
       }
     });

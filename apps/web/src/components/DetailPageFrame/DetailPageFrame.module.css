@@ -28,6 +28,20 @@
     padding-inline: calc(var(--page-gutter) + env(safe-area-inset-left))
       calc(var(--page-gutter) + env(safe-area-inset-right));
   }
+  .drawerBody {
+    width: 100vw;
+    height: 100dvh;
+    overflow: hidden;
+    @variant lg {
+      width: min(100vw, 720px);
+      @media (prefers-reduced-motion: no-preference) {
+        animation: enter 260ms ease-out;
+      }
+    }
+  }
+  .drawer {
+    @apply relative inset-auto h-full w-full;
+  }
   :global(body):has(.frame) {
     overflow: hidden;
   }

@@ -31,7 +31,7 @@ export default function RecordReadingPage() {
       : tasks.find((item) => item.taskId === selection[0]);
 
   return (
-    <DetailPageFrame title="水电录入" back="/dashboard">
+    <DetailPageFrame desktopDrawer title="水电录入" back="/dashboard">
       {canRecord ? (
         <AsyncContent
           loading={query.isLoading}

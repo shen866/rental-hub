@@ -24,7 +24,8 @@
     }
   }
 
-  .shell:has([data-detail-page-frame]) > .navigation {
+  .shell:has([data-detail-page-frame]:not([data-desktop-drawer]))
+    > .navigation {
     visibility: hidden;
   }
 

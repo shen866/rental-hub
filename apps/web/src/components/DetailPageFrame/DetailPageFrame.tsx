@@ -1,13 +1,16 @@
-import { Button, NavBar } from 'antd-mobile';
+import { Button, NavBar, Popup } from 'antd-mobile';
 import { LeftOutline } from 'antd-mobile-icons';
 import {
   useCallback,
   useState,
   type ComponentProps,
+  type KeyboardEvent,
   type ReactNode,
   type Ref,
 } from 'react';
 import usePageBack from '../../hooks/usePageBack';
+import useDesktopLayout from '../../hooks/useDesktopLayout';
+import { trapTabFocus } from '../../lib/trap-tab-focus';
 import { PageFooterContext } from './footer-context';
 import styles from './DetailPageFrame.module.css';
 
@@ -21,6 +24,7 @@ export default function DetailPageFrame({
   footer,
   headerRef,
   footerRef,
+  desktopDrawer = false,
   localTask = false,
   ...frame
 }: {
@@ -30,6 +34,7 @@ export default function DetailPageFrame({
   subtitle?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
+  desktopDrawer?: boolean;
   localTask?: boolean;
   headerRef?: Ref<HTMLElement>;
   footerRef?: (node: HTMLDivElement | null) => void;
@@ -38,6 +43,8 @@ export default function DetailPageFrame({
   'ref' | 'onKeyDown' | 'role' | 'tabIndex' | 'inert'
 >) {
   const goBack = usePageBack();
+  const desktop = useDesktopLayout();
+  const drawer = desktopDrawer && desktop;
   const onBack = typeof back === 'string' ? () => goBack(back) : back;
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
   const attachFooter = useCallback(
@@ -47,12 +54,32 @@ export default function DetailPageFrame({
     },
     [footerRef],
   );
-  return (
+  const focusDrawer = useCallback((element: HTMLDivElement | null) => {
+    element?.focus({ preventScroll: true });
+  }, []);
+  function handleDrawerKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (!event.currentTarget.contains(event.target as Node)) return;
+    if (event.key === 'Escape' && onBack) {
+      event.stopPropagation();
+      onBack();
+      return;
+    }
+    trapTabFocus(event, event.currentTarget);
+  }
+  const content = (
     <div
       {...frame}
+      ref={frame.ref ?? (drawer ? focusDrawer : undefined)}
+      onKeyDown={frame.onKeyDown ?? (drawer ? handleDrawerKeyDown : undefined)}
+      role={drawer ? 'dialog' : frame.role}
+      tabIndex={drawer ? -1 : frame.tabIndex}
+      aria-modal={drawer || undefined}
       data-detail-page-frame=""
-      data-local-task={localTask || undefined}
-      className={styles.frame}
+      data-desktop-drawer={drawer || undefined}
+      data-local-task={(localTask && !drawer) || undefined}
+      className={
+        desktopDrawer ? `${styles.frame} ${styles.drawer}` : styles.frame
+      }
       aria-label={title}
     >
       <header className={styles.header} ref={headerRef}>
@@ -95,5 +122,20 @@ export default function DetailPageFrame({
         </div>
       </footer>
     </div>
+  );
+  return desktopDrawer ? (
+    <Popup
+      visible
+      position="right"
+      mask={drawer}
+      disableBodyScroll={drawer}
+      getContainer={null}
+      bodyClassName={styles.drawerBody}
+      bodyStyle={{ background: 'transparent' }}
+    >
+      {content}
+    </Popup>
+  ) : (
+    content
   );
 }

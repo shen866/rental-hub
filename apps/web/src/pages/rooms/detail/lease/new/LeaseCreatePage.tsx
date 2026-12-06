@@ -32,7 +32,11 @@ export default function LeaseCreatePage() {
       {room && !loadingRoom && canCreate ? (
         <LeaseCreateForm key={room.id} room={room} {...initialDates} />
       ) : (
-        <DetailPageFrame title="创建租约" back={() => goBack('/rooms')}>
+        <DetailPageFrame
+          desktopDrawer
+          title="创建租约"
+          back={() => goBack('/rooms')}
+        >
           <AsyncContent
             loading={query.isLoading || loadingRoom}
             error={query.error}
