@@ -243,6 +243,50 @@ describe('SignTransferLeaseService', () => {
     );
   });
 
+  it('换房省略新条款时沿用生效的水电单价、付款日及附加费', async () => {
+    oldLease.rentChanges = [
+      {
+        id: 'change',
+        operatorId: 'operator',
+        effectiveDate: '2025-02-01',
+        termsVersionIds: [oldLease.id],
+        reason: '确认新约定',
+        waterUnitPrice: 5,
+        powerUnitPrice: 1.2,
+        paymentDay: 9,
+        fees: [{ name: '管理费', amount: 80 }],
+      },
+    ];
+    leaseRepo.findBy.mockResolvedValue([{ name: '管理费', amount: 50 }]);
+    leasesService.resolveLeaseTerms.mockImplementation((terms) => terms);
+    await service.signTransferLease(
+      oldLease.id,
+      {
+        targetRoomId: 'room-2',
+        initialWaterReading: 0,
+        initialPowerReading: 0,
+        startDate: '2025-03-16',
+        endDate: '2026-03-15',
+      },
+      'operator',
+      manager,
+    );
+    expect(leaseRepo.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        waterUnitPrice: 5,
+        powerUnitPrice: 1.2,
+        paymentDay: 9,
+      }),
+    );
+    expect(leaseRepo.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        leaseId: 'lease-2',
+        name: '管理费',
+        amount: 80,
+      }),
+    );
+  });
+
   it('原房续约保持合同 id，不创建新合同或结转押金', async () => {
     oldLease.status = LeaseStatus.ACTIVE;
     const result = await renewal.execute(

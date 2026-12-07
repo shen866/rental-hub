@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
+import { BillingEngineService } from '../src/modules/bills';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
 import { BillCategory } from '../src/modules/bills/entities/receivable.types';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
@@ -16,6 +17,7 @@ export async function createPaidLease(
   options: {
     startDate?: string;
     paymentAmount?: number;
+    billingHorizon?: Date;
     fees?: { name: string; amount: number }[];
     autoRenew?: boolean;
     rentCycle?: 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
@@ -65,6 +67,10 @@ export async function createPaidLease(
     })
     .expect(201);
   const id = signed.body.data.id as string;
+  if (options.billingHorizon)
+    await app
+      .get(BillingEngineService)
+      .billUpTo(id, { horizon: options.billingHorizon });
   const amount =
     paymentAmount ??
     (await db.getRepository(Bill).findBy({ leaseId: id })).reduce(

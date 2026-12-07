@@ -12,9 +12,6 @@ export function paymentDateOf(periodStart: Date, paymentDay: number): Date {
   return month.date(Math.min(paymentDay, month.daysInMonth())).toDate();
 }
 
-/** 标准付款周期金额；首期、周期及结算共同使用每期定价语义。 */
-export const periodicRentAmount = (amount: number) => roundMoney(amount);
-
 /**
  * 计算付款周期内最终租金：已入住的租赁月收完整月租，日租转换区间使用独立日价。
  * 季付/年付金额按月分配，使用累计金额之差分配分币尾差；转换必须从租赁月边界开始。

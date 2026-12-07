@@ -1,3 +1,6 @@
+import { datedTermOn } from '../../../common/utils/dated-rates';
+import { businessToday } from '../../../common/utils/date.util';
+import { rentChangesForVersion } from '../entities/lease.entity';
 import {
   BadRequestException,
   Injectable,
@@ -38,7 +41,13 @@ export class RenewLeaseService {
       throw new BadRequestException('续约结束日必须晚于原结束日');
     if (
       dto.roomDepositAmount !== undefined &&
-      dto.roomDepositAmount !== lease.depositAmount
+      dto.roomDepositAmount !==
+        datedTermOn(
+          businessToday(),
+          'depositAmount',
+          lease.depositAmount,
+          rentChangesForVersion(lease),
+        )
     )
       throw new BadRequestException(
         '原合同续约保留原押金，请通过押金业务办理差额',

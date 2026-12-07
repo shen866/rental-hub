@@ -1,3 +1,13 @@
+import { ContractDepositBillsService } from './contract-deposit-bills.service';
+import {
+  billingMonthsOn,
+  nextLeaseBillingDate,
+  pendingLeaseBillingDay,
+  previousLeaseBillingDate,
+} from '../../leases/entities/rental-month';
+import { leaseRentOn } from '../../leases/entities/lease.entity';
+import { leaseFeesOn } from '../../leases/entities/dated-lease-fees';
+import { datedTermOn } from '../../../common/utils/dated-rates';
 import {
   dateKeyOf,
   businessDateStart,
@@ -15,12 +25,7 @@ import {
   runBillingTarget,
   pendingBillingAttempts,
 } from '../../../common/utils/billing-attempt';
-import {
-  paymentDateOf,
-  periodicRentAmount,
-  rentMonthStart,
-  rentalMonthIndex,
-} from '../utils/rent-calculator';
+import { paymentDateOf, rentMonthStart } from '../utils/rent-calculator';
 import { firstBillingMonthIndex } from '../../leases';
 import { utilityAmount } from '../utils/utility-amount';
 import {
@@ -33,7 +38,7 @@ import {
   issueStatementItem,
 } from '../utils/create-receivable';
 import { allocateBillRef } from '../utils/bill-ref';
-import { subMoney } from '../../../common/utils/money.util';
+import { roundMoney, subMoney } from '../../../common/utils/money.util';
 import {
   BadRequestException,
   Injectable,
@@ -49,6 +54,7 @@ import { DepositService } from '../../deposit-accounts';
 import { LeaseBillingCursorService, LeaseQueryService } from '../../leases';
 import {
   CYCLE_MONTHS,
+  rentChangesForVersion,
   Lease,
   LegacyLeaseStage,
   TRANSFER_OUT_STAGES,
@@ -127,19 +133,34 @@ function buildPrepaidItems(
   lease: Lease,
   periods: BillingPeriods,
 ): Array<Partial<ReceivableDraft>> {
+  const cycleStart = startOfDay(periods.prepaid.start);
+  const coveredStart = cycleStart.isBefore(lease.startDate, 'day')
+    ? startOfDay(lease.startDate)
+    : cycleStart;
   return [
     {
       category: BillCategory.RENT,
       name: '房租',
-      amount: periodicRentAmount(lease.rentAmount),
-      periodStart: periods.prepaid.start,
+      amount: roundMoney(
+        (leaseRentOn(lease, dateKeyOf(periods.prepaid.start)) *
+          (startOfDay(periods.prepaid.end).diff(coveredStart, 'day') + 1)) /
+          nextLeaseBillingDate(lease, periods.prepaid.start).diff(
+            startOfDay(periods.prepaid.start),
+            'day',
+          ),
+      ),
+      periodStart: coveredStart.toDate(),
       periodEnd: periods.prepaid.end,
     },
-    ...(lease.fees ?? []).map((fee) => ({
+    ...leaseFeesOn(
+      lease.fees ?? [],
+      rentChangesForVersion(lease),
+      periods.prepaid.start,
+    ).map((fee) => ({
       category: BillCategory.FEE,
       name: fee.name,
       amount: fee.amount,
-      periodStart: periods.prepaid.start,
+      periodStart: coveredStart.toDate(),
       periodEnd: periods.prepaid.end,
     })),
   ];
@@ -160,6 +181,7 @@ export class BillingEngineService {
     private readonly outbox: OutboxPublisher,
     private readonly differences: BillDifferencesService,
     private readonly leaseCharges: LeaseChargesService,
+    private readonly contractDeposits: ContractDepositBillsService,
   ) {}
 
   /**
@@ -168,19 +190,14 @@ export class BillingEngineService {
    * 账期按正常周期延续（占用费），不钳结束日。
    */
   calculateBillingPeriods(lease: Lease, billingDate: Date) {
-    const months = CYCLE_MONTHS[lease.rentCycle];
     const billingDay = startOfDay(billingDate);
     const leaseEnd = lease.endDate ? startOfDay(lease.endDate) : null;
     const leaseStart = startOfDay(lease.startDate);
-    const monthIndex = rentalMonthIndex(lease.startDate, billingDate);
-    const prepaidEnd = rentMonthStart(
-      lease.startDate,
-      monthIndex + months,
-    ).subtract(1, 'day');
-    const postpaidStart = rentMonthStart(
-      lease.startDate,
-      Math.max(0, monthIndex - months),
+    const prepaidEnd = nextLeaseBillingDate(lease, billingDate).subtract(
+      1,
+      'day',
     );
+    const postpaidStart = previousLeaseBillingDate(lease, billingDate);
     // 无固定结束日 / 到期未退仍占用：账期不收窄，按完整周期出账
     const prepaidEndClamped =
       (lease.status !== LeaseStatus.EXPIRED || !!lease.terminatedAt) &&
@@ -221,7 +238,6 @@ export class BillingEngineService {
       lease.importHandover.managementStatus !== 'MANAGED'
     )
       return [];
-    const months = CYCLE_MONTHS[lease.rentCycle];
     const leaseEnd = lease.endDate ? startOfDay(lease.endDate) : null;
     const end =
       (lease.status === LeaseStatus.EXPIRED && !lease.terminatedAt) ||
@@ -231,11 +247,9 @@ export class BillingEngineService {
         : leaseEnd;
     const dates: Date[] = [];
     let cursor = startOfDay(this.firstBillingDate(lease));
-    let index = rentalMonthIndex(lease.startDate, cursor.toDate());
     while (!cursor.isAfter(end, 'day')) {
       dates.push(cursor.toDate());
-      index += months;
-      cursor = rentMonthStart(lease.startDate, index);
+      cursor = nextLeaseBillingDate(lease, cursor.toDate());
     }
     return dates;
   }
@@ -245,7 +259,7 @@ export class BillingEngineService {
    * 已出账的周期日游标已越过、不再返回；返回下一周期，供抄表任务的出账倒计时与逾期判断使用。
    */
   getPendingBillingDate(lease: Lease): Date {
-    return lease.nextBillingDate ?? this.firstBillingDate(lease);
+    return pendingLeaseBillingDay(lease).toDate();
   }
 
   /**
@@ -273,7 +287,10 @@ export class BillingEngineService {
       if (startOfDay(date).isSame(startOfDay(lease.startDate), 'day')) continue;
       const current = monthOf(date);
       // 先上期后本期，同月以最早到期日为准（Map 已存在则不覆盖）
-      for (const month of [monthShift(current, -months), current]) {
+      for (const month of [
+        monthOf(previousLeaseBillingDate(lease, date).toDate()),
+        current,
+      ]) {
         const key = monthKeyOf(month);
         if (!byMonth.has(key)) byMonth.set(key, { month, billingDate: date });
       }
@@ -314,9 +331,7 @@ export class BillingEngineService {
     if (!lease) return { billIds: [] };
 
     // 游标为空时按首个计费周期初始化。
-    let cursor = startOfDay(
-      lease.nextBillingDate ?? this.firstBillingDate(lease),
-    );
+    let cursor = startOfDay(this.getPendingBillingDate(lease));
     const leadDays =
       lease.legacyStage === LegacyLeaseStage.PENDING_PAYMENT ||
       options.forTermination
@@ -327,11 +342,9 @@ export class BillingEngineService {
       'day',
     );
     const bound = startOfDay(this.billingBound(lease, horizon.toDate()));
-    const months = CYCLE_MONTHS[lease.rentCycle];
     const rentFrom = lease.importHandover?.rentFrom
       ? startOfDay(lease.importHandover.rentFrom)
       : null;
-    let index = Math.max(0, rentalMonthIndex(lease.startDate, cursor.toDate()));
 
     const billIds: string[] = [];
     const processLimit = options.forTermination
@@ -347,10 +360,28 @@ export class BillingEngineService {
           manager,
           statementId,
         );
+        const agreement = rentChangesForVersion(lease).find(
+          (change) =>
+            change.depositAmount !== undefined &&
+            change.effectiveDate === dateKeyOf(cursor.toDate()),
+        );
+        if (agreement?.depositAmount !== undefined) {
+          const plan = await this.contractDeposits.preview(
+            manager,
+            lease,
+            agreement.depositAmount,
+          );
+          const id = await this.contractDeposits.apply(manager, lease, plan, {
+            id: agreement.id,
+            userId: agreement.operatorId,
+            reason: agreement.reason,
+            date: cursor.toDate(),
+          });
+          if (id) billIds.push(id);
+        }
         billIds.push(...bills.map((bill) => bill.id));
       }
-      index += months;
-      cursor = rentMonthStart(lease.startDate, index);
+      cursor = nextLeaseBillingDate(lease, cursor.toDate());
       processed += 1;
     }
     billIds.push(
@@ -360,7 +391,8 @@ export class BillingEngineService {
         options.forTermination ? bound.toDate() : undefined,
       )),
     );
-    await this.billingCursor.advance(manager, lease.id, cursor.toDate());
+    if (processed || !lease.nextBillingDate)
+      await this.billingCursor.advance(manager, lease.id, cursor.toDate());
     return { billIds: [...new Set(billIds)] };
   }
 
@@ -851,7 +883,10 @@ export class BillingEngineService {
     lease: Lease,
     billingDate: Date,
     manager?: EntityManager,
-    months = CYCLE_MONTHS[lease.rentCycle],
+    months = billingMonthsOn(
+      lease,
+      previousLeaseBillingDate(lease, billingDate).toDate(),
+    ),
   ): Promise<BillingReadings> {
     const currentMonth = monthOf(billingDate);
     const opening = openingUsage(lease, billingDate);
@@ -941,7 +976,7 @@ export class BillingEngineService {
   /** 序列首日出账日：startDate 对齐的首个周期日；迁入租约钳到 rentFrom 起首个周期日 */
   private firstBillingDate(lease: Lease): Date {
     return rentMonthStart(
-      lease.startDate,
+      lease.billingAnchorDate ?? lease.startDate,
       firstBillingMonthIndex(lease),
     ).toDate();
   }
@@ -971,7 +1006,7 @@ export class BillingEngineService {
     const periods = this.calculateBillingPeriods(lease, billingDate);
     const hasPostpaid =
       !!openingUsage(lease, billingDate) ||
-      !startOfDay(billingDate).isSame(startOfDay(lease.startDate), 'day');
+      startOfDay(billingDate).isAfter(startOfDay(lease.startDate), 'day');
     const { items, pendingDeposits } = await this.computeReceivableDrafts(
       lease,
       periods,
@@ -994,7 +1029,7 @@ export class BillingEngineService {
   /** 是否首期出账日：出账日等于序列首日（导入租约押金迁入时已收齐，不并押金条目） */
   private isFirstBillingDate(lease: Lease, billingDay: Date): boolean {
     const handover = lease.importHandover;
-    const start = startOfDay(lease.startDate);
+    const start = startOfDay(lease.billingAnchorDate ?? lease.startDate);
     const signedBeforeMoveIn =
       !handover ||
       handover.occupancy === '待入住' ||
@@ -1121,7 +1156,12 @@ export class BillingEngineService {
         billable: !handover || handover.waterBillingMode === 'METERED',
         previous: readings.previousWater,
         current: readings.currentWater,
-        price: lease.waterUnitPrice,
+        price: datedTermOn(
+          periods.prepaid.start,
+          'waterUnitPrice',
+          lease.waterUnitPrice,
+          rentChangesForVersion(lease),
+        ),
       },
       {
         meterType: MeterType.POWER,
@@ -1129,7 +1169,12 @@ export class BillingEngineService {
         billable: !handover || handover.powerBillingMode === 'METERED',
         previous: readings.previousPower,
         current: readings.currentPower,
-        price: lease.powerUnitPrice,
+        price: datedTermOn(
+          periods.prepaid.start,
+          'powerUnitPrice',
+          lease.powerUnitPrice,
+          rentChangesForVersion(lease),
+        ),
       },
     ].filter((line) => line.billable);
     const resolved = lines.map((line) => ({
@@ -1221,16 +1266,37 @@ export class BillingEngineService {
           source,
           termsVersionId: lease.termsVersionId,
           meterCycleMonths: item.meterType
-            ? CYCLE_MONTHS[lease.rentCycle]
+            ? billingMonthsOn(
+                lease,
+                previousLeaseBillingDate(lease, billingDay).toDate(),
+              )
             : undefined,
           meterUnitPrice: item.meterType
             ? item.meterType === MeterType.WATER
-              ? lease.waterUnitPrice
-              : lease.powerUnitPrice
+              ? datedTermOn(
+                  billingDay,
+                  'waterUnitPrice',
+                  lease.waterUnitPrice,
+                  rentChangesForVersion(lease),
+                )
+              : datedTermOn(
+                  billingDay,
+                  'powerUnitPrice',
+                  lease.powerUnitPrice,
+                  rentChangesForVersion(lease),
+                )
             : undefined,
           billingDate: issueDate,
           billingCycleStart: billingDay,
-          dueDate: paymentDateOf(billingDay, lease.paymentDay),
+          dueDate: paymentDateOf(
+            billingDay,
+            datedTermOn(
+              billingDay,
+              'paymentDay',
+              lease.paymentDay,
+              rentChangesForVersion(lease),
+            ),
+          ),
         },
         item,
       );

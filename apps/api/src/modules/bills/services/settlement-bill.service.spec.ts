@@ -19,7 +19,7 @@ function fixture() {
       bills.push(bill);
       return bill;
     }),
-    find: jest.fn(() => []),
+    find: jest.fn(() => [] as any[]),
     findBy: jest.fn(() => bills),
     findOne: jest.fn(({ where }) => bills.find((bill) => bill.id === where.id)),
     findOneBy: jest.fn(({ id }) => bills.find((bill) => bill.id === id)),
@@ -142,6 +142,9 @@ describe('单层退租费用', () => {
       paidAmount: 600,
       allocations: [{ amount: 500, discountAmount: 100 }],
     });
+    f.repo.find.mockImplementationOnce(() =>
+      f.bills.filter((bill) => bill.id === 'deposit'),
+    );
     await f.service.reconcileDepositBillForCheckout(
       { billId: 'deposit' } as any,
       f.manager,

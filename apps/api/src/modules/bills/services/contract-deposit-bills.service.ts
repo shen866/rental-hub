@@ -1,0 +1,107 @@
+import { Injectable } from '@nestjs/common';
+import { EntityManager, Not } from 'typeorm';
+import { Lease } from '../../leases/entities/lease.entity';
+import { DepositType } from '../../deposit-accounts/entities/deposit.entity';
+import { DepositService } from '../../deposit-accounts';
+import { addMoney, subMoney } from '../../../common/utils/money.util';
+import { Bill, BillAdjustmentType, BillStatus } from '../entities/bill.entity';
+import { BillCategory } from '../entities/receivable.types';
+import { BillDifferencesService } from './bill-differences.service';
+import { ExtraBillsService } from './extra-bills.service';
+
+@Injectable()
+export class ContractDepositBillsService {
+  constructor(
+    private readonly deposits: DepositService,
+    private readonly differences: BillDifferencesService,
+    private readonly extras: ExtraBillsService,
+  ) {}
+
+  /** 预览押金变动；结转实收不重复出账。原单可在结清后继续关联差额单。 */
+  async preview(manager: EntityManager, lease: Lease, amount: number) {
+    const deposit = (await this.deposits.findByLeaseId(lease.id, manager)).find(
+      (item) => item.type === DepositType.ROOM,
+    );
+    const old = deposit?.amount ?? 0;
+    const original = deposit?.billId
+      ? await manager.getRepository(Bill).findOne({
+          where: { id: deposit.billId, status: Not(BillStatus.VOID) },
+          relations: { allocations: true },
+        })
+      : null;
+    const related = original
+      ? await manager.getRepository(Bill).find({
+          where: { adjustsBillId: original.id, status: Not(BillStatus.VOID) },
+          relations: { allocations: true },
+        })
+      : [];
+    const target = original
+      ? Math.max(
+          0,
+          addMoney(
+            original.totalAmount ?? 0,
+            ...related.map((row) => row.totalAmount ?? 0),
+            subMoney(amount, old),
+          ),
+        )
+      : subMoney(amount, deposit?.paidAmount ?? 0);
+    const delta = original
+      ? this.differences.chargeDifference(original, related, target)
+      : null;
+    return {
+      amount,
+      target,
+      original,
+      deposit,
+      delta: delta?.amount ?? target,
+      refund: delta?.refund ?? Math.max(0, -target),
+    };
+  }
+
+  /** 与合同或账期出账一起提交，现金变动由后续收退款登记。 */
+  async apply(
+    manager: EntityManager,
+    lease: Lease,
+    plan: Awaited<ReturnType<ContractDepositBillsService['preview']>>,
+    change: { id: string; userId: string; reason: string; date?: Date },
+  ) {
+    const deposit = await this.deposits.setContractAmount(
+      lease.id,
+      plan.amount,
+      manager,
+    );
+    if (!deposit || !plan.delta) return undefined;
+    if (plan.original) {
+      plan.original.lease = lease;
+      const row = await this.differences.correctChargeAmount(
+        manager,
+        plan.original,
+        plan.target,
+        change,
+        change.id,
+      );
+      return row.id;
+    }
+    const { bill } = await this.extras.create(
+      lease,
+      {
+        name: plan.delta < 0 ? '房租押金冲减' : '房租押金补差',
+        category: BillCategory.DEPOSIT,
+        depositType: DepositType.ROOM,
+        amount: plan.delta,
+        adjustmentType:
+          plan.delta < 0
+            ? BillAdjustmentType.REDUCTION
+            : BillAdjustmentType.SUPPLEMENT,
+        correctionId: change.id,
+        periodStart: change.date,
+        periodEnd: change.date,
+        note: change.reason,
+      },
+      manager,
+      { statementId: change.id, dueDate: change.date },
+    );
+    await this.deposits.linkToBill(deposit.id, { billId: bill.id }, manager);
+    return bill.id;
+  }
+}

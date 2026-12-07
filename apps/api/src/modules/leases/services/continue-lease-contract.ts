@@ -1,5 +1,13 @@
+import { leaseFeesOn } from '../entities/dated-lease-fees';
+import { replaceLeaseFees } from './leases.service';
+import { datedTermOn } from '../../../common/utils/dated-rates';
 import { EntityManager } from 'typeorm';
-import { Lease, LeaseStatus } from '../entities/lease.entity';
+import {
+  Lease,
+  LeaseStatus,
+  leaseRentOn,
+  rentChangesForVersion,
+} from '../entities/lease.entity';
 import { LeaseFee } from '../entities/lease-fee.entity';
 import { KeyRecord } from '../entities/key-record.entity';
 import { allocateLeaseRef } from './lease-ref';
@@ -20,7 +28,10 @@ export async function continueLeaseContract(
     terminatedAt: new Date(dateKeyOf(startDate) + 'T00:00:00+08:00'),
   });
   const lastCycle = billingCycleIndex(old, endDate);
-  const lastCycleStart = rentMonthStart(old.startDate, lastCycle).toDate();
+  const lastCycleStart = rentMonthStart(
+    old.billingAnchorDate ?? old.startDate,
+    lastCycle,
+  ).toDate();
   const successor = await repo.save(
     repo.create({
       openingUsageFrom:
@@ -39,12 +50,37 @@ export async function continueLeaseContract(
       autoRenew: false,
       autoRenewedAt: new Date(),
       status: LeaseStatus.ACTIVE,
-      rentCycle: old.rentCycle,
-      rentAmount: old.rentAmount,
-      paymentDay: old.paymentDay,
-      depositAmount: old.depositAmount,
-      waterUnitPrice: old.waterUnitPrice,
-      powerUnitPrice: old.powerUnitPrice,
+      rentCycle: datedTermOn(
+        startDate,
+        'rentCycle',
+        old.rentCycle,
+        rentChangesForVersion(old),
+      ),
+      rentAmount: leaseRentOn(old, dateKeyOf(startDate)),
+      paymentDay: datedTermOn(
+        startDate,
+        'paymentDay',
+        old.paymentDay,
+        rentChangesForVersion(old),
+      ),
+      depositAmount: datedTermOn(
+        startDate,
+        'depositAmount',
+        old.depositAmount,
+        rentChangesForVersion(old),
+      ),
+      waterUnitPrice: datedTermOn(
+        startDate,
+        'waterUnitPrice',
+        old.waterUnitPrice,
+        rentChangesForVersion(old),
+      ),
+      powerUnitPrice: datedTermOn(
+        startDate,
+        'powerUnitPrice',
+        old.powerUnitPrice,
+        rentChangesForVersion(old),
+      ),
     }),
   );
   if (old.checkoutPlan)
@@ -57,11 +93,15 @@ export async function continueLeaseContract(
       'UPDATE lease_transfer_plans SET "leaseId"=$2 WHERE "leaseId"=$1',
       [id, successor.id],
     );
-  const fees = manager.getRepository(LeaseFee);
-  for (const { name, amount, type, feeTypeId } of await fees.findBy({
-    leaseId: id,
-  }))
-    await fees.save({ leaseId: successor.id, name, amount, type, feeTypeId });
+  const priorFees = await manager
+    .getRepository(LeaseFee)
+    .findBy({ leaseId: id });
+  const nextFees = leaseFeesOn(
+    priorFees,
+    rentChangesForVersion(old),
+    startDate,
+  );
+  await replaceLeaseFees(manager, successor.id, nextFees, priorFees);
   await manager
     .getRepository(KeyRecord)
     .update({ leaseId: id }, { leaseId: successor.id });

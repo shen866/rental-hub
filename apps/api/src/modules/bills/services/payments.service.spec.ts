@@ -29,6 +29,7 @@ import { DomainEventType } from '../../events/domain-event';
 
 type RepoMock = {
   find: jest.Mock;
+  findOneBy: jest.Mock;
   findOne: jest.Mock;
   create: jest.Mock;
   save: jest.Mock;
@@ -39,6 +40,7 @@ type RepoMock = {
 
 const createRepoMock = (): RepoMock => ({
   find: jest.fn().mockResolvedValue([]),
+  findOneBy: jest.fn().mockResolvedValue(null),
   findOne: jest.fn(),
   create: jest.fn((data) => data),
   save: jest.fn((data) => Promise.resolve(data)),

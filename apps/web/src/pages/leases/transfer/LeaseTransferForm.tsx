@@ -275,7 +275,7 @@ export default function LeaseTransferForm({
           roomDepositAmount: String(lease.depositAmount),
           waterUnitPrice: String(lease.waterUnitPrice),
           powerUnitPrice: String(lease.powerUnitPrice),
-          fees: toLeaseFeeFormValues(lease.fees),
+          fees: toLeaseFeeFormValues(lease.effectiveFees ?? lease.fees),
           ...resume,
         }}
         onFinish={handleFinish}

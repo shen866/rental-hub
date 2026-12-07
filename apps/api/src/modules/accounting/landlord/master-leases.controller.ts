@@ -1,3 +1,12 @@
+import {
+  RentChangePreviewDto,
+  RentChangeRevisionDto,
+} from '../../../shared/rent-change.dto';
+import { MasterLeaseChangesService } from './master-lease-changes.service';
+import {
+  MasterLeaseCorrectionDto,
+  MasterLeaseCorrectionPreviewDto,
+} from './master-lease-correction.dto';
 import { OperatingRecordDeletionService } from '../../rental-properties';
 import { User } from '../../identity/entities/user.entity';
 import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
@@ -12,6 +21,7 @@ import {
   HttpCode,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
@@ -28,6 +38,8 @@ import { PERMISSIONS } from '../../identity/permissions.constants';
 import {
   ListMasterLeasesQueryDto,
   MasterLeaseExpiringResponseDto,
+  MasterLeaseAmendmentDto,
+  UpdateMasterLeaseAmendmentDto,
   SignMasterLeaseDto,
   MasterLeasesService,
 } from '../../master-leases';
@@ -46,6 +58,7 @@ import { ManagementHandover } from '../../master-leases/entities/management-hand
 @Controller('staff/master-leases')
 export class MasterLeasesController {
   constructor(
+    private readonly changes: MasterLeaseChangesService,
     private readonly deletion: OperatingRecordDeletionService,
     private readonly apartmentManagement: ApartmentManagementService,
     private readonly management: ManagementHandoverService,
@@ -102,6 +115,87 @@ export class MasterLeasesController {
   @ApiNotFoundResponse({ description: '拿房合同不存在' })
   getById(@Param('id', ParseUUIDPipe) id: string) {
     return this.masterLeasesService.getById(id);
+  }
+
+  @Post(':id/amendments/preview')
+  @RequirePermissions(PERMISSIONS.MASTER_LEASE_MANAGE)
+  @HttpCode(200)
+  @ApiOkResponse({ type: RentChangePreviewDto })
+  @ApiOperation({ summary: '预览拿房合同协商变更' })
+  previewAmendment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MasterLeaseAmendmentDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.changes.amend(id, dto, user.id, true);
+  }
+
+  @Post(':id/amendments')
+  @RequirePermissions(PERMISSIONS.MASTER_LEASE_MANAGE)
+  @HttpCode(204)
+  @ApiOperation({ summary: '登记拿房合同协商变更' })
+  async amend(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MasterLeaseAmendmentDto,
+    @CurrentUser() user: User,
+  ) {
+    await this.changes.amend(id, dto, user.id);
+  }
+
+  @Patch(':id/amendments/:amendmentId')
+  @RequirePermissions(PERMISSIONS.MASTER_LEASE_MANAGE)
+  @HttpCode(204)
+  @ApiOperation({ summary: '更正待生效协商变更' })
+  correctAmendment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('amendmentId', ParseUUIDPipe) amendmentId: string,
+    @Body() dto: UpdateMasterLeaseAmendmentDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.changes.correctAmendment(id, amendmentId, dto, user.id);
+  }
+
+  @Post(':id/amendments/:amendmentId/cancel')
+  @RequirePermissions(PERMISSIONS.MASTER_LEASE_MANAGE)
+  @HttpCode(204)
+  @ApiOperation({ summary: '撤销待生效协商变更' })
+  cancelAmendment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('amendmentId', ParseUUIDPipe) amendmentId: string,
+    @Body() dto: RentChangeRevisionDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.changes.cancelAmendment(id, amendmentId, dto, user.id);
+  }
+
+  @Post(':id/corrections/preview')
+  @RequirePermissions(
+    PERMISSIONS.MASTER_LEASE_MANAGE,
+    PERMISSIONS.EXPENSE_MANAGE,
+  )
+  @HttpCode(200)
+  @ApiOkResponse({ type: MasterLeaseCorrectionPreviewDto })
+  @ApiOperation({ summary: '预览拿房合同更正后的账期及差额' })
+  previewCorrection(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MasterLeaseCorrectionDto,
+  ) {
+    return this.changes.previewCorrection(id, dto);
+  }
+
+  @Post(':id/corrections')
+  @RequirePermissions(
+    PERMISSIONS.MASTER_LEASE_MANAGE,
+    PERMISSIONS.EXPENSE_MANAGE,
+  )
+  @HttpCode(204)
+  @ApiOperation({ summary: '更正拿房合同录入条款' })
+  correct(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MasterLeaseCorrectionDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.changes.correct(id, dto, user.id);
   }
 
   @Post(':id/exit')

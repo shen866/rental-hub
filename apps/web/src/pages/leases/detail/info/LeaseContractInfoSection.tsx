@@ -1,3 +1,4 @@
+import LeaseRentChange from './LeaseRentChange';
 import usePopupTarget from '../../../../hooks/usePopupTarget';
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
@@ -5,12 +6,19 @@ import { useAuth } from '../../../../auth/AuthContext';
 import { hasPermission } from '../../../../lib/permissions';
 import LeaseCorrectionPopup from './LeaseCorrectionPopup';
 import { correctionChanges } from './lease-correction-fields';
-import { Button, Card, Tag } from 'antd-mobile';
-import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
+import { Button, Card, Dialog, Tag, Toast } from 'antd-mobile';
+import {
+  useLeasesControllerCancelAmendment,
+  type LeaseDetailResponseDto,
+  type LeaseRentChangeRecord,
+} from '@rental-hub/api-client';
+import { useQueryClient } from '@tanstack/react-query';
 import { mobileStatusColor } from '../../../../lib/status-color';
 import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
 import { leaseStatusLabels, rentCycleLabels } from '../../../../lib/labels';
 import {
+  businessToday,
+  getErrorMessage,
   formatDate,
   formatDateTime,
   formatMoney,
@@ -25,12 +33,40 @@ export default function LeaseContractInfoSection({
 }) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [editing, setEditing] = useState(false);
-  const [showCorrection, transition] = usePopupTarget(editing);
-  const canCorrect =
-    hasPermission(user, 'lease:manage') && lease.status === 'ACTIVE';
+  const client = useQueryClient();
+  const [editing, setEditing] = useState<
+    'correct' | 'amend' | LeaseRentChangeRecord | null
+  >(null);
+  const [task, transition] = usePopupTarget(editing);
+  const cancel = useLeasesControllerCancelAmendment({
+    mutation: {
+      onSuccess: async () => {
+        Toast.show({ icon: 'success', content: '变更已撤销' });
+        await client.invalidateQueries();
+      },
+      onError: (error) => Toast.show(getErrorMessage(error)),
+    },
+  });
+  const canCorrect = hasPermission(user, 'lease:manage');
+  const canAmend = canCorrect && lease.status === 'ACTIVE';
   const signedEndDate =
     lease.signedEndDate ?? lease.originalEndDate ?? lease.endDate;
+
+  async function handleCancel(change: LeaseRentChangeRecord) {
+    if (
+      !(await Dialog.confirm({
+        title: '撤销待生效变更',
+        content: `撤销原定 ${formatDate(change.effectiveDate)} 生效的变更？后续按仍有效的合同条款办理。`,
+        confirmText: '撤销变更',
+      }))
+    )
+      return;
+    cancel.mutate({
+      id: lease.id,
+      amendmentId: change.id,
+      data: { revision: change.revision ?? 0 },
+    });
+  }
 
   return (
     <Card
@@ -48,15 +84,39 @@ export default function LeaseContractInfoSection({
       title={<h2>合同信息</h2>}
     >
       {canCorrect && (
-        <Button size="small" fill="outline" onClick={() => setEditing(true)}>
-          更正录入
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="small"
+            fill="outline"
+            onClick={() => setEditing('correct')}
+          >
+            更正录入
+          </Button>
+          {canAmend && (
+            <Button
+              size="small"
+              fill="outline"
+              onClick={() => setEditing('amend')}
+            >
+              协商变更
+            </Button>
+          )}
+        </div>
       )}
-      {showCorrection && (
+      {(task === 'amend' || (task && typeof task === 'object')) && (
+        <LeaseRentChange
+          key={typeof task === 'object' ? task.id : task}
+          lease={lease}
+          pending={typeof task === 'object' ? task : undefined}
+          transition={transition}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      {task === 'correct' && (
         <LeaseCorrectionPopup
           transition={transition}
           id={lease.id}
-          onClose={() => setEditing(false)}
+          onClose={() => setEditing(null)}
         />
       )}
       <DescriptionList
@@ -177,12 +237,65 @@ export default function LeaseContractInfoSection({
         </h3>
         <DescriptionList layout="rows" items={leaseContractFeeItems(lease)} />
       </section>
-      {lease.amendments.length > 0 && (
+      {(lease.amendments.length > 0 || Boolean(lease.rentChanges?.length)) && (
         <div>
           <h3 className="mbs-4 mbe-1 pbs-3 [border-block-start:1px_solid_var(--line)] text-ui-secondary">
             合同变更记录
           </h3>
           <div className="flex flex-col gap-0">
+            {lease.rentChanges?.map((change) => (
+              <div className="record-row" key={change.id}>
+                <div className="record-title">
+                  协商变更 · {formatDate(change.effectiveDate)} 起
+                  {change.cancelledAt
+                    ? ' · 已撤销'
+                    : change.effectiveDate > businessToday()
+                      ? ' · 待生效'
+                      : ''}
+                  {!change.cancelledAt && change.correctedAt && ' · 已更正'}
+                </div>
+                <p className="meta-text">
+                  {change.reason}
+                  {change.rentAmount !== undefined &&
+                    ` · 每期租金 ${formatMoney(change.rentAmount)}`}
+                  {change.depositAmount !== undefined &&
+                    ` · 押金 ${formatMoney(change.depositAmount)}`}
+                  {change.rentCycle &&
+                    ` · ${rentCycleLabels[change.rentCycle]}`}
+                  {change.endDate !== undefined &&
+                    ` · ${change.endDate ? '到期日 ' + formatDate(change.endDate) : '不定期'}`}
+                  {change.paymentDay !== undefined &&
+                    ` · 付款日 ${change.paymentDay} 日`}
+                  {change.waterUnitPrice !== undefined &&
+                    ` · 水费 ${formatMoney(change.waterUnitPrice)}/吨`}
+                  {change.powerUnitPrice !== undefined &&
+                    ` · 电费 ${formatMoney(change.powerUnitPrice)}/度`}
+                  {change.fees !== undefined && ' · 附加费已变更'}
+                </p>
+                {canAmend &&
+                  lease.editableRentChangeIds?.includes(change.id) && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="small"
+                        fill="outline"
+                        disabled={cancel.isPending}
+                        onClick={() => setEditing(change)}
+                      >
+                        更正变更
+                      </Button>
+                      <Button
+                        size="small"
+                        fill="none"
+                        color="danger"
+                        disabled={cancel.isPending}
+                        onClick={() => void handleCancel(change)}
+                      >
+                        撤销变更
+                      </Button>
+                    </div>
+                  )}
+              </div>
+            ))}
             {lease.amendments.map((item) => (
               <div className="record-row" key={item.id}>
                 <div className="record-title">

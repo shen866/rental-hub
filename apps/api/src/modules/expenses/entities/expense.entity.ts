@@ -1,3 +1,4 @@
+import { addMoney } from '../../../common/utils/money.util';
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Apartment } from '../../apartments/entities/apartment.entity';
 import {
@@ -62,6 +63,10 @@ export class Expense {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  /** 关联应付原单，周期生成始终按原单判重。 */
+  @Column({ type: 'uuid', nullable: true })
+  adjustsExpenseId?: string | null;
+
   @Column({ type: 'uuid', nullable: true })
   masterLeaseId: string | null;
 
@@ -120,6 +125,15 @@ export class Expense {
   })
   paidAmount: number;
 
+  /** 非现金冲抵，正数抵减待付，负数抵减待追回。 */
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  settlementOffsetAmount: number;
+
   /** 历史累计已付：不创建虚构付款流水，不计入迁入后的现金支出。 */
   @Column('decimal', {
     precision: 12,
@@ -150,4 +164,16 @@ export class Expense {
 
   @DeleteDateColumn()
   deletedAt?: Date | null;
+}
+
+export function expenseBalance(expense: {
+  totalAmount: number;
+  paidAmount: number;
+  settlementOffsetAmount?: number;
+}) {
+  return addMoney(
+    expense.totalAmount,
+    -expense.paidAmount,
+    -(expense.settlementOffsetAmount ?? 0),
+  );
 }

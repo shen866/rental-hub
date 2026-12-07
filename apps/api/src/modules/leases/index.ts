@@ -54,3 +54,7 @@ export {
 } from './services/key-records';
 export { ImportHandoverStateDto } from './dto/import-handover-state.dto';
 export { LeaseContractResponseDto } from './dto/lease-contract.dto';
+export {
+  LeaseAmendmentDto,
+  UpdateLeaseAmendmentDto,
+} from './dto/lease-amendment.dto';

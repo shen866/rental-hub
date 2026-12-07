@@ -17,9 +17,12 @@ import {
 describe('TransferLeaseService', () => {
   let service: TransferLeaseService;
   let manager: EntityManager;
-  let checkout: { terminateInTransaction: jest.Mock };
+  let checkout: {
+    terminateInTransaction: jest.Mock;
+    previewTransfer: jest.Mock;
+  };
   let renew: { signTransferLease: jest.Mock };
-  let dataSource: { transaction: jest.Mock };
+  let dataSource: { transaction: jest.Mock; getRepository: jest.Mock };
 
   const dto: TransferLeaseDto = {
     targetRoomId: 'target-room',
@@ -33,6 +36,14 @@ describe('TransferLeaseService', () => {
 
   beforeEach(async () => {
     const plan = {
+      id: 'lease-1',
+      rentChanges: [
+        {
+          termsVersionIds: ['lease-1'],
+          effectiveDate: dto.handoverDate,
+          depositAmount: 1500,
+        },
+      ],
       plannedTransferDate: '2025-03-16',
       plannedTransferRoomId: 'target-room',
       startDate: new Date('2025-02-16'),
@@ -60,6 +71,7 @@ describe('TransferLeaseService', () => {
       })),
     } as unknown as EntityManager;
     checkout = {
+      previewTransfer: jest.fn(),
       terminateInTransaction: jest
         .fn()
         .mockResolvedValue({ checkoutId: 'checkout-1' }),
@@ -70,6 +82,9 @@ describe('TransferLeaseService', () => {
         .mockResolvedValue({ leaseId: 'lease-2', carried: [] }),
     };
     dataSource = {
+      getRepository: jest.fn(() => ({
+        findOneBy: jest.fn().mockResolvedValue(plan),
+      })),
       transaction: jest.fn((callback: (manager: EntityManager) => unknown) =>
         callback(manager),
       ),
@@ -97,7 +112,7 @@ describe('TransferLeaseService', () => {
     expect(checkout.terminateInTransaction).toHaveBeenCalledWith(
       'lease-1',
       expect.objectContaining({
-        transferRoomDeposit: 1000,
+        transferRoomDeposit: 1500,
         canCollect: true,
         canRefund: false,
         terminationReason: TerminationReason.MUTUAL,
@@ -121,6 +136,29 @@ describe('TransferLeaseService', () => {
       renewal: { leaseId: 'lease-2', carried: [] },
     });
   });
+
+  it.each([
+    [undefined, 1500],
+    [1800, 1800],
+  ])(
+    '换房预览和结算使用相同的交接日押金，指定值 %s',
+    async (specified, expected) => {
+      const input = { ...dto, roomDepositAmount: specified };
+      await service.preview('lease-1', input);
+      await service.execute('lease-1', input, 'operator-1');
+      expect(checkout.previewTransfer).toHaveBeenCalledWith(
+        'lease-1',
+        '2025-03-15',
+        expect.objectContaining({ roomDepositAmount: expected }),
+      );
+      expect(checkout.terminateInTransaction).toHaveBeenCalledWith(
+        'lease-1',
+        expect.objectContaining({ transferRoomDeposit: expected }),
+        'operator-1',
+        manager,
+      );
+    },
+  );
 
   it('新租约创建失败时向调用方抛出错误，由外层事务统一回滚', async () => {
     renew.signTransferLease.mockRejectedValue(new Error('目标房间不可签约'));

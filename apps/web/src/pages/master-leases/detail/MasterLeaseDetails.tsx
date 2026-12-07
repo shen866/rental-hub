@@ -1,9 +1,14 @@
+import { useState } from 'react';
+import usePopupTarget from '../../../hooks/usePopupTarget';
+import MasterLeaseTermsTask from './MasterLeaseTermsTask';
 import { confirmDeletion } from '../../../lib/confirm-deletion';
 import ApartmentExitButton from './ApartmentExitButton';
-import { Button, Card, Tag, Toast } from 'antd-mobile';
+import { Button, Card, Dialog, Tag, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useMasterLeasesControllerGetDeposit,
+  useMasterLeasesControllerCancelAmendment,
+  type MasterLeaseRentChangeRecord,
   useMasterLeasesControllerRemove,
   useMasterLeasesControllerTakeOver,
   type MasterLease,
@@ -14,6 +19,7 @@ import { useAuth } from '../../../auth/AuthContext';
 import ContractDepositRecords from '../../deposits/ContractDepositRecords';
 import DescriptionList from '../../../components/DescriptionList/DescriptionList';
 import {
+  businessToday,
   formatDateTime,
   formatDate,
   formatMoney,
@@ -31,9 +37,9 @@ import { hasPermission } from '../../../lib/permissions';
 import HandoverArchive from './HandoverArchive';
 
 /** 按生效周期展示合同约定的租金递增档位。 */
-function formatEscalations(lease: MasterLease) {
-  if (!lease.escalations?.length) return '无';
-  return [...lease.escalations]
+function formatEscalations(escalations: MasterLease['escalations']) {
+  if (!escalations?.length) return '无';
+  return [...escalations]
     .sort((left, right) => left.startCycle - right.startCycle)
     .map((step) =>
       step.type === 'RATE'
@@ -57,11 +63,64 @@ export default function MasterLeaseDetails({
 }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const [editing, setEditing] = useState<
+    'correct' | 'amend' | MasterLeaseRentChangeRecord | null
+  >(null);
+  const [task, transition] = usePopupTarget(editing);
+  const canCorrect =
+    !lease.isTerminating &&
+    hasPermission(user, 'master_lease:manage') &&
+    hasPermission(user, 'expense:adjust');
+  const activeChanges = lease.rentChanges?.filter(
+    (change) => !change.cancelledAt,
+  );
+  const nextEndChange = activeChanges?.find(
+    (entry) => entry.effectiveDate > businessToday() && entry.previousEndDate,
+  );
+  const currentEnd = nextEndChange?.previousEndDate ?? lease.endDate;
+  const effectiveChanges = activeChanges?.filter(
+    (entry) => entry.effectiveDate <= businessToday(),
+  );
+  const currentRentStart =
+    effectiveChanges?.findLast((entry) => entry.rentStartDate)?.rentStartDate ??
+    lease.rentStartDate ??
+    lease.startDate;
+  const currentEscalations =
+    effectiveChanges?.findLast((entry) => entry.escalations !== undefined)
+      ?.escalations ?? lease.escalations;
+  const rentRecord = effectiveChanges?.findLast(
+    (entry) => entry.rentAmount !== undefined,
+  );
+  const currentCycle =
+    effectiveChanges?.findLast((entry) => entry.rentCycle)?.rentCycle ??
+    lease.rentCycle;
+  const rentCycle =
+    effectiveChanges?.findLast(
+      (entry) =>
+        entry.rentCycle &&
+        rentRecord &&
+        entry.effectiveDate <= rentRecord.effectiveDate,
+    )?.rentCycle ?? lease.rentCycle;
+  const months = { MONTHLY: 1, QUARTERLY: 3, YEARLY: 12 };
+  const currentRent =
+    ((rentRecord?.rentAmount ?? lease.rentAmount) * months[currentCycle]) /
+    months[rentCycle];
+  const currentDeposit =
+    effectiveChanges?.findLast((entry) => entry.depositAmount !== undefined)
+      ?.depositAmount ?? lease.depositAmount;
+  const currentPaymentDay =
+    effectiveChanges?.findLast((entry) => entry.paymentDay !== undefined)
+      ?.paymentDay ?? lease.paymentDay;
+  const canAmend =
+    !lease.isTerminating &&
+    hasPermission(user, 'master_lease:manage') &&
+    lease.status === 'ACTIVE' &&
+    lease.performanceStatus === 'OPERATING';
   const canExit =
     isCurrent &&
     !lease.isTerminating &&
     hasPermission(user, 'master_lease:exit');
-  const hasDeposit = lease.depositAmount > 0;
+  const hasDeposit = currentDeposit > 0 || lease.depositAmount > 0;
   const depositQuery = useMasterLeasesControllerGetDeposit(lease.id, {
     query: { enabled: hasDeposit },
   });
@@ -72,6 +131,15 @@ export default function MasterLeaseDetails({
     onError: (error: Error) => Toast.show(getErrorMessage(error)),
   };
   const takeover = useMasterLeasesControllerTakeOver({ mutation: onMutation });
+  const cancel = useMasterLeasesControllerCancelAmendment({
+    mutation: {
+      ...onMutation,
+      onSuccess: async () => {
+        Toast.show({ icon: 'success', content: '变更已撤销' });
+        await queryClient.invalidateQueries();
+      },
+    },
+  });
   const remove = useMasterLeasesControllerRemove({
     mutation: {
       onSuccess: async () => {
@@ -92,6 +160,22 @@ export default function MasterLeaseDetails({
   const deleteInActionRow = embedded && hasCardActions;
   const status = lease.status;
   const statusLabel = masterLeaseStatusLabels[lease.status];
+
+  async function handleCancel(change: MasterLeaseRentChangeRecord) {
+    if (
+      !(await Dialog.confirm({
+        title: '撤销待生效变更',
+        content: `撤销原定 ${formatDate(change.effectiveDate)} 生效的变更？后续按仍有效的合同条款办理。`,
+        confirmText: '撤销变更',
+      }))
+    )
+      return;
+    cancel.mutate({
+      id: lease.id,
+      amendmentId: change.id,
+      data: { revision: change.revision ?? 0 },
+    });
+  }
 
   async function handleDelete() {
     if (remove.isPending) return;
@@ -121,6 +205,20 @@ export default function MasterLeaseDetails({
 
   return (
     <>
+      {task && (
+        <MasterLeaseTermsTask
+          lease={lease}
+          originalEnd={
+            activeChanges?.find((entry) => entry.previousEndDate !== undefined)
+              ?.previousEndDate ?? lease.endDate
+          }
+          key={typeof task === 'object' ? task.id : task}
+          mode={task === 'correct' ? 'correct' : 'amend'}
+          pending={typeof task === 'object' ? task : undefined}
+          transition={transition}
+          onClose={() => setEditing(null)}
+        />
+      )}
       <Card
         extra={
           <Tag
@@ -135,13 +233,33 @@ export default function MasterLeaseDetails({
         headerClassName="section-heading"
         title={<h2>{isCurrent ? '当前合同' : '历史合同'}</h2>}
       >
+        <div className="flex flex-wrap gap-2">
+          {canAmend && (
+            <Button
+              size="small"
+              fill="outline"
+              onClick={() => setEditing('amend')}
+            >
+              协商变更
+            </Button>
+          )}
+          {canCorrect && (
+            <Button
+              size="small"
+              fill="outline"
+              onClick={() => setEditing('correct')}
+            >
+              更正录入
+            </Button>
+          )}
+        </div>
         <DescriptionList
           className="md:[:root_&]:grid-cols-2 md:[&>div]:py-2 md:[&>div]:[border-bottom:1px_solid_var(--line)]
             [&>:first-child]:col-span-full [&>:last-child]:col-span-full"
           items={[
             {
               label: '合同起止',
-              value: `${formatDate(lease.startDate)} 至 ${formatDate(lease.endDate)}`,
+              value: `${formatDate(lease.startDate)} 至 ${formatDate(currentEnd)}`,
             },
             {
               label: '履约阶段',
@@ -186,15 +304,21 @@ export default function MasterLeaseDetails({
             { label: '房东', value: lease.landlord?.name ?? '—' },
             {
               label: '租金周期',
-              value: rentCycleLabels[lease.rentCycle] ?? lease.rentCycle,
+              value: rentCycleLabels[currentCycle] ?? currentCycle,
             },
-            { label: '每期租金', value: formatMoney(lease.rentAmount) },
-            { label: '每月付款日', value: `${lease.paymentDay} 日` },
+            {
+              label: '每期租金',
+              value: formatMoney(currentRent),
+            },
+            {
+              label: '每月付款日',
+              value: `${currentPaymentDay} 日`,
+            },
             {
               label: '付房东押金',
               value: (
                 <span className="inline-flex flex-wrap items-center justify-end gap-2">
-                  {formatMoney(lease.depositAmount)}
+                  {formatMoney(currentDeposit)}
                   {hasDeposit && (
                     <Tag
                       className="status-tag"
@@ -211,9 +335,9 @@ export default function MasterLeaseDetails({
             },
             {
               label: '起收租日期',
-              value: formatDate(lease.rentStartDate ?? lease.startDate),
+              value: formatDate(currentRentStart),
             },
-            { label: '租金递增', value: formatEscalations(lease) },
+            { label: '租金递增', value: formatEscalations(currentEscalations) },
           ]}
         />
         {hasCardActions && (
@@ -240,6 +364,125 @@ export default function MasterLeaseDetails({
           </div>
         )}
         {embedded && !deleteInActionRow && deleteButton}
+        {(Boolean(lease.rentChanges?.length) ||
+          Boolean(lease.rentCorrections?.length)) && (
+          <section>
+            <h3>合同变更记录</h3>
+            {lease.rentChanges?.map((change) => (
+              <div className="record-row" key={change.id}>
+                <div className="record-title">
+                  协商变更 · {formatDate(change.effectiveDate)} 起
+                  {change.cancelledAt
+                    ? ' · 已撤销'
+                    : change.effectiveDate > businessToday()
+                      ? ' · 待生效'
+                      : ''}
+                  {!change.cancelledAt && change.correctedAt && ' · 已更正'}
+                </div>
+                <p className="meta-text">
+                  {change.reason}
+                  {change.rentAmount !== undefined &&
+                    ` · 每期租金 ${formatMoney(change.rentAmount)}`}
+                  {change.depositAmount !== undefined &&
+                    ` · 押金 ${formatMoney(change.depositAmount)}`}
+                  {change.rentCycle &&
+                    ` · ${rentCycleLabels[change.rentCycle]}`}
+                  {change.endDate && ` · 到期日 ${formatDate(change.endDate)}`}
+                  {change.rentStartDate &&
+                    ` · 起收租日 ${formatDate(change.rentStartDate)}`}
+                  {change.escalations &&
+                    ` · 递增档位 ${formatEscalations(change.escalations)}`}
+                  {change.paymentDay !== undefined &&
+                    ` · 付款日 ${change.paymentDay} 日`}
+                </p>
+                {canAmend &&
+                  !change.cancelledAt &&
+                  change.effectiveDate > businessToday() &&
+                  (!lease.nextBillingDate ||
+                    change.effectiveDate >=
+                      lease.nextBillingDate.slice(0, 10)) && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="small"
+                        fill="outline"
+                        disabled={cancel.isPending}
+                        onClick={() => setEditing(change)}
+                      >
+                        更正变更
+                      </Button>
+                      <Button
+                        size="small"
+                        fill="none"
+                        color="danger"
+                        disabled={cancel.isPending}
+                        onClick={() => void handleCancel(change)}
+                      >
+                        撤销变更
+                      </Button>
+                    </div>
+                  )}
+              </div>
+            ))}
+            {lease.rentCorrections?.map((entry) => (
+              <div className="record-row" key={entry.createdAt}>
+                <div className="record-title">
+                  录入更正 · {formatDateTime(entry.createdAt)}
+                </div>
+                {entry.before !== entry.after && (
+                  <p className="meta-text">
+                    租金基数 {formatMoney(entry.before)} →{' '}
+                    {formatMoney(entry.after)}
+                  </p>
+                )}
+                {entry.depositAmount !== undefined &&
+                  entry.previousDepositAmount !== entry.depositAmount && (
+                    <p className="meta-text">
+                      押金 {formatMoney(entry.previousDepositAmount)} →{' '}
+                      {formatMoney(entry.depositAmount)}
+                    </p>
+                  )}
+                {entry.rentCycle &&
+                  entry.previousRentCycle !== entry.rentCycle && (
+                    <p className="meta-text">
+                      付款周期 {rentCycleLabels[entry.previousRentCycle ?? '']}{' '}
+                      → {rentCycleLabels[entry.rentCycle]}
+                    </p>
+                  )}
+                {entry.endDate && entry.previousEndDate !== entry.endDate && (
+                  <p className="meta-text">
+                    到期日 {formatDate(entry.previousEndDate)} →{' '}
+                    {formatDate(entry.endDate)}
+                  </p>
+                )}
+                {entry.startDate &&
+                  entry.previousStartDate !== entry.startDate && (
+                    <p className="meta-text">
+                      起租日 {formatDate(entry.previousStartDate)} →{' '}
+                      {formatDate(entry.startDate)}
+                    </p>
+                  )}
+                {entry.rentStartDate && (
+                  <p className="meta-text">
+                    起收租日 {formatDate(entry.previousRentStartDate)} →{' '}
+                    {formatDate(entry.rentStartDate)}
+                  </p>
+                )}
+                {entry.previousEscalations && (
+                  <p className="meta-text">
+                    递增档位 {formatEscalations(entry.previousEscalations)} →{' '}
+                    {formatEscalations(entry.escalations ?? [])}
+                  </p>
+                )}
+                {entry.previousPaymentDay !== entry.paymentDay && (
+                  <p className="meta-text">
+                    付款日 {entry.previousPaymentDay} 日 → {entry.paymentDay} 日
+                  </p>
+                )}
+                <p className="meta-text">{entry.reason}</p>
+              </div>
+            ))}
+          </section>
+        )}
       </Card>
       {lease.exitMethod === 'HANDOVER' &&
         lease.exitProgress === 'COMPLETED' && <HandoverArchive id={lease.id} />}

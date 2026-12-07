@@ -59,7 +59,7 @@ export class BillDifferencesService {
         amount,
         reason,
         operatorId,
-        [bill],
+        input.type === BillAdjustmentType.REDUCTION ? [bill] : [],
         input.requestId,
       );
     });
@@ -149,7 +149,14 @@ export class BillDifferencesService {
     }
     return {
       amount,
-      debits,
+      offsetBills:
+        amount > 0
+          ? matching.filter(
+              (item) =>
+                item.status === BillStatus.REFUND_PENDING &&
+                requireBillAmount(item) < 0,
+            )
+          : debits,
       collected,
       refund: Math.max(0, addMoney(-amount, -outstanding)),
     };
@@ -170,7 +177,7 @@ export class BillDifferencesService {
       order: { id: 'ASC' },
     });
     const original = originals.find((item) => item.id === bill.id)!;
-    const { amount, debits } = this.chargeDifference(
+    const { amount, offsetBills } = this.chargeDifference(
       original,
       originals.filter((item) => item.id !== bill.id),
       target,
@@ -183,7 +190,7 @@ export class BillDifferencesService {
       amount,
       correction.reason,
       correction.userId,
-      debits,
+      offsetBills,
       undefined,
       bill.meterType,
       statementId,
@@ -191,7 +198,7 @@ export class BillDifferencesService {
     );
   }
 
-  /** 负差额先核销同项未收款，再按余额登记实际退付。 */
+  /** 同项差额先冲抵方向相反的未结余额，真实收退款流水保持原样。 */
   private async issueDifference(
     manager: EntityManager,
     bill: Bill,
@@ -199,7 +206,7 @@ export class BillDifferencesService {
     amount: number,
     reason: string,
     operatorId: string,
-    debits: Bill[],
+    offsetBills: Bill[],
     requestId?: string,
     meterType?: Bill['meterType'],
     statementId?: string,
@@ -215,6 +222,7 @@ export class BillDifferencesService {
         correctionId,
         adjustmentType: type,
         adjustsBillId: bill.id,
+        depositType: bill.depositType ?? undefined,
         meterType: meterType ?? undefined,
         periodStart: bill.periodStart,
         periodEnd: bill.periodEnd,
@@ -223,22 +231,21 @@ export class BillDifferencesService {
       manager,
       { id: requestId, statementId },
     );
-    let remaining = type === BillAdjustmentType.REDUCTION ? -amount : 0;
-    for (const debit of debits) {
-      if (remaining <= 0) break;
-      const offset = Math.min(
-        remaining,
-        Math.max(0, addMoney(requireBillAmount(debit), -debit.paidAmount)),
-      );
-      if (!offset) continue;
-      await repo.increment({ id: debit.id }, 'settlementOffsetAmount', offset);
+    let remaining = amount;
+    for (const prior of offsetBills) {
+      if (!remaining) break;
+      const balance = addMoney(requireBillAmount(prior), -prior.paidAmount);
+      if (balance * remaining >= 0) continue;
+      const offset =
+        Math.sign(balance) * Math.min(Math.abs(remaining), Math.abs(balance));
+      await repo.increment({ id: prior.id }, 'settlementOffsetAmount', offset);
       await repo.decrement(
         { id: difference.id },
         'settlementOffsetAmount',
         offset,
       );
-      await this.payments.refreshBillTotals(debit.id, manager);
-      remaining = addMoney(remaining, -offset);
+      await this.payments.refreshBillTotals(prior.id, manager);
+      remaining = addMoney(remaining, offset);
     }
     await this.payments.refreshBillTotals(difference.id, manager);
     await recordBillAudit(

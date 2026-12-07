@@ -20,11 +20,7 @@ import {
 import type { ListDisbursementsQueryDto } from '../dto/list-disbursements-query.dto';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { startOfDay } from '../../../common/utils/date.util';
-import {
-  addMoney,
-  roundMoney,
-  subMoney,
-} from '../../../common/utils/money.util';
+import { addMoney, roundMoney } from '../../../common/utils/money.util';
 import { paginate } from '../../../common/utils/paginate';
 import {
   allocateOldestFirst,
@@ -37,6 +33,7 @@ import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { Disbursement } from '../entities/disbursement.entity';
 import {
   Expense,
+  expenseBalance,
   ExpenseSource,
   ExpenseStatus,
 } from '../entities/expense.entity';
@@ -64,6 +61,7 @@ export const assertExpensePaymentAllowed = (
     status: ExpenseStatus;
     totalAmount: number;
     paidAmount: number;
+    settlementOffsetAmount?: number;
   },
   amount: number,
 ): void => {
@@ -75,7 +73,7 @@ export const assertExpensePaymentAllowed = (
   if (amount < 0) {
     if (expense.status !== ExpenseStatus.REFUND_PENDING)
       throw new BadRequestException('仅多付应付可以登记追回');
-    const recoverable = subMoney(expense.paidAmount, expense.totalAmount);
+    const recoverable = -expenseBalance(expense);
     if (-amount > recoverable)
       throw new BadRequestException(
         `追回金额不能超过待追回金额 ¥${recoverable.toFixed(2)}`,
@@ -83,7 +81,7 @@ export const assertExpensePaymentAllowed = (
     return;
   }
   if (amount === 0) throw new BadRequestException('付款金额必须大于 0');
-  const remaining = subMoney(expense.totalAmount, expense.paidAmount);
+  const remaining = expenseBalance(expense);
   if (amount > remaining)
     throw new BadRequestException(
       `付款金额不能超过剩余应付 ¥${remaining.toFixed(2)}`,
@@ -182,12 +180,13 @@ export class ExpensePaymentsService {
       expense.openingPaidAmount ?? 0,
       ...expense.disbursements.map((disbursement) => disbursement.amount),
     );
+    const balance = expenseBalance({ ...expense, paidAmount, totalAmount });
     const status =
       expense.status === ExpenseStatus.VOID
         ? ExpenseStatus.VOID
-        : paidAmount > totalAmount
+        : balance < 0
           ? ExpenseStatus.REFUND_PENDING
-          : paidAmount >= totalAmount
+          : balance === 0
             ? ExpenseStatus.PAID
             : ExpenseStatus.UNPAID;
 
@@ -203,9 +202,22 @@ export class ExpensePaymentsService {
         (a, b) =>
           new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
       )[0];
+      const depositExpenses = await this.expenses(manager).find({
+        where: {
+          masterLeaseId: expense.masterLeaseId,
+          source: ExpenseSource.DEPOSIT,
+        },
+        select: { id: true, paidAmount: true },
+      });
+      const paid = addMoney(
+        paidAmount,
+        ...depositExpenses
+          .filter((row) => row.id !== expense.id)
+          .map((row) => row.paidAmount),
+      );
       await this.landlordDepositService.syncPayFromExpense(
         expense.masterLeaseId,
-        paidAmount,
+        paid,
         manager,
         lastDisbursement
           ? {
@@ -409,8 +421,7 @@ export class ExpensePaymentsService {
     const paymentAmount = roundMoney(request.amount);
     if (paymentAmount <= 0) throw new BadRequestException('付款金额必须大于 0');
     const totalRemaining = expenses.reduce(
-      (sum, expense) =>
-        addMoney(sum, subMoney(expense.totalAmount, expense.paidAmount)),
+      (sum, expense) => addMoney(sum, expenseBalance(expense)),
       0,
     );
     if (paymentAmount > totalRemaining)
@@ -420,7 +431,7 @@ export class ExpensePaymentsService {
     const { allocations } = allocateOldestFirst(
       expenses.map((expense) => ({
         id: expense.id,
-        remaining: subMoney(expense.totalAmount, expense.paidAmount),
+        remaining: expenseBalance(expense),
       })),
       paymentAmount,
     );

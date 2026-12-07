@@ -83,13 +83,12 @@ export class DepositSettlementService {
         deductedAmount: deposit.deductedAmount ?? 0,
         refundedAmount: deposit.refundedAmount ?? 0,
       });
-      const snapshot =
+      const updated =
         await this.settlementBills.reconcileDepositBillForCheckout(
           deposit,
           manager,
         );
-      if (snapshot && !snapshots.has(snapshot.billId))
-        snapshots.set(snapshot.billId, snapshot);
+      for (const snapshot of updated) snapshots.set(snapshot.billId, snapshot);
       if (
         deposit.type === DepositType.ROOM &&
         transferRoomDeposit !== undefined

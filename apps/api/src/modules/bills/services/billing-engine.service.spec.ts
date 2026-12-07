@@ -1,3 +1,4 @@
+import { ContractDepositBillsService } from './contract-deposit-bills.service';
 import { BillDifferencesService } from './bill-differences.service';
 import { LeaseChargesService } from './lease-charges.service';
 import { BillingAttempt } from '../../../shared/database/billing-attempt.entity';
@@ -195,6 +196,7 @@ describe('BillingEngineService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         BillingEngineService,
+        { provide: ContractDepositBillsService, useValue: {} },
         { provide: BillDifferencesService, useValue: {} },
         {
           provide: LeaseChargesService,

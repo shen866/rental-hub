@@ -117,6 +117,18 @@ export class RoomLifecycleService extends PropertyRoomRecords {
     });
   }
 
+  /** 合同录入更正只改尚未入住的交接日期。 */
+  async correctScheduledMoveIn(
+    manager: EntityManager,
+    id: string,
+    start: string,
+  ) {
+    await this.roomRepo(manager).update(
+      { id, status: RoomStatus.PENDING_MOVE_IN },
+      { handoverOn: start },
+    );
+  }
+
   /** 起租日已到且租约仍占用的房间，在同一条语句中完成入住。 */
   async completeDueMoveIns(manager: EntityManager, day: string) {
     await this.roomRepo(manager).update(

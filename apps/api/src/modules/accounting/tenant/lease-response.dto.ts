@@ -5,7 +5,12 @@ import { Room } from '../../apartments/entities/room.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import { Deposit } from '../../deposit-accounts/entities/deposit.entity';
 import { LeaseFee } from '../../leases/entities/lease-fee.entity';
-import { LeaseStatus, RentCycle } from '../../leases/entities/lease.entity';
+import {
+  LeaseStatus,
+  RentCycle,
+  LeaseRentChangeRecord,
+  LeaseAgreedFee,
+} from '../../leases/entities/lease.entity';
 import { LeaseAmendment } from '../../leases/entities/lease-amendment.entity';
 
 /** 租约响应基础（标量字段 + hasExpired 过期标记） */
@@ -148,4 +153,10 @@ export class LeaseDetailResponseDto extends LeaseWithRelationsDto {
   /** 租约合同照片（租客侧/房东侧，不含文件内容，预览走 contracts/:id/file 端点） */
   contracts: LeaseContractResponseDto[];
   amendments: LeaseAmendment[];
+
+  rentChanges?: LeaseRentChangeRecord[];
+
+  editableRentChangeIds?: string[];
+
+  effectiveFees?: LeaseAgreedFee[];
 }

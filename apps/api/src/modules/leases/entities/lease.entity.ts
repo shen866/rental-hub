@@ -1,3 +1,8 @@
+import { RentCycle } from '../../../shared/rent-cycle';
+import { datedTermOn } from '../../../common/utils/dated-rates';
+import { cycleRentOn } from '../../../common/utils/billing-cycle';
+export { CYCLE_MONTHS, RentCycle } from '../../../shared/rent-cycle';
+import { RentChangeRecord } from '../../../shared/rent-change.dto';
 import { ManagementHandover } from '../../master-leases/entities/management-handover.entity';
 import type { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
 import {
@@ -24,20 +29,6 @@ import { Tenant } from '../../tenants/entities/tenant.entity';
 import { Deposit } from '../../deposit-accounts/entities/deposit.entity';
 import { LeaseContract } from './lease-contract.entity';
 import { LeaseFee } from './lease-fee.entity';
-
-/** 付款周期 */
-export enum RentCycle {
-  MONTHLY = 'MONTHLY',
-  QUARTERLY = 'QUARTERLY',
-  YEARLY = 'YEARLY',
-}
-
-/** 付款周期对应的月数（应收出账 / 应付出账 / 尾期折算共用） */
-export const CYCLE_MONTHS: Record<RentCycle, number> = {
-  [RentCycle.MONTHLY]: 1,
-  [RentCycle.QUARTERLY]: 3,
-  [RentCycle.YEARLY]: 12,
-};
 
 /** 合同从签约到结束的履约状态。 */
 export enum LeaseStatus {
@@ -94,6 +85,10 @@ export const canSettleLease = (lease: Lease) =>
   where: '"deletedAt" IS NULL',
 })
 export class Lease {
+  /** 按生效日升序存放已登记的协商租金。 */
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  rentChanges?: LeaseRentChangeRecord[];
+
   @ApiHideProperty()
   @Column({ type: 'varchar', nullable: true })
   legacyStage?: LegacyLeaseStage | null;
@@ -227,6 +222,11 @@ export class Lease {
   @Column({ type: 'date', nullable: true })
   nextBillingDate?: Date | null;
 
+  /** 首期已经出账后，更正起租日仅补差，后续仍沿用已出账的周期边界。 */
+  @ApiHideProperty()
+  @Column({ type: 'date', nullable: true })
+  billingAnchorDate?: Date | null;
+
   /** 每期租金 */
   @Column('decimal', {
     precision: 12,
@@ -305,4 +305,51 @@ export class Lease {
 
   @DeleteDateColumn()
   deletedAt?: Date | null;
+}
+
+export class LeaseAgreedFee {
+  name: string;
+  amount: number;
+}
+
+export class LeaseRentChangeRecord extends RentChangeRecord {
+  waterUnitPrice?: number;
+  powerUnitPrice?: number;
+  fees?: LeaseAgreedFee[];
+}
+
+/** 续约保留旧版本的计费记录，并仅向新版本携带尚未生效的协商条款。 */
+export function rentChangesForVersion(
+  lease: Pick<Lease, 'id' | 'termsVersionId' | 'rentChanges'>,
+  versionId = lease.termsVersionId ?? lease.id,
+) {
+  return (lease.rentChanges ?? []).filter(
+    (change) =>
+      !change.cancelledAt && change.termsVersionIds?.includes(versionId),
+  );
+}
+
+export function leaseRentOn(
+  lease: Pick<
+    Lease,
+    'id' | 'termsVersionId' | 'rentChanges' | 'rentAmount' | 'rentCycle'
+  >,
+  day: string,
+) {
+  return cycleRentOn(
+    day,
+    lease.rentAmount,
+    lease.rentCycle,
+    rentChangesForVersion(lease),
+  );
+}
+
+/** 换房结转及新合同统一取交接日有效的约定押金。 */
+export function leaseDepositOn(lease: Lease, day: string | Date) {
+  return datedTermOn(
+    day,
+    'depositAmount',
+    lease.depositAmount,
+    rentChangesForVersion(lease),
+  );
 }

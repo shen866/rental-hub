@@ -1,3 +1,5 @@
+import { datedTermOn } from '../../../common/utils/dated-rates';
+import { rentChangesForVersion } from '../../leases/entities/lease.entity';
 import { randomUUID } from 'node:crypto';
 import {
   businessDateStart,
@@ -349,8 +351,14 @@ export class MeterReadingsService {
     terminateDate: Date,
     manager: EntityManager,
   ) {
-    const unitPrice =
-      type === MeterType.WATER ? lease.waterUnitPrice : lease.powerUnitPrice;
+    const field =
+      type === MeterType.WATER ? 'waterUnitPrice' : 'powerUnitPrice';
+    const unitPrice = datedTermOn(
+      terminateDate,
+      field,
+      lease[field],
+      rentChangesForVersion(lease),
+    );
     const meter = await this.metersService.findRoomMeter(
       lease.roomId,
       type,
@@ -459,8 +467,14 @@ export class MeterReadingsService {
     const tenancy = { leaseId: lease.id };
     const finalMonth = monthOf(terminateDate);
     const lastBilledMonth = monthOf(tailStart);
-    const unitPrice =
-      type === MeterType.WATER ? lease.waterUnitPrice : lease.powerUnitPrice;
+    const field =
+      type === MeterType.WATER ? 'waterUnitPrice' : 'powerUnitPrice';
+    const unitPrice = datedTermOn(
+      terminateDate,
+      field,
+      lease[field],
+      rentChangesForVersion(lease),
+    );
 
     if (finalMonth <= lastBilledMonth) {
       const monthReading = await findTenancyReadingAtMonth(

@@ -1,3 +1,4 @@
+import { LandlordDepositService } from '../../deposit-accounts';
 import { BillingAttempt } from '../../../shared/database/billing-attempt.entity';
 import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -111,6 +112,7 @@ describe('ExpenseEngineService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ExpenseEngineService,
+        { provide: LandlordDepositService, useValue: {} },
         { provide: DataSource, useValue: dataSource },
         { provide: ExpensePaymentsService, useValue: paymentsService },
         { provide: MasterLeaseQueryService, useValue: masterLeaseQueries },

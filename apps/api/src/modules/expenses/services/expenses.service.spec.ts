@@ -18,13 +18,19 @@ describe('ExpensesService.void / remove', () => {
     findOne: jest.Mock;
     update: jest.Mock;
     delete: jest.Mock;
+    existsBy: jest.Mock;
   };
   let expenseItemsRepo: { update: jest.Mock; findBy: jest.Mock };
   let disbursementsRepo: { existsBy: jest.Mock; delete: jest.Mock };
   let expenseAuditsRepo: { save: jest.Mock };
 
   beforeEach(async () => {
-    expensesRepo = { findOne: jest.fn(), update: jest.fn(), delete: jest.fn() };
+    expensesRepo = {
+      findOne: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      existsBy: jest.fn().mockResolvedValue(false),
+    };
     expenseItemsRepo = { update: jest.fn(), findBy: jest.fn() };
     disbursementsRepo = {
       existsBy: jest.fn().mockResolvedValue(false),

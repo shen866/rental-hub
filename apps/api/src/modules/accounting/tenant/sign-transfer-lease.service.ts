@@ -1,3 +1,5 @@
+import { datedTermOn } from '../../../common/utils/dated-rates';
+import { rentChangesForVersion } from '../../leases/entities/lease.entity';
 import { MetersService } from '../../apartments';
 import {
   findManagedLease,
@@ -10,7 +12,12 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { EntityManager } from 'typeorm';
 import { depositAvailable, subMoney } from '../../../common/utils/money.util';
-import { Lease, LeaseStatus } from '../../leases/entities/lease.entity';
+import {
+  Lease,
+  LeaseStatus,
+  leaseRentOn,
+  leaseDepositOn,
+} from '../../leases/entities/lease.entity';
 import type { TransferLeaseDto } from './transfer-lease.dto';
 import {
   Deposit,
@@ -63,20 +70,43 @@ export class SignTransferLeaseService {
     if (!dayjs(endDate).isAfter(startDate, 'day'))
       throw new BadRequestException('结束日必须晚于起租日期');
     const roomId = dto.targetRoomId;
-    const signable = await this.leasesService.assertSignable({
+    const rentAmount =
+      dto.rentAmount ??
+      leaseRentOn(oldLease, dayjs.utc(startDate).format('YYYY-MM-DD'));
+    const rentCycle =
+      dto.rentCycle ??
+      datedTermOn(
+        startDate,
+        'rentCycle',
+        oldLease.rentCycle,
+        rentChangesForVersion(oldLease),
+      );
+    const changes = rentChangesForVersion(oldLease);
+    const terms = this.leasesService.resolveLeaseTerms({
+      rentAmount,
+      waterUnitPrice:
+        dto.waterUnitPrice ??
+        datedTermOn(
+          startDate,
+          'waterUnitPrice',
+          oldLease.waterUnitPrice,
+          changes,
+        ),
+      powerUnitPrice:
+        dto.powerUnitPrice ??
+        datedTermOn(
+          startDate,
+          'powerUnitPrice',
+          oldLease.powerUnitPrice,
+          changes,
+        ),
+    });
+    const { masterLease } = await this.leasesService.assertSignable({
       roomId,
       startDate: startDate.toISOString(),
       endDate: endDate.toISOString(),
-      rentCycle: dto.rentCycle ?? oldLease.rentCycle,
-      rentAmount: dto.rentAmount ?? oldLease.rentAmount,
-      waterUnitPrice: dto.waterUnitPrice ?? oldLease.waterUnitPrice,
-      powerUnitPrice: dto.powerUnitPrice ?? oldLease.powerUnitPrice,
-    });
-    const masterLease = signable.masterLease;
-    const terms = this.leasesService.resolveLeaseTerms({
-      rentAmount: dto.rentAmount ?? oldLease.rentAmount,
-      waterUnitPrice: dto.waterUnitPrice ?? oldLease.waterUnitPrice,
-      powerUnitPrice: dto.powerUnitPrice ?? oldLease.powerUnitPrice,
+      rentCycle,
+      ...terms,
     });
     const currentMasterLease = await manager
       .getRepository(MasterLease)
@@ -109,11 +139,12 @@ export class SignTransferLeaseService {
     const roomDeposit = deposits.find(
       (deposit) => deposit.type === DepositType.ROOM,
     );
-    const depositAmount = dto.roomDepositAmount ?? current.depositAmount;
+    const depositAmount =
+      dto.roomDepositAmount ?? leaseDepositOn(current, startDate);
     const successor = await createTransferContract(
       manager,
       current,
-      dto,
+      { ...dto, rentCycle },
       roomId,
       masterLease.id,
       startDate,

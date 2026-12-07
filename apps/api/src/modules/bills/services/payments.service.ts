@@ -1,3 +1,4 @@
+import { BillCategory } from '../entities/receivable.types';
 import {
   collectibleAmount,
   recoverableAmount,
@@ -33,7 +34,10 @@ import {
   subMoney,
 } from '../../../common/utils/money.util';
 import { allocatePayment } from './allocation';
-import { DepositStatus } from '../../deposit-accounts/entities/deposit.entity';
+import {
+  DepositStatus,
+  DepositType,
+} from '../../deposit-accounts/entities/deposit.entity';
 import { Lease } from '../../leases/entities/lease.entity';
 import { DepositService } from '../../deposit-accounts';
 import { isImportedLeaseManaged, LeaseLifecycleService } from '../../leases';
@@ -237,7 +241,14 @@ export class PaymentsService {
         await refundRepo.save({ billId, remainingAmount, auditId: null });
     }
 
-    const deposits = await this.depositService.listByBillId(bill.id, manager);
+    const depositBillId =
+      bill.category === BillCategory.DEPOSIT
+        ? (bill.adjustsBillId ?? bill.id)
+        : bill.id;
+    const deposits = await this.depositService.listByBillId(
+      depositBillId,
+      manager,
+    );
     const activeDeposits = deposits.filter((deposit) =>
       [
         DepositStatus.UNPAID,
@@ -256,7 +267,16 @@ export class PaymentsService {
               new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
           )[0];
       for (const deposit of activeDeposits) {
-        const share = Math.min(Math.max(0, cashPaidAmount), deposit.amount);
+        const share =
+          bill.category === BillCategory.DEPOSIT &&
+          bill.depositType === DepositType.ROOM
+            ? await this.contractDepositCash(
+                depositBillId,
+                bill,
+                cashPaidAmount,
+                manager,
+              )
+            : Math.min(Math.max(0, cashPaidAmount), deposit.amount);
         await this.depositService.syncChargeFromBill(
           deposit.id,
           share,
@@ -321,7 +341,7 @@ export class PaymentsService {
       });
       for (const allocation of allocations)
         await this.depositService.assertReversibleByBill(
-          allocation.billId,
+          await this.depositOriginalId(allocation.billId, manager),
           manager,
         );
 
@@ -430,7 +450,10 @@ export class PaymentsService {
           ...new Set(allocations.map((allocation) => allocation.billId)),
         ];
         for (const billId of involvedBillIds)
-          await this.depositService.assertReversibleByBill(billId, manager);
+          await this.depositService.assertReversibleByBill(
+            await this.depositOriginalId(billId, manager),
+            manager,
+          );
 
         const grossAllocated = addMoney(
           ...allocations
@@ -1070,6 +1093,37 @@ export class PaymentsService {
         category: updated?.category,
         confirmation: updated?.confirmation,
       },
+    );
+  }
+  private async depositOriginalId(id: string, manager: EntityManager) {
+    const bill = await this.bills(manager).findOneBy({ id });
+    return bill?.category === BillCategory.DEPOSIT
+      ? (bill.adjustsBillId ?? id)
+      : id;
+  }
+
+  /** 原单和调整单的实收一起过押金台账，账单抵扣不计为现金。 */
+  private async contractDepositCash(
+    id: string,
+    current: Bill,
+    currentCash: number,
+    manager?: EntityManager,
+  ) {
+    const repo = this.bills(manager);
+    const bills = await repo.find({
+      where: [{ id }, { adjustsBillId: id, category: BillCategory.DEPOSIT }],
+      relations: { allocations: true },
+    });
+    return addMoney(
+      currentCash,
+      ...bills
+        .filter((bill) => bill.id !== current.id)
+        .map((bill) =>
+          addMoney(
+            bill.openingPaidAmount ?? 0,
+            ...(bill.allocations ?? []).map((entry) => entry.amount),
+          ),
+        ),
     );
   }
 }

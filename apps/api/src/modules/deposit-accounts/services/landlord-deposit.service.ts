@@ -79,6 +79,22 @@ export class LandlordDepositService {
     );
   }
 
+  /** 同步合同约定押金金额，实收和退款仍从流水推导。 */
+  async setContractAmount(id: string, amount: number, manager: EntityManager) {
+    const deposit = await this.deposits(manager).findOneBy({
+      masterLeaseId: id,
+    });
+    if (!deposit) {
+      if (!amount) return null;
+      return this.create({ masterLeaseId: id, amount }, manager);
+    }
+    if (deposit.amount !== amount) {
+      await this.deposits(manager).update(deposit.id, { amount });
+      await this.refresh(deposit.id, manager);
+    }
+    return deposit;
+  }
+
   /** 查拿房合同的押金记录（每份合同一份） */
   findByMasterLease(
     masterLeaseId: string,

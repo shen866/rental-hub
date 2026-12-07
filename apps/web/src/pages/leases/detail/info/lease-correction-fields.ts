@@ -1,4 +1,5 @@
 import type { LeaseCorrectionVersionDto } from '@rental-hub/api-client';
+import { rentCycleLabels } from '../../../../lib/labels';
 import { formatMoney } from '../../../../lib/format';
 
 export const correctionAmounts = [
@@ -18,6 +19,34 @@ export function correctionChanges(
       label,
       value: `${before[key]} → ${after[key]} ${unit}`,
     }));
+  if (before.paymentDay !== after.paymentDay && after.paymentDay !== undefined)
+    rows.push({
+      label: '付款日',
+      value: `${before.paymentDay ?? '未录入'} → ${after.paymentDay} 日`,
+    });
+  if (
+    before.depositAmount !== after.depositAmount &&
+    after.depositAmount !== undefined
+  )
+    rows.push({
+      label: '房租押金',
+      value: `${formatMoney(before.depositAmount)} → ${formatMoney(after.depositAmount)}`,
+    });
+  if (before.rentCycle !== after.rentCycle && after.rentCycle)
+    rows.push({
+      label: '付款周期',
+      value: `${rentCycleLabels[before.rentCycle ?? ''] ?? '未录入'} → ${rentCycleLabels[after.rentCycle]}`,
+    });
+  for (const [key, label] of [
+    ['startDate', '起租日'],
+    ['endDate', '到期日'],
+  ] as const) {
+    if (after[key] !== undefined && before[key] !== after[key])
+      rows.push({
+        label,
+        value: `${before[key] ?? '不定期'} → ${after[key] ?? '不定期'}`,
+      });
+  }
   const oldFees = new Map(before.fees?.map((f) => [f.name, f.amount]));
   const newFees = new Map(after.fees?.map((f) => [f.name, f.amount]));
   for (const name of new Set([...oldFees.keys(), ...newFees.keys()])) {

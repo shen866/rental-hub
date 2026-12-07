@@ -152,37 +152,51 @@ export class SettlementBillService {
     }
   }
 
-  /** 未收押金不再追收；部分实收保留为押金应收，供退租清算。 */
+  /** 退租不再追收未付押金。原单和补差单均保存可恢复快照。 */
   async reconcileDepositBillForCheckout(
     deposit: Deposit,
     manager: EntityManager,
-  ): Promise<DepositBillSnapshot | undefined> {
-    if (!deposit.billId) return;
-    const bill = await manager.getRepository(Bill).findOne({
-      where: { id: deposit.billId },
+  ) {
+    if (!deposit.billId) return [];
+    const statuses = In([
+      BillStatus.UNPAID,
+      BillStatus.PARTIAL,
+      BillStatus.PENDING,
+      BillStatus.REFUND_PENDING,
+    ]);
+    const repo = manager.getRepository(Bill);
+    const bills = await repo.find({
+      where: [
+        { id: deposit.billId, status: statuses },
+        {
+          adjustsBillId: deposit.billId,
+          category: BillCategory.DEPOSIT,
+          status: statuses,
+        },
+      ],
       relations: { allocations: true },
     });
-    if (
-      !bill ||
-      ![BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING].includes(
-        bill.status,
-      )
-    )
-      return;
-    const snapshot = {
-      billId: bill.id,
-      totalAmount: requireBillAmount(bill),
-      amountLockedAt: bill.amountLockedAt?.toISOString() ?? null,
-    };
-    const cash = addMoney(
-      bill.openingPaidAmount ?? 0,
-      ...(bill.allocations ?? []).map((allocation) => allocation.amount),
-    );
-    await manager
-      .getRepository(Bill)
-      .update(bill.id, { totalAmount: Math.max(0, cash) });
-    await this.paymentsService.refreshBillTotals(bill.id, manager);
-    return snapshot;
+    const snapshots: DepositBillSnapshot[] = [];
+    for (const bill of bills) {
+      snapshots.push({
+        billId: bill.id,
+        totalAmount: requireBillAmount(bill),
+        amountLockedAt: bill.amountLockedAt?.toISOString() ?? null,
+      });
+      const cash = addMoney(
+        bill.openingPaidAmount ?? 0,
+        ...(bill.allocations ?? []).map((allocation) => allocation.amount),
+      );
+      const settledAmount = addMoney(cash, bill.settlementOffsetAmount ?? 0);
+      await repo.update(bill.id, {
+        totalAmount:
+          (bill.totalAmount ?? 0) < 0
+            ? Math.min(0, settledAmount)
+            : Math.max(0, settledAmount),
+      });
+      await this.paymentsService.refreshBillTotals(bill.id, manager);
+    }
+    return snapshots;
   }
 
   /** 恢复原额后重新核对现有核销，撤销仅因退租收敛产生的金额锁。 */

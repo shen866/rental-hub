@@ -35,10 +35,7 @@ describe('DepositSettlementService（结算中的押金处理）', () => {
       },
     ]);
     // 押金账单已结清，不应再作废
-    harness.repos.bill.findOne.mockResolvedValue({
-      id: 'db1',
-      status: BillStatus.PAID,
-    });
+    harness.repos.bill.find.mockResolvedValue([]);
 
     const result = await service.settleDeposits(
       buildLease(),
@@ -94,12 +91,14 @@ describe('DepositSettlementService（结算中的押金处理）', () => {
         billId: 'db1',
       },
     ]);
-    harness.repos.bill.findOne.mockResolvedValue({
-      id: 'db1',
-      totalAmount: 1000,
-      status: BillStatus.UNPAID,
-      source: BillSource.DEPOSIT,
-    });
+    harness.repos.bill.find.mockResolvedValue([
+      {
+        id: 'db1',
+        totalAmount: 1000,
+        status: BillStatus.UNPAID,
+        source: BillSource.DEPOSIT,
+      },
+    ]);
 
     const result = await service.settleDeposits(
       buildLease(),
@@ -134,12 +133,14 @@ describe('DepositSettlementService（结算中的押金处理）', () => {
         billId: 'deposit1',
       },
     ]);
-    harness.repos.bill.findOne.mockResolvedValue({
-      id: 'deposit1',
-      status: BillStatus.PARTIAL,
-      totalAmount: 1000,
-      allocations: [{ amount: 500 }],
-    });
+    harness.repos.bill.find.mockResolvedValue([
+      {
+        id: 'deposit1',
+        status: BillStatus.PARTIAL,
+        totalAmount: 1000,
+        allocations: [{ amount: 500 }],
+      },
+    ]);
     await service.settleDeposits(
       buildLease(),
       PaymentMethod.CASH,

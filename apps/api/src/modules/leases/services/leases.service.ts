@@ -1,3 +1,6 @@
+import { billingMonthsOn } from '../entities/rental-month';
+import { leaseFeesOn } from '../entities/dated-lease-fees';
+import { datedTermOn } from '../../../common/utils/dated-rates';
 import { randomUUID } from 'node:crypto';
 import {
   ConflictException,
@@ -9,7 +12,12 @@ import { isNetworkFee } from '../entities/network-fee';
 
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, ILike, In, Raw, Repository } from 'typeorm';
-import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
+import {
+  businessDateStart,
+  businessToday,
+  dateKeyOf,
+  startOfDay,
+} from '../../../common/utils/date.util';
 import { resolvePagination } from '../../../common/utils/paginate';
 import { mulMoney } from '../../../common/utils/money.util';
 import { ApartmentsService } from '../../apartments';
@@ -32,6 +40,9 @@ import {
   CYCLE_MONTHS,
   canSettleLease,
   LegacyLeaseStage,
+  leaseRentOn,
+  rentChangesForVersion,
+  type LeaseRentChangeRecord,
 } from '../entities/lease.entity';
 import { allocateLeaseRef } from './lease-ref';
 import {
@@ -187,11 +198,19 @@ export class LeasesService {
 
   /** 按累计金额折月取整到分，避免逐项四舍五入使明细与合同月均总额相差一分。 */
   private monthlyContractItems(lease: Lease) {
-    const months = CYCLE_MONTHS[lease.rentCycle];
-    const fees = [...lease.fees].sort((a, b) => a.id.localeCompare(b.id));
+    const day = businessDateStart();
+    const months = billingMonthsOn(lease, day);
+    const fees = leaseFeesOn(
+      [...lease.fees].sort((a, b) => a.id.localeCompare(b.id)),
+      rentChangesForVersion(lease),
+      day,
+    );
     let periodCents = 0;
     let monthlyCents = 0;
-    return [{ name: '租金', amount: lease.rentAmount }, ...fees].map((fee) => {
+    return [
+      { name: '租金', amount: leaseRentOn(lease, businessToday()) },
+      ...fees,
+    ].map((fee) => {
       periodCents += Math.round(fee.amount * 100);
       const nextMonthlyCents = Math.round(periodCents / months);
       const amount = (nextMonthlyCents - monthlyCents) / 100;
@@ -369,6 +388,109 @@ export class LeasesService {
     return lease;
   }
 
+  /** 调用方在锁定租约的同一事务内更新受影响的应收。 */
+  async saveRentChanges(
+    manager: EntityManager,
+    id: string,
+    rentChanges: LeaseRentChangeRecord[],
+    endDate?: string | null,
+  ) {
+    await manager.getRepository(Lease).update(id, {
+      rentChanges,
+      endDate:
+        endDate === undefined
+          ? undefined
+          : endDate
+            ? startOfDay(endDate).toDate()
+            : null,
+    });
+  }
+
+  /** 合同期限须覆盖已确认的交接计划，并避开上下游签约冲突。 */
+  async validateContractDates(
+    manager: EntityManager,
+    lease: Lease,
+    startDate: string,
+    endDate: string | null,
+  ) {
+    if (endDate && endDate <= startDate)
+      throw new BadRequestException('结束日期须晚于起租日期');
+    const upstream = await manager
+      .getRepository(MasterLease)
+      .findOneByOrFail({ id: lease.masterLeaseId });
+    if (
+      startDate < dateKeyOf(upstream.startDate) ||
+      (endDate && endDate > dateKeyOf(upstream.endDate))
+    )
+      throw new ConflictException('更正后的租期超出拿房合同期限');
+    if (startDate > dateKeyOf(lease.startDate)) {
+      const room = await manager
+        .getRepository(Room)
+        .findOneBy({ id: lease.roomId });
+      const occupied =
+        lease.occupiesRoom &&
+        (room?.status === RoomStatus.OCCUPIED ||
+          room?.status === RoomStatus.PENDING_MOVE_OUT);
+      if (
+        lease.transferFromLeaseId ||
+        lease.managementHandoverId ||
+        lease.renewedFromLeaseId ||
+        occupied
+      ) {
+        // 已入住后把起租日提前，再改回时，仍以首次更正前已经履行的日期为界。
+        const history = await manager.getRepository(LeaseAmendment).find({
+          where: { leaseId: lease.id },
+          order: { createdAt: 'ASC', id: 'ASC' },
+        });
+        const firstMove = history.find(
+          (entry) =>
+            entry.correction &&
+            typeof entry.before.startDate === 'string' &&
+            typeof entry.after.startDate === 'string' &&
+            entry.before.startDate !== entry.after.startDate &&
+            dateKeyOf(entry.before.startDate) <= businessToday(entry.createdAt),
+        );
+        const occupiedFrom =
+          typeof firstMove?.before.startDate === 'string'
+            ? dateKeyOf(firstMove.before.startDate)
+            : dateKeyOf(lease.startDate);
+        if (startDate > occupiedFrom)
+          throw new ConflictException('起租日与已入住或交接记录冲突');
+      }
+    }
+    if (lease.terminatedAt && startDate > businessToday(lease.terminatedAt))
+      throw new ConflictException('起租日不得晚于已办结的退租日期');
+    const checkout = lease.checkoutPlan?.terminateDate;
+    if (
+      endDate &&
+      [checkout, lease.plannedTransferDate].some((day) => day && day > endDate)
+    )
+      throw new ConflictException('租期与现有退房或换房计划冲突');
+    const rows = await manager.query<{ conflict: boolean }[]>(
+      `
+      SELECT EXISTS (
+        SELECT FROM leases other
+        WHERE other.id <> $1 AND other."roomId" = $2 AND other."deletedAt" IS NULL
+          AND other."legacyStage" IS DISTINCT FROM 'VOID'
+          AND daterange(other."startDate", GREATEST(other."startDate", COALESCE(LEAST(other."endDate", (SELECT MAX(c."terminateDate") FROM checkouts c WHERE c."leaseId"=other.id AND c.status='SETTLED')), 'infinity'::date)), '[]') &&
+              daterange($3::date, LEAST($4::date, (SELECT MAX(c."terminateDate") FROM checkouts c WHERE c."leaseId"=$1 AND c.status='SETTLED')), '[]')
+      ) AS conflict
+    `,
+      [lease.id, lease.roomId, startDate, endDate],
+    );
+    if (rows[0]?.conflict)
+      throw new ConflictException('租期与同一房间的其他合同冲突');
+  }
+
+  syncCorrectedMoveIn(manager: EntityManager, lease: Lease, start: string) {
+    if (lease.occupiesRoom)
+      return this.roomLifecycle.correctScheduledMoveIn(
+        manager,
+        lease.roomId,
+        start,
+      );
+  }
+
   /** 生效租约变更仍受拿房合同期限约束。 */
   async applyRenewal(
     id: string,
@@ -401,9 +523,23 @@ export class LeasesService {
         },
       });
     const terms = this.resolveLeaseTerms({
-      rentAmount: dto.rentAmount ?? lease.rentAmount,
-      waterUnitPrice: dto.waterUnitPrice ?? lease.waterUnitPrice,
-      powerUnitPrice: dto.powerUnitPrice ?? lease.powerUnitPrice,
+      rentAmount: dto.rentAmount ?? leaseRentOn(lease, businessToday()),
+      waterUnitPrice:
+        dto.waterUnitPrice ??
+        datedTermOn(
+          businessDateStart(),
+          'waterUnitPrice',
+          lease.waterUnitPrice,
+          rentChangesForVersion(lease),
+        ),
+      powerUnitPrice:
+        dto.powerUnitPrice ??
+        datedTermOn(
+          businessDateStart(),
+          'powerUnitPrice',
+          lease.powerUnitPrice,
+          rentChangesForVersion(lease),
+        ),
     });
     await this.dataSource.transaction(async (manager) => {
       const currentMasterLease = await manager
@@ -446,10 +582,39 @@ export class LeasesService {
       if (currentLease.updatedAt?.getTime() !== lease.updatedAt?.getTime())
         throw new ConflictException('合同条款已变化，请刷新后重新续约');
       const versionId = randomUUID();
+      const futureAgreements = new Set(
+        rentChangesForVersion(currentLease)
+          .filter((change) => change.effectiveDate > businessToday())
+          .map((change) => change.id),
+      );
+      const rentChanges = currentLease.rentChanges?.map((change) =>
+        futureAgreements.has(change.id)
+          ? {
+              ...change,
+              termsVersionIds: [...(change.termsVersionIds ?? []), versionId],
+            }
+          : change,
+      );
+      const activeAgreements = rentChangesForVersion(currentLease);
+      const renewedCycle =
+        dto.rentCycle ??
+        datedTermOn(
+          businessToday(),
+          'rentCycle',
+          currentLease.rentCycle,
+          activeAgreements,
+        );
+      const renewedDeposit = datedTermOn(
+        businessToday(),
+        'depositAmount',
+        currentLease.depositAmount,
+        activeAgreements,
+      );
       const updated = await manager.getRepository(Lease).update(
         { id, status: currentLease.status },
         {
           termsVersionId: versionId,
+          rentChanges,
           ...(endDate
             ? {
                 status: LeaseStatus.ACTIVE,
@@ -460,10 +625,16 @@ export class LeasesService {
               }
             : {}),
           ...(dto.autoRenew !== undefined ? { autoRenew: dto.autoRenew } : {}),
-          ...(dto.rentCycle ? { rentCycle: dto.rentCycle } : {}),
-          ...(dto.paymentDay !== undefined
-            ? { paymentDay: dto.paymentDay }
-            : {}),
+          rentCycle: renewedCycle,
+          depositAmount: renewedDeposit,
+          paymentDay:
+            dto.paymentDay ??
+            datedTermOn(
+              businessDateStart(),
+              'paymentDay',
+              currentLease.paymentDay,
+              rentChangesForVersion(currentLease),
+            ),
           rentAmount: terms.rentAmount,
           waterUnitPrice: terms.waterUnitPrice,
           powerUnitPrice: terms.powerUnitPrice,
@@ -472,7 +643,17 @@ export class LeasesService {
       if (!updated.affected) {
         throw new BadRequestException('租约状态已变化，请刷新后重试');
       }
-      if (dto.fees !== undefined) await replaceLeaseFees(manager, id, dto.fees);
+      const currentAgreements = rentChangesForVersion(currentLease);
+      const day = businessDateStart();
+      const agreedFees = currentAgreements.some(
+        (change) =>
+          change.fees && !startOfDay(change.effectiveDate).isAfter(day, 'day'),
+      )
+        ? leaseFeesOn(lease.fees ?? [], currentAgreements, day)
+        : undefined;
+      const renewalFees = dto.fees ?? agreedFees;
+      if (renewalFees !== undefined)
+        await replaceLeaseFees(manager, id, renewalFees);
       const currentFees = (lease.fees ?? []).map((fee) => ({
         name: fee.name,
         amount: fee.amount,
@@ -485,6 +666,7 @@ export class LeasesService {
           startDate: lease.startDate,
           endDate: lease.endDate,
           rentCycle: lease.rentCycle,
+          depositAmount: lease.depositAmount,
           paymentDay: lease.paymentDay,
           rentAmount: lease.rentAmount,
           waterUnitPrice: lease.waterUnitPrice,
@@ -496,15 +678,23 @@ export class LeasesService {
           note: currentLease.note ?? null,
           startDate: lease.startDate,
           endDate: dto.endDate ?? lease.endDate,
-          rentCycle: dto.rentCycle ?? lease.rentCycle,
-          paymentDay: dto.paymentDay ?? lease.paymentDay,
+          rentCycle: renewedCycle,
+          depositAmount: renewedDeposit,
+          paymentDay:
+            dto.paymentDay ??
+            datedTermOn(
+              businessDateStart(),
+              'paymentDay',
+              currentLease.paymentDay,
+              rentChangesForVersion(currentLease),
+            ),
           rentAmount: terms.rentAmount,
           waterUnitPrice: terms.waterUnitPrice,
           powerUnitPrice: terms.powerUnitPrice,
           autoRenew: dto.autoRenew ?? lease.autoRenew,
           fees:
-            dto.fees !== undefined
-              ? dto.fees.map((fee) => ({
+            renewalFees !== undefined
+              ? renewalFees.map((fee) => ({
                   name: fee.name.trim(),
                   amount: fee.amount,
                 }))

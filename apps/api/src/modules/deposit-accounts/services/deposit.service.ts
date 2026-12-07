@@ -83,6 +83,26 @@ export class DepositService {
     );
   }
 
+  /** 同步合同约定押金金额，实收和退款仍从流水推导。 */
+  async setContractAmount(id: string, amount: number, manager: EntityManager) {
+    const deposit = await this.deposits(manager).findOneBy({
+      leaseId: id,
+      type: DepositType.ROOM,
+    });
+    if (!deposit) {
+      if (!amount) return null;
+      return this.create(
+        { leaseId: id, amount, type: DepositType.ROOM },
+        manager,
+      );
+    }
+    if (deposit.amount !== amount) {
+      await this.deposits(manager).update(deposit.id, { amount });
+      await this.refresh(deposit.id, manager);
+    }
+    return deposit;
+  }
+
   /** 按真实押金余额建立期初台账，历史收款只作快照、不计入当日现金流。 */
   async createOpeningBalance(
     manager: EntityManager,

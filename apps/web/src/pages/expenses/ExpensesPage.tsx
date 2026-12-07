@@ -204,7 +204,8 @@ export default function ExpensesPage() {
   /** 确认后作废当前费用。 */
   const confirmVoid = async (expense: Expense) => {
     if (!hasPermission(user, 'expense:adjust')) return;
-    const hasOutstandingPayment = expense.paidAmount !== 0;
+    const hasOutstandingPayment =
+      expense.paidAmount !== 0 || expense.settlementOffsetAmount !== 0;
     const zeroPaid = expense.status === 'PAID' && expense.totalAmount === 0;
     const payable = expense.status === 'UNPAID';
     if (!((payable || zeroPaid) && !hasOutstandingPayment)) return;
@@ -221,6 +222,11 @@ export default function ExpensesPage() {
     if (voidExpense.isPending) return;
     setDeepLinkExpenseId(null);
     setSelected(expense);
+  }
+
+  function openRelatedExpense(id: string) {
+    setSelected(null);
+    setDeepLinkExpenseId(id);
   }
 
   if (!canView) {
@@ -316,11 +322,19 @@ export default function ExpensesPage() {
                 selected.expenseCategory ??
                 '应付费用'}
               · 尚待支付
-              {formatMoney(selected.totalAmount - selected.paidAmount)}
+              {formatMoney(
+                selected.totalAmount -
+                  selected.paidAmount -
+                  selected.settlementOffsetAmount,
+              )}
             </p>
             <Form
               initialValues={{
-                amount: (selected.totalAmount - selected.paidAmount).toFixed(2),
+                amount: (
+                  selected.totalAmount -
+                  selected.paidAmount -
+                  selected.settlementOffsetAmount
+                ).toFixed(2),
                 method: ['BANK_TRANSFER'],
               }}
               onFinish={submitPay}
@@ -369,12 +383,20 @@ export default function ExpensesPage() {
           <>
             <p className="supporting-text form-hint">
               待追回金额
-              {formatMoney(selected.paidAmount - selected.totalAmount)}
+              {formatMoney(
+                selected.paidAmount +
+                  selected.settlementOffsetAmount -
+                  selected.totalAmount,
+              )}
               。只有服务端标记为待追回的应付可以登记负向付款流水。
             </p>
             <Form
               initialValues={{
-                amount: (selected.paidAmount - selected.totalAmount).toFixed(2),
+                amount: (
+                  selected.paidAmount +
+                  selected.settlementOffsetAmount -
+                  selected.totalAmount
+                ).toFixed(2),
                 method: ['BANK_TRANSFER'],
               }}
               onFinish={submitRecovery}
@@ -398,7 +420,11 @@ export default function ExpensesPage() {
                   amountRule(
                     0.01,
                     Number(
-                      (selected.paidAmount - selected.totalAmount).toFixed(2),
+                      (
+                        selected.paidAmount +
+                        selected.settlementOffsetAmount -
+                        selected.totalAmount
+                      ).toFixed(2),
                     ),
                   ),
                   { required: true },
@@ -452,6 +478,7 @@ export default function ExpensesPage() {
                 onAdjust={() => openAction('adjust', detailExpense)}
                 onAction={(nextAction) => openAction(nextAction, detailExpense)}
                 onVoid={() => void confirmVoid(detailExpense)}
+                onOpenExpense={openRelatedExpense}
               />
             )}
           </AsyncContent>

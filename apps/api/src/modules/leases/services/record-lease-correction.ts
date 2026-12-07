@@ -1,3 +1,4 @@
+import { startOfDay } from '../../../common/utils/date.util';
 import type { EntityManager } from 'typeorm';
 import { Lease } from '../entities/lease.entity';
 import { LeaseAmendment } from '../entities/lease-amendment.entity';
@@ -17,12 +18,38 @@ export async function recordLeaseCorrection(
   operatorId: string,
   requestHash: string,
   hasStatement: boolean,
+  billingAnchorDate?: Date,
+  reopenDate?: Date,
+  timeline?: {
+    changes: NonNullable<Lease['rentChanges']>;
+    endDate: string | null;
+  },
 ) {
   const id = locked.id;
   const history = manager.getRepository(LeaseAmendment);
   if ((locked.termsVersionId ?? id) === input.versionId) {
     await manager.getRepository(Lease).update(id, {
+      billingAnchorDate,
+      nextBillingDate: reopenDate,
       rentAmount: after.rentAmount,
+      rentCycle: after.rentCycle,
+      depositAmount: after.depositAmount,
+      startDate: after.startDate
+        ? startOfDay(after.startDate).toDate()
+        : undefined,
+      rentChanges: timeline?.changes,
+      endDate: timeline
+        ? timeline.endDate
+          ? startOfDay(timeline.endDate).toDate()
+          : null
+        : undefined,
+      signedEndDate:
+        input.versionId === id && before.endDate !== after.endDate
+          ? after.endDate
+            ? startOfDay(after.endDate).toDate()
+            : null
+          : undefined,
+      paymentDay: after.paymentDay,
       waterUnitPrice: after.waterUnitPrice,
       powerUnitPrice: after.powerUnitPrice,
       note: after.note || null,

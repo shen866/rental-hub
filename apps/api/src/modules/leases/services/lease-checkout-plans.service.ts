@@ -4,16 +4,40 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { Lease, canSettleLease } from '../entities/lease.entity';
+import {
+  Lease,
+  canSettleLease,
+  rentChangesForVersion,
+} from '../entities/lease.entity';
 import { LeaseLifecycleService } from './lease-lifecycle.service';
 import { RoomLifecycleService } from '../../rental-properties';
-import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
+import {
+  businessDateStart,
+  dateKeyOf,
+  startOfDay,
+} from '../../../common/utils/date.util';
 import { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
 import { TerminationReason } from '../../../shared/termination-reason.enum';
 /** 原约及后续固定期承诺取最晚到期日，改状态或缩短展示日期不能免除原约责任。 */
 export function terminationLiabilityEndDate(
-  lease: Pick<Lease, 'endDate' | 'originalEndDate' | 'signedEndDate'>,
+  lease: Pick<Lease, 'endDate' | 'originalEndDate' | 'signedEndDate'> &
+    Partial<Pick<Lease, 'id' | 'rentChanges' | 'termsVersionId'>>,
+  asOf: Date = businessDateStart(),
 ) {
+  const day = dateKeyOf(asOf);
+  if (lease.id) {
+    const agreements = rentChangesForVersion({ ...lease, id: lease.id });
+    const current = agreements.findLast(
+      (change) => change.endDate !== undefined && change.effectiveDate <= day,
+    );
+    if (current)
+      return current.endDate ? startOfDay(current.endDate).toDate() : null;
+    const pending = agreements.find((change) => change.endDate !== undefined);
+    if (pending?.previousEndDate !== undefined)
+      return pending.previousEndDate
+        ? startOfDay(pending.previousEndDate).toDate()
+        : null;
+  }
   const dates = [
     lease.endDate,
     lease.originalEndDate,
@@ -89,7 +113,10 @@ export class LeaseCheckoutPlansService {
         throw new BadRequestException('已登记退租，请先取消原退租计划');
       const terminateDate = resolveTerminationDate(lease, plan.terminateDate);
       assertEarlyTerminationReason(
-        isEarlyTermination(terminationLiabilityEndDate(lease), terminateDate),
+        isEarlyTermination(
+          terminationLiabilityEndDate(lease, terminateDate),
+          terminateDate,
+        ),
         plan.terminationReason,
       );
       await this.leaseLifecycle.setCheckoutPlan(manager, leaseId, plan);

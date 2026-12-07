@@ -30,7 +30,8 @@ export default function ExpenseCard({
           .filter(Boolean)
           .join(' · ') || expenseSourceLabels[expense.source];
   const amount = formatMoney(expense.totalAmount);
-  const balance = expense.totalAmount - expense.paidAmount;
+  const balance =
+    expense.totalAmount - expense.paidAmount - expense.settlementOffsetAmount;
   const partiallyPaid = expense.status === 'UNPAID' && expense.paidAmount > 0;
   const statusLabel = partiallyPaid
     ? '部分付款'

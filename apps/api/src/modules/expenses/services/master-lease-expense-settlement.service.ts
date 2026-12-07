@@ -1,10 +1,11 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager, In, Not } from 'typeorm';
-import { addMoney, subMoney } from '../../../common/utils/money.util';
+import { addMoney } from '../../../common/utils/money.util';
 import { PaymentMethod } from '../../../shared/payment-method.enum';
 import { ExpenseCategory } from '../entities/expense-item.entity';
 import {
   Expense,
+  expenseBalance,
   ExpenseSource,
   ExpenseStatus,
 } from '../entities/expense.entity';
@@ -72,10 +73,7 @@ export class MasterLeaseExpenseSettlementService {
     let outstanding = 0;
     let utilityOutstanding = 0;
     for (const expense of expenses) {
-      const expenseOutstanding = Math.max(
-        0,
-        subMoney(expense.totalAmount, expense.paidAmount),
-      );
+      const expenseOutstanding = Math.max(0, expenseBalance(expense));
       outstanding = addMoney(outstanding, expenseOutstanding);
       const utilityAmount = addMoney(
         ...expense.items

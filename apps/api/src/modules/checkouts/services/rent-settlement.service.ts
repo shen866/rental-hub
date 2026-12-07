@@ -1,4 +1,8 @@
-import { checkoutRentPeriod } from '../../leases/entities/rental-month';
+import { leaseDepositOn } from '../../leases/entities/lease.entity';
+import {
+  billingMonthsOn,
+  checkoutRentPeriod,
+} from '../../leases/entities/rental-month';
 import { rentBillAmount } from './rent-bill-amount';
 import {
   BadRequestException,
@@ -31,7 +35,7 @@ import {
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 import { startOfDay } from '../../../common/utils/date.util';
 import { SettleCheckoutDto } from '../dto/settle-checkout.dto';
-import { CYCLE_MONTHS, Lease } from '../../leases/entities/lease.entity';
+import { Lease } from '../../leases/entities/lease.entity';
 import { validateRentSettlement } from './rent-settlement-rules';
 import type { SettlementItemsResult } from './checkout-settlement.types';
 
@@ -84,7 +88,8 @@ export class RentSettlementService {
         .getRepository(Deposit)
         .findOneBy({ leaseId, type: DepositType.ROOM });
       const roomDepositDifference = subMoney(
-        dto.roomDepositAmount ?? lease.depositAmount,
+        dto.roomDepositAmount ??
+          leaseDepositOn(lease, startOfDay(date).add(1, 'day').toDate()),
         roomDeposit ? depositAvailable(roomDeposit) : 0,
       );
       const netAmount = addMoney(
@@ -254,9 +259,9 @@ export class RentSettlementService {
       )) {
         const periodAmount = rentBillAmount(item, bills);
         const target = calculateSettledRent({
-          leaseStart: lease.startDate,
+          leaseStart: lease.billingAnchorDate ?? lease.startDate,
           periodStart: item.periodStart,
-          cycleMonths: CYCLE_MONTHS[lease.rentCycle],
+          cycleMonths: billingMonthsOn(lease, item.periodStart),
           periodAmount,
           terminateDate,
           dailyStart: dailyPeriod?.startDate,

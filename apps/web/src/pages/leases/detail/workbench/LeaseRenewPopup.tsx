@@ -82,7 +82,7 @@ export default function LeaseRenewPopup({
           waterUnitPrice: String(lease.waterUnitPrice),
           powerUnitPrice: String(lease.powerUnitPrice),
           autoRenew: lease.autoRenew,
-          fees: toLeaseFeeFormValues(lease.fees),
+          fees: toLeaseFeeFormValues(lease.effectiveFees ?? lease.fees),
         }}
         onFinish={submit}
         footer={

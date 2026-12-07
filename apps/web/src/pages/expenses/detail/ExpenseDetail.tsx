@@ -33,16 +33,19 @@ export default function ExpenseDetail({
   onAdjust,
   onAction,
   onVoid,
+  onOpenExpense,
 }: {
   expense: Expense;
   onAdjust?: () => void;
   onAction?: (action: 'pay' | 'recover') => void;
   onVoid?: () => void;
+  onOpenExpense?: (id: string) => void;
 }) {
   const { user } = useAuth();
   const canRecover =
     hasPermission(user, 'disbursement:correct') &&
     expense.status === 'REFUND_PENDING';
+  const originalExpenseId = expense.adjustsExpenseId;
   const history = useExpensesControllerHistory(expense.id);
   const canPay =
     hasPermission(user, 'disbursement:pay') && expense.status === 'UNPAID';
@@ -50,7 +53,8 @@ export default function ExpenseDetail({
     hasPermission(user, 'expense:adjust') &&
     (expense.status === 'UNPAID' ||
       (expense.status === 'PAID' && expense.totalAmount === 0)) &&
-    expense.paidAmount === 0;
+    expense.paidAmount === 0 &&
+    !expense.settlementOffsetAmount;
   const canAdjust = Boolean(
     onAdjust &&
     hasPermission(user, 'expense:adjust') &&
@@ -91,7 +95,28 @@ export default function ExpenseDetail({
               : []),
             { label: '费用名称', value: expenseName(expense) },
             { label: '费用分类', value: expenseClassification(expense) },
-            { label: '账单来源', value: expenseSourceLabels[expense.source] },
+            {
+              label: '账单来源',
+              value: expense.adjustsExpenseId
+                ? '拿房合同更正'
+                : expenseSourceLabels[expense.source],
+            },
+            ...(originalExpenseId && onOpenExpense
+              ? [
+                  {
+                    label: '关联原单',
+                    value: (
+                      <Button
+                        size="small"
+                        fill="none"
+                        onClick={() => onOpenExpense(originalExpenseId)}
+                      >
+                        查看原应付
+                      </Button>
+                    ),
+                  },
+                ]
+              : []),
             ...(expense.source === 'MANUAL'
               ? [
                   {
@@ -107,10 +132,22 @@ export default function ExpenseDetail({
             { label: '计费区间', value: formatDate(expense.periodStart) },
             { label: '应付截止', value: formatDate(expense.dueDate) },
             { label: '应付金额', value: formatMoney(expense.totalAmount) },
+            ...(expense.settlementOffsetAmount
+              ? [
+                  {
+                    label: '差额冲抵',
+                    value: formatMoney(expense.settlementOffsetAmount),
+                  },
+                ]
+              : []),
             { label: '已付金额', value: formatMoney(expense.paidAmount) },
             {
               label: '待付金额',
-              value: formatMoney(expense.totalAmount - expense.paidAmount),
+              value: formatMoney(
+                expense.totalAmount -
+                  expense.paidAmount -
+                  expense.settlementOffsetAmount,
+              ),
             },
             ...(expense.note ? [{ label: '备注', value: expense.note }] : []),
           ]}

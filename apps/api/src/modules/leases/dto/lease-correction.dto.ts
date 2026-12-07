@@ -1,9 +1,13 @@
+import { ContractScheduleFieldsDto } from '../../../shared/rent-change.dto';
 import { Type } from 'class-transformer';
 import {
+  IsDateString,
   ArrayMaxSize,
   IsArray,
   IsNotEmpty,
   IsNumber,
+  IsOptional,
+  IsInt,
   Min,
   IsString,
   IsUUID,
@@ -14,7 +18,18 @@ import {
 } from 'class-validator';
 import { LeaseFeeInputDto } from './create-lease.dto';
 
-export class CorrectableTermsDto {
+export class CorrectableTermsDto extends ContractScheduleFieldsDto {
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  startDate?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(31)
+  paymentDay?: number;
+
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(9999999999.99)
@@ -62,6 +77,7 @@ export class LeaseCorrectionLineDto {
 export class LeaseCorrectionPreviewDto {
   token: string;
   lines: LeaseCorrectionLineDto[];
+  nextBillingDate?: string;
 }
 export class LeaseCorrectionResultDto {
   id: string;

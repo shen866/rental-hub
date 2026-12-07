@@ -1,13 +1,22 @@
-import { insertMasterLease } from './master-lease-escalations';
+import {
+  insertMasterLease,
+  replaceMasterLeaseEscalations,
+} from './master-lease-escalations';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Not, DataSource, EntityManager, Repository } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
-import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
+import {
+  businessDateStart,
+  businessToday,
+  dateKeyOf,
+  startOfDay,
+} from '../../../common/utils/date.util';
 import { paginate } from '../../../common/utils/paginate';
 import { ApartmentsService } from '../../apartments';
 import { LandlordsService } from '../../landlords';
@@ -34,6 +43,76 @@ export class MasterLeasesService {
     private readonly apartmentsService: ApartmentsService,
     private readonly landlordsService: LandlordsService,
   ) {}
+
+  /** 合同及业务账单由调用方在持有合同行锁的事务内同步变更。 */
+  async saveRentTerms(
+    manager: EntityManager,
+    contract: MasterLease,
+    terms: Partial<
+      Pick<
+        MasterLease,
+        | 'rentAmount'
+        | 'depositAmount'
+        | 'rentCycle'
+        | 'startDate'
+        | 'endDate'
+        | 'rentStartDate'
+        | 'nextBillingDate'
+        | 'paymentDay'
+        | 'rentCorrections'
+        | 'rentChanges'
+        | 'escalations'
+      >
+    >,
+  ) {
+    const { escalations, ...columns } = terms;
+    if (escalations)
+      await replaceMasterLeaseEscalations(manager, contract.id, escalations);
+    await manager.getRepository(MasterLease).update(contract.id, columns);
+  }
+
+  /** 校验同一公寓已有合同、公寓接管和下属出租约定。 */
+  async validateContractDates(
+    manager: EntityManager,
+    lease: MasterLease,
+    start: string,
+    end: string,
+  ) {
+    if (end <= start) throw new BadRequestException('结束日期须晚于起租日期');
+    if (
+      lease.takenOverAt &&
+      start > dateKeyOf(lease.startDate) &&
+      start > businessToday(lease.takenOverAt)
+    )
+      throw new ConflictException('起始日期与已确认的接管记录冲突');
+    const rows = await manager.query<
+      { overlapping: boolean; children: boolean }[]
+    >(
+      `
+      SELECT EXISTS (
+        SELECT FROM master_leases m WHERE m."apartmentId"=$2 AND m.id<>$1 AND m."deletedAt" IS NULL
+          AND daterange(m."startDate", GREATEST(m."startDate", LEAST(m."endDate", (m."terminatedAt" AT TIME ZONE 'Asia/Shanghai')::date)), '[]') &&
+              daterange($3::date, GREATEST($3::date, LEAST($4::date, $5::date)), '[]')
+      ) AS overlapping, EXISTS (
+        SELECT FROM leases l WHERE l."masterLeaseId"=$1 AND l."deletedAt" IS NULL AND l."legacyStage" IS DISTINCT FROM 'VOID'
+          AND (l."startDate"<$3 OR (LEAST(l."endDate", (l."terminatedAt" AT TIME ZONE 'Asia/Shanghai')::date)>$4)
+            OR (l."endDate" IS NULL AND l."terminatedAt" IS NULL AND $4::date<$6::date))
+      ) AS children
+    `,
+      [
+        lease.id,
+        lease.apartmentId,
+        start,
+        end,
+        lease.terminatedAt ? businessToday(lease.terminatedAt) : null,
+        dateKeyOf(lease.endDate),
+      ],
+    );
+    if (rows[0]?.overlapping)
+      throw new ConflictException('租期与同一公寓的其他拿房合同冲突');
+    if (rows[0]?.children)
+      throw new ConflictException('租期无法覆盖已签出租合同');
+  }
 
   /** 按组织列出拿房合同（含公寓、房东） */
   list(

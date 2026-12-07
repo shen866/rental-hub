@@ -1,5 +1,11 @@
 import { EntityManager } from 'typeorm';
-import { Lease, LeaseStatus } from '../entities/lease.entity';
+import { leaseFeesOn } from '../entities/dated-lease-fees';
+import { datedTermOn } from '../../../common/utils/dated-rates';
+import {
+  Lease,
+  LeaseStatus,
+  rentChangesForVersion,
+} from '../entities/lease.entity';
 import { LeaseFee } from '../entities/lease-fee.entity';
 import { allocateLeaseRef } from './lease-ref';
 import { replaceLeaseFees } from './leases.service';
@@ -18,6 +24,7 @@ export async function createTransferContract(
   terms: Pick<Lease, 'rentAmount' | 'waterUnitPrice' | 'powerUnitPrice'>,
 ) {
   const repo = manager.getRepository(Lease);
+  const changes = rentChangesForVersion(current);
   const successor = await repo.save(
     repo.create({
       ref: await allocateLeaseRef(manager),
@@ -29,7 +36,9 @@ export async function createTransferContract(
       endDate,
       signedEndDate: endDate,
       rentCycle: dto.rentCycle ?? current.rentCycle,
-      paymentDay: dto.paymentDay ?? current.paymentDay,
+      paymentDay:
+        dto.paymentDay ??
+        datedTermOn(startDate, 'paymentDay', current.paymentDay, changes),
       rentAmount: terms.rentAmount,
       waterUnitPrice: terms.waterUnitPrice,
       powerUnitPrice: terms.powerUnitPrice,
@@ -45,7 +54,7 @@ export async function createTransferContract(
   await replaceLeaseFees(
     manager,
     successor.id,
-    dto.fees ?? inherited,
+    dto.fees ?? leaseFeesOn(inherited, changes, startDate),
     inherited,
   );
   return successor;

@@ -1,3 +1,7 @@
+import { cycleMonthsOn, cycleRentOn } from '../../common/utils/billing-cycle';
+import { nextLeaseBillingDate } from '../leases/entities/rental-month';
+import { leaseFeesOn } from '../leases/entities/dated-lease-fees';
+import { datedTermOn } from '../../common/utils/dated-rates';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -5,6 +9,7 @@ import { And, Between, DataSource, In, IsNull, LessThan, Not } from 'typeorm';
 import {
   businessToday,
   businessDateStart,
+  dateKeyOf,
   monthKeyOf,
 } from '../../common/utils/date.util';
 import { summarizeDepositTransactions } from '../../common/utils/deposit.util';
@@ -30,10 +35,11 @@ import { billingCycleIndex, firstBillingMonthIndex } from '../leases';
 import { DepositTransactionType } from '../deposit-accounts/entities/deposit-transaction.entity';
 import { Deposit } from '../deposit-accounts/entities/deposit.entity';
 import {
-  CYCLE_MONTHS,
   Lease,
   LeaseStatus,
   LegacyLeaseStage,
+  leaseRentOn,
+  rentChangesForVersion,
 } from '../leases/entities/lease.entity';
 import { isImportedLeaseManaged } from '../leases';
 import { ExpenseCategory } from '../expenses/entities/expense-item.entity';
@@ -46,7 +52,11 @@ import {
 import { ExpenseEngineService } from '../expenses';
 import { LandlordDepositTransactionType } from '../deposit-accounts/entities/landlord-deposit-transaction.entity';
 import { LandlordDeposit } from '../deposit-accounts/entities/landlord-deposit.entity';
-import { MasterLease } from '../master-leases/entities/master-lease.entity';
+import {
+  MasterLease,
+  activeMasterRentChanges,
+  correctedMasterRentPeriods,
+} from '../master-leases/entities/master-lease.entity';
 
 dayjs.extend(utc);
 
@@ -95,7 +105,7 @@ export class LedgerService {
           ),0) AS due
         FROM period_bills b
       ), period_expenses AS (
-        SELECT e."totalAmount", e."paidAmount" FROM expenses e
+        SELECT e."totalAmount" - e."settlementOffsetAmount" AS "totalAmount", e."paidAmount" FROM expenses e
         LEFT JOIN master_leases m ON m.id=e."masterLeaseId"
         WHERE COALESCE(e."apartmentId",m."apartmentId")=$1 AND e.source <> 'DEPOSIT' AND e."deletedAt" IS NULL AND e.status <> 'VOID'
           AND e."totalAmount">0 AND e."dueDate">=$4 AND e."dueDate"<$5
@@ -399,10 +409,33 @@ export class LedgerService {
         ),
       ) * costRatio,
     );
+    const rentDate = currentPeriod
+      ? businessToday()
+      : dayjs.utc(end).subtract(1, 'day').format('YYYY-MM-DD');
     const totalRent = addMoney(
-      ...leases.map((lease) => this.monthlyRent(lease)),
+      ...leases.map(
+        (lease) =>
+          leaseRentOn(lease, rentDate) /
+          cycleMonthsOn(
+            rentDate,
+            lease.rentCycle,
+            rentChangesForVersion(lease),
+          ),
+      ),
     );
-    const masterMonthlyRent = masterLease ? this.monthlyRent(masterLease) : 0;
+    const masterMonthlyRent = masterLease
+      ? cycleRentOn(
+          rentDate,
+          masterLease.rentAmount,
+          masterLease.rentCycle,
+          activeMasterRentChanges(masterLease),
+        ) /
+        cycleMonthsOn(
+          rentDate,
+          masterLease.rentCycle,
+          activeMasterRentChanges(masterLease),
+        )
+      : 0;
 
     return {
       apartmentId,
@@ -447,25 +480,28 @@ export class LedgerService {
     for (const lease of leases) {
       if (![LeaseStatus.ACTIVE, LeaseStatus.EXPIRED].includes(lease.status))
         continue;
-      const months = CYCLE_MONTHS[lease.rentCycle];
-      let index = Math.max(
+      const changes = rentChangesForVersion(lease);
+      const dueDateOf = (date: Date) =>
+        paymentDateOf(
+          date,
+          datedTermOn(date, 'paymentDay', lease.paymentDay, changes),
+        );
+      const index = Math.max(
         firstBillingMonthIndex(lease),
         billingCycleIndex(lease, start),
       );
-      let cursor = rentMonthStart(lease.startDate, index);
+      let cursor = rentMonthStart(
+        lease.billingAnchorDate ?? lease.startDate,
+        index,
+      );
       while (
         dayjs
-          .utc(paymentDateOf(cursor.toDate(), lease.paymentDay))
+          .utc(dueDateOf(cursor.toDate()))
           .isBefore(startOfMonth(start), 'day')
       ) {
-        index += months;
-        cursor = rentMonthStart(lease.startDate, index);
+        cursor = nextLeaseBillingDate(lease, cursor.toDate());
       }
-      while (
-        dayjs
-          .utc(paymentDateOf(cursor.toDate(), lease.paymentDay))
-          .isBefore(end, 'day')
-      ) {
+      while (dayjs.utc(dueDateOf(cursor.toDate())).isBefore(end, 'day')) {
         if (
           (!lease.endDate ||
             !cursor.isAfter(dayjs.utc(lease.endDate), 'day')) &&
@@ -478,8 +514,16 @@ export class LedgerService {
             cursor.toDate(),
             BillCategory.RENT,
           );
-          if (!hasRent) rent = addMoney(rent, lease.rentAmount);
-          for (const fee of lease.fees ?? []) {
+          if (!hasRent)
+            rent = addMoney(
+              rent,
+              leaseRentOn(lease, cursor.format('YYYY-MM-DD')),
+            );
+          for (const fee of leaseFeesOn(
+            lease.fees ?? [],
+            changes,
+            cursor.toDate(),
+          )) {
             if (
               !this.hasReceivableDraft(
                 bills,
@@ -492,8 +536,7 @@ export class LedgerService {
               feeIncome = addMoney(feeIncome, fee.amount);
           }
         }
-        index += months;
-        cursor = rentMonthStart(lease.startDate, index);
+        cursor = nextLeaseBillingDate(lease, cursor.toDate());
       }
     }
     return { rent, feeIncome };
@@ -508,31 +551,42 @@ export class LedgerService {
   ) {
     let expected = 0;
     for (const master of masters) {
-      const months = CYCLE_MONTHS[master.rentCycle];
+      const revisedPeriods = new Map(
+        correctedMasterRentPeriods(master).map((period) => [
+          period.expenseId,
+          period,
+        ]),
+      );
       const origin = this.expenseEngine.resolveBillingOrigin(master);
       let cursor = dayjs.utc(origin);
       while (cursor.isBefore(startOfMonth(start), 'day'))
         cursor = dayjs.utc(
-          this.expenseEngine.shiftBillingDate(master, cursor.toDate(), months),
+          this.expenseEngine.nextBillingDate(master, cursor.toDate()),
         );
       while (
         cursor.isBefore(end, 'day') &&
         !cursor.isAfter(dayjs.utc(master.endDate), 'day')
       ) {
-        const exists = expenses.some(
-          (expense) =>
-            expense.masterLeaseId === master.id &&
-            expense.source === ExpenseSource.CONTRACT &&
-            expense.billKind === ExpenseBillKind.RENT &&
-            monthKeyOf(expense.periodStart) === monthKeyOf(cursor.toDate()),
-        );
+        const exists = expenses.some((expense) => {
+          if (
+            expense.masterLeaseId !== master.id ||
+            expense.source !== ExpenseSource.CONTRACT ||
+            expense.adjustsExpenseId
+          )
+            return false;
+          const revised = revisedPeriods.get(expense.id);
+          return revised
+            ? revised.start === dateKeyOf(cursor.toDate())
+            : expense.billKind === ExpenseBillKind.RENT &&
+                monthKeyOf(expense.periodStart) === monthKeyOf(cursor.toDate());
+        });
         if (!exists)
           expected = addMoney(
             expected,
             this.expenseEngine.calculateRentAmount(master, cursor.toDate()),
           );
         cursor = dayjs.utc(
-          this.expenseEngine.shiftBillingDate(master, cursor.toDate(), months),
+          this.expenseEngine.nextBillingDate(master, cursor.toDate()),
         );
       }
     }
@@ -594,9 +648,13 @@ export class LedgerService {
         !date.isBefore(contract.rentStartDate ?? contract.startDate, 'day')
       )
         cost +=
-          (this.expenseEngine.calculateRentAmount(contract, date.toDate()) *
+          (this.expenseEngine.rentAmountOn(contract, row.day) *
             Number(row.share)) /
-          CYCLE_MONTHS[contract.rentCycle] /
+          cycleMonthsOn(
+            row.day,
+            contract.rentCycle,
+            activeMasterRentChanges(contract),
+          ) /
           date.daysInMonth();
     }
     return { days, cost: cost === null ? null : roundMoney(cost) };
@@ -619,10 +677,6 @@ export class LedgerService {
         bill.category === category &&
         monthKeyOf(bill.periodStart) === monthKeyOf(periodStart),
     );
-  }
-
-  private monthlyRent(lease: Lease | MasterLease): number {
-    return lease.rentAmount / CYCLE_MONTHS[lease.rentCycle];
   }
 
   private overlapsPeriod(

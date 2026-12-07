@@ -1,3 +1,4 @@
+import { RentChangeRecord } from '../../../shared/rent-change.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   Column,
@@ -51,6 +52,43 @@ export class MasterLeaseEscalation {
   value: number;
 }
 
+export class MasterLeaseRentPeriod {
+  scheduledStart?: string;
+  expenseId: string;
+  /** 空日期代表原单所覆盖的租金已由更正冲回。 */
+  start?: string;
+  end?: string;
+  dueDate?: string;
+}
+
+export class MasterLeaseRentCorrection {
+  operatorId: string;
+  previousDepositAmount?: number;
+  depositAmount?: number;
+  previousRentCycle?: RentCycle;
+  rentCycle?: RentCycle;
+  previousStartDate?: string;
+  startDate?: string;
+  previousEndDate?: string;
+  endDate?: string;
+  reason: string;
+  before: number;
+  after: number;
+  previousPaymentDay: number;
+  previousRentStartDate?: string;
+  rentStartDate?: string;
+  rentPeriods?: MasterLeaseRentPeriod[];
+  previousEscalations?: MasterLeaseEscalation[];
+  escalations?: MasterLeaseEscalation[];
+  paymentDay: number;
+  createdAt: string;
+}
+
+export class MasterLeaseRentChangeRecord extends RentChangeRecord {
+  rentStartDate?: string;
+  escalations?: MasterLeaseEscalation[];
+}
+
 /** 拿房合同：二房东从房东处整租公寓的一段契约 */
 @Entity('master_leases')
 @Unique('uq_master_lease_apartment', ['id', 'apartmentId'])
@@ -60,6 +98,13 @@ export class MasterLeaseEscalation {
   where: 'status = \'ACTIVE\' OR "isTerminating" = true',
 })
 export class MasterLease {
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  rentCorrections?: MasterLeaseRentCorrection[];
+
+  /** 按生效日升序存放已登记的协商租金。 */
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  rentChanges?: MasterLeaseRentChangeRecord[];
+
   /** 实际确认接管时间。 */
   @Column({ name: 'deliveredAt', type: 'timestamptz', nullable: true })
   takenOverAt?: Date | null;
@@ -204,4 +249,20 @@ export class MasterLease {
 
   @DeleteDateColumn()
   deletedAt?: Date | null;
+}
+
+export function activeMasterRentChanges(
+  lease: Pick<MasterLease, 'rentChanges'>,
+) {
+  return (lease.rentChanges ?? []).filter((change) => !change.cancelledAt);
+}
+
+/** 最近一次账期重划后的租金归期，兼容重划后正常生成的新应付。 */
+export function correctedMasterRentPeriods(
+  lease: Pick<MasterLease, 'rentCorrections'>,
+) {
+  return (
+    lease.rentCorrections?.findLast((entry) => entry.rentPeriods)
+      ?.rentPeriods ?? []
+  );
 }

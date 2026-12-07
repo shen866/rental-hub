@@ -1,3 +1,5 @@
+import { datedTermOn } from '../../../common/utils/dated-rates';
+import { rentChangesForVersion } from '../../leases/entities/lease.entity';
 import { recordInspection, settleInspection } from '../../inspections';
 import {
   assertEarlyTerminationReason,
@@ -113,7 +115,7 @@ export class LeaseCheckoutService {
           input.terminateDate,
         );
         const isEarly = isEarlyTermination(
-          terminationLiabilityEndDate(lease),
+          terminationLiabilityEndDate(lease, terminateDate),
           terminateDate,
         );
         assertEarlyTerminationReason(isEarly, input.terminationReason);
@@ -248,7 +250,7 @@ export class LeaseCheckoutService {
     this.assertHandoverComplete(lease);
     const terminateDate = resolveTerminationDate(lease, dto.terminateDate);
     const isEarly = isEarlyTermination(
-      terminationLiabilityEndDate(lease),
+      terminationLiabilityEndDate(lease, terminateDate),
       terminateDate,
     );
     assertEarlyTerminationReason(isEarly, dto.terminationReason);
@@ -388,7 +390,12 @@ export class LeaseCheckoutService {
   ) {
     const { lease, terminateDate, checkout } = context;
     const amounts = resolvePenaltyAmounts({
-      depositAmount: lease.depositAmount,
+      depositAmount: datedTermOn(
+        terminateDate,
+        'depositAmount',
+        lease.depositAmount,
+        rentChangesForVersion(lease),
+      ),
       isEarly: context.isEarly,
       terminationReason: dto.terminationReason,
     });
@@ -458,7 +465,10 @@ export class LeaseCheckoutService {
           context.lease.signedEndDate ??
           context.lease.originalEndDate ??
           context.lease.endDate,
-        liabilityEndDate: terminationLiabilityEndDate(context.lease),
+        liabilityEndDate: terminationLiabilityEndDate(
+          context.lease,
+          context.terminateDate,
+        ),
         tenantPenaltyAmount: amounts.tenantPenaltyAmount,
         landlordCompensationAmount: amounts.landlordCompensationAmount,
         rentSettlementMode: rentResult.rentSettlementMode,
@@ -503,7 +513,7 @@ export class LeaseCheckoutService {
     }
     await this.roomLifecycle.releaseRoom(manager, lease.roomId);
     const early = isEarlyTermination(
-      terminationLiabilityEndDate(lease),
+      terminationLiabilityEndDate(lease, checkout.terminateDate ?? undefined),
       checkout.terminateDate ?? startOfDay(businessDateStart()).toDate(),
     );
     await this.leaseLifecycle.completeTermination(

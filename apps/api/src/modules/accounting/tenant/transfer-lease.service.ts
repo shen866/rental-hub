@@ -2,7 +2,7 @@ import { lockTransferLease } from '../../leases';
 import { settlementCashPermissions } from '../../identity/permissions.constants';
 import { ManualSettlementRequiredException } from '../../../shared/manual-settlement-required.exception';
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
-import { Lease } from '../../leases/entities/lease.entity';
+import { Lease, leaseDepositOn } from '../../leases/entities/lease.entity';
 import { LeaseChargesService } from '../../bills';
 import {
   BadRequestException,
@@ -41,6 +41,8 @@ export class TransferLeaseService {
       startOfDay(dto.handoverDate).subtract(1, 'day').format('YYYY-MM-DD'),
       {
         ...dto,
+        roomDepositAmount:
+          dto.roomDepositAmount ?? leaseDepositOn(lease, dto.handoverDate),
         extraFees: transferSettlementFees(dto),
       },
     );
@@ -82,7 +84,8 @@ export class TransferLeaseService {
             .subtract(1, 'day')
             .format('YYYY-MM-DD'),
           moveOutOn: handoverOn,
-          transferRoomDeposit: dto.roomDepositAmount ?? oldLease.depositAmount,
+          transferRoomDeposit:
+            dto.roomDepositAmount ?? leaseDepositOn(oldLease, handoverOn),
           ...cashPermissions,
         },
         operatorId,

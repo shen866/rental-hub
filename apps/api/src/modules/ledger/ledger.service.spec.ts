@@ -190,15 +190,16 @@ describe('LedgerService historical snapshots', () => {
       } as unknown as DataSource,
       {
         resolveBillingOrigin: (lease) => lease.startDate,
-        shiftBillingDate: (_lease, date, months) =>
+        nextBillingDate: (_lease, date) =>
           new Date(
             Date.UTC(
               date.getUTCFullYear(),
-              date.getUTCMonth() + months,
+              date.getUTCMonth() + 1,
               date.getUTCDate(),
             ),
           ),
         calculateRentAmount: () => 0,
+        rentAmountOn: () => 0,
       } as unknown as ExpenseEngineService,
     );
 

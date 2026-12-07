@@ -1,3 +1,7 @@
+import {
+  RentChangePreviewDto,
+  RentChangeRevisionDto,
+} from '../../../shared/rent-change.dto';
 import { OperatingRecordDeletionService } from '../../rental-properties';
 import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import { LeaseAccountQueryService } from './lease-account-query.service';
@@ -6,6 +10,8 @@ import { checkoutRentPeriod } from '../../leases/entities/rental-month';
 import { LeaseCorrectionsService } from './lease-corrections.service';
 import {
   ConfirmLeaseCorrectionDto,
+  LeaseAmendmentDto,
+  UpdateLeaseAmendmentDto,
   PreviewLeaseCorrectionDto,
   LeaseCorrectionVersionDto,
   LeaseCorrectionPreviewDto,
@@ -22,8 +28,10 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
@@ -103,6 +111,57 @@ export class LeasesController {
         ? checkoutRentPeriod(lease, lease.checkoutPlan.terminateDate)
         : undefined,
     });
+  }
+
+  @Post(':id/amendments/preview')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @HttpCode(200)
+  @ApiOkResponse({ type: RentChangePreviewDto })
+  @ApiOperation({ summary: '预览出租合同协商变更' })
+  previewAmendment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: LeaseAmendmentDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.corrections.amendRent(id, dto, user.id, true);
+  }
+
+  @Post(':id/amendments')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @HttpCode(204)
+  @ApiOperation({ summary: '登记出租合同协商变更' })
+  async amendRent(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: LeaseAmendmentDto,
+    @CurrentUser() user: User,
+  ) {
+    await this.corrections.amendRent(id, dto, user.id);
+  }
+
+  @Patch(':id/amendments/:amendmentId')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @HttpCode(204)
+  @ApiOperation({ summary: '更正待生效协商变更' })
+  correctAmendment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('amendmentId', ParseUUIDPipe) amendmentId: string,
+    @Body() dto: UpdateLeaseAmendmentDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.corrections.correctAmendment(id, amendmentId, dto, user.id);
+  }
+
+  @Post(':id/amendments/:amendmentId/cancel')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @HttpCode(204)
+  @ApiOperation({ summary: '撤销待生效协商变更' })
+  cancelAmendment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('amendmentId', ParseUUIDPipe) amendmentId: string,
+    @Body() dto: RentChangeRevisionDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.corrections.cancelAmendment(id, amendmentId, dto, user.id);
   }
 
   @Get(':id/corrections/versions')

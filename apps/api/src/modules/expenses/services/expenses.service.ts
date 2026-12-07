@@ -6,11 +6,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { DataSource, EntityManager, In, Not } from 'typeorm';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { addMoney } from '../../../common/utils/money.util';
 import { resolvePagination } from '../../../common/utils/paginate';
+import {
+  correctedMasterRentPeriods,
+  MasterLease,
+} from '../../master-leases/entities/master-lease.entity';
 import { MasterLeaseLifecycleService } from '../../master-leases';
 import {
   ExpenseListView,
@@ -43,7 +47,7 @@ export class ExpensesService {
     const row = await this.expenses()
       .createQueryBuilder('expense')
       .select(
-        'COALESCE(SUM(GREATEST(expense.totalAmount - expense.paidAmount, 0)), 0)',
+        'COALESCE(SUM(GREATEST(expense.totalAmount - expense.paidAmount - expense.settlementOffsetAmount, 0)), 0)',
         'amount',
       )
       .where('expense.masterLeaseId = :masterLeaseId', { masterLeaseId })
@@ -222,6 +226,12 @@ export class ExpensesService {
     await this.dataSource.transaction(async (manager) => {
       const expense = await this.loadExpenseForUpdate(manager, id);
       this.assertExpenseVoidable(expense);
+      const adjustments = await manager.getRepository(Expense).existsBy({
+        adjustsExpenseId: id,
+        status: Not(ExpenseStatus.VOID),
+      });
+      if (adjustments)
+        throw new BadRequestException('该应付已有合同差额单，请先处理关联差额');
       this.assertNoExpenseCashFlow(expense, '作废');
 
       const before = {
@@ -236,11 +246,22 @@ export class ExpensesService {
       };
       await manager.getRepository(Expense).update(id, after);
       // 合同应付作废：出账游标回滚到该出账日，允许后续 billExpensesUpTo 重出（已有付款流水上方已拦截）
-      if (expense.source === ExpenseSource.CONTRACT && expense.masterLeaseId) {
+      if (
+        expense.source === ExpenseSource.CONTRACT &&
+        expense.masterLeaseId &&
+        !expense.adjustsExpenseId
+      ) {
+        const contract = await manager
+          .getRepository(MasterLease)
+          .findOneByOrFail({ id: expense.masterLeaseId });
+        const period = correctedMasterRentPeriods(contract).find(
+          (entry) => entry.expenseId === expense.id,
+        );
+        const start = period?.scheduledStart ?? period?.start;
         await this.masterLeaseLifecycle.resetBillingCursorIfAfter(
           manager,
           expense.masterLeaseId,
-          expense.billingDate,
+          start ? dayjs.utc(start).toDate() : expense.periodStart,
         );
       }
       await manager.getRepository(ExpenseAudit).save({
@@ -331,6 +352,8 @@ export class ExpensesService {
 
   /** 作废状态前置：仅未结清应付，以及零金额的已结清应付（如全免租首期自动结清）可作废 */
   private assertExpenseVoidable(expense: Expense): void {
+    if (expense.settlementOffsetAmount)
+      throw new BadRequestException('已有差额冲抵的应付不能作废');
     const isZeroAmountPaid =
       expense.status === ExpenseStatus.PAID &&
       expense.totalAmount === 0 &&

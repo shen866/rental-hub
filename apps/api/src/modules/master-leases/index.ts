@@ -7,3 +7,8 @@ export { SignMasterLeaseDto } from './dto/sign-master-lease.dto';
 export { ListMasterLeasesQueryDto } from './dto/list-master-leases-query.dto';
 export { MasterLeaseExpiringResponseDto } from './dto/master-lease-expiring-response.dto';
 export { lockRentableMasterLease } from './services/lock-master-lease';
+export { EscalationStepDto } from './dto/escalation-step.dto';
+export {
+  MasterLeaseAmendmentDto,
+  UpdateMasterLeaseAmendmentDto,
+} from './dto/master-lease-amendment.dto';

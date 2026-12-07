@@ -30,8 +30,8 @@ export function leaseContractFeeItems(
       amount: lease.powerUnitPrice,
       unit: '度',
     },
-    ...lease.fees.map((fee) => ({
-      id: fee.id,
+    ...(lease.effectiveFees ?? lease.fees).map((fee) => ({
+      id: fee.name,
       group: 'periodic',
       name: fee.name,
       amount: fee.amount,

@@ -1,3 +1,5 @@
+import DateField from '../../../../components/DateField';
+import { contractRentCycleOptions } from '../../../../lib/labels';
 import type { PopupTransition } from '../../../../hooks/usePopupTarget';
 import { useState } from 'react';
 import { Button, Input, Selector, TextArea, Toast } from 'antd-mobile';
@@ -8,6 +10,7 @@ import {
   useLeasesControllerPreviewCorrection,
   useLeasesControllerConfirmCorrection,
   type LeaseCorrectionPreviewDto,
+  type LeaseCorrectionVersionDto,
   type PreviewLeaseCorrectionDto,
 } from '@rental-hub/api-client';
 import Form from '../../../../components/Form';
@@ -30,6 +33,11 @@ import {
 
 type Values = {
   rentAmount: string;
+  depositAmount?: string;
+  rentCycle?: LeaseCorrectionVersionDto['rentCycle'][];
+  startDate?: string;
+  endDate?: string;
+  paymentDay?: string;
   waterUnitPrice: string;
   powerUnitPrice: string;
   fees: LeaseFeeFormValue[];
@@ -85,6 +93,13 @@ export default function LeaseCorrectionPopup({
           versionId: version.versionId,
           revision: version.revision,
           rentAmount: Number(values.rentAmount),
+          depositAmount: values.depositAmount
+            ? Number(values.depositAmount)
+            : undefined,
+          rentCycle: values.rentCycle?.[0],
+          startDate: values.startDate,
+          endDate: values.endDate || (version.endDate ? null : undefined),
+          paymentDay: values.paymentDay ? Number(values.paymentDay) : undefined,
           waterUnitPrice: Number(values.waterUnitPrice),
           powerUnitPrice: Number(values.powerUnitPrice),
           fees: toLeaseFeeInputs(values.fees),
@@ -106,6 +121,16 @@ export default function LeaseCorrectionPopup({
         for (const { key } of correctionAmounts) {
           if (Number(values[key]) !== version[key]) edits[key] = values[key];
         }
+        if (values.paymentDay !== version.paymentDay?.toString())
+          edits.paymentDay = values.paymentDay;
+        if (values.startDate !== version.startDate)
+          edits.startDate = values.startDate;
+        if ((values.endDate ?? null) !== (version.endDate ?? null))
+          edits.endDate = values.endDate;
+        if (values.rentCycle?.[0] !== version.rentCycle)
+          edits.rentCycle = values.rentCycle;
+        if (values.depositAmount !== version.depositAmount?.toString())
+          edits.depositAmount = values.depositAmount;
         if ((values.note ?? '') !== version.note) edits.note = values.note;
         if (
           JSON.stringify(toLeaseFeeInputs(values.fees)) !==
@@ -155,6 +180,11 @@ export default function LeaseCorrectionPopup({
                 ...version,
                 fees: toLeaseFeeFormValues(version.fees),
                 rentAmount: String(version.rentAmount),
+                depositAmount: version.depositAmount?.toString(),
+                rentCycle: version.rentCycle ? [version.rentCycle] : [],
+                startDate: version.startDate,
+                endDate: version.endDate ?? undefined,
+                paymentDay: version.paymentDay?.toString(),
                 waterUnitPrice: String(version.waterUnitPrice),
                 powerUnitPrice: String(version.powerUnitPrice),
                 ...retryValues,
@@ -192,6 +222,47 @@ export default function LeaseCorrectionPopup({
                   </Form.Item>
                 ))}
                 <Form.Item
+                  name="depositAmount"
+                  label="房租押金"
+                  rules={[amountRule(0, 9999999999.99)]}
+                >
+                  <Input
+                    className="field-input"
+                    inputMode="decimal"
+                    readOnly={busy}
+                  />
+                </Form.Item>
+                <Form.Item name="rentCycle" label="付款周期">
+                  <Selector
+                    options={[...contractRentCycleOptions]}
+                    columns={3}
+                    disabled={busy}
+                  />
+                </Form.Item>
+                <Form.Item name="startDate" label="起租日">
+                  <DateField />
+                </Form.Item>
+                <Form.Item name="endDate" label="到期日">
+                  <DateField />
+                </Form.Item>
+                <Form.Item
+                  name="paymentDay"
+                  label="付款日（每月几号）"
+                  rules={[
+                    {
+                      required: version.paymentDay !== undefined,
+                      pattern: /^(?:[1-9]|[12]\d|3[01])$/,
+                      message: '请输入 1 到 31 的整数',
+                    },
+                  ]}
+                >
+                  <Input
+                    className="field-input"
+                    inputMode="numeric"
+                    readOnly={busy}
+                  />
+                </Form.Item>
+                <Form.Item
                   name="fees"
                   label="合同内附加费"
                   rules={[{ validator: validateLeaseFees }]}
@@ -202,6 +273,8 @@ export default function LeaseCorrectionPopup({
                   <TextArea
                     className="field-textarea"
                     maxLength={2000}
+                    rows={3}
+                    showCount
                     readOnly={busy}
                   />
                 </Form.Item>
@@ -219,6 +292,8 @@ export default function LeaseCorrectionPopup({
                   <TextArea
                     className="field-textarea"
                     maxLength={500}
+                    rows={3}
+                    showCount
                     readOnly={busy}
                   />
                 </Form.Item>
@@ -233,6 +308,9 @@ export default function LeaseCorrectionPopup({
                     ]}
                   />
                   <h3>已出账差额</h3>
+                  {review.preview.nextBillingDate && (
+                    <p>下次出账日 {review.preview.nextBillingDate}</p>
+                  )}
                   {review.preview.lines.length ? (
                     review.preview.lines.map((line) => (
                       <p key={line.ref + line.name}>
