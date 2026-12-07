@@ -24,7 +24,7 @@ describe('ApartmentImportRowValidator', () => {
         [
           row({
             landlordPhone: '19900000000',
-            rentCycle: '季付',
+            rentCycle: '月付',
             rentStartDate: '2024-06-01',
             depositAmount: 5000,
           }),

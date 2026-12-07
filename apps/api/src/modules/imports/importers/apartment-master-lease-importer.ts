@@ -25,7 +25,6 @@ import type {
   ImportRowWarning,
 } from '../types/history-row.type';
 import { normalizeHistoryDate } from '../validators/history-row.validator';
-import { IMPORT_RENT_CYCLES } from '../rent-cycle';
 
 function parseEscalations(value?: string): MasterLease['escalations'] {
   if (!value) return [];
@@ -56,13 +55,6 @@ export function predictApartmentImportWarnings(
       });
   }
   return warnings;
-}
-
-/** 行内付款周期（缺省月付）；非法取值由格式校验拦截 */
-function resolveRentCycle(row: ApartmentImportRow): RentCycle {
-  return row.rentCycle && Object.hasOwn(IMPORT_RENT_CYCLES, row.rentCycle)
-    ? (IMPORT_RENT_CYCLES[row.rentCycle] ?? RentCycle.MONTHLY)
-    : RentCycle.MONTHLY;
 }
 
 /** 行内接管出账起点；日期非法或缺失时返回 null（格式校验已拦截，这里仅兜底） */
@@ -362,7 +354,7 @@ export class ApartmentMasterLeaseImporter {
       apartmentId: apartment.id,
       landlordId: landlord.id,
       rentAmount: row.rentAmount!,
-      rentCycle: resolveRentCycle(row),
+      rentCycle: RentCycle.MONTHLY,
       paymentDay:
         row.paymentDay ?? new Date(`${startKey}T00:00:00Z`).getUTCDate(),
       escalations: parseEscalations(row.escalations),

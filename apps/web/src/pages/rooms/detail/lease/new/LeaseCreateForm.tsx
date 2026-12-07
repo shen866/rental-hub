@@ -1,15 +1,18 @@
+import {
+  leaseEndDate,
+  leaseTermMonths,
+  termRule,
+} from '../../../../leases/lease-term';
 import DetailPageLayout from '../../../../../components/DetailPageLayout/DetailPageLayout';
 import dayjs from 'dayjs';
 import {
   TextArea,
   Input,
   Button,
-  Selector,
   Switch,
   Toast,
   type FormProps,
 } from 'antd-mobile';
-import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -28,21 +31,13 @@ import {
   toLeaseFeeInputs,
   type LeaseFeeFormValue,
 } from '../../../../leases/lease-fees';
-import LeaseCreateSection from './LeaseCreateSection';
 import LeaseTermOptions from '../../../../leases/LeaseTermOptions';
 
-const cycles = [
-  { value: 'MONTHLY', label: '月付', months: 1, rent: '每月租金' },
-  { value: 'QUARTERLY', label: '季付', months: 3, rent: '每季租金' },
-  { value: 'YEARLY', label: '年付', months: 12, rent: '每年租金' },
-] as const;
-
 interface LeaseForm {
-  rentCycle: Array<(typeof cycles)[number]['value']>;
   tenantName: string;
   tenantPhone: string;
   startDate: string;
-  endDate: string;
+  termMonths: string;
   paymentDay: string;
   rentAmount: string;
   waterUnitPrice: string;
@@ -70,33 +65,18 @@ type SigningState = {
     waterPriceOverridden: boolean;
     powerPriceOverridden: boolean;
     values: Partial<LeaseForm>;
-    expandedSections: string[];
   };
 };
 
-const sectionFields: Record<string, (keyof LeaseForm)[]> = {
-  租客与租期: [
-    'tenantName',
-    'tenantPhone',
-    'startDate',
-    'endDate',
-    'autoRenew',
-  ],
-  租金与押金: [
-    'rentCycle',
-    'paymentDay',
-    'rentAmount',
-    'roomDepositAmount',
-    'waterUnitPrice',
-    'powerUnitPrice',
-    'fees',
-  ],
-  入住情况: ['initialWaterReading', 'initialPowerReading', 'note'],
-};
-
-function numericAmount(value?: string) {
-  if (!value?.trim() || !Number.isFinite(Number(value))) return undefined;
-  return Number(value);
+function defaultRoomDeposit(rent: string) {
+  const amount = Number(rent);
+  if (
+    !/^\d+(\.\d{1,2})?$/.test(rent) ||
+    !Number.isFinite(amount) ||
+    amount <= 0
+  )
+    return '';
+  return String((Math.round(amount * 100) * 2) / 100);
 }
 
 /** 校验租期、租金和读数后提交签约。 */
@@ -115,18 +95,16 @@ export default function LeaseCreateForm({
   const state = location.state as SigningState | null;
   const contact = state?.bookingContact;
   const draft = state?.signingDraft;
+  const initialRent =
+    draft?.values.rentAmount ?? room.targetRent?.toString() ?? '';
   const restoreSigningDraft =
     state?.restoreSigningDraft && draft?.roomId === roomId;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<LeaseForm>();
-  const [expandedSections, setExpandedSections] = useState(
-    draft?.expandedSections ?? ['租客与租期'],
-  );
-  const review: Partial<LeaseForm> = Form.useWatch([], form) ?? {};
-  const { startDate: leaseStart, endDate: leaseEnd } = review;
-  const cycle =
-    cycles.find(({ value }) => value === review.rentCycle?.[0]) ?? cycles[0];
+  const leaseStart = Form.useWatch<string>('startDate', form);
+  const termMonths = Form.useWatch<string>('termMonths', form);
+  const leaseEnd = leaseEndDate(leaseStart, termMonths);
   const availability = useRoomsControllerListOptions(
     {
       roomId,
@@ -149,15 +127,13 @@ export default function LeaseCreateForm({
         roomId,
         tenant: { name: values.tenantName.trim(), phone: values.tenantPhone },
         startDate: values.startDate,
-        endDate: values.endDate,
-        rentCycle: values.rentCycle[0],
+        endDate: leaseEndDate(values.startDate, values.termMonths),
+        rentCycle: 'MONTHLY',
         paymentDay: Number(values.paymentDay),
         rentAmount: Number(values.rentAmount),
         waterUnitPrice: Number(values.waterUnitPrice),
         powerUnitPrice: Number(values.powerUnitPrice),
-        ...(values.roomDepositAmount
-          ? { roomDepositAmount: Number(values.roomDepositAmount) }
-          : {}),
+        roomDepositAmount: Number(values.roomDepositAmount),
         initialWaterReading: Number(values.initialWaterReading),
         initialPowerReading: Number(values.initialPowerReading),
         autoRenew: values.autoRenew,
@@ -182,13 +158,7 @@ export default function LeaseCreateForm({
     availability.isSuccess &&
     !availability.isFetching &&
     !unavailable;
-  const rent = numericAmount(review.rentAmount);
-  const monthlyRent = rent === undefined ? undefined : rent / cycle.months;
-  const deposit = review.roomDepositAmount
-    ? numericAmount(review.roomDepositAmount)
-    : monthlyRent === undefined
-      ? undefined
-      : monthlyRent * 2;
+
   /** 签约成功后从发起页打开详情，清除选房、换房和填写合同的历史记录。 */
   async function openCreatedLease(id: string) {
     const entry = window.history.state as { idx?: number; key?: string } | null;
@@ -226,7 +196,6 @@ export default function LeaseCreateForm({
       signingDraft: {
         roomId,
         apartmentId: room.apartmentId,
-        expandedSections,
         values,
         waterPriceOverridden:
           !!values.waterUnitPrice &&
@@ -255,27 +224,15 @@ export default function LeaseCreateForm({
     );
   }
 
-  function toggleSection(title: string) {
-    setExpandedSections((open) =>
-      open.includes(title)
-        ? open.filter((section) => section !== title)
-        : [...open, title],
-    );
-  }
-
-  function revealSections(titles: string[]) {
-    setExpandedSections((open) => [...new Set([...open, ...titles])]);
-    requestAnimationFrame(() => document.getElementById(titles[0])?.focus());
-  }
-
-  const showInvalidSections: NonNullable<FormProps['onFinishFailed']> = ({
+  const showFirstError: NonNullable<FormProps['onFinishFailed']> = ({
     errorFields,
   }) => {
-    const invalid = new Set(errorFields.map(({ name }) => name[0]));
-    const titles = Object.keys(sectionFields).filter((title) =>
-      sectionFields[title].some((name) => invalid.has(name)),
-    );
-    if (titles.length) revealSections(titles);
+    const field = errorFields[0]?.name[0];
+    if (typeof field === 'string') {
+      document
+        .querySelector(`label[for="${CSS.escape(field)}"]`)
+        ?.scrollIntoView({ block: 'center' });
+    }
   };
 
   function submit(values: LeaseForm) {
@@ -304,14 +261,7 @@ export default function LeaseCreateForm({
         <p className="supporting-text">
           {room.status === 'OCCUPIED'
             ? '该房间已出租。'
-            : '该房间在所选租期内不可出租。'}{' '}
-          <Button
-            size="small"
-            fill="outline"
-            onClick={() => revealSections(['租客与租期'])}
-          >
-            修改租期
-          </Button>
+            : '该房间在所选租期内不可出租，请调整表单中的租期。'}
         </p>
       )}
       {availability.isError && (
@@ -329,19 +279,20 @@ export default function LeaseCreateForm({
       <Form
         form={form}
         initialValues={{
-          rentCycle: ['MONTHLY'],
           autoRenew: true,
           tenantName: contact?.name ?? '',
           tenantPhone: contact?.phone ?? '',
-          rentAmount: room.targetRent ? String(room.targetRent) : '',
-          roomDepositAmount: '',
           ...draft?.values,
+          rentAmount: initialRent,
+          roomDepositAmount:
+            draft?.values.roomDepositAmount || defaultRoomDeposit(initialRent),
           startDate: restoreSigningDraft
             ? draft.values.startDate || today()
             : initialStartDate || draft?.values.startDate || today(),
-          endDate: restoreSigningDraft
-            ? draft.values.endDate || ''
-            : initialEndDate || draft?.values.endDate || '',
+          termMonths: restoreSigningDraft
+            ? draft.values.termMonths
+            : (leaseTermMonths(initialStartDate, initialEndDate) ??
+              draft?.values.termMonths),
           paymentDay:
             draft?.values.paymentDay ??
             String(dayjs(initialStartDate || today()).date()),
@@ -365,7 +316,7 @@ export default function LeaseCreateForm({
             draft?.roomId === roomId ? draft.values.initialPowerReading : '',
         }}
         onFinish={submit}
-        onFinishFailed={showInvalidSections}
+        onFinishFailed={showFirstError}
         footer={
           <Form.Submit
             size="middle"
@@ -379,18 +330,8 @@ export default function LeaseCreateForm({
           </Form.Submit>
         }
       >
-        <div className="grid gap-3 pt-0.25 bg-page">
-          <LeaseCreateSection
-            title="租客与租期"
-            expanded={expandedSections.includes('租客与租期')}
-            onToggle={() => toggleSection('租客与租期')}
-            summary={[
-              ['租客姓名', review.tenantName?.trim() || '待填'],
-              ['租客手机号', review.tenantPhone || '待填'],
-              ['租期', (leaseStart || '待选') + ' 至 ' + (leaseEnd || '待选')],
-              ['到期自动续租', review.autoRenew ? '开启' : '关闭'],
-            ]}
-          >
+        <div className="card-frame bg-surface">
+          <Form.Section title="租客与租期" columns={2}>
             <Form.Item
               name="tenantName"
               label="租客姓名"
@@ -432,119 +373,41 @@ export default function LeaseCreateForm({
               <DateField
                 onChange={(value) => {
                   form.setFieldValue('paymentDay', String(dayjs(value).date()));
-                  if (
-                    leaseEnd &&
-                    !dayjs(leaseEnd).isAfter(dayjs(value), 'day')
-                  ) {
-                    form.setFieldValue('endDate', '');
-                  }
                 }}
               />
             </Form.Item>
             <Form.Item
-              name="endDate"
-              label="结束日期"
-              dependencies={['startDate']}
-              rules={[
-                { required: true, message: '请选择结束日期' },
-                {
-                  validator: (_, value: string) =>
-                    !value ||
-                    dayjs(value).isAfter(
-                      dayjs(form.getFieldValue('startDate') as string),
-                      'day',
-                    )
-                      ? Promise.resolve()
-                      : Promise.reject(new Error('结束日期必须晚于起租日期')),
-                },
-              ]}
-            >
-              <DateField
-                minDate={dayjs(leaseStart || today())
-                  .add(1, 'day')
-                  .format('YYYY-MM-DD')}
-              />
-            </Form.Item>
-            <div className="col-span-full">
-              <LeaseTermOptions
-                startDate={leaseStart}
-                endDate={leaseEnd}
-                onSelect={(endDate) => form.setFieldValue('endDate', endDate)}
-              />
-            </div>
-            <Form.Item
-              className="col-span-full"
               name="autoRenew"
-              label="自动续租"
+              label="到期转不定期"
               valuePropName="checked"
-              description="期满且没有退房或换房计划时，自动生成无固定期限的新租约。"
             >
               <Switch />
             </Form.Item>
-          </LeaseCreateSection>
-          <LeaseCreateSection
-            title="租金与押金"
-            expanded={expandedSections.includes('租金与押金')}
-            onToggle={() => toggleSection('租金与押金')}
-            summary={[
-              ['付款周期', cycle.label],
-              [
-                '每期付款日',
-                review.paymentDay
-                  ? '每期 ' + review.paymentDay + ' 日'
-                  : '待填',
-              ],
-              [cycle.rent, formatMoney(rent)],
-              ['折算月租', formatMoney(monthlyRent)],
-              ['房租押金', formatMoney(deposit)],
-              [
-                '水费单价',
-                review.waterUnitPrice
-                  ? review.waterUnitPrice + ' 元/吨'
-                  : '待填',
-              ],
-              [
-                '电费单价',
-                review.powerUnitPrice
-                  ? review.powerUnitPrice + ' 元/度'
-                  : '待填',
-              ],
-              [
-                '合同内附加费',
-                review.fees
-                  ?.map(
-                    (fee) =>
-                      (fee.name || '待选类型') +
-                      ' ' +
-                      formatMoney(numericAmount(fee.amount)) +
-                      '/期',
-                  )
-                  .join('、') || '无',
-              ],
-            ]}
-          >
             <Form.Item
               className="col-span-full"
-              name="rentCycle"
-              getValueFromEvent={(next: LeaseForm['rentCycle']) =>
-                next.length ? next : [cycle.value]
-              }
-              label="付款周期"
-              rules={[{ required: true }]}
+              name="termMonths"
+              label="租期（月）"
+              rules={[{ required: true }, termRule(leaseStart)]}
             >
-              <Selector
-                className="field-selector"
-                options={[...cycles]}
-                columns={3}
-                showCheckMark={false}
-              />
+              <LeaseTermOptions startDate={leaseStart} />
             </Form.Item>
+          </Form.Section>
+          <Form.Section title="租金与押金" columns={2}>
             <Form.Item
               name="rentAmount"
-              label={cycle.rent + '（元）'}
+              label="每月租金（元）"
               rules={[amountRule(0.01), { required: true }]}
             >
-              <Input className="field-input" inputMode="decimal" />
+              <Input
+                className="field-input"
+                inputMode="decimal"
+                onChange={(rent) =>
+                  form.setFieldValue(
+                    'roomDepositAmount',
+                    defaultRoomDeposit(rent),
+                  )
+                }
+              />
             </Form.Item>
             <Form.Item
               name="paymentDay"
@@ -564,12 +427,9 @@ export default function LeaseCreateForm({
               className="col-span-full"
               name="roomDepositAmount"
               label="房租押金（元）"
-              description="留空按 2 个月租金计算。钥匙押金请在签约后通过「发放钥匙」登记。"
               rules={[
-                {
-                  pattern: /^\d+(\.\d{1,2})?$/,
-                  message: '请输入单笔房租押金金额，如 2000 或 2000.50',
-                },
+                { required: true, message: '请输入房租押金' },
+                amountRule(),
               ]}
             >
               <Input className="field-input" inputMode="decimal" />
@@ -579,7 +439,7 @@ export default function LeaseCreateForm({
               label="水费单价（元/吨）"
               description={
                 room.apartment?.defaultWaterUnitPrice
-                  ? `公寓标准 ${room.apartment.defaultWaterUnitPrice} 元/吨，可按合同修改`
+                  ? `公寓标准 ${room.apartment.defaultWaterUnitPrice} 元/吨`
                   : undefined
               }
               rules={[
@@ -594,7 +454,7 @@ export default function LeaseCreateForm({
               label="电费单价（元/度）"
               description={
                 room.apartment?.defaultPowerUnitPrice
-                  ? `公寓标准 ${room.apartment.defaultPowerUnitPrice} 元/度，可按合同修改`
+                  ? `公寓标准 ${room.apartment.defaultPowerUnitPrice} 元/度`
                   : undefined
               }
               rules={[
@@ -613,27 +473,8 @@ export default function LeaseCreateForm({
             >
               <LeaseFeeFields showEmptyRow />
             </Form.Item>
-          </LeaseCreateSection>
-          <LeaseCreateSection
-            title="入住情况"
-            expanded={expandedSections.includes('入住情况')}
-            onToggle={() => toggleSection('入住情况')}
-            summary={[
-              [
-                '入住水表底数',
-                review.initialWaterReading
-                  ? review.initialWaterReading + ' 吨'
-                  : '待填',
-              ],
-              [
-                '入住电表底数',
-                review.initialPowerReading
-                  ? review.initialPowerReading + ' 度'
-                  : '待填',
-              ],
-              ['备注', review.note?.trim() || '无'],
-            ]}
-          >
+          </Form.Section>
+          <Form.Section title="入住情况" columns={2}>
             <Form.Item
               name="initialWaterReading"
               label="入住当天水表底数（吨）"
@@ -664,7 +505,7 @@ export default function LeaseCreateForm({
                 maxLength={200}
               />
             </Form.Item>
-          </LeaseCreateSection>
+          </Form.Section>
         </div>
       </Form>
     </DetailPageLayout>

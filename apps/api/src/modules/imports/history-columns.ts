@@ -20,7 +20,7 @@ export const IMPORT_COLUMNS: ImportColumnDescriptor[] = [
   {
     header: '付款周期',
     field: 'rentCycle',
-    note: '月付、季付或年付，新增时默认月付。',
+    note: '月付，新增时默认月付。',
   },
   { header: '每期付款日', field: 'paymentDay', numeric: true },
   {

@@ -1,3 +1,5 @@
+import LeaseTermOptions from '../../../../leases/LeaseTermOptions';
+import { leaseEndDate, termRule } from '../../../../leases/lease-term';
 import {
   toEscalationSteps,
   validateEscalations,
@@ -18,11 +20,6 @@ import MasterLeaseEscalationFields, {
   type EscalationRow,
 } from './MasterLeaseEscalationFields';
 
-const rentCycles = [
-  { label: '月付', value: 'MONTHLY' },
-  { label: '季付', value: 'QUARTERLY' },
-  { label: '年付', value: 'YEARLY' },
-];
 /** 录入拿房合同条款并提交签约，仅递增条款可选。 */
 export default function MasterLeaseSignForm({
   apartmentId,
@@ -35,6 +32,8 @@ export default function MasterLeaseSignForm({
   onClose: () => void;
   onSuccess: () => Promise<void>;
 }) {
+  const [form] = Form.useForm();
+  const startDate = Form.useWatch<string>('startDate', form);
   const sign = useMasterLeasesControllerSign({
     mutation: {
       onSuccess: async () => {
@@ -49,23 +48,21 @@ export default function MasterLeaseSignForm({
     escalations?: EscalationRow[];
     landlordId: string[];
     startDate: string;
-    endDate: string;
+    termMonths: string;
     takeover?: string[];
-    rentCycle?: string[];
     rentAmount: string;
     paymentDay?: string;
     depositAmount?: string;
     rentStartDate?: string;
   }) => {
     if (sign.isPending) return;
-    const rentCycle = values.rentCycle?.[0] ?? 'MONTHLY';
     const data: SignMasterLeaseDto = {
       apartmentId,
       confirmTakeover: continuing || values.takeover?.[0] === 'YES',
       landlordId: values.landlordId[0],
       startDate: values.startDate,
-      endDate: values.endDate,
-      rentCycle: rentCycle as SignMasterLeaseDto['rentCycle'],
+      endDate: leaseEndDate(values.startDate, values.termMonths),
+      rentCycle: 'MONTHLY',
       rentAmount: Number(values.rentAmount),
       ...(values.paymentDay ? { paymentDay: Number(values.paymentDay) } : {}),
       ...(values.depositAmount
@@ -87,6 +84,7 @@ export default function MasterLeaseSignForm({
     >
       <Form
         className="card-frame bg-surface py-3"
+        form={form}
         onFinish={submit}
         footer={
           <Form.Submit
@@ -119,11 +117,11 @@ export default function MasterLeaseSignForm({
               <DateField />
             </Form.Item>
             <Form.Item
-              name="endDate"
-              label="合同结束日期"
-              rules={[{ required: true }]}
+              name="termMonths"
+              label="租期（月）"
+              rules={[{ required: true }, termRule(startDate)]}
             >
-              <DateField maxDate="9999-12-31" />
+              <LeaseTermOptions startDate={startDate} />
             </Form.Item>
           </div>
           {continuing ? (
@@ -148,22 +146,10 @@ export default function MasterLeaseSignForm({
         <Form.Section title="租金与付款约定">
           <Form.Item
             name="rentAmount"
-            label="每期租金"
+            label="每月租金"
             rules={[amountRule(1), { required: true }]}
           >
             <Input className="field-input" inputMode="decimal" />
-          </Form.Item>
-          <Form.Item
-            name="rentCycle"
-            label="租金周期"
-            initialValue={['MONTHLY']}
-            rules={[{ required: true }]}
-          >
-            <Selector
-              className="field-selector"
-              options={rentCycles}
-              columns={3}
-            />
           </Form.Item>
           <div className="form-field-pair">
             <Form.Item

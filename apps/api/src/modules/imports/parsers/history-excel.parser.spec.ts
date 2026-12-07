@@ -199,10 +199,10 @@ describe('HistoryExcelParser（迁入工作簿）', () => {
   it('将下拉规则写入公寓输入格和全部可迁入的明细行', () => {
     const sheets = unzipSync(parser.buildMigrationTemplate());
     const expected = [
-      [['D14', '月付,季付,年付']],
+      [['D14', '月付']],
       [['E3:E1002', '待生效,空置,待入住,待退房,已租,已退出']],
       [
-        ['H3:H1002', '月付,季付,年付'],
+        ['H3:H1002', '月付'],
         ['F3:F1002', '是,否'],
       ],
       [['A3:A1002', '应收,应付']],

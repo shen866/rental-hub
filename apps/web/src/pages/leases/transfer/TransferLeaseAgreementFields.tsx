@@ -1,9 +1,6 @@
-import { Selector, Input, Switch } from 'antd-mobile';
-import dayjs from 'dayjs';
-import { LeaseDetailResponseDtoRentCycle } from '@rental-hub/api-client';
+import { termRule } from '../lease-term';
+import { Input, Switch } from 'antd-mobile';
 import Form from '../../../components/Form';
-import DateField from '../../../components/DateField';
-import { rentCycleLabels } from '../../../lib/labels';
 import { amountRule } from '../../../lib/amount-rule';
 import LeaseFeeFields from '../LeaseFeeFields';
 import { validateLeaseFees } from '../lease-fees';
@@ -14,13 +11,9 @@ import styles from './LeaseTransfer.module.css';
 export default function TransferLeaseAgreementFields({
   tenantName,
   newStartDate,
-  endDate,
-  onEndDateChange,
 }: {
   tenantName: string;
   newStartDate: string;
-  endDate?: string;
-  onEndDateChange: (endDate: string) => void;
 }) {
   return (
     <div className={styles.fields}>
@@ -36,34 +29,19 @@ export default function TransferLeaseAgreementFields({
           </Form.Item>
           <Form.Item label="起租日期">{newStartDate}</Form.Item>
           <Form.Item
-            name="newEndDate"
-            label="新租约结束日"
-            rules={[
-              { required: true },
-              {
-                validator: (_, value: string) =>
-                  !value || value > newStartDate
-                    ? Promise.resolve()
-                    : Promise.reject(new Error('结束日须晚于新房起租日')),
-              },
-            ]}
+            name="termMonths"
+            label="租期（月）"
+            rules={[{ required: true }, termRule(newStartDate)]}
           >
-            <DateField
-              minDate={dayjs(newStartDate).add(1, 'day').format('YYYY-MM-DD')}
-            />
+            <LeaseTermOptions startDate={newStartDate} />
           </Form.Item>
         </div>
-        <LeaseTermOptions
-          startDate={newStartDate}
-          endDate={endDate}
-          onSelect={onEndDateChange}
-        />
       </Form.Section>
       <Form.Section title="租金与押金">
         <div className={styles.pair}>
           <Form.Item
             name="rentAmount"
-            label="新租约每期租金（元）"
+            label="新租约月租金（元）"
             rules={[
               { required: true, message: '请输入新租约租金' },
               amountRule(),
@@ -84,19 +62,6 @@ export default function TransferLeaseAgreementFields({
             ]}
           >
             <Input className="field-input" inputMode="decimal" />
-          </Form.Item>
-          <Form.Item
-            name="rentCycle"
-            label="付款周期"
-            rules={[{ required: true }]}
-          >
-            <Selector
-              className="field-selector"
-              aria-label="付款周期"
-              options={Object.values(LeaseDetailResponseDtoRentCycle).map(
-                (value) => ({ value, label: rentCycleLabels[value] }),
-              )}
-            />
           </Form.Item>
           <Form.Item
             name="paymentDay"

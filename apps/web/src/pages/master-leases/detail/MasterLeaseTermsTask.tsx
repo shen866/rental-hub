@@ -1,3 +1,9 @@
+import LeaseTermOptions from '../../leases/LeaseTermOptions';
+import {
+  leaseEndDate,
+  leaseTermMonths,
+  termRule,
+} from '../../leases/lease-term';
 import { Dialog } from 'antd-mobile';
 import MasterLeaseEscalationFields, {
   type EscalationRow,
@@ -7,7 +13,7 @@ import {
   validateEscalations,
 } from '../../apartments/detail/contracts/new/master-lease-escalations';
 import { useState } from 'react';
-import { Button, Input, Selector, Switch, TextArea, Toast } from 'antd-mobile';
+import { Button, Input, Switch, TextArea, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useMasterLeasesControllerPreviewAmendment,
@@ -25,7 +31,6 @@ import Form from '../../../components/Form';
 import FullPageTaskLayout from '../../../components/FullPageTaskLayout';
 import type { PopupTransition } from '../../../hooks/usePopupTarget';
 import { amountRule } from '../../../lib/amount-rule';
-import { contractRentCycleOptions } from '../../../lib/labels';
 import {
   businessToday,
   formatDate,
@@ -38,9 +43,8 @@ type Values = {
   startDate?: string;
   rentStartDate?: string;
   changeEscalations?: boolean;
-  endDate?: string;
+  termMonths?: string;
   depositAmount?: string;
-  rentCycle?: MasterLease['rentCycle'][];
   rentAmount: string;
   paymentDay: string;
   reason: string;
@@ -78,6 +82,8 @@ export default function MasterLeaseTermsTask({
 }) {
   const client = useQueryClient();
   const [form] = Form.useForm();
+  const startDate =
+    Form.useWatch<string>('startDate', form) ?? lease.startDate.slice(0, 10);
   const changeEscalations = Form.useWatch('changeEscalations', form) === true;
   const [review, setReview] = useState<{
     input: MasterLeaseCorrectionDto;
@@ -128,11 +134,17 @@ export default function MasterLeaseTermsTask({
     const { id } = lease;
     const common = {
       reason: values.reason,
-      endDate: values.endDate || undefined,
+      endDate: values.termMonths
+        ? leaseEndDate(
+            values.startDate || lease.startDate.slice(0, 10),
+            values.termMonths,
+          )
+        : correction
+          ? originalEnd.slice(0, 10)
+          : (pending?.endDate ?? undefined),
       depositAmount: values.depositAmount
         ? Number(values.depositAmount)
         : undefined,
-      rentCycle: values.rentCycle?.[0],
       rentStartDate: values.rentStartDate || undefined,
       escalations:
         correction || values.changeEscalations
@@ -213,9 +225,8 @@ export default function MasterLeaseTermsTask({
                 rentAmount: String(lease.rentAmount),
                 paymentDay: String(lease.paymentDay),
                 depositAmount: String(lease.depositAmount),
-                rentCycle: [lease.rentCycle],
                 startDate: lease.startDate.slice(0, 10),
-                endDate: originalEnd.slice(0, 10),
+                termMonths: leaseTermMonths(lease.startDate, originalEnd),
                 rentStartDate: (lease.rentStartDate ?? lease.startDate).slice(
                   0,
                   10,
@@ -227,8 +238,7 @@ export default function MasterLeaseTermsTask({
                   rentAmount: pending.rentAmount?.toString(),
                   paymentDay: pending.paymentDay?.toString(),
                   depositAmount: pending.depositAmount?.toString(),
-                  rentCycle: pending.rentCycle ? [pending.rentCycle] : [],
-                  endDate: pending.endDate ?? undefined,
+                  termMonths: leaseTermMonths(lease.startDate, pending.endDate),
                   reason: pending.reason,
                   rentStartDate: pending.rentStartDate,
                   changeEscalations: pending.escalations !== undefined,
@@ -277,9 +287,6 @@ export default function MasterLeaseTermsTask({
               <DateField minDate={businessToday()} />
             </Form.Item>
           )}
-          <Form.Item name="rentCycle" label="付款周期">
-            <Selector options={[...contractRentCycleOptions]} columns={3} />
-          </Form.Item>
           <Form.Item
             name="depositAmount"
             label="付房东押金"
@@ -297,11 +304,18 @@ export default function MasterLeaseTermsTask({
             </Form.Item>
           )}
           <Form.Item
-            name="endDate"
-            label="到期日"
-            rules={[{ required: correction }]}
+            name="termMonths"
+            label="总租期（月）"
+            rules={[termRule(startDate)]}
           >
-            <DateField />
+            <LeaseTermOptions
+              startDate={startDate}
+              existingEnd={
+                correction
+                  ? originalEnd.slice(0, 10)
+                  : (pending?.endDate ?? undefined)
+              }
+            />
           </Form.Item>
           <Form.Item
             name="rentStartDate"
@@ -365,7 +379,7 @@ export default function MasterLeaseTermsTask({
               ? '更正会同步受影响的租金应付，已结清账单会保留原单并另开差额单。'
               : pending
                 ? '更正后的条款沿用原定生效账期。'
-                : '下一个尚未出账的账期整期按新条款办理。只改付款周期时，月均租金保持不变。'}
+                : '下一个尚未出账的账期整期按新条款办理。'}
           </p>
         </div>
         {review && (

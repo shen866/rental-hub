@@ -1,3 +1,9 @@
+import LeaseTermOptions from '../../../leases/LeaseTermOptions';
+import {
+  leaseEndDate,
+  leaseTermMonths,
+  termRule,
+} from '../../../leases/lease-term';
 import Form from '../../../../components/Form';
 import { amountRule } from '../../../../lib/amount-rule';
 import FullPageTaskLayout from '../../../../components/FullPageTaskLayout';
@@ -31,6 +37,17 @@ export default function MigrationRowEditor({
   const lease = sheet.key === 'leases';
   const byField = new Map(definitions.map((def) => [def.field, def]));
   const [form] = Form.useForm();
+  const startDate = Form.useWatch<string>('startDate', form);
+  const existingStart =
+    typeof initialValues.startDate === 'string'
+      ? initialValues.startDate
+      : undefined;
+  const existingEnd =
+    typeof initialValues.endDate === 'string'
+      ? initialValues.endDate
+      : undefined;
+  const initialMonths = leaseTermMonths(existingStart, existingEnd);
+  const historicalEnd = initialMonths ? undefined : existingEnd;
   const direction: unknown = Form.useWatch('direction', form);
   return (
     <FullPageTaskLayout
@@ -48,6 +65,7 @@ export default function MigrationRowEditor({
       <Form
         form={form}
         initialValues={{
+          termMonths: initialMonths,
           monthlyFees: initialValues.monthlyFees,
           ...Object.fromEntries(
             definitions.map(({ field, aliases }) => {
@@ -65,12 +83,21 @@ export default function MigrationRowEditor({
         }}
         onFinish={({
           monthlyFees,
+          termMonths,
           ...values
         }: Record<string, string> & {
           monthlyFees?: { name: string; amount: string }[];
         }) =>
           onSave(
-            values,
+            byField.has('endDate')
+              ? {
+                  ...values,
+                  rentCycle: '月付',
+                  endDate: termMonths
+                    ? leaseEndDate(values.startDate, termMonths)
+                    : (historicalEnd ?? ''),
+                }
+              : values,
             lease
               ? (monthlyFees ?? []).map((fee) => ({
                   name: fee.name.trim(),
@@ -116,6 +143,29 @@ export default function MigrationRowEditor({
                 required ||
                 Boolean(
                   requiredForDirection && requiredForDirection === direction,
+                );
+              if (field === 'rentCycle')
+                return (
+                  <Form.Item key={field} label={label}>
+                    月付
+                  </Form.Item>
+                );
+              if (field === 'endDate')
+                return (
+                  <Form.Item
+                    key={field}
+                    name="termMonths"
+                    label="租期（月）"
+                    rules={[
+                      { required: isRequired && !historicalEnd },
+                      termRule(startDate),
+                    ]}
+                  >
+                    <LeaseTermOptions
+                      startDate={startDate}
+                      existingEnd={historicalEnd}
+                    />
+                  </Form.Item>
                 );
               return (
                 <Form.Item

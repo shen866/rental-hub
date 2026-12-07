@@ -4,6 +4,8 @@ import { datedTermOn } from '../../../common/utils/dated-rates';
 import {
   Lease,
   LeaseStatus,
+  RentCycle,
+  monthlyLeaseAmount,
   rentChangesForVersion,
 } from '../entities/lease.entity';
 import { LeaseFee } from '../entities/lease-fee.entity';
@@ -35,7 +37,7 @@ export async function createTransferContract(
       startDate,
       endDate,
       signedEndDate: endDate,
-      rentCycle: dto.rentCycle ?? current.rentCycle,
+      rentCycle: RentCycle.MONTHLY,
       paymentDay:
         dto.paymentDay ??
         datedTermOn(startDate, 'paymentDay', current.paymentDay, changes),
@@ -54,7 +56,11 @@ export async function createTransferContract(
   await replaceLeaseFees(
     manager,
     successor.id,
-    dto.fees ?? leaseFeesOn(inherited, changes, startDate),
+    dto.fees ??
+      leaseFeesOn(inherited, changes, startDate).map((fee) => ({
+        ...fee,
+        amount: monthlyLeaseAmount(current, startDate, fee.amount),
+      })),
     inherited,
   );
   return successor;

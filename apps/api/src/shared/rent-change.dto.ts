@@ -1,8 +1,13 @@
-import { ApiHideProperty, IntersectionType, OmitType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiHideProperty,
+  IntersectionType,
+  OmitType,
+} from '@nestjs/swagger';
 import { RentCycle } from './rent-cycle';
 import {
   IsDateString,
-  IsEnum,
+  Equals,
   IsNotEmpty,
   IsInt,
   IsOptional,
@@ -16,7 +21,8 @@ import {
 
 export class ContractScheduleFieldsDto {
   @IsOptional()
-  @IsEnum(RentCycle)
+  @ApiProperty({ enum: [RentCycle.MONTHLY] })
+  @Equals(RentCycle.MONTHLY)
   rentCycle?: RentCycle;
 
   @IsOptional()
@@ -77,6 +83,9 @@ export class UpdateRentChangeDto extends IntersectionType(
 ) {}
 
 class RentChangeSnapshot extends RentChangeDto {
+  @ApiProperty({ enum: RentCycle, required: false })
+  declare rentCycle?: RentCycle;
+
   id: string;
   operatorId: string;
   revision?: number;

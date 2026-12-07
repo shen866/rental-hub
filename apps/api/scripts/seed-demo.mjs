@@ -270,15 +270,15 @@ async function main() {
     }
   });
 
-  // 场景 3：季付 + 部分收款 → 部分逾期；当前期账单录入水电读数
+  // 场景 3：月付 + 部分收款 → 部分逾期；当前期账单录入水电读数
   const leaseLiuStart = addMonths(today, -4);
-  const leaseLiu = await signLease('签约（刘洋/阳光花园 101，季付）', {
+  const leaseLiu = await signLease('签约（刘洋/阳光花园 101，月付）', {
     roomId: room(roomsSunshine, '101').id,
     tenant: { name: '刘洋', phone: '13822220003', idNumber: '330113822220003' },
     startDate: leaseLiuStart,
     endDate: addMonths(leaseLiuStart, 12),
-    rentCycle: 'QUARTERLY',
-    rentAmount: 10800,
+    rentCycle: 'MONTHLY',
+    rentAmount: 3600,
     roomDepositAmount: 21600,
     waterUnitPrice: 4.2,
     powerUnitPrice: 1.0,
@@ -286,25 +286,25 @@ async function main() {
     initialPowerReading: 2800,
     status: 'ACTIVE',
   });
-  await softStep('刘洋首期部分收款 5000（银行转账）', async () => {
+  await softStep('刘洋首期部分收款 1500（银行转账）', async () => {
     const bills = (await api('/bills?pageSize=1000')).items;
     const first = bills.find(
       (b) => b.lease?.id === leaseLiu.id && b.dueDate?.slice(0, 10) === leaseLiuStart,
     );
     await api(`/bills/${first.id}/payments`, 'POST', {
-      amount: 5000,
+      amount: 1500,
       method: 'BANK_TRANSFER',
       note: '演示数据：首期部分收款',
     });
   });
   await softStep('刘洋当前期账单录入水电读数', async () => {
-    // 统一口径下缺读数不出单：先录季度止读读数，再重试出账补出当期账单
+    // 统一口径下缺读数不出单：先录月末止读读数，再重试出账补出当期账单
     await api('/meter-readings', 'POST', {
       roomId: room(roomsSunshine, '101').id,
       month: addMonths(today, -1).slice(0, 7),
       waterValue: 128,
       powerValue: 3560,
-      note: '演示数据：季度止读',
+      note: '演示数据：月末止读',
     });
   });
 

@@ -38,6 +38,8 @@ import {
   Lease,
   LeaseStatus,
   CYCLE_MONTHS,
+  RentCycle,
+  monthlyLeaseAmount,
   canSettleLease,
   LegacyLeaseStage,
   leaseRentOn,
@@ -523,7 +525,13 @@ export class LeasesService {
         },
       });
     const terms = this.resolveLeaseTerms({
-      rentAmount: dto.rentAmount ?? leaseRentOn(lease, businessToday()),
+      rentAmount:
+        dto.rentAmount ??
+        monthlyLeaseAmount(
+          lease,
+          businessToday(),
+          leaseRentOn(lease, businessToday()),
+        ),
       waterUnitPrice:
         dto.waterUnitPrice ??
         datedTermOn(
@@ -596,14 +604,6 @@ export class LeasesService {
           : change,
       );
       const activeAgreements = rentChangesForVersion(currentLease);
-      const renewedCycle =
-        dto.rentCycle ??
-        datedTermOn(
-          businessToday(),
-          'rentCycle',
-          currentLease.rentCycle,
-          activeAgreements,
-        );
       const renewedDeposit = datedTermOn(
         businessToday(),
         'depositAmount',
@@ -625,7 +625,7 @@ export class LeasesService {
               }
             : {}),
           ...(dto.autoRenew !== undefined ? { autoRenew: dto.autoRenew } : {}),
-          rentCycle: renewedCycle,
+          rentCycle: RentCycle.MONTHLY,
           depositAmount: renewedDeposit,
           paymentDay:
             dto.paymentDay ??
@@ -651,7 +651,14 @@ export class LeasesService {
       )
         ? leaseFeesOn(lease.fees ?? [], currentAgreements, day)
         : undefined;
-      const renewalFees = dto.fees ?? agreedFees;
+      const renewalFees =
+        dto.fees ??
+        (billingMonthsOn(currentLease, day) === 1
+          ? agreedFees
+          : (agreedFees ?? lease.fees ?? []).map((fee) => ({
+              name: fee.name,
+              amount: monthlyLeaseAmount(currentLease, day, fee.amount),
+            })));
       if (renewalFees !== undefined)
         await replaceLeaseFees(manager, id, renewalFees);
       const currentFees = (lease.fees ?? []).map((fee) => ({
@@ -678,7 +685,7 @@ export class LeasesService {
           note: currentLease.note ?? null,
           startDate: lease.startDate,
           endDate: dto.endDate ?? lease.endDate,
-          rentCycle: renewedCycle,
+          rentCycle: RentCycle.MONTHLY,
           depositAmount: renewedDeposit,
           paymentDay:
             dto.paymentDay ??

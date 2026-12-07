@@ -63,7 +63,7 @@ describe('经营台账迁移', () => {
         {
           rowNumber: 2,
           roomNo,
-          rentCycle: '季付',
+          rentCycle: '月付',
           settledThroughMonth: startDate.slice(0, 7),
           depositAmount: 1500,
           keyDepositAmount: 100,
@@ -174,10 +174,10 @@ describe('经营台账迁移', () => {
       ),
     ).toEqual(
       expect.arrayContaining([
-        { name: '电梯费', amount: 75 },
-        { name: '网费', amount: 60 },
-        { name: '管理费', amount: 43.5 },
-        { name: '卫生费', amount: 24 },
+        { name: '电梯费', amount: 25 },
+        { name: '网费', amount: 20 },
+        { name: '管理费', amount: 14.5 },
+        { name: '卫生费', amount: 8 },
       ]),
     );
     expect(lease).not.toHaveProperty('keyDepositAmount');
@@ -240,7 +240,7 @@ describe('经营台账迁移', () => {
       ]),
     );
     expect(rows.leases[0]).toMatchObject({
-      rentCycle: '季付',
+      rentCycle: '月付',
       depositAmount: 1500,
       keyDepositAmount: 60,
       keyDepositPaidAmount: 40,
@@ -366,22 +366,22 @@ describe('经营台账迁移', () => {
       expect.arrayContaining([
         expect.objectContaining({
           name: '管理费',
-          totalAmount: 43.5,
+          totalAmount: 14.5,
           statementId: rent!.statementId,
         }),
         expect.objectContaining({
           name: '卫生费',
-          totalAmount: 24,
+          totalAmount: 8,
           statementId: rent!.statementId,
         }),
         expect.objectContaining({
           name: '电梯费',
-          totalAmount: 75,
+          totalAmount: 25,
           statementId: rent!.statementId,
         }),
         expect.objectContaining({
           name: '网费',
-          totalAmount: 60,
+          totalAmount: 20,
           statementId: rent!.statementId,
         }),
       ]),

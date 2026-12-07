@@ -15,6 +15,8 @@ import { depositAvailable, subMoney } from '../../../common/utils/money.util';
 import {
   Lease,
   LeaseStatus,
+  RentCycle,
+  monthlyLeaseAmount,
   leaseRentOn,
   leaseDepositOn,
 } from '../../leases/entities/lease.entity';
@@ -72,14 +74,10 @@ export class SignTransferLeaseService {
     const roomId = dto.targetRoomId;
     const rentAmount =
       dto.rentAmount ??
-      leaseRentOn(oldLease, dayjs.utc(startDate).format('YYYY-MM-DD'));
-    const rentCycle =
-      dto.rentCycle ??
-      datedTermOn(
+      monthlyLeaseAmount(
+        oldLease,
         startDate,
-        'rentCycle',
-        oldLease.rentCycle,
-        rentChangesForVersion(oldLease),
+        leaseRentOn(oldLease, dayjs.utc(startDate).format('YYYY-MM-DD')),
       );
     const changes = rentChangesForVersion(oldLease);
     const terms = this.leasesService.resolveLeaseTerms({
@@ -105,7 +103,7 @@ export class SignTransferLeaseService {
       roomId,
       startDate: startDate.toISOString(),
       endDate: endDate.toISOString(),
-      rentCycle,
+      rentCycle: RentCycle.MONTHLY,
       ...terms,
     });
     const currentMasterLease = await manager
@@ -144,7 +142,7 @@ export class SignTransferLeaseService {
     const successor = await createTransferContract(
       manager,
       current,
-      { ...dto, rentCycle },
+      dto,
       roomId,
       masterLease.id,
       startDate,

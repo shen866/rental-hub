@@ -1,10 +1,11 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, ValidateNested } from 'class-validator';
 import { LeaseFeeInputDto } from './create-lease.dto';
 import {
   IsBoolean,
   IsDateString,
-  IsEnum,
+  Equals,
   IsInt,
   IsNumber,
   IsOptional,
@@ -31,7 +32,8 @@ export class RenewLeaseDto {
   endDate: string;
 
   @IsOptional()
-  @IsEnum(RentCycle)
+  @ApiProperty({ enum: [RentCycle.MONTHLY] })
+  @Equals(RentCycle.MONTHLY)
   rentCycle?: RentCycle;
 
   @IsOptional()

@@ -1,8 +1,7 @@
-import { rentCycleLabels } from './rent-cycle';
 import { ROOM_IMPORT_STATUSES } from './types/operation-import-row.type';
 
 export const importChoices = {
-  rentCycle: Object.values(rentCycleLabels),
+  rentCycle: ['月付'],
   status: [...ROOM_IMPORT_STATUSES.keys()],
   direction: ['应收', '应付'],
   autoRenew: ['是', '否'],

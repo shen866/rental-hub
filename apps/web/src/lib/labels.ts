@@ -57,12 +57,6 @@ export const rentCycleLabels: Record<string, string> = {
   YEARLY: '年付',
 };
 
-export const contractRentCycleOptions = [
-  { label: rentCycleLabels.MONTHLY, value: 'MONTHLY' },
-  { label: rentCycleLabels.QUARTERLY, value: 'QUARTERLY' },
-  { label: rentCycleLabels.YEARLY, value: 'YEARLY' },
-] as const;
-
 export const masterLeasePerformanceLabels = {
   AWAITING_TAKEOVER: '待接管',
   OPERATING: '经营中',

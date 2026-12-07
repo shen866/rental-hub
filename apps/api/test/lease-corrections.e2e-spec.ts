@@ -877,7 +877,7 @@ describe('租约录入更正', () => {
     ).toBe(0);
   });
 
-  it('下个账期将月付换算为季付并补收押金，延长后的合同继续覆盖新账期', async () => {
+  it('下个账期按月收租并补收押金，延长后的合同继续覆盖新账期', async () => {
     const f = await fixture();
     const day = today.add(1, 'month');
     const endDate = today.add(18, 'month').format('YYYY-MM-DD');
@@ -892,7 +892,7 @@ describe('租约录入更正', () => {
       .set(headers)
       .send({
         effectiveDate: today.format('YYYY-MM-DD'),
-        rentCycle: 'QUARTERLY',
+        rentCycle: 'MONTHLY',
         depositAmount: 1500,
         endDate,
         reason: '确认续订条款',
@@ -914,8 +914,8 @@ describe('租约录入更正', () => {
         billingCycleStart: day.toDate(),
       }),
     ).toMatchObject({
-      totalAmount: 3000,
-      periodEnd: day.add(3, 'month').subtract(1, 'day').format('YYYY-MM-DD'),
+      totalAmount: 1000,
+      periodEnd: day.add(1, 'month').subtract(1, 'day').format('YYYY-MM-DD'),
     });
     const hold = await deposit.findOneByOrFail({ leaseId: f.id });
     expect(hold).toMatchObject({ amount: 1500, paidAmount: 1000 });
@@ -973,30 +973,7 @@ describe('租约录入更正', () => {
     ).toMatchObject({ amount: 1500 });
   });
 
-  it('月付原单更正为季付后再更正远期到期日，不补收两个月租金', async () => {
-    const f = await fixture();
-    const input = {
-      ...(await f.versions())[0],
-      rentCycle: 'QUARTERLY',
-      reason: '核对周期',
-    };
-    const preview = (await f.preview(input).expect(201)).body.data;
-    await f
-      .submit({
-        ...input,
-        requestId: randomUUID(),
-        previewToken: preview.token,
-      })
-      .expect(201);
-    const end = {
-      ...(await f.versions())[0],
-      endDate: today.add(5, 'month').format('YYYY-MM-DD'),
-      reason: '核对到期日',
-    };
-    expect((await f.preview(end).expect(201)).body.data.lines).toEqual([]);
-  });
-
-  it('较早的季付变更不能跳过已约定的押金生效月', async () => {
+  it('拒绝季付变更和更正，保留既有押金约定', async () => {
     const f = await fixture();
     const path = '/api/v1/staff/leases/' + f.id + '/amendments';
     await f.req
@@ -1016,14 +993,14 @@ describe('租约录入更正', () => {
         rentCycle: 'QUARTERLY',
         reason: '改季付',
       })
-      .expect(409);
+      .expect(400);
     await f
       .preview({
         ...(await f.versions())[0],
         rentCycle: 'QUARTERLY',
         reason: '核对原付款周期',
       })
-      .expect(409);
+      .expect(400);
     expect(
       (await db.getRepository(Lease).findOneByOrFail({ id: f.id })).rentChanges,
     ).toHaveLength(1);

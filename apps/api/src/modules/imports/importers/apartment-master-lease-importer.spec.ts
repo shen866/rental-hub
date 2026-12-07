@@ -417,11 +417,11 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
     expect(landlordDepositService.create).not.toHaveBeenCalled();
   });
 
-  it('季付合同接管起点按 3 个月步进', async () => {
+  it('月付合同接管起点按月步进', async () => {
     const { repos, manager, importer } = setup();
     await importer.execute(
       manager,
-      [row({ rentCycle: '季付', startDate: '2024-01-15' })],
+      [row({ rentCycle: '月付', startDate: '2024-01-15' })],
       'batch-1',
       '公寓台账.xlsx',
       'op-1',
@@ -430,8 +430,7 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
       string,
       unknown
     >;
-    expect(leaseSave.rentCycle).toBe(RentCycle.QUARTERLY);
-    // 序列 01-15/04-15/07-15/10-15，首个不早于 2026-09-16 的是 2026-10-15
+    expect(leaseSave.rentCycle).toBe(RentCycle.MONTHLY);
     expect(leaseSave.billingFromDate).toEqual(new Date('2026-10-15T00:00:00Z'));
   });
 

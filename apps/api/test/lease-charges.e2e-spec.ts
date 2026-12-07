@@ -687,6 +687,37 @@ describe('合同外收费 (e2e)', () => {
       .expect(/合同条款/);
   });
 
+  it('旧季付合同续签按月继承租金和附加费，保留已收房租', async () => {
+    const f = await createPaidLease(app, headers, {
+      startDate: date,
+      rentCycle: 'QUARTERLY',
+      fees: [{ name: '卫生费', amount: 90 }],
+    });
+    const original = await db.getRepository(Bill).findOneByOrFail({
+      leaseId: f.id,
+      category: BillCategory.RENT,
+    });
+    await f.req
+      .post(`/api/v1/staff/leases/${f.id}/renew`)
+      .set(headers)
+      .send({ endDate: now.add(2, 'year').format('YYYY-MM-DD') })
+      .expect(201);
+    expect(
+      await db.getRepository(Lease).findOneByOrFail({ id: f.id }),
+    ).toMatchObject({
+      rentCycle: 'MONTHLY',
+      rentAmount: 333.33,
+    });
+    expect(
+      await db
+        .getRepository(LeaseFee)
+        .findOneByOrFail({ leaseId: f.id, name: '卫生费' }),
+    ).toMatchObject({ amount: 30 });
+    expect(
+      await db.getRepository(Bill).findOneByOrFail({ id: original.id }),
+    ).toEqual(original);
+  });
+
   it('已收季度网费转换为月费，覆盖期内可停用、重开，覆盖期后随季度租金出账', async () => {
     const f = await createPaidLease(app, headers, {
       startDate: date,

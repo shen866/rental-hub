@@ -1,3 +1,5 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { RentCycle } from '../../../shared/rent-cycle';
 import { ContractScheduleFieldsDto } from '../../../shared/rent-change.dto';
 import { Type } from 'class-transformer';
 import {
@@ -52,6 +54,9 @@ export class CorrectableTermsDto extends ContractScheduleFieldsDto {
 }
 
 export class LeaseCorrectionVersionDto extends CorrectableTermsDto {
+  @ApiPropertyOptional({ enum: RentCycle })
+  declare rentCycle?: RentCycle;
+
   versionId: string;
   title: string;
   revision: string;

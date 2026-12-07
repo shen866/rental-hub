@@ -1,6 +1,8 @@
+import LeaseTermOptions from '../../LeaseTermOptions';
+import { leaseEndDate, leaseTermMonths, termRule } from '../../lease-term';
 import { Dialog } from 'antd-mobile';
 import { useState } from 'react';
-import { Selector, Switch } from 'antd-mobile';
+import { Switch } from 'antd-mobile';
 import LeaseFeeFields from '../../LeaseFeeFields';
 import {
   toLeaseFeeFormValues,
@@ -24,13 +26,10 @@ import type { PopupTransition } from '../../../../hooks/usePopupTarget';
 import { amountRule } from '../../../../lib/amount-rule';
 import { businessToday, getErrorMessage } from '../../../../lib/format';
 
-import { contractRentCycleOptions } from '../../../../lib/labels';
-
 type Values = {
   effectiveDate: string;
   depositAmount?: string;
-  endDate?: string;
-  rentCycle?: LeaseDetailResponseDto['rentCycle'][];
+  termMonths?: string;
   rentAmount?: string;
   paymentDay?: string;
   reason: string;
@@ -51,6 +50,11 @@ export default function LeaseRentChange({
   onClose: () => void;
   transition: PopupTransition;
 }) {
+  const startDate = lease.startDate.slice(0, 10);
+  const initialMonths = leaseTermMonths(startDate, pending?.endDate);
+  const existingEnd = initialMonths
+    ? undefined
+    : (pending?.endDate ?? undefined);
   const client = useQueryClient();
   const [changesFees, setChangesFees] = useState(pending?.fees !== undefined);
   const [noEndDate, setNoEndDate] = useState(pending?.endDate === null);
@@ -75,8 +79,11 @@ export default function LeaseRentChange({
   function submit(values: Values) {
     const data = {
       reason: values.reason,
-      rentCycle: values.rentCycle?.[0],
-      endDate: noEndDate ? null : values.endDate || undefined,
+      endDate: noEndDate
+        ? null
+        : values.termMonths
+          ? leaseEndDate(startDate, values.termMonths)
+          : existingEnd,
       depositAmount: values.depositAmount
         ? Number(values.depositAmount)
         : undefined,
@@ -132,13 +139,12 @@ export default function LeaseRentChange({
         onFinish={submit}
         initialValues={{
           effectiveDate: businessToday(),
-          rentCycle: pending?.rentCycle ? [pending.rentCycle] : [],
           rentAmount: pending?.rentAmount?.toString(),
           depositAmount: pending?.depositAmount?.toString(),
           paymentDay: pending?.paymentDay?.toString(),
           waterUnitPrice: pending?.waterUnitPrice?.toString(),
           powerUnitPrice: pending?.powerUnitPrice?.toString(),
-          endDate: pending?.endDate ?? undefined,
+          termMonths: initialMonths,
           reason: pending?.reason,
           fees: toLeaseFeeFormValues(
             pending?.fees ?? lease.effectiveFees ?? lease.fees,
@@ -164,9 +170,6 @@ export default function LeaseRentChange({
             <DateField minDate={businessToday()} />
           </Form.Item>
         )}
-        <Form.Item name="rentCycle" label="变更后的付款周期">
-          <Selector options={[...contractRentCycleOptions]} columns={3} />
-        </Form.Item>
         <Form.Item
           name="depositAmount"
           label="变更后的房租押金"
@@ -179,8 +182,12 @@ export default function LeaseRentChange({
           改为不定期
         </label>
         {!noEndDate && (
-          <Form.Item name="endDate" label="变更后的到期日">
-            <DateField minDate={businessToday()} />
+          <Form.Item
+            name="termMonths"
+            label="变更后的总租期（月）"
+            rules={[termRule(startDate)]}
+          >
+            <LeaseTermOptions startDate={startDate} existingEnd={existingEnd} />
           </Form.Item>
         )}
         <Form.Item
@@ -240,7 +247,6 @@ export default function LeaseRentChange({
           {pending
             ? '更正后的条款沿用原定生效账期。'
             : '下一个尚未出账的账期整期按新条款办理。'}
-          只改付款周期时，月均租金保持不变。
         </p>
       </Form>
     </FullPageTaskLayout>

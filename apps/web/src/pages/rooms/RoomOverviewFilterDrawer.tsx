@@ -1,6 +1,7 @@
+import LeaseTermOptions from '../leases/LeaseTermOptions';
+import { leaseEndDate, leaseTermMonths } from '../leases/lease-term';
 import { SearchBar } from 'antd-mobile';
 import { useApartmentsControllerGetById } from '@rental-hub/api-client';
-import dayjs from 'dayjs';
 import Form from '../../components/Form';
 import DateField from '../../components/DateField';
 import ApartmentPicker from '../apartments/ApartmentPicker';
@@ -100,33 +101,32 @@ export default function RoomOverviewFilterDrawer({
                     ...draft,
                     availableFrom: availableFrom || undefined,
                     availableTo:
-                      availableFrom &&
-                      draft.availableTo &&
-                      draft.availableTo > availableFrom
-                        ? draft.availableTo
-                        : undefined,
+                      leaseEndDate(
+                        availableFrom,
+                        leaseTermMonths(draft.availableFrom, draft.availableTo),
+                      ) || undefined,
                   })
                 }
               />
             </Form.Item>
-            <Form.Item label="计划结束日期">
-              <DateField
-                placeholder="计划结束日期"
-                clearable
-                value={draft.availableTo}
-                disabled={!draft.availableFrom}
-                minDate={
-                  draft.availableFrom
-                    ? dayjs(draft.availableFrom)
-                        .add(1, 'day')
-                        .format('YYYY-MM-DD')
-                    : undefined
-                }
-                onChange={(availableTo) =>
-                  setDraft({ ...draft, availableTo: availableTo || undefined })
-                }
-              />
-            </Form.Item>
+            {draft.availableFrom && (
+              <Form.Item label="计划租期（月）">
+                <LeaseTermOptions
+                  startDate={draft.availableFrom}
+                  value={leaseTermMonths(
+                    draft.availableFrom,
+                    draft.availableTo,
+                  )}
+                  onChange={(months) =>
+                    setDraft({
+                      ...draft,
+                      availableTo:
+                        leaseEndDate(draft.availableFrom, months) || undefined,
+                    })
+                  }
+                />
+              </Form.Item>
+            )}
           </>
         )}
       </FilterPanel>

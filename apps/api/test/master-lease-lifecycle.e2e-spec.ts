@@ -875,7 +875,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     },
   );
 
-  it('拿房合同下期换季付并上调押金，原押金付款和原单保留', async () => {
+  it('拿房合同下期上调押金，原押金付款和原单保留', async () => {
     const { id } = await recordContract(1000);
     const req = request(app.getHttpServer());
     const expenses = dataSource.getRepository(Expense);
@@ -902,7 +902,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
       .set(headers)
       .send({
         effectiveDate: today.format('YYYY-MM-DD'),
-        rentCycle: 'QUARTERLY',
+        rentCycle: 'MONTHLY',
         depositAmount: 1500,
         endDate: today.add(2, 'year').format('YYYY-MM-DD'),
         reason: '协商变更',
@@ -915,7 +915,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
         source: ExpenseSource.CONTRACT,
         periodStart: date.toDate(),
       }),
-    ).toMatchObject({ totalAmount: 3000 });
+    ).toMatchObject({ totalAmount: 1000 });
     expect(await expenses.findOneByOrFail({ id: original.id })).toMatchObject({
       totalAmount: 1000,
       paidAmount: 1000,

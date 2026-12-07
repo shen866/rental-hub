@@ -1,8 +1,9 @@
+import { ApiProperty } from '@nestjs/swagger';
 import {
   IsArray,
   IsBoolean,
   IsDateString,
-  IsEnum,
+  Equals,
   IsInt,
   IsNumber,
   IsOptional,
@@ -35,7 +36,8 @@ export class SignMasterLeaseDto {
   @IsDateString()
   endDate: string;
 
-  @IsEnum(RentCycle)
+  @ApiProperty({ enum: [RentCycle.MONTHLY] })
+  @Equals(RentCycle.MONTHLY)
   rentCycle: RentCycle;
 
   @IsOptional()

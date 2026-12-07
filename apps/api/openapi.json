@@ -6910,11 +6910,9 @@
               {
                 "header": "付款周期",
                 "field": "rentCycle",
-                "choices": ["月付", "季付", "年付"],
+                "choices": ["月付"],
                 "aliases": {
-                  "MONTHLY": "月付",
-                  "QUARTERLY": "季付",
-                  "YEARLY": "年付"
+                  "MONTHLY": "月付"
                 }
               },
               {
@@ -7127,12 +7125,10 @@
               {
                 "header": "付款周期",
                 "field": "rentCycle",
-                "note": "月付、季付或年付，新增时默认月付。",
-                "choices": ["月付", "季付", "年付"],
+                "note": "月付，新增时默认月付。",
+                "choices": ["月付"],
                 "aliases": {
-                  "MONTHLY": "月付",
-                  "QUARTERLY": "季付",
-                  "YEARLY": "年付"
+                  "MONTHLY": "月付"
                 }
               },
               {
@@ -9595,6 +9591,10 @@
       "LeaseRentChangeRecord": {
         "type": "object",
         "properties": {
+          "rentCycle": {
+            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"],
+            "type": "string"
+          },
           "waterUnitPrice": {
             "type": "number"
           },
@@ -9659,10 +9659,6 @@
             "type": "string",
             "maxLength": 500,
             "pattern": "\\S"
-          },
-          "rentCycle": {
-            "type": "string",
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
           },
           "depositAmount": {
             "type": "number",
@@ -13304,6 +13300,10 @@
       "CreateLeaseDto": {
         "type": "object",
         "properties": {
+          "rentCycle": {
+            "enum": ["MONTHLY"],
+            "type": "string"
+          },
           "bookingId": {
             "type": "string",
             "description": "从预订签约时，在签约事务中结束该预订。",
@@ -13321,10 +13321,6 @@
           },
           "endDate": {
             "type": "string"
-          },
-          "rentCycle": {
-            "type": "string",
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
           },
           "paymentDay": {
             "type": "number",
@@ -13374,11 +13370,11 @@
           }
         },
         "required": [
+          "rentCycle",
           "roomId",
           "tenant",
           "startDate",
           "endDate",
-          "rentCycle",
           "rentAmount",
           "waterUnitPrice",
           "powerUnitPrice"
@@ -13743,6 +13739,10 @@
       "LeaseAmendmentDto": {
         "type": "object",
         "properties": {
+          "rentCycle": {
+            "enum": ["MONTHLY"],
+            "type": "string"
+          },
           "waterUnitPrice": {
             "type": "number",
             "minimum": 0,
@@ -13783,10 +13783,6 @@
             "maxLength": 500,
             "pattern": "\\S"
           },
-          "rentCycle": {
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"],
-            "type": "string"
-          },
           "depositAmount": {
             "type": "number",
             "minimum": 0,
@@ -13813,7 +13809,7 @@
         "type": "object",
         "properties": {
           "rentCycle": {
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"],
+            "enum": ["MONTHLY"],
             "type": "string"
           },
           "depositAmount": {
@@ -13879,6 +13875,10 @@
       "LeaseCorrectionVersionDto": {
         "type": "object",
         "properties": {
+          "rentCycle": {
+            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"],
+            "type": "string"
+          },
           "versionId": {
             "type": "string"
           },
@@ -13922,10 +13922,6 @@
           "note": {
             "type": "string"
           },
-          "rentCycle": {
-            "type": "string",
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
-          },
           "depositAmount": {
             "type": "number",
             "minimum": 0,
@@ -13951,6 +13947,10 @@
       "PreviewLeaseCorrectionDto": {
         "type": "object",
         "properties": {
+          "rentCycle": {
+            "enum": ["MONTHLY"],
+            "type": "string"
+          },
           "versionId": {
             "type": "string",
             "format": "uuid"
@@ -13997,10 +13997,6 @@
           },
           "note": {
             "type": "string"
-          },
-          "rentCycle": {
-            "type": "string",
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
           },
           "depositAmount": {
             "type": "number",
@@ -14080,6 +14076,10 @@
       "ConfirmLeaseCorrectionDto": {
         "type": "object",
         "properties": {
+          "rentCycle": {
+            "enum": ["MONTHLY"],
+            "type": "string"
+          },
           "versionId": {
             "type": "string",
             "format": "uuid"
@@ -14127,10 +14127,6 @@
           "note": {
             "type": "string"
           },
-          "rentCycle": {
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"],
-            "type": "string"
-          },
           "depositAmount": {
             "type": "number",
             "minimum": 0,
@@ -14175,6 +14171,10 @@
       "RenewLeaseDto": {
         "type": "object",
         "properties": {
+          "rentCycle": {
+            "enum": ["MONTHLY"],
+            "type": "string"
+          },
           "fees": {
             "description": "附加费与新签、变更口径一致；不传沿用原约，空数组清空。",
             "maxItems": 20,
@@ -14186,10 +14186,6 @@
           "endDate": {
             "type": "string",
             "description": "新租约结束日"
-          },
-          "rentCycle": {
-            "type": "string",
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
           },
           "paymentDay": {
             "type": "number",
@@ -14425,6 +14421,10 @@
             "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
             "type": "string"
           },
+          "rentCycle": {
+            "enum": ["MONTHLY"],
+            "type": "string"
+          },
           "fees": {
             "description": "附加费与新签、变更口径一致；不传沿用原约，空数组清空。",
             "maxItems": 20,
@@ -14432,10 +14432,6 @@
             "items": {
               "$ref": "#/components/schemas/LeaseFeeInputDto"
             }
-          },
-          "rentCycle": {
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"],
-            "type": "string"
           },
           "paymentDay": {
             "type": "number",
@@ -14774,6 +14770,10 @@
       "MasterLeaseRentChangeRecord": {
         "type": "object",
         "properties": {
+          "rentCycle": {
+            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"],
+            "type": "string"
+          },
           "rentStartDate": {
             "type": "string"
           },
@@ -14835,10 +14835,6 @@
             "type": "string",
             "maxLength": 500,
             "pattern": "\\S"
-          },
-          "rentCycle": {
-            "type": "string",
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
           },
           "depositAmount": {
             "type": "number",
@@ -15859,6 +15855,10 @@
       "SignMasterLeaseDto": {
         "type": "object",
         "properties": {
+          "rentCycle": {
+            "enum": ["MONTHLY"],
+            "type": "string"
+          },
           "confirmTakeover": {
             "type": "boolean",
             "description": "签约时同时确认已接管，省略时等待单独确认。"
@@ -15876,10 +15876,6 @@
           },
           "endDate": {
             "type": "string"
-          },
-          "rentCycle": {
-            "type": "string",
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
           },
           "paymentDay": {
             "type": "number",
@@ -15909,17 +15905,21 @@
           }
         },
         "required": [
+          "rentCycle",
           "apartmentId",
           "landlordId",
           "startDate",
           "endDate",
-          "rentCycle",
           "rentAmount"
         ]
       },
       "MasterLeaseAmendmentDto": {
         "type": "object",
         "properties": {
+          "rentCycle": {
+            "enum": ["MONTHLY"],
+            "type": "string"
+          },
           "rentStartDate": {
             "type": "string",
             "description": "变更生效日至起收租日前为免租区间。",
@@ -15954,10 +15954,6 @@
             "maxLength": 500,
             "pattern": "\\S"
           },
-          "rentCycle": {
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"],
-            "type": "string"
-          },
           "depositAmount": {
             "type": "number",
             "minimum": 0,
@@ -15975,7 +15971,7 @@
         "type": "object",
         "properties": {
           "rentCycle": {
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"],
+            "enum": ["MONTHLY"],
             "type": "string"
           },
           "depositAmount": {
@@ -16025,6 +16021,10 @@
       "MasterLeaseCorrectionDto": {
         "type": "object",
         "properties": {
+          "rentCycle": {
+            "enum": ["MONTHLY"],
+            "type": "string"
+          },
           "startDate": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
@@ -16060,10 +16060,6 @@
           "previewToken": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
-          },
-          "rentCycle": {
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"],
-            "type": "string"
           },
           "depositAmount": {
             "type": "number",

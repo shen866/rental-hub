@@ -1,5 +1,6 @@
+import LeaseTermOptions from '../../LeaseTermOptions';
+import { leaseEndDate, leaseTermMonths, termRule } from '../../lease-term';
 import DateField from '../../../../components/DateField';
-import { contractRentCycleOptions } from '../../../../lib/labels';
 import type { PopupTransition } from '../../../../hooks/usePopupTarget';
 import { useState } from 'react';
 import { Button, Input, Selector, TextArea, Toast } from 'antd-mobile';
@@ -10,7 +11,6 @@ import {
   useLeasesControllerPreviewCorrection,
   useLeasesControllerConfirmCorrection,
   type LeaseCorrectionPreviewDto,
-  type LeaseCorrectionVersionDto,
   type PreviewLeaseCorrectionDto,
 } from '@rental-hub/api-client';
 import Form from '../../../../components/Form';
@@ -34,9 +34,8 @@ import {
 type Values = {
   rentAmount: string;
   depositAmount?: string;
-  rentCycle?: LeaseCorrectionVersionDto['rentCycle'][];
   startDate?: string;
-  endDate?: string;
+  termMonths?: string;
   paymentDay?: string;
   waterUnitPrice: string;
   powerUnitPrice: string;
@@ -56,6 +55,8 @@ export default function LeaseCorrectionPopup({
   transition: PopupTransition;
 }) {
   const client = useQueryClient();
+  const [form] = Form.useForm<Values>();
+  const startDate = Form.useWatch<string>('startDate', form);
   const [selected, setSelected] = useState('');
   const [retryValues, setRetryValues] = useState<Partial<Values>>({});
   const [review, setReview] = useState<{
@@ -96,9 +97,10 @@ export default function LeaseCorrectionPopup({
           depositAmount: values.depositAmount
             ? Number(values.depositAmount)
             : undefined,
-          rentCycle: values.rentCycle?.[0],
           startDate: values.startDate,
-          endDate: values.endDate || (version.endDate ? null : undefined),
+          endDate: values.termMonths
+            ? leaseEndDate(values.startDate, values.termMonths)
+            : version.endDate,
           paymentDay: values.paymentDay ? Number(values.paymentDay) : undefined,
           waterUnitPrice: Number(values.waterUnitPrice),
           powerUnitPrice: Number(values.powerUnitPrice),
@@ -125,10 +127,11 @@ export default function LeaseCorrectionPopup({
           edits.paymentDay = values.paymentDay;
         if (values.startDate !== version.startDate)
           edits.startDate = values.startDate;
-        if ((values.endDate ?? null) !== (version.endDate ?? null))
-          edits.endDate = values.endDate;
-        if (values.rentCycle?.[0] !== version.rentCycle)
-          edits.rentCycle = values.rentCycle;
+        if (
+          values.termMonths !==
+          leaseTermMonths(version.startDate, version.endDate)
+        )
+          edits.termMonths = values.termMonths;
         if (values.depositAmount !== version.depositAmount?.toString())
           edits.depositAmount = values.depositAmount;
         if ((values.note ?? '') !== version.note) edits.note = values.note;
@@ -175,15 +178,15 @@ export default function LeaseCorrectionPopup({
               />
             )}
             <Form
-              key={version.revision}
+              form={form}
+              key={version.versionId + version.revision}
               initialValues={{
                 ...version,
                 fees: toLeaseFeeFormValues(version.fees),
                 rentAmount: String(version.rentAmount),
                 depositAmount: version.depositAmount?.toString(),
-                rentCycle: version.rentCycle ? [version.rentCycle] : [],
                 startDate: version.startDate,
-                endDate: version.endDate ?? undefined,
+                termMonths: leaseTermMonths(version.startDate, version.endDate),
                 paymentDay: version.paymentDay?.toString(),
                 waterUnitPrice: String(version.waterUnitPrice),
                 powerUnitPrice: String(version.powerUnitPrice),
@@ -232,18 +235,18 @@ export default function LeaseCorrectionPopup({
                     readOnly={busy}
                   />
                 </Form.Item>
-                <Form.Item name="rentCycle" label="付款周期">
-                  <Selector
-                    options={[...contractRentCycleOptions]}
-                    columns={3}
-                    disabled={busy}
-                  />
-                </Form.Item>
                 <Form.Item name="startDate" label="起租日">
                   <DateField />
                 </Form.Item>
-                <Form.Item name="endDate" label="到期日">
-                  <DateField />
+                <Form.Item
+                  name="termMonths"
+                  label="总租期（月）"
+                  rules={[termRule(startDate)]}
+                >
+                  <LeaseTermOptions
+                    startDate={startDate}
+                    existingEnd={version.endDate ?? undefined}
+                  />
                 </Form.Item>
                 <Form.Item
                   name="paymentDay"

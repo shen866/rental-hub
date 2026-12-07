@@ -1,6 +1,10 @@
 import { RentCycle } from '../../../shared/rent-cycle';
 import { datedTermOn } from '../../../common/utils/dated-rates';
-import { cycleRentOn } from '../../../common/utils/billing-cycle';
+import { roundMoney } from '../../../common/utils/money.util';
+import {
+  cycleMonthsOn,
+  cycleRentOn,
+} from '../../../common/utils/billing-cycle';
 export { CYCLE_MONTHS, RentCycle } from '../../../shared/rent-cycle';
 import { RentChangeRecord } from '../../../shared/rent-change.dto';
 import { ManagementHandover } from '../../master-leases/entities/management-handover.entity';
@@ -351,5 +355,16 @@ export function leaseDepositOn(lease: Lease, day: string | Date) {
     'depositAmount',
     lease.depositAmount,
     rentChangesForVersion(lease),
+  );
+}
+
+/** 将存量合同的每期金额折为续约或换房时的月金额。 */
+export function monthlyLeaseAmount(
+  lease: Lease,
+  date: string | Date,
+  amount: number,
+) {
+  return roundMoney(
+    amount / cycleMonthsOn(date, lease.rentCycle, rentChangesForVersion(lease)),
   );
 }

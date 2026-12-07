@@ -1,3 +1,4 @@
+import { SignLeaseService } from '../src/modules/accounting/tenant/sign-lease.service';
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -6,7 +7,7 @@ import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
 import { BillingEngineService } from '../src/modules/bills';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
 import { BillCategory } from '../src/modules/bills/entities/receivable.types';
-import { Lease } from '../src/modules/leases/entities/lease.entity';
+import { Lease, RentCycle } from '../src/modules/leases/entities/lease.entity';
 import { ExtraBillsService } from '../src/modules/bills/services/extra-bills.service';
 import { activateApartment, nextPhone } from './helpers';
 
@@ -47,26 +48,32 @@ export async function createPaidLease(
     .send({ rooms: [{ roomNo: '101' }, { roomNo: '102' }] })
     .expect(201);
   const [room] = rooms.body.data as { id: string }[];
-  const signed = await req
-    .post('/api/v1/staff/leases')
-    .set(headers)
-    .send({
-      roomId: room.id,
-      tenant: { name: '租客', phone: nextPhone() },
-      startDate,
-      endDate: now.add(1, 'year').format('YYYY-MM-DD'),
-      autoRenew,
-      rentAmount: 1000,
-      rentCycle: options.rentCycle ?? 'MONTHLY',
-      fees,
-      waterUnitPrice: 4,
-      powerUnitPrice: 0.8,
-      roomDepositAmount: 1000,
-      initialWaterReading: 0,
-      initialPowerReading: 0,
-    })
-    .expect(201);
-  const id = signed.body.data.id as string;
+  const contract = {
+    roomId: room.id,
+    tenant: { name: '租客', phone: nextPhone() },
+    startDate,
+    endDate: now.add(1, 'year').format('YYYY-MM-DD'),
+    autoRenew,
+    rentAmount: 1000,
+    rentCycle: RentCycle[options.rentCycle ?? 'MONTHLY'],
+    fees,
+    waterUnitPrice: 4,
+    powerUnitPrice: 0.8,
+    roomDepositAmount: 1000,
+    initialWaterReading: 0,
+    initialPowerReading: 0,
+  };
+  // 历史周期夹具复原旧版签约时的账单，新约经当前 HTTP 入口签订。
+  const id =
+    contract.rentCycle === RentCycle.MONTHLY
+      ? ((
+          await req
+            .post('/api/v1/staff/leases')
+            .set(headers)
+            .send(contract)
+            .expect(201)
+        ).body.data.id as string)
+      : (await app.get(SignLeaseService).execute(contract)).id;
   if (options.billingHorizon)
     await app
       .get(BillingEngineService)

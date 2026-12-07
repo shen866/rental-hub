@@ -241,7 +241,7 @@ export class ApartmentImportRowValidator {
         this.error(
           row.rowNumber,
           'rentCycle',
-          `付款周期「${row.rentCycle}」无法识别，请填写 月付/季付/年付`,
+          `付款周期「${row.rentCycle}」无法识别，请填写月付`,
         ),
       );
   }

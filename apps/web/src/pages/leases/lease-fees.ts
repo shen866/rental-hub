@@ -33,6 +33,15 @@ export function toLeaseFeeInputs(
 
 export function toLeaseFeeFormValues(
   fees: LeaseFeeInputDto[],
+  cycle = 'MONTHLY',
 ): LeaseFeeFormValue[] {
-  return fees.map((fee) => ({ name: fee.name, amount: String(fee.amount) }));
+  return fees.map((fee) => ({
+    name: fee.name,
+    amount: String(monthlyAmount(fee.amount, cycle)),
+  }));
+}
+
+export function monthlyAmount(amount: number, cycle: string) {
+  const months = cycle === 'QUARTERLY' ? 3 : cycle === 'YEARLY' ? 12 : 1;
+  return Math.round((amount * 100) / months) / 100;
 }

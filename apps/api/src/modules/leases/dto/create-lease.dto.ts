@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { CreateTenantDto } from '../../tenants';
 import { Type } from 'class-transformer';
 import {
@@ -5,7 +6,7 @@ import {
   IsArray,
   IsBoolean,
   IsDateString,
-  IsEnum,
+  Equals,
   IsObject,
   IsInt,
   IsNotEmpty,
@@ -53,7 +54,8 @@ export class CreateLeaseDto {
   @IsDateString()
   endDate: string;
 
-  @IsEnum(RentCycle)
+  @ApiProperty({ enum: [RentCycle.MONTHLY] })
+  @Equals(RentCycle.MONTHLY)
   rentCycle: RentCycle;
 
   /** 付款日；缺省取起租日的“日”，无需用户单独填写 */

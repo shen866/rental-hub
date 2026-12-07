@@ -172,9 +172,7 @@ export class HistoryRowValidator {
         ),
       );
     if (row.rentCycle && !Object.hasOwn(IMPORT_RENT_CYCLES, row.rentCycle))
-      errors.push(
-        this.error(row.rowNumber, 'rentCycle', '请填写月付、季付或年付'),
-      );
+      errors.push(this.error(row.rowNumber, 'rentCycle', '请填写月付'));
     if (row.newLeaseRef && row.leaseRef)
       errors.push(
         this.error(row.rowNumber, 'newLeaseRef', '新增和更新编号只能填写一个'),

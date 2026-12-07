@@ -1,7 +1,6 @@
 import { openingBillChoices } from '../../shared/opening-bill-categories';
 import { detailFormSections } from './detail-form-sections';
 import { choicesForField } from './import-choices';
-import { rentCycleLabels } from './rent-cycle';
 import { apartmentFormSections } from './apartment-form-sections';
 import { APARTMENT_IMPORT_COLUMNS } from './apartment-import-columns';
 import { IMPORT_COLUMNS } from './history-columns';
@@ -20,7 +19,7 @@ const editableColumns = (columns: ImportColumnDescriptor[]) =>
       choices: choicesForField(column.field),
       choicesByDirection:
         column.field === 'billType' ? openingBillChoices : undefined,
-      aliases: column.field === 'rentCycle' ? rentCycleLabels : undefined,
+      aliases: column.field === 'rentCycle' ? { MONTHLY: '月付' } : undefined,
     }));
 
 export const migrationSheets = [

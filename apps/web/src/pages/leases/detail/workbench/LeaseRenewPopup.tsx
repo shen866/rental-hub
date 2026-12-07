@@ -1,7 +1,9 @@
+import LeaseTermOptions from '../../LeaseTermOptions';
+import { leaseEndDate, termRule } from '../../lease-term';
 import Form from '../../../../components/Form';
 import FullPageTaskLayout from '../../../../components/FullPageTaskLayout';
 import { CheckOutline } from 'antd-mobile-icons';
-import { Input, Selector, Switch, Toast } from 'antd-mobile';
+import { Input, Switch, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useLeasesControllerRenew,
@@ -9,17 +11,16 @@ import {
   type RenewLeaseDto,
 } from '@rental-hub/api-client';
 import { amountRule } from '../../../../lib/amount-rule';
-import DateField from '../../../../components/DateField';
-import { getErrorMessage } from '../../../../lib/format';
+import dayjs from 'dayjs';
+import { businessToday, getErrorMessage } from '../../../../lib/format';
 import LeaseFeeFields from '../../LeaseFeeFields';
 import {
   validateLeaseFees,
+  monthlyAmount,
   toLeaseFeeInputs,
   toLeaseFeeFormValues,
   type LeaseFeeFormValue,
 } from '../../lease-fees';
-
-const rentCycles = [{ label: '月付', value: 'MONTHLY' }];
 
 /** 沿用原合同续约，保留押金和账单历史。 */
 export default function LeaseRenewPopup({
@@ -32,6 +33,9 @@ export default function LeaseRenewPopup({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const startDate = dayjs(lease.endDate ?? businessToday())
+    .add(1, 'day')
+    .format('YYYY-MM-DD');
   const renew = useLeasesControllerRenew({
     mutation: {
       onSuccess: async () => {
@@ -46,8 +50,7 @@ export default function LeaseRenewPopup({
   });
 
   const submit = (values: {
-    endDate: string;
-    rentCycle?: string[];
+    termMonths: string;
     rentAmount: string;
     paymentDay: string;
     waterUnitPrice: string;
@@ -56,9 +59,8 @@ export default function LeaseRenewPopup({
     fees?: LeaseFeeFormValue[];
   }) => {
     const dto: RenewLeaseDto = {
-      endDate: values.endDate,
-      rentCycle: values.rentCycle?.[0] as
-        RenewLeaseDto['rentCycle'] | undefined,
+      endDate: leaseEndDate(startDate, values.termMonths),
+      rentCycle: 'MONTHLY',
       ...(values.rentAmount ? { rentAmount: Number(values.rentAmount) } : {}),
       paymentDay: Number(values.paymentDay),
       waterUnitPrice: Number(values.waterUnitPrice),
@@ -76,13 +78,15 @@ export default function LeaseRenewPopup({
       </p>
       <Form
         initialValues={{
-          rentCycle: [lease.rentCycle],
-          rentAmount: String(lease.rentAmount),
+          rentAmount: String(monthlyAmount(lease.rentAmount, lease.rentCycle)),
           paymentDay: String(lease.paymentDay),
           waterUnitPrice: String(lease.waterUnitPrice),
           powerUnitPrice: String(lease.powerUnitPrice),
           autoRenew: lease.autoRenew,
-          fees: toLeaseFeeFormValues(lease.effectiveFees ?? lease.fees),
+          fees: toLeaseFeeFormValues(
+            lease.effectiveFees ?? lease.fees,
+            lease.rentCycle,
+          ),
         }}
         onFinish={submit}
         footer={
@@ -98,21 +102,15 @@ export default function LeaseRenewPopup({
           </Form.Submit>
         }
       >
+        <Form.Item label="续约开始日期">{startDate}</Form.Item>
         <Form.Item
-          name="endDate"
-          label="续约后约定到期日"
-          rules={[{ required: true }]}
+          name="termMonths"
+          label="续租月数"
+          rules={[{ required: true }, termRule(startDate)]}
         >
-          <DateField />
+          <LeaseTermOptions startDate={startDate} />
         </Form.Item>
-        <Form.Item name="rentCycle" label="付款周期">
-          <Selector
-            className="field-selector"
-            options={rentCycles}
-            columns={2}
-          />
-        </Form.Item>
-        <Form.Item name="rentAmount" rules={[amountRule()]} label="每期租金">
+        <Form.Item name="rentAmount" rules={[amountRule()]} label="每月租金">
           <Input
             className="field-input"
 

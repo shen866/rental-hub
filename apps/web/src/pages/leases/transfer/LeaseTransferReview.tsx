@@ -1,10 +1,11 @@
+import { leaseEndDate } from '../lease-term';
 import { RightOutline } from 'antd-mobile-icons';
 import { Selector } from 'antd-mobile';
 import type { TransferSettlementQuoteDto } from '@rental-hub/api-client';
 import DescriptionList from '../../../components/DescriptionList/DescriptionList';
 import Form from '../../../components/Form';
 import { formatMoney } from '../../../lib/format';
-import { paymentMethodLabels, rentCycleLabels } from '../../../lib/labels';
+import { paymentMethodLabels } from '../../../lib/labels';
 import type { TransferFormValues } from './LeaseTransferForm';
 import LeaseTransferUtilities from './LeaseTransferUtilities';
 import styles from './LeaseTransfer.module.css';
@@ -73,7 +74,8 @@ export default function LeaseTransferReview({
                 label: '新房租期',
                 value: (
                   <>
-                    {newStartDate} 至 {values.newEndDate}
+                    {newStartDate} 至{' '}
+                    {leaseEndDate(newStartDate, values.termMonths)}
                   </>
                 ),
               },
@@ -99,7 +101,7 @@ export default function LeaseTransferReview({
                 },
                 {
                   label: '付款周期',
-                  value: rentCycleLabels[values.rentCycle?.[0] ?? ''] ?? '—',
+                  value: '月付',
                 },
                 { label: '交租日', value: <>每月 {values.paymentDay} 日</> },
                 {

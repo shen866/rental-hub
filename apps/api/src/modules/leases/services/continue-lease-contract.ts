@@ -5,6 +5,8 @@ import { EntityManager } from 'typeorm';
 import {
   Lease,
   LeaseStatus,
+  RentCycle,
+  monthlyLeaseAmount,
   leaseRentOn,
   rentChangesForVersion,
 } from '../entities/lease.entity';
@@ -50,13 +52,12 @@ export async function continueLeaseContract(
       autoRenew: false,
       autoRenewedAt: new Date(),
       status: LeaseStatus.ACTIVE,
-      rentCycle: datedTermOn(
+      rentCycle: RentCycle.MONTHLY,
+      rentAmount: monthlyLeaseAmount(
+        old,
         startDate,
-        'rentCycle',
-        old.rentCycle,
-        rentChangesForVersion(old),
+        leaseRentOn(old, dateKeyOf(startDate)),
       ),
-      rentAmount: leaseRentOn(old, dateKeyOf(startDate)),
       paymentDay: datedTermOn(
         startDate,
         'paymentDay',
@@ -101,7 +102,15 @@ export async function continueLeaseContract(
     rentChangesForVersion(old),
     startDate,
   );
-  await replaceLeaseFees(manager, successor.id, nextFees, priorFees);
+  await replaceLeaseFees(
+    manager,
+    successor.id,
+    nextFees.map((fee) => ({
+      ...fee,
+      amount: monthlyLeaseAmount(old, startDate, fee.amount),
+    })),
+    priorFees,
+  );
   await manager
     .getRepository(KeyRecord)
     .update({ leaseId: id }, { leaseId: successor.id });
