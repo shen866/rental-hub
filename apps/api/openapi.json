@@ -3909,6 +3909,16 @@
             }
           },
           {
+            "name": "tenantId",
+            "required": false,
+            "in": "query",
+            "description": "按租客档案 ID 筛选租约。",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "apartmentId",
             "required": false,
             "in": "query",

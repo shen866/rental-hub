@@ -143,6 +143,7 @@ export class LeasesService {
       ...(period && { startDate: this.startPeriodFilter(period) }),
       ...(status && { status }),
       ...(filters?.activity && { occupiesRoom: true }),
+      ...(filters?.tenantId && { tenantId: filters.tenantId }),
       ...(filters?.roomId ? { roomId: filters.roomId } : {}),
       ...(filters?.apartmentId ? { room } : {}),
     };

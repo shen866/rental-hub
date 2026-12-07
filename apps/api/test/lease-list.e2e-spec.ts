@@ -25,7 +25,7 @@ describe('租约列表', () => {
       startDate: today.format('YYYY-MM-DD'),
     });
     const leases = app.get(DataSource).getRepository(Lease);
-    const { ref } = await leases.findOneByOrFail({ id: older.id });
+    const { ref, tenantId } = await leases.findOneByOrFail({ id: older.id });
     const rooms = app.get(DataSource).getRepository(Room);
     await rooms.update(
       { apartmentId: older.apartmentId, roomNo: '101' },
@@ -41,6 +41,10 @@ describe('租约列表', () => {
         .set(headers)
         .query(query)
         .expect(200);
+
+    const scoped = await list({ tenantId, pageSize: 1 });
+    expect(scoped.body.data.total).toBe(1);
+    expect(scoped.body.data.items[0].id).toBe(older.id);
 
     for (const startPeriod of ['WEEK', 'MONTH']) {
       const { body } = await list({ startPeriod, pageSize: 1 });

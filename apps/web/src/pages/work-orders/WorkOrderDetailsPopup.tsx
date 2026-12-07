@@ -91,8 +91,8 @@ export default function WorkOrderDetailsPopup({
       onClose={pending ? undefined : onClose}
     >
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <strong>{workOrderTypeLabels[order.type]}工单</strong>
+        <header className="record-heading">
+          <h2>{workOrderTypeLabels[order.type]}工单</h2>
           <Tag
             className="status-tag"
             color={mobileStatusColor(order.status)}
@@ -100,48 +100,61 @@ export default function WorkOrderDetailsPopup({
           >
             {workOrderStatusLabels[order.status] ?? order.status}
           </Tag>
-        </div>
-        <p>{order.description}</p>
-        <DescriptionList
-          layout="rows"
-          items={[
-            {
-              label: '公寓与房间',
-              value: [
-                order.apartment.name,
-                order.rooms.map(({ roomNo }) => roomNo).join('、'),
-              ]
-                .filter(Boolean)
-                .join(' · '),
-            },
-            { label: '执行负责人', value: order.assignee ?? '未指派' },
-            {
-              label: '预期完成',
-              value: formatDateTime(order.expectedCompletionAt),
-            },
-            {
-              label: '出租影响',
-              value: order.affectsRental ? '影响出租' : '不影响出租',
-            },
-            { label: '登记时间', value: formatDateTime(order.createdAt) },
-            ...(order.status === 'PENDING_ACCEPTANCE'
-              ? [{ label: '验收负责人', value: order.createdByName }]
-              : []),
-            ...(order.status !== 'IN_PROGRESS'
-              ? [{ label: '工单支出', value: formatMoney(order.cost) }]
-              : []),
-          ]}
-        />
-        {order.status !== 'IN_PROGRESS' &&
-          order.expenseId &&
-          canViewExpenses && (
-            <div className="flex justify-end">
-              <Button fill="outline" size="small" onClick={onOpenExpense}>
-                <BillOutline aria-hidden="true" />
-                应付费用
-              </Button>
-            </div>
-          )}
+        </header>
+        <p className="break-words">{order.description}</p>
+        <section className="border-t border-line pt-3">
+          <h3>执行信息</h3>
+          <DescriptionList
+            layout="rows"
+            items={[
+              {
+                label: '公寓与房间',
+                value: [
+                  order.apartment.name,
+                  order.rooms.map(({ roomNo }) => roomNo).join('、'),
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+              },
+              { label: '执行负责人', value: order.assignee ?? '未指派' },
+              {
+                label: '预期完成',
+                value: formatDateTime(order.expectedCompletionAt),
+              },
+              {
+                label: '出租影响',
+                value: order.affectsRental ? '影响出租' : '不影响出租',
+              },
+              { label: '登记时间', value: formatDateTime(order.createdAt) },
+            ]}
+          />
+        </section>
+        {order.status !== 'IN_PROGRESS' && (
+          <section className="border-t border-line pt-3">
+            <h3>验收与支出</h3>
+            <DescriptionList
+              layout="rows"
+              items={[
+                ...(order.status === 'PENDING_ACCEPTANCE'
+                  ? [{ label: '验收负责人', value: order.createdByName }]
+                  : []),
+                {
+                  label: '工单支出',
+                  valueClassName: 'text-expense',
+                  value: formatMoney(order.cost),
+                },
+              ]}
+            />
+            {order.expenseId && canViewExpenses && (
+              <div className="flex justify-end">
+                <Button fill="outline" size="small" onClick={onOpenExpense}>
+                  <BillOutline aria-hidden="true" />
+                  应付费用
+                </Button>
+              </div>
+            )}
+          </section>
+        )}
         {formMode ? (
           <Form
             form={form}

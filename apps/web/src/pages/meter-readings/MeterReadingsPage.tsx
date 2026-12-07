@@ -32,6 +32,26 @@ const readingLabels: Record<string, string> = {
   READ: '已抄表',
 };
 
+/** 为任务摘要和详情提供一致的读数单位与缺失提示。 */
+function previousReadings(task: MeterReadingTaskDto) {
+  return [
+    {
+      label: '上期水表',
+      value:
+        task.previousWaterValue == null
+          ? '待补录'
+          : `${task.previousWaterValue} m³`,
+    },
+    {
+      label: '上期电表',
+      value:
+        task.previousPowerValue == null
+          ? '待补录'
+          : `${task.previousPowerValue} kWh`,
+    },
+  ];
+}
+
 /** 房间分表抄表任务及读数录入。 */
 export default function MeterReadingsPage() {
   const desktop = useDesktopLayout();
@@ -203,28 +223,12 @@ export default function MeterReadingsPage() {
                         </div>
                         {statusTag}
                       </div>
-                      <dl
-                        className="grid grid-cols-[1fr_1fr] gap-2 p-3 my-2 mx-0 rounded-field
-                        [background:var(--adm-color-fill-content)] [&_dt]:text-ui-meta [&_dt]:text-muted
-                        [&_dd]:[margin:var(--space-4)_0_0] [&_dd]:font-semibold"
-                      >
-                        <div>
-                          <dt>上期水表</dt>
-                          <dd>
-                            {item.previousWaterValue == null
-                              ? '待补录'
-                              : `${item.previousWaterValue} m³`}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>上期电表</dt>
-                          <dd>
-                            {item.previousPowerValue == null
-                              ? '待补录'
-                              : `${item.previousPowerValue} kWh`}
-                          </dd>
-                        </div>
-                      </dl>
+                      <DescriptionList
+                        layout="stacked"
+                        mobileColumns={2}
+                        className="my-2 rounded-field bg-page p-3"
+                        items={previousReadings(item)}
+                      />
                       <div className="text-ui-meta text-muted flex items-center justify-between gap-2 [&>:nth-child(2)]:text-primary">
                         <span>截止 {formatDate(item.billingDate)}</span>
                         <RightOutline aria-hidden="true" />
@@ -256,27 +260,32 @@ export default function MeterReadingsPage() {
           label="抄表任务详情"
           onClose={() => setDetailTask(null)}
         >
-          <DescriptionList
-            items={[
-              { label: '房间', value: taskName(shownTask) },
-              { label: '抄表月份', value: shownTask.month },
-              { label: '截止日期', value: formatDate(shownTask.billingDate) },
-              {
-                label: '状态',
-                value:
-                  readingLabels[shownTask.readingStatus] ??
-                  shownTask.readingStatus,
-              },
-              {
-                label: '上期水表',
-                value: shownTask.previousWaterValue ?? '待补录',
-              },
-              {
-                label: '上期电表',
-                value: shownTask.previousPowerValue ?? '待补录',
-              },
-            ]}
-          />
+          <div className="grid min-w-0 gap-3">
+            <Card className="card-frame" title={<h2>{taskName(shownTask)}</h2>}>
+              <DescriptionList
+                items={[
+                  { label: '抄表月份', value: shownTask.month },
+                  {
+                    label: '截止日期',
+                    value: formatDate(shownTask.billingDate),
+                  },
+                  {
+                    label: '状态',
+                    value:
+                      readingLabels[shownTask.readingStatus] ??
+                      shownTask.readingStatus,
+                  },
+                ]}
+              />
+            </Card>
+            <Card className="card-frame" title={<h2>上期表计读数</h2>}>
+              <DescriptionList
+                layout="stacked"
+                mobileColumns={2}
+                items={previousReadings(shownTask)}
+              />
+            </Card>
+          </div>
         </RecordDetailOverlay>
       )}
       {formTask && canManageRooms && (

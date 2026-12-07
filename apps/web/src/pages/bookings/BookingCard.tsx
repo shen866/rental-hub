@@ -1,6 +1,6 @@
 import { confirmDeletion } from '../../lib/confirm-deletion';
 import { CalendarOutline, RightOutline } from 'antd-mobile-icons';
-import { Tag, Dialog, Button } from 'antd-mobile';
+import { Tag, Dialog, Button, Card } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Booking } from '@rental-hub/api-client';
@@ -42,9 +42,11 @@ export default function BookingCard({
         ? '历史意向'
         : '已结束';
 
-  const details = [
+  const stayDetails = [
     { label: '房间', value: booking.roomLabel },
     { label: '入住日期', value: booking.checkInDate },
+  ].filter(({ value }) => value);
+  const depositDetails = [
     {
       label: '实收定金',
       valueClassName: 'text-income',
@@ -58,6 +60,8 @@ export default function BookingCard({
           : null,
     },
   ].filter(({ value }) => value);
+
+  const details = [...stayDetails, ...depositDetails];
 
   const confirmClose = async () => {
     if (
@@ -145,18 +149,12 @@ export default function BookingCard({
             <RightOutline className="shrink-0 text-muted" aria-hidden="true" />
           </header>
           {details.length > 0 && (
-            <dl
-              className="grid grid-cols-2 gap-y-1 gap-x-3 [margin:var(--space-8)_0_0] text-ui-meta leading-ui-body
-            [&>div]:flex [&>div]:items-baseline [&>div]:flex-wrap [&>div]:gap-x-1 [&_dt]:text-muted [&_dd]:m-0
-            [&_dd]:text-ink [&_dd]:tabular-nums [&_dd]:[overflow-wrap:anywhere]"
-            >
-              {details.map(({ label, value }) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
+            <DescriptionList
+              layout="stacked"
+              mobileColumns={2}
+              className="mt-2"
+              items={details}
+            />
           )}
           {booking.note && (
             <p className="text-muted [overflow-wrap:anywhere] [margin:var(--space-4)_0_0] text-ui-meta leading-ui-body">
@@ -170,27 +168,39 @@ export default function BookingCard({
         visible={showDetails}
         onClose={() => setShowDetails(false)}
       >
-        <DescriptionList
-          items={[
-            { label: '联系人', value: booking.contactName ?? '—' },
-            { label: '手机号', value: booking.phone ?? '—' },
-            { label: '状态', value: status },
-            ...details,
-            { label: '备注', value: booking.note || '—' },
-          ]}
-        />
-        {onDelete && (
-          <Button
-            size="middle"
-            fill="solid"
-            block
-            className="mt-4"
-            color="danger"
-            onClick={() => void handleDelete()}
+        <div className="grid min-w-0 gap-3">
+          <Card
+            className="card-frame"
+            title={<h2>{booking.contactName ?? '历史预订'}</h2>}
+            extra={<Tag fill="outline">{status}</Tag>}
           >
-            删除预订
-          </Button>
-        )}
+            <DescriptionList
+              items={[
+                { label: '手机号', value: booking.phone ?? '—' },
+                ...stayDetails,
+                ...(booking.note
+                  ? [{ label: '备注', value: booking.note, fullWidth: true }]
+                  : []),
+              ]}
+            />
+          </Card>
+          {depositDetails.length > 0 && (
+            <Card className="card-frame" title={<h2>预订定金</h2>}>
+              <DescriptionList items={depositDetails} />
+            </Card>
+          )}
+          {onDelete && (
+            <Button
+              size="middle"
+              fill="solid"
+              block
+              color="danger"
+              onClick={() => void handleDelete()}
+            >
+              删除预订
+            </Button>
+          )}
+        </div>
       </RecordDetailOverlay>
     </>
   );

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Button,
+  Card,
   InfiniteScroll,
   List,
   SearchBar,
@@ -28,6 +29,8 @@ import useCardList from '../../hooks/useCardList';
 import { confirmDeletion } from '../../lib/confirm-deletion';
 import { getErrorMessage } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
+
+import PersonContracts from './PersonContracts';
 
 /** 查找租客与房东档案，并提供租客档案删除入口。 */
 export default function PeoplePage() {
@@ -137,26 +140,30 @@ export default function PeoplePage() {
           label={detail.kind === 'tenant' ? '租客档案' : '房东档案'}
           onClose={() => setSelected(null)}
         >
-          <DescriptionList
-            items={[
-              { label: '姓名', value: detail.person.name || '待补录' },
-              { label: '手机号', value: detail.person.phone || '未填写' },
-            ]}
-          />
-          {detail.kind === 'tenant' && (
-            <Button
-              size="middle"
-              color="danger"
-              fill="solid"
-              block
-              className="mt-4"
-              loading={removeTenant.isPending}
-              disabled={removeTenant.isPending}
-              onClick={() => void handleDeleteTenant(detail.person)}
-            >
-              删除租客
-            </Button>
-          )}
+          <div className="grid min-w-0 gap-3">
+            <Card className="card-frame" title={<h2>基本资料</h2>}>
+              <DescriptionList
+                items={[
+                  { label: '姓名', value: detail.person.name || '待补录' },
+                  { label: '手机号', value: detail.person.phone || '未填写' },
+                ]}
+              />
+            </Card>
+            <PersonContracts kind={detail.kind} personId={detail.person.id} />
+            {detail.kind === 'tenant' && (
+              <Button
+                size="middle"
+                color="danger"
+                fill="solid"
+                block
+                loading={removeTenant.isPending}
+                disabled={removeTenant.isPending}
+                onClick={() => void handleDeleteTenant(detail.person)}
+              >
+                删除租客
+              </Button>
+            )}
+          </div>
         </RecordDetailOverlay>
       )}
     </DetailPageLayout>

@@ -56,4 +56,12 @@ export class ListLeasesQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsUUID()
   roomId?: string;
+
+  @ApiPropertyOptional({
+    description: '按租客档案 ID 筛选租约。',
+    format: 'uuid',
+  })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
 }
