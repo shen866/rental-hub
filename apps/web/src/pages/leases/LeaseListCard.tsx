@@ -131,21 +131,10 @@ export default function LeaseListCard({
             </>
           )}
         </div>
-        {hasBalance && (
-          <div className="ml-auto text-right">
-            <span className="text-muted text-ui-meta">未付账单金额</span>
-            <div className="my-0.5 flex flex-wrap items-center justify-end gap-1 leading-ui-display">
-              <span>{formatMoney(pending.pending)}</span>
-              {pending.hasOverdue && (
-                <Tag className="status-tag" color="danger" fill="outline">
-                  逾期 {pending.overdueDays} 天
-                </Tag>
-              )}
-            </div>
-          </div>
-        )}
-        {pending !== undefined && !hasBalance && (
-          <span className="ml-auto text-muted text-ui-meta">已结清</span>
+        {pending !== undefined && (
+          <span className="ml-auto text-muted text-ui-meta">
+            {hasBalance ? '账单未结清' : '账单已结清'}
+          </span>
         )}
       </div>
       <footer className="flex justify-between gap-2 text-muted text-ui-meta items-baseline flex-wrap mt-2 pt-2 [border-top:1px_solid_var(--line)]">
