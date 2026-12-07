@@ -111,7 +111,7 @@ export default function DashboardActions() {
           <Button
             size="small"
             fill="none"
-            className="[--adm-button-border-radius:var(--radius-card)] min-w-0 px-1 [&:is(:focus-visible,:hover)]:bg-surface-info"
+            className="[--adm-button-border-radius:var(--radius-card)] min-w-0 [&:is(:focus-visible,:hover)]:bg-surface-info"
             onClick={item.onClick}
             key={item.title}
           >

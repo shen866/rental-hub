@@ -1,7 +1,6 @@
 import {
   BillOutline,
   EditSOutline,
-  HandPayCircleOutline,
   LockOutline,
   PayCircleOutline,
   UploadOutline,
@@ -24,8 +23,8 @@ export default function MyPage() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const [editing, setEditing] = useState(false);
-  const canViewExpenses = hasPermission(user, 'expense:view');
-  const canViewFlows = hasPermission(user, 'bill:view') || canViewExpenses;
+  const canViewFlows =
+    hasPermission(user, 'bill:view') || hasPermission(user, 'expense:view');
   const canViewDeposits =
     hasPermission(user, 'deposit:view') ||
     hasPermission(user, 'master_lease:view');
@@ -64,17 +63,6 @@ export default function MyPage() {
                   arrow
                 >
                   收支流水
-                </List.Item>
-              </Link>
-            )}
-            {canViewExpenses && (
-              <Link to="/expenses" className={styles.link}>
-                <List.Item
-                  className={styles.item}
-                  prefix={<HandPayCircleOutline className={styles.icon} />}
-                  arrow
-                >
-                  应付支出
                 </List.Item>
               </Link>
             )}

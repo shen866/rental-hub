@@ -20,7 +20,7 @@ export default function MonthlyExpenseStats({
       </time>
       <dl
         className="grid auto-cols-fr grid-flow-col gap-2 m-0 [&>div]:p-4 [&>div]:border [&>div]:border-solid
-        [&>div]:border-line [&>div]:rounded-ui-card [&>div]:bg-surface [&>div:first-child_dd]:text-brand-ink
+        [&>div]:border-line [&>div]:rounded-ui-card [&>div]:bg-surface [&_dd]:text-expense
         [&_dt]:text-muted [&_dt]:text-ui-meta [&_dd]:[margin:var(--space-4)_0_0] [&_dd]:text-ui-metric
         [&_dd]:font-semibold [&_dd]:[overflow-wrap:anywhere] [&_dd]:leading-ui-display"
       >

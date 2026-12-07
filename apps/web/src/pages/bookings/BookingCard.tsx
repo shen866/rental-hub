@@ -47,6 +47,7 @@ export default function BookingCard({
     { label: '入住日期', value: booking.checkInDate },
     {
       label: '实收定金',
+      valueClassName: 'text-income',
       value: paid ? formatMoney(booking.depositAmount) : null,
     },
     {

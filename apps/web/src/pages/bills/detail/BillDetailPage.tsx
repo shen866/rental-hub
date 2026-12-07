@@ -103,7 +103,11 @@ export default function BillDetailPage() {
                   <Tag color={statementStatusColor(status)}>{status}</Tag>
                 )}
                 <p>{bill.refundAmount > 0 ? '待退金额' : '当前待收金额'}</p>
-                <strong>
+                <strong
+                  className={
+                    bill.refundAmount > 0 ? 'text-expense' : 'text-income'
+                  }
+                >
                   {formatMoney(bill.refundAmount || bill.collectibleAmount)}
                 </strong>
                 <small>应收截止日 {formatDate(bill.dueDate)}</small>
@@ -128,7 +132,11 @@ export default function BillDetailPage() {
                     { label: '账单号', value: bill.ref },
                     { label: '出账时间', value: formatDateTime(bill.issuedAt) },
                     { label: '票面合计', value: formatMoney(bill.totalAmount) },
-                    { label: '已收金额', value: formatMoney(bill.paidAmount) },
+                    {
+                      label: '已收金额',
+                      valueClassName: 'text-income',
+                      value: formatMoney(bill.paidAmount),
+                    },
                     ...(bill.offsetAmount
                       ? [
                           {

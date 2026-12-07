@@ -55,7 +55,7 @@ export default function FilterPanel<Filters extends object>({
             <Button
               size="small"
               type="button"
-              fill="none"
+              fill="outline"
               onClick={() => setEdits(empty)}
             >
               <UndoOutline aria-hidden="true" />

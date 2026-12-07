@@ -74,31 +74,29 @@ export default function CheckoutSettlementFields({
           );
         }}
       </Form.Subscribe>
-      <div className="grid grid-cols-2 items-start [&>*]:min-w-0 [overflow-wrap:anywhere]">
-        {(['water', 'power'] as const).map((key) => {
-          const water = key === 'water';
-          const unit = water ? '吨' : '度';
-          const record = history.data?.data[key];
-          const description = !canView
-            ? '当前账号无权查看上次读数'
-            : history.isError
-              ? '上次读数加载失败'
-              : history.isPending
-                ? '正在读取上次读数…'
-                : record?.previousValue == null
-                  ? '暂无上次读数'
-                  : record.previousMonth
-                    ? `上次读数 ${record.previousValue} ${unit}（${record.previousMonth}）`
-                    : `表计初值 ${record.previousValue} ${unit}`;
-          return (
-            <CheckoutMeterField
-              key={key}
-              meterType={water ? 'WATER' : 'POWER'}
-              description={description}
-            />
-          );
-        })}
-      </div>
+      {(['water', 'power'] as const).map((key) => {
+        const water = key === 'water';
+        const unit = water ? '吨' : '度';
+        const record = history.data?.data[key];
+        const description = !canView
+          ? '当前账号无权查看上次读数'
+          : history.isError
+            ? '上次读数加载失败'
+            : history.isPending
+              ? '正在读取上次读数…'
+              : record?.previousValue == null
+                ? '暂无上次读数'
+                : record.previousMonth
+                  ? `上次读数 ${record.previousValue} ${unit}（${record.previousMonth}）`
+                  : `表计初值 ${record.previousValue} ${unit}`;
+        return (
+          <CheckoutMeterField
+            key={key}
+            meterType={water ? 'WATER' : 'POWER'}
+            description={description}
+          />
+        );
+      })}
       {canView && history.isError && (
         <Button
           size="small"

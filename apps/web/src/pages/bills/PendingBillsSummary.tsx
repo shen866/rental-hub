@@ -37,7 +37,9 @@ export default function PendingBillsSummary({
       >
         <div>
           <dt>本月待收</dt>
-          <dd className="text-xl leading-tight">{sum('collectibleAmount')}</dd>
+          <dd className="text-income-on-summary text-xl leading-tight">
+            {sum('collectibleAmount')}
+          </dd>
         </div>
         <div>
           <dt>账单票面</dt>
@@ -45,7 +47,7 @@ export default function PendingBillsSummary({
         </div>
         <div>
           <dt>待退款</dt>
-          <dd className="text-[#ffe1ad]">{sum('refundAmount')}</dd>
+          <dd className="text-expense-on-summary">{sum('refundAmount')}</dd>
         </div>
       </dl>
     </section>

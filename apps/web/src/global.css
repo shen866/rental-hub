@@ -23,6 +23,10 @@
   --color-surface-success: var(--surface-success);
   --color-surface-warning: var(--surface-warning);
   --color-line: var(--line);
+  --color-income: var(--income);
+  --color-expense: var(--expense);
+  --color-income-on-summary: var(--income-on-summary);
+  --color-expense-on-summary: var(--expense-on-summary);
   --color-primary: var(--adm-color-primary);
   --color-brand-ink: var(--brand-ink);
   --color-field-border: var(--field-border);

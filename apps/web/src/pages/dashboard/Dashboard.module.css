@@ -65,7 +65,7 @@
   }
 
   .detailsLink {
-    @apply mt-4 px-3 text-start font-semibold;
+    @apply mt-4 text-start font-semibold;
     --adm-button-background-color: transparent;
     --adm-button-border-color: var(--summary-divider);
     --adm-button-text-color: var(--summary-ink);

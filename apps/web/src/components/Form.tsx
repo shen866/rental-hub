@@ -26,12 +26,13 @@ function Form({
   const task = useContext(TaskFormContext);
   const id = useId();
   const footerTarget = inlineFooter ? null : target;
-  const inlineActions =
-    task && footer && !inlineFooter ? (
-      <div className="task-actions">{footer}</div>
-    ) : (
-      footer
-    );
+  const inlineActions = inlineFooter ? (
+    <TaskFormContext.Provider value={false}>{footer}</TaskFormContext.Provider>
+  ) : task && footer ? (
+    <div className="task-actions">{footer}</div>
+  ) : (
+    footer
+  );
   return (
     <>
       <MobileForm

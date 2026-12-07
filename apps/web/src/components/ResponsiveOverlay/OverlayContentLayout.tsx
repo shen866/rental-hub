@@ -27,9 +27,9 @@ export default function OverlayContentLayout({
         </h2>
         {onClose && (
           <Button
-            size="small"
+            size="large"
             fill="none"
-            className="min-h-11 min-w-11 shrink-0"
+            className="shrink-0"
             aria-label={`关闭${title}`}
             onClick={onClose}
           >

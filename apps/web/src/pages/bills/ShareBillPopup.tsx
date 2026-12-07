@@ -59,7 +59,7 @@ export default function ShareBillPopup({
     >
       <div
         className="[&_small]:block [&_small]:mt-1.5 flex items-center gap-2.5 py-4 px-0 [&_small]:text-muted
-          [&_small]:text-[13px] p-3.5 bg-page rounded-[12px] [&_b]:ml-auto [&_b]:text-primary"
+          [&_small]:text-[13px] p-3.5 bg-page rounded-[12px] [&_b]:ml-auto"
       >
         <span className="grid place-items-center flex-none w-10.5 h-10.5 rounded-[12px] bg-surface-success text-status-success font-bold">
           {tenant.slice(0, 1)}
@@ -70,7 +70,11 @@ export default function ShareBillPopup({
           </strong>
           <small>{statement.ref}</small>
         </div>
-        <b>
+        <b
+          className={
+            statement.refundAmount > 0 ? 'text-expense' : 'text-income'
+          }
+        >
           {formatMoney(statement.refundAmount || statement.collectibleAmount)}
         </b>
       </div>

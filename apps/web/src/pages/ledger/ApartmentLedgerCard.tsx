@@ -42,8 +42,16 @@ export default function ApartmentLedgerCard({
           max-lg:[&>:nth-child(3)_strong]:leading-ui-display metric-grid"
         >
           {[
-            { label: '应收', value: formatMoney(row.receivable) },
-            { label: '应付', value: formatMoney(row.payable) },
+            {
+              label: '应收',
+              color: 'text-income',
+              value: formatMoney(row.receivable),
+            },
+            {
+              label: '应付',
+              color: 'text-expense',
+              value: formatMoney(row.payable),
+            },
             { label: '毛利', value: formatMoney(row.grossProfit) },
             { label: '出租率', value: formatPercent(row.occupancy) },
             {
@@ -53,10 +61,10 @@ export default function ApartmentLedgerCard({
                   ? '不可用'
                   : formatMoney(row.vacancyCost),
             },
-          ].map(({ label, value }) => (
+          ].map(({ label, value, color }) => (
             <div className="min-w-0" key={label}>
               <span className="metric-label">{label}</span>
-              <strong className="metric-value">{value}</strong>
+              <strong className={`metric-value ${color ?? ''}`}>{value}</strong>
             </div>
           ))}
         </div>

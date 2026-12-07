@@ -5,8 +5,9 @@ import {
   PayCircleOutline,
 } from 'antd-mobile-icons';
 import { formatDate, formatMoney } from '../../lib/format';
-import { masterLeaseStatusLabels, rentCycleLabels } from '../../lib/labels';
+import { masterLeaseStatusLabels } from '../../lib/labels';
 import { mobileStatusColor } from '../../lib/status-color';
+import { rentAmountLabels } from '../master-leases/rent-amount-label';
 
 /** 卡片底部的贯通合同信息带，集中呈现状态、期限与租金。 */
 export default function ApartmentContractSummary({
@@ -30,8 +31,6 @@ export default function ApartmentContractSummary({
   const statusKey = masterLease.isTerminating
     ? 'TERMINATING'
     : masterLease.status;
-  const rentCycle =
-    rentCycleLabels[masterLease.rentCycle] ?? masterLease.rentCycle;
   return (
     <footer
       className="grid grid-cols-3 gap-3 py-2 px-4 [border-top:1px_solid_var(--line)] bg-page
@@ -39,11 +38,11 @@ export default function ApartmentContractSummary({
       aria-label="拿房合同摘要"
     >
       <div
-        className="min-w-0 [&>strong]:flex [&>strong]:items-center [&>strong]:gap-1 [&>strong]:text-ui-meta
+        className="min-w-0 text-left [&>strong]:flex [&>strong]:items-center [&>strong]:justify-start [&>strong]:gap-1 [&>strong]:text-ui-meta
         [&>strong]:font-semibold [&>strong]:leading-ui-body [&>strong]:[overflow-wrap:anywhere]"
       >
         <span
-          className="flex items-center gap-1 mb-1 meta-text [overflow-wrap:anywhere]
+          className="flex items-center justify-start gap-1 mb-1 meta-text [overflow-wrap:anywhere]
           [&_svg]:flex-none [&_svg]:text-primary [&_svg]:text-[13px]"
         >
           <BillOutline aria-hidden="true" /> 拿房合同
@@ -57,11 +56,11 @@ export default function ApartmentContractSummary({
         </strong>
       </div>
       <div
-        className="min-w-0 [&>strong]:flex [&>strong]:items-center [&>strong]:gap-1 [&>strong]:text-ui-meta
+        className="min-w-0 text-center [&>strong]:flex [&>strong]:items-center [&>strong]:justify-center [&>strong]:gap-1 [&>strong]:text-ui-meta
         [&>strong]:font-semibold [&>strong]:leading-ui-body [&>strong]:[overflow-wrap:anywhere]"
       >
         <span
-          className="flex items-center gap-1 mb-1 meta-text [overflow-wrap:anywhere]
+          className="flex items-center justify-center gap-1 mb-1 meta-text [overflow-wrap:anywhere]
           [&_svg]:flex-none [&_svg]:text-primary [&_svg]:text-[13px]"
         >
           <CalendarOutline aria-hidden="true" /> 合同到期
@@ -69,14 +68,15 @@ export default function ApartmentContractSummary({
         <strong>{formatDate(masterLease.endDate)}</strong>
       </div>
       <div
-        className="min-w-0 [&>strong]:flex [&>strong]:items-center [&>strong]:gap-1 [&>strong]:text-ui-meta
+        className="min-w-0 text-right [&>strong]:flex [&>strong]:items-center [&>strong]:justify-end [&>strong]:gap-1 [&>strong]:text-ui-meta
         [&>strong]:font-semibold [&>strong]:leading-ui-body [&>strong]:[overflow-wrap:anywhere]"
       >
         <span
-          className="flex items-center gap-1 mb-1 meta-text [overflow-wrap:anywhere]
+          className="flex items-center justify-end gap-1 mb-1 meta-text [overflow-wrap:anywhere]
           [&_svg]:flex-none [&_svg]:text-primary [&_svg]:text-[13px]"
         >
-          <PayCircleOutline aria-hidden="true" /> 每期租金 · {rentCycle}
+          <PayCircleOutline aria-hidden="true" />{' '}
+          {rentAmountLabels[masterLease.rentCycle]}
         </span>
         <strong>{formatMoney(masterLease.rentAmount)}</strong>
       </div>

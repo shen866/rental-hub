@@ -330,7 +330,13 @@ export default function MasterLeaseTermsTask({
           </Form.Item>
           <Form.Item
             name="rentAmount"
-            label={correction ? '原合同租金基数' : '变更后的每期租金'}
+            label={
+              correction
+                ? '原合同租金基数'
+                : lease.rentCycle === 'MONTHLY'
+                  ? '变更后的每月租金'
+                  : '变更后的租金'
+            }
             rules={[{ required: correction }, amountRule(0.01, 9999999999.99)]}
           >
             <Input className="field-input" inputMode="decimal" />

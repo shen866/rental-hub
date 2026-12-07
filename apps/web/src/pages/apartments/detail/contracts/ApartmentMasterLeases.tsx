@@ -11,6 +11,7 @@ import { useAuth } from '../../../../auth/AuthContext';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
 import useCardList from '../../../../hooks/useCardList';
 import { hasPermission } from '../../../../lib/permissions';
+import { rentAmountLabels } from '../../../master-leases/rent-amount-label';
 import MasterLeaseDetails from '../../../master-leases/detail/MasterLeaseDetails';
 import { formatDate, formatMoney } from '../../../../lib/format';
 import { masterLeaseStatusLabels } from '../../../../lib/labels';
@@ -97,7 +98,7 @@ export default function ApartmentMasterLeases({
                   <List.Item
                     key={lease.id}
                     onClick={() => void navigate(`/master-leases/${lease.id}`)}
-                    description={`每期租金 ${formatMoney(lease.rentAmount)} · 房东 ${lease.landlord?.name ?? '—'}`}
+                    description={`${rentAmountLabels[lease.rentCycle]} ${formatMoney(lease.rentAmount)} · 房东 ${lease.landlord?.name ?? '—'}`}
                     extra={masterLeaseStatusLabels[lease.status]}
                   >
                     {formatDate(lease.startDate)} 至 {formatDate(lease.endDate)}

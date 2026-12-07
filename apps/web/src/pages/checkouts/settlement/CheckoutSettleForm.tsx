@@ -147,7 +147,7 @@ export default function CheckoutSettleForm({
                 <section
                   aria-label="结算净额"
                   className="mt-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-ui-card border
-                    border-solid border-line bg-surface-info px-4 py-3 text-brand-ink"
+                    border-solid border-line bg-surface-info px-4 py-3"
                 >
                   <span className="text-ui-body font-semibold">
                     {result.netAmount > 0
@@ -156,7 +156,9 @@ export default function CheckoutSettleForm({
                         ? '应退款'
                         : '收支两清'}
                   </span>
-                  <strong className="text-ui-metric tabular-nums">
+                  <strong
+                    className={`text-ui-metric tabular-nums ${result.netAmount > 0 ? 'text-income' : result.netAmount < 0 ? 'text-expense' : ''}`}
+                  >
                     {formatMoney(Math.abs(result.netAmount))}
                   </strong>
                 </section>

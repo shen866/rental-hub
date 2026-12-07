@@ -50,8 +50,8 @@ export default function DashboardPage() {
       actions={
         <Button
           fill="none"
-          size="small"
-          className="min-w-0 min-h-11"
+          size="large"
+          className="min-w-0"
           aria-label="进入我的账号"
           onClick={() => void navigate('/more')}
         >

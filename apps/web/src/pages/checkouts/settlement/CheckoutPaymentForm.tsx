@@ -91,7 +91,13 @@ export default function CheckoutPaymentForm({
     <Card title="支付或退款">
       <p className="flex justify-between rounded-field bg-surface-info px-4 py-3">
         <strong>{net > 0 ? '应补收' : net < 0 ? '应退款' : '本次两清'}</strong>
-        <strong>{formatMoney(Math.abs(net))}</strong>
+        <strong
+          className={
+            net > 0 ? 'text-income' : net < 0 ? 'text-expense' : undefined
+          }
+        >
+          {formatMoney(Math.abs(net))}
+        </strong>
       </p>
       <Form
         className="card-full-width"

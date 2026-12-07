@@ -68,7 +68,7 @@ export default function BillStatementCard({
           </div>
           <div className="text-right">
             <dt>待收金额</dt>
-            <dd className="text-primary">
+            <dd className="text-income">
               {formatMoney(statement.collectibleAmount)}
             </dd>
           </div>

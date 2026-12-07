@@ -110,7 +110,6 @@ export default function LeaseFeeFields({
             <Button
               type="button"
               size="small"
-              className="min-h-(--field-height)"
               color="danger"
               fill="solid"
               disabled={value.length === 0}

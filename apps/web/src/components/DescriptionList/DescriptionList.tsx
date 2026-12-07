@@ -6,6 +6,7 @@ export interface DescriptionItem {
   label: string;
   value: ReactNode;
   fullWidth?: boolean;
+  valueClassName?: string;
 }
 
 /**
@@ -39,14 +40,14 @@ export default function DescriptionList({
       data-single-mobile-column={mobileColumns === 1 || undefined}
       data-single-desktop-column={desktopColumns === 1 || undefined}
     >
-      {items.map(({ id, label, value, fullWidth }) => (
+      {items.map(({ id, label, value, fullWidth, valueClassName }) => (
         <div
           className={styles.item}
           key={id ?? label}
           data-full-width={fullWidth || undefined}
         >
           <dt>{label}</dt>
-          <dd>{value}</dd>
+          <dd className={valueClassName}>{value}</dd>
         </div>
       ))}
     </dl>

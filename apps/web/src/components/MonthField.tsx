@@ -38,9 +38,9 @@ export default function MonthField({
   return (
     <>
       <Button
-        className={appearance === 'field' ? 'field-trigger' : undefined}
-        fill="none"
-        size="small"
+        block={appearance === 'field'}
+        fill={appearance === 'field' ? 'solid' : 'none'}
+        size={appearance === 'field' ? 'middle' : 'small'}
         aria-label={value ? `${label}，当前 ${value}` : label}
         aria-haspopup="dialog"
         aria-expanded={visible}

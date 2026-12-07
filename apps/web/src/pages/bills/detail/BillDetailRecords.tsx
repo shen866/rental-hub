@@ -43,7 +43,9 @@ export default function BillDetailRecords({
                       {formatDateTime(payment.paidAt)}
                     </div>
                   </div>
-                  <strong className="shrink-0 font-semibold whitespace-nowrap">
+                  <strong
+                    className={`shrink-0 font-semibold whitespace-nowrap ${payment.amount < 0 ? 'text-expense' : 'text-income'}`}
+                  >
                     {formatMoney(payment.amount)}
                   </strong>
                 </div>

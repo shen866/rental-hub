@@ -15,6 +15,14 @@ import {
   tenantDepositStatusLabels,
 } from '../../lib/labels';
 
+const transactionColors = {
+  CHARGE: 'text-income',
+  RECOVER: 'text-income',
+  REFUND: 'text-expense',
+  PAY: 'text-expense',
+  DEDUCT: '',
+};
+
 const transactionLabels: Record<
   DepositTransactionType | LandlordDepositTransactionType,
   string
@@ -74,17 +82,21 @@ export default function DepositCard({
             { label: '押金金额', value: formatMoney(deposit.amount) },
             {
               label: tenantDeposit ? '已收' : '已付',
+              color: tenantDeposit ? 'text-income' : 'text-expense',
               value: formatMoney(deposit.paidAmount),
             },
             {
               label: tenantDeposit ? '已退' : '已收回',
+              color: tenantDeposit ? 'text-expense' : 'text-income',
               value: formatMoney(deposit.refundedAmount),
             },
             { label: '已扣减', value: formatMoney(deposit.deductedAmount) },
-          ].map(({ label, value }) => (
+          ].map(({ label, value, color }) => (
             <div className="min-w-0" key={label}>
               <dt className="text-muted text-ui-meta">{label}</dt>
-              <dd className="m-0 mt-1 text-ui-secondary font-semibold tabular-nums [overflow-wrap:anywhere]">
+              <dd
+                className={`m-0 mt-1 text-ui-secondary font-semibold tabular-nums [overflow-wrap:anywhere] ${color ?? ''}`}
+              >
                 {value}
               </dd>
             </div>
@@ -99,7 +111,9 @@ export default function DepositCard({
               <div className="record-row" key={transaction.id}>
                 <div className="record-heading">
                   <span>{transactionLabels[transaction.type]}</span>
-                  <strong className="shrink-0 font-semibold whitespace-nowrap">
+                  <strong
+                    className={`shrink-0 font-semibold whitespace-nowrap ${transactionColors[transaction.type]}`}
+                  >
                     {formatMoney(transaction.amount)}
                   </strong>
                 </div>

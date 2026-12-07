@@ -69,7 +69,7 @@ export default function ExpenseCard({
           )}
         </span>
         <span className="grid min-w-0 gap-1 [overflow-wrap:anywhere] justify-items-end text-end">
-          <span className="font-semibold leading-ui-body text-ui-title">
+          <span className="text-expense font-semibold leading-ui-body text-ui-title">
             <span className="text-muted text-ui-meta font-normal leading-ui-body">
               应付
             </span>{' '}
@@ -83,7 +83,9 @@ export default function ExpenseCard({
             {statusLabel}
           </Tag>
           {progress && (
-            <span className="text-muted text-ui-meta font-normal leading-ui-body">
+            <span
+              className={`${expense.status === 'REFUND_PENDING' ? 'text-income' : 'text-expense'} text-ui-meta font-normal leading-ui-body`}
+            >
               {progress}
             </span>
           )}

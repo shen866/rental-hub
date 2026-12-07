@@ -93,7 +93,9 @@ export default function LeaseStatementCard({
           {showCollectionAmounts && (
             <div>
               <dt>已收</dt>
-              <dd>{formatMoney(statement.paidAmount)}</dd>
+              <dd className="text-income">
+                {formatMoney(statement.paidAmount)}
+              </dd>
             </div>
           )}
           {statement.offsetAmount !== 0 && (
@@ -105,13 +107,17 @@ export default function LeaseStatementCard({
           {showCollectionAmounts && (
             <div>
               <dt>待收</dt>
-              <dd>{formatMoney(statement.collectibleAmount)}</dd>
+              <dd className="text-income">
+                {formatMoney(statement.collectibleAmount)}
+              </dd>
             </div>
           )}
           {statement.refundAmount > 0 && (
             <div>
               <dt>待退</dt>
-              <dd>{formatMoney(statement.refundAmount)}</dd>
+              <dd className="text-expense">
+                {formatMoney(statement.refundAmount)}
+              </dd>
             </div>
           )}
         </dl>

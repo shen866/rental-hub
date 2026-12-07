@@ -140,7 +140,7 @@ export default function LeaseQuickActions({
               size="small"
               key={action.title}
               fill="none"
-              className="[--adm-button-border-radius:var(--radius-card)] min-h-11 min-w-0 p-1 focus-visible:outline-2 focus-visible:outline-current"
+              className="[--adm-button-border-radius:var(--radius-card)] min-w-0 focus-visible:outline-2 focus-visible:outline-current"
               disabled={action.disabled}
               onClick={action.onClick}
             >

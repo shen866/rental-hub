@@ -141,7 +141,7 @@ export default function LeaseTransferUtilities({
           </dl>
         </section>
       ) : (
-        <div className={styles.pair}>
+        <>
           {rows.map((row) => (
             <CheckoutMeterField
               key={row.key}
@@ -167,7 +167,7 @@ export default function LeaseTransferUtilities({
               }
             />
           ))}
-        </div>
+        </>
       )}
     </>
   );

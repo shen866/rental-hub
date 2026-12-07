@@ -39,10 +39,11 @@ export default function FlowRecord({
   const subject = isPayment
     ? [location, tenant].filter(Boolean).join(' · ')
     : `${item.expense.apartment?.name ?? item.expense.masterLease?.apartment?.name ?? item.expense.payee ?? '公寓'} · ${expenseName(item.expense)}`;
-  const direction = isPayment ? '收款' : '付款';
+  const isIncome = isPayment ? item.amount >= 0 : item.amount < 0;
+  const direction = isIncome ? '收款' : '付款';
   const method = paymentMethodLabels[item.method] ?? item.method;
   const amount = formatMoney(item.amount);
-  const amountClassName = `shrink-0 text-ui-body font-semibold whitespace-nowrap ${isPayment ? 'text-status-success' : 'text-status-error'}`;
+  const amountClassName = `shrink-0 text-ui-body font-semibold whitespace-nowrap ${isIncome ? 'text-income' : 'text-expense'}`;
   const status = item.reversedAt
     ? '已撤销'
     : item.reversalOfId
@@ -74,7 +75,7 @@ export default function FlowRecord({
   const directionTag = (
     <Tag
       className="status-tag"
-      color={isPayment ? 'var(--status-success)' : 'var(--status-error)'}
+      color={isIncome ? 'var(--income)' : 'var(--expense)'}
       fill="outline"
     >
       {direction}

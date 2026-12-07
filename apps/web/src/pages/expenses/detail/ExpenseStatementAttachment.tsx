@@ -1,4 +1,4 @@
-import { Button, Toast } from 'antd-mobile';
+import { Button, Card, Toast } from 'antd-mobile';
 import { DownlandOutline } from 'antd-mobile-icons';
 import {
   useUtilityStatementsControllerList,
@@ -45,7 +45,7 @@ export default function ExpenseStatementAttachment({
       onRetry={() => void list.refetch()}
     >
       {statement && (
-        <div>
+        <Card className="card-frame" title={<h2>水电账单原件</h2>}>
           <p>
             用量 {statement.usage}
             {statement.kind === 'WATER' ? '立方米' : '千瓦时'}
@@ -59,7 +59,7 @@ export default function ExpenseStatementAttachment({
             <DownlandOutline aria-hidden="true" />
             下载原件
           </Button>
-        </div>
+        </Card>
       )}
     </AsyncContent>
   );

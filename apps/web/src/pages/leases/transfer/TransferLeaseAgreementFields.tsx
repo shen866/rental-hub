@@ -29,6 +29,7 @@ export default function TransferLeaseAgreementFields({
           </Form.Item>
           <Form.Item label="起租日期">{newStartDate}</Form.Item>
           <Form.Item
+            className="col-span-full"
             name="termMonths"
             label="租期（月）"
             rules={[{ required: true }, termRule(newStartDate)]}

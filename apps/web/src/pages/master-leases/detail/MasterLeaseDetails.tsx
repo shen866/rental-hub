@@ -13,6 +13,7 @@ import {
   useMasterLeasesControllerTakeOver,
   type MasterLease,
 } from '@rental-hub/api-client';
+import { rentAmountLabels } from '../rent-amount-label';
 import { mobileStatusColor } from '../../../lib/status-color';
 import ContractCheckouts from '../../checkouts/ContractCheckouts';
 import { useAuth } from '../../../auth/AuthContext';
@@ -303,11 +304,7 @@ export default function MasterLeaseDetails({
               : []),
             { label: '房东', value: lease.landlord?.name ?? '—' },
             {
-              label: '租金周期',
-              value: rentCycleLabels[currentCycle] ?? currentCycle,
-            },
-            {
-              label: '每期租金',
+              label: rentAmountLabels[currentCycle],
               value: formatMoney(currentRent),
             },
             {
@@ -382,10 +379,11 @@ export default function MasterLeaseDetails({
                 <p className="meta-text">
                   {change.reason}
                   {change.rentAmount !== undefined &&
-                    ` · 每期租金 ${formatMoney(change.rentAmount)}`}
+                    ` · ${change.rentCycle ? rentAmountLabels[change.rentCycle] : '租金'} ${formatMoney(change.rentAmount)}`}
                   {change.depositAmount !== undefined &&
                     ` · 押金 ${formatMoney(change.depositAmount)}`}
                   {change.rentCycle &&
+                    change.rentAmount === undefined &&
                     ` · ${rentCycleLabels[change.rentCycle]}`}
                   {change.endDate && ` · 到期日 ${formatDate(change.endDate)}`}
                   {change.rentStartDate &&

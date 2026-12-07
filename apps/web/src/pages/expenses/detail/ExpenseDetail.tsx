@@ -1,4 +1,4 @@
-import { Button, Tag } from 'antd-mobile';
+import { Button, Card, Tag } from 'antd-mobile';
 import {
   EditSOutline,
   CollectMoneyOutline,
@@ -28,6 +28,7 @@ const statusLabels: Record<string, string> = {
   VOID: '已作废',
 };
 
+/** 按费用信息、收付金额和明细记录展示应付详情。 */
 export default function ExpenseDetail({
   expense,
   onAdjust,
@@ -67,9 +68,11 @@ export default function ExpenseDetail({
     Boolean(onVoid && canVoid);
 
   return (
-    <>
-      <div className="form-section">
-        <div className="record-heading">
+    <div className="grid min-w-0 gap-3">
+      <Card
+        className="card-frame"
+        title={<h2>{expenseName(expense)}</h2>}
+        extra={
           <Tag
             className="status-tag"
             color={mobileStatusColor(expense.status)}
@@ -77,7 +80,8 @@ export default function ExpenseDetail({
           >
             {statusLabels[expense.status] ?? expense.status}
           </Tag>
-        </div>
+        }
+      >
         <DescriptionList
           items={[
             ...(expense.source !== 'MANUAL' || expense.payee
@@ -93,7 +97,6 @@ export default function ExpenseDetail({
                   },
                 ]
               : []),
-            { label: '费用名称', value: expenseName(expense) },
             { label: '费用分类', value: expenseClassification(expense) },
             {
               label: '账单来源',
@@ -131,7 +134,18 @@ export default function ExpenseDetail({
             { label: '出账日期', value: formatDate(expense.billingDate) },
             { label: '计费区间', value: formatDate(expense.periodStart) },
             { label: '应付截止', value: formatDate(expense.dueDate) },
-            { label: '应付金额', value: formatMoney(expense.totalAmount) },
+            ...(expense.note ? [{ label: '备注', value: expense.note }] : []),
+          ]}
+        />
+      </Card>
+      <Card className="card-frame" title={<h2>付款情况</h2>}>
+        <DescriptionList
+          items={[
+            {
+              label: '应付金额',
+              valueClassName: 'text-expense',
+              value: formatMoney(expense.totalAmount),
+            },
             ...(expense.settlementOffsetAmount
               ? [
                   {
@@ -140,19 +154,67 @@ export default function ExpenseDetail({
                   },
                 ]
               : []),
-            { label: '已付金额', value: formatMoney(expense.paidAmount) },
+            {
+              label: '已付金额',
+              valueClassName: 'text-expense',
+              value: formatMoney(expense.paidAmount),
+            },
             {
               label: '待付金额',
+              valueClassName:
+                expense.status === 'REFUND_PENDING'
+                  ? 'text-income'
+                  : 'text-expense',
               value: formatMoney(
                 expense.totalAmount -
                   expense.paidAmount -
                   expense.settlementOffsetAmount,
               ),
             },
-            ...(expense.note ? [{ label: '备注', value: expense.note }] : []),
           ]}
         />
-      </div>
+        {hasActions && (
+          <div className="card-actions">
+            {onAdjust && canAdjust && (
+              <Button size="small" fill="outline" onClick={onAdjust}>
+                <EditSOutline aria-hidden="true" />
+                调整手工支出
+              </Button>
+            )}
+            {onAction && canPay && (
+              <Button
+                size="small"
+                color="primary"
+                onClick={() => onAction('pay')}
+              >
+                <CollectMoneyOutline aria-hidden="true" />
+                付款
+              </Button>
+            )}
+            {onAction && canRecover && (
+              <Button
+                size="small"
+                color="primary"
+                onClick={() => onAction('recover')}
+              >
+                <UndoOutline aria-hidden="true" />
+                登记追回
+              </Button>
+            )}
+            {onVoid && canVoid && (
+              <Button
+                size="small"
+                color="danger"
+                fill="outline"
+                onClick={onVoid}
+              >
+                <StopOutline aria-hidden="true" />
+                作废
+              </Button>
+            )}
+          </div>
+        )}
+      </Card>
       {expense.source === 'CONTRACT' &&
         expense.billKind === 'UTILITY' &&
         expense.masterLeaseId && (
@@ -161,108 +223,66 @@ export default function ExpenseDetail({
             masterLeaseId={expense.masterLeaseId}
           />
         )}
-      {hasActions && (
-        <div className="card-actions">
-          {onAdjust && canAdjust && (
-            <Button size="small" fill="outline" onClick={onAdjust}>
-              <EditSOutline aria-hidden="true" />
-              调整手工支出
-            </Button>
-          )}
-          {onAction && canPay && (
-            <Button
-              size="small"
-              color="primary"
-              onClick={() => onAction('pay')}
-            >
-              <CollectMoneyOutline aria-hidden="true" />
-              付款
-            </Button>
-          )}
-          {onAction && canRecover && (
-            <Button
-              size="small"
-              color="primary"
-              onClick={() => onAction('recover')}
-            >
-              <UndoOutline aria-hidden="true" />
-              登记追回
-            </Button>
-          )}
-          {onVoid && canVoid && (
-            <Button size="small" color="danger" fill="outline" onClick={onVoid}>
-              <StopOutline aria-hidden="true" />
-              作废
-            </Button>
-          )}
-        </div>
-      )}
-      <div
-        className="[--detail-list-sticky-top:60px] [--detail-list-inset-left:var(--form-popup-gutter)]
-        [--detail-list-inset-right:var(--form-popup-gutter)] [--detail-list-z-index:1]
-        [--detail-list-background:var(--detail-popup-background,var(--surface))]"
-      >
-        {history.data?.data.length ? (
-          <section>
-            <div className="detail-list-heading">
-              <h2>调整历史</h2>
-            </div>
-            <div className="flex flex-col gap-0">
-              {history.data.data.map((item) => (
-                <div className="record-row" key={item.id}>
-                  <div className="record-heading">
-                    <strong className="record-title">{item.action}</strong>
-                    <time className="meta-text mt-1">
-                      {formatDateTime(item.createdAt)}
-                    </time>
-                  </div>
-                  <p className="meta-text mt-1">{item.reason}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-        ) : null}
-        <section>
-          <div className="detail-list-heading">
-            <h2>费用明细</h2>
-          </div>
+      {history.data?.data.length ? (
+        <Card className="card-frame" title={<h2>调整历史</h2>}>
           <div className="flex flex-col gap-0">
-            {expense.items.map((item) => (
+            {history.data.data.map((item) => (
               <div className="record-row" key={item.id}>
-                <span>{expenseItemName(item, expense.source)}</span>
-                <strong>{formatMoney(item.amount)}</strong>
+                <div className="record-heading">
+                  <strong className="record-title">{item.action}</strong>
+                  <time className="meta-text mt-1">
+                    {formatDateTime(item.createdAt)}
+                  </time>
+                </div>
+                <p className="meta-text mt-1">{item.reason}</p>
               </div>
             ))}
           </div>
-        </section>
-        {expense.disbursements.length > 0 && (
-          <section>
-            <div className="detail-list-heading">
-              <h2>付款记录</h2>
+        </Card>
+      ) : null}
+      <Card className="card-frame" title={<h2>费用明细</h2>}>
+        <div className="flex flex-col gap-0">
+          {expense.items.map((item) => (
+            <div
+              className="record-heading py-2 [&+&]:border-t [&+&]:border-line"
+              key={item.id}
+            >
+              <span className="break-words">
+                {expenseItemName(item, expense.source)}
+              </span>
+              <strong className="shrink-0 tabular-nums">
+                {formatMoney(item.amount)}
+              </strong>
             </div>
-            <div className="flex flex-col gap-0">
-              {expense.disbursements.map((item) => (
-                <div className="record-row" key={item.id}>
-                  <div className="record-heading">
-                    <div>
-                      <div className="record-title">
-                        {paymentMethodLabels[item.method] ?? item.method}
-                      </div>
-                      <div className="meta-text mt-1">
-                        {formatDateTime(item.paidAt)}
-                      </div>
+          ))}
+        </div>
+      </Card>
+      {expense.disbursements.length > 0 && (
+        <Card className="card-frame" title={<h2>付款记录</h2>}>
+          <div className="flex flex-col gap-0">
+            {expense.disbursements.map((item) => (
+              <div className="record-row" key={item.id}>
+                <div className="record-heading">
+                  <div>
+                    <div className="record-title">
+                      {paymentMethodLabels[item.method] ?? item.method}
                     </div>
-                    <strong className="shrink-0 font-semibold whitespace-nowrap">
-                      {formatMoney(item.amount)}
-                    </strong>
+                    <div className="meta-text mt-1">
+                      {formatDateTime(item.paidAt)}
+                    </div>
                   </div>
-                  {item.note && <p className="meta-text mt-1">{item.note}</p>}
+                  <strong
+                    className={`shrink-0 font-semibold whitespace-nowrap ${item.amount < 0 ? 'text-income' : 'text-expense'}`}
+                  >
+                    {formatMoney(item.amount)}
+                  </strong>
                 </div>
-              ))}
-            </div>
-          </section>
-        )}
-      </div>
-    </>
+                {item.note && <p className="meta-text mt-1">{item.note}</p>}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+    </div>
   );
 }

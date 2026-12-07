@@ -237,7 +237,7 @@ export default function BusinessCollectionPage({
                 aria-live="polite"
               >
                 <span>{booking ? '应收定金' : '应收净额'}</span>
-                <strong className="text-ui-metric text-status-processing">
+                <strong className="text-ui-metric text-income">
                   {formatMoney(suggestedAmount ?? 0)}
                 </strong>
               </p>

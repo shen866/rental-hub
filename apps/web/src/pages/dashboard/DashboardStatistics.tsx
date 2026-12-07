@@ -25,11 +25,13 @@ export default function DashboardStatistics({
   const metrics = [
     {
       label: '经营收入',
+      color: 'text-income-on-summary',
       amount: data?.receivable,
       estimate: data?.expectedReceivable,
     },
     {
       label: '经营成本',
+      color: 'text-expense-on-summary',
       amount: data?.payable,
       estimate: data?.expectedPayable,
     },
@@ -42,7 +44,9 @@ export default function DashboardStatistics({
           <span className="metric-label">
             {canViewLedger ? `${monthLabel}经营毛利` : '当月实收'}
           </span>
-          <strong>
+          <strong
+            className={canViewLedger ? undefined : 'text-income-on-summary'}
+          >
             {formatMoney(canViewLedger ? data?.grossProfit : monthCollected)}
           </strong>
           {canViewLedger && data && data.writeOffLoss > 0 && (
@@ -61,14 +65,16 @@ export default function DashboardStatistics({
       </div>
       {canViewLedger && (
         <dl className={styles.metrics}>
-          {metrics.map(({ label, amount, estimate }) => (
+          {metrics.map(({ label, amount, estimate, color }) => (
             <div key={label}>
               <dt className="metric-label">
                 {monthLabel}
                 {label}
               </dt>
               <dd className="m-0">
-                <span className="metric-value">{formatMoney(amount)}</span>
+                <span className={`metric-value ${color}`}>
+                  {formatMoney(amount)}
+                </span>
                 {estimate != null && estimate !== 0 && (
                   <small className={styles.note}>
                     含待出账预计额 {formatMoney(estimate)}

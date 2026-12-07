@@ -80,7 +80,15 @@ export default function BillFeeDetails({
                           : '可收金额'
                         : '费用金额'}
                     </span>
-                    <strong>
+                    <strong
+                      className={
+                        showAvailable && bill.confirmation === 'CONFIRMED'
+                          ? refund
+                            ? 'text-expense'
+                            : 'text-income'
+                          : undefined
+                      }
+                    >
                       {bill.confirmation !== 'CONFIRMED' ||
                       bill.totalAmount === null
                         ? '待确认'
@@ -115,7 +123,9 @@ export default function BillFeeDetails({
                     {bill.status === 'WRITTEN_OFF' && (
                       <div>
                         <dt>剩余可追缴</dt>
-                        <dd>{formatMoney(bill.recoverableAmount)}</dd>
+                        <dd className="text-income">
+                          {formatMoney(bill.recoverableAmount)}
+                        </dd>
                       </div>
                     )}
                     {bill.dueDate && (

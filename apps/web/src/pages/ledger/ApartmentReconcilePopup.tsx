@@ -44,6 +44,7 @@ export default function ApartmentReconcilePopup({
               { label: '经营月份', value: detail.period },
               {
                 label: '账期已收 / 应收',
+                valueClassName: 'text-income',
                 value:
                   formatMoney(detail.billProgress?.received) +
                   ' / ' +
@@ -51,21 +52,40 @@ export default function ApartmentReconcilePopup({
               },
               {
                 label: '账期已付 / 应付',
+                valueClassName: 'text-expense',
                 value:
                   formatMoney(detail.billProgress?.paid) +
                   ' / ' +
                   formatMoney(detail.billProgress?.payable),
               },
-              { label: '经营应收', value: formatMoney(detail.receivable) },
+              {
+                label: '经营应收',
+                valueClassName: 'text-income',
+                value: formatMoney(detail.receivable),
+              },
               {
                 label: '预期应收（未出账计划）',
+                valueClassName: 'text-income',
                 value: formatMoney(detail.expectedReceivable),
               },
-              { label: '经营应付', value: formatMoney(detail.payable) },
-              { label: '当月实收', value: formatMoney(detail.received) },
-              { label: '当月实付', value: formatMoney(detail.paid) },
+              {
+                label: '经营应付',
+                valueClassName: 'text-expense',
+                value: formatMoney(detail.payable),
+              },
+              {
+                label: '当月实收',
+                valueClassName: 'text-income',
+                value: formatMoney(detail.received),
+              },
+              {
+                label: '当月实付',
+                valueClassName: 'text-expense',
+                value: formatMoney(detail.paid),
+              },
               {
                 label: '本账期剩余待收',
+                valueClassName: 'text-income',
                 value: formatMoney(detail.remaining),
               },
               { label: '核销损失', value: formatMoney(detail.writeOffLoss) },
@@ -73,6 +93,7 @@ export default function ApartmentReconcilePopup({
               { label: '水电差价', value: formatMoney(detail.utilityDiff) },
               {
                 label: '附加费收入',
+                valueClassName: 'text-income',
                 value: formatMoney(detail.feeIncome),
               },
               {

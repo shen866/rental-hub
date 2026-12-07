@@ -64,6 +64,10 @@ html:root {
   );
   --status-default: var(--muted);
 
+  --income: light-dark(#b42335, #ff9099);
+  --expense: light-dark(#126742, #74d6a8);
+  --income-on-summary: #ffdde0;
+  --expense-on-summary: #c4ffda;
   --summary-gradient: linear-gradient(118deg, #154eaa, #1766ca 70%, #2475d4);
   --summary-ink: #fff;
   --summary-divider: rgb(255 255 255 / 30%);

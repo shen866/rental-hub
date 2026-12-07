@@ -36,7 +36,7 @@ export default function FlowFilterPanel({
       {(draft, setDraft) => (
         <>
           {canViewApartments && (
-            <Form.Item label="公寓">
+            <Form.Item label="公寓" className="col-span-full">
               <ApartmentPicker
                 title="公寓"
                 clearable

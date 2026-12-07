@@ -386,7 +386,7 @@ export default function CollectionPage({
                 aria-live="polite"
               >
                 <span>可追缴金额</span>
-                <strong className="text-ui-metric text-status-processing">
+                <strong className="text-ui-metric text-income">
                   {formatMoney(suggestedAmount ?? 0)}
                 </strong>
               </p>
@@ -459,7 +459,7 @@ export default function CollectionPage({
                       ? '所选账单待收合计'
                       : '租约待收合计'}
                 </span>
-                <strong className="text-status-processing text-ui-metric leading-ui-display">
+                <strong className="text-income text-ui-metric leading-ui-display">
                   {formatMoney(suggestedAmount ?? 0)}
                 </strong>
               </p>
