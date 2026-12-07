@@ -56,12 +56,13 @@ export default function ReadingHistoryCard({ pair }: { pair: ReadingPair }) {
     correctionDetail(pair.water),
     correctionDetail(pair.power),
   ].filter((detail): detail is string => Boolean(detail));
+  const month = formatDate(pair.month).slice(0, 7);
 
   async function handleDelete(label: string, reading: MeterReadingResponseDto) {
     if (remove.isPending) return;
     if (
       await confirmDeletion(
-        `永久删除 ${pair.location} ${formatDate(pair.month).slice(0, 7)} 的${label}读数？`,
+        `永久删除 ${pair.location} ${month} 的${label}读数？`,
         '读数及其换表或回零记录将一起删除。仅最新且未被后续记录使用的读数可删除。',
       )
     )
@@ -71,7 +72,7 @@ export default function ReadingHistoryCard({ pair }: { pair: ReadingPair }) {
   return (
     <>
       <ActionCard
-        aria-label={`${pair.location} ${pair.month} 抄表记录的操作`}
+        aria-label={`${pair.location} ${month} 抄表记录的操作`}
         onView={() => setShowDetails(true)}
         actions={utilities.flatMap(({ key, label, reading }) =>
           canCorrect && reading?.meterScope === 'ROOM'
@@ -84,52 +85,28 @@ export default function ReadingHistoryCard({ pair }: { pair: ReadingPair }) {
               ]
             : [],
         )}
-        className="@container overflow-hidden card-frame"
-        bodyClassName="py-4"
+        className="overflow-hidden card-frame"
+        bodyClassName="py-2"
       >
         <article>
-          <header className="flex items-start justify-between gap-3 [@container(max-width:280px)]:grid [@container(max-width:280px)]:gap-1">
-            <div className="flex flex-wrap items-baseline gap-y-1 gap-x-2 min-w-0">
-              <h3>{formatDate(pair.month).slice(0, 7)}</h3>
-              <span className="text-ink text-ui-meta font-normal leading-ui-body">
-                {pair.location}
-              </span>
-            </div>
-            <time
-              className="shrink-0 text-muted text-ui-caption leading-ui-body whitespace-nowrap"
-              dateTime={pair.recordedAt}
-            >
+          <header className="flex flex-wrap items-baseline justify-between gap-x-2">
+            <h3>{month}</h3>
+            <time className="meta-text" dateTime={pair.recordedAt}>
               {formatDateTime(pair.recordedAt)}
             </time>
           </header>
-          <div
-            className="grid grid-cols-2 gap-4 mt-3 p-3 rounded-field [background:var(--adm-color-fill-content)]
-          [@container(max-width:280px)]:gap-2"
-          >
+          <div className="mt-2 grid grid-cols-2 gap-2">
             {utilities.map(({ key, label, unit, reading }) => (
-              <div className="min-w-0" key={key}>
-                <div className="flex flex-wrap items-baseline gap-1">
-                  <span className="shrink-0 meta-text">{label}</span>
-                  <span className="min-w-0 text-muted text-ui-caption leading-ui-body [overflow-wrap:anywhere]">
-                    {reading?.meterCode ?? '—'}
-                  </span>
-                </div>
-                <strong className="block mt-0.5 text-ui-metric font-semibold leading-ui-display [@container(max-width:280px)]:text-ui-title">
-                  {reading?.value ?? '—'}
-                  {reading && (
-                    <small className="ml-1 text-muted text-ui-caption font-normal">
-                      {unit}
-                    </small>
-                  )}
-                </strong>
+              <div
+                className="flex flex-wrap items-baseline gap-x-1.5"
+                key={key}
+              >
+                <span className="meta-text">{label}</span>
+                <strong>{reading?.value ?? '—'}</strong>
+                {reading && <span className="meta-text">{unit}</span>}
               </div>
             ))}
           </div>
-          {[...new Set(details)].map((detail) => (
-            <p className="mt-2 meta-text" key={detail}>
-              {detail}
-            </p>
-          ))}
         </article>
       </ActionCard>
       <RecordDetailOverlay

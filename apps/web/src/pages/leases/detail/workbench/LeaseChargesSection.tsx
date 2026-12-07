@@ -11,10 +11,9 @@ import { confirmDeletion } from '../../../../lib/confirm-deletion';
 import { hasPermission } from '../../../../lib/permissions';
 import usePopupTarget from '../../../../hooks/usePopupTarget';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
-import RecordDetailOverlay from '../../../../components/RecordDetailOverlay';
 import { getErrorMessage, today } from '../../../../lib/format';
 import { rentCycleLabels } from '../../../../lib/labels';
-import ReadingHistoryList from '../../../meter-readings/history/ReadingHistoryList';
+import ReadingHistoryPopup from '../../../meter-readings/history/ReadingHistoryPopup';
 import LeaseContractFeeRows from '../LeaseContractFeeRows';
 import LeaseChargeForm from './LeaseChargeForm';
 import LeaseChargeListItem from './LeaseChargeListItem';
@@ -157,16 +156,17 @@ export default function LeaseChargesSection({
         )}
       </Card>
       {canViewBills && (
-        <RecordDetailOverlay
+        <ReadingHistoryPopup
           visible={readingsVisible}
-          label="抄表记录"
+          title="抄表记录"
+          emptyDescription="该租约暂无历史抄表记录"
+          scope={{ leaseId: lease.id }}
+          room={{
+            apartmentName: lease.room.apartment?.name,
+            roomNo: lease.room.roomNo,
+          }}
           onClose={() => setReadingsVisible(false)}
-        >
-          <ReadingHistoryList
-            filters={{ leaseId: lease.id }}
-            emptyDescription="该租约暂无历史抄表记录"
-          />
-        </RecordDetailOverlay>
+        />
       )}
       {editedCharge && (
         <LeaseChargeForm

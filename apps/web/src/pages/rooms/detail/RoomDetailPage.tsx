@@ -347,7 +347,8 @@ export default function RoomDetailPage() {
           visible={readingsVisible}
           title="水电记录"
           emptyDescription="该房间暂无水电记录"
-          filters={{ roomId: room.id }}
+          scope={{ roomId: room.id }}
+          room={{ apartmentName: room.apartment?.name, roomNo: room.roomNo }}
           onClose={() => setReadingsVisible(false)}
         />
       )}

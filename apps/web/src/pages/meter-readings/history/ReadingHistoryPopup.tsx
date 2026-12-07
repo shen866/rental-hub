@@ -1,4 +1,4 @@
-import type { MeterReadingsControllerListParams } from '@rental-hub/api-client';
+import type { ComponentProps } from 'react';
 import RecordDetailOverlay from '../../../components/RecordDetailOverlay';
 import ReadingHistoryList from './ReadingHistoryList';
 
@@ -6,20 +6,23 @@ import ReadingHistoryList from './ReadingHistoryList';
 export default function ReadingHistoryPopup({
   title,
   emptyDescription,
-  filters,
+  scope,
+  room,
   visible,
   onClose,
 }: {
   title: string;
   emptyDescription: string;
-  filters: Omit<MeterReadingsControllerListParams, 'page' | 'pageSize'>;
+  scope: ComponentProps<typeof ReadingHistoryList>['scope'];
+  room: ComponentProps<typeof ReadingHistoryList>['room'];
   visible: boolean;
   onClose: () => void;
 }) {
   return (
     <RecordDetailOverlay label={title} visible={visible} onClose={onClose}>
       <ReadingHistoryList
-        filters={filters}
+        scope={scope}
+        room={room}
         emptyDescription={emptyDescription}
       />
     </RecordDetailOverlay>
