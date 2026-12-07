@@ -85,13 +85,16 @@ export default function FeeTypesPage() {
           error={query.error}
           onRetry={() => void query.refetch()}
         >
-          <List className="card-full-width [:root_&]:[--border-top:none]">
+          <List className="continuous-list continuous-list-native card-full-width">
             {search && !types.length && (
-              <List.Item>没有匹配的附加费类型</List.Item>
+              <List.Item className="continuous-list-row">
+                没有匹配的附加费类型
+              </List.Item>
             )}
             {types.map((type) => (
               <List.Item
                 key={type.id}
+                className="continuous-list-row"
                 extra={
                   <Space>
                     <Button

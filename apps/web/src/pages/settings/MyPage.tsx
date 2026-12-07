@@ -54,11 +54,17 @@ export default function MyPage() {
       {(canViewFlows || canViewDeposits || canMigrate || canManagePeople) && (
         <section>
           <h2 className={styles.heading}>数据管理</h2>
-          <List className={styles.list} data-kind="data">
+          <List
+            className={`continuous-list continuous-list-native ${styles.list}`}
+            data-density="compact"
+            data-kind="data"
+          >
             {canViewFlows && (
-              <Link to="/payments" className={styles.link}>
+              <Link
+                to="/payments"
+                className="continuous-list-row text-inherit no-underline"
+              >
                 <List.Item
-                  className={styles.item}
                   prefix={<PayCircleOutline className={styles.icon} />}
                   arrow
                 >
@@ -68,7 +74,7 @@ export default function MyPage() {
             )}
             {canViewDeposits && (
               <List.Item
-                className={styles.item}
+                className="continuous-list-row"
                 prefix={<BillOutline className={styles.icon} />}
                 onClick={() => void navigate('/deposits')}
                 arrow
@@ -78,7 +84,7 @@ export default function MyPage() {
             )}
             {canManagePeople && (
               <List.Item
-                className={styles.item}
+                className="continuous-list-row"
                 prefix={<UserOutline className={styles.icon} />}
                 onClick={() => void navigate('/people')}
                 arrow
@@ -88,7 +94,7 @@ export default function MyPage() {
             )}
             {canMigrate && (
               <List.Item
-                className={styles.item}
+                className="continuous-list-row"
                 prefix={<UploadOutline className={styles.icon} />}
                 onClick={() => void navigate('/imports/migration')}
               >

@@ -117,10 +117,11 @@ export default function PeoplePage() {
         emptyDescription={`暂无符合条件的${label}档案`}
         onRetry={() => void list.refetch()}
       >
-        <List className="card-frame">
+        <List className="continuous-list continuous-list-native card-frame">
           {records.map((person) => (
             <List.Item
               key={person.id}
+              className="continuous-list-row"
               description={person.phone || '未填写手机号'}
               onClick={() => setSelected({ kind, person })}
             >

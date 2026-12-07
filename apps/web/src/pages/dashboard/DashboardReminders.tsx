@@ -153,15 +153,12 @@ export default function DashboardReminders() {
       <h2 id="reminders-heading" className="section-heading">
         待办事务统计
       </h2>
-      <Card
-        className="[--adm-card-body-padding-block:0] [--adm-card-padding-inline:var(--space-16)] py-1 card-frame"
-        bodyClassName="grid [grid-auto-rows:1fr]"
-      >
+      <Card className="continuous-list card-frame [--list-divider-start:calc(var(--list-inline-padding)_+_var(--space-32)_+_var(--space-12))] [--adm-card-body-padding-block:0] [--adm-card-padding-inline:0]">
         {pendingRows.map(({ title, detail, path, query, icon, hasPending }) => (
           <Link
             key={path}
             to={path}
-            className="scope-dashboard-reminders-row grid grid-cols-[32px_minmax(0,1fr)] items-center gap-3 text-ink
+            className="continuous-list-row continuous-list-padded grid grid-cols-[32px_minmax(0,1fr)] items-center gap-3 text-ink
                 no-underline active:[background:var(--adm-color-fill-content)]"
           >
             <span
@@ -170,10 +167,7 @@ export default function DashboardReminders() {
             >
               {icon}
             </span>
-            <span
-              className="grid self-stretch grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_auto] items-center gap-2 min-h-11
-                [.scope-dashboard-reminders-row+.scope-dashboard-reminders-row_&]:[border-top:1px_solid_var(--line)]"
-            >
+            <span className="grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_auto] items-center gap-2">
               <strong className="whitespace-nowrap">{title}</strong>
               <span
                 aria-live="polite"

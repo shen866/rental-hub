@@ -21,9 +21,12 @@ export default function ProfileSettings() {
   return (
     <section>
       <h2 className={styles.heading}>账号与安全</h2>
-      <List className={styles.list}>
+      <List
+        className={`continuous-list continuous-list-native ${styles.list}`}
+        data-density="compact"
+      >
         <List.Item
-          className={styles.item}
+          className="continuous-list-row"
           prefix={<LockOutline className={styles.icon} />}
           onClick={() => void navigate('/settings/password')}
           arrow
@@ -34,10 +37,13 @@ export default function ProfileSettings() {
       {(canManageTeam || canManageSettings) && (
         <>
           <h2 className={styles.heading}>团队与设置</h2>
-          <List className={styles.list}>
+          <List
+            className={`continuous-list continuous-list-native ${styles.list}`}
+            data-density="compact"
+          >
             {canManageTeam && (
               <List.Item
-                className={styles.item}
+                className="continuous-list-row"
                 prefix={<TeamOutline className={styles.icon} />}
                 onClick={() => void navigate('/settings/team')}
                 arrow
@@ -47,7 +53,7 @@ export default function ProfileSettings() {
             )}
             {canManageSettings && (
               <List.Item
-                className={styles.item}
+                className="continuous-list-row"
                 prefix={<SetOutline className={styles.icon} />}
                 onClick={() => void navigate('/settings/system')}
                 arrow
@@ -56,9 +62,11 @@ export default function ProfileSettings() {
               </List.Item>
             )}
             {canManageSettings && (
-              <Link to="/settings/fee-types" className={styles.link}>
+              <Link
+                to="/settings/fee-types"
+                className="continuous-list-row text-inherit no-underline"
+              >
                 <List.Item
-                  className={styles.item}
                   prefix={<BillOutline className={styles.icon} />}
                   arrow
                 >

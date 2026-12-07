@@ -29,9 +29,12 @@ export default function RolePermissionHistoryPopup({
         empty={!history.length}
         onRetry={() => void query.refetch()}
       >
-        <div className="flex flex-col gap-0">
+        <div className="continuous-list">
           {history.map((entry) => (
-            <div className="record-row" key={entry.id}>
+            <div
+              className="continuous-list-row continuous-list-padded"
+              key={entry.id}
+            >
               <div className="record-title">{entry.reason}</div>
               <p className="meta-text mt-1">
                 {formatDateTime(entry.createdAt)}

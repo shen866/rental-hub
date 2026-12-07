@@ -15,6 +15,72 @@
     }
   }
 
+  .continuous-list {
+    --list-inline-padding: var(--space-16);
+    --list-block-padding: var(--space-12);
+    --list-row-min-height: 56px;
+    --list-divider: 1px solid var(--line);
+  }
+
+  .continuous-list[data-density='compact'] {
+    --list-block-padding: var(--space-8);
+    --list-row-min-height: 44px;
+  }
+
+  .continuous-list-native {
+    @apply overflow-hidden;
+    --padding-left: var(--list-inline-padding);
+    --padding-right: var(--list-inline-padding);
+    --font-size: var(--text-body);
+    --border-top: none;
+    --border-bottom: none;
+    --border-inner: none;
+  }
+
+  .continuous-list-row {
+    position: relative;
+    min-block-size: var(--list-row-min-height);
+  }
+
+  .continuous-list-native .continuous-list-row {
+    display: grid;
+    align-items: center;
+  }
+
+  .continuous-list-row + .continuous-list-row::before,
+  .continuous-list-table tbody tr + tr > td::before {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: var(--list-divider-start, var(--list-inline-padding))
+      var(--list-inline-padding);
+    border-block-start: var(--list-divider);
+    z-index: 1;
+    content: '';
+    pointer-events: none;
+  }
+
+  .continuous-list-padded {
+    padding: var(--list-block-padding) var(--list-inline-padding);
+  }
+
+  .continuous-list-table :is(th, td) {
+    position: relative;
+    block-size: var(--list-row-min-height);
+    padding: var(--list-block-padding) var(--list-inline-padding);
+  }
+
+  .continuous-list-table tbody tr + tr > td::before {
+    inset-inline: 0;
+  }
+
+  .continuous-list-table tbody tr + tr > td:first-child::before {
+    inset-inline-start: var(--list-inline-padding);
+  }
+
+  .continuous-list-table tbody tr + tr > td:last-child::before {
+    inset-inline-end: var(--list-inline-padding);
+  }
+
   .record-row {
     @apply min-h-12 px-0 py-4;
     border-top: 1px solid var(--line);

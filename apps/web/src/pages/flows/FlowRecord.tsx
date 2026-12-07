@@ -143,16 +143,16 @@ export default function FlowRecord({
         </tr>
       ) : (
         <div
-          className="bg-surface overflow-hidden
+          className="continuous-list-row bg-surface overflow-hidden
             [.scope-flow-record-day-heading+&]:[border-start-start-radius:var(--radius-card)]
             [.scope-flow-record-day-heading+&]:[border-start-end-radius:var(--radius-card)]
             [&:has(+.scope-flow-record-day-heading)]:[border-end-start-radius:var(--radius-card)]
             [&:has(+.scope-flow-record-day-heading)]:[border-end-end-radius:var(--radius-card)]
-            last:[border-end-start-radius:var(--radius-card)] last:[border-end-end-radius:var(--radius-card)]
-            [&+&]:[border-top:1px_solid_var(--line)]"
+            last:[border-end-start-radius:var(--radius-card)] last:[border-end-end-radius:var(--radius-card)]"
         >
           <ActionCard
-            bodyClassName="grid gap-1"
+            className="[--adm-card-padding-inline:0]"
+            bodyClassName="continuous-list-padded grid gap-1"
             aria-label={`查看流水详情 ${direction} ${amount} ${subject} ${status ?? ''}`}
             aria-haspopup="dialog"
             onView={() => setDetailsOpen(true)}

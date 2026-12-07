@@ -177,17 +177,16 @@ export default function FlowsPage() {
           {desktop ? (
             <div className="bg-surface border border-solid border-line rounded-ui-card overflow-auto">
               <table
-                className="w-full [border-collapse:collapse] text-left [&_caption]:absolute
+                className="continuous-list continuous-list-table w-full [border-collapse:separate] [border-spacing:0] text-left [&_caption]:absolute
                 [&_caption]:[clip-path:inset(50%)] [&_caption]:w-0.25 [&_caption]:h-0.25
-                [&_caption]:overflow-hidden [&_th]:py-4 [&_th]:px-3 [&_th]:[border-bottom:1px_solid_var(--line)]
-                [&_td]:py-4 [&_td]:px-3 [&_td]:[border-bottom:1px_solid_var(--line)] [&_th]:text-ui-meta
+                [&_caption]:overflow-hidden [&_th]:[border-bottom:var(--list-divider)]
+                [&_th]:text-ui-meta
                 [&_th]:bg-page [&_th]:text-muted [&_td:nth-child(4)]:text-right
                 [&_td:nth-child(4)]:whitespace-nowrap [&_th:nth-child(4)]:text-right
                 [&_th:nth-child(4)]:whitespace-nowrap [&_small]:block [&_small]:text-muted [&_small]:mt-1
                 [&_td:last-child]:text-center [&_th:last-child]:text-center
                 [&_tbody_tr:focus-within]:[background:var(--adm-color-fill-content)]
-                [&_tbody_tr:hover]:[background:var(--adm-color-fill-content)]
-                [&_tbody_tr:last-child_td]:border-b-0"
+                [&_tbody_tr:hover]:[background:var(--adm-color-fill-content)]"
               >
                 <caption>收支流水明细</caption>
                 <thead>
@@ -205,7 +204,7 @@ export default function FlowsPage() {
               </table>
             </div>
           ) : (
-            <div className="grid gap-0">{records}</div>
+            <div className="continuous-list">{records}</div>
           )}
         </AsyncContent>
         {!list.loading && !list.error && list.items.length > 0 && (
