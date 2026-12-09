@@ -13,6 +13,7 @@ import {
   OPENING_BILL_IMPORT_COLUMNS,
   OPENING_BILLS_SHEET_NAME,
   ROOM_IMPORT_COLUMNS,
+  LEGACY_ROOMS_SHEET_NAME,
   ROOMS_SHEET_NAME,
   type OpeningBillImportRow,
   type RoomImportRow,
@@ -70,7 +71,7 @@ const MAX_HEADER_HINT = 10;
 
 @Injectable()
 export class HistoryExcelParser {
-  /** 空白模板：公寓、出租单元、租约、已结清账单。 */
+  /** 空白模板：公寓、房间、租约、已结清账单。 */
   buildMigrationTemplate(): Buffer {
     return this.buildMigrationWorkbook({
       apartments: [],
@@ -363,9 +364,12 @@ export class HistoryExcelParser {
   private templateTables(workbook: XLSX.WorkBook) {
     const apartments = this.findSheet(workbook, APARTMENT_IMPORT_SHEET_NAME);
     const leases = this.findSheet(workbook, LEASE_SHEET_NAME);
-    const rooms = workbook.SheetNames.find(
-      (name) => name.trim() === ROOMS_SHEET_NAME,
+    const roomSheets = workbook.SheetNames.filter((name) =>
+      [ROOMS_SHEET_NAME, LEGACY_ROOMS_SHEET_NAME].includes(name.trim()),
     );
+    if (roomSheets.length > 1)
+      throw new BadRequestException('请将房间放在同一张工作表');
+    const [rooms] = roomSheets;
     const bills = workbook.SheetNames.filter((name) =>
       [OPENING_BILLS_SHEET_NAME, '期初未结账单'].includes(name.trim()),
     );
@@ -395,6 +399,7 @@ export class HistoryExcelParser {
     const requiredSheets = Object.values(SHEET_DISPLAY_NAMES);
     const known = [
       ...requiredSheets,
+      LEGACY_ROOMS_SHEET_NAME,
       '填写说明',
       '期初未结账单',
       ISSUES_SHEET_NAME,

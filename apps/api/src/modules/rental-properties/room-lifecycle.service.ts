@@ -107,7 +107,7 @@ export class RoomLifecycleService extends PropertyRoomRecords {
     )
       throw new ConflictException('该房间有影响出租的未完成工单，不能出租');
     if (room.status !== RoomStatus.VACANT)
-      throw new ConflictException('仅可出租单元可以签约');
+      throw new ConflictException('仅空置房间可以签约');
     const moveInOn = leaseStart && dateKeyOf(leaseStart);
     const pending = moveInOn && moveInOn > businessToday();
     await this.roomRepo(manager).update(roomId, {

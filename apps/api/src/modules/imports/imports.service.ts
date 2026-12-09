@@ -766,7 +766,7 @@ export class ImportsService {
     ];
   }
 
-  /** 按当前草稿的出租单元核对租约，旧批次打开时也能看到缺失房间。每个草稿对应一套公寓。 */
+  /** 按当前草稿的房间核对租约，旧批次打开时也能看到缺失房间。每个草稿对应一套公寓。 */
   private withLeaseRoomWarnings(batch: ImportBatch): ImportBatch {
     if (batch.status !== ImportBatchStatus.PENDING || !batch.rows) return batch;
     const rows = this.migrationRows(batch);
@@ -777,7 +777,7 @@ export class ImportsService {
         sheet: LEASES_SHEET,
         rowNumber: lease.rowNumber,
         field: 'roomNo',
-        message: `房间「${lease.roomNo}」未列入本批次的出租单元，请核对房号或补录房间。`,
+        message: `房间「${lease.roomNo}」未列入本批次的房间清单，请核对房号或补录房间。`,
       }));
     return { ...batch, warnings: [...(batch.warnings ?? []), ...missing] };
   }

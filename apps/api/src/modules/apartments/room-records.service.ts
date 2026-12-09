@@ -36,7 +36,7 @@ export class RoomRecordsService {
     return presentRoom(room, await this.workOrderAvailability.blockedRoomIds());
   }
 
-  /** 批量创建出租单元并在同一事务内重算上游成本分摊比例。 */
+  /** 批量创建房间并在同一事务内重算上游成本分摊比例。 */
   async batchCreate(
     apartmentId: string,
     rooms: Array<Partial<Room>>,

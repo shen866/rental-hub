@@ -31,7 +31,6 @@ import { useAuth } from '../../../../auth/AuthContext';
 import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
 import DetailPageLayout from '../../../../components/DetailPageLayout/DetailPageLayout';
-import { useScrolledPastHeader } from '../../../../hooks/useScrolledPastHeader';
 import { formatMoney, getErrorMessage } from '../../../../lib/format';
 import { hasPermission } from '../../../../lib/permissions';
 import MigrationRecord from './MigrationRecord';
@@ -76,6 +75,7 @@ export default function MigrationBatchPage() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
+  const [panel, setPanel] = useState('overview');
   const [activeSheet, setSheet] = useState<Sheet>('apartments');
   const editorSheet = migrationSheets.find(
     (config) => config.key === editSheet,
@@ -83,9 +83,6 @@ export default function MigrationBatchPage() {
   const sheet = editorSheet?.key ?? activeSheet;
   const [downloadPending, setDownloadPending] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const headerRef = useRef<HTMLElement>(null);
-  const mappingRef = useRef<HTMLDivElement>(null);
-  const tabsRef = useRef<HTMLDivElement>(null);
 
   const canManage = hasPermission(user, 'import:manage');
 
@@ -174,7 +171,6 @@ export default function MigrationBatchPage() {
           title: `${title}（${getSheetRows(batch.rows, key).length}）`,
         }))
       : undefined;
-  const tabsAboveHeader = useScrolledPastHeader(headerRef, tabsRef, !!tabs);
   const review = batch?.review;
   const contractRows =
     sheet === 'apartments'
@@ -242,6 +238,7 @@ export default function MigrationBatchPage() {
     if (accepted) confirmBatch.mutate({ batchId });
   };
   function closeRowEditor() {
+    setPanel('records');
     setSheet(sheet);
     const origin: unknown = location.state;
     if (
@@ -266,7 +263,7 @@ export default function MigrationBatchPage() {
     return (
       <DetailPageLayout title="迁入详情" back="/imports/migration">
         <Card
-          className="card-frame"
+          className="card-frame bg-surface"
           headerClassName="section-heading"
           title={<h2>数据迁移</h2>}
         >
@@ -314,17 +311,28 @@ export default function MigrationBatchPage() {
   }
   return (
     <DetailPageLayout
-      title="迁入详情"
+      inShell
+      title={batch?.fileName ?? '迁入详情'}
       back="/imports/migration"
-      headerRef={headerRef}
-      subtitle={
-        tabsAboveHeader
-          ? tabs?.find(({ key }) => key === sheet)?.title
+      tabs={
+        batch && batchReady
+          ? {
+              label: '迁入批次',
+              activeKey: panel,
+              onChange: setPanel,
+              items: [
+                { key: 'overview', title: '批次概览' },
+                ...(editable ? [{ key: 'records', title: '台账记录' }] : []),
+                ...(batch.workbookReview
+                  ? [{ key: 'mapping', title: '字段映射' }]
+                  : []),
+              ],
+            }
           : undefined
       }
     >
-      {tabs && (
-        <div ref={tabsRef}>
+      {tabs && panel === 'records' && (
+        <div>
           <Tabs
             className="content-tabs"
             aria-label="迁入详情页签"
@@ -337,13 +345,66 @@ export default function MigrationBatchPage() {
           </Tabs>
         </div>
       )}
+      {panel === 'records' && batch && editable && batchReady && (
+        <section>
+          <div className="detail-list-heading">
+            <h2>{sheetConfig.title}</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              {(sheet !== 'apartments' || rows.length === 0) && (
+                <Button size="small" onClick={() => openRowEditor('new')}>
+                  <AddOutline aria-hidden="true" />
+                  添加{sheetConfig.rowLabel}
+                </Button>
+              )}
+            </div>
+          </div>
+          <div
+            className={
+              compact
+                ? 'overflow-hidden rounded-ui-card [background:var(--adm-color-background)]'
+                : 'grid gap-2'
+            }
+          >
+            {rows.length === 0 && (
+              <p className="p-3 text-muted">暂无{sheetConfig.rowLabel}记录</p>
+            )}
+            {rows.map((row) => (
+              <MigrationRecord
+                key={`${sheet}-${row.rowNumber}`}
+                sheet={sheet}
+                compact={compact}
+                values={rowValues(row)}
+                review={contracts.get(row.rowNumber)}
+                rowNumber={row.rowNumber}
+                errors={rowMessages(batch.errors, sheet, row.rowNumber)}
+                warnings={rowMessages(batch.warnings, sheet, row.rowNumber)}
+                onEdit={() => openRowEditor(row.rowNumber)}
+                deleting={deleteRow.isPending}
+                onDelete={() => {
+                  if (deleteRow.isPending) return;
+                  void Dialog.confirm({
+                    content: `删除第 ${row.rowNumber} 行？`,
+                  }).then((confirmed) => {
+                    if (confirmed)
+                      deleteRow.mutate({
+                        batchId,
+                        sheet,
+                        rowNumber: row.rowNumber,
+                      });
+                  });
+                }}
+              />
+            ))}
+          </div>
+        </section>
+      )}
       <AsyncContent
         loading={batchQuery.isLoading}
         error={batchQuery.error}
         empty={!batch}
         onRetry={() => void batchQuery.refetch()}
       >
-        {batch && (
+        {batch && panel === 'overview' && (
           <MigrationBatchSummary batch={batch}>
             {editable && (
               <Button size="small" onClick={() => inputRef.current?.click()}>
@@ -368,7 +429,7 @@ export default function MigrationBatchPage() {
         )}
       </AsyncContent>
       {batch?.workbookReview && (
-        <div ref={mappingRef}>
+        <div hidden={panel !== 'mapping'}>
           <BatchMappingEditor
             key={batch.updatedAt}
             batchId={batch.id}
@@ -377,6 +438,10 @@ export default function MigrationBatchPage() {
             review={batch.workbookReview}
             onSaved={refreshBatch}
           />
+        </div>
+      )}
+      {batch && panel === 'overview' && (
+        <section className="grid gap-3">
           <BatchReviewIssues
             batch={batch}
             onEdit={(target, row) =>
@@ -385,68 +450,78 @@ export default function MigrationBatchPage() {
                 { state: { fromBatch: batch.id } },
               )
             }
-            onMapping={() => mappingRef.current?.scrollIntoView()}
+            onMapping={() => setPanel('mapping')}
             onRefresh={refreshBatch}
           />
-          <p>
-            {Object.entries(batch.leaseStatusCounts)
-              .map(
-                ([status, count]) =>
-                  `${({ ACTIVE: '在租', EXPIRED: '已到期', TERMINATED: '已终止' } as Record<string, string>)[status] ?? '待核对'} ${count}`,
+          {!!Object.keys(batch.leaseStatusCounts).length && (
+            <p className="supporting-text">
+              租约状态 ·{' '}
+              {Object.entries(batch.leaseStatusCounts)
+                .map(
+                  ([status, count]) =>
+                    `${({ ACTIVE: '在租', EXPIRED: '已到期', TERMINATED: '已终止' } as Record<string, string>)[status] ?? '待核对'} ${count}`,
+                )
+                .join(' · ')}
+            </p>
+          )}
+        </section>
+      )}
+      {panel === 'overview' &&
+        review &&
+        editable &&
+        batchReady &&
+        batch.totalRows > 0 && (
+          <Card className="card-frame bg-surface" title="接管核对">
+            <p>
+              {review.matchedApartmentId
+                ? `复用公寓 · ${review.matchedApartmentName} · ${review.matchedAddress}`
+                : getSheetRows(batch.rows, 'apartments').length === 1 &&
+                    !batch.failedRows
+                  ? '将建立公寓档案'
+                  : '请核对公寓台账'}
+            </p>
+            {review.matchedApartmentId &&
+              hasPermission(user, 'apartment:view') && (
+                <Button
+                  size="small"
+                  onClick={() =>
+                    void navigate(`/apartments/${review.matchedApartmentId}`)
+                  }
+                >
+                  查看已有公寓
+                </Button>
+              )}
+            <p>
+              {review.roomCount} 间房 · {review.leaseCount} 份租约 ·{' '}
+              {review.vacantRooms} 间空房
+            </p>
+            <p>
+              历史实收 {formatMoney(review.received)} · 实付{' '}
+              {formatMoney(review.paid)}
+            </p>
+            <p>
+              押金实收 {formatMoney(review.tenantDeposits)} · 付房东押金余额{' '}
+              {formatMoney(review.landlordDeposit)}
+            </p>
+            {migrationSheets
+              .filter((item) =>
+                batch.errors?.some((error) => error.sheet === item.key),
               )
-              .join(' · ')}
-          </p>
-        </div>
-      )}
-      {review && editable && batchReady && batch.totalRows > 0 && (
-        <Card className="card-frame" title="接管核对">
-          <p>
-            {review.matchedApartmentId
-              ? `复用公寓 · ${review.matchedApartmentName} · ${review.matchedAddress}`
-              : getSheetRows(batch.rows, 'apartments').length === 1 &&
-                  !batch.failedRows
-                ? '将建立公寓档案'
-                : '请核对公寓台账'}
-          </p>
-          {review.matchedApartmentId &&
-            hasPermission(user, 'apartment:view') && (
-              <Button
-                size="small"
-                onClick={() =>
-                  void navigate(`/apartments/${review.matchedApartmentId}`)
-                }
-              >
-                查看已有公寓
-              </Button>
-            )}
-          <p>
-            {review.roomCount} 间房 · {review.leaseCount} 份租约 ·{' '}
-            {review.vacantRooms} 间空房
-          </p>
-          <p>
-            历史实收 {formatMoney(review.received)} · 实付{' '}
-            {formatMoney(review.paid)}
-          </p>
-          <p>
-            押金实收 {formatMoney(review.tenantDeposits)} · 付房东押金余额{' '}
-            {formatMoney(review.landlordDeposit)}
-          </p>
-          {migrationSheets
-            .filter((item) =>
-              batch.errors?.some((error) => error.sheet === item.key),
-            )
-            .map((item) => (
-              <Button
-                key={item.key}
-                size="small"
-                onClick={() => setSheet(item.key)}
-              >
-                核对{item.title}问题
-              </Button>
-            ))}
-        </Card>
-      )}
-      {batch && completed && batchReady && (
+              .map((item) => (
+                <Button
+                  key={item.key}
+                  size="small"
+                  onClick={() => {
+                    setSheet(item.key);
+                    setPanel('records');
+                  }}
+                >
+                  核对{item.title}问题
+                </Button>
+              ))}
+          </Card>
+        )}
+      {panel === 'overview' && batch && completed && batchReady && (
         <section
           className="bg-surface rounded-ui-card border border-solid border-line py-0 px-4.5 [&_header]:flex
           [&_header]:items-center [&_header]:justify-between [&_header]:gap-2.5
@@ -477,70 +552,24 @@ export default function MigrationBatchPage() {
           />
         </section>
       )}
-      {batch && editable && batchReady && (
-        <section>
-          <div className="detail-list-heading">
-            <h2>台账记录</h2>
-            <div className="flex flex-wrap items-center gap-2">
-              {(sheet !== 'apartments' || rows.length === 0) && (
-                <Button size="small" onClick={() => openRowEditor('new')}>
-                  <AddOutline aria-hidden="true" />
-                  添加{sheetConfig.rowLabel}
-                </Button>
-              )}
-              <Button
-                size="small"
-                color="primary"
-                disabled={!canConfirm}
-                loading={confirmBatch.isPending}
-                onClick={() => void confirm()}
-              >
-                <SendOutline aria-hidden="true" />
-                确认迁入
-              </Button>
-            </div>
-          </div>
-          <div
-            className={
-              compact
-                ? 'overflow-hidden rounded-ui-card [background:var(--adm-color-background)]'
-                : 'grid gap-2'
-            }
+      {panel === 'overview' && batch && editable && batchReady && (
+        <div className="grid gap-3">
+          {' '}
+          <Button
+            size="middle"
+            color="primary"
+            disabled={!canConfirm}
+            loading={confirmBatch.isPending}
+            onClick={() => void confirm()}
           >
-            {rows.map((row) => (
-              <MigrationRecord
-                key={row.rowNumber}
-                sheet={sheet}
-                compact={compact}
-                values={rowValues(row)}
-                review={contracts.get(row.rowNumber)}
-                rowNumber={row.rowNumber}
-                errors={rowMessages(batch.errors, sheet, row.rowNumber)}
-                warnings={rowMessages(batch.warnings, sheet, row.rowNumber)}
-                onEdit={() => openRowEditor(row.rowNumber)}
-                deleting={deleteRow.isPending}
-                onDelete={() => {
-                  if (deleteRow.isPending) return;
-                  void Dialog.confirm({
-                    content: `删除第 ${row.rowNumber} 行？`,
-                  }).then((confirmed) => {
-                    if (confirmed)
-                      deleteRow.mutate({
-                        batchId,
-                        sheet,
-                        rowNumber: row.rowNumber,
-                      });
-                  });
-                }}
-              />
-            ))}
-          </div>
+            <SendOutline aria-hidden="true" />
+            确认迁入
+          </Button>
           <Button
             size="middle"
             color="danger"
-            fill="solid"
+            fill="outline"
             block
-            className="mt-4"
             loading={removeBatch.isPending}
             disabled={removeBatch.isPending || confirmBatch.isPending}
             onClick={async () => {
@@ -555,7 +584,7 @@ export default function MigrationBatchPage() {
             <DeleteOutline aria-hidden="true" />
             删除批次
           </Button>
-        </section>
+        </div>
       )}
       <input
         ref={inputRef}

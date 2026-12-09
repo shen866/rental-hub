@@ -1,6 +1,7 @@
 import { APARTMENT_IMPORT_COLUMNS } from '../apartment-import-columns';
 import { IMPORT_COLUMNS, legacyLeaseColumns } from '../history-columns';
 import {
+  LEGACY_ROOMS_SHEET_NAME,
   ROOM_IMPORT_COLUMNS,
   OPENING_BILL_IMPORT_COLUMNS,
 } from '../types/operation-import-row.type';
@@ -64,6 +65,7 @@ export function isTemplateSheet(
 ) {
   return (
     name.trim() === target.title ||
+    (target.key === 'rooms' && name.trim() === LEGACY_ROOMS_SHEET_NAME) ||
     (target.key === 'openingBills' && name.trim() === '期初未结账单')
   );
 }

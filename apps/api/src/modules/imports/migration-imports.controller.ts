@@ -183,7 +183,7 @@ export class MigrationImportsController {
   }
 
   @Post('batches/:batchId/leases/:rowNumber/resolve-missing-room')
-  @ApiOperation({ summary: '补齐租约对应的出租单元或删除该草稿租约' })
+  @ApiOperation({ summary: '补齐租约对应的房间或删除该草稿租约' })
   resolveMissingRoom(
     @Param('batchId', ParseUUIDPipe) batchId: string,
     @Param('rowNumber', ParseIntPipe) rowNumber: number,

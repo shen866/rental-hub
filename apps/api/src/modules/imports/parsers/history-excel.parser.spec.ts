@@ -288,7 +288,7 @@ describe('HistoryExcelParser（迁入工作簿）', () => {
     expect(parse).toThrow('A23 超出填写区域');
   });
 
-  it('出租单元的房间数量在导出再导入时保留零值和空值', () => {
+  it('房间的房间数量在导出再导入时保留零值和空值', () => {
     const buffer = parser.buildMigrationWorkbook({
       apartments: [],
       leases: [],
@@ -351,7 +351,7 @@ describe('HistoryExcelParser（迁入工作簿）', () => {
       { Sheet2: [['x']] },
     );
     expect(() => parser.parseMigrationWorkbook(buffer)).toThrow(
-      /未识别的工作表.*Sheet2.*公寓台账.*出租单元.*租约台账.*账单/,
+      /未识别的工作表.*Sheet2.*公寓台账.*房间.*租约台账.*账单/,
     );
     const tolerant = workbook(
       { apartments: [sampleApartmentRow], leases: [sampleLeaseRow] },

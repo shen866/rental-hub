@@ -119,7 +119,7 @@ export default function BatchReviewIssues({
                         void repair(row.rowNumber, roomNo, 'addRoom')
                       }
                     >
-                      补齐对应出租单元
+                      补齐对应房间
                     </Button>
                     <Button
                       size="small"
@@ -130,7 +130,7 @@ export default function BatchReviewIssues({
                         void repair(row.rowNumber, roomNo, 'removeLease')
                       }
                     >
-                      删除无匹配出租单元租约
+                      删除未匹配房间的租约
                     </Button>
                   </>
                 ) : def && row && (label || !item.field) ? (

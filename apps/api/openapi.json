@@ -7026,7 +7026,7 @@
           },
           {
             "key": "rooms",
-            "title": "出租单元",
+            "title": "房间",
             "rowLabel": "房间",
             "columns": [
               {
@@ -7663,7 +7663,7 @@
             }
           }
         },
-        "summary": "补齐租约对应的出租单元或删除该草稿租约",
+        "summary": "补齐租约对应的房间或删除该草稿租约",
         "tags": ["migration-imports"]
       }
     },
@@ -18134,7 +18134,7 @@
           },
           "rooms": {
             "type": "number",
-            "description": "实际迁入的出租单元行数"
+            "description": "实际迁入的房间行数"
           },
           "openingBills": {
             "type": "number",

@@ -170,7 +170,7 @@ describe('ImportsService 行编辑（按工作表路由）', () => {
     ).rejects.toThrow('一个文件只能迁入一个公寓');
   });
 
-  it('支持仅含出租单元和期初账单的批次编辑与提交', async () => {
+  it('支持仅含房间和期初账单的批次编辑与提交', async () => {
     const { service, migrationImporter } = setup(
       batch({
         rows: {

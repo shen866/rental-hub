@@ -1,3 +1,7 @@
+import {
+  LEGACY_ROOMS_SHEET_NAME,
+  ROOMS_SHEET_NAME,
+} from '../types/operation-import-row.type';
 import { isDetailSectionRow } from './migration-sheet-style';
 import * as XLSX from 'xlsx';
 import { BadRequestException } from '@nestjs/common';
@@ -133,7 +137,7 @@ export function inspectLayout(
     first++;
   if (
     isDetailSectionRow(
-      name,
+      name.trim() === LEGACY_ROOMS_SHEET_NAME ? ROOMS_SHEET_NAME : name,
       rowCells(first).map((cell) => cell?.v),
     )
   )

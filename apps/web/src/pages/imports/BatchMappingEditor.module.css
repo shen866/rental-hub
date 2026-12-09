@@ -51,3 +51,14 @@
 .section label + label {
   border-top: 1px solid var(--line);
 }
+
+.section summary {
+  cursor: pointer;
+  padding-block: var(--space-12);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.section[open] summary {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: var(--space-8);
+}

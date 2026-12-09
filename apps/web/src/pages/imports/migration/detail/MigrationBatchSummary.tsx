@@ -26,8 +26,7 @@ export default function MigrationBatchSummary({
   return (
     <section
       className="bg-surface rounded-ui-card border border-solid border-line p-5 [&[data-final=true]]:text-center
-        [&[data-final=true]]:py-6 [&_h2]:[margin:8px_0_4px] [&_h2]:text-[22px] [&_h2]:leading-[1.4]
-        [&_h2]:[overflow-wrap:anywhere]"
+        [&[data-final=true]]:py-6"
       data-final={batch.status !== 'PENDING'}
     >
       <span
@@ -44,7 +43,7 @@ export default function MigrationBatchSummary({
         </span>
         {label}
       </span>
-      <h2>{batch.fileName}</h2>
+
       <p className="[margin:4px_0_0] text-[13px] text-muted">
         更新于 {formatDateTime(batch.updatedAt)}
       </p>

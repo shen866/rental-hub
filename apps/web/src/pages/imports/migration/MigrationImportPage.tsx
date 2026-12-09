@@ -1,7 +1,7 @@
 import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import { DownlandOutline, FileOutline, UploadOutline } from 'antd-mobile-icons';
+import { DownlandOutline, UploadOutline } from 'antd-mobile-icons';
 import { Button, Card, Dialog, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -88,12 +88,12 @@ export default function MigrationImportPage({
   if (!canManage && (onboarding || !canExport)) {
     return (
       <DetailPageLayout
-        desktopDrawer
+        inShell
         title={onboarding ? '录入在营公寓' : '数据迁移'}
         back={() => goBack(onboarding ? '/apartments' : '/more')}
       >
         <Card
-          className="card-frame"
+          className="card-frame bg-surface"
           headerClassName="section-heading"
           title={<h2>数据迁移</h2>}
         >
@@ -104,101 +104,99 @@ export default function MigrationImportPage({
   }
   return (
     <DetailPageLayout
-      desktopDrawer
+      inShell
       title={onboarding ? '录入在营公寓' : '数据迁移'}
       back={() => goBack(onboarding ? '/apartments' : '/more')}
     >
       {canManage && (
-        <section className="rounded-ui-card bg-surface overflow-hidden p-4 border border-solid border-line">
-          <div className="flex gap-2 items-center">
-            <span className="grid place-items-center bg-surface text-primary text-[23px] w-10 h-10 rounded-[12px]">
-              <FileOutline />
-            </span>
-            <h2>准备公寓台账</h2>
+        <div className="grid gap-3 md:grid-cols-2">
+          <section className="card-frame bg-surface p-4 md:p-5">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h2>从 Excel 迁入</h2>
+              <Button
+                size="small"
+                type="button"
+                fill="none"
+                onClick={() =>
+                  void Dialog.alert({
+                    title: '填写说明',
+                    content: (
+                      <div className="text-left text-muted [&_strong]:block [&_strong]:text-ink">
+                        <p>
+                          <strong>公寓台账</strong>
+                          填写房东、拿房合同及通用费用。公寓和租约编号由系统生成。
+                        </p>
+                        <p>
+                          <strong>房间与租约</strong>
+                          每份在住租约填一行，房间自动建档。管理费、卫生费、网费和自定义月费都填每月金额。自定义月费直接以费用名新增一列。空房填在「房间」工作表。
+                        </p>
+                        <p>
+                          <strong>历史账单（选填）</strong>
+                          仅填写全额结清的账单，可补录当月流水。应收按房间号关联租约，应付关联拿房合同。「账单已结清月份」填该户全部账单已收齐的最后一个月，系统从次月开始出账。
+                        </p>
+                        <p>
+                          每张明细表最多 1000 行。上传后核对批次，再确认迁入。
+                        </p>
+                      </div>
+                    ),
+                    confirmText: '知道了',
+                  })
+                }
+              >
+                填写说明
+              </Button>
+            </div>
+            <p className="supporting-text mb-4">
+              每个文件对应一套公寓，支持系统模板或自有台账。上传 .xlsx
+              文件（最大 5 MB）后可调整字段映射。
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="small"
+                color="primary"
+                disabled={starting}
+                loading={createBatch.isPending}
+                onClick={() => inputRef.current?.click()}
+              >
+                <UploadOutline aria-hidden="true" />
+                选择 Excel 文件
+              </Button>
+              <Button
+                size="small"
+                loading={templatePending}
+                onClick={downloadTemplate}
+              >
+                <DownlandOutline aria-hidden="true" />
+                下载模板
+              </Button>
+            </div>
+          </section>
+          <section className="card-frame bg-surface p-4 md:p-5">
+            <h2>在线填写</h2>
+            <p className="supporting-text mb-4">
+              逐项录入公寓、房间、租约和账单，草稿可在迁入批次中继续办理。
+            </p>
             <Button
               size="small"
-              type="button"
-              fill="none"
-              onClick={() =>
-                void Dialog.alert({
-                  title: '填写说明',
-                  content: (
-                    <div className="text-left text-muted [&_strong]:block [&_strong]:text-ink">
-                      <p>
-                        <strong>公寓台账</strong>
-                        填写房东、拿房合同及通用费用。公寓和租约编号由系统生成。
-                      </p>
-                      <p>
-                        <strong>出租单元与租约</strong>
-                        每份在住租约填一行，房间自动建档。管理费、卫生费、网费和自定义月费都填每月金额。自定义月费直接以费用名新增一列。空房填写出租单元。
-                      </p>
-                      <p>
-                        <strong>历史账单（选填）</strong>
-                        仅填写全额结清的账单，可补录当月流水。应收按房间号关联租约，应付关联拿房合同。「账单已结清月份」填该户全部账单已收齐的最后一个月，系统从次月开始出账。
-                      </p>
-                      <p>
-                        每张明细表最多 1000 行。上传后核对批次，再确认迁入。
-                      </p>
-                    </div>
-                  ),
-                  confirmText: '知道了',
-                })
-              }
-            >
-              填写说明
-            </Button>
-          </div>
-          <p
-            className="[margin:var(--space-8)_0_var(--space-16)] text-muted text-ui-meta p-3
-            [border:1px_dashed_var(--field-border)] rounded-field [background:var(--adm-color-fill-content)]"
-          >
-            支持系统模板、自有明细和分区登记表。每套公寓一个 .xlsx 文件，最大 5
-            MB。上传后可调整字段映射。
-          </p>
-          <div className="grid grid-cols-[3fr_2fr] gap-2">
-            <Button
-              size="small"
-              color="primary"
+              fill="outline"
               disabled={starting}
-              loading={createBatch.isPending}
-              onClick={() => inputRef.current?.click()}
+              loading={createDraft.isPending}
+              onClick={() => createDraft.mutate()}
             >
-              <UploadOutline aria-hidden="true" />
-              智能导入
+              新建录入草稿
             </Button>
-            <Button
-              size="small"
-              loading={templatePending}
-              onClick={downloadTemplate}
-            >
-              <DownlandOutline aria-hidden="true" />
-              下载模板
-            </Button>
-          </div>
-          <Button
-            block
-            className="mt-3"
-            disabled={starting}
-            loading={createDraft.isPending}
-            onClick={() => createDraft.mutate()}
-          >
-            在线填写
-          </Button>
-          <input
-            ref={inputRef}
-            hidden
-            type="file"
-            accept=".xlsx"
-            onChange={handleFileChange}
-          />
-        </section>
+            <input
+              ref={inputRef}
+              hidden
+              type="file"
+              accept=".xlsx"
+              onChange={handleFileChange}
+            />
+          </section>
+        </div>
       )}
       {canExport && !onboarding && (
-        <section
-          className="rounded-ui-card bg-surface overflow-hidden flex gap-2 items-center
-          [&_p]:[margin:var(--space-8)_0_var(--space-16)] [&_p]:text-muted [&_p]:text-ui-meta py-4 px-4
-          justify-between flex-wrap [&_p]:[margin:var(--space-2)_0_0]"
-        >
+        <section className="card-frame bg-surface flex items-center justify-between flex-wrap gap-3 p-4">
           <div>
             <h2>导出公寓</h2>
             <p>每套公寓独立成表，打包下载</p>

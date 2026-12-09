@@ -36,10 +36,10 @@ export const migrationSheets = [
   },
   {
     key: 'rooms',
-    title: '出租单元',
+    title: '房间',
     rowLabel: '房间',
     columns: editableColumns(ROOM_IMPORT_COLUMNS),
-    sections: detailFormSections('出租单元', ROOM_IMPORT_COLUMNS),
+    sections: detailFormSections('房间', ROOM_IMPORT_COLUMNS),
   },
   {
     key: 'leases',

@@ -93,28 +93,6 @@ export default function BatchMappingEditor({
     <div className={styles.panel}>
       <header className={styles.toolbar}>
         <h2>字段映射</h2>
-        {editable && (
-          <Button
-            size="small"
-            color="primary"
-            disabled={
-              !!issue || pending || (!dirty && !original.review.issues.length)
-            }
-            loading={pending}
-            onClick={() =>
-              save.mutate({
-                batchId,
-                data: {
-                  updatedAt: original.updatedAt,
-                  digest: original.review.digest,
-                  sheets,
-                },
-              })
-            }
-          >
-            保存并重新解析
-          </Button>
-        )}
       </header>
       {editable && (
         <p className={styles.saveHint}>
@@ -126,21 +104,40 @@ export default function BatchMappingEditor({
         const definition = migrationSheets.find(
           ({ key }) => key === sheet.target,
         );
+        const recognized = migrationSheets.find(
+          ({ key }) => key === source.suggestedTarget,
+        );
+        const layout =
+          source.layout === 'detail'
+            ? '详情'
+            : source.layout === 'list'
+              ? '列表'
+              : '';
+        const recognizedType = recognized
+          ? layout
+            ? recognized.rowLabel + layout
+            : recognized.title
+          : layout
+            ? `台账待确认 · ${layout}`
+            : '待确认';
         const suggestedFields = source.suggestions.find(
           (item) => item.target === sheet.target,
         )?.fields;
         return (
-          <section className={styles.section} key={sheet.name}>
-            <label className={styles.mapping}>
-              <span>
-                <strong>{sheet.name}</strong>
-                {source.layout && definition && (
-                  <small>
-                    {definition.rowLabel}
-                    {source.layout === 'detail' ? '详情' : '列表'}
-                  </small>
-                )}
+          <details className={styles.section} key={sheet.name}>
+            <summary>
+              {sheet.name}
+              <span className="ml-2 text-ui-meta font-normal text-muted">
+                识别类型：{recognizedType}
               </span>
+              {sheet.target !== source.suggestedTarget && (
+                <span className="ml-2 text-ui-meta font-normal">
+                  当前用途：{definition?.title ?? '跳过整张表'}
+                </span>
+              )}
+            </summary>
+            <label className={styles.mapping}>
+              <span>导入用途</span>
               <select
                 value={sheet.target}
                 disabled={!editable || pending}
@@ -188,10 +185,33 @@ export default function BatchMappingEditor({
                   </label>
                 );
               })}
-          </section>
+          </details>
         );
       })}
       {issue && <p role="status">{issue}</p>}
+      {editable && (
+        <Button
+          size="middle"
+          block
+          color="primary"
+          disabled={
+            !!issue || pending || (!dirty && !original.review.issues.length)
+          }
+          loading={pending}
+          onClick={() =>
+            save.mutate({
+              batchId,
+              data: {
+                updatedAt: original.updatedAt,
+                digest: original.review.digest,
+                sheets,
+              },
+            })
+          }
+        >
+          保存并重新解析
+        </Button>
+      )}
     </div>
   );
 }

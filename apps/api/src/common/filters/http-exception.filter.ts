@@ -68,7 +68,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       if (code === '23505') {
         const message =
           constraint === 'uq_leases_room_active'
-            ? '房间已有占用租约，仅可出租单元可以签约'
+            ? '房间已有占用租约，仅空置房间可以签约'
             : '数据已存在';
         return { status: HttpStatus.CONFLICT, message };
       }

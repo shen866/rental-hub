@@ -279,7 +279,7 @@ export class LeasesService {
     });
     if (!room) throw new NotFoundException('房间不存在');
     if (room.status !== RoomStatus.VACANT)
-      throw new BadRequestException('仅可出租单元可以签约');
+      throw new BadRequestException('仅空置房间可以签约');
     const stagedOccupancy = await this.leasesRepository
       .createQueryBuilder('lease')
       .where('lease.roomId = :roomId', { roomId: room.id })

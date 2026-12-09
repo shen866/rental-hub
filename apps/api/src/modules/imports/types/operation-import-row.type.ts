@@ -2,7 +2,8 @@ import type { RoomCounts } from '../../../shared/room-layout';
 import type { ImportColumnDescriptor } from './history-row.type';
 import { RoomStatus } from '../../apartments/entities/room.entity';
 
-export const ROOMS_SHEET_NAME = '出租单元';
+export const ROOMS_SHEET_NAME = '房间';
+export const LEGACY_ROOMS_SHEET_NAME = '出租单元';
 export const OPENING_BILLS_SHEET_NAME = '账单';
 
 const CURRENT_ROOM_STATUSES = [

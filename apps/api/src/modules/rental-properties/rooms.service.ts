@@ -84,7 +84,7 @@ export class RoomsService extends RoomRecordsService {
     };
   }
 
-  /** 返回签约与筛选使用的出租单元字典。 */
+  /** 返回签约与筛选使用的房间字典。 */
   async listOptions(
     query: ListRoomOptionsQueryDto,
     manager?: EntityManager,

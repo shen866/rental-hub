@@ -649,7 +649,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     expect(winners).toHaveLength(1);
     const refused = responses.find((response) => response.status !== 201)!;
     expect([400, 409]).toContain(refused.status);
-    expect(refused.body.message).toContain('仅可出租单元可以签约');
+    expect(refused.body.message).toContain('仅空置房间可以签约');
     const lease = winners[0].body.data;
     expect(lease.tenant).toMatchObject(contacts[responses.indexOf(winners[0])]);
     expect(

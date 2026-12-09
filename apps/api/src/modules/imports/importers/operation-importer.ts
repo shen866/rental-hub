@@ -155,7 +155,7 @@ export class OperationImporter {
     }
   }
 
-  /** 先落出租单元，再落期初账单；调用方保证与公寓、租约处于同一事务。 */
+  /** 先落房间，再落期初账单；调用方保证与公寓、租约处于同一事务。 */
   async execute(
     manager: EntityManager,
     rooms: RoomImportRow[],

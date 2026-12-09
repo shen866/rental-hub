@@ -11,7 +11,7 @@ import {
   migrationFieldChoices,
   type migrationSheets,
 } from '@rental-hub/api-client';
-import { Input, TextArea, Button, Selector } from 'antd-mobile';
+import { Input, TextArea, Button, Dialog, Selector } from 'antd-mobile';
 import PickerField from '../../../../components/PickerField/PickerField';
 
 /** 编辑当前工作表的一行，按收付方向标记关联字段，保存后由服务端重新核对。 */
@@ -49,18 +49,28 @@ export default function MigrationRowEditor({
   const initialMonths = leaseTermMonths(existingStart, existingEnd);
   const historicalEnd = initialMonths ? undefined : existingEnd;
   const direction: unknown = Form.useWatch('direction', form);
+  async function closeEditor() {
+    if (
+      !form.isFieldsTouched() ||
+      (await Dialog.confirm({
+        title: '放弃本行修改？',
+        content: '返回后将丢失本次尚未保存的填写内容。',
+        confirmText: '放弃修改',
+        cancelText: '继续填写',
+      }))
+    )
+      onClose();
+  }
   return (
     <FullPageTaskLayout
       routePage
       visible
       label={
-        sheet.key === 'apartments'
-          ? '公寓迁入登记表'
-          : rowNumber
-            ? `编辑第 ${rowNumber} 行`
-            : '新增台账行'
+        rowNumber
+          ? `编辑${sheet.rowLabel} · 第 ${rowNumber} 行`
+          : `新增${sheet.rowLabel}`
       }
-      onClose={pending ? undefined : onClose}
+      onClose={pending ? undefined : () => void closeEditor()}
     >
       <Form
         form={form}
@@ -111,7 +121,7 @@ export default function MigrationRowEditor({
         }}
         footer={
           <Form.Submit
-            size="small"
+            size="middle"
             color="primary"
 
             loading={pending}

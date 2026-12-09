@@ -1,6 +1,6 @@
 import { OperationImporter } from './operation-importer';
 
-describe('出租单元迁入房态', () => {
+describe('房间迁入房态', () => {
   const importer = new OperationImporter({} as never, {} as never, {} as never);
   const room = { rowNumber: 2, apartmentCode: 'GY001', roomNo: '101' };
 

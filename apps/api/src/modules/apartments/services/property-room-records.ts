@@ -17,7 +17,7 @@ export class PropertyRoomRecords {
     protected readonly workOrderAvailability: WorkOrderAvailabilityService,
   ) {}
 
-  /** 上游退出后，全部出租单元进入终态。 */
+  /** 上游退出后，全部房间进入终态。 */
   async exitRooms(manager: EntityManager, apartmentId: string): Promise<void> {
     await this.roomRepo(manager).update(
       { apartmentId, status: Not(RoomStatus.EXITED) },
@@ -58,7 +58,7 @@ export class PropertyRoomRecords {
     );
   }
 
-  /** 迁入时创建或更新出租单元，统一由 apartments 域维护房间事实。 */
+  /** 迁入时创建或更新房间，统一由 apartments 域维护房间事实。 */
   async saveImportedRoom(
     manager: EntityManager,
     data: {
@@ -133,7 +133,7 @@ export class PropertyRoomRecords {
     });
   }
 
-  /** 按当前房源的出租单元数平均分摊上游成本。 */
+  /** 按当前房源的房间数平均分摊上游成本。 */
   async recalculateCostShares(manager: EntityManager, apartmentId: string) {
     await manager.query(
       'SELECT id FROM apartments WHERE id=$1 FOR NO KEY UPDATE',

@@ -52,7 +52,7 @@ function summarize(sheet: MigrationSheetKey, values: Record<string, unknown>) {
       ];
       break;
     case 'rooms':
-      title = room || '出租单元';
+      title = room || '房间';
       details = [
         { label: '当前房态', value: text('status') },
         { label: '空置开始日', value: text('vacantSince') },
@@ -163,15 +163,14 @@ export default function MigrationRecord({
         <h3>{title}</h3>
         <small>第 {rowNumber} 行</small>
       </header>
-      {sheet === 'apartments' && <MigrationApartmentFields values={values} />}
-      {sheet !== 'apartments' && details.length > 0 && (
+      {details.length > 0 && (
         <DescriptionList
           layout="stacked"
           mobileColumns={2}
           className={
             compact ? 'mt-1 gap-y-2' : 'mt-2 gap-y-2 border-t border-line pt-3'
           }
-          items={details}
+          items={details.slice(0, 3)}
         />
       )}
       {errors.map((message) => (
@@ -222,6 +221,17 @@ export default function MigrationRecord({
         onClose={() => setShowDetails(false)}
       >
         {content}
+        {sheet === 'apartments' ? (
+          <MigrationApartmentFields values={values} />
+        ) : (
+          details.length > 3 && (
+            <DescriptionList
+              layout="stacked"
+              mobileColumns={2}
+              items={details.slice(3)}
+            />
+          )
+        )}
       </RecordDetailOverlay>
     </>
   );

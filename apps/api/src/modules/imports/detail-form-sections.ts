@@ -10,7 +10,7 @@ export const detailSections: Record<string, Record<string, string>> = {
     waterUnitPrice: '水电计费\n逐表核对单价和上期读数，单价留空沿用公寓标准',
     monthlyManagementFee: '附加月费\n按月填金额。新增费用在右侧第 2 行填费用名',
   },
-  出租单元: {
+  房间: {
     roomNo: '房间与户型\n每间房一行，按实际户型填数量',
     status: '房态交接\n按接管时的房态填写相关日期',
   },
