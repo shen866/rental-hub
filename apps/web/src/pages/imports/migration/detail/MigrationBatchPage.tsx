@@ -1,3 +1,6 @@
+import BatchMappingEditor from '../../BatchMappingEditor';
+import BatchReviewIssues from '../../BatchReviewIssues';
+import { getSheetRows, rowValues } from '../../batch-review-rows';
 import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import {
@@ -35,26 +38,6 @@ import MigrationRecord from './MigrationRecord';
 import MigrationRowEditor from './MigrationRowEditor';
 import MigrationBatchSummary from './MigrationBatchSummary';
 import { downloadFile, readWorkbook } from '../migration-file';
-
-type BatchRow = Record<string, unknown> & { rowNumber: number };
-
-function getSheetRows(rows: unknown, sheet: Sheet): BatchRow[] {
-  if (!rows || typeof rows !== 'object' || Array.isArray(rows)) return [];
-  const value = (rows as Record<string, unknown>)[sheet];
-  if (!Array.isArray(value)) return [];
-  return value.filter(
-    (row): row is BatchRow =>
-      Boolean(row) &&
-      typeof row === 'object' &&
-      Number.isFinite((row as BatchRow).rowNumber),
-  );
-}
-
-function rowValues(row: BatchRow): Record<string, unknown> {
-  const nested = row.values ?? row.data ?? row;
-  if (!nested || typeof nested !== 'object' || Array.isArray(nested)) return {};
-  return nested as Record<string, unknown>;
-}
 
 function rowMessages(
   messages: readonly unknown[] | null | undefined,
@@ -101,6 +84,7 @@ export default function MigrationBatchPage() {
   const [downloadPending, setDownloadPending] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const headerRef = useRef<HTMLElement>(null);
+  const mappingRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
 
   const canManage = hasPermission(user, 'import:manage');
@@ -177,6 +161,11 @@ export default function MigrationBatchPage() {
   const definitions = sheetConfig.fields;
   const batch = batchQuery.data?.data;
   const editable = batch?.status === 'PENDING';
+  const canConfirm =
+    !!batch &&
+    batch.totalRows > 0 &&
+    !batch.failedRows &&
+    !batch.workbookReview?.issues.length;
   const batchReady = !batchQuery.isLoading && !batchQuery.isError;
   const tabs =
     canManage && !editSheet && batch && editable && batchReady
@@ -241,8 +230,7 @@ export default function MigrationBatchPage() {
   };
   /** 确认当前批次通过校验后提交迁入。 */
   const confirm = async () => {
-    if (!batchId || !batch || batch.totalRows === 0 || batch.failedRows > 0)
-      return;
+    if (!batchId || !canConfirm) return;
     const accepted = await Dialog.confirm({
       title: `提交迁入 ${batch.totalRows} 行数据？`,
       content: review
@@ -379,6 +367,37 @@ export default function MigrationBatchPage() {
           </MigrationBatchSummary>
         )}
       </AsyncContent>
+      {batch?.workbookReview && (
+        <div ref={mappingRef}>
+          <BatchMappingEditor
+            key={batch.updatedAt}
+            batchId={batch.id}
+            updatedAt={batch.updatedAt}
+            editable={editable}
+            review={batch.workbookReview}
+            onSaved={refreshBatch}
+          />
+          <BatchReviewIssues
+            batch={batch}
+            onEdit={(target, row) =>
+              void navigate(
+                `/imports/migration/${batch.id}/${target}/${row?.rowNumber ?? 'new'}`,
+                { state: { fromBatch: batch.id } },
+              )
+            }
+            onMapping={() => mappingRef.current?.scrollIntoView()}
+            onRefresh={refreshBatch}
+          />
+          <p>
+            {Object.entries(batch.leaseStatusCounts)
+              .map(
+                ([status, count]) =>
+                  `${({ ACTIVE: '在租', EXPIRED: '已到期', TERMINATED: '已终止' } as Record<string, string>)[status] ?? '待核对'} ${count}`,
+              )
+              .join(' · ')}
+          </p>
+        </div>
+      )}
       {review && editable && batchReady && batch.totalRows > 0 && (
         <Card className="card-frame" title="接管核对">
           <p>
@@ -472,7 +491,7 @@ export default function MigrationBatchPage() {
               <Button
                 size="small"
                 color="primary"
-                disabled={batch.totalRows === 0 || batch.failedRows > 0}
+                disabled={!canConfirm}
                 loading={confirmBatch.isPending}
                 onClick={() => void confirm()}
               >

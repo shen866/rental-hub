@@ -123,6 +123,42 @@ describe('经营台账迁移', () => {
       ],
     });
     const batch = await service.createBatch(file, '迁移.xlsx', userId);
+    const missingRooms = (draft: Pick<typeof batch, 'warnings'>) =>
+      draft.warnings?.filter(
+        (w) => w.sheet === 'leases' && w.field === 'roomNo',
+      );
+    expect(missingRooms(batch)).toEqual([
+      expect.objectContaining({
+        rowNumber: 3,
+        message: expect.stringContaining('「001」'),
+      }),
+      expect.objectContaining({
+        rowNumber: 4,
+        message: expect.stringContaining('「002」'),
+      }),
+    ]);
+    expect(missingRooms(await service.getDetail(batch.id))).toEqual(
+      missingRooms(batch),
+    );
+    expect(batch.leaseStatusCounts).toEqual({ ACTIVE: 2 });
+    const added = await service.resolveMissingRoom(batch.id, 3, {
+      action: 'addRoom',
+      updatedAt: batch.updatedAt.toISOString(),
+    });
+    await expect(
+      service.resolveMissingRoom(batch.id, 3, {
+        action: 'removeLease',
+        updatedAt: batch.updatedAt.toISOString(),
+      }),
+    ).rejects.toThrow('重新核对');
+    expect(added.rows?.rooms?.at(-1)?.roomNo).toBe('001');
+    expect(missingRooms(added)?.map((w) => w.rowNumber)).toEqual([4]);
+    const restored = await service.removeRow(
+      batch.id,
+      'rooms',
+      added.rows!.rooms!.at(-1)!.rowNumber,
+    );
+    expect(missingRooms(restored)).toEqual(missingRooms(batch));
     expect(batch.errors).toContainEqual(
       expect.objectContaining({
         sheet: 'openingBills',

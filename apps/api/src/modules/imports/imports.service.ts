@@ -1,10 +1,11 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Apartment } from '../apartments/entities/apartment.entity';
-import { DataSource, EntityManager, Raw } from 'typeorm';
+import { DataSource, EntityManager, In, Raw } from 'typeorm';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { businessToday } from '../../common/utils/date.util';
 import { paginate } from '../../common/utils/paginate';
@@ -13,10 +14,12 @@ import {
   resolveWorkbookRows,
   workbookApartmentCode,
 } from './apartment-workbook';
-import { MigrationBatchDetailDto } from './dto/migration-batch-detail.dto';
 import { standardFeeRates } from './apartment-lease-defaults';
 import { monthlyFeesSchema } from './lease-fees';
 import { migrationReview } from './migration-review';
+import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
+import { BatchReviewDto, ResolveMissingRoomDto } from './dto/batch-review.dto';
+import { SaveMappingDto } from './dto/workbook-preview.dto';
 import { migrationSheets } from './migration-sheets';
 import {
   ImportBatch,
@@ -60,6 +63,12 @@ const KIND = ImportBatchKind.MIGRATION;
 /** 行载体：行号 + 按列字段名取值（各工作表的具体行结构由 sheet 决定） */
 type AnyImportRow = { rowNumber: number } & Record<string, unknown>;
 
+function nextRowNumber(rows: { rowNumber: number }[]) {
+  if (rows.length >= MAX_IMPORT_ROWS)
+    throw new BadRequestException(`每张明细表最多 ${MAX_IMPORT_ROWS} 行`);
+  return rows.reduce((max, row) => Math.max(max, row.rowNumber), 1) + 1;
+}
+
 /** 迁入批次服务：合并批次的解析、校验、行编辑与提交生命周期 */
 @Injectable()
 export class ImportsService {
@@ -77,66 +86,73 @@ export class ImportsService {
     return this.parser.buildMigrationTemplate();
   }
 
-  /** 解析上传文件并创建待提交批次，随即完成首次校验 */
-  async createBatch(
-    buffer: Buffer,
-    fileName: string,
-    operatorId: string,
-  ): Promise<ImportBatch> {
+  /** 保存来源文件与首轮解析，在同一事务内创建可恢复的核对批次。 */
+  async createBatch(buffer: Buffer, fileName: string, operatorId: string) {
+    const draft = this.parser.parseBatchWorkbook(buffer);
     return this.saveNewBatch(
-      this.parser.parseMigrationWorkbook(buffer),
+      draft,
       this.sanitizeFileName(fileName),
       operatorId,
+      buffer,
     );
   }
 
-  /** 在线录入从可续办的空批次开始。 */
   createDraft(operatorId: string) {
     return this.saveNewBatch(
-      { apartments: [], rooms: [], leases: [], openingBills: [] },
+      { rows: { apartments: [], rooms: [], leases: [], openingBills: [] } },
       '在线录入公寓',
       operatorId,
     );
   }
 
-  /** 两种来源共用批次状态、校验及审计。 */
+  /** 将来源、首次校验与审计一起提交。 */
   private async saveNewBatch(
-    rows: MigrationBatchRows,
+    draft: { rows: MigrationBatchRows } & Partial<
+      Pick<ImportBatch, 'workbookReview'>
+    >,
     fileName: string,
     operatorId: string,
+    buffer?: Buffer,
   ) {
-    const batch = await this.dataSource.getRepository(ImportBatch).save({
-      kind: KIND,
-      fileName,
-      rows,
-      totalRows: this.totalOf(rows),
-      status: ImportBatchStatus.PENDING,
-      operatorId,
+    const id = await this.dataSource.transaction(async (manager) => {
+      const batch = await manager.getRepository(ImportBatch).save({
+        ...draft,
+        sourceFile: buffer,
+        kind: KIND,
+        fileName,
+        totalRows: this.totalOf(draft.rows),
+        status: ImportBatchStatus.PENDING,
+        operatorId,
+      });
+      await this.validateDraft(manager, batch);
+      await this.auditService.record(
+        {
+          action: 'import.batch.create',
+          actorId: operatorId,
+          targetType: 'import_batch',
+          targetId: batch.id,
+          details: { totalRows: batch.totalRows },
+        },
+        manager,
+      );
+      return batch.id;
     });
-    const result = await this.revalidate(batch.id);
-    await this.auditService.record({
-      action: 'import.batch.create',
-      actorId: operatorId,
-      targetType: 'import_batch',
-      targetId: batch.id,
-      details: { totalRows: result.totalRows },
-    });
-    return result;
+    return this.getDetail(id);
   }
 
-  /** 用重新上传的文件整体替换批次行；仅待提交批次可用 */
-  async replaceBatchFile(
-    batchId: string,
-    buffer: Buffer,
-    fileName: string,
-  ): Promise<ImportBatch> {
-    const rows = this.parser.parseMigrationWorkbook(buffer);
+  /** 更换来源文件时，映射、解析行与校验结果一起替换。 */
+  async replaceBatchFile(batchId: string, buffer: Buffer, fileName: string) {
+    const draft = this.parser.parseBatchWorkbook(buffer);
     await this.mutatePendingBatch(batchId, async (manager, batch) => {
-      await manager.getRepository(ImportBatch).update(batch.id, {
-        rows,
+      const patch = {
+        ...draft,
         fileName: this.sanitizeFileName(fileName),
-        totalRows: this.totalOf(rows),
-      });
+        totalRows: this.totalOf(draft.rows),
+      };
+      await manager
+        .getRepository(ImportBatch)
+        .update(batch.id, { ...patch, sourceFile: buffer });
+      await this.validateDraft(manager, { ...batch, ...patch });
       await this.auditService.record(
         {
           action: 'import.batch.replace',
@@ -147,7 +163,31 @@ export class ImportsService {
         manager,
       );
     });
-    return this.revalidate(batchId);
+    return this.getDetail(batchId);
+  }
+
+  /** 根据持久化原件重新生成草稿；锁内校验版本，防止覆盖后来修改的行或文件。 */
+  async saveMapping(batchId: string, input: SaveMappingDto) {
+    await this.mutatePendingBatch(batchId, async (manager, batch) => {
+      if (batch.updatedAt.toISOString() !== input.updatedAt)
+        throw new ConflictException('批次已被修改，请刷新后重新核对');
+      const repo = manager.getRepository(ImportBatch);
+      const source = await repo.findOne({
+        where: { id: batch.id },
+        select: { id: true, sourceFile: true },
+      });
+      if (!source?.sourceFile)
+        throw new BadRequestException('旧批次没有来源文件，请先替换文件');
+      const draft = this.parser.parseBatchWorkbook(
+        source.sourceFile,
+        input,
+        batch.workbookReview?.sheets,
+      );
+      const patch = { ...draft, totalRows: this.totalOf(draft.rows) };
+      await repo.update(batch.id, patch);
+      await this.validateDraft(manager, { ...batch, ...patch });
+    });
+    return this.getDetail(batchId);
   }
 
   /** 分页列出批次（列表不返回行数据） */
@@ -179,10 +219,43 @@ export class ImportsService {
     );
   }
 
-  /** 批次详情：行数据 + 最近一次校验结果 */
-  async getDetail(batchId: string): Promise<MigrationBatchDetailDto> {
-    const batch = await this.findBatch(batchId);
-    if (batch.status !== ImportBatchStatus.PENDING) return batch;
+  /** 待提交租约按迁入规则预估状态，已迁入批次按关联租约的当前状态统计。 */
+  async getDetail(batchId: string): Promise<BatchReviewDto> {
+    const batch = this.withLeaseRoomWarnings(await this.findBatch(batchId));
+    const outcomes = new Map(
+      batch.result?.leases.map((row) => [row.rowNumber, row.leaseRef]),
+    );
+    const leases = batch.rows?.leases ?? [];
+    const refs = leases.map(
+      (row) => outcomes.get(row.rowNumber) ?? row.leaseRef,
+    );
+    const lookup = refs.filter((ref): ref is string => !!ref);
+    const existing = lookup.length
+      ? await this.dataSource.getRepository(Lease).find({
+          select: { ref: true, status: true },
+          where: { ref: In(lookup) },
+        })
+      : [];
+    const states = new Map(existing.map((lease) => [lease.ref, lease.status]));
+    const invalid = new Set(
+      batch.errors?.filter((e) => e.sheet === 'leases').map((e) => e.rowNumber),
+    );
+    const today = businessToday();
+    const leaseStatusCounts: Record<string, number> = {};
+    leases.forEach((row, i) => {
+      const ref = refs[i];
+      const end = row.endDate && normalizeHistoryDate(row.endDate);
+      let status = 'UNRESOLVED';
+      if (!invalid.has(row.rowNumber)) {
+        if (ref) status = states.get(ref) ?? 'UNRESOLVED';
+        else if (batch.status === ImportBatchStatus.PENDING)
+          status =
+            end && end < today ? LeaseStatus.EXPIRED : LeaseStatus.ACTIVE;
+      }
+      leaseStatusCounts[status] = (leaseStatusCounts[status] ?? 0) + 1;
+    });
+    if (batch.status !== ImportBatchStatus.PENDING)
+      return { ...batch, leaseStatusCounts };
     const rows = this.migrationRows(batch);
     const review = migrationReview(resolveWorkbookRows(rows));
     const apartment = rows.apartments[0];
@@ -197,7 +270,46 @@ export class ImportsService {
         review.matchedAddress = matches[0].address;
       }
     }
-    return { ...batch, review };
+    return { ...batch, review, leaseStatusCounts };
+  }
+
+  /** 两项修复均仅修改当前草稿，并在锁内复核缺房条件、版本与修复后的关联校验。 */
+  async resolveMissingRoom(
+    batchId: string,
+    rowNumber: number,
+    input: ResolveMissingRoomDto,
+  ) {
+    await this.mutatePendingBatch(batchId, async (manager, batch) => {
+      const rows = this.migrationRows(batch);
+      const lease = rows.leases.find((row) => row.rowNumber === rowNumber);
+      const rooms = rows.rooms ?? [];
+      if (
+        batch.updatedAt.toISOString() !== input.updatedAt ||
+        !lease?.roomNo ||
+        rooms.some((row) => row.roomNo === lease.roomNo)
+      )
+        throw new ConflictException('批次或房间关联已变化，请重新核对');
+      if (input.action === 'addRoom') {
+        const next = nextRowNumber(rooms);
+        rows.rooms = [
+          ...rooms,
+          {
+            rowNumber: next,
+            roomNo: lease.roomNo,
+            apartmentCode: lease.apartmentCode,
+          },
+        ];
+      } else {
+        rows.leases = rows.leases.filter((row) => row !== lease);
+      }
+      await this.saveRows(manager, batchId, rows);
+      await this.validateDraft(manager, {
+        ...batch,
+        rows,
+        totalRows: this.totalOf(rows),
+      });
+    });
+    return this.getDetail(batchId);
   }
 
   /** 在线新增一行（按工作表补录），行号在该工作表内顺延 */
@@ -210,10 +322,7 @@ export class ImportsService {
     await this.mutatePendingBatch(batchId, async (manager, batch) => {
       const rows = this.migrationRows(batch);
       const list = rows[target] as AnyImportRow[];
-      if (list.length >= MAX_IMPORT_ROWS)
-        throw new BadRequestException(`每张明细表最多 ${MAX_IMPORT_ROWS} 行`);
-      const rowNumber =
-        list.reduce((max, row) => Math.max(max, row.rowNumber), 1) + 1;
+      const rowNumber = nextRowNumber(list);
       const values = Object.entries(this.normalizeSet(target, set)).filter(
         ([, value]) => value !== null,
       );
@@ -356,13 +465,12 @@ export class ImportsService {
       if (!batch) throw new NotFoundException('迁移批次不存在');
       if (batch.status === ImportBatchStatus.COMPLETED)
         throw new BadRequestException('该批次已迁入，请重新上传需要修改的内容');
+      if (batch.workbookReview?.issues.length)
+        throw new BadRequestException('请先处理字段映射问题');
       const rows = await this.resolveBatchRows(manager, batch);
       if (!this.totalOf(rows))
         throw new BadRequestException('批次没有可迁入的数据');
-      const errors = [
-        ...this.validateAll(rows),
-        ...(await this.migrationImporter.check(manager, rows)),
-      ];
+      const errors = await this.validateParsedRows(manager, rows);
       if (errors.length) {
         const failedRows = this.failedCountOf(errors);
         await manager.getRepository(ImportBatch).update(batch.id, {
@@ -384,6 +492,7 @@ export class ImportsService {
       await manager.getRepository(ImportBatch).update(batch.id, {
         rows,
         status: ImportBatchStatus.COMPLETED,
+        sourceFile: null,
         result: outcomes,
         warnings,
         errors: [],
@@ -571,23 +680,24 @@ export class ImportsService {
   }
 
   /** 锁定同一份批次快照并保存校验结果，防止并发行编辑覆盖较新的错误列表。 */
-  private revalidate(batchId: string): Promise<ImportBatch> {
-    return this.mutatePendingBatch(batchId, async (manager, batch) => {
-      const rows = await this.resolveBatchRows(manager, batch);
-      const errors = [
-        ...this.validateAll(rows),
-        ...(this.totalOf(rows)
-          ? await this.migrationImporter.check(manager, rows)
-          : []),
-      ];
-      const result = {
-        errors,
-        warnings: this.predictAllWarnings(rows),
-        failedRows: this.failedCountOf(errors),
-      };
-      await manager.getRepository(ImportBatch).update(batch.id, result);
-      return { ...batch, ...result };
-    });
+  private async revalidate(batchId: string): Promise<ImportBatch> {
+    const validated = await this.mutatePendingBatch(batchId, (manager, batch) =>
+      this.validateDraft(manager, batch),
+    );
+    return this.withLeaseRoomWarnings(validated);
+  }
+
+  /** 业务错误与同版本解析数据共同持久化。 */
+  private async validateDraft(manager: EntityManager, batch: ImportBatch) {
+    const rows = await this.resolveBatchRows(manager, batch);
+    const errors = await this.validateParsedRows(manager, rows);
+    const result = {
+      errors,
+      warnings: this.predictAllWarnings(rows),
+      failedRows: this.failedCountOf(errors),
+    };
+    await manager.getRepository(ImportBatch).update(batch.id, result);
+    return { ...batch, ...result };
   }
 
   /** 同名公寓沿用已有编号，新公寓从批次 UUID 派生稳定编号。 */
@@ -613,6 +723,19 @@ export class ImportsService {
       },
       take: 2,
     });
+  }
+
+  /** 所有工作表解析完成后统一校验字段、跨表关联与在库业务状态；草稿和提交复用。 */
+  private async validateParsedRows(
+    manager: EntityManager,
+    rows: MigrationBatchRows,
+  ) {
+    return [
+      ...this.validateAll(rows),
+      ...(this.totalOf(rows)
+        ? await this.migrationImporter.check(manager, rows)
+        : []),
+    ];
   }
 
   /** 格式校验：两个工作表各自的格式规则 + 跨工作表编号关联（错误按工作表定位） */
@@ -641,6 +764,22 @@ export class ImportsService {
         .validate(rows.leases)
         .map((error): ImportRowError => ({ ...error, sheet: LEASES_SHEET })),
     ];
+  }
+
+  /** 按当前草稿的出租单元核对租约，旧批次打开时也能看到缺失房间。每个草稿对应一套公寓。 */
+  private withLeaseRoomWarnings(batch: ImportBatch): ImportBatch {
+    if (batch.status !== ImportBatchStatus.PENDING || !batch.rows) return batch;
+    const rows = this.migrationRows(batch);
+    const rooms = new Set(rows.rooms?.map((room) => room.roomNo));
+    const missing = rows.leases
+      .filter((lease) => lease.roomNo && !rooms.has(lease.roomNo))
+      .map((lease): ImportRowWarning => ({
+        sheet: LEASES_SHEET,
+        rowNumber: lease.rowNumber,
+        field: 'roomNo',
+        message: `房间「${lease.roomNo}」未列入本批次的出租单元，请核对房号或补录房间。`,
+      }));
+    return { ...batch, warnings: [...(batch.warnings ?? []), ...missing] };
   }
 
   /** 自动规则提示：公寓行与租约行分别预测，按工作表定位 */

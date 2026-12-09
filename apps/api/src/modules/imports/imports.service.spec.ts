@@ -96,6 +96,7 @@ const setup = (initial: ImportBatch = batch()) => {
   };
   const manager = { getRepository: () => batchRepo, query: jest.fn() };
   const dataSource = {
+    manager,
     getRepository: () => batchRepo,
     transaction: jest.fn(
       (_mode: unknown, handler?: unknown): Promise<unknown> =>
@@ -107,7 +108,7 @@ const setup = (initial: ImportBatch = batch()) => {
     ),
   } as unknown as DataSource;
   const parser = {
-    parseMigrationWorkbook: jest.fn(),
+    parseBatchWorkbook: jest.fn(),
     buildMigrationTemplate: jest.fn(),
     buildMigrationWorkbook: jest.fn(),
   };
@@ -282,7 +283,10 @@ describe('ImportsService 批次创建', () => {
       leaseValidator,
       migrationImporter,
     } = setup();
-    parser.parseMigrationWorkbook.mockReturnValue(migrationRows());
+    parser.parseBatchWorkbook.mockReturnValue({
+      rows: migrationRows(),
+      workbookReview: null,
+    });
     const created = await service.createBatch(
       Buffer.alloc(0),
       '迁入台账.xlsx',

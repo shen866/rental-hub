@@ -1,0 +1,53 @@
+.mapping {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-12);
+  align-items: center;
+  padding: var(--space-4) 0;
+  overflow-wrap: anywhere;
+}
+.mapping small {
+  display: block;
+  color: var(--muted);
+}
+.mapping select {
+  min-height: 44px;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding-inline: var(--space-4);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.panel {
+  display: grid;
+  gap: var(--space-12);
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+.toolbar h2 {
+  margin: 0;
+}
+.panel p {
+  margin: 0;
+  color: var(--muted);
+}
+.saveHint {
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+}
+.section {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: var(--space-12) var(--space-16);
+  min-width: 0;
+}
+.section label + label {
+  border-top: 1px solid var(--line);
+}

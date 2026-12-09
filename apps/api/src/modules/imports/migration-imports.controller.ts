@@ -37,16 +37,37 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../identity/entities/user.entity';
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { ImportBatch } from './entities/import-batch.entity';
-import { MigrationBatchDetailDto } from './dto/migration-batch-detail.dto';
 import { MigrationConfirmResultDto } from './dto/migration-confirm-result.dto';
 import { ImportRowSetDto } from './dto/import-row-set.dto';
 import { ListImportBatchesQueryDto } from './dto/list-import-batches-query.dto';
+import { BatchReviewDto, ResolveMissingRoomDto } from './dto/batch-review.dto';
+import { SaveMappingDto } from './dto/workbook-preview.dto';
 import { ImportsService } from './imports.service';
 import { migrationSheets } from './migration-sheets';
 
 const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
 const XLSX_CONTENT_TYPE =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+const workbookFile = {
+  type: 'string',
+  format: 'binary',
+  description: 'Excel 工作簿（.xlsx）',
+};
+const batchUpload = {
+  type: 'object',
+  required: ['file'],
+  properties: {
+    file: workbookFile,
+  },
+};
+const workbookUpload = FileInterceptor('file', {
+  limits: {
+    fileSize: MAX_IMPORT_FILE_BYTES,
+    files: 1,
+    fields: 0,
+  },
+});
 
 /**
  * 数据迁入（合并迁入）：四张业务表共用一个批次，
@@ -101,22 +122,8 @@ export class MigrationImportsController {
   @Post('batches')
   @ApiOperation({ summary: '上传 Excel 创建待提交批次并完成首次校验' })
   @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      required: ['file'],
-      properties: {
-        file: {
-          type: 'string',
-          format: 'binary',
-          description: 'Excel 文件（.xlsx，使用数据迁移模板的业务工作表）',
-        },
-      },
-    },
-  })
-  @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: MAX_IMPORT_FILE_BYTES } }),
-  )
+  @ApiBody({ schema: batchUpload })
+  @UseInterceptors(workbookUpload)
   async createBatch(
     @UploadedFile() file: Express.Multer.File,
     @CurrentUser() user: User,
@@ -140,10 +147,10 @@ export class MigrationImportsController {
 
   @Get('batches/:batchId')
   @ApiOperation({ summary: '批次详情：行数据与最近一次校验结果' })
-  @ApiOkResponse({ type: MigrationBatchDetailDto })
+  @ApiOkResponse({ type: BatchReviewDto })
   getBatch(
     @Param('batchId', ParseUUIDPipe) batchId: string,
-  ): Promise<MigrationBatchDetailDto> {
+  ): Promise<BatchReviewDto> {
     return this.importsService.getDetail(batchId);
   }
 
@@ -156,28 +163,33 @@ export class MigrationImportsController {
   @Post('batches/:batchId/file')
   @ApiOperation({ summary: '重新上传 Excel，整体替换批次行' })
   @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      required: ['file'],
-      properties: {
-        file: {
-          type: 'string',
-          format: 'binary',
-          description: 'Excel 文件（.xlsx）',
-        },
-      },
-    },
-  })
-  @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: MAX_IMPORT_FILE_BYTES } }),
-  )
+  @ApiBody({ schema: batchUpload })
+  @UseInterceptors(workbookUpload)
   async uploadBatchFile(
     @Param('batchId', ParseUUIDPipe) batchId: string,
     @UploadedFile() file: Express.Multer.File,
   ): Promise<ImportBatch> {
     const { buffer, filename } = this.readWorkbookUpload(file);
     return this.importsService.replaceBatchFile(batchId, buffer, filename);
+  }
+
+  @Put('batches/:batchId/mapping')
+  @ApiOperation({ summary: '保存字段映射，从批次原文件重新解析并校验' })
+  async saveMapping(
+    @Param('batchId', ParseUUIDPipe) batchId: string,
+    @Body() input: SaveMappingDto,
+  ): Promise<ImportBatch> {
+    return this.importsService.saveMapping(batchId, input);
+  }
+
+  @Post('batches/:batchId/leases/:rowNumber/resolve-missing-room')
+  @ApiOperation({ summary: '补齐租约对应的出租单元或删除该草稿租约' })
+  resolveMissingRoom(
+    @Param('batchId', ParseUUIDPipe) batchId: string,
+    @Param('rowNumber', ParseIntPipe) rowNumber: number,
+    @Body() input: ResolveMissingRoomDto,
+  ): Promise<BatchReviewDto> {
+    return this.importsService.resolveMissingRoom(batchId, rowNumber, input);
   }
 
   @Post('batches/:batchId/rows/:sheet')

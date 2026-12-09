@@ -7390,7 +7390,7 @@
                   "file": {
                     "type": "string",
                     "format": "binary",
-                    "description": "Excel 文件（.xlsx，使用数据迁移模板的业务工作表）"
+                    "description": "Excel 工作簿（.xlsx）"
                   }
                 }
               }
@@ -7504,7 +7504,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MigrationBatchDetailDto"
+                  "$ref": "#/components/schemas/BatchReviewDto"
                 }
               }
             }
@@ -7558,7 +7558,7 @@
                   "file": {
                     "type": "string",
                     "format": "binary",
-                    "description": "Excel 文件（.xlsx）"
+                    "description": "Excel 工作簿（.xlsx）"
                   }
                 }
               }
@@ -7578,6 +7578,92 @@
           }
         },
         "summary": "重新上传 Excel，整体替换批次行",
+        "tags": ["migration-imports"]
+      }
+    },
+    "/api/v1/staff/imports/migration/batches/{batchId}/mapping": {
+      "put": {
+        "operationId": "MigrationImportsController_saveMapping",
+        "parameters": [
+          {
+            "name": "batchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMappingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportBatch"
+                }
+              }
+            }
+          }
+        },
+        "summary": "保存字段映射，从批次原文件重新解析并校验",
+        "tags": ["migration-imports"]
+      }
+    },
+    "/api/v1/staff/imports/migration/batches/{batchId}/leases/{rowNumber}/resolve-missing-room": {
+      "post": {
+        "operationId": "MigrationImportsController_resolveMissingRoom",
+        "parameters": [
+          {
+            "name": "batchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "rowNumber",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveMissingRoomDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchReviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "补齐租约对应的出租单元或删除该草稿租约",
         "tags": ["migration-imports"]
       }
     },
@@ -17565,9 +17651,126 @@
         },
         "required": ["cost"]
       },
+      "SheetSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "目标工作表键，映射留空表示跳过工作表"
+          },
+          "fields": {
+            "maxItems": 100,
+            "description": "按来源列顺序排列，空串表示未映射",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["target", "fields"]
+      },
+      "SourceSheetDto": {
+        "type": "object",
+        "properties": {
+          "layout": {
+            "enum": ["detail", "list"],
+            "type": "string",
+            "description": "识别的记录布局；与目标台账共同决定解析器。"
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SheetSuggestionDto"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "suggestedTarget": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "suggestions",
+          "name",
+          "headers",
+          "samples",
+          "suggestedTarget"
+        ]
+      },
+      "SheetMappingDto": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "目标工作表键，映射留空表示跳过工作表"
+          },
+          "fields": {
+            "maxItems": 100,
+            "description": "按来源列顺序排列，空串表示未映射",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["target", "fields", "name"]
+      },
+      "WorkbookReviewDto": {
+        "type": "object",
+        "properties": {
+          "sheets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceSheetDto"
+            }
+          },
+          "mapping": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SheetMappingDto"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "digest": {
+            "type": "string",
+            "description": "将确认的映射绑定到本次预览的文件内容。"
+          }
+        },
+        "required": ["sheets", "mapping", "issues", "digest"]
+      },
       "ImportBatch": {
         "type": "object",
         "properties": {
+          "workbookReview": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkbookReviewDto"
+              }
+            ]
+          },
           "id": {
             "type": "string"
           },
@@ -17634,6 +17837,7 @@
           }
         },
         "required": [
+          "workbookReview",
           "id",
           "kind",
           "fileName",
@@ -17736,9 +17940,27 @@
           "leases"
         ]
       },
-      "MigrationBatchDetailDto": {
+      "BatchReviewDto": {
         "type": "object",
         "properties": {
+          "workbookReview": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkbookReviewDto"
+              }
+            ]
+          },
+          "leaseStatusCounts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "review": {
+            "$ref": "#/components/schemas/MigrationReviewDto"
+          },
           "id": {
             "type": "string"
           },
@@ -17802,12 +18024,11 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
-          },
-          "review": {
-            "$ref": "#/components/schemas/MigrationReviewDto"
           }
         },
         "required": [
+          "workbookReview",
+          "leaseStatusCounts",
           "id",
           "kind",
           "fileName",
@@ -17821,6 +18042,38 @@
           "createdAt",
           "updatedAt"
         ]
+      },
+      "SaveMappingDto": {
+        "type": "object",
+        "properties": {
+          "sheets": {
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SheetMappingDto"
+            }
+          },
+          "digest": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": ["sheets", "digest", "updatedAt"]
+      },
+      "ResolveMissingRoomDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "enum": ["addRoom", "removeLease"],
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": ["action", "updatedAt"]
       },
       "ImportRowSetDto": {
         "type": "object",

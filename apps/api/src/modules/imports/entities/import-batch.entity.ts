@@ -1,3 +1,5 @@
+import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
+import { WorkbookReviewDto } from '../dto/workbook-preview.dto';
 import {
   Column,
   CreateDateColumn,
@@ -64,6 +66,14 @@ export class ImportBatch {
   /** 待提交批次按工作表记录待迁入数据。 */
   @Column({ type: 'jsonb', nullable: true })
   rows: MigrationBatchRows | null;
+
+  @ApiHideProperty()
+  @Column({ type: 'bytea', nullable: true, select: false })
+  sourceFile?: Buffer | null;
+
+  @ApiProperty({ type: () => WorkbookReviewDto, nullable: true })
+  @Column({ type: 'jsonb', nullable: true })
+  workbookReview: WorkbookReviewDto | null;
 
   /** 最近一次校验的错误（定位到行与字段） */
   @Column({ type: 'jsonb', nullable: true })

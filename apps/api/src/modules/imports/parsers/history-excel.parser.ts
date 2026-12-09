@@ -1,3 +1,4 @@
+import { MAX_IMPORT_ROWS } from '../types/history-row.type';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import * as XLSX from 'xlsx';
 import { workbookApartmentCode } from '../apartment-workbook';
@@ -30,6 +31,14 @@ import {
   hasDetailSections,
   isDetailSectionRow,
 } from './migration-sheet-style';
+import type {
+  SourceSheetDto,
+  SheetMappingDto,
+  WorkbookReviewDto,
+} from '../dto/workbook-preview.dto';
+import { assertSheetDimensions } from './sheet-layout';
+import { routeWorkbook } from './workbook-routing';
+import { parseRoutedSheet } from './workbook-mapping';
 import { preflightXlsxZip } from './xlsx-zip-preflight';
 import {
   APARTMENT_IMPORT_SHEET_NAME,
@@ -39,7 +48,6 @@ import {
   ImportColumnDescriptor,
   ImportRowError,
   LEASE_SHEET_NAME,
-  MAX_IMPORT_ROWS,
   type ImportBatchRow,
 } from '../types/history-row.type';
 
@@ -225,51 +233,79 @@ export class HistoryExcelParser {
       : undefined;
   }
 
-  /**
-   * 解析公寓、单元、租约与期初账单。公寓和租约工作表须存在（允许仅表头），
-   * 表头偏离模板都指名报错，不静默丢弃。行号与 Excel 实际位置一致，
-   * 各工作表行号独立。所有工作表均为空时报错。
-   */
-  parseMigrationWorkbook(buffer: Buffer): MigrationBatchRows {
-    const workbook = this.readWorkbook(buffer);
-    const apartmentsKey = this.findSheet(workbook, APARTMENT_IMPORT_SHEET_NAME);
-    const leasesKey = this.findSheet(workbook, LEASE_SHEET_NAME);
-    const roomsKey = workbook.SheetNames.find(
-      (name) => name.trim() === ROOMS_SHEET_NAME,
-    );
-    const billSheets = workbook.SheetNames.filter((name) =>
-      [OPENING_BILLS_SHEET_NAME, '期初未结账单'].includes(name.trim()),
-    );
-    if (billSheets.length > 1)
-      throw new BadRequestException('请将历史账单放在同一张账单工作表');
-    const [openingKey] = billSheets;
-    this.assertKnownSheets(workbook);
+  /** 自动识别和保存映射共用原始工作簿；首次识别有歧义的工作表留在批次内处理。 */
+  parseBatchWorkbook(
+    buffer: Buffer,
+    selection?: { digest: string; sheets: SheetMappingDto[] },
+    previousSheets?: SourceSheetDto[],
+  ) {
+    const book = this.readWorkbook(buffer);
+    const { sources, preview } = routeWorkbook(book, buffer, previousSheets);
+    if (
+      selection &&
+      (selection.digest !== preview.digest ||
+        selection.sheets.length !== sources.length)
+    )
+      throw new BadRequestException('原文件已变化，请刷新批次后重新核对');
+    const review: WorkbookReviewDto = { ...preview, mapping: [], issues: [] };
     const rows: MigrationBatchRows = {
-      apartments: this.parseSheet<ApartmentImportRow>(
-        apartmentTable(workbook.Sheets[apartmentsKey]),
-        APARTMENT_IMPORT_COLUMNS,
-        APARTMENT_IMPORT_SHEET_NAME,
-      ),
-      rooms: roomsKey
-        ? this.parseSheet<RoomImportRow>(
-            workbook.Sheets[roomsKey],
-            ROOM_IMPORT_COLUMNS,
-            ROOMS_SHEET_NAME,
-          )
-        : [],
-      leases: this.parseSheet<ImportBatchRow>(
-        workbook.Sheets[leasesKey],
-        IMPORT_COLUMNS,
-        LEASE_SHEET_NAME,
-      ),
-      openingBills: openingKey
-        ? this.parseSheet<OpeningBillImportRow>(
-            workbook.Sheets[openingKey],
-            OPENING_BILL_IMPORT_COLUMNS,
-            OPENING_BILLS_SHEET_NAME,
-          )
-        : [],
+      apartments: [],
+      rooms: [],
+      leases: [],
+      openingBills: [],
     };
+    const targets = new Set<string>();
+    for (const [i, source] of sources.entries()) {
+      const { preview: sheet, auxiliary } = source;
+      const target = sheet.suggestedTarget;
+      const auto = sheet.suggestions.find((s) => s.target === target);
+      const mapping = selection?.sheets[i] ?? {
+        name: sheet.name,
+        target,
+        fields: auto?.fields ?? [],
+      };
+      if (mapping.name !== sheet.name)
+        throw new BadRequestException('工作表与原文件不一致');
+      review.mapping.push(mapping);
+      if (!mapping.target && !mapping.fields.length) {
+        if (!selection && !auxiliary)
+          review.issues.push(`请选择「${sheet.name}」的用途或跳过该表`);
+        continue;
+      }
+      try {
+        if (targets.has(mapping.target))
+          throw new BadRequestException(
+            `「${sheet.name}」与其他工作表的目标重复`,
+          );
+        const mapped = parseRoutedSheet(source, mapping);
+        if (mapped.missing.length) {
+          const message = `「${sheet.name}」请映射必填列：${mapped.missing.join('、')}`;
+          if (selection) throw new BadRequestException(message);
+          review.issues.push(message);
+        }
+        const parsed = this.parseTables({ [mapped.key]: mapped.sheet }, false);
+        Object.assign(rows, { [mapped.key]: parsed[mapped.key] });
+        targets.add(mapped.key);
+      } catch (error) {
+        if (selection || !(error instanceof BadRequestException)) throw error;
+        review.issues.push(error.message);
+      }
+    }
+    if (!targets.size && !review.issues.length)
+      throw new BadRequestException('请至少选择一张业务工作表');
+    if (
+      !review.issues.length &&
+      !Object.values(rows).some((list: unknown[]) => list.length)
+    )
+      throw new BadRequestException('文件中没有可迁入的数据，请至少填写一行');
+    return { rows, workbookReview: review };
+  }
+
+  /** 读取固定模板以核对系统导出的业务资料。 */
+  parseMigrationWorkbook(buffer: Buffer): MigrationBatchRows {
+    const rows = this.parseTables(
+      this.templateTables(this.readWorkbook(buffer)),
+    );
     if (
       !rows.apartments.length &&
       !rows.leases.length &&
@@ -279,6 +315,69 @@ export class HistoryExcelParser {
       throw new BadRequestException('文件中没有可迁入的数据，请至少填写一行');
     workbookApartmentCode(rows);
     return rows;
+  }
+
+  /** 将已定位的工作表转换为各自的业务行，复用日期、金额和空行处理。 */
+  private parseTables(
+    tables: Partial<Record<MigrationSheetKey, XLSX.WorkSheet>>,
+    requireHeaders = true,
+  ): MigrationBatchRows {
+    const rows: MigrationBatchRows = {
+      apartments: tables.apartments
+        ? this.parseSheet<ApartmentImportRow>(
+            tables.apartments,
+            APARTMENT_IMPORT_COLUMNS,
+            APARTMENT_IMPORT_SHEET_NAME,
+            requireHeaders,
+          )
+        : [],
+      rooms: tables.rooms
+        ? this.parseSheet<RoomImportRow>(
+            tables.rooms,
+            ROOM_IMPORT_COLUMNS,
+            ROOMS_SHEET_NAME,
+            requireHeaders,
+          )
+        : [],
+      leases: tables.leases
+        ? this.parseSheet<ImportBatchRow>(
+            tables.leases,
+            IMPORT_COLUMNS,
+            LEASE_SHEET_NAME,
+            requireHeaders,
+          )
+        : [],
+      openingBills: tables.openingBills
+        ? this.parseSheet<OpeningBillImportRow>(
+            tables.openingBills,
+            OPENING_BILL_IMPORT_COLUMNS,
+            OPENING_BILLS_SHEET_NAME,
+            requireHeaders,
+          )
+        : [],
+    };
+    return rows;
+  }
+
+  /** 模板的固定首页、旧版账单表名和辅助表沿用原有识别规则。 */
+  private templateTables(workbook: XLSX.WorkBook) {
+    const apartments = this.findSheet(workbook, APARTMENT_IMPORT_SHEET_NAME);
+    const leases = this.findSheet(workbook, LEASE_SHEET_NAME);
+    const rooms = workbook.SheetNames.find(
+      (name) => name.trim() === ROOMS_SHEET_NAME,
+    );
+    const bills = workbook.SheetNames.filter((name) =>
+      [OPENING_BILLS_SHEET_NAME, '期初未结账单'].includes(name.trim()),
+    );
+    if (bills.length > 1)
+      throw new BadRequestException('请将历史账单放在同一张账单工作表');
+    this.assertKnownSheets(workbook);
+    return {
+      apartments: apartmentTable(workbook.Sheets[apartments]),
+      rooms: rooms ? workbook.Sheets[rooms] : undefined,
+      leases: workbook.Sheets[leases],
+      openingBills: bills.length ? workbook.Sheets[bills[0]] : undefined,
+    };
   }
 
   /** 业务工作表必须存在（缺失指名报错，提示使用模板） */
@@ -313,7 +412,7 @@ export class HistoryExcelParser {
   /** 至少一行非空内容（Excel 自动创建的空白 Sheet 排除在外） */
   private hasContent(worksheet: XLSX.WorkSheet | undefined): boolean {
     if (!worksheet) return false;
-    this.assertSheetDimensions(worksheet);
+    assertSheetDimensions(worksheet);
     const rows = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
       header: 1,
       blankrows: false,
@@ -343,27 +442,15 @@ export class HistoryExcelParser {
     }
   }
 
-  /** 在展开单元格数组前限制工作表尺寸，避免伪造范围消耗内存。 */
-  private assertSheetDimensions(worksheet: XLSX.WorkSheet): void {
-    const ref = worksheet['!ref'];
-    if (!ref) return;
-    const range = XLSX.utils.decode_range(ref);
-    const rows = range.e.r - range.s.r + 1;
-    const columns = range.e.c - range.s.c + 1;
-    if (rows > MAX_IMPORT_ROWS + 2 || columns > 100) {
-      throw new BadRequestException(
-        `工作表范围超过上限（最多 ${MAX_IMPORT_ROWS} 行、100 列）`,
-      );
-    }
-  }
-
   /** 解析工作表：校验必填列、跳过空行，按列定义映射字段 */
   private parseSheet<T extends ImportSheetRow>(
     worksheet: XLSX.WorkSheet,
     columns: ImportColumnDescriptor[],
     sheetName: string,
+    requireHeaders: boolean,
   ): T[] {
-    this.assertSheetDimensions(worksheet);
+    const range = assertSheetDimensions(worksheet);
+    if (!range) return [];
     const rows = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
       header: 1,
       blankrows: true,
@@ -429,7 +516,7 @@ export class HistoryExcelParser {
     const missingColumns = columns
       .filter((col) => col.required && columnIndexMap[col.field] === undefined)
       .map((col) => col.header);
-    if (missingColumns.length > 0) {
+    if (requireHeaders && missingColumns.length > 0) {
       throw new BadRequestException(
         `「${sheetName}」缺少必填列：${missingColumns.join('、')}${this.describeHeaders(headerRow)}。请使用模板中的列名，不要修改表头`,
       );
@@ -454,13 +541,22 @@ export class HistoryExcelParser {
         const cell =
           index === undefined
             ? undefined
-            : (worksheet[XLSX.utils.encode_cell({ r: i, c: index })] as
-                XLSX.CellObject | undefined);
+            : (worksheet[
+                XLSX.utils.encode_cell({
+                  r: range.s.r + i,
+                  c: range.s.c + index,
+                })
+              ] as XLSX.CellObject | undefined);
         if (index === undefined) continue;
         if (cell?.t === 'n' && cell.w) raw[index] = cell.w;
       }
       if (this.isEmptyRow(raw, columnIndexMap)) continue;
-      const row = this.mapRow<T>(i + 1, raw, columns, columnIndexMap);
+      const row = this.mapRow<T>(
+        range.s.r + i + 1,
+        raw,
+        columns,
+        columnIndexMap,
+      );
       const values = row as Record<string, unknown>;
       const fees = customColumns.flatMap(({ field }) => {
         const amount = values[field];
@@ -491,7 +587,7 @@ export class HistoryExcelParser {
   ): Partial<Record<string, number>> {
     const indexByHeader = new Map<string, number>();
     headerRow.forEach((name, index) => {
-      indexByHeader.set(name, index);
+      if (name) indexByHeader.set(name, index);
     });
     const map: Partial<Record<string, number>> = {};
     for (const col of columns) {

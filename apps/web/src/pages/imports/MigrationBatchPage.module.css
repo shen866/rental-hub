@@ -1,0 +1,33 @@
+.issuePanel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: var(--space-16);
+  border-radius: var(--radius-card);
+}
+.issuePanel h2 {
+  margin: 0;
+}
+.issuePanel small {
+  font-size: var(--text-meta);
+  color: var(--muted);
+}
+.issuePanel article {
+  padding: var(--space-16) 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.issuePanel article:first-of-type {
+  margin-top: var(--space-12);
+}
+.issuePanel article:last-child {
+  padding-bottom: 0;
+}
+.issuePanel p {
+  margin: var(--space-4) 0;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+}

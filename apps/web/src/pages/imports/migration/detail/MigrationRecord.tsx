@@ -1,3 +1,4 @@
+import MigrationApartmentFields from '../../MigrationApartmentFields';
 import { useState } from 'react';
 import type {
   MigrationContractReviewDto,
@@ -162,7 +163,8 @@ export default function MigrationRecord({
         <h3>{title}</h3>
         <small>第 {rowNumber} 行</small>
       </header>
-      {details.length > 0 && (
+      {sheet === 'apartments' && <MigrationApartmentFields values={values} />}
+      {sheet !== 'apartments' && details.length > 0 && (
         <DescriptionList
           layout="stacked"
           mobileColumns={2}

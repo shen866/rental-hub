@@ -82,6 +82,7 @@ export interface ImportRowError {
 /** 行级提示：不影响提交，供用户核对自动规则的处理结果；sheet 定位合并批次中的工作表 */
 export interface ImportRowWarning {
   rowNumber: number;
+  field?: string;
   sheet?: MigrationSheetKey;
   message: string;
 }

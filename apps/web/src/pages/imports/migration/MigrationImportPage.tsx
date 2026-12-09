@@ -152,7 +152,8 @@ export default function MigrationImportPage({
             className="[margin:var(--space-8)_0_var(--space-16)] text-muted text-ui-meta p-3
             [border:1px_dashed_var(--field-border)] rounded-field [background:var(--adm-color-fill-content)]"
           >
-            每套公寓一个 Excel 文件 · .xlsx · 上限 5 MB
+            支持系统模板、自有明细和分区登记表。每套公寓一个 .xlsx 文件，最大 5
+            MB。上传后可调整字段映射。
           </p>
           <div className="grid grid-cols-[3fr_2fr] gap-2">
             <Button
@@ -163,7 +164,7 @@ export default function MigrationImportPage({
               onClick={() => inputRef.current?.click()}
             >
               <UploadOutline aria-hidden="true" />
-              上传工作簿
+              智能导入
             </Button>
             <Button
               size="small"
