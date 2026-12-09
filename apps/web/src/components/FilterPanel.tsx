@@ -15,7 +15,11 @@ export default function FilterPanel<Filters extends object>({
   empty,
   onApply,
   children,
+  collapseOnDesktop = false,
+  triggerSize = 'small',
 }: {
+  collapseOnDesktop?: boolean;
+  triggerSize?: 'small' | 'middle';
   label: string;
   filters: Filters;
   empty: Filters;
@@ -33,12 +37,13 @@ export default function FilterPanel<Filters extends object>({
     setEdits(null);
   }
 
+  const inline = desktop && !collapseOnDesktop;
   const form = (
     <div
       role="search"
       aria-label={label}
       className={
-        desktop
+        inline
           ? 'min-w-0 flex-1 rounded-ui-card border border-solid border-line bg-surface p-4'
           : undefined
       }
@@ -73,12 +78,12 @@ export default function FilterPanel<Filters extends object>({
     </div>
   );
 
-  return desktop ? (
+  return inline ? (
     form
   ) : (
     <>
       <Button
-        size="small"
+        size={triggerSize}
         color={count ? 'primary' : 'default'}
         fill="outline"
         aria-haspopup="dialog"
