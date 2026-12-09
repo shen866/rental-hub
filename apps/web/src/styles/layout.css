@@ -3,6 +3,38 @@
     @apply flex flex-col gap-(--section-gap);
   }
 
+  .primary-page-inner {
+    @apply mx-auto w-full max-w-(--mobile-page-width) lg:max-w-(--content-width);
+    padding-inline: calc(var(--page-gutter) + env(safe-area-inset-left, 0px))
+      calc(var(--page-gutter) + env(safe-area-inset-right, 0px));
+  }
+
+  .primary-page-header {
+    @apply sticky z-20;
+    --header-color-weight: calc(var(--collapse-progress, 0) * 100%);
+    background-color: color-mix(
+      in srgb,
+      var(--surface) var(--header-color-weight),
+      transparent
+    );
+    top: calc(0px - var(--collapse-distance));
+    padding-top: calc(var(--collapse-distance) + env(safe-area-inset-top, 0px));
+    border-bottom: 1px solid
+      color-mix(in srgb, var(--line) var(--header-color-weight), transparent);
+
+    & h1 {
+      font-size: calc(
+        var(--text-page) + 0.625rem * (1 - var(--collapse-progress, 0))
+      );
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      & h1 {
+        font-size: var(--text-page);
+      }
+    }
+  }
+
   .page-navbar {
     --height: var(--page-header-nav-height);
   }
