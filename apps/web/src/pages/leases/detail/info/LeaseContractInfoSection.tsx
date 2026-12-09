@@ -321,7 +321,12 @@ export default function LeaseContractInfoSection({
                   )}
                 {item.correction && (
                   <DescriptionList
-                    items={correctionChanges(item.before, item.after)}
+                    items={correctionChanges(item.before, item.after).map(
+                      (change) => ({
+                        label: change.label,
+                        value: `${change.before} → ${change.after}`,
+                      }),
+                    )}
                   />
                 )}
               </div>

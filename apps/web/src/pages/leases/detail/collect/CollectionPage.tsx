@@ -18,6 +18,9 @@ import {
   type BillStatementDto,
   type PaymentMethod,
 } from '@rental-hub/api-client';
+import DescriptionList, {
+  type DescriptionItem,
+} from '../../../../components/DescriptionList/DescriptionList';
 import Form from '../../../../components/Form';
 import DetailPageLayout from '../../../../components/DetailPageLayout/DetailPageLayout';
 import useBillStatements from '../../../bills/useBillStatements';
@@ -79,7 +82,8 @@ export default function CollectionPage({
     statementIds?: string[];
     title: string;
     difference?: 'over' | 'short';
-    content: string;
+    amounts: DescriptionItem[];
+    handling?: string;
   } | null>(null);
   const initialIds = statementId
     ? [statementId]
@@ -244,7 +248,7 @@ export default function CollectionPage({
     statements.isSuccess,
   ]);
 
-  /** 提交前核对最新待收额，差额及其去向经确认后才登记实收。 */
+  /** 核对最新待收额，待用户确认金额后登记账单收款。 */
   async function submit(values: CollectionForm) {
     if (
       unavailableIds.length ||
@@ -262,7 +266,11 @@ export default function CollectionPage({
       Toast.show('请核对收款金额');
       return;
     }
-    const receipt = `本次实收 ${formatMoney(amount)}。`;
+    const received = {
+      label: '本次实收',
+      value: formatMoney(amount),
+      valueClassName: 'font-semibold tabular-nums',
+    };
     setChecking(true);
     try {
       let dueCents: number;
@@ -277,21 +285,33 @@ export default function CollectionPage({
         setConfirmation({
           values,
           title: '核对租约收款',
-          content:
-            receipt +
+          amounts: [received],
+          handling:
             '系统将按账期从旧到新核销。少收部分保留待收，多收部分转为租约预付款。',
         });
         return;
       }
       const difference = Math.round(amount * 100) - dueCents;
       const statementIds = hasBills ? selected : undefined;
+      const subject = singleBill ? '本账单' : hasBills ? '所选账单' : '本租约';
+      const amounts = [
+        {
+          label: `${subject}待收`,
+          value: formatMoney(dueCents / 100),
+          valueClassName: 'tabular-nums',
+        },
+        received,
+      ];
       if (difference === 0) {
-        collection.mutate({ values, statementIds });
+        setConfirmation({
+          values,
+          statementIds,
+          title: '确认全额收款？',
+          amounts,
+        });
         return;
       }
       const delta = formatMoney(Math.abs(difference) / 100);
-      const subject = singleBill ? '本账单' : hasBills ? '所选账单' : '本租约';
-      const summary = `${subject}待收 ${formatMoney(dueCents / 100)}，本次实收 ${formatMoney(amount)}。`;
       const handling =
         difference < 0
           ? singleBill
@@ -305,7 +325,8 @@ export default function CollectionPage({
         statementIds,
         difference: difference > 0 ? 'over' : 'short',
         title: `确认${difference > 0 ? '多收' : '少收'} ${delta}？`,
-        content: summary + handling,
+        amounts,
+        handling,
       });
     } catch (error) {
       Toast.show({ icon: 'fail', content: getErrorMessage(error) });
@@ -336,7 +357,16 @@ export default function CollectionPage({
           {confirmation?.title}
         </span>
       }
-      content={confirmation?.content}
+      content={
+        confirmation && (
+          <div className="text-start">
+            <DescriptionList layout="rows" items={confirmation.amounts} />
+            {confirmation.handling && (
+              <p className="mt-2 supporting-text">{confirmation.handling}</p>
+            )}
+          </div>
+        )
+      }
       actions={[
         [
           {

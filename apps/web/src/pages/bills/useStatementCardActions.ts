@@ -5,7 +5,10 @@ import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 
 /** 整单卡片的查看、分享和收款入口按同一套权限及余额显示。 */
-export default function useStatementCardActions(statement: BillStatementDto) {
+export default function useStatementCardActions(
+  statement: BillStatementDto,
+  { showCollectAction = true } = {},
+) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [sharing, setSharing] = useState(false);
@@ -14,7 +17,7 @@ export default function useStatementCardActions(statement: BillStatementDto) {
     ...(canCollect
       ? [{ key: 'share', text: '分享账单', onClick: () => setSharing(true) }]
       : []),
-    ...(canCollect && statement.collectibleAmount > 0
+    ...(showCollectAction && canCollect && statement.collectibleAmount > 0
       ? [
           {
             key: 'collect',
@@ -44,11 +47,5 @@ export default function useStatementCardActions(statement: BillStatementDto) {
     onView: () => void navigate(`/bills/${statement.id}`),
     sharing,
     closeShare: () => setSharing(false),
-    openFee: (feeId: string) => {
-      void navigate({
-        pathname: `/bills/${statement.id}`,
-        search: new URLSearchParams({ fee: feeId }).toString(),
-      });
-    },
   };
 }

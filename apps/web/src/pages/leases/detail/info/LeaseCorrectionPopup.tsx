@@ -13,9 +13,9 @@ import {
   type LeaseCorrectionPreviewDto,
   type PreviewLeaseCorrectionDto,
 } from '@rental-hub/api-client';
+import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
 import Form from '../../../../components/Form';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
-import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
 import FullPageTaskLayout from '../../../../components/FullPageTaskLayout';
 import { formatMoney, getErrorMessage } from '../../../../lib/format';
 import { amountRule } from '../../../../lib/amount-rule';
@@ -301,47 +301,90 @@ export default function LeaseCorrectionPopup({
                   />
                 </Form.Item>
               </div>
-              {review && (
-                <>
-                  <h3>{version.title} · 更正内容</h3>
+            </Form>
+            {review && (
+              <>
+                <section aria-label="更正内容">
+                  <div className="section-heading">
+                    <h3>{version.title} · 更正内容</h3>
+                    <Button
+                      size="small"
+                      fill="none"
+                      color="primary"
+                      disabled={busy}
+                      onClick={() => setReview(undefined)}
+                    >
+                      返回修改
+                    </Button>
+                  </div>
                   <DescriptionList
+                    layout="rows"
                     items={[
-                      ...correctionChanges(version, review.input),
+                      ...correctionChanges(version, review.input).map(
+                        (change, index) => ({
+                          id: index,
+                          label: change.label,
+                          value: (
+                            <>
+                              <span className="text-muted">
+                                {change.before} →{' '}
+                              </span>
+                              <strong>{change.after}</strong>
+                            </>
+                          ),
+                        }),
+                      ),
                       { label: '更正原因', value: review.input.reason },
                     ]}
                   />
-                  <h3>已出账差额</h3>
+                </section>
+                <section aria-label="已出账差额">
+                  <h3 className="mbs-4 mbe-1 pbs-3 [border-block-start:1px_solid_var(--line)] text-ui-secondary">
+                    已出账差额
+                  </h3>
                   {review.preview.nextBillingDate && (
-                    <p>下次出账日 {review.preview.nextBillingDate}</p>
+                    <DescriptionList
+                      layout="rows"
+                      items={[
+                        {
+                          label: '下次出账日',
+                          value: review.preview.nextBillingDate,
+                        },
+                      ]}
+                    />
                   )}
                   {review.preview.lines.length ? (
-                    review.preview.lines.map((line) => (
-                      <p key={line.ref + line.name}>
-                        <strong>
-                          {line.name} · {line.amount > 0 ? '补收' : '调减'}{' '}
-                          {formatMoney(Math.abs(line.amount))}
-                        </strong>
-                        <br />
-                        {line.periodStart} 至 {line.periodEnd}
-                        <br />
-                        {line.ref} · 已收 {formatMoney(line.collected)}
-                        {line.refund > 0 &&
-                          ` · 待退 ${formatMoney(line.refund)}`}
-                      </p>
-                    ))
+                    <div className="mt-3">
+                      {review.preview.lines.map((line) => (
+                        <div className="record-row" key={line.ref + line.name}>
+                          <div className="record-heading">
+                            <strong className="record-title">
+                              {line.name}
+                            </strong>
+                            <strong className="record-title">
+                              {line.amount > 0 ? '补收' : '调减'}{' '}
+                              {formatMoney(Math.abs(line.amount))}
+                            </strong>
+                          </div>
+                          <p className="meta-text mt-1">
+                            账期 {line.periodStart} 至 {line.periodEnd}
+                          </p>
+                          <p className="meta-text">
+                            {line.ref} · 已收 {formatMoney(line.collected)}
+                            {line.refund > 0 &&
+                              ` · 待退 ${formatMoney(line.refund)}`}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
                   ) : (
-                    <p>本次更正无需开具差额账单。</p>
+                    <p className="supporting-text">
+                      本次更正无需开具差额账单。
+                    </p>
                   )}
-                  <Button
-                    size="small"
-                    disabled={busy}
-                    onClick={() => setReview(undefined)}
-                  >
-                    返回修改
-                  </Button>
-                </>
-              )}
-            </Form>
+                </section>
+              </>
+            )}
           </>
         )}
       </AsyncContent>

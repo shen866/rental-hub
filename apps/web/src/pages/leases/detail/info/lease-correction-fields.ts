@@ -13,16 +13,19 @@ export function correctionChanges(
   before: Partial<LeaseCorrectionVersionDto>,
   after: Partial<LeaseCorrectionVersionDto>,
 ) {
-  const rows: { label: string; value: string }[] = correctionAmounts
-    .filter(({ key }) => before[key] !== after[key])
-    .map(({ key, label, unit }) => ({
-      label,
-      value: `${before[key]} → ${after[key]} ${unit}`,
-    }));
+  const rows: { label: string; before: string; after: string }[] =
+    correctionAmounts
+      .filter(({ key }) => before[key] !== after[key])
+      .map(({ key, label, unit }) => ({
+        label,
+        before: `${before[key]} ${unit}`,
+        after: `${after[key]} ${unit}`,
+      }));
   if (before.paymentDay !== after.paymentDay && after.paymentDay !== undefined)
     rows.push({
       label: '付款日',
-      value: `${before.paymentDay ?? '未录入'} → ${after.paymentDay} 日`,
+      before: before.paymentDay == null ? '未录入' : `${before.paymentDay} 日`,
+      after: `${after.paymentDay} 日`,
     });
   if (
     before.depositAmount !== after.depositAmount &&
@@ -30,12 +33,14 @@ export function correctionChanges(
   )
     rows.push({
       label: '房租押金',
-      value: `${formatMoney(before.depositAmount)} → ${formatMoney(after.depositAmount)}`,
+      before: formatMoney(before.depositAmount),
+      after: formatMoney(after.depositAmount),
     });
   if (before.rentCycle !== after.rentCycle && after.rentCycle)
     rows.push({
       label: '付款周期',
-      value: `${rentCycleLabels[before.rentCycle ?? ''] ?? '未录入'} → ${rentCycleLabels[after.rentCycle]}`,
+      before: rentCycleLabels[before.rentCycle ?? ''] ?? '未录入',
+      after: rentCycleLabels[after.rentCycle],
     });
   for (const [key, label] of [
     ['startDate', '起租日'],
@@ -44,7 +49,8 @@ export function correctionChanges(
     if (after[key] !== undefined && before[key] !== after[key])
       rows.push({
         label,
-        value: `${before[key] ?? '不定期'} → ${after[key] ?? '不定期'}`,
+        before: before[key] ?? '不定期',
+        after: after[key] ?? '不定期',
       });
   }
   const oldFees = new Map(before.fees?.map((f) => [f.name, f.amount]));
@@ -53,13 +59,15 @@ export function correctionChanges(
     if (oldFees.get(name) !== newFees.get(name))
       rows.push({
         label: name,
-        value: `${oldFees.has(name) ? formatMoney(oldFees.get(name)) : '无'} → ${newFees.has(name) ? formatMoney(newFees.get(name)) : '无'}`,
+        before: oldFees.has(name) ? formatMoney(oldFees.get(name)) : '无',
+        after: newFees.has(name) ? formatMoney(newFees.get(name)) : '无',
       });
   }
   if (before.note !== after.note)
     rows.push({
       label: '备注',
-      value: `${before.note || '无'} → ${after.note || '无'}`,
+      before: before.note || '无',
+      after: after.note || '无',
     });
   return rows;
 }
