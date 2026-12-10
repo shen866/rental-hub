@@ -1,4 +1,4 @@
-import { ROOM_IMPORT_STATUSES } from './types/operation-import-row.type';
+import { ROOM_IMPORT_STATUSES } from './operation-import-columns';
 
 export const importChoices = {
   rentCycle: ['月付'],

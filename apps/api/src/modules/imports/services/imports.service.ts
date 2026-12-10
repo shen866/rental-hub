@@ -4,55 +4,55 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Apartment } from '../apartments/entities/apartment.entity';
+import { Apartment } from '../../apartments/entities/apartment.entity';
 import { DataSource, EntityManager, In, Raw } from 'typeorm';
-import { PaginatedResult } from '../../common/dto/paginated-result.dto';
-import { businessToday } from '../../common/utils/date.util';
-import { paginate } from '../../common/utils/paginate';
-import { AuditService } from '../audit';
+import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
+import { businessToday } from '../../../common/utils/date.util';
+import { paginate } from '../../../common/utils/paginate';
+import { AuditService } from '../../audit';
 import {
   resolveWorkbookRows,
   workbookApartmentCode,
-} from './apartment-workbook';
-import { standardFeeRates } from './apartment-lease-defaults';
-import { monthlyFeesSchema } from './lease-fees';
-import { migrationReview } from './migration-review';
-import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
-import { BatchReviewDto, ResolveMissingRoomDto } from './dto/batch-review.dto';
-import { SaveMappingDto } from './dto/workbook-preview.dto';
-import { migrationSheets } from './migration-sheets';
+} from '../workbook/apartment-workbook';
+import { standardFeeRates } from '../billing/apartment-lease-defaults';
+import { monthlyFeesSchema } from '../billing/lease-fees';
+import { migrationReview } from '../workbook/migration-review';
+import { Lease, LeaseStatus } from '../../leases/entities/lease.entity';
+import { BatchReviewDto, ResolveMissingRoomDto } from '../dto/batch-review.dto';
+import { SaveMappingDto } from '../dto/workbook-preview.dto';
+import { migrationSheets } from '../sheets/migration-sheets';
 import {
   ImportBatch,
   ImportBatchKind,
   ImportBatchStatus,
-} from './entities/import-batch.entity';
-import { HistoryExcelParser } from './parsers/history-excel.parser';
-import { apartmentArchive } from './exporters/apartment-archive';
-import { loadMigrationRows } from './exporters/system-data-export';
-import { MigrationImporter } from './importers/migration-importer';
-import { predictApartmentImportWarnings } from './importers/apartment-master-lease-importer';
+} from '../entities/import-batch.entity';
+import { HistoryExcelParser } from '../parsers/history-excel.parser';
+import { apartmentArchive } from '../exporters/apartment-archive';
+import { loadMigrationRows } from '../exporters/system-data-export';
+import { MigrationImporter } from '../importers/migration-importer';
+import { predictApartmentImportWarnings } from '../importers/apartment-master-lease-importer';
 import {
   HistoryRowValidator,
   normalizeHistoryDate,
-} from './validators/history-row.validator';
-import { ApartmentImportRowValidator } from './validators/apartment-import-row.validator';
-import { MigrationConfirmResultDto } from './dto/migration-confirm-result.dto';
-import { ListImportBatchesQueryDto } from './dto/list-import-batches-query.dto';
+} from '../validators/history-row.validator';
+import { ApartmentImportRowValidator } from '../validators/apartment-import-row.validator';
+import { MigrationConfirmResultDto } from '../dto/migration-confirm-result.dto';
+import { ListImportBatchesQueryDto } from '../dto/list-import-batches-query.dto';
 import type {
   MigrationBatchResult,
   MigrationBatchRows,
-} from './types/migration-batch.type';
+} from '../types/migration-batch.type';
 import {
   APARTMENTS_SHEET,
   LEASES_SHEET,
   type MigrationSheetKey,
-} from './types/migration-sheet.type';
-import { MAX_IMPORT_ROWS } from './types/history-row.type';
+} from '../types/migration-sheet.type';
+import { MAX_IMPORT_ROWS } from '../types/history-row.type';
 import type {
   ImportBatchRow,
   ImportRowError,
   ImportRowWarning,
-} from './types/history-row.type';
+} from '../types/history-row.type';
 
 /** 提交迁入使用的全局咨询锁，防止并发提交互相争用编号与房间 */
 const IMPORT_LOCK_KEY = 1788800000;

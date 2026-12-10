@@ -1,23 +1,28 @@
 import { MAX_IMPORT_ROWS } from '../types/history-row.type';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import * as XLSX from 'xlsx';
-import { workbookApartmentCode } from '../apartment-workbook';
-import { APARTMENT_IMPORT_COLUMNS } from '../apartment-import-columns';
+import { workbookApartmentCode } from '../workbook/apartment-workbook';
+import { APARTMENT_IMPORT_COLUMNS } from '../sheets/apartment-import-columns';
 import {
   cycleMonths,
   monthlyFeeHeader,
   readAdditionalFees,
-} from '../lease-fees';
-import { IMPORT_COLUMNS, legacyLeaseColumns } from '../history-columns';
+} from '../billing/lease-fees';
+import {
+  IMPORT_COLUMNS,
+  legacyLeaseColumns,
+} from '../sheets/lease-import-columns';
+import type {
+  OpeningBillImportRow,
+  RoomImportRow,
+} from '../types/operation-import-row.type';
 import {
   OPENING_BILL_IMPORT_COLUMNS,
   OPENING_BILLS_SHEET_NAME,
   ROOM_IMPORT_COLUMNS,
   LEGACY_ROOMS_SHEET_NAME,
   ROOMS_SHEET_NAME,
-  type OpeningBillImportRow,
-  type RoomImportRow,
-} from '../types/operation-import-row.type';
+} from '../sheets/operation-import-columns';
 import type { MigrationBatchRows } from '../types/migration-batch.type';
 import type { MigrationSheetKey } from '../types/migration-sheet.type';
 import { writeMigrationWorkbook } from './migration-list-validation';

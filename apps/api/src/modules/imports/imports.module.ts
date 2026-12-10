@@ -19,8 +19,8 @@ import { MigrationImporter } from './importers/migration-importer';
 import { OperationImporter } from './importers/operation-importer';
 import { ApartmentImportRowValidator } from './validators/apartment-import-row.validator';
 import { HistoryRowValidator } from './validators/history-row.validator';
-import { MigrationImportsController } from './migration-imports.controller';
-import { ImportsService } from './imports.service';
+import { MigrationImportsController } from './controllers/migration-imports.controller';
+import { ImportsService } from './services/imports.service';
 
 /**
  * 数据迁移：单 Excel 双工作表（公寓台账 + 租约台账）批次导入、在线编辑、提交即启用经营。

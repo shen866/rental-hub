@@ -9,7 +9,7 @@ import {
   NEVER_SETTLED,
   exportedBillingMonth,
   firstImportedCycle,
-} from '../billing-month';
+} from '../billing/billing-month';
 import { checkSourceBillIds } from '../validators/source-bill.validator';
 import { Injectable } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';

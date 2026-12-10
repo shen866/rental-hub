@@ -1,9 +1,9 @@
-import { standardFeeRates } from '../apartment-lease-defaults';
+import { standardFeeRates } from '../billing/apartment-lease-defaults';
 import { registerImportChoices } from './migration-list-validation';
 import { BadRequestException } from '@nestjs/common';
 import * as XLSX from 'xlsx';
-import { apartmentFormSections } from '../apartment-form-sections';
-import { APARTMENT_IMPORT_COLUMNS } from '../apartment-import-columns';
+import { apartmentFormSections } from '../sheets/apartment-form-sections';
+import { APARTMENT_IMPORT_COLUMNS } from '../sheets/apartment-import-columns';
 import type {
   ApartmentImportRow,
   ApartmentImportRowField,

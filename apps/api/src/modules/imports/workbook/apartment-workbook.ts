@@ -1,7 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
-import { standardFeeRates, utilityDefaults } from './apartment-lease-defaults';
-import type { MigrationBatchRows } from './types/migration-batch.type';
-import { normalizeApartmentCode } from './validators/migration-cross-sheet.validator';
+import {
+  standardFeeRates,
+  utilityDefaults,
+} from '../billing/apartment-lease-defaults';
+import type { MigrationBatchRows } from '../types/migration-batch.type';
+import { normalizeApartmentCode } from '../validators/migration-cross-sheet.validator';
 
 /** 新接管及补录已有公寓都必须能从工作簿确定唯一公寓编号。 */
 export function workbookApartmentCode(rows: MigrationBatchRows) {

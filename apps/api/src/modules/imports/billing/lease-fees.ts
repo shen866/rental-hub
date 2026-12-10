@@ -1,11 +1,14 @@
 import { standardFeeRates } from './apartment-lease-defaults';
-import type { ImportBatchRow } from './types/history-row.type';
-import { mulMoney } from '../../common/utils/money.util';
-import { CYCLE_MONTHS } from '../leases/entities/lease.entity';
+import type { ImportBatchRow } from '../types/history-row.type';
+import { mulMoney } from '../../../common/utils/money.util';
+import { CYCLE_MONTHS } from '../../leases/entities/lease.entity';
 import { IMPORT_RENT_CYCLES } from './rent-cycle';
-import { IMPORT_COLUMNS, legacyLeaseColumns } from './history-columns';
+import {
+  IMPORT_COLUMNS,
+  legacyLeaseColumns,
+} from '../sheets/lease-import-columns';
 import { z } from 'zod';
-import { LeaseFeeCategory } from '../leases/entities/lease-fee.entity';
+import { LeaseFeeCategory } from '../../leases/entities/lease-fee.entity';
 
 export const FEE_FIELDS = [
   ['managementFee', LeaseFeeCategory.MANAGEMENT, '管理费'],

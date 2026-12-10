@@ -1,4 +1,4 @@
-import type { ImportColumnDescriptor } from './types/history-row.type';
+import type { ImportColumnDescriptor } from '../types/history-row.type';
 
 /** 每组从指定字段开始，分组顺序沿用业务表列序，自定义月费紧跟标准月费。 */
 export const detailSections: Record<string, Record<string, string>> = {

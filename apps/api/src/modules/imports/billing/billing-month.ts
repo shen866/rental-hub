@@ -1,5 +1,5 @@
-import { rentDay, rentMonthStart } from '../bills';
-import { CYCLE_MONTHS, RentCycle } from '../leases/entities/lease.entity';
+import { rentDay, rentMonthStart } from '../../bills';
+import { CYCLE_MONTHS, RentCycle } from '../../leases/entities/lease.entity';
 import { IMPORT_RENT_CYCLES } from './rent-cycle';
 
 export const NEVER_SETTLED = '尚未结清';

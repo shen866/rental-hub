@@ -1,4 +1,4 @@
-import { detailSections } from '../detail-form-sections';
+import { detailSections } from '../sheets/detail-form-sections';
 import * as XLSX from 'xlsx';
 import {
   registerBillTypeChoices,

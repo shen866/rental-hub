@@ -1,4 +1,4 @@
-import type { ApartmentLeaseDefaults } from '../apartment-lease-defaults';
+import type { ApartmentLeaseDefaults } from '../billing/apartment-lease-defaults';
 
 /** 公寓迁入：一行 = 一套公寓 + 一份拿房合同（+房东建档 + 押金按已付登记）。 */
 

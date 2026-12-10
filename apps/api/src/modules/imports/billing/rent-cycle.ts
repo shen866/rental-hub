@@ -1,4 +1,4 @@
-import { RentCycle } from '../leases/entities/lease.entity';
+import { RentCycle } from '../../leases/entities/lease.entity';
 
 export const rentCycleLabels = {
   [RentCycle.MONTHLY]: '月付',

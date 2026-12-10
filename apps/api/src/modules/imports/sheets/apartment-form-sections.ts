@@ -1,4 +1,4 @@
-import type { ApartmentImportRowField } from './types/apartment-row.type';
+import type { ApartmentImportRowField } from '../types/apartment-row.type';
 
 export const apartmentFormSections: {
   title: string;

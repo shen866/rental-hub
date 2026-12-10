@@ -6,7 +6,7 @@ import {
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { write } from 'xlsx-js-style';
 import { utils, type WorkBook, type WorkSheet } from 'xlsx';
-import { choicesForField } from '../import-choices';
+import { choicesForField } from '../sheets/import-choices';
 
 type ListRule = { address: string; formula: string };
 

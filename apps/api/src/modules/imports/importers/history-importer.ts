@@ -1,23 +1,23 @@
-import { standardFeeRates } from '../apartment-lease-defaults';
+import { standardFeeRates } from '../billing/apartment-lease-defaults';
 import {
   readServiceAgreements,
   readCheckoutPlan,
-} from '../formal-lease-snapshot';
+} from '../parsers/formal-lease-snapshot';
 import { LeaseChargeAgreementsService } from '../../bills';
 import {
   saveMeterReading,
   updateImportedBaselineReading,
   MetersService,
 } from '../../apartments';
-import { firstImportedCycle } from '../billing-month';
+import { firstImportedCycle } from '../billing/billing-month';
 import {
   cycleMonths,
   standardFeesForCycle,
   FEE_FIELDS,
   readAdditionalFees,
-} from '../lease-fees';
+} from '../billing/lease-fees';
 import { mulMoney } from '../../../common/utils/money.util';
-import { IMPORT_RENT_CYCLES } from '../rent-cycle';
+import { IMPORT_RENT_CYCLES } from '../billing/rent-cycle';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Not, EntityManager, Raw, In, IsNull, MoreThan } from 'typeorm';
 import {

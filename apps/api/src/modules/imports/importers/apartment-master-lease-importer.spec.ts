@@ -1,4 +1,4 @@
-import { firstCycleFrom } from '../billing-month';
+import { firstCycleFrom } from '../billing/billing-month';
 import { ApartmentsService, saveMeterReading } from '../../apartments';
 import { MasterLeaseLifecycleService } from '../../master-leases';
 import { LandlordsService } from '../../landlords';

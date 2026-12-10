@@ -18,7 +18,7 @@ import {
 import { unzipSync } from 'fflate';
 import type { INestApplication } from '@nestjs/common';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
-import { ImportsService } from '../src/modules/imports/imports.service';
+import { ImportsService } from '../src/modules/imports/services/imports.service';
 import { HistoryExcelParser } from '../src/modules/imports/parsers/history-excel.parser';
 import { createTestApp, createUser } from './helpers';
 

@@ -5,10 +5,10 @@ import {
   ImportBatch,
   ImportBatchKind,
   ImportBatchStatus,
-} from './entities/import-batch.entity';
-import type { MigrationBatchRows } from './types/migration-batch.type';
-import type { ApartmentImportRow } from './types/apartment-row.type';
-import type { ImportBatchRow } from './types/history-row.type';
+} from '../entities/import-batch.entity';
+import type { MigrationBatchRows } from '../types/migration-batch.type';
+import type { ApartmentImportRow } from '../types/apartment-row.type';
+import type { ImportBatchRow } from '../types/history-row.type';
 const KIND = ImportBatchKind.MIGRATION;
 
 const apartmentRow = (

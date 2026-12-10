@@ -35,6 +35,85 @@ function fixture(headers: string[] = ['房号', '房态', '备注']) {
 }
 
 describe('自有台账识别与列映射', () => {
+  it.each([
+    [
+      '公寓列表',
+      'apartments',
+      ['房东合同押金', '房东押金余额', '默认月网费'],
+      ['depositAmount', 'depositPaidAmount', 'defaultMonthlyNetworkFee'],
+    ],
+    [
+      '房间列表',
+      'rooms',
+      ['卧室间数', '卫生间数量', '客厅数量'],
+      ['bedroomCount', 'bathroomCount', 'livingRoomCount'],
+    ],
+    [
+      '租约台账',
+      'leases',
+      ['承租人姓名', '电费单价（元/度）', '上期电表读数', '月费：车位费'],
+      ['tenantName', 'powerUnitPrice', 'powerBaseline', 'monthlyFee:车位费'],
+    ],
+    [
+      '费用清单',
+      'openingBills',
+      ['账单总额', '已结算金额', '付款截止日期'],
+      ['amount', 'settledAmount', 'dueDate'],
+    ],
+    [
+      '拿房记录',
+      'apartments',
+      ['房主电话', '每月给房东多少钱'],
+      ['landlordPhone', 'rentAmount'],
+    ],
+    [
+      '房型记录',
+      'rooms',
+      ['几室', '几厅', '几卫'],
+      ['bedroomCount', 'livingRoomCount', 'bathroomCount'],
+    ],
+    [
+      '出租记录',
+      'leases',
+      ['谁租的', '几号交租', '一度电多少钱', '上次电表数'],
+      ['tenantName', 'paymentDay', 'powerUnitPrice', 'powerBaseline'],
+    ],
+    [
+      '收支记录',
+      'openingBills',
+      ['这单多少钱', '已经结了多少钱', '最晚哪天交'],
+      ['amount', 'settledAmount', 'dueDate'],
+    ],
+  ] as const)('识别%s中的常见表头', (name, target, headers, expected) => {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([[...headers], headers.map(() => 1)]),
+      name,
+    );
+    const [source] = routeWorkbook(book, Buffer.alloc(0)).preview.sheets;
+    expect(source.suggestedTarget).toBe(target);
+    expect(source.suggestions.find((s) => s.target === target)?.fields).toEqual(
+      expected,
+    );
+  });
+  it.each([
+    [['房租'], ['rentAmount']],
+    [['整租租金'], ['rentAmount']],
+    [
+      ['房租', '整租租金'],
+      ['', 'rentAmount'],
+    ],
+  ])('在公寓详情中匹配租金字段 %j', (headers, expected) => {
+    const book = XLSX.utils.book_new();
+    const sheet = XLSX.utils.aoa_to_sheet(headers.map((h) => [h, 3200]));
+    XLSX.utils.book_append_sheet(book, sheet, '公寓详情');
+    const [source] = routeWorkbook(book, Buffer.alloc(0)).preview.sheets;
+    expect(source.suggestedTarget).toBe('apartments');
+    expect(
+      source.suggestions.find((s) => s.target === 'apartments')?.fields,
+    ).toEqual(expected);
+  });
   it('将分区登记表的标签与下方原值合成一套公寓，旧版房东总表保留供核对', () => {
     const buffer = parser.buildMigrationWorkbook({
       apartments: [

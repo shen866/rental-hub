@@ -1,16 +1,16 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { migrationColumnTitle } from './migration-sheet-style';
 import * as XLSX from 'xlsx';
-import { APARTMENT_IMPORT_COLUMNS } from '../apartment-import-columns';
-import { migrationSheets } from '../migration-sheets';
-import { IMPORT_COLUMNS } from '../history-columns';
+import { APARTMENT_IMPORT_COLUMNS } from '../sheets/apartment-import-columns';
+import { migrationSheets } from '../sheets/migration-sheets';
+import { IMPORT_COLUMNS } from '../sheets/lease-import-columns';
 import { HistoryExcelParser, ISSUES_SHEET_NAME } from './history-excel.parser';
 import { APARTMENT_IMPORT_SHEET_NAME } from '../types/apartment-row.type';
 import { LEASE_SHEET_NAME } from '../types/history-row.type';
 import {
   OPENING_BILLS_SHEET_NAME,
   ROOMS_SHEET_NAME,
-} from '../types/operation-import-row.type';
+} from '../sheets/operation-import-columns';
 
 const parser = new HistoryExcelParser();
 

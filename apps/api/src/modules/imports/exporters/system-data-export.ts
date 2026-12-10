@@ -1,4 +1,4 @@
-import { exportedBillingMonth } from '../billing-month';
+import { exportedBillingMonth } from '../billing/billing-month';
 import { summarizeKeys } from '../../deposit-accounts';
 import { KeyRecord } from '../../leases/entities/key-record.entity';
 import {
@@ -6,8 +6,8 @@ import {
   payableItemLabels,
   receivableCategoryLabels,
 } from '../../../shared/opening-bill-categories';
-import { rentCycleLabels } from '../rent-cycle';
-import { FEE_FIELDS } from '../lease-fees';
+import { rentCycleLabels } from '../billing/rent-cycle';
+import { FEE_FIELDS } from '../billing/lease-fees';
 import { LeaseCharge } from '../../bills/entities/lease-charge.entity';
 import { LeaseFeeCategory } from '../../leases/entities/lease-fee.entity';
 import { isNetworkFee } from '../../leases/entities/network-fee';
@@ -37,7 +37,7 @@ import {
   MasterLeaseStatus,
 } from '../../master-leases/entities/master-lease.entity';
 import { LandlordDeposit } from '../../deposit-accounts/entities/landlord-deposit.entity';
-import { ROOM_IMPORT_STATUSES } from '../types/operation-import-row.type';
+import { ROOM_IMPORT_STATUSES } from '../sheets/operation-import-columns';
 import type { MigrationBatchRows } from '../types/migration-batch.type';
 
 const roomLabels = new Map(

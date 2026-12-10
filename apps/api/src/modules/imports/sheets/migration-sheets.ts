@@ -1,15 +1,15 @@
-import { openingBillChoices } from '../../shared/opening-bill-categories';
+import { openingBillChoices } from '../../../shared/opening-bill-categories';
 import { detailFormSections } from './detail-form-sections';
 import { choicesForField } from './import-choices';
 import { apartmentFormSections } from './apartment-form-sections';
 import { APARTMENT_IMPORT_COLUMNS } from './apartment-import-columns';
-import { IMPORT_COLUMNS } from './history-columns';
+import { IMPORT_COLUMNS } from './lease-import-columns';
 import {
   ROOM_IMPORT_COLUMNS,
   OPENING_BILL_IMPORT_COLUMNS,
-} from './types/operation-import-row.type';
+} from './operation-import-columns';
 
-import type { ImportColumnDescriptor } from './types/history-row.type';
+import type { ImportColumnDescriptor } from '../types/history-row.type';
 
 const editableColumns = (columns: ImportColumnDescriptor[]) =>
   columns

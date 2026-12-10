@@ -1,4 +1,4 @@
-import { resolveWorkbookRows } from './apartment-workbook';
+import { resolveWorkbookRows } from '../workbook/apartment-workbook';
 import { cycleMonths, standardFeesForCycle } from './lease-fees';
 
 it('月付沿用费用月价，保留零值和台账覆盖金额', () => {

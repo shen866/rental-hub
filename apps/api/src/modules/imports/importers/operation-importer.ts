@@ -1,5 +1,5 @@
 import { openingBillChoices } from '../../../shared/opening-bill-categories';
-import { importChoices } from '../import-choices';
+import { importChoices } from '../sheets/import-choices';
 import { normalizeHistoryDate } from '../validators/history-row.validator';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
@@ -15,13 +15,15 @@ import {
 } from '../../master-leases/entities/master-lease.entity';
 import type { ImportRowError } from '../types/history-row.type';
 import { MAX_ROOM_COUNT } from '../../../shared/room-layout';
+import type {
+  OpeningBillImportRow,
+  RoomImportRow,
+} from '../types/operation-import-row.type';
 import {
   ROOM_IMPORT_COLUMNS,
   ROOM_IMPORT_STATUS_HINT,
   ROOM_IMPORT_STATUSES,
-  type OpeningBillImportRow,
-  type RoomImportRow,
-} from '../types/operation-import-row.type';
+} from '../sheets/operation-import-columns';
 import { normalizeApartmentCode } from '../validators/migration-cross-sheet.validator';
 
 @Injectable()

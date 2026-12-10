@@ -1,4 +1,4 @@
-import { ImportColumnDescriptor } from './types/history-row.type';
+import { ImportColumnDescriptor } from '../types/history-row.type';
 
 /**
  * 「租约台账」列定义（顺序即模板列顺序），模板下载、导出、解析与在线编辑字段白名单共用。

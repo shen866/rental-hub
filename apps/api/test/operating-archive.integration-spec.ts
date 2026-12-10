@@ -20,7 +20,7 @@ import { Expense } from '../src/modules/expenses/entities/expense.entity';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
 import { LeaseCharge } from '../src/modules/bills/entities/lease-charge.entity';
 import { LedgerService } from '../src/modules/ledger/ledger.service';
-import { ImportsService } from '../src/modules/imports/imports.service';
+import { ImportsService } from '../src/modules/imports/services/imports.service';
 import { MigrationImporter } from '../src/modules/imports/importers/migration-importer';
 import { apartmentArchive } from '../src/modules/imports/exporters/apartment-archive';
 import { loadMigrationRows } from '../src/modules/imports/exporters/system-data-export';

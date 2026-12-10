@@ -1,12 +1,12 @@
 import {
   LEGACY_ROOMS_SHEET_NAME,
   ROOMS_SHEET_NAME,
-} from '../types/operation-import-row.type';
+} from '../sheets/operation-import-columns';
 import { isDetailSectionRow } from './migration-sheet-style';
 import * as XLSX from 'xlsx';
 import { BadRequestException } from '@nestjs/common';
 import { MAX_IMPORT_ROWS } from '../types/history-row.type';
-import { apartmentFormSections } from '../apartment-form-sections';
+import { apartmentFormSections } from '../sheets/apartment-form-sections';
 import { fieldLabels, normalizeHeader } from './sheet-field-matching';
 
 const MAX_COLUMNS = 100;

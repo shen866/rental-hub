@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { TerminationReason } from '../../shared/termination-reason.enum';
-import { isNetworkFee } from '../leases/entities/network-fee';
+import { TerminationReason } from '../../../shared/termination-reason.enum';
+import { isNetworkFee } from '../../leases/entities/network-fee';
 
 const charge = z.object({
   name: z.string().trim().min(1).max(50),

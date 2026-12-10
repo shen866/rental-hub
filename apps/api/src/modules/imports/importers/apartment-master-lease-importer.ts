@@ -1,5 +1,5 @@
 import { ApartmentManagementService } from '../../master-leases';
-import { firstImportedCycle } from '../billing-month';
+import { firstImportedCycle } from '../billing/billing-month';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
 import { businessToday } from '../../../common/utils/date.util';
