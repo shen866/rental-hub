@@ -636,7 +636,14 @@ describe('PaymentsService', () => {
 
     it('第三方交易号重复回调直接返回原收款', async () => {
       leasesRepo.findOne.mockResolvedValue(lease);
-      const existing = { id: 'p1', transactionId: 'txn-1', amount: 800 };
+      const existing = {
+        id: 'p1',
+        leaseId: 'l1',
+        transactionId: 'txn-1',
+        amount: 800,
+        discountAmount: 0,
+        method: PaymentMethod.WECHAT,
+      };
       paymentsRepo.findOne.mockResolvedValue(existing);
       const result = await service.recordLeasePayment('l1', 'u1', {
         requestId: 'request-1',

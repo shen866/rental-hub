@@ -690,13 +690,6 @@ export class PaymentsService {
       if (!isImportedLeaseManaged(lease.importHandover))
         throw new BadRequestException('该租约尚未完成数据迁移');
 
-      if (request.transactionId) {
-        const processed = await this.findTransaction(
-          request.transactionId,
-          manager,
-        );
-        if (processed) return [processed];
-      }
       const replay = await this.replayRequest(
         request.requestId,
         request,
@@ -828,10 +821,6 @@ export class PaymentsService {
       return await this.dataSource.transaction(record);
     } catch (error) {
       if (!this.isUniqueViolation(error)) throw error;
-      if (request.transactionId) {
-        const processed = await this.findTransaction(request.transactionId);
-        if (processed) return [processed];
-      }
       const replay = await this.replayRequest(
         request.requestId,
         request,
@@ -915,6 +904,21 @@ export class PaymentsService {
       manager ?? this.dataSource.manager,
     );
     const payments = await this.findRequest(requestId, manager);
+    // 回调可能换用新的请求键。交易号命中时仍须核对原收款目标及载荷，唯一约束冲突后同样适用。
+    if (!payments.length && input.transactionId) {
+      const original = await this.findTransaction(input.transactionId, manager);
+      if (!original) return null;
+      if (original.requestId)
+        await this.assertRequestDefinition(
+          original.requestId,
+          input,
+          scope,
+          manager ?? this.dataSource.manager,
+        );
+      else if (scope.statementIds?.length)
+        throw new ConflictException('原交易缺少账单选择记录，无法重放');
+      payments.push(original);
+    }
     if (payments.length === 0) return null;
     const scopeMatches = scope.billId
       ? payments.length === 1 &&

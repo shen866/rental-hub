@@ -1,0 +1,88 @@
+import { DataSource } from 'typeorm';
+import { DailyBillingJob } from '../src/daily-billing/daily-billing.job';
+import { Bill } from '../src/modules/bills/entities/bill.entity';
+import { Payment } from '../src/modules/bills/entities/payment.entity';
+import {
+  Expense,
+  ExpenseSource,
+} from '../src/modules/expenses/entities/expense.entity';
+import { Lease } from '../src/modules/leases/entities/lease.entity';
+import { createTestApp, createUser } from './helpers';
+import { createPaidLease } from './paid-lease.fixture';
+
+it('停机跨过两个出账日，启动补齐两期租金和整租应付，同日再次重启保留原单与现金', async () => {
+  jest.useFakeTimers({
+    now: new Date('2026-01-01T12:00:00+08:00'),
+    doNotFake: [
+      'nextTick',
+      'hrtime',
+      'performance',
+      'queueMicrotask',
+      'setImmediate',
+      'clearImmediate',
+      'setInterval',
+      'clearInterval',
+      'setTimeout',
+      'clearTimeout',
+    ],
+  });
+  try {
+    const app = await createTestApp();
+    let leaseId: string, masterLeaseId: string;
+    try {
+      await app.get(DailyBillingJob).run();
+      const { headers } = await createUser(app, 'owner');
+      leaseId = (
+        await createPaidLease(app, headers, { startDate: '2026-01-01' })
+      ).id;
+      const db = app.get(DataSource).manager;
+      masterLeaseId = (await db.findOneByOrFail(Lease, { id: leaseId }))
+        .masterLeaseId;
+      expect(await db.countBy(Bill, { leaseId, name: '房租' })).toBe(1);
+      expect(
+        await db.countBy(Expense, {
+          masterLeaseId,
+          source: ExpenseSource.CONTRACT,
+        }),
+      ).toBe(1);
+    } finally {
+      await app.close();
+    }
+    jest.setSystemTime(new Date('2026-03-01T00:01:00+08:00'));
+    let firstIds: string[] | undefined;
+    for (let restart = 0; restart < 2; restart++) {
+      const boot = await createTestApp();
+      try {
+        await boot.get(DailyBillingJob).run();
+        const db = boot.get(DataSource).manager;
+        const rent = await db.find(Bill, {
+          where: { leaseId, name: '房租' },
+          order: { billingCycleStart: 'ASC' },
+        });
+        const cost = await db.find(Expense, {
+          where: { masterLeaseId, source: ExpenseSource.CONTRACT },
+          order: { periodStart: 'ASC' },
+        });
+        const cash = await db.findBy(Payment, { leaseId });
+        expect(cash).toMatchObject([{ amount: 2000 }]);
+        expect(rent.map((row) => row.totalAmount)).toEqual([1000, 1000, 1000]);
+        expect(rent.map((row) => row.paidAmount)).toEqual([1000, 0, 0]);
+        expect(cost.map((row) => row.totalAmount)).toEqual([3000, 3000, 3000]);
+        const dates = ['2026-01-01', '2026-02-01', '2026-03-01'];
+        expect(
+          rent.map((row) => String(row.billingCycleStart).slice(0, 10)),
+        ).toEqual(dates);
+        expect(cost.map((row) => String(row.periodStart).slice(0, 10))).toEqual(
+          dates,
+        );
+        const ids = [...rent, ...cost, ...cash].map((row) => row.id);
+        if (firstIds) expect(ids).toEqual(firstIds);
+        firstIds = ids;
+      } finally {
+        await boot.close();
+      }
+    }
+  } finally {
+    jest.useRealTimers();
+  }
+});

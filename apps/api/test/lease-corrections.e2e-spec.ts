@@ -14,7 +14,12 @@ import {
   LeaseBillingCursorService,
   LeasesService,
 } from '../src/modules/leases';
-import { BillingEngineService } from '../src/modules/bills';
+import { PaymentMethod } from '../src/shared/payment-method.enum';
+import { OutboxPublisher } from '../src/modules/events/outbox-publisher.service';
+import { OutboxEvent } from '../src/modules/events/outbox-event.entity';
+import { BillRefund } from '../src/modules/bills/entities/bill-refund.entity';
+import { PaymentAllocation } from '../src/modules/bills/entities/payment-allocation.entity';
+import { BillingEngineService, PaymentsService } from '../src/modules/bills';
 import { User } from '../src/modules/identity/entities/user.entity';
 import { DataSource } from 'typeorm';
 import { createPaidLease } from './paid-lease.fixture';
@@ -557,6 +562,97 @@ describe('租约录入更正', () => {
     expect(
       (await db.getRepository(Lease).findOneByOrFail({ id })).rentChanges,
     ).toHaveLength(1);
+  });
+
+  it('同一版租金并发更正只生效一次，退付写入后失败全部回滚，重试不多退', async () => {
+    const f = await fixture();
+    const input = {
+      ...(await f.versions())[0],
+      rentAmount: 800,
+      reason: '复核租金',
+    };
+    const previewToken = (await f.preview(input).expect(201)).body.data.token;
+    const submit = () =>
+      f.submit({ ...input, previewToken, requestId: randomUUID() });
+    const responses = await Promise.all([submit(), submit()]);
+    expect(responses.map((r) => r.status).sort()).toEqual([201, 409]);
+    const bills = db.getRepository(Bill);
+    const credits = await bills.findBy({
+      leaseId: f.id,
+      status: BillStatus.REFUND_PENDING,
+    });
+    expect(credits).toHaveLength(1);
+    const [credit] = credits;
+    const service = app.get(PaymentsService);
+    const owner = await db.manager.findOneByOrFail(Payment, { leaseId: f.id });
+    const requestId = randomUUID();
+    const refund = (key: string) =>
+      service.recordRefund(credit.id, owner.recordedById, {
+        amount: 150,
+        requestId: key,
+        method: PaymentMethod.CASH,
+      });
+    const publisher = app.get(OutboxPublisher);
+    const record = publisher.record.bind(publisher);
+    let failedId = '';
+    const fault = jest
+      .spyOn(publisher, 'record')
+      .mockImplementationOnce(async (event, manager) => {
+        await record(event, manager);
+        failedId = event.aggregateId;
+        throw new Error('模拟退付事件写入后失败');
+      });
+    try {
+      await expect(refund(requestId)).rejects.toThrow('模拟退付事件写入后失败');
+    } finally {
+      fault.mockRestore();
+    }
+    expect(failedId).toBeTruthy();
+    expect(
+      await db.manager.countBy(OutboxEvent, { aggregateId: failedId }),
+    ).toBe(0);
+    expect(
+      await db.manager.countBy(PaymentAllocation, { billId: credit.id }),
+    ).toBe(0);
+    expect(await db.manager.countBy(Payment, { leaseId: f.id })).toBe(1);
+    expect(
+      await db.query('SELECT 1 FROM cash_request_ids WHERE "requestId"=$1', [
+        requestId,
+      ]),
+    ).toEqual([]);
+    const remaining = () =>
+      db.manager.findOneByOrFail(BillRefund, { billId: credit.id });
+    expect(await remaining()).toMatchObject({ remainingAmount: 200 });
+    expect(await bills.findOneByOrFail({ id: credit.id })).toMatchObject({
+      totalAmount: -200,
+      paidAmount: 0,
+      status: BillStatus.REFUND_PENDING,
+    });
+    const [paid, retry] = await Promise.all([
+      refund(requestId),
+      refund(requestId),
+    ]);
+    expect(paid.id).toBe(retry.id);
+    await expect(refund(randomUUID())).rejects.toThrow('可退付金额');
+    expect(await remaining()).toMatchObject({ remainingAmount: 50 });
+    expect(await bills.findOneByOrFail({ id: credit.id })).toMatchObject({
+      paidAmount: -150,
+      status: BillStatus.REFUND_PENDING,
+    });
+    expect(
+      await bills.findOneByOrFail({ id: credit.adjustsBillId! }),
+    ).toMatchObject({
+      totalAmount: 1000,
+      paidAmount: 1000,
+      status: BillStatus.PAID,
+    });
+    expect(
+      await db.manager.findBy(PaymentAllocation, { billId: credit.id }),
+    ).toMatchObject([{ amount: -150, paymentId: paid.id }]);
+    expect(await db.manager.findBy(Payment, { leaseId: f.id })).toHaveLength(2);
+    expect(
+      await db.manager.countBy(OutboxEvent, { aggregateId: paid.id }),
+    ).toBe(1);
   });
 
   it('已结清租金调减只生成待退款，重复请求及再次更正均保留原现金', async () => {

@@ -165,6 +165,34 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     return { req, apartmentId, rooms, lease };
   }
 
+  it('同房并发签约只有一份租约，失败方不留下租客和房租', async () => {
+    const { req, lease } = await fixture();
+    const phones = [lease.tenant.phone, nextPhone()];
+    const responses = await Promise.all(
+      phones.map((phone) =>
+        req
+          .post('/api/v1/staff/leases')
+          .set(headers)
+          .send({ ...lease, tenant: { ...lease.tenant, phone } }),
+      ),
+    );
+    expect(responses.map((r) => r.status).sort()).toEqual([201, 409]);
+    const winner = responses.findIndex((r) => r.status === 201);
+    const id = responses[winner].body.data.id as string;
+    const db = dataSource.manager;
+    const tenant = await db.findOneByOrFail(Tenant, { phone: phones[winner] });
+    expect(await db.countBy(Tenant, { phone: phones[1 - winner] })).toBe(0);
+    expect(await db.findBy(Lease, { roomId: lease.roomId })).toMatchObject([
+      { id, tenantId: tenant.id },
+    ]);
+    expect(await db.findOneByOrFail(Room, { id: lease.roomId })).toMatchObject({
+      status: RoomStatus.OCCUPIED,
+    });
+    expect(await db.findBy(Bill, { leaseId: id, name: '房租' })).toMatchObject([
+      { totalAmount: 1000 },
+    ]);
+  });
+
   /** 创建执行中的装修工单，默认影响出租直至验收完成。 */
   async function createRenovation(
     f: Awaited<ReturnType<typeof fixture>>,
