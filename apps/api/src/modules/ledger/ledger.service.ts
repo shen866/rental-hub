@@ -7,12 +7,15 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import {
   And,
+  Any,
   Between,
   DataSource,
   In,
   IsNull,
   LessThan,
+  MoreThanOrEqual,
   Not,
+  Or,
   Raw,
 } from 'typeorm';
 import {
@@ -216,6 +219,14 @@ export class LedgerService {
     const currentPeriod = monthKeyOf(start) === monthKeyOf(today);
     const managedRooms = (
       await this.dataSource.getRepository(Room).find({
+        select: {
+          id: true,
+          importBatchId: true,
+          managedAt: true,
+          status: true,
+          createdAt: true,
+          shareRatio: !!roomId,
+        },
         where: { apartmentId, ...(roomId ? { id: roomId } : {}) },
       })
     ).filter((room) => !room.importBatchId || room.managedAt);
@@ -235,8 +246,12 @@ export class LedgerService {
 
     const leases = (
       await this.dataSource.getRepository(Lease).find({
-        where: { room: { apartmentId, ...(roomId ? { id: roomId } : {}) } },
-        relations: { room: true, fees: true },
+        where: {
+          room: { apartmentId, ...(roomId ? { id: roomId } : {}) },
+          startDate: LessThan(end),
+          endDate: Or(IsNull(), MoreThanOrEqual(start)),
+        },
+        relations: { fees: true },
       })
     ).filter(
       (lease) =>
@@ -246,8 +261,7 @@ export class LedgerService {
             LegacyLeaseStage.PENDING_PAYMENT,
             LegacyLeaseStage.VOID,
           ].includes(lease.legacyStage)) &&
-        isImportedLeaseManaged(lease.importHandover) &&
-        this.overlapsPeriod(lease.startDate, lease.endDate, start, end),
+        isImportedLeaseManaged(lease.importHandover),
     );
     const masterLeases = (
       await this.dataSource.getRepository(MasterLease).find({
@@ -259,20 +273,7 @@ export class LedgerService {
     );
 
     const bills = roomIds.length
-      ? await this.dataSource.getRepository(Bill).find({
-          where: {
-            source: In([
-              BillSource.INITIAL,
-              BillSource.PERIODIC,
-              BillSource.EXTRA,
-              BillSource.SETTLEMENT,
-              BillSource.HISTORY,
-            ]),
-            status: Not(In([BillStatus.VOID, BillStatus.UNVERIFIED])),
-            lease: { roomId: In(roomIds) },
-          },
-          relations: { lease: true, issuance: { statement: true } },
-        })
+      ? await this.monthlyBills(roomIds, start, end)
       : [];
     const periodBills = bills.filter(
       (bill) =>
@@ -367,6 +368,7 @@ export class LedgerService {
     const tenantTransactions = await this.dataSource
       .getRepository(DepositTransaction)
       .find({
+        select: { type: true, amount: true },
         where: {
           deposit: {
             lease: { room: { apartmentId, ...(roomId ? { id: roomId } : {}) } },
@@ -480,6 +482,46 @@ export class LedgerService {
     };
   }
 
+  /** 预计应收按费用周期去重，收入按整单交租日归期。跨月时任一命中都必须保留。 */
+  private monthlyBills(roomIds: string[], start: Date, end: Date) {
+    const scope = {
+      source: In([
+        BillSource.INITIAL,
+        BillSource.PERIODIC,
+        BillSource.EXTRA,
+        BillSource.SETTLEMENT,
+        BillSource.HISTORY,
+      ]),
+      status: Not(In([BillStatus.VOID, BillStatus.UNVERIFIED])),
+      lease: { roomId: Any(roomIds) },
+    };
+    const month = Between(start, dayjs.utc(end).subtract(1, 'day').toDate());
+    return this.dataSource.getRepository(Bill).find({
+      select: {
+        id: true,
+        leaseId: true,
+        source: true,
+        status: true,
+        name: true,
+        category: true,
+        periodStart: true,
+        billingCycleStart: true,
+        dueDate: true,
+        totalAmount: true,
+        confirmedAmount: true,
+        paidAmount: true,
+        issuance: { billId: true, statement: { id: true, dueDate: true } },
+      },
+      where: [
+        { ...scope, periodStart: month },
+        { ...scope, issuance: { statement: { dueDate: month } } },
+        { ...scope, dueDate: month },
+        { ...scope, dueDate: IsNull(), billingCycleStart: month },
+      ],
+      relations: { issuance: { statement: true } },
+    });
+  }
+
   /** 计算租约在当前账期尚未出账的租金与附加费计划。 */
   private expectedLeaseAmounts(
     leases: Lease[],
@@ -487,11 +529,18 @@ export class LedgerService {
     start: Date,
     end: Date,
   ) {
+    const billsByLease = new Map<string, Bill[]>();
+    for (const bill of bills) {
+      const group = billsByLease.get(bill.leaseId);
+      if (group) group.push(bill);
+      else billsByLease.set(bill.leaseId, [bill]);
+    }
     let rent = 0;
     let feeIncome = 0;
     for (const lease of leases) {
       if (![LeaseStatus.ACTIVE, LeaseStatus.EXPIRED].includes(lease.status))
         continue;
+      const leaseBills = billsByLease.get(lease.id) ?? [];
       const changes = rentChangesForVersion(lease);
       const dueDateOf = (date: Date) =>
         paymentDateOf(
@@ -520,8 +569,7 @@ export class LedgerService {
           !cursor.isBefore(dayjs.utc(lease.startDate), 'day')
         ) {
           const hasRent = this.hasReceivableDraft(
-            bills,
-            lease.id,
+            leaseBills,
             '房租',
             cursor.toDate(),
             BillCategory.RENT,
@@ -538,8 +586,7 @@ export class LedgerService {
           )) {
             if (
               !this.hasReceivableDraft(
-                bills,
-                lease.id,
+                leaseBills,
                 fee.name,
                 cursor.toDate(),
                 BillCategory.FEE,
@@ -669,14 +716,12 @@ export class LedgerService {
 
   private hasReceivableDraft(
     bills: Bill[],
-    leaseId: string,
     name: string,
     periodStart: Date,
     category: BillCategory,
   ) {
     return bills.some(
       (bill) =>
-        bill.leaseId === leaseId &&
         bill.status !== BillStatus.VOID &&
         (bill.name === name ||
           (bill.source === BillSource.HISTORY &&

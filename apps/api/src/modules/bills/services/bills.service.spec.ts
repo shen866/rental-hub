@@ -250,12 +250,15 @@ describe('BillsService', () => {
 
   describe('statusCounts', () => {
     it('返回各分段计数（待核实恒为 0），并应用筛选条件', async () => {
-      qb.getCount
-        .mockResolvedValueOnce(10) // all
-        .mockResolvedValueOnce(2) // overdue
-        .mockResolvedValueOnce(5) // unpaid
-        .mockResolvedValueOnce(3); // paid
+      qb.getRawOne.mockResolvedValueOnce({
+        all: '10',
+        overdue: '2',
+        unpaid: '5',
+        paid: '3',
+      });
       const result = await service.statusCounts({ keyword: '101' });
+      expect(qb.getRawOne).toHaveBeenCalledTimes(1);
+      expect(qb.getCount).not.toHaveBeenCalled();
       expect(result).toEqual({
         all: 10,
         overdue: 2,

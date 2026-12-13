@@ -187,20 +187,7 @@ export class BillsService {
     const { skip, take } = resolvePagination(query.page, query.pageSize);
 
     const filtered = () => {
-      const qb = this.bills()
-        .createQueryBuilder('bill')
-        .innerJoin('bill.lease', 'lease')
-        .leftJoin('bill.issuance', 'issuance')
-        .leftJoin('issuance.statement', 'statement')
-        .leftJoin('lease.room', 'room')
-        .leftJoin('lease.tenant', 'tenant')
-        .where(
-          `lease."managementHandoverId" IS NULL AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
-        )
-        .andWhere('bill.status != :unverifiedStatus', {
-          unverifiedStatus: BillStatus.UNVERIFIED,
-        });
-      this.applyBillFilters(qb, query);
+      const qb = this.filteredBills(query);
       this.applyStatusFilters(qb, query);
       return qb;
     };
@@ -240,40 +227,34 @@ export class BillsService {
 
   /** 分段计数（全部/逾期/待收/待核实/已结清），与列表共用筛选维度但不含状态 */
   async statusCounts(filters: BillFilters): Promise<BillStatusCountsDto> {
-    const base = () => {
-      const qb = this.bills()
-        .createQueryBuilder('bill')
-        .innerJoin('bill.lease', 'lease')
-        .leftJoin('bill.issuance', 'issuance')
-        .leftJoin('issuance.statement', 'statement')
-        .leftJoin('lease.room', 'room')
-        .leftJoin('lease.tenant', 'tenant')
-        .where(
-          `lease."managementHandoverId" IS NULL AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
-        )
-        .andWhere('bill.status != :unverifiedStatus', {
-          unverifiedStatus: BillStatus.UNVERIFIED,
-        });
-      this.applyBillFilters(qb, filters);
-      return qb;
+    const overdue = this.overdueCondition('count');
+    // 这里只连接单值关联，四项计数可共享同一份快照，每笔费用只出现一次。
+    const counts = await this.filteredBills(filters)
+      .select('COUNT(*)', 'all')
+      .addSelect(`COUNT(*) FILTER (WHERE ${overdue.sql})`, 'overdue')
+      .addSelect(
+        'COUNT(*) FILTER (WHERE bill.status IN (:...openStatuses))',
+        'unpaid',
+      )
+      .addSelect('COUNT(*) FILTER (WHERE bill.status = :paidStatus)', 'paid')
+      .setParameters({
+        ...overdue.params,
+        openStatuses: OPEN_BILL_STATUSES,
+        paidStatus: BillStatus.PAID,
+      })
+      .getRawOne<{
+        all: string;
+        overdue: string;
+        unpaid: string;
+        paid: string;
+      }>();
+    return {
+      all: Number(counts!.all),
+      overdue: Number(counts!.overdue),
+      unpaid: Number(counts!.unpaid),
+      unverified: 0,
+      paid: Number(counts!.paid),
     };
-
-    const overdueQb = base();
-    const overdueCond = this.overdueCondition('count');
-    const [all, overdue, unpaid, paid] = await Promise.all([
-      base().getCount(),
-      overdueQb.andWhere(overdueCond.sql, overdueCond.params).getCount(),
-      base()
-        .andWhere('bill.status IN (:...openStatuses)', {
-          openStatuses: OPEN_BILL_STATUSES,
-        })
-        .getCount(),
-      base()
-        .andWhere('bill.status = :paidStatus', { paidStatus: BillStatus.PAID })
-        .getCount(),
-    ]);
-    // 待核实账单归属迁入流程，账单列表不展示，计数恒为 0
-    return { all, overdue, unpaid, unverified: 0, paid };
   }
 
   /**
@@ -882,6 +863,25 @@ export class BillsService {
       .andWhere('bill.status != :unverifiedStatus', {
         unverifiedStatus: BillStatus.UNVERIFIED,
       });
+  }
+
+  /** 列表分页与分段计数共用可见范围，不连接收款等一对多明细。 */
+  private filteredBills(filters: BillFilters) {
+    const qb = this.bills()
+      .createQueryBuilder('bill')
+      .innerJoin('bill.lease', 'lease')
+      .leftJoin('bill.issuance', 'issuance')
+      .leftJoin('issuance.statement', 'statement')
+      .leftJoin('lease.room', 'room')
+      .leftJoin('lease.tenant', 'tenant')
+      .where(
+        `lease."managementHandoverId" IS NULL AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
+      )
+      .andWhere('bill.status != :unverifiedStatus', {
+        unverifiedStatus: BillStatus.UNVERIFIED,
+      });
+    this.applyBillFilters(qb, filters);
+    return qb;
   }
 
   /** 关键词（房间号/租客姓名）、公寓、租约筛选；调用方需已 join room 与 tenant */
