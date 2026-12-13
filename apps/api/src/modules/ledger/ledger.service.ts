@@ -254,7 +254,6 @@ export class LedgerService {
     ).filter((master) =>
       this.overlapsPeriod(master.startDate, master.endDate, start, end),
     );
-    const masterLease = masterLeases[0] ?? null;
 
     const bills = roomIds.length
       ? await this.dataSource.getRepository(Bill).find({
@@ -315,7 +314,7 @@ export class LedgerService {
       where: [
         {
           status: Not(ExpenseStatus.VOID),
-          source: ExpenseSource.CONTRACT,
+          source: In([ExpenseSource.CONTRACT, ExpenseSource.MANUAL]),
           masterLease: { apartmentId },
         },
         {
@@ -409,11 +408,18 @@ export class LedgerService {
         ),
       ) * costRatio,
     );
+    // 存量指标取同一业务日，月内已结束的合同仍参与上面的账期收支。
     const rentDate = currentPeriod
-      ? businessToday()
+      ? dateKeyOf(today)
       : dayjs.utc(end).subtract(1, 'day').format('YYYY-MM-DD');
+    const effectiveLeases = leases.filter((lease) =>
+      effectiveOn(lease, rentDate),
+    );
+    const masterLease = masterLeases.find((master) =>
+      effectiveOn(master, rentDate),
+    );
     const totalRent = addMoney(
-      ...leases.map(
+      ...effectiveLeases.map(
         (lease) =>
           leaseRentOn(lease, rentDate) /
           cycleMonthsOn(
@@ -464,7 +470,7 @@ export class LedgerService {
       depositNetPosition: subMoney(tenantDepositNet, landlordDepositNet),
       totalRoomCount,
       occupiedRoomCount,
-      effectiveLeaseCount: leases.length,
+      effectiveLeaseCount: effectiveLeases.length,
     };
   }
 
@@ -632,12 +638,7 @@ export class LedgerService {
     let cost: number | null = 0;
     for (const row of rows) {
       const date = dayjs.utc(row.day);
-      const contract = contracts.find(
-        (c) =>
-          !date.isBefore(c.startDate, 'day') &&
-          !date.isAfter(c.endDate, 'day') &&
-          (!c.terminatedAt || row.day < businessToday(c.terminatedAt)),
-      );
+      const contract = contracts.find((c) => effectiveOn(c, row.day));
       if (!contract) continue;
       if (!row.status) return { days: null, cost: null };
       if (!row.vacant) continue;
@@ -711,4 +712,13 @@ export class LedgerService {
 
 function startOfMonth(date: Date) {
   return dayjs.utc(date).startOf('month');
+}
+
+/** 合同起止日均含当日，实际退出或交接从上海业务日当天起生效。 */
+function effectiveOn(contract: Lease | MasterLease, day: string) {
+  return (
+    dateKeyOf(contract.startDate) <= day &&
+    (!contract.endDate || dateKeyOf(contract.endDate) >= day) &&
+    (!contract.terminatedAt || day < businessToday(contract.terminatedAt))
+  );
 }

@@ -60,8 +60,10 @@ services:
     healthcheck:
       test:
         [
-          'CMD-SHELL',
-          'wget -qO- http://127.0.0.1:3006/api/health/ready >/dev/null 2>&1 || exit 1',
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3006/api/health/ready', { signal: AbortSignal.timeout(3500), redirect: 'error' }).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
         ]
       interval: 15s
       timeout: 5s

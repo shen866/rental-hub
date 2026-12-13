@@ -253,6 +253,59 @@ describe('租约变更和资金回退', () => {
     },
   );
 
+  it('跨公寓换房后拒绝从原公寓及下属入口级联删除，双方账款保持不变', async () => {
+    const source = await createPaidLease(app, headers);
+    const other = await createPaidLease(app, headers);
+    expect(source.apartmentId).not.toBe(other.apartmentId);
+    const target = await db.getRepository(Room).findOneByOrFail({
+      apartmentId: other.apartmentId,
+      roomNo: '102',
+    });
+    const path = '/api/v1/staff/leases/' + source.id;
+    const plan = {
+      targetRoomId: target.id,
+      handoverDate: today.add(4, 'day').format('YYYY-MM-DD'),
+    };
+    await source.req
+      .post(path + '/transfer-plan')
+      .set(headers)
+      .send(plan)
+      .expect(201);
+    jest
+      .spyOn(businessDates, 'businessToday')
+      .mockReturnValue(plan.handoverDate);
+    const transfer = await source.req
+      .post(path + '/transfer')
+      .set(headers)
+      .send({
+        ...plan,
+        newEndDate: today.add(1, 'year').format('YYYY-MM-DD'),
+        finalWaterReading: 0,
+        finalPowerReading: 0,
+        initialWaterReading: 0,
+        initialPowerReading: 0,
+        refundMethod: 'CASH',
+      })
+      .expect(201);
+    const newId = transfer.body.data.renewal.leaseId as string;
+    const original = await state(source.id);
+    const successor = await state(newId);
+    for (const resource of [
+      'apartments/' + source.apartmentId,
+      'rooms/' + original.lease.roomId,
+      'master-leases/' + original.lease.masterLeaseId,
+      'leases/' + source.id,
+    ]) {
+      const response = await source.req
+        .delete('/api/v1/staff/' + resource)
+        .set(headers)
+        .expect(409);
+      expect(response.body.message).toContain('跨公寓');
+    }
+    expect(await state(source.id)).toEqual(original);
+    expect(await state(newId)).toEqual(successor);
+  });
+
   it('登记和取消只改变计划，到日仍须现场结算，并发提交只交接一次', async () => {
     const f = await createPaidLease(app, headers);
     const before = await state(f.id);

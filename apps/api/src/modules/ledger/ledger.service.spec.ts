@@ -22,6 +22,72 @@ const utc = (value: string) => new Date(`${value}T00:00:00Z`);
 
 /** 历史台账参考边界：不依赖当前房态、当前合同单价或押金冗余快照。 */
 describe('LedgerService historical snapshots', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('同月换房、续租和拿房交接按上海当日或历史月末取有效合同', async () => {
+    const room = { id: 'r1', apartmentId: 'a1', status: RoomStatus.OCCUPIED };
+    const contract = {
+      startDate: utc('2025-01-01'),
+      endDate: utc('2025-01-31'),
+      rentCycle: RentCycle.MONTHLY,
+      rentAmount: 2000,
+      terminatedAt: new Date('2025-01-15T16:00:00Z'),
+    };
+    const successor = {
+      ...contract,
+      startDate: utc('2025-01-16'),
+      terminatedAt: null,
+      rentAmount: 2200,
+    };
+    const rows = new Map<unknown, unknown[]>([
+      [Room, [room]],
+      [Lease, [contract, successor]],
+      [
+        MasterLease,
+        [
+          { ...contract, rentAmount: 1000 },
+          { ...successor, rentAmount: 2000 },
+        ],
+      ],
+    ]);
+    const service = new LedgerService(
+      {
+        getRepository: (entity: unknown) => ({
+          findOne: () => Promise.resolve(room),
+          find: () => Promise.resolve(rows.get(entity) ?? []),
+        }),
+        query: () => Promise.resolve([]),
+      } as unknown as DataSource,
+      {
+        resolveBillingOrigin: () => utc('2025-02-01'),
+      } as unknown as ExpenseEngineService,
+    );
+    jest.useFakeTimers();
+    const snapshot = () => service.roomPeriod(room.id, '2025-01');
+    jest.setSystemTime(new Date('2025-01-15T15:59:59Z'));
+    expect(await snapshot()).toMatchObject({
+      effectiveLeaseCount: 1,
+      rentCoverage: 2,
+    });
+    jest.setSystemTime(new Date('2025-01-15T16:00:00Z'));
+    expect(await snapshot()).toMatchObject({
+      effectiveLeaseCount: 1,
+      rentCoverage: 1.1,
+    });
+    jest.setSystemTime(utc('2025-02-10'));
+    expect(await snapshot()).toMatchObject({
+      effectiveLeaseCount: 1,
+      rentCoverage: 1.1,
+    });
+    successor.endDate = utc('2025-01-30');
+    expect(await snapshot()).toMatchObject({
+      effectiveLeaseCount: 0,
+      rentCoverage: 0,
+    });
+  });
+
   it('保留核销原收入、单列损失，并按合同区间/条目/流水重建历史月', async () => {
     const periodBill = {
       id: 'b1',

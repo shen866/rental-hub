@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import type { OperatingRecord } from './operating-record-deletion.service';
 
@@ -34,15 +35,27 @@ export async function deleteOperatingRecords(
       : target === 'tenant'
         ? '"tenantId"=$1'
         : `"roomId" IN (${rooms}) OR "masterLeaseId" IN (${masterLeases})`;
-  const leases = await manager.query<{ id: string; roomId: string }[]>(
+  const leases = await manager.query<
+    { id: string; roomId: string; apartmentId: string }[]
+  >(
     `WITH RECURSIVE affected(id) AS (
        SELECT id FROM leases WHERE ${leaseSelector}
        UNION SELECT l.id FROM leases l JOIN affected a
          ON a.id=l."renewedFromLeaseId" OR a.id=l."transferFromLeaseId"
      )
-     SELECT l.id,l."roomId" FROM leases l JOIN affected a ON a.id=l.id ORDER BY l.id FOR UPDATE OF l`,
+     SELECT l.id,l."roomId",r."apartmentId" FROM leases l JOIN affected a ON a.id=l.id
+     JOIN rooms r ON r.id=l."roomId" ORDER BY l.id FOR UPDATE OF l`,
     target === 'booking' || target === 'workOrder' ? [] : [id],
   );
+  // 租客删除本身覆盖其所有公寓，其余入口不能沿换房链越过公寓边界。
+  const apartmentId = target === 'apartment' ? id : leases[0]?.apartmentId;
+  if (
+    target !== 'tenant' &&
+    leases.some((lease) => lease.apartmentId !== apartmentId)
+  )
+    throw new ConflictException(
+      '存在跨公寓的后续租约，无法删除，请先核对换房记录',
+    );
   const leaseIds = leases.map((lease) => lease.id);
   const roomIds = [...new Set(leases.map((lease) => lease.roomId))];
   const managementApartments = affectedManagement.map((row) => row.apartmentId);

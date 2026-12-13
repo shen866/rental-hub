@@ -2,6 +2,7 @@ import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { KeyDepositsService } from '../src/modules/deposit-accounts';
+import { LedgerService } from '../src/modules/ledger/ledger.service';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
 import {
   Bill,
@@ -201,6 +202,16 @@ describe('经营台账迁移', () => {
     ).toBe(2);
     expect(confirmed.leases.outcomes[0].leaseRef).toMatch(/^ZL\d+$/);
     const db = app.get(DataSource);
+    // 维修维护和其他支出均挂在拿房合同上，不能在公寓毛利中漏掉或重复计算。
+    const ledger = await app
+      .get(LedgerService)
+      .apartmentPeriod(
+        confirmed.apartments.outcomes[0].apartmentId,
+        startDate.slice(0, 7),
+      );
+    expect(ledger.billProgress.payable).toBe(530);
+    expect(ledger.payable).toBe(530);
+    expect(ledger.grossProfit).toBe(ledger.receivable - 530);
     const leaseId = confirmed.leases.outcomes[0].leaseId;
     const lease = await db.manager.findOneByOrFail(Lease, { id: leaseId });
     expect(
