@@ -84,6 +84,9 @@ export enum BillAdjustmentType {
   where: `source IN ('INITIAL','PERIODIC') AND status <> 'VOID' AND "deletedAt" IS NULL AND "meterType" IS NOT NULL`,
 })
 @Index(['leaseId', 'billingDate'])
+@Index('idx_bills_open_status', ['status', 'leaseId'], {
+  where: `status IN ('PENDING','PARTIAL','UNPAID') AND "deletedAt" IS NULL`,
+})
 @Index('idx_bills_adjusts_bill', ['adjustsBillId'])
 @Index(
   'UQ_checkout_rent_adjustment',

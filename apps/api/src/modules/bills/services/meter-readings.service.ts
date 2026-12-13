@@ -9,9 +9,7 @@ import {
   parseMonthKey,
 } from '../../../common/utils/date.util';
 import {
-  findTenancyReadingAfterMonthInList,
   findTenancyReadingAtMonth,
-  findTenancyReadingAtMonthInList,
   findTenancyReadingBeforeMonth,
 } from '../../../common/utils/meter-readings';
 import {
@@ -121,36 +119,52 @@ function billableMeterTypes(lease: Lease): MeterType[] {
   return types;
 }
 
+type ReadingHistory = Map<MeterType, Map<string, number>>;
+
+/** 同一请求内只有普通、无变更且出账边界一致的合同可共享日历。 */
+function calendarKey(lease: Lease) {
+  if (
+    lease.importHandover ||
+    lease.managementHandoverId ||
+    lease.rentChanges?.length
+  )
+    return lease.id;
+  return JSON.stringify([
+    lease.startDate,
+    lease.billingAnchorDate,
+    lease.rentCycle,
+    lease.endDate,
+    lease.status,
+    lease.terminatedAt,
+  ]);
+}
+
 /** 构造分表抄表任务行（应抄月份、出账日，以及上一期应抄月份的水电读数参照） */
 function buildMeterReadingTask(input: {
   lease: Lease;
-  byType: Map<MeterType, MeterReading[]> | undefined;
+  byType: ReadingHistory | undefined;
   month: Date;
   billingDate: Date;
   previousMonth: Date | null;
   status: MeterReadingTaskStatus;
 }): MeterReadingTaskDto {
   const { lease, previousMonth } = input;
+  const previousKey = previousMonth ? monthKeyOf(previousMonth) : null;
+  const month = monthKeyOf(input.month);
   const previous = (type: MeterType) =>
-    previousMonth
-      ? findTenancyReadingAtMonthInList(
-          input.byType?.get(type),
-          previousMonth,
-          {
-            leaseId: lease.id,
-          },
-        )
-      : null;
-  const previousWater = previous(MeterType.WATER);
-  const previousPower = previous(MeterType.POWER);
-  const next = (type: MeterType) =>
-    findTenancyReadingAfterMonthInList(input.byType?.get(type), input.month, {
-      leaseId: lease.id,
-    });
+    previousKey ? (input.byType?.get(type)?.get(previousKey) ?? null) : null;
+  const next = (type: MeterType) => {
+    let found: string | null = null;
+    const history = input.byType?.get(type);
+    if (!history) return null;
+    for (const key of history.keys())
+      if (key > month && (!found || key < found)) found = key;
+    return found ? { month: found, value: history.get(found) } : null;
+  };
   const nextWater = next(MeterType.WATER);
   const nextPower = next(MeterType.POWER);
   return {
-    taskId: `${lease.id}:${monthKeyOf(input.month)}`,
+    taskId: `${lease.id}:${month}`,
     leaseId: lease.id,
     tenantId: lease.tenantId,
     roomId: lease.roomId,
@@ -159,16 +173,16 @@ function buildMeterReadingTask(input: {
     roomStatus: lease.room.status,
     apartmentId: lease.room.apartmentId,
     apartmentName: lease.room.apartment.name,
-    month: monthKeyOf(input.month),
+    month,
     billingDate: input.billingDate,
     startDate: lease.startDate,
-    previousWaterMonth: previousMonth ? monthKeyOf(previousMonth) : null,
-    previousWaterValue: previousWater?.value ?? null,
-    previousPowerMonth: previousMonth ? monthKeyOf(previousMonth) : null,
-    previousPowerValue: previousPower?.value ?? null,
-    nextWaterMonth: nextWater ? monthKeyOf(nextWater.month) : null,
+    previousWaterMonth: previousKey,
+    previousWaterValue: previous(MeterType.WATER),
+    previousPowerMonth: previousKey,
+    previousPowerValue: previous(MeterType.POWER),
+    nextWaterMonth: nextWater?.month ?? null,
     nextWaterValue: nextWater?.value ?? null,
-    nextPowerMonth: nextPower ? monthKeyOf(nextPower.month) : null,
+    nextPowerMonth: nextPower?.month ?? null,
     nextPowerValue: nextPower?.value ?? null,
     readingStatus: input.status,
   };
@@ -634,30 +648,28 @@ export class MeterReadingsService {
     const leases = [...leaseById.values()];
     if (leases.length === 0) return { items: [], total: 0 };
 
-    const roomIds = [...new Set(leases.map((lease) => lease.roomId))];
-    const readings = await this.meterReadings().find({
-      where: { meter: { roomId: In(roomIds) } },
-      relations: { meter: true },
-      order: { month: 'DESC', createdAt: 'DESC' },
-    });
-    // 按租约聚合：读数链（取上一期读数参考）与「表计|月份」存在性（判断本期是否已抄）
-    const historyByLease = new Map<string, Map<MeterType, MeterReading[]>>();
-    const recordedMonths = new Map<string, Set<string>>();
-    for (const reading of readings) {
-      const leaseId = reading.leaseId;
-      const type = reading.meter?.type;
-      if (!leaseId || !type) continue;
-      const byType =
-        historyByLease.get(leaseId) ?? new Map<MeterType, MeterReading[]>();
-      const list = byType.get(type) ?? [];
-      list.push(reading);
-      byType.set(type, list);
-      historyByLease.set(leaseId, byType);
-      const months = recordedMonths.get(leaseId) ?? new Set<string>();
-      months.add(`${type}|${monthKeyOf(reading.month)}`);
-      recordedMonths.set(leaseId, months);
+    // 续租首期上期读数仍归原租约。先批量补齐原租约，不将它们加入本期出账日历。
+    const previousIds = new Set<string>();
+    for (const { lease, billingCycleStart } of relevantBills) {
+      if (
+        lease.renewedFromLeaseId &&
+        lease.openingUsageFrom &&
+        monthKeyOf(lease.startDate) === monthKeyOf(billingCycleStart) &&
+        !leaseById.has(lease.renewedFromLeaseId)
+      )
+        previousIds.add(lease.renewedFromLeaseId);
     }
-
+    if (previousIds.size) {
+      for (const owner of await this.leaseQueries.findReadingOwners([
+        ...previousIds,
+      ]))
+        leaseById.set(owner.id, owner);
+    }
+    const historyByLease = await this.readingHistory([...leaseById.keys()]);
+    const calendars = new Map<
+      string,
+      ReturnType<BillingEngineService['getRequiredReadingMonths']>
+    >();
     const today = dayjs.utc(businessDateStart()).startOf('day');
     const upcomingDays = query.upcomingDays ?? 0;
     const horizon = today.add(
@@ -665,6 +677,7 @@ export class MeterReadingsService {
       'day',
     );
 
+    const endExclusive = horizon.add(1, 'day').valueOf();
     const items: MeterReadingTaskDto[] = [];
     const seen = new Set<string>();
     const push = (task: MeterReadingTaskDto) => {
@@ -678,16 +691,20 @@ export class MeterReadingsService {
       const billableTypes = billableMeterTypes(lease);
       if (billableTypes.length === 0) continue;
       const byType = historyByLease.get(lease.id);
-      const recorded = recordedMonths.get(lease.id);
-      const hasAnyReading = (recorded?.size ?? 0) > 0;
-      const required = this.billingEngine.getRequiredReadingMonths(
-        lease,
-        horizon.toDate(),
-      );
+      const hasAnyReading = !!byType?.size;
+      const key = calendarKey(lease);
+      let required = calendars.get(key);
+      if (!required) {
+        required = this.billingEngine.getRequiredReadingMonths(
+          lease,
+          horizon.toDate(),
+        );
+        calendars.set(key, required);
+      }
       required.forEach((entry, index) => {
-        if (dayjs.utc(entry.billingDate).isAfter(horizon, 'day')) return;
-        const month = monthKeyOf(entry.month);
-        if (billableTypes.every((type) => recorded?.has(`${type}|${month}`)))
+        if (entry.billingDate.getTime() >= endExclusive) return;
+        const month = entry.month.toISOString().slice(0, 7);
+        if (billableTypes.every((type) => byType?.get(type)?.has(month)))
           return;
         push(
           buildMeterReadingTask({
@@ -727,7 +744,7 @@ export class MeterReadingsService {
       const missing = (month: Date, ownerId: string) =>
         billableTypes.some(
           (type) =>
-            !recordedMonths.get(ownerId)?.has(`${type}|${monthKeyOf(month)}`),
+            !historyByLease.get(ownerId)?.get(type)?.has(monthKeyOf(month)),
         );
       const status = resolveReadingTaskStatus({
         missingInitial: false,
@@ -735,13 +752,8 @@ export class MeterReadingsService {
         ready: false,
       });
       if (missing(previousMonth, previousId)) {
-        const owner =
-          leaseById.get(previousId) ??
-          (await this.leaseQueries.findById(previousId, {
-            room: { apartment: true },
-          }));
+        const owner = leaseById.get(previousId);
         if (owner) {
-          leaseById.set(previousId, owner);
           push(
             buildMeterReadingTask({
               lease: owner,
@@ -794,6 +806,30 @@ export class MeterReadingsService {
       return byBilling !== 0 ? byBilling : a.taskId.localeCompare(b.taskId);
     });
     return { items, total: items.length };
+  }
+
+  /** 只读取任务涉及的分表月份和读数，不实例化整栋房间历任租客的读数实体。 */
+  private async readingHistory(leaseIds: string[]) {
+    const readings = await this.dataSource.query<
+      Array<{ leaseId: string; type: MeterType; month: string; value: number }>
+    >(
+      `SELECT r."leaseId",m.type,to_char(r.month,'YYYY-MM') AS month,r.value::float8 AS value
+       FROM meter_readings r JOIN meters m ON m.id=r."meterId"
+       JOIN leases l ON l.id=r."leaseId" AND l."roomId"=m."roomId"
+       WHERE r."leaseId"=ANY($1::uuid[]) AND r."masterLeaseId" IS NULL
+       AND r."deletedAt" IS NULL AND m."deletedAt" IS NULL`,
+      [leaseIds],
+    );
+    const history = new Map<string, ReadingHistory>();
+    for (const row of readings) {
+      const types =
+        history.get(row.leaseId) ?? new Map<MeterType, Map<string, number>>();
+      const values = types.get(row.type) ?? new Map<string, number>();
+      values.set(row.month, row.value);
+      types.set(row.type, values);
+      history.set(row.leaseId, types);
+    }
+    return history;
   }
 
   private meterReadings() {

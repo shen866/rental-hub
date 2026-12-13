@@ -1,3 +1,4 @@
+import { businessDateStart } from '../../common/utils/date.util';
 import { DataSource } from 'typeorm';
 import { BillsService, MeterReadingsService } from '../bills';
 import { RemindersService } from './reminders.service';
@@ -48,6 +49,41 @@ describe('RemindersService', () => {
       expect.objectContaining({ relations: { apartment: true } }),
     );
     expect(listTasks).not.toHaveBeenCalled();
+  });
+
+  it('批量核对到期拿房合同，仅返回对应公寓且有权查看的租约', async () => {
+    settings.getSystemSettings.mockResolvedValue({
+      meterReadingReminderDays: 3,
+    });
+    const masters = ['a', 'b', 'c'].map((id) => ({
+      id,
+      apartmentId: id,
+      apartment: { name: id },
+      endDate: businessDateStart(),
+    }));
+    const leases = masters.map(({ id }) => ({
+      id,
+      room: { apartmentId: id, roomNo: '101' },
+      tenant: { name: id },
+      endDate: null,
+    }));
+    repository.find
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(masters)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(leases);
+    const items = await service.list(['lease:view', 'master_lease:view']);
+    expect(repository.find).toHaveBeenCalledTimes(5);
+    expect(items).toHaveLength(3);
+    for (const { id } of masters)
+      expect(
+        items.find((i) => i.id === 'master-expiring-' + id)?.metadata,
+      ).toMatchObject({ conflicts: [{ leaseId: id }] });
+    repository.find.mockClear().mockResolvedValueOnce(masters);
+    const restricted = await service.list(['master_lease:view']);
+    expect(repository.find).toHaveBeenCalledTimes(1);
+    expect(restricted[0].metadata).toMatchObject({ conflicts: [] });
   });
 
   it.each([0, 3, 30])('按配置的 %i 天窗口生成抄表待办', async (days) => {

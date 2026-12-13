@@ -46,6 +46,12 @@ export class RemindersService {
       allowed(PERMISSIONS.LEASE_VIEW)
         ? this.dataSource.getRepository(Lease).find({
             where: { legacyStage: LegacyLeaseStage.PENDING_PAYMENT },
+            select: {
+              id: true,
+              reservedUntil: true,
+              room: { id: true, roomNo: true },
+              tenant: { id: true, name: true },
+            },
             relations: { room: true, tenant: true },
           })
         : [],
@@ -56,6 +62,12 @@ export class RemindersService {
               occupiesRoom: true,
               status: In([LeaseStatus.ACTIVE, LeaseStatus.EXPIRED]),
               endDate: LessThanOrEqual(today.add(30, 'day').toDate()),
+            },
+            select: {
+              id: true,
+              endDate: true,
+              room: { id: true, roomNo: true },
+              tenant: { id: true, name: true },
             },
             relations: { room: true, tenant: true },
           })
@@ -148,18 +160,35 @@ export class RemindersService {
         metadata: { leaseId: lease.id },
       });
     }
-    for (const master of masters) {
+    const upcoming = masters.filter(
+      (master) => !startOfDay(master.endDate).isBefore(today, 'day'),
+    );
+    const byApartment = new Map<string, Lease[]>();
+    if (upcoming.length && allowed(PERMISSIONS.LEASE_VIEW)) {
+      const conflicts = await this.dataSource.getRepository(Lease).find({
+        where: {
+          room: {
+            apartmentId: In(upcoming.map((master) => master.apartmentId)),
+          },
+          occupiesRoom: true,
+        },
+        select: {
+          id: true,
+          endDate: true,
+          room: { id: true, roomNo: true, apartmentId: true },
+          tenant: { id: true, name: true },
+        },
+        relations: { room: true, tenant: true },
+      });
+      for (const lease of conflicts) {
+        const group = byApartment.get(lease.room.apartmentId) ?? [];
+        group.push(lease);
+        byApartment.set(lease.room.apartmentId, group);
+      }
+    }
+    for (const master of upcoming) {
       const days = today.diff(startOfDay(master.endDate), 'day') * -1;
-      if (days < 0 || days > 90) continue;
-      const conflicts = allowed(PERMISSIONS.LEASE_VIEW)
-        ? await this.dataSource.getRepository(Lease).find({
-            where: {
-              room: { apartmentId: master.apartmentId },
-              occupiesRoom: true,
-            },
-            relations: { room: true, tenant: true },
-          })
-        : [];
+      const conflicts = byApartment.get(master.apartmentId) ?? [];
       const conflictingLeases = conflicts.filter(
         (lease) =>
           !lease.endDate ||

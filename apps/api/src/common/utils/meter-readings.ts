@@ -1,6 +1,6 @@
 import { IsNull, LessThan, Repository } from 'typeorm';
 import { MeterReading } from '../../modules/apartments/entities/meter-reading.entity';
-import { monthOf, startOfMonth } from './date.util';
+import { monthOf } from './date.util';
 
 export type UtilityReadings = {
   previousWater: MeterReading | null;
@@ -14,12 +14,6 @@ export type ReadingTenancy = {
   leaseId?: string | null;
   masterLeaseId?: string | null;
 };
-
-const monthKey = (month: Date): number => startOfMonth(month).valueOf();
-
-const matchesTenancy = (reading: MeterReading, tenancy: ReadingTenancy) =>
-  (reading.leaseId ?? null) === (tenancy.leaseId ?? null) &&
-  (reading.masterLeaseId ?? null) === (tenancy.masterLeaseId ?? null);
 
 const tenancyWhere = (
   meterId: string,
@@ -59,42 +53,4 @@ export const findTenancyReadingBeforeMonth = async (
     },
     order: { month: 'DESC', createdAt: 'DESC' },
   });
-};
-
-/**
- * 在已取回的表计读数列表（按月份倒序）中找归属域某月的读数，
- * 与 findTenancyReadingAtMonth 同语义，用于列表场景免逐条查询。
- */
-export const findTenancyReadingAtMonthInList = (
-  readings: MeterReading[] | undefined,
-  month: Date,
-  tenancy: ReadingTenancy,
-): MeterReading | null => {
-  if (!readings) return null;
-  const key = monthKey(month);
-  return (
-    readings.find(
-      (reading) =>
-        monthKey(reading.month) === key && matchesTenancy(reading, tenancy),
-    ) ?? null
-  );
-};
-
-/**
- * 在已取回的表计读数列表（按月份倒序）中找归属域在指定月份之后最早的一条读数，
- * 用于抄表录入「下期已登记读数」上限提示。列表倒序，遍历覆盖后即为最早的下期。
- */
-export const findTenancyReadingAfterMonthInList = (
-  readings: MeterReading[] | undefined,
-  month: Date,
-  tenancy: ReadingTenancy,
-): MeterReading | null => {
-  if (!readings) return null;
-  const anchor = monthKey(month);
-  let found: MeterReading | null = null;
-  for (const reading of readings) {
-    if (monthKey(reading.month) > anchor && matchesTenancy(reading, tenancy))
-      found = reading;
-  }
-  return found;
 };

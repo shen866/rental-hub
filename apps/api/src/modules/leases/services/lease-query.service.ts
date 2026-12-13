@@ -34,6 +34,20 @@ export class LeaseQueryService {
     });
   }
 
+  /** 补抄续租首期时批量加载上期租约，沿用单条查询的迁入可见范围。 */
+  findReadingOwners(ids: string[]) {
+    return this.leasesRepository.find({
+      where: {
+        id: In(ids),
+        importHandover: Raw(
+          (alias) =>
+            `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+        ),
+      },
+      relations: { room: { apartment: true } },
+    });
+  }
+
   /** 批量查询当前页租客占用的房间，包含到期未退的租约。 */
   findEffectiveByTenantIds(tenantIds: string[]): Promise<Lease[]> {
     if (tenantIds.length === 0) return Promise.resolve([]);

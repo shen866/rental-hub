@@ -16,7 +16,6 @@ import {
   MoreThanOrEqual,
   Not,
   Or,
-  Raw,
 } from 'typeorm';
 import {
   businessToday,
@@ -44,10 +43,7 @@ import {
   rentMonthStart,
 } from '../bills';
 import { billingCycleIndex, firstBillingMonthIndex } from '../leases';
-import {
-  DepositTransaction,
-  DepositTransactionType,
-} from '../deposit-accounts/entities/deposit-transaction.entity';
+import { DepositTransactionType } from '../deposit-accounts/entities/deposit-transaction.entity';
 import {
   Lease,
   LeaseStatus,
@@ -74,6 +70,30 @@ import {
 
 dayjs.extend(utc);
 
+type VacancyDay = {
+  apartmentId: string;
+  day: string;
+  status: string | null;
+  vacant: boolean;
+  share: string | null;
+};
+
+/** 只归集属于本次查询公寓范围的经营记录。 */
+function groupByApartment<T>(
+  rows: T[],
+  owner: (row: NoInfer<T>) => string | undefined,
+) {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const id = owner(row);
+    if (!id) continue;
+    const group = groups.get(id) ?? [];
+    group.push(row);
+    groups.set(id, group);
+  }
+  return groups;
+}
+
 @Injectable()
 export class LedgerService {
   constructor(
@@ -87,69 +107,8 @@ export class LedgerService {
       where: { id: apartmentId },
     });
     if (!apartment) throw new NotFoundException('公寓不存在');
-    const snapshot = await this.snapshot({ apartmentId, period });
-    const { start, end, cashStart, cashEnd } = this.resolvePeriod(period);
-    const [totals] = await this.dataSource.query<
-      Array<{
-        received: string;
-        paid: string;
-        remaining: string;
-        billReceivable: string;
-        billReceived: string;
-        billPayable: string;
-        billPaid: string;
-      }>
-    >(
-      `WITH tenant_leases AS (
-        SELECT l.id FROM leases l JOIN rooms r ON r.id=l."roomId" WHERE r."apartmentId"=$1 AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=l.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))
-      ), period_bills AS (
-        SELECT b.id, b.status, b."confirmedAmount", b."paidAmount", b."settlementOffsetAmount"
-        FROM bills b JOIN tenant_leases l ON l.id=b."leaseId"
-        LEFT JOIN bill_statement_items i ON i."billId"=b.id
-        LEFT JOIN bill_statements s ON s.id=i."statementId"
-        WHERE b.category <> 'DEPOSIT' AND b."deletedAt" IS NULL AND b.status NOT IN ('VOID','UNVERIFIED') AND b."confirmedAmount" > 0
-          AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") >= $4
-          AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") < $5
-      ), bill_amounts AS (
-        SELECT b.status, b."confirmedAmount"-b."paidAmount" AS balance,
-          b."confirmedAmount" - b."settlementOffsetAmount" - COALESCE((
-            SELECT SUM(a."discountAmount") FROM payment_allocations a WHERE a."billId"=b.id
-          ),0) AS due
-        FROM period_bills b
-      ), period_expenses AS (
-        SELECT e."totalAmount" - e."settlementOffsetAmount" AS "totalAmount", e."paidAmount" FROM expenses e
-        LEFT JOIN master_leases m ON m.id=e."masterLeaseId"
-        WHERE COALESCE(e."apartmentId",m."apartmentId")=$1 AND e.source <> 'DEPOSIT' AND e."deletedAt" IS NULL AND e.status <> 'VOID'
-          AND e."totalAmount">0 AND e."dueDate">=$4 AND e."dueDate"<$5
-      )
-      SELECT
-        (SELECT COALESCE(SUM(cash.amount),0) FROM (${operatingReceiptEntriesSql}) cash
-          JOIN rooms r ON r.id=cash."roomId"
-          WHERE r."apartmentId"=$1 AND cash."occurredAt">=$2 AND cash."occurredAt"<$3) + (SELECT COALESCE(SUM("exitIncome"),0) FROM master_leases WHERE "apartmentId"=$1 AND "terminatedAt">=$2 AND "terminatedAt"<$3) AS received,
-        (SELECT COALESCE(SUM(d.amount),0) FROM disbursements d JOIN expenses e ON e.id=d."expenseId"
-          LEFT JOIN master_leases m ON m.id=e."masterLeaseId"
-          WHERE COALESCE(e."apartmentId",m."apartmentId")=$1 AND e.source <> 'DEPOSIT' AND d."paidAt">=$2 AND d."paidAt"<$3) + (SELECT COALESCE(SUM("exitExpense"),0) FROM master_leases WHERE "apartmentId"=$1 AND "terminatedAt">=$2 AND "terminatedAt"<$3) AS paid,
-        COALESCE(SUM(GREATEST(balance,0)) FILTER (WHERE status IN ('UNPAID','PARTIAL','PENDING')),0) AS remaining,
-        COALESCE(SUM(due),0) AS "billReceivable",
-        COALESCE(SUM(due - GREATEST(balance,0)),0) AS "billReceived",
-        (SELECT COALESCE(SUM("totalAmount"),0) FROM period_expenses) AS "billPayable",
-        (SELECT COALESCE(SUM(LEAST("paidAmount","totalAmount")),0) FROM period_expenses) AS "billPaid"
-      FROM bill_amounts`,
-      [apartmentId, cashStart, cashEnd, start, end],
-    );
-    return {
-      ...snapshot,
-      apartmentName: apartment.name,
-      billProgress: {
-        receivable: Number(totals.billReceivable),
-        received: Number(totals.billReceived),
-        payable: Number(totals.billPayable),
-        paid: Number(totals.billPaid),
-      },
-      received: Number(totals.received),
-      paid: Number(totals.paid),
-      remaining: Number(totals.remaining),
-    };
+    const [row] = await this.apartmentRows([apartment], period);
+    return row;
   }
 
   /** 单元级经营下钻；上游费用按房间分摊比例计算。 */
@@ -158,15 +117,14 @@ export class LedgerService {
       where: { id: roomId },
     });
     if (!room) throw new NotFoundException('房间不存在');
-    return this.snapshot({ apartmentId: room.apartmentId, roomId, period });
+    const [snapshot] = await this.snapshots([room.apartmentId], period, roomId);
+    return snapshot;
   }
 
+  /** 批量核算各公寓，再按相同的金额精度汇总。 */
   async overview(period: string) {
     const apartments = await this.dataSource.getRepository(Apartment).find();
-    const rows: Array<Awaited<ReturnType<LedgerService['apartmentPeriod']>>> =
-      [];
-    for (const apartment of apartments)
-      rows.push(await this.apartmentPeriod(apartment.id, period));
+    const rows = await this.apartmentRows(apartments, period);
     return {
       period,
       apartmentCount: rows.length,
@@ -207,43 +165,114 @@ export class LedgerService {
     };
   }
 
-  /** 按费用账期重建实际发生额，并补充尚未出账的合同计划。 */
-  private async snapshot(input: {
-    apartmentId: string;
-    roomId?: string;
-    period: string;
-  }) {
-    const { apartmentId, roomId, period } = input;
+  /** 按公寓一次归集所有收付与退出流水，避免每栋楼重新扫描整月账目。 */
+  private async apartmentRows(apartments: Apartment[], period: string) {
+    if (!apartments.length) return [];
+    const ids = apartments.map((a) => a.id);
+    const snapshots = await this.snapshots(ids, period);
+    const { start, end, cashStart, cashEnd } = this.resolvePeriod(period);
+    const balances = await this.dataSource.query<
+      Array<{
+        apartmentId: string;
+        received: string;
+        paid: string;
+        remaining: string;
+        billReceivable: string;
+        billReceived: string;
+        billPayable: string;
+        billPaid: string;
+      }>
+    >(
+      `WITH tenant_leases AS (
+        SELECT l.id,r."apartmentId" FROM leases l JOIN rooms r ON r.id=l."roomId" WHERE r."apartmentId"=ANY($1::uuid[]) AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=l.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))
+      ), period_bills AS (
+        SELECT l."apartmentId",b.id, b.status, b."confirmedAmount", b."paidAmount", b."settlementOffsetAmount"
+        FROM bills b JOIN tenant_leases l ON l.id=b."leaseId"
+        LEFT JOIN bill_statement_items i ON i."billId"=b.id
+        LEFT JOIN bill_statements s ON s.id=i."statementId"
+        WHERE b.category <> 'DEPOSIT' AND b."deletedAt" IS NULL AND b.status NOT IN ('VOID','UNVERIFIED') AND b."confirmedAmount" > 0
+          AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") >= $4
+          AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") < $5
+      ), bill_amounts AS (
+        SELECT b."apartmentId",b.status, b."confirmedAmount"-b."paidAmount" AS balance,
+          b."confirmedAmount" - b."settlementOffsetAmount" - COALESCE((
+            SELECT SUM(a."discountAmount") FROM payment_allocations a WHERE a."billId"=b.id
+          ),0) AS due
+        FROM period_bills b
+      ), progress AS (
+        SELECT "apartmentId",
+          SUM(GREATEST(balance,0)) FILTER (WHERE status IN ('UNPAID','PARTIAL','PENDING')) AS remaining,
+          SUM(due) AS "billReceivable", SUM(due-GREATEST(balance,0)) AS "billReceived"
+        FROM bill_amounts GROUP BY 1
+      ), payables AS (
+        SELECT COALESCE(e."apartmentId",m."apartmentId") AS "apartmentId",
+          SUM(e."totalAmount"-e."settlementOffsetAmount") AS "billPayable",
+          SUM(LEAST(e."paidAmount",e."totalAmount"-e."settlementOffsetAmount")) AS "billPaid"
+        FROM expenses e LEFT JOIN master_leases m ON m.id=e."masterLeaseId"
+        WHERE COALESCE(e."apartmentId",m."apartmentId")=ANY($1) AND e.source <> 'DEPOSIT'
+          AND e."deletedAt" IS NULL AND e.status <> 'VOID' AND e."totalAmount">0 AND e."dueDate">=$4 AND e."dueDate"<$5
+        GROUP BY 1
+      ), receipts AS (
+        SELECT r."apartmentId",SUM(cash.amount) AS amount
+        FROM (${operatingReceiptEntriesSql}) cash JOIN rooms r ON r.id=cash."roomId"
+        WHERE r."apartmentId"=ANY($1) AND cash."occurredAt">=$2 AND cash."occurredAt"<$3 GROUP BY 1
+      ), payments_out AS (
+        SELECT COALESCE(e."apartmentId",m."apartmentId") AS "apartmentId",SUM(d.amount) AS amount
+        FROM disbursements d JOIN expenses e ON e.id=d."expenseId" LEFT JOIN master_leases m ON m.id=e."masterLeaseId"
+        WHERE COALESCE(e."apartmentId",m."apartmentId")=ANY($1) AND e.source <> 'DEPOSIT' AND d."paidAt">=$2 AND d."paidAt"<$3 GROUP BY 1
+      ), exits AS (
+        SELECT "apartmentId",SUM("exitIncome") AS income,SUM("exitExpense") AS expense FROM master_leases
+        WHERE "apartmentId"=ANY($1) AND "terminatedAt">=$2 AND "terminatedAt"<$3 GROUP BY 1
+      )
+      SELECT "apartmentId", COALESCE(receipts.amount,0)+COALESCE(exits.income,0) AS received,
+        COALESCE(payments_out.amount,0)+COALESCE(exits.expense,0) AS paid,
+        COALESCE(remaining,0) AS remaining, COALESCE("billReceivable",0) AS "billReceivable",
+        COALESCE("billReceived",0) AS "billReceived",COALESCE("billPayable",0) AS "billPayable",COALESCE("billPaid",0) AS "billPaid"
+      FROM unnest($1::uuid[]) AS a("apartmentId")
+      LEFT JOIN progress USING ("apartmentId") LEFT JOIN payables USING ("apartmentId")
+      LEFT JOIN receipts USING ("apartmentId") LEFT JOIN payments_out USING ("apartmentId") LEFT JOIN exits USING ("apartmentId")`,
+      [ids, cashStart, cashEnd, start, end],
+    );
+    const byId = new Map(balances.map((row) => [row.apartmentId, row]));
+    return apartments.map((apartment, index) => {
+      const totals = byId.get(apartment.id)!;
+      return {
+        ...snapshots[index],
+        apartmentName: apartment.name,
+        billProgress: {
+          receivable: Number(totals.billReceivable),
+          received: Number(totals.billReceived),
+          payable: Number(totals.billPayable),
+          paid: Number(totals.billPaid),
+        },
+        received: Number(totals.received),
+        paid: Number(totals.paid),
+        remaining: Number(totals.remaining),
+      };
+    });
+  }
+
+  /** 总览、单公寓和房间共用同一批量读取流程，按房间和拿房合同分配到各自公寓。 */
+  private async snapshots(ids: string[], period: string, roomId?: string) {
+    const apartmentId = Any(ids);
     const { start, end, cashEnd } = this.resolvePeriod(period);
     const today = businessDateStart();
-    const currentPeriod = monthKeyOf(start) === monthKeyOf(today);
-    const managedRooms = (
-      await this.dataSource.getRepository(Room).find({
-        select: {
-          id: true,
-          importBatchId: true,
-          managedAt: true,
-          status: true,
-          createdAt: true,
-          shareRatio: !!roomId,
-        },
-        where: { apartmentId, ...(roomId ? { id: roomId } : {}) },
-      })
-    ).filter((room) => !room.importBatchId || room.managedAt);
-    const roomIds = managedRooms.map((room) => room.id);
-    const rooms = managedRooms.filter(
-      (room) =>
-        room.status !== RoomStatus.EXITED &&
-        (!room.createdAt || room.createdAt < end),
+    const allRooms = await this.dataSource.getRepository(Room).find({
+      select: {
+        id: true,
+        apartmentId: true,
+        importBatchId: true,
+        managedAt: true,
+        status: true,
+        createdAt: true,
+        shareRatio: !!roomId,
+      },
+      where: { apartmentId, ...(roomId ? { id: roomId } : {}) },
+    });
+    const managedRooms = allRooms.filter(
+      (room) => !room.importBatchId || room.managedAt,
     );
-    const costRatio = roomId ? (managedRooms[0]?.shareRatio ?? 0) : 1;
-    const occupiedRoomCount = rooms.filter(
-      ({ status }) =>
-        status === RoomStatus.OCCUPIED ||
-        status === RoomStatus.PENDING_MOVE_OUT,
-    ).length;
-    const totalRoomCount = rooms.length;
-
+    const roomIds = managedRooms.map((room) => room.id);
     const leases = (
       await this.dataSource.getRepository(Lease).find({
         where: {
@@ -263,28 +292,21 @@ export class LedgerService {
           ].includes(lease.legacyStage)) &&
         isImportedLeaseManaged(lease.importHandover),
     );
-    const masterLeases = (
-      await this.dataSource.getRepository(MasterLease).find({
-        where: { apartmentId },
-        order: { createdAt: 'DESC' },
-      })
-    ).filter((master) =>
+    const allMasters = await this.dataSource.getRepository(MasterLease).find({
+      where: { apartmentId },
+      order: { createdAt: 'DESC' },
+    });
+    const masterLeases = allMasters.filter((master) =>
       this.overlapsPeriod(master.startDate, master.endDate, start, end),
     );
 
     const bills = roomIds.length
       ? await this.monthlyBills(roomIds, start, end)
       : [];
-    const periodBills = bills.filter(
-      (bill) =>
-        bill.totalAmount !== null &&
-        bill.category !== BillCategory.DEPOSIT &&
-        this.inPeriod(receivableDueDate(bill), start, end),
-    );
     // 定金在到期日终成为收入，实收仍归原收款月份。签约转款已归租约账单。
     const retainedDeposits = roomIds.length
       ? await this.dataSource.getRepository(Booking).find({
-          select: { depositAmount: true },
+          select: { roomId: true, depositAmount: true },
           where: {
             roomId: In(roomIds),
             depositAmount: Not(IsNull()),
@@ -299,21 +321,6 @@ export class LedgerService {
           },
         })
       : [];
-    const actualReceivable = addMoney(
-      ...retainedDeposits.map((booking) => booking.depositAmount ?? 0),
-      ...periodBills.map(requireBillAmount),
-    );
-    const expected = this.expectedLeaseAmounts(leases, bills, start, end);
-    const expectedReceivable = addMoney(expected.rent, expected.feeIncome);
-    const receivable = addMoney(actualReceivable, expectedReceivable);
-    const feeIncome = addMoney(
-      ...periodBills
-        .filter((bill) => bill.category === BillCategory.FEE)
-        .map(requireBillAmount),
-      expected.feeIncome,
-    );
-    const writeOffLoss = addMoney(...periodBills.map(recoverableAmount));
-
     const expenses = await this.dataSource.getRepository(Expense).find({
       where: [
         {
@@ -329,6 +336,150 @@ export class LedgerService {
       ],
       relations: { items: true },
     });
+    const landlordDeposits = await this.dataSource
+      .getRepository(LandlordDeposit)
+      .find({
+        where: { masterLease: { apartmentId } },
+        relations: { transactions: true },
+      });
+    const vacancies = masterLeases.length
+      ? await this.vacancyRows(ids, roomId, start, end, today)
+      : [];
+    // 无时区的流水时间按数据库时区解释，按公寓和流水类型合计后再核算净额。
+    const transactions = await this.dataSource.query<
+      Array<{
+        apartmentId: string;
+        type: DepositTransactionType;
+        amount: number;
+      }>
+    >(
+      `SELECT r."apartmentId",t.type,SUM(t.amount)::float8 AS amount FROM deposit_transactions t
+       JOIN deposits d ON d.id=t."depositId" AND d."deletedAt" IS NULL
+       JOIN leases l ON l.id=d."leaseId" AND l."deletedAt" IS NULL
+       JOIN rooms r ON r.id=l."roomId" AND r."deletedAt" IS NULL
+       WHERE r."apartmentId"=ANY($1::uuid[]) AND ($2::uuid IS NULL OR r.id=$2)
+         AND t."createdAt"<CAST($3 AS timestamptz)::timestamp GROUP BY 1,2`,
+      [ids, roomId ?? null, cashEnd],
+    );
+    const roomOwner = new Map(
+      allRooms.map((room) => [room.id, room.apartmentId]),
+    );
+    const masterOwner = new Map(
+      allMasters.map((master) => [master.id, master.apartmentId]),
+    );
+    const byRoom = (row: { roomId: string }) => roomOwner.get(row.roomId);
+    const byMaster = (row: { masterLeaseId: string }) =>
+      masterOwner.get(row.masterLeaseId);
+    const groups = {
+      rooms: groupByApartment(managedRooms, (r) => r.apartmentId),
+      leases: groupByApartment(leases, byRoom),
+      masters: groupByApartment(masterLeases, (m) => m.apartmentId),
+      bills: groupByApartment(bills, (b) => byRoom(b.lease)),
+      deposits: groupByApartment(retainedDeposits, (b) =>
+        roomOwner.get(b.roomId!),
+      ),
+      expenses: groupByApartment(
+        expenses,
+        (e) => e.apartmentId ?? masterOwner.get(e.masterLeaseId!),
+      ),
+      landlord: groupByApartment(landlordDeposits, byMaster),
+      tenant: groupByApartment(transactions, (t) => t.apartmentId),
+      vacancies: groupByApartment(vacancies, (v) => v.apartmentId),
+    };
+    return ids.map((id) =>
+      this.snapshot({
+        apartmentId: id,
+        period,
+        roomId,
+        start,
+        end,
+        cashEnd,
+        today,
+        managedRooms: groups.rooms.get(id) ?? [],
+        leases: groups.leases.get(id) ?? [],
+        masterLeases: groups.masters.get(id) ?? [],
+        bills: groups.bills.get(id) ?? [],
+        retainedDeposits: groups.deposits.get(id) ?? [],
+        expenses: groups.expenses.get(id) ?? [],
+        landlordDeposits: groups.landlord.get(id) ?? [],
+        tenantTransactions: groups.tenant.get(id) ?? [],
+        vacancies: groups.vacancies.get(id) ?? [],
+      }),
+    );
+  }
+
+  /** 仅使用单个公寓的已加载数据重建当月经营指标。 */
+  private snapshot(input: {
+    apartmentId: string;
+    period: string;
+    roomId?: string;
+    start: Date;
+    end: Date;
+    cashEnd: Date;
+    today: Date;
+    managedRooms: Room[];
+    leases: Lease[];
+    masterLeases: MasterLease[];
+    bills: Bill[];
+    retainedDeposits: Booking[];
+    expenses: Expense[];
+    landlordDeposits: LandlordDeposit[];
+    tenantTransactions: { type: DepositTransactionType; amount: number }[];
+    vacancies: VacancyDay[];
+  }) {
+    const {
+      apartmentId,
+      period,
+      roomId,
+      start,
+      end,
+      cashEnd,
+      today,
+      managedRooms,
+      leases,
+      masterLeases,
+      bills,
+      retainedDeposits,
+      expenses,
+      landlordDeposits,
+      tenantTransactions,
+      vacancies,
+    } = input;
+    const currentPeriod = monthKeyOf(start) === monthKeyOf(today);
+    const rooms = managedRooms.filter(
+      (room) =>
+        room.status !== RoomStatus.EXITED &&
+        (!room.createdAt || room.createdAt < end),
+    );
+    const costRatio = roomId ? (managedRooms[0]?.shareRatio ?? 0) : 1;
+    const occupiedRoomCount = rooms.filter(
+      ({ status }) =>
+        status === RoomStatus.OCCUPIED ||
+        status === RoomStatus.PENDING_MOVE_OUT,
+    ).length;
+    const totalRoomCount = rooms.length;
+
+    const periodBills = bills.filter(
+      (bill) =>
+        bill.totalAmount !== null &&
+        bill.category !== BillCategory.DEPOSIT &&
+        this.inPeriod(receivableDueDate(bill), start, end),
+    );
+    const actualReceivable = addMoney(
+      ...retainedDeposits.map((booking) => booking.depositAmount ?? 0),
+      ...periodBills.map(requireBillAmount),
+    );
+    const expected = this.expectedLeaseAmounts(leases, bills, start, end);
+    const expectedReceivable = addMoney(expected.rent, expected.feeIncome);
+    const receivable = addMoney(actualReceivable, expectedReceivable);
+    const feeIncome = addMoney(
+      ...periodBills
+        .filter((bill) => bill.category === BillCategory.FEE)
+        .map(requireBillAmount),
+      expected.feeIncome,
+    );
+    const writeOffLoss = addMoney(...periodBills.map(recoverableAmount));
+
     const periodExpenseItems = expenses.flatMap((expense) =>
       expense.items.filter((item) =>
         this.inPeriod(item.periodStart, start, end),
@@ -357,29 +508,10 @@ export class LedgerService {
       ),
     );
 
-    const vacancy = await this.vacancyCost(
-      apartmentId,
-      roomId,
-      masterLeases,
-      start,
-      end,
-      today,
-    );
-    const tenantTransactions = await this.dataSource
-      .getRepository(DepositTransaction)
-      .find({
-        select: { type: true, amount: true },
-        where: {
-          deposit: {
-            lease: { room: { apartmentId, ...(roomId ? { id: roomId } : {}) } },
-          },
-          // createdAt 是数据库 now() 写入的无时区时间，在同一数据库时区换算截止点，避免 Node 按宿主时区解析。
-          createdAt: Raw(
-            (column) => column + ' < CAST(:cashEnd AS timestamptz)::timestamp',
-            { cashEnd },
-          ),
-        },
-      });
+    const vacancy =
+      start > today
+        ? { days: null, cost: null }
+        : this.vacancyCost(vacancies, masterLeases);
     const tenantSnapshot = summarizeDepositTransactions(tenantTransactions, {
       paid: DepositTransactionType.CHARGE,
       deducted: DepositTransactionType.DEDUCT,
@@ -389,12 +521,6 @@ export class LedgerService {
       tenantSnapshot.paidAmount,
       addMoney(tenantSnapshot.deductedAmount, tenantSnapshot.refundedAmount),
     );
-    const landlordDeposits = await this.dataSource
-      .getRepository(LandlordDeposit)
-      .find({
-        where: { masterLease: { apartmentId } },
-        relations: { transactions: true },
-      });
     const landlordSnapshot = summarizeDepositTransactions(
       landlordDeposits.flatMap((deposit) =>
         deposit.transactions.filter(
@@ -510,6 +636,7 @@ export class LedgerService {
         totalAmount: true,
         confirmedAmount: true,
         paidAmount: true,
+        lease: { id: true, roomId: true },
         issuance: { billId: true, statement: { id: true, dueDate: true } },
       },
       where: [
@@ -518,7 +645,7 @@ export class LedgerService {
         { ...scope, dueDate: month },
         { ...scope, dueDate: IsNull(), billingCycleStart: month },
       ],
-      relations: { issuance: { statement: true } },
+      relations: { lease: true, issuance: { statement: true } },
     });
   }
 
@@ -653,40 +780,35 @@ export class LedgerService {
   }
 
   /** 按经营日取当日房态、有效拿房合同和分摊；未留存的历史区间返回未知。 */
-  private async vacancyCost(
-    apartmentId: string,
+  private async vacancyRows(
+    ids: string[],
     roomId: string | undefined,
-    contracts: MasterLease[],
     start: Date,
     end: Date,
     today: Date,
   ) {
-    if (start > today) return { days: null, cost: null };
-    if (!contracts.length) return { days: 0, cost: 0 };
-    const rows = await this.dataSource.query<
-      Array<{
-        day: string;
-        status: string | null;
-        vacant: boolean;
-        share: string | null;
-      }>
-    >(
-      `SELECT day::date::text AS day, h.status,h."shareRatio" AS share,
+    if (start > today) return [];
+    return this.dataSource.query<VacancyDay[]>(
+      `SELECT r."apartmentId",day::date::text AS day, h.status,h."shareRatio" AS share,
         (h.status='VACANT' OR (h.status='PENDING_MOVE_IN' AND day::date<h."handoverOn") OR
           (h.status='PENDING_MOVE_OUT' AND day::date>=h."handoverOn")) IS TRUE AS vacant
        FROM rooms r CROSS JOIN generate_series($3::date,least($4::date-1,$5::date), interval '1 day') day
        LEFT JOIN LATERAL (SELECT * FROM room_operating_history h WHERE h."roomId"=r.id AND h.since<=day::date ORDER BY since DESC LIMIT 1) h ON true
-       WHERE r."apartmentId"=$1 AND ($2::uuid IS NULL OR r.id=$2)
+       WHERE r."apartmentId"=ANY($1::uuid[]) AND ($2::uuid IS NULL OR r.id=$2)
        AND day::date >= (r."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Shanghai')::date
        AND (r."deletedAt" IS NULL OR day::date<(r."deletedAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Shanghai')::date)`,
       [
-        apartmentId,
+        ids,
         roomId ?? null,
         start.toISOString().slice(0, 10),
         end.toISOString().slice(0, 10),
         today.toISOString().slice(0, 10),
       ],
     );
+  }
+
+  /** 只对有效拿房期间的空置日计算成本，缺失历史房态时返回未知。 */
+  private vacancyCost(rows: VacancyDay[], contracts: MasterLease[]) {
     let days = 0;
     let cost: number | null = 0;
     for (const row of rows) {

@@ -1,3 +1,4 @@
+import { OperatingQueryIndexes1797638400007 } from '../src/database/migrations/1797638400007-OperatingQueryIndexes';
 import { UserSessionVersion1797638400006 } from '../src/database/migrations/1797638400006-UserSessionVersion';
 import { ApartmentManagement1797552000000 } from '../src/database/migrations/1797552000000-ApartmentManagement';
 import { randomUUID } from 'node:crypto';
@@ -7,6 +8,27 @@ import { AppDataSource } from '../src/database/data-source';
 describe('首次安装和重复迁移', () => {
   beforeAll(() => AppDataSource.initialize());
   afterAll(() => AppDataSource.destroy());
+
+  it('收款排序与待收账单索引可回滚并重建', async () => {
+    const runner = AppDataSource.createQueryRunner();
+    await runner.startTransaction();
+    try {
+      const migration = new OperatingQueryIndexes1797638400007();
+      const indexes = () =>
+        runner.query(
+          "SELECT indexname,indexdef FROM pg_indexes WHERE schemaname=current_schema() AND indexname IN ('idx_payments_paid_at_id','idx_bills_open_status') ORDER BY indexname",
+        );
+      const installed = await indexes();
+      expect(installed).toHaveLength(2);
+      await migration.down(runner);
+      expect(await indexes()).toEqual([]);
+      await migration.up(runner);
+      expect(await indexes()).toEqual(installed);
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  });
 
   it('空库迁移后等待管理员完成向导，并提供预置费用字典', async () => {
     const state = await AppDataSource.query(
@@ -47,6 +69,27 @@ describe('首次安装和重复迁移', () => {
         { account: 'session-active', sessionVersion: 0 },
         { account: 'session-disabled', sessionVersion: 1 },
       ]);
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  });
+
+  it('收款排序与待收账单索引可回滚并重建', async () => {
+    const runner = AppDataSource.createQueryRunner();
+    await runner.startTransaction();
+    try {
+      const migration = new OperatingQueryIndexes1797638400007();
+      const indexes = () =>
+        runner.query(
+          "SELECT indexname,indexdef FROM pg_indexes WHERE schemaname=current_schema() AND indexname IN ('idx_payments_paid_at_id','idx_bills_open_status') ORDER BY indexname",
+        );
+      const installed = await indexes();
+      expect(installed).toHaveLength(2);
+      await migration.down(runner);
+      expect(await indexes()).toEqual([]);
+      await migration.up(runner);
+      expect(await indexes()).toEqual(installed);
     } finally {
       await runner.rollbackTransaction();
       await runner.release();

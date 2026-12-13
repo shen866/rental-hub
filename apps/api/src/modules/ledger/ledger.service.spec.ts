@@ -4,10 +4,7 @@ import { Apartment } from '../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import { BillCategory } from '../bills/entities/receivable.types';
 import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
-import {
-  DepositTransaction,
-  DepositTransactionType,
-} from '../deposit-accounts/entities/deposit-transaction.entity';
+import { DepositTransactionType } from '../deposit-accounts/entities/deposit-transaction.entity';
 import { LeaseStatus, RentCycle, Lease } from '../leases/entities/lease.entity';
 import { ExpenseCategory } from '../expenses/entities/expense-item.entity';
 import { Expense } from '../expenses/entities/expense.entity';
@@ -31,6 +28,8 @@ describe('LedgerService historical snapshots', () => {
   it('同月换房、续租和拿房交接按上海当日或历史月末取有效合同', async () => {
     const room = { id: 'r1', apartmentId: 'a1', status: RoomStatus.OCCUPIED };
     const contract = {
+      roomId: 'r1',
+      apartmentId: 'a1',
       startDate: utc('2025-01-01'),
       endDate: utc('2025-01-31'),
       rentCycle: RentCycle.MONTHLY,
@@ -99,7 +98,7 @@ describe('LedgerService historical snapshots', () => {
       status: BillStatus.WRITTEN_OFF,
       totalAmount: 1000,
       paidAmount: 200,
-      lease: { importHandover: null },
+      lease: { roomId: 'r1', importHandover: null },
       category: BillCategory.RENT,
       name: '房租',
       periodStart: utc('2025-01-01'),
@@ -125,6 +124,7 @@ describe('LedgerService historical snapshots', () => {
     };
     const masterLease = {
       id: 'ml1',
+      apartmentId: 'a1',
       startDate: utc('2025-01-01'),
       endDate: utc('2025-12-31'),
       status: MasterLeaseStatus.TERMINATED,
@@ -132,6 +132,7 @@ describe('LedgerService historical snapshots', () => {
       rentAmount: 12000,
     };
     const expense = {
+      masterLeaseId: 'ml1',
       billingDate: utc('2025-02-01'),
       totalAmount: 500,
       items: [
@@ -148,6 +149,7 @@ describe('LedgerService historical snapshots', () => {
       { type: DepositTransactionType.REFUND, amount: 100 },
     ];
     const landlordDeposit = {
+      masterLeaseId: 'ml1',
       paidAmount: 0,
       refundedAmount: 10000,
       deductedAmount: 0,
@@ -215,21 +217,20 @@ describe('LedgerService historical snapshots', () => {
       ],
       [Expense, { find: jest.fn().mockResolvedValue([expense]) }],
       [
-        DepositTransaction,
-        { find: jest.fn().mockResolvedValue(tenantTransactions) },
-      ],
-      [
         LandlordDeposit,
         { find: jest.fn().mockResolvedValue([landlordDeposit]) },
       ],
     ]);
     const service = new LedgerService(
       {
-        query: jest
-          .fn()
-          .mockResolvedValueOnce([{ day: '2025-01-01', status: null }])
-          .mockResolvedValue([
+        query: jest.fn((sql: string) => {
+          if (sql.includes('FROM deposit_transactions'))
+            return tenantTransactions.map((t) => ({ ...t, apartmentId: 'a1' }));
+          if (sql.includes('room_operating_history'))
+            return [{ apartmentId: 'a1', day: '2025-01-01', status: null }];
+          return [
             {
+              apartmentId: 'a1',
               received: '0',
               paid: '0',
               remaining: '0',
@@ -238,7 +239,8 @@ describe('LedgerService historical snapshots', () => {
               billPayable: '0',
               billPaid: '0',
             },
-          ]),
+          ];
+        }),
         getRepository: (entity: unknown) => repos.get(entity),
       } as unknown as DataSource,
       {

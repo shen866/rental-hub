@@ -25,7 +25,7 @@ import {
 } from 'typeorm';
 import type { ListPaymentsQueryDto } from '../dto/list-payments-query.dto';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
-import { paginate } from '../../../common/utils/paginate';
+import { resolvePagination } from '../../../common/utils/paginate';
 import { operatingReceiptEntriesSql } from '../utils/operating-receipts';
 import { startOfMonth } from '../../../common/utils/date.util';
 import {
@@ -144,29 +144,46 @@ export class PaymentsService {
     page,
     pageSize,
   }: ListPaymentsQueryDto): Promise<PaginatedResult<Payment>> {
-    const result = await paginate(
-      this.payments(),
-      {
-        where: this.paymentFilters({ apartmentId, method, paidFrom, paidTo }),
-        relations: {
-          primaryBills: true,
-          allocations: { bill: true },
-          lease: { room: { apartment: true }, tenant: true },
-          recordedBy: true,
-        },
-        order: { paidAt: 'DESC', id: 'DESC' },
+    const { skip, take } = resolvePagination(page, pageSize);
+    const where = this.paymentFilters({
+      apartmentId,
+      method,
+      paidFrom,
+      paidTo,
+    });
+    // 分摊是一对多，先按流水主键分页，避免全量展开分摊再排序去重。
+    const filtered = this.payments()
+      .createQueryBuilder('payment')
+      .setFindOptions({ where });
+    const [total, rows] = await Promise.all([
+      filtered.clone().getCount(),
+      filtered
+        .select('payment.id', 'id')
+        .orderBy('payment.paidAt', 'DESC')
+        .addOrderBy('payment.id', 'DESC')
+        .offset(skip)
+        .limit(take)
+        .getRawMany<{ id: string }>(),
+    ]);
+    if (!rows.length) return { items: [], total };
+    const items = await this.payments().find({
+      where: { id: In(rows.map((row) => row.id)) },
+      relations: {
+        primaryBills: true,
+        allocations: { bill: true },
+        lease: { room: { apartment: true }, tenant: true },
+        recordedBy: true,
       },
-      page,
-      pageSize,
-    );
-    for (const payment of result.items) {
+      order: { paidAt: 'DESC', id: 'DESC' },
+    });
+    for (const payment of items) {
       payment.bill = payment.primaryBills?.[0] ?? null;
       delete payment.primaryBills;
       if (payment.recordedBy) {
         delete (payment.recordedBy as Partial<User>).passwordHash;
       }
     }
-    return result;
+    return { items, total };
   }
 
   /** 按核销明细回写账单已收与状态，并联动关联押金；未分配收款不计入账单。 */
@@ -1063,13 +1080,11 @@ export class PaymentsService {
           : to
             ? { paidAt: LessThan(to) }
             : {}),
-      lease: {
-        ...(apartmentId ? { room: { apartmentId } } : {}),
-        importHandover: Raw(
-          (alias) =>
-            `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
-        ),
-      },
+      ...(apartmentId ? { lease: { room: { apartmentId } } } : {}),
+      leaseId: Raw(
+        (column) => `NOT EXISTS (SELECT FROM lease_import_handovers h
+        WHERE h."leaseId"=${column} AND h."managementStatus" IS DISTINCT FROM 'MANAGED')`,
+      ),
     };
   }
 
