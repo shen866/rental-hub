@@ -114,6 +114,38 @@ describe('自有台账识别与列映射', () => {
       source.suggestions.find((s) => s.target === 'apartments')?.fields,
     ).toEqual(expected);
   });
+  it.each(['公寓台账', '租约台账'])(
+    '旧版%s的已出账月份不能被忽略、当作月费或直接改映射为结清月份',
+    (name) => {
+      const book = XLSX.utils.book_new();
+      const headers =
+        name === '公寓台账'
+          ? ['公寓名称', '整租租金', '已出账至月份']
+          : ['房间号', '租金', '已出账至月份'];
+      XLSX.utils.book_append_sheet(
+        book,
+        XLSX.utils.aoa_to_sheet([headers, ['001', 1500, 202611]]),
+        name,
+      );
+      const file = XLSX.write(book, {
+        type: 'buffer',
+        bookType: 'xlsx',
+      }) as Buffer;
+      const { workbookReview } = parser.parseBatchWorkbook(file);
+      expect(workbookReview.mapping[0].fields[2]).toBe('');
+      expect(workbookReview.issues).toContainEqual(
+        expect.stringContaining('账单已结清月份'),
+      );
+      workbookReview.mapping[0].fields[2] = 'settledThroughMonth';
+      expect(() =>
+        parser.parseBatchWorkbook(file, {
+          digest: workbookReview.digest,
+          sheets: workbookReview.mapping,
+        }),
+      ).toThrow('已出账至月份');
+    },
+  );
+
   it('将分区登记表的标签与下方原值合成一套公寓，旧版房东总表保留供核对', () => {
     const buffer = parser.buildMigrationWorkbook({
       apartments: [

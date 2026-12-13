@@ -224,6 +224,8 @@ export const fieldLabels = new Set(
     ]),
   ),
 );
+export const legacyBillingMonth = '已出账至月份';
+
 export function normalizeHeader(value: string) {
   return value
     .normalize('NFKC')
@@ -271,7 +273,7 @@ export function templateColumn(
     const column = [...IMPORT_COLUMNS, ...legacyLeaseColumns].find(
       (col) => normalizeHeader(col.header) === (legacy ?? label),
     );
-    if (column || !label) return column;
+    if (column || !label || label === legacyBillingMonth) return column;
     const name = label.replace(/^月费[:：]/, '');
     return { field: 'monthlyFee:' + name, header: '月费：' + name };
   }

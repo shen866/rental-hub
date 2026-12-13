@@ -4,6 +4,7 @@ import type { SheetMappingDto } from '../dto/workbook-preview.dto';
 import type { MigrationSheetKey } from '../types/migration-sheet.type';
 import type { RoutedSheet } from './workbook-routing';
 import {
+  legacyBillingMonth,
   normalizeHeader,
   targets,
   templateColumn,
@@ -77,6 +78,14 @@ const parsers = {
   Record<RoutedSheet['layout']['kind'], typeof parseList>
 >;
 
+// 已开单不等于已收付，自动映射前就应检查原表头，避免旧字段被丢弃或当作月费。
+export function assertSettlementHeaders(headers: string[], name: string) {
+  if (headers.some((header) => normalizeHeader(header) === legacyBillingMonth))
+    throw new BadRequestException(
+      `「${name}」请核对旧台账的收付情况，将「已出账至月份」更新为「账单已结清月份」后重新上传`,
+    );
+}
+
 /** 手工修改目标后用新台账的字段白名单和解析器重新提取，系统标识只允许从对应模板读取。 */
 export function parseRoutedSheet(
   source: RoutedSheet,
@@ -85,6 +94,8 @@ export function parseRoutedSheet(
   const { name, target, fields } = selection;
   const definition = targets.find((t) => t.key === target);
   if (!definition) throw new BadRequestException(`「${name}」目标工作表无效`);
+  if (target === 'apartments' || target === 'leases')
+    assertSettlementHeaders(source.preview.headers, name);
   const selected = fields.filter(Boolean);
   if (
     !selected.length ||

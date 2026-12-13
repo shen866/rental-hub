@@ -44,7 +44,7 @@ import type {
 } from '../dto/workbook-preview.dto';
 import { assertSheetDimensions } from './sheet-layout';
 import { routeWorkbook } from './workbook-routing';
-import { parseRoutedSheet } from './workbook-mapping';
+import { assertSettlementHeaders, parseRoutedSheet } from './workbook-mapping';
 import { preflightXlsxZip } from './xlsx-zip-preflight';
 import {
   APARTMENT_IMPORT_SHEET_NAME,
@@ -490,10 +490,7 @@ export class HistoryExcelParser {
       headerRow.filter(Boolean).length
     )
       throw new BadRequestException(`「${sheetName}」有重复列名`);
-    if (headerRow.includes('已出账至月份'))
-      throw new BadRequestException(
-        '请核对旧台账的收付情况，将「已出账至月份」更新为「账单已结清月份」后重新上传',
-      );
+    assertSettlementHeaders(headerRow, sheetName);
     const customColumns: ImportColumnDescriptor[] = [];
     if (sheetName === LEASE_SHEET_NAME) {
       columns = [...columns, ...legacyLeaseColumns];
