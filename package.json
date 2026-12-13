@@ -26,6 +26,7 @@
     "db:generate": "pnpm --filter @rental-hub/api migration:generate",
     "build": "pnpm -r build",
     "test": "pnpm -r --workspace-concurrency=1 test",
+    "test:recognition": "cd apps/api/recognition && node --experimental-strip-types --test --test-concurrency=1 eval/*.test.ts eval/*.test.mjs",
     "test:e2e": "pnpm --filter @rental-hub/api test:e2e",
     "test:architecture": "node --test eslint-rules/*.test.mjs",
     "lint": "pnpm -r lint",

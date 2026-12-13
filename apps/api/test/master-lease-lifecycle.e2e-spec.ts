@@ -1,3 +1,5 @@
+import { OutboxEvent } from '../src/modules/events/outbox-event.entity';
+import { DomainEventType } from '../src/modules/events/domain-event';
 import * as businessDates from '../src/common/utils/date.util';
 import { LandlordDeposit } from '../src/modules/deposit-accounts/entities/landlord-deposit.entity';
 import { ExpenseEngineService } from '../src/modules/expenses';
@@ -1282,6 +1284,48 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
       .set(headers)
       .send(fixture.payload)
       .expect(400);
+  });
+
+  it('上海零点仅流转昨天结束的合同，重复执行只发一次到期事件', async () => {
+    const service = app.get(ExpireMasterLeasesService);
+    const contracts = dataSource.getRepository(MasterLease);
+    const events = dataSource.getRepository(OutboxEvent);
+    const ids: string[] = [];
+    for (const offset of [-1, 0, 1]) {
+      const { id } = await recordContract();
+      ids.push(id);
+      await contracts.update(id, {
+        startDate: today.subtract(1, 'year').toDate(),
+        endDate: today.add(offset, 'day').toDate(),
+      });
+      expect((await contracts.findOneByOrFail({ id })).status).toBe(
+        MasterLeaseStatus.ACTIVE,
+      );
+    }
+    const midnight = new Date(today.format('YYYY-MM-DD') + 'T00:00:00+08:00');
+    const before = await service.expireMasterLeases(
+      businessDateStart(new Date(midnight.getTime() - 1)),
+    );
+    expect(before.masterLeaseIds.filter((id) => ids.includes(id))).toEqual([]);
+    const first = await service.expireMasterLeases(businessDateStart(midnight));
+    expect(first.masterLeaseIds.filter((id) => ids.includes(id))).toEqual([
+      ids[0],
+    ]);
+    expect(
+      await service.expireMasterLeases(businessDateStart(midnight)),
+    ).toEqual({ expiredCount: 0, masterLeaseIds: [] });
+    for (const id of ids) {
+      const expired = id === ids[0];
+      expect((await contracts.findOneByOrFail({ id })).status).toBe(
+        expired ? MasterLeaseStatus.EXPIRED : MasterLeaseStatus.ACTIVE,
+      );
+      expect(
+        await events.countBy({
+          aggregateId: id,
+          eventType: DomainEventType.MasterLeaseExpired,
+        }),
+      ).toBe(expired ? 1 : 0);
+    }
   });
 
   it('到期后可录入新合同，旧合同终止不能清空新合同或释放其房间', async () => {

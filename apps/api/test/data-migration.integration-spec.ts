@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
@@ -271,7 +272,14 @@ describe('经营台账迁移', () => {
       db.transaction((m) =>
         keys.prepareCheckout(leaseId, 2, 40, randomUUID(), userId, m),
       ),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({
+      constructor: BadRequestException,
+      message: '退还数量不能超过未退回数量，数量和金额不能同时为 0',
+    });
+    expect(await keys.snapshot(leaseId, db.manager)).toMatchObject({
+      holding: 1,
+      balance: 40,
+    });
     const saved = await service.getDetail(batch.id);
     expect(saved.rows!.apartments[0].apartmentCode).toMatch(/^GY-/);
     const files = Object.values(

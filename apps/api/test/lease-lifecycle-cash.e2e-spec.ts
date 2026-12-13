@@ -301,9 +301,9 @@ describe('租约变更和资金回退', () => {
         .set(headers)
         .expect(409);
       expect(response.body.message).toContain('跨公寓');
+      expect(await state(source.id)).toEqual(original);
+      expect(await state(newId)).toEqual(successor);
     }
-    expect(await state(source.id)).toEqual(original);
-    expect(await state(newId)).toEqual(successor);
   });
 
   it('登记和取消只改变计划，到日仍须现场结算，并发提交只交接一次', async () => {

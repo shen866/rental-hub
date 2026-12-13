@@ -864,6 +864,29 @@ describe('合同外收费 (e2e)', () => {
     },
   );
 
+  it('抄表历史跨年时包含两端月份，排除前后相邻月份', async () => {
+    const f = await fixture(date);
+    const repo = db.getRepository(MeterReading);
+    const { meterId } = await repo.findOneByOrFail({ leaseId: f.id });
+    const months = ['2023-11', '2023-12', '2024-01', '2024-02'];
+    await repo.insert(
+      months.map((month, value) => ({
+        meterId,
+        leaseId: f.id,
+        month: new Date(month + '-01'),
+        value,
+      })),
+    );
+    const result = await f.req
+      .get('/api/v1/staff/meter-readings')
+      .query({ leaseId: f.id, startMonth: '2023-12', endMonth: '2024-01' })
+      .set(headers)
+      .expect(200);
+    expect(
+      result.body.data.items.map((item: { month: string }) => item.month),
+    ).toEqual(['2024-01-01', '2023-12-01']);
+  });
+
   it('按租约查询历史抄表读数，不混入其他租约', async () => {
     const f = await fixture(date);
     const other = await fixture(date);

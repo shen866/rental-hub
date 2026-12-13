@@ -17,7 +17,6 @@ describe('模型配置与智能导入', () => {
   const base = '/api/v1/staff/imports/model';
   const batches = '/api/v1/staff/imports/migration/batches';
   let url: string;
-  let profileId: number;
   const calls: string[] = [];
   let browserTest = false;
   let reply = '{"ok":true}';
@@ -93,6 +92,22 @@ describe('模型配置与智能导入', () => {
     server.close();
     await app?.close();
   });
+  beforeEach(async () => {
+    calls.length = 0;
+    browserTest = false;
+    reply = '{"ok":true}';
+    await app.get(DataSource).query('DELETE FROM import_model_settings');
+  });
+
+  async function createProfile(): Promise<number> {
+    const saved = await request(app.getHttpServer())
+      .put(base)
+      .set(owner.headers)
+      .send({ ...config, url, apiKey: 'secret-value' })
+      .expect(200);
+    return saved.body.data.models[0].id;
+  }
+
   it('校验超级管理员、地址和密钥边界，真实 HTTP 探测不保存输入', async () => {
     const req = request(app.getHttpServer());
     const other = await createUser(app, 'administrator');
@@ -118,11 +133,11 @@ describe('模型配置与智能导入', () => {
       .set(owner.headers)
       .send(data)
       .expect(200);
-    expect((await req.get(base).set(owner.headers)).body.data.enabled).toBe(
-      false,
-    );
+    expect(
+      (await req.get(base).set(owner.headers).expect(200)).body.data,
+    ).toEqual({ enabled: false, models: [] });
     const saved = await req.put(base).set(owner.headers).send(data).expect(200);
-    profileId = saved.body.data.models[0].id;
+    const profileId = saved.body.data.models[0].id;
     expect(saved.body.data.models[0]).toMatchObject({
       hasKey: true,
       isDefault: true,
@@ -146,6 +161,7 @@ describe('模型配置与智能导入', () => {
       .expect(200);
   });
   it('单模型迁移保留原开关和密钥，无需重新填写即可探测', async () => {
+    await createProfile();
     const migration = new ImportModelProfiles1797638400005();
     const req = request(app.getHttpServer());
     await req
@@ -163,7 +179,7 @@ describe('模型配置与智能导入', () => {
       enabled: true,
       models: [{ id: 1, isDefault: true, hasKey: true }],
     });
-    profileId = 1;
+    const profileId = 1;
     await req
       .post(base + '/probe')
       .set(owner.headers)
@@ -177,6 +193,7 @@ describe('模型配置与智能导入', () => {
   });
   it('多份配置独立保存密钥，切换默认项保留开关，删除默认项停止调用', async () => {
     const req = request(app.getHttpServer());
+    const profileId = await createProfile();
     const added = await req
       .put(base)
       .set(owner.headers)
@@ -248,7 +265,7 @@ describe('模型配置与智能导入', () => {
         .set(owner.headers)
         .send({ ...config, url: endpoint, apiKey: 'fixture-secret' })
         .expect(200);
-      const id = saved.body.data.models[1].id;
+      const id = saved.body.data.models[0].id;
       await req
         .post(path)
         .set(owner.headers)
@@ -367,7 +384,7 @@ describe('模型配置与智能导入', () => {
   }
   if (process.env.E2E_IMPORT_BROWSER === '1')
     it('浏览器配置、上传、复核和迁入', async () => {
-      reply = '{"ok":true}';
+      const profileId = await createProfile();
       await request(app.getHttpServer())
         .put(base)
         .set(owner.headers)
@@ -404,12 +421,8 @@ describe('模型配置与智能导入', () => {
       ).toHaveLength(1);
     });
   it('仅传业务词和坐标，拒绝虚构来源，手动确认后迁入并复用模板', async () => {
+    const profileId = await createProfile();
     const req = request(app.getHttpServer());
-    await req
-      .put(base)
-      .set(owner.headers)
-      .send({ ...config, id: profileId, url, apiKey: 'secret-value' })
-      .expect(200);
     await req
       .put(base + '/enabled')
       .set(owner.headers)

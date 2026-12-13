@@ -7,6 +7,7 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "scripts": {
+    "test": "node --experimental-transform-types --test test/*.test.mjs",
     "codegen": "orval --config orval.config.ts && node scripts/generate-index.mjs",
     "lint": "eslint \"src/**/*.ts\" --fix",
     "lint:ci": "eslint \"src/**/*.ts\""

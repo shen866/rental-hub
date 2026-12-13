@@ -3,7 +3,7 @@ import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { DataSource } from 'typeorm';
+import { DataSource, Between, MoreThanOrEqual, LessThanOrEqual } from 'typeorm';
 import {
   Meter,
   MeterScope,
@@ -536,6 +536,26 @@ describe('MeterReadingsService', () => {
   });
 
   describe('list', () => {
+    const december = new Date('2024-12-01');
+    const january = new Date('2025-01-01');
+    it.each([
+      [{ startMonth: '2024-12' }, MoreThanOrEqual(december)],
+      [{ endMonth: '2025-01' }, LessThanOrEqual(january)],
+      [
+        { startMonth: '2025-01', endMonth: '2025-01' },
+        Between(january, january),
+      ],
+      [
+        { startMonth: '2024-12', endMonth: '2025-01' },
+        Between(december, january),
+      ],
+    ] as const)('按包含边界的月份条件查询 %j', async (filters, expected) => {
+      meterReadingsRepo.findAndCount.mockResolvedValue([[], 0]);
+      await service.list(filters);
+      expect(
+        meterReadingsRepo.findAndCount.mock.calls[0][0].where.month,
+      ).toEqual(expected);
+    });
     /** 完整读数夹具：含 meter → room → apartment 归属链 */
     const reading = {
       id: 'm1',
@@ -574,7 +594,9 @@ describe('MeterReadingsService', () => {
       const call = meterReadingsRepo.findAndCount.mock.calls[0][0];
       expect(call.where.meter.roomId).toBe('r1');
       expect(call.where.meter.type).toBe(MeterType.WATER);
-      expect(call.where.month).toBeDefined();
+      expect(call.where.month).toEqual(
+        Between(new Date('2025-01-01'), new Date('2025-02-01')),
+      );
       expect(call.order).toEqual({ month: 'DESC', createdAt: 'DESC' });
       expect(result.items).toHaveLength(1);
       expect(result.items[0]).toEqual(

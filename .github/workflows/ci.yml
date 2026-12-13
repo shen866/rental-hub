@@ -36,7 +36,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: node scripts/test-api-healthcheck.mjs
       - run: pnpm check
+      - run: pnpm test:recognition
+      - run: pnpm --filter @rental-hub/web exec playwright install --with-deps --only-shell chromium
+      - run: pnpm --filter @rental-hub/web test:browser
       - run: pnpm test:integration
+        env:
+          E2E_IMPORT_BROWSER: '1'
       - run: pnpm test:e2e
 
   test-images:
