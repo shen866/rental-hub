@@ -11,7 +11,7 @@ FROM deps AS dev
 COPY . .
 
 FROM dev AS api-build
-RUN pnpm --filter @rental-hub/api build && pnpm --filter @rental-hub/api --prod --legacy deploy /out
+RUN pnpm --filter @rental-hub/api build && pnpm --filter @rental-hub/api --prod --config.inject-workspace-packages=true --offline deploy /out
 
 FROM node:22-bookworm-slim AS api
 WORKDIR /app
