@@ -10,11 +10,16 @@
 - `apps/web`：React 19 + Vite 8 响应式 SPA（`@rental-hub/web`），手机与桌面共用 antd-mobile 5、路由和业务页面
 - `packages/api-client`：由后端 OpenAPI 生成的 API 客户端与类型（orval + @tanstack/react-query，`@rental-hub/api-client`）
 
-各层 `AGENTS.md` 只维护工程规范。[领域模型](docs/领域模型.md)统一业务术语及概念关系，[用户故事](docs/用户故事.md)记录各角色的需求，[业务流程图](docs/业务流程图.md)说明需求的办理条件、步骤、分支、计算规则和结果。
+## 项目文档与进度跟踪
 
-## 文档变更
+供 Agent 开发和评审时直接遵循的规范保留在仓库，包括各级 `AGENTS.md`、[响应式 UI/UX 规范](apps/web/UI-GUIDELINES.md)和[移动端管理系统设计语言规范](docs/移动端管理系统设计语言规范.md)。执行规范以当前分支的仓库文件为准。
 
-项目文档仅限各级 `AGENTS.md`、`apps/web/UI-GUIDELINES.md`、`docs/` 下的文档，以及部署与运维文档（见[部署与运维手册](deploy/README.md)）。Agent 新增、修改或删除文档，须有用户明确要求或事先确认。开发、修复、测试或评审中发现文档需要同步时，先向用户说明涉及的文件和改动，确认后再动手。此规则同样适用于各端规范中的文档同步要求。
+项目进度、验收记录、业务与系统设计、部署与运维手册统一在 Notion 维护，不在仓库重复保存。
+
+- 从[项目总览](https://app.notion.com/p/43505f375f0581729dafcd619dbfe4ff)进入[项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)，按验收目标跟踪需求、开发进展、验证结果和下一步。验收与生产发布分别记录。
+- 设计变更维护在[系统设计档案](https://app.notion.com/p/43405f375f0581fb9ddddf999d74792f)。查阅[领域设计](https://app.notion.com/p/43405f375f058191807bf3b7024cb9c8)和[用户故事](https://app.notion.com/p/43405f375f0581c2b3efee35bdcea44b)，从[功能索引](https://app.notion.com/p/43405f375f058147a4c7f45d6d647566)定位对应分册，在进度事项中关联设计链接。
+
+Agent 新增、修改或删除文档须有用户明确要求或事先确认。发现需要同步的内容时，先说明涉及的 Notion 页面或仓库规范文件及改动范围。此规则同样适用于各端规范中的文档同步要求。
 
 ## 目录结构
 
@@ -30,7 +35,7 @@ rental-hub/
 ├── docker-compose.yml          # 生产运行配置，使用发布目录指定的镜像
 ├── docker-compose.build.yml    # 生产源码构建覆盖，由安装脚本使用
 ├── docker-compose.dev.yml      # 开发数据库；--profile full 为容器化兜底
-├── deploy/                     # 安装、备份、迁移、升级、恢复脚本与运维手册
+├── deploy/                     # 安装、备份、迁移、升级、恢复脚本
 ├── scripts/dev.mjs             # pnpm dev：数据库 + 迁移 + 宿主 api/web
 ├── .github/workflows/          # GitHub CI 校验代码、源码安装与恢复
 ├── .workflow/release.yml        # Gitee Go 手动部署到腾讯云
@@ -43,7 +48,7 @@ rental-hub/
 
 安装 Docker，执行 `nvm install`、`corepack enable`。日常使用 `pnpm dev` 启动数据库、迁移、生成客户端并运行 API 和 Web。`pnpm dev:setup` 只准备依赖、数据库和客户端，适合随后单独启动某一端。全容器开发使用 `pnpm dev:docker` 开启 Compose Watch，`pnpm dev:down` 停止容器。
 
-GitHub CI 校验 PR 和 main。生产发布时推送到 GitHub 的 main，等 Gitee 镜像同步后，在对应的 Gitee Go 流水线运行中核对提交号并手动执行「部署 production」。腾讯云 Agent 从该提交构建并安装。首次配置、备份与恢复步骤见[部署与运维手册](deploy/README.md)。
+GitHub CI 校验 PR 和 main。生产发布时推送到 GitHub 的 main，等 Gitee 镜像同步后，在对应的 Gitee Go 流水线运行中核对提交号并手动执行「部署 production」。腾讯云 Agent 从该提交构建并安装。首次配置、备份与恢复步骤见[部署与运维手册](https://app.notion.com/p/43505f375f058144be73efdd374ade3a)。
 
 ## API 契约工作流（重要）
 

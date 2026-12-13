@@ -63,5 +63,6 @@ trap - EXIT
 cat <<EOF
 ✓ 隔离恢复完成：$RESTORE_DB
 生产服务与生产数据库未改动。
-下一步：按 deploy/README.md 在隔离库执行迁移、启动隔离应用并验收；确认后人工切换。
+下一步：按《生产部署与运维》在隔离库执行迁移、启动隔离应用并验收；确认后人工切换。
+https://app.notion.com/p/43505f375f058144be73efdd374ade3a
 EOF
