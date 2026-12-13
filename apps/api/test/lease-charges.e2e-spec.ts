@@ -14,6 +14,7 @@ import {
   BillSource,
   BillStatus,
 } from '../src/modules/bills/entities/bill.entity';
+import { BillAudit } from '../src/modules/bills/entities/bill-audit.entity';
 import { LeaseCharge } from '../src/modules/bills/entities/lease-charge.entity';
 import { Checkout } from '../src/modules/inspections/entities/checkout.entity';
 import { BillCategory } from '../src/modules/bills/entities/receivable.types';
@@ -2056,6 +2057,63 @@ describe('合同外收费 (e2e)', () => {
         expect.objectContaining({ action: 'RETURN', reversed: true }),
       ]),
     });
+  });
+
+  it('未收的下期房租和固定费不阻止退租，报价不动账，撤销后原单恢复', async () => {
+    const f = await fixture(date, 1050, [{ name: '管理费', amount: 50 }]);
+    await app
+      .get(BillingEngineService)
+      .billUpTo(f.id, { horizon: now.add(1, 'month').toDate() });
+    const bills = db.getRepository(Bill);
+    const advance = await bills.findBy({
+      leaseId: f.id,
+      source: BillSource.PERIODIC,
+      status: BillStatus.UNPAID,
+    });
+    expect(
+      advance.map((b) => b.totalAmount).sort((a, b) => Number(a) - Number(b)),
+    ).toEqual([50, 1000]);
+    const ids = advance.map((b) => b.id);
+    const path = await startCheckout(f);
+    const quote = await f.req
+      .post(path.replace('/settle', '/payment-quote'))
+      .set(headers)
+      .send({})
+      .expect(201);
+    expect(quote.body.data.netAmount).toBe(0);
+    expect(
+      await bills.countBy({ id: In(ids), status: BillStatus.UNPAID }),
+    ).toBe(2);
+    const settled = await f.req.post(path).set(headers).send({}).expect(201);
+    const checkoutId = settled.body.data.checkoutId as string;
+    expect(
+      await bills.countBy({
+        id: In(ids),
+        status: BillStatus.VOID,
+        adjustmentCheckoutId: checkoutId,
+      }),
+    ).toBe(2);
+    await f.req
+      .post('/api/v1/staff/checkouts/' + checkoutId + '/void')
+      .set(headers)
+      .send({ reason: '继续履约' })
+      .expect(201);
+    const audits = await db
+      .getRepository(BillAudit)
+      .findBy({ billId: In(ids) });
+    expect(audits.map((entry) => entry.action).sort()).toEqual([
+      'RESTORE',
+      'RESTORE',
+      'VOID',
+      'VOID',
+    ]);
+    for (const original of advance)
+      expect(await bills.findOneByOrFail({ id: original.id })).toMatchObject({
+        status: BillStatus.UNPAID,
+        totalAmount: original.totalAmount,
+        paidAmount: 0,
+        adjustmentCheckoutId: null,
+      });
   });
 
   it.each([0, 50])('作废退租恢复原押金应收（实收 %i 元）', async (paid) => {

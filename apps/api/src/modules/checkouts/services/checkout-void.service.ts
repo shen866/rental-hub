@@ -77,7 +77,7 @@ export class CheckoutVoidService {
         where: { checkoutId: id, status: Not(SettlementStatus.VOID) },
       });
       if (checkout.leaseId) {
-        await this.revertLeaseTermination(checkout, manager);
+        await this.revertLeaseTermination(checkout, actorId, manager);
       } else if (checkout.masterLeaseId) {
         await this.revertMasterLeaseTermination(checkout, manager);
       }
@@ -109,6 +109,7 @@ export class CheckoutVoidService {
   /** 租客侧回退：先严格恢复租约与房间，再对称补偿结算账单及押金流水。 */
   private async revertLeaseTermination(
     checkout: Checkout,
+    actorId: string,
     manager: EntityManager,
   ) {
     const roomId = await this.leaseLifecycle.restoreAfterTerminationVoid(
@@ -124,6 +125,12 @@ export class CheckoutVoidService {
     // 结算时并入尾期水电的待抄表周期账单对称恢复
     await this.settlementBills.restoreSupersededUtilityBills(
       checkout.leaseId!,
+      manager,
+    );
+    await this.settlementBills.restoreUnusedAdvances(
+      checkout.leaseId!,
+      checkout.id,
+      actorId,
       manager,
     );
     await this.deposits.reverseCheckoutRefunds(checkout.id, manager);

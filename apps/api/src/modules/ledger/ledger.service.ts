@@ -5,7 +5,16 @@ import { datedTermOn } from '../../common/utils/dated-rates';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { And, Between, DataSource, In, IsNull, LessThan, Not } from 'typeorm';
+import {
+  And,
+  Between,
+  DataSource,
+  In,
+  IsNull,
+  LessThan,
+  Not,
+  Raw,
+} from 'typeorm';
 import {
   businessToday,
   businessDateStart,
@@ -32,8 +41,10 @@ import {
   rentMonthStart,
 } from '../bills';
 import { billingCycleIndex, firstBillingMonthIndex } from '../leases';
-import { DepositTransactionType } from '../deposit-accounts/entities/deposit-transaction.entity';
-import { Deposit } from '../deposit-accounts/entities/deposit.entity';
+import {
+  DepositTransaction,
+  DepositTransactionType,
+} from '../deposit-accounts/entities/deposit-transaction.entity';
 import {
   Lease,
   LeaseStatus,
@@ -60,8 +71,6 @@ import {
 
 dayjs.extend(utc);
 
-type PeriodRange = { start: Date; end: Date };
-
 @Injectable()
 export class LedgerService {
   constructor(
@@ -76,7 +85,7 @@ export class LedgerService {
     });
     if (!apartment) throw new NotFoundException('公寓不存在');
     const snapshot = await this.snapshot({ apartmentId, period });
-    const { start, end } = this.resolvePeriod(period);
+    const { start, end, cashStart, cashEnd } = this.resolvePeriod(period);
     const [totals] = await this.dataSource.query<
       Array<{
         received: string;
@@ -123,13 +132,7 @@ export class LedgerService {
         (SELECT COALESCE(SUM("totalAmount"),0) FROM period_expenses) AS "billPayable",
         (SELECT COALESCE(SUM(LEAST("paidAmount","totalAmount")),0) FROM period_expenses) AS "billPaid"
       FROM bill_amounts`,
-      [
-        apartmentId,
-        dayjs.utc(start).subtract(8, 'hour').toDate(),
-        dayjs.utc(end).subtract(8, 'hour').toDate(),
-        start,
-        end,
-      ],
+      [apartmentId, cashStart, cashEnd, start, end],
     );
     return {
       ...snapshot,
@@ -208,7 +211,7 @@ export class LedgerService {
     period: string;
   }) {
     const { apartmentId, roomId, period } = input;
-    const { start, end } = this.resolvePeriod(period);
+    const { start, end, cashEnd } = this.resolvePeriod(period);
     const today = businessDateStart();
     const currentPeriod = monthKeyOf(start) === monthKeyOf(today);
     const managedRooms = (
@@ -361,24 +364,25 @@ export class LedgerService {
       end,
       today,
     );
-    const tenantDeposits = await this.dataSource.getRepository(Deposit).find({
-      where: {
-        lease: { room: { apartmentId, ...(roomId ? { id: roomId } : {}) } },
-      },
-      relations: { transactions: true },
+    const tenantTransactions = await this.dataSource
+      .getRepository(DepositTransaction)
+      .find({
+        where: {
+          deposit: {
+            lease: { room: { apartmentId, ...(roomId ? { id: roomId } : {}) } },
+          },
+          // createdAt 是数据库 now() 写入的无时区时间，在同一数据库时区换算截止点，避免 Node 按宿主时区解析。
+          createdAt: Raw(
+            (column) => column + ' < CAST(:cashEnd AS timestamptz)::timestamp',
+            { cashEnd },
+          ),
+        },
+      });
+    const tenantSnapshot = summarizeDepositTransactions(tenantTransactions, {
+      paid: DepositTransactionType.CHARGE,
+      deducted: DepositTransactionType.DEDUCT,
+      refunded: DepositTransactionType.REFUND,
     });
-    const tenantSnapshot = summarizeDepositTransactions(
-      tenantDeposits.flatMap((deposit) =>
-        deposit.transactions.filter(
-          (transaction) => transaction.createdAt < end,
-        ),
-      ),
-      {
-        paid: DepositTransactionType.CHARGE,
-        deducted: DepositTransactionType.DEDUCT,
-        refunded: DepositTransactionType.REFUND,
-      },
-    );
     const tenantDepositNet = subMoney(
       tenantSnapshot.paidAmount,
       addMoney(tenantSnapshot.deductedAmount, tenantSnapshot.refundedAmount),
@@ -391,7 +395,9 @@ export class LedgerService {
       });
     const landlordSnapshot = summarizeDepositTransactions(
       landlordDeposits.flatMap((deposit) =>
-        deposit.transactions.filter((transaction) => transaction.paidAt < end),
+        deposit.transactions.filter(
+          (transaction) => transaction.paidAt < cashEnd,
+        ),
       ),
       {
         paid: LandlordDepositTransactionType.PAY,
@@ -692,13 +698,17 @@ export class LedgerService {
     );
   }
 
-  private resolvePeriod(period: string): PeriodRange {
+  /** 账单用日历日期，收付与押金流水按上海零点切月。 */
+  private resolvePeriod(period: string) {
     const parsed = dayjs.utc(`${period}-01`, 'YYYY-MM-DD', true);
     if (!parsed.isValid() || parsed.format('YYYY-MM') !== period)
       throw new NotFoundException('账期格式应为 YYYY-MM');
+    const next = parsed.add(1, 'month');
     return {
-      start: parsed.startOf('month').toDate(),
-      end: parsed.add(1, 'month').startOf('month').toDate(),
+      start: parsed.toDate(),
+      end: next.toDate(),
+      cashStart: new Date(dateKeyOf(parsed.toDate()) + 'T00:00:00+08:00'),
+      cashEnd: new Date(dateKeyOf(next.toDate()) + 'T00:00:00+08:00'),
     };
   }
 

@@ -30,6 +30,7 @@ import {
   requireBillAmount,
 } from '../../bills/entities/bill.entity';
 import {
+  unusedAdvance,
   BillingEngineService,
   PaymentsService,
   SettlementBillService,
@@ -90,12 +91,9 @@ export class LeaseCheckoutService {
       const lease = await lockEffectiveLease(leaseId, manager);
       const plan = this.requireDuePlan(lease);
       this.assertHandoverComplete(lease);
-      await this.generateCheckoutBills(
-        lease.id,
-        resolveTerminationDate(lease, plan.terminateDate),
-        manager,
-      );
-      return this.findUnpaidPeriodic(leaseId, manager);
+      const terminateDate = resolveTerminationDate(lease, plan.terminateDate);
+      await this.generateCheckoutBills(lease.id, terminateDate, manager);
+      return this.findUnpaidPeriodic(leaseId, manager, terminateDate);
     });
   }
 
@@ -119,7 +117,7 @@ export class LeaseCheckoutService {
           terminateDate,
         );
         assertEarlyTerminationReason(isEarly, input.terminationReason);
-        if ((await this.sumUnpaidPeriodic(leaseId, manager)) > 0)
+        if ((await this.sumUnpaidPeriodic(leaseId, manager, terminateDate)) > 0)
           throw new ManualSettlementRequiredException('请先结清历史账单再试算');
         const context = await this.createTerminationContext(
           lease,
@@ -255,7 +253,11 @@ export class LeaseCheckoutService {
     );
     assertEarlyTerminationReason(isEarly, dto.terminationReason);
     await this.generateCheckoutBills(lease.id, terminateDate, manager);
-    const outstanding = await this.sumUnpaidPeriodic(lease.id, manager);
+    const outstanding = await this.sumUnpaidPeriodic(
+      lease.id,
+      manager,
+      terminateDate,
+    );
     if (outstanding > 0)
       return new ManualSettlementRequiredException(
         `仍有周期账单未结清 ¥${outstanding.toFixed(2)}，请先现场收讫`,
@@ -341,6 +343,13 @@ export class LeaseCheckoutService {
     const { items, amounts, rentResult, depositResult } =
       await this.buildSettlementItems(context, dto, operatorId, manager);
     const { lease, terminateDate } = context;
+    await this.settlementBills.cancelUnusedAdvances(
+      lease.id,
+      terminateDate,
+      context.checkout.id,
+      operatorId,
+      manager,
+    );
     const settlementBill = await this.settlementBills.createSettlementBill(
       { lease, terminateDate, items },
       manager,
@@ -352,7 +361,11 @@ export class LeaseCheckoutService {
       depositResult,
       settlementBillIds: settlementBill?.billIds ?? [],
       settlementNetAmount: settlementNetAmountOf(items),
-      unpaidPeriodicAmount: await this.sumUnpaidPeriodic(lease.id, manager),
+      unpaidPeriodicAmount: await this.sumUnpaidPeriodic(
+        lease.id,
+        manager,
+        terminateDate,
+      ),
     };
     await this.settleCashMovement(
       context.lease.id,
@@ -611,8 +624,16 @@ export class LeaseCheckoutService {
     });
   }
 
-  private async sumUnpaidPeriodic(leaseId: string, manager: EntityManager) {
-    const bills = await this.findUnpaidPeriodic(leaseId, manager);
+  private async sumUnpaidPeriodic(
+    leaseId: string,
+    manager: EntityManager,
+    terminateDate: Date,
+  ) {
+    const bills = await this.findUnpaidPeriodic(
+      leaseId,
+      manager,
+      terminateDate,
+    );
     return addMoney(
       ...bills.map((bill) =>
         subMoney(requireBillAmount(bill), bill.paidAmount),
@@ -621,7 +642,11 @@ export class LeaseCheckoutService {
   }
 
   /** 结算拦截和窗口明细共用同一组有待收余额的账单。 */
-  private async findUnpaidPeriodic(leaseId: string, manager: EntityManager) {
+  private async findUnpaidPeriodic(
+    leaseId: string,
+    manager: EntityManager,
+    terminateDate: Date,
+  ) {
     const bills = await manager.getRepository(Bill).find({
       order: { dueDate: 'ASC', ref: 'ASC' },
       where: {
@@ -637,7 +662,10 @@ export class LeaseCheckoutService {
       },
     });
     return bills.filter(
-      (bill) => bill.totalAmount !== null && bill.totalAmount > bill.paidAmount,
+      (bill) =>
+        !unusedAdvance(bill, terminateDate) &&
+        bill.totalAmount !== null &&
+        bill.totalAmount > bill.paidAmount,
     );
   }
 }

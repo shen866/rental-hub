@@ -3,7 +3,10 @@ export { recoverableAmount } from './utils/bill-amounts';
 export { ContractChargeCorrectionsService } from './services/contract-charge-corrections.service';
 export { BillingEngineService } from './services/billing-engine.service';
 export { PaymentsService } from './services/payments.service';
-export { SettlementBillService } from './services/settlement-bill.service';
+export {
+  SettlementBillService,
+  unusedAdvance,
+} from './services/settlement-bill.service';
 export { MeterReadingsService } from './services/meter-readings.service';
 export { BillsService } from './services/bills.service';
 export { allocateBillRef } from './utils/bill-ref';

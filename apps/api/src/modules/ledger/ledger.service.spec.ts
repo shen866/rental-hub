@@ -4,8 +4,10 @@ import { Apartment } from '../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import { BillCategory } from '../bills/entities/receivable.types';
 import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
-import { DepositTransactionType } from '../deposit-accounts/entities/deposit-transaction.entity';
-import { Deposit } from '../deposit-accounts/entities/deposit.entity';
+import {
+  DepositTransaction,
+  DepositTransactionType,
+} from '../deposit-accounts/entities/deposit-transaction.entity';
 import { LeaseStatus, RentCycle, Lease } from '../leases/entities/lease.entity';
 import { ExpenseCategory } from '../expenses/entities/expense-item.entity';
 import { Expense } from '../expenses/entities/expense.entity';
@@ -141,28 +143,10 @@ describe('LedgerService historical snapshots', () => {
         },
       ],
     };
-    const tenantDeposit = {
-      paidAmount: 0,
-      refundedAmount: 10000,
-      deductedAmount: 0,
-      transactions: [
-        {
-          type: DepositTransactionType.CHARGE,
-          amount: 1000,
-          createdAt: utc('2025-01-02'),
-        },
-        {
-          type: DepositTransactionType.REFUND,
-          amount: 100,
-          createdAt: utc('2025-01-20'),
-        },
-        {
-          type: DepositTransactionType.REFUND,
-          amount: 900,
-          createdAt: utc('2025-02-02'),
-        },
-      ],
-    };
+    const tenantTransactions = [
+      { type: DepositTransactionType.CHARGE, amount: 1000 },
+      { type: DepositTransactionType.REFUND, amount: 100 },
+    ];
     const landlordDeposit = {
       paidAmount: 0,
       refundedAmount: 10000,
@@ -181,7 +165,7 @@ describe('LedgerService historical snapshots', () => {
         {
           type: LandlordDepositTransactionType.RECOVER,
           amount: 450,
-          paidAt: utc('2025-02-02'),
+          paidAt: new Date('2025-02-01T00:00:00+08:00'),
         },
       ],
     };
@@ -230,7 +214,10 @@ describe('LedgerService historical snapshots', () => {
         },
       ],
       [Expense, { find: jest.fn().mockResolvedValue([expense]) }],
-      [Deposit, { find: jest.fn().mockResolvedValue([tenantDeposit]) }],
+      [
+        DepositTransaction,
+        { find: jest.fn().mockResolvedValue(tenantTransactions) },
+      ],
       [
         LandlordDeposit,
         { find: jest.fn().mockResolvedValue([landlordDeposit]) },

@@ -1,3 +1,5 @@
+import { recordBillAudit } from '../utils/bill-audit';
+import { dateKeyOf } from '../../../common/utils/date.util';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
@@ -33,6 +35,21 @@ export type DepositBillSnapshot = {
   totalAmount: number;
   amountLockedAt: string | null;
 };
+
+/** 只撤销退租日之后尚未收取的周期租金和固定费，已付款仍参与退租轧差。 */
+export function unusedAdvance(bill: Bill, terminateDate: Date) {
+  return (
+    bill.source === BillSource.PERIODIC &&
+    (bill.category === BillCategory.RENT ||
+      bill.category === BillCategory.FEE) &&
+    bill.status === BillStatus.UNPAID &&
+    bill.paidAmount === 0 &&
+    !bill.amountLockedAt &&
+    !bill.adjustsBillId &&
+    !bill.adjustmentCheckoutId &&
+    dateKeyOf(bill.periodStart) > dateKeyOf(terminateDate)
+  );
+}
 
 /** 退租费用合开结算账单，逐项抵扣并登记净额现金。 */
 @Injectable()
@@ -104,6 +121,77 @@ export class SettlementBillService {
       settlementOffsetAmount: 0,
       paidAmount: 0,
     });
+  }
+
+  /** 租约锁内标记被本次交接取消的预出账单，原值留给撤销结算恢复。 */
+  async cancelUnusedAdvances(
+    leaseId: string,
+    terminateDate: Date,
+    checkoutId: string,
+    operatorId: string,
+    manager: EntityManager,
+  ) {
+    const repo = manager.getRepository(Bill);
+    const bills = await repo.find({
+      where: {
+        leaseId,
+        source: BillSource.PERIODIC,
+        status: BillStatus.UNPAID,
+      },
+      lock: { mode: 'pessimistic_write' },
+    });
+    for (const bill of bills) {
+      if (!unusedAdvance(bill, terminateDate)) continue;
+      const change = {
+        status: BillStatus.VOID,
+        adjustmentCheckoutId: checkoutId,
+        revision: bill.revision + 1,
+      };
+      await recordBillAudit(
+        manager,
+        bill,
+        'VOID',
+        '退租后未开始的计费周期',
+        operatorId,
+        change,
+      );
+      await repo.update(bill.id, change);
+    }
+  }
+
+  /** 只恢复本次交接自动撤销的周期原单，保留人工作废及差额单。 */
+  async restoreUnusedAdvances(
+    leaseId: string,
+    checkoutId: string,
+    operatorId: string,
+    manager: EntityManager,
+  ) {
+    const repo = manager.getRepository(Bill);
+    const bills = await repo.find({
+      where: {
+        leaseId,
+        source: BillSource.PERIODIC,
+        status: BillStatus.VOID,
+        adjustmentCheckoutId: checkoutId,
+      },
+      lock: { mode: 'pessimistic_write' },
+    });
+    for (const bill of bills) {
+      const change = {
+        status: BillStatus.UNPAID,
+        adjustmentCheckoutId: null,
+        revision: bill.revision + 1,
+      };
+      await recordBillAudit(
+        manager,
+        bill,
+        'RESTORE',
+        '撤销退租，恢复周期账单',
+        operatorId,
+        change,
+      );
+      await repo.update(bill.id, change);
+    }
   }
 
   /** 尾期实算已覆盖的待抄表应收置零确认，避免重复出账。 */

@@ -29,6 +29,7 @@ import {
 } from '../../bills/entities/receivable.types';
 import {
   MeterReadingsService,
+  unusedAdvance,
   calculateSettledRent,
   utilityAmount,
 } from '../../bills';
@@ -254,6 +255,7 @@ export class RentSettlementService {
       for (const item of [bill].filter(
         (entry) =>
           entry.category === BillCategory.RENT &&
+          !unusedAdvance(entry, terminateDate) &&
           !entry.adjustmentCheckoutId &&
           !entry.adjustmentType,
       )) {

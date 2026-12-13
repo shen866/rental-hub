@@ -28,6 +28,7 @@
     "test": "pnpm -r --workspace-concurrency=1 test",
     "test:recognition": "cd apps/api/recognition && node --experimental-strip-types --test --test-concurrency=1 eval/*.test.ts eval/*.test.mjs",
     "test:e2e": "pnpm --filter @rental-hub/api test:e2e",
+    "test:quarter": "pnpm --filter @rental-hub/api exec jest --config ./test/jest-postgres.cjs --runInBand --runTestsByPath test/three-month-operation.e2e-spec.ts",
     "test:architecture": "node --test eslint-rules/*.test.mjs",
     "lint": "pnpm -r lint",
     "lint:ci": "pnpm -r lint:ci",
