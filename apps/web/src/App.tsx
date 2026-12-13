@@ -28,6 +28,7 @@ import LeaseTransferPage from './pages/leases/transfer/LeaseTransferPage';
 import LeaseDetailPage from './pages/leases/detail/LeaseDetailPage';
 import TeamPage from './pages/settings/team/TeamPage';
 import FeeTypesPage from './pages/settings/fee-types/FeeTypesPage';
+import ImportModelPage from './pages/settings/system/ImportModelPage';
 import SystemSettingsPage from './pages/settings/system/SystemSettingsPage';
 import ChangePasswordPage from './pages/settings/password/ChangePasswordPage';
 import SetupGate from './auth/SetupGate';
@@ -160,6 +161,10 @@ export default function App() {
                     element={<FeeTypesPage />}
                   />
                   <Route path="/people" element={<PeoplePage />} />
+                  <Route
+                    path="/settings/import-model"
+                    element={<ImportModelPage />}
+                  />
                   <Route path="/settings/team" element={<TeamPage />} />
                   <Route
                     path="/settings/system"

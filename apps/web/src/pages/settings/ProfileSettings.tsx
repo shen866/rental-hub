@@ -61,6 +61,16 @@ export default function ProfileSettings() {
                 系统设置
               </List.Item>
             )}
+            {hasPermission(user, '*') && (
+              <List.Item
+                className="continuous-list-row"
+                prefix={<SetOutline className={styles.icon} />}
+                onClick={() => void navigate('/settings/import-model')}
+                arrow
+              >
+                智能导入大模型
+              </List.Item>
+            )}
             {canManageSettings && (
               <Link
                 to="/settings/fee-types"

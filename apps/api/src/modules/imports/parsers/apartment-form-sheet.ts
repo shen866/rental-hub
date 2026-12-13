@@ -201,8 +201,10 @@ export function apartmentTable(sheet: XLSX.WorkSheet) {
         `公寓台账 ${label} 应为「${column.header}」，请保留模板布局`,
       );
     const value = sheet[input] as XLSX.CellObject | undefined;
-    if (value?.f && value.v == null)
-      throw new BadRequestException(`公寓台账 ${input} 的公式没有计算值`);
+    if (value?.f)
+      throw new BadRequestException(
+        `公寓台账 ${input} 包含公式，请使用智能复核或核实后粘贴为值`,
+      );
     if (value) table[XLSX.utils.encode_cell({ r: 1, c })] = value;
   });
   return table;

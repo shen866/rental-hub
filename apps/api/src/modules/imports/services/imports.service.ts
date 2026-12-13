@@ -1,3 +1,10 @@
+import { ImportModelService } from './import-model.service';
+import { assist, remember } from '../smart/assistant';
+import { SmartActionDto } from '../dto/smart-review.dto';
+import { decideReview } from '../smart/decision';
+import { applyReview } from '../smart/regions';
+import { inspectLinks } from '../smart/links';
+import { matchHeaders, recognize, fingerprint, version } from '../smart/reader';
 import {
   BadRequestException,
   ConflictException,
@@ -56,6 +63,7 @@ import type {
 
 /** 提交迁入使用的全局咨询锁，防止并发提交互相争用编号与房间 */
 const IMPORT_LOCK_KEY = 1788800000;
+const SMART_PREVIEW_TTL_MS = 24 * 60 * 60 * 1000;
 
 /** 现行唯一迁入类型：单 Excel 四张业务工作表 */
 const KIND = ImportBatchKind.MIGRATION;
@@ -79,6 +87,7 @@ export class ImportsService {
     private readonly leaseValidator: HistoryRowValidator,
     private readonly migrationImporter: MigrationImporter,
     private readonly auditService: AuditService,
+    private readonly models: ImportModelService,
   ) {}
 
   /** 生成含四张业务工作表和列标题的空白模板 */
@@ -95,6 +104,169 @@ export class ImportsService {
       operatorId,
       buffer,
     );
+  }
+
+  /** 本地识别后再访问远端，服务故障不丢失本地结果。 */
+  private async prepareSmart(buffer: Buffer, operatorId: string) {
+    const smart = await recognize(buffer);
+    try {
+      await assist(
+        this.dataSource.manager,
+        operatorId,
+        smart,
+        await this.models.active(),
+      );
+    } catch {
+      smart.assistance = '智能建议不可用，请按本地结果复核';
+    }
+    return smart;
+  }
+
+  /** 智能批次与模板批次共用事务和业务校验，来源决策独立于可编辑行。 */
+  async createSmart(buffer: Buffer, fileName: string, operatorId: string) {
+    const smart = await this.prepareSmart(buffer, operatorId);
+    const { rows, issues } = decideReview(smart);
+    return this.saveNewBatch(
+      {
+        rows,
+        workbookReview: {
+          digest: fingerprint(buffer),
+          sheets: [],
+          mapping: [],
+          issues,
+          smart,
+        },
+      },
+      this.sanitizeFileName(fileName),
+      operatorId,
+      buffer,
+    );
+  }
+
+  /** 只接收当前版本的编辑指令。重新识别从原件开始，普通调整只使用服务端稀疏快照。 */
+  async reviewSmart(
+    batchId: string,
+    input: SmartActionDto,
+    operatorId: string,
+  ) {
+    let replacement: Awaited<ReturnType<typeof recognize>> | undefined;
+    if (input.action === 'recognize') {
+      const batch = await this.dataSource.getRepository(ImportBatch).findOneBy({
+        id: batchId,
+        operatorId,
+        status: ImportBatchStatus.PENDING,
+      });
+      if (!batch?.workbookReview?.smart)
+        throw new NotFoundException('智能批次不存在');
+      if (
+        batch.workbookReview.digest !== input.digest ||
+        batch.updatedAt.toISOString() !== input.updatedAt
+      )
+        throw new ConflictException('原件或批次已变化，请刷新');
+      replacement = await this.prepareSmart(
+        await this.source(this.dataSource.manager, batch),
+        operatorId,
+      );
+    }
+    await this.mutatePendingBatch(
+      batchId,
+      async (manager, batch) => {
+        const review = batch.workbookReview;
+        if (!review?.smart || batch.operatorId !== operatorId)
+          throw new NotFoundException('智能批次不存在');
+        if (
+          review.digest !== input.digest ||
+          input.updatedAt !== batch.updatedAt.toISOString()
+        )
+          throw new ConflictException('原件或批次已变化，请刷新');
+        if (replacement) review.smart = replacement;
+        else if (review.smart.version !== version)
+          throw new ConflictException('算法版本已变化，请重新识别');
+        else if (input.action !== 'links') applyReview(review.smart, input);
+        if (input.action === 'region')
+          await matchHeaders(
+            review.smart.sheets.filter((s) => s.name === input.sheet),
+            input.nextRange,
+          );
+        const result = decideReview(review.smart);
+        batch.rows = result.rows;
+        batch.totalRows = this.totalOf(result.rows);
+        if (input.action === 'links') {
+          review.smart.operations++;
+          if (review.smart.confirmedLinks) delete review.smart.confirmedLinks;
+          else if (!result.issues.length && !batch.failedRows)
+            review.smart.confirmedLinks = review.smart.linkDigest;
+          else throw new BadRequestException('请先解决来源和业务问题');
+        }
+        await manager
+          .getRepository(ImportBatch)
+          .update(batch.id, { rows: batch.rows, totalRows: batch.totalRows });
+        await this.validateDraft(manager, batch);
+        await this.auditService.record(
+          {
+            action: 'import.batch.review',
+            actorId: operatorId,
+            targetType: 'import_batch',
+            targetId: batch.id,
+            details: {
+              action: input.action,
+              digest: review.digest,
+              sheet: input.sheet,
+              range: input.range,
+              record: input.record,
+              label: input.label,
+              ref: input.ref,
+              field: input.field,
+            },
+          },
+          manager,
+        );
+      },
+      true,
+    );
+    return this.getDetail(batchId, operatorId);
+  }
+
+  private async source(manager: EntityManager, batch: ImportBatch) {
+    const source = await manager.getRepository(ImportBatch).findOne({
+      where: { id: batch.id },
+      select: { id: true, sourceFile: true },
+    });
+    if (
+      !source?.sourceFile ||
+      fingerprint(source.sourceFile) !== batch.workbookReview?.digest
+    )
+      throw new ConflictException('原件校验失败，请重新上传');
+    return source.sourceFile;
+  }
+
+  /** 先重建放行清单，再校验用户看到的关联版本。绝不从客户端回填放行状态。 */
+  private async verifySmart(
+    manager: EntityManager,
+    batch: ImportBatch,
+    operatorId: string,
+    revision?: string,
+  ) {
+    const review = batch.workbookReview;
+    if (!review?.smart) return;
+    const smart = review.smart;
+    if (
+      batch.operatorId !== operatorId ||
+      smart.version !== version ||
+      revision !== batch.updatedAt.toISOString() ||
+      Date.now() - batch.updatedAt.getTime() > SMART_PREVIEW_TTL_MS
+    )
+      throw new ConflictException('预览过期，请刷新并重新核对');
+    await this.source(manager, batch);
+    const result = decideReview(smart);
+    const current = await inspectLinks(manager, result.rows);
+    if (
+      result.issues.length ||
+      current.issues.length ||
+      current.linkDigest !== smart.confirmedLinks
+    )
+      throw new ConflictException('来源或业务关联已变化，请重新核对');
+    batch.rows = result.rows;
   }
 
   createDraft(operatorId: string) {
@@ -137,7 +309,7 @@ export class ImportsService {
       );
       return batch.id;
     });
-    return this.getDetail(id);
+    return this.getDetail(id, operatorId);
   }
 
   /** 更换来源文件时，映射、解析行与校验结果一起替换。 */
@@ -193,7 +365,12 @@ export class ImportsService {
   /** 分页列出批次（列表不返回行数据） */
   async list(
     query: ListImportBatchesQueryDto,
+    operatorId?: string,
   ): Promise<PaginatedResult<ImportBatch>> {
+    const scope = {
+      kind: KIND,
+      ...(query.status ? { status: query.status } : {}),
+    };
     return paginate(
       this.dataSource.getRepository(ImportBatch),
       {
@@ -208,10 +385,16 @@ export class ImportsService {
           createdAt: true,
           updatedAt: true,
         },
-        where: {
-          kind: KIND,
-          ...(query.status ? { status: query.status } : {}),
-        },
+        // 传统批次沿用协作权限，智能批次的原始证据只对上传人可见。
+        where: operatorId
+          ? [
+              { ...scope, operatorId },
+              {
+                ...scope,
+                workbookReview: Raw((alias) => `(${alias} -> 'smart') IS NULL`),
+              },
+            ]
+          : scope,
         order: { createdAt: 'DESC' },
       },
       query.page,
@@ -220,8 +403,13 @@ export class ImportsService {
   }
 
   /** 待提交租约按迁入规则预估状态，已迁入批次按关联租约的当前状态统计。 */
-  async getDetail(batchId: string): Promise<BatchReviewDto> {
+  async getDetail(
+    batchId: string,
+    operatorId?: string,
+  ): Promise<BatchReviewDto> {
     const batch = this.withLeaseRoomWarnings(await this.findBatch(batchId));
+    if (batch.workbookReview?.smart && batch.operatorId !== operatorId)
+      throw new NotFoundException('迁移批次不存在');
     const outcomes = new Map(
       batch.result?.leases.map((row) => [row.rowNumber, row.leaseRef]),
     );
@@ -404,24 +592,32 @@ export class ImportsService {
   }
 
   /** 清除草稿批次（连同其校验记录）；已迁入批次保留作台账 */
-  async removeBatch(batchId: string): Promise<void> {
-    await this.mutatePendingBatch(batchId, async (manager, batch) => {
-      await manager.getRepository(ImportBatch).delete(batch.id);
-      await this.auditService.record(
-        {
-          action: 'import.batch.remove',
-          actorId: batch.operatorId,
-          targetType: 'import_batch',
-          targetId: batch.id,
-        },
-        manager,
-      );
-    });
+  async removeBatch(batchId: string, operatorId?: string): Promise<void> {
+    await this.mutatePendingBatch(
+      batchId,
+      async (manager, batch) => {
+        if (batch.workbookReview?.smart && batch.operatorId !== operatorId)
+          throw new NotFoundException('迁移批次不存在');
+        await manager.getRepository(ImportBatch).delete(batch.id);
+        await this.auditService.record(
+          {
+            action: 'import.batch.remove',
+            actorId: batch.operatorId,
+            targetType: 'import_batch',
+            targetId: batch.id,
+          },
+          manager,
+        );
+      },
+      true,
+    );
   }
 
   /** 下载当前行数据（含校验问题表），修正后可直接重新上传 */
-  async downloadBatch(batchId: string): Promise<Buffer> {
+  async downloadBatch(batchId: string, operatorId?: string): Promise<Buffer> {
     const batch = await this.findBatch(batchId);
+    if (batch.workbookReview?.smart && batch.operatorId !== operatorId)
+      throw new NotFoundException('迁移批次不存在');
     if (!batch.rows) throw new BadRequestException('该批次没有可下载的行数据');
     return this.parser.buildMigrationWorkbook(
       this.migrationRows(batch),
@@ -453,6 +649,7 @@ export class ImportsService {
   async confirm(
     batchId: string,
     operatorId: string,
+    revision?: string,
   ): Promise<MigrationConfirmResultDto> {
     const outcome = await this.dataSource.transaction(async (manager) => {
       await manager.query('SELECT pg_advisory_xact_lock($1)', [
@@ -465,6 +662,9 @@ export class ImportsService {
       if (!batch) throw new NotFoundException('迁移批次不存在');
       if (batch.status === ImportBatchStatus.COMPLETED)
         throw new BadRequestException('该批次已迁入，请重新上传需要修改的内容');
+      if (batch.status !== ImportBatchStatus.PENDING)
+        throw new ConflictException('批次不是待提交状态');
+      await this.verifySmart(manager, batch, operatorId, revision);
       if (batch.workbookReview?.issues.length)
         throw new BadRequestException('请先处理字段映射问题');
       const rows = await this.resolveBatchRows(manager, batch);
@@ -489,6 +689,8 @@ export class ImportsService {
         batch.fileName,
         operatorId,
       );
+      if (batch.workbookReview?.smart)
+        await remember(manager, operatorId, batch.workbookReview.smart);
       await manager.getRepository(ImportBatch).update(batch.id, {
         rows,
         status: ImportBatchStatus.COMPLETED,
@@ -653,6 +855,7 @@ export class ImportsService {
   private mutatePendingBatch<T>(
     batchId: string,
     mutate: (manager: EntityManager, batch: ImportBatch) => Promise<T>,
+    allowSmart = false,
   ): Promise<T> {
     return this.dataSource.transaction(async (manager) => {
       const batch = await manager.getRepository(ImportBatch).findOne({
@@ -663,6 +866,10 @@ export class ImportsService {
       if (batch.status !== ImportBatchStatus.PENDING) {
         throw new BadRequestException('该批次已迁入，不能继续修改');
       }
+      if (batch.workbookReview?.smart && !allowSmart)
+        throw new BadRequestException(
+          '智能批次请通过原表复核修改，替换文件请新建批次',
+        );
       return mutate(manager, batch);
     });
   }
@@ -691,7 +898,26 @@ export class ImportsService {
   private async validateDraft(manager: EntityManager, batch: ImportBatch) {
     const rows = await this.resolveBatchRows(manager, batch);
     const errors = await this.validateParsedRows(manager, rows);
+    const review = batch.workbookReview;
+    if (review?.smart) {
+      const smart = review.smart;
+      const current = await inspectLinks(manager, this.migrationRows(batch));
+      smart.links = current.links;
+      smart.linkDigest = current.linkDigest;
+      if (
+        current.linkDigest !== smart.confirmedLinks ||
+        errors.length ||
+        current.issues.length
+      )
+        delete smart.confirmedLinks;
+      review.issues = [
+        ...decideReview(smart).issues,
+        ...current.issues,
+        ...(smart.confirmedLinks ? [] : ['请核对公寓、房间、租客及账单关联']),
+      ];
+    }
     const result = {
+      ...(review?.smart ? { workbookReview: review } : {}),
       errors,
       warnings: this.predictAllWarnings(rows),
       failedRows: this.failedCountOf(errors),

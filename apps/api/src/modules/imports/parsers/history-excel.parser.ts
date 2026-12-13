@@ -467,13 +467,9 @@ export class HistoryExcelParser {
     });
     if (rows.length < 2) return [];
     for (const [address, cell] of Object.entries(worksheet)) {
-      if (
-        !address.startsWith('!') &&
-        (cell as XLSX.CellObject).f &&
-        (cell as XLSX.CellObject).v == null
-      )
+      if (!address.startsWith('!') && (cell as XLSX.CellObject).f)
         throw new BadRequestException(
-          `「${sheetName}」${address} 的公式没有计算值，请先在 Excel 中计算并保存`,
+          `「${sheetName}」${address} 包含公式，请使用智能复核或核实后粘贴为值`,
         );
     }
     const headerIndex = isDetailSectionRow(sheetName, rows[0]) ? 1 : 0;

@@ -1,3 +1,4 @@
+import SmartReview, { Overview } from '../../SmartReview';
 import BatchMappingEditor from '../../BatchMappingEditor';
 import BatchReviewIssues from '../../BatchReviewIssues';
 import { getSheetRows, rowValues } from '../../batch-review-rows';
@@ -157,6 +158,20 @@ export default function MigrationBatchPage() {
   const sheetConfig = migrationSheets.find((entry) => entry.key === sheet);
   const definitions = sheetConfig.fields;
   const batch = batchQuery.data?.data;
+  const smart = batch?.workbookReview?.smart;
+  const smartIssues = [
+    ...(batch?.workbookReview?.issues ?? []).filter(
+      (x) => x !== '请核对公寓、房间、租客及账单关联',
+    ),
+    ...(batch?.errors ?? []).map(
+      (e) =>
+        (migrationSheets.find((t) => t.key === e.sheet)?.title ?? '台账') +
+        ' 第 ' +
+        (typeof e.rowNumber === 'number' ? e.rowNumber : '—') +
+        ' 行 · ' +
+        (typeof e.message === 'string' ? e.message : '请核对记录'),
+    ),
+  ];
   const editable = batch?.status === 'PENDING';
   const canConfirm =
     !!batch &&
@@ -235,7 +250,8 @@ export default function MigrationBatchPage() {
       confirmText: '确认迁入',
       cancelText: '继续核对',
     });
-    if (accepted) confirmBatch.mutate({ batchId });
+    if (accepted)
+      confirmBatch.mutate({ batchId, params: { revision: batch.updatedAt } });
   };
   function closeRowEditor() {
     setPanel('records');
@@ -286,6 +302,7 @@ export default function MigrationBatchPage() {
         </AsyncContent>
       );
     if (
+      smart ||
       !editorSheet ||
       !editable ||
       !editing ||
@@ -322,9 +339,11 @@ export default function MigrationBatchPage() {
               onChange: setPanel,
               items: [
                 { key: 'overview', title: '批次概览' },
-                ...(editable ? [{ key: 'records', title: '台账记录' }] : []),
+                ...(editable && !smart
+                  ? [{ key: 'records', title: '台账记录' }]
+                  : []),
                 ...(batch.workbookReview
-                  ? [{ key: 'mapping', title: '字段映射' }]
+                  ? [{ key: 'mapping', title: smart ? '原表复核' : '字段映射' }]
                   : []),
               ],
             }
@@ -406,7 +425,19 @@ export default function MigrationBatchPage() {
       >
         {batch && panel === 'overview' && (
           <MigrationBatchSummary batch={batch}>
-            {editable && (
+            {smart && (
+              <>
+                <Overview smart={smart} />
+                <Button
+                  size="small"
+                  color="primary"
+                  onClick={() => setPanel('mapping')}
+                >
+                  查看原表与复核 {batch.workbookReview?.issues.length} 项
+                </Button>
+              </>
+            )}
+            {editable && !smart && (
               <Button size="small" onClick={() => inputRef.current?.click()}>
                 <UploadOutline aria-hidden="true" />
                 替换 Excel
@@ -428,7 +459,18 @@ export default function MigrationBatchPage() {
           </MigrationBatchSummary>
         )}
       </AsyncContent>
-      {batch?.workbookReview && (
+      {batch?.workbookReview && smart && panel === 'mapping' && (
+        <SmartReview
+          smart={smart}
+          batchId={batch.id}
+          updatedAt={batch.updatedAt}
+          digest={batch.workbookReview.digest}
+          onSaved={refreshBatch}
+          disabled={!editable}
+          errors={smartIssues}
+        />
+      )}
+      {batch?.workbookReview && !smart && (
         <div hidden={panel !== 'mapping'}>
           <BatchMappingEditor
             key={batch.updatedAt}
@@ -442,17 +484,19 @@ export default function MigrationBatchPage() {
       )}
       {batch && panel === 'overview' && (
         <section className="grid gap-3">
-          <BatchReviewIssues
-            batch={batch}
-            onEdit={(target, row) =>
-              void navigate(
-                `/imports/migration/${batch.id}/${target}/${row?.rowNumber ?? 'new'}`,
-                { state: { fromBatch: batch.id } },
-              )
-            }
-            onMapping={() => setPanel('mapping')}
-            onRefresh={refreshBatch}
-          />
+          {!smart && (
+            <BatchReviewIssues
+              batch={batch}
+              onEdit={(target, row) =>
+                void navigate(
+                  `/imports/migration/${batch.id}/${target}/${row?.rowNumber ?? 'new'}`,
+                  { state: { fromBatch: batch.id } },
+                )
+              }
+              onMapping={() => setPanel('mapping')}
+              onRefresh={refreshBatch}
+            />
+          )}
           {!!Object.keys(batch.leaseStatusCounts).length && (
             <p className="supporting-text">
               租约状态 ·{' '}
@@ -513,7 +557,7 @@ export default function MigrationBatchPage() {
                   size="small"
                   onClick={() => {
                     setSheet(item.key);
-                    setPanel('records');
+                    setPanel(smart ? 'mapping' : 'records');
                   }}
                 >
                   核对{item.title}问题

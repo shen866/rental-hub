@@ -1,0 +1,515 @@
+import * as provider from '../src/modules/imports/smart/provider';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import * as XLSX from 'xlsx';
+import { DataSource } from 'typeorm';
+import { ImportModelProfiles1797638400005 } from '../src/database/migrations/1797638400005-ImportModelProfiles';
+import { createTestApp, createUser } from './helpers';
+import type { BatchReviewDto } from '../src/modules/imports/dto/batch-review.dto';
+import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
+
+describe('模型配置与智能导入', () => {
+  let app: INestApplication;
+  let owner: Awaited<ReturnType<typeof createUser>>;
+  const base = '/api/v1/staff/imports/model';
+  const batches = '/api/v1/staff/imports/migration/batches';
+  let url: string;
+  let profileId: number;
+  const calls: string[] = [];
+  let browserTest = false;
+  let reply = '{"ok":true}';
+  const server = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (c: Buffer) => chunks.push(c));
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString();
+      calls.push(raw);
+      if (
+        req.headers['x-goog-api-key'] === 'secret-value' &&
+        raw.includes('"contents"')
+      ) {
+        res.end(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: reply }] } }],
+          }),
+        );
+        return;
+      }
+      if (
+        req.headers['x-api-key'] === 'secret-value' &&
+        req.headers['anthropic-version']
+      ) {
+        res.end(JSON.stringify({ content: [{ type: 'text', text: reply }] }));
+        return;
+      }
+      if (raw.includes('候选布局') && browserTest)
+        reply =
+          '{"target":"apartments","layout":"row","mapping":[{"ref":"G1","key":"landlordPhone"}]}';
+      if (req.headers.authorization !== 'Bearer secret-value') {
+        res.writeHead(401);
+        res.end();
+        return;
+      }
+      if (raw.includes('"input"')) {
+        res.end(
+          JSON.stringify({
+            output: [
+              {
+                type: 'message',
+                content: [{ type: 'output_text', text: reply }],
+              },
+            ],
+          }),
+        );
+        return;
+      }
+      res.end(JSON.stringify({ choices: [{ message: { content: reply } }] }));
+    });
+  });
+  const config = {
+    model: 'fixture',
+    format: 'chat',
+
+    contextWindow: 16000,
+    maxOutputTokens: 512,
+    timeoutSeconds: 4,
+    maxCalls: 1,
+  };
+  beforeAll(async () => {
+    app = await createTestApp();
+    owner = await createUser(app, 'owner');
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve),
+    );
+    url =
+      'http://127.0.0.1:' + (server.address() as AddressInfo).port + '/model';
+    process.env.IMPORT_LLM_PRIVATE_ENDPOINT = url;
+  });
+  afterAll(async () => {
+    delete process.env.IMPORT_LLM_PRIVATE_ENDPOINT;
+    server.close();
+    await app?.close();
+  });
+  it('校验超级管理员、地址和密钥边界，真实 HTTP 探测不保存输入', async () => {
+    const req = request(app.getHttpServer());
+    const other = await createUser(app, 'administrator');
+    await req.get(base).set(other.headers).expect(403);
+    await req
+      .put(base)
+      .set(other.headers)
+      .send({ ...config, url })
+      .expect(403);
+    await req
+      .post(base + '/probe')
+      .set(other.headers)
+      .send({ ...config, url })
+      .expect(403);
+    await req
+      .put(base)
+      .set(owner.headers)
+      .send({ ...config, url: 'https://127.0.0.1/api' })
+      .expect(400);
+    const data = { ...config, url, apiKey: 'secret-value' };
+    await req
+      .post(base + '/probe')
+      .set(owner.headers)
+      .send(data)
+      .expect(200);
+    expect((await req.get(base).set(owner.headers)).body.data.enabled).toBe(
+      false,
+    );
+    const saved = await req.put(base).set(owner.headers).send(data).expect(200);
+    profileId = saved.body.data.models[0].id;
+    expect(saved.body.data.models[0]).toMatchObject({
+      hasKey: true,
+      isDefault: true,
+    });
+    expect(saved.body.data.enabled).toBe(false);
+    expect(saved.text).not.toContain(data.apiKey);
+    expect(
+      JSON.stringify(
+        await app.get(DataSource).query('SELECT * FROM import_model_settings'),
+      ),
+    ).not.toContain(data.apiKey);
+    await req
+      .put(base)
+      .set(owner.headers)
+      .send({ ...config, id: profileId, url: 'https://example.org/other' })
+      .expect(400);
+    await req
+      .post(base + '/probe')
+      .set(owner.headers)
+      .send({ ...config, id: profileId, url })
+      .expect(200);
+  });
+  it('单模型迁移保留原开关和密钥，无需重新填写即可探测', async () => {
+    const migration = new ImportModelProfiles1797638400005();
+    const req = request(app.getHttpServer());
+    await req
+      .put(base + '/enabled')
+      .set(owner.headers)
+      .send({ enabled: true })
+      .expect(200);
+    await app.get(DataSource).transaction(async (manager) => {
+      const runner = manager.queryRunner!;
+      await migration.down(runner);
+      await migration.up(runner);
+    });
+    const result = await req.get(base).set(owner.headers).expect(200);
+    expect(result.body.data).toMatchObject({
+      enabled: true,
+      models: [{ id: 1, isDefault: true, hasKey: true }],
+    });
+    profileId = 1;
+    await req
+      .post(base + '/probe')
+      .set(owner.headers)
+      .send({ ...config, url, id: profileId })
+      .expect(200);
+    await req
+      .put(base + '/enabled')
+      .set(owner.headers)
+      .send({ enabled: false })
+      .expect(200);
+  });
+  it('多份配置独立保存密钥，切换默认项保留开关，删除默认项停止调用', async () => {
+    const req = request(app.getHttpServer());
+    const added = await req
+      .put(base)
+      .set(owner.headers)
+      .send({ ...config, url, name: '第二份', apiKey: 'another-key' })
+      .expect(200);
+    const second = added.body.data.models[1].id;
+    expect(added.text).not.toContain('another-key');
+    await req
+      .post(base + '/probe')
+      .set(owner.headers)
+      .send({ ...config, url, id: second })
+      .expect(400);
+    await req
+      .post(base + '/probe')
+      .set(owner.headers)
+      .send({ ...config, url, id: profileId })
+      .expect(200);
+    await req
+      .put(base + '/enabled')
+      .set(owner.headers)
+      .send({ enabled: true })
+      .expect(200);
+    const selected = await req
+      .put(base + '/' + second + '/default')
+      .set(owner.headers)
+      .expect(200);
+    expect(selected.body.data).toMatchObject({
+      enabled: true,
+      models: [
+        { id: second, isDefault: true },
+        { id: profileId, isDefault: false },
+      ],
+    });
+    const result = await req
+      .delete(base + '/' + second)
+      .set(owner.headers)
+      .expect(200);
+    expect(result.body.data).toMatchObject({
+      enabled: false,
+      models: [{ id: profileId, isDefault: true, hasKey: true }],
+    });
+    await req
+      .put(base)
+      .set(owner.headers)
+      .send({ ...config, url, id: second })
+      .expect(404);
+  });
+  it('目录仅允许超级管理员访问，复用本配置密钥并禁止跨厂商转发', async () => {
+    const req = request(app.getHttpServer());
+    const admin = await createUser(app, 'administrator');
+    const endpoint = 'https://api.deepseek.com/chat/completions';
+    const path = base + '/catalog';
+    await req
+      .post(path)
+      .set(admin.headers)
+      .send({ url: endpoint, apiKey: 'fixture' })
+      .expect(403);
+    await req.post(path).set(owner.headers).send({ url: endpoint }).expect(400);
+    const mock = jest.spyOn(provider, 'fetchCatalog').mockResolvedValue([
+      {
+        id: 'deepseek-flash',
+        contextWindow: 1048576,
+        maxOutputTokens: 393216,
+      },
+    ]);
+    try {
+      const saved = await req
+        .put(base)
+        .set(owner.headers)
+        .send({ ...config, url: endpoint, apiKey: 'fixture-secret' })
+        .expect(200);
+      const id = saved.body.data.models[1].id;
+      await req
+        .post(path)
+        .set(owner.headers)
+        .send({ url: 'https://api.openai.com/v1/responses', id })
+        .expect(400);
+      expect(mock).not.toHaveBeenCalled();
+      const result = await req
+        .post(path)
+        .set(owner.headers)
+        .send({ url: endpoint, id })
+        .expect(200);
+      expect(result.body.data).toEqual({
+        models: [
+          {
+            id: 'deepseek-flash',
+            contextWindow: 1048576,
+            maxOutputTokens: 393216,
+          },
+        ],
+      });
+      expect(mock).toHaveBeenCalledWith(endpoint, 'fixture-secret');
+      await req
+        .post(path)
+        .set(owner.headers)
+        .send({ url: endpoint, id, apiKey: 'draft-key' })
+        .expect(200);
+      expect(mock).toHaveBeenLastCalledWith(endpoint, 'draft-key');
+      await req
+        .post(path)
+        .set(owner.headers)
+        .send({ url: endpoint, id })
+        .expect(200);
+      expect(mock).toHaveBeenLastCalledWith(endpoint, 'fixture-secret');
+      await req
+        .delete(base + '/' + id)
+        .set(owner.headers)
+        .expect(200);
+    } finally {
+      mock.mockRestore();
+    }
+  });
+  it('探测显示上游鉴权失败原因，不透传密钥', async () => {
+    const result = await request(app.getHttpServer())
+      .post(base + '/probe')
+      .set(owner.headers)
+      .send({ ...config, url, apiKey: 'invalid-secret' })
+      .expect(400);
+    expect(result.text).toContain('HTTP 401');
+    expect(result.text).not.toContain('invalid-secret');
+  });
+  it('自定义 JSON 按响应路径提取结果，路径错误时探测失败', async () => {
+    const data = {
+      ...config,
+      url,
+      apiKey: 'secret-value',
+      format: 'custom',
+      keyHeader: 'Bearer',
+      requestTemplate: '{"prompt":"{{prompt}}","engine":"{{model}}"}',
+      responsePath: 'choices.0.message.content',
+    };
+    const req = request(app.getHttpServer());
+    await req
+      .post(base + '/probe')
+      .set(owner.headers)
+      .send(data)
+      .expect(200);
+    await req
+      .post(base + '/probe')
+      .set(owner.headers)
+      .send({ ...data, responsePath: 'unknown' })
+      .expect(400);
+  });
+  it.each(['responses', 'anthropic', 'gemini'])(
+    '通过 %s 真实 HTTP 探测',
+    async (format) => {
+      await request(app.getHttpServer())
+        .post(base + '/probe')
+        .set(owner.headers)
+        .send({ ...config, format, url, apiKey: 'secret-value' })
+        .expect(200);
+    },
+  );
+  /** 仅合成台账，日期与测试业务日对齐。 */
+  function workbook(name = '合成公寓乙') {
+    const today = startOfDay(businessDateStart());
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([
+        [
+          '公寓名称',
+          '公寓地址',
+          '房东姓名',
+          '拿房起始日',
+          '拿房到期日',
+          '整租租金',
+          name.endsWith('浏览器') ? '房东联系方式' : '房东怎么联系',
+        ],
+        [
+          name,
+          '保密地址',
+          '模拟房东',
+          today.subtract(1, 'month').format('YYYY-MM-DD'),
+          today.add(1, 'year').format('YYYY-MM-DD'),
+          5000,
+          '13900000001',
+        ],
+      ]),
+      '保密表名',
+    );
+    const file = XLSX.write(book, {
+      type: 'buffer',
+      bookType: 'xlsx',
+    }) as Buffer;
+    return file;
+  }
+  if (process.env.E2E_IMPORT_BROWSER === '1')
+    it('浏览器配置、上传、复核和迁入', async () => {
+      reply = '{"ok":true}';
+      await request(app.getHttpServer())
+        .put(base)
+        .set(owner.headers)
+        .send({ ...config, id: profileId, url, clearKey: true })
+        .expect(200);
+      browserTest = true;
+      const child = spawn(
+        process.execPath,
+        ['../web/test/import-model-live.mjs'],
+        {
+          env: {
+            PATH: process.env.PATH,
+            HOME: process.env.HOME,
+            NODE_PATH: process.env.NODE_PATH,
+            CHROMIUM_PATH: process.env.CHROMIUM_PATH,
+            TEST_APP_ORIGIN: await app.getUrl(),
+            TEST_TOKEN: owner.token,
+            TEST_MODEL_URL: url,
+          },
+          stdio: ['pipe', 'inherit', 'inherit'],
+        },
+      );
+      child.stdin.end(workbook('合成公寓浏览器'));
+      expect(await new Promise((resolve) => child.once('exit', resolve))).toBe(
+        0,
+      );
+      browserTest = false;
+      expect(
+        await app
+          .get(DataSource)
+          .query('SELECT name FROM apartments WHERE name=$1', [
+            '合成公寓浏览器',
+          ]),
+      ).toHaveLength(1);
+    });
+  it('仅传业务词和坐标，拒绝虚构来源，手动确认后迁入并复用模板', async () => {
+    const req = request(app.getHttpServer());
+    await req
+      .put(base)
+      .set(owner.headers)
+      .send({ ...config, id: profileId, url, apiKey: 'secret-value' })
+      .expect(200);
+    await req
+      .put(base + '/enabled')
+      .set(owner.headers)
+      .send({ enabled: true })
+      .expect(200);
+    const file = workbook();
+    const upload = async () =>
+      (
+        await req
+          .post(batches + '/smart')
+          .set(owner.headers)
+          .attach('file', file, 'fixture.xlsx')
+          .expect(201)
+      ).body.data as BatchReviewDto;
+    reply =
+      '{"target":"apartments","layout":"row","mapping":[{"ref":"Z999","key":"landlordPhone"}]}';
+    const bad = await upload();
+    expect(bad.workbookReview!.smart!.assistance).toContain('不可用');
+    reply = reply.replace('Z999', 'G1');
+    let batch = await upload();
+    const smart = () => batch.workbookReview!.smart!;
+    const region = () => smart().sheets[0].regions[0];
+    expect(smart().modelCalls).toBe(1);
+    expect(calls.at(-1)).not.toMatch(
+      /保密|模拟房东|合成公寓乙|13900000001|5000/,
+    );
+    const path = batches + '/' + batch.id;
+    const update = async (
+      action: string,
+      extra: Record<string, unknown> = {},
+    ) => {
+      batch = (
+        await req
+          .put(path + '/review')
+          .set(owner.headers)
+          .send({
+            digest: batch.workbookReview!.digest,
+            updatedAt: batch.updatedAt,
+            sheet: '保密表名',
+            range: region().range,
+            action,
+            ...extra,
+          })
+          .expect(200)
+      ).body.data as BatchReviewDto;
+    };
+    if (region().needsApproval) await update('acceptPlan');
+    const rec = region().records[0];
+    expect(rec.fields.at(-1)).toMatchObject({
+      recommendation: 'landlordPhone',
+      recommendedBy: '大模型',
+      status: 'review_required',
+    });
+    await req
+      .post(path + '/confirm')
+      .set(owner.headers)
+      .query({ revision: batch.updatedAt })
+      .expect(409);
+    for (const f of rec.fields.filter((f) => f.code))
+      await update('field', {
+        record: rec.id,
+        label: f.labels.at(-1),
+        ref: f.ref,
+        field: f.recommendation ?? f.selected,
+      });
+    expect(batch.errors).toEqual([]);
+    await update('links');
+    await req
+      .post(path + '/confirm')
+      .set(owner.headers)
+      .query({ revision: batch.updatedAt })
+      .expect(201);
+    expect(
+      await app
+        .get(DataSource)
+        .query('SELECT name FROM apartments WHERE name=$1', ['合成公寓乙']),
+    ).toHaveLength(1);
+    const next = await upload();
+    expect(next.workbookReview!.smart!.modelCalls).toBe(0);
+    expect(
+      next.workbookReview!.smart!.sheets[0].regions[0].records[0].fields.at(-1)
+        ?.recommendedBy,
+    ).toBe('历史模板');
+    await req
+      .put(base)
+      .set(owner.headers)
+      .send({ ...config, id: profileId, url, clearKey: true })
+      .expect(200);
+    expect(
+      (await req.get(base).set(owner.headers)).body.data.models[0].hasKey,
+    ).toBe(false);
+    const empty = await req
+      .delete(base + '/' + profileId)
+      .set(owner.headers)
+      .expect(200);
+    expect(empty.body.data).toEqual({ enabled: false, models: [] });
+    await req
+      .put(base + '/enabled')
+      .set(owner.headers)
+      .send({ enabled: true })
+      .expect(400);
+  });
+});

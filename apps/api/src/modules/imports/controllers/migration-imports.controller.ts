@@ -1,3 +1,4 @@
+import { SmartActionDto } from '../dto/smart-review.dto';
 import {
   Body,
   BadRequestException,
@@ -132,6 +133,29 @@ export class MigrationImportsController {
     return this.importsService.createBatch(buffer, filename, user.id);
   }
 
+  @Post('batches/smart')
+  @ApiOperation({ summary: '智能识别原表并创建可追溯批次' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: batchUpload })
+  @UseInterceptors(workbookUpload)
+  async createSmart(
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user: User,
+  ): Promise<BatchReviewDto> {
+    const { buffer, filename } = this.readWorkbookUpload(file);
+    return this.importsService.createSmart(buffer, filename, user.id);
+  }
+
+  @Put('batches/:batchId/review')
+  @ApiOperation({ summary: '根据原始坐标复核并重新校验智能批次' })
+  reviewSmart(
+    @Param('batchId', ParseUUIDPipe) batchId: string,
+    @Body() input: SmartActionDto,
+    @CurrentUser() user: User,
+  ): Promise<BatchReviewDto> {
+    return this.importsService.reviewSmart(batchId, input, user.id);
+  }
+
   @Post('batches/draft')
   @ApiOperation({ summary: '在线填写：创建空的待提交迁入批次' })
   createDraft(@CurrentUser() user: User): Promise<ImportBatch> {
@@ -141,23 +165,30 @@ export class MigrationImportsController {
   @Get('batches')
   @ApiOperation({ summary: '分页查看迁入批次（可按状态筛选）' })
   @ApiOkResponse({ type: PaginatedResponse(ImportBatch) })
-  listBatches(@Query() query: ListImportBatchesQueryDto) {
-    return this.importsService.list(query);
+  listBatches(
+    @Query() query: ListImportBatchesQueryDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.importsService.list(query, user.id);
   }
 
   @Get('batches/:batchId')
   @ApiOperation({ summary: '批次详情：行数据与最近一次校验结果' })
   @ApiOkResponse({ type: BatchReviewDto })
   getBatch(
+    @CurrentUser() user: User,
     @Param('batchId', ParseUUIDPipe) batchId: string,
   ): Promise<BatchReviewDto> {
-    return this.importsService.getDetail(batchId);
+    return this.importsService.getDetail(batchId, user.id);
   }
 
   @Delete('batches/:batchId')
   @ApiOperation({ summary: '清除待提交批次' })
-  removeBatch(@Param('batchId', ParseUUIDPipe) batchId: string) {
-    return this.importsService.removeBatch(batchId);
+  removeBatch(
+    @CurrentUser() user: User,
+    @Param('batchId', ParseUUIDPipe) batchId: string,
+  ) {
+    return this.importsService.removeBatch(batchId, user.id);
   }
 
   @Post('batches/:batchId/file')
@@ -229,12 +260,13 @@ export class MigrationImportsController {
   @ApiOperation({ summary: '下载当前批次行数据（附校验问题表）' })
   @ApiProduces(XLSX_CONTENT_TYPE)
   async downloadBatch(
+    @CurrentUser() user: User,
     @Param('batchId', ParseUUIDPipe) batchId: string,
     @Res() res: Response,
   ): Promise<void> {
     this.sendWorkbook(
       res,
-      await this.importsService.downloadBatch(batchId),
+      await this.importsService.downloadBatch(batchId, user.id),
       `migration-import-${batchId}.xlsx`,
     );
   }
@@ -247,8 +279,9 @@ export class MigrationImportsController {
   confirmBatch(
     @Param('batchId', ParseUUIDPipe) batchId: string,
     @CurrentUser() user: User,
+    @Query('revision') revision?: string,
   ): Promise<MigrationConfirmResultDto> {
-    return this.importsService.confirm(batchId, user.id);
+    return this.importsService.confirm(batchId, user.id, revision);
   }
 
   private sendWorkbook(res: Response, buffer: Buffer, filename: string): void {

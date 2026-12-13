@@ -10,6 +10,7 @@ import {
   getMigrationImportsControllerExportSystemDataUrl,
   getMigrationImportsControllerListBatchesQueryKey,
   useMigrationImportsControllerCreateBatch,
+  useMigrationImportsControllerCreateSmart,
   useMigrationImportsControllerCreateDraft,
 } from '@rental-hub/api-client';
 import { useAuth } from '../../../auth/AuthContext';
@@ -50,7 +51,12 @@ export default function MigrationImportPage({
   const createDraft = useMigrationImportsControllerCreateDraft({
     mutation: { onSuccess: openBatch, onError: showError },
   });
-  const starting = createBatch.isPending || createDraft.isPending;
+  const smart = useMigrationImportsControllerCreateSmart({
+    mutation: { onSuccess: openBatch, onError: showError },
+  });
+  const template = useRef(false);
+  const starting =
+    smart.isPending || createBatch.isPending || createDraft.isPending;
   const canExport = hasPermission(user, 'data:export');
   /** 下载导入模板，并在请求结束时恢复按钮状态。 */
   const downloadTemplate = async () => {
@@ -83,7 +89,8 @@ export default function MigrationImportPage({
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = readWorkbook(event);
-    if (file) createBatch.mutate({ data: { file } });
+    if (file)
+      (template.current ? createBatch : smart).mutate({ data: { file } });
   };
   if (!canManage && (onboarding || !canExport)) {
     return (
@@ -155,11 +162,25 @@ export default function MigrationImportPage({
                 size="small"
                 color="primary"
                 disabled={starting}
-                loading={createBatch.isPending}
-                onClick={() => inputRef.current?.click()}
+                loading={smart.isPending}
+                onClick={() => {
+                  template.current = false;
+                  inputRef.current?.click();
+                }}
               >
                 <UploadOutline aria-hidden="true" />
-                选择 Excel 文件
+                智能识别 Excel
+              </Button>
+              <Button
+                size="small"
+                disabled={starting}
+                loading={createBatch.isPending}
+                onClick={() => {
+                  template.current = true;
+                  inputRef.current?.click();
+                }}
+              >
+                上传系统模板
               </Button>
               <Button
                 size="small"

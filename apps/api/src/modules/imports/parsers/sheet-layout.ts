@@ -204,9 +204,9 @@ export function inspectLayout(
         throw new BadRequestException(
           `「${name}」分区字段超过 ${MAX_COLUMNS} 个`,
         );
-      if (value?.f && value.v == null)
+      if (value?.f)
         throw new BadRequestException(
-          `「${name}」${XLSX.utils.encode_cell({ r: r + 1, c: s.c + i })} 的公式没有计算值`,
+          `「${name}」${XLSX.utils.encode_cell({ r: r + 1, c: s.c + i })} 包含公式，请使用智能复核或核实后粘贴为值`,
         );
       positions.push({
         label: { r, c: s.c + i },

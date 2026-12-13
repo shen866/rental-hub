@@ -11,9 +11,9 @@
     "start": "nest start",
     "start:debug": "nest start --debug --watch --path tsconfig.dev.json",
     "start:prod": "node dist/main",
-    "lint": "eslint \"{src,test}/**/*.ts\" --fix",
-    "lint:ci": "eslint \"{src,test}/**/*.ts\"",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint \"{src,test,recognition}/**/*.ts\" --fix",
+    "lint:ci": "eslint \"{src,test,recognition}/**/*.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p recognition",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
@@ -28,6 +28,7 @@
     "test:integration": "jest --config ./test/jest-postgres.cjs --selectProjects=integration"
   },
   "dependencies": {
+    "@huggingface/transformers": "3.8.1",
     "@nestjs/common": "^11.2.8",
     "@nestjs/config": "^4.0.4",
     "@nestjs/core": "^11.2.8",
@@ -43,6 +44,7 @@
     "dayjs": "^1.11.21",
     "fflate": "^0.8.3",
     "helmet": "^8.3.0",
+    "ipaddr.js": "^2.5.0",
     "pg": "^8.23.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",

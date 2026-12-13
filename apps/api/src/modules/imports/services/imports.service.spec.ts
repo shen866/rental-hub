@@ -125,6 +125,7 @@ const setup = (initial: ImportBatch = batch()) => {
     leaseValidator as never,
     migrationImporter as never,
     { record: jest.fn() } as never,
+    {} as never,
   );
   return {
     service,

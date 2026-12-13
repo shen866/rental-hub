@@ -11,7 +11,7 @@ import {
 
 type Column = { index: number; header: string };
 
-/** 按原单元格复制已选值，保留日期、数字显示格式和公式的缓存结果。 */
+/** 按原单元格复制已选值，保留日期及数字显示格式，拒绝未经复核的公式。 */
 function copyValue(
   source: RoutedSheet,
   input: XLSX.CellAddress,
@@ -25,9 +25,9 @@ function copyValue(
     throw new BadRequestException(
       `「${source.preview.name}」${address} 请填写有效的文本、日期或数字`,
     );
-  if (cell.f && cell.v == null)
+  if (cell.f)
     throw new BadRequestException(
-      `「${source.preview.name}」${address} 的公式没有计算值，请先在 Excel 中计算并保存`,
+      `「${source.preview.name}」${address} 包含公式，请使用智能复核或核实后粘贴为值`,
     );
   output[XLSX.utils.encode_cell(to)] = cell;
 }

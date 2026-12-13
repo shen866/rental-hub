@@ -1,3 +1,4 @@
+import { SmartReviewDto } from './smart-review.dto';
 import { ApiProperty } from '@nestjs/swagger';
 
 import {
@@ -67,6 +68,8 @@ export class SaveMappingDto {
 }
 
 export class WorkbookReviewDto extends WorkbookPreviewDto {
+  @ApiProperty({ type: () => SmartReviewDto, required: false })
+  smart?: SmartReviewDto;
   @ApiProperty({ type: [SheetMappingDto] })
   mapping!: SheetMappingDto[];
 

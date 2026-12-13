@@ -1,4 +1,4 @@
-FROM node:22-alpine AS deps
+FROM node:22-bookworm-slim AS deps
 WORKDIR /app
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 HUSKY=0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -13,11 +13,14 @@ COPY . .
 FROM dev AS api-build
 RUN pnpm --filter @rental-hub/api build && pnpm --filter @rental-hub/api --prod --legacy deploy /out
 
-FROM node:22-alpine AS api
+FROM node:22-bookworm-slim AS api
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=api-build /out/node_modules ./node_modules
 COPY --from=api-build /app/apps/api/dist ./dist
+COPY --from=api-build /app/apps/api/recognition/core ./recognition/core
+COPY --from=api-build --chown=root:node /app/apps/api/recognition/train ./recognition/train
+COPY --from=api-build /app/apps/api/recognition/worker.ts /app/apps/api/recognition/runtime.sha256 /app/apps/api/recognition/package.json ./recognition/
 COPY --from=api-build /app/apps/api/scripts/docker-entrypoint.sh ./entrypoint.sh
 USER node
 EXPOSE 3006

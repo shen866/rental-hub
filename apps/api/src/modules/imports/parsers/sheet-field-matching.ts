@@ -209,6 +209,13 @@ export const targets = migrationSheets.map((sheet) => ({
   ...sheet,
   columns: [...sheet.columns, apartmentCode],
 }));
+export const semanticCatalog = targets.map((target) => ({
+  target: target.key,
+  columns: target.columns.map((column) => ({
+    key: column.field,
+    names: [column.header, ...(aliases[column.header] ?? [])],
+  })),
+}));
 export const fieldLabels = new Set(
   targets.flatMap(({ columns }) =>
     columns.flatMap(({ header }) => [

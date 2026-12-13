@@ -7465,6 +7465,83 @@
         "tags": ["migration-imports"]
       }
     },
+    "/api/v1/staff/imports/migration/batches/smart": {
+      "post": {
+        "operationId": "MigrationImportsController_createSmart",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Excel 工作簿（.xlsx）"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchReviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "智能识别原表并创建可追溯批次",
+        "tags": ["migration-imports"]
+      }
+    },
+    "/api/v1/staff/imports/migration/batches/{batchId}/review": {
+      "put": {
+        "operationId": "MigrationImportsController_reviewSmart",
+        "parameters": [
+          {
+            "name": "batchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SmartActionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchReviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "根据原始坐标复核并重新校验智能批次",
+        "tags": ["migration-imports"]
+      }
+    },
     "/api/v1/staff/imports/migration/batches/draft": {
       "post": {
         "operationId": "MigrationImportsController_createDraft",
@@ -7845,6 +7922,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "revision",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7860,6 +7945,202 @@
           }
         },
         "summary": "提交迁入：整批校验通过后同一事务先落公寓（接管经营）再落租约，启用经营",
+        "tags": ["migration-imports"]
+      }
+    },
+    "/api/v1/staff/imports/model": {
+      "get": {
+        "operationId": "ImportModelController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportModelListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "查看智能导入模型配置，不返回密钥",
+        "tags": ["migration-imports"]
+      },
+      "put": {
+        "operationId": "ImportModelController_save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveImportModelDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportModelListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "超级管理员配置智能导入模型",
+        "tags": ["migration-imports"]
+      }
+    },
+    "/api/v1/staff/imports/model/enabled": {
+      "put": {
+        "operationId": "ImportModelController_toggle",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportModelSwitchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportModelListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "切换智能导入模型总开关",
+        "tags": ["migration-imports"]
+      }
+    },
+    "/api/v1/staff/imports/model/{id}/default": {
+      "put": {
+        "operationId": "ImportModelController_select",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportModelListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "设置智能导入默认模型",
+        "tags": ["migration-imports"]
+      }
+    },
+    "/api/v1/staff/imports/model/{id}": {
+      "delete": {
+        "operationId": "ImportModelController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportModelListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "删除智能导入模型及其密钥",
+        "tags": ["migration-imports"]
+      }
+    },
+    "/api/v1/staff/imports/model/catalog": {
+      "post": {
+        "operationId": "ImportModelController_catalog",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelCatalogRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelCatalogDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "查询预设厂商的模型目录，不保存密钥",
+        "tags": ["migration-imports"]
+      }
+    },
+    "/api/v1/staff/imports/model/probe": {
+      "post": {
+        "operationId": "ImportModelController_probe",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveImportModelDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelProbeDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "使用固定文本测试模型接口",
         "tags": ["migration-imports"]
       }
     }
@@ -17710,6 +17991,329 @@
           "suggestedTarget"
         ]
       },
+      "SourceCellDto": {
+        "type": "object",
+        "properties": {
+          "raw": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "nullable": true
+          },
+          "ref": {
+            "type": "string"
+          },
+          "row": {
+            "type": "number"
+          },
+          "col": {
+            "type": "number"
+          },
+          "bottom": {
+            "type": "number"
+          },
+          "right": {
+            "type": "number"
+          },
+          "display": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "formula": {
+            "type": "string"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "style": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "raw",
+          "ref",
+          "row",
+          "col",
+          "bottom",
+          "right",
+          "display",
+          "hidden",
+          "status"
+        ]
+      },
+      "SemanticMatchDto": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number"
+          },
+          "margin": {
+            "type": "number"
+          },
+          "approved": {
+            "type": "boolean"
+          }
+        },
+        "required": ["target", "key", "score", "margin", "approved"]
+      },
+      "SmartFieldDto": {
+        "type": "object",
+        "properties": {
+          "recommendation": {
+            "type": "string"
+          },
+          "recommendedBy": {
+            "type": "string"
+          },
+          "semantic": {
+            "$ref": "#/components/schemas/SemanticMatchDto"
+          },
+          "label": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ref": {
+            "type": "string"
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "accepted": {
+            "type": "string",
+            "description": "独立来源策略允许的候选键，仍须通过正式字段匹配。"
+          },
+          "suggestion": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "correction": {
+            "type": "string"
+          },
+          "excluded": {
+            "type": "boolean"
+          },
+          "selected": {
+            "type": "string"
+          },
+          "normalized": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": ["label", "labels", "ref", "candidates"]
+      },
+      "SmartRecordDto": {
+        "type": "object",
+        "properties": {
+          "supplements": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "用户明确补录的缺失值，独立保留，不能覆盖已有来源。"
+          },
+          "periodHint": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SmartFieldDto"
+            }
+          },
+          "excluded": {
+            "type": "boolean"
+          },
+          "rowNumber": {
+            "type": "number"
+          },
+          "issue": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "fields"]
+      },
+      "SmartRegionDto": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "string"
+          },
+          "needsApproval": {
+            "type": "boolean"
+          },
+          "range": {
+            "type": "string"
+          },
+          "layout": {
+            "type": "string"
+          },
+          "header": {
+            "type": "number"
+          },
+          "start": {
+            "type": "number"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SmartRecordDto"
+            }
+          },
+          "target": {
+            "type": "string"
+          },
+          "confirmed": {
+            "type": "boolean"
+          },
+          "excluded": {
+            "type": "boolean"
+          },
+          "issue": {
+            "type": "string"
+          }
+        },
+        "required": ["range", "layout", "header", "reasons", "records"]
+      },
+      "SmartSheetDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "date1904": {
+            "type": "boolean"
+          },
+          "cells": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceCellDto"
+            }
+          },
+          "regions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SmartRegionDto"
+            }
+          },
+          "diagnostics": {
+            "type": "string"
+          },
+          "degraded": {
+            "type": "boolean"
+          },
+          "excluded": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "date1904",
+          "cells",
+          "regions",
+          "diagnostics",
+          "degraded",
+          "excluded"
+        ]
+      },
+      "SmartReviewDto": {
+        "type": "object",
+        "properties": {
+          "assistance": {
+            "type": "string"
+          },
+          "modelVersion": {
+            "type": "string"
+          },
+          "modelCalls": {
+            "type": "number"
+          },
+          "version": {
+            "type": "string"
+          },
+          "sheets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SmartSheetDto"
+            }
+          },
+          "operations": {
+            "type": "number"
+          },
+          "links": {
+            "description": "由当前批次及在库对象生成的关联摘要，仅当前版本有效。",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "confirmedLinks": {
+            "type": "string"
+          },
+          "linkDigest": {
+            "type": "string"
+          }
+        },
+        "required": ["version", "sheets", "operations", "links"]
+      },
       "SheetMappingDto": {
         "type": "object",
         "properties": {
@@ -17739,6 +18343,9 @@
             "items": {
               "$ref": "#/components/schemas/SourceSheetDto"
             }
+          },
+          "smart": {
+            "$ref": "#/components/schemas/SmartReviewDto"
           },
           "mapping": {
             "type": "array",
@@ -17851,21 +18458,6 @@
           "createdAt",
           "updatedAt"
         ]
-      },
-      "PaginatedImportBatch": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ImportBatch"
-            }
-          },
-          "total": {
-            "type": "number"
-          }
-        },
-        "required": ["items", "total"]
       },
       "MigrationContractReviewDto": {
         "type": "object",
@@ -18043,6 +18635,103 @@
           "updatedAt"
         ]
       },
+      "SmartActionDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "enum": [
+              "region",
+              "acceptPlan",
+              "delete",
+              "excludeRegion",
+              "excludeRecord",
+              "excludeCell",
+              "field",
+              "supplement",
+              "reset",
+              "links",
+              "recognize"
+            ],
+            "type": "string"
+          },
+          "digest": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "sheet": {
+            "type": "string",
+            "maxLength": 31
+          },
+          "range": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "nextRange": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "layout": {
+            "type": "string",
+            "enum": ["row", "column", "form", "repeat", "unpivot", "combined"]
+          },
+          "header": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1002
+          },
+          "start": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1002
+          },
+          "target": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "record": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "ref": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "field": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "correction": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "bulk": {
+            "type": "boolean"
+          }
+        },
+        "required": ["action", "digest", "updatedAt"]
+      },
+      "PaginatedImportBatch": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportBatch"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
+      },
       "SaveMappingDto": {
         "type": "object",
         "properties": {
@@ -18142,6 +18831,251 @@
           }
         },
         "required": ["batchId", "apartments", "leases", "rooms", "openingBills"]
+      },
+      "ImportModelViewDto": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "enum": ["chat", "responses", "anthropic", "gemini", "custom"],
+            "type": "string"
+          },
+          "id": {
+            "type": "number"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "hasKey": {
+            "type": "boolean"
+          },
+          "manual": {
+            "type": "boolean",
+            "description": "自定义配置可以使用与官方预设相同的地址。"
+          },
+          "requestTemplate": {
+            "type": "string",
+            "description": "自定义协议的请求体，使用 JSON 字符串占位符。",
+            "maxLength": 8192
+          },
+          "responsePath": {
+            "type": "string",
+            "description": "点分路径，数组下标用数字，$ 表示整个响应。",
+            "maxLength": 256,
+            "pattern": "^(?:\\$|[a-zA-Z0-9_-]+(?:\\.[a-zA-Z0-9_-]+)*)$"
+          },
+          "keyHeader": {
+            "type": "string",
+            "description": "Bearer 或承载原始密钥的请求头名称。",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9-]{0,63}$"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "url": {
+            "type": "string",
+            "description": "HTTPS 完整接口地址。Gemini 支持 {model} 占位符。",
+            "maxLength": 1024
+          },
+          "model": {
+            "type": "string",
+            "pattern": "^[\\w.:/-]{1,160}$"
+          },
+          "contextWindow": {
+            "type": "number",
+            "minimum": 2048,
+            "maximum": 4000000
+          },
+          "maxOutputTokens": {
+            "type": "number",
+            "minimum": 128,
+            "maximum": 3998976
+          },
+          "timeoutSeconds": {
+            "type": "number",
+            "minimum": 2,
+            "maximum": 60
+          },
+          "maxCalls": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 3
+          }
+        },
+        "required": [
+          "format",
+          "id",
+          "isDefault",
+          "hasKey",
+          "url",
+          "model",
+          "contextWindow",
+          "maxOutputTokens",
+          "timeoutSeconds",
+          "maxCalls"
+        ]
+      },
+      "ImportModelListDto": {
+        "type": "object",
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportModelViewDto"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": ["models", "enabled"]
+      },
+      "SaveImportModelDto": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "enum": ["chat", "responses", "anthropic", "gemini", "custom"],
+            "type": "string"
+          },
+          "id": {
+            "type": "number",
+            "minimum": 1
+          },
+          "apiKey": {
+            "type": "string",
+            "description": "留空保留已保存的密钥。",
+            "pattern": "^[!-~]{1,2048}$"
+          },
+          "clearKey": {
+            "type": "boolean"
+          },
+          "manual": {
+            "type": "boolean",
+            "description": "自定义配置可以使用与官方预设相同的地址。"
+          },
+          "requestTemplate": {
+            "type": "string",
+            "description": "自定义协议的请求体，使用 JSON 字符串占位符。",
+            "maxLength": 8192
+          },
+          "responsePath": {
+            "type": "string",
+            "description": "点分路径，数组下标用数字，$ 表示整个响应。",
+            "maxLength": 256,
+            "pattern": "^(?:\\$|[a-zA-Z0-9_-]+(?:\\.[a-zA-Z0-9_-]+)*)$"
+          },
+          "keyHeader": {
+            "type": "string",
+            "description": "Bearer 或承载原始密钥的请求头名称。",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9-]{0,63}$"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "url": {
+            "type": "string",
+            "description": "HTTPS 完整接口地址。Gemini 支持 {model} 占位符。",
+            "maxLength": 1024
+          },
+          "model": {
+            "type": "string",
+            "pattern": "^[\\w.:/-]{1,160}$"
+          },
+          "contextWindow": {
+            "type": "number",
+            "minimum": 2048,
+            "maximum": 4000000
+          },
+          "maxOutputTokens": {
+            "type": "number",
+            "minimum": 128,
+            "maximum": 3998976
+          },
+          "timeoutSeconds": {
+            "type": "number",
+            "minimum": 2,
+            "maximum": 60
+          },
+          "maxCalls": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 3
+          }
+        },
+        "required": [
+          "format",
+          "url",
+          "model",
+          "contextWindow",
+          "maxOutputTokens",
+          "timeoutSeconds",
+          "maxCalls"
+        ]
+      },
+      "ImportModelSwitchDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": ["enabled"]
+      },
+      "ModelCatalogRequestDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "必须完全匹配内置的推理接口，由服务端决定目录地址。",
+            "maxLength": 1024
+          },
+          "id": {
+            "type": "number",
+            "minimum": 1
+          },
+          "apiKey": {
+            "type": "string",
+            "pattern": "^[!-~]{1,2048}$"
+          }
+        },
+        "required": ["url"]
+      },
+      "CatalogModelDto": {
+        "type": "object",
+        "properties": {
+          "contextWindow": {
+            "type": "number"
+          },
+          "maxOutputTokens": {
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": ["id"]
+      },
+      "ModelCatalogDto": {
+        "type": "object",
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogModelDto"
+            }
+          }
+        },
+        "required": ["models"]
+      },
+      "ModelProbeDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": ["success"]
       }
     }
   }
