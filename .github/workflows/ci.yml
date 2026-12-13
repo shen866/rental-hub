@@ -43,6 +43,8 @@ jobs:
         env:
           E2E_IMPORT_BROWSER: '1'
       - run: pnpm test:e2e
+        env:
+          E2E_OPERATIONS_BROWSER: '1'
 
   test-images:
     needs: verify

@@ -100,13 +100,9 @@ export function useAuth() {
 export function RequireAuth() {
   const { token } = useAuth();
   const location = useLocation();
-  return token ? (
-    <Outlet />
-  ) : (
-    <Navigate
-      to="/login"
-      replace
-      state={{ from: location.pathname + location.search + location.hash }}
-    />
+  // 只在未登录时直接打开业务链接才记录来源，退出或改密后不重开原任务。
+  const [from] = useState(() =>
+    token ? undefined : location.pathname + location.search + location.hash,
   );
+  return token ? <Outlet /> : <Navigate to="/login" replace state={{ from }} />;
 }

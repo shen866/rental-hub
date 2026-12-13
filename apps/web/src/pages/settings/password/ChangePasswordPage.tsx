@@ -2,7 +2,6 @@ import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLay
 import { CheckOutline } from 'antd-mobile-icons';
 import { Input, Card, Toast } from 'antd-mobile';
 import { useMutation } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
 import { authControllerChangePassword } from '@rental-hub/api-client';
 import Form from '../../../components/Form';
 import { useAuth } from '../../../auth/AuthContext';
@@ -18,7 +17,6 @@ interface PasswordForm {
 /** 修改当前用户密码，成功后要求重新登录。 */
 export default function ChangePasswordPage() {
   const goBack = usePageBack();
-  const navigate = useNavigate();
   const { signOut } = useAuth();
 
   const mutation = useMutation({
@@ -27,7 +25,6 @@ export default function ChangePasswordPage() {
     onSuccess: () => {
       Toast.show({ icon: 'success', content: '密码已修改，请重新登录' });
       signOut();
-      void navigate('/login', { replace: true });
     },
     onError: (error) => {
       Toast.show({ icon: 'fail', content: getErrorMessage(error) });

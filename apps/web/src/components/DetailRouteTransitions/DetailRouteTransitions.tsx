@@ -94,6 +94,11 @@ export default function DetailRouteTransitions({
         transition.skipTransition();
       }
     });
+    // 主页面不做详情动效，主动跳过时浏览器会拒绝 ready，但路由仍正常完成。
+    void transition.ready.catch((error: unknown) => {
+      if (!(error instanceof DOMException && error.name === 'AbortError'))
+        throw error;
+    });
     void transition.finished.finally(() => {
       if (active) delete root.dataset.detailTransition;
     });

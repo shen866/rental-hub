@@ -34,7 +34,6 @@ export default function MyPage() {
   const logout = async () => {
     if (await Dialog.confirm({ content: '确认退出当前账号？' })) {
       signOut();
-      void navigate('/login', { replace: true });
     }
   };
   return (
