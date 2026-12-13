@@ -4,6 +4,7 @@ import {
   Injectable,
   ForbiddenException,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -62,6 +63,18 @@ export class UsersService {
 
   findById(id: string): Promise<User | null> {
     return this.usersRepository.findOne({
+      select: {
+        id: true,
+        account: true,
+        username: true,
+        phone: true,
+        roleId: true,
+        disabledAt: true,
+        passwordChangedAt: true,
+        sessionVersion: true,
+        createdAt: true,
+        updatedAt: true,
+      },
       where: { id },
       relations: { role: true, additionalRoles: true },
     });
@@ -71,7 +84,7 @@ export class UsersService {
   findByAccountForAuth(account: string): Promise<User | null> {
     return this.usersRepository
       .createQueryBuilder('user')
-      .addSelect('user.passwordHash')
+      .addSelect(['user.passwordHash', 'user.sessionVersion'])
       .leftJoinAndSelect('user.role', 'role')
       .leftJoinAndSelect('user.additionalRoles', 'additionalRoles')
       .where('user.account = :account', { account })
@@ -82,7 +95,7 @@ export class UsersService {
   findByIdForAuth(id: string): Promise<User | null> {
     return this.usersRepository
       .createQueryBuilder('user')
-      .addSelect('user.passwordHash')
+      .addSelect(['user.passwordHash', 'user.sessionVersion'])
       .leftJoinAndSelect('user.role', 'role')
       .leftJoinAndSelect('user.additionalRoles', 'additionalRoles')
       .where('user.id = :id', { id })
@@ -93,12 +106,22 @@ export class UsersService {
     await this.usersRepository.update(id, { username: username.trim(), phone });
   }
 
-  /** 更新密码散列并刷新密码修改时间（使旧令牌失效） */
-  async updatePassword(id: string, passwordHash: string): Promise<void> {
-    await this.usersRepository.update(id, {
-      passwordHash,
-      passwordChangedAt: new Date(),
-    });
+  /** 仅在核对原密码期间账号状态未变化时更新，避免并发改密覆盖先提交的新密码。 */
+  async updatePassword(
+    id: string,
+    passwordHash: string,
+    sessionVersion: number,
+  ): Promise<void> {
+    const result = await this.usersRepository.update(
+      { id, sessionVersion, disabledAt: IsNull() },
+      {
+        passwordHash,
+        passwordChangedAt: new Date(),
+        sessionVersion: sessionVersion + 1,
+      },
+    );
+    if (!result.affected)
+      throw new UnauthorizedException('账号状态已变化，请重新登录');
   }
 
   /** 创建成员、分配角色和记录经办人在同一事务内提交。 */
@@ -174,6 +197,8 @@ export class UsersService {
           disabledAt: disabled ? new Date() : null,
         }),
       });
+      if (disabled && !member.disabledAt)
+        await manager.increment(User, { id }, 'sessionVersion', 1);
       await this.auditService.record(
         {
           action: 'member.update',
@@ -300,6 +325,7 @@ export class UsersService {
   private async managedMember(manager: EntityManager, id: string) {
     const user = await manager.findOne(User, {
       where: { id },
+      lock: { mode: 'pessimistic_write', tables: ['users'] },
       relations: { role: true, additionalRoles: true },
     });
     if (!user) throw new NotFoundException('用户不存在');

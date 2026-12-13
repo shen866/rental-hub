@@ -15,6 +15,7 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 interface JwtPayload {
   sub: string;
   iat?: number;
+  sessionVersion?: number;
 }
 
 /** 全局登录守卫：校验 Bearer JWT，将用户挂载到请求；@Public() 路由跳过 */
@@ -28,7 +29,7 @@ export class JwtAuthGuard implements CanActivate {
 
   /**
    * 守卫主流程：@Public 放行 → 解析 Bearer 令牌 → 校验签名 → 校验用户存在 →
-   * 校验令牌签发时间早于最后一次改密（改密后旧令牌失效）→ 挂载用户。
+   * 校验会话版本→ 挂载用户。
    */
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
@@ -54,12 +55,15 @@ export class JwtAuthGuard implements CanActivate {
     if (!user) throw new UnauthorizedException('账号不存在');
     if (user.disabledAt) throw new UnauthorizedException('账号已停用');
 
+    // 升级前签发的令牌没有版本号，只能沿用原先的改密时间校验。
+    const legacy = payload.sessionVersion === undefined;
     if (
-      user.passwordChangedAt &&
-      payload.iat &&
-      payload.iat * 1000 < user.passwordChangedAt.getTime()
+      (legacy ? 0 : payload.sessionVersion) !== user.sessionVersion ||
+      (legacy &&
+        user.passwordChangedAt &&
+        (!payload.iat || payload.iat * 1000 < user.passwordChangedAt.getTime()))
     ) {
-      throw new UnauthorizedException('密码已修改，请重新登录');
+      throw new UnauthorizedException('登录已失效，请重新登录');
     }
 
     if (user.role) user.role.permissions = memberPermissions(user);

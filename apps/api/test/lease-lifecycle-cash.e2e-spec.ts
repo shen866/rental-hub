@@ -555,6 +555,15 @@ describe('租约变更和资金回退', () => {
         .expect(200);
       const { netAmount, roomDepositDifference } = preview.body.data;
       expect(roomDepositDifference).toBe(requested - 1000);
+      // 旧房仅使用首期，提前收取的后续租金在换房时一并退还。
+      const prepaidRent = old.bills
+        .filter(
+          (b) =>
+            b.category === BillCategory.RENT &&
+            startOfDay(b.periodStart).isAfter(last, 'day'),
+        )
+        .reduce((sum, b) => sum + b.paidAmount, 0);
+      expect(netAmount).toBe(requested - 1000 - prepaidRent);
       expect(await state(f.id)).toEqual(old);
       const transfer = (newEndDate: string) =>
         f.req
@@ -624,6 +633,17 @@ describe('租约变更和资金回退', () => {
       ).toEqual([]);
       expect(result.body.data.checkout.settlementNetAmount).toBe(netAmount);
       expect(next.cash).toHaveLength(0);
+      const newCash = previous.cash.filter(
+        (p) => !old.cash.some((prior) => prior.id === p.id),
+      );
+      // 负向结算按单退付，退租金与退押金可对应不同流水。
+      expect(newCash.reduce((sum, p) => sum + p.amount, 0)).toBe(netAmount);
+      expect(
+        newCash.every((p) => Math.sign(p.amount) === Math.sign(netAmount)),
+      ).toBe(true);
+      expect(previous.cash.reduce((sum, p) => sum + p.amount, 0)).toBe(
+        1000 + requested,
+      );
       await transfer(end).expect(400);
       expect(await state(f.id)).toEqual(previous);
       expect(await state(newId)).toEqual(next);
@@ -744,6 +764,50 @@ describe('租约变更和资金回退', () => {
       }),
     ]);
     expect(settled.settlements[0].settlementNetAmount).toBe(-1000);
+  });
+
+  it('退租押金与定损、水电一次轧差，重复退房不再退付', async () => {
+    const f = await createPaidLease(app, headers);
+    const plan = '/api/v1/staff/leases/' + f.id + '/checkout-plan';
+    await f.req
+      .post(plan)
+      .set(headers)
+      .send({ terminateDate: date, terminationReason: 'MUTUAL' })
+      .expect(201);
+    const before = await state(f.id);
+    const settle = (expectedNetAmount: number) =>
+      f.req
+        .post(plan + '/settle')
+        .set(headers)
+        .send({
+          finalWaterReading: 5,
+          finalPowerReading: 25,
+          damageDeduction: 250,
+          refundMethod: 'CASH',
+          expectedNetAmount,
+        });
+    // 定损 250，水 5 × 4，电 25 × 0.8，从押金 1000 中抵扣。
+    await settle(-750).expect(400);
+    expect(await state(f.id)).toEqual(before);
+    await settle(-710).expect(201);
+    const done = await state(f.id);
+    expect(done.settlements).toMatchObject([
+      {
+        settlementNetAmount: -710,
+        utilityAmount: 40,
+        damageAmount: 250,
+        depositReturnedAmount: 1000,
+      },
+    ]);
+    expect(done.cash.map((p) => p.amount).sort((a, b) => a - b)).toEqual([
+      -710, 2000,
+    ]);
+    expect(done.room.status).toBe('VACANT');
+    expect(done.deposits).toMatchObject([
+      { paidAmount: 1000, refundedAmount: 1000 },
+    ]);
+    await settle(-710).expect(400);
+    expect(await state(f.id)).toEqual(done);
   });
 
   it.each([0, 1000])(

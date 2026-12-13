@@ -1,3 +1,4 @@
+import { UserSessionVersion1797638400006 } from '../src/database/migrations/1797638400006-UserSessionVersion';
 import { ApartmentManagement1797552000000 } from '../src/database/migrations/1797552000000-ApartmentManagement';
 import { randomUUID } from 'node:crypto';
 import { NormalizeRentalRelations1797206400000 } from '../src/database/migrations/1797206400000-NormalizeRentalRelations';
@@ -23,6 +24,33 @@ describe('首次安装和重复迁移', () => {
         { name: '网费' },
       ]),
     );
+  });
+
+  it('会话版本升级保留在职账号，停用账号重新启用后仍拒绝旧会话', async () => {
+    const runner = AppDataSource.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    try {
+      const migration = new UserSessionVersion1797638400006();
+      await migration.down(runner);
+      await runner.query(`INSERT INTO users(account, username, "passwordHash", "disabledAt") VALUES
+        ('session-active','在职','fixture',NULL),('session-disabled','停用','fixture',now())`);
+      await migration.up(runner);
+      await runner.query(
+        `UPDATE users SET "disabledAt"=NULL WHERE account='session-disabled'`,
+      );
+      expect(
+        await runner.query(
+          `SELECT account,"sessionVersion" FROM users WHERE account IN ('session-active','session-disabled') ORDER BY account`,
+        ),
+      ).toEqual([
+        { account: 'session-active', sessionVersion: 0 },
+        { account: 'session-disabled', sessionVersion: 1 },
+      ]);
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
   });
 
   it('空库直接使用当前业务字段', async () => {

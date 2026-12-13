@@ -57,6 +57,7 @@ describe('UsersService', () => {
       } as unknown as User);
       const user = await service.findById('u1');
       expect(repository.findOne).toHaveBeenCalledWith({
+        select: expect.objectContaining({ sessionVersion: true }),
         where: { id: 'u1' },
         relations: { role: true, additionalRoles: true },
       });
@@ -66,11 +67,20 @@ describe('UsersService', () => {
 
   describe('updatePassword', () => {
     it('更新密码散列并刷新密码修改时间', async () => {
-      await service.updatePassword('u1', 'new-hash');
-      expect(repository.update).toHaveBeenCalledWith('u1', {
-        passwordHash: 'new-hash',
-        passwordChangedAt: expect.any(Date),
+      repository.update.mockResolvedValue({
+        affected: 1,
+        raw: [],
+        generatedMaps: [],
       });
+      await service.updatePassword('u1', 'new-hash', 2);
+      expect(repository.update).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'u1', sessionVersion: 2 }),
+        {
+          sessionVersion: 3,
+          passwordHash: 'new-hash',
+          passwordChangedAt: expect.any(Date),
+        },
+      );
     });
   });
 });

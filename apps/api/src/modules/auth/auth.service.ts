@@ -78,7 +78,11 @@ export class AuthService {
       dto.newPassword,
       this.configService,
     );
-    await this.usersService.updatePassword(userId, passwordHash);
+    await this.usersService.updatePassword(
+      userId,
+      passwordHash,
+      user.sessionVersion,
+    );
     await this.auditService.record({
       action: 'auth.password.change',
       actorId: userId,
@@ -89,7 +93,10 @@ export class AuthService {
 
   /** 组装令牌与脱敏后的用户信息 */
   private async buildAuthResult(user: User): Promise<AuthResult> {
-    const accessToken = await this.jwtService.signAsync({ sub: user.id });
+    const accessToken = await this.jwtService.signAsync({
+      sub: user.id,
+      sessionVersion: user.sessionVersion,
+    });
     return { accessToken, user: toUserResponse(user) };
   }
 }

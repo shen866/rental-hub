@@ -1,3 +1,4 @@
+import { ApiHideProperty } from '@nestjs/swagger';
 import {
   Column,
   CreateDateColumn,
@@ -45,6 +46,11 @@ export class User {
     inverseJoinColumn: { name: 'roleId' },
   })
   additionalRoles?: Role[];
+
+  /** 停用或改密时递增，重新启用后旧会话仍然失效。 */
+  @ApiHideProperty()
+  @Column({ default: 0, select: false })
+  sessionVersion: number;
 
   /** 密码最后修改时间，早于该时间签发的 JWT 一律失效 */
   @Column({ type: 'timestamptz', nullable: true })

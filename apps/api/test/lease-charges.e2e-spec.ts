@@ -409,6 +409,132 @@ describe('合同外收费 (e2e)', () => {
     ).toMatchObject({ paidAmount: 13, status: BillStatus.PARTIAL });
   });
 
+  it('跨月调租和水电改价后，更正已收两期的中间读数，按各期单价补差且不改实收', async () => {
+    const f = await fixture(date);
+    const path = '/api/v1/staff/leases/' + f.id;
+    const terms = {
+      effectiveDate: now.add(1, 'month').add(5, 'day').format('YYYY-MM-DD'),
+      rentAmount: 1200,
+      waterUnitPrice: 6,
+      powerUnitPrice: 1.2,
+      reason: '跨月协商调整',
+    };
+    const effective = now.add(2, 'month').format('YYYY-MM-DD');
+    const preview = await f.req
+      .post(path + '/amendments/preview')
+      .set(headers)
+      .send(terms)
+      .expect(200);
+    expect(preview.body.data.effectiveDate).toBe(effective);
+    await f.req
+      .post(path + '/amendments')
+      .set(headers)
+      .send({ ...terms, expectedEffectiveDate: effective })
+      .expect(204);
+    const bills = db.getRepository(Bill);
+    const engine = app.get(BillingEngineService);
+    const periods = [
+      {
+        cycle: 1,
+        rent: 1000,
+        water: 10,
+        power: 25,
+        waterAmount: 40,
+        powerAmount: 20,
+      },
+      {
+        cycle: 2,
+        rent: 1200,
+        water: 30,
+        power: 65,
+        waterAmount: 120,
+        powerAmount: 48,
+      },
+    ];
+    const originals: Bill[] = [];
+    for (const period of periods) {
+      const horizon = now.add(period.cycle, 'month').toDate();
+      await engine.billUpTo(f.id, { horizon });
+      const where = {
+        leaseId: f.id,
+        billingCycleStart: horizon,
+        source: BillSource.PERIODIC,
+      };
+      const rent = await bills.findOneByOrFail({ ...where, name: '房租' });
+      expect(rent.totalAmount).toBe(period.rent);
+      for (const [name, currentReading] of [
+        ['水费', period.water],
+        ['电费', period.power],
+      ] as const) {
+        const bill = await bills.findOneByOrFail({ ...where, name });
+        await f.req
+          .post('/api/v1/staff/bills/' + bill.id + '/utility-reading')
+          .set(headers)
+          .send({ currentReading })
+          .expect(201);
+      }
+      await f.req
+        .post(path + '/payments')
+        .set(headers)
+        .send({
+          requestId: randomUUID(),
+          amount: period.rent + period.waterAmount + period.powerAmount,
+          method: 'CASH',
+        })
+        .expect(201);
+      for (const [name, amount] of [
+        ['水费', period.waterAmount],
+        ['电费', period.powerAmount],
+      ] as const) {
+        const fee = await bills.findOneByOrFail({ ...where, name });
+        expect(fee).toMatchObject({
+          totalAmount: amount,
+          paidAmount: amount,
+          status: 'PAID',
+        });
+        originals.push(fee);
+      }
+    }
+    const cash = () =>
+      db.manager.find(Payment, {
+        where: { leaseId: f.id },
+        order: { id: 'ASC' },
+      });
+    const before = await cash();
+    const readings = db.getRepository(MeterReading);
+    for (const [old, value] of [
+      [10, 8],
+      [25, 30],
+    ]) {
+      const reading = await readings.findOneByOrFail({
+        leaseId: f.id,
+        value: old,
+      });
+      const correct = (n: number) =>
+        f.req
+          .patch('/api/v1/staff/meter-readings/' + reading.id)
+          .set(headers)
+          .send({ value: n, reason: '核对表盘' });
+      await correct(99).expect(400);
+      expect(await readings.findOneByOrFail({ id: reading.id })).toEqual(
+        reading,
+      );
+      await correct(value).expect(200);
+    }
+    expect(
+      (await engine.billUpTo(f.id, { horizon: now.add(2, 'month').toDate() }))
+        .billIds,
+    ).toEqual([]);
+    const deltas = [-8, 4, 12, -6];
+    for (const [index, fee] of originals.entries()) {
+      expect(await bills.findOneByOrFail({ id: fee.id })).toEqual(fee);
+      expect(await bills.findBy({ adjustsBillId: fee.id })).toMatchObject([
+        { totalAmount: deltas[index] },
+      ]);
+    }
+    expect(await cash()).toEqual(before);
+  });
+
   it('水电各自补读数和结清，待抄表不阻塞租金出账，重出只补作废费用', async () => {
     const f = await fixture(date, undefined, [{ name: '管理费', amount: 50 }]);
     const horizon = now.add(1, 'month').toDate();

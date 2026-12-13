@@ -71,33 +71,68 @@ describe('Auth (e2e)', () => {
   });
 
   describe('PATCH /api/auth/password', () => {
-    it('改密后旧令牌失效、新密码可登录', async () => {
-      const { token, account } = await createUser(app);
+    it('同一秒内改密并重新登录，新令牌立即可用，旧令牌不可用', async () => {
+      const { account, headers } = await createUser(app);
       const http = request(app.getHttpServer());
+      const path = '/api/v1/staff/auth';
+      const password = 'next-pass-654321';
+      jest.useFakeTimers({
+        now: Math.floor(Date.now() / 1000) * 1000 + 500,
+        doNotFake: [
+          'nextTick',
+          'hrtime',
+          'performance',
+          'queueMicrotask',
+          'setImmediate',
+          'clearImmediate',
+          'setInterval',
+          'clearInterval',
+          'setTimeout',
+          'clearTimeout',
+        ],
+      });
+      try {
+        await http
+          .patch(path + '/password')
+          .set(headers)
+          .send({ oldPassword: 'e2e-pass-123456', newPassword: password })
+          .expect(200);
+        await http
+          .post(path + '/login')
+          .send({ account, password: 'e2e-pass-123456' })
+          .expect(401);
+        const login = await http
+          .post(path + '/login')
+          .send({ account, password })
+          .expect(201);
+        await http
+          .get(path + '/profile')
+          .set('Authorization', 'Bearer ' + login.body.data.accessToken)
+          .expect(200);
+        await http
+          .get(path + '/profile')
+          .set(headers)
+          .expect(401);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
 
-      await http
-        .patch('/api/v1/staff/auth/password')
-        .set('Authorization', `Bearer ${token}`)
-        .send({
-          oldPassword: 'e2e-pass-123456',
-          newPassword: 'new-pass-654321',
-        })
-        .expect(200);
-
-      await http
-        .get('/api/v1/staff/auth/profile')
-        .set('Authorization', `Bearer ${token}`)
-        .expect(401);
-
-      await http
-        .post('/api/v1/staff/auth/login')
-        .send({ account, password: 'e2e-pass-123456' })
-        .expect(401);
-      const relogin = await http
-        .post('/api/v1/staff/auth/login')
-        .send({ account, password: 'new-pass-654321' })
-        .expect(201);
-      expect(relogin.body.data.accessToken).toEqual(expect.any(String));
+    it('同一旧密码并发改密只有一次成功，原会话不能继续访问', async () => {
+      const { headers } = await createUser(app);
+      const http = request(app.getHttpServer());
+      const change = (newPassword: string) =>
+        http
+          .patch('/api/v1/staff/auth/password')
+          .set(headers)
+          .send({ oldPassword: 'e2e-pass-123456', newPassword });
+      const results = await Promise.all([
+        change('first-pass-123'),
+        change('second-pass-456'),
+      ]);
+      expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+      expect(results.find((r) => r.status !== 200)?.status).toBe(401);
+      await http.get('/api/v1/staff/auth/profile').set(headers).expect(401);
     });
 
     it('原密码错误返回 401', async () => {

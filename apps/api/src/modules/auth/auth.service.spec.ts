@@ -26,6 +26,7 @@ const mockUser = (overrides: Partial<User> = {}): User =>
     phone: '19900000000',
     username: '张三',
     passwordHash: 'hash',
+    sessionVersion: 2,
     roleId: null,
     role: null,
     ...overrides,
@@ -75,7 +76,10 @@ describe('AuthService', () => {
       const result = await service.login(dto);
       expect(result.accessToken).toBe('token');
       expect(result.user).not.toHaveProperty('passwordHash');
-      expect(jwtService.signAsync).toHaveBeenCalledWith({ sub: 'u1' });
+      expect(jwtService.signAsync).toHaveBeenCalledWith({
+        sub: 'u1',
+        sessionVersion: 2,
+      });
     });
 
     it('账号不存在抛出 401', async () => {
@@ -136,6 +140,7 @@ describe('AuthService', () => {
       expect(usersService.updatePassword).toHaveBeenCalledWith(
         'u1',
         expect.any(String),
+        2,
       );
     });
 

@@ -58,11 +58,11 @@ describe('JwtAuthGuard', () => {
   it('令牌有效时将用户挂载到请求', async () => {
     reflector.getAllAndOverride.mockReturnValue(false);
     jwtService.verifyAsync.mockResolvedValue({ sub: 'u1' });
-    usersService.findById.mockResolvedValue({ id: 'u1' });
+    usersService.findById.mockResolvedValue({ id: 'u1', sessionVersion: 0 });
     const context = buildContext({ authorization: 'Bearer good' });
     await expect(guard.canActivate(context)).resolves.toBe(true);
     const request = context.switchToHttp().getRequest();
-    expect(request.user).toEqual({ id: 'u1' });
+    expect(request.user).toEqual({ id: 'u1', sessionVersion: 0 });
   });
 
   it('用户不存在抛出 401', async () => {
@@ -79,6 +79,7 @@ describe('JwtAuthGuard', () => {
     jwtService.verifyAsync.mockResolvedValue({ sub: 'u1', iat: 100 });
     usersService.findById.mockResolvedValue({
       id: 'u1',
+      sessionVersion: 0,
       passwordChangedAt: new Date(200 * 1000),
     });
     await expect(

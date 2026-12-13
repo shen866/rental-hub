@@ -64,6 +64,51 @@ describe('团队权限与所有权交接', () => {
     }
   });
 
+  it('成员不能自行启停账号，停用后禁止登录，再启用不恢复停用前的会话', async () => {
+    const http = request(app.getHttpServer());
+    const staff = await createUser(app, 'operator');
+    const path = '/api/v1/staff/users/members/' + staff.userId;
+    const login = () =>
+      http
+        .post('/api/v1/staff/auth/login')
+        .send({ account: staff.account, password: 'e2e-pass-123456' });
+    const list = (token: string) =>
+      http.get('/api/v1/staff/leases').set('Authorization', 'Bearer ' + token);
+    const old = staff.token;
+    await list(old).expect(200);
+    await http
+      .patch(path)
+      .set(staff.headers)
+      .send({ disabled: true })
+      .expect(403);
+    await http
+      .patch(path)
+      .set(owner.headers)
+      .send({ disabled: true })
+      .expect(200);
+    await list(old).expect(401);
+    await login().expect(401);
+    await http
+      .patch(path)
+      .set(owner.headers)
+      .send({ disabled: false })
+      .expect(200);
+    await list(old).expect(401);
+    const fresh = (await login().expect(201)).body.data.accessToken;
+    await list(fresh).expect(200);
+    await http
+      .patch(path)
+      .set(owner.headers)
+      .send({ disabled: true })
+      .expect(200);
+    await http
+      .patch(path)
+      .set(owner.headers)
+      .send({ disabled: false })
+      .expect(200);
+    await list(fresh).expect(401);
+  });
+
   it('兼岗撤权后原令牌即时生效，合伙人只能查台账', async () => {
     const db = app.get(DataSource);
     const http = request(app.getHttpServer());
