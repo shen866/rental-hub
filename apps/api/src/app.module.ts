@@ -1,3 +1,4 @@
+import { RateLimitStorage } from './common/guards/rate-limit-storage';
 import { Module } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { OperationAuditInterceptor } from './modules/audit/operation-audit.interceptor';
@@ -40,7 +41,12 @@ import { WorkOrderAccountingModule } from './modules/accounting/work-orders-acco
       validate: validateEnv,
     }),
     ScheduleModule.forRoot(),
-    ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: 120 }] }),
+    ThrottlerModule.forRootAsync({
+      useFactory: () => ({
+        storage: new RateLimitStorage(),
+        throttlers: [{ ttl: 60_000, limit: 120 }],
+      }),
+    }),
     DatabaseModule,
     AuditModule,
     EventsModule,

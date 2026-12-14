@@ -141,6 +141,16 @@ describe('HttpExceptionFilter', () => {
     expect(stack).toBeUndefined();
   });
 
+  it.each([
+    'timeout exceeded when trying to connect',
+    'Connection terminated due to connection timeout',
+  ])('数据库获取连接失败不暴露驱动信息 %s', (reason) => {
+    expect(filter.normalize(new Error(reason))).toEqual({
+      status: 503,
+      message: '数据库连接暂时不可用',
+    });
+  });
+
   it('4xx 客户端错误不写日志', () => {
     const { host } = createHost();
 

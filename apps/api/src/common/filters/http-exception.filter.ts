@@ -57,6 +57,17 @@ export class HttpExceptionFilter implements ExceptionFilter {
         extra: Object.keys(rest).length > 0 ? rest : undefined,
       };
     }
+    // pg-pool 在排队和建连超时时抛普通 Error，没有 PostgreSQL SQLSTATE。
+    if (
+      exception instanceof Error &&
+      (exception.message === 'timeout exceeded when trying to connect' ||
+        exception.message === 'Connection terminated due to connection timeout')
+    ) {
+      return {
+        status: HttpStatus.SERVICE_UNAVAILABLE,
+        message: '数据库连接暂时不可用',
+      };
+    }
     if (exception instanceof EntityNotFoundError) {
       return { status: HttpStatus.NOT_FOUND, message: '数据不存在' };
     }

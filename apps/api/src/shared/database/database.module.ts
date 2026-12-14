@@ -3,6 +3,9 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+// pg 同时限制新建连接和排队取连接，给容器 3.5 秒就绪探针留出响应时间。
+const CONNECTION_TIMEOUT_MS = 2500;
+
 /** 全局数据库模块：按 database 命名空间配置创建 DataSource */
 @Global()
 @Module({
@@ -11,6 +14,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         type: 'postgres' as const,
+        connectTimeoutMS: CONNECTION_TIMEOUT_MS,
         url: config.get<string>('database.url'),
         autoLoadEntities: true,
         synchronize: config.get<boolean>('database.synchronize'),

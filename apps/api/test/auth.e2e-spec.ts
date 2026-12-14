@@ -148,3 +148,51 @@ describe('Auth (e2e)', () => {
     });
   });
 });
+
+it('同一出口并发登录遵守五次上限，已登录账号仍能独立修改和读取个人信息', async () => {
+  const app = await createTestApp();
+  try {
+    const client = request(app.getHttpServer());
+    const users = await Promise.all(
+      Array.from({ length: 24 }, () => createUser(app, 'operator')),
+    );
+    const login = await Promise.all(
+      users
+        .slice(0, 6)
+        .map(({ account }) =>
+          client
+            .post('/api/v1/staff/auth/login')
+            .send({ account, password: 'e2e-pass-123456' }),
+        ),
+    );
+    expect(login.map((r) => r.status).sort()).toEqual([
+      201, 201, 201, 201, 201, 429,
+    ]);
+    expect(
+      Number(login.find((r) => r.status === 429)?.headers['retry-after']),
+    ).toBeGreaterThan(0);
+    const path = '/api/v1/staff/auth/profile';
+    const writes = await Promise.all(
+      users.map(({ headers }, i) =>
+        client
+          .patch(path)
+          .set(headers)
+          .send({ username: '并发成员' + i }),
+      ),
+    );
+    expect(writes.map((r) => r.status)).toEqual(users.map(() => 200));
+    const profiles = await Promise.all(
+      users.map(({ headers }) => client.get(path).set(headers)),
+    );
+    profiles.forEach((res, i) => {
+      expect(res.status).toBe(200);
+      expect(res.body.data).toMatchObject({
+        id: users[i].userId,
+        account: users[i].account,
+        username: '并发成员' + i,
+      });
+    });
+  } finally {
+    await app.close();
+  }
+});
