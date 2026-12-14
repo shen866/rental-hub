@@ -32,6 +32,8 @@ async function client(mobile) {
   await page.route('**/*', (route) => {
     const u = new URL(route.request().url());
     if (u.origin !== origin) return route.abort();
+    if (u.pathname.startsWith('/client-errors/'))
+      return route.fulfill({ status: 204 });
     if (u.pathname.startsWith('/api/')) return route.continue();
     const path = u.pathname.startsWith('/assets/') ? u.pathname : '/index.html';
     return route.fulfill({
@@ -234,6 +236,20 @@ try {
   try {
     console.error('桌面建档和签约');
     await sign(d);
+    const report = d.page.waitForRequest('**/client-errors/error/**');
+    await d.page.evaluate(() =>
+      window.dispatchEvent(
+        new ErrorEvent('error', {
+          message: 'token=secret',
+          filename: '/assets/main.js?password=secret',
+          lineno: 12,
+          colno: 3,
+        }),
+      ),
+    );
+    const beacon = await report;
+    assert.equal(beacon.url(), origin + '/client-errors/error/main.js/12/3');
+    assert.equal(beacon.postData(), null);
     console.error('跨端收款和退房');
     await checkout(d, m);
     console.error('成员权限及重新登录');

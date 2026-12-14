@@ -1,8 +1,10 @@
+import { diagnostic } from '../../common/utils/diagnostic';
 import { businessToday } from '../../common/utils/date.util';
 import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -17,6 +19,7 @@ import { Booking } from './entities/booking.entity';
 
 @Injectable()
 export class BookingsService {
+  private readonly logger = new Logger(BookingsService.name);
   constructor(
     @InjectRepository(Booking)
     private readonly bookings: Repository<Booking>,
@@ -120,8 +123,23 @@ export class BookingsService {
 
   /** 补齐所有到期预订，包括服务停机期间错过的入住时间。 */
   @Cron('* * * * *')
+  async runExpiration() {
+    const start = Date.now();
+    try {
+      const result = await this.cancelExpired();
+      this.logger.log(
+        `预订到期完成 count=${result.affected} durationMs=${Date.now() - start}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `预订到期失败 durationMs=${Date.now() - start} reason=${diagnostic(error)}`,
+      );
+    }
+  }
+
+  /** 按上海业务日一次性关闭逾期预订。 */
   async cancelExpired() {
-    await this.bookings
+    return this.bookings
       .createQueryBuilder()
       .update()
       .set({

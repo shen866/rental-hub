@@ -58,7 +58,7 @@ login() {
 check_payment() {
   local query='SELECT e."totalAmount", e."paidAmount", count(d.id), sum(d.amount)
     FROM expenses e JOIN disbursements d ON d."expenseId" = e.id
-    GROUP BY e.id'
+    WHERE e.source = $$MANUAL$$ GROUP BY e.id'
   [[ $(sql "$1" "$query") == '123.45|123.45|1|123.45' ]]
 }
 check_release() {
@@ -125,6 +125,73 @@ check_release "$old"
 "$old/deploy/deploy.sh" rollback
 check_release "$new"
 
+echo '候选版本建房、签约、收款、续租、终表结算与重启'
+base=$(origin)
+today=$(sql rental_hub "SELECT (now() AT TIME ZONE 'Asia/Shanghai')::date")
+end=$(sql rental_hub "SELECT date '$today' + 365")
+extended=$(sql rental_hub "SELECT date '$today' + 730")
+landlord=$(post staff/landlords <<<'{"name":"演练房东","phone":"13900000001"}' | jq -er '.data.id')
+post staff/master-leases <<EOF_JSON | jq -e '.data.id != null'
+{"apartmentId":"$apt","landlordId":"$landlord","confirmTakeover":true,"startDate":"$today","endDate":"$extended","rentStartDate":"$today","rentCycle":"MONTHLY","rentAmount":600,"depositAmount":0}
+EOF_JSON
+room=$(post "staff/apartments/$apt/rooms/batch" <<<'{"rooms":[{"roomNo":"101"}]}' | jq -er '.data[0].id')
+lease=$(post staff/leases <<EOF_JSON | jq -er '.data.id'
+{"roomId":"$room","tenant":{"name":"演练租客","phone":"13900000002"},"startDate":"$today","endDate":"$end","rentAmount":1000,"rentCycle":"MONTHLY","roomDepositAmount":1000,"waterUnitPrice":4,"powerUnitPrice":0.8,"initialWaterReading":0,"initialPowerReading":0}
+EOF_JSON
+)
+payment=$(sql rental_hub 'SELECT gen_random_uuid()')
+for _ in 1 2; do
+  post "staff/leases/$lease/payments" <<EOF_JSON >/dev/null
+{"requestId":"$payment","amount":2000,"method":"CASH"}
+EOF_JSON
+done
+post "staff/leases/$lease/renew" <<EOF_JSON | jq -e --arg id "$lease" '.data.leaseId == $id'
+{"endDate":"$extended","rentAmount":1100}
+EOF_JSON
+plan="staff/leases/$lease/checkout-plan"
+post "$plan" <<EOF_JSON >/dev/null
+{"terminateDate":"$today","terminationReason":"MUTUAL"}
+EOF_JSON
+post "$plan/settle" <<'EOF_JSON' | jq -e '.data.settlementNetAmount == -960'
+{"finalWaterReading":5,"finalPowerReading":25,"refundMethod":"CASH","expectedNetAmount":-960}
+EOF_JSON
+check_business() {
+  [[ $(sql "$1" 'SELECT count(*),sum(amount) FROM payments') == '2|1040.00' ]]
+  [[ $(sql "$1" 'SELECT "utilityAmount","settlementNetAmount" FROM settlements') == '40.00|-960.00' ]]
+  [[ $(sql "$1" 'SELECT status FROM leases') == TERMINATED ]]
+}
+check_business rental_hub
+echo '验证请求追踪、浏览器异常和日志脱敏'
+curl -fsS -X POST "$base/client-errors/error/main.js/12/3" >/dev/null
+curl -fsS -D "$site/headers" -H "Authorization: Bearer $token" "$base/api/v1/staff/apartments/$apt?probe=secret-789" >/dev/null
+trace=$(awk 'tolower($1)=="x-request-id:" {print $2}' "$site/headers" | tr -d '\r')
+[[ $trace =~ ^[a-f0-9-]{36}$ ]]
+compose logs --no-color api web >"$site/trace.log" 2>&1
+grep -F "$trace" "$site/trace.log" | grep -qF "$apt"
+grep -qF 'clientError=/client-errors/error/main.js/12/3' "$site/trace.log"
+if grep -Eq 'secret-789|13900000002|payload=|Bearer ' "$site/trace.log"; then exit 1; fi
+echo '中断演练容器内的 API 进程，等待 Docker 自动重启并恢复就绪'
+api_container=$(compose ps -q api)
+restarts=$(docker inspect -f '{{.RestartCount}}' "$api_container")
+# 仅向随机演练项目内的 node dist/main 发送信号，容器退出可能使 exec 同时断开。
+compose exec -T api sh -ec '
+  for file in /proc/[0-9]*/cmdline; do
+    [ "$(tr "\000" " " < "$file")" = "node dist/main " ] || continue
+    pid=${file#/proc/}
+    kill -9 "${pid%/cmdline}"
+    exit
+  done
+  exit 1
+' || true
+for _ in {1..60}; do
+  if [[ $(docker inspect -f '{{.RestartCount}}' "$api_container") -gt $restarts ]] &&
+    curl -fs --max-time 3 "$base/api/health/ready" >/dev/null; then break; fi
+  sleep 1
+done
+[[ $(docker inspect -f '{{.RestartCount}}' "$api_container") -gt $restarts ]]
+check_release "$new"
+check_business rental_hub
+
 echo '数据库中断时存活探针正常，就绪探针拒绝流量'
 base=$(origin)
 compose stop postgres
@@ -135,12 +202,16 @@ if "$new/deploy/backup.sh"; then exit 1; fi
 [[ -z $(ls -A "$BACKUP_DIR") ]]
 compose up -d --wait --wait-timeout 90 postgres
 check_release "$new"
+check_business rental_hub
 
 echo '轮换过期归档，保留同名前缀的其他文件'
 expired=$BACKUP_DIR/backup-20200101T000000Z-1.dump
 touch -t 202001010000 "$expired" "$expired.age" "$expired.notes" "$BACKUP_DIR/backup-manual.dump"
 BACKUP_RETAIN_DAYS=-1 expect_failure 'BACKUP_RETAIN_DAYS' "$new/deploy/backup.sh"
-"$new/deploy/backup.sh"
+echo '隔离计时器触发当前发布版本的备份'
+( sleep 1; exec "$(current)/deploy/backup.sh" ) &
+backup_pid=$!
+wait "$backup_pid"
 [[ ! -e "$expired" && ! -e "$expired.age" && -f "$expired.notes" && -f "$BACKUP_DIR/backup-manual.dump" ]]
 dumps=("$BACKUP_DIR"/backup-*Z-*.dump)
 [[ ${#dumps[@]} == 1 && -s ${dumps[0]} ]]
@@ -170,6 +241,7 @@ later=$(post staff/apartments <<<'{"name":"备份后新增","address":"测试地
 restored=$(sql rental_hub "SELECT datname FROM pg_database WHERE datname LIKE 'rental_restore_%'")
 [[ $restored =~ ^rental_restore_[0-9]+_[0-9]+$ ]]
 check_payment "$restored"
+check_business "$restored"
 [[ $(sql "$restored" 'SELECT id FROM apartment_overview') == "$apt" ]]
 [[ $(sql rental_hub 'SELECT count(*) FROM apartment_overview') == 2 ]]
 compose stop web api
@@ -180,5 +252,6 @@ endpoint=$(origin)/api/v1/staff/apartments
 curl -fsS --max-time 10 -H "Authorization: Bearer $token" "$endpoint/$apt" | jq -e --arg id "$apt" '.data.id == $id'
 [[ $(curl -sS --max-time 10 -H "Authorization: Bearer $token" -o /dev/null -w '%{http_code}' "$endpoint/$later") == 404 ]]
 check_payment "$restored"
+check_business "$restored"
 [[ $(sql rental_hub 'SELECT count(*) FROM apartment_overview') == 2 ]]
 echo '部署、升级、故障回退与备份恢复演练通过'

@@ -1,3 +1,4 @@
+import { diagnostic } from '../../../common/utils/diagnostic';
 import { datedTermOn } from '../../../common/utils/dated-rates';
 import { rentChangesForVersion } from '../../leases/entities/lease.entity';
 import { randomUUID } from 'node:crypto';
@@ -344,7 +345,9 @@ export class MeterReadingsService {
     // 账单从这里自动续出（统一口径下水电随周期账单出账），不等每日定时任务
     if (lease)
       await this.billingEngine.billUpTo(lease.id).catch((error: unknown) => {
-        this.logger.warn(`租约 ${lease.id} 抄表后推进出账失败`, error as Error);
+        this.logger.warn(
+          `租约 ${lease.id} 抄表后推进出账失败 reason=${diagnostic(error)}`,
+        );
       });
 
     return {

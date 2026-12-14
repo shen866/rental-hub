@@ -825,10 +825,12 @@ export class ExpenseEngineService {
   }
 
   /** 为生效合同补齐截至指定业务日的租金应付。 */
-  async generateExpenses(today: Date) {
+  async generateExpenses(today: Date, retryIds?: ReadonlySet<string>) {
+    const failedIds: string[] = [];
     const masterLeases = await this.masterLeaseQueries.findEffective();
     const expenseIds: string[] = [];
     for (const masterLease of masterLeases) {
+      if (retryIds && !retryIds.has(masterLease.id)) continue;
       const expenses = await runBillingTarget(
         this.dataSource,
         'PAYABLE',
@@ -840,10 +842,11 @@ export class ExpenseEngineService {
           });
           return result.expenseIds.map((expenseId) => ({ id: expenseId }));
         },
+        failedIds,
       );
       expenseIds.push(...expenses.map((expense) => expense.id));
     }
-    return { masterLeaseCount: masterLeases.length, expenseIds };
+    return { failedIds, masterLeaseCount: masterLeases.length, expenseIds };
   }
 
   failures() {
@@ -858,7 +861,7 @@ export class ExpenseEngineService {
       this.dataSource,
       'PAYABLE',
       failure.targetId,
-      new Date(),
+      businessDateStart(),
       async () => {
         const result = await this.billExpensesUpTo(failure.targetId);
         return result.expenseIds.map((expenseId) => ({ id: expenseId }));

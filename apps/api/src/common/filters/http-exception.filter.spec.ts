@@ -16,10 +16,15 @@ describe('HttpExceptionFilter', () => {
   const createHost = () => {
     const status = jest.fn();
     const json = jest.fn();
-    const response = { status, json };
+    const response = { status, json, getHeader: () => 'trace-1' };
     status.mockReturnValue(response);
     json.mockReturnValue(response);
-    const request = { method: 'GET', originalUrl: '/api/v1/staff/apartments' };
+    const request = {
+      method: 'GET',
+      originalUrl: '/api/v1/staff/apartments?token=secret',
+      route: { path: '/api/v1/staff/apartments' },
+      user: { id: 'actor-1' },
+    };
     return {
       host: {
         switchToHttp: () => ({
@@ -126,19 +131,41 @@ describe('HttpExceptionFilter', () => {
       statusCode: 500,
       message: '服务器内部错误',
     });
-    const [message, stack] = logError.mock.calls[0];
-    expect(message).toBe('GET /api/v1/staff/apartments -> 500: boom');
-    expect(stack).toBe(boom.stack);
+    const message = String(logError.mock.calls[0][0]);
+    expect(JSON.parse(message)).toMatchObject({
+      method: 'GET',
+      status: 500,
+      requestId: 'trace-1',
+      actorId: 'actor-1',
+      route: '/api/v1/staff/apartments',
+      reason: expect.stringContaining('http-exception.filter.spec.ts'),
+    });
+    expect(message).not.toMatch(/secret|boom/);
   });
 
-  it('非 Error 值抛出时落 error 日志且不含堆栈', () => {
-    const { host } = createHost();
+  it('数据库事务失败保留 SQLSTATE，不记录 SQL、证件号或参数', () => {
+    const cause = Object.assign(new Error('password=secret-789'), {
+      code: '40P01',
+    });
+    filter.catch(
+      new QueryFailedError(
+        'SELECT private_data',
+        ['110101199901010011'],
+        cause,
+      ),
+      createHost().host,
+    );
+    const output = JSON.stringify(logError.mock.calls);
+    expect(output).toContain('40P01');
+    expect(output).not.toMatch(/private_data|secret-789|110101199901010011/);
+  });
 
-    filter.catch('boom', host);
-
-    const [message, stack] = logError.mock.calls[0];
-    expect(message).toBe('GET /api/v1/staff/apartments -> 500: boom');
-    expect(stack).toBeUndefined();
+  it('非 Error 异常不直接记录抛出的值', () => {
+    filter.catch('token=secret', createHost().host);
+    expect(logError).toHaveBeenCalledWith(
+      expect.stringContaining('"reason":"unknown"'),
+    );
+    expect(JSON.stringify(logError.mock.calls)).not.toContain('secret');
   });
 
   it.each([

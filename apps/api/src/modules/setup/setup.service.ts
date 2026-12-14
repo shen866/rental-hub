@@ -127,7 +127,7 @@ export class SetupService implements OnApplicationBootstrap {
         },
         manager,
       );
-      this.logger.log(`系统初始化完成：${dto.organizationName}`);
+      this.logger.log('系统初始化完成');
       return { userId: user.id };
     });
   }

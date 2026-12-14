@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { requestLog } from './common/request-log';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 
 /**
@@ -25,6 +26,7 @@ const INFRASTRUCTURE_ROUTES = [
 export function applyAppConfig(app: INestApplication): void {
   // ADR-003：业务端点统一挂 /api/v1/<身份域>/...（运营端由 controller 加 staff/ 前缀实现，
   // 租客端 tenant/ 前缀于 Phase 1 落地）；/api 前缀保留给基础设施（Swagger 文档、健康检查）。
+  app.use(requestLog);
   app.setGlobalPrefix('api/v1', { exclude: INFRASTRUCTURE_ROUTES });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   app.useGlobalFilters(new HttpExceptionFilter());

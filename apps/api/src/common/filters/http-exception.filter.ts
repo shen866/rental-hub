@@ -1,3 +1,5 @@
+import { requestContext } from '../request-log';
+import { diagnostic, isConnectionTimeout } from '../utils/diagnostic';
 import {
   ArgumentsHost,
   Catch,
@@ -24,13 +26,21 @@ const SERVER_ERROR_MIN_STATUS: number = HttpStatus.INTERNAL_SERVER_ERROR;
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
 
+  /** 关联响应追踪号和安全错误摘要，原始异常不写入日志。 */
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
     const response = http.getResponse<Response>();
     const request = http.getRequest<Request>();
     const { status, message, extra } = this.normalize(exception);
 
-    this.logServerError(exception, status, request);
+    if (status >= SERVER_ERROR_MIN_STATUS)
+      this.logger.error(
+        JSON.stringify({
+          ...requestContext(request, response),
+          status,
+          reason: diagnostic(exception),
+        }),
+      );
     response.status(status).json({ statusCode: status, message, ...extra });
   }
 
@@ -58,11 +68,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       };
     }
     // pg-pool 在排队和建连超时时抛普通 Error，没有 PostgreSQL SQLSTATE。
-    if (
-      exception instanceof Error &&
-      (exception.message === 'timeout exceeded when trying to connect' ||
-        exception.message === 'Connection terminated due to connection timeout')
-    ) {
+    if (isConnectionTimeout(exception)) {
       return {
         status: HttpStatus.SERVICE_UNAVAILABLE,
         message: '数据库连接暂时不可用',
@@ -91,24 +97,5 @@ export class HttpExceptionFilter implements ExceptionFilter {
       status: HttpStatus.INTERNAL_SERVER_ERROR,
       message: '服务器内部错误',
     };
-  }
-
-  /**
-   * 5xx 异常落服务端日志：全局过滤器接管了 Nest 内建异常处理，
-   * 若不在此记录，未知异常将无任何日志可排查。4xx 属客户端错误，不打扰日志。
-   */
-  private logServerError(
-    exception: unknown,
-    status: number,
-    request: Request,
-  ): void {
-    if (status < SERVER_ERROR_MIN_STATUS) return;
-    const detail =
-      exception instanceof Error ? exception.message : String(exception);
-    const stack = exception instanceof Error ? exception.stack : undefined;
-    this.logger.error(
-      `${request.method} ${request.originalUrl} -> ${status}: ${detail}`,
-      stack,
-    );
   }
 }

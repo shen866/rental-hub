@@ -1,4 +1,3 @@
-import { Logger } from '@nestjs/common';
 import { DomainEventBus, DomainEventMeta } from './domain-event-bus.service';
 
 const eventMeta: DomainEventMeta = {
@@ -12,11 +11,6 @@ describe('DomainEventBus', () => {
 
   beforeEach(() => {
     bus = new DomainEventBus();
-    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
   });
 
   it('deliver 等待异步订阅者完成后再返回', async () => {

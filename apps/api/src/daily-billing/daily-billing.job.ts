@@ -1,3 +1,4 @@
+import { diagnostic } from '../common/utils/diagnostic';
 import {
   Injectable,
   Logger,
@@ -18,6 +19,7 @@ export class DailyBillingJob
 {
   private readonly logger = new Logger(DailyBillingJob.name);
   private readonly completed = new Set<string>();
+  private readonly retryTargets = new Map<string, Set<string>>();
   private businessDay?: string;
   private inFlight?: {
     lifecycle: Promise<{ leasesReady: boolean; masterLeasesReady: boolean }>;
@@ -54,6 +56,7 @@ export class DailyBillingJob
     if (day !== this.businessDay) {
       this.businessDay = day;
       this.completed.clear();
+      this.retryTargets.clear();
     }
     const lifecycle = this.prepareContracts(today, day);
     const done = lifecycle
@@ -92,13 +95,29 @@ export class DailyBillingJob
     }: { leasesReady: boolean; masterLeasesReady: boolean },
   ): Promise<void> {
     if (leasesReady)
-      await this.runStage(day, '应收出账', () =>
-        this.bills.generateCurrentBills(today),
+      await this.runBilling(day, '应收出账', (ids) =>
+        this.bills.generateCurrentBills(today, ids),
       );
     if (masterLeasesReady)
-      await this.runStage(day, '应付出账', () =>
-        this.expenses.generateExpenses(today),
+      await this.runBilling(day, '应付出账', (ids) =>
+        this.expenses.generateExpenses(today, ids),
       );
+  }
+
+  /** 单个合同出错仍继续本批其他合同。下一轮只重试失败项，跨日和重启后全量幂等补账。 */
+  private async runBilling(
+    day: string,
+    stage: string,
+    generate: (ids?: ReadonlySet<string>) => Promise<{ failedIds: string[] }>,
+  ) {
+    await this.runStage(day, stage, async () => {
+      const { failedIds } = await generate(this.retryTargets.get(stage));
+      if (failedIds.length) {
+        this.retryTargets.set(stage, new Set(failedIds));
+        throw new AggregateError([], '部分合同出账失败');
+      }
+      this.retryTargets.delete(stage);
+    });
   }
 
   /** 仅成功的阶段记为完成，处理失败后等待下一次触发。 */
@@ -108,13 +127,16 @@ export class DailyBillingJob
     execute: () => Promise<unknown>,
   ): Promise<boolean> {
     if (this.completed.has(stage)) return true;
+    const start = Date.now();
     try {
       await execute();
       this.completed.add(stage);
-      this.logger.log(`${day} ${stage}完成`);
+      this.logger.log(`${day} ${stage}完成 durationMs=${Date.now() - start}`);
       return true;
     } catch (error) {
-      this.logger.error(`${day} ${stage}失败`, error);
+      this.logger.error(
+        `${day} ${stage}失败 durationMs=${Date.now() - start} reason=${diagnostic(error)}`,
+      );
       return false;
     }
   }

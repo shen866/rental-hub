@@ -1,3 +1,5 @@
+import { Logger, ServiceUnavailableException } from '@nestjs/common';
+import { diagnostic } from './diagnostic';
 import { DataSource, IsNull } from 'typeorm';
 import { BillingAttempt } from '../../shared/database/billing-attempt.entity';
 import { dateKeyOf } from './date.util';
@@ -9,6 +11,7 @@ export async function runBillingTarget(
   targetId: string,
   today: Date,
   generate: () => Promise<Array<{ id: string }>>,
+  failedIds?: string[],
 ) {
   const repo = dataSource.getRepository(BillingAttempt);
   const attempt = await repo.save({
@@ -37,9 +40,15 @@ export async function runBillingTarget(
       .execute();
     return results;
   } catch (error) {
-    await repo.update(attempt.id, {
-      error: error instanceof Error ? error.message : '出账失败，请重试',
-    });
+    const reason = diagnostic(error);
+    Logger.error(
+      `出账失败 side=${side} targetId=${targetId} attemptId=${attempt.id} reason=${reason}`,
+      'BillingAttempt',
+    );
+    await repo.update(attempt.id, { error: reason });
+    if (!failedIds)
+      throw new ServiceUnavailableException('出账重试失败，请检查失败记录');
+    failedIds.push(targetId);
     return [];
   }
 }

@@ -121,7 +121,7 @@ describe('OutboxDispatcher', () => {
     expect(repo.update).toHaveBeenCalledWith('evt1', {
       attempts: 1,
       status: OutboxStatus.PENDING,
-      lastError: '订阅者异常',
+      lastError: expect.stringMatching(/^Error .*outbox-dispatcher/),
     });
   });
 
@@ -134,7 +134,7 @@ describe('OutboxDispatcher', () => {
     expect(repo.update).toHaveBeenCalledWith('evt1', {
       attempts: OutboxDispatcher.MAX_ATTEMPTS,
       status: OutboxStatus.FAILED,
-      lastError: '持久性故障',
+      lastError: expect.stringMatching(/^Error .*outbox-dispatcher/),
     });
   });
 
@@ -152,7 +152,7 @@ describe('OutboxDispatcher', () => {
     expect(repo.update).toHaveBeenCalledWith('evt1', {
       attempts: 1,
       status: OutboxStatus.PENDING,
-      lastError: 'bad',
+      lastError: expect.stringMatching(/^Error .*outbox-dispatcher/),
     });
     expect(repo.update).toHaveBeenCalledWith('evt2', {
       status: OutboxStatus.DISPATCHED,
@@ -177,7 +177,7 @@ describe('OutboxDispatcher', () => {
     expect(repo.update).toHaveBeenCalledWith('evt1', {
       attempts: 1,
       status: OutboxStatus.PENDING,
-      lastError: '异步订阅者异常',
+      lastError: expect.stringMatching(/^Error .*outbox-dispatcher/),
     });
   });
 

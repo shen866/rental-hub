@@ -1,3 +1,6 @@
+import { BillingEngineService } from '../src/modules/bills';
+import { ExpenseEngineService } from '../src/modules/expenses';
+import { BillingAttempt } from '../src/shared/database/billing-attempt.entity';
 import { DataSource } from 'typeorm';
 import { DailyBillingJob } from '../src/daily-billing/daily-billing.job';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
@@ -78,6 +81,8 @@ it('停机跨过两个出账日，启动补齐两期租金和整租应付，同�
         const ids = [...rent, ...cost, ...cash].map((row) => row.id);
         if (firstIds) expect(ids).toEqual(firstIds);
         firstIds = ids;
+        if (restart === 1)
+          await verifyMidnightRetry(boot, leaseId, masterLeaseId);
       } finally {
         await boot.close();
       }
@@ -86,3 +91,47 @@ it('停机跨过两个出账日，启动补齐两期租金和整租应付，同�
     jest.useRealTimers();
   }
 });
+
+/** 上海凌晨仍处于前一 UTC 日期，人工重试必须能消除当天告警，失败时不能返回成功。 */
+async function verifyMidnightRetry(
+  app: Awaited<ReturnType<typeof createTestApp>>,
+  leaseId: string,
+  masterLeaseId: string,
+) {
+  const repo = app.get(DataSource).getRepository(BillingAttempt);
+  const bills = app.get(BillingEngineService);
+  const expenses = app.get(ExpenseEngineService);
+  const data = {
+    throughDate: '2026-03-01',
+    error: '模拟失败',
+    generatedIds: [],
+  };
+  const bill = await repo.save({
+    ...data,
+    side: 'RECEIVABLE',
+    targetId: leaseId,
+  });
+  const expense = await repo.save({
+    ...data,
+    side: 'PAYABLE',
+    targetId: masterLeaseId,
+  });
+  const fault = jest
+    .spyOn(bills, 'billUpTo')
+    .mockRejectedValueOnce(new Error('secret-789'));
+  try {
+    await expect(bills.retryFailure(bill.id)).rejects.toMatchObject({
+      status: 503,
+    });
+    expect((await repo.findOneByOrFail({ id: bill.id })).resolvedAt).toBeNull();
+  } finally {
+    fault.mockRestore();
+  }
+  await bills.retryFailure(bill.id);
+  await expenses.retryFailure(expense.id);
+  expect(await bills.failures()).toEqual([]);
+  expect(await expenses.failures()).toEqual([]);
+  expect(await app.get(DataSource).manager.countBy(Payment, { leaseId })).toBe(
+    1,
+  );
+}

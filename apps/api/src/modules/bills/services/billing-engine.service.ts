@@ -462,10 +462,13 @@ export class BillingEngineService {
   /** 为所有生效（ACTIVE + EXPIRED 占用中）租约把出账推进到 today */
   async generateCurrentBills(
     today: Date = businessDateStart(),
-  ): Promise<{ leaseCount: number; billIds: string[] }> {
+    retryIds?: ReadonlySet<string>,
+  ) {
+    const failedIds: string[] = [];
     const leases = await this.leaseQueries.findActive({ fees: true });
     const billIds: string[] = [];
     for (const lease of leases) {
+      if (retryIds && !retryIds.has(lease.id)) continue;
       const bills = await runBillingTarget(
         this.dataSource,
         'RECEIVABLE',
@@ -475,10 +478,11 @@ export class BillingEngineService {
           const result = await this.billUpTo(lease.id, { horizon: today });
           return result.billIds.map((billId) => ({ id: billId }));
         },
+        failedIds,
       );
       billIds.push(...bills.map((bill) => bill.id));
     }
-    return { leaseCount: leases.length, billIds };
+    return { failedIds, leaseCount: leases.length, billIds };
   }
 
   failures() {
@@ -493,7 +497,7 @@ export class BillingEngineService {
       this.dataSource,
       'RECEIVABLE',
       failure.targetId,
-      new Date(),
+      businessDateStart(),
       async () => {
         const result = await this.billUpTo(failure.targetId);
         return result.billIds.map((billId) => ({ id: billId }));

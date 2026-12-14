@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
+import { Injectable, OnApplicationShutdown } from '@nestjs/common';
 import { EventEmitter } from 'node:events';
 
 /** 事件投递元信息（Outbox 行派生） */
@@ -23,7 +23,6 @@ export type DomainEventHandler<T> = (
  */
 @Injectable()
 export class DomainEventBus implements OnApplicationShutdown {
-  private readonly logger = new Logger(DomainEventBus.name);
   private readonly emitter = new EventEmitter();
   private readonly inFlight = new Set<Promise<unknown>>();
 
@@ -68,15 +67,7 @@ export class DomainEventBus implements OnApplicationShutdown {
       DomainEventHandler<T>
     >;
     for (const handler of handlers) {
-      try {
-        await handler(payload, meta);
-      } catch (error) {
-        this.logger.error(
-          `域事件 ${eventType} 消费失败：${(error as Error).message}`,
-          (error as Error).stack,
-        );
-        throw error;
-      }
+      await handler(payload, meta);
     }
   }
 }

@@ -1,3 +1,4 @@
+import { diagnostic } from '../../common/utils/diagnostic';
 import {
   BadRequestException,
   Injectable,
@@ -69,6 +70,7 @@ export class OutboxDispatcher
     this.delivering = true;
     try {
       const pending = await this.claimPending(batchSize);
+      const start = Date.now();
       let delivered = 0;
       for (const event of pending) {
         try {
@@ -77,10 +79,14 @@ export class OutboxDispatcher
         } catch (error) {
           // deliver 内部已更新行状态，此处仅记录
           this.logger.error(
-            `Outbox 事件 ${event.id}（${event.eventType}）投递失败：${(error as Error).message}`,
+            `Outbox 事件 ${event.id}（${event.eventType}）投递失败 attempt=${event.attempts + 1} reason=${diagnostic(error)}`,
           );
         }
       }
+      if (pending.length)
+        this.logger.log(
+          `Outbox 投递 count=${pending.length} delivered=${delivered} failed=${pending.length - delivered} durationMs=${Date.now() - start}`,
+        );
       return delivered;
     } finally {
       this.delivering = false;
@@ -112,7 +118,7 @@ export class OutboxDispatcher
 
   private scheduleDispatch(): void {
     const dispatch = this.dispatchPending().catch((error) =>
-      this.logger.error('Outbox 轮询派发失败', error as Error),
+      this.logger.error(`Outbox 轮询派发失败 reason=${diagnostic(error)}`),
     );
     this.inFlight = this.inFlight
       ? Promise.all([this.inFlight, dispatch]).then(() => undefined)
@@ -164,7 +170,7 @@ export class OutboxDispatcher
           attempts >= OutboxDispatcher.MAX_ATTEMPTS
             ? OutboxStatus.FAILED
             : OutboxStatus.PENDING,
-        lastError: (error as Error).message,
+        lastError: diagnostic(error),
       });
       throw error;
     }

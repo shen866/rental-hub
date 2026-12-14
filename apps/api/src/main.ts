@@ -23,7 +23,7 @@ async function bootstrap() {
 
   const corsOrigins = config.get<string[]>('app.corsOrigins') ?? [];
   if (corsOrigins.length > 0) {
-    app.enableCors({ origin: corsOrigins });
+    app.enableCors({ origin: corsOrigins, exposedHeaders: ['X-Request-Id'] });
   }
 
   if (config.get<string>('app.nodeEnv') !== 'production') {

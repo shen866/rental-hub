@@ -7,7 +7,7 @@ function setup() {
   const step = (name: string) =>
     jest.fn((_date: unknown) => {
       steps.push(name);
-      return Promise.resolve();
+      return Promise.resolve({ failedIds: [] as string[] });
     });
   const renew = step('续租');
   const expire = step('租约到期');
@@ -42,18 +42,32 @@ describe('DailyBillingJob', () => {
       '应收出账',
       '应付出账',
     ]);
-    for (const stage of [renew, expire, expireMaster, bills]) {
+    expect(bills).toHaveBeenCalledWith(today, undefined);
+    for (const stage of [renew, expire, expireMaster]) {
       expect(stage).toHaveBeenCalledWith(today);
     }
-    expect(expenses).toHaveBeenCalledWith(today);
+    expect(expenses).toHaveBeenCalledWith(today, undefined);
+  });
+
+  it('同日第二次只补失败目标，成功后不再重试', async () => {
+    const { job, bills, expenses } = setup();
+    bills.mockResolvedValueOnce({ failedIds: ['a'] });
+    expenses.mockResolvedValueOnce({ failedIds: ['b'] });
+    await job.run(today);
+    await job.run(today);
+    await job.run(today);
+    expect(bills).toHaveBeenCalledTimes(2);
+    expect(expenses).toHaveBeenCalledTimes(2);
+    expect(bills).toHaveBeenLastCalledWith(today, new Set(['a']));
+    expect(expenses).toHaveBeenLastCalledWith(today, new Set(['b']));
   });
 
   it('启动即补跑，关闭等到在途出账完成后再返回', async () => {
     const { job, renew, expenses } = setup();
     let finishRenewal!: () => void;
     renew.mockReturnValueOnce(
-      new Promise<void>((resolve) => {
-        finishRenewal = resolve;
+      new Promise<{ failedIds: string[] }>((resolve) => {
+        finishRenewal = () => resolve({ failedIds: [] });
       }),
     );
     const starting = job.onApplicationBootstrap();
