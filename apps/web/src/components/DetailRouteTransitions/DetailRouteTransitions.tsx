@@ -46,6 +46,8 @@ export default function DetailRouteTransitions({
         document.querySelectorAll<HTMLElement>('[data-detail-page-frame]'),
       ).at(-1);
     if (
+      // 未登录时 RequireAuth 只渲染 Navigate，等待快照会让登录页停留在空白帧。
+      location.pathname === '/login' ||
       location.pathname === from.location.pathname ||
       (restored &&
         (!frame || (desktop && frame.hasAttribute('data-detail-in-shell')))) ||
