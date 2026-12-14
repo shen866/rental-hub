@@ -43,7 +43,6 @@ export default function LeaseListCard({
   const room = lease.room?.roomNo ?? '未知房间';
   const apartment = lease.room?.apartment?.name ?? '未知公寓';
   const tenant = lease.tenant?.name ?? '未知租客';
-  const monthlyItems = lease.monthlyFixedItems ?? [];
   const hasBalance = !!pending && pending.pending > 0;
   const checkoutDate =
     lease.status !== 'TERMINATED' &&
@@ -102,39 +101,22 @@ export default function LeaseListCard({
           />
         </div>
       </header>
-      <div className="mt-2 flex flex-wrap items-end gap-2">
-        <div className="flex min-w-0 flex-1 basis-auto flex-wrap items-end gap-2 tabular-nums">
-          <strong className="text-xl leading-ui-display whitespace-nowrap">
-            <span className="sr-only">每月固定费用</span>
+      <div className="mt-2 flex justify-between gap-2">
+        <div>
+          <span className="block text-ui-meta text-muted">每月固定费用</span>
+          <strong className="block text-xl font-semibold leading-ui-display whitespace-nowrap tabular-nums">
             {formatMoney(lease.monthlyFixedAmount)}
           </strong>
-          {monthlyItems.length > 0 && (
-            <>
-              <span className="text-ui-meta text-muted">=</span>
-              <div className="flex min-w-0 flex-wrap items-end gap-x-2 gap-y-1">
-                {monthlyItems.map((item, index) => (
-                  <div key={index} className="flex max-w-full items-end gap-1">
-                    {index > 0 && (
-                      <span className="text-ui-meta text-muted">+</span>
-                    )}
-                    <div className="min-w-0">
-                      <span className="block text-ui-meta leading-tight text-muted">
-                        {item.name}
-                      </span>
-                      <span className="block whitespace-nowrap text-ui-meta">
-                        {formatMoney(item.amount)}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
         </div>
         {pending !== undefined && (
-          <span className="ml-auto text-muted text-ui-meta">
-            {hasBalance ? '账单未结清' : '账单已结清'}
-          </span>
+          <div className="flex shrink-0 flex-col items-end text-muted">
+            <span className="block text-ui-meta">账单状态</span>
+            <span
+              className={`flex flex-1 items-center text-sm ${hasBalance ? 'font-semibold text-status-warning' : ''}`}
+            >
+              {hasBalance ? '未结清' : '已结清'}
+            </span>
+          </div>
         )}
       </div>
       <footer className="flex justify-between gap-2 text-muted text-ui-meta items-baseline flex-wrap mt-2 pt-2 [border-top:1px_solid_var(--line)]">
