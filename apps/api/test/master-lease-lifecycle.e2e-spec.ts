@@ -51,6 +51,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     depositAmount = 0,
     confirmTakeover = true,
     rentStartDate = today.add(1, 'day').format('YYYY-MM-DD'),
+    dates?: { startDate: string; paymentDay: number },
   ) {
     const req = request(app.getHttpServer());
     const landlord = await req
@@ -79,6 +80,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
       rentCycle: 'MONTHLY',
       rentAmount: 1000,
       depositAmount,
+      ...dates,
     };
     const result = await req
       .post('/api/v1/staff/master-leases')
@@ -319,7 +321,46 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     }
   });
 
-  it('已付清租金调减再恢复且未办理追回时，无待付待追回余额', async () => {
+  it('签约后接管，提前七天出首期应付且免租期不计费，重复补跑不重复出账', async () => {
+    const start = today.add(2, 'month').startOf('month').add(4, 'day');
+    const { id, payload } = await recordContract(
+      0,
+      false,
+      start.format('YYYY-MM-DD'),
+      {
+        startDate: today.subtract(3, 'day').format('YYYY-MM-DD'),
+        paymentDay: 9,
+      },
+    );
+    await request(app.getHttpServer())
+      .post('/api/v1/staff/master-leases/' + id + '/takeover')
+      .set(headers)
+      .expect(204);
+    const engine = app.get(ExpenseEngineService);
+    const rents = () =>
+      dataSource.manager.findBy(Expense, {
+        masterLeaseId: id,
+        source: ExpenseSource.CONTRACT,
+      });
+    await engine.billExpensesUpTo(id, {
+      horizon: start.subtract(8, 'day').toDate(),
+    });
+    expect(await rents()).toEqual([]);
+    for (let i = 0; i < 2; i++)
+      await engine.billExpensesUpTo(id, {
+        horizon: start.subtract(7, 'day').toDate(),
+      });
+    expect(await rents()).toMatchObject([
+      {
+        periodStart: payload.rentStartDate,
+        dueDate: start.date(9).format('YYYY-MM-DD'),
+        totalAmount: 1000,
+      },
+    ]);
+  });
+
+  /** 通过付款和合同更正入口构造多付，不直接改写账单。 */
+  async function correctPaidRent(...amounts: number[]) {
     const { id, payload } = await recordContract();
     const repo = dataSource.getRepository(Expense);
     const req = request(app.getHttpServer());
@@ -333,7 +374,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
       .set(headers)
       .send({ amount: 1000, method: 'CASH', requestId: randomUUID() })
       .expect(201);
-    for (const rentAmount of [800, 1000]) {
+    for (const rentAmount of amounts) {
       const lease = (await req.get(path).set(headers).expect(200)).body.data;
       const input = {
         rentAmount,
@@ -354,6 +395,41 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
         .send({ ...input, previewToken: preview.token })
         .expect(204);
     }
+    return { id, repo, req };
+  }
+
+  it('已付房租调减后实际追回一次，超额拒绝且重放不重复写负流水', async () => {
+    const { id, repo, req } = await correctPaidRent(800);
+    const credit = await repo.findOneByOrFail({
+      masterLeaseId: id,
+      status: ExpenseStatus.REFUND_PENDING,
+    });
+    const recover = (amount: number, requestId = randomUUID()) =>
+      req
+        .post('/api/v1/staff/expenses/' + credit.id + '/recover')
+        .set(headers)
+        .send({ amount, requestId, method: 'CASH' });
+    await recover(201).expect(400);
+    const key = randomUUID();
+    const first = await recover(200, key).expect(201);
+    expect(first.body.data.amount).toBe(-200);
+    expect((await recover(200, key).expect(201)).body.data.id).toBe(
+      first.body.data.id,
+    );
+    const rows = await repo.find({
+      where: { masterLeaseId: id },
+      relations: { disbursements: true },
+    });
+    expect(
+      rows
+        .flatMap((row) => row.disbursements.map((d) => d.amount))
+        .sort((a, b) => a - b),
+    ).toEqual([-200, 1000]);
+    expect(rows.every((row) => row.status === ExpenseStatus.PAID)).toBe(true);
+  });
+
+  it('已付清租金调减再恢复且未办理追回时，无待付待追回余额', async () => {
+    const { id, repo } = await correctPaidRent(800, 1000);
     const rows = await repo.find({
       where: { masterLeaseId: id },
       relations: { disbursements: true },

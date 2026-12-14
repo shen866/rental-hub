@@ -1089,6 +1089,16 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     const created = await f.req.post(path).set(headers).send(data).expect(201);
     const id = created.body.data.id as string;
     const bookings = dataSource.getRepository(Booking);
+    await f.req
+      .patch(path + '/' + id + '/close')
+      .set(headers)
+      .expect(409);
+    expect(await availableRooms(f, 0, 30)).not.toContain(data.roomId);
+    expect(await bookings.findOneByOrFail({ id })).toMatchObject({
+      closedAt: null,
+      depositAmount: 500,
+      paymentId: null,
+    });
     await app.get(BookingsService).cancelExpired();
     expect(await bookings.findOneByOrFail({ id })).toMatchObject({
       checkInDate: businessToday(),
