@@ -1,3 +1,4 @@
+import { AuditModule } from '../audit/audit.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LeaseCharge } from '../bills/entities/lease-charge.entity';
 import { Deposit } from '../deposit-accounts/entities/deposit.entity';
@@ -6,7 +7,7 @@ import { LeasesModule } from '../leases/leases.module';
 
 import { VoidLeaseService } from './void-lease.service';
 import { LeaseContinuationModule } from './lease-continuation.module';
-import { LeaseCorrectionsService } from './tenant/lease-corrections.service';
+import { LeaseChangesService } from './tenant/lease-changes.service';
 import { Module } from '@nestjs/common';
 import { RentalPropertiesModule } from '../rental-properties/rental-properties.module';
 import { BookingsModule } from '../bookings/bookings.module';
@@ -22,6 +23,7 @@ import { LeaseTransferController } from './tenant/lease-transfer.controller';
 
 @Module({
   imports: [
+    AuditModule,
     TypeOrmModule.forFeature([LeaseCharge, Deposit]),
     LeasesModule,
     BillsModule,
@@ -35,7 +37,7 @@ import { LeaseTransferController } from './tenant/lease-transfer.controller';
   providers: [
     LeaseAccountQueryService,
     VoidLeaseService,
-    LeaseCorrectionsService,
+    LeaseChangesService,
     SignLeaseService,
     SignTransferLeaseService,
     TransferLeaseService,

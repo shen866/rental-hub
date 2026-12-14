@@ -367,13 +367,14 @@ export class LeaseCheckoutService {
         terminateDate,
       ),
     };
-    await this.settleCashMovement(
-      context.lease.id,
-      collected,
-      dto,
-      operatorId,
-      manager,
-    );
+    if (!dto.signForCollection)
+      await this.settleCashMovement(
+        context.lease.id,
+        collected,
+        dto,
+        operatorId,
+        manager,
+      );
     const settlement = await this.saveSettlementSnapshot(
       { context, dto, amounts, collected },
       manager,
@@ -385,6 +386,23 @@ export class LeaseCheckoutService {
       manager,
       dto.moveOutOn,
     );
+    if (dto.signForCollection) {
+      const successor = await dto.signForCollection();
+      const initial = await this.settlementBills.offsetTransfer(
+        manager,
+        collected.settlementBillIds,
+        successor,
+      );
+      await this.collectTransfer(
+        manager,
+        dto,
+        operatorId,
+        lease.id,
+        successor,
+        collected.settlementBillIds,
+        initial,
+      );
+    }
     return buildTerminationResult({
       context,
       dto,
@@ -546,10 +564,56 @@ export class LeaseCheckoutService {
     );
   }
 
+  /** 先抵扣再按各合同实际余额分配一次现场收款。 */
+  private async collectTransfer(
+    manager: EntityManager,
+    dto: LeaseSettlementInput,
+    operatorId: string,
+    original: string,
+    successor: string,
+    oldIds: string[],
+    initial: string[],
+  ) {
+    const groups = [
+      { id: original, ids: oldIds },
+      { id: successor, ids: initial },
+    ];
+    const amounts: number[] = [];
+    for (const group of groups) {
+      let amount = 0;
+      for (const id of group.ids) {
+        const bill = await manager.findOneByOrFail(Bill, { id });
+        amount = addMoney(amount, requireBillAmount(bill), -bill.paidAmount);
+      }
+      amounts.push(amount);
+    }
+    const net = addMoney(...amounts);
+    if (
+      dto.expectedNetAmount !== net ||
+      (dto.paymentAmount ?? 0) !== Math.max(0, net)
+    )
+      throw new SettlementQuoteChangedException('合并收退金额变化，请重新核对');
+    for (const [i, group] of groups.entries()) {
+      await this.settleCashMovement(
+        group.id,
+        { settlementBillIds: group.ids, settlementNetAmount: amounts[i] },
+        {
+          ...dto,
+          expectedNetAmount: amounts[i],
+          paymentAmount: Math.max(0, amounts[i]),
+        },
+        operatorId,
+        manager,
+      );
+    }
+  }
   /** 本次轧差净额必须当场收讫或退付，随后账单须处于已结清状态。 */
   private async settleCashMovement(
     leaseId: string,
-    collected: CollectedSettlement,
+    collected: Pick<
+      CollectedSettlement,
+      'settlementBillIds' | 'settlementNetAmount'
+    >,
     dto: LeaseSettlementInput,
     operatorId: string,
     manager: EntityManager,

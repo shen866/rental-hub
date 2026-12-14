@@ -84,15 +84,16 @@ export async function createPaidLease(
       (sum, bill) => sum + (bill.totalAmount ?? 0),
       0,
     );
-  await req
-    .post(`/api/v1/staff/leases/${id}/payments`)
-    .set(headers)
-    .send({
-      requestId: randomUUID(),
-      amount,
-      method: 'CASH',
-    })
-    .expect(201);
+  if (paymentAmount !== 0)
+    await req
+      .post(`/api/v1/staff/leases/${id}/payments`)
+      .set(headers)
+      .send({
+        requestId: randomUUID(),
+        amount,
+        method: 'CASH',
+      })
+      .expect(201);
   return {
     req,
     id,

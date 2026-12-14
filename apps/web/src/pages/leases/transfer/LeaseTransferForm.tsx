@@ -1,4 +1,3 @@
-import { leaseEndDate, leaseTermMonths } from '../lease-term';
 import { Button, Input, ProgressBar, Toast } from 'antd-mobile';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
@@ -40,7 +39,9 @@ export interface TransferFormValues extends CheckoutSettlementFormValues {
   autoRenew: boolean;
   initialWaterReading?: string;
   initialPowerReading?: string;
-  termMonths: string;
+  endDate: string;
+  openEnded: boolean;
+  collectFirst: boolean;
   paymentDay: string;
   transferFeeAmount?: string;
   rentAmount: string;
@@ -82,10 +83,9 @@ export default function LeaseTransferForm({
   const [step, setStep] = useState(resume ? steps.length - 1 : 0);
   const finalStep = step === steps.length - 1;
   const heading = useRef<HTMLHeadingElement>(null);
-  const newEndDate = leaseEndDate(
-    newStartDate,
-    Form.useWatch('termMonths', { form, preserve: true }),
-  );
+  const openEnded = Form.useWatch('openEnded', { form, preserve: true });
+  const end = Form.useWatch('endDate', { form, preserve: true });
+  const newEndDate = openEnded ? null : end;
   const water = Form.useWatch('finalWaterReading', { form, preserve: true });
   const power = Form.useWatch('finalPowerReading', { form, preserve: true });
   const oldEndDate = dayjs(newStartDate)
@@ -95,6 +95,7 @@ export default function LeaseTransferForm({
     {
       status: 'VACANT',
       roomId: selectedRoomId,
+      transferLeaseId: lease.id,
       pageSize: 1,
       availableFrom: newStartDate,
       availableTo:
@@ -107,6 +108,14 @@ export default function LeaseTransferForm({
   });
   const values = form.getFieldsValue(true) as Partial<TransferFormValues>;
   const previewInput = {
+    collectFirst: values.collectFirst,
+    ...(values.collectFirst
+      ? {
+          newEndDate: values.openEnded ? null : values.endDate,
+          rentAmount: Number(values.rentAmount),
+          fees: toLeaseFeeInputs(values.fees),
+        }
+      : {}),
     handoverDate: newStartDate,
     finalWaterReading: Number(values.finalWaterReading),
     finalPowerReading: Number(values.finalPowerReading),
@@ -216,7 +225,8 @@ export default function LeaseTransferForm({
       finalWaterReading,
       finalPowerReading,
       targetRoomId: selectedRoomId,
-      newEndDate: leaseEndDate(newStartDate, fields.termMonths),
+      newEndDate: fields.openEnded ? null : fields.endDate,
+      collectFirst: fields.collectFirst,
       handoverDate: newStartDate,
       transferFeeAmount: fields.transferFeeAmount?.trim()
         ? Number(fields.transferFeeAmount)
@@ -272,7 +282,12 @@ export default function LeaseTransferForm({
         initialValues={{
           ...createCheckoutSettlementInitialValues(),
           autoRenew: lease.autoRenew,
-          termMonths: leaseTermMonths(newStartDate, lease.endDate),
+          endDate:
+            lease.endDate && lease.endDate.slice(0, 10) > newStartDate
+              ? lease.endDate.slice(0, 10)
+              : undefined,
+          openEnded: !lease.endDate,
+          collectFirst: true,
           rentAmount: String(monthlyAmount(lease.rentAmount, lease.rentCycle)),
           paymentDay: String(lease.paymentDay),
           roomDepositAmount: String(lease.depositAmount),
@@ -368,6 +383,7 @@ export default function LeaseTransferForm({
               </p>
             )}
             <TransferLeaseAgreementFields
+              openEnded={openEnded ?? !lease.endDate}
               tenantName={lease.tenant?.name ?? '—'}
               newStartDate={newStartDate}
             />

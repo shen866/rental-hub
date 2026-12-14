@@ -12,19 +12,15 @@ export {
 } from './entities/rental-month';
 export { LeasesService } from './services/leases.service';
 export {
-  ConfirmLeaseCorrectionDto,
-  PreviewLeaseCorrectionDto,
-  LeaseCorrectionVersionDto,
-  LeaseCorrectionPreviewDto,
-  LeaseCorrectionResultDto,
-  CorrectableTermsDto,
-} from './dto/lease-correction.dto';
+  EditLeaseDto,
+  ChangeLeaseTermDto,
+  ChangeLeaseDepositDto,
+} from './dto/edit-lease.dto';
 export { presentLease } from './services/lease-presentation';
 export { CreateLeaseDto } from './dto/create-lease.dto';
 export { ListLeasesQueryDto } from './dto/list-leases-query.dto';
 export { RenewLeaseDto } from './dto/renew-lease.dto';
 export { createTransferContract } from './services/create-transfer-contract';
-export { recordLeaseCorrection } from './services/record-lease-correction';
 export {
   continueLeaseContract,
   expireBeforeMove,

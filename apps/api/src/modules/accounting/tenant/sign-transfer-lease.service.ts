@@ -52,8 +52,7 @@ export class SignTransferLeaseService {
   /** 在换房事务内签订新合同，并结转已经结清的原合同押金。 */
   async signTransferLease(
     leaseId: string,
-    dto: RenewLeaseDto &
-      Pick<
+    dto: Omit<RenewLeaseDto, 'endDate'> & { endDate: string | null } & Pick<
         TransferLeaseDto,
         'targetRoomId' | 'initialWaterReading' | 'initialPowerReading'
       > & { startDate: string },
@@ -68,8 +67,11 @@ export class SignTransferLeaseService {
     )
       throw new BadRequestException('换租前必须先完成原单元现场结算');
     const startDate = dayjs.utc(dto.startDate).startOf('day').toDate();
-    const endDate = dayjs.utc(dto.endDate).startOf('day').toDate();
-    if (!dayjs(endDate).isAfter(startDate, 'day'))
+    const endDate =
+      dto.endDate === null
+        ? null
+        : dayjs.utc(dto.endDate).startOf('day').toDate();
+    if (endDate && !dayjs(endDate).isAfter(startDate, 'day'))
       throw new BadRequestException('结束日必须晚于起租日期');
     const roomId = dto.targetRoomId;
     const rentAmount =
@@ -102,7 +104,7 @@ export class SignTransferLeaseService {
     const { masterLease } = await this.leasesService.assertSignable({
       roomId,
       startDate: startDate.toISOString(),
-      endDate: endDate.toISOString(),
+      endDate: endDate?.toISOString() ?? null,
       rentCycle: RentCycle.MONTHLY,
       ...terms,
     });
@@ -139,6 +141,12 @@ export class SignTransferLeaseService {
     );
     const depositAmount =
       dto.roomDepositAmount ?? leaseDepositOn(current, startDate);
+    const overlaps = await manager.query<unknown[]>(
+      'SELECT 1 FROM leases l WHERE l."roomId"=$1 AND l."deletedAt" IS NULL AND l."legacyStage" IS DISTINCT FROM \'VOID\' AND l."startDate"<=COALESCE($3::date,\'infinity\'::date) AND COALESCE((SELECT MAX(c."terminateDate") FROM checkouts c WHERE c."leaseId"=l.id AND c.status=\'SETTLED\'), l."endDate",\'infinity\'::date)>=$2::date LIMIT 1',
+      [roomId, dto.startDate, dto.endDate],
+    );
+    if (overlaps.length)
+      throw new BadRequestException('换房期间与目标房间的历史合同重叠');
     const successor = await createTransferContract(
       manager,
       current,
@@ -154,7 +162,7 @@ export class SignTransferLeaseService {
       manager,
       roomId,
       startDate,
-      endDate,
+      endDate ?? undefined,
     );
     const carried = await this.carryOverDeposits(
       roomDeposit,

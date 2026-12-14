@@ -18,6 +18,7 @@ import {
 } from '../../deposit-accounts/entities/deposit.entity';
 import {
   addMoney,
+  roundMoney,
   subMoney,
   depositAvailable,
 } from '../../../common/utils/money.util';
@@ -81,7 +82,7 @@ export class RentSettlementService {
       );
       const { rentAdjustmentAmount } = await this.rentAdjustments(
         lease,
-        {},
+        { moveOutOn: date },
         terminateDate,
         manager,
       );
@@ -151,7 +152,7 @@ export class RentSettlementService {
       | 'dailyRent'
       | 'finalWaterReading'
       | 'finalPowerReading'
-    >,
+    > & { moveOutOn?: string },
     terminateDate: Date,
     checkoutId: string,
     manager: EntityManager,
@@ -234,7 +235,9 @@ export class RentSettlementService {
   /** 按相同的原账单及调整单折算租金，预览与入账共用。 */
   private async rentAdjustments(
     lease: Lease,
-    dto: Pick<SettleCheckoutDto, 'rentSettlementMode' | 'dailyRent'>,
+    dto: Pick<SettleCheckoutDto, 'rentSettlementMode' | 'dailyRent'> & {
+      moveOutOn?: string;
+    },
     terminateDate: Date,
     manager: EntityManager,
     checkoutId?: string,
@@ -260,15 +263,25 @@ export class RentSettlementService {
           !entry.adjustmentType,
       )) {
         const periodAmount = rentBillAmount(item, bills);
-        const target = calculateSettledRent({
-          leaseStart: lease.billingAnchorDate ?? lease.startDate,
-          periodStart: item.periodStart,
-          cycleMonths: billingMonthsOn(lease, item.periodStart),
-          periodAmount,
-          terminateDate,
-          dailyStart: dailyPeriod?.startDate,
-          dailyRent: dto.dailyRent,
-        });
+        const days =
+          startOfDay(item.periodEnd).diff(startOfDay(item.periodStart), 'day') +
+          1;
+        const occupied =
+          startOfDay(terminateDate).diff(startOfDay(item.periodStart), 'day') +
+          1;
+        const target = dto.moveOutOn
+          ? roundMoney(
+              (periodAmount * Math.max(0, Math.min(days, occupied))) / days,
+            )
+          : calculateSettledRent({
+              leaseStart: lease.billingAnchorDate ?? lease.startDate,
+              periodStart: item.periodStart,
+              cycleMonths: billingMonthsOn(lease, item.periodStart),
+              periodAmount,
+              terminateDate,
+              dailyStart: dailyPeriod?.startDate,
+              dailyRent: dto.dailyRent,
+            });
         const delta = subMoney(target, periodAmount);
         if (delta === 0) continue;
         rentAdjustmentAmount = addMoney(rentAdjustmentAmount, delta);
@@ -277,7 +290,9 @@ export class RentSettlementService {
           name:
             dto.rentSettlementMode === RentSettlementMode.DAILY
               ? '转日租租金调整'
-              : '按完整月结算调整',
+              : dto.moveOutOn
+                ? '换房按实际天数结算'
+                : '按完整月结算调整',
           amount: delta,
           periodStart: item.periodStart,
           periodEnd: terminateDate,
@@ -286,7 +301,9 @@ export class RentSettlementService {
           note:
             dto.rentSettlementMode === RentSettlementMode.DAILY
               ? `本周期已住 ${dailyPeriod?.occupiedDays} 天，日租 ${dto.dailyRent} 元，退租日计费；本期应收 ${target} 元`
-              : `已入住月份按完整月收租；本期应收 ${target} 元`,
+              : dto.moveOutOn
+                ? `换房按实际入住天数折算，本期应收 ${target} 元`
+                : `已入住月份按完整月收租；本期应收 ${target} 元`,
         });
       }
     }

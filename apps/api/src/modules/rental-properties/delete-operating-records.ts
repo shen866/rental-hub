@@ -56,6 +56,16 @@ export async function deleteOperatingRecords(
     throw new ConflictException(
       '存在跨公寓的后续租约，无法删除，请先核对换房记录',
     );
+  if (
+    target === 'lease' &&
+    (
+      await manager.query<unknown[]>(
+        'SELECT 1 FROM leases WHERE ("transferFromLeaseId"=$1 OR (id=$1 AND "transferFromLeaseId" IS NOT NULL)) AND "deletedAt" IS NULL',
+        [id],
+      )
+    ).length
+  )
+    throw new ConflictException('换房前后合同关联，不能单独删除');
   const leaseIds = leases.map((lease) => lease.id);
   const roomIds = [...new Set(leases.map((lease) => lease.roomId))];
   const managementApartments = affectedManagement.map((row) => row.apartmentId);

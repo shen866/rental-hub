@@ -4,7 +4,14 @@ import {
   OmitType,
   PickType,
 } from '@nestjs/swagger';
-import { IsDateString, IsNumber, IsOptional, Min } from 'class-validator';
+import {
+  ValidateIf,
+  IsBoolean,
+  IsDateString,
+  IsNumber,
+  IsOptional,
+  Min,
+} from 'class-validator';
 import { TerminateLeaseDto } from '../../checkouts';
 import { RenewLeaseDto, LeaseTransferPlanDto } from '../../leases';
 
@@ -16,7 +23,7 @@ export class TransferLeaseDto extends IntersectionType(
     'finalPowerReading',
   ] as const),
   OmitType(RenewLeaseDto, ['endDate'] as const),
-  LeaseTransferPlanDto,
+  PickType(LeaseTransferPlanDto, ['handoverDate', 'targetRoomId'] as const),
 ) {
   @ApiProperty({
     description: '原房水表终读数（吨），用于尾期水费结算',
@@ -44,10 +51,13 @@ export class TransferLeaseDto extends IntersectionType(
   @Min(0)
   initialPowerReading: number;
 
-  @IsDateString()
-  newEndDate: string;
+  @ValidateIf((_, v) => v !== null)
+  @IsDateString({ strict: true })
+  newEndDate: string | null;
 
-  /** 经办人已核对的原房结算净额，正数补收，负数退付。 */
+  @IsOptional() @IsBoolean() collectFirst?: boolean;
+
+  /** 经办人已核对的换房净额，选择合并收款时包含新房首期，正数补收，负数退付。 */
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   expectedNetAmount?: number;
@@ -74,9 +84,15 @@ export class TransferSettlementPreviewDto extends PickType(TransferLeaseDto, [
   'keyRefundAmount',
   'roomDepositAmount',
   'transferFeeAmount',
-] as const) {}
+  'collectFirst',
+  'rentAmount',
+  'fees',
+] as const) {
+  @IsOptional() @IsDateString({ strict: true }) newEndDate?: string | null;
+}
 
 export class TransferSettlementQuoteDto {
+  firstAmount?: number;
   /** 新约押金减去原房可用押金，正数补收、负数退回。 */
   roomDepositDifference: number;
 

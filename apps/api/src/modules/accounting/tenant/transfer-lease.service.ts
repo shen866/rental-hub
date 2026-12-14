@@ -1,3 +1,4 @@
+import { addMoney, roundMoney } from '../../../common/utils/money.util';
 import { lockTransferLease } from '../../leases';
 import { settlementCashPermissions } from '../../identity/permissions.constants';
 import { ManualSettlementRequiredException } from '../../../shared/manual-settlement-required.exception';
@@ -36,7 +37,7 @@ export class TransferLeaseService {
       .findOneBy({ id: leaseId });
     if (!lease) throw new NotFoundException('原租约不存在');
     this.assertDuePlan(lease, dto.handoverDate);
-    return this.checkout.previewTransfer(
+    const quote = await this.checkout.previewTransfer(
       leaseId,
       startOfDay(dto.handoverDate).subtract(1, 'day').format('YYYY-MM-DD'),
       {
@@ -46,6 +47,24 @@ export class TransferLeaseService {
         extraFees: transferSettlementFees(dto),
       },
     );
+    if (!dto.collectFirst) return quote;
+    if (!dto.rentAmount || !dto.fees)
+      throw new BadRequestException('请确认新房首期租金及费用');
+    const start = startOfDay(dto.handoverDate);
+    const days = start.add(1, 'month').diff(start, 'day');
+    const covered = dto.newEndDate
+      ? Math.min(days, startOfDay(dto.newEndDate).diff(start, 'day') + 1)
+      : days;
+    if (covered <= 1) throw new BadRequestException('新房到期日须晚于交接日');
+    const firstAmount = addMoney(
+      roundMoney((dto.rentAmount * covered) / days),
+      ...dto.fees.map((f) => f.amount),
+    );
+    return {
+      ...quote,
+      firstAmount,
+      netAmount: addMoney(quote.netAmount, firstAmount),
+    };
   }
 
   /** 换房共用事务：房租押金结转，钥匙押金单独结算。 */
@@ -73,7 +92,25 @@ export class TransferLeaseService {
         throw new BadRequestException('计划换入的房间已变化，请重新核对');
       const handoverOn = dto.handoverDate;
       if (dto.rentSettlementMode === RentSettlementMode.DAILY)
-        throw new BadRequestException('换房按月结算，不支持转日租');
+        throw new BadRequestException('换房按原账期实际入住天数折算');
+      let renewal:
+        | Awaited<ReturnType<SignTransferLeaseService['signTransferLease']>>
+        | undefined;
+      const sign = async () => {
+        renewal = await this.renew.signTransferLease(
+          leaseId,
+          {
+            ...dto,
+            startDate: handoverOn,
+            endDate: dto.newEndDate,
+            targetRoomId: dto.targetRoomId,
+          },
+          operatorId,
+          manager,
+        );
+        await this.charges.transfer(leaseId, renewal.leaseId, manager);
+        return renewal.leaseId;
+      };
       const checkout = await this.checkout.terminateInTransaction(
         leaseId,
         {
@@ -87,25 +124,15 @@ export class TransferLeaseService {
           transferRoomDeposit:
             dto.roomDepositAmount ?? leaseDepositOn(oldLease, handoverOn),
           ...cashPermissions,
+          signForCollection: dto.collectFirst ? sign : undefined,
         },
         operatorId,
         manager,
       );
       if (checkout instanceof ManualSettlementRequiredException)
         return checkout;
-      const renewal = await this.renew.signTransferLease(
-        leaseId,
-        {
-          ...dto,
-          startDate: handoverOn,
-          endDate: dto.newEndDate,
-          targetRoomId: dto.targetRoomId,
-        },
-        operatorId,
-        manager,
-      );
-      await this.charges.transfer(leaseId, renewal.leaseId, manager);
-      return { checkout, renewal };
+      if (!renewal) await sign();
+      return { checkout, renewal: renewal! };
     });
     if (result instanceof ManualSettlementRequiredException) throw result;
     return result;

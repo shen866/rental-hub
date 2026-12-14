@@ -1,4 +1,4 @@
-import { Button, Toast } from 'antd-mobile';
+import { Button, Toast, TextArea } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useState, type ReactNode } from 'react';
@@ -15,15 +15,21 @@ import useCardList from '../../../hooks/useCardList';
 import { businessToday, getErrorMessage } from '../../../lib/format';
 import RoomPicker from '../../rooms/RoomPicker';
 
-type PlanFormValues = { handoverDate: string; targetRoomId: string[] };
+type PlanFormValues = {
+  planNote?: string;
+  handoverDate: string;
+  targetRoomId: string[];
+};
 
 /** 登记日期和目标房间，现场验收及收付在约定日另行办理。 */
 export default function LeaseTransferPlanForm({
   lease,
   sourceField,
+  onSaved,
 }: {
   lease: LeaseDetailResponseDto;
   sourceField: ReactNode;
+  onSaved: () => void;
 }) {
   const goBack = usePageBack();
   const client = useQueryClient();
@@ -34,6 +40,7 @@ export default function LeaseTransferPlanForm({
     label: string;
   }>();
   const date = Form.useWatch('handoverDate', form);
+  const earliest = dayjs(lease.startDate).add(1, 'day').format('YYYY-MM-DD');
   const minDate = [
     businessToday(),
     dayjs(lease.startDate).add(1, 'day').format('YYYY-MM-DD'),
@@ -43,6 +50,7 @@ export default function LeaseTransferPlanForm({
     getRoomsControllerListOptionsQueryKey,
     {
       status: 'VACANT',
+      transferLeaseId: lease.id,
       availableFrom: date || minDate,
       keyword: targetKeyword || undefined,
       pageSize: 50,
@@ -50,10 +58,12 @@ export default function LeaseTransferPlanForm({
   );
   const schedule = useLeaseTransferControllerSchedule({
     mutation: {
-      onSuccess: async () => {
+      onSuccess: async (_, variables) => {
+        await client.invalidateQueries();
+        onSaved();
+        if (variables.data.handoverDate <= businessToday()) return;
         Toast.show({ icon: 'success', content: '已登记待换房' });
         goBack(`/leases/${lease.id}`);
-        await client.invalidateQueries();
       },
       onError: (error) =>
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
@@ -80,11 +90,21 @@ export default function LeaseTransferPlanForm({
     }
   }
 
-  function submitPlan({ handoverDate, targetRoomId }: PlanFormValues) {
+  function submitPlan({
+    handoverDate,
+    targetRoomId,
+    planNote,
+  }: PlanFormValues) {
     if (!schedule.isPending)
       schedule.mutate({
         id: lease.id,
-        data: { handoverDate, targetRoomId: targetRoomId[0] },
+        data: {
+          handoverDate,
+          targetRoomId: targetRoomId[0],
+          planNote,
+          previousRoomId: lease.plannedTransferRoomId ?? undefined,
+          previousDate: lease.plannedTransferDate ?? undefined,
+        },
       });
   }
 
@@ -92,7 +112,10 @@ export default function LeaseTransferPlanForm({
     <section className="task-form-card card-frame">
       <Form
         form={form}
-        initialValues={{ handoverDate: minDate }}
+        initialValues={{
+          handoverDate: lease.plannedTransferDate ?? minDate,
+          planNote: lease.planNote,
+        }}
         onValuesChange={changePlan}
         onFinish={submitPlan}
         footer={
@@ -104,7 +127,9 @@ export default function LeaseTransferPlanForm({
             disabled={schedule.isPending}
             loading={schedule.isPending}
           >
-            登记待换房
+            {(date ?? minDate) <= businessToday()
+              ? '预留并立即办理换房'
+              : '确认预留换房'}
           </Form.Submit>
         }
       >
@@ -113,9 +138,9 @@ export default function LeaseTransferPlanForm({
           name="handoverDate"
           label="约定换房日"
           rules={[{ required: true }]}
-          description="换房日到达后办理现场结算，办结时重新核对目标房间。"
+          description="登记后将预留新房，取消计划释放房间。可按实际交接日期补办。"
         >
-          <DateField minDate={minDate} />
+          <DateField minDate={earliest} />
         </Form.Item>
         <Form.Item
           name="targetRoomId"
@@ -152,6 +177,9 @@ export default function LeaseTransferPlanForm({
             error={rooms.error}
             onRetry={() => void rooms.refetch()}
           />
+        </Form.Item>
+        <Form.Item name="planNote" label="换房备注">
+          <TextArea className="field-textarea" maxLength={500} />
         </Form.Item>
       </Form>
     </section>

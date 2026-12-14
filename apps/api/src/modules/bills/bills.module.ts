@@ -1,7 +1,6 @@
-import { ContractDepositBillsService } from './services/contract-deposit-bills.service';
 import { AuditModule } from '../audit/audit.module';
 import { LeaseChargeAgreementsService } from './services/lease-charge-agreements.service';
-import { ContractChargeCorrectionsService } from './services/contract-charge-corrections.service';
+import { ContractDepositBillsService } from './services/contract-deposit-bills.service';
 import { BillStatementItem } from './entities/bill-statement-item.entity';
 import { BillStatement } from './entities/bill-statement.entity';
 import { BillDifferencesService } from './services/bill-differences.service';
@@ -70,7 +69,6 @@ import { PaymentsController } from './controllers/payments.controller';
   ],
   providers: [
     LeaseChargeAgreementsService,
-    ContractChargeCorrectionsService,
     ContractDepositBillsService,
     LeaseChargesService,
     ExtraBillsService,
@@ -83,7 +81,7 @@ import { PaymentsController } from './controllers/payments.controller';
   ],
   exports: [
     LeaseChargeAgreementsService,
-    ContractChargeCorrectionsService,
+    ContractDepositBillsService,
     LeaseChargesService,
     BillingEngineService,
     MeterReadingsService,

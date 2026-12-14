@@ -31,15 +31,17 @@ export function presentLease<
     | 'waterUnitPrice'
     | 'powerUnitPrice'
   >,
->(lease: T) {
+>(lease: T, asOf?: string) {
   const {
     legacyStage,
     openingUsageFrom: _openingUsageFrom,
     ...contract
   } = lease;
-  const rentDate = lease.terminatedAt
-    ? businessToday(lease.terminatedAt)
-    : dateKeyOf(businessDateStart());
+  const rentDate =
+    asOf ??
+    (lease.terminatedAt
+      ? businessToday(lease.terminatedAt)
+      : dateKeyOf(businessDateStart()));
   const changes = rentChangesForVersion(lease);
   const effectiveFees = changes.some(
     (change) => change.fees && change.effectiveDate <= rentDate,

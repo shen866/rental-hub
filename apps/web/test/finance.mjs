@@ -13,19 +13,6 @@ const css = bundle.output
   .filter((file) => file.fileName.endsWith('.css'))
   .map((file) => file.source)
   .join('\n');
-const version = {
-  title: '签约',
-  versionId: 'v1',
-  revision: 2,
-  startDate: '2026-01-01',
-  endDate: '2026-12-31',
-  fees: [],
-  rentAmount: 1100,
-  paymentDay: 1,
-  waterUnitPrice: 3,
-  powerUnitPrice: 1,
-  note: '',
-};
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
 });
@@ -55,17 +42,34 @@ async function verify(width, path, permissions, exercise) {
     if (url.startsWith('/api/')) {
       if (url.endsWith('/auth/profile'))
         return route.fulfill({ json: { data: await profile.promise } });
-      if (url.endsWith('/corrections/versions'))
-        return route.fulfill({ json: { data: [version] } });
       if (url.endsWith('/fee-types'))
         return route.fulfill({ json: { data: [] } });
+      if (url.endsWith('/rooms/options'))
+        return route.fulfill({
+          json: { data: { items: [{ id: 'target', roomNo: '502' }] } },
+        });
+      if (url.endsWith('/charges'))
+        return route.fulfill({
+          json: { data: { keyHolding: 0, keyDepositBalance: 0 } },
+        });
+      if (url.endsWith('/transfer/preview'))
+        return route.fulfill({
+          json: {
+            data: {
+              netAmount: 0,
+              firstAmount: 1100,
+              rentAdjustmentAmount: -1100,
+              roomDepositDifference: 0,
+            },
+          },
+        });
+      if (url.endsWith('/amendments/preview'))
+        return route.fulfill({
+          json: { data: { effectiveDate: '2030-03-01' } },
+        });
       if (request.method() === 'GET')
         return route.fulfill({ json: { data: user } });
       writes.push({ url, body: request.postDataJSON() });
-      if (url.endsWith('/corrections/preview'))
-        return route.fulfill({
-          json: { data: { token: 'reviewed', lines: [] } },
-        });
       await pending.promise;
       return route.abort();
     }
@@ -103,7 +107,7 @@ async function verify(width, path, permissions, exercise) {
       const submitButton = await action.elementHandle();
       const sent = page.waitForRequest(
         (r) =>
-          r.method() === 'POST' &&
+          r.method() === (path === '/edit' ? 'PATCH' : 'POST') &&
           new URL(r.url()).pathname === '/api/v1/staff/' + endpoint,
       );
       await action.click();
@@ -120,9 +124,12 @@ async function verify(width, path, permissions, exercise) {
             requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
           ),
       );
-      assert.equal(writes.length, path === '/correct' ? 2 : 1);
+      assert.equal(writes.length, 1);
       const { requestId, ...body } = writes.at(-1).body;
-      if (!path.startsWith('/settle'))
+      if (
+        !path.startsWith('/settle') &&
+        !['/term', '/deposit', '/edit'].includes(path)
+      )
         assert.match(requestId, /^[0-9a-f-]{36}$/);
       assert.deepEqual(body, expected);
     }
@@ -222,26 +229,88 @@ try {
     }
     await verify(
       width,
-      '/correct',
+      '/transfer',
       ['*'],
-      async ({ amount, page, button, submit, writes }) => {
-        await amount.fill('1250.50');
-        await page.locator('textarea#reason').fill('核对租金');
-        await button('查看影响').click();
-        await button('确认更正').waitFor();
-        assert.equal(writes.length, 1);
-        assert.equal(
-          writes[0].url,
-          '/api/v1/staff/leases/lease/corrections/preview',
+      async ({ page, button, writes }) => {
+        for (const name of ['finalWaterReading', 'finalPowerReading'])
+          await page.locator('#' + name).fill('0');
+        await button('下一步 · 新房租约').click();
+        for (const name of ['initialWaterReading', 'initialPowerReading'])
+          await page.locator('#' + name).fill('0');
+        await button('下一步 · 确认收退').click();
+        const sent = page.waitForRequest((r) =>
+          r.url().endsWith('/lease/transfer'),
         );
-        assert.equal(writes[0].body.rentAmount, 1250.5);
-        assert.equal(writes[0].body.reason, '核对租金');
-        await submit('确认更正', 'leases/lease/corrections', {
-          ...writes[0].body,
-          previewToken: 'reviewed',
+        await button('确认换房并结算').click();
+        await sent;
+        assert.equal(writes[0].body.newEndDate, '2026-12-31');
+        assert.equal(writes[0].body.collectFirst, true);
+        assert.equal(writes[0].body.expectedNetAmount, 0);
+      },
+    );
+    await verify(
+      width,
+      '/fees',
+      ['*'],
+      async ({ page, button, writes, amount }) => {
+        await amount.fill('1300');
+        await page.getByText('2030-03-01', { exact: true }).click();
+        await page.locator('textarea#reason').fill('调整');
+        await button('确认调整').click();
+        await page.getByText('登记调整', { exact: true }).waitFor();
+        const sent = page.waitForRequest((r) =>
+          r.url().endsWith('/lease/amendments'),
+        );
+        await page.getByText('登记调整', { exact: true }).click();
+        await sent;
+        assert.deepEqual(writes[0].body, {
+          rentAmount: 1300,
+          reason: '调整',
+          effectiveDate: '2030-03-01',
+          expectedEffectiveDate: '2030-03-01',
         });
       },
     );
+    await verify(width, '/deposit', ['*'], async ({ page, amount, submit }) => {
+      await amount.fill('1200');
+      await page.locator('textarea#reason').fill('增加押金');
+      await page.getByText(/调整后待收.*400/).waitFor();
+      await submit('确认调整', 'leases/lease/deposit', {
+        revision: '2026-01-01T00:00:00.000Z',
+        depositAmount: 1200,
+        reason: '增加押金',
+      });
+    });
+    await verify(width, '/term', ['*'], async ({ page, submit }) => {
+      await page
+        .getByText('不定期租赁', { exact: true })
+        .locator('button,[role=switch]')
+        .first()
+        .click();
+      await page.locator('textarea#reason').fill('转不定期');
+      await submit('确认调整', 'leases/lease/term', {
+        revision: '2026-01-01T00:00:00.000Z',
+        endDate: null,
+        autoRenew: false,
+        reason: '转不定期',
+      });
+    });
+    await verify(width, '/edit', ['*'], async ({ amount, submit }) => {
+      await amount.fill('1250.50');
+      await submit('保存租约', 'leases/lease/before-move-in', {
+        revision: '2026-01-01T00:00:00.000Z',
+        startDate: '2030-01-01',
+        endDate: '2030-12-31',
+        fees: [],
+        autoRenew: true,
+        rentAmount: 1250.5,
+        depositAmount: 1000,
+        paymentDay: 1,
+        waterUnitPrice: 3,
+        powerUnitPrice: 1,
+        note: '',
+      });
+    });
   }
 } finally {
   await browser.close();

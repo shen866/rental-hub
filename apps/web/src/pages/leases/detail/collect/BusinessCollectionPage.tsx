@@ -195,6 +195,10 @@ export default function BusinessCollectionPage({
       return;
     }
     if (transfer && suggestedAmount !== undefined) {
+      if (transfer.collectFirst && amount !== suggestedAmount) {
+        Toast.show('合并结算请按确认金额收款');
+        return;
+      }
       if (amount < suggestedAmount) {
         Toast.show(`本次结算须收足 ${formatMoney(suggestedAmount)}`);
         return;

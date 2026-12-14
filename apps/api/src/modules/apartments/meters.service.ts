@@ -1,3 +1,4 @@
+import { MeterReading } from './entities/meter-reading.entity';
 import { saveMeterReading } from './utils/save-meter-reading';
 import { monthOf } from '../../common/utils/date.util';
 import { Injectable } from '@nestjs/common';
@@ -91,6 +92,15 @@ export class MetersService {
     }
   }
 
+  async moveInitialReadings(
+    manager: EntityManager,
+    leaseId: string,
+    start: Date,
+  ) {
+    await manager
+      .getRepository(MeterReading)
+      .update({ leaseId }, { month: monthOf(start) });
+  }
   private meters(manager?: EntityManager) {
     return (manager ?? this.dataSource).getRepository(Meter);
   }

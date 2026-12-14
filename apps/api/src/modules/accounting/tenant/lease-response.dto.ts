@@ -119,6 +119,7 @@ class LeaseWithRelationsDto extends LeaseResponseDto {
   tenant: Tenant;
 
   fees: LeaseFee[];
+  effectiveFees?: LeaseAgreedFee[];
 }
 
 export class MonthlyFixedFeeItemDto {
@@ -156,7 +157,18 @@ export class LeaseDetailResponseDto extends LeaseWithRelationsDto {
 
   rentChanges?: LeaseRentChangeRecord[];
 
+  transferDefaults?: LeaseWithRelationsDto;
+  transferSuccessorId?: string;
+  planNote?: string;
+  canEdit: boolean;
+  billingDates: string[];
+  transferFromLeaseId?: string | null;
   editableRentChangeIds?: string[];
+}
 
-  effectiveFees?: LeaseAgreedFee[];
+export class DepositChangeResultDto {
+  /** 本次新开差额单，已抵扣的部分无需再收款。 */
+  statementId?: string;
+  /** 本次差额单未结净额，负数为待退。 */
+  remaining: number;
 }

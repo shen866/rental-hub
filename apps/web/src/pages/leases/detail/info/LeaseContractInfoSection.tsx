@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../../../../auth/AuthContext';
 import { hasPermission } from '../../../../lib/permissions';
-import LeaseCorrectionPopup from './LeaseCorrectionPopup';
+import LeaseTermsForm from './LeaseTermsForm';
 import { correctionChanges } from './lease-correction-fields';
 import { Button, Card, Dialog, Tag, Toast } from 'antd-mobile';
 import {
@@ -35,7 +35,7 @@ export default function LeaseContractInfoSection({
   const { user } = useAuth();
   const client = useQueryClient();
   const [editing, setEditing] = useState<
-    'correct' | 'amend' | LeaseRentChangeRecord | null
+    'edit' | 'term' | 'deposit' | 'amend' | LeaseRentChangeRecord | null
   >(null);
   const [task, transition] = usePopupTarget(editing);
   const cancel = useLeasesControllerCancelAmendment({
@@ -47,8 +47,16 @@ export default function LeaseContractInfoSection({
       onError: (error) => Toast.show(getErrorMessage(error)),
     },
   });
-  const canCorrect = hasPermission(user, 'lease:manage');
-  const canAmend = canCorrect && lease.status === 'ACTIVE';
+  const canManage = hasPermission(user, 'lease:manage');
+  const canAmend =
+    canManage &&
+    lease.status === 'ACTIVE' &&
+    lease.canSettle &&
+    (!lease.endDate || lease.endDate.slice(0, 10) >= businessToday()) &&
+    lease.importHandover?.managementStatus !== 'STAGED';
+  const pendingFees = lease.rentChanges?.some(
+    (c) => !c.cancelledAt && c.effectiveDate > businessToday(),
+  );
   const signedEndDate =
     lease.signedEndDate ?? lease.originalEndDate ?? lease.endDate;
 
@@ -83,25 +91,45 @@ export default function LeaseContractInfoSection({
       headerClassName="section-heading"
       title={<h2>合同信息</h2>}
     >
-      {canCorrect && (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            size="small"
-            fill="outline"
-            onClick={() => setEditing('correct')}
-          >
-            更正录入
-          </Button>
-          {canAmend && (
+      {canManage && lease.canEdit && (
+        <Button size="small" fill="outline" onClick={() => setEditing('edit')}>
+          编辑租约
+        </Button>
+      )}
+      {canAmend && (
+        <section className="grid gap-2 my-3">
+          <h3>合同变更</h3>
+          <div className="flex flex-wrap gap-2">
+            {!pendingFees && !!lease.billingDates?.length && (
+              <Button
+                size="small"
+                fill="outline"
+                onClick={() => setEditing('amend')}
+              >
+                租金及费用调整
+              </Button>
+            )}
             <Button
               size="small"
               fill="outline"
-              onClick={() => setEditing('amend')}
+              onClick={() => setEditing('term')}
             >
-              协商变更
+              租期调整
             </Button>
+            {hasPermission(user, 'bill:adjust') && (
+              <Button
+                size="small"
+                fill="outline"
+                onClick={() => setEditing('deposit')}
+              >
+                押金调整
+              </Button>
+            )}
+          </div>
+          {pendingFees && (
+            <p className="meta-text">已有待生效调整，详情见合同变更记录。</p>
           )}
-        </div>
+        </section>
       )}
       {(task === 'amend' || (task && typeof task === 'object')) && (
         <LeaseRentChange
@@ -112,15 +140,53 @@ export default function LeaseContractInfoSection({
           onClose={() => setEditing(null)}
         />
       )}
-      {task === 'correct' && (
-        <LeaseCorrectionPopup
+      {task && typeof task === 'string' && task !== 'amend' && (
+        <LeaseTermsForm
+          key={task}
+          mode={task}
+          lease={lease}
           transition={transition}
-          id={lease.id}
           onClose={() => setEditing(null)}
         />
       )}
       <DescriptionList
         items={[
+          ...(lease.transferSuccessorId
+            ? [
+                {
+                  label: '已换房',
+                  value: (
+                    <Button
+                      size="small"
+                      fill="none"
+                      onClick={() =>
+                        navigate('/leases/' + lease.transferSuccessorId)
+                      }
+                    >
+                      查看新租约
+                    </Button>
+                  ),
+                },
+              ]
+            : []),
+          ...(lease.transferFromLeaseId
+            ? [
+                {
+                  label: '换房来源',
+                  value: (
+                    <Button
+                      size="small"
+                      fill="none"
+                      onClick={() =>
+                        navigate('/leases/' + lease.transferFromLeaseId)
+                      }
+                    >
+                      查看原租约
+                    </Button>
+                  ),
+                },
+              ]
+            : []),
           { label: '租约编号', value: lease.ref },
           {
             label: '房间',
@@ -246,7 +312,12 @@ export default function LeaseContractInfoSection({
             {lease.rentChanges?.map((change) => (
               <div className="record-row" key={change.id}>
                 <div className="record-title">
-                  协商变更 · {formatDate(change.effectiveDate)} 起
+                  {change.depositAmount !== undefined
+                    ? '押金调整'
+                    : change.endDate !== undefined
+                      ? '租期调整'
+                      : '租金及费用调整'}{' '}
+                  · {formatDate(change.effectiveDate)} 起
                   {change.cancelledAt
                     ? ' · 已撤销'
                     : change.effectiveDate > businessToday()
@@ -256,6 +327,20 @@ export default function LeaseContractInfoSection({
                 </div>
                 <p className="meta-text">
                   {change.reason}
+                  {change.recordedAt &&
+                    ' · 登记于 ' + formatDateTime(change.recordedAt)}
+                  {change.autoRenew !== undefined &&
+                    (change.autoRenew ? ' · 到期自动续住' : ' · 不自动续住')}
+                  {change.previousEndDate !== undefined &&
+                    ' · 原到期日 ' +
+                      (change.previousEndDate
+                        ? formatDate(change.previousEndDate)
+                        : '不定期')}
+                  {change.rentAmount !== undefined &&
+                    change.previousRentAmount !== undefined &&
+                    ' · 原租金 ' + formatMoney(change.previousRentAmount)}
+                  {change.previousDepositAmount !== undefined &&
+                    ' · 原押金 ' + formatMoney(change.previousDepositAmount)}
                   {change.rentAmount !== undefined &&
                     ` · 每期租金 ${formatMoney(change.rentAmount)}`}
                   {change.depositAmount !== undefined &&
@@ -281,7 +366,7 @@ export default function LeaseContractInfoSection({
                         disabled={cancel.isPending}
                         onClick={() => setEditing(change)}
                       >
-                        更正变更
+                        修改调整
                       </Button>
                       <Button
                         size="small"

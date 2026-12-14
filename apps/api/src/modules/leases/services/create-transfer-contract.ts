@@ -17,11 +17,11 @@ import type { RenewLeaseDto } from '../dto/renew-lease.dto';
 export async function createTransferContract(
   manager: EntityManager,
   current: Lease,
-  dto: RenewLeaseDto,
+  dto: Omit<RenewLeaseDto, 'endDate'>,
   roomId: string,
   masterLeaseId: string,
   startDate: Date,
-  endDate: Date,
+  endDate: Date | null,
   depositAmount: number,
   terms: Pick<Lease, 'rentAmount' | 'waterUnitPrice' | 'powerUnitPrice'>,
 ) {
@@ -47,7 +47,7 @@ export async function createTransferContract(
       depositAmount,
       status: LeaseStatus.ACTIVE,
       reservedUntil: null,
-      autoRenew: dto.autoRenew ?? current.autoRenew,
+      autoRenew: endDate ? (dto.autoRenew ?? current.autoRenew) : false,
     }),
   );
   const inherited = await manager

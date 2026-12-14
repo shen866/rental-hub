@@ -15,7 +15,11 @@ import {
 } from '../../../shared/rent-change.dto';
 import { LeaseFeeInputDto } from './create-lease.dto';
 
-export class LeaseAmendmentDto extends RentChangeConfirmationDto {
+export class LeaseAmendmentDto extends OmitType(RentChangeConfirmationDto, [
+  'rentCycle',
+  'depositAmount',
+  'endDate',
+] as const) {
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)

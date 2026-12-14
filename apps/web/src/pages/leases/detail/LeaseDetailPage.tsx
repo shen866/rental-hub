@@ -77,7 +77,7 @@ export default function LeaseDetailPage() {
     if (
       await confirmDeletion(
         `永久删除「${title}」的租约？`,
-        '合同附件、账单、收退款、押金、抄表、退房结算及续租、换房生成的后续租约将一起删除，无法恢复。',
+        '合同附件、账单、收退款、押金、抄表、退房结算及续租生成的后续租约将一起删除，无法恢复。',
       )
     )
       remove.mutate({ id: lease.id });
@@ -135,19 +135,21 @@ export default function LeaseDetailPage() {
               canUpload={canManage}
               canDelete={hasPermission(user, 'contract_photo:delete')}
             />
-            {canDelete && (
-              <Button
-                size="middle"
-                color="danger"
-                fill="solid"
-                block
-                loading={remove.isPending}
-                disabled={remove.isPending}
-                onClick={() => void handleDelete()}
-              >
-                删除租约
-              </Button>
-            )}
+            {canDelete &&
+              !lease.transferFromLeaseId &&
+              !lease.transferSuccessorId && (
+                <Button
+                  size="middle"
+                  color="danger"
+                  fill="solid"
+                  block
+                  loading={remove.isPending}
+                  disabled={remove.isPending}
+                  onClick={() => void handleDelete()}
+                >
+                  删除租约
+                </Button>
+              )}
           </div>
         )}
         {lease && activeTab === 'bills' && (

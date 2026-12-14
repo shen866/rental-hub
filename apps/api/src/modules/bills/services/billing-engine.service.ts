@@ -362,6 +362,7 @@ export class BillingEngineService {
         );
         const agreement = rentChangesForVersion(lease).find(
           (change) =>
+            change.previousDepositAmount === undefined &&
             change.depositAmount !== undefined &&
             change.effectiveDate === dateKeyOf(cursor.toDate()),
         );
@@ -977,6 +978,30 @@ export class BillingEngineService {
     return state?.billingLeadDays ?? DEFAULT_BILLING_LEAD_DAYS;
   }
 
+  /** 仅由已锁定、核验无收付和后续业务的待入住编辑调用。 */
+  async rebuildInitial(
+    manager: EntityManager,
+    leaseId: string,
+    depositAmount: number,
+  ) {
+    await this.depositService.unlinkUnpaidInitial(manager, leaseId);
+    await manager.getRepository(Bill).delete({
+      leaseId,
+      source: BillSource.INITIAL,
+      status: BillStatus.UNPAID,
+      paidAmount: 0,
+    });
+    await manager.query(
+      'DELETE FROM bill_statements s WHERE s."leaseId"=$1 AND NOT EXISTS (SELECT FROM bill_statement_items i WHERE i."statementId"=s.id)',
+      [leaseId],
+    );
+    await this.depositService.setContractAmount(
+      leaseId,
+      depositAmount,
+      manager,
+    );
+    await this.billUpTo(leaseId, { manager });
+  }
   /** 序列首日出账日：startDate 对齐的首个周期日；迁入租约钳到 rentFrom 起首个周期日 */
   private firstBillingDate(lease: Lease): Date {
     return rentMonthStart(

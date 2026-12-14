@@ -270,9 +270,11 @@ export class LeasesService {
 
   /** 签约前校验房态、上游边界和新旧房源计费规则。 */
   async assertSignable(
-    dto: Omit<CreateLeaseDto, 'tenant'>,
+    dto: Omit<CreateLeaseDto, 'tenant' | 'endDate'> & {
+      endDate: string | null;
+    },
   ): Promise<{ room: Room; masterLease: MasterLease }> {
-    this.assertDateOrder(dto.startDate, dto.endDate);
+    if (dto.endDate !== null) this.assertDateOrder(dto.startDate, dto.endDate);
     const room = await this.roomsRepository.findOne({
       where: { id: dto.roomId },
       relations: { apartment: true },
@@ -303,7 +305,7 @@ export class LeasesService {
   async assertWithinMasterLease(
     room: Room,
     startDate: Date | string,
-    endDate: Date | string,
+    endDate: Date | string | null,
   ): Promise<MasterLease> {
     const masterLeaseId = room.apartment?.currentMasterLeaseId;
     if (!masterLeaseId)
@@ -320,7 +322,8 @@ export class LeasesService {
         startOfDay(masterLease.startDate),
         'day',
       ) ||
-      startOfDay(endDate).isAfter(startOfDay(masterLease.endDate), 'day')
+      (endDate &&
+        startOfDay(endDate).isAfter(startOfDay(masterLease.endDate), 'day'))
     )
       throw new BadRequestException('分租租期不得超过拿房合同期限');
     return masterLease;
@@ -397,9 +400,11 @@ export class LeasesService {
     id: string,
     rentChanges: LeaseRentChangeRecord[],
     endDate?: string | null,
+    autoRenew?: boolean,
   ) {
     await manager.getRepository(Lease).update(id, {
       rentChanges,
+      autoRenew,
       endDate:
         endDate === undefined
           ? undefined
@@ -426,47 +431,13 @@ export class LeasesService {
       (endDate && endDate > dateKeyOf(upstream.endDate))
     )
       throw new ConflictException('更正后的租期超出拿房合同期限');
-    if (startDate > dateKeyOf(lease.startDate)) {
-      const room = await manager
-        .getRepository(Room)
-        .findOneBy({ id: lease.roomId });
-      const occupied =
-        lease.occupiesRoom &&
-        (room?.status === RoomStatus.OCCUPIED ||
-          room?.status === RoomStatus.PENDING_MOVE_OUT);
-      if (
-        lease.transferFromLeaseId ||
-        lease.managementHandoverId ||
-        lease.renewedFromLeaseId ||
-        occupied
-      ) {
-        // 已入住后把起租日提前，再改回时，仍以首次更正前已经履行的日期为界。
-        const history = await manager.getRepository(LeaseAmendment).find({
-          where: { leaseId: lease.id },
-          order: { createdAt: 'ASC', id: 'ASC' },
-        });
-        const firstMove = history.find(
-          (entry) =>
-            entry.correction &&
-            typeof entry.before.startDate === 'string' &&
-            typeof entry.after.startDate === 'string' &&
-            entry.before.startDate !== entry.after.startDate &&
-            dateKeyOf(entry.before.startDate) <= businessToday(entry.createdAt),
-        );
-        const occupiedFrom =
-          typeof firstMove?.before.startDate === 'string'
-            ? dateKeyOf(firstMove.before.startDate)
-            : dateKeyOf(lease.startDate);
-        if (startDate > occupiedFrom)
-          throw new ConflictException('起租日与已入住或交接记录冲突');
-      }
-    }
-    if (lease.terminatedAt && startDate > businessToday(lease.terminatedAt))
-      throw new ConflictException('起租日不得晚于已办结的退租日期');
     const checkout = lease.checkoutPlan?.terminateDate;
     if (
       endDate &&
-      [checkout, lease.plannedTransferDate].some((day) => day && day > endDate)
+      ((checkout && checkout > endDate) ||
+        (lease.plannedTransferDate &&
+          lease.plannedTransferDate >
+            startOfDay(endDate).add(1, 'day').format('YYYY-MM-DD')))
     )
       throw new ConflictException('租期与现有退房或换房计划冲突');
     const rows = await manager.query<{ conflict: boolean }[]>(
@@ -485,15 +456,43 @@ export class LeasesService {
       throw new ConflictException('租期与同一房间的其他合同冲突');
   }
 
-  syncCorrectedMoveIn(manager: EntityManager, lease: Lease, start: string) {
-    if (lease.occupiesRoom)
-      return this.roomLifecycle.correctScheduledMoveIn(
-        manager,
-        lease.roomId,
-        start,
-      );
+  /** 只替换待入住租约的初始条款，调用方负责同事务重出首期。 */
+  async editBeforeMoveIn(
+    manager: EntityManager,
+    lease: Lease,
+    input: import('../dto/edit-lease.dto').EditLeaseDto,
+  ) {
+    const {
+      startDate,
+      endDate,
+      rentAmount,
+      waterUnitPrice,
+      powerUnitPrice,
+      depositAmount,
+      paymentDay,
+      autoRenew,
+      note,
+    } = input;
+    await manager.getRepository(Lease).update(lease.id, {
+      startDate: startOfDay(startDate).toDate(),
+      endDate: startOfDay(endDate).toDate(),
+      signedEndDate: startOfDay(endDate).toDate(),
+      rentAmount,
+      waterUnitPrice,
+      powerUnitPrice,
+      depositAmount,
+      paymentDay,
+      autoRenew,
+      note: note.trim() || null,
+      nextBillingDate: null,
+    });
+    await replaceLeaseFees(manager, lease.id, input.fees ?? []);
+    await this.roomLifecycle.correctScheduledMoveIn(
+      manager,
+      lease.roomId,
+      startDate,
+    );
   }
-
   /** 生效租约变更仍受拿房合同期限约束。 */
   async applyRenewal(
     id: string,

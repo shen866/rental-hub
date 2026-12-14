@@ -305,6 +305,23 @@ export class SettlementBillService {
   }
 
   /** 正负费用按固定顺序相互抵扣，组内抵扣总额恒为零。 */
+  /** 原房应退可以抵扣新房首期，双方抵扣额之和为零，不生成虚构收退款。 */
+  async offsetTransfer(
+    manager: EntityManager,
+    oldIds: string[],
+    leaseId: string,
+  ) {
+    const bills = manager.getRepository(Bill);
+    const original = await bills.findBy({ id: In(oldIds) });
+    const initial = await bills.findBy({
+      leaseId,
+      source: BillSource.INITIAL,
+      status: BillStatus.UNPAID,
+    });
+    if (!initial.length) throw new BadRequestException('未生成新房首期账单');
+    await this.offsetSettlementBills([...original, ...initial], manager);
+    return initial.map((b) => b.id);
+  }
   private async offsetSettlementBills(bills: Bill[], manager: EntityManager) {
     let credit = -addMoney(
       ...bills

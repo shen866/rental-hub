@@ -1,4 +1,8 @@
-import type { LeaseCorrectionVersionDto } from '@rental-hub/api-client';
+import type { EditLeaseDto } from '@rental-hub/api-client';
+type PriorTerms = Omit<EditLeaseDto, 'endDate'> & {
+  rentCycle: string;
+  endDate: string | null;
+};
 import { rentCycleLabels } from '../../../../lib/labels';
 import { formatMoney } from '../../../../lib/format';
 
@@ -10,8 +14,8 @@ export const correctionAmounts = [
 
 /** 预览和历史记录按字段显示本次实际修改的内容。 */
 export function correctionChanges(
-  before: Partial<LeaseCorrectionVersionDto>,
-  after: Partial<LeaseCorrectionVersionDto>,
+  before: Partial<PriorTerms>,
+  after: Partial<PriorTerms>,
 ) {
   const rows: { label: string; before: string; after: string }[] =
     correctionAmounts

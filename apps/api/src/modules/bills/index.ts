@@ -1,6 +1,7 @@
 export { operatingReceiptEntriesSql } from './utils/operating-receipts';
 export { recoverableAmount } from './utils/bill-amounts';
-export { ContractChargeCorrectionsService } from './services/contract-charge-corrections.service';
+export { lockRoomMeters } from './utils/lock-meter-bills';
+export { ContractDepositBillsService } from './services/contract-deposit-bills.service';
 export { BillingEngineService } from './services/billing-engine.service';
 export { PaymentsService } from './services/payments.service';
 export {

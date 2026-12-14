@@ -95,6 +95,11 @@ export class RoomLifecycleService extends PropertyRoomRecords {
   ): Promise<void> {
     const room = await this.lockRoom(manager, roomId);
     await this.assertNoPaidBooking(manager, roomId);
+    const reserved = await manager.query<unknown[]>(
+      'SELECT 1 FROM lease_transfer_plans WHERE "targetRoomId"=$1',
+      [roomId],
+    );
+    if (reserved.length) throw new ConflictException('该房间已为换房预留');
     if (
       leaseStart &&
       (
@@ -150,6 +155,11 @@ export class RoomLifecycleService extends PropertyRoomRecords {
   ): Promise<void> {
     await this.lockRoom(manager, roomId);
     await this.assertNoPaidBooking(manager, roomId);
+    const reserved = await manager.query<unknown[]>(
+      'SELECT 1 FROM lease_transfer_plans WHERE "targetRoomId"=$1',
+      [roomId],
+    );
+    if (reserved.length) throw new ConflictException('该房间已为换房预留');
     const result = await this.roomRepo(manager).update(
       { id: roomId, status: RoomStatus.VACANT },
       { status: RoomStatus.OCCUPIED, vacantSince: null },

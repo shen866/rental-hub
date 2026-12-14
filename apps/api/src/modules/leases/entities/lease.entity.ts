@@ -317,6 +317,10 @@ export class LeaseAgreedFee {
 }
 
 export class LeaseRentChangeRecord extends RentChangeRecord {
+  autoRenew?: boolean;
+  previousRentAmount?: number;
+  previousDepositAmount?: number;
+  recordedAt?: string;
   waterUnitPrice?: number;
   powerUnitPrice?: number;
   fees?: LeaseAgreedFee[];

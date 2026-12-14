@@ -47,6 +47,7 @@ export class ListRoomOptionsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsUUID()
   bookingId?: string;
+  @IsOptional() @IsUUID() transferLeaseId?: string;
 
   /** 校验指定房间时按 ID 筛选，避免受列表分页影响。 */
   @IsOptional()

@@ -1,4 +1,3 @@
-import { leaseEndDate } from '../lease-term';
 import { RightOutline } from 'antd-mobile-icons';
 import { Selector } from 'antd-mobile';
 import type { TransferSettlementQuoteDto } from '@rental-hub/api-client';
@@ -68,16 +67,24 @@ export default function LeaseTransferReview({
               { label: '换房交接日', value: newStartDate },
               {
                 label: '旧房计租至',
-                value: `${oldEndDate} · 已入住月份按整月结算`,
+                value: `${oldEndDate} · 按实际入住天数折算`,
               },
               {
                 label: '新房租期',
                 value: (
                   <>
                     {newStartDate} 至{' '}
-                    {leaseEndDate(newStartDate, values.termMonths)}
+                    {values.openEnded ? '不定期' : values.endDate}
                   </>
                 ),
+              },
+              {
+                label: '新房首期',
+                value: values.collectFirst
+                  ? quote
+                    ? formatMoney(quote.firstAmount)
+                    : '正在核算'
+                  : '另行收取',
               },
               {
                 label: '新房每期租金',

@@ -1,18 +1,21 @@
-import { termRule } from '../lease-term';
+import DateField from '../../../components/DateField';
+import dayjs from 'dayjs';
 import { Input, Switch } from 'antd-mobile';
 import Form from '../../../components/Form';
 import { amountRule } from '../../../lib/amount-rule';
 import LeaseFeeFields from '../LeaseFeeFields';
 import { validateLeaseFees } from '../lease-fees';
-import LeaseTermOptions from '../LeaseTermOptions';
+
 import styles from './LeaseTransfer.module.css';
 
 /** 同页录入新约条款和入住表底，一次校验后进入换房结算。 */
 export default function TransferLeaseAgreementFields({
   tenantName,
+  openEnded,
   newStartDate,
 }: {
   tenantName: string;
+  openEnded: boolean;
   newStartDate: string;
 }) {
   return (
@@ -20,21 +23,43 @@ export default function TransferLeaseAgreementFields({
       <Form.Section title="租客与租期">
         <div className={styles.pair}>
           <Form.Item label="租客">{tenantName}</Form.Item>
+          <Form.Item label="起租日期">{newStartDate}</Form.Item>
           <Form.Item
-            name="autoRenew"
-            label="到期自动续租"
+            name="openEnded"
+            label="不定期租赁"
             valuePropName="checked"
           >
             <Switch />
           </Form.Item>
-          <Form.Item label="起租日期">{newStartDate}</Form.Item>
+          {!openEnded && (
+            <>
+              <Form.Item
+                name="endDate"
+                label="到期日"
+                rules={[{ required: true }]}
+              >
+                <DateField
+                  minDate={dayjs(newStartDate)
+                    .add(1, 'day')
+                    .format('YYYY-MM-DD')}
+                />
+              </Form.Item>
+              <Form.Item
+                name="autoRenew"
+                label="到期自动续住"
+                valuePropName="checked"
+              >
+                <Switch />
+              </Form.Item>
+            </>
+          )}
           <Form.Item
-            className="col-span-full"
-            name="termMonths"
-            label="租期（月）"
-            rules={[{ required: true }, termRule(newStartDate)]}
+            name="collectFirst"
+            label="同时结清新房首期租金及附加费"
+            valuePropName="checked"
+            description="关闭后新房首期账单保留待收。"
           >
-            <LeaseTermOptions startDate={newStartDate} />
+            <Switch />
           </Form.Item>
         </div>
       </Form.Section>

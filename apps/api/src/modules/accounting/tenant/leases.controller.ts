@@ -7,15 +7,13 @@ import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import { LeaseAccountQueryService } from './lease-account-query.service';
 import { VoidLeaseService } from '../void-lease.service';
 import { checkoutRentPeriod } from '../../leases/entities/rental-month';
-import { LeaseCorrectionsService } from './lease-corrections.service';
+import { LeaseChangesService } from './lease-changes.service';
 import {
-  ConfirmLeaseCorrectionDto,
+  EditLeaseDto,
+  ChangeLeaseTermDto,
+  ChangeLeaseDepositDto,
   LeaseAmendmentDto,
   UpdateLeaseAmendmentDto,
-  PreviewLeaseCorrectionDto,
-  LeaseCorrectionVersionDto,
-  LeaseCorrectionPreviewDto,
-  LeaseCorrectionResultDto,
   presentLease,
   CreateLeaseDto,
   ListLeasesQueryDto,
@@ -53,6 +51,7 @@ import {
 import { User } from '../../identity/entities/user.entity';
 import {
   LeaseDetailResponseDto,
+  DepositChangeResultDto,
   LeaseListItemResponseDto,
 } from './lease-response.dto';
 import { RenewLeaseResultDto } from './renew-lease-result.dto';
@@ -66,7 +65,7 @@ export class LeasesController {
     private readonly leasesService: LeaseAccountQueryService,
     private readonly signLeaseService: SignLeaseService,
     private readonly voids: VoidLeaseService,
-    private readonly corrections: LeaseCorrectionsService,
+    private readonly changes: LeaseChangesService,
     private readonly renewLeaseService: RenewLeaseService,
   ) {}
 
@@ -75,7 +74,7 @@ export class LeasesController {
   @ApiOkResponse({ type: PaginatedResponse(LeaseListItemResponseDto) })
   async list(@Query() query: ListLeasesQueryDto) {
     const result = await this.leasesService.list(query);
-    return { ...result, items: result.items.map(presentLease) };
+    return { ...result, items: result.items.map((item) => presentLease(item)) };
   }
 
   @Post()
@@ -84,7 +83,12 @@ export class LeasesController {
   @ApiCreatedResponse({ type: LeaseDetailResponseDto })
   @ApiBadRequestResponse({ description: '房态、上游边界或计费规则校验失败' })
   async create(@Body() dto: CreateLeaseDto) {
-    return presentLease(await this.signLeaseService.execute(dto));
+    const lease = await this.signLeaseService.execute(dto);
+    return presentLease({
+      ...lease,
+      canEdit: await this.changes.canEdit(lease),
+      billingDates: this.changes.billingDates(lease),
+    });
   }
 
   @Get(':id')
@@ -107,6 +111,12 @@ export class LeasesController {
       );
     return presentLease({
       ...lease,
+      ...(await this.changes.transferDetails(lease)),
+      transferDefaults: lease.plannedTransferDate
+        ? presentLease(lease, lease.plannedTransferDate)
+        : undefined,
+      canEdit: await this.changes.canEdit(lease),
+      billingDates: this.changes.billingDates(lease),
       checkoutRentPeriod: lease.checkoutPlan
         ? checkoutRentPeriod(lease, lease.checkoutPlan.terminateDate)
         : undefined,
@@ -123,7 +133,7 @@ export class LeasesController {
     @Body() dto: LeaseAmendmentDto,
     @CurrentUser() user: User,
   ) {
-    return this.corrections.amendRent(id, dto, user.id, true);
+    return this.changes.amendRent(id, dto, user.id, true);
   }
 
   @Post(':id/amendments')
@@ -135,7 +145,7 @@ export class LeasesController {
     @Body() dto: LeaseAmendmentDto,
     @CurrentUser() user: User,
   ) {
-    await this.corrections.amendRent(id, dto, user.id);
+    await this.changes.amendRent(id, dto, user.id);
   }
 
   @Patch(':id/amendments/:amendmentId')
@@ -148,7 +158,7 @@ export class LeasesController {
     @Body() dto: UpdateLeaseAmendmentDto,
     @CurrentUser() user: User,
   ) {
-    return this.corrections.correctAmendment(id, amendmentId, dto, user.id);
+    return this.changes.correctAmendment(id, amendmentId, dto, user.id);
   }
 
   @Post(':id/amendments/:amendmentId/cancel')
@@ -161,47 +171,43 @@ export class LeasesController {
     @Body() dto: RentChangeRevisionDto,
     @CurrentUser() user: User,
   ) {
-    return this.corrections.cancelAmendment(id, amendmentId, dto, user.id);
+    return this.changes.cancelAmendment(id, amendmentId, dto, user.id);
   }
 
-  @Get(':id/corrections/versions')
+  @Patch(':id/before-move-in')
   @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
-  @ApiOkResponse({ type: [LeaseCorrectionVersionDto] })
-  correctionVersions(@Param('id', ParseUUIDPipe) id: string) {
-    return this.corrections.versions(id);
-  }
-
-  @Post(':id/corrections/preview')
-  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
-  @ApiCreatedResponse({ type: LeaseCorrectionPreviewDto })
-  previewCorrection(
+  @HttpCode(204)
+  @ApiOperation({ summary: '编辑未履约租约并重新生成首期费用' })
+  editBeforeMoveIn(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: PreviewLeaseCorrectionDto,
+    @Body() dto: EditLeaseDto,
     @CurrentUser() user: User,
   ) {
-    return this.corrections.preview(
-      id,
-      dto,
-      hasPermission(user.role?.permissions ?? [], PERMISSIONS.BILL_ADJUST),
-    );
+    return this.changes.edit(id, dto, user.id);
   }
-
-  @Post(':id/corrections')
+  @Post(':id/term')
   @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
-  @ApiCreatedResponse({ type: LeaseCorrectionResultDto })
-  confirmCorrection(
+  @HttpCode(204)
+  @ApiOperation({ summary: '立即调整租期和自动续住约定' })
+  changeTerm(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: ConfirmLeaseCorrectionDto,
+    @Body() dto: ChangeLeaseTermDto,
     @CurrentUser() user: User,
   ) {
-    return this.corrections.confirm(
-      id,
-      dto,
-      user.id,
-      hasPermission(user.role?.permissions ?? [], PERMISSIONS.BILL_ADJUST),
-    );
+    return this.changes.changeTerm(id, dto, user.id);
   }
-
+  @Post(':id/deposit')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE, PERMISSIONS.BILL_ADJUST)
+  @HttpCode(200)
+  @ApiOkResponse({ type: DepositChangeResultDto })
+  @ApiOperation({ summary: '立即调整房租押金并生成补收或冲减明细' })
+  changeDeposit(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ChangeLeaseDepositDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.changes.changeDeposit(id, dto, user.id);
+  }
   @Post(':id/void')
   @RequirePermissions(PERMISSIONS.CONTRACT_VOID)
   @ApiOperation({ summary: '作废草稿或待首款租约' })

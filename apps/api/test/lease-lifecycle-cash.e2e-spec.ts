@@ -1,3 +1,4 @@
+import { TransferReservation1797638400008 } from '../src/database/migrations/1797638400008-TransferReservation';
 import { ApartmentManagement1797552000000 } from '../src/database/migrations/1797552000000-ApartmentManagement';
 import { LeaseContractLifecycle1797379200000 } from '../src/database/migrations/1797379200000-LeaseContractLifecycle';
 import * as businessDates from '../src/common/utils/date.util';
@@ -477,6 +478,8 @@ describe('租约变更和资金回退', () => {
       const normalized = new NormalizeRentalRelations1797206400000();
       const lifecycleMigration = new LeaseContractLifecycle1797379200000();
       const management = new ApartmentManagement1797552000000();
+      const reservation = new TransferReservation1797638400008();
+      await reservation.down(manager.queryRunner!);
       await management.down(manager.queryRunner!);
       await lifecycleMigration.down(manager.queryRunner!);
       await normalized.down(manager.queryRunner!);
@@ -485,6 +488,7 @@ describe('租约变更和资金回退', () => {
       await normalized.up(manager.queryRunner!);
       await lifecycleMigration.up(manager.queryRunner!);
       await management.up(manager.queryRunner!);
+      await reservation.up(manager.queryRunner!);
     });
     expect(await state(newId)).toEqual(next);
     expect((await state(f.id)).lease.legacyStage).toBe('TRANSFER_OUT_EARLY');

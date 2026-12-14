@@ -1352,6 +1352,15 @@
             }
           },
           {
+            "name": "transferLeaseId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "roomId",
             "required": false,
             "in": "query",
@@ -4204,9 +4213,9 @@
         "tags": ["Leases"]
       }
     },
-    "/api/v1/staff/leases/{id}/corrections/versions": {
-      "get": {
-        "operationId": "LeasesController_correctionVersions",
+    "/api/v1/staff/leases/{id}/before-move-in": {
+      "patch": {
+        "operationId": "LeasesController_editBeforeMoveIn",
         "parameters": [
           {
             "name": "id",
@@ -4217,97 +4226,93 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditLeaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "编辑未履约租约并重新生成首期费用",
+        "tags": ["Leases"]
+      }
+    },
+    "/api/v1/staff/leases/{id}/term": {
+      "post": {
+        "operationId": "LeasesController_changeTerm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeLeaseTermDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "立即调整租期和自动续住约定",
+        "tags": ["Leases"]
+      }
+    },
+    "/api/v1/staff/leases/{id}/deposit": {
+      "post": {
+        "operationId": "LeasesController_changeDeposit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeLeaseDepositDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/LeaseCorrectionVersionDto"
-                  }
+                  "$ref": "#/components/schemas/DepositChangeResultDto"
                 }
               }
             }
           }
         },
-        "tags": ["Leases"]
-      }
-    },
-    "/api/v1/staff/leases/{id}/corrections/preview": {
-      "post": {
-        "operationId": "LeasesController_previewCorrection",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PreviewLeaseCorrectionDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LeaseCorrectionPreviewDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": ["Leases"]
-      }
-    },
-    "/api/v1/staff/leases/{id}/corrections": {
-      "post": {
-        "operationId": "LeasesController_confirmCorrection",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConfirmLeaseCorrectionDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LeaseCorrectionResultDto"
-                }
-              }
-            }
-          }
-        },
+        "summary": "立即调整房租押金并生成补收或冲减明细",
         "tags": ["Leases"]
       }
     },
@@ -9972,6 +9977,18 @@
             "enum": ["MONTHLY", "QUARTERLY", "YEARLY"],
             "type": "string"
           },
+          "autoRenew": {
+            "type": "boolean"
+          },
+          "previousRentAmount": {
+            "type": "number"
+          },
+          "previousDepositAmount": {
+            "type": "number"
+          },
+          "recordedAt": {
+            "type": "string"
+          },
           "waterUnitPrice": {
             "type": "number"
           },
@@ -13474,6 +13491,12 @@
               "$ref": "#/components/schemas/LeaseFee"
             }
           },
+          "effectiveFees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseAgreedFee"
+            }
+          },
           "ref": {
             "type": "string",
             "description": "租约编号（ZL 序列，迁入租约与其外部编号一致）"
@@ -13867,6 +13890,215 @@
           "createdAt"
         ]
       },
+      "LeaseWithRelationsDto": {
+        "type": "object",
+        "properties": {
+          "importHandover": {
+            "nullable": true,
+            "description": "历史来源与收费接续范围，未确认项为 null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportHandoverStateDto"
+              }
+            ]
+          },
+          "renewedFromLeaseId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "managementHandoverId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "plannedTransferDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "待换房标记，值为约定换房日。",
+            "format": "date"
+          },
+          "plannedTransferRoomId": {
+            "type": "string",
+            "nullable": true,
+            "description": "已约定的换入房间。",
+            "format": "uuid"
+          },
+          "checkoutPlan": {
+            "nullable": true,
+            "description": "已登记的退租意向。",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeaseCheckoutPlanDto"
+              }
+            ]
+          },
+          "room": {
+            "$ref": "#/components/schemas/Room"
+          },
+          "tenant": {
+            "$ref": "#/components/schemas/Tenant"
+          },
+          "fees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseFee"
+            }
+          },
+          "effectiveFees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseAgreedFee"
+            }
+          },
+          "ref": {
+            "type": "string",
+            "description": "租约编号（ZL 序列，迁入租约与其外部编号一致）"
+          },
+          "id": {
+            "type": "string"
+          },
+          "roomId": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "startDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "起租日期（UTC 零点的日期）"
+          },
+          "endDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "结束日期（UTC 零点的日期）。\nnull = 自动续租中的「不定期」租约：无固定到期日，退租不构成违约。"
+          },
+          "signedEndDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "最初签约的固定到期日，永久保留。"
+          },
+          "originalEndDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "自动续租前的原结束日（不定期租约留痕；重新设定结束日后为空）"
+          },
+          "autoRenew": {
+            "type": "boolean",
+            "description": "到期是否自动续租（true：到期未登记退房或换房计划则新签无固定期限约）"
+          },
+          "autoRenewedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "最近一次到期自动续租（转入不定期）的时间"
+          },
+          "rentAmount": {
+            "type": "number",
+            "description": "每期租金"
+          },
+          "rentCycle": {
+            "type": "string",
+            "description": "付款周期",
+            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
+          },
+          "masterLeaseId": {
+            "type": "string"
+          },
+          "paymentDay": {
+            "type": "number"
+          },
+          "reservedUntil": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "depositAmount": {
+            "type": "number",
+            "description": "房租押金"
+          },
+          "waterUnitPrice": {
+            "type": "number",
+            "description": "水费单价（元/吨）"
+          },
+          "powerUnitPrice": {
+            "type": "number",
+            "description": "电费单价（元/度）"
+          },
+          "status": {
+            "type": "string",
+            "description": "租约状态",
+            "enum": ["ACTIVE", "TERMINATED", "EXPIRED"]
+          },
+          "occupiesRoom": {
+            "type": "boolean"
+          },
+          "canSettle": {
+            "type": "boolean",
+            "description": "当前占用是否可办理退租或换房。"
+          },
+          "terminatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "此租约占用房间的结束时间。"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "description": "备注"
+          },
+          "hasExpired": {
+            "type": "boolean",
+            "description": "合同已到期或其固定期限已届满。"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "room",
+          "tenant",
+          "fees",
+          "ref",
+          "id",
+          "roomId",
+          "tenantId",
+          "startDate",
+          "endDate",
+          "originalEndDate",
+          "autoRenew",
+          "rentAmount",
+          "rentCycle",
+          "masterLeaseId",
+          "paymentDay",
+          "depositAmount",
+          "waterUnitPrice",
+          "powerUnitPrice",
+          "status",
+          "occupiesRoom",
+          "canSettle",
+          "hasExpired",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
       "LeaseDetailResponseDto": {
         "type": "object",
         "properties": {
@@ -13940,16 +14172,32 @@
               "$ref": "#/components/schemas/LeaseRentChangeRecord"
             }
           },
-          "editableRentChangeIds": {
+          "transferDefaults": {
+            "$ref": "#/components/schemas/LeaseWithRelationsDto"
+          },
+          "transferSuccessorId": {
+            "type": "string"
+          },
+          "planNote": {
+            "type": "string"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "billingDates": {
             "type": "array",
             "items": {
               "type": "string"
             }
           },
-          "effectiveFees": {
+          "transferFromLeaseId": {
+            "type": "string",
+            "nullable": true
+          },
+          "editableRentChangeIds": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/LeaseAgreedFee"
+              "type": "string"
             }
           },
           "room": {
@@ -13962,6 +14210,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/LeaseFee"
+            }
+          },
+          "effectiveFees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseAgreedFee"
             }
           },
           "ref": {
@@ -14087,6 +14341,8 @@
           "deposits",
           "contracts",
           "amendments",
+          "canEdit",
+          "billingDates",
           "room",
           "tenant",
           "fees",
@@ -14116,31 +14372,6 @@
       "LeaseAmendmentDto": {
         "type": "object",
         "properties": {
-          "rentCycle": {
-            "enum": ["MONTHLY"],
-            "type": "string"
-          },
-          "waterUnitPrice": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 99999999.99
-          },
-          "powerUnitPrice": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 99999999.99
-          },
-          "fees": {
-            "description": "新的合同内附加费清单；省略时继续执行原有费用，空清单代表取消全部。",
-            "maxItems": 20,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LeaseFeeInputDto"
-            }
-          },
-          "expectedEffectiveDate": {
-            "type": "string"
-          },
           "effectiveDate": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
@@ -14160,15 +14391,26 @@
             "maxLength": 500,
             "pattern": "\\S"
           },
-          "depositAmount": {
+          "expectedEffectiveDate": {
+            "type": "string"
+          },
+          "waterUnitPrice": {
             "type": "number",
             "minimum": 0,
-            "maximum": 9999999999.99
+            "maximum": 99999999.99
           },
-          "endDate": {
-            "type": "string",
-            "nullable": true,
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          "powerUnitPrice": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 99999999.99
+          },
+          "fees": {
+            "description": "新的合同内附加费清单；省略时继续执行原有费用，空清单代表取消全部。",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseFeeInputDto"
+            }
           }
         },
         "required": ["effectiveDate", "reason"]
@@ -14185,20 +14427,6 @@
       "UpdateLeaseAmendmentDto": {
         "type": "object",
         "properties": {
-          "rentCycle": {
-            "enum": ["MONTHLY"],
-            "type": "string"
-          },
-          "depositAmount": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 9999999999.99
-          },
-          "endDate": {
-            "type": "string",
-            "nullable": true,
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-          },
           "rentAmount": {
             "type": "number",
             "minimum": 0.01,
@@ -14249,301 +14477,123 @@
         },
         "required": ["revision"]
       },
-      "LeaseCorrectionVersionDto": {
+      "EditLeaseDto": {
         "type": "object",
         "properties": {
-          "rentCycle": {
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"],
-            "type": "string"
-          },
-          "versionId": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "revision": {
-            "type": "string"
-          },
-          "startDate": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-          },
-          "paymentDay": {
-            "type": "number",
-            "minimum": 1,
-            "maximum": 31
-          },
-          "rentAmount": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 9999999999.99
-          },
-          "waterUnitPrice": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 99999999.99
-          },
-          "powerUnitPrice": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 99999999.99
-          },
           "fees": {
+            "description": "合同内附加费（如管理费），每条按同一账期随租金收取",
             "maxItems": 20,
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/LeaseFeeInputDto"
             }
           },
-          "note": {
+          "rentAmount": {
+            "type": "number",
+            "minimum": 1
+          },
+          "waterUnitPrice": {
+            "type": "number",
+            "minimum": 1
+          },
+          "powerUnitPrice": {
+            "type": "number",
+            "minimum": 1
+          },
+          "startDate": {
             "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "paymentDay": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 31
           },
           "depositAmount": {
             "type": "number",
             "minimum": 0,
             "maximum": 9999999999.99
           },
+          "autoRenew": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "rentAmount",
+          "waterUnitPrice",
+          "powerUnitPrice",
+          "startDate",
+          "endDate",
+          "revision",
+          "paymentDay",
+          "depositAmount",
+          "autoRenew",
+          "note"
+        ]
+      },
+      "ChangeLeaseTermDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "string"
+          },
           "endDate": {
             "type": "string",
             "nullable": true,
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "autoRenew": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "\\S"
           }
         },
-        "required": [
-          "versionId",
-          "title",
-          "revision",
-          "rentAmount",
-          "waterUnitPrice",
-          "powerUnitPrice",
-          "fees",
-          "note"
-        ]
+        "required": ["revision", "endDate", "autoRenew", "reason"]
       },
-      "PreviewLeaseCorrectionDto": {
+      "ChangeLeaseDepositDto": {
         "type": "object",
         "properties": {
-          "rentCycle": {
-            "enum": ["MONTHLY"],
-            "type": "string"
-          },
-          "versionId": {
-            "type": "string",
-            "format": "uuid"
-          },
           "revision": {
-            "type": "string",
-            "pattern": "^[a-f0-9]{64}$"
+            "type": "string"
           },
           "reason": {
             "type": "string",
             "maxLength": 500,
             "pattern": "\\S"
           },
-          "startDate": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-          },
-          "paymentDay": {
-            "type": "number",
-            "minimum": 1,
-            "maximum": 31
-          },
-          "rentAmount": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 9999999999.99
-          },
-          "waterUnitPrice": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 99999999.99
-          },
-          "powerUnitPrice": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 99999999.99
-          },
-          "fees": {
-            "maxItems": 20,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LeaseFeeInputDto"
-            }
-          },
-          "note": {
-            "type": "string"
-          },
           "depositAmount": {
             "type": "number",
             "minimum": 0,
             "maximum": 9999999999.99
-          },
-          "endDate": {
-            "type": "string",
-            "nullable": true,
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           }
         },
-        "required": [
-          "versionId",
-          "revision",
-          "reason",
-          "rentAmount",
-          "waterUnitPrice",
-          "powerUnitPrice",
-          "fees",
-          "note"
-        ]
+        "required": ["revision", "reason", "depositAmount"]
       },
-      "LeaseCorrectionLineDto": {
+      "DepositChangeResultDto": {
         "type": "object",
         "properties": {
-          "ref": {
-            "type": "string"
+          "statementId": {
+            "type": "string",
+            "description": "本次新开差额单，已抵扣的部分无需再收款。"
           },
-          "name": {
-            "type": "string"
-          },
-          "periodStart": {
-            "type": "string"
-          },
-          "periodEnd": {
-            "type": "string"
-          },
-          "collected": {
-            "type": "number"
-          },
-          "refund": {
-            "type": "number"
-          },
-          "amount": {
-            "type": "number"
+          "remaining": {
+            "type": "number",
+            "description": "本次差额单未结净额，负数为待退。"
           }
         },
-        "required": [
-          "ref",
-          "name",
-          "periodStart",
-          "periodEnd",
-          "collected",
-          "refund",
-          "amount"
-        ]
-      },
-      "LeaseCorrectionPreviewDto": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string"
-          },
-          "lines": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LeaseCorrectionLineDto"
-            }
-          },
-          "nextBillingDate": {
-            "type": "string"
-          }
-        },
-        "required": ["token", "lines"]
-      },
-      "ConfirmLeaseCorrectionDto": {
-        "type": "object",
-        "properties": {
-          "rentCycle": {
-            "enum": ["MONTHLY"],
-            "type": "string"
-          },
-          "versionId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "revision": {
-            "type": "string",
-            "pattern": "^[a-f0-9]{64}$"
-          },
-          "reason": {
-            "type": "string",
-            "maxLength": 500,
-            "pattern": "\\S"
-          },
-          "startDate": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-          },
-          "paymentDay": {
-            "type": "number",
-            "minimum": 1,
-            "maximum": 31
-          },
-          "rentAmount": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 9999999999.99
-          },
-          "waterUnitPrice": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 99999999.99
-          },
-          "powerUnitPrice": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 99999999.99
-          },
-          "fees": {
-            "maxItems": 20,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LeaseFeeInputDto"
-            }
-          },
-          "note": {
-            "type": "string"
-          },
-          "depositAmount": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 9999999999.99
-          },
-          "endDate": {
-            "type": "string",
-            "nullable": true,
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-          },
-          "requestId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "previewToken": {
-            "type": "string",
-            "pattern": "^[a-f0-9]{64}$"
-          }
-        },
-        "required": [
-          "versionId",
-          "revision",
-          "reason",
-          "rentAmount",
-          "waterUnitPrice",
-          "powerUnitPrice",
-          "fees",
-          "note",
-          "requestId",
-          "previewToken"
-        ]
-      },
-      "LeaseCorrectionResultDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          }
-        },
-        "required": ["id"]
+        "required": ["remaining"]
       },
       "RenewLeaseDto": {
         "type": "object",
@@ -14640,6 +14690,17 @@
             "type": "string",
             "description": "约定换入的房间。",
             "format": "uuid"
+          },
+          "planNote": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "previousRoomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "previousDate": {
+            "type": "string"
           }
         },
         "required": ["handoverDate", "targetRoomId"]
@@ -14685,10 +14746,28 @@
             "description": "本次实际退还的钥匙押金总额，未退填 0。",
             "minimum": 0
           },
+          "fees": {
+            "description": "附加费与新签、变更口径一致；不传沿用原约，空数组清空。",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseFeeInputDto"
+            }
+          },
+          "rentAmount": {
+            "type": "number",
+            "description": "新租约每期租金（缺省预填旧租约租金）",
+            "minimum": 0
+          },
           "roomDepositAmount": {
             "type": "number",
             "description": "房租押金，续约时须与原合同一致。",
             "minimum": 0
+          },
+          "handoverDate": {
+            "type": "string",
+            "description": "约定换房日，也是新房起租日。",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
           "finalWaterReading": {
             "type": "number",
@@ -14700,22 +14779,27 @@
             "minimum": 0,
             "description": "原房电表终读数（度），用于尾期电费结算"
           },
-          "handoverDate": {
-            "type": "string",
-            "description": "约定换房日，也是新房起租日。",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-          },
           "transferFeeAmount": {
             "type": "number",
             "description": "双方协商的换房费用（元），计入原房结算。缺省或为零时不收费。",
             "minimum": 0
+          },
+          "collectFirst": {
+            "type": "boolean"
+          },
+          "newEndDate": {
+            "type": "string",
+            "nullable": true
           }
         },
-        "required": ["finalWaterReading", "finalPowerReading", "handoverDate"]
+        "required": ["handoverDate", "finalWaterReading", "finalPowerReading"]
       },
       "TransferSettlementQuoteDto": {
         "type": "object",
         "properties": {
+          "firstAmount": {
+            "type": "number"
+          },
           "roomDepositDifference": {
             "type": "number",
             "description": "新约押金减去原房可用押金，正数补收、负数退回。"
@@ -14839,6 +14923,16 @@
             "type": "boolean",
             "description": "新租约到期是否自动续租（F-21，缺省沿用旧租约设置）"
           },
+          "handoverDate": {
+            "type": "string",
+            "description": "约定换房日，也是新房起租日。",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "targetRoomId": {
+            "type": "string",
+            "description": "约定换入的房间。",
+            "format": "uuid"
+          },
           "finalWaterReading": {
             "type": "number",
             "minimum": 0,
@@ -14860,32 +14954,26 @@
             "description": "新房电表起始读数（度）"
           },
           "newEndDate": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
+          },
+          "collectFirst": {
+            "type": "boolean"
           },
           "transferFeeAmount": {
             "type": "number",
             "description": "双方协商的换房费用（元），计入原房结算。缺省或为零时不收费。",
             "minimum": 0
-          },
-          "handoverDate": {
-            "type": "string",
-            "description": "约定换房日，也是新房起租日。",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-          },
-          "targetRoomId": {
-            "type": "string",
-            "description": "约定换入的房间。",
-            "format": "uuid"
           }
         },
         "required": [
+          "handoverDate",
+          "targetRoomId",
           "finalWaterReading",
           "finalPowerReading",
           "initialWaterReading",
           "initialPowerReading",
-          "newEndDate",
-          "handoverDate",
-          "targetRoomId"
+          "newEndDate"
         ]
       },
       "TerminateLeaseResultDto": {

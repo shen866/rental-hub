@@ -26,7 +26,8 @@ type StatusLease = Pick<
 function describeLease(lease: StatusLease, plan: StatusLease['checkoutPlan']) {
   if (lease.plannedTransferDate)
     return {
-      title: '待换房',
+      title:
+        lease.plannedTransferDate <= businessToday() ? '换房待结算' : '待换房',
       detail: `约定换房日 ${formatDate(lease.plannedTransferDate)}`,
     };
   if (plan) {

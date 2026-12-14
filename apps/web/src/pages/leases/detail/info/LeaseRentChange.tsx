@@ -1,5 +1,4 @@
-import LeaseTermOptions from '../../LeaseTermOptions';
-import { leaseEndDate, leaseTermMonths, termRule } from '../../lease-term';
+import { Selector } from 'antd-mobile';
 import { Dialog } from 'antd-mobile';
 import { useState } from 'react';
 import { Switch } from 'antd-mobile';
@@ -19,17 +18,15 @@ import {
   type LeaseRentChangeRecord,
   type LeaseDetailResponseDto,
 } from '@rental-hub/api-client';
-import DateField from '../../../../components/DateField';
+
 import Form from '../../../../components/Form';
 import FullPageTaskLayout from '../../../../components/FullPageTaskLayout';
 import type { PopupTransition } from '../../../../hooks/usePopupTarget';
 import { amountRule } from '../../../../lib/amount-rule';
-import { businessToday, getErrorMessage } from '../../../../lib/format';
+import { getErrorMessage } from '../../../../lib/format';
 
 type Values = {
-  effectiveDate: string;
-  depositAmount?: string;
-  termMonths?: string;
+  effectiveDate: string[];
   rentAmount?: string;
   paymentDay?: string;
   reason: string;
@@ -50,19 +47,13 @@ export default function LeaseRentChange({
   onClose: () => void;
   transition: PopupTransition;
 }) {
-  const startDate = lease.startDate.slice(0, 10);
-  const initialMonths = leaseTermMonths(startDate, pending?.endDate);
-  const existingEnd = initialMonths
-    ? undefined
-    : (pending?.endDate ?? undefined);
   const client = useQueryClient();
   const [changesFees, setChangesFees] = useState(pending?.fees !== undefined);
-  const [noEndDate, setNoEndDate] = useState(pending?.endDate === null);
   const mutation = {
     onSuccess: async () => {
       Toast.show({
         icon: 'success',
-        content: pending ? '待生效变更已更正' : '协商变更已登记',
+        content: pending ? '待生效变更已更正' : '租金及费用调整已登记',
       });
       onClose();
       await client.invalidateQueries();
@@ -75,18 +66,10 @@ export default function LeaseRentChange({
   const busy =
     previewAmendment.isPending || amend.isPending || correct.isPending;
 
-  /** 保留未填写字段的继承语义，同时支持零元、空费用清单和不定期。 */
+  /** 保留未填写字段的继承语义，同时支持零元、空费用清单。 */
   function submit(values: Values) {
     const data = {
       reason: values.reason,
-      endDate: noEndDate
-        ? null
-        : values.termMonths
-          ? leaseEndDate(startDate, values.termMonths)
-          : existingEnd,
-      depositAmount: values.depositAmount
-        ? Number(values.depositAmount)
-        : undefined,
       rentAmount: values.rentAmount ? Number(values.rentAmount) : undefined,
       paymentDay: values.paymentDay ? Number(values.paymentDay) : undefined,
       waterUnitPrice: values.waterUnitPrice
@@ -106,13 +89,14 @@ export default function LeaseRentChange({
     } else {
       const request = {
         id: lease.id,
-        data: { ...data, effectiveDate: values.effectiveDate },
+        data: { ...data, effectiveDate: values.effectiveDate[0] },
       };
       previewAmendment.mutate(request, {
         onError: mutation.onError,
         onSuccess: ({ data: result }) => {
           void Dialog.confirm({
-            title: '确认协商变更',
+            title: '确认租金及费用调整',
+            confirmText: '登记调整',
             content:
               '从 ' + result.effectiveDate + ' 开始的账期整期按新条款出账。',
             onConfirm: () =>
@@ -132,19 +116,19 @@ export default function LeaseRentChange({
   return (
     <FullPageTaskLayout
       {...transition}
-      label={pending ? '更正待生效变更' : '协商变更'}
+      label={pending ? '修改待生效调整' : '租金及费用调整'}
       onClose={busy ? undefined : onClose}
     >
       <Form
         onFinish={submit}
         initialValues={{
-          effectiveDate: businessToday(),
+          effectiveDate: lease.billingDates?.slice(0, 1),
           rentAmount: pending?.rentAmount?.toString(),
-          depositAmount: pending?.depositAmount?.toString(),
+
           paymentDay: pending?.paymentDay?.toString(),
           waterUnitPrice: pending?.waterUnitPrice?.toString(),
           powerUnitPrice: pending?.powerUnitPrice?.toString(),
-          termMonths: initialMonths,
+
           reason: pending?.reason,
           fees: toLeaseFeeFormValues(
             pending?.fees ?? lease.effectiveFees ?? lease.fees,
@@ -157,37 +141,22 @@ export default function LeaseRentChange({
             loading={busy}
             disabled={busy}
           >
-            {pending ? '保存更正' : '登记变更'}
+            {pending ? '保存调整' : '确认调整'}
           </Form.Submit>
         }
       >
         {!pending && (
           <Form.Item
             name="effectiveDate"
-            label="约定变更日"
-            rules={[{ required: true }]}
+            label="生效账期"
+            rules={[{ required: true, type: 'array', min: 1 }]}
           >
-            <DateField minDate={businessToday()} />
-          </Form.Item>
-        )}
-        <Form.Item
-          name="depositAmount"
-          label="变更后的房租押金"
-          rules={[amountRule(0, 9999999999.99)]}
-        >
-          <Input className="field-input" inputMode="decimal" />
-        </Form.Item>
-        <label className="flex items-center gap-2">
-          <Switch checked={noEndDate} onChange={setNoEndDate} />
-          改为不定期
-        </label>
-        {!noEndDate && (
-          <Form.Item
-            name="termMonths"
-            label="变更后的总租期（月）"
-            rules={[termRule(startDate)]}
-          >
-            <LeaseTermOptions startDate={startDate} existingEnd={existingEnd} />
+            <Selector
+              options={(lease.billingDates ?? []).map((value) => ({
+                label: value,
+                value,
+              }))}
+            />
           </Form.Item>
         )}
         <Form.Item
@@ -246,7 +215,7 @@ export default function LeaseRentChange({
         <p className="meta-text">
           {pending
             ? '更正后的条款沿用原定生效账期。'
-            : '下一个尚未出账的账期整期按新条款办理。'}
+            : '从所选账期起整期执行，已出账费用保持不变。'}
         </p>
       </Form>
     </FullPageTaskLayout>

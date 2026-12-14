@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import usePageBack from '../../../hooks/usePageBack';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Dialog, Toast } from 'antd-mobile';
@@ -33,6 +34,7 @@ export default function LeaseTransferPage() {
   const allowed = ['lease:view', 'lease:manage', 'room:view'].every(
     (permission) => hasPermission(user, permission),
   );
+  const [changing, setChanging] = useState(false);
   const query = useLeasesControllerGetById(id, {
     query: { enabled: allowed && !!id },
   });
@@ -109,10 +111,25 @@ export default function LeaseTransferPage() {
           onRetry={() => void query.refetch()}
         >
           {eligible &&
-            (handoverDate && targetId ? (
+            (handoverDate && targetId && !changing ? (
               <>
                 <section className={`card-frame ${styles.panel} p-4`}>
                   <h2>待换房 · {handoverDate}</h2>
+                  {lease.planNote && <p>{lease.planNote}</p>}
+                  {lease.rentChanges?.some(
+                    (c) => !c.cancelledAt && c.effectiveDate > handoverDate,
+                  ) && (
+                    <p className="meta-text">
+                      交接日后的变更不会自动转入新约，请重新核对条款。
+                    </p>
+                  )}
+                  <Button
+                    size="small"
+                    fill="outline"
+                    onClick={() => setChanging(true)}
+                  >
+                    修改计划
+                  </Button>
                   <p>
                     {[lease.room?.apartment?.name, lease.room?.roomNo]
                       .filter(Boolean)
@@ -145,7 +162,7 @@ export default function LeaseTransferPage() {
                 {handoverDate <= businessToday() && (
                   <LeaseTransferForm
                     key={id + handoverDate + targetId}
-                    lease={lease}
+                    lease={{ ...lease, ...lease.transferDefaults }}
                     newStartDate={handoverDate}
                     selectedRoomId={targetId}
                   />
@@ -155,7 +172,21 @@ export default function LeaseTransferPage() {
               <LeaseTransferPlanForm
                 key={id}
                 lease={lease}
-                sourceField={sourceField}
+                onSaved={() => setChanging(false)}
+                sourceField={
+                  <>
+                    {sourceField}
+                    {changing && (
+                      <Button
+                        size="small"
+                        fill="none"
+                        onClick={() => setChanging(false)}
+                      >
+                        返回原计划
+                      </Button>
+                    )}
+                  </>
+                }
               />
             ))}
         </AsyncContent>

@@ -19,6 +19,7 @@ export type LeaseSettlementInput = TerminateLeaseDto & {
   canCollect?: boolean;
   transferRoomDeposit?: number;
   moveOutOn?: string;
+  signForCollection?: () => Promise<string>;
 };
 
 /** 退租结算账单的租金与水电条目：原周期账单保持不变，差额与尾期水电在此轧差 */

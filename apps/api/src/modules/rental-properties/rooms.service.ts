@@ -57,7 +57,7 @@ export class RoomsService extends RoomRecordsService {
             apartment: { canRent: true },
             id: Raw<string>(
               (id) =>
-                `NOT EXISTS (SELECT 1 FROM (${openBookingsSql}) booked WHERE booked."roomId" = ${id})` +
+                `NOT EXISTS (SELECT 1 FROM (${openBookingsSql}) booked WHERE booked."roomId" = ${id}) AND NOT EXISTS (SELECT FROM lease_transfer_plans p WHERE p."targetRoomId"=${id})` +
                 (periodBlockedRooms.length
                   ? ` AND ${id} NOT IN (:...periodBlockedRooms)`
                   : ''),
@@ -94,7 +94,9 @@ export class RoomsService extends RoomRecordsService {
       .createQueryBuilder('room')
       .innerJoinAndSelect('room.apartment', 'apartment')
       .where('(room."importBatchId" IS NULL OR room."managedAt" IS NOT NULL)')
-      .orderBy('room.createdAt', 'DESC');
+      .orderBy('room.createdAt', 'DESC')
+      .addOrderBy('room.roomNo', 'ASC')
+      .addOrderBy('room.id', 'ASC');
     if (query.roomId)
       qb.andWhere('room.id = :roomId', { roomId: query.roomId });
     if (query.apartmentId)
@@ -124,6 +126,11 @@ export class RoomsService extends RoomRecordsService {
         {
           bookingId: query.bookingId,
         },
+      );
+    if (query.availableFrom)
+      qb.andWhere(
+        'NOT EXISTS (SELECT FROM lease_transfer_plans p WHERE p."targetRoomId"=room.id AND p."leaseId" IS DISTINCT FROM CAST(:transfer AS uuid))',
+        { transfer: query.transferLeaseId ?? null },
       );
     if (query.availableFrom) qb.andWhere('apartment."canRent"');
     if (query.availableFrom && blockedIds.length)

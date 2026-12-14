@@ -103,6 +103,14 @@ export class DepositService {
     return deposit;
   }
 
+  async unlinkUnpaidInitial(manager: EntityManager, leaseId: string) {
+    await manager
+      .getRepository(Deposit)
+      .update(
+        { leaseId, type: DepositType.ROOM, paidAmount: 0 },
+        { billId: null },
+      );
+  }
   /** 按真实押金余额建立期初台账，历史收款只作快照、不计入当日现金流。 */
   async createOpeningBalance(
     manager: EntityManager,
