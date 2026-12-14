@@ -201,7 +201,18 @@ async function verifyMember(d) {
   await d.click('添加成员');
   await d.see('已启用');
   const staff = await client(true);
+  // 登录重定向不能等待浏览器为详情动画捕获快照。
+  await staff.page.addInitScript(() => {
+    const start = document.startViewTransition?.bind(document);
+    if (!start) return;
+    document.startViewTransition = (...args) => {
+      if (location.pathname === '/login')
+        throw new Error('登录重定向不应启动详情转场');
+      return start(...args);
+    };
+  });
   await staff.page.goto(origin + '/more');
+  await staff.page.waitForURL('**/login');
   await staff.login('clerk04', teamPassword);
   await staff.page.waitForURL('**/more');
   await staff.see('测试管家');
@@ -256,6 +267,7 @@ try {
     await verifyMember(d);
     assert.deepEqual(errors, []);
   } catch (error) {
+    console.error(errors);
     for (const page of browser.contexts().flatMap((c) => c.pages()))
       console.error(
         page.url(),
