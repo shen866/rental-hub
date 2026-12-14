@@ -353,6 +353,7 @@ export default function MigrationBatchPage() {
       {tabs && panel === 'records' && (
         <div>
           <Tabs
+            activeLineMode="fixed"
             className="content-tabs"
             aria-label="迁入详情页签"
             activeKey={sheet}

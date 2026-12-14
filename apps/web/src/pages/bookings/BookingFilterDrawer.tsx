@@ -1,5 +1,6 @@
-import { Input, Selector } from 'antd-mobile';
+import { Input } from 'antd-mobile';
 import type { BookingsControllerListParams } from '@rental-hub/api-client';
+import Selector from '../../components/Selector';
 import Form from '../../components/Form';
 import FilterPanel from '../../components/FilterPanel';
 

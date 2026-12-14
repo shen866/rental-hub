@@ -119,6 +119,7 @@ export default function WorkOrdersPage() {
     else if (action === 'accept') mutations.accept.mutate({ id });
   };
 
+  const filtered = Boolean(type || scope || apartmentId);
   const stages = Object.values(WorkOrderDtoStatus).filter((stage) =>
     scope === 'OPEN'
       ? stage !== 'COMPLETED'
@@ -129,7 +130,7 @@ export default function WorkOrdersPage() {
   return (
     <DetailPageLayout title="工单" back="/dashboard">
       {(canView || canCreate) && (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3 lg:items-start">
           {canView && (
             <WorkOrderFilterDrawer
               filters={{ type, scope, apartmentId }}
@@ -153,7 +154,7 @@ export default function WorkOrdersPage() {
           </p>
         </Card>
       )}
-      {desktop && canView ? (
+      {desktop && canView && orders.length > 0 ? (
         <>
           <div className="flex items-baseline justify-between [&_span]:text-muted [&_span]:text-ui-meta">
             <h2>工单看板</h2>
@@ -192,13 +193,6 @@ export default function WorkOrdersPage() {
               );
             })}
           </div>
-          <AsyncContent
-            loading={list.isLoading}
-            error={list.data ? null : list.error}
-            onRetry={() => void list.refetch()}
-          >
-            {null}
-          </AsyncContent>
         </>
       ) : (
         <section className="card-grid card-grid-feedback">
@@ -207,7 +201,13 @@ export default function WorkOrdersPage() {
               loading={list.isLoading}
               error={list.data ? null : list.error}
               empty={!orders.length}
-              emptyDescription="没有符合条件的工单"
+              emptyDescription={filtered ? '没有符合条件的工单' : '暂无工单'}
+              emptyHint={
+                !filtered && canCreate
+                  ? '使用上方「创建工单」安排维修、保洁或装修'
+                  : undefined
+              }
+              onClear={filtered ? () => setFilters({}) : undefined}
               onRetry={() => void list.refetch()}
             >
               {orders.map((order) => (

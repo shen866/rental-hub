@@ -37,9 +37,9 @@ export default function ApartmentLedgerCard({
           <RightOutline aria-hidden="true" />
         </header>
         <div
-          className="max-lg:[--metric-columns:repeat(auto-fit,minmax(min(100%,128px),1fr))] max-lg:[&>:nth-child(3)]:col-span-full
-          max-lg:[&>:nth-child(3)]:row-start-1 max-lg:[&>:nth-child(3)_strong]:text-ui-metric
-          max-lg:[&>:nth-child(3)_strong]:leading-ui-display metric-grid"
+          className="metric-grid [&>div]:basis-[45%]
+            [&>:nth-child(3)]:order-first [&>div:nth-child(3)]:basis-full
+            [&>:nth-child(3)_strong]:text-ui-metric [&>:nth-child(3)_strong]:leading-ui-display"
         >
           {[
             {
@@ -62,7 +62,7 @@ export default function ApartmentLedgerCard({
                   : formatMoney(row.vacancyCost),
             },
           ].map(({ label, value, color }) => (
-            <div className="min-w-0" key={label}>
+            <div key={label}>
               <span className="metric-label">{label}</span>
               <strong className={`metric-value ${color ?? ''}`}>{value}</strong>
             </div>

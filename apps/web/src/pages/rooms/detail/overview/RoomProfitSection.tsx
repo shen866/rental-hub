@@ -22,6 +22,7 @@ export default function RoomProfitSection({ roomId }: { roomId: string }) {
         loading={query.isLoading}
         error={query.error}
         empty={!ledger}
+        emptyDescription="所选月份暂无房间经营记录"
         onRetry={() => void query.refetch()}
       >
         {ledger && (
@@ -31,7 +32,7 @@ export default function RoomProfitSection({ roomId }: { roomId: string }) {
               { label: '分摊成本', value: formatMoney(ledger.payable) },
               { label: '经营毛利', value: formatMoney(ledger.grossProfit) },
             ].map(({ label, value }) => (
-              <div className="min-w-0" key={label}>
+              <div key={label}>
                 <span className="metric-label">{label}</span>
                 <strong className="metric-value">{value}</strong>
               </div>

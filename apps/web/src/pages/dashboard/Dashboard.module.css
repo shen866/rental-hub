@@ -31,15 +31,11 @@
 
   .summary {
     @apply rounded-ui-summary bg-right bg-no-repeat p-5 shadow-ui-card;
+    container-type: inline-size;
     --metric-label-color: var(--summary-ink);
     color: var(--summary-ink);
     background-image:
-      url('./apartment-floor-plan.svg'),
-      linear-gradient(
-        120deg,
-        color-mix(in srgb, var(--adm-color-primary) 78%, black),
-        var(--adm-color-primary)
-      );
+      url('./apartment-floor-plan.svg'), var(--summary-gradient);
     background-size:
       min(52%, 260px) auto,
       cover;
@@ -50,7 +46,10 @@
 
     & strong {
       @apply text-ui-total leading-ui-display font-bold;
-      overflow-wrap: anywhere;
+      &[data-long] {
+        font-size: clamp(1.5rem, 10cqi, var(--text-total));
+      }
+      white-space: nowrap;
     }
   }
 
@@ -60,12 +59,19 @@
   }
 
   .metrics {
-    @apply mx-0 mt-4 mb-0 grid grid-cols-2 gap-3 pt-3;
+    @apply mx-0 mt-4 mb-0 flex flex-wrap gap-3 pt-3;
+    & > div {
+      flex: 1 0 7rem;
+      min-width: min-content;
+    }
+    & dd > span {
+      white-space: nowrap;
+    }
     border-top: 1px solid var(--summary-divider);
   }
 
   .detailsLink {
-    @apply mt-4 text-start font-semibold;
+    @apply mt-4 min-h-11 text-start font-semibold;
     --adm-button-background-color: transparent;
     --adm-button-border-color: var(--summary-divider);
     --adm-button-text-color: var(--summary-ink);

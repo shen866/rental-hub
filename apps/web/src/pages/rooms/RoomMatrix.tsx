@@ -44,9 +44,15 @@ export default function RoomMatrix<T extends MatrixRoom>({
     hover:bg-[color:color-mix(in_srgb,currentColor_7%,var(--surface))]
     focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary
     aria-pressed:border-primary aria-pressed:[box-shadow:inset_0_0_0_1px_var(--adm-color-primary)]
-    box-border h-16 w-full justify-center rounded-field px-1.5 py-1`;
+    box-border ${showListingInfo ? 'h-20' : 'h-16'} w-full justify-center rounded-field px-1.5 py-1`;
   return (
-    <div className="grid gap-1.5 grid-cols-[repeat(auto-fill,minmax(min(100%,108px),1fr))]">
+    <div
+      className={
+        showListingInfo
+          ? 'grid gap-1.5 grid-cols-[repeat(auto-fill,minmax(min(100%,122px),1fr))]'
+          : 'grid gap-1.5 grid-cols-[repeat(auto-fill,minmax(min(100%,108px),1fr))]'
+      }
+    >
       {rooms.map((room) => {
         const statusLabel = roomStatusLabels[room.status];
         const maintaining = room.maintenanceStatus === 'MAINTENANCE';
@@ -106,9 +112,9 @@ export default function RoomMatrix<T extends MatrixRoom>({
               </span>
             </div>
             {rent && (
-              <span className="text-ink flex w-full items-baseline justify-between gap-1 whitespace-nowrap text-ui-caption leading-4">
+              <span className="text-ink flex w-full flex-wrap items-baseline justify-between gap-x-1 whitespace-nowrap text-ui-caption leading-4">
                 <span className="text-muted">月租</span>
-                <b className="truncate tabular-nums" title={rent}>
+                <b className="tabular-nums" title={`月租 ${rent}`}>
                   {rent}
                 </b>
               </span>

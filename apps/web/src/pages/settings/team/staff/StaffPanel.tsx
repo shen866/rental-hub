@@ -116,9 +116,11 @@ export default function StaffPanel() {
           loading={users.isLoading}
           error={users.isFetchNextPageError ? null : users.error}
           empty={!items.length}
+          emptyDescription="暂无系统成员"
+          emptyHint="使用上方「添加」创建成员账号"
           onRetry={() => void users.refetch()}
         >
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] [align-items:start] gap-3">
+          <div className="card-grid items-start gap-3">
             {items.map((member) => (
               <StaffMemberListItem
                 key={member.id}

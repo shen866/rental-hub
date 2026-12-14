@@ -17,7 +17,7 @@ export default function ApartmentOverview({
   const data = query.data?.data;
   return (
     <section className="grid gap-2 mt-3 pt-3 [border-top:1px_solid_var(--line)]">
-      <div className="grid grid-cols-[1fr_minmax(0,8rem)] items-center gap-2">
+      <div className="grid grid-cols-[1fr_auto] items-center gap-2">
         <h2>经营概况</h2>
         <MonthField value={period} onChange={onPeriodChange} />
       </div>
@@ -26,26 +26,26 @@ export default function ApartmentOverview({
         error={query.error}
         onRetry={() => void query.refetch()}
       >
-        <div className="grid grid-cols-3 gap-y-2 gap-x-2">
-          <div className="min-w-0">
+        <div className="metric-grid mt-0 border-0 pt-0 [&>div]:basis-[30%]">
+          <div>
             <span className="metric-label">应收</span>
-            <strong className="metric-value text-primary">
+            <strong className="metric-value text-income">
               {formatMoney(data?.receivable)}
             </strong>
           </div>
-          <div className="min-w-0">
+          <div>
             <span className="metric-label">应付</span>
-            <strong className="metric-value">
+            <strong className="metric-value text-expense">
               {formatMoney(data?.payable)}
             </strong>
           </div>
-          <div className="min-w-0">
+          <div>
             <span className="metric-label">经营毛利</span>
             <strong className="metric-value">
               {formatMoney(data?.grossProfit)}
             </strong>
           </div>
-          <div className="min-w-0">
+          <div>
             <span className="metric-label">出租率</span>
             <strong className="metric-value">
               {data?.occupancy == null
@@ -53,13 +53,13 @@ export default function ApartmentOverview({
                 : `${Math.round(data.occupancy * 100)}%`}
             </strong>
           </div>
-          <div className="min-w-0">
+          <div>
             <span className="metric-label">有效租约</span>
             <strong className="metric-value">
               {data?.effectiveLeaseCount ?? 0} 份
             </strong>
           </div>
-          <div className="min-w-0">
+          <div>
             <span className="metric-label">空置天数</span>
             <strong className="metric-value">
               {data?.vacancyDays == null ? '不可用' : `${data.vacancyDays} 天`}

@@ -103,8 +103,8 @@ export default function LeaseListCard({
         </div>
       </header>
       <div className="mt-2 flex flex-wrap items-end gap-2">
-        <div className="flex min-w-0 flex-1 basis-auto items-end gap-2 tabular-nums">
-          <strong className="text-xl leading-ui-display">
+        <div className="flex min-w-0 flex-1 basis-auto flex-wrap items-end gap-2 tabular-nums">
+          <strong className="text-xl leading-ui-display whitespace-nowrap">
             <span className="sr-only">每月固定费用</span>
             {formatMoney(lease.monthlyFixedAmount)}
           </strong>
@@ -118,10 +118,10 @@ export default function LeaseListCard({
                       <span className="text-ui-meta text-muted">+</span>
                     )}
                     <div className="min-w-0">
-                      <span className="block text-[11px] leading-tight text-muted">
+                      <span className="block text-ui-meta leading-tight text-muted">
                         {item.name}
                       </span>
-                      <span className="block text-ui-meta">
+                      <span className="block whitespace-nowrap text-ui-meta">
                         {formatMoney(item.amount)}
                       </span>
                     </div>

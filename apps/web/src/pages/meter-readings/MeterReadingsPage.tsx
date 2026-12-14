@@ -71,7 +71,7 @@ export default function MeterReadingsPage() {
   const [shownTask, detailTransition] = usePopupTarget(detailTask);
   const [formTask, taskTransition] = usePopupTarget(task);
   const [showImport, importTransition] = usePopupTarget(importVisible);
-  const [focusLeaseId] = useState(
+  const [focusLeaseId, setFocusLeaseId] = useState(
     () => searchParams.get('leaseId') ?? undefined,
   );
   const [focusMonth] = useState(() => searchParams.get('month') ?? undefined);
@@ -92,7 +92,7 @@ export default function MeterReadingsPage() {
   const tasks = rooms.data?.data.items ?? [];
 
   useEffect(() => {
-    if (focusConsumed || rooms.isLoading || !focusLeaseId) return;
+    if (focusConsumed || !rooms.isSuccess || !focusLeaseId) return;
     const target = tasks.find(
       (item) =>
         item.leaseId === focusLeaseId &&
@@ -107,7 +107,18 @@ export default function MeterReadingsPage() {
       });
     }
     setFocusConsumed(true);
-  }, [rooms.isLoading, focusConsumed, focusLeaseId, focusMonth, tasks]);
+  }, [rooms.isSuccess, focusConsumed, focusLeaseId, focusMonth, tasks]);
+
+  const filtered = Boolean(
+    focusLeaseId ||
+    apartmentId ||
+    taskFilter !== DEFAULT_READING_TASK_QUERY.upcomingDays,
+  );
+  function clearFilters() {
+    setFocusLeaseId(undefined);
+    setApartmentId('');
+    setTaskFilter(DEFAULT_READING_TASK_QUERY.upcomingDays);
+  }
 
   const taskName = (item: MeterReadingTaskDto) =>
     `${item.apartmentName} · ${item.roomNo}`;
@@ -179,7 +190,11 @@ export default function MeterReadingsPage() {
           loading={rooms.isLoading}
           error={rooms.error}
           empty={!tasks.length}
-          emptyDescription="暂无房间抄表任务"
+          emptyDescription={
+            filtered ? '没有符合条件的抄表任务' : '当前时段暂无抄表任务'
+          }
+          emptyHint={filtered ? undefined : '可扩大天数范围查看后续任务'}
+          onClear={filtered ? clearFilters : undefined}
           onRetry={() => void rooms.refetch()}
         >
           <div className={desktop ? 'flex flex-col gap-0' : 'grid gap-2'}>

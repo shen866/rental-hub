@@ -33,8 +33,8 @@ const DISPLAY_BATCH = 20;
 const statuses = ['未收齐', '全部', '已结清', '待退款'];
 
 const sortOptions = [
-  { value: 'issued', label: '按出账时间排序' },
-  { value: 'amount', label: '按金额排序' },
+  { value: 'issued', label: '出账时间' },
+  { value: 'amount', label: '金额' },
 ];
 
 /** 以应收截止月份浏览账单。 */
@@ -149,6 +149,7 @@ export default function BillsPage() {
             <div className="flex items-center gap-2 max-lg:flex-wrap max-lg:gap-y-1">
               <Button
                 aria-label="搜索账单"
+                className="touch-action-button text-lg"
                 aria-expanded={searchOpen}
                 size="small"
                 onClick={() => {
@@ -156,18 +157,23 @@ export default function BillsPage() {
                   setSearch('');
                 }}
               >
-                <SearchOutline />
+                <SearchOutline aria-hidden="true" />
               </Button>
               <Button
                 aria-label="更多账单操作"
+                className="touch-action-button text-lg"
                 aria-expanded={moreOpen}
                 size="small"
                 onClick={() => setMoreOpen(true)}
               >
-                <MoreOutline />
+                <MoreOutline aria-hidden="true" />
               </Button>
               {!!pendingMeterBills.length && (
-                <Button size="small" onClick={() => setBatchMeterOpen(true)}>
+                <Button
+                  className="touch-action-button"
+                  size="small"
+                  onClick={() => setBatchMeterOpen(true)}
+                >
                   批量补抄水电
                 </Button>
               )}
@@ -177,6 +183,7 @@ export default function BillsPage() {
             <SearchBar
               className="list-search"
               aria-label="搜索账单号、租客或房间"
+              autoFocus
               placeholder="搜索账单号、租客或房间"
               value={search}
               onChange={(value) => {
@@ -186,6 +193,7 @@ export default function BillsPage() {
             />
           )}
           <Tabs
+            activeLineMode="fixed"
             className="content-tabs"
             style={{ '--content-padding': '0' }}
             aria-label="账单状态"
@@ -199,11 +207,12 @@ export default function BillsPage() {
             )}
           </Tabs>
           <div
-            className="flex items-center justify-between gap-3 flex-wrap my-3 mx-0 text-muted text-[12px]
-            [&_h2]:text-[16px] [&_h2]:text-ink [&_h2]:m-0 [&_small]:ml-2 [&_small]:text-muted max-lg:my-0"
+            className="flex items-center justify-between gap-3 flex-wrap text-muted text-ui-secondary
+            [&_h2]:text-[16px] [&_h2]:text-ink [&_h2]:m-0 [&_small]:ml-2 [&_small]:text-muted"
           >
             <h2>账单明细{query.data && <small>{bills.length} 张</small>}</h2>
             <Segmented
+              className="view-switch"
               aria-label="账单排序方式"
               options={sortOptions}
               value={sort}
@@ -217,10 +226,33 @@ export default function BillsPage() {
             loading={query.isLoading}
             error={query.error}
             empty={!bills.length}
-            emptyDescription="暂无符合条件的账单"
+            emptyDescription={
+              keyword
+                ? '没有找到匹配的账单'
+                : dueToday
+                  ? '今天没有到期账单'
+                  : !monthlyBills.data?.length
+                    ? '所选月份暂无账单'
+                    : `没有「${status}」账单`
+            }
+            emptyHint={
+              !keyword && !dueToday && !monthlyBills.data?.length
+                ? '可切换月份查看其他账单'
+                : undefined
+            }
+            onClear={
+              keyword ||
+              dueToday ||
+              (status !== '全部' && monthlyBills.data?.length)
+                ? () => {
+                    setSearch('');
+                    selectStatus('全部');
+                  }
+                : undefined
+            }
             onRetry={() => void query.refetch()}
           >
-            <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,315px),1fr))] max-lg:gap-2">
+            <div className="card-grid lg:gap-3">
               {bills.slice(0, limit).map((statement) => (
                 <BillStatementCard key={statement.id} statement={statement} />
               ))}

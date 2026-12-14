@@ -38,6 +38,7 @@ export default function RecordReadingPage() {
           error={query.error}
           empty={tasks.length === 0}
           emptyDescription="当前没有待录入的抄表任务"
+          emptyHint="可前往抄表页调整天数范围"
           onRetry={() => void query.refetch()}
         >
           {tasks.length > 1 && (

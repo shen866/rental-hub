@@ -1,4 +1,4 @@
-import { InfiniteScroll, NavBar } from 'antd-mobile';
+import { InfiniteScroll } from 'antd-mobile';
 import { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -7,7 +7,7 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import usePageBack from '../../hooks/usePageBack';
+import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
 import { today } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
@@ -20,7 +20,6 @@ const PAGE_SIZE = 24;
 
 /** 按计划租期选择可出租房间，直接打开签约表单。 */
 export default function RoomOverviewPage() {
-  const goBack = usePageBack();
   const { user } = useAuth();
   const state = useLocation().state as { signingStartIndex?: number } | null;
   const navigate = useNavigate();
@@ -47,6 +46,7 @@ export default function RoomOverviewPage() {
     availableTo,
   };
 
+  const filtered = Object.values(filters).some(Boolean);
   const rooms = useCardList(
     roomsControllerList,
     getRoomsControllerListQueryKey,
@@ -80,12 +80,7 @@ export default function RoomOverviewPage() {
   }
 
   return (
-    <div className="page-sections">
-      <header className="page-header">
-        <NavBar className="page-navbar" onBack={() => goBack('/dashboard')}>
-          <h1>创建租约</h1>
-        </NavBar>
-      </header>
+    <DetailPageLayout title="创建租约" back="/dashboard">
       {!canCreateLease ? (
         <p className="supporting-text">当前账号没有创建租约的权限。</p>
       ) : (
@@ -101,7 +96,11 @@ export default function RoomOverviewPage() {
             loading={rooms.isLoading}
             error={rooms.data ? undefined : rooms.error}
             empty={!items.length}
-            emptyDescription="没有符合当前筛选条件的可出租房间"
+            emptyDescription={
+              filtered ? '没有符合条件的可出租房间' : '今天暂无可出租房间'
+            }
+            emptyHint={filtered ? undefined : '可在筛选中选择其他起租日期'}
+            onClear={filtered ? () => setSelection({}) : undefined}
             onRetry={() => void rooms.refetch()}
           >
             <RoomOverviewGroups
@@ -119,6 +118,6 @@ export default function RoomOverviewPage() {
           )}
         </>
       )}
-    </div>
+    </DetailPageLayout>
   );
 }

@@ -41,7 +41,11 @@ export default function MyPage() {
       title={moduleLabels.profile}
       actions={
         user && (
-          <Button size="small" shape="rounded" onClick={() => setEditing(true)}>
+          <Button
+            size="small"
+            className="touch-action-button"
+            onClick={() => setEditing(true)}
+          >
             <EditSOutline aria-hidden="true" />
             编辑信息
           </Button>
@@ -106,6 +110,7 @@ export default function MyPage() {
       <Button
         size="middle"
         block
+        className="touch-action-button text-status-error"
         color="danger"
         fill="outline"
         onClick={() => void logout()}

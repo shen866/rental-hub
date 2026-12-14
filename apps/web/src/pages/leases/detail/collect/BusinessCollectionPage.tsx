@@ -1,4 +1,12 @@
-import { TextArea, Card, Dialog, Input, Selector, Toast } from 'antd-mobile';
+import {
+  Button,
+  TextArea,
+  Card,
+  Dialog,
+  Input,
+  Result,
+  Toast,
+} from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import {
@@ -16,6 +24,7 @@ import {
   type PaymentMethod,
   type TransferLeaseDto,
 } from '@rental-hub/api-client';
+import Selector from '../../../../components/Selector';
 import Form from '../../../../components/Form';
 import type { BookingCollectionDraft } from '../../../bookings/BookingFormPopup';
 import DetailPageLayout from '../../../../components/DetailPageLayout/DetailPageLayout';
@@ -210,14 +219,34 @@ export default function BusinessCollectionPage({
   }
   return (
     <DetailPageLayout
+      footer={
+        allowed &&
+        !validContext && (
+          <Button
+            block
+            color="primary"
+            size="middle"
+            onClick={() =>
+              void navigate(id ? `/leases/${id}` : '/bookings', {
+                replace: true,
+              })
+            }
+          >
+            {id ? '返回租约详情' : '返回预订'}
+          </Button>
+        )
+      }
       desktopDrawer
       title={title}
       back={id ? `/leases/${id}` : '/bookings'}
     >
       {!allowed || !validContext ? (
-        <p>
-          {allowed ? '请从对应业务重新进入收款页。' : '当前账号没有办理权限。'}
-        </p>
+        <Result
+          className="card-frame"
+          status="info"
+          title={allowed ? '缺少收款资料' : '当前账号没有办理权限。'}
+          description={allowed ? '请从对应业务重新进入收款页。' : undefined}
+        />
       ) : (
         <AsyncContent
           loading={lease.isLoading}

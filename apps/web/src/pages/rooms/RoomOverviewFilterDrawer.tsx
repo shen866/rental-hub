@@ -37,9 +37,9 @@ export default function RoomOverviewFilterDrawer({
       `计划租期：${filters.availableFrom}${filters.availableTo ? ` 至 ${filters.availableTo}` : ''}`,
   ].filter(Boolean);
   return (
-    <>
+    <div className="flex items-center justify-between gap-2 lg:block">
       <div
-        className="flex flex-wrap items-center gap-2 text-muted text-ui-meta lg:hidden"
+        className="flex min-w-0 flex-wrap items-center gap-2 [overflow-wrap:anywhere] text-muted text-ui-meta lg:hidden"
         aria-live="polite"
       >
         {summary.length > 0 && (
@@ -130,6 +130,6 @@ export default function RoomOverviewFilterDrawer({
           </>
         )}
       </FilterPanel>
-    </>
+    </div>
   );
 }

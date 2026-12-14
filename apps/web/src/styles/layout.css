@@ -139,3 +139,49 @@
     }
   }
 }
+
+@layer components {
+  .touch-action-button {
+    min-inline-size: var(--field-height);
+    min-block-size: var(--field-height);
+  }
+
+  .list-toolbar {
+    @apply flex items-center gap-2;
+    & > button {
+      @apply shrink-0 whitespace-nowrap;
+    }
+    & > .list-search {
+      @apply flex-1 lg:max-w-115;
+    }
+    & > .filter-trigger .filter-label {
+      @apply hidden md:inline;
+    }
+  }
+
+  .filter-trigger {
+    --border-color: var(--field-border);
+    --background-color: var(--surface);
+    --text-color: var(--brand-ink);
+
+    &:has(.filter-count) {
+      --border-color: var(--brand-ink);
+      --background-color: var(--brand-tint);
+    }
+    & svg {
+      @apply text-lg;
+    }
+  }
+
+  .filter-label {
+    margin-inline-start: var(--space-4);
+  }
+
+  .filter-count {
+    @apply absolute -top-1 -right-1 grid min-w-5 h-5 place-items-center rounded-full bg-primary text-white text-ui-caption font-semibold;
+  }
+
+  :root [role='option'][tabindex]:focus-visible {
+    outline-offset: -3px;
+  }
+}

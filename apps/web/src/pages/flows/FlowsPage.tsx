@@ -58,6 +58,7 @@ export default function FlowsPage() {
       ? tab
       : undefined;
 
+  const filtered = !!kind || Object.values(filters).some(Boolean);
   const list = useFlowList(
     filters,
     kind,
@@ -144,7 +145,7 @@ export default function FlowsPage() {
         <div
           className={
             desktop
-              ? 'section-heading'
+              ? 'flex flex-col gap-2 [&>div:first-child]:flex [&>div:first-child]:items-baseline [&>div:first-child]:gap-2'
               : 'flex items-center justify-between gap-3 [&>div]:flex [&>div]:items-baseline [&>div]:gap-2'
           }
         >
@@ -158,6 +159,7 @@ export default function FlowsPage() {
         </div>
         {canViewPayments && canViewDisbursements && (
           <Tabs
+            activeLineMode="fixed"
             className="content-tabs"
             activeKey={kind ?? 'all'}
             aria-label="收支类型"
@@ -172,6 +174,18 @@ export default function FlowsPage() {
           loading={list.loading}
           error={list.error}
           empty={!list.items.length}
+          emptyDescription={filtered ? '没有符合条件的流水' : '暂无收支流水'}
+          emptyHint={
+            filtered ? undefined : '完成收款或付款后，可在这里核对交易记录'
+          }
+          onClear={
+            filtered
+              ? () => {
+                  setFilters({});
+                  setTab('all');
+                }
+              : undefined
+          }
           onRetry={() => void list.refetch()}
         >
           {desktop ? (

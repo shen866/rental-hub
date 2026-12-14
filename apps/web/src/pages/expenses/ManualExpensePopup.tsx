@@ -1,3 +1,4 @@
+import Selector from '../../components/Selector';
 import Form from '../../components/Form';
 import FullPageTaskLayout from '../../components/FullPageTaskLayout';
 import { ReceiptOutline } from 'antd-mobile-icons';
@@ -15,7 +16,7 @@ import {
   type ManualExpenseDtoExpenseType,
 } from '@rental-hub/api-client';
 import { amountRule } from '../../lib/amount-rule';
-import { TextArea, Input, Selector, Toast } from 'antd-mobile';
+import { TextArea, Input, Toast } from 'antd-mobile';
 import { useAuth } from '../../auth/AuthContext';
 import DateField from '../../components/DateField';
 import ApartmentPicker from '../apartments/ApartmentPicker';

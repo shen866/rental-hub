@@ -103,6 +103,7 @@ export default function BookingsPage() {
     setFilters({ status, keyword: keyword?.trim() || undefined });
   }
 
+  const filtered = Boolean(filters.status || filters.keyword);
   const items = query.data?.data.items ?? [];
 
   const nextExpiry = items.reduce(
@@ -135,7 +136,7 @@ export default function BookingsPage() {
   return (
     <DetailPageLayout title="预订" back="/dashboard">
       {canView && (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3 lg:items-start">
           <BookingFilterDrawer filters={filters} onApply={applyFilters} />
           {canCreate && (
             <Button color="primary" onClick={() => setCreating(true)}>
@@ -154,10 +155,14 @@ export default function BookingsPage() {
             error={query.data ? undefined : query.error}
             empty={!items.length}
             emptyDescription={
-              filters.status || filters.keyword
-                ? '没有符合筛选条件的预订'
-                : '暂无预订记录'
+              filtered ? '没有符合筛选条件的预订' : '暂无预订记录'
             }
+            emptyHint={
+              !filtered && canCreate
+                ? '使用上方「新增预订」登记入住意向'
+                : undefined
+            }
+            onClear={filtered ? () => setFilters({}) : undefined}
             onRetry={() => void query.refetch()}
           >
             {items.map((booking) => (

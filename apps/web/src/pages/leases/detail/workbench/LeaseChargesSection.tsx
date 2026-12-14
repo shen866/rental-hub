@@ -85,20 +85,18 @@ export default function LeaseChargesSection({
           grid-cols-[minmax(0,1fr)_auto] items-center"
           aria-label="水电单价"
         >
-          <div className="scope-lease-charges-section-utility-rates flex gap-x-6 min-inline-0 overflow-x-auto [@media(max-width:400px)]:gap-x-2">
+          <div className="flex min-w-0 flex-wrap gap-x-5 gap-y-1">
             <LeaseContractFeeRows
               lease={lease}
               group="utilities"
-              rowClassName="[.scope-lease-charges-section-utility-rates>&]:gap-1
-              [.scope-lease-charges-section-utility-rates>&]:text-ui-body
-              [.scope-lease-charges-section-utility-rates>&]:whitespace-nowrap"
+              rowClassName="gap-1 text-ui-body whitespace-nowrap"
             />
           </div>
           {canViewBills && (
             <Button
               size="small"
               fill="none"
-              color="primary"
+              className="text-brand-ink"
               aria-haspopup="dialog"
               aria-expanded={readingsVisible}
               onClick={() => setReadingsVisible(true)}

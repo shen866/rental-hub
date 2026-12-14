@@ -60,6 +60,7 @@ export default function ApartmentRooms({
         [background:var(--detail-list-background,var(--page-bg))] flex flex-wrap"
       >
         <Segmented
+          className="view-switch"
           aria-label="房间显示方式"
           options={[
             { value: 'matrix', label: '速览' },

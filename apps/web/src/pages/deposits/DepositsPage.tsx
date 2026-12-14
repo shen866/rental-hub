@@ -1,4 +1,4 @@
-import { Card, Selector, InfiniteScroll, Segmented } from 'antd-mobile';
+import { Card, InfiniteScroll, Segmented } from 'antd-mobile';
 import { useState } from 'react';
 import {
   type Deposit,
@@ -9,8 +9,9 @@ import {
   getLandlordDepositsControllerListQueryKey,
   DepositsControllerListStatus,
 } from '@rental-hub/api-client';
+import Selector from '../../components/Selector';
 import { useAuth } from '../../auth/AuthContext';
-import DescriptionList from '../../components/DescriptionList/DescriptionList';
+
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
@@ -75,11 +76,8 @@ export default function DepositsPage() {
       {canTenant || canLandlord ? (
         <>
           <Card className="card-frame">
-            <DescriptionList
-              layout="stacked"
-              mobileColumns={2}
-              desktopColumns={3}
-              items={[
+            <dl className="m-0 flex flex-wrap gap-3">
+              {[
                 ...(canTenant
                   ? [
                       {
@@ -109,19 +107,20 @@ export default function DepositsPage() {
                       },
                     ]
                   : []),
-              ].map(({ label, value }) => ({
-                label,
-                value: (
-                  <strong className="font-semibold tabular-nums">
+              ].map(({ label, value }) => (
+                <div key={label} className="flex-[1_0_7rem] min-w-max">
+                  <dt className="metric-label">{label}</dt>
+                  <dd className="metric-value m-0 whitespace-nowrap">
                     {value}
-                  </strong>
-                ),
-              }))}
-            />
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </Card>
           <div className="flex flex-wrap items-center gap-y-1 gap-x-3 min-w-0">
             {canTenant && canLandlord && (
               <Segmented
+                className="view-switch"
                 aria-label="押金方向"
                 options={[
                   { value: 'tenant', label: '租客押金' },
@@ -149,6 +148,14 @@ export default function DepositsPage() {
             loading={list.isLoading}
             error={list.isFetchNextPageError ? null : list.error}
             empty={!rows.length}
+            emptyDescription={
+              status
+                ? '当前状态下没有押金记录'
+                : side === 'tenant'
+                  ? '暂无租客押金记录'
+                  : '暂无房东押金记录'
+            }
+            onClear={status ? () => setStatus('') : undefined}
             onRetry={() => void list.refetch()}
           >
             <div className="card-grid">

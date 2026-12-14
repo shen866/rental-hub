@@ -1,10 +1,9 @@
+import Selector from '../../components/Selector';
 import Form from '../../components/Form';
 import CompactTaskOverlay from '../../components/CompactTaskOverlay';
 import { CheckOutline } from 'antd-mobile-icons';
-import { Selector, Input, Button } from 'antd-mobile';
-import { useId, useState } from 'react';
-
-import useDesktopLayout from '../../hooks/useDesktopLayout';
+import { Input, Button } from 'antd-mobile';
+import { useState } from 'react';
 
 const quickFilters = [
   { label: '三天', days: 3 },
@@ -25,8 +24,6 @@ export default function ReadingTaskFilter({
   value: number;
   onChange: (days: number) => void;
 }) {
-  const desktop = useDesktopLayout();
-  const groupId = useId();
   const [visible, setVisible] = useState(false);
   const [form] = Form.useForm();
   const isCustom = !quickFilters.some((filter) => filter.days === value);
@@ -42,38 +39,22 @@ export default function ReadingTaskFilter({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        {desktop ? (
-          quickFilters.map(({ label, days }) => (
-            <label
-              key={days}
-              className="inline-flex items-center min-h-11 gap-1 cursor-pointer"
-            >
-              <input
-                type="radio"
-                name={groupId}
-                checked={value === days}
-                onChange={() => onChange(days)}
-              />
-              {label}
-            </label>
-          ))
-        ) : (
-          <Selector
-            className="field-selector"
-            aria-label="未来几天到期"
-            columns={3}
-            value={isCustom ? [] : [value]}
-            options={quickFilters.map(({ label, days }) => ({
-              label,
-              value: days,
-            }))}
-            onChange={([days]) => {
-              if (days !== undefined) onChange(days);
-            }}
-          />
-        )}
+      <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
+        <Selector
+          className="field-selector flex-1 [--selector-padding-inline:4px] lg:min-w-48"
+          aria-label="未来几天到期"
+          columns={3}
+          value={isCustom ? [] : [value]}
+          options={quickFilters.map(({ label, days }) => ({
+            label,
+            value: days,
+          }))}
+          onChange={([days]) => {
+            if (days !== undefined) onChange(days);
+          }}
+        />
         <Button
+          className="whitespace-nowrap"
           size="small"
           color={isCustom ? 'primary' : 'default'}
           aria-haspopup="dialog"

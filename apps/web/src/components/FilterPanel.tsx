@@ -16,10 +16,10 @@ export default function FilterPanel<Filters extends object>({
   onApply,
   children,
   collapseOnDesktop = false,
-  triggerSize = 'small',
+  activeCount,
 }: {
   collapseOnDesktop?: boolean;
-  triggerSize?: 'small' | 'middle';
+  activeCount?: number;
   label: string;
   filters: Filters;
   empty: Filters;
@@ -30,7 +30,7 @@ export default function FilterPanel<Filters extends object>({
   const [open, setOpen] = useState(false);
   const [edits, setEdits] = useState<Filters | null>(null);
   const draft = edits ?? filters;
-  const count = Object.values(filters).filter(Boolean).length;
+  const count = activeCount ?? Object.values(filters).filter(Boolean).length;
 
   function close() {
     setOpen(false);
@@ -44,7 +44,7 @@ export default function FilterPanel<Filters extends object>({
       aria-label={label}
       className={
         inline
-          ? 'min-w-0 flex-1 rounded-ui-card border border-solid border-line bg-surface p-4'
+          ? 'min-w-0 flex-1 rounded-ui-card border border-solid border-line bg-surface px-1 pt-1'
           : undefined
       }
     >
@@ -56,9 +56,10 @@ export default function FilterPanel<Filters extends object>({
           close();
         }}
         footer={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 max-lg:[&>button]:flex-1">
             <Button
-              size="small"
+              className="touch-action-button"
+              size="middle"
               type="button"
               fill="outline"
               onClick={() => setEdits(empty)}
@@ -66,14 +67,22 @@ export default function FilterPanel<Filters extends object>({
               <UndoOutline aria-hidden="true" />
               重置
             </Button>
-            <Form.Submit size="small" color="primary">
+            <Form.Submit size="middle" color="primary">
               <CheckOutline aria-hidden="true" />
               应用筛选
             </Form.Submit>
           </div>
         }
       >
-        <div className="form-field-pair">{children(draft, setEdits)}</div>
+        <div
+          className={
+            inline
+              ? 'grid grid-cols-2 items-start [&>*]:min-w-0'
+              : 'form-field-pair'
+          }
+        >
+          {children(draft, setEdits)}
+        </div>
       </Form>
     </div>
   );
@@ -83,7 +92,9 @@ export default function FilterPanel<Filters extends object>({
   ) : (
     <>
       <Button
-        size={triggerSize}
+        className="filter-trigger touch-action-button"
+        size="small"
+        aria-label={count ? `筛选，已应用 ${count} 项` : '筛选'}
         color={count ? 'primary' : 'default'}
         fill="outline"
         aria-haspopup="dialog"
@@ -91,7 +102,12 @@ export default function FilterPanel<Filters extends object>({
         onClick={() => setOpen(true)}
       >
         <FilterOutline aria-hidden="true" />
-        {count ? `筛选 (${count})` : '筛选'}
+        <span className="filter-label">筛选</span>
+        {count > 0 && (
+          <span className="filter-count" aria-hidden="true">
+            {count}
+          </span>
+        )}
       </Button>
       <CompactTaskOverlay label={label} visible={open} onClose={close}>
         {form}

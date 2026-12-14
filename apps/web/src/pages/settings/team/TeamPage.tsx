@@ -44,6 +44,7 @@ export default function TeamPage() {
   return (
     <DetailPageLayout title="员工与角色" back={() => goBack('/more')}>
       <Tabs
+        activeLineMode="fixed"
         className="content-tabs"
         aria-label="员工与角色"
         activeKey={active}

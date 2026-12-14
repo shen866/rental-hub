@@ -49,6 +49,7 @@ export default function MigrationBatchHistory({
       <h2>迁入批次</h2>
       <div className="grid gap-3">
         <Tabs
+          activeLineMode="fixed"
           className="content-tabs"
           aria-label="迁入批次状态"
           activeKey={filter}
@@ -68,6 +69,12 @@ export default function MigrationBatchHistory({
                 ? '暂无迁入批次'
                 : `暂无${statuses[filter]}的批次`
             }
+            emptyHint={
+              filter === 'ALL'
+                ? '上传文件或新建录入草稿后，可在这里继续办理'
+                : undefined
+            }
+            onClear={filter === 'ALL' ? undefined : () => setFilter('ALL')}
             onRetry={() => void batches.refetch()}
           >
             {items.map((item) => (

@@ -1,12 +1,5 @@
 import { AddOutline } from 'antd-mobile-icons';
-import {
-  Selector,
-  SearchBar,
-  Card,
-  Button,
-  Tabs,
-  InfiniteScroll,
-} from 'antd-mobile';
+import { SearchBar, Card, Button, Tabs, InfiniteScroll } from 'antd-mobile';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -15,6 +8,7 @@ import {
   useLeasesControllerList,
   useBillsControllerPendingByLease,
 } from '@rental-hub/api-client';
+import Selector from '../../components/Selector';
 import FilterPanel from '../../components/FilterPanel';
 import Form from '../../components/Form';
 import ApartmentPicker from '../apartments/ApartmentPicker';
@@ -200,19 +194,19 @@ export default function LeasesPage() {
         </Card>
       )}
       {(canView || canCreateLease) && (
-        <div className="flex flex-wrap items-center gap-2 [--lease-search-height:calc(var(--adm-font-size-9)*1.4+14px+2*var(--adm-button-border-width,1px))]">
+        <div className="list-toolbar">
           {canView && (
             <SearchBar
-              className="list-search [--field-height:var(--lease-search-height)] [flex:1_1_140px] lg:max-w-115"
-              aria-label="搜索租约"
-              placeholder="搜索房号、公寓、租客或编号"
+              className="list-search"
+              aria-label="搜索租约，支持房号、公寓、租客或编号"
+              placeholder="搜索租约"
               value={keyword}
               onChange={setKeyword}
             />
           )}
           {canView && (
             <FilterPanel<LeaseFilters>
-              triggerSize="middle"
+              activeCount={Number(!!apartmentId) + Number(!!filters.activity)}
               collapseOnDesktop
               label="租约筛选"
               filters={{ ...panelFilters, apartmentId }}
@@ -269,7 +263,8 @@ export default function LeasesPage() {
           )}
           {canCreateLease && (
             <Button
-              size="middle"
+              className="touch-action-button"
+              size="small"
               color="primary"
               onClick={() => void navigate('/rooms')}
             >
@@ -281,6 +276,7 @@ export default function LeasesPage() {
       {canView && (
         <>
           <Tabs
+            activeLineMode="fixed"
             className="content-tabs"
             aria-label="租约状态"
             activeKey={segment}
@@ -298,6 +294,7 @@ export default function LeasesPage() {
             })}
           </Tabs>
           <p role="status" className="-my-2 text-muted text-ui-meta">
+            {panelFilters.sortBy && <span>按签约时间排序 · </span>}
             {currentTotal !== undefined
               ? `共 ${currentTotal} 份租约`
               : leaseList.isLoading
@@ -327,6 +324,20 @@ export default function LeasesPage() {
             empty={!displayedData?.data.items.length}
             emptyDescription={
               hasFilters ? '没有符合筛选条件的租约' : '尚无租约记录'
+            }
+            emptyHint={
+              !hasFilters && canCreateLease
+                ? '使用上方「创建租约」选择房间并签约'
+                : undefined
+            }
+            onClear={
+              hasFilters
+                ? () => {
+                    setKeyword('');
+                    setSegment('ALL');
+                    setPanelFilters({ sortBy: panelFilters.sortBy });
+                  }
+                : undefined
             }
             onRetry={() => void leaseList.refetch()}
           >

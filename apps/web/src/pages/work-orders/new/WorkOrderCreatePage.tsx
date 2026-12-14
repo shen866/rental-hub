@@ -1,5 +1,5 @@
 import { AddOutline, CalendarOutline } from 'antd-mobile-icons';
-import { Selector, TextArea, Toast, Switch, DatePicker } from 'antd-mobile';
+import { TextArea, Toast, Switch, DatePicker } from 'antd-mobile';
 import { useRef, useState } from 'react';
 import {
   useWorkOrderMutations,
@@ -9,6 +9,7 @@ import {
   type RoomOptionDto,
 } from '@rental-hub/api-client';
 import dayjs from 'dayjs';
+import Selector from '../../../components/Selector';
 import Form from '../../../components/Form';
 import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { useSearchParams } from 'react-router-dom';

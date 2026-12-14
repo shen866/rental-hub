@@ -1,8 +1,9 @@
+import Selector from '../../../../components/Selector';
 import Form from '../../../../components/Form';
 import FullPageTaskLayout from '../../../../components/FullPageTaskLayout';
 import { SendOutline } from 'antd-mobile-icons';
 import dayjs from 'dayjs';
-import { Selector, NoticeBar, Toast } from 'antd-mobile';
+import { NoticeBar, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLeasesControllerScheduleCheckout } from '@rental-hub/api-client';
 import type {

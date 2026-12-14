@@ -1,12 +1,4 @@
-import {
-  TextArea,
-  Button,
-  Card,
-  Dialog,
-  Input,
-  Selector,
-  Toast,
-} from 'antd-mobile';
+import { TextArea, Button, Card, Dialog, Input, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
@@ -18,6 +10,7 @@ import {
   type BillStatementDto,
   type PaymentMethod,
 } from '@rental-hub/api-client';
+import Selector from '../../../../components/Selector';
 import DescriptionList, {
   type DescriptionItem,
 } from '../../../../components/DescriptionList/DescriptionList';
@@ -423,18 +416,22 @@ export default function CollectionPage({
             )}
             {canReadBills && !purpose && (
               <fieldset
-                className="my-3 mx-0 p-2 border border-solid border-line"
+                className="my-3 mx-0 min-w-0 rounded-field p-2 border border-solid border-line"
                 disabled={busy}
               >
-                <legend>租约账单</legend>
-                {!collectibleBills.length && <p>暂无待收账单</p>}
+                <legend className="px-1 text-ui-secondary font-semibold">
+                  租约账单
+                </legend>
+                {!collectibleBills.length && (
+                  <p className="supporting-text p-1">暂无待收账单</p>
+                )}
                 {collectibleBills.map((bill) => {
                   const order = selected.indexOf(bill.id);
                   const Row = canChooseBills ? 'label' : 'div';
                   return (
                     <Row
                       key={bill.id}
-                      className="grid grid-cols-1 items-center gap-y-1 gap-x-2 p-2 [overflow-wrap:anywhere]
+                      className="grid min-h-11 grid-cols-1 items-center gap-y-1 gap-x-2 p-2 [overflow-wrap:anywhere] [label&]:cursor-pointer [label&:has(input:checked)]:bg-surface-info
                         [label&]:grid-cols-[auto_minmax(0,1fr)] [label&_small]:col-start-2
                         [&+&]:[border-top:1px_solid_var(--line)] [&_small]:text-muted
                         [&_small]:text-ui-secondary"

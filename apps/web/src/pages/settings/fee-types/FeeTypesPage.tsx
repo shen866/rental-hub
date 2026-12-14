@@ -1,6 +1,6 @@
 import { confirmDeletion } from '../../../lib/confirm-deletion';
 import { Navigate } from 'react-router-dom';
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Button,
@@ -32,7 +32,8 @@ export default function FeeTypesPage() {
   const client = useQueryClient();
   const [editingId, setEditingId] = useState<string>();
   const [keyword, setKeyword] = useState('');
-  const [name, setName] = useState('');
+  const input = useRef<ComponentRef<typeof Input>>(null);
+  const [form] = Form.useForm<{ name: string }>();
   const query = useFeeTypesControllerList({ query: { enabled: canManage } });
   const mutation = useMutation({
     mutationFn: async (
@@ -46,7 +47,7 @@ export default function FeeTypesPage() {
     },
     onSuccess: async () => {
       setEditingId(undefined);
-      setName('');
+      form.resetFields();
       await client.invalidateQueries({
         queryKey: getFeeTypesControllerListQueryKey(),
       });
@@ -85,82 +86,101 @@ export default function FeeTypesPage() {
           error={query.error}
           onRetry={() => void query.refetch()}
         >
-          <List className="continuous-list continuous-list-native card-full-width">
-            {search && !types.length && (
-              <List.Item className="continuous-list-row">
-                没有匹配的附加费类型
-              </List.Item>
-            )}
-            {types.map((type) => (
-              <List.Item
-                key={type.id}
-                className="continuous-list-row"
-                extra={
-                  <Space>
-                    <Button
-                      size="small"
-                      disabled={mutation.isPending}
-                      onClick={() => {
-                        setEditingId(type.id);
-                        setName(type.name);
-                      }}
-                    >
-                      改名
-                    </Button>
-                    <Button
-                      size="small"
-                      disabled={mutation.isPending}
-                      color="danger"
-                      fill="solid"
-                      onClick={() => void handleRemove(type)}
-                    >
-                      移除
-                    </Button>
-                  </Space>
-                }
-              >
-                {type.name}
-              </List.Item>
-            ))}
-          </List>
+          <AsyncContent
+            loading={false}
+            empty={!types.length}
+            emptyDescription={
+              search ? '没有匹配的附加费类型' : '暂无附加费类型'
+            }
+            emptyHint={search ? undefined : '在下方输入名称即可添加'}
+            onClear={search ? () => setKeyword('') : undefined}
+          >
+            <List className="continuous-list continuous-list-native card-full-width">
+              {types.map((type) => (
+                <List.Item
+                  key={type.id}
+                  className="continuous-list-row"
+                  extra={
+                    <Space>
+                      <Button
+                        size="small"
+                        disabled={mutation.isPending}
+                        onClick={() => {
+                          setEditingId(type.id);
+                          form.setFieldsValue({ name: type.name });
+                          input.current?.focus();
+                        }}
+                      >
+                        改名
+                      </Button>
+                      <Button
+                        size="small"
+                        disabled={mutation.isPending}
+                        color="danger"
+                        fill="outline"
+                        onClick={() => void handleRemove(type)}
+                      >
+                        移除
+                      </Button>
+                    </Space>
+                  }
+                >
+                  {type.name}
+                </List.Item>
+              ))}
+            </List>
+          </AsyncContent>
           <Form
-            onFinish={() => {
+            form={form}
+            inlineFooter
+            className="card-full-width"
+            onFinish={({ name }: { name: string }) => {
               if (name.trim() && !mutation.isPending)
                 mutation.mutate({ id: editingId, name: name.trim() });
             }}
             footer={
-              <Space>
-                <Form.Submit
-                  size="small"
-                  color="primary"
-                  disabled={!name.trim() || mutation.isPending}
-                >
-                  {editingId ? '保存' : '添加'}
-                </Form.Submit>
+              <div className="flex justify-end gap-2">
                 {editingId && (
                   <Button
-                    size="small"
+                    size="middle"
                     disabled={mutation.isPending}
                     onClick={() => {
                       setEditingId(undefined);
-                      setName('');
+                      form.resetFields();
                     }}
                   >
                     取消
                   </Button>
                 )}
-              </Space>
+                <Form.Submit
+                  size="middle"
+                  color="primary"
+                  loading={mutation.isPending}
+                  disabled={mutation.isPending}
+                >
+                  {editingId ? '保存' : '添加'}
+                </Form.Submit>
+              </div>
             }
           >
-            <Form.Item label="附加费类型名称">
+            <Form.Item
+              name="name"
+              label="附加费类型名称"
+              rules={[
+                {
+                  required: true,
+                  whitespace: true,
+                  message: '请输入附加费类型名称',
+                },
+              ]}
+            >
               <Input
+                ref={input}
                 className="field-input"
                 aria-label="附加费类型名称"
                 placeholder={editingId ? '输入新名称' : '输入类型名称'}
-                value={name}
                 maxLength={50}
                 disabled={mutation.isPending}
-                onChange={setName}
               />
             </Form.Item>
           </Form>

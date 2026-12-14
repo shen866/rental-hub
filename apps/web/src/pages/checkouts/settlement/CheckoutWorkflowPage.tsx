@@ -1,6 +1,6 @@
-import { Card, Result, Steps } from 'antd-mobile';
+import { Button, Card, Result, Steps } from 'antd-mobile';
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useLeasesControllerGetById } from '@rental-hub/api-client';
 import { useAuth } from '../../../auth/AuthContext';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
@@ -21,6 +21,7 @@ export default function CheckoutWorkflowPage() {
 /** 按租约隔离办理状态，结束后保留收付结果。 */
 function CheckoutWorkflow({ id }: { id: string }) {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [net, setNet] = useState<number>();
   const allowed =
@@ -30,11 +31,29 @@ function CheckoutWorkflow({ id }: { id: string }) {
   const plan = lease?.checkoutPlan;
   return (
     <main className="min-h-dvh bg-page px-4 pb-8 pt-[env(safe-area-inset-top)] mx-auto max-w-205">
-      <DetailPageLayout desktopDrawer title="退租结算" back={`/leases/${id}`}>
+      <DetailPageLayout
+        footer={
+          allowed &&
+          net !== undefined && (
+            <Button
+              block
+              color="primary"
+              size="middle"
+              onClick={() => void navigate(`/leases/${id}`, { replace: true })}
+            >
+              查看租约
+            </Button>
+          )
+        }
+        desktopDrawer
+        title="退租结算"
+        back={`/leases/${id}`}
+      >
         {!allowed ? (
           <p>当前账号没有办理退租结算的权限。</p>
         ) : net !== undefined ? (
           <Result
+            className="card-frame"
             status="success"
             title="退租结算已完成"
             description={
@@ -60,7 +79,7 @@ function CheckoutWorkflow({ id }: { id: string }) {
                 <p>请于 {plan.terminateDate} 起办理退租结算。</p>
               ) : (
                 <>
-                  <Card>
+                  <Card className="card-frame">
                     <h2>
                       {[
                         lease.room?.apartment?.name,

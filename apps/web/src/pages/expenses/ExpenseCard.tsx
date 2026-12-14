@@ -51,8 +51,8 @@ export default function ExpenseCard({
       aria-haspopup="dialog"
       aria-label={`查看应付 ${name}，${origin}，应付金额 ${amount}，${statusLabel}${progress ? `，${progress}` : ''}`}
     >
-      <span className="grid grid-cols-[minmax(0,1fr)_minmax(0,48%)] [align-items:start] gap-y-1 gap-x-4 py-3 text-start">
-        <span className="grid min-w-0 gap-1 [overflow-wrap:anywhere]">
+      <span className="flex flex-wrap items-start gap-y-1 gap-x-4 py-3 text-start">
+        <span className="grid min-w-0 flex-[1_1_7rem] gap-1 [overflow-wrap:anywhere]">
           <strong
             className="text-ui-body font-semibold leading-ui-body [display:-webkit-box] [-webkit-line-clamp:2]
             [-webkit-box-orient:vertical] overflow-hidden"
@@ -68,8 +68,8 @@ export default function ExpenseCard({
             </span>
           )}
         </span>
-        <span className="grid min-w-0 gap-1 [overflow-wrap:anywhere] justify-items-end text-end">
-          <span className="text-expense font-semibold leading-ui-body text-ui-title">
+        <span className="ml-auto grid min-w-0 gap-1 justify-items-end text-end">
+          <span className="whitespace-nowrap text-expense font-semibold leading-ui-body text-ui-title">
             <span className="text-muted text-ui-meta font-normal leading-ui-body">
               应付
             </span>{' '}
@@ -84,7 +84,7 @@ export default function ExpenseCard({
           </Tag>
           {progress && (
             <span
-              className={`${expense.status === 'REFUND_PENDING' ? 'text-income' : 'text-expense'} text-ui-meta font-normal leading-ui-body`}
+              className={`${expense.status === 'REFUND_PENDING' ? 'text-income' : 'text-expense'} text-ui-meta font-normal leading-ui-body [word-break:keep-all]`}
             >
               {progress}
             </span>

@@ -11,6 +11,8 @@ export default function AsyncContent({
   error,
   empty = false,
   emptyDescription,
+  emptyHint,
+  onClear,
   onRetry,
   children,
   className = '',
@@ -19,6 +21,8 @@ export default function AsyncContent({
   error?: unknown;
   empty?: boolean;
   emptyDescription?: string;
+  emptyHint?: string;
+  onClear?: () => void;
   onRetry?: () => void;
   children: ReactNode;
   className?: string;
@@ -47,6 +51,7 @@ export default function AsyncContent({
         >
           {onRetry && (
             <Button
+              className="touch-action-button"
               size="small"
               color="primary"
               fill="outline"
@@ -62,7 +67,25 @@ export default function AsyncContent({
   if (empty)
     return (
       <div className={stateClassName} role="status">
-        <ErrorBlock status="empty" title={emptyDescription || '暂无记录'} />
+        <ErrorBlock
+          status="empty"
+          title={
+            <span className="text-muted">{emptyDescription || '暂无记录'}</span>
+          }
+          description={emptyHint ?? null}
+        >
+          {onClear && (
+            <Button
+              className="touch-action-button"
+              size="small"
+              fill="outline"
+              color="primary"
+              onClick={onClear}
+            >
+              清除筛选条件
+            </Button>
+          )}
+        </ErrorBlock>
       </div>
     );
   return children;

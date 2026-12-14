@@ -132,7 +132,7 @@ export default function LeaseQuickActions({
         </div>
         <div
           className="px-2 py-1 bg-surface @container grid
-          grid-cols-[repeat(auto-fit,minmax(min(100%,max(4rem,calc(25%_-_var(--space-8)))),1fr))] gap-x-2 gap-y-1
+          grid-cols-[repeat(auto-fit,minmax(min(100%,max(5rem,calc(25%_-_var(--space-8)))),1fr))] gap-x-2 gap-y-1
           card-frame"
         >
           {actions.map((action) => (
@@ -140,7 +140,7 @@ export default function LeaseQuickActions({
               size="small"
               key={action.title}
               fill="none"
-              className="[--adm-button-border-radius:var(--radius-card)] min-w-0 focus-visible:outline-2 focus-visible:outline-current"
+              className="[--adm-button-border-radius:var(--radius-card)] min-w-0 px-1 py-2 focus-visible:outline-2 focus-visible:outline-current"
               disabled={action.disabled}
               onClick={action.onClick}
             >

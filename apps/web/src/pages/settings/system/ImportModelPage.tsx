@@ -13,7 +13,6 @@ import {
   Empty,
   Dialog,
   Input,
-  Selector,
   Picker,
   SearchBar,
   Switch,
@@ -33,6 +32,7 @@ import {
   useImportModelControllerSelect,
   useImportModelControllerRemove,
 } from '@rental-hub/api-client';
+import Selector from '../../../components/Selector';
 import { useAuth } from '../../../auth/AuthContext';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
@@ -925,6 +925,7 @@ function CatalogModelField({
           title={
             models.length > 8 ? (
               <SearchBar
+                className="list-search"
                 placeholder="搜索模型 ID"
                 value={filter}
                 onChange={setFilter}

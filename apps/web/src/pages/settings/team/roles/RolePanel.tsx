@@ -282,9 +282,11 @@ export default function RolePanel() {
           loading={roles.isLoading}
           error={roles.isFetchNextPageError ? null : roles.error}
           empty={!items.length}
+          emptyDescription="暂无角色"
+          emptyHint="使用上方「新建」设置角色权限"
           onRetry={() => void roles.refetch()}
         >
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] [align-items:start] gap-3">
+          <div className="card-grid items-start gap-3">
             {items.map((role) => (
               <RoleListItem
                 key={role.id}

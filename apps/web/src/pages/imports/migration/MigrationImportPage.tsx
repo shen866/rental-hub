@@ -157,9 +157,9 @@ export default function MigrationImportPage({
               每个文件对应一套公寓，支持系统模板或自有台账。上传 .xlsx
               文件（最大 5 MB）后可调整字段映射。
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-2 [&>button:first-child]:col-span-full">
               <Button
-                size="small"
+                size="middle"
                 color="primary"
                 disabled={starting}
                 loading={smart.isPending}
@@ -220,7 +220,7 @@ export default function MigrationImportPage({
         <section className="card-frame bg-surface flex items-center justify-between flex-wrap gap-3 p-4">
           <div>
             <h2>导出公寓</h2>
-            <p>每套公寓独立成表，打包下载</p>
+            <p className="supporting-text mt-1">每套公寓独立成表，打包下载</p>
           </div>
           <Button
             size="small"

@@ -136,10 +136,10 @@ export default function ApartmentsPage() {
         <p className="supporting-text">当前账号没有查看公寓的权限。</p>
       )}
       {(canView || canManage || canImport) && (
-        <div className="flex items-center justify-between gap-3">
+        <div className="list-toolbar">
           {canView && (
             <SearchBar
-              className="list-search [flex:1_1_140px] lg:max-w-115"
+              className="list-search"
               aria-label="搜索公寓名称或地址"
               value={keyword}
               placeholder="搜索公寓名称或地址"
@@ -147,7 +147,12 @@ export default function ApartmentsPage() {
             />
           )}
           {(canManage || canImport) && (
-            <Button color="primary" onClick={addApartment}>
+            <Button
+              className="touch-action-button"
+              size="small"
+              color="primary"
+              onClick={addApartment}
+            >
               <AddOutline aria-hidden="true" /> 添加公寓
             </Button>
           )}
@@ -155,6 +160,7 @@ export default function ApartmentsPage() {
       )}
       {canView && (
         <Tabs
+          activeLineMode="fixed"
           className="content-tabs"
           aria-label="公寓状态"
           activeKey={status}
@@ -184,6 +190,19 @@ export default function ApartmentsPage() {
                 : status === 'ALL'
                   ? '尚无公寓记录'
                   : '当前状态下没有公寓'
+            }
+            emptyHint={
+              !search && status === 'ALL' && (canManage || canImport)
+                ? '使用上方「添加公寓」开始建档'
+                : undefined
+            }
+            onClear={
+              search || status !== 'ALL'
+                ? () => {
+                    setKeyword('');
+                    setStatus('ALL');
+                  }
+                : undefined
             }
             onRetry={() => void list.refetch()}
           >

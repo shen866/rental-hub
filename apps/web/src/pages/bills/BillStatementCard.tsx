@@ -45,7 +45,7 @@ export default function BillStatementCard({
             </div>
           </div>
           <Tag
-            className="shrink-0"
+            className="shrink-0 status-tag"
             fill="outline"
             color={statementStatusColor(status)}
           >
@@ -57,14 +57,12 @@ export default function BillStatementCard({
           />
         </header>
         <dl
-          className="m-0 grid grid-cols-2 gap-x-3 [&_dt]:mb-0.5 [&_dt]:text-[11px] [&_dt]:leading-tight [&_dt]:font-light [&_dt]:text-muted
+          className="record-amounts [&_dt]:mb-0.5 [&_dt]:text-ui-meta [&_dt]:leading-tight [&_dt]:text-muted
             [&_dd]:m-0 [&_dd]:text-xl [&_dd]:leading-tight [&_dd]:font-semibold [&_dd]:tabular-nums"
         >
           <div>
             <dt>账单总金额</dt>
-            <dd className="text-[color:color-mix(in_srgb,var(--brand-ink)_80%,black)]">
-              {formatMoney(statement.totalAmount)}
-            </dd>
+            <dd className="text-ink">{formatMoney(statement.totalAmount)}</dd>
           </div>
           <div className="text-right">
             <dt>待收金额</dt>

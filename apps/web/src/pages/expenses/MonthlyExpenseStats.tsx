@@ -19,10 +19,10 @@ export default function MonthlyExpenseStats({
         {period.replace('-', ' 年 ')} 月
       </time>
       <dl
-        className="grid auto-cols-fr grid-flow-col gap-2 m-0 [&>div]:p-4 [&>div]:border [&>div]:border-solid
+        className="flex flex-wrap [&>div]:flex-[1_0_auto] gap-2 m-0 [&>div]:p-4 [&>div]:border [&>div]:border-solid
         [&>div]:border-line [&>div]:rounded-ui-card [&>div]:bg-surface [&_dd]:text-expense
         [&_dt]:text-muted [&_dt]:text-ui-meta [&_dd]:[margin:var(--space-4)_0_0] [&_dd]:text-ui-metric
-        [&_dd]:font-semibold [&_dd]:[overflow-wrap:anywhere] [&_dd]:leading-ui-display"
+        [&_dd]:font-semibold [&_dd]:whitespace-nowrap [&_dd]:leading-ui-display"
       >
         {metrics.map(([label, value]) => (
           <div key={label}>

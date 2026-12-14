@@ -46,6 +46,7 @@ export default function IncidentalLeasePicker({
       onClose={onClose}
     >
       <SearchBar
+        className="list-search"
         placeholder="搜索公寓、房号或租客"
         value={keyword}
         onChange={setKeyword}
@@ -55,7 +56,10 @@ export default function IncidentalLeasePicker({
         error={leases.error}
         onRetry={() => void leases.refetch()}
         empty={!rooms.length && !leases.hasNextPage}
-        emptyDescription="没有可临时收费的租约"
+        emptyDescription={
+          keyword.trim() ? '没有匹配的租约' : '没有可临时收费的租约'
+        }
+        onClear={keyword.trim() ? () => setKeyword('') : undefined}
       >
         <RoomOverviewGroups
           rooms={rooms}

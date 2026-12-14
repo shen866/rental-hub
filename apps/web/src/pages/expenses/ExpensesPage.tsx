@@ -2,7 +2,6 @@ import { CheckOutline, CollectMoneyOutline } from 'antd-mobile-icons';
 import {
   TextArea,
   Input,
-  Selector,
   Tabs,
   Card,
   InfiniteScroll,
@@ -22,6 +21,7 @@ import {
   type Expense,
   type ExpensesControllerListView,
 } from '@rental-hub/api-client';
+import Selector from '../../components/Selector';
 import Form from '../../components/Form';
 import usePopupTarget from '../../hooks/usePopupTarget';
 import { amountRule } from '../../lib/amount-rule';
@@ -161,6 +161,7 @@ export default function ExpensesPage() {
   const changeView = (nextView: string) => {
     setView(views.find(({ key }) => key === nextView)?.key ?? 'ALL');
   };
+  const filtered = Boolean(apartmentId || masterLeaseId || view !== 'ALL');
   const changeApartment = (nextId?: string) => {
     setApartmentId(nextId);
     setMasterLeaseId(undefined);
@@ -258,6 +259,7 @@ export default function ExpensesPage() {
             )}
           </div>
           <Tabs
+            activeLineMode="fixed"
             className="content-tabs"
             activeKey={view}
             onChange={changeView}
@@ -276,6 +278,15 @@ export default function ExpensesPage() {
           loading={query.isLoading}
           error={query.isFetchNextPageError ? null : query.error}
           empty={!expenses.length}
+          emptyDescription={filtered ? '没有符合条件的支出' : '暂无应付支出'}
+          onClear={
+            filtered
+              ? () => {
+                  changeApartment();
+                  setView('ALL');
+                }
+              : undefined
+          }
           onRetry={() => void query.refetch()}
         >
           <div className="card-grid">

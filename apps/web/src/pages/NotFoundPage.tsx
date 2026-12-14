@@ -7,13 +7,14 @@ export default function NotFoundPage() {
   return (
     <main className="max-w-155 my-[clamp(var(--space-16),5vh,64px)] mx-auto px-(--page-gutter)">
       <Result
+        className="card-frame"
         status="info"
         title={<h1>页面不存在</h1>}
         description={
           <Button
-            size="small"
+            size="middle"
             color="primary"
-            fill="none"
+            fill="solid"
             onClick={() => void navigate('/dashboard')}
           >
             返回工作台

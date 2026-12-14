@@ -1,5 +1,5 @@
 import { CheckOutline } from 'antd-mobile-icons';
-import { TextArea, Input, Selector, Toast } from 'antd-mobile';
+import { TextArea, Input, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -7,6 +7,7 @@ import {
   useMeterReadingsControllerRecord,
   type MeterReadingTaskDto,
 } from '@rental-hub/api-client';
+import Selector from '../../components/Selector';
 import Form from '../../components/Form';
 import DescriptionList from '../../components/DescriptionList/DescriptionList';
 import type { PopupTransition } from '../../hooks/usePopupTarget';

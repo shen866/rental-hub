@@ -120,6 +120,12 @@ export default function DetailPageLayout({
           left={
             onBack && (
               <Button
+                ref={(button) => {
+                  // NavBar 的左侧插槽自带按钮角色，保留内部原生按钮作为唯一返回入口。
+                  const slot = button?.nativeElement?.parentElement;
+                  if (slot?.getAttribute('role') === 'button')
+                    slot.removeAttribute('role');
+                }}
                 fill="none"
                 size="large"
                 aria-label={backLabel}
@@ -145,6 +151,7 @@ export default function DetailPageLayout({
           {tabs && (
             <div ref={tabsRef}>
               <Tabs
+                activeLineMode="fixed"
                 className="content-tabs"
                 aria-label={tabs.label}
                 activeKey={tabs.activeKey}

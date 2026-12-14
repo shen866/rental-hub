@@ -1,18 +1,11 @@
-import {
-  Button,
-  Card,
-  Input,
-  Selector,
-  TextArea,
-  Toast,
-  Dialog,
-} from 'antd-mobile';
+import { Button, Card, Input, TextArea, Toast, Dialog } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   leasesControllerSettleCheckoutPlan,
   type SettleCheckoutDto,
   type PaymentMethod,
 } from '@rental-hub/api-client';
+import Selector from '../../../components/Selector';
 import Form from '../../../components/Form';
 import { useAuth } from '../../../auth/AuthContext';
 import { formatMoney, getErrorMessage } from '../../../lib/format';

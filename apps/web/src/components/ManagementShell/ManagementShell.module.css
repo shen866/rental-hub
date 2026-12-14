@@ -25,7 +25,10 @@
   }
 
   .shell:has(
-      [data-detail-page-frame]:not([data-desktop-drawer], [data-detail-in-shell])
+      [data-detail-page-frame]:not(
+        [data-desktop-drawer],
+        [data-detail-in-shell]
+      )
     )
     > .navigation {
     visibility: hidden;
@@ -52,7 +55,7 @@
   }
 
   .navLink {
-    @apply relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-[inherit] text-[0.625rem] text-muted no-underline;
+    @apply relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-[inherit] text-[0.6875rem] text-muted no-underline;
     @apply active:bg-surface-info;
 
     &[aria-current='location'] {

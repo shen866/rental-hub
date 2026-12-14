@@ -1,32 +1,38 @@
-# 响应式客户端工程规范
+# 前端统一规范
 
-本文件约定 Web 端的代码组织、实现与交付流程。修改页面或交互前，阅读[响应式 UI/UX 规范](UI-GUIDELINES.md)和[移动端管理系统设计语言规范](../../docs/移动端管理系统设计语言规范.md)。
+本文件规定前端代码如何组织、实现和验证。修改页面或交互前，同时阅读[页面设计规范](UI-GUIDELINES.md)。
+
+| 需要决定的事项                                               | 维护位置                                                                                                                                                 |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 路由注册、组件选型、状态归属、接口调用、样式实现、自动化测试 | 本文件                                                                                                                                                   |
+| 页面布局、视觉层级、组件行为、反馈文案、界面验收             | [页面设计规范](UI-GUIDELINES.md)                                                                                                                         |
+| 业务条件、权限与计算口径                                     | [领域模型](https://app.notion.com/p/43405f375f058191807bf3b7024cb9c8)和[功能索引](https://app.notion.com/p/43405f375f058147a4c7f45d6d647566)中的业务分册 |
 
 ## 运行与路由
 
 - 手机和桌面共用 React 19、Vite 8、react-router-dom 7、antd-mobile 5.43.0 与 TanStack Query，以及同一套路由、业务页面与 UI 组件。
 - 每个页面对应一个正式路由，在 `src/App.tsx` 注册。受保护的常规业务页放在 `RequireAuth` 与 `ManagementShell` 下。
 - 开发端口为 5178，生产使用 `VITE_BASE_PATH`。
-- 构建运行 `pnpm --filter @rental-hub/web build`，静态检查运行同一包的 `lint:ci` 与 `typecheck`。
+- 一级页共用 `PrimaryPageLayout`，公寓、房间和租约详情使用 `DetailPageLayout`。公共布局只负责结构、响应式排版与交互，查询、权限、页签内容和提交由业务页面管理。
+- 需要刷新或直接访问的长任务注册正式路由，使用 `FullPageTaskLayout` 时设置 `routePage`。临时子任务由当前页面管理打开状态。
 
-## 接口、查询与表单
+## 数据与表单
+
+### 查询与权限
 
 - 请求函数、React Query hooks、缓存键与契约类型从 `@rental-hub/api-client` 引入。优先用生成的 hooks，缺少 mutation hook 时用 `useMutation` 调用生成的请求函数，禁止手写 URL。
 - 卡片列表使用 `useCardList` 组合 TanStack Query 的 `useInfiniteQuery`、生成的请求函数与缓存键。先规范化路由及筛选参数，切换筛选时使用新查询键，从第一页加载。
 - 页面内的搜索、筛选、排序和页签由组件状态管理，交互不得写入 query、修改地址或触发路由跳转。需要通过链接指定初始条件的页面，仅在进入页面时读取并校验 query，用于初始化组件状态。打开其他页面时，从当前生效的条件构造目标页所需的 query。
-- 业务术语沿用[领域模型](https://app.notion.com/p/43405f375f058191807bf3b7024cb9c8)。从[功能索引](https://app.notion.com/p/43405f375f058147a4c7f45d6d647566)进入对应分册，核对办理条件、流程图和计算口径。列表、详情与操作遵循后端状态约束及写入接口。权限变化后重新校验，禁止用本地修改状态或假按钮替代接口调用。
+- 按业务分册核对术语、办理条件、流程和计算口径。列表、详情与操作遵循后端状态约束及写入接口。权限变化后重新校验，禁止用本地修改状态或假按钮替代接口调用。
+
+### 表单与写入
+
+- 使用项目的 [Form](src/components/Form.tsx) 接入 antd-mobile。字段使用 `Form.Item`，分组使用 `Form.Section`，通过 `footer` 传入 `Form.Submit`，由页框处理提交按钮与表单的关联。
 - 必填字段在 `Form.Item` 校验规则中设置 `required: true`，由组件生成星号并校验。条件必填共用同一业务条件，选填项省略该规则。
 - 表单值与接口字段不同时，表单类型就在组件文件内声明。各弹层表单就近维护自己的字段、必填校验、空值与备注处理。提交处理器将选择器数组、金额字符串等转换为 DTO 要求的类型。
 - 表单用 mutation 的 `isPending` 禁用重复提交。失败回调保留输入并反馈错误，成功回调返回业务上下文并刷新受影响的查询。
 
-### 表单容器与提交位置
-
-- 使用 antd-mobile 的 `Form` 和 `Form.Item`，通过 `footer` 在最后一个字段之后放置 `type="submit"` 的按钮。标题区用于标题和返回或关闭。分组使用 `FormSection`，标签在控件上方，组内按留白排版。
-- 选择容器前检查实际可用高度。标题、字段、说明、校验错误、安全区和底部操作在最小支持视口能同时显示，且软键盘打开时仍可操作，才适合短表单弹层。验收标准是无需滚动即可看到并操作完整内容。
-- 多分组长表单、可增删明细、批量预览或条件展开后可能超出一屏的任务直接使用全屏页面。需要刷新或直接访问的任务使用业务路由；从当前任务临时进入的子任务可使用全屏任务视图。页面允许正常纵向滚动。临界弹层随视口和内容变化重新测量，超出可用空间时保留已填内容并切换到全屏。
-- 验证小屏、横屏、软键盘、校验失败和动态加行状态，检查提交按钮可达、焦点、返回和未保存提醒。
-
-## 页面文件归属
+## 文件归属与复用
 
 - 新业务页面放在 `src/pages/<域>/`。查询编排、权限条件、表单校验、DTO 转换、列或卡片配置、弹层状态和操作回调保留在负责该用例的组件内部。相似页面分别表达自己的业务规则。
 - 模块首页及其专用组件放在模块根目录。详情页放在 `detail/`，详情页签和子路由按实际入口继续分层。例如公寓概览位于 `apartments/detail/overview/`，批量建房位于 `apartments/detail/rooms/batch/`。跨页面复用的业务组件和辅助函数放在所属业务目录。
@@ -37,24 +43,24 @@
 
 ## 组件库与无障碍实现
 
-优先使用 antd-mobile 官方组件，禁止重造已有交互组件。纯文字、纯图标、图标加文字及用于页面跳转的按钮均使用 `<button>` 元素，优先使用 `Button`。
+优先使用 antd-mobile 官方组件，禁止重造已有交互组件。按[页面模式](UI-GUIDELINES.md#页面模式)和[组件行为](UI-GUIDELINES.md#通用组件规范)确定用途，再选择实现。
 
-| 用途        | 组件                      |
-| ----------- | ------------------------- |
-| 页面导航    | `NavBar`                  |
-| 卡片        | `Card`                    |
-| 按钮        | `Button`                  |
-| 状态筛选    | `Tabs`                    |
-| 搜索        | `SearchBar`               |
-| 字段列表    | `List`                    |
-| 状态标签    | `Tag`                     |
-| 底部弹层    | `Popup`                   |
-| 输入框      | `Input`                   |
-| 提示        | `Toast`                   |
-| 确认        | `Dialog`                  |
-| 空状态      | `Empty`                   |
-| 加载        | `DotLoading` / `Skeleton` |
-| 勾选 / 开关 | `Checkbox` / `Switch`     |
+### 组件选型
+
+| 用途       | 实现与约束                                                                                                                                                                                |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 导航与页签 | `NavBar` 通过 `--height` 设置高度。状态分类用 `Tabs`，设置 `activeLineMode="fixed"` 和 `--fixed-active-line-width`。互斥视图用 `Segmented`。                                              |
+| 记录与列表 | 静态卡用 `Card`，整卡操作用 [ActionCard](src/components/ActionCard.tsx)。字段列表用 `List`，可点击的 `List.Item` 设置 `arrow`。保留默认纵向内边距，通过公开接口设置水平内边距和最小行高。 |
+| 输入与筛选 | 使用 `Input`、`TextArea`、`SearchBar` 和 [FilterPanel](src/components/FilterPanel.tsx)。字段复用现有工具类。                                                                              |
+| 选择       | 选项组统一从 [Selector](src/components/Selector.tsx) 引入，沿用组件库选择逻辑，键盘与指针共用回调。其他场景按需使用 `Picker`、`Checkbox`、`Switch`。                                      |
+| 按钮       | 文字、图标、图文和跳转按钮均使用原生按钮语义，优先用 `Button`。标准、页面主操作和紧凑尺寸分别用 `small`、`middle`、`mini`。底部确认、重置与应用筛选用 `middle`。                          |
+| 按钮状态   | 主操作用 `color="primary" fill="solid"`，描边用 `fill="outline"`，文字用 `fill="none"`，危险操作用 `color="danger"`。用 `loading` 和 `disabled` 表达提交中和不可用状态。                  |
+| 颜色与热区 | 浅底按钮和 `Tag` 通过公开变量 `--background-color`、`--text-color` 接入语义色。用具名样式设置最小点击区域，避免相邻热区重叠。                                                             |
+| 查询反馈   | 异步区域用 [AsyncContent](src/components/AsyncContent/AsyncContent.tsx) 处理加载、失败、空态和重试。独立空态用 `Empty`，加载用 `Skeleton` 或 `DotLoading`。                               |
+| 任务与详情 | 按[弹层规则](UI-GUIDELINES.md#弹层)选择 `CompactTaskOverlay`、`FullPageTaskLayout` 或 `RecordDetailOverlay`。仅能完整展示正文与操作的短详情传入 `compact`。                               |
+| 容器与反馈 | 底部和侧边面板用 `Popup`，居中模态用 `Modal`，短详情或确认用 `Dialog`，操作菜单用 `ActionSheet`，轻量提示用 `Toast`。                                                                     |
+
+### 无障碍实现
 
 图标按钮通过 `aria-label` 提供名称，装饰性图标设置 `aria-hidden="true"`。关联字段的标签与错误文本，加载与结果通过 `aria-live` 通知读屏用户。
 
@@ -62,8 +68,9 @@
 
 - 数字、日期和编号使用 `font-variant-numeric: tabular-nums`。生产环境优先使用本地字体或字体子集，避免外部字体加载影响首屏。
 - [tokens.css](src/styles/tokens.css) 集中维护项目设计变量和 antd-mobile 公开主题变量，支持浅色和深色模式。[global.css](src/global.css) 是 Tailwind CSS v4 入口，统一维护基础重置、排版和 Tailwind 主题映射。Preflight 关闭，由项目基础样式与 antd-mobile 提供默认外观。
+- 主操作填充使用 `--adm-color-primary`，品牌文字使用 `--brand-ink`，选中背景使用 `--brand-tint`，实心状态标签使用 `--status-*-solid`，分隔线使用 `--line`。
 - 多个业务模块出现相同的界面结构时，先比对元素职责、断点和状态，再按用途抽取具名样式。页面分区、长表单、卡片网格和弹层布局放在 [layout.css](src/styles/layout.css)，卡片外观、记录行和指标排版放在 [records.css](src/styles/records.css)。例如列表容器使用 `card-grid`，卡片使用 `card-frame`。两者独立使用。
-- 仅属于一个模块或组件的复杂布局、子元素和响应式规则就近放在 `*.module.css`。样式表通过 `@reference` 引用全局主题，在 `@layer components` 中组合 Tailwind 和 CSS。简单排版、间距和个别差异可以在 JSX 使用工具类。间距以 4px 为基数，`md` 和 `lg` 分别从 768px 和 1024px 起。
+- 仅属于一个模块或组件的复杂布局、子元素和响应式规则就近放在 `*.module.css`。样式表通过 `@reference` 引用全局主题，在 `@layer components` 中组合 Tailwind 和 CSS。简单排版、间距和个别差异可以在 JSX 使用工具类。间距和断点沿用主题映射，`md`、`lg` 对应[响应式布局](UI-GUIDELINES.md#导航与响应式布局)中的平板与桌面起点。
 - [shared-utilities.css](src/styles/shared-utilities.css) 定义可组合的 Tailwind `@utility`，包括字段、标签和页签。状态通过现有 ARIA 属性、具名变体或条件类表达，运行时计算值通过 CSS 变量传递。使用语义 Token 和 antd-mobile 公开属性、公开 CSS 变量。禁止依赖其他组件的私有类名、样式加载顺序、`.adm-*` 内部选择器或 `!important`。
 
 ## React 文件与组件体
@@ -87,99 +94,26 @@
 
 **页面分工。** 列表页拥有筛选和跨行操作，表格或卡片接收记录与业务回调。详情页拥有路由 ID 与详情查询，子区块接收所需字段。弹层表单拥有字段、校验、转换和提交状态，父页负责打开目标及保存后的页面联动。展示组件通过 onOpen、onEdit 等 props 上报意图。多行事件逻辑移出 JSX；事件处理器放在所属组件内。
 
-### 卡片列表与弹层表单骨架
+### 实现参考
 
-页面持有查询、编辑目标和提交动作。滚动加载使用现有 useCardList。下例省略导入、字段、加载反馈与具体业务逻辑；需要外部同步时，在派生值和事件处理器之间声明 effect。
+- [租约列表](src/pages/leases/LeasesPage.tsx) 管理查询、筛选和分页，[租约卡片](src/pages/leases/LeaseListCard.tsx) 组合整卡操作。
+- [我的页面](src/pages/settings/MyPage.tsx) 管理编辑入口，[资料编辑弹层](src/pages/settings/ProfileEditorPopup.tsx) 管理表单与提交。
 
-```tsx
-/** 展示记录卡片，在弹层内编辑选中的记录。 */
-export default function RecordListPage() {
-  // 环境与上下文
-  const [searchParams] = useSearchParams();
+## 验证与代码评审
 
-  // 本地输入与状态
-  const [form] = Form.useForm<RecordFormValues>();
-  const [keyword, setKeyword] = useState(
-    () => searchParams.get('keyword') ?? '',
-  );
-  const [editing, setEditing] = useState<RecordListItemDto | null>(null);
+在仓库根目录执行以下命令。
 
-  // 读请求 → 写请求
-  const list = useCardList(
-    recordsControllerList,
-    getRecordsControllerListQueryKey,
-    { keyword: keyword.trim() || undefined, pageSize: 20 },
-  );
-  const update = useRecordsControllerUpdate({
-    mutation: {
-      onSuccess: () => {
-        /* 关闭弹层，刷新受影响的查询 */
-      },
-      onError: () => {
-        /* 反馈失败，保留表单 */
-      },
-    },
-  });
+| 检查                 | 命令                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| 类型与静态规则       | `pnpm --filter @rental-hub/web typecheck`、`pnpm --filter @rental-hub/web lint:ci` |
+| 生产构建             | `pnpm --filter @rental-hub/web build`                                              |
+| 浏览器回归（含构建） | `pnpm --filter @rental-hub/web test:browser`                                       |
 
-  // 派生值
-  const rows = list.data?.data.items ?? [];
-
-  // 事件处理
-  function handleEdit(row: RecordListItemDto) {
-    /* 回填表单，打开弹层 */
-  }
-  function handleClose() {
-    /* 关闭弹层 */
-  }
-  function handleSubmit(values: RecordFormValues) {
-    /* 转换 DTO，调用 update.mutate */
-  }
-  async function handleLoadMore() {
-    await list.fetchNextPage();
-  }
-
-  // 渲染：卡片列表 → 滚动加载 → 编辑弹层
-  return (
-    <>
-      <SearchBar value={keyword} onChange={setKeyword} />
-      {rows.map((row) => (
-        <Card key={row.id} title={row.name}>
-          <Button size="small" onClick={() => handleEdit(row)}>
-            编辑
-          </Button>
-        </Card>
-      ))}
-      <InfiniteScroll
-        key={list.listKey}
-        hasMore={Boolean(list.hasNextPage)}
-        loadMore={handleLoadMore}
-      />
-      <Popup visible={editing !== null} onMaskClick={handleClose}>
-        <Form form={form} onFinish={handleSubmit}>
-          {/* 编辑字段 */}
-          <Button
-            size="small"
-            type="submit"
-            loading={update.isPending}
-            disabled={update.isPending}
-          >
-            保存
-          </Button>
-        </Form>
-      </Popup>
-    </>
-  );
-}
-```
-
-## 交付与评审
-
-- 核心页面的设计稿覆盖默认、加载、空态、错误、无权限、长文本与极值、操作成功与失败，并提供小屏适配版本。
-- 设计稿的组件名称与代码一致，标注状态、尺寸、交互、边界值、最大长度及 Token 引用。交付可复用组件时保留组件本身。
-- 界面验收时核对主题、语义 Token、状态文字与颜色、关键正文字号及触控热区。验证提交中、失败重试、危险操作和弹层开关，检查输入保留、操作确认与焦点行为。在小屏检查安全区，在桌面核对同一任务的状态与操作含义。
+- 公共控件的交互回归见 [controls.mjs](test/controls.mjs)。界面效果按[设计交付与验收](UI-GUIDELINES.md#设计交付与验收)检查。
 - 评审页面时，从路由参数追到查询键、首次加载与失败分支、无匹配与无记录分支，再核对提交后的刷新范围、重复提交保护与失败反馈。
 
-## 规范变更
+## 规范维护
 
-- 变更设计规范时说明原因与影响范围，评估受影响的组件和页面，同步相关 Token、组件、设计稿、代码与测试。按根目录 `AGENTS.md` 的文档变更要求，更新仓库中的对应规范，涉及项目设计的变更记录在 Notion。
+- 变更设计规范时说明原因与影响范围，评估受影响的组件和页面，同步相关 Token、组件、设计稿、代码与测试。
+- 按[仓库文档约定](../../AGENTS.md#项目文档与进度跟踪)，经用户明确要求或事先确认后更新对应文档。涉及项目设计的变更记录在 Notion。
 - 设计语言的结构或核心语义变化升级主版本，新增组件、模式或 Token 升级次版本，色值、文案与细节修正升级修订版本。

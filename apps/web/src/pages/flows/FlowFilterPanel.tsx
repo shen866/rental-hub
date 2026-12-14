@@ -1,5 +1,5 @@
-import { Selector } from 'antd-mobile';
 import type { PaymentsControllerListMethod } from '@rental-hub/api-client';
+import Selector from '../../components/Selector';
 import Form from '../../components/Form';
 import { useAuth } from '../../auth/AuthContext';
 import DateField from '../../components/DateField';
@@ -36,7 +36,7 @@ export default function FlowFilterPanel({
       {(draft, setDraft) => (
         <>
           {canViewApartments && (
-            <Form.Item label="公寓" className="col-span-full">
+            <Form.Item label="公寓">
               <ApartmentPicker
                 title="公寓"
                 clearable

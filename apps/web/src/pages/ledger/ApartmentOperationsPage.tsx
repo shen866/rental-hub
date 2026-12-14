@@ -71,7 +71,7 @@ export default function ApartmentOperationsPage() {
         <section>
           <div className="flex items-center justify-between gap-2 mb-4">
             <h2>月度经营</h2>
-            <div className="w-[8.25rem] max-w-[60%]">{monthField}</div>
+            <div className="w-fit">{monthField}</div>
           </div>
           {summary && (
             <>
@@ -83,8 +83,8 @@ export default function ApartmentOperationsPage() {
               </div>
               <dl
                 className="[&_dt]:text-ui-meta [margin:var(--space-16)_0_0] p-4 rounded-ui-card border border-solid
-                  border-line bg-surface grid grid-cols-[repeat(auto-fit,minmax(min(100%,125px),1fr))] gap-2
-                  [&_dt]:text-muted [&_dd]:[overflow-wrap:anywhere] [&_dd]:[margin:var(--space-4)_0_0]
+                  border-line bg-surface flex flex-wrap [&>div]:flex-[1_0_7rem] [&>div]:min-w-max gap-2
+                  [&_dt]:text-muted [&_dd]:whitespace-nowrap [&_dd]:[margin:var(--space-4)_0_0]
                   [&_dd]:font-semibold"
                 aria-label="月度金额对比"
               >
@@ -118,6 +118,8 @@ export default function ApartmentOperationsPage() {
           loading={overview.isLoading}
           error={overview.error}
           empty={rows.length === 0}
+          emptyDescription="所选月份暂无公寓经营记录"
+          emptyHint="可切换月份查看其他账期"
           onRetry={() => void overview.refetch()}
         >
           <ApartmentLedgerRows key={period} rows={rows} period={period} />

@@ -1,6 +1,7 @@
 import { CheckOutline } from 'antd-mobile-icons';
-import { Selector, Input, Toast } from 'antd-mobile';
+import { Input, Toast } from 'antd-mobile';
 import { useRoomsControllerUpdate, type Room } from '@rental-hub/api-client';
+import Selector from '../../components/Selector';
 import Form from '../../components/Form';
 import { amountRule } from '../../lib/amount-rule';
 import FullPageTaskLayout from '../../components/FullPageTaskLayout';

@@ -22,6 +22,7 @@ export default function DashboardStatistics({
 }) {
   const navigate = useNavigate();
   const monthLabel = month === currentMonth() ? '本月' : '所选月';
+  const total = formatMoney(canViewLedger ? data?.grossProfit : monthCollected);
   const metrics = [
     {
       label: '经营收入',
@@ -45,9 +46,10 @@ export default function DashboardStatistics({
             {canViewLedger ? `${monthLabel}经营毛利` : '当月实收'}
           </span>
           <strong
+            data-long={total.length > 12 || undefined}
             className={canViewLedger ? undefined : 'text-income-on-summary'}
           >
-            {formatMoney(canViewLedger ? data?.grossProfit : monthCollected)}
+            {total}
           </strong>
           {canViewLedger && data && data.writeOffLoss > 0 && (
             <small className={styles.note}>

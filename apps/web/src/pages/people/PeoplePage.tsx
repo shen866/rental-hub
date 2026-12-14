@@ -98,11 +98,14 @@ export default function PeoplePage() {
   return (
     <DetailPageLayout title="租客与房东档案" back="/more">
       <Tabs
+        activeLineMode="fixed"
+        className="content-tabs"
+        aria-label="人员类型"
         activeKey={kind}
         onChange={(key) => setKind(key === 'tenant' ? 'tenant' : 'landlord')}
       >
-        <Tabs.Tab key="tenant" title="租客" />
-        <Tabs.Tab key="landlord" title="房东" />
+        <Tabs.Tab className="tab-item" key="tenant" title="租客" />
+        <Tabs.Tab className="tab-item" key="landlord" title="房东" />
       </Tabs>
       <SearchBar
         value={keyword}
@@ -114,7 +117,10 @@ export default function PeoplePage() {
         loading={list.isLoading}
         error={list.isFetchNextPageError ? null : list.error}
         empty={!records.length}
-        emptyDescription={`暂无符合条件的${label}档案`}
+        emptyDescription={
+          params.keyword ? `没有匹配的${label}档案` : `暂无${label}档案`
+        }
+        onClear={params.keyword ? () => setKeyword('') : undefined}
         onRetry={() => void list.refetch()}
       >
         <List className="continuous-list continuous-list-native card-frame">
@@ -130,11 +136,13 @@ export default function PeoplePage() {
           ))}
         </List>
       </AsyncContent>
-      <InfiniteScroll
-        key={list.listKey}
-        hasMore={list.hasNextPage}
-        loadMore={list.loadMore}
-      />
+      {records.length > 0 && (
+        <InfiniteScroll
+          key={list.listKey}
+          hasMore={list.hasNextPage}
+          loadMore={list.loadMore}
+        />
+      )}
       {detail && (
         <RecordDetailOverlay
           {...detailTransition}

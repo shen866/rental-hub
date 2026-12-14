@@ -12,7 +12,7 @@
 
 ## 项目文档与进度跟踪
 
-供 Agent 开发和评审时直接遵循的规范保留在仓库，包括各级 `AGENTS.md`、[响应式 UI/UX 规范](apps/web/UI-GUIDELINES.md)和[移动端管理系统设计语言规范](docs/移动端管理系统设计语言规范.md)。执行规范以当前分支的仓库文件为准。
+开发与评审遵循当前分支各级 `AGENTS.md`。前端统一规范见 [apps/web/AGENTS.md](apps/web/AGENTS.md)，页面视觉与交互见[页面设计规范](apps/web/UI-GUIDELINES.md)。
 
 项目进度、验收记录、业务与系统设计、部署与运维手册统一在 Notion 维护，不在仓库重复保存。
 

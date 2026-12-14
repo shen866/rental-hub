@@ -1,3 +1,4 @@
+import Selector from '../../../../../components/Selector';
 import LeaseTermOptions from '../../../../leases/LeaseTermOptions';
 import { leaseEndDate, termRule } from '../../../../leases/lease-term';
 import {
@@ -6,7 +7,7 @@ import {
 } from './master-lease-escalations';
 import DetailPageLayout from '../../../../../components/DetailPageLayout/DetailPageLayout';
 import { FileOutline } from 'antd-mobile-icons';
-import { Input, Selector, Toast } from 'antd-mobile';
+import { Input, Toast } from 'antd-mobile';
 import {
   useMasterLeasesControllerSign,
   type SignMasterLeaseDto,

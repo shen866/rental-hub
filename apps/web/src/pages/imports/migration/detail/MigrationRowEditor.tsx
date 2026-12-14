@@ -1,3 +1,4 @@
+import Selector from '../../../../components/Selector';
 import LeaseTermOptions from '../../../leases/LeaseTermOptions';
 import {
   leaseEndDate,
@@ -11,7 +12,7 @@ import {
   migrationFieldChoices,
   type migrationSheets,
 } from '@rental-hub/api-client';
-import { Input, TextArea, Button, Dialog, Selector } from 'antd-mobile';
+import { Input, TextArea, Button, Dialog } from 'antd-mobile';
 import PickerField from '../../../../components/PickerField/PickerField';
 
 /** 编辑当前工作表的一行，按收付方向标记关联字段，保存后由服务端重新核对。 */

@@ -1,4 +1,5 @@
-import { Button, Input, Selector } from 'antd-mobile';
+import Selector from '../../../../../components/Selector';
+import { Button, Input } from 'antd-mobile';
 import { AddOutline, DeleteOutline } from 'antd-mobile-icons';
 import { useRef } from 'react';
 import type { EscalationStepDto } from '@rental-hub/api-client';

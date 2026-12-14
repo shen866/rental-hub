@@ -1,4 +1,4 @@
-import { Selector, InfiniteScroll, Tag } from 'antd-mobile';
+import { InfiniteScroll, Tag } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -7,6 +7,7 @@ import {
   CheckoutsControllerListStatus,
   useRemindersControllerList,
 } from '@rental-hub/api-client';
+import Selector from '../../components/Selector';
 import ActionCard from '../../components/ActionCard';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
@@ -76,6 +77,7 @@ export default function CheckoutsPage() {
               error={pending.error}
               empty={!pending.data?.length}
               emptyDescription="暂无待退房记录"
+              onClear={() => setFilter('')}
               onRetry={() => void pending.refetch()}
             >
               <div className="card-grid">
@@ -98,6 +100,10 @@ export default function CheckoutsPage() {
               loading={list.isLoading}
               error={list.isFetchNextPageError ? null : list.error}
               empty={!rows.length}
+              emptyDescription={
+                status ? '当前状态下没有退房记录' : '暂无退房验收单'
+              }
+              onClear={status ? () => setFilter('') : undefined}
               onRetry={() => void list.refetch()}
             >
               <div className="card-grid">

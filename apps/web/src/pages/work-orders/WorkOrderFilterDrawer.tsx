@@ -1,8 +1,8 @@
-import { Selector } from 'antd-mobile';
 import {
   workOrderTypeOptions,
   type WorkOrderDto,
 } from '@rental-hub/api-client';
+import Selector from '../../components/Selector';
 import Form from '../../components/Form';
 import FilterPanel from '../../components/FilterPanel';
 import ApartmentPicker from '../apartments/ApartmentPicker';
