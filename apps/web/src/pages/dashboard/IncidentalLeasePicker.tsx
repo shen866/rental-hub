@@ -1,6 +1,6 @@
 import { InfiniteScroll, SearchBar } from 'antd-mobile';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useBusinessNavigate } from '../../lib/businessRoutes';
 import {
   getLeasesControllerListQueryKey,
   leasesControllerList,
@@ -16,7 +16,7 @@ export default function IncidentalLeasePicker({
   onClose,
   ...transition
 }: PopupTransition & { onClose: () => void }) {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const [keyword, setKeyword] = useState('');
   const leases = useCardList(
     leasesControllerList,

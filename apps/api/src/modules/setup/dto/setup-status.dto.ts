@@ -1,5 +1,6 @@
 /** 系统初始化状态 */
 export class SetupStatusDto {
+  apartmentMode?: boolean;
   /** 是否已完成首次初始化 */
   initialized: boolean;
 

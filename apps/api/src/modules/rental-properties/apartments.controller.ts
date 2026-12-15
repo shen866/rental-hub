@@ -1,3 +1,4 @@
+import { SessionScope } from '../../common/decorators/session-scope.decorator';
 import { OperatingRecordDeletionService } from './operating-record-deletion.service';
 import { RentalPropertiesService } from './rental-properties.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -43,6 +44,7 @@ import { RoomsService } from './rooms.service';
 
 /** 公寓管理接口 */
 @ApiTags('Apartments')
+@SessionScope('business')
 @Controller('staff/apartments')
 export class ApartmentsController {
   constructor(
@@ -76,6 +78,7 @@ export class ApartmentsController {
     return this.apartmentsService.searchOptions(query);
   }
 
+  @SessionScope('legacy')
   @Post()
   @RequirePermissions(PERMISSIONS.APARTMENT_MANAGE)
   @ApiOperation({ summary: '创建公寓' })
@@ -109,6 +112,7 @@ export class ApartmentsController {
     return { success: true };
   }
 
+  @SessionScope('legacy')
   @Delete(':id')
   @RequirePermissions(PERMISSIONS.DATA_PURGE)
   @ApiOperation({ summary: '永久删除公寓及其下游记录' })

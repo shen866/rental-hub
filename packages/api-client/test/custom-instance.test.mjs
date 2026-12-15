@@ -1,6 +1,12 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { customInstance, ApiError } from '../src/custom-instance.ts';
+import {
+  customInstance,
+  ApiError,
+  bindAccount,
+  bindBusiness,
+  readAuthenticatedFile,
+} from '../src/custom-instance.ts';
 
 beforeEach(() => {
   const storage = new Map([
@@ -8,6 +14,10 @@ beforeEach(() => {
     ['user', 'alice'],
   ]);
   globalThis.localStorage = {
+    get length() {
+      return storage.size;
+    },
+    key: (i) => Array.from(storage.keys())[i],
     getItem: (key) => storage.get(key) ?? null,
     setItem: (key, value) => storage.set(key, value),
     removeItem: (key) => storage.delete(key),
@@ -76,4 +86,83 @@ test('冲突保留阻塞明细并合并多条校验信息', async (t) => {
     body,
   });
   assert.equal(localStorage.getItem('token'), 'old');
+});
+
+const apartmentPath = staff + 'apartment-admin/settings';
+const aptHeaders = { Authorization: 'Bearer first', 'X-Apartment-Epoch': 'a' };
+test('切换期间丢弃旧响应，旧表单不得向新会话提交', async (t) => {
+  const pending = Promise.withResolvers();
+  const fetch = t.mock.method(globalThis, 'fetch', () => pending.promise);
+  localStorage.setItem('apartmentEpoch', 'a');
+  const old = customInstance(apartmentPath, { headers: aptHeaders });
+  const enter = customInstance(staff + 'auth/apartment-session');
+  localStorage.setItem('apartmentEpoch', 'b');
+  pending.resolve(Response.json({ data: 'old' }));
+  await assert.rejects(old, ApiError);
+  await assert.rejects(enter, ApiError);
+  await assert.rejects(
+    customInstance(apartmentPath, { method: 'PATCH', headers: aptHeaders }),
+    ApiError,
+  );
+  assert.equal(fetch.mock.callCount(), 2);
+});
+test('影像解码期间切换公寓，旧文件不返回页面', async (t) => {
+  t.mock.method(globalThis, 'fetch', () => new Response('image'));
+  await assert.rejects(
+    readAuthenticatedFile('/photo', (blob) => {
+      localStorage.setItem('apartmentEpoch', 'b');
+      return blob.text();
+    }),
+    ApiError,
+  );
+});
+test('公寓失效只退出公寓，账号失效需要登录', async (t) => {
+  const events = [];
+  window.dispatchEvent = (e) => events.push(e.type);
+  localStorage.setItem('apartmentEpoch', 'a');
+  let code = 'APARTMENT_SESSION_INVALID';
+  t.mock.method(globalThis, 'fetch', () =>
+    Response.json({ code }, { status: 401 }),
+  );
+  await assert.rejects(
+    customInstance(apartmentPath, { headers: aptHeaders }),
+    ApiError,
+  );
+  assert.deepEqual(events, ['apartment-expired']);
+  assert.equal(localStorage.getItem('token'), 'old');
+  code = 'ACCOUNT_SESSION_INVALID';
+  await assert.rejects(
+    customInstance(apartmentPath, { headers: aptHeaders }),
+    ApiError,
+  );
+  assert.equal(localStorage.getItem('token'), null);
+  assert.equal(window.location.href, '/login');
+});
+test('旧页面不能借用新账号凭证', async (t) => {
+  bindAccount('old');
+  localStorage.setItem('token', 'new');
+  const fetch = t.mock.method(globalThis, 'fetch', unauthorized);
+  await assert.rejects(
+    customInstance(staff + 'auth/apartments', { method: 'POST' }),
+    ApiError,
+  );
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('收款断网后拦截原寓重复提交，其他公寓独立', async (t) => {
+  bindAccount('old');
+  localStorage.setItem('apartmentEpoch', 'a');
+  window.dispatchEvent = () => true;
+  const send = () =>
+    customInstance(staff + 'leases/id/payments', { method: 'POST' });
+  const fetch = t.mock.method(globalThis, 'fetch', () => {
+    throw new Error('offline');
+  });
+  bindBusiness({ token: 'first', epoch: 'a', membershipId: 'one' });
+  await assert.rejects(send(), /offline/);
+  await assert.rejects(send(), /核对流水/);
+  bindBusiness({ token: 'second', epoch: 'a', membershipId: 'two' });
+  await assert.rejects(send(), /offline/);
+  assert.equal(fetch.mock.callCount(), 2);
+  bindBusiness();
 });

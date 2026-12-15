@@ -1,4 +1,5 @@
-import { Card } from 'antd-mobile';
+import { formatMoney, formatPercent } from '../../lib/format';
+import { Card, Button } from 'antd-mobile';
 import { useMemo, useState } from 'react';
 import {
   useApartmentsControllerListOptions,
@@ -20,8 +21,8 @@ export default function ApartmentLedgerRows({
   period: string;
 }) {
   const desktop = useDesktopLayout();
-  const { user } = useAuth();
-  const canViewApartments = hasPermission(user, 'apartment:view');
+  const { user, apartment } = useAuth();
+  const canViewApartments = !apartment && hasPermission(user, 'apartment:view');
   const apartments = useApartmentsControllerListOptions(
     { pageSize: 1000 },
     { query: { enabled: canViewApartments } },
@@ -62,7 +63,51 @@ export default function ApartmentLedgerRows({
   );
   return (
     <>
-      {desktop ? (
+      {apartment ? (
+        rows
+          .filter((row) => row.apartmentId === apartment.apartmentId)
+          .map((row) => (
+            <Card
+              key={row.apartmentId}
+              className="card-frame"
+              title="出租与空置"
+              extra={
+                <Button
+                  size="small"
+                  className="brand-foreground"
+                  color="primary"
+                  fill="outline"
+                  onClick={() => setSelected(row)}
+                >
+                  核对本月明细
+                </Button>
+              }
+            >
+              <dl className="metric-grid mt-0 border-0 pt-0">
+                <div>
+                  <dt className="metric-label">已租 / 总房间</dt>
+                  <dd className="metric-value m-0">
+                    {row.occupiedRoomCount ?? '—'} / {row.totalRoomCount ?? '—'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="metric-label">出租率</dt>
+                  <dd className="metric-value m-0">
+                    {formatPercent(row.occupancy)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="metric-label">空置成本</dt>
+                  <dd className="metric-value m-0">
+                    {row.vacancyCost == null
+                      ? '—'
+                      : formatMoney(row.vacancyCost)}
+                  </dd>
+                </div>
+              </dl>
+            </Card>
+          ))
+      ) : desktop ? (
         <Card
           extra={<span>{period} 经营月份</span>}
           className="card-frame"

@@ -1,6 +1,6 @@
 import { InfiniteScroll, Tag, Tabs } from 'antd-mobile';
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import usePageState from '../../../hooks/usePageState';
+import { useBusinessNavigate } from '../../../lib/businessRoutes';
 import { RightOutline } from 'antd-mobile-icons';
 import {
   getMigrationImportsControllerListBatchesQueryKey,
@@ -31,8 +31,9 @@ export default function MigrationBatchHistory({
 }: {
   pendingFirst: boolean;
 }) {
-  const navigate = useNavigate();
-  const [filter, setFilter] = useState<Filter>(
+  const navigate = useBusinessNavigate();
+  const [filter, setFilter] = usePageState<Filter>(
+    'batchStatus',
     pendingFirst ? 'PENDING' : 'ALL',
   );
   const batches = useCardList(

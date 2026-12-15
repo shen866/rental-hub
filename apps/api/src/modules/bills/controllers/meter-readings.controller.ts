@@ -1,3 +1,4 @@
+import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import { OperatingRecordDeletionService } from '../../rental-properties';
 import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import {
@@ -46,6 +47,7 @@ import { MeterReadingsService } from '../services/meter-readings.service';
 
 /** 抄表接口（分表需 bill:view，总表可用 expense:view，录入需 bill:manage） */
 @ApiTags('MeterReadings')
+@SessionScope('business')
 @Controller('staff/meter-readings')
 export class MeterReadingsController {
   constructor(

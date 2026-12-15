@@ -1,8 +1,12 @@
+import { businessToday } from '../../lib/format';
+import useApartmentSwitch from '../../auth/useApartmentSwitch';
+import usePageState from '../../hooks/usePageState';
 import Form from '../../components/Form';
 import usePopupTarget from '../../hooks/usePopupTarget';
 import CompactTaskOverlay from '../../components/CompactTaskOverlay';
 import { UndoOutline } from 'antd-mobile-icons';
 import {
+  Button,
   TextArea,
   Tabs,
   Card,
@@ -39,13 +43,14 @@ import useFlowList, { type FlowKind } from './useFlowList';
 
 /** 查询收支流水并对允许的流水执行整笔冲正。 */
 export default function FlowsPage() {
+  const { hasPendingPayment, switchApartment } = useApartmentSwitch();
   const desktop = useDesktopLayout();
-  const { user } = useAuth();
+  const { user, apartment } = useAuth();
   const queryClient = useQueryClient();
   const [params] = useSearchParams();
 
-  const [tab, setTab] = useState(() => params.get('tab') ?? 'all');
-  const [filters, setFilters] = useState<FlowFilters>({});
+  const [tab, setTab] = usePageState('tab', () => params.get('tab') ?? 'all');
+  const [filters, setFilters] = usePageState<FlowFilters>('filters', {});
   const [target, setTarget] = useState<Payment | Disbursement | null>(null);
   const [reverseTarget, reverseTransition] = usePopupTarget(target);
 
@@ -58,6 +63,9 @@ export default function FlowsPage() {
       ? tab
       : undefined;
 
+  const today = businessToday();
+  const monthStart = today.slice(0, 7) + '-01';
+  const currentRange = filters.paidTo === today ? filters.paidFrom : undefined;
   const filtered = !!kind || Object.values(filters).some(Boolean);
   const list = useFlowList(
     filters,
@@ -131,7 +139,7 @@ export default function FlowsPage() {
   });
   if (!canViewPayments && !canViewDisbursements) {
     return (
-      <DetailPageLayout title="收支流水" back="/more">
+      <DetailPageLayout inShell title="收支流水" back="/more">
         <Card className="card-frame">
           <p className="supporting-text">当前账号没有查看资金流水的权限。</p>
         </Card>
@@ -140,11 +148,27 @@ export default function FlowsPage() {
   }
 
   return (
-    <DetailPageLayout title="收支流水" back="/more">
+    <DetailPageLayout inShell title="收支流水" back="/more">
       <div className="flex flex-col gap-3">
+        {apartment && hasPendingPayment && (
+          <Card className="card-frame" title="上笔收付款结果待核对">
+            <p className="break-all">
+              请核对「{apartment.name} · {apartment.address}
+              」的交易记录。确认结果前请勿重复收付。
+            </p>
+            <Button
+              className="mt-2"
+              size="small"
+              disabled={list.loading || !!list.error}
+              onClick={() => void switchApartment()}
+            >
+              核对后重新进入公寓
+            </Button>
+          </Card>
+        )}
         <div
           className={
-            desktop
+            desktop && !apartment
               ? 'flex flex-col gap-2 [&>div:first-child]:flex [&>div:first-child]:items-baseline [&>div:first-child]:gap-2'
               : 'flex items-center justify-between gap-3 [&>div]:flex [&>div]:items-baseline [&>div]:gap-2'
           }
@@ -157,6 +181,46 @@ export default function FlowsPage() {
           </div>
           <FlowFilterPanel filters={filters} onApply={setFilters} />
         </div>
+        {apartment && (
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { label: '今日', from: today },
+              ...(today === monthStart
+                ? []
+                : [{ label: '本月至今', from: monthStart }]),
+            ].map(({ label, from }) => (
+              <Button
+                key={label}
+                size="small"
+                aria-pressed={currentRange === from}
+                color={currentRange === from ? 'primary' : 'default'}
+                onClick={() =>
+                  setFilters({ ...filters, paidFrom: from, paidTo: today })
+                }
+              >
+                {label}
+              </Button>
+            ))}
+            {(filters.paidFrom || filters.paidTo) && (
+              <Button
+                size="small"
+                fill="none"
+                className="brand-foreground"
+                color="primary"
+                aria-label="清除日期范围"
+                onClick={() =>
+                  setFilters({
+                    ...filters,
+                    paidFrom: undefined,
+                    paidTo: undefined,
+                  })
+                }
+              >
+                {filters.paidFrom ?? '不限'} 至 {filters.paidTo ?? '不限'} ×
+              </Button>
+            )}
+          </div>
+        )}
         {canViewPayments && canViewDisbursements && (
           <Tabs
             activeLineMode="fixed"

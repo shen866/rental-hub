@@ -227,6 +227,7 @@ function FieldEditor({
         <Button
           size="small"
           fill="none"
+          className="brand-foreground"
           color="primary"
           onClick={() =>
             locate([...item.labels, ...(ref ? [ref] : item.candidates)])

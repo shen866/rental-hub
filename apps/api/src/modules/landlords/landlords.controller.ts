@@ -1,3 +1,4 @@
+import { SessionScope } from '../../common/decorators/session-scope.decorator';
 import {
   Body,
   Controller,
@@ -28,6 +29,7 @@ import { Landlord } from './entities/landlord.entity';
 import { LandlordsService } from './landlords.service';
 
 @ApiTags('Landlords')
+@SessionScope('business')
 @Controller('staff/landlords')
 export class LandlordsController {
   constructor(private readonly landlordsService: LandlordsService) {}

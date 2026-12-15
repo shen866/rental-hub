@@ -1,3 +1,4 @@
+import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import {
   Body,
   Controller,
@@ -66,6 +67,7 @@ import { PaymentsService } from '../services/payments.service';
 
 /** 账单接口（查看需 bill:view，操作需 bill:manage） */
 @ApiTags('Bills')
+@SessionScope('business')
 @Controller('staff/bills')
 export class BillsController {
   constructor(

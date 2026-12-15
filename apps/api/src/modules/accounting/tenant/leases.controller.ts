@@ -1,3 +1,4 @@
+import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import {
   RentChangePreviewDto,
   RentChangeRevisionDto,
@@ -58,6 +59,7 @@ import { RenewLeaseResultDto } from './renew-lease-result.dto';
 import { SignLeaseService } from './sign-lease.service';
 
 @ApiTags('Leases')
+@SessionScope('business')
 @Controller('staff/leases')
 export class LeasesController {
   constructor(

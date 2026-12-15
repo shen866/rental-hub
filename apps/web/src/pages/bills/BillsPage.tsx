@@ -1,3 +1,5 @@
+import TaskLinks from '../../components/TaskLinks';
+import usePageState from '../../hooks/usePageState';
 import { MoreOutline, SearchOutline } from 'antd-mobile-icons';
 import {
   Segmented,
@@ -22,7 +24,6 @@ import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { businessToday } from '../../lib/format';
 import useBillStatements from './useBillStatements';
-import MonthField from '../../components/MonthField';
 import BillStatementCard from './BillStatementCard';
 import BatchMeterReadingPopup from './BatchMeterReadingPopup';
 import PendingBillsSummary from './PendingBillsSummary';
@@ -39,22 +40,26 @@ const sortOptions = [
 
 /** 以应收截止月份浏览账单。 */
 export default function BillsPage() {
-  const { user } = useAuth();
+  const { user, apartment } = useAuth();
+  const canExport = !apartment || hasPermission(user, 'data:export');
   const [params] = useSearchParams();
   const currentMonth = businessToday().slice(0, 7);
-  const [dueToday, setDueToday] = useState(() => params.get('due') === 'today');
-  const [month, setMonth] = useState(() => {
+  const [dueToday, setDueToday] = usePageState(
+    'dueToday',
+    () => params.get('due') === 'today',
+  );
+  const [month, setMonth] = usePageState('month', () => {
     const requestedMonth = params.get('month') ?? '';
     return !dueToday && /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth)
       ? requestedMonth
       : currentMonth;
   });
-  const [status, setStatus] = useState('未收齐');
-  const [sort, setSort] = useState('issued');
+  const [status, setStatus] = usePageState('status', '未收齐');
+  const [sort, setSort] = usePageState('sort', 'issued');
   const [moreOpen, setMoreOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  const [limit, setLimit] = useState(DISPLAY_BATCH);
+  const [searchOpen, setSearchOpen] = usePageState('searchOpen', false);
+  const [search, setSearch] = usePageState('search', '');
+  const [limit, setLimit] = usePageState('limit', DISPLAY_BATCH);
   const [batchMeterOpen, setBatchMeterOpen] = useState(false);
   const canView = hasPermission(user, 'bill:view');
   const monthlyBills = useBillStatements({ billingMonth: month }, canView);
@@ -97,7 +102,7 @@ export default function BillsPage() {
     const text = [
       bill.ref,
       lease?.tenant?.name,
-      lease?.room?.apartment?.name,
+      !apartment ? lease?.room?.apartment?.name : undefined,
       lease?.room?.roomNo,
     ]
       .join(' ')
@@ -136,38 +141,70 @@ export default function BillsPage() {
         <p>当前账号没有查看账单的权限。</p>
       ) : (
         <>
-          {monthlyBills.data && (
-            <PendingBillsSummary month={month} bills={monthlyBills.data} />
-          )}
-          <div className="flex items-center justify-between gap-3 flex-wrap max-lg:flex-wrap max-lg:gap-y-1">
-            <MonthField
-              appearance="borderless"
-              label="选择账单月份"
-              value={month}
-              onChange={selectMonth}
+          <PendingBillsSummary
+            month={month}
+            bills={monthlyBills.data}
+            onMonthChange={selectMonth}
+            onSelect={(value) => {
+              setSearch('');
+              selectStatus(value);
+            }}
+          />
+          {apartment && (
+            <TaskLinks
+              label="财务相关任务"
+              items={[
+                { label: '收支流水', path: '/payments' },
+                ...(hasPermission(user, 'expense:view')
+                  ? [{ label: '应付支出', path: '/expenses' }]
+                  : []),
+                ...(hasPermission(user, 'deposit:view') ||
+                hasPermission(user, 'master_lease:view')
+                  ? [{ label: '押金台账', path: '/deposits' }]
+                  : []),
+              ]}
             />
-            <div className="flex items-center gap-2 max-lg:flex-wrap max-lg:gap-y-1">
-              <Button
-                aria-label="搜索账单"
-                className="touch-action-button text-lg"
-                aria-expanded={searchOpen}
-                size="small"
-                onClick={() => {
-                  setSearchOpen(!searchOpen);
-                  setSearch('');
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {(apartment || searchOpen) && (
+              <SearchBar
+                className="list-search flex-[1_1_10rem] lg:max-w-115"
+                aria-label="搜索账单号、租客或房间"
+                autoFocus={!apartment}
+                placeholder="搜索账单号、租客或房间"
+                value={search}
+                onChange={(value) => {
+                  setSearch(value);
+                  setLimit(DISPLAY_BATCH);
                 }}
-              >
-                <SearchOutline aria-hidden="true" />
-              </Button>
-              <Button
-                aria-label="更多账单操作"
-                className="touch-action-button text-lg"
-                aria-expanded={moreOpen}
-                size="small"
-                onClick={() => setMoreOpen(true)}
-              >
-                <MoreOutline aria-hidden="true" />
-              </Button>
+              />
+            )}
+            <div className="ms-auto flex items-center flex-wrap gap-2">
+              {!apartment && (
+                <Button
+                  aria-label="搜索账单"
+                  className="touch-action-button text-lg"
+                  aria-expanded={searchOpen}
+                  size="small"
+                  onClick={() => {
+                    setSearchOpen(!searchOpen);
+                    setSearch('');
+                  }}
+                >
+                  <SearchOutline aria-hidden="true" />
+                </Button>
+              )}
+              {canExport && (
+                <Button
+                  aria-label="更多账单操作"
+                  className="touch-action-button text-lg"
+                  aria-expanded={moreOpen}
+                  size="small"
+                  onClick={() => setMoreOpen(true)}
+                >
+                  <MoreOutline aria-hidden="true" />
+                </Button>
+              )}
               {!!pendingMeterBills.length && (
                 <Button
                   className="touch-action-button"
@@ -179,19 +216,6 @@ export default function BillsPage() {
               )}
             </div>
           </div>
-          {searchOpen && (
-            <SearchBar
-              className="list-search"
-              aria-label="搜索账单号、租客或房间"
-              autoFocus
-              placeholder="搜索账单号、租客或房间"
-              value={search}
-              onChange={(value) => {
-                setSearch(value);
-                setLimit(DISPLAY_BATCH);
-              }}
-            />
-          )}
           <Tabs
             activeLineMode="fixed"
             className="content-tabs"
@@ -268,7 +292,7 @@ export default function BillsPage() {
             )}
           </AsyncContent>
           <ActionSheet
-            visible={moreOpen}
+            visible={canExport && moreOpen}
             extra={`${month} · 当前筛选结果 ${bills.length} 张`}
             actions={[
               {

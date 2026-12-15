@@ -1,7 +1,8 @@
+import usePageState from '../../hooks/usePageState';
 import { Button } from 'antd-mobile';
+
 import { UserOutline } from 'antd-mobile-icons';
-import { useNavigate } from 'react-router-dom';
-import { useState } from 'react';
+import { useBusinessNavigate } from '../../lib/businessRoutes';
 import {
   useLedgerControllerOverview,
   useSetupControllerGetStatus,
@@ -15,6 +16,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import DashboardStatistics from './DashboardStatistics';
 import DashboardRoomStatistics from './DashboardRoomStatistics';
+import ApartmentSetup from './ApartmentSetup';
 import DashboardActions from './DashboardActions';
 import DashboardReminders from './DashboardReminders';
 import DashboardBillingFailures from './DashboardBillingFailures';
@@ -22,15 +24,15 @@ import styles from './Dashboard.module.css';
 
 /** 工作台：本月经营概览、待办和快捷入口。 */
 export default function DashboardPage() {
-  const navigate = useNavigate();
-  const { user } = useAuth();
+  const navigate = useBusinessNavigate();
+  const { user, apartment } = useAuth();
 
-  const [month, setMonth] = useState(currentMonth);
+  const [month, setMonth] = usePageState('month', currentMonth);
 
   const canViewLedger = hasPermission(user, 'ledger:view');
 
   const canViewBills = hasPermission(user, 'bill:view');
-  const organization =
+  const organizationName =
     useSetupControllerGetStatus().data?.data.organizationName;
   const overview = useLedgerControllerOverview(
     { period: month },
@@ -48,25 +50,30 @@ export default function DashboardPage() {
     <PrimaryPageLayout
       title={moduleLabels.dashboard}
       actions={
-        <Button
-          fill="none"
-          size="large"
-          className="min-w-0"
-          aria-label="进入我的账号"
-          onClick={() => void navigate('/more')}
-        >
-          <span
-            className="inline-flex items-center gap-2 min-w-0 text-ink text-[22px] [&>span]:text-muted
-              [&>span]:text-ui-meta [&>span]:[overflow-wrap:anywhere]"
+        !apartment && (
+          <Button
+            fill="none"
+            size="large"
+            className="min-w-0"
+            aria-label="进入我的账号"
+            onClick={() => void navigate('/more')}
           >
-            <span>
-              {[organization, user?.role?.name].filter(Boolean).join(' · ')}
+            <span
+              className="inline-flex items-center gap-2 min-w-0 text-ink text-[22px] [&>span]:text-muted
+              [&>span]:text-ui-meta [&>span]:[overflow-wrap:anywhere]"
+            >
+              <span>
+                {[organizationName, user?.role?.name]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+              <UserOutline aria-hidden="true" />
             </span>
-            <UserOutline aria-hidden="true" />
-          </span>
-        </Button>
+          </Button>
+        )
       }
     >
+      {apartment && <ApartmentSetup />}
       <div className={`${styles.page} ${styles.columns}`}>
         <div className={styles.column}>
           {(canViewBills || canViewLedger) && (
@@ -87,9 +94,9 @@ export default function DashboardPage() {
           <DashboardRoomStatistics />
         </div>
         <div className={styles.column}>
-          <DashboardActions />
-          <DashboardReminders />
           <DashboardBillingFailures />
+          <DashboardReminders />
+          <DashboardActions />
         </div>
       </div>
     </PrimaryPageLayout>

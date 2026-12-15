@@ -105,6 +105,7 @@ export default function StaffPanel() {
           <Button
             size="small"
             fill="none"
+            className="brand-foreground"
             color="primary"
             onClick={() => setVisible(true)}
           >

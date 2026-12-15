@@ -76,6 +76,7 @@ export default function CheckoutBillList({
                     canCollect ? (
                       <Button
                         size="small"
+                        className="brand-foreground"
                         color="primary"
                         fill="outline"
                         disabled={loading}

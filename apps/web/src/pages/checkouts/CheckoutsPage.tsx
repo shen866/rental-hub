@@ -1,30 +1,31 @@
+import usePageState from '../../hooks/usePageState';
 import { InfiniteScroll, Tag } from 'antd-mobile';
-import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import { useBusinessNavigate } from '../../lib/businessRoutes';
 import {
   checkoutsControllerList,
   getCheckoutsControllerListQueryKey,
   CheckoutsControllerListStatus,
   useRemindersControllerList,
 } from '@rental-hub/api-client';
-import Selector from '../../components/Selector';
+import { Tabs } from 'antd-mobile';
 import ActionCard from '../../components/ActionCard';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
-import { formatDate, formatMoney } from '../../lib/format';
+import { businessToday, formatDate, formatMoney } from '../../lib/format';
 import { checkoutStatusLabels } from '../../lib/labels';
 import { hasPermission } from '../../lib/permissions';
 import { mobileStatusColor } from '../../lib/status-color';
 
 /** 按验收状态查找跨合同的退房记录。 */
 export default function CheckoutsPage() {
-  const navigate = useNavigate();
-  const { user } = useAuth();
+  const navigate = useBusinessNavigate();
+  const { user, apartment } = useAuth();
   const [params] = useSearchParams();
   const canViewLeases = hasPermission(user, 'lease:view');
-  const [filter, setFilter] = useState<string>(() =>
+  const [filter, setFilter] = usePageState<string>('filter', () =>
     canViewLeases && params.get('view') === 'CHECKOUT_PENDING'
       ? 'CHECKOUT_PENDING'
       : (Object.values(CheckoutsControllerListStatus).find(
@@ -51,26 +52,28 @@ export default function CheckoutsPage() {
   );
   const rows = list.data?.data.items ?? [];
   return (
-    <DetailPageLayout title="退房结算" back="/dashboard">
+    <DetailPageLayout inShell title="退房结算" back="/dashboard">
       {canView ? (
         <>
-          <div className="flex flex-wrap items-center gap-y-1 gap-x-3 min-w-0">
-            <Selector
-              className="field-selector"
-              aria-label="筛选状态"
-              options={[
-                { value: '', label: '全部状态' },
-                ...(canViewLeases
-                  ? [{ value: 'CHECKOUT_PENDING', label: '待退房' }]
-                  : []),
-                ...Object.entries(checkoutStatusLabels).map(
-                  ([value, label]) => ({ value, label }),
-                ),
-              ]}
-              value={[pendingView ? 'CHECKOUT_PENDING' : (status ?? '')]}
-              onChange={([value]) => setFilter(value ?? '')}
-            />
-          </div>
+          <Tabs
+            className="content-tabs"
+            activeLineMode="fixed"
+            aria-label="筛选状态"
+            activeKey={pendingView ? 'CHECKOUT_PENDING' : (status ?? 'ALL')}
+            onChange={(value) => setFilter(value === 'ALL' ? '' : value)}
+          >
+            <Tabs.Tab className="tab-item" key="ALL" title="全部" />
+            {canViewLeases && (
+              <Tabs.Tab
+                className="tab-item"
+                key="CHECKOUT_PENDING"
+                title="待退房"
+              />
+            )}
+            {Object.entries(checkoutStatusLabels).map(([key, title]) => (
+              <Tabs.Tab className="tab-item" key={key} title={title} />
+            ))}
+          </Tabs>
           {pendingView ? (
             <AsyncContent
               loading={pending.isLoading}
@@ -89,6 +92,20 @@ export default function CheckoutsPage() {
                     className="card-frame"
                     headerClassName="section-heading"
                     title={<h2>{item.title}</h2>}
+                    extra={
+                      <Tag
+                        color={
+                          item.dueDate < businessToday() ? 'danger' : 'primary'
+                        }
+                        fill="outline"
+                      >
+                        {item.dueDate < businessToday()
+                          ? '已逾期'
+                          : item.dueDate === businessToday()
+                            ? '今天退房'
+                            : '待退房'}
+                      </Tag>
+                    }
                   >
                     <p>约定退租日 {formatDate(item.dueDate)}</p>
                   </ActionCard>
@@ -127,7 +144,7 @@ export default function CheckoutsPage() {
                       <h2>
                         {row.lease
                           ? [
-                              row.lease.room?.apartment?.name,
+                              !apartment && row.lease.room?.apartment?.name,
                               row.lease.room?.roomNo,
                               row.lease.tenant?.name,
                             ]

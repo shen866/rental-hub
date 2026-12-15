@@ -1,7 +1,8 @@
 import { Button } from 'antd-mobile';
 import { HistogramOutline, RightOutline } from 'antd-mobile-icons';
-import { useNavigate } from 'react-router-dom';
+import { useBusinessNavigate } from '../../lib/businessRoutes';
 import type { LedgerOverviewResponseDto } from '@rental-hub/api-client';
+import { useAuth } from '../../auth/AuthContext';
 import MonthField from '../../components/MonthField';
 import { currentMonth, formatMoney } from '../../lib/format';
 import styles from './Dashboard.module.css';
@@ -20,7 +21,8 @@ export default function DashboardStatistics({
   monthCollected?: number;
   canViewLedger: boolean;
 }) {
-  const navigate = useNavigate();
+  const { apartment } = useAuth();
+  const navigate = useBusinessNavigate();
   const monthLabel = month === currentMonth() ? '本月' : '所选月';
   const total = formatMoney(canViewLedger ? data?.grossProfit : monthCollected);
   const metrics = [
@@ -96,7 +98,7 @@ export default function DashboardStatistics({
         >
           <span className="grid grid-cols-[auto_1fr_auto] items-center gap-2 [&_svg:first-child]:text-[20px] [&_svg:first-child]:text-inherit">
             <HistogramOutline aria-hidden="true" />
-            <span>各公寓经营明细</span>
+            <span>{apartment ? '本公寓经营明细' : '各公寓经营明细'}</span>
             <RightOutline aria-hidden="true" />
           </span>
         </Button>

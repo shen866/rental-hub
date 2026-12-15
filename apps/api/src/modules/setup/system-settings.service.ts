@@ -1,3 +1,4 @@
+import { businessContext } from '../../shared/database/business-context';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -18,6 +19,14 @@ export class SystemSettingsService {
 
   /** 读取全局业务配置，缺少配置字段时使用系统默认值。 */
   async getSystemSettings() {
+    if (businessContext.getStore()) {
+      const [row] = await this.stateRepository.manager.query<
+        { meterReadingReminderDays: number; skipWorkOrderAcceptance: boolean }[]
+      >(
+        'SELECT "meterReadingReminderDays","skipWorkOrderAcceptance" FROM apartment_settings',
+      );
+      return row;
+    }
     const state = await this.stateRepository.findOneBy({ key: STATE_KEY });
     return {
       meterReadingReminderDays:

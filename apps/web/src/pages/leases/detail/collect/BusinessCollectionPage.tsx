@@ -9,12 +9,8 @@ import {
 } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import {
-  useLocation,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../../lib/businessRoutes';
 import {
   bookingsControllerCreate,
   leaseChargesControllerIssue,
@@ -63,10 +59,10 @@ export default function BusinessCollectionPage({
   const [form] = Form.useForm<CollectionForm>();
   const [params] = useSearchParams();
   const location = useLocation();
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const goBack = usePageBack();
   const client = useQueryClient();
-  const { user } = useAuth();
+  const { user, apartment } = useAuth();
   const requestId = useRef(crypto.randomUUID());
   const [confirmation, setConfirmation] = useState<CollectionForm | null>(null);
   const draft = location.state as CollectionDraft | null;
@@ -173,7 +169,7 @@ export default function BusinessCollectionPage({
       Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
   });
   const leaseLabel = [
-    contract?.room?.apartment?.name,
+    apartment ? undefined : contract?.room?.apartment?.name,
     contract?.room?.roomNo,
     contract?.tenant?.name,
   ]
@@ -353,7 +349,11 @@ export default function BusinessCollectionPage({
                 label="收款方式"
                 rules={[{ required: true, type: 'array', min: 1 }]}
               >
-                <Selector className="field-selector" options={methods} />
+                <Selector
+                  columns={3}
+                  className="field-selector [--selector-padding-inline:4px]"
+                  options={methods}
+                />
               </Form.Item>
               {!booking && (
                 <Form.Item name="note" label="备注">
@@ -372,7 +372,18 @@ export default function BusinessCollectionPage({
       <Dialog
         visible={!!confirmation}
         title="核对现场结算收款"
-        content={`本次实收 ${formatMoney(Number(confirmation?.amount ?? 0))}。超出结算净额的部分按账期核销其他账单，余款转为租约预付款。`}
+        content={
+          <>
+            {apartment && (
+              <div className="mb-3 break-all text-left">
+                <strong>{apartment.name}</strong>
+                <p className="supporting-text">{apartment.address}</p>
+                <p className="mt-1">{leaseLabel}</p>
+              </div>
+            )}
+            {`本次实收 ${formatMoney(Number(confirmation?.amount ?? 0))}。超出结算净额的部分按账期核销其他账单，余款转为租约预付款。`}
+          </>
+        }
         actions={[
           [
             {

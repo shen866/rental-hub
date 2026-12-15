@@ -1,3 +1,4 @@
+import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
@@ -8,6 +9,7 @@ import { Deposit } from '../entities/deposit.entity';
 import { DepositService } from '../services/deposit.service';
 
 @ApiTags('Deposits')
+@SessionScope('business')
 @Controller('staff/deposits')
 export class DepositsController {
   constructor(private readonly depositService: DepositService) {}

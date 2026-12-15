@@ -1,3 +1,5 @@
+import { ForbiddenException } from '@nestjs/common';
+import { businessContext } from '../../shared/database/business-context';
 import { presentRoom } from './services/room-presentation';
 import { WorkOrderAvailabilityService } from '../work-orders';
 import {
@@ -118,6 +120,8 @@ export class ApartmentsService {
 
   /** 创建公寓，名称全局唯一（忽略大小写） */
   async create(data: CreateApartmentDto): Promise<Apartment> {
+    if (businessContext.getStore())
+      throw new ForbiddenException('请在我的公寓中申请建寓');
     await this.assertNameUnique(data.name);
     const apartment = await this.apartmentsRepository.save(
       this.apartmentsRepository.create(data),
@@ -141,11 +145,28 @@ export class ApartmentsService {
       | 'defaultPowerUnitPrice'
     >,
   ) {
+    if (businessContext.getStore())
+      throw new ForbiddenException('请先选择已建档公寓');
     return manager.getRepository(Apartment).save(data);
   }
 
-  setImportedApartmentCode(manager: EntityManager, id: string, code: string) {
-    return manager.getRepository(Apartment).update(id, { code });
+  /** 不向当前用户披露占用外部迁入编号的其他公寓信息。 */
+  async setImportedApartmentCode(
+    manager: EntityManager,
+    id: string,
+    code: string,
+  ) {
+    try {
+      return await manager.getRepository(Apartment).update(id, { code });
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        'constraint' in error &&
+        error.constraint === 'uq_apartments_code'
+      )
+        throw new ConflictException('公寓编号不可用，请核对迁入文件');
+      throw error;
+    }
   }
 
   /** 读取公寓档案以及房间的维修状态。 */

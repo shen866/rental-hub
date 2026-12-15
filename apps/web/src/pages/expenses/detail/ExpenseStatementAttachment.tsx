@@ -53,6 +53,7 @@ export default function ExpenseStatementAttachment({
           <Button
             size="small"
             fill="none"
+            className="brand-foreground"
             color="primary"
             onClick={() => void download()}
           >

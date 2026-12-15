@@ -14,9 +14,9 @@
 
 开发与评审遵循当前分支各级 `AGENTS.md`。前端统一规范见 [apps/web/AGENTS.md](apps/web/AGENTS.md)，页面视觉与交互见[页面设计规范](apps/web/UI-GUIDELINES.md)。
 
-项目进度、验收记录、业务与系统设计、部署与运维手册统一在 Notion 维护，不在仓库重复保存。
+源码使用、开发、测试、部署和运维说明随代码版本保存在仓库。[README.md](README.md) 面向拿到源码的开发者，说明如何安装依赖、配置环境、迁移数据、启动和验证本地服务，不包含产品操作教程。详细步骤见[开发指南](docs/development.md)和[部署与运维手册](deploy/README.md)。拿到代码的开发者应能在没有 Notion 权限时完成安装、初始化、运行、验证和恢复。整理设计档案时保留这些文件、各级 `AGENTS.md` 和前端规范。
 
-- 从[项目总览](https://app.notion.com/p/43505f375f0581729dafcd619dbfe4ff)进入[项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)，按验收目标跟踪需求、开发进展、验证结果和下一步。验收与生产发布分别记录。
+- 业务与系统设计文档放在 Notion。需求跟踪仍使用[项目总览](https://app.notion.com/p/43505f375f0581729dafcd619dbfe4ff)中的[项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)，按验收目标记录进展、验证结果和下一步。验收与生产发布分别记录。
 - 设计变更维护在[系统设计档案](https://app.notion.com/p/43405f375f0581fb9ddddf999d74792f)。查阅[领域设计](https://app.notion.com/p/43405f375f058191807bf3b7024cb9c8)和[用户故事](https://app.notion.com/p/43405f375f0581c2b3efee35bdcea44b)，从[功能索引](https://app.notion.com/p/43405f375f058147a4c7f45d6d647566)定位对应分册，在进度事项中关联设计链接。
 
 Agent 新增、修改或删除文档须有用户明确要求或事先确认。发现需要同步的内容时，先说明涉及的 Notion 页面或仓库规范文件及改动范围。此规则同样适用于各端规范中的文档同步要求。
@@ -48,7 +48,7 @@ rental-hub/
 
 安装 Docker，执行 `nvm install`、`corepack enable`。日常使用 `pnpm dev` 启动数据库、迁移、生成客户端并运行 API 和 Web。`pnpm dev:setup` 只准备依赖、数据库和客户端，适合随后单独启动某一端。全容器开发使用 `pnpm dev:docker` 开启 Compose Watch，`pnpm dev:down` 停止容器。
 
-GitHub CI 校验 PR 和 main。生产发布时推送到 GitHub 的 main，等 Gitee 镜像同步后，在对应的 Gitee Go 流水线运行中核对提交号并手动执行「部署 production」。腾讯云 Agent 从该提交构建并安装。首次配置、备份与恢复步骤见[部署与运维手册](https://app.notion.com/p/43505f375f058144be73efdd374ade3a)。
+首次开发按[开发指南](docs/development.md)选择单组织或多租户环境。GitHub CI 校验 PR 和 main。生产发布时推送到 GitHub 的 main，等 Gitee 镜像同步后，在对应的 Gitee Go 流水线运行中核对提交号并手动执行「部署 production」。腾讯云 Agent 从该提交构建并安装。首次配置、备份与恢复步骤见[部署与运维手册](deploy/README.md)。
 
 ## API 契约工作流（重要）
 

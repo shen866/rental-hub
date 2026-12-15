@@ -45,11 +45,153 @@ import DepositsPage from './pages/deposits/DepositsPage';
 import MigrationBatchPage from './pages/imports/migration/detail/MigrationBatchPage';
 import BatchRoomsPage from './pages/apartments/detail/rooms/batch/BatchRoomsPage';
 import MasterLeaseCreatePage from './pages/apartments/detail/contracts/new/MasterLeaseCreatePage';
+import ApartmentsAccessPage from './pages/access/ApartmentsAccessPage';
+import PlatformPage from './pages/access/PlatformPage';
+import ActivatePage from './pages/access/ActivatePage';
+import { apartmentPath } from './lib/businessRoutes';
+import ApartmentManagementPage from './pages/access/ApartmentManagementPage';
+import CurrentRoomsPage from './pages/apartments/CurrentRoomsPage';
+import InvitationsPage from './pages/access/InvitationsPage';
+import ProvisionPage from './pages/access/ProvisionPage';
+import AccountPage from './pages/access/AccountPage';
 import MyPage from './pages/settings/MyPage';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 });
+
+/** 单组织保持现有入口，独立经营下所有业务路由都要求有效的公寓身份。 */
+function businessRoutes(scoped: boolean) {
+  const path = (value: string) =>
+    scoped ? apartmentPath(value, ':scopeId') : value;
+  return (
+    <>
+      <Route element={<ManagementShell />}>
+        <Route path={path('/dashboard')} element={<DashboardPage />} />
+        <Route path={path('/more')} element={<MyPage />} />
+        <Route
+          path={path('/apartments')}
+          element={scoped ? <CurrentRoomsPage /> : <ApartmentsPage />}
+        />
+        <Route path={path('/leases')} element={<LeasesPage />} />
+        <Route path={path('/bills')} element={<BillsPage />} />
+      </Route>
+      <Route element={<ManagementShell hideBottomNav />}>
+        {scoped ? (
+          <Route
+            path={path('/rooms/pricing')}
+            element={<Navigate to="../batch" relative="path" replace />}
+          />
+        ) : (
+          <>
+            <Route
+              path="/apartments/add/new"
+              element={<ApartmentCreatePage />}
+            />
+            <Route
+              path="/apartments/add/operating"
+              element={<MigrationImportPage onboarding />}
+            />
+            <Route path="/settings/password" element={<ChangePasswordPage />} />
+            <Route
+              path="/settings/import-model"
+              element={<ImportModelPage />}
+            />
+          </>
+        )}
+        <Route
+          path={path('/leases/:id/checkout')}
+          element={<CheckoutWorkflowPage />}
+        />
+        <Route
+          path={path('/leases/transfer')}
+          element={<LeaseTransferPage />}
+        />
+        <Route
+          path={path('/leases/:id/collect')}
+          element={<LeaseCollectionRoute />}
+        />
+        <Route
+          path={path('/work-orders/new')}
+          element={<WorkOrderCreatePage />}
+        />
+        <Route
+          path={path('/meter-readings/new')}
+          element={<RecordReadingPage />}
+        />
+        <Route path={path('/expenses')} element={<ExpensesPage />} />
+        <Route path={path('/payments')} element={<FlowsPage />} />
+        <Route path={path('/deposits')} element={<DepositsPage />} />
+        <Route path={path('/meter-readings')} element={<MeterReadingsPage />} />
+        <Route path={path('/checkouts')} element={<CheckoutsPage />} />
+        <Route path={path('/bookings')} element={<BookingsPage />} />
+        <Route
+          path={path('/bookings/collect')}
+          element={<BusinessCollectionPage purpose="booking" />}
+        />
+        <Route path={path('/work-orders')} element={<WorkOrdersPage />} />
+        <Route path={path('/checkouts/:id')} element={<CheckoutPage />} />
+        <Route
+          path={path('/imports/migration')}
+          element={<MigrationImportPage />}
+        />
+        <Route
+          path={path('/apartment-operations')}
+          element={<ApartmentOperationsPage />}
+        />
+        <Route
+          path={path('/bills/:statementId')}
+          element={<BillDetailPage />}
+        />
+        <Route
+          path={path('/master-leases/:id')}
+          element={<MasterLeasePage />}
+        />
+        <Route
+          path={path('/imports/migration/:batchId/:editSheet?/:editRow?')}
+          element={<MigrationBatchPage />}
+        />
+        <Route
+          path={path('/apartments/:id')}
+          element={<ApartmentDetailPage />}
+        />
+        <Route
+          path={path('/apartments/:id/rooms/batch')}
+          element={<BatchRoomsPage />}
+        />
+        <Route
+          path={path('/apartments/:id/contracts/new')}
+          element={<MasterLeaseCreatePage />}
+        />
+        <Route path={path('/rooms')} element={<RoomOverviewPage />} />
+        <Route
+          path={path('/rooms/:id/lease/new')}
+          element={<LeaseCreatePage />}
+        />
+        <Route path={path('/rooms/:id')} element={<RoomDetailPage />} />
+        <Route path={path('/leases/:id')} element={<LeaseDetailPage />} />
+        <Route path={path('/settings/fee-types')} element={<FeeTypesPage />} />
+        <Route path={path('/people')} element={<PeoplePage />} />
+        <Route
+          path={path('/settings/team')}
+          element={
+            scoped ? <ApartmentManagementPage section="team" /> : <TeamPage />
+          }
+        />
+        <Route
+          path={path('/settings/system')}
+          element={
+            scoped ? (
+              <ApartmentManagementPage section="settings" />
+            ) : (
+              <SystemSettingsPage />
+            )
+          }
+        />
+      </Route>
+    </>
+  );
+}
 
 /** 手机与桌面共用的业务路由入口。 */
 export default function App() {
@@ -65,116 +207,38 @@ export default function App() {
               <Route path="/setup" element={<SetupPage />} />
               <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/activate" element={<ActivatePage />} />
               <Route element={<RequireAuth />}>
-                <Route element={<ManagementShell />}>
-                  <Route path="/dashboard" element={<DashboardPage />} />
-                  <Route path="/more" element={<MyPage />} />
-                  <Route path="/apartments" element={<ApartmentsPage />} />
-                  <Route path="/leases" element={<LeasesPage />} />
-                  <Route path="/bills" element={<BillsPage />} />
-                </Route>
-                <Route element={<ManagementShell hideBottomNav />}>
-                  <Route
-                    path="/apartments/add/new"
-                    element={<ApartmentCreatePage />}
-                  />
-                  <Route
-                    path="/leases/:id/checkout"
-                    element={<CheckoutWorkflowPage />}
-                  />
-                  <Route
-                    path="/leases/transfer"
-                    element={<LeaseTransferPage />}
-                  />
-                  <Route
-                    path="/leases/:id/collect"
-                    element={<LeaseCollectionRoute />}
-                  />
-                  <Route
-                    path="/work-orders/new"
-                    element={<WorkOrderCreatePage />}
-                  />
-                  <Route
-                    path="/meter-readings/new"
-                    element={<RecordReadingPage />}
-                  />
-                  <Route path="/expenses" element={<ExpensesPage />} />
-                  <Route path="/payments" element={<FlowsPage />} />
-                  <Route path="/deposits" element={<DepositsPage />} />
-                  <Route
-                    path="/meter-readings"
-                    element={<MeterReadingsPage />}
-                  />
-                  <Route path="/checkouts" element={<CheckoutsPage />} />
-                  <Route path="/bookings" element={<BookingsPage />} />
-                  <Route
-                    path="/bookings/collect"
-                    element={<BusinessCollectionPage purpose="booking" />}
-                  />
-                  <Route path="/work-orders" element={<WorkOrdersPage />} />
-                  <Route path="/checkouts/:id" element={<CheckoutPage />} />
-                  <Route
-                    path="/apartments/add/operating"
-                    element={<MigrationImportPage onboarding />}
-                  />
-                  <Route
-                    path="/imports/migration"
-                    element={<MigrationImportPage />}
-                  />
-                  <Route
-                    path="/apartment-operations"
-                    element={<ApartmentOperationsPage />}
-                  />
-                  <Route
-                    path="/bills/:statementId"
-                    element={<BillDetailPage />}
-                  />
-                  <Route
-                    path="/master-leases/:id"
-                    element={<MasterLeasePage />}
-                  />
-                  <Route
-                    path="/imports/migration/:batchId/:editSheet?/:editRow?"
-                    element={<MigrationBatchPage />}
-                  />
-                  <Route
-                    path="/apartments/:id"
-                    element={<ApartmentDetailPage />}
-                  />
-                  <Route
-                    path="/apartments/:id/rooms/batch"
-                    element={<BatchRoomsPage />}
-                  />
-                  <Route
-                    path="/apartments/:id/contracts/new"
-                    element={<MasterLeaseCreatePage />}
-                  />
-                  <Route path="/rooms" element={<RoomOverviewPage />} />
-                  <Route
-                    path="/rooms/:id/lease/new"
-                    element={<LeaseCreatePage />}
-                  />
-                  <Route path="/rooms/:id" element={<RoomDetailPage />} />
-                  <Route path="/leases/:id" element={<LeaseDetailPage />} />
-                  <Route
-                    path="/settings/fee-types"
-                    element={<FeeTypesPage />}
-                  />
-                  <Route path="/people" element={<PeoplePage />} />
-                  <Route
-                    path="/settings/import-model"
-                    element={<ImportModelPage />}
-                  />
-                  <Route path="/settings/team" element={<TeamPage />} />
-                  <Route
-                    path="/settings/system"
-                    element={<SystemSettingsPage />}
-                  />
-                  <Route
-                    path="/settings/password"
-                    element={<ChangePasswordPage />}
-                  />
-                </Route>
+                <Route
+                  path="/my-apartments"
+                  element={<ApartmentsAccessPage />}
+                />
+                <Route path="/account" element={<AccountPage />} />
+                <Route path="/platform" element={<PlatformPage />} />
+                <Route path="/my-apartments/new" element={<ProvisionPage />} />
+                <Route
+                  path="/my-apartments/invitations"
+                  element={<InvitationsPage />}
+                />
+                <Route
+                  path="/account/password"
+                  element={<ChangePasswordPage />}
+                />
+                <Route path="/platform/model" element={<ImportModelPage />} />
+                <Route
+                  path="/platform/accounts"
+                  element={<PlatformPage section="accounts" />}
+                />
+                <Route
+                  path="/platform/apartments"
+                  element={<PlatformPage section="apartments" />}
+                />
+                <Route
+                  path="/platform/audit"
+                  element={<PlatformPage section="audit" />}
+                />
+                {businessRoutes(false)}
+                {businessRoutes(true)}
               </Route>
               <Route path="*" element={<NotFoundPage />} />
             </DetailRouteTransitions>

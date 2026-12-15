@@ -1,8 +1,10 @@
+import usePageState from '../../hooks/usePageState';
 import { useQueryClient } from '@tanstack/react-query';
 import { AddOutline } from 'antd-mobile-icons';
-import { Card, Button, InfiniteScroll, Toast } from 'antd-mobile';
+import { Card, Button, InfiniteScroll, Tabs, Toast } from 'antd-mobile';
 import { useState, type ComponentProps } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import { useBusinessNavigate } from '../../lib/businessRoutes';
 import {
   getWorkOrdersControllerListQueryKey,
   useWorkOrderMutations,
@@ -34,11 +36,13 @@ const PAGE_SIZE = 20;
 /** 统一登记、流转、执行和验收所有类型的工单。 */
 export default function WorkOrdersPage() {
   const [params] = useSearchParams();
-  const { user } = useAuth();
-  const navigate = useNavigate();
+  const { user, apartment } = useAuth();
+  const navigate = useBusinessNavigate();
   const desktop = useDesktopLayout();
   const cache = useQueryClient();
-  const [filters, setFilters] = useState<WorkOrderFilters>(() => {
+  const [filters, setFilters] = usePageState<
+    WorkOrderFilters & { scope?: 'OPEN' | 'CLOSED' }
+  >('filters', () => {
     const scope = params.get('scope');
     return {
       type: workOrderTypeOptions.find(
@@ -55,7 +59,7 @@ export default function WorkOrdersPage() {
   const [detailExpenseId, expenseTransition] = usePopupTarget(expenseId);
 
   const canView = hasPermission(user, 'work_order:view');
-  const canViewApartments = hasPermission(user, 'apartment:view');
+  const canViewApartments = !apartment && hasPermission(user, 'apartment:view');
   const { type, scope } = filters;
   const apartmentId = canViewApartments ? filters.apartmentId : undefined;
   const list = useCardList(
@@ -128,22 +132,45 @@ export default function WorkOrdersPage() {
         : true,
   );
   return (
-    <DetailPageLayout title="工单" back="/dashboard">
+    <DetailPageLayout inShell title="工单" back="/dashboard">
       {(canView || canCreate) && (
-        <div className="flex items-center justify-between gap-3 lg:items-start">
+        <div className="flex flex-wrap items-center gap-2">
           {canView && (
-            <WorkOrderFilterDrawer
-              filters={{ type, scope, apartmentId }}
-              canViewApartments={canViewApartments}
-              onApply={setFilters}
-            />
+            <Tabs
+              className="content-tabs min-w-0 max-lg:flex-1 max-lg:basis-48"
+              aria-label="工单状态"
+              activeLineMode="fixed"
+              activeKey={scope ?? 'ALL'}
+              onChange={(value) =>
+                setFilters({
+                  ...filters,
+                  scope:
+                    value === 'OPEN' || value === 'CLOSED' ? value : undefined,
+                })
+              }
+            >
+              <Tabs.Tab className="tab-item" key="ALL" title="全部工单" />
+              <Tabs.Tab className="tab-item" key="OPEN" title="未完成" />
+              <Tabs.Tab className="tab-item" key="CLOSED" title="已完成" />
+            </Tabs>
           )}
           {canCreate && (
-            <Button color="primary" onClick={openCreateForm}>
+            <Button
+              className="shrink-0 whitespace-nowrap max-[360px]:w-full"
+              color="primary"
+              onClick={openCreateForm}
+            >
               <AddOutline aria-hidden="true" /> 创建工单
             </Button>
           )}
         </div>
+      )}
+      {canView && (
+        <WorkOrderFilterDrawer
+          filters={{ type, apartmentId }}
+          canViewApartments={canViewApartments}
+          onApply={(next) => setFilters({ ...next, scope })}
+        />
       )}
       {!canView && (
         <Card className="card-frame">

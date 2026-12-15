@@ -1,3 +1,4 @@
+import { useParams } from 'react-router-dom';
 import { Tag } from 'antd-mobile';
 import {
   expenseName,
@@ -19,12 +20,14 @@ export default function ExpenseCard({
   onOpen: () => void;
   showBalance?: boolean;
 }) {
+  const { scopeId } = useParams();
   const name = expenseName(expense);
   const origin =
     expense.source === 'MANUAL'
       ? expense.payee || expenseSourceLabels.MANUAL
       : [
-          expense.apartment?.name ?? expense.masterLease?.apartment?.name,
+          !scopeId &&
+            (expense.apartment?.name ?? expense.masterLease?.apartment?.name),
           expense.masterLease?.landlord?.name,
         ]
           .filter(Boolean)

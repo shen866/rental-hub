@@ -1,6 +1,9 @@
 import { Card, Tag } from 'antd-mobile';
 import { FileOutline, RightOutline } from 'antd-mobile-icons';
-import { Link, useNavigate } from 'react-router-dom';
+import {
+  BusinessLink,
+  useBusinessNavigate,
+} from '../../../../lib/businessRoutes';
 import type { LeaseListItemResponseDto } from '@rental-hub/api-client';
 import ActionCard from '../../../../components/ActionCard';
 import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
@@ -16,7 +19,7 @@ export default function RoomLeaseRecords({
   current?: LeaseListItemResponseDto;
   history: LeaseListItemResponseDto[];
 }) {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   return (
     <>
       {current && (
@@ -36,13 +39,13 @@ export default function RoomLeaseRecords({
             </div>
           }
           extra={
-            <Link
+            <BusinessLink
               className="inline-flex items-center gap-1 min-h-11 text-primary"
               to={`/leases/${current.id}`}
             >
               <FileOutline aria-hidden="true" />
               查看合同详情
-            </Link>
+            </BusinessLink>
           }
         >
           <DescriptionList

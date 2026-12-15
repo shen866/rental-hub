@@ -1,3 +1,10 @@
+import { businessContext } from '../../shared/database/business-context';
+import { resolvePagination } from '../../common/utils/paginate';
+import type { PaginatedResult } from '../../common/dto/paginated-result.dto';
+import type {
+  OperatingCashDto,
+  OperatingCashQueryDto,
+} from './dto/ledger-response.dto';
 import { cycleMonthsOn, cycleRentOn } from '../../common/utils/billing-cycle';
 import { nextLeaseBillingDate } from '../leases/entities/rental-month';
 import { leaseFeesOn } from '../leases/entities/dated-lease-fees';
@@ -70,6 +77,19 @@ import {
 
 dayjs.extend(utc);
 
+// 汇总和脱敏明细共用现金口径。仅使用经营金额，不读取姓名、联系方式、备注或凭证。
+const operatingCashSql = `
+ SELECT r."apartmentId",cash."occurredAt",true AS incoming,cash.amount
+ FROM (${operatingReceiptEntriesSql}) cash JOIN rooms r ON r.id=cash."roomId"
+ UNION ALL
+ SELECT COALESCE(e."apartmentId",m."apartmentId"),d."paidAt",false,d.amount
+ FROM disbursements d JOIN expenses e ON e.id=d."expenseId" LEFT JOIN master_leases m ON m.id=e."masterLeaseId"
+ WHERE e.source <> 'DEPOSIT'
+ UNION ALL
+ SELECT "apartmentId","terminatedAt",true,"exitIncome" FROM master_leases
+ UNION ALL
+ SELECT "apartmentId","terminatedAt",false,"exitExpense" FROM master_leases`;
+
 type VacancyDay = {
   apartmentId: string;
   day: string;
@@ -119,6 +139,47 @@ export class LedgerService {
     if (!room) throw new NotFoundException('房间不存在');
     const [snapshot] = await this.snapshots([room.apartmentId], period, roomId);
     return snapshot;
+  }
+
+  /** 仅支持已绑定的公寓身份。同一快照内分页并计数，相同时间、方向及金额的流水展示内容相同。 */
+  async cash(query: OperatingCashQueryDto) {
+    const { skip, take } = resolvePagination(query.page, query.pageSize);
+    return this.cashEntries(query.period, take, skip);
+  }
+
+  /** 整月导出和分页使用相同的金额口径。仅输出受限格式的日期、方向和金额。 */
+  async exportCash(period: string) {
+    const { items } = await this.cashEntries(period, null, 0);
+    const rows = items.map((row) =>
+      [
+        row.day,
+        row.incoming ? '经营实收' : '经营实付',
+        row.amount.toFixed(2),
+      ].join(','),
+    );
+    return '\uFEFF' + ['业务日期,收支方向,金额（元）', ...rows].join('\r\n');
+  }
+
+  /** LIMIT NULL 取本月全部流水，避免导出时跨页读到不同快照。 */
+  private async cashEntries(period: string, take: number | null, skip: number) {
+    const scope = businessContext.getStore();
+    if (!scope) throw new NotFoundException();
+    const { cashStart, cashEnd } = this.resolvePeriod(period);
+    const [result] = await this.dataSource.query<
+      PaginatedResult<OperatingCashDto>[]
+    >(
+      `
+      WITH entries AS (
+        SELECT "occurredAt",incoming,amount FROM (${operatingCashSql}) cash
+        WHERE "apartmentId"=$1 AND "occurredAt">=$2 AND "occurredAt"<$3 AND amount<>0
+      )
+      SELECT count(*)::int AS total, COALESCE((SELECT json_agg(page) FROM (
+        SELECT to_char("occurredAt" AT TIME ZONE 'Asia/Shanghai','YYYY-MM-DD') AS day,incoming,amount
+        FROM entries ORDER BY "occurredAt" DESC,incoming,amount LIMIT $4 OFFSET $5
+      ) page),'[]') AS items FROM entries`,
+      [scope.apartmentId, cashStart, cashEnd, take, skip],
+    );
+    return result;
   }
 
   /** 批量核算各公寓，再按相同的金额精度汇总。 */
@@ -212,25 +273,18 @@ export class LedgerService {
         WHERE COALESCE(e."apartmentId",m."apartmentId")=ANY($1) AND e.source <> 'DEPOSIT'
           AND e."deletedAt" IS NULL AND e.status <> 'VOID' AND e."totalAmount">0 AND e."dueDate">=$4 AND e."dueDate"<$5
         GROUP BY 1
-      ), receipts AS (
-        SELECT r."apartmentId",SUM(cash.amount) AS amount
-        FROM (${operatingReceiptEntriesSql}) cash JOIN rooms r ON r.id=cash."roomId"
-        WHERE r."apartmentId"=ANY($1) AND cash."occurredAt">=$2 AND cash."occurredAt"<$3 GROUP BY 1
-      ), payments_out AS (
-        SELECT COALESCE(e."apartmentId",m."apartmentId") AS "apartmentId",SUM(d.amount) AS amount
-        FROM disbursements d JOIN expenses e ON e.id=d."expenseId" LEFT JOIN master_leases m ON m.id=e."masterLeaseId"
-        WHERE COALESCE(e."apartmentId",m."apartmentId")=ANY($1) AND e.source <> 'DEPOSIT' AND d."paidAt">=$2 AND d."paidAt"<$3 GROUP BY 1
-      ), exits AS (
-        SELECT "apartmentId",SUM("exitIncome") AS income,SUM("exitExpense") AS expense FROM master_leases
-        WHERE "apartmentId"=ANY($1) AND "terminatedAt">=$2 AND "terminatedAt"<$3 GROUP BY 1
+      ), cash_totals AS (
+        SELECT "apartmentId",SUM(amount) FILTER (WHERE incoming) AS received,
+          SUM(amount) FILTER (WHERE NOT incoming) AS paid
+        FROM (${operatingCashSql}) entries
+        WHERE "apartmentId"=ANY($1) AND "occurredAt">=$2 AND "occurredAt"<$3 GROUP BY 1
       )
-      SELECT "apartmentId", COALESCE(receipts.amount,0)+COALESCE(exits.income,0) AS received,
-        COALESCE(payments_out.amount,0)+COALESCE(exits.expense,0) AS paid,
+      SELECT "apartmentId", COALESCE(received,0) AS received, COALESCE(paid,0) AS paid,
         COALESCE(remaining,0) AS remaining, COALESCE("billReceivable",0) AS "billReceivable",
         COALESCE("billReceived",0) AS "billReceived",COALESCE("billPayable",0) AS "billPayable",COALESCE("billPaid",0) AS "billPaid"
       FROM unnest($1::uuid[]) AS a("apartmentId")
       LEFT JOIN progress USING ("apartmentId") LEFT JOIN payables USING ("apartmentId")
-      LEFT JOIN receipts USING ("apartmentId") LEFT JOIN payments_out USING ("apartmentId") LEFT JOIN exits USING ("apartmentId")`,
+      LEFT JOIN cash_totals USING ("apartmentId")`,
       [ids, cashStart, cashEnd, start, end],
     );
     const byId = new Map(balances.map((row) => [row.apartmentId, row]));

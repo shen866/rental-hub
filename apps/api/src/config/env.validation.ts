@@ -28,6 +28,8 @@ export function validateEnv(
       CORS_ORIGINS: z.string().optional(),
       DATABASE_URL: z.string().min(1, '不能为空'),
       DB_PASSWORD: z.string().optional(),
+      COMPOSE_DATABASE_NAME: z.string().min(1).optional(),
+      APARTMENT_MODE: z.enum(['true', 'false']).optional(),
       DB_SYNCHRONIZE: z.enum(['true', 'false']).optional(),
       SETUP_TOKEN: z.string().optional(),
       TRUST_PROXY: z.string().regex(/^\d+$/).default('0'),
@@ -73,6 +75,22 @@ export function validateEnv(
             message: '生产环境 DATABASE_URL 必须使用 postgresql:// 协议',
           });
         }
+        // Compose 只允许替换登录角色，备份、迁移和版本检查始终访问同一库。
+        if (
+          data.COMPOSE_DATABASE_NAME &&
+          (url.hostname !== 'postgres' ||
+            (url.port && url.port !== '5432') ||
+            decodeURIComponent(url.pathname.slice(1)) !==
+              data.COMPOSE_DATABASE_NAME ||
+            ['host', 'port', 'database', 'dbname'].some((key) =>
+              url.searchParams.has(key),
+            ))
+        )
+          context.addIssue({
+            code: 'custom',
+            path: ['DATABASE_URL'],
+            message: '应用连接必须与 Compose 备份和迁移的数据库一致',
+          });
         if (!strongSecret(decodeURIComponent(url.password))) {
           context.addIssue({
             code: 'custom',

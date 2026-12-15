@@ -1,3 +1,4 @@
+import { businessContext } from '../../../shared/database/business-context';
 import { ImportModelService } from './import-model.service';
 import { assist, remember } from '../smart/assistant';
 import { SmartActionDto } from '../dto/smart-review.dto';
@@ -112,7 +113,7 @@ export class ImportsService {
     try {
       await assist(
         this.dataSource.manager,
-        operatorId,
+        businessContext.getStore()?.membershipId ?? operatorId,
         smart,
         await this.models.active(),
       );
@@ -690,7 +691,11 @@ export class ImportsService {
         operatorId,
       );
       if (batch.workbookReview?.smart)
-        await remember(manager, operatorId, batch.workbookReview.smart);
+        await remember(
+          manager,
+          businessContext.getStore()?.membershipId ?? operatorId,
+          batch.workbookReview.smart,
+        );
       await manager.getRepository(ImportBatch).update(batch.id, {
         rows,
         status: ImportBatchStatus.COMPLETED,
@@ -930,6 +935,33 @@ export class ImportsService {
   private async resolveBatchRows(manager: EntityManager, batch: ImportBatch) {
     const rows = this.migrationRows(batch);
     const apartment = rows.apartments[0];
+    const scope = businessContext.getStore();
+    if (scope) {
+      const selected = await manager
+        .getRepository(Apartment)
+        .findOneByOrFail({ id: scope.apartmentId });
+      const code = workbookApartmentCode(rows);
+      if (
+        (apartment?.apartmentName &&
+          selected.name.toLowerCase() !==
+            apartment.apartmentName.trim().toLowerCase()) ||
+        (code &&
+          selected.code &&
+          code.toLowerCase() !== selected.code.toLowerCase()) ||
+        (apartment?.address &&
+          selected.address &&
+          apartment.address.trim() !== selected.address.trim())
+      )
+        throw new BadRequestException(
+          '文件中的公寓与当前公寓不一致，请核对名称、地址和编号',
+        );
+      return resolveWorkbookRows(
+        rows,
+        selected.code ??
+          code ??
+          (apartment ? 'GY-' + selected.id.replaceAll('-', '') : undefined),
+      );
+    }
     if (!apartment) return resolveWorkbookRows(rows);
     const existing = apartment.apartmentName
       ? await this.findByApartmentName(manager, apartment.apartmentName)

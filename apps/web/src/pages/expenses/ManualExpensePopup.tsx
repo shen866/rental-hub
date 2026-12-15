@@ -40,7 +40,7 @@ type ManualExpenseFields = {
 export default function ManualExpensePopup({
   visible,
   afterClose,
-  fixedApartment,
+  fixedApartment: suppliedApartment,
   expense,
   onClose,
   onSaved,
@@ -52,7 +52,10 @@ export default function ManualExpensePopup({
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
-  const { user } = useAuth();
+  const { user, apartment } = useAuth();
+  const fixedApartment = apartment
+    ? { id: apartment.apartmentId, name: apartment.name }
+    : suppliedApartment;
   const onError = (error: unknown) => {
     Toast.show({ icon: 'fail', content: getErrorMessage(error) });
   };

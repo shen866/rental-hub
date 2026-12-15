@@ -1,3 +1,4 @@
+import { useAuth } from '../../../../../auth/AuthContext';
 import {
   leaseEndDate,
   leaseTermMonths,
@@ -14,7 +15,8 @@ import {
   type FormProps,
 } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../../../lib/businessRoutes';
 import {
   leasesControllerCreate,
   useRoomsControllerListOptions,
@@ -90,6 +92,7 @@ export default function LeaseCreateForm({
   room: Room;
 }) {
   const goBack = usePageBack();
+  const { apartment } = useAuth();
   const roomId = room.id;
   const location = useLocation();
   const state = location.state as SigningState | null;
@@ -99,7 +102,7 @@ export default function LeaseCreateForm({
     draft?.values.rentAmount ?? room.targetRent?.toString() ?? '';
   const restoreSigningDraft =
     state?.restoreSigningDraft && draft?.roomId === roomId;
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<LeaseForm>();
   const leaseStart = Form.useWatch<string>('startDate', form);
@@ -247,12 +250,29 @@ export default function LeaseCreateForm({
     >
       <div className="flex items-center justify-between gap-3 font-semibold [overflow-wrap:anywhere]">
         <span>
-          {room.apartment?.name} {room.roomNo}
+          {apartment ? (
+            <>
+              <strong>签约房间 · {room.roomNo}</strong>
+              <span className="block text-ui-meta font-normal text-muted">
+                {apartment.address}
+              </span>
+            </>
+          ) : (
+            <>
+              {room.apartment?.name} {room.roomNo}
+            </>
+          )}
         </span>
         {contact?.depositAmount ? (
           <span>定金 {formatMoney(contact.depositAmount)} 将转为租约付款</span>
         ) : (
-          <Button size="small" fill="none" color="primary" onClick={changeRoom}>
+          <Button
+            className="brand-foreground shrink-0"
+            size="small"
+            fill="none"
+            color="primary"
+            onClick={changeRoom}
+          >
             更换房间
           </Button>
         )}

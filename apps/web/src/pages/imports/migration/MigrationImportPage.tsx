@@ -4,7 +4,7 @@ import type { ChangeEvent } from 'react';
 import { DownlandOutline, UploadOutline } from 'antd-mobile-icons';
 import { Button, Card, Dialog, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../lib/businessRoutes';
 import {
   getMigrationImportsControllerDownloadTemplateUrl,
   getMigrationImportsControllerExportSystemDataUrl,
@@ -18,7 +18,8 @@ import usePageBack from '../../../hooks/usePageBack';
 import { getErrorMessage } from '../../../lib/format';
 import { hasPermission } from '../../../lib/permissions';
 import MigrationBatchHistory from './MigrationBatchHistory';
-import { downloadFile, readWorkbook } from './migration-file';
+import { downloadFile } from '../../../lib/download-file';
+import { readWorkbook } from './migration-file';
 
 /** 上传迁入工作簿、下载模板并查看批次历史。 */
 export default function MigrationImportPage({
@@ -27,9 +28,9 @@ export default function MigrationImportPage({
   onboarding?: boolean;
 }) {
   const goBack = usePageBack();
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const queryClient = useQueryClient();
-  const { user } = useAuth();
+  const { user, apartment } = useAuth();
   const [templatePending, setTemplatePending] = useState(false);
   const [exportPending, setExportPending] = useState(false);
 
@@ -154,8 +155,11 @@ export default function MigrationImportPage({
               </Button>
             </div>
             <p className="supporting-text mb-4">
-              每个文件对应一套公寓，支持系统模板或自有台账。上传 .xlsx
-              文件（最大 5 MB）后可调整字段映射。
+              {apartment
+                ? '迁入「' + apartment.name + ' · ' + apartment.address + '」。'
+                : '每个文件对应一套公寓，'}
+              支持系统模板或自有台账。上传 .xlsx 文件（最大 5
+              MB）后可调整字段映射。
             </p>
             <div className="grid grid-cols-2 gap-2 [&>button:first-child]:col-span-full">
               <Button
@@ -219,8 +223,16 @@ export default function MigrationImportPage({
       {canExport && !onboarding && (
         <section className="card-frame bg-surface flex items-center justify-between flex-wrap gap-3 p-4">
           <div>
-            <h2>导出公寓</h2>
-            <p className="supporting-text mt-1">每套公寓独立成表，打包下载</p>
+            <h2>{apartment ? '导出本公寓' : '导出公寓'}</h2>
+            <p className="supporting-text mt-1">
+              {apartment
+                ? '只包含「' +
+                  apartment.name +
+                  ' · ' +
+                  apartment.address +
+                  '」的数据'
+                : '每套公寓独立成表，打包下载'}
+            </p>
           </div>
           <Button
             size="small"

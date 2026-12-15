@@ -1,6 +1,6 @@
 import { Button, InfiniteScroll, List } from 'antd-mobile';
 import { FileOutline } from 'antd-mobile-icons';
-import { useNavigate } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../../lib/businessRoutes';
 import {
   getMasterLeasesControllerListQueryKey,
   masterLeasesControllerList,
@@ -24,7 +24,7 @@ export default function ApartmentMasterLeases({
 }: {
   apartment: Apartment;
 }) {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const { user } = useAuth();
   const canView = hasPermission(user, 'master_lease:view');
   const canSign =

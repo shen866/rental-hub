@@ -1,3 +1,4 @@
+import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import { Controller, Get, Param, ParseUUIDPipe } from '@nestjs/common';
 import { ApiOkResponse, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
@@ -11,6 +12,7 @@ class StatementFileDto {
 }
 
 @ApiTags('Expenses')
+@SessionScope('business')
 @Controller('staff/utility-statements')
 export class UtilityStatementsController {
   constructor(private readonly statements: UtilityStatementsService) {}

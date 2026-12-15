@@ -1,3 +1,4 @@
+import { useParams } from 'react-router-dom';
 import type { ComponentProps } from 'react';
 import { roomStatusLabels } from '../../lib/labels';
 import EntityPicker from '../../components/EntityPicker/EntityPicker';
@@ -31,10 +32,11 @@ export default function RoomPicker({
   | 'value'
   | 'multiple'
 > & { rooms: PickerRoom[] }) {
+  const { scopeId } = useParams();
   const options = rooms.map((room) => ({
     ...room,
     value: room.id,
-    label: [room.apartmentName, room.roomNo, room.detail]
+    label: [!scopeId && room.apartmentName, room.roomNo, room.detail]
       .filter(Boolean)
       .join(' · '),
     description: roomStatusLabels[room.status],

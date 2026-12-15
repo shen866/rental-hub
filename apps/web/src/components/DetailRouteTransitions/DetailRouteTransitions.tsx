@@ -48,6 +48,11 @@ export default function DetailRouteTransitions({
     if (
       // 未登录时 RequireAuth 只渲染 Navigate，等待快照会让登录页停留在空白帧。
       location.pathname === '/login' ||
+      // 账号与经营页面跨身份跳转时立即卸载旧页面，避免在动画期间再次触发路由守卫。
+      location.pathname === '/my-apartments' ||
+      from.location.pathname === '/my-apartments' ||
+      location.pathname.match(/^\/a\/[^/]+/)?.[0] !==
+        from.location.pathname.match(/^\/a\/[^/]+/)?.[0] ||
       location.pathname === from.location.pathname ||
       (restored &&
         (!frame || (desktop && frame.hasAttribute('data-detail-in-shell')))) ||

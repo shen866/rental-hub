@@ -1,3 +1,4 @@
+import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import {
   Body,
   ForbiddenException,
@@ -44,6 +45,7 @@ import { ExpensesService } from '../services/expenses.service';
 
 /** 应付制单、调整和付款分别授权 */
 @ApiTags('Expenses')
+@SessionScope('business')
 @Controller('staff/expenses')
 export class ExpensesController {
   constructor(

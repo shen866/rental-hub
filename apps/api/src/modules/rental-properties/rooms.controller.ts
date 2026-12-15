@@ -1,3 +1,4 @@
+import { SessionScope } from '../../common/decorators/session-scope.decorator';
 import { OperatingRecordDeletionService } from './operating-record-deletion.service';
 import { User } from '../identity/entities/user.entity';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -35,6 +36,7 @@ import { RoomsService } from './rooms.service';
 
 /** 房间管理接口 */
 @ApiTags('Rooms')
+@SessionScope('business')
 @Controller('staff/rooms')
 export class RoomsController {
   constructor(

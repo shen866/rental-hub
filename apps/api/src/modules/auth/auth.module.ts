@@ -1,3 +1,4 @@
+import { SessionScopeGuard } from '../../common/guards/session-scope.guard';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
@@ -30,6 +31,7 @@ import { AuthService } from './auth.service';
   providers: [
     AuthService,
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: SessionScopeGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
   ],
 })

@@ -26,6 +26,9 @@ it('连接池耗尽时存活探针可用，就绪探针和业务请求及时返�
     db.createQueryRunner(),
   );
   try {
+    // 整分钟触发的预订和出账任务会占用等待队列，单独测量探针与业务请求。
+    for (const job of app.get(SchedulerRegistry).getCronJobs().values())
+      await job.stop();
     await app.get(OutboxDispatcher).onApplicationShutdown();
     const { headers } = await createUser(app, 'owner');
     try {

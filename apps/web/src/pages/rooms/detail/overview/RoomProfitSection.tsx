@@ -26,7 +26,7 @@ export default function RoomProfitSection({ roomId }: { roomId: string }) {
         onRetry={() => void query.refetch()}
       >
         {ledger && (
-          <div className="metric-grid">
+          <div className="metric-grid mt-0 pt-0 border-0 tabular-nums">
             {[
               { label: '应收', value: formatMoney(ledger.receivable) },
               { label: '分摊成本', value: formatMoney(ledger.payable) },

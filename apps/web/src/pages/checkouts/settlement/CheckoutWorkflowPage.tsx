@@ -1,6 +1,7 @@
 import { Button, Card, Result, Steps } from 'antd-mobile';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../lib/businessRoutes';
 import { useLeasesControllerGetById } from '@rental-hub/api-client';
 import { useAuth } from '../../../auth/AuthContext';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
@@ -20,8 +21,8 @@ export default function CheckoutWorkflowPage() {
 
 /** 按租约隔离办理状态，结束后保留收付结果。 */
 function CheckoutWorkflow({ id }: { id: string }) {
-  const { user } = useAuth();
-  const navigate = useNavigate();
+  const { user, apartment } = useAuth();
+  const navigate = useBusinessNavigate();
   const [step, setStep] = useState(0);
   const [net, setNet] = useState<number>();
   const allowed =
@@ -82,7 +83,7 @@ function CheckoutWorkflow({ id }: { id: string }) {
                   <Card className="card-frame">
                     <h2>
                       {[
-                        lease.room?.apartment?.name,
+                        !apartment && lease.room?.apartment?.name,
                         lease.room?.roomNo,
                         lease.tenant?.name,
                       ]

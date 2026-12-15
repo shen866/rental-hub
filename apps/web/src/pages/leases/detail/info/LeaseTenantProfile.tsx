@@ -38,6 +38,7 @@ export default function LeaseTenantProfile({
           <Button
             size="small"
             fill="none"
+            className="brand-foreground"
             color="primary"
             onClick={() => setEditing(true)}
           >

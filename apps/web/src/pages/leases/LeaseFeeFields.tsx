@@ -125,6 +125,7 @@ export default function LeaseFeeFields({
           <Button
             type="button"
             size="small"
+            className="brand-foreground"
             color="primary"
             fill="outline"
             disabled={

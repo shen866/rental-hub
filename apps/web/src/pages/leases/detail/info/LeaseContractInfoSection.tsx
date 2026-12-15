@@ -1,6 +1,6 @@
 import LeaseRentChange from './LeaseRentChange';
 import usePopupTarget from '../../../../hooks/usePopupTarget';
-import { useNavigate } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../../lib/businessRoutes';
 import { useState } from 'react';
 import { useAuth } from '../../../../auth/AuthContext';
 import { hasPermission } from '../../../../lib/permissions';
@@ -31,7 +31,7 @@ export default function LeaseContractInfoSection({
 }: {
   lease: LeaseDetailResponseDto;
 }) {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const { user } = useAuth();
   const client = useQueryClient();
   const [editing, setEditing] = useState<
@@ -396,6 +396,7 @@ export default function LeaseContractInfoSection({
                     <Button
                       size="small"
                       fill="none"
+                      className="brand-foreground"
                       color="primary"
                       onClick={() =>
                         void navigate(`/bills/${item.correction?.statementId}`)

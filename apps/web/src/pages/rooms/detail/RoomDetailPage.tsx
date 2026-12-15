@@ -1,9 +1,11 @@
+import usePageState from '../../../hooks/usePageState';
 import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { AddOutline, UnorderedListOutline } from 'antd-mobile-icons';
 import { Button, Card, InfiniteScroll, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../lib/businessRoutes';
 import {
   formatRoomLayout,
   useBillsControllerLeaseGroups,
@@ -40,13 +42,14 @@ export default function RoomDetailPage() {
   const goBack = usePageBack();
   const { id = '' } = useParams();
   const [params] = useSearchParams();
-  const navigate = useNavigate();
-  const { user } = useAuth();
+  const navigate = useBusinessNavigate();
+  const { user, apartment } = useAuth();
   const cache = useQueryClient();
 
   const [editing, setEditing] = useState(false);
   const [readingsVisible, setReadingsVisible] = useState(false);
-  const [requestedTab, setRequestedTab] = useState(
+  const [requestedTab, setRequestedTab] = usePageState(
+    'requestedTab',
     () => params.get('roomTab') ?? 'room',
   );
   const [initialLeaseSearch] = useState(() => {
@@ -120,11 +123,15 @@ export default function RoomDetailPage() {
     canViewLease && requestedTab === 'leases' ? 'leases' : 'room';
   const tabs = canViewLease ? [roomTab, leasesTab] : [roomTab];
   const title = room
-    ? `${room.apartment?.name ?? ''} ${room.roomNo}`
+    ? apartment
+      ? '房间 ' + room.roomNo
+      : `${room.apartment?.name ?? ''} ${room.roomNo}`
     : '房间详情';
   const back = () =>
     goBack(
-      room?.apartmentId ? `/apartments/${room.apartmentId}` : '/apartments',
+      !apartment && room?.apartmentId
+        ? `/apartments/${room.apartmentId}`
+        : '/apartments',
     );
 
   async function handleDelete() {
@@ -132,7 +139,10 @@ export default function RoomDetailPage() {
     if (
       await confirmDeletion(
         `永久删除房间「${room.roomNo}」？`,
-        '房间的预订、仪表、抄表、专属工单、租约及续租换房后续合同、账单和资金记录将一起删除，无法恢复。',
+        (apartment
+          ? '公寓「' + apartment.name + ' · ' + apartment.address + '」内，'
+          : '') +
+          '房间的预订、仪表、抄表、专属工单、租约及续租换房后续合同、账单和资金记录将一起删除，无法恢复。',
       )
     )
       remove.mutate({ id: room.id });
@@ -178,7 +188,17 @@ export default function RoomDetailPage() {
           <>
             {activeTab === 'room' ? (
               <>
+                {apartment && current && canViewLease && (
+                  <Button
+                    block
+                    size="middle"
+                    onClick={() => void navigate('/leases/' + current.id)}
+                  >
+                    查看在住租约 · {current.tenant?.name ?? room.roomNo}
+                  </Button>
+                )}
                 {room.status === 'VACANT' &&
+                  room.maintenanceStatus !== 'MAINTENANCE' &&
                   !room.hasOpenBooking &&
                   room.apartment?.canRent &&
                   canManageLease && (
@@ -232,15 +252,29 @@ export default function RoomDetailPage() {
                 )}
                 {canViewLedger && <RoomProfitSection roomId={room.id} />}
                 <Card
-                  extra={<RoomStateTags room={room} />}
+                  extra={<RoomStateTags compact room={room} />}
                   className="card-frame"
                   headerClassName="section-heading"
                   title={<h2>房间基本信息</h2>}
                 >
                   <DescriptionList
                     items={[
-                      { label: '所属公寓', value: room.apartment?.name ?? '—' },
-                      { label: '房间号', value: room.roomNo },
+                      ...(!apartment
+                        ? [
+                            {
+                              label: '所属公寓',
+                              value: room.apartment?.name ?? '—',
+                            },
+                            { label: '房间号', value: room.roomNo },
+                          ]
+                        : []),
+                      {
+                        label: '目标月租金',
+                        value:
+                          room.targetRent == null
+                            ? '未设置'
+                            : formatMoney(room.targetRent),
+                      },
                       ...(room.handoverOn
                         ? [
                             {
@@ -253,19 +287,20 @@ export default function RoomDetailPage() {
                           ]
                         : []),
                       { label: '户型', value: formatRoomLayout(room) },
-                      {
-                        label: '面积',
-                        value: room.area != null ? `${room.area}㎡` : '—',
-                      },
-                      { label: '楼层', value: room.floor ?? '—' },
-                      {
-                        label: '目标租金',
-                        value: formatMoney(room.targetRent),
-                      },
-                      {
-                        label: '家具家电',
-                        value: room.furnishings?.join('、') || '—',
-                      },
+                      ...(room.area != null
+                        ? [{ label: '面积', value: `${room.area}㎡` }]
+                        : []),
+                      ...(room.floor != null
+                        ? [{ label: '楼层', value: room.floor }]
+                        : []),
+                      ...(room.furnishings?.length
+                        ? [
+                            {
+                              label: '家具家电',
+                              value: room.furnishings.join('、'),
+                            },
+                          ]
+                        : []),
                       {
                         label: '分摊比例',
                         value: formatPercent(room.shareRatio),
@@ -299,9 +334,9 @@ export default function RoomDetailPage() {
                 {canDelete && (
                   <Button
                     size="middle"
-                    fill="solid"
+                    fill="none"
                     color="danger"
-                    block
+                    className="self-end touch-action-button"
                     loading={remove.isPending}
                     disabled={remove.isPending}
                     onClick={() => void handleDelete()}

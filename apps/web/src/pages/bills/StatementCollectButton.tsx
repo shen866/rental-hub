@@ -1,5 +1,5 @@
 import { Button } from 'antd-mobile';
-import { useNavigate } from 'react-router-dom';
+import { useBusinessNavigate } from '../../lib/businessRoutes';
 import type { BillStatementDto } from '@rental-hub/api-client';
 
 /** 进入租约收款页并预选当前账单，登记完成后返回来源页。 */
@@ -8,7 +8,7 @@ export default function StatementCollectButton({
 }: {
   statement: BillStatementDto;
 }) {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   return (
     <Button
       size="middle"

@@ -63,7 +63,7 @@ export class AuthService {
   async getProfile(userId: string): Promise<UserResponseDto> {
     const user = await this.usersService.findById(userId);
     if (!user || user.disabledAt) throw new UnauthorizedException('账号不可用');
-    return toUserResponse(user);
+    return this.profile(user);
   }
 
   /** 校验旧密码后更新密码，旧令牌随之失效 */
@@ -91,12 +91,23 @@ export class AuthService {
     });
   }
 
+  private profile(user: User) {
+    if (process.env.APARTMENT_MODE !== 'true') return toUserResponse(user);
+    return toUserResponse({
+      ...user,
+      role: null,
+      roleId: null,
+      additionalRoles: [],
+    });
+  }
+
   /** 组装令牌与脱敏后的用户信息 */
   private async buildAuthResult(user: User): Promise<AuthResult> {
     const accessToken = await this.jwtService.signAsync({
+      ...(process.env.APARTMENT_MODE === 'true' && { scope: 'account' }),
       sub: user.id,
       sessionVersion: user.sessionVersion,
     });
-    return { accessToken, user: toUserResponse(user) };
+    return { accessToken, user: this.profile(user) };
   }
 }

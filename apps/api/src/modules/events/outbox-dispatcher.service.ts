@@ -1,3 +1,8 @@
+import {
+  businessContext,
+  runningApartments,
+  systemContext,
+} from '../../shared/database/business-context';
 import { diagnostic } from '../../common/utils/diagnostic';
 import {
   BadRequestException,
@@ -69,28 +74,88 @@ export class OutboxDispatcher
     if (this.delivering) return 0;
     this.delivering = true;
     try {
-      const pending = await this.claimPending(batchSize);
-      const start = Date.now();
-      let delivered = 0;
-      for (const event of pending) {
+      if (process.env.APARTMENT_MODE !== 'true')
+        return await this.deliverBatch(batchSize);
+      const scope = businessContext.getStore();
+      const apartments = await runningApartments(this.dataSource.manager);
+      let count = 0;
+      for (const row of apartments) {
+        if (scope && scope.apartmentId !== row.apartmentId) continue;
         try {
-          await this.deliver(event);
-          delivered += 1;
-        } catch (error) {
-          // deliver 内部已更新行状态，此处仅记录
-          this.logger.error(
-            `Outbox 事件 ${event.id}（${event.eventType}）投递失败 attempt=${event.attempts + 1} reason=${diagnostic(error)}`,
+          const context = systemContext(row.apartmentId, row.accessVersion);
+          count += await businessContext.run(context, () =>
+            this.dispatchApartment(context, batchSize),
           );
+        } catch (error) {
+          this.logger.error(row.apartmentId + ' ' + diagnostic(error));
         }
       }
-      if (pending.length)
-        this.logger.log(
-          `Outbox 投递 count=${pending.length} delivered=${delivered} failed=${pending.length - delivered} durationMs=${Date.now() - start}`,
-        );
-      return delivered;
+      return count;
     } finally {
       this.delivering = false;
     }
+  }
+
+  /** 领取期间释放连接供订阅者使用。每次写入都核对领取令牌，进程中断后允许超时接管。 */
+  private async dispatchApartment(
+    context: ReturnType<typeof systemContext>,
+    batchSize: number,
+  ) {
+    const [claim] = await this.dataSource.query<{ id: string }[]>(
+      `
+      INSERT INTO apartment_dispatch_claims ("claimedUntil")
+      SELECT now()+interval '5 minutes' WHERE EXISTS(
+        SELECT FROM outbox_events WHERE status IN ('PENDING','FAILED') AND attempts<$1)
+      ON CONFLICT ("scopeId") DO UPDATE SET id=excluded.id,"claimedUntil"=excluded."claimedUntil"
+        WHERE apartment_dispatch_claims."claimedUntil" < now()
+      RETURNING id`,
+      [OutboxDispatcher.MAX_ATTEMPTS],
+    );
+    if (!claim) return 0;
+    try {
+      return await businessContext.run(
+        {
+          ...context,
+          authorizeAndBind: async (manager) => {
+            await context.authorizeAndBind(manager);
+            const rows = await manager.query<unknown[]>(
+              'SELECT 1 FROM apartment_dispatch_claims WHERE id=$1 AND "claimedUntil">now() FOR SHARE',
+              [claim.id],
+            );
+            if (!rows.length) throw new Error('事件派发领取已过期');
+          },
+        },
+        () => this.deliverBatch(batchSize),
+      );
+    } finally {
+      await this.dataSource.query(
+        'DELETE FROM apartment_dispatch_claims WHERE id=$1',
+        [claim.id],
+      );
+    }
+  }
+
+  /** 逐条派发，失败时保持其他事件可继续处理。 */
+  private async deliverBatch(batchSize: number) {
+    const pending = await this.claimPending(batchSize);
+    const start = Date.now();
+    let delivered = 0;
+    for (const event of pending) {
+      try {
+        await this.deliver(event);
+        delivered += 1;
+      } catch (error) {
+        // deliver 内部已更新行状态，此处仅记录
+        this.logger.error(
+          `Outbox 事件 ${event.id}（${event.eventType}）投递失败 attempt=${event.attempts + 1} reason=${diagnostic(error)}`,
+        );
+      }
+    }
+    if (pending.length)
+      this.logger.log(
+        `Outbox 投递 count=${pending.length} delivered=${delivered} failed=${pending.length - delivered} durationMs=${Date.now() - start}`,
+      );
+    return delivered;
   }
 
   /** 人工重放耗尽事件：重置本轮预算并保留 lastError 供追溯。 */
@@ -127,9 +192,6 @@ export class OutboxDispatcher
 
   /** 领取待投递事件（行锁防并发重复领取） */
   private claimPending(batchSize: number): Promise<OutboxEvent[]> {
-    // FOR UPDATE 必须在事务内执行；领取事务仅负责「选行 + 加锁」，
-    // 提交后锁即释放——单实例下由 delivering 标志保证进程内互斥（ADR-002 单进程假设），
-    // 多实例消费（Phase 2 出账外置 worker）时需改为「领取即标记」的声明式领取。
     return this.dataSource.transaction((manager) =>
       manager
         .getRepository(OutboxEvent)

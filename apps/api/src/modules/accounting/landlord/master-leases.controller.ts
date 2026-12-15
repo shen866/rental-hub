@@ -1,3 +1,4 @@
+import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import {
   RentChangePreviewDto,
   RentChangeRevisionDto,
@@ -55,6 +56,7 @@ import { ManagementHandover } from '../../master-leases/entities/management-hand
 
 /** 拿房合同接口（查看需 master_lease:view，操作需 master_lease:manage） */
 @ApiTags('MasterLeases')
+@SessionScope('business')
 @Controller('staff/master-leases')
 export class MasterLeasesController {
   constructor(

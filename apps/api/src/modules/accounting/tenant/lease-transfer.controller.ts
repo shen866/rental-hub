@@ -1,3 +1,4 @@
+import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import {
   Body,
   Controller,
@@ -31,6 +32,7 @@ import {
 import { TransferLeaseService } from './transfer-lease.service';
 
 @ApiTags('Leases')
+@SessionScope('business')
 @Controller('staff/leases')
 export class LeaseTransferController {
   constructor(

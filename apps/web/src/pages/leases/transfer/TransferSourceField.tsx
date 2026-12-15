@@ -1,3 +1,4 @@
+import { useParams } from 'react-router-dom';
 import { Button } from 'antd-mobile';
 import { useState } from 'react';
 import {
@@ -18,6 +19,7 @@ export default function TransferSourceField({
   lease?: LeaseDetailResponseDto;
   onSelect: (leaseId: string) => void;
 }) {
+  const { scopeId } = useParams();
   const [keyword, setKeyword] = useState('');
   const leases = useCardList(
     leasesControllerList,
@@ -33,7 +35,13 @@ export default function TransferSourceField({
       detail: item.tenant?.name ?? undefined,
     }));
   return (
-    <Form.Item label="旧房间" required>
+    <Form.Item
+      label="旧房间"
+      required
+      description={
+        lease ? undefined : '先选择在住租约，再选择新房间和交接日期。'
+      }
+    >
       <RoomPicker
         title="选择旧房间"
         placeholder="选择在住租约"
@@ -43,7 +51,7 @@ export default function TransferSourceField({
             ? {
                 value: lease.id,
                 label: [
-                  lease.room?.apartment?.name,
+                  !scopeId && lease.room?.apartment?.name,
                   lease.room?.roomNo,
                   lease.tenant?.name,
                 ]
@@ -57,7 +65,7 @@ export default function TransferSourceField({
         error={leases.error}
         onRetry={() => void leases.refetch()}
         onSearch={setKeyword}
-        searchPlaceholder="搜索公寓、房号或租客"
+        searchPlaceholder={scopeId ? '搜索房号或租客' : '搜索公寓、房号或租客'}
         listFooter={
           leases.hasNextPage && (
             <Button

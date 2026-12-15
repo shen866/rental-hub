@@ -1,3 +1,4 @@
+import { SessionScope } from '../../common/decorators/session-scope.decorator';
 import {
   Body,
   Controller,
@@ -32,6 +33,7 @@ import { Settlement } from './entities/settlement.entity';
 /** 退房验收单接口（B-7/B-8：查询 + 结算作废重算） */
 @ApiTags('Checkouts')
 @ApiBearerAuth()
+@SessionScope('business')
 @Controller('staff/checkouts')
 export class CheckoutsController {
   constructor(private readonly checkoutService: CheckoutService) {}

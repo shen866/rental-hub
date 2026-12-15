@@ -1,6 +1,6 @@
 import { Card, InfiniteScroll, Tag } from 'antd-mobile';
 import { RightOutline } from 'antd-mobile-icons';
-import { useNavigate } from 'react-router-dom';
+import { useBusinessNavigate } from '../../lib/businessRoutes';
 import {
   checkoutsControllerList,
   getCheckoutsControllerListQueryKey,
@@ -24,7 +24,7 @@ export default function ContractCheckouts({
 }: {
   contract: CheckoutContract;
 }) {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const list = useCardList(
     checkoutsControllerList,
     getCheckoutsControllerListQueryKey,

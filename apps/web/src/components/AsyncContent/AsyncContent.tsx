@@ -12,6 +12,7 @@ export default function AsyncContent({
   empty = false,
   emptyDescription,
   emptyHint,
+  emptyAction,
   onClear,
   onRetry,
   children,
@@ -22,6 +23,7 @@ export default function AsyncContent({
   empty?: boolean;
   emptyDescription?: string;
   emptyHint?: string;
+  emptyAction?: ReactNode;
   onClear?: () => void;
   onRetry?: () => void;
   children: ReactNode;
@@ -51,7 +53,7 @@ export default function AsyncContent({
         >
           {onRetry && (
             <Button
-              className="touch-action-button"
+              className="brand-foreground touch-action-button"
               size="small"
               color="primary"
               fill="outline"
@@ -74,9 +76,10 @@ export default function AsyncContent({
           }
           description={emptyHint ?? null}
         >
+          {emptyAction}
           {onClear && (
             <Button
-              className="touch-action-button"
+              className="brand-foreground touch-action-button"
               size="small"
               fill="outline"
               color="primary"

@@ -14,13 +14,15 @@ export default function MonthlyExpenseStats({
     ['本月已付', expenses.data?.data.totalPaid],
   ] as const;
   return (
-    <section className="min-w-0" aria-label="本月应付概览">
+    <section
+      className="min-w-0 p-4 rounded-ui-card bg-surface border border-solid border-line tabular-nums"
+      aria-label="本月应付概览"
+    >
       <time className="block mb-2 text-muted text-ui-meta" dateTime={period}>
         {period.replace('-', ' 年 ')} 月
       </time>
       <dl
-        className="flex flex-wrap [&>div]:flex-[1_0_auto] gap-2 m-0 [&>div]:p-4 [&>div]:border [&>div]:border-solid
-        [&>div]:border-line [&>div]:rounded-ui-card [&>div]:bg-surface [&_dd]:text-expense
+        className="flex flex-wrap [&>div]:flex-[1_0_auto] gap-3 m-0 [&_dd]:text-expense
         [&_dt]:text-muted [&_dt]:text-ui-meta [&_dd]:[margin:var(--space-4)_0_0] [&_dd]:text-ui-metric
         [&_dd]:font-semibold [&_dd]:whitespace-nowrap [&_dd]:leading-ui-display"
       >

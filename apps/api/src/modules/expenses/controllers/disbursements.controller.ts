@@ -1,3 +1,4 @@
+import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import {
   Body,
   Controller,
@@ -27,6 +28,7 @@ import { ExpensePaymentsService } from '../services/expense-payments.service';
 
 /** 付款记录接口（查看需 expense:view，冲正需 expense:manage） */
 @ApiTags('Disbursements')
+@SessionScope('business')
 @Controller('staff/disbursements')
 export class DisbursementsController {
   constructor(private readonly expensePayments: ExpensePaymentsService) {}

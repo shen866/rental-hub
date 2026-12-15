@@ -2,6 +2,7 @@ import SmartReview, { Overview } from '../../SmartReview';
 import BatchMappingEditor from '../../BatchMappingEditor';
 import BatchReviewIssues from '../../BatchReviewIssues';
 import { getSheetRows, rowValues } from '../../batch-review-rows';
+import usePageState from '../../../../hooks/usePageState';
 import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import {
@@ -13,7 +14,8 @@ import {
 } from 'antd-mobile-icons';
 import { Button, Card, Dialog, Tabs, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../../lib/businessRoutes';
 import {
   migrationSheets,
   type MigrationSheetKey as Sheet,
@@ -37,7 +39,8 @@ import { hasPermission } from '../../../../lib/permissions';
 import MigrationRecord from './MigrationRecord';
 import MigrationRowEditor from './MigrationRowEditor';
 import MigrationBatchSummary from './MigrationBatchSummary';
-import { downloadFile, readWorkbook } from '../migration-file';
+import { downloadFile } from '../../../../lib/download-file';
+import { readWorkbook } from '../migration-file';
 
 function rowMessages(
   messages: readonly unknown[] | null | undefined,
@@ -72,12 +75,12 @@ function rowMessages(
 export default function MigrationBatchPage() {
   const { batchId = '', editSheet, editRow } = useParams();
   const location = useLocation();
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const queryClient = useQueryClient();
-  const { user } = useAuth();
+  const { user, apartment } = useAuth();
 
-  const [panel, setPanel] = useState('overview');
-  const [activeSheet, setSheet] = useState<Sheet>('apartments');
+  const [selectedPanel, setPanel] = usePageState('batchPanel', 'overview');
+  const [activeSheet, setSheet] = usePageState<Sheet>('sheet', 'apartments');
   const editorSheet = migrationSheets.find(
     (config) => config.key === editSheet,
   );
@@ -173,6 +176,11 @@ export default function MigrationBatchPage() {
     ),
   ];
   const editable = batch?.status === 'PENDING';
+  const panel =
+    (selectedPanel === 'records' && editable && !smart) ||
+    (selectedPanel === 'mapping' && batch?.workbookReview)
+      ? selectedPanel
+      : 'overview';
   const canConfirm =
     !!batch &&
     batch.totalRows > 0 &&
@@ -244,9 +252,13 @@ export default function MigrationBatchPage() {
     if (!batchId || !canConfirm) return;
     const accepted = await Dialog.confirm({
       title: `提交迁入 ${batch.totalRows} 行数据？`,
-      content: review
-        ? `共 ${review.roomCount} 间房、${review.leaseCount} 份租约。历史实收 ${formatMoney(review.received)}，实付 ${formatMoney(review.paid)}。确认后启用经营。`
-        : '确认后启用经营。',
+      content:
+        (apartment
+          ? '迁入「' + apartment.name + ' · ' + apartment.address + '」。'
+          : '') +
+        (review
+          ? `共 ${review.roomCount} 间房、${review.leaseCount} 份租约。历史实收 ${formatMoney(review.received)}，实付 ${formatMoney(review.paid)}。确认后启用经营。`
+          : '确认后启用经营。'),
       confirmText: '确认迁入',
       cancelText: '继续核对',
     });
@@ -254,8 +266,6 @@ export default function MigrationBatchPage() {
       confirmBatch.mutate({ batchId, params: { revision: batch.updatedAt } });
   };
   function closeRowEditor() {
-    setPanel('records');
-    setSheet(sheet);
     const origin: unknown = location.state;
     if (
       origin &&

@@ -59,6 +59,7 @@ export default function MasterLeaseLandlordField({
       {hasPermission(user, 'landlord:manage') && (
         <Button
           size="small"
+          className="brand-foreground"
           color="primary"
           fill="none"
           onClick={() => setCreating(true)}

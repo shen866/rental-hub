@@ -9,7 +9,6 @@ import ApartmentPicker from '../apartments/ApartmentPicker';
 
 export type WorkOrderFilters = {
   type?: WorkOrderDto['type'];
-  scope?: 'OPEN' | 'CLOSED';
   apartmentId?: string;
 };
 
@@ -17,16 +16,7 @@ const typeOptions: {
   value: 'ALL' | WorkOrderDto['type'];
   label: string;
 }[] = [{ value: 'ALL', label: '全部类型' }, ...workOrderTypeOptions];
-const scopeOptions: {
-  value: 'ALL' | NonNullable<WorkOrderFilters['scope']>;
-  label: string;
-}[] = [
-  { value: 'ALL', label: '全部状态' },
-  { value: 'OPEN', label: '未完成' },
-  { value: 'CLOSED', label: '已完成' },
-];
-
-/** 在筛选面板暂存筛选条件，应用后统一更新工单列表。 */
+/** 单公寓直接切换工单类型，跨公寓组合筛选提交后生效。 */
 export default function WorkOrderFilterDrawer({
   filters,
   canViewApartments,
@@ -36,6 +26,19 @@ export default function WorkOrderFilterDrawer({
   canViewApartments: boolean;
   onApply: (filters: WorkOrderFilters) => void;
 }) {
+  if (!canViewApartments)
+    return (
+      <Selector
+        aria-label="工单类型"
+        className="field-selector w-full max-w-lg [--selector-padding-inline:4px] text-ui-secondary"
+        columns={typeOptions.length}
+        options={typeOptions}
+        value={[filters.type ?? 'ALL']}
+        onChange={([type]) =>
+          onApply({ type: type === 'ALL' ? undefined : type })
+        }
+      />
+    );
   return (
     <FilterPanel
       label="工单筛选"
@@ -59,35 +62,19 @@ export default function WorkOrderFilterDrawer({
               }
             />
           </Form.Item>
-          <Form.Item label="工单状态">
-            <Selector
-              columns={3}
-              className="field-selector"
-              options={scopeOptions}
-              value={[draft.scope ?? 'ALL']}
-              onChange={([scope]) =>
+
+          <Form.Item label="公寓">
+            <ApartmentPicker
+              value={draft.apartmentId}
+              clearable
+              onChange={(apartmentId) =>
                 setDraft({
                   ...draft,
-                  scope: scope === 'ALL' ? undefined : scope,
+                  apartmentId: apartmentId || undefined,
                 })
               }
             />
           </Form.Item>
-
-          {canViewApartments && (
-            <Form.Item label="公寓">
-              <ApartmentPicker
-                value={draft.apartmentId}
-                clearable
-                onChange={(apartmentId) =>
-                  setDraft({
-                    ...draft,
-                    apartmentId: apartmentId || undefined,
-                  })
-                }
-              />
-            </Form.Item>
-          )}
         </>
       )}
     </FilterPanel>

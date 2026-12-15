@@ -2,7 +2,7 @@ import { confirmDeletion } from '../../lib/confirm-deletion';
 import { CalendarOutline, RightOutline } from 'antd-mobile-icons';
 import { Tag, Dialog, Button, Card } from 'antd-mobile';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useBusinessNavigate } from '../../lib/businessRoutes';
 import type { Booking } from '@rental-hub/api-client';
 import ActionCard from '../../components/ActionCard';
 import DescriptionList from '../../components/DescriptionList/DescriptionList';
@@ -25,7 +25,7 @@ export default function BookingCard({
   onClose: () => void;
   onDelete?: () => void;
 }) {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const [showDetails, setShowDetails] = useState(false);
   const expired =
     !!booking.checkInDate && booking.checkInDate < businessToday();

@@ -23,12 +23,13 @@ export default function FlowFilterPanel({
   filters: FlowFilters;
   onApply: (filters: FlowFilters) => void;
 }) {
-  const { user } = useAuth();
-  const canViewApartments = hasPermission(user, 'apartment:view');
+  const { user, apartment } = useAuth();
+  const canViewApartments = !apartment && hasPermission(user, 'apartment:view');
 
   return (
     <FilterPanel
       label="流水筛选"
+      collapseOnDesktop={!!apartment}
       filters={filters}
       empty={{}}
       onApply={onApply}

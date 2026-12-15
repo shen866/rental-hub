@@ -1,7 +1,8 @@
 import { Button, NavBar, Popup, Tabs } from 'antd-mobile';
-import { LeftOutline } from 'antd-mobile-icons';
+import { LocationOutline, LeftOutline } from 'antd-mobile-icons';
 import {
   useCallback,
+  useContext,
   useRef,
   useState,
   type ComponentProps,
@@ -14,6 +15,7 @@ import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useScrolledPastHeader } from '../../hooks/useScrolledPastHeader';
 import { trapTabFocus } from '../../lib/trap-tab-focus';
 import { PageFooterContext } from './footer-context';
+import { PageIdentity } from '../PageIdentity';
 import styles from './DetailPageLayout.module.css';
 
 type PageTabs = {
@@ -73,10 +75,12 @@ export default function DetailPageLayout({
     Boolean(tabs),
     scrollRef,
   );
+  const identity = useContext(PageIdentity);
   const currentSubtitle =
-    subtitle ??
-    (tabsScrolledPast &&
-      tabs?.items.find(({ key }) => key === tabs.activeKey)?.title);
+    (subtitle ??
+      (tabsScrolledPast &&
+        tabs?.items.find(({ key }) => key === tabs.activeKey)?.title)) ||
+    identity?.label;
   const attachFooter = useCallback(
     (node: HTMLDivElement | null) => {
       setActions(node);
@@ -117,6 +121,18 @@ export default function DetailPageLayout({
         <NavBar
           className={`page-navbar ${styles.inner}`}
           back={null}
+          right={
+            identity && (
+              <Button
+                size="large"
+                fill="none"
+                onClick={identity.inspect}
+                aria-label="核对当前公寓"
+              >
+                <LocationOutline aria-hidden="true" />
+              </Button>
+            )
+          }
           left={
             onBack && (
               <Button

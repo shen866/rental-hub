@@ -1,3 +1,18 @@
+import { Matches } from 'class-validator';
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
+
+export class OperatingCashQueryDto extends PaginationQueryDto {
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/)
+  period: string;
+}
+
+/** 经营流水仅投影上海业务日、方向和有符号金额，冲正及退款保留负数。 */
+export class OperatingCashDto {
+  day: string;
+  incoming: boolean;
+  amount: number;
+}
+
 /** 本账期正向经营应收和应付及其已收付部分，押金往来单列。 */
 export class BillProgressDto {
   receivable: number;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useBusinessNavigate } from '../../lib/businessRoutes';
 import type { BillStatementDto } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -9,7 +9,7 @@ export default function useStatementCardActions(
   statement: BillStatementDto,
   { showCollectAction = true } = {},
 ) {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const { user } = useAuth();
   const [sharing, setSharing] = useState(false);
   const canCollect = hasPermission(user, 'payment:collect');

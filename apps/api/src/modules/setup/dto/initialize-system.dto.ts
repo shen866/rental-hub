@@ -9,10 +9,11 @@ export class InitializeSystemDto extends IntersectionType(
   LoginAccountDto,
   ContactPhoneDto,
 ) {
-  /** 组织名称 */
+  /** 单组织安装时填写 */
+  @IsOptional()
   @IsString()
   @Length(1, 100)
-  organizationName: string;
+  organizationName?: string;
 
   /** 管理员姓名 */
   @IsString()

@@ -1,3 +1,4 @@
+import { useAuth } from '../../../../../auth/AuthContext';
 import Selector from '../../../../../components/Selector';
 import LeaseTermOptions from '../../../../leases/LeaseTermOptions';
 import { leaseEndDate, termRule } from '../../../../leases/lease-term';
@@ -33,6 +34,7 @@ export default function MasterLeaseSignForm({
   onClose: () => void;
   onSuccess: () => Promise<void>;
 }) {
+  const { apartment } = useAuth();
   const [form] = Form.useForm();
   const startDate = Form.useWatch<string>('startDate', form);
   const sign = useMasterLeasesControllerSign({
@@ -83,6 +85,12 @@ export default function MasterLeaseSignForm({
         if (!sign.isPending) onClose();
       }}
     >
+      {apartment && (
+        <p className="break-all supporting-text">
+          {continuing ? '续签' : '拿房'} · {apartment.name} ·{' '}
+          {apartment.address}
+        </p>
+      )}
       <Form
         className="card-frame bg-surface py-3"
         form={form}

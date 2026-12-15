@@ -13,6 +13,7 @@ export const DEFAULT_SKIP_WORK_ORDER_ACCEPTANCE = false;
 /** 系统全局状态 */
 @Entity('system_state')
 export class SystemState {
+  @Column({ default: false }) apartmentMode: boolean;
   @PrimaryColumn({ type: 'varchar', length: 50 })
   key: string;
 

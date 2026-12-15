@@ -1,3 +1,4 @@
+import { businessContext } from '../../shared/database/business-context';
 import {
   BadRequestException,
   ConflictException,
@@ -54,6 +55,14 @@ export class UsersService {
 
   /** 工单流转只允许选择未停用成员，不暴露手机号等账号信息。 */
   listActiveOptions() {
+    const current = businessContext.getStore();
+    if (current)
+      return this.usersRepository.manager.query<
+        { id: string; username: string }[]
+      >(
+        `SELECT u.id,u.username FROM users u JOIN apartment_members m ON m."userId"=u.id WHERE m."apartmentId"=$1 AND m."disabledAt" IS NULL AND m."endedAt" IS NULL AND u."disabledAt" IS NULL ORDER BY u.username,u.id`,
+        [current.apartmentId],
+      );
     return this.usersRepository.find({
       select: { id: true, username: true },
       where: { disabledAt: IsNull() },
@@ -88,6 +97,7 @@ export class UsersService {
       .leftJoinAndSelect('user.role', 'role')
       .leftJoinAndSelect('user.additionalRoles', 'additionalRoles')
       .where('user.account = :account', { account })
+      .andWhere('"user"."activatedAt" IS NOT NULL')
       .getOne();
   }
 
@@ -112,14 +122,24 @@ export class UsersService {
     passwordHash: string,
     sessionVersion: number,
   ): Promise<void> {
-    const result = await this.usersRepository.update(
-      { id, sessionVersion, disabledAt: IsNull() },
-      {
-        passwordHash,
-        passwordChangedAt: new Date(),
-        sessionVersion: sessionVersion + 1,
-      },
-    );
+    const criteria = { id, sessionVersion, disabledAt: IsNull() };
+    const changes = {
+      passwordHash,
+      passwordChangedAt: new Date(),
+      sessionVersion: sessionVersion + 1,
+    };
+    const result =
+      process.env.APARTMENT_MODE === 'true'
+        ? await this.usersRepository.manager.transaction(async (manager) => {
+            const updated = await manager.update(User, criteria, changes);
+            if (updated.affected)
+              await manager.query(
+                'DELETE FROM account_tokens WHERE "userId"=$1',
+                [id],
+              );
+            return updated;
+          })
+        : await this.usersRepository.update(criteria, changes);
     if (!result.affected)
       throw new UnauthorizedException('账号状态已变化，请重新登录');
   }

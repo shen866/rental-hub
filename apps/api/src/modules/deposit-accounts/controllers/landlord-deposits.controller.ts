@@ -1,3 +1,4 @@
+import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
@@ -9,6 +10,7 @@ import { LandlordDepositService } from '../services/landlord-deposit.service';
 
 /** 付房东押金台账接口（查看需 master_lease:view） */
 @ApiTags('LandlordDeposits')
+@SessionScope('business')
 @Controller('staff/landlord-deposits')
 export class LandlordDepositsController {
   constructor(

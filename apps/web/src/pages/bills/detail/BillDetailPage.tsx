@@ -1,6 +1,7 @@
 import { Button, Card, Tag } from 'antd-mobile';
 import { useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../lib/businessRoutes';
 import { useBillsControllerStatement } from '@rental-hub/api-client';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import DescriptionList from '../../../components/DescriptionList/DescriptionList';
@@ -18,8 +19,8 @@ import { statementStatus, statementStatusColor } from '../statement-status';
 export default function BillDetailPage() {
   const { statementId = '' } = useParams();
   const [params] = useSearchParams();
-  const navigate = useNavigate();
-  const { user } = useAuth();
+  const navigate = useBusinessNavigate();
+  const { user, apartment } = useAuth();
   const [sharing, setSharing] = useState(false);
   const [feeId, setFeeId] = useState(() => params.get('fee'));
 
@@ -48,7 +49,12 @@ export default function BillDetailPage() {
 
   return (
     <DetailPageLayout
-      title="账单详情"
+      inShell
+      title={
+        apartment && lease?.room?.roomNo
+          ? lease.room.roomNo + ' · 账单详情'
+          : '账单详情'
+      }
       back="/bills"
       footer={
         canView &&
@@ -120,11 +126,23 @@ export default function BillDetailPage() {
                   <div>
                     <strong>{tenant}</strong>
                     <small>
-                      {[lease?.room?.apartment?.name, lease?.room?.roomNo]
+                      {[
+                        apartment ? undefined : lease?.room?.apartment?.name,
+                        lease?.room?.roomNo,
+                      ]
                         .filter(Boolean)
                         .join(' · ')}
                     </small>
                   </div>
+                  {hasPermission(user, 'lease:view') && (
+                    <Button
+                      size="small"
+                      className="ms-auto shrink-0"
+                      onClick={() => void navigate('/leases/' + bill.leaseId)}
+                    >
+                      查看租约
+                    </Button>
+                  )}
                 </div>
                 <DescriptionList
                   layout="rows"

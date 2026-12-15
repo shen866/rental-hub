@@ -8,7 +8,7 @@
     @variant lg {
       @apply grid;
       align-items: start;
-      --sidebar-width: clamp(176px, 16vw, 240px);
+      --sidebar-width: clamp(204px, 17vw, 252px);
       --panel-width: 0px;
       grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(
           --panel-width
@@ -44,14 +44,18 @@
     }
 
     @variant lg {
-      @apply sticky inset-x-auto top-0 bottom-auto col-start-1 row-start-1 h-dvh w-full flex-col items-stretch justify-start gap-1 overflow-y-auto px-4 py-6;
+      @apply sticky inset-x-auto top-0 bottom-auto col-start-1 row-start-1 h-dvh w-full flex-col items-stretch justify-start gap-1 overflow-y-auto px-4 pb-5;
       overflow-wrap: anywhere;
       border-right: 1px solid var(--line);
     }
   }
 
   .brand {
-    @apply hidden lg:mx-3 lg:mb-6 lg:block lg:text-ui-title lg:font-bold lg:text-ink lg:no-underline;
+    @apply hidden shrink-0 lg:sticky lg:top-0 lg:z-10 lg:mb-2 lg:px-3 lg:py-4 lg:bg-surface lg:block lg:text-ui-title lg:font-bold lg:text-ink lg:no-underline;
+  }
+
+  button.brand {
+    @apply border-0 border-b border-solid border-line hover:bg-surface-info;
   }
 
   .navLink {
@@ -63,7 +67,7 @@
     }
 
     @variant lg {
-      @apply flex-none flex-row justify-start gap-3 rounded-[14px] px-3 py-1 text-ui-body;
+      @apply flex-none min-h-10 flex-row justify-start gap-3 rounded-[14px] px-3 py-1 text-ui-body;
 
       &[aria-current='location'] {
         @apply bg-surface-info;

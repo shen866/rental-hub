@@ -1,3 +1,4 @@
+import { SessionScope } from '../../common/decorators/session-scope.decorator';
 import {
   Body,
   Controller,
@@ -48,6 +49,7 @@ export class UsersController {
     return this.usersService.listUsers(query);
   }
 
+  @SessionScope('business')
   @Get('options')
   @RequirePermissions(PERMISSIONS.WORK_ORDER_MANAGE)
   @ApiOperation({ summary: '工单负责人在职成员选项' })

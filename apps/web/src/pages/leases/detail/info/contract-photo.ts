@@ -1,4 +1,7 @@
-import { getLeaseContractsControllerGetFileUrl } from '@rental-hub/api-client';
+import {
+  readAuthenticatedFile,
+  getLeaseContractsControllerGetFileUrl,
+} from '@rental-hub/api-client';
 
 /** 将图片转为预览地址，供已上传照片及本地上传结果共用。 */
 export function readPhoto(file: Blob): Promise<string> {
@@ -19,18 +22,9 @@ export async function loadContractPhoto(
   contractId: string,
   signal: AbortSignal,
 ) {
-  const env = import.meta.env as ImportMeta['env'] & {
-    VITE_API_BASE_PATH?: string;
-  };
-  const base = (env.VITE_API_BASE_PATH ?? env.BASE_URL).replace(/\/$/, '');
-  const token = localStorage.getItem('token');
-  const response = await fetch(
-    `${base}${getLeaseContractsControllerGetFileUrl(leaseId, contractId)}`,
-    {
-      signal,
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    },
+  return readAuthenticatedFile(
+    getLeaseContractsControllerGetFileUrl(leaseId, contractId),
+    readPhoto,
+    signal,
   );
-  if (!response.ok) throw new Error('合同附件加载失败');
-  return readPhoto(await response.blob());
 }

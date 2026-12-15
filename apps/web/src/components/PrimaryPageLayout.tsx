@@ -1,10 +1,12 @@
 import {
   useLayoutEffect,
+  useContext,
   useRef,
   type CSSProperties,
   type ReactNode,
 } from 'react';
 
+import { PageIdentity } from './PageIdentity';
 const collapseDistancePx = 32;
 
 /**
@@ -20,6 +22,7 @@ export default function PrimaryPageLayout({
   actions?: ReactNode;
   children: ReactNode;
 }) {
+  const identity = useContext(PageIdentity);
   const headerRef = useRef<HTMLElement>(null);
 
   useLayoutEffect(() => {
@@ -47,7 +50,12 @@ export default function PrimaryPageLayout({
         }
       >
         <div className="primary-page-inner flex min-h-13 items-center justify-between gap-3">
-          <h1 className="shrink-0 leading-ui-display font-semibold">{title}</h1>
+          <div className="min-w-0">
+            <h1 className="whitespace-nowrap leading-ui-display font-semibold">
+              {title}
+            </h1>
+            {identity?.action}
+          </div>
           {actions}
         </div>
       </header>

@@ -67,7 +67,7 @@ export default function CollectionPage({
   const [params] = useSearchParams();
   const location = useLocation();
   const client = useQueryClient();
-  const { user } = useAuth();
+  const { user, apartment } = useAuth();
   const requestId = useRef(crypto.randomUUID());
   const [checking, setChecking] = useState(false);
   const [confirmation, setConfirmation] = useState<{
@@ -215,7 +215,7 @@ export default function CollectionPage({
       </span>
     );
   const leaseLabel = [
-    contract?.room?.apartment?.name,
+    apartment ? undefined : contract?.room?.apartment?.name,
     contract?.room?.roomNo,
     contract?.tenant?.name,
   ]
@@ -353,6 +353,13 @@ export default function CollectionPage({
       content={
         confirmation && (
           <div className="text-start">
+            {apartment && (
+              <div className="mb-3 break-all text-left">
+                <strong>{apartment.name}</strong>
+                <p className="supporting-text">{apartment.address}</p>
+                <p className="mt-1">{leaseLabel}</p>
+              </div>
+            )}
             <DescriptionList layout="rows" items={confirmation.amounts} />
             {confirmation.handling && (
               <p className="mt-2 supporting-text">{confirmation.handling}</p>
@@ -541,7 +548,11 @@ export default function CollectionPage({
                   label="收款方式"
                   rules={[{ required: true, type: 'array', min: 1 }]}
                 >
-                  <Selector className="field-selector" options={methods} />
+                  <Selector
+                    columns={3}
+                    className="field-selector [--selector-padding-inline:4px]"
+                    options={methods}
+                  />
                 </Form.Item>
               </div>
               <Form.Item name="note" label="备注">

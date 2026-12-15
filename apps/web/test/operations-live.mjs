@@ -112,13 +112,13 @@ async function sign({ page, text, click, fill, see, press, login }) {
   await see('合同生效');
   await click('房间');
   await click('批量添加');
-  await click('添加层');
+  await click('添加楼层');
   for (const value of [
     '1',
     '01',
     '02',
     '添加 2 间房间',
-    '保存（新增2间/删除0间）',
+    '保存新增的 2 间房',
     '101',
     '立即签约',
   ])

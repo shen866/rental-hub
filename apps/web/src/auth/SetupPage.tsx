@@ -11,7 +11,7 @@ import Form from '../components/Form';
 import { getErrorMessage } from '../lib/format';
 
 type SetupFields = {
-  organizationName: string;
+  organizationName?: string;
   username: string;
   account: string;
   password: string;
@@ -41,6 +41,7 @@ export default function SetupPage() {
       },
     },
   });
+  const scoped = status.data?.data.apartmentMode;
   const setupTokenRequired = status.data?.data.setupTokenRequired ?? false;
 
   const submit = (values: SetupFields) => {
@@ -59,7 +60,9 @@ export default function SetupPage() {
         title={<h2>首次使用设置</h2>}
       >
         <p className="supporting-text">
-          创建组织信息与首个管理员账号。初始化仅可执行一次。
+          {scoped
+            ? '创建首位平台管理员。建寓资格需另行授予。'
+            : '创建组织信息与首个管理员账号。初始化仅可执行一次。'}
         </p>
         <Form
           className="card-full-width"
@@ -78,14 +81,16 @@ export default function SetupPage() {
             </Form.Submit>
           }
         >
-          <Form.Item
-            name="organizationName"
-            label="组织名称"
-            rules={[{ required: true }, { max: 100 }]}
-          >
-            <Input className="field-input" placeholder="请输入组织名称" />
-          </Form.Item>
-          <Form.Section title="管理员账号">
+          {!scoped && (
+            <Form.Item
+              name="organizationName"
+              label="组织名称"
+              rules={[{ required: true }, { max: 100 }]}
+            >
+              <Input className="field-input" placeholder="请输入组织名称" />
+            </Form.Item>
+          )}
+          <Form.Section title={scoped ? '平台管理员' : '管理员账号'}>
             <div className="form-field-pair">
               <Form.Item
                 name="account"

@@ -1,5 +1,6 @@
 import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../lib/businessRoutes';
 import { useMasterLeasesControllerGetById } from '@rental-hub/api-client';
 import { useAuth } from '../../../auth/AuthContext';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
@@ -10,7 +11,7 @@ import MasterLeaseDetails from './MasterLeaseDetails';
 /** 查看指定拿房合同及其交割记录。 */
 export default function MasterLeasePage() {
   const goBack = usePageBack();
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const { id = '' } = useParams();
   const { user } = useAuth();
   const canOpen = hasPermission(user, 'master_lease:view');
@@ -21,6 +22,7 @@ export default function MasterLeasePage() {
 
   return (
     <DetailPageLayout
+      inShell
       title="拿房合同"
       back={() =>
         goBack(

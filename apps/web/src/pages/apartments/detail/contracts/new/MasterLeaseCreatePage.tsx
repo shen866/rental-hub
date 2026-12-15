@@ -1,5 +1,6 @@
 import DetailPageLayout from '../../../../../components/DetailPageLayout/DetailPageLayout';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../../../lib/businessRoutes';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useApartmentsControllerGetById,
@@ -14,8 +15,8 @@ import MasterLeaseSignForm from './MasterLeaseSignForm';
 /** 从公寓录入拿房合同，签约前检查已有合同及权限。 */
 export default function MasterLeaseCreatePage() {
   const goBack = usePageBack();
-  const { id = '' } = useParams();
-  const navigate = useNavigate();
+  const { scopeId, id = scopeId ?? '' } = useParams();
+  const navigate = useBusinessNavigate();
   const { user } = useAuth();
   const cache = useQueryClient();
   const canSign = [
@@ -52,7 +53,7 @@ export default function MasterLeaseCreatePage() {
           key={id}
           apartmentId={id}
           continuing={record.status === 'OPERATING'}
-          onClose={close}
+          onClose={() => goBack(back)}
           onSuccess={async () => {
             await cache.invalidateQueries();
             close();

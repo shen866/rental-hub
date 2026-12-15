@@ -1,4 +1,6 @@
 import { RateLimitStorage } from './common/guards/rate-limit-storage';
+import { BusinessConnections } from './shared/database/business-context';
+import { BusinessInterceptor } from './common/interceptors/business.interceptor';
 import { Module } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { OperationAuditInterceptor } from './modules/audit/operation-audit.interceptor';
@@ -72,6 +74,8 @@ import { WorkOrderAccountingModule } from './modules/accounting/work-orders-acco
   providers: [
     { provide: APP_GUARD, useClass: SystemReadyGuard },
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    BusinessConnections,
+    { provide: APP_INTERCEPTOR, useClass: BusinessInterceptor },
     { provide: APP_INTERCEPTOR, useClass: OperationAuditInterceptor },
   ],
 })

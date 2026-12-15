@@ -8,7 +8,8 @@ import {
   ReceiptOutline,
 } from 'antd-mobile-icons';
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import { useBusinessNavigate } from '../../lib/businessRoutes';
 import { useQueryClient } from '@tanstack/react-query';
 import usePopupTarget from '../../hooks/usePopupTarget';
 import IncidentalLeasePicker from './IncidentalLeasePicker';
@@ -19,7 +20,7 @@ import { workOrderCreate } from '../../lib/navigation';
 
 /** 按办理权限直接进入各业务表单。 */
 export default function DashboardActions() {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const [params] = useSearchParams();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -104,8 +105,14 @@ export default function DashboardActions() {
         <h2 id="dashboard-shortcuts-heading">快捷办理</h2>
       </div>
       <div
-        className="grid-cols-[repeat(auto-fit,minmax(min(100%,max(4rem,calc(25%_-_var(--space-8)))),1fr))] p-2 bg-surface
-        @container grid gap-2 card-frame"
+        className={
+          '@container grid gap-2 p-2 card-frame bg-surface ' +
+          (visibleShortcuts.length === 4
+            ? 'grid-cols-2 min-[375px]:grid-cols-4'
+            : visibleShortcuts.length < 3
+              ? 'grid-flow-col auto-cols-fr'
+              : 'grid-cols-3')
+        }
       >
         {visibleShortcuts.map((item) => (
           <Button
@@ -117,7 +124,7 @@ export default function DashboardActions() {
           >
             <span
               className="flex flex-col items-center gap-1 text-ui-secondary leading-ui-body text-center
-              @min-[34rem]:flex-row @min-[34rem]:justify-center @min-[34rem]:gap-2"
+              @min-[26rem]:flex-row @min-[26rem]:justify-center @min-[26rem]:gap-2"
             >
               <span
                 aria-hidden="true"

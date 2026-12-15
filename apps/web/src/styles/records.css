@@ -165,6 +165,9 @@
       & > div:first-child {
         flex-basis: 100%;
       }
+      & > div:not(:first-child) {
+        @apply flex items-baseline gap-2;
+      }
     }
   }
 

@@ -1,3 +1,4 @@
+import { useAuth } from '../../auth/AuthContext';
 import { useId } from 'react';
 import type { MatrixRoom } from './RoomMatrix';
 import RoomMatrixFloors from './RoomMatrixFloors';
@@ -31,6 +32,18 @@ export default function RoomOverviewGroups({
   onOpen: (room: OverviewRoom) => void;
 }) {
   const prefix = useId();
+  const { apartment } = useAuth();
+  if (apartment)
+    return (
+      <RoomMatrixFloors
+        className="card-grid"
+        rooms={rooms}
+        selectedIds={selectedIds}
+        showListingInfo={showListingInfo}
+        action="select"
+        onOpen={onOpen}
+      />
+    );
   return (
     <div className="grid gap-3 min-w-0 lg:grid-cols-[repeat(auto-fit,minmax(min(100%,370px),1fr))] lg:[align-items:start]">
       {groupRoomsByApartment(rooms).map(([id, group]) => (

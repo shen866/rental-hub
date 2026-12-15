@@ -1,3 +1,4 @@
+import { SessionScope } from '../../common/decorators/session-scope.decorator';
 import { Body, Controller, Get, Patch, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
@@ -21,6 +22,7 @@ import { LoginDto } from './dto/login.dto';
 
 /** 认证接口：登录、个人信息、修改密码 */
 @ApiTags('Auth')
+@SessionScope('profile')
 @Authenticated()
 @Controller('staff/auth')
 export class AuthController {

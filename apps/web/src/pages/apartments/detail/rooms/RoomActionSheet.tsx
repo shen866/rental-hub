@@ -1,5 +1,8 @@
 import { ActionSheet } from 'antd-mobile';
-import { Navigate, useNavigate } from 'react-router-dom';
+import {
+  BusinessRedirect,
+  useBusinessNavigate,
+} from '../../../../lib/businessRoutes';
 import { useLeasesControllerList, type Room } from '@rental-hub/api-client';
 import usePopupVisible from '../../../../hooks/usePopupVisible';
 import type { PopupTransition } from '../../../../hooks/usePopupTarget';
@@ -23,7 +26,7 @@ export default function RoomActionSheet({
   onClose: () => void;
   onEdit: () => void;
 }) {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const { user } = useAuth();
   const popupVisible = usePopupVisible(transition.visible);
   const rented = rentalStatusOf(room) !== 'UNRENTED';
@@ -69,7 +72,7 @@ export default function RoomActionSheet({
   ];
   if (transition.visible && actions.length === 1) {
     if (canViewLease && leases.isPending) return null;
-    return <Navigate to={`/rooms/${room.id}`} />;
+    return <BusinessRedirect to={`/rooms/${room.id}`} />;
   }
   return (
     <ActionSheet

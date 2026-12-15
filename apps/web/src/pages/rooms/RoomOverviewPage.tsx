@@ -1,6 +1,7 @@
+import usePageState from '../../hooks/usePageState';
 import { InfiniteScroll } from 'antd-mobile';
-import { useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { useBusinessNavigate } from '../../lib/businessRoutes';
 import {
   getRoomsControllerListQueryKey,
   roomsControllerList,
@@ -20,21 +21,26 @@ const PAGE_SIZE = 24;
 
 /** 按计划租期选择可出租房间，直接打开签约表单。 */
 export default function RoomOverviewPage() {
-  const { user } = useAuth();
+  const { user, apartment } = useAuth();
   const state = useLocation().state as { signingStartIndex?: number } | null;
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const [params] = useSearchParams();
 
-  const [selection, setSelection] = useState<RoomOverviewFilters>(() => ({
-    keyword: params.get('keyword') || undefined,
-    apartmentId: params.get('apartmentId') || undefined,
-    availableFrom: params.get('availableFrom') || undefined,
-    availableTo: params.get('availableTo') || undefined,
-  }));
+  const [selection, setSelection] = usePageState<RoomOverviewFilters>(
+    'selection',
+    () => ({
+      keyword: params.get('keyword') || undefined,
+      apartmentId: apartment
+        ? undefined
+        : params.get('apartmentId') || undefined,
+      availableFrom: params.get('availableFrom') || undefined,
+      availableTo: params.get('availableTo') || undefined,
+    }),
+  );
 
   const canCreateLease =
     hasPermission(user, 'room:view') && hasPermission(user, 'lease:manage');
-  const canViewApartments = hasPermission(user, 'apartment:view');
+  const canViewApartments = !apartment && hasPermission(user, 'apartment:view');
   const availableFrom = selection.availableFrom || undefined;
   const availableTo = availableFrom
     ? selection.availableTo || undefined
@@ -85,7 +91,11 @@ export default function RoomOverviewPage() {
         <p className="supporting-text">当前账号没有创建租约的权限。</p>
       ) : (
         <>
-          <p className="supporting-text">请选择要签约的房间</p>
+          <p className="supporting-text">
+            {apartment
+              ? '选择可出租房间，下一步填写租客和租期。'
+              : '请选择要签约的房间'}
+          </p>
           <RoomOverviewFilterDrawer
             filters={filters}
             onApply={setSelection}
@@ -100,6 +110,17 @@ export default function RoomOverviewPage() {
               filtered ? '没有符合条件的可出租房间' : '今天暂无可出租房间'
             }
             emptyHint={filtered ? undefined : '可在筛选中选择其他起租日期'}
+            emptyAction={
+              apartment && !filtered ? (
+                <button
+                  className="text-primary bg-transparent border-0 p-3"
+                  type="button"
+                  onClick={() => void navigate('/apartments')}
+                >
+                  查看全部房间
+                </button>
+              ) : undefined
+            }
             onClear={filtered ? () => setSelection({}) : undefined}
             onRetry={() => void rooms.refetch()}
           >

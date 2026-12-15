@@ -1,3 +1,4 @@
+import { Button } from 'antd-mobile';
 import { compareRoomsByFloorAndNumber } from './room';
 
 import RoomMatrix, {
@@ -21,8 +22,12 @@ function groupRoomsByFloor<T extends MatrixRoom>(rooms: T[]) {
 export default function RoomMatrixFloors<T extends MatrixRoom>({
   rooms,
   className,
+  onToggleFloor,
   ...matrixProps
-}: RoomMatrixProps<T> & { className: string }) {
+}: RoomMatrixProps<T> & {
+  className: string;
+  onToggleFloor?: (rooms: T[]) => void;
+}) {
   return (
     <div className={className}>
       {groupRoomsByFloor(rooms).map(([floor, floorRooms]) => (
@@ -31,9 +36,31 @@ export default function RoomMatrixFloors<T extends MatrixRoom>({
           role="group"
           aria-label={floor === null ? '楼层未填' : `${floor} 层`}
         >
-          <h3 className="my-1 mx-0 text-ui-meta text-muted">
-            {floor === null ? '楼层未填' : `${floor} 层`}
-          </h3>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-ui-secondary text-muted">
+              {floor === null ? '未分配楼层' : `${floor} 层`}
+              <span className="font-normal text-ui-meta">
+                {floorRooms.length} 间
+              </span>
+            </h3>
+            {onToggleFloor && (
+              <Button
+                className="brand-foreground"
+                size="small"
+                color="primary"
+                fill="none"
+                onClick={() => onToggleFloor(floorRooms)}
+              >
+                {floorRooms.every((room) =>
+                  matrixProps.selectedIds?.includes(room.id),
+                )
+                  ? '取消全选'
+                  : floor === null
+                    ? '选中本组'
+                    : '选中本层'}
+              </Button>
+            )}
+          </div>
           <RoomMatrix rooms={floorRooms} {...matrixProps} />
         </div>
       ))}

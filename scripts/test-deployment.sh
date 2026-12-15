@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 baseline=${1:-.}
 command -v jq >/dev/null
+unset APARTMENT_MODE APARTMENT_DATABASE_URL
 unset API_IMAGE WEB_IMAGE POSTGRES_IMAGE DB_USER DB_NAME DB_PASSWORD JWT_SECRET SETUP_TOKEN
 unset BACKUP_DIR AGE_RECIPIENT AGE_KEY_FILE RCLONE_REMOTE BACKUP_RETAIN_DAYS VITE_BASE_PATH
 unset IMPORT_LLM_SECRET IMPORT_LLM_PRIVATE_ENDPOINT COMPOSE_FILE IMAGE_PULL_POLICY
@@ -237,7 +238,7 @@ fi
 
 echo '备份后追加数据，验证恢复时间点、原库隔离与恢复库启动'
 later=$(post staff/apartments <<<'{"name":"备份后新增","address":"测试地址"}' | jq -er '.data.id')
-"$new/deploy/restore.sh" "$archive"
+expect_failure '存在数据差异' "$new/deploy/restore.sh" "$archive"
 restored=$(sql rental_hub "SELECT datname FROM pg_database WHERE datname LIKE 'rental_restore_%'")
 [[ $restored =~ ^rental_restore_[0-9]+_[0-9]+$ ]]
 check_payment "$restored"
@@ -245,6 +246,11 @@ check_business "$restored"
 [[ $(sql "$restored" 'SELECT id FROM apartment_overview') == "$apt" ]]
 [[ $(sql rental_hub 'SELECT count(*) FROM apartment_overview') == 2 ]]
 compose stop web api
+"$new/deploy/restore.sh" --refresh
+refreshed=$(sql rental_hub "SELECT datname FROM pg_database WHERE datname LIKE 'rental_restore_%' AND datname <> '$restored'")
+[[ $refreshed =~ ^rental_restore_[0-9]+_[0-9]+$ ]]
+[[ $(sql "$refreshed" 'SELECT count(*) FROM apartment_overview') == 2 ]]
+check_payment "$refreshed"
 printf 'DB_NAME=%s\n' "$restored" >>"$site/.env"
 "$new/deploy/deploy.sh"
 token=$(login)

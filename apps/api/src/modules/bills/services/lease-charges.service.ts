@@ -1,3 +1,4 @@
+import { requestRecordId } from '../../../shared/database/request-record';
 import { AuditService } from '../../audit';
 import { rentalMonthIndex } from '../../leases/entities/rental-month';
 import { randomUUID } from 'node:crypto';
@@ -124,9 +125,10 @@ export class LeaseChargesService {
   ) {
     return this.dataSource.transaction(async (manager) => {
       const lease = await this.lockLease(leaseId, manager);
+      const recordId = await requestRecordId(manager, 'bills', dto.requestId);
       const existing = await manager
         .getRepository(Bill)
-        .findOneBy({ id: dto.requestId, leaseId, source: BillSource.EXTRA });
+        .findOneBy({ id: recordId });
       if (existing) {
         const received = await manager.getRepository(Payment).existsBy({
           requestId: dto.requestId,
@@ -135,6 +137,8 @@ export class LeaseChargesService {
           amount: dto.amount,
         });
         if (
+          existing.leaseId !== leaseId ||
+          existing.source !== BillSource.EXTRA ||
           !received ||
           existing.name !== dto.name.trim() ||
           (existing.note ?? '') !== (dto.note?.trim() ?? '') ||
@@ -156,7 +160,7 @@ export class LeaseChargesService {
           note: dto.note?.trim(),
         },
         manager,
-        { source: BillSource.EXTRA, id: dto.requestId },
+        { source: BillSource.EXTRA, id: recordId },
       );
       await this.payments.recordLeasePayment(
         leaseId,

@@ -1,4 +1,5 @@
-import { Card } from 'antd-mobile';
+import { useState } from 'react';
+import { Button, Card } from 'antd-mobile';
 import {
   BillOutline,
   CalendarOutline,
@@ -8,7 +9,7 @@ import {
   RightOutline,
   SetOutline,
 } from 'antd-mobile-icons';
-import { Link } from 'react-router-dom';
+import { BusinessLink } from '../../lib/businessRoutes';
 import {
   useBillsControllerPendingByLease,
   useBookingsControllerList,
@@ -24,7 +25,8 @@ import { DEFAULT_READING_TASK_QUERY } from '../meter-readings/reading-task-query
 
 /** 按业务权限展示当前待办统计，每项打开对应业务列表。 */
 export default function DashboardReminders() {
-  const { user } = useAuth();
+  const [expanded, setExpanded] = useState(false);
+  const { user, apartment } = useAuth();
   const canViewBills = hasPermission(user, 'bill:view');
   const canViewLeases = hasPermission(user, 'lease:view');
   const canViewBookings = canViewLeases || hasPermission(user, 'lease:manage');
@@ -148,14 +150,41 @@ export default function DashboardReminders() {
     .sort((a, b) => Number(b.hasPending) - Number(a.hasPending));
 
   if (!pendingRows.length) return null;
+  const visibleRows =
+    apartment && !expanded
+      ? pendingRows.filter((row) => row.hasPending || !row.query.isSuccess)
+      : pendingRows;
+  const canExpand =
+    apartment &&
+    pendingRows.some((row) => row.query.isSuccess && !row.hasPending);
   return (
     <section aria-labelledby="reminders-heading">
-      <h2 id="reminders-heading" className="section-heading">
-        待办事务统计
-      </h2>
+      <div className="section-heading flex items-center justify-between">
+        <h2 id="reminders-heading">
+          {apartment ? '待办事项' : '待办事务统计'}
+        </h2>
+        {canExpand && (
+          <Button
+            size="small"
+            className="brand-foreground"
+            color="primary"
+            fill="none"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? '仅看待办' : '查看全部'}
+          </Button>
+        )}
+      </div>
       <Card className="continuous-list card-frame [--list-divider-start:calc(var(--list-inline-padding)_+_var(--space-32)_+_var(--space-12))] [--adm-card-body-padding-block:0] [--adm-card-padding-inline:0]">
-        {pendingRows.map(({ title, detail, path, query, icon, hasPending }) => (
-          <Link
+        {!visibleRows.length && (
+          <p className="flex items-center gap-2 px-4 py-3 text-muted">
+            <CheckCircleOutline className="text-income" />
+            暂无待办事项
+          </p>
+        )}
+        {visibleRows.map(({ title, detail, path, query, icon, hasPending }) => (
+          <BusinessLink
             key={path}
             to={path}
             className="continuous-list-row continuous-list-padded grid grid-cols-[32px_minmax(0,1fr)] items-center gap-3 text-ink
@@ -167,11 +196,11 @@ export default function DashboardReminders() {
             >
               {icon}
             </span>
-            <span className="grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_auto] items-center gap-2">
+            <span className="grid grid-cols-[max-content_minmax(0,1fr)_auto] items-center gap-2">
               <strong className="whitespace-nowrap">{title}</strong>
               <span
                 aria-live="polite"
-                className="truncate text-end text-muted tabular-nums"
+                className="text-end text-muted tabular-nums break-all"
               >
                 {query.isPending && '统计加载中'}
                 {query.isError && '统计暂不可用'}
@@ -182,7 +211,7 @@ export default function DashboardReminders() {
                 className="text-muted text-[12px]"
               />
             </span>
-          </Link>
+          </BusinessLink>
         ))}
       </Card>
     </section>

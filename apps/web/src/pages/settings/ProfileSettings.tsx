@@ -5,7 +5,7 @@ import {
   SetOutline,
   TeamOutline,
 } from 'antd-mobile-icons';
-import { Link, useNavigate } from 'react-router-dom';
+import { BusinessLink, useBusinessNavigate } from '../../lib/businessRoutes';
 import { useAuth } from '../../auth/AuthContext';
 
 import { hasPermission } from '../../lib/permissions';
@@ -13,7 +13,7 @@ import styles from './SettingsMenu.module.css';
 
 /** 个人中心直接提供团队偏好、系统设置和账号安全入口。 */
 export default function ProfileSettings() {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const { user } = useAuth();
   const canManageUsers = hasPermission(user, 'user:manage');
   const canManageTeam = canManageUsers || hasPermission(user, 'role:manage');
@@ -72,7 +72,7 @@ export default function ProfileSettings() {
               </List.Item>
             )}
             {canManageSettings && (
-              <Link
+              <BusinessLink
                 to="/settings/fee-types"
                 className="continuous-list-row text-inherit no-underline"
               >
@@ -82,7 +82,7 @@ export default function ProfileSettings() {
                 >
                   合同内附加费类型
                 </List.Item>
-              </Link>
+              </BusinessLink>
             )}
           </List>
         </>

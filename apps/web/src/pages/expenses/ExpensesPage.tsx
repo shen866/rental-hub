@@ -1,5 +1,7 @@
+import usePageState from '../../hooks/usePageState';
 import { CheckOutline, CollectMoneyOutline } from 'antd-mobile-icons';
 import {
+  Button,
   TextArea,
   Input,
   Tabs,
@@ -55,28 +57,32 @@ const views: Array<{
 /** 应付台账：查看、登记付款、调整及作废。 */
 export default function ExpensesPage() {
   const [searchParams] = useSearchParams();
-  const { user } = useAuth();
+  const { user, apartment } = useAuth();
   const queryClient = useQueryClient();
 
+  const [creating, setCreating] = useState(false);
+  const [createVisible, createTransition] = usePopupTarget(creating);
   const [selected, setSelected] = useState<Expense | null>(null);
   const [action, setAction] = useState<ExpenseAction>(null);
-  const [view, setView] = useState(
+  const [view, setView] = usePageState(
+    'view',
     () =>
       views.find(({ key }) => key === searchParams.get('view'))?.key ?? 'ALL',
   );
   const [deepLinkExpenseId, setDeepLinkExpenseId] = useState(
     () => searchParams.get('expenseId') || null,
   );
-  const [apartmentId, setApartmentId] = useState(
-    () => searchParams.get('apartmentId') || undefined,
+  const [apartmentId, setApartmentId] = usePageState('apartmentId', () =>
+    apartment ? undefined : searchParams.get('apartmentId') || undefined,
   );
-  const [masterLeaseId, setMasterLeaseId] = useState(
+  const [masterLeaseId, setMasterLeaseId] = usePageState(
+    'masterLeaseId',
     () => searchParams.get('masterLeaseId') || undefined,
   );
   const paymentRequestId = useRef(crypto.randomUUID());
 
   const canView = hasPermission(user, 'expense:view');
-  const canViewApartments = hasPermission(user, 'apartment:view');
+  const canViewApartments = !apartment && hasPermission(user, 'apartment:view');
   const [adjustedExpense, adjustTransition] = usePopupTarget(
     action === 'adjust' && selected,
   );
@@ -232,7 +238,7 @@ export default function ExpensesPage() {
 
   if (!canView) {
     return (
-      <DetailPageLayout title="应付支出" back="/dashboard">
+      <DetailPageLayout inShell title="应付支出" back="/dashboard">
         <Card className="card-frame">
           <p className="supporting-text">当前账号没有查看应付记录的权限。</p>
         </Card>
@@ -241,12 +247,36 @@ export default function ExpensesPage() {
   }
 
   return (
-    <DetailPageLayout title="应付支出" back="/dashboard">
+    <DetailPageLayout inShell title="应付支出" back="/dashboard">
+      {createVisible && (
+        <ManualExpensePopup
+          {...createTransition}
+          onClose={() => setCreating(false)}
+          onSaved={async () => {
+            setCreating(false);
+            setView('ALL');
+            setMasterLeaseId(undefined);
+            await refresh();
+            Toast.show('已登记支出');
+          }}
+        />
+      )}
       <MonthlyExpenseStats apartmentId={apartmentId} />
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
           <div className="flex-wrap [--section-heading-margin-bottom:0px] section-heading">
             <h2>支出明细</h2>
+            {apartment &&
+              hasPermission(user, 'expense:manage') &&
+              hasPermission(user, 'apartment:view') && (
+                <Button
+                  color="primary"
+                  size="small"
+                  onClick={() => setCreating(true)}
+                >
+                  登记支出
+                </Button>
+              )}
             {canViewApartments && (
               <ApartmentPicker
                 title="筛选公寓"

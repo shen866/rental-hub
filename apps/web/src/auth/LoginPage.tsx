@@ -1,7 +1,10 @@
 import { LockOutline } from 'antd-mobile-icons';
-import { Input, Toast } from 'antd-mobile';
+import { Button, Input, Toast } from 'antd-mobile';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useAuthControllerLogin } from '@rental-hub/api-client';
+import {
+  useSetupControllerGetStatus,
+  useAuthControllerLogin,
+} from '@rental-hub/api-client';
 import type { AuthResponseDto } from '@rental-hub/api-client';
 import Form from '../components/Form';
 import { getErrorMessage } from '../lib/format';
@@ -10,6 +13,7 @@ import { useAuth } from './AuthContext';
 /** 登录后返回原业务页面。 */
 export default function LoginPage() {
   const { signIn } = useAuth();
+  const scoped = useSetupControllerGetStatus().data?.data.apartmentMode;
   const navigate = useNavigate();
   const location = useLocation();
   const from =
@@ -19,7 +23,18 @@ export default function LoginPage() {
       onSuccess: ({ data }) => {
         const payload = data as AuthResponseDto;
         signIn(payload.accessToken, payload.user);
-        void navigate(from, { replace: true });
+        const needsChoice =
+          scoped &&
+          !/^\/(account|my-apartments|platform)(?:[/?#]|$)/.test(from);
+        void navigate(needsChoice ? '/my-apartments' : from, {
+          replace: true,
+          state: needsChoice
+            ? {
+                landing: true,
+                target: from.startsWith('/a/') ? from : undefined,
+              }
+            : undefined,
+        });
       },
       onError: (error) => {
         Toast.show({ icon: 'fail', content: getErrorMessage(error) });
@@ -34,7 +49,7 @@ export default function LoginPage() {
       lg:w-[calc(100%_-_80px)] lg:rounded-[24px] lg:overflow-hidden lg:shadow-ui-card"
     >
       <section
-        className="[background:var(--summary-gradient)] [color:var(--summary-ink)]
+        className="[background-image:url(./pages/dashboard/apartment-floor-plan.svg),var(--summary-gradient)] bg-no-repeat [background-position:right_bottom,center] [background-size:auto_78%,cover] [color:var(--summary-ink)]
         [padding:calc(var(--space-32)_+_env(safe-area-inset-top,0px))_var(--space-32)_42px]
         [&_h1]:mt-[clamp(40px,10vh,92px)] [&_h1]:text-ui-metric [&_h1]:leading-ui-display [&_h1]:font-bold
         lg:p-11"
@@ -95,6 +110,18 @@ export default function LoginPage() {
             />
           </Form.Item>
         </Form>
+        {scoped && (
+          <Button
+            className="brand-foreground touch-action-button mt-1"
+            fill="none"
+            color="primary"
+            size="small"
+            block
+            onClick={() => void navigate('/activate')}
+          >
+            激活账号或重设密码
+          </Button>
+        )}
       </div>
     </main>
   );

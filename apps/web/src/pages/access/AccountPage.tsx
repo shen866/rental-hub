@@ -1,0 +1,66 @@
+import { UserOutline, EditSOutline, LockOutline } from 'antd-mobile-icons';
+import { useState } from 'react';
+import { Button, Dialog, List } from 'antd-mobile';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../auth/AuthContext';
+import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
+import ProfileEditorPopup from '../settings/ProfileEditorPopup';
+
+/** 账号资料与密码由本人管理，不要求平台资格或公寓成员身份。 */
+export default function AccountPage() {
+  const { user, signOut } = useAuth();
+  const [editing, setEditing] = useState(false);
+  const navigate = useNavigate();
+  return (
+    <DetailPageLayout title="个人账号" back="/my-apartments">
+      <div className="page-sections w-full min-w-0 mx-auto max-w-155">
+        <section className="card-frame flex items-center gap-3 bg-surface p-4">
+          <span className="grid size-12 shrink-0 place-items-center rounded-full text-primary bg-surface-info text-2xl">
+            <UserOutline aria-hidden="true" />
+          </span>
+          <div className="min-w-0 break-all">
+            <h2>{user?.username}</h2>
+            <p className="supporting-text mt-1">登录账号 · {user?.account}</p>
+          </div>
+        </section>
+        <List className="card-frame overflow-hidden">
+          <List.Item
+            arrow
+            prefix={
+              <EditSOutline className="text-primary" aria-hidden="true" />
+            }
+            onClick={() => setEditing(true)}
+          >
+            个人资料
+          </List.Item>
+          <List.Item
+            arrow
+            prefix={<LockOutline className="text-primary" aria-hidden="true" />}
+            onClick={() => void navigate('/account/password')}
+          >
+            修改密码
+          </List.Item>
+        </List>
+        <p className="supporting-text">资料和密码对你加入的所有公寓生效。</p>
+        <Button
+          block
+          color="danger"
+          fill="outline"
+          onClick={async () => {
+            if (await Dialog.confirm({ content: '确认退出当前账号？' }))
+              signOut();
+          }}
+        >
+          退出登录
+        </Button>
+      </div>
+      {user && (
+        <ProfileEditorPopup
+          user={user}
+          visible={editing}
+          onClose={() => setEditing(false)}
+        />
+      )}
+    </DetailPageLayout>
+  );
+}

@@ -1,3 +1,10 @@
+import { DataSource } from 'typeorm';
+import {
+  businessContext,
+  runningApartments,
+  systemContext,
+} from '../shared/database/business-context';
+import { runApartmentStage } from './apartment-stages';
 import { diagnostic } from '../common/utils/diagnostic';
 import {
   Injectable,
@@ -33,6 +40,7 @@ export class DailyBillingJob
     private readonly bills: BillingEngineService,
     private readonly expenses: ExpenseEngineService,
     private readonly continuation: LeaseContinuationService,
+    private readonly db?: DataSource,
   ) {}
 
   /** 启动时先等到期状态补齐，出账可在后台继续。 */
@@ -52,6 +60,21 @@ export class DailyBillingJob
     if (this.shuttingDown) return Promise.resolve();
     if (this.inFlight) return this.inFlight.done;
 
+    if (process.env.APARTMENT_MODE === 'true') {
+      const done = this.runApartments(today)
+        .catch((error) => this.logger.error(diagnostic(error)))
+        .finally(() => {
+          this.inFlight = undefined;
+        });
+      this.inFlight = {
+        lifecycle: done.then(() => ({
+          leasesReady: true,
+          masterLeasesReady: true,
+        })),
+        done,
+      };
+      return done;
+    }
     const day = dateKeyOf(today);
     if (day !== this.businessDay) {
       this.businessDay = day;
@@ -66,6 +89,46 @@ export class DailyBillingJob
       });
     this.inFlight = { lifecycle, done };
     return done;
+  }
+
+  /** 单寓失败不阻塞其他公寓。按业务日重试断点，停用期间的历史补跑需单独确认。 */
+  private async runApartments(today: Date) {
+    const db = this.db!;
+    for (const { apartmentId, accessVersion } of await runningApartments(
+      db.manager,
+    )) {
+      if (this.shuttingDown) break;
+      try {
+        await businessContext.run(
+          systemContext(apartmentId, accessVersion),
+          async () => {
+            const days = await db.query<{ day: string }[]>(
+              `WITH candidates AS (
+            SELECT generate_series("billingStart"::timestamp,$2::date::timestamp,interval '1 day')::date AS day
+            FROM apartment_access WHERE "apartmentId"=$1)
+            SELECT c.day::text FROM candidates c WHERE c.day<=$2 AND (SELECT count(*) FROM apartment_jobs j WHERE j."apartmentId"=$1 AND j.day=c.day AND j.stage IN ('租约交接与到期流转','拿房合同到期流转','应收出账','应付出账') AND j."finishedAt" IS NOT NULL)<4
+            AND NOT EXISTS(SELECT FROM apartment_service_breaks b WHERE b."apartmentId"=$1 AND b."confirmedAt" IS NULL AND c.day >= (b."suspendedAt" AT TIME ZONE 'Asia/Shanghai')::date)
+            ORDER BY c.day LIMIT 31`,
+              [apartmentId, dateKeyOf(today)],
+            );
+            for (const { day } of days) {
+              const date = new Date(day + 'T00:00:00Z');
+              const ready = await this.prepareContracts(date, day);
+              await this.generateBills(date, day, ready);
+              // 后一天的出账会补齐前序账期，未完成或被另一实例领取时不能越过断点。
+              if (!ready.leasesReady || !ready.masterLeasesReady) break;
+              const [complete] = await db.query<unknown[]>(
+                `SELECT 1 FROM apartment_jobs WHERE "apartmentId"=$1 AND day=$2 AND stage IN ('应收出账','应付出账') AND "finishedAt" IS NOT NULL HAVING count(*)=2`,
+                [apartmentId, day],
+              );
+              if (!complete) break;
+            }
+          },
+        );
+      } catch (error) {
+        this.logger.error(apartmentId + ' ' + diagnostic(error));
+      }
+    }
   }
 
   /** 完成两类合同的到期处理，记录各自是否允许继续出账。 */
@@ -110,6 +173,15 @@ export class DailyBillingJob
     stage: string,
     generate: (ids?: ReadonlySet<string>) => Promise<{ failedIds: string[] }>,
   ) {
+    if (businessContext.getStore()) {
+      await runApartmentStage(
+        this.db!,
+        day,
+        stage,
+        async (ids) => (await generate(ids)).failedIds,
+      );
+      return;
+    }
     await this.runStage(day, stage, async () => {
       const { failedIds } = await generate(this.retryTargets.get(stage));
       if (failedIds.length) {
@@ -126,6 +198,10 @@ export class DailyBillingJob
     stage: string,
     execute: () => Promise<unknown>,
   ): Promise<boolean> {
+    if (businessContext.getStore())
+      return runApartmentStage(this.db!, day, stage, async () => {
+        await execute();
+      });
     if (this.completed.has(stage)) return true;
     const start = Date.now();
     try {

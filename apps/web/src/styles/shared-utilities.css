@@ -81,6 +81,11 @@
   --field-border: color-mix(in srgb, var(--line), var(--adm-color-weak) 18%);
 }
 
+/* 透明底的操作和标签使用可在深、浅色表面阅读的前景色。 */
+@utility brand-foreground {
+  --adm-color-primary: var(--brand-ink);
+}
+
 @utility field-selector {
   @apply text-ui-body leading-ui-body;
   --color: var(--field-surface);

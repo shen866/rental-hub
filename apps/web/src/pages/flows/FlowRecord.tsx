@@ -1,3 +1,4 @@
+import { useParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { RightOutline, UndoOutline } from 'antd-mobile-icons';
 import { Button, Tag } from 'antd-mobile';
@@ -27,18 +28,29 @@ export default function FlowRecord({
   canReverse: boolean;
   onReverse: () => void;
 }) {
+  const { scopeId } = useParams();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const isPayment = 'lease' in item;
   const receipt = isPayment ? receiptLabels(item) : null;
   const location = isPayment
-    ? [item.lease.room?.apartment?.name, item.lease.room?.roomNo]
+    ? [!scopeId && item.lease.room?.apartment?.name, item.lease.room?.roomNo]
         .filter(Boolean)
         .join(' ')
     : '';
   const tenant = isPayment ? item.lease.tenant?.name : undefined;
   const subject = isPayment
     ? [location, tenant].filter(Boolean).join(' · ')
-    : `${item.expense.apartment?.name ?? item.expense.masterLease?.apartment?.name ?? item.expense.payee ?? '公寓'} · ${expenseName(item.expense)}`;
+    : [
+        scopeId
+          ? (item.expense.payee ?? item.expense.masterLease?.landlord?.name)
+          : (item.expense.apartment?.name ??
+            item.expense.masterLease?.apartment?.name ??
+            item.expense.payee ??
+            '公寓'),
+        expenseName(item.expense),
+      ]
+        .filter(Boolean)
+        .join(' · ');
   const isIncome = isPayment ? item.amount >= 0 : item.amount < 0;
   const direction = isIncome ? '收款' : '付款';
   const method = paymentMethodLabels[item.method] ?? item.method;

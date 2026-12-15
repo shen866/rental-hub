@@ -20,6 +20,36 @@ try {
 }
 process.loadEnvFile('.env.local');
 
+/** 本地公寓库只替换运行账号。启动前核对迁移目标，避免误改保留的单组织库。 */
+function apartmentRuntimeUrl() {
+  const runtime = process.env.DEV_APARTMENT_DATABASE_URL;
+  if (!runtime) return;
+  const app = new URL(runtime);
+  const migration = new URL(process.env.DATABASE_URL);
+  if (
+    !['localhost', '127.0.0.1', '[::1]'].includes(app.hostname) ||
+    !['postgresql:', 'postgres:'].includes(app.protocol) ||
+    app.host !== migration.host ||
+    app.pathname !== migration.pathname ||
+    app.search ||
+    migration.search ||
+    !app.username ||
+    app.username === migration.username
+  ) {
+    throw new Error('本地公寓运行连接和迁移连接须使用同一开发库及不同账号');
+  }
+  return app;
+}
+
+function serveDevelopment(runtime, ...args) {
+  if (runtime) {
+    process.env.DATABASE_URL = runtime.href;
+    process.env.APARTMENT_MODE = 'true';
+    console.log('公寓独立经营 · 本地数据库 ' + runtime.pathname.slice(1));
+  }
+  serve('pnpm', ...args);
+}
+
 function run(command, ...args) {
   const result = spawnSync(command, args, {
     stdio: 'inherit',
@@ -124,8 +154,17 @@ switch (mode) {
   case 'db':
     compose('up', '-d', '--wait', 'postgres');
     break;
+  case 'api':
+    serveDevelopment(
+      apartmentRuntimeUrl(),
+      '--filter',
+      '@rental-hub/api',
+      'dev',
+    );
+    break;
   case 'setup':
-  case 'host':
+  case 'host': {
+    const runtime = apartmentRuntimeUrl();
     run('pnpm', 'install', '--prefer-offline', '--frozen-lockfile');
     compose('up', '-d', '--wait', 'postgres');
     run('pnpm', 'db:migrate');
@@ -134,9 +173,17 @@ switch (mode) {
       console.log(
         `客户端 http://localhost:${process.env.WEB_HTTP_PORT || 5178}`,
       );
-      serve('pnpm', '--parallel', '--filter', './apps/*', 'run', 'dev');
+      serveDevelopment(
+        runtime,
+        '--parallel',
+        '--filter',
+        './apps/*',
+        'run',
+        'dev',
+      );
     }
     break;
+  }
   default:
     throw new Error(`未知开发命令 ${mode}`);
 }

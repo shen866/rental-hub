@@ -1,3 +1,4 @@
+import { businessContext } from '../../../shared/database/business-context';
 import { ContractDepositBillsService } from './contract-deposit-bills.service';
 import {
   billingMonthsOn,
@@ -972,9 +973,15 @@ export class BillingEngineService {
   }
 
   private async billingLeadDays(manager: EntityManager): Promise<number> {
-    const state = await manager.getRepository(SystemState).findOne({
-      where: { key: 'default' },
-    });
+    const state = businessContext.getStore()
+      ? (
+          await manager.query<{ billingLeadDays: number }[]>(
+            'SELECT "billingLeadDays" FROM apartment_settings',
+          )
+        )[0]
+      : await manager.getRepository(SystemState).findOne({
+          where: { key: 'default' },
+        });
     return state?.billingLeadDays ?? DEFAULT_BILLING_LEAD_DAYS;
   }
 

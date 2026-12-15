@@ -1,7 +1,9 @@
+import usePageState from '../../../hooks/usePageState';
 import { confirmDeletion } from '../../../lib/confirm-deletion';
 import { Toast } from 'antd-mobile';
 import { useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../lib/businessRoutes';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useApartmentsControllerGetById,
@@ -23,14 +25,15 @@ const expensesTab = { key: 'expenses', title: '费用记录' };
 
 /** 公寓详情按合同生效、到期和终止阶段组合信息。 */
 export default function ApartmentDetailPage() {
-  const { id = '' } = useParams();
-  const navigate = useNavigate();
-  const { user } = useAuth();
+  const { scopeId, id = scopeId ?? '' } = useParams();
+  const navigate = useBusinessNavigate();
+  const { user, apartment: current } = useAuth();
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
 
   const [editing, setEditing] = useState(false);
-  const [requestedTab, setRequestedTab] = useState(
+  const [requestedTab, setRequestedTab] = usePageState(
+    'requestedTab',
     () => searchParams.get('tab') ?? workbenchTab.key,
   );
   const [initialOverviewSection] = useState<
@@ -52,7 +55,7 @@ export default function ApartmentDetailPage() {
   const showExpenses =
     hasPermission(user, 'expense:view') ||
     hasPermission(user, 'expense:manage');
-  const tabs = [workbenchTab, roomsTab];
+  const tabs = current ? [workbenchTab] : [workbenchTab, roomsTab];
   if (showExpenses) tabs.push(expensesTab);
   const selectedTab =
     tabs.find(({ key }) => key === requestedTab) ?? workbenchTab;
@@ -73,7 +76,7 @@ export default function ApartmentDetailPage() {
     },
   });
 
-  const canDelete = hasPermission(user, 'data:purge');
+  const canDelete = !current && hasPermission(user, 'data:purge');
   const canManage = hasPermission(user, 'apartment:manage');
   const canViewRooms = hasPermission(user, 'room:view');
   const canManageRooms = hasPermission(user, 'room:manage');
@@ -82,7 +85,9 @@ export default function ApartmentDetailPage() {
     import('@rental-hub/api-client').Apartment | undefined;
   const evaluating = apartment?.status === 'PREPARING';
   const terminated = apartment?.status === 'CLOSED';
-  const title = apartment?.name ?? '公寓详情';
+  const title = current
+    ? '公寓档案与拿房合同'
+    : (apartment?.name ?? '公寓详情');
   const showTabs = canView && !!apartment && !query.isLoading && !query.isError;
 
   /** 明示删除范围，确认后调用永久删除接口。 */
@@ -112,9 +117,9 @@ export default function ApartmentDetailPage() {
     <DetailPageLayout
       inShell
       title={title}
-      back="/apartments"
+      back={current ? '/more' : '/apartments'}
       tabs={
-        showTabs
+        showTabs && tabs.length > 1
           ? {
               label: `${title}页签`,
               items: tabs,

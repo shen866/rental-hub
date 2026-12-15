@@ -112,6 +112,7 @@ export default function BatchReviewIssues({
                   <>
                     <Button
                       size="small"
+                      className="brand-foreground"
                       color="primary"
                       fill="outline"
                       disabled={resolve.isPending}

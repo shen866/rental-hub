@@ -1,3 +1,4 @@
+import usePageState from '../../hooks/usePageState';
 import { AddOutline } from 'antd-mobile-icons';
 import {
   ActionSheet,
@@ -6,8 +7,8 @@ import {
   SearchBar,
   Tabs,
 } from 'antd-mobile';
-import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import { useBusinessNavigate } from '../../lib/businessRoutes';
 import {
   apartmentsControllerList,
   getApartmentsControllerListQueryKey,
@@ -35,12 +36,16 @@ const MASTER_LEASES_PAGE_SIZE = 1000;
 
 /** 按经营阶段筛选公寓，并展示各阶段的公寓数量。 */
 export default function ApartmentsPage() {
-  const navigate = useNavigate();
-  const { user } = useAuth();
+  const navigate = useBusinessNavigate();
+  const { user, apartment: current } = useAuth();
   const [params] = useSearchParams();
 
-  const [keyword, setKeyword] = useState(() => params.get('keyword') ?? '');
-  const [status, setStatus] = useState(
+  const [keyword, setKeyword] = usePageState(
+    'keyword',
+    () => params.get('keyword') ?? '',
+  );
+  const [status, setStatus] = usePageState(
+    'status',
     () =>
       statusOptions.find(({ value }) => value === params.get('status'))
         ?.value ?? 'ALL',
@@ -75,8 +80,8 @@ export default function ApartmentsPage() {
     canView,
   );
 
-  const canManage = hasPermission(user, 'apartment:manage');
-  const canImport = hasPermission(user, 'import:manage');
+  const canManage = !current && hasPermission(user, 'apartment:manage');
+  const canImport = !current && hasPermission(user, 'import:manage');
   const items = list.data?.data.items ?? [];
 
   const findMasterLease = (apartment: Apartment) => {

@@ -1,3 +1,4 @@
+import { businessContext } from '../../../shared/database/business-context';
 import { LandlordDepositService } from '../../deposit-accounts';
 import {
   cycleMonthsOn,
@@ -605,9 +606,15 @@ export class ExpenseEngineService {
       masterLease.nextBillingDate ?? origin.toDate(),
     );
     let cursor = priorCursor.isBefore(origin, 'day') ? origin : priorCursor;
-    const state = await manager.getRepository(SystemState).findOne({
-      where: { key: 'default' },
-    });
+    const state = businessContext.getStore()
+      ? (
+          await manager.query<{ billingLeadDays: number }[]>(
+            'SELECT "billingLeadDays" FROM apartment_settings',
+          )
+        )[0]
+      : await manager.getRepository(SystemState).findOne({
+          where: { key: 'default' },
+        });
     const leadDays = state?.billingLeadDays ?? DEFAULT_BILLING_LEAD_DAYS;
     const horizon = startOfDay(options?.horizon ?? businessDateStart())
       .add(leadDays, 'day')
@@ -908,9 +915,15 @@ export class ExpenseEngineService {
     billingDate: Date,
     manager: EntityManager,
   ): Promise<string[]> {
-    const state = await manager.getRepository(SystemState).findOne({
-      where: { key: 'default' },
-    });
+    const state = businessContext.getStore()
+      ? (
+          await manager.query<{ billingLeadDays: number }[]>(
+            'SELECT "billingLeadDays" FROM apartment_settings',
+          )
+        )[0]
+      : await manager.getRepository(SystemState).findOne({
+          where: { key: 'default' },
+        });
     const leadDays = state?.billingLeadDays ?? DEFAULT_BILLING_LEAD_DAYS;
     const billingDay = startOfDay(billingDate)
       .subtract(leadDays, 'day')

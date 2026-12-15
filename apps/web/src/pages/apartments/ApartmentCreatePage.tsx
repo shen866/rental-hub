@@ -3,7 +3,7 @@ import FullPageTaskLayout from '../../components/FullPageTaskLayout';
 import { AddOutline } from 'antd-mobile-icons';
 import { Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useBusinessNavigate } from '../../lib/businessRoutes';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import usePageBack from '../../hooks/usePageBack';
@@ -17,7 +17,7 @@ import ApartmentFields, { type ApartmentFormValues } from './ApartmentFields';
 
 /** 创建待评估公寓。 */
 export default function ApartmentCreatePage() {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const goBack = usePageBack();
   const { user } = useAuth();
   const cache = useQueryClient();

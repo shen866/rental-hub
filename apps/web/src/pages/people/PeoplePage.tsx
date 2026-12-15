@@ -1,3 +1,4 @@
+import usePageState from '../../hooks/usePageState';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -9,7 +10,7 @@ import {
   Tabs,
   Toast,
 } from 'antd-mobile';
-import { Navigate } from 'react-router-dom';
+import { BusinessRedirect } from '../../lib/businessRoutes';
 import {
   type Landlord,
   type TenantListItemDto,
@@ -34,10 +35,10 @@ import PersonContracts from './PersonContracts';
 
 /** 查找租客与房东档案，并提供租客档案删除入口。 */
 export default function PeoplePage() {
-  const { user } = useAuth();
+  const { user, apartment } = useAuth();
   const cache = useQueryClient();
-  const [kind, setKind] = useState<'tenant' | 'landlord'>('tenant');
-  const [keyword, setKeyword] = useState('');
+  const [kind, setKind] = usePageState<'tenant' | 'landlord'>('kind', 'tenant');
+  const [keyword, setKeyword] = usePageState('keyword', '');
   const [selected, setSelected] = useState<{
     kind: 'tenant' | 'landlord';
     person: Landlord | TenantListItemDto;
@@ -87,22 +88,28 @@ export default function PeoplePage() {
     if (
       await confirmDeletion(
         `永久删除租客「${person.name || '待补录'}」？`,
-        '该租客的全部租约及续租换房后续合同、账单、收退款、押金和退房结算将一起删除，无法恢复。',
+        (apartment
+          ? '公寓「' + apartment.name + ' · ' + apartment.address + '」内，'
+          : '') +
+          '该租客的全部租约及续租换房后续合同、账单、收退款、押金和退房结算将一起删除，无法恢复。',
       )
     )
       removeTenant.mutate({ id: person.id });
   }
 
-  if (!canDelete) return <Navigate to="/more" replace />;
+  if (!canDelete) return <BusinessRedirect to="/more" replace />;
 
   return (
-    <DetailPageLayout title="租客与房东档案" back="/more">
+    <DetailPageLayout inShell title="租客与房东档案" back="/more">
       <Tabs
         activeLineMode="fixed"
         className="content-tabs"
         aria-label="人员类型"
         activeKey={kind}
-        onChange={(key) => setKind(key === 'tenant' ? 'tenant' : 'landlord')}
+        onChange={(key) => {
+          setKeyword('');
+          setKind(key === 'tenant' ? 'tenant' : 'landlord');
+        }}
       >
         <Tabs.Tab className="tab-item" key="tenant" title="租客" />
         <Tabs.Tab className="tab-item" key="landlord" title="房东" />
@@ -119,6 +126,13 @@ export default function PeoplePage() {
         empty={!records.length}
         emptyDescription={
           params.keyword ? `没有匹配的${label}档案` : `暂无${label}档案`
+        }
+        emptyHint={
+          params.keyword
+            ? undefined
+            : kind === 'tenant'
+              ? '签约时录入租客信息后，档案会显示在这里。'
+              : '录入拿房合同时填写房东信息。'
         }
         onClear={params.keyword ? () => setKeyword('') : undefined}
         onRetry={() => void list.refetch()}

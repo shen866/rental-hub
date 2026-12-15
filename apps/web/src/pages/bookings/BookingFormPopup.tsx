@@ -1,3 +1,4 @@
+import { useParams } from 'react-router-dom';
 import { useRef } from 'react';
 import Form from '../../components/Form';
 import { amountRule } from '../../lib/amount-rule';
@@ -39,6 +40,7 @@ export default function BookingFormPopup({
   onClose: () => void;
   onSubmit: (data: BookingCollectionDraft) => void;
 }) {
+  const { scopeId } = useParams();
   const requestId = useRef(draft?.requestId ?? crypto.randomUUID());
   const [form] = Form.useForm();
   const checkInDate = Form.useWatch<string>('checkInDate', form);
@@ -58,7 +60,9 @@ export default function BookingFormPopup({
     onSubmit({
       ...values,
       roomLabel: room
-        ? `${room.apartmentName} · ${room.roomNo}`
+        ? scopeId
+          ? room.roomNo
+          : `${room.apartmentName} · ${room.roomNo}`
         : draft?.roomId === values.roomId[0]
           ? draft.roomLabel
           : undefined,

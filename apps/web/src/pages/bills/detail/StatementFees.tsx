@@ -53,7 +53,11 @@ export default function StatementFees({
                 <span>
                   <strong>
                     {billName(fee)}{' '}
-                    <Tag fill="outline" color="primary">
+                    <Tag
+                      fill="outline"
+                      className="brand-foreground"
+                      color="primary"
+                    >
                       {billCategoryLabels[fee.category]}
                     </Tag>
                   </strong>

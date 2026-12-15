@@ -1,5 +1,8 @@
 import { Button, Card } from 'antd-mobile';
-import { useLayoutEffect, useRef, useState } from 'react';
+import usePageState from '../../../../hooks/usePageState';
+import { currentMonth } from '../../../../lib/format';
+import { BusinessLink } from '../../../../lib/businessRoutes';
+import { useLayoutEffect, useRef } from 'react';
 import { EditSOutline } from 'antd-mobile-icons';
 import type { Apartment } from '@rental-hub/api-client';
 import { useAuth } from '../../../../auth/AuthContext';
@@ -29,10 +32,8 @@ export default function ApartmentWorkbench({
   onDelete: () => void;
   deleting: boolean;
 }) {
-  const { user } = useAuth();
-  const [period, setPeriod] = useState(() =>
-    new Date().toISOString().slice(0, 7),
-  );
+  const { user, apartment: current } = useAuth();
+  const [period, setPeriod] = usePageState('overviewPeriod', currentMonth);
   const linkedSection = useRef<HTMLDivElement>(null);
   const showContracts =
     hasPermission(user, 'master_lease:view') ||
@@ -68,7 +69,27 @@ export default function ApartmentWorkbench({
             )
           }
         />
-        {active && canViewLedger && (
+        {current && (
+          <div className="mt-2 flex flex-wrap items-center gap-x-5 border-0 border-t border-solid border-line">
+            {hasPermission(user, 'room:view') && (
+              <BusinessLink
+                className="inline-flex items-center min-h-11 text-brand-ink"
+                to="/apartments"
+              >
+                查看房间
+              </BusinessLink>
+            )}
+            {active && canViewLedger && (
+              <BusinessLink
+                className="inline-flex items-center min-h-11 text-brand-ink"
+                to="/apartment-operations"
+              >
+                经营明细与对账
+              </BusinessLink>
+            )}
+          </div>
+        )}
+        {!current && active && canViewLedger && (
           <ApartmentOverview
             apartmentId={apartment.id}
             period={period}

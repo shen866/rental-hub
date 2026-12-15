@@ -21,6 +21,8 @@ import {
 } from 'antd-mobile';
 import {
   getImportModelControllerGetQueryKey,
+  useSetupControllerGetStatus,
+  useAccountAccessControllerSelf,
   useImportModelControllerGet,
   useImportModelControllerCatalog,
   useImportModelControllerProbe,
@@ -168,7 +170,13 @@ function providerName(
 export default function ImportModelPage() {
   const goBack = usePageBack();
   const { user } = useAuth();
-  const allowed = hasPermission(user, '*');
+  const scoped = useSetupControllerGetStatus().data?.data.apartmentMode;
+  const grants = useAccountAccessControllerSelf({
+    query: { enabled: !!scoped },
+  }).data?.data.grants;
+  const allowed = scoped
+    ? !!grants?.some((g) => g === 'model' || g === 'admin')
+    : hasPermission(user, '*');
   const client = useQueryClient();
   const query = useImportModelControllerGet({ query: { enabled: allowed } });
   const [editor, setEditor] = useState<ImportModelViewDto | 'new'>();
@@ -206,10 +214,10 @@ export default function ImportModelPage() {
     <DetailPageLayout
       desktopDrawer
       title="智能导入大模型"
-      back={() => goBack('/more')}
+      back={() => goBack(scoped ? '/platform' : '/more')}
     >
       {!allowed ? (
-        <p>仅超级管理员可管理模型配置。</p>
+        <p>当前账号没有模型配置权限。</p>
       ) : (
         <AsyncContent
           loading={query.isLoading}
@@ -240,6 +248,7 @@ export default function ImportModelPage() {
             </h2>
             {models.length > 0 && (
               <Button
+                className="brand-foreground"
                 color="primary"
                 fill="none"
                 disabled={busy}
@@ -271,7 +280,11 @@ export default function ImportModelPage() {
                       : providerName(item))}
                 </strong>
                 {item.isDefault && (
-                  <Tag color="primary" fill="outline" className="shrink-0">
+                  <Tag
+                    color="primary"
+                    fill="outline"
+                    className="brand-foreground shrink-0"
+                  >
                     默认模型
                   </Tag>
                 )}
@@ -287,6 +300,7 @@ export default function ImportModelPage() {
                 {!item.isDefault && (
                   <Button
                     fill="none"
+                    className="brand-foreground"
                     color="primary"
                     disabled={busy}
                     onClick={() => select.mutate({ id: item.id })}
@@ -296,6 +310,7 @@ export default function ImportModelPage() {
                 )}
                 <Button
                   fill="none"
+                  className="brand-foreground"
                   color="primary"
                   disabled={busy}
                   onClick={() => setEditor(item)}
@@ -537,6 +552,7 @@ function ModelEditor({
               <Button
                 size="middle"
                 block
+                className="brand-foreground"
                 color="primary"
                 fill="outline"
                 disabled={pending}
@@ -662,7 +678,7 @@ function ModelEditor({
                   size="small"
                   fill="none"
                   color="primary"
-                  className="shrink-0"
+                  className="brand-foreground shrink-0"
                   disabled={pending}
                   onClick={() => applyLimits(modelId, defaults)}
                 >
@@ -894,6 +910,7 @@ function CatalogModelField({
           <Button
             fill="none"
             size="small"
+            className="brand-foreground"
             color="primary"
             disabled={disabled}
             onClick={() => {
@@ -909,7 +926,7 @@ function CatalogModelField({
             fill="none"
             size="small"
             color="primary"
-            className="shrink-0"
+            className="brand-foreground shrink-0"
             disabled={disabled}
             onClick={refresh}
           >

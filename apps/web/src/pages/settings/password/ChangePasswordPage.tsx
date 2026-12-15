@@ -1,4 +1,5 @@
 import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
+import { useLocation } from 'react-router-dom';
 import { CheckOutline } from 'antd-mobile-icons';
 import { Input, Card, Toast } from 'antd-mobile';
 import { useMutation } from '@tanstack/react-query';
@@ -17,7 +18,8 @@ interface PasswordForm {
 /** 修改当前用户密码，成功后要求重新登录。 */
 export default function ChangePasswordPage() {
   const goBack = usePageBack();
-  const { signOut } = useAuth();
+  const location = useLocation();
+  const { signOut, user } = useAuth();
 
   const mutation = useMutation({
     mutationFn: (data: Parameters<typeof authControllerChangePassword>[0]) =>
@@ -45,13 +47,21 @@ export default function ChangePasswordPage() {
     <DetailPageLayout
       desktopDrawer
       title="修改密码"
-      back={() => goBack('/more')}
+      back={() =>
+        goBack(location.pathname === '/account/password' ? '/account' : '/more')
+      }
     >
       <Card
         className="card-frame"
         headerClassName="section-heading"
         title={<h2>账号安全</h2>}
       >
+        {location.pathname === '/account/password' && (
+          <p className="supporting-text break-all">
+            修改「{user?.account}
+            」的登录密码后，需要重新登录。所有公寓共用这一密码。
+          </p>
+        )}
         <Form
           className="card-full-width"
           onFinish={submit}

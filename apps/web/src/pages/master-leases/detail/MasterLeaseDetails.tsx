@@ -193,7 +193,7 @@ export default function MasterLeaseDetails({
     <Button
       size={deleteInActionRow ? 'small' : 'middle'}
       color="danger"
-      fill="solid"
+      fill="none"
       block={!deleteInActionRow}
       className={embedded && !deleteInActionRow ? 'mt-3' : undefined}
       loading={remove.isPending}

@@ -42,7 +42,7 @@ const operationsPermissions = [
   PERMISSIONS.DEPOSIT_VIEW,
   PERMISSIONS.BILL_MANAGE,
 ];
-const SYSTEM_ROLE_PRESETS: SystemRolePreset[] = [
+export const SYSTEM_ROLE_PRESETS: SystemRolePreset[] = [
   {
     code: 'owner',
     name: '所有者',
@@ -116,7 +116,7 @@ export class RolesService implements OnApplicationBootstrap {
 
   /** 应用启动时确保预置角色存在 */
   async onApplicationBootstrap(): Promise<void> {
-    await this.ensureSystemRoles();
+    if (process.env.APARTMENT_MODE !== 'true') await this.ensureSystemRoles();
   }
 
   /** 启动时同步系统角色，确保高风险权限不会残留在旧角色定义中。 */
@@ -321,7 +321,8 @@ export class RolesService implements OnApplicationBootstrap {
       .find({ where: { roleId }, order: { createdAt: 'DESC' } });
   }
 
-  private normalizePermissions(permissions: string[]) {
+  /** 仅允许可分配权限，并补足所需的读取权限。 */
+  normalizePermissions(permissions: string[]) {
     const allowed: string[] = this.permissionCatalog();
     if (permissions.some((permission) => !allowed.includes(permission)))
       throw new BadRequestException('包含无效权限，请从权限目录重新选择');

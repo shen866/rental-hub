@@ -61,6 +61,13 @@
     margin: calc(0px - var(--space-4)) 0 var(--space-16);
   }
 
+  .form-drawer {
+    @apply h-auto overflow-hidden rounded-t-ui-summary bg-surface shadow-ui-overlay;
+    @variant lg {
+      @apply h-dvh w-[min(100vw,720px)] rounded-none;
+    }
+  }
+
   .bottom-sheet {
     @apply max-h-[75dvh] overflow-hidden overscroll-contain shadow-ui-overlay;
     @apply min-[700px]:right-0 min-[700px]:mx-auto min-[700px]:max-w-160;

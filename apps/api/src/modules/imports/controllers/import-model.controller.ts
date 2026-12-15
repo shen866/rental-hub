@@ -10,6 +10,7 @@ import {
   HttpCode,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiOkResponse } from '@nestjs/swagger';
+import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { User } from '../../identity/entities/user.entity';
@@ -25,7 +26,8 @@ import {
 
 @ApiTags('migration-imports')
 @Controller('staff/imports/model')
-@RequirePermissions('*')
+@SessionScope('model')
+@RequirePermissions('platform:model')
 export class ImportModelController {
   constructor(private service: ImportModelService) {}
   @Get()

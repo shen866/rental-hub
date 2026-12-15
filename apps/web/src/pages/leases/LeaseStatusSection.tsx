@@ -1,5 +1,5 @@
 import { Button, Card, Tag } from 'antd-mobile';
-import { useNavigate } from 'react-router-dom';
+import { useBusinessNavigate } from '../../lib/businessRoutes';
 import type { LeaseListItemResponseDto } from '@rental-hub/api-client';
 import { businessToday, formatDate, formatMoney } from '../../lib/format';
 import { leaseStatusLabels } from '../../lib/labels';
@@ -78,7 +78,7 @@ export default function LeaseStatusSection({
   collectible?: number;
   onScheduleCheckout?: () => void;
 }) {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const ended = !lease.occupiesRoom;
   const staged = lease.importHandover?.managementStatus === 'STAGED';
   const plan = ended ? null : lease.checkoutPlan;
@@ -95,7 +95,7 @@ export default function LeaseStatusSection({
   return (
     <Card className="card-frame">
       <section className="grid gap-2" aria-label="租约当前状态">
-        <div className="flex items-center flex-wrap justify-center gap-2">
+        <div className="flex items-center flex-wrap justify-between gap-2">
           <h2>{title}</h2>
           <Tag
             fill="outline"
@@ -105,18 +105,16 @@ export default function LeaseStatusSection({
             {leaseStatusLabels[lease.status]}
           </Tag>
         </div>
-        <p className="text-center text-muted text-ui-secondary">{detail}</p>
+        <p className="text-muted text-ui-secondary">{detail}</p>
         {staged && (
-          <p className="text-center text-muted text-ui-secondary">
-            迁入资料待确认
-          </p>
+          <p className="text-muted text-ui-secondary">迁入资料待确认</p>
         )}
         {(collectible > 0 || canSchedule || managedPlan) && (
           <div className="flex items-center flex-wrap gap-2 justify-center pt-2 [border-top:1px_solid_var(--line)]">
             {collectible > 0 && (
               <Button
-                size="small"
-                fill="none"
+                block={!canSchedule && !managedPlan}
+                className="tabular-nums"
                 color="primary"
                 onClick={() => void navigate(`/leases/${lease.id}/collect`)}
               >

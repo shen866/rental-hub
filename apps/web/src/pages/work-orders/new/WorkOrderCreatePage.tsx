@@ -28,7 +28,7 @@ type Values = Omit<CreateWorkOrderDto, 'type' | 'expectedCompletionAt'> & {
 
 /** 登记统一工单，并按类型和房间生成可编辑的默认事项。 */
 export default function WorkOrderCreatePage() {
-  const { user } = useAuth();
+  const { user, apartment } = useAuth();
   const [params] = useSearchParams();
   const goBack = usePageBack();
   const [form] = Form.useForm<Values>();
@@ -41,7 +41,7 @@ export default function WorkOrderCreatePage() {
         ?.value ?? 'REPAIR',
   );
   const [initialApartmentId] = useState(
-    () => params.get('apartmentId') ?? undefined,
+    () => apartment?.apartmentId ?? params.get('apartmentId') ?? undefined,
   );
   const canCreate = workOrderCreate.every((permission) =>
     hasPermission(user, permission),
@@ -94,6 +94,7 @@ export default function WorkOrderCreatePage() {
               data: {
                 type,
                 ...values,
+                apartmentId: apartment?.apartmentId ?? values.apartmentId,
                 expectedCompletionAt: expectedCompletionAt.toISOString(),
               },
             });
@@ -129,19 +130,27 @@ export default function WorkOrderCreatePage() {
                 }}
               />
             </Form.Item>
-            <Form.Item
-              name="apartmentId"
-              label="公寓"
-              rules={[{ required: true }]}
-            >
-              <ApartmentPicker
-                onChange={() => {
-                  form.setFieldValue('roomIds', []);
-                  setSelectedRooms([]);
-                  updateDefaultDescription(selectedType, []);
-                }}
-              />
-            </Form.Item>
+            {apartment ? (
+              <Form.Item label="办理地点">
+                {[apartment.name, apartment.address]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Form.Item>
+            ) : (
+              <Form.Item
+                name="apartmentId"
+                label="公寓"
+                rules={[{ required: true }]}
+              >
+                <ApartmentPicker
+                  onChange={() => {
+                    form.setFieldValue('roomIds', []);
+                    setSelectedRooms([]);
+                    updateDefaultDescription(selectedType, []);
+                  }}
+                />
+              </Form.Item>
+            )}
             {apartmentId && (
               <Form.Item
                 name="roomIds"
@@ -207,7 +216,7 @@ export default function WorkOrderCreatePage() {
             <Form.Item
               name="description"
               label="具体事项"
-              extra="已根据工单类型和房间生成默认文本，可按需修改。"
+              description="选择房间后自动填写，可修改。"
               rules={[{ required: true, whitespace: true }]}
             >
               <TextArea
