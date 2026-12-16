@@ -27,7 +27,7 @@ export type ResponsiveOverlayProps = {
   afterClose?: () => void;
   label: string;
   onClose?: () => void;
-  children: ReactNode;
+  children: ReactNode | ((requestClose: () => void) => ReactNode);
 };
 
 type CompactPresentation = 'bottom-sheet' | 'modal' | 'dialog';
@@ -300,7 +300,9 @@ export default function ResponsiveOverlay({
             }}
           >
             <div className="contents" onKeyDown={handleKeyDown}>
-              {children}
+              {typeof children === 'function'
+                ? children(() => void requestClose())
+                : children}
             </div>
           </FormProvider>
         </TaskFormContext.Provider>

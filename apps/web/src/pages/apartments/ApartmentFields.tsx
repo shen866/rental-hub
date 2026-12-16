@@ -1,6 +1,5 @@
 import { Input } from 'antd-mobile';
 import Form from '../../components/Form';
-import { amountRule } from '../../lib/amount-rule';
 
 export type ApartmentFormValues = {
   name: string;
@@ -9,13 +8,15 @@ export type ApartmentFormValues = {
   defaultPowerUnitPrice?: string;
 };
 
-/** 新建和编辑公寓都填写基本资料及新签租约默认费率。 */
+/** 公寓基本资料。 */
 export default function ApartmentFields({
-  grouped = false,
+  namePlaceholder,
+  addressPlaceholder,
 }: {
-  grouped?: boolean;
+  namePlaceholder?: string;
+  addressPlaceholder?: string;
 }) {
-  const identity = (
+  return (
     <>
       <Form.Item
         name="name"
@@ -24,54 +25,23 @@ export default function ApartmentFields({
           { required: true, whitespace: true, message: '请输入公寓名称' },
         ]}
       >
-        <Input className="field-input" maxLength={100} />
+        <Input
+          className="field-input"
+          placeholder={namePlaceholder}
+          maxLength={100}
+        />
       </Form.Item>
       <Form.Item
         name="address"
         label="地址"
         rules={[{ required: true, whitespace: true, message: '请输入地址' }]}
       >
-        <Input className="field-input" maxLength={200} />
-      </Form.Item>
-    </>
-  );
-  const rates = (
-    <>
-      <Form.Item
-        name="defaultWaterUnitPrice"
-        label="默认水费单价（元/吨）"
-        rules={[amountRule(0.01, 99999999.99)]}
-      >
         <Input
           className="field-input"
-          inputMode="decimal"
-          placeholder="未设置"
+          placeholder={addressPlaceholder}
+          maxLength={200}
         />
       </Form.Item>
-      <Form.Item
-        name="defaultPowerUnitPrice"
-        label="默认电费单价（元/度）"
-        rules={[amountRule(0.01, 99999999.99)]}
-      >
-        <Input
-          className="field-input"
-          inputMode="decimal"
-          placeholder="未设置"
-        />
-      </Form.Item>
-    </>
-  );
-  return grouped ? (
-    <>
-      <Form.Section title="公寓基本信息">{identity}</Form.Section>
-      <Form.Section title="默认水电单价" columns={2}>
-        {rates}
-      </Form.Section>
-    </>
-  ) : (
-    <>
-      {identity}
-      <div className="form-field-pair">{rates}</div>
     </>
   );
 }

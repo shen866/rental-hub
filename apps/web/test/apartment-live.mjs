@@ -724,13 +724,18 @@ try {
     await mobile.click('新建公寓');
     await mobile.fill('name', '同名公寓'.repeat(10));
     await mobile.fill('address', address);
+    await mobile.click('取消');
+    await mobile.click('继续填写');
+    assert.equal(
+      await mobile.page.locator('input#address').inputValue(),
+      address,
+    );
+    await mobile.click('默认水电单价');
     await mobile.fill('defaultWaterUnitPrice', '4.6');
     await mobile.fill('defaultPowerUnitPrice', '0.85');
+    await mobile.click('默认水电单价');
+    await mobile.see('水 ¥4.60/吨 · 电 ¥0.85/度');
     await mobile.click('创建公寓');
-    await mobile.page
-      .locator('.adm-dialog')
-      .getByText('创建公寓', { exact: true })
-      .click();
     await verifyDashboard(mobile.page);
     await mobile.page.waitForURL('**/a/*/dashboard');
     await mobile.click('房间');
