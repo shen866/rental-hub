@@ -466,7 +466,7 @@ async function verifyCollection({ page, click, fill, see }) {
   await fill('phone', '13900004101');
   await click('保存');
   await page
-    .getByText(/甲路房东 · 13900004101/)
+    .getByText('甲路房东 · 139****4101', { exact: true })
     .last()
     .waitFor();
   await page.getByText('请选择日期', { exact: true }).first().click();

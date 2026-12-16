@@ -72,7 +72,7 @@ async function sign({ page, text, click, fill, see, press, login }) {
   await fill('name', '测试房东');
   await fill('phone', '13900004001');
   await click('保存');
-  await see('测试房东 · 13900004001');
+  await see('测试房东 · 139****4001');
   await page.getByText('请选择日期', { exact: true }).first().click();
   await click('确定');
   await click('24个月');
