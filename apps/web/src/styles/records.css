@@ -1,4 +1,22 @@
 @layer components {
+  .review-summary {
+    @apply flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg bg-surface-info px-3 py-2 text-ui-secondary text-brand-ink;
+    overflow-wrap: anywhere;
+    & strong {
+      @apply text-ui-body tabular-nums;
+    }
+  }
+
+  .secondary-actions {
+    @apply rounded-ui-card border border-solid border-line bg-surface px-4 text-ui-secondary text-muted;
+    & summary {
+      @apply cursor-pointer py-3 min-h-11;
+    }
+    & > button {
+      @apply mb-2;
+    }
+  }
+
   .card-frame {
     @apply rounded-ui-card border border-solid border-line shadow-ui-card;
   }
@@ -18,7 +36,7 @@
   .continuous-list {
     --list-inline-padding: var(--space-16);
     --list-block-padding: var(--space-12);
-    --list-row-min-height: 56px;
+    --list-row-min-height: 52px;
     --list-divider: 1px solid var(--line);
   }
 
@@ -108,16 +126,11 @@
   }
 
   .metric-grid {
-    @apply mt-4 grid gap-x-2 gap-y-3 pt-4;
-    grid-template-columns: var(--metric-columns, repeat(3, minmax(0, 1fr)));
+    @apply mt-4 flex flex-wrap gap-x-2 gap-y-3 pt-4;
     border-top: 1px solid var(--line);
 
-    @media (max-width: 360px) {
-      @apply grid-cols-2;
-
-      & > :last-child:nth-child(odd) {
-        grid-column: 1 / -1;
-      }
+    & > div {
+      @apply min-w-max flex-[1_0_6rem] whitespace-nowrap;
     }
   }
 
@@ -131,5 +144,101 @@
     @apply block text-ui-body leading-ui-body font-semibold;
     color: var(--metric-value-color, inherit);
     overflow-wrap: break-word;
+  }
+}
+
+@layer components {
+  .record-trigger {
+    @apply rounded-ui-card;
+
+    &:focus-visible {
+      outline: 2px solid var(--adm-color-primary);
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: box-shadow 150ms ease-out;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        box-shadow: 0 0 0 1px var(--field-focus);
+      }
+    }
+
+    &:active {
+      box-shadow: 0 0 0 2px var(--field-focus);
+    }
+  }
+
+  .continuous-list-row .record-trigger {
+    /* 侧滑归位后行入口仍需响应点击，拖动中的误触由 SwipeAction 拦截。 */
+    pointer-events: auto;
+    --adm-card-border-radius: 0;
+    --adm-color-background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .continuous-list-row .record-trigger,
+  a.continuous-list-row,
+  .continuous-list-table tbody tr:has(button:enabled) {
+    @media (prefers-reduced-motion: no-preference) {
+      transition: background-color 150ms ease-out;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: color-mix(
+          in srgb,
+          var(--brand-tint) 60%,
+          var(--surface)
+        );
+      }
+    }
+
+    &:active {
+      background-color: var(--brand-tint);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--field-focus);
+      outline-offset: -2px;
+    }
+  }
+
+  .summary-amounts {
+    @apply mt-3 mb-0 flex flex-wrap items-baseline gap-x-4 gap-y-2;
+    & > div {
+      flex: 1 0 max-content;
+    }
+    & > div:first-child {
+      flex-grow: 2;
+    }
+    & dt {
+      @apply text-ui-meta;
+    }
+    & dd {
+      @apply m-0 whitespace-nowrap font-semibold;
+    }
+
+    @media (max-width: 479px) {
+      & > div:first-child {
+        flex-basis: 100%;
+      }
+      & > div:not(:first-child) {
+        @apply flex items-baseline gap-2;
+      }
+    }
+  }
+
+  .record-amounts {
+    @apply m-0 flex flex-wrap justify-between gap-x-3 gap-y-2;
+    & dd {
+      @apply whitespace-nowrap;
+    }
+    & > :last-child {
+      margin-inline-start: auto;
+    }
   }
 }

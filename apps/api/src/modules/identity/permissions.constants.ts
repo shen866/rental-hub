@@ -1,5 +1,4 @@
-import type { User } from './entities/user.entity';
-/** 独立部署模式下的系统 RBAC 权限串常量 */
+/** 公寓成员岗位的权限标识 */
 export const PERMISSIONS = {
   BILL_ADJUST: 'bill:adjust',
   EXPENSE_ADJUST: 'expense:adjust',
@@ -69,7 +68,7 @@ export const permissionRequirements: Record<string, string[]> = {
   'work_order:accept': ['work_order:view'],
 };
 
-/** 自定义岗位可以获得的业务权限。团队授权和整库操作归系统角色。 */
+/** 自定义岗位可以获得的业务权限。敏感操作仅向指定预置岗位开放。 */
 const reservedPermissions = new Set<string>([
   PERMISSIONS.USER_MANAGE,
   PERMISSIONS.SETTINGS_MANAGE,
@@ -82,35 +81,6 @@ const reservedPermissions = new Set<string>([
 export const employeePermissionCatalog = Object.values(PERMISSIONS).filter(
   (permission) => !reservedPermissions.has(permission),
 );
-
-/** 对存量配置也按系统身份限制特权，所有者自动拥有未来新增能力。 */
-export function effectivePermissions(role: {
-  code: string;
-  system: boolean;
-  permissions: string[];
-}) {
-  if (role.system && role.code === 'owner') return ['*'];
-  const administrator = role.system && role.code === 'administrator';
-  return role.permissions.filter(
-    (permission) =>
-      (employeePermissionCatalog as readonly string[]).includes(permission) ||
-      (administrator && permission === PERMISSIONS.SETTINGS_MANAGE),
-  );
-}
-
-/** 已分配岗位按各自的授权边界合并，同一权限只返回一次。 */
-export function memberPermissions(
-  user: Pick<User, 'role' | 'additionalRoles'>,
-) {
-  if (!user.role) return [];
-  return [
-    ...new Set(
-      [user.role, ...(user.additionalRoles ?? [])].flatMap(
-        effectivePermissions,
-      ),
-    ),
-  ];
-}
 
 /** 判断权限集合是否满足要求（'*' 为通配） */
 export const hasPermission = (granted: string[], required: string): boolean =>

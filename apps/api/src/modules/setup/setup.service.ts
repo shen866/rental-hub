@@ -1,8 +1,8 @@
+import { SmsGatewayService } from '../sms';
 import {
   BadRequestException,
   ConflictException,
   Injectable,
-  InternalServerErrorException,
   Logger,
   OnApplicationBootstrap,
 } from '@nestjs/common';
@@ -11,20 +11,21 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { hashPassword } from '../../common/utils/password.util';
 import { secretsEqual } from '../../common/utils/secret.util';
+import { businessTables } from '../../database/business-scope';
 import { AuditService } from '../audit';
-import { Role } from '../identity/entities/role.entity';
 import { User } from '../identity/entities/user.entity';
 import { InitializeResultDto } from './dto/initialize-result.dto';
 import { InitializeSystemDto } from './dto/initialize-system.dto';
 import { SetupStatusDto } from './dto/setup-status.dto';
 import { STATE_KEY, SystemState } from './entities/system-state.entity';
 
-/** 系统首次初始化：创建组织与首个 owner 账号 */
+/** 初始化首位系统管理员 */
 @Injectable()
 export class SetupService implements OnApplicationBootstrap {
   private readonly logger = new Logger(SetupService.name);
 
   constructor(
+    private readonly gateway: SmsGatewayService,
     @InjectRepository(SystemState)
     private readonly stateRepository: Repository<SystemState>,
     @InjectDataSource()
@@ -32,6 +33,30 @@ export class SetupService implements OnApplicationBootstrap {
     private readonly configService: ConfigService,
     private readonly auditService: AuditService,
   ) {}
+
+  /** 仅允许完成公寓归属转换且启用行隔离的受限账号启动服务。 */
+  async onModuleInit() {
+    const [ok] = await this.dataSource.query<unknown[]>(
+      `SELECT 1 FROM pg_roles r WHERE rolname=current_user AND NOT rolsuper AND NOT rolbypassrls
+        AND NOT rolreplication AND NOT EXISTS(SELECT FROM pg_database WHERE datname=current_database() AND datdba=r.oid) AND NOT rolcreatedb AND NOT rolcreaterole AND NOT EXISTS(SELECT FROM pg_auth_members WHERE member=r.oid)
+        AND NOT EXISTS(SELECT FROM pg_class WHERE relnamespace='public'::regnamespace AND relowner=r.oid)
+        AND NOT EXISTS(SELECT FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r' AND has_table_privilege(oid,'TRUNCATE'))
+        AND EXISTS(SELECT FROM system_state WHERE "scopeVersion"=1)
+        AND NOT EXISTS(SELECT FROM unnest($1::text[]) t(name) WHERE NOT row_security_active(t.name::regclass))
+        AND (SELECT count(*) FROM pg_class WHERE oid IN ('apartment_overview'::regclass,'lease_import_details'::regclass,'primary_payment_bills'::regclass)
+          AND 'security_invoker=true'=ANY(reloptions))=3`,
+      [
+        [
+          ...businessTables,
+          'apartment_settings',
+          'apartment_request_records',
+          'apartment_dispatch_claims',
+        ],
+      ],
+    );
+    if (!ok)
+      throw new Error('请使用已执行 apartment:prepare 的公寓库和受限运行账号');
+  }
 
   onApplicationBootstrap(): void {
     if (
@@ -47,21 +72,21 @@ export class SetupService implements OnApplicationBootstrap {
     const initialized = state?.initialized ?? false;
     return {
       initialized,
+      smsEnabled: await this.gateway.enabled(),
       setupRequired: !initialized,
       setupTokenRequired:
         this.configService.get<string | null>('app.setupToken') !== null,
-      organizationName: initialized ? (state?.organizationName ?? '') : '',
     };
   }
 
   async isInitialized(): Promise<boolean> {
     const state = await this.stateRepository.findOneBy({ key: STATE_KEY });
-    return state?.initialized ?? false;
+    return !!state?.initialized;
   }
 
   /**
    * 一次性初始化（SystemReadyGuard 放行条件）：校验 SETUP_TOKEN 与密码确认 →
-   * 事务内悲观锁复查未初始化 → 创建 owner 角色管理员 → 落初始化状态。
+   * 事务内悲观锁复查未初始化 → 创建首位管理员 → 落初始化状态。
    * 初始化完成后本接口永久 409。
    */
   async initialize(dto: InitializeSystemDto): Promise<InitializeResultDto> {
@@ -86,32 +111,32 @@ export class SetupService implements OnApplicationBootstrap {
         throw new ConflictException('系统已完成初始化');
       }
 
-      const ownerRole = await manager.findOneBy(Role, { code: 'owner' });
-      if (!ownerRole) {
-        throw new InternalServerErrorException('系统预置角色缺失');
-      }
-
-      const existing = await manager.findOneBy(User, { account: dto.account });
-      if (existing) {
-        throw new ConflictException('该账号已注册');
-      }
-
+      if (
+        (await manager.exists(User)) ||
+        (
+          await manager.query<unknown[]>(
+            'SELECT 1 FROM apartment_directory LIMIT 1',
+          )
+        ).length
+      )
+        throw new ConflictException('请使用独立空库初始化');
       const user = await manager.save(
         manager.create(User, {
           account: dto.account,
-          phone: dto.phone ?? null,
+          phone: dto.account,
           username: dto.username,
           passwordHash,
-          roleId: ownerRole.id,
         }),
       );
 
+      await manager.query('INSERT INTO system_admin ("userId") VALUES ($1)', [
+        user.id,
+      ]);
       await manager.update(
         SystemState,
         { key: STATE_KEY },
         {
           initialized: true,
-          organizationName: dto.organizationName,
           initializedAt: new Date(),
           initializedBy: user.id,
         },
@@ -123,7 +148,7 @@ export class SetupService implements OnApplicationBootstrap {
           actorId: user.id,
           targetType: 'user',
           targetId: user.id,
-          details: { organizationName: dto.organizationName },
+          scope: 'platform',
         },
         manager,
       );

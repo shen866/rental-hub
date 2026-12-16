@@ -6,9 +6,6 @@ x-logging: &default-logging
     max-size: '10m'
     max-file: '3'
 
-x-database-url: &database-url
-  DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:?DB_PASSWORD is required}@postgres:5432/${DB_NAME:-rental_hub}
-
 services:
   postgres:
     image: ${POSTGRES_IMAGE:-postgres:16-alpine}
@@ -35,9 +32,11 @@ services:
     restart: unless-stopped
     init: true
     environment:
-      <<: *database-url
+      DATABASE_URL: ${APARTMENT_DATABASE_URL:-postgresql://rental_hub_app:${APARTMENT_PASSWORD:-}@postgres:5432/${DB_NAME:-rental_hub}}
+      COMPOSE_DATABASE_NAME: ${DB_NAME:-rental_hub}
       NODE_ENV: production
       API_PORT: 3006
+      SPUG_SMS_TEMPLATE_CODE: ${SPUG_SMS_TEMPLATE_CODE:-}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       IMPORT_LLM_SECRET: ${IMPORT_LLM_SECRET:-}
       IMPORT_LLM_PRIVATE_ENDPOINT: ${IMPORT_LLM_PRIVATE_ENDPOINT:-}

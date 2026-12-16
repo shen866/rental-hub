@@ -1,8 +1,18 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
+import { SessionScope } from '../../common/decorators/session-scope.decorator';
+import { Controller, Get, Param, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import {
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiProduces,
+} from '@nestjs/swagger';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { PERMISSIONS } from '../identity/permissions.constants';
 import {
+  OperatingCashDto,
+  OperatingCashQueryDto,
   ApartmentPeriodResultDto,
   LedgerOverviewResponseDto,
 } from './dto/ledger-response.dto';
@@ -10,6 +20,7 @@ import { LedgerService } from './ledger.service';
 
 /** 经营概览接口（只读，需 ledger:view） */
 @ApiTags('Ledger')
+@SessionScope('business')
 @Controller('staff/ledger')
 export class LedgerController {
   constructor(private readonly ledgerService: LedgerService) {}
@@ -20,6 +31,30 @@ export class LedgerController {
   @ApiOkResponse({ type: LedgerOverviewResponseDto })
   overview(@Query('period') period: string) {
     return this.ledgerService.overview(period);
+  }
+
+  @Get('cash')
+  @RequirePermissions(PERMISSIONS.LEDGER_VIEW)
+  @ApiOperation({ summary: '本公寓脱敏经营流水，押金单列不计入' })
+  @ApiOkResponse({ type: PaginatedResponse(OperatingCashDto) })
+  cash(@Query() query: OperatingCashQueryDto) {
+    return this.ledgerService.cash(query);
+  }
+
+  @Get('cash/export')
+  @RequirePermissions(PERMISSIONS.LEDGER_VIEW, PERMISSIONS.DATA_EXPORT)
+  @ApiOperation({ summary: '导出本公寓整月经营流水，不含押金' })
+  @ApiProduces('text/csv')
+  @ApiOkResponse({
+    content: { 'text/csv': { schema: { type: 'string', format: 'binary' } } },
+  })
+  async exportCash(@Query('period') period: string, @Res() res: Response) {
+    const csv = await this.ledgerService.exportCash(period);
+    res
+      .set('Cache-Control', 'no-store')
+      .attachment('operating-cash-' + period + '.csv')
+      .type('text/csv')
+      .send(csv);
   }
 
   @Get('rooms/:id')

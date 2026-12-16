@@ -1,6 +1,7 @@
 import Form from '../../../components/Form';
 import CompactTaskOverlay from '../../../components/CompactTaskOverlay';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { BusinessLink, useBusinessNavigate } from '../../../lib/businessRoutes';
 import { BillOutline, StopOutline } from 'antd-mobile-icons';
 import { TextArea, Button, Card, Tag, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
@@ -28,7 +29,7 @@ function formatSettlementNet(value?: number | null) {
 
 /** 展示退房验收及结算记录。 */
 export default function CheckoutPage() {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const { id = '' } = useParams();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -74,7 +75,7 @@ export default function CheckoutPage() {
   });
 
   return (
-    <DetailPageLayout title="退房结算" back="/checkouts">
+    <DetailPageLayout inShell title="退房结算" back="/checkouts">
       {canView ? (
         <>
           <AsyncContent
@@ -106,14 +107,24 @@ export default function CheckoutPage() {
                       {
                         label: '房间',
                         value: lease
-                          ? `${lease.room?.apartment?.name ?? ''} ${lease.room?.roomNo ?? ''}`
+                          ? `${''} ${lease.room?.roomNo ?? ''}`
                           : (checkout.masterLease?.apartment?.name ?? '—'),
                       },
                       {
                         label: '退租日期',
                         value: formatDate(checkout.terminateDate),
                       },
-                      { label: '合同编号', value: lease?.ref ?? '—' },
+                      {
+                        label: '合同编号',
+                        value:
+                          checkout.leaseId && canViewLease ? (
+                            <BusinessLink to={'/leases/' + checkout.leaseId}>
+                              {lease?.ref ?? '查看租约'}
+                            </BusinessLink>
+                          ) : (
+                            (lease?.ref ?? '—')
+                          ),
+                      },
                       {
                         label: '每期租金',
                         value: formatMoney(lease?.rentAmount),
@@ -203,6 +214,7 @@ export default function CheckoutPage() {
                     <Button
                       size="small"
                       fill="none"
+                      className="brand-foreground"
                       color="primary"
                       key={id}
                       onClick={() => void navigate(`/bills/${id}`)}
@@ -212,17 +224,20 @@ export default function CheckoutPage() {
                     </Button>
                   ))}
                 {canVoid && (
-                  <Button
-                    size="middle"
-                    block
-                    color="danger"
-                    fill="outline"
-                    loading={voidMutation.isPending}
-                    onClick={() => setVoidVisible(true)}
-                  >
-                    <StopOutline aria-hidden="true" />
-                    作废结算
-                  </Button>
+                  <details className="secondary-actions">
+                    <summary>更多结算操作</summary>
+                    <Button
+                      size="middle"
+                      block
+                      color="danger"
+                      fill="outline"
+                      loading={voidMutation.isPending}
+                      onClick={() => setVoidVisible(true)}
+                    >
+                      <StopOutline aria-hidden="true" />
+                      作废结算
+                    </Button>
+                  </details>
                 )}
               </>
             )}

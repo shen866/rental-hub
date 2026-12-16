@@ -1,3 +1,4 @@
+import { requestRecordId } from '../../../shared/database/request-record';
 import { requireBillAmount } from '../entities/bill.entity';
 import {
   BadRequestException,
@@ -45,10 +46,8 @@ export class BillDifferencesService {
           ? input.amount
           : -input.amount;
       const reason = input.reason.trim();
-      const existing = await this.lockDifferenceRequest(
-        manager,
-        input.requestId,
-      );
+      const recordId = await requestRecordId(manager, 'bills', input.requestId);
+      const existing = await this.lockDifferenceRequest(manager, recordId);
       if (existing) return this.replay(existing, id, input, amount, reason);
       this.assertAllowed(bill, input, reason);
       await this.assertReductionAvailable(bill, amount, input.type, manager);
@@ -60,7 +59,7 @@ export class BillDifferencesService {
         reason,
         operatorId,
         input.type === BillAdjustmentType.REDUCTION ? [bill] : [],
-        input.requestId,
+        recordId,
       );
     });
   }

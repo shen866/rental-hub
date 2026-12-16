@@ -14,7 +14,7 @@ import {
   useLeaseChargesControllerSummary,
   type LeaseDetailResponseDto,
 } from '@rental-hub/api-client';
-import { useNavigate } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../../lib/businessRoutes';
 import usePopupTarget from '../../../../hooks/usePopupTarget';
 import { businessToday } from '../../../../lib/format';
 import KeyDepositForm from './KeyDepositForm';
@@ -42,7 +42,7 @@ export default function LeaseQuickActions({
   active: boolean;
   onAction: (action: 'renew' | 'terminate') => void;
 }) {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const [openingService, setOpeningService] = useState(false);
   const [returningKeys, setReturningKeys] = useState(false);
   const canManageKeys = canManage && canManageBills;
@@ -114,11 +114,12 @@ export default function LeaseQuickActions({
     {
       title: '退还钥匙',
       icon: <UndoOutline />,
-      visible: active && canManageKeys,
-      disabled:
-        !keySummary.isSuccess ||
-        !keyData ||
-        (keyData.keyHolding === 0 && keyData.keyDepositBalance === 0),
+      visible:
+        active &&
+        canManageKeys &&
+        keyData &&
+        (keyData.keyHolding !== 0 || keyData.keyDepositBalance !== 0),
+      disabled: !keySummary.isSuccess,
       onClick: () => setReturningKeys(true),
     },
   ].filter((action) => action.visible);
@@ -131,16 +132,21 @@ export default function LeaseQuickActions({
           <h2 id="lease-shortcuts-heading">租约操作</h2>
         </div>
         <div
-          className="px-2 py-1 bg-surface @container grid
-          grid-cols-[repeat(auto-fit,minmax(min(100%,max(4rem,calc(25%_-_var(--space-8)))),1fr))] gap-x-2 gap-y-1
-          card-frame"
+          className={
+            'p-2 bg-surface @container grid gap-1 card-frame ' +
+            (actions.length < 3
+              ? 'grid-flow-col auto-cols-fr'
+              : actions.length === 4 || actions.length > 6
+                ? 'grid-cols-2 min-[380px]:grid-cols-4'
+                : 'grid-cols-3')
+          }
         >
           {actions.map((action) => (
             <Button
               size="small"
               key={action.title}
               fill="none"
-              className="[--adm-button-border-radius:var(--radius-card)] min-w-0 focus-visible:outline-2 focus-visible:outline-current"
+              className="[--adm-button-border-radius:var(--radius-card)] min-w-0 whitespace-normal px-1 py-2 hover:bg-page focus-visible:outline-2 focus-visible:outline-current"
               disabled={action.disabled}
               onClick={action.onClick}
             >
@@ -150,7 +156,7 @@ export default function LeaseQuickActions({
               >
                 <span
                   aria-hidden="true"
-                  className="inline-flex text-[20px] text-ink"
+                  className="inline-flex p-1.5 rounded-[10px] bg-surface-info text-[20px] text-brand-ink"
                 >
                   {action.icon}
                 </span>

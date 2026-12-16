@@ -1,7 +1,8 @@
 import { Button, NavBar, Popup, Tabs } from 'antd-mobile';
-import { LeftOutline } from 'antd-mobile-icons';
+import { LocationOutline, LeftOutline } from 'antd-mobile-icons';
 import {
   useCallback,
+  useContext,
   useRef,
   useState,
   type ComponentProps,
@@ -14,6 +15,8 @@ import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { useScrolledPastHeader } from '../../hooks/useScrolledPastHeader';
 import { trapTabFocus } from '../../lib/trap-tab-focus';
 import { PageFooterContext } from './footer-context';
+import { PageIdentity } from '../PageIdentity';
+import OverlayHeader from '../ResponsiveOverlay/OverlayHeader';
 import styles from './DetailPageLayout.module.css';
 
 type PageTabs = {
@@ -31,7 +34,6 @@ type PageTabs = {
 export default function DetailPageLayout({
   title,
   back,
-  backLabel = '返回',
   subtitle,
   tabs,
   inShell = false,
@@ -45,7 +47,6 @@ export default function DetailPageLayout({
 }: {
   title: string;
   back?: string | (() => void);
-  backLabel?: string;
   subtitle?: ReactNode;
   tabs?: PageTabs;
   inShell?: boolean;
@@ -73,10 +74,13 @@ export default function DetailPageLayout({
     Boolean(tabs),
     scrollRef,
   );
+  const pageIdentity = useContext(PageIdentity);
+  const identity = localTask ? undefined : pageIdentity;
   const currentSubtitle =
-    subtitle ??
-    (tabsScrolledPast &&
-      tabs?.items.find(({ key }) => key === tabs.activeKey)?.title);
+    (subtitle ??
+      (tabsScrolledPast &&
+        tabs?.items.find(({ key }) => key === tabs.activeKey)?.title)) ||
+    identity?.label;
   const attachFooter = useCallback(
     (node: HTMLDivElement | null) => {
       setActions(node);
@@ -113,38 +117,73 @@ export default function DetailPageLayout({
       }
       aria-label={title}
     >
-      <header className={styles.header} ref={headerRef ?? ownHeaderRef}>
-        <NavBar
-          className={`page-navbar ${styles.inner}`}
-          back={null}
-          left={
-            onBack && (
-              <Button
-                fill="none"
-                size="large"
-                aria-label={backLabel}
-                onClick={onBack}
-              >
-                <LeftOutline aria-hidden="true" />
-              </Button>
-            )
-          }
-        >
-          <h1 className="m-0 truncate text-ink" title={title}>
-            {title}
-          </h1>
-          {currentSubtitle && (
-            <span className="block truncate text-muted text-ui-meta font-semibold">
-              {currentSubtitle}
-            </span>
-          )}
-        </NavBar>
-      </header>
+      {drawer ? (
+        <OverlayHeader
+          ref={headerRef ?? ownHeaderRef}
+          className={styles.inner + ' pt-[env(safe-area-inset-top)]'}
+          heading="h1"
+          title={title}
+          onClose={onBack}
+        />
+      ) : (
+        <header className={styles.header} ref={headerRef ?? ownHeaderRef}>
+          <NavBar
+            className={`page-header-row page-navbar ${styles.inner}`}
+            data-centered=""
+            back={null}
+            right={
+              (identity?.inspect || (inShell && identity?.menu)) && (
+                <div className="page-header-actions">
+                  {identity.inspect && (
+                    <Button
+                      size="large"
+                      fill="none"
+                      onClick={identity.inspect}
+                      aria-label="核对当前公寓"
+                    >
+                      <LocationOutline aria-hidden="true" />
+                    </Button>
+                  )}
+                  {inShell && identity.menu}
+                </div>
+              )
+            }
+            left={
+              onBack && (
+                <button
+                  type="button"
+                  className="page-header-back"
+                  ref={(button) => {
+                    // NavBar 的左侧插槽自带按钮角色，保留内部原生按钮作为唯一返回入口。
+                    const slot = button?.parentElement;
+                    if (slot?.getAttribute('role') === 'button')
+                      slot.removeAttribute('role');
+                  }}
+                  aria-label="返回"
+                  onClick={onBack}
+                >
+                  <LeftOutline aria-hidden="true" />
+                </button>
+              )
+            }
+          >
+            <h1 className="m-0 truncate text-ink" title={title}>
+              {title}
+            </h1>
+            {currentSubtitle && (
+              <span className="block truncate text-muted text-ui-meta font-semibold">
+                {currentSubtitle}
+              </span>
+            )}
+          </NavBar>
+        </header>
+      )}
       <div className={styles.scroll} ref={scrollRef}>
         <div className={`page-sections ${styles.inner} ${styles.body}`}>
           {tabs && (
             <div ref={tabsRef}>
               <Tabs
+                activeLineMode="fixed"
                 className="content-tabs"
                 aria-label={tabs.label}
                 activeKey={tabs.activeKey}

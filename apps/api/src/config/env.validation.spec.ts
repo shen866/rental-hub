@@ -32,6 +32,25 @@ describe('validateEnv production secrets', () => {
     ).toThrow(key);
   });
 
+  it('公寓运行角色与部署账号只能连接同一备份库', () => {
+    const config = {
+      ...productionConfig(),
+      COMPOSE_DATABASE_NAME: 'rental',
+    };
+    const url =
+      'postgresql://runtime:database-password-with-32-characters@postgres:5432/rental';
+    expect(validateEnv({ ...config, DATABASE_URL: url })).toBeDefined();
+    for (const different of [
+      url + '_snapshot',
+      url.replace('@postgres', '@other'),
+      url + '?database=other',
+    ]) {
+      expect(() => validateEnv({ ...config, DATABASE_URL: different })).toThrow(
+        '备份和迁移',
+      );
+    }
+  });
+
   it('拒绝数据库弱密码与非法代理配置', () => {
     expect(() =>
       validateEnv({

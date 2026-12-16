@@ -45,8 +45,16 @@ export default function WorkOrderCard({
           <div className="record-identity">
             <h3>{order.description}</h3>
             <p>
-              {workOrderTypeLabels[order.type]} · {order.apartment.name} ·
-              {order.rooms.length} 间房
+              {workOrderTypeLabels[order.type]} ·{' '}
+              {order.rooms.length
+                ? order.rooms
+                    .slice(0, 3)
+                    .map((room) => room.roomNo)
+                    .join('、') +
+                  (order.rooms.length > 3
+                    ? ' 等 ' + order.rooms.length + ' 间'
+                    : '')
+                : '未指定房间'}
               {order.affectsRental && (
                 <Tag
                   className="ms-1 status-tag"
@@ -70,11 +78,17 @@ export default function WorkOrderCard({
           </div>
         </header>
         <div
-          className="meta-text grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 mbs-3
-          pt-2 [border-top:1px_solid_var(--line)] [&>:last-child]:text-right lg:grid-cols-[1fr] lg:gap-1
+          className="meta-text flex flex-wrap justify-between items-baseline gap-2 mbs-3
+          pt-2 [border-top:1px_solid_var(--line)] [&>:last-child]:text-right lg:gap-1
           lg:[&>:last-child]:text-start"
         >
-          <span>负责人：{order.assignee ?? '未指派'}</span>
+          <span
+            className={
+              order.assignee ? undefined : 'font-semibold text-status-warning'
+            }
+          >
+            负责人：{order.assignee ?? '未指派'}
+          </span>
           <span>
             {order.status === 'COMPLETED' ? '完成时间：' : '预期完成时间：'}
             {formatDateTime(

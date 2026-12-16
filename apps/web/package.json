@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "vite --logLevel warn",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
-    "test:browser": "pnpm build && node test/finance.mjs && node test/import-model.mjs && node test/smart-review.mjs",
+    "test:browser": "pnpm build && node test/finance.mjs && node test/import-model.mjs && node test/smart-review.mjs && node test/controls.mjs && node test/system-role.mjs",
     "preview": "vite preview",
     "lint": "eslint \"src/**/*.{ts,tsx}\" --fix",
     "lint:ci": "eslint \"src/**/*.{ts,tsx}\"",

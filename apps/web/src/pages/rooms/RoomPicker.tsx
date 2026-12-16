@@ -34,9 +34,7 @@ export default function RoomPicker({
   const options = rooms.map((room) => ({
     ...room,
     value: room.id,
-    label: [room.apartmentName, room.roomNo, room.detail]
-      .filter(Boolean)
-      .join(' · '),
+    label: [room.roomNo, room.detail].filter(Boolean).join(' · '),
     description: roomStatusLabels[room.status],
     apartment: { name: room.apartmentName },
     maintenanceStatus: room.isRenovating

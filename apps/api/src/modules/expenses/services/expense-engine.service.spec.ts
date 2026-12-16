@@ -18,7 +18,6 @@ import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
 import { Expense, ExpenseStatus } from '../entities/expense.entity';
 import { ExpenseEngineService } from './expense-engine.service';
 import { ExpensePaymentsService } from './expense-payments.service';
-import { SystemState } from '../../setup/entities/system-state.entity';
 
 type RepoMock = {
   find: jest.Mock;
@@ -94,18 +93,14 @@ describe('ExpenseEngineService', () => {
       [Expense, expensesRepo],
       [ExpenseItem, expenseItemsRepo],
       [MasterLease, masterLeasesRepo],
-      [
-        SystemState,
-        {
-          ...createRepoMock(),
-          findOne: jest.fn().mockResolvedValue({ billingLeadDays: 7 }),
-        },
-      ],
     ]);
     const dataSource = {
       getRepository: jest.fn((entity) => repoMap.get(entity)),
       transaction: jest.fn((cb: (manager: unknown) => unknown) =>
-        cb({ getRepository: (entity: unknown) => repoMap.get(entity) }),
+        cb({
+          query: jest.fn().mockResolvedValue([{ billingLeadDays: 7 }]),
+          getRepository: (entity: unknown) => repoMap.get(entity),
+        }),
       ),
     };
 

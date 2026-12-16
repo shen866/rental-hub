@@ -1,4 +1,5 @@
-import { Input, Selector } from 'antd-mobile';
+import { Input } from 'antd-mobile';
+import Selector from '../../components/Selector';
 import { leaseEndDate } from './lease-term';
 
 const options = [3, 6, 12, 24].map((months) => ({

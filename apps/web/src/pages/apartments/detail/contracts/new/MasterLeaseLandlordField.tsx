@@ -9,7 +9,7 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../../../../../auth/AuthContext';
 import { hasPermission } from '../../../../../lib/permissions';
-import { getErrorMessage } from '../../../../../lib/format';
+import { maskPhone, getErrorMessage } from '../../../../../lib/format';
 import EntityPicker from '../../../../../components/EntityPicker/EntityPicker';
 import PersonFormPopup from '../../../../people/PersonFormPopup';
 
@@ -33,13 +33,15 @@ export default function MasterLeaseLandlordField({
     },
   });
   const options = (landlords.data?.data.items ?? []).map((landlord) => ({
-    label: `${landlord.name} · ${landlord.phone}`,
+    label: `${landlord.name} · ${maskPhone(landlord.phone)}`,
+    searchText: landlord.phone,
     value: landlord.id,
   }));
   const created = create.data?.status === 201 ? create.data.data : undefined;
   if (created && !options.some((option) => option.value === created.id)) {
     options.push({
-      label: `${created.name} · ${created.phone}`,
+      label: `${created.name} · ${maskPhone(created.phone)}`,
+      searchText: created.phone,
       value: created.id,
     });
   }
@@ -59,6 +61,7 @@ export default function MasterLeaseLandlordField({
       {hasPermission(user, 'landlord:manage') && (
         <Button
           size="small"
+          className="brand-foreground"
           color="primary"
           fill="none"
           onClick={() => setCreating(true)}

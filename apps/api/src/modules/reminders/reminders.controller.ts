@@ -1,3 +1,4 @@
+import { SessionScope } from '../../common/decorators/session-scope.decorator';
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -8,6 +9,7 @@ import { ReminderItemDto } from './reminder.dto';
 import { RemindersService } from './reminders.service';
 
 @ApiTags('Reminders')
+@SessionScope('business')
 @Controller('staff/reminders')
 export class RemindersController {
   constructor(private readonly reminders: RemindersService) {}

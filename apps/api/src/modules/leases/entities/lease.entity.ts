@@ -199,7 +199,7 @@ export class Lease {
   @VirtualColumn({
     type: 'jsonb',
     query: (lease) =>
-      `SELECT jsonb_strip_nulls(to_jsonb(p)-'leaseId') FROM lease_checkout_plans p WHERE p."leaseId"=${lease}.id`,
+      `SELECT jsonb_strip_nulls(to_jsonb(p)-'leaseId'-'scopeId') FROM lease_checkout_plans p WHERE p."leaseId"=${lease}.id`,
   })
   checkoutPlan?: LeaseCheckoutPlanDto | null;
 

@@ -39,6 +39,8 @@ describe('OutboxDispatcher', () => {
   let qb: QbMock;
   let bus: { deliver: jest.Mock };
   let dataSource: {
+    manager: { query: jest.Mock };
+    query: jest.Mock;
     transaction: jest.Mock;
     getRepository: jest.Mock;
   };
@@ -61,6 +63,12 @@ describe('OutboxDispatcher', () => {
     bus = { deliver: jest.fn().mockResolvedValue(undefined) };
     // 关键：领取查询必须走 dataSource.transaction（FOR UPDATE 需事务内执行）
     dataSource = {
+      manager: {
+        query: jest
+          .fn()
+          .mockResolvedValue([{ apartmentId: 'a', accessVersion: 0 }]),
+      },
+      query: jest.fn().mockResolvedValue([{ id: 'claim' }]),
       transaction: jest.fn((cb: (manager: EntityManager) => unknown) =>
         cb({ getRepository: () => repo } as never),
       ),

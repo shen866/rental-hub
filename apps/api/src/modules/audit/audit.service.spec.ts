@@ -20,6 +20,7 @@ describe('AuditService', () => {
       targetId: 'user-1',
     });
     expect(save).toHaveBeenCalledWith({
+      scope: 'account',
       action: 'auth.login',
       actorId: 'user-1',
       outcome: 'SUCCESS',

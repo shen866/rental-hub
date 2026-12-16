@@ -108,13 +108,14 @@ export class PropertyRoomRecords {
   async saveManualEdit(
     room: Room,
     { status, furnishings, ...details }: Partial<Room>,
+    transaction?: EntityManager,
   ): Promise<void> {
     if (status !== undefined && status !== room.status) {
       throw new BadRequestException('房态由业务流程更新，不能手动修改');
     }
     if (furnishings === undefined) {
       if (Object.keys(details).length)
-        await this.roomsRepository.update(room.id, details);
+        await this.roomRepo(transaction).update(room.id, details);
       return;
     }
     await this.roomsRepository.manager.transaction(async (manager) => {

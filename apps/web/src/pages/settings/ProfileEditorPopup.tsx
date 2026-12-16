@@ -9,7 +9,7 @@ import {
 } from '@rental-hub/api-client';
 import { Input, Toast } from 'antd-mobile';
 import { CheckOutline, LockOutline } from 'antd-mobile-icons';
-import { getErrorMessage } from '../../lib/format';
+import { maskPhone, getErrorMessage } from '../../lib/format';
 
 /** 展示只读账号，编辑用户姓名。 */
 export default function ProfileEditorPopup({
@@ -47,7 +47,7 @@ export default function ProfileEditorPopup({
         <LockOutline className="flex-none text-[22px]" aria-hidden />
         <div>
           <div className="text-muted text-ui-caption mb-1">登录账号</div>
-          <strong>{user.account || '账号信息暂未获取'}</strong>
+          <strong>{maskPhone(user.account) || '账号信息暂未获取'}</strong>
         </div>
       </div>
       <Form

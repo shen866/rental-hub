@@ -1,3 +1,9 @@
+import { requestRecordId } from '../../shared/database/request-record';
+import {
+  businessContext,
+  runningApartments,
+  systemContext,
+} from '../../shared/database/business-context';
 import { diagnostic } from '../../common/utils/diagnostic';
 import { businessToday } from '../../common/utils/date.util';
 import {
@@ -65,12 +71,17 @@ export class BookingsService {
   async create(dto: CreateBookingDto, userId: string) {
     const note = dto.note?.trim() || null;
     return this.bookings.manager.transaction(async (manager) => {
+      const recordId = await requestRecordId(
+        manager,
+        'bookings',
+        dto.requestId,
+      );
       const bookings = manager.getRepository(Booking);
       await manager.query(
         'SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))',
-        [dto.requestId],
+        [recordId],
       );
-      const existing = await bookings.findOneBy({ id: dto.requestId });
+      const existing = await bookings.findOneBy({ id: recordId });
       if (existing) {
         if (
           existing.roomId !== dto.roomId ||
@@ -103,7 +114,7 @@ export class BookingsService {
         throw new BadRequestException('该房间当前不可预订，请重新选择空房');
       return bookings.save(
         bookings.create({
-          id: dto.requestId,
+          id: recordId,
           contactName: dto.contactName,
           phone: dto.phone,
           roomId: room.id,
@@ -124,6 +135,15 @@ export class BookingsService {
   /** 补齐所有到期预订，包括服务停机期间错过的入住时间。 */
   @Cron('* * * * *')
   async runExpiration() {
+    if (!businessContext.getStore()) {
+      for (const row of await runningApartments(this.bookings.manager)) {
+        await businessContext.run(
+          systemContext(row.apartmentId, row.accessVersion),
+          () => this.runExpiration(),
+        );
+      }
+      return;
+    }
     const start = Date.now();
     try {
       const result = await this.cancelExpired();

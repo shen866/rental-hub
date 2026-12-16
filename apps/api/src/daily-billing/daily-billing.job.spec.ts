@@ -14,6 +14,24 @@ function setup() {
   const expireMaster = step('拿房合同到期');
   const bills = step('应收出账');
   const expenses = step('应付出账');
+  const completed = new Set<string>();
+  const failures = new Map<string, string[]>();
+  const db = {
+    manager: { query: () => [{ apartmentId: 'a', accessVersion: 0 }] },
+    /** 模拟阶段领取与完成，真实锁与重启另由 PostgreSQL 测试。 */
+    query: (sql: string, args: unknown[]) => {
+      if (sql.includes('generate_series')) return [{ day: args[1] }];
+      const key = String(args[1]) + String(args[2]);
+      if (sql.includes('RETURNING "failedIds"'))
+        return completed.has(key) ? [] : [{ failedIds: failures.get(key) }];
+      if (sql.includes('WITH finished')) {
+        if (args[4]) completed.add(key);
+        else failures.set(key, args[5] as string[]);
+        return [{}];
+      }
+      return completed.has(key) || sql.includes('HAVING') ? [{}] : [];
+    },
+  };
   const job = new DailyBillingJob(
     {
       expireLeases: expire,
@@ -23,6 +41,7 @@ function setup() {
     { generateCurrentBills: bills } as never,
     { generateExpenses: expenses } as never,
     { autoRenewExpiredLeases: renew } as never,
+    db as never,
   );
   return { job, steps, renew, expire, expireMaster, bills, expenses };
 }
@@ -71,7 +90,7 @@ describe('DailyBillingJob', () => {
       }),
     );
     const starting = job.onApplicationBootstrap();
-    await Promise.resolve();
+    await new Promise((resolve) => setImmediate(resolve));
     expect(renew).toHaveBeenCalledTimes(1);
 
     let stopped = false;

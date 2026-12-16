@@ -22,13 +22,19 @@ export function validateEnv(
         .enum(['development', 'production', 'test'])
         .default('development'),
       API_PORT: z.string().regex(/^\d+$/, '必须是数字').default('3006'),
+      SPUG_SMS_TEMPLATE_CODE: z
+        .string()
+        .trim()
+        .regex(/^[a-zA-Z0-9_-]*$/)
+        .optional(),
       JWT_SECRET: z.string().min(1, '不能为空'),
       JWT_EXPIRES_IN: z.string().min(1, '不能为空').default('30d'),
       BCRYPT_SALT_ROUNDS: z.string().regex(/^\d+$/, '必须是数字').default('10'),
       CORS_ORIGINS: z.string().optional(),
       DATABASE_URL: z.string().min(1, '不能为空'),
       DB_PASSWORD: z.string().optional(),
-      DB_SYNCHRONIZE: z.enum(['true', 'false']).optional(),
+      COMPOSE_DATABASE_NAME: z.string().min(1).optional(),
+      DB_SYNCHRONIZE: z.literal('false').optional(),
       SETUP_TOKEN: z.string().optional(),
       TRUST_PROXY: z.string().regex(/^\d+$/).default('0'),
       TEST_DATABASE_URL: z.string().optional(),
@@ -73,6 +79,22 @@ export function validateEnv(
             message: '生产环境 DATABASE_URL 必须使用 postgresql:// 协议',
           });
         }
+        // Compose 只允许替换登录角色，备份、迁移和版本检查始终访问同一库。
+        if (
+          data.COMPOSE_DATABASE_NAME &&
+          (url.hostname !== 'postgres' ||
+            (url.port && url.port !== '5432') ||
+            decodeURIComponent(url.pathname.slice(1)) !==
+              data.COMPOSE_DATABASE_NAME ||
+            ['host', 'port', 'database', 'dbname'].some((key) =>
+              url.searchParams.has(key),
+            ))
+        )
+          context.addIssue({
+            code: 'custom',
+            path: ['DATABASE_URL'],
+            message: '应用连接必须与 Compose 备份和迁移的数据库一致',
+          });
         if (!strongSecret(decodeURIComponent(url.password))) {
           context.addIssue({
             code: 'custom',
@@ -85,13 +107,6 @@ export function validateEnv(
           code: 'custom',
           path: ['DATABASE_URL'],
           message: 'DATABASE_URL 格式无效',
-        });
-      }
-      if (data.DB_SYNCHRONIZE === 'true') {
-        context.addIssue({
-          code: 'custom',
-          path: ['DB_SYNCHRONIZE'],
-          message: '生产环境禁止开启 DB_SYNCHRONIZE',
         });
       }
     });

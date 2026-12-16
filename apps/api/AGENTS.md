@@ -68,7 +68,7 @@ apps/api/
 - 全局守卫：`SystemReadyGuard`（未初始化时拦截）、`ThrottlerGuard`（60s/120 次）；鉴权用 `JwtAuthGuard` + `PermissionsGuard`，装饰器：`@Public()`、`@Authenticated()`、`@RequirePermissions(...)`、`@RequireAny(...)`、`@CurrentUser()`。非公开路由未显式声明访问策略时默认拒绝。
 - 全局 `ValidationPipe({ whitelist: true, transform: true })`；启动时用 zod 校验环境变量（`config/env.validation.ts`）。
 - 安全中间件：helmet；CORS 由 `CORS_ORIGINS` 控制；密码用 bcryptjs 散列。
-- 生产入口提供 `serve` 和 `migrate` 两个命令；迁移由 `deploy/deploy.sh` 以一次性 `api migrate` 容器在切换镜像前执行，失败则不切换。
+- 生产发布通过一次性 `api bootstrap` 容器执行迁移和公寓授权，常驻 `serve` 使用受限连接。离线恢复副本使用 `migrate` 和 `apartment:prepare`，禁止直接升级存量单组织原库。
 
 ## 命令
 

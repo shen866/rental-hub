@@ -1,4 +1,6 @@
-import { MoreOutline, SearchOutline } from 'antd-mobile-icons';
+import TaskLinks from '../../components/TaskLinks';
+import usePageState from '../../hooks/usePageState';
+import { MoreOutline } from 'antd-mobile-icons';
 import {
   Segmented,
   ActionSheet,
@@ -10,6 +12,7 @@ import {
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
+  BillsControllerStatementsView,
   useBillsControllerList,
   billName,
   billBillingMonth,
@@ -22,9 +25,10 @@ import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { businessToday } from '../../lib/format';
 import useBillStatements from './useBillStatements';
-import MonthField from '../../components/MonthField';
+import FilteredStatements from './FilteredStatements';
 import BillStatementCard from './BillStatementCard';
 import BatchMeterReadingPopup from './BatchMeterReadingPopup';
+import ApartmentStatistics from '../dashboard/ApartmentStatistics';
 import PendingBillsSummary from './PendingBillsSummary';
 import { exportStatements } from './export-statements';
 import { statementStatus } from './statement-status';
@@ -33,40 +37,60 @@ const DISPLAY_BATCH = 20;
 const statuses = ['未收齐', '全部', '已结清', '待退款'];
 
 const sortOptions = [
-  { value: 'issued', label: '按出账时间排序' },
-  { value: 'amount', label: '按金额排序' },
+  { value: 'issued', label: '出账时间' },
+  { value: 'amount', label: '金额' },
 ];
 
 /** 以应收截止月份浏览账单。 */
 export default function BillsPage() {
   const { user } = useAuth();
+  const canExport = hasPermission(user, 'data:export');
   const [params] = useSearchParams();
+  const [view, setView] = usePageState('statementView', () =>
+    Object.values(BillsControllerStatementsView).find(
+      (key) => key === params.get('view'),
+    ),
+  );
   const currentMonth = businessToday().slice(0, 7);
-  const [dueToday, setDueToday] = useState(() => params.get('due') === 'today');
-  const [month, setMonth] = useState(() => {
+  const [dueToday, setDueToday] = usePageState(
+    'dueToday',
+    () => params.get('due') === 'today',
+  );
+  const [month, setMonth] = usePageState('month', () => {
     const requestedMonth = params.get('month') ?? '';
     return !dueToday && /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth)
       ? requestedMonth
       : currentMonth;
   });
-  const [status, setStatus] = useState('未收齐');
-  const [sort, setSort] = useState('issued');
+  const [viewMonth, setViewMonth] = usePageState<string | undefined>(
+    'statementViewMonth',
+    () => (params.has('month') ? month : undefined),
+  );
+  const [filteredKeyword, setFilteredKeyword] = usePageState(
+    'filteredKeyword',
+    '',
+  );
+  const [status, setStatus] = usePageState('status', '未收齐');
+  const [sort, setSort] = usePageState('sort', 'issued');
   const [moreOpen, setMoreOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  const [limit, setLimit] = useState(DISPLAY_BATCH);
+
+  const [search, setSearch] = usePageState('search', '');
+  const [limit, setLimit] = usePageState('limit', DISPLAY_BATCH);
   const [batchMeterOpen, setBatchMeterOpen] = useState(false);
   const canView = hasPermission(user, 'bill:view');
-  const monthlyBills = useBillStatements({ billingMonth: month }, canView);
+  const monthlyBills = useBillStatements(
+    { billingMonth: month },
+    canView && !view,
+  );
   const dueTodayBills = useBillStatements(
     { billingMonth: month, dueToday: true },
-    canView && dueToday,
+    canView && !view && dueToday,
   );
   const pending = useBillsControllerList(
     { status: 'PENDING', pageSize: 100 },
     {
       query: {
-        enabled: canView && hasPermission(user, 'meter:record'),
+        enabled: canView && !view && hasPermission(user, 'meter:record'),
       },
     },
   );
@@ -94,12 +118,7 @@ export default function BillsPage() {
   const keyword = search.trim().toLocaleLowerCase();
   const bills = (query.data ?? []).filter((bill) => {
     const lease = bill.fees[0]?.lease;
-    const text = [
-      bill.ref,
-      lease?.tenant?.name,
-      lease?.room?.apartment?.name,
-      lease?.room?.roomNo,
-    ]
+    const text = [bill.ref, lease?.tenant?.name, lease?.room?.roomNo]
       .join(' ')
       .toLocaleLowerCase();
     return (
@@ -131,61 +150,100 @@ export default function BillsPage() {
     setLimit(DISPLAY_BATCH);
   }
   return (
-    <PrimaryPageLayout title={moduleLabels.billing}>
+    <PrimaryPageLayout
+      title={moduleLabels.billing}
+      actions={
+        canView && (
+          <ApartmentStatistics
+            title="账单"
+            onSelect={(next, period) => {
+              setFilteredKeyword('');
+              setViewMonth(period);
+              setView(next);
+            }}
+          />
+        )
+      }
+    >
       {!canView ? (
         <p>当前账号没有查看账单的权限。</p>
+      ) : view ? (
+        <FilteredStatements
+          view={view}
+          month={viewMonth}
+
+          search={filteredKeyword}
+          setSearch={setFilteredKeyword}
+          onClear={() => {
+            if (viewMonth) selectMonth(viewMonth);
+            setView(undefined);
+          }}
+        />
       ) : (
         <>
-          {monthlyBills.data && (
-            <PendingBillsSummary month={month} bills={monthlyBills.data} />
-          )}
-          <div className="flex items-center justify-between gap-3 flex-wrap max-lg:flex-wrap max-lg:gap-y-1">
-            <MonthField
-              appearance="borderless"
-              label="选择账单月份"
-              value={month}
-              onChange={selectMonth}
+          <PendingBillsSummary
+            month={month}
+            bills={monthlyBills.data}
+            onMonthChange={selectMonth}
+            onSelect={(value) => {
+              setSearch('');
+              selectStatus(value);
+            }}
+          />
+          {
+            <TaskLinks
+              label="财务相关任务"
+              items={[
+                { label: '收支流水', path: '/payments' },
+                ...(hasPermission(user, 'expense:view')
+                  ? [{ label: '应付支出', path: '/expenses' }]
+                  : []),
+                ...(hasPermission(user, 'deposit:view') ||
+                hasPermission(user, 'master_lease:view')
+                  ? [{ label: '押金台账', path: '/deposits' }]
+                  : []),
+              ]}
             />
-            <div className="flex items-center gap-2 max-lg:flex-wrap max-lg:gap-y-1">
-              <Button
-                aria-label="搜索账单"
-                aria-expanded={searchOpen}
-                size="small"
-                onClick={() => {
-                  setSearchOpen(!searchOpen);
-                  setSearch('');
+          }
+          <div className="flex flex-wrap items-center gap-2">
+            {
+              <SearchBar
+                className="list-search flex-[1_1_10rem] lg:max-w-115"
+                aria-label="搜索账单号、租客或房间"
+
+                placeholder="搜索账单号、租客或房间"
+                value={search}
+                onChange={(value) => {
+                  setSearch(value);
+                  setLimit(DISPLAY_BATCH);
                 }}
-              >
-                <SearchOutline />
-              </Button>
-              <Button
-                aria-label="更多账单操作"
-                aria-expanded={moreOpen}
-                size="small"
-                onClick={() => setMoreOpen(true)}
-              >
-                <MoreOutline />
-              </Button>
+              />
+            }
+            <div className="ms-auto flex items-center flex-wrap gap-2">
+              {canExport && (
+                <Button
+                  aria-label="更多账单操作"
+                  className="touch-action-button text-lg"
+                  aria-expanded={moreOpen}
+                  size="small"
+                  onClick={() => setMoreOpen(true)}
+                >
+                  <MoreOutline aria-hidden="true" />
+                </Button>
+              )}
               {!!pendingMeterBills.length && (
-                <Button size="small" onClick={() => setBatchMeterOpen(true)}>
+                <Button
+                  className="touch-action-button"
+                  size="small"
+                  onClick={() => setBatchMeterOpen(true)}
+                >
                   批量补抄水电
                 </Button>
               )}
             </div>
           </div>
-          {searchOpen && (
-            <SearchBar
-              className="list-search"
-              aria-label="搜索账单号、租客或房间"
-              placeholder="搜索账单号、租客或房间"
-              value={search}
-              onChange={(value) => {
-                setSearch(value);
-                setLimit(DISPLAY_BATCH);
-              }}
-            />
-          )}
           <Tabs
+            activeLineMode="fixed"
             className="content-tabs"
             style={{ '--content-padding': '0' }}
             aria-label="账单状态"
@@ -199,11 +257,12 @@ export default function BillsPage() {
             )}
           </Tabs>
           <div
-            className="flex items-center justify-between gap-3 flex-wrap my-3 mx-0 text-muted text-[12px]
-            [&_h2]:text-[16px] [&_h2]:text-ink [&_h2]:m-0 [&_small]:ml-2 [&_small]:text-muted max-lg:my-0"
+            className="flex items-center justify-between gap-3 flex-wrap text-muted text-ui-secondary
+            [&_h2]:text-[16px] [&_h2]:text-ink [&_h2]:m-0 [&_small]:ml-2 [&_small]:text-muted"
           >
             <h2>账单明细{query.data && <small>{bills.length} 张</small>}</h2>
             <Segmented
+              className="view-switch"
               aria-label="账单排序方式"
               options={sortOptions}
               value={sort}
@@ -217,10 +276,33 @@ export default function BillsPage() {
             loading={query.isLoading}
             error={query.error}
             empty={!bills.length}
-            emptyDescription="暂无符合条件的账单"
+            emptyDescription={
+              keyword
+                ? '没有找到匹配的账单'
+                : dueToday
+                  ? '今天没有到期账单'
+                  : !monthlyBills.data?.length
+                    ? '所选月份暂无账单'
+                    : `没有「${status}」账单`
+            }
+            emptyHint={
+              !keyword && !dueToday && !monthlyBills.data?.length
+                ? '可切换月份查看其他账单'
+                : undefined
+            }
+            onClear={
+              keyword ||
+              dueToday ||
+              (status !== '全部' && monthlyBills.data?.length)
+                ? () => {
+                    setSearch('');
+                    selectStatus('全部');
+                  }
+                : undefined
+            }
             onRetry={() => void query.refetch()}
           >
-            <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,315px),1fr))] max-lg:gap-2">
+            <div className="card-grid lg:gap-3">
               {bills.slice(0, limit).map((statement) => (
                 <BillStatementCard key={statement.id} statement={statement} />
               ))}
@@ -236,7 +318,7 @@ export default function BillsPage() {
             )}
           </AsyncContent>
           <ActionSheet
-            visible={moreOpen}
+            visible={canExport && moreOpen}
             extra={`${month} · 当前筛选结果 ${bills.length} 张`}
             actions={[
               {

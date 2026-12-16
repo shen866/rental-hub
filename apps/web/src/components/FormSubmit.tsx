@@ -15,6 +15,9 @@ export default function FormSubmit(props: ButtonProps) {
   return (
     <Button
       {...props}
+      className={['touch-action-button', props.className]
+        .filter(Boolean)
+        .join(' ')}
       {...(task || owner ? { size: 'middle', fill: 'solid' } : {})}
       form={owner ?? props.form}
       block={owner ? true : props.block}

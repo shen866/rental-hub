@@ -10,18 +10,9 @@ export async function deleteOperatingRecords(
   target: OperatingRecord,
   id: string,
 ) {
-  const rooms =
-    target === 'apartment'
-      ? 'SELECT id FROM rooms WHERE "apartmentId"=$1'
-      : target === 'room'
-        ? 'SELECT $1::uuid AS id'
-        : empty;
+  const rooms = target === 'room' ? 'SELECT $1::uuid AS id' : empty;
   const masterLeases =
-    target === 'apartment'
-      ? 'SELECT id FROM master_leases WHERE "apartmentId"=$1'
-      : target === 'masterLease'
-        ? 'SELECT $1::uuid AS id'
-        : empty;
+    target === 'masterLease' ? 'SELECT $1::uuid AS id' : empty;
   const affectedManagement = await manager.query<{ apartmentId: string }[]>(
     `WITH deletion_args AS (SELECT $1::uuid)
      SELECT "apartmentId" FROM apartment_management
@@ -35,27 +26,16 @@ export async function deleteOperatingRecords(
       : target === 'tenant'
         ? '"tenantId"=$1'
         : `"roomId" IN (${rooms}) OR "masterLeaseId" IN (${masterLeases})`;
-  const leases = await manager.query<
-    { id: string; roomId: string; apartmentId: string }[]
-  >(
+  const leases = await manager.query<{ id: string; roomId: string }[]>(
     `WITH RECURSIVE affected(id) AS (
        SELECT id FROM leases WHERE ${leaseSelector}
        UNION SELECT l.id FROM leases l JOIN affected a
          ON a.id=l."renewedFromLeaseId" OR a.id=l."transferFromLeaseId"
      )
-     SELECT l.id,l."roomId",r."apartmentId" FROM leases l JOIN affected a ON a.id=l.id
-     JOIN rooms r ON r.id=l."roomId" ORDER BY l.id FOR UPDATE OF l`,
+     SELECT l.id,l."roomId" FROM leases l JOIN affected a ON a.id=l.id
+     ORDER BY l.id FOR UPDATE OF l`,
     target === 'booking' || target === 'workOrder' ? [] : [id],
   );
-  // 租客删除本身覆盖其所有公寓，其余入口不能沿换房链越过公寓边界。
-  const apartmentId = target === 'apartment' ? id : leases[0]?.apartmentId;
-  if (
-    target !== 'tenant' &&
-    leases.some((lease) => lease.apartmentId !== apartmentId)
-  )
-    throw new ConflictException(
-      '存在跨公寓的后续租约，无法删除，请先核对换房记录',
-    );
   if (
     target === 'lease' &&
     (
@@ -77,14 +57,12 @@ export async function deleteOperatingRecords(
   const workOrders =
     target === 'workOrder'
       ? 'SELECT $1::uuid AS id'
-      : target === 'apartment'
-        ? 'SELECT id FROM maintenance_work_orders WHERE "apartmentId"=$1'
-        : target === 'room'
-          ? `SELECT "workOrderId" FROM work_order_rooms
+      : target === 'room'
+        ? `SELECT "workOrderId" FROM work_order_rooms
        GROUP BY "workOrderId" HAVING bool_and("roomId"=$1)`
-          : empty;
+        : empty;
   const expenses = `SELECT id FROM expenses WHERE "masterLeaseId" IN (${masterLeases})
-    OR "sourceWorkOrderId" IN (${workOrders})${target === 'apartment' ? ' OR "apartmentId"=$1' : ''}`;
+    OR "sourceWorkOrderId" IN (${workOrders})`;
   const bookings =
     target === 'booking'
       ? 'SELECT $1::uuid AS id'
@@ -132,7 +110,7 @@ async function deleteDependents(manager: EntityManager, scope: DeletionScope) {
   const deposits = `SELECT id FROM deposits WHERE "leaseId" IN (${leases})`;
   const landlordDeposits = `SELECT id FROM landlord_deposits WHERE "masterLeaseId" IN (${masterLeases})`;
   const checkouts = `SELECT id FROM checkouts WHERE "leaseId" IN (${leases}) OR "masterLeaseId" IN (${masterLeases})`;
-  const meters = `SELECT id FROM meters WHERE "roomId" IN (${rooms})${target === 'apartment' ? ' OR "apartmentId"=$1' : ''}`;
+  const meters = `SELECT id FROM meters WHERE "roomId" IN (${rooms})`;
   const readings = `SELECT id FROM meter_readings WHERE "meterId" IN (${meters}) OR "leaseId" IN (${leases})
     OR "masterLeaseId" IN (SELECT id::text FROM (${masterLeases}) AS contracts)`;
   const targets = [
@@ -201,11 +179,6 @@ async function deleteDependents(manager: EntityManager, scope: DeletionScope) {
     `DELETE FROM room_operating_history WHERE "roomId" IN (${rooms})`,
     `DELETE FROM rooms WHERE id IN (${rooms})`,
   ];
-  if (target === 'apartment')
-    queries.push(
-      'DELETE FROM apartment_management WHERE "apartmentId"=$1',
-      'DELETE FROM apartments WHERE id=$1',
-    );
   if (target === 'tenant') queries.push('DELETE FROM tenants WHERE id=$1');
   for (const query of queries) {
     // 始终绑定两个参数，避免作用域切换时出现无类型或缺失的参数。

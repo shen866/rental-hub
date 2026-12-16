@@ -1,5 +1,5 @@
-import { Card, Selector, InfiniteScroll, Segmented } from 'antd-mobile';
-import { useState } from 'react';
+import usePageState from '../../hooks/usePageState';
+import { Card, InfiniteScroll, Segmented, Tabs } from 'antd-mobile';
 import {
   type Deposit,
   type LandlordDeposit,
@@ -10,7 +10,7 @@ import {
   DepositsControllerListStatus,
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
-import DescriptionList from '../../components/DescriptionList/DescriptionList';
+
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
@@ -42,8 +42,14 @@ export default function DepositsPage() {
   const { user } = useAuth();
   const canTenant = hasPermission(user, 'deposit:view');
   const canLandlord = hasPermission(user, 'master_lease:view');
-  const [side, setSide] = useState(canTenant ? 'tenant' : 'landlord');
-  const [status, setStatus] = useState<DepositsControllerListStatus | ''>('');
+  const [side, setSide] = usePageState(
+    'side',
+    canTenant ? 'tenant' : 'landlord',
+  );
+  const [status, setStatus] = usePageState<DepositsControllerListStatus | ''>(
+    'status',
+    '',
+  );
   const params = { status: status || undefined, pageSize: 100 };
   const tenants = useCardList(
     depositsControllerList,
@@ -71,15 +77,15 @@ export default function DepositsPage() {
   const landlordComplete =
     canLandlord && landlords.isSuccess && !landlords.hasNextPage;
   return (
-    <DetailPageLayout title="押金台账" back="/more">
+    <DetailPageLayout inShell title="押金台账" back="/more">
       {canTenant || canLandlord ? (
         <>
           <Card className="card-frame">
-            <DescriptionList
-              layout="stacked"
-              mobileColumns={2}
-              desktopColumns={3}
-              items={[
+            <h2 className="section-heading">
+              {status ? labels[status] + ' · ' : ''}押金余额
+            </h2>
+            <dl className="m-0 flex flex-wrap gap-3">
+              {[
                 ...(canTenant
                   ? [
                       {
@@ -101,7 +107,7 @@ export default function DepositsPage() {
                 ...(canTenant && canLandlord
                   ? [
                       {
-                        label: '押金净头寸',
+                        label: '押金净头寸（租客减房东）',
                         value:
                           tenantComplete && landlordComplete
                             ? formatMoney(tenantTotal - landlordTotal)
@@ -109,19 +115,26 @@ export default function DepositsPage() {
                       },
                     ]
                   : []),
-              ].map(({ label, value }) => ({
-                label,
-                value: (
-                  <strong className="font-semibold tabular-nums">
+              ].map(({ label, value }) => (
+                <div key={label} className="flex-[1_0_7rem] min-w-max">
+                  <dt className="metric-label">{label}</dt>
+                  <dd className="text-lg text-brand-ink font-semibold tabular-nums m-0 whitespace-nowrap">
                     {value}
-                  </strong>
-                ),
-              }))}
-            />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="supporting-text mt-2">
+              {(canTenant && !tenantComplete) ||
+              (canLandlord && !landlordComplete)
+                ? '对应方向的记录全部加载后显示余额。'
+                : '租客押金与房东押金单独核对，不计入经营收支。'}
+            </p>
           </Card>
-          <div className="flex flex-wrap items-center gap-y-1 gap-x-3 min-w-0">
+          <div className="flex flex-wrap items-center gap-3 min-w-0">
             {canTenant && canLandlord && (
               <Segmented
+                className="view-switch"
                 aria-label="押金方向"
                 options={[
                   { value: 'tenant', label: '租客押金' },
@@ -131,24 +144,41 @@ export default function DepositsPage() {
                 onChange={(value) => setSide(value as typeof side)}
               />
             )}
-            <Selector<typeof status>
-              className="field-selector"
-              aria-label="筛选状态"
-              options={[
-                { value: '', label: '全部状态' },
-                ...Object.values(DepositsControllerListStatus).map((value) => ({
-                  value,
-                  label: labels[value],
-                })),
-              ]}
-              value={[status]}
-              onChange={([next]) => setStatus(next ?? '')}
-            />
+            <Tabs
+              aria-label="押金状态"
+              className="content-tabs w-full min-w-0 lg:w-auto"
+              activeLineMode="fixed"
+              activeKey={status || 'ALL'}
+              onChange={(key) =>
+                setStatus(
+                  Object.values(DepositsControllerListStatus).find(
+                    (value) => value === key,
+                  ) ?? '',
+                )
+              }
+            >
+              <Tabs.Tab key="ALL" className="tab-item" title="全部" />
+              {Object.values(DepositsControllerListStatus).map((value) => (
+                <Tabs.Tab
+                  className="tab-item"
+                  key={value}
+                  title={labels[value]}
+                />
+              ))}
+            </Tabs>
           </div>
           <AsyncContent
             loading={list.isLoading}
             error={list.isFetchNextPageError ? null : list.error}
             empty={!rows.length}
+            emptyDescription={
+              status
+                ? '当前状态下没有押金记录'
+                : side === 'tenant'
+                  ? '暂无租客押金记录'
+                  : '暂无房东押金记录'
+            }
+            onClear={status ? () => setStatus('') : undefined}
             onRetry={() => void list.refetch()}
           >
             <div className="card-grid">
@@ -161,10 +191,7 @@ export default function DepositsPage() {
                       ? [row.lease?.room?.roomNo, row.lease?.tenant?.name]
                           .filter(Boolean)
                           .join(' · ') || row.leaseId
-                      : [
-                          row.masterLease?.apartment?.name,
-                          row.masterLease?.landlord?.name,
-                        ]
+                      : [row.masterLease?.landlord?.name]
                           .filter(Boolean)
                           .join(' · ') || row.masterLeaseId
                   }

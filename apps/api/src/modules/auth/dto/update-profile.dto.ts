@@ -1,6 +1,5 @@
-import { ContactPhoneDto } from '../../../common/dto/contact-phone.dto';
 import { IsString, Matches, MaxLength } from 'class-validator';
 
-export class UpdateProfileDto extends ContactPhoneDto {
+export class UpdateProfileDto {
   @IsString() @Matches(/\S/) @MaxLength(100) username: string;
 }

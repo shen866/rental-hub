@@ -1,3 +1,4 @@
+import { ApartmentPaymentReferences1797638400012 } from '../src/database/migrations/1797638400012-ApartmentPaymentReferences';
 import { OperatingQueryIndexes1797638400007 } from '../src/database/migrations/1797638400007-OperatingQueryIndexes';
 import { UserSessionVersion1797638400006 } from '../src/database/migrations/1797638400006-UserSessionVersion';
 import { ApartmentManagement1797552000000 } from '../src/database/migrations/1797552000000-ApartmentManagement';
@@ -75,21 +76,26 @@ describe('首次安装和重复迁移', () => {
     }
   });
 
-  it('收款排序与待收账单索引可回滚并重建', async () => {
+  it('已隔离库升级后，冲正经办人不再引用流水，退款必须关联同公寓的账单退款', async () => {
     const runner = AppDataSource.createQueryRunner();
     await runner.startTransaction();
     try {
-      const migration = new OperatingQueryIndexes1797638400007();
-      const indexes = () =>
-        runner.query(
-          "SELECT indexname,indexdef FROM pg_indexes WHERE schemaname=current_schema() AND indexname IN ('idx_payments_paid_at_id','idx_bills_open_status') ORDER BY indexname",
-        );
-      const installed = await indexes();
-      expect(installed).toHaveLength(2);
-      await migration.down(runner);
-      expect(await indexes()).toEqual([]);
-      await migration.up(runner);
-      expect(await indexes()).toEqual(installed);
+      await runner.query(`
+ UPDATE system_state SET "scopeVersion"=1;
+ ALTER TABLE payments ADD UNIQUE ("scopeId",id);
+ ALTER TABLE disbursements ADD UNIQUE ("scopeId",id);
+ ALTER TABLE payment_refunds ADD UNIQUE ("scopeId",id);
+ ALTER TABLE payments ADD FOREIGN KEY ("scopeId","reversedById") REFERENCES payments("scopeId",id);
+ ALTER TABLE disbursements ADD FOREIGN KEY ("scopeId","reversedById") REFERENCES disbursements("scopeId",id);
+ ALTER TABLE payments ADD FOREIGN KEY ("scopeId","refundId") REFERENCES payment_refunds("scopeId",id);`);
+      await new ApartmentPaymentReferences1797638400012().up(runner);
+      expect(
+        await runner.query(`SELECT conname,confrelid::regclass::text AS parent FROM pg_constraint
+ WHERE conrelid IN ('payments'::regclass,'disbursements'::regclass)
+ AND contype='f' AND cardinality(conkey)=2`),
+      ).toEqual([
+        { conname: 'payments_scopeId_refundId_fkey', parent: 'bill_refunds' },
+      ]);
     } finally {
       await runner.rollbackTransaction();
       await runner.release();

@@ -1,8 +1,22 @@
-import { AddOutline } from 'antd-mobile-icons';
-import { Button, Segmented } from 'antd-mobile';
+import usePageState from '../../../../hooks/usePageState';
+import { SetOutline } from 'antd-mobile-icons';
+import {
+  Button,
+  Segmented,
+  Tabs,
+  SearchBar,
+  InfiniteScroll,
+} from 'antd-mobile';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useRoomsControllerList, type Room } from '@rental-hub/api-client';
+import { useBusinessNavigate } from '../../../../lib/businessRoutes';
+import useCardList from '../../../../hooks/useCardList';
+import { roomStatusLabels } from '../../../../lib/labels';
+import {
+  roomsControllerList,
+  getRoomsControllerListQueryKey,
+  type RoomsControllerListStatus,
+  type Room,
+} from '@rental-hub/api-client';
 import usePopupTarget from '../../../../hooks/usePopupTarget';
 import RoomActionSheet from './RoomActionSheet';
 import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
@@ -18,22 +32,35 @@ export default function ApartmentRooms({
   apartmentId,
   mode,
   onChanged,
-  canView,
   canManage,
+  keyword,
+  setKeyword,
+  status,
+  setStatus,
 }: {
   apartmentId: string;
   mode: ApartmentRoomMode;
   onChanged: () => void;
-  canView: boolean;
   canManage: boolean;
+  keyword: string;
+  setKeyword: (keyword: string) => void;
+  status: RoomsControllerListStatus | '';
+  setStatus: (status: RoomsControllerListStatus | '') => void;
 }) {
-  const navigate = useNavigate();
-  const [view, setView] = useState<'matrix' | 'list'>('matrix');
+  const navigate = useBusinessNavigate();
+  const [view, setView] = usePageState<'matrix' | 'list'>('view', 'matrix');
   const [actionRoomId, setActionRoomId] = useState<string | null>(null);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
-  const query = useRoomsControllerList(
-    { apartmentId, pageSize: 1000 },
-    { query: { enabled: canView } },
+  const filtered = !!(status || keyword.trim());
+  const query = useCardList(
+    roomsControllerList,
+    getRoomsControllerListQueryKey,
+    {
+      apartmentId,
+      pageSize: 100,
+      keyword: keyword.trim() || undefined,
+      status: status || undefined,
+    },
   );
   const handleSaved = () => {
     void query.refetch();
@@ -49,17 +76,50 @@ export default function ApartmentRooms({
   const editable = canManage && mode !== 'terminated';
   return (
     <>
+      <SearchBar
+        className="list-search"
+        placeholder="搜索房间号"
+        aria-label="搜索房间号"
+        value={keyword}
+        onChange={setKeyword}
+      />
+      <Tabs
+        className="content-tabs"
+        aria-label="房间状态"
+        activeLineMode="fixed"
+        activeKey={status || 'ALL'}
+        onChange={(key) =>
+          setStatus(key === 'ALL' ? '' : (key as RoomsControllerListStatus))
+        }
+      >
+        <Tabs.Tab className="tab-item" key="ALL" title="全部" />
+        {[
+          'VACANT',
+          'OCCUPIED',
+          'PENDING_MOVE_IN',
+          'PENDING_MOVE_OUT',
+          'PENDING_START',
+          'EXITED',
+        ].map((key) => (
+          <Tabs.Tab
+            className="tab-item"
+            key={key}
+            title={roomStatusLabels[key]}
+          />
+        ))}
+      </Tabs>
       <div
         className="[--toolbar-inset-left:var(--detail-list-inset-left,calc(var(--page-gutter)_+_env(safe-area-inset-left,0px)))]
         [--toolbar-inset-right:var(--detail-list-inset-right,calc(var(--page-gutter)_+_env(safe-area-inset-right,0px)))]
         sticky
         top-[var(--detail-list-sticky-top,calc(var(--page-header-nav-height)_+_2_*_var(--page-header-block-padding)_+_env(safe-area-inset-top,0px)))]
-        [z-index:var(--detail-list-z-index,10)] items-center gap-1 mb-3
+        [z-index:var(--detail-list-z-index,10)] items-center gap-2
         ml-[calc(0px_-_var(--toolbar-inset-left))] mr-[calc(0px_-_var(--toolbar-inset-right))]
         [padding:var(--space-8)_var(--toolbar-inset-right)_var(--space-8)_var(--toolbar-inset-left)]
         [background:var(--detail-list-background,var(--page-bg))] flex flex-wrap"
       >
         <Segmented
+          className="view-switch"
           aria-label="房间显示方式"
           options={[
             { value: 'matrix', label: '速览' },
@@ -69,56 +129,87 @@ export default function ApartmentRooms({
           onChange={(value) => setView(value as typeof view)}
         />
         <span className="text-ui-meta text-muted whitespace-nowrap">
-          {canView ? `共 ${query.data?.data.total ?? rooms.length} 间` : '房间'}
+          {query.data ? `共 ${query.data.data.total} 间` : '房间'}
         </span>
         <div className="ms-auto">
           {editable && (
             <Button
               size="small"
+              className="brand-foreground"
               color="primary"
               fill="outline"
-              disabled={query.isLoading || query.isError || !canView}
+              disabled={query.isLoading || query.isError}
               onClick={() =>
                 void navigate(`/apartments/${apartmentId}/rooms/batch`)
               }
             >
-              <AddOutline aria-hidden="true" />
-              批量添加
+              <SetOutline aria-hidden="true" /> 房间管理
             </Button>
           )}
         </div>
       </div>
-      {!canView ? (
-        <p className="supporting-text">当前账号没有查看房间的权限。</p>
-      ) : (
-        <AsyncContent
-          loading={query.isLoading}
-          error={query.error}
-          empty={!rooms.length}
-          onRetry={() => void query.refetch()}
-        >
-          {view === 'list' ? (
-            <div className="card-grid">
-              {rooms.map((room) => (
-                <ApartmentRoomListItem
-                  key={room.id}
-                  room={room}
-                  evaluating={evaluating}
-                  onOpen={() => setActionRoomId(room.id)}
-                />
-              ))}
-            </div>
-          ) : (
-            <RoomMatrixFloors
-              className="card-grid"
-              rooms={rooms}
-              action={evaluating && editable ? 'edit' : 'view'}
-              onOpen={setEditingRoom}
-            />
-          )}
-        </AsyncContent>
+      <AsyncContent
+        loading={query.isLoading}
+        error={query.isFetchNextPageError ? null : query.error}
+        empty={!rooms.length}
+        emptyDescription={filtered ? '没有符合条件的房间' : '尚未添加房间'}
+        emptyHint={
+          filtered || !editable
+            ? undefined
+            : '在「房间管理」中按楼层批量建房，或直接新增一间。'
+        }
+        onClear={
+          filtered
+            ? () => {
+                setKeyword('');
+                setStatus('');
+              }
+            : undefined
+        }
+        emptyAction={
+          !filtered && editable ? (
+            <Button
+              color="primary"
+              size="small"
+              onClick={() =>
+                void navigate(
+                  `/apartments/${apartmentId}/rooms/batch?action=new`,
+                )
+              }
+            >
+              新增房间
+            </Button>
+          ) : undefined
+        }
+        onRetry={() => void query.refetch()}
+      >
+        {view === 'list' ? (
+          <div className="card-grid">
+            {rooms.map((room) => (
+              <ApartmentRoomListItem
+                key={room.id}
+                room={room}
+                evaluating={evaluating}
+                onOpen={() => setActionRoomId(room.id)}
+              />
+            ))}
+          </div>
+        ) : (
+          <RoomMatrixFloors
+            className="grid gap-4"
+            rooms={rooms}
+            showListingInfo
+          />
+        )}
+      </AsyncContent>
+      {!!rooms.length && (
+        <InfiniteScroll
+          key={query.listKey}
+          loadMore={query.loadMore}
+          hasMore={!!query.hasNextPage}
+        />
       )}
-      {canView && menuRoom && (
+      {menuRoom && (
         <RoomActionSheet
           room={menuRoom}
           transition={menuTransition}
@@ -128,7 +219,7 @@ export default function ApartmentRooms({
           onEdit={() => setEditingRoom(menuRoom)}
         />
       )}
-      {canView && formRoom && (
+      {formRoom && (
         <RoomEditPopup
           room={formRoom}
           {...editTransition}

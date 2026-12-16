@@ -6,7 +6,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  In,
+  IsNull,
+  Not,
+  Repository,
+} from 'typeorm';
 import { ApartmentsService } from './apartments.service';
 import { ApartmentStatus } from './entities/apartment.entity';
 import { Room, RoomStatus } from './entities/room.entity';
@@ -41,13 +48,31 @@ export class RoomRecordsService {
     apartmentId: string,
     rooms: Array<Partial<Room>>,
   ): Promise<Room[]> {
-    const apartment =
-      await this.apartmentsService.assertApartmentEditable(apartmentId);
+    return this.dataSource.transaction((manager) =>
+      this.createRooms(manager, apartmentId, rooms),
+    );
+  }
+
+  /** 先验证当前经营状态，再在同一事务内建房并重算成本分摊。 */
+  async createRooms(
+    manager: EntityManager,
+    apartmentId: string,
+    rooms: Array<Partial<Room>>,
+  ): Promise<Room[]> {
+    const apartment = await this.apartmentsService.assertApartmentEditable(
+      apartmentId,
+      manager,
+    );
+    // 同一公寓的单间和批量建房共用事务锁，避免并发查重和重算分摊。
+    await manager.query(
+      'SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))',
+      ['create-rooms:' + apartment.id],
+    );
     const deduped = rooms.filter(
       (room, index) =>
         rooms.findIndex((item) => item.roomNo === room.roomNo) === index,
     );
-    const existing = await this.roomsRepository.find({
+    const existing = await manager.getRepository(Room).find({
       where: {
         apartmentId,
         roomNo: In(deduped.map((room) => room.roomNo as string)),
@@ -59,41 +84,39 @@ export class RoomRecordsService {
     );
     if (toCreate.length === 0) return [];
 
-    return this.dataSource.transaction(async (manager) => {
-      const status =
-        apartment.status === ApartmentStatus.OPERATING
-          ? RoomStatus.VACANT
-          : RoomStatus.PENDING_START;
-      const saved = await manager.getRepository(Room).save(
-        toCreate.map((room) => ({
-          ...room,
-          apartmentId,
-          status,
-        })),
-      );
-      const furnishings = saved.flatMap((room, index) =>
-        (toCreate[index].furnishings ?? []).map((name, pos) => ({
-          roomId: room.id,
-          position: pos + 1,
-          name,
-        })),
-      );
-      if (furnishings.length)
-        await manager.query(
-          `INSERT INTO room_furnishings ("roomId",position,name)
-          SELECT "roomId",position,name FROM jsonb_to_recordset($1::jsonb) f("roomId" uuid,position int,name text)`,
-          [JSON.stringify(furnishings)],
-        );
-      const shareRatio = await this.roomLifecycle.recalculateCostShares(
-        manager,
+    const status =
+      apartment.status === ApartmentStatus.OPERATING
+        ? RoomStatus.VACANT
+        : RoomStatus.PENDING_START;
+    const saved = await manager.getRepository(Room).save(
+      toCreate.map((room) => ({
+        ...room,
         apartmentId,
+        status,
+      })),
+    );
+    const furnishings = saved.flatMap((room, index) =>
+      (toCreate[index].furnishings ?? []).map((name, pos) => ({
+        roomId: room.id,
+        position: pos + 1,
+        name,
+      })),
+    );
+    if (furnishings.length)
+      await manager.query(
+        `INSERT INTO room_furnishings ("roomId",position,name)
+          SELECT "roomId",position,name FROM jsonb_to_recordset($1::jsonb) f("roomId" uuid,position int,name text)`,
+        [JSON.stringify(furnishings)],
       );
-      for (const [index, room] of saved.entries()) {
-        room.furnishings = toCreate[index].furnishings ?? [];
-        room.shareRatio = shareRatio;
-      }
-      return saved;
-    });
+    const shareRatio = await this.roomLifecycle.recalculateCostShares(
+      manager,
+      apartmentId,
+    );
+    for (const [index, room] of saved.entries()) {
+      room.furnishings = toCreate[index].furnishings ?? [];
+      room.shareRatio = shareRatio;
+    }
+    return saved;
   }
 
   async update(roomId: string, data: Partial<Room>): Promise<void> {

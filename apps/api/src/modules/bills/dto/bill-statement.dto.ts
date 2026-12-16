@@ -1,8 +1,19 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional } from 'class-validator';
+import { IsBoolean, IsOptional, IsEnum } from 'class-validator';
 import { PickType } from '@nestjs/swagger';
 import { ListBillsQueryDto } from './list-bills-query.dto';
 import { Bill } from '../entities/bill.entity';
+
+export enum StatementView {
+  COLLECTIBLE = 'COLLECTIBLE',
+  UNPAID = 'UNPAID',
+  PARTIAL = 'PARTIAL',
+  PAID = 'PAID',
+  REFUND = 'REFUND',
+  PENDING = 'PENDING',
+  VOID = 'VOID',
+  WRITTEN_OFF = 'WRITTEN_OFF',
+}
 
 /** 按租约、交租月份和未结状态查询整张账单。 */
 export class BillStatementQueryDto extends PickType(ListBillsQueryDto, [
@@ -14,6 +25,11 @@ export class BillStatementQueryDto extends PickType(ListBillsQueryDto, [
   'billingMonth',
   'excludeSource',
 ] as const) {
+  /** 按整张账单而非单项费用筛选。 */
+  @IsOptional()
+  @IsEnum(StatementView)
+  view?: StatementView;
+
   /** 只选仍有未结费用的账单，并保留其已结费用明细。 */
   @IsOptional()
   @Transform(({ value }) => value === true || value === 'true')

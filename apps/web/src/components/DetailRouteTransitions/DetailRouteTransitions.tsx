@@ -23,6 +23,12 @@ export default function DetailRouteTransitions({
   const [screen, setScreen] = useState(location);
   const previous = useRef({ location, index });
 
+  // 新打开的公寓页面从首屏开始，后退时由浏览器恢复来源位置。
+  useLayoutEffect(() => {
+    if (screen.key === location.key && action === NavigationType.Push)
+      window.scrollTo(0, 0);
+  }, [screen, location.key, action]);
+
   useLayoutEffect(() => {
     const from = previous.current;
     const desktop = window.matchMedia('(min-width: 1024px)').matches;
@@ -48,6 +54,13 @@ export default function DetailRouteTransitions({
     if (
       // 未登录时 RequireAuth 只渲染 Navigate，等待快照会让登录页停留在空白帧。
       location.pathname === '/login' ||
+      // 账号与经营页面跨身份跳转时立即卸载旧页面，避免在动画期间再次触发路由守卫。
+      (location.pathname === '/my-apartments' &&
+        from.location.pathname !== '/account') ||
+      (from.location.pathname === '/my-apartments' &&
+        location.pathname !== '/account') ||
+      location.pathname.match(/^\/a\/[^/]+/)?.[0] !==
+        from.location.pathname.match(/^\/a\/[^/]+/)?.[0] ||
       location.pathname === from.location.pathname ||
       (restored &&
         (!frame || (desktop && frame.hasAttribute('data-detail-in-shell')))) ||

@@ -33,7 +33,13 @@ export default function TransferSourceField({
       detail: item.tenant?.name ?? undefined,
     }));
   return (
-    <Form.Item label="旧房间" required>
+    <Form.Item
+      label="旧房间"
+      required
+      description={
+        lease ? undefined : '先选择在住租约，再选择新房间和交接日期。'
+      }
+    >
       <RoomPicker
         title="选择旧房间"
         placeholder="选择在住租约"
@@ -42,11 +48,7 @@ export default function TransferSourceField({
           lease
             ? {
                 value: lease.id,
-                label: [
-                  lease.room?.apartment?.name,
-                  lease.room?.roomNo,
-                  lease.tenant?.name,
-                ]
+                label: [lease.room?.roomNo, lease.tenant?.name]
                   .filter(Boolean)
                   .join(' · '),
               }
@@ -57,7 +59,7 @@ export default function TransferSourceField({
         error={leases.error}
         onRetry={() => void leases.refetch()}
         onSearch={setKeyword}
-        searchPlaceholder="搜索公寓、房号或租客"
+        searchPlaceholder={'搜索房号或租客'}
         listFooter={
           leases.hasNextPage && (
             <Button

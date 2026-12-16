@@ -47,7 +47,7 @@ describe('PermissionsGuard', () => {
     expect(
       guard.canActivate(
         buildContext({
-          user: { role: { permissions: ['apartment:manage'] } },
+          scopedPermissions: ['apartment:manage'],
         }),
       ),
     ).toBe(true);
@@ -55,11 +55,9 @@ describe('PermissionsGuard', () => {
 
   it('通配权限 * 放行任意要求', () => {
     metadata[REQUIRE_PERMISSIONS_KEY] = ['bill:manage'];
-    expect(
-      guard.canActivate(
-        buildContext({ user: { role: { permissions: ['*'] } } }),
-      ),
-    ).toBe(true);
+    expect(guard.canActivate(buildContext({ scopedPermissions: ['*'] }))).toBe(
+      true,
+    );
   });
 
   it('缺少权限时抛出 403', () => {
@@ -67,7 +65,7 @@ describe('PermissionsGuard', () => {
     expect(() =>
       guard.canActivate(
         buildContext({
-          user: { role: { permissions: ['apartment:view'] } },
+          scopedPermissions: ['apartment:view'],
         }),
       ),
     ).toThrow(ForbiddenException);
@@ -78,7 +76,7 @@ describe('PermissionsGuard', () => {
     expect(() =>
       guard.canActivate(
         buildContext({
-          user: { role: { permissions: ['apartment:view'] } },
+          scopedPermissions: ['apartment:view'],
         }),
       ),
     ).toThrow(ForbiddenException);
@@ -87,9 +85,7 @@ describe('PermissionsGuard', () => {
   it('RequireAny 满足任意一项即可', () => {
     metadata[REQUIRE_ANY_PERMISSIONS_KEY] = ['user:manage', 'role:manage'];
     expect(
-      guard.canActivate(
-        buildContext({ user: { role: { permissions: ['role:manage'] } } }),
-      ),
+      guard.canActivate(buildContext({ scopedPermissions: ['role:manage'] })),
     ).toBe(true);
   });
 });

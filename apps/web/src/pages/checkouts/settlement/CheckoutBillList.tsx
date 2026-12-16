@@ -1,4 +1,4 @@
-import { Card, Button, List } from 'antd-mobile';
+import { Card, SwipeAction } from 'antd-mobile';
 import { useQueries } from '@tanstack/react-query';
 import {
   getBillsControllerStatementQueryOptions,
@@ -58,7 +58,7 @@ export default function CheckoutBillList({
     >
       <AsyncContent loading={!bills && loading} error={error} onRetry={onRetry}>
         {bills?.length ? (
-          <List className="card-full-width [:root_&]:[--border-top:none]">
+          <div className="continuous-list card-full-width">
             {groups.map(([id, fees], index) => {
               const label =
                 headers[index].data?.data.ref ??
@@ -69,33 +69,39 @@ export default function CheckoutBillList({
                   0,
                 ) / 100;
               return (
-                <List.Item
-                  key={id}
-                  description={`待收 ${formatMoney(remaining)}`}
-                  extra={
-                    canCollect ? (
-                      <Button
-                        size="small"
-                        color="primary"
-                        fill="outline"
-                        disabled={loading}
-                        onClick={() => onCollect(id)}
-                      >
-                        收款
-                      </Button>
-                    ) : (
-                      '需收款权限'
-                    )
+                <SwipeAction
+                  key={id + String(loading)}
+                  className="continuous-list-row"
+                  aria-label={`${label} · 待收 ${formatMoney(remaining)} 的操作`}
+                  rightActions={
+                    canCollect && !loading
+                      ? [
+                          {
+                            key: 'collect',
+                            text: '收款',
+                            color: 'primary',
+                            onClick: () => onCollect(id),
+                          },
+                        ]
+                      : []
                   }
                 >
-                  {label}
-                </List.Item>
+                  <div className="continuous-list-padded select-none">
+                    <strong>{label}</strong>
+                    <p className="meta-text">
+                      待收 {formatMoney(remaining)}
+                      {!canCollect && ' · 需收款权限'}
+                    </p>
+                  </div>
+                </SwipeAction>
               );
             })}
             {bills.some((fee) => !fee.statementId) && (
-              <List.Item>有待确认的费用，请先核对出账情况。</List.Item>
+              <p className="continuous-list-padded">
+                有待确认的费用，请先核对出账情况。
+              </p>
             )}
-          </List>
+          </div>
         ) : (
           <p>历史账单已结清</p>
         )}

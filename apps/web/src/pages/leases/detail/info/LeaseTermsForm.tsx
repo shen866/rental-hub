@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../../lib/businessRoutes';
 import { useAuth } from '../../../../auth/AuthContext';
 import { hasPermission } from '../../../../lib/permissions';
 import { useState } from 'react';
@@ -52,7 +52,7 @@ export default function LeaseTermsForm({
   transition: PopupTransition;
   onClose: () => void;
 }) {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const { user } = useAuth();
   const client = useQueryClient();
   const [form] = Form.useForm<Values>();

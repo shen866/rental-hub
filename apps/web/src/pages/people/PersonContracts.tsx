@@ -1,5 +1,5 @@
 import { Card, InfiniteScroll, List } from 'antd-mobile';
-import { useNavigate } from 'react-router-dom';
+import { useBusinessNavigate } from '../../lib/businessRoutes';
 import {
   getLeasesControllerListQueryKey,
   getMasterLeasesControllerListQueryKey,
@@ -21,7 +21,7 @@ export default function PersonContracts({
   kind: 'tenant' | 'landlord';
   personId: string;
 }) {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const { user } = useAuth();
   const tenant = kind === 'tenant';
   const canView = hasPermission(

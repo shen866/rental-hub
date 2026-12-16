@@ -10,10 +10,12 @@ import {
 import { useId, useRef, useState, type ReactNode } from 'react';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import usePopoverFocus from '../../hooks/usePopoverFocus';
+import OverlayHeader from '../ResponsiveOverlay/OverlayHeader';
 import AsyncContent from '../AsyncContent/AsyncContent';
 
 type EntityOption = {
   label: string;
+  searchText?: string | null;
   value: string;
   disabled?: boolean;
   description?: string;
@@ -68,7 +70,7 @@ export default function EntityPicker<T extends EntityOption>({
   const { panel, anchor } = usePopoverFocus(visible && desktop);
   const [keyword, setKeyword] = useState('');
   const [expanded, setExpanded] = useState<string[]>([]);
-  const titleId = useId();
+  const groupName = useId();
   const optionsRef = useRef<HTMLDivElement>(null);
   const selected =
     options.find((option) => option.value === value[0]) ??
@@ -81,7 +83,12 @@ export default function EntityPicker<T extends EntityOption>({
   const filtered = onSearch
     ? options
     : options.filter((option) =>
-        [option.label, option.description, groupLabel?.(option)]
+        [
+          option.label,
+          option.description,
+          option.searchText,
+          groupLabel?.(option),
+        ]
           .join(' ')
           .toLocaleLowerCase()
           .includes(keyword.trim().toLocaleLowerCase()),
@@ -130,7 +137,7 @@ export default function EntityPicker<T extends EntityOption>({
           >
             <input
               type={multiple ? 'checkbox' : 'radio'}
-              name={multiple ? undefined : titleId}
+              name={multiple ? undefined : groupName}
               checked={checked}
               disabled={option.disabled}
               onClick={() => {
@@ -204,11 +211,13 @@ export default function EntityPicker<T extends EntityOption>({
         lg:h-[min(50dvh,440px)]"
       role={desktop ? undefined : 'dialog'}
       aria-modal={desktop ? undefined : true}
-      aria-labelledby={desktop ? undefined : titleId}
+      aria-label={desktop ? undefined : title}
     >
-      <h2 id={titleId} className="sheet-title">
-        {title}
-      </h2>
+      <OverlayHeader
+        title={title}
+        onClose={() => changeVisibility(false)}
+        className="mb-2"
+      />
       <SearchBar
         className="field-search"
         placeholder={searchPlaceholder}
@@ -322,7 +331,6 @@ export default function EntityPicker<T extends EntityOption>({
         visible={visible}
         onMaskClick={() => changeVisibility(false)}
         onClose={() => changeVisibility(false)}
-        showCloseButton
         bodyClassName="bottom-sheet sheet-detail"
         destroyOnClose
       >

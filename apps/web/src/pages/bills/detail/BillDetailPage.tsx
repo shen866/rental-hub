@@ -1,6 +1,7 @@
 import { Button, Card, Tag } from 'antd-mobile';
 import { useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../lib/businessRoutes';
 import { useBillsControllerStatement } from '@rental-hub/api-client';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import DescriptionList from '../../../components/DescriptionList/DescriptionList';
@@ -18,7 +19,7 @@ import { statementStatus, statementStatusColor } from '../statement-status';
 export default function BillDetailPage() {
   const { statementId = '' } = useParams();
   const [params] = useSearchParams();
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const { user } = useAuth();
   const [sharing, setSharing] = useState(false);
   const [feeId, setFeeId] = useState(() => params.get('fee'));
@@ -48,7 +49,10 @@ export default function BillDetailPage() {
 
   return (
     <DetailPageLayout
-      title="账单详情"
+      inShell
+      title={
+        lease?.room?.roomNo ? lease.room.roomNo + ' · 账单详情' : '账单详情'
+      }
       back="/bills"
       footer={
         canView &&
@@ -111,6 +115,14 @@ export default function BillDetailPage() {
                   {formatMoney(bill.refundAmount || bill.collectibleAmount)}
                 </strong>
                 <small>应收截止日 {formatDate(bill.dueDate)}</small>
+                {bill.fees.some(
+                  (fee) =>
+                    fee.confirmation !== 'CONFIRMED' || fee.totalAmount == null,
+                ) && (
+                  <p className="rounded-lg bg-(--surface-warning) px-3 py-2 text-status-warning text-ui-secondary">
+                    有费用金额待确认，请先核对下方费用明细。
+                  </p>
+                )}
               </section>
               <Card>
                 <div className="[&_small]:block [&_small]:mt-1.5 flex items-center gap-2.5 py-4 px-0 [&_small]:text-muted [&_small]:text-[13px]">
@@ -120,11 +132,18 @@ export default function BillDetailPage() {
                   <div>
                     <strong>{tenant}</strong>
                     <small>
-                      {[lease?.room?.apartment?.name, lease?.room?.roomNo]
-                        .filter(Boolean)
-                        .join(' · ')}
+                      {[lease?.room?.roomNo].filter(Boolean).join(' · ')}
                     </small>
                   </div>
+                  {hasPermission(user, 'lease:view') && (
+                    <Button
+                      size="small"
+                      className="ms-auto shrink-0"
+                      onClick={() => void navigate('/leases/' + bill.leaseId)}
+                    >
+                      查看租约
+                    </Button>
+                  )}
                 </div>
                 <DescriptionList
                   layout="rows"

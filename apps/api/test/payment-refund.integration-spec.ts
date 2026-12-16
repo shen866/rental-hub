@@ -1,7 +1,7 @@
+import { createTestApp, createUser, enterFixture, nextPhone } from './helpers';
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
-import { Apartment } from '../src/modules/apartments/entities/apartment.entity';
 import {
   Room,
   RoomStatus,
@@ -28,7 +28,6 @@ import {
   MasterLeaseStatus,
 } from '../src/modules/master-leases/entities/master-lease.entity';
 import { Tenant } from '../src/modules/tenants/entities/tenant.entity';
-import { createTestApp, createUser, nextPhone } from './helpers';
 
 const date = (value: string) => new Date(`${value}T00:00:00Z`);
 
@@ -36,11 +35,12 @@ describe('Payment refunds with PostgreSQL (integration)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let operatorId: string;
+  let headers: Record<string, string>;
 
   beforeAll(async () => {
     app = await createTestApp();
     dataSource = app.get(DataSource);
-    operatorId = (await createUser(app, 'owner')).userId;
+    ({ userId: operatorId, headers } = await createUser(app, 'owner'));
   });
 
   afterAll(async () => {
@@ -48,14 +48,12 @@ describe('Payment refunds with PostgreSQL (integration)', () => {
   });
 
   it('退还原收款时优先退未分配余额，再回滚账单核销且原流水金额不变', async () => {
+    const apartment = { id: enterFixture(app, headers) };
     const landlord = await dataSource.getRepository(Landlord).save({
       name: '退款测试房东',
       phone: nextPhone(),
     });
-    const apartment = await dataSource.getRepository(Apartment).save({
-      name: '退款测试公寓',
-      address: '退款测试地址',
-    });
+
     const masterLease = await dataSource.getRepository(MasterLease).save({
       apartmentId: apartment.id,
       landlordId: landlord.id,

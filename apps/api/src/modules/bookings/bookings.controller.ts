@@ -1,3 +1,4 @@
+import { SessionScope } from '../../common/decorators/session-scope.decorator';
 import { ApiOperation } from '@nestjs/swagger';
 import { OperatingRecordDeletionService } from '../rental-properties';
 import {
@@ -30,6 +31,7 @@ import { CreateBookingDto } from './dto/create-booking.dto';
 import { Booking } from './entities/booking.entity';
 
 @ApiTags('Bookings')
+@SessionScope('business')
 @Controller('staff/bookings')
 export class BookingsController {
   constructor(

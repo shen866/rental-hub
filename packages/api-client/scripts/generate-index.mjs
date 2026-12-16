@@ -59,7 +59,7 @@ export const migrationSheets: { key: MigrationSheetKey; title: string; rowLabel:
 );
 
 const requirements =
-  spec.paths['/api/v1/staff/roles/permissions'].get[
+  spec.paths['/api/v1/staff/apartment-admin/team'].get[
     'x-permission-requirements'
   ];
 writeFileSync(
@@ -74,7 +74,11 @@ export function includePermissionRequirements(selected: string[]) {
 const lines = tags.map((tag) => `export * from './generated/${tag}/${tag}';`);
 lines.push(`export * from './generated/models';`);
 lines.push(`export * from './generated/permission-selection';`);
-lines.push(`export { ApiError, withBase } from './custom-instance';`);
+lines.push(
+  `export { ApiError, withBase } from './custom-instance';
+export { bindBusiness } from './custom-instance';
+export { bindAccount, readAuthenticatedFile } from './custom-instance';`,
+);
 lines.push(`export * from './generated/migration-sheets';`);
 lines.push(`export * from './status-tone';`);
 lines.push(`export * from './room-layout';`);

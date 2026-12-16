@@ -9,7 +9,13 @@ import { ConfigService } from '@nestjs/config';
 import { hashPassword } from '../src/common/utils/password.util';
 import { AppModule } from '../src/app.module';
 import { applyAppConfig } from '../src/app.setup';
-import { Role } from '../src/modules/identity/entities/role.entity';
+import { useApartmentRuntime } from './postgres.setup';
+import { randomUUID } from 'node:crypto';
+import { ApartmentSessionService } from '../src/modules/identity';
+import {
+  businessContext,
+  systemContext,
+} from '../src/shared/database/business-context';
 import { User } from '../src/modules/identity/entities/user.entity';
 
 dayjs.extend(utc);
@@ -18,6 +24,9 @@ dayjs.extend(utc);
 export async function createTestApp(
   initialized = true,
 ): Promise<INestApplication> {
+  if (businessContext.getStore())
+    return businessContext.exit(() => createTestApp(initialized));
+  await useApartmentRuntime();
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
   }).compile();
@@ -75,10 +84,10 @@ export async function activateApartment(
   return res.body.data.id as string;
 }
 
-/** 创建测试账号，使用应用配置签发令牌，按需授予 owner 角色。 */
+/** creator 仅有建寓额度，owner 额外创建公寓并进入经营会话。 */
 export async function createUser(
   app: INestApplication,
-  role?: 'owner' | 'operator' | 'administrator',
+  role?: 'owner' | 'creator',
 ) {
   const db = app.get(DataSource);
   const phone = nextPhone();
@@ -86,21 +95,152 @@ export async function createUser(
     'e2e-pass-123456',
     app.get(ConfigService),
   );
-  const owner =
-    role && (await db.getRepository(Role).findOneByOrFail({ code: role }));
   const user = await db.getRepository(User).save({
     account: `staff-${phone}`,
     phone,
     username: 'E2E用户',
     passwordHash,
-    roleId: owner?.id,
   });
-  const token = await app.get(JwtService).signAsync({ sub: user.id });
+  const token = await app
+    .get(JwtService)
+    .signAsync({ sub: user.id, scope: 'account', sessionVersion: 0 });
+  const headers = { Authorization: 'Bearer ' + token };
+  if (role) {
+    await db.query(
+      `INSERT INTO user_quotas ("userId",apartments,members,rooms) VALUES ($1,-1,-1,-1)`,
+      [user.id],
+    );
+  }
+  const session =
+    role === 'owner' ? await createApartment(app, headers) : { headers };
   return {
     token,
     userId: user.id,
-    account: `staff-${phone}`,
+    account: user.account,
     phone,
-    headers: { Authorization: `Bearer ${token}` },
+    headers: session.headers,
   };
+}
+
+/** 从指定会话读取归属，避免依赖其他用例最近创建的公寓。 */
+function apartmentContext(
+  app: INestApplication,
+  headers: Record<string, string>,
+) {
+  const { apartmentId, accessVersion, membershipId, sub } = app
+    .get(JwtService)
+    .verify<{
+      apartmentId: string;
+      accessVersion: number;
+      membershipId: string;
+      sub: string;
+    }>(headers.Authorization.slice(7));
+  if (!apartmentId || !membershipId) throw new Error('需要公寓会话');
+  return {
+    ...systemContext(apartmentId, accessVersion),
+    actorId: sub,
+    membershipId,
+  };
+}
+
+/** 显式指定成员所在公寓，使用独立账号和公寓令牌。 */
+export async function createMember(
+  app: INestApplication,
+  headers: Record<string, string>,
+  role: 'operator' | 'administrator' | 'partner' | string[],
+) {
+  const { apartmentId } = apartmentContext(app, headers);
+  const db = app.get(DataSource);
+  const member = await createUser(app);
+  let code: string;
+  if (Array.isArray(role)) {
+    code = randomUUID();
+    await db.query(
+      `INSERT INTO apartment_roles ("apartmentId",code,name,permissions,system) VALUES ($1,$2,$2,$3,false)`,
+      [apartmentId, code, role],
+    );
+  } else code = role;
+  await db.query(
+    `WITH member AS (INSERT INTO apartment_members ("apartmentId","userId") VALUES ($1,$2) RETURNING id)
+    INSERT INTO apartment_member_roles SELECT $1,member.id,r.id,true FROM member,apartment_roles r WHERE r."apartmentId"=$1 AND r.code=$3`,
+    [apartmentId, member.userId, code],
+  );
+  const session = await app
+    .get(ApartmentSessionService)
+    .issue(
+      Object.assign(new User(), { id: member.userId, sessionVersion: 0 }),
+      apartmentId,
+    );
+
+  return {
+    ...member,
+    headers: { Authorization: 'Bearer ' + session.apartmentToken },
+  };
+}
+
+/** 使用账号建寓并进入真实公寓会话，后续请求沿用返回的公寓令牌。 */
+export async function createApartment(
+  app: INestApplication,
+  headers: Record<string, string>,
+  name = '费用-' + randomUUID(),
+  address = '测试',
+) {
+  const jwt = app.get(JwtService);
+  const { sub, sessionVersion } = jwt.verify<{
+    sub: string;
+    sessionVersion: number;
+  }>(headers.Authorization.slice(7));
+  const account = await jwt.signAsync({
+    sub,
+    sessionVersion,
+    scope: 'account',
+  });
+  const req = request(app.getHttpServer());
+  const { body } = await req
+    .post('/api/v1/staff/auth/apartments')
+    .auth(account, { type: 'bearer' })
+    .send({ name, address, requestId: randomUUID() })
+    .expect(201);
+  const id = body.data.apartmentId as string;
+  const session = await req
+    .post('/api/v1/staff/auth/apartment-session')
+    .auth(account, { type: 'bearer' })
+    .send({ apartmentId: id })
+    .expect(201);
+
+  const apartmentHeaders = {
+    Authorization: 'Bearer ' + session.body.data.apartmentToken,
+  };
+  const context = apartmentContext(app, apartmentHeaders);
+  return {
+    id,
+    headers: apartmentHeaders,
+    membershipId: context.membershipId,
+    run: <T>(action: () => T) => businessContext.run(context, action),
+  };
+}
+
+/** 单寓流程显式切换当前用例的 HTTP 与仓储身份。多寓并行使用 createApartment。 */
+export async function switchToNewApartment(
+  app: INestApplication,
+  headers: Record<string, string>,
+  name?: string,
+  address?: string,
+) {
+  const context = businessContext.getStore();
+  if (!context) throw new Error('请先绑定用例上下文');
+  const apartment = await createApartment(app, headers, name, address);
+  Object.assign(context, apartmentContext(app, apartment.headers));
+  headers.Authorization = apartment.headers.Authorization;
+  return apartment.id;
+}
+
+/** 用例中的仓储断言与服务直调绑定显式传入的公寓，HTTP 请求独立走真实鉴权。 */
+export function enterFixture(
+  app: INestApplication,
+  headers: Record<string, string>,
+) {
+  const context = apartmentContext(app, headers);
+  businessContext.enterWith(context);
+  return context.apartmentId;
 }

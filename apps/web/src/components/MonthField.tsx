@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Button, Selector } from 'antd-mobile';
+import { Button } from 'antd-mobile';
 import { DownOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
 import dayjs from 'dayjs';
+import Selector from './Selector';
 import { businessToday } from '../lib/format';
 import CompactTaskOverlay from './CompactTaskOverlay';
 
@@ -38,6 +39,7 @@ export default function MonthField({
   return (
     <>
       <Button
+        className="touch-action-button whitespace-nowrap"
         block={appearance === 'field'}
         fill={appearance === 'field' ? 'solid' : 'none'}
         size={appearance === 'field' ? 'middle' : 'small'}
@@ -56,6 +58,7 @@ export default function MonthField({
       >
         <div className="flex justify-between mb-2">
           <Button
+            className="touch-action-button"
             size="small"
             fill="none"
             aria-label="前四个月"
@@ -66,6 +69,7 @@ export default function MonthField({
             <LeftOutline aria-hidden="true" />
           </Button>
           <Button
+            className="touch-action-button"
             size="small"
             fill="none"
             aria-label="后四个月"

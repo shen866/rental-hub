@@ -1,3 +1,4 @@
+import { businessContext } from '../../shared/database/business-context';
 import {
   BadRequestException,
   Injectable,
@@ -101,22 +102,35 @@ export class WorkOrdersService {
 
   /** 未完成工单可以流转给任意在职团队成员，原子条件避免覆盖已完成状态。 */
   async transfer(id: string, assigneeId: string) {
-    const assignee = await this.dataSource.getRepository(User).findOneBy({
-      id: assigneeId,
-      disabledAt: IsNull(),
+    return this.dataSource.transaction(async (manager) => {
+      const current = businessContext.getStore();
+      if (!current) throw new BadRequestException('请先进入公寓');
+      {
+        const active = await manager.query<unknown[]>(
+          `SELECT 1 FROM apartment_members m JOIN users u ON u.id=m."userId"
+        WHERE m."userId"=$1 AND m."apartmentId"=$2 AND m."endedAt" IS NULL AND m."disabledAt" IS NULL AND u."disabledAt" IS NULL FOR SHARE OF u`,
+          [assigneeId, current.apartmentId],
+        );
+        if (!active.length)
+          throw new BadRequestException('负责人不在本公寓或已停用');
+      }
+      const assignee = await manager.getRepository(User).findOneBy({
+        id: assigneeId,
+        disabledAt: IsNull(),
+      });
+      if (!assignee) throw new BadRequestException('负责人不存在或已停用');
+      const orders = manager.getRepository(WorkOrder);
+      const result = await orders.update(
+        { id, status: In(OPEN_STATUSES) },
+        { assigneeId, assignee: assignee.username },
+      );
+      if (!result.affected) {
+        if (!(await orders.existsBy({ id })))
+          throw new NotFoundException('工单不存在');
+        throw new BadRequestException('仅未完成工单可以流转负责人');
+      }
+      return this.getById(manager, id);
     });
-    if (!assignee) throw new BadRequestException('负责人不存在或已停用');
-    const orders = this.dataSource.getRepository(WorkOrder);
-    const result = await orders.update(
-      { id, status: In(OPEN_STATUSES) },
-      { assigneeId, assignee: assignee.username },
-    );
-    if (!result.affected) {
-      if (!(await orders.existsBy({ id })))
-        throw new NotFoundException('工单不存在');
-      throw new BadRequestException('仅未完成工单可以流转负责人');
-    }
-    return this.getById(this.dataSource.manager, id);
   }
 
   /** 完工时填报实际费用。有费用时始终交管理员验收确认支出。 */

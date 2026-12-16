@@ -1,8 +1,10 @@
+import usePageState from '../../hooks/usePageState';
 import { useQueryClient } from '@tanstack/react-query';
 import { AddOutline } from 'antd-mobile-icons';
-import { Card, Button, InfiniteScroll, Toast } from 'antd-mobile';
+import { Card, Button, InfiniteScroll, Tabs, Toast } from 'antd-mobile';
 import { useState, type ComponentProps } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import { useBusinessNavigate } from '../../lib/businessRoutes';
 import {
   getWorkOrdersControllerListQueryKey,
   useWorkOrderMutations,
@@ -35,17 +37,18 @@ const PAGE_SIZE = 20;
 export default function WorkOrdersPage() {
   const [params] = useSearchParams();
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const desktop = useDesktopLayout();
   const cache = useQueryClient();
-  const [filters, setFilters] = useState<WorkOrderFilters>(() => {
+  const [filters, setFilters] = usePageState<
+    WorkOrderFilters & { scope?: 'OPEN' | 'CLOSED' }
+  >('filters', () => {
     const scope = params.get('scope');
     return {
       type: workOrderTypeOptions.find(
         ({ value }) => value === params.get('type'),
       )?.value,
       scope: scope === 'OPEN' || scope === 'CLOSED' ? scope : undefined,
-      apartmentId: params.get('apartmentId') || undefined,
     };
   });
 
@@ -55,13 +58,11 @@ export default function WorkOrdersPage() {
   const [detailExpenseId, expenseTransition] = usePopupTarget(expenseId);
 
   const canView = hasPermission(user, 'work_order:view');
-  const canViewApartments = hasPermission(user, 'apartment:view');
   const { type, scope } = filters;
-  const apartmentId = canViewApartments ? filters.apartmentId : undefined;
   const list = useCardList(
     workOrdersControllerList,
     getWorkOrdersControllerListQueryKey,
-    { type, scope, apartmentId, pageSize: PAGE_SIZE },
+    { type, scope, pageSize: PAGE_SIZE },
     { query: { enabled: canView } },
   );
   const remove = useWorkOrdersControllerRemove({
@@ -94,7 +95,6 @@ export default function WorkOrdersPage() {
   function openCreateForm() {
     const search = new URLSearchParams();
     if (type) search.set('type', type);
-    if (apartmentId) search.set('apartmentId', apartmentId);
     void navigate({ pathname: '/work-orders/new', search: search.toString() });
   }
   function openEditor(next: WorkOrderDto) {
@@ -119,6 +119,7 @@ export default function WorkOrdersPage() {
     else if (action === 'accept') mutations.accept.mutate({ id });
   };
 
+  const filtered = Boolean(type || scope);
   const stages = Object.values(WorkOrderDtoStatus).filter((stage) =>
     scope === 'OPEN'
       ? stage !== 'COMPLETED'
@@ -127,22 +128,44 @@ export default function WorkOrdersPage() {
         : true,
   );
   return (
-    <DetailPageLayout title="工单" back="/dashboard">
+    <DetailPageLayout inShell title="工单" back="/dashboard">
       {(canView || canCreate) && (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {canView && (
-            <WorkOrderFilterDrawer
-              filters={{ type, scope, apartmentId }}
-              canViewApartments={canViewApartments}
-              onApply={setFilters}
-            />
+            <Tabs
+              className="content-tabs min-w-0 max-lg:flex-1 max-lg:basis-48"
+              aria-label="工单状态"
+              activeLineMode="fixed"
+              activeKey={scope ?? 'ALL'}
+              onChange={(value) =>
+                setFilters({
+                  ...filters,
+                  scope:
+                    value === 'OPEN' || value === 'CLOSED' ? value : undefined,
+                })
+              }
+            >
+              <Tabs.Tab className="tab-item" key="ALL" title="全部工单" />
+              <Tabs.Tab className="tab-item" key="OPEN" title="未完成" />
+              <Tabs.Tab className="tab-item" key="CLOSED" title="已完成" />
+            </Tabs>
           )}
           {canCreate && (
-            <Button color="primary" onClick={openCreateForm}>
+            <Button
+              className="shrink-0 whitespace-nowrap max-[360px]:w-full"
+              color="primary"
+              onClick={openCreateForm}
+            >
               <AddOutline aria-hidden="true" /> 创建工单
             </Button>
           )}
         </div>
+      )}
+      {canView && (
+        <WorkOrderFilterDrawer
+          filters={{ type }}
+          onApply={(next) => setFilters({ ...next, scope })}
+        />
       )}
       {!canView && (
         <Card className="card-frame">
@@ -153,7 +176,7 @@ export default function WorkOrdersPage() {
           </p>
         </Card>
       )}
-      {desktop && canView ? (
+      {desktop && canView && orders.length > 0 ? (
         <>
           <div className="flex items-baseline justify-between [&_span]:text-muted [&_span]:text-ui-meta">
             <h2>工单看板</h2>
@@ -192,13 +215,6 @@ export default function WorkOrdersPage() {
               );
             })}
           </div>
-          <AsyncContent
-            loading={list.isLoading}
-            error={list.data ? null : list.error}
-            onRetry={() => void list.refetch()}
-          >
-            {null}
-          </AsyncContent>
         </>
       ) : (
         <section className="card-grid card-grid-feedback">
@@ -207,7 +223,13 @@ export default function WorkOrdersPage() {
               loading={list.isLoading}
               error={list.data ? null : list.error}
               empty={!orders.length}
-              emptyDescription="没有符合条件的工单"
+              emptyDescription={filtered ? '没有符合条件的工单' : '暂无工单'}
+              emptyHint={
+                !filtered && canCreate
+                  ? '使用上方「创建工单」安排维修、保洁或装修'
+                  : undefined
+              }
+              onClear={filtered ? () => setFilters({}) : undefined}
               onRetry={() => void list.refetch()}
             >
               {orders.map((order) => (

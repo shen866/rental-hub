@@ -9,6 +9,51 @@
       calc(var(--page-gutter) + env(safe-area-inset-right, 0px));
   }
 
+  .page-header-row {
+    @apply grid items-center;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+
+    &[data-centered] {
+      --side-width: var(--field-height);
+      grid-template-columns: var(--side-width) minmax(0, 1fr) var(--side-width);
+      text-align: center;
+
+      /* 两侧等宽，长标题也不会随右侧操作数量偏移。 */
+      &:has(.page-header-actions > button ~ button) {
+        --side-width: calc(2 * var(--field-height));
+      }
+
+      & .page-header-actions > button {
+        @apply w-(--field-height) px-0;
+      }
+    }
+  }
+
+  .page-header-back {
+    @apply grid size-(--field-height) shrink-0 place-items-center rounded-lg border-0 bg-transparent p-0 text-[22px] text-ink active:bg-surface-info;
+  }
+
+  .page-header-actions {
+    @apply col-start-3 flex items-center justify-end;
+  }
+
+  .page-header-tool {
+    @apply shrink-0 min-h-11 min-w-11 grid place-content-center justify-items-center gap-0.5 p-0 border-0 bg-transparent text-brand-ink text-ui-meta rounded-lg active:bg-surface-info;
+  }
+  .page-header-tool svg {
+    @apply text-[20px];
+  }
+
+  .apartment-page-header {
+    @apply sticky top-0 z-20 bg-surface;
+    padding-top: env(safe-area-inset-top, 0px);
+    border-bottom: 1px solid var(--line);
+
+    & h1 {
+      @apply text-ui-page;
+    }
+  }
+
   .primary-page-header {
     @apply sticky z-20;
     --header-color-weight: calc(var(--collapse-progress, 0) * 100%);
@@ -40,7 +85,7 @@
   }
 
   .card-grid {
-    @apply grid gap-2;
+    @apply grid gap-3 lg:gap-4;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   }
 
@@ -59,6 +104,13 @@
 
   .form-hint {
     margin: calc(0px - var(--space-4)) 0 var(--space-16);
+  }
+
+  .form-drawer {
+    @apply h-auto overflow-hidden rounded-t-ui-summary bg-surface shadow-ui-overlay;
+    @variant lg {
+      @apply h-dvh w-[min(100vw,720px)] rounded-none;
+    }
   }
 
   .bottom-sheet {
@@ -102,11 +154,6 @@
       }
     }
   }
-
-  .sheet-title {
-    @apply sticky top-0 z-2 bg-surface text-ui-title font-semibold leading-ui-heading;
-    padding: var(--space-20) 40px var(--space-12) 0;
-  }
 }
 
 /* 也适用于业务列表自定列宽的网格。 */
@@ -137,5 +184,54 @@
     & > div > .contents > form.standard-form {
       margin-inline: calc(0px - var(--space-16)) calc(0px - var(--space-12));
     }
+  }
+}
+
+@layer components {
+  .touch-action-button {
+    min-inline-size: var(--field-height);
+    min-block-size: var(--field-height);
+  }
+
+  .list-toolbar {
+    @variant lg {
+      flex-wrap: wrap;
+    }
+    @apply flex items-center gap-2;
+    & > button {
+      @apply shrink-0 whitespace-nowrap;
+    }
+    & > .list-search {
+      @apply flex-1 lg:max-w-115;
+    }
+    & > .filter-trigger .filter-label {
+      @apply hidden md:inline;
+    }
+  }
+
+  .filter-trigger {
+    --border-color: var(--field-border);
+    --background-color: var(--surface);
+    --text-color: var(--brand-ink);
+
+    &:has(.filter-count) {
+      --border-color: var(--brand-ink);
+      --background-color: var(--brand-tint);
+    }
+    & svg {
+      @apply text-lg;
+    }
+  }
+
+  .filter-label {
+    margin-inline-start: var(--space-4);
+  }
+
+  .filter-count {
+    @apply absolute -top-1 -right-1 grid min-w-5 h-5 place-items-center rounded-full bg-primary text-white text-ui-caption font-semibold;
+  }
+
+  :root [role='option'][tabindex]:focus-visible {
+    outline-offset: -3px;
   }
 }

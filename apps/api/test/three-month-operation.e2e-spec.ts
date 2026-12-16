@@ -1,3 +1,11 @@
+import {
+  createApartment,
+  createMember,
+  createTestApp,
+  enterFixture,
+  nextPhone,
+} from './helpers';
+import { migrationDatabase } from './postgres.setup';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import {
   Lease,
@@ -11,13 +19,11 @@ import request from 'supertest';
 import { DataSource, IsNull, Not } from 'typeorm';
 import { BillingAttempt } from '../src/shared/database/billing-attempt.entity';
 import { DailyBillingJob } from '../src/daily-billing/daily-billing.job';
-import { Role } from '../src/modules/identity/entities/role.entity';
 import {
   Expense,
   ExpenseSource,
   ExpenseStatus,
 } from '../src/modules/expenses/entities/expense.entity';
-import { createTestApp, nextPhone } from './helpers';
 
 const startDate = '2099-01-01';
 const endDate = '2099-12-31';
@@ -52,7 +58,7 @@ const marchBooks = {
   paid: masterRent,
   tenantDepositNet: 15 * deposit,
 };
-const owner = { account: 'three-month-owner', password: 'LeaseTest1234' };
+const owner = { account: '13900000202', password: 'LeaseTest1234' };
 const base = '/api/v1/staff/';
 
 describe('20 间公寓连续三个账期经营验收', () => {
@@ -102,7 +108,9 @@ describe('20 间公寓连续三个账期经营验收', () => {
         current + 'T' + (current === day ? time : '00:05') + ':00+08:00',
       );
       jest.setSystemTime(now);
-      await db.query(
+      await (
+        await migrationDatabase()
+      ).query(
         `ALTER TABLE deposit_transactions ALTER COLUMN "createdAt" SET DEFAULT '${now.toISOString()}'::timestamptz`,
       );
       await app.get(DailyBillingJob).run();
@@ -115,7 +123,14 @@ describe('20 间公寓连续三个账期经营验收', () => {
       .post(base + 'auth/login')
       .send(credentials)
       .expect(201);
-    return { Authorization: 'Bearer ' + result.body.data.accessToken };
+    const account = { Authorization: 'Bearer ' + result.body.data.accessToken };
+    if (!apartmentId) return account;
+    const entered = await http
+      .post(base + 'auth/apartment-session')
+      .set(account)
+      .send({ apartmentId })
+      .expect(201);
+    return { Authorization: 'Bearer ' + entered.body.data.apartmentToken };
   }
 
   async function post(path: string, data: object = {}) {
@@ -135,37 +150,33 @@ describe('20 间公寓连续三个账期经营验收', () => {
       .send({
         ...owner,
         confirmPassword: owner.password,
-        organizationName: '三月验收',
+
         username: '所有者',
       })
       .expect(201);
     headers = await login(owner);
-    const role = await db
-      .getRepository(Role)
-      .findOneByOrFail({ code: 'partner' });
-    const staff = {
-      account: 'three-month-partner',
-      password: 'PartnerTest1234',
-    };
-    await post('users/members', {
-      ...staff,
-      username: '合伙人',
-      phone: nextPhone(),
-      roleId: role.id,
-    });
-    const partner = await login(staff);
+    const apartment = await createApartment(
+      app,
+      headers,
+      '三月公寓',
+      '模拟路1号',
+    );
+    headers = apartment.headers;
+    apartmentId = apartment.id;
+    enterFixture(app, headers);
+    await db.query('UPDATE apartment_access SET "billingStart"=$1', [
+      startDate,
+    ]);
+    const { headers: partner } = await createMember(app, headers, 'partner');
     await http
       .get(base + 'ledger/overview?period=2099-01')
       .set(partner)
       .expect(200);
     await http
-      .post(base + 'apartments')
+      .patch(base + 'apartments/' + apartmentId)
       .set(partner)
-      .send({ name: '越权', address: '测试' })
+      .send({ name: '越权' })
       .expect(403);
-    apartmentId = (
-      await post('apartments', { name: '三月公寓', address: '模拟路1号' })
-    ).id;
     const batch = await post('apartments/' + apartmentId + '/rooms/batch', {
       rooms: Array.from({ length: 20 }, (_, i) => ({
         roomNo: String(101 + i),
@@ -459,6 +470,7 @@ describe('20 间公寓连续三个账期经营验收', () => {
   it('从首次安装到经营退出，逐月核对实际收付、押金和毛利', async () => {
     await at(startDate);
     await setup();
+    enterFixture(app, headers);
     await sign();
     await payContract(ExpenseSource.CONTRACT, masterRent);
     await payContract(ExpenseSource.DEPOSIT, masterDeposit);

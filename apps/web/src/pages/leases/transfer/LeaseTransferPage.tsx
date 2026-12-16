@@ -2,7 +2,8 @@ import { useState } from 'react';
 import usePageBack from '../../../hooks/usePageBack';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Dialog, Toast } from 'antd-mobile';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../lib/businessRoutes';
 import {
   useRoomsControllerGetById,
   useLeaseTransferControllerCancel,
@@ -24,7 +25,7 @@ import styles from './LeaseTransfer.module.css';
 export default function LeaseTransferPage() {
   const [params] = useSearchParams();
   const location = useLocation();
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const goBack = usePageBack();
   const entryLeaseId = params.get('leaseId')?.trim();
   const selected = location.state as { leaseId?: string } | null;
@@ -79,9 +80,7 @@ export default function LeaseTransferPage() {
     entryLeaseId && lease ? (
       <Form.Item label="旧房间">
         <span>
-          {[lease.room?.apartment?.name, lease.room?.roomNo, lease.tenant?.name]
-            .filter(Boolean)
-            .join(' · ')}
+          {[lease.room?.roomNo, lease.tenant?.name].filter(Boolean).join(' · ')}
         </span>
       </Form.Item>
     ) : (
@@ -131,17 +130,9 @@ export default function LeaseTransferPage() {
                     修改计划
                   </Button>
                   <p>
-                    {[lease.room?.apartment?.name, lease.room?.roomNo]
-                      .filter(Boolean)
-                      .join(' ')}{' '}
-                    →{' '}
+                    {[lease.room?.roomNo].filter(Boolean).join(' ')} →{' '}
                     {target.data?.data
-                      ? [
-                          target.data.data.apartment?.name,
-                          target.data.data.roomNo,
-                        ]
-                          .filter(Boolean)
-                          .join(' ')
+                      ? [target.data.data.roomNo].filter(Boolean).join(' ')
                       : '目标房间'}
                   </p>
                   {target.isError && (

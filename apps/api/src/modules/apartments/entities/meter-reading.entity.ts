@@ -73,7 +73,7 @@ export class MeterReading {
   @VirtualColumn({
     type: 'jsonb',
     query: (reading) =>
-      `SELECT to_jsonb(t)-'readingId' FROM meter_transitions t WHERE t."readingId"=${reading}.id`,
+      `SELECT to_jsonb(t)-'readingId'-'scopeId' FROM meter_transitions t WHERE t."readingId"=${reading}.id`,
   })
   transition?: MeterTransitionDto | null;
 

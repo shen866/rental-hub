@@ -1,3 +1,4 @@
+import { BusinessLink } from '../../../lib/businessRoutes';
 import Form from '../../../components/Form';
 
 import { useState } from 'react';
@@ -38,6 +39,15 @@ export default function RecordReadingPage() {
           error={query.error}
           empty={tasks.length === 0}
           emptyDescription="当前没有待录入的抄表任务"
+          emptyAction={
+            <BusinessLink
+              className="inline-flex min-h-11 items-center rounded-field px-4 text-brand-ink bg-surface-info no-underline"
+              to="/meter-readings"
+              replace
+            >
+              调整抄表日期范围
+            </BusinessLink>
+          }
           onRetry={() => void query.refetch()}
         >
           {tasks.length > 1 && (

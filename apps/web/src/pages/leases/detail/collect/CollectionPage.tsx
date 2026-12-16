@@ -1,12 +1,4 @@
-import {
-  TextArea,
-  Button,
-  Card,
-  Dialog,
-  Input,
-  Selector,
-  Toast,
-} from 'antd-mobile';
+import { TextArea, Button, Card, Dialog, Input, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
@@ -18,6 +10,7 @@ import {
   type BillStatementDto,
   type PaymentMethod,
 } from '@rental-hub/api-client';
+import Selector from '../../../../components/Selector';
 import DescriptionList, {
   type DescriptionItem,
 } from '../../../../components/DescriptionList/DescriptionList';
@@ -74,7 +67,7 @@ export default function CollectionPage({
   const [params] = useSearchParams();
   const location = useLocation();
   const client = useQueryClient();
-  const { user } = useAuth();
+  const { user, apartment } = useAuth();
   const requestId = useRef(crypto.randomUUID());
   const [checking, setChecking] = useState(false);
   const [confirmation, setConfirmation] = useState<{
@@ -215,17 +208,23 @@ export default function CollectionPage({
     statements.isSuccess &&
     receiptCents > 0 &&
     Number.isFinite(receiptCents) && (
-      <span className="meta-text" aria-live="polite">
-        预计核销 {formatMoney(Math.min(receiptCents, allocatableCents) / 100)} ·
-        未分配转预付款{' '}
-        {formatMoney(Math.max(receiptCents - allocatableCents, 0) / 100)}
+      <span className="review-summary mt-2" aria-live="polite">
+        <span>
+          预计核销 {formatMoney(Math.min(receiptCents, allocatableCents) / 100)}
+        </span>
+        <strong
+          className={
+            receiptCents > allocatableCents
+              ? 'text-status-warning'
+              : 'text-muted'
+          }
+        >
+          未分配转预付款{' '}
+          {formatMoney(Math.max(receiptCents - allocatableCents, 0) / 100)}
+        </strong>
       </span>
     );
-  const leaseLabel = [
-    contract?.room?.apartment?.name,
-    contract?.room?.roomNo,
-    contract?.tenant?.name,
-  ]
+  const leaseLabel = [contract?.room?.roomNo, contract?.tenant?.name]
     .filter(Boolean)
     .join(' · ');
   const heading = recoveryId
@@ -360,6 +359,13 @@ export default function CollectionPage({
       content={
         confirmation && (
           <div className="text-start">
+            {
+              <div className="mb-3 break-all text-left">
+                <strong>{apartment.name}</strong>
+                <p className="supporting-text">{apartment.address}</p>
+                <p className="mt-1">{leaseLabel}</p>
+              </div>
+            }
             <DescriptionList layout="rows" items={confirmation.amounts} />
             {confirmation.handling && (
               <p className="mt-2 supporting-text">{confirmation.handling}</p>
@@ -423,18 +429,22 @@ export default function CollectionPage({
             )}
             {canReadBills && !purpose && (
               <fieldset
-                className="my-3 mx-0 p-2 border border-solid border-line"
+                className="my-3 mx-0 min-w-0 rounded-field p-2 border border-solid border-line"
                 disabled={busy}
               >
-                <legend>租约账单</legend>
-                {!collectibleBills.length && <p>暂无待收账单</p>}
+                <legend className="px-1 text-ui-secondary font-semibold">
+                  租约账单
+                </legend>
+                {!collectibleBills.length && (
+                  <p className="supporting-text p-1">暂无待收账单</p>
+                )}
                 {collectibleBills.map((bill) => {
                   const order = selected.indexOf(bill.id);
                   const Row = canChooseBills ? 'label' : 'div';
                   return (
                     <Row
                       key={bill.id}
-                      className="grid grid-cols-1 items-center gap-y-1 gap-x-2 p-2 [overflow-wrap:anywhere]
+                      className="grid min-h-11 grid-cols-1 items-center gap-y-1 gap-x-2 p-2 [overflow-wrap:anywhere] [label&]:cursor-pointer [label&:has(input:checked)]:bg-surface-info
                         [label&]:grid-cols-[auto_minmax(0,1fr)] [label&_small]:col-start-2
                         [&+&]:[border-top:1px_solid_var(--line)] [&_small]:text-muted
                         [&_small]:text-ui-secondary"
@@ -486,7 +496,7 @@ export default function CollectionPage({
                   {singleBill && !unavailableIds.length
                     ? '账单待收金额'
                     : hasBills
-                      ? '所选账单待收合计'
+                      ? `所选 ${selected.length} 张账单待收合计`
                       : '租约待收合计'}
                 </span>
                 <strong className="text-income text-ui-metric leading-ui-display">
@@ -544,7 +554,11 @@ export default function CollectionPage({
                   label="收款方式"
                   rules={[{ required: true, type: 'array', min: 1 }]}
                 >
-                  <Selector className="field-selector" options={methods} />
+                  <Selector
+                    columns={3}
+                    className="field-selector [--selector-padding-inline:4px]"
+                    options={methods}
+                  />
                 </Form.Item>
               </div>
               <Form.Item name="note" label="备注">

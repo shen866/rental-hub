@@ -13,6 +13,9 @@ export enum OperationAuditOutcome {
 
 @Entity('operation_audits')
 export class OperationAudit {
+  @Column({ type: 'uuid', nullable: true }) apartmentId?: string | null;
+  @Column({ type: 'uuid', nullable: true }) membershipId?: string | null;
+  @Column({ type: 'text', nullable: true }) scope?: string | null;
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

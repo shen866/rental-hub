@@ -1,6 +1,6 @@
 // Shared entry point for host development and the Compose Watch profile.
 import { spawn, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   constants,
   copyFileSync,
@@ -18,7 +18,64 @@ try {
 } catch (error) {
   if (error.code !== 'EEXIST') throw error;
 }
+const localConfig = readFileSync('.env.local', 'utf8');
+if (localConfig.includes('GENERATE_RUNTIME_PASSWORD'))
+  writeFileSync(
+    '.env.local',
+    localConfig.replace(
+      'GENERATE_RUNTIME_PASSWORD',
+      randomBytes(32).toString('hex'),
+    ),
+  );
 process.loadEnvFile('.env.local');
+// CLI 会再次加载 .env.local，开发启动不能隐式执行离线转换。
+process.env.APARTMENT_SNAPSHOT_PLAN = '';
+
+/** 本地公寓库只替换运行账号。启动前核对迁移目标，避免误改保留的单组织库。 */
+function apartmentRuntimeUrl() {
+  const runtime = process.env.DEV_APARTMENT_DATABASE_URL;
+  if (!runtime)
+    throw new Error(
+      '请配置 DEV_APARTMENT_DATABASE_URL，存量数据需先在独立副本上完成归属转换',
+    );
+  const app = new URL(runtime);
+  const migration = new URL(process.env.DATABASE_URL);
+  if (
+    !['localhost', '127.0.0.1', '[::1]'].includes(app.hostname) ||
+    !['postgresql:', 'postgres:'].includes(app.protocol) ||
+    app.host !== migration.host ||
+    app.pathname !== migration.pathname ||
+    !app.password ||
+    app.hash ||
+    migration.hash ||
+    app.search ||
+    migration.search ||
+    !app.username ||
+    app.username === migration.username
+  ) {
+    throw new Error('本地公寓运行连接和迁移连接须使用同一开发库及不同账号');
+  }
+  return app;
+}
+
+function containerRuntimeUrl() {
+  const runtime = apartmentRuntimeUrl();
+  const database = runtime.pathname.slice(1);
+  if (
+    !/^[a-zA-Z0-9_-]+$/.test(database) ||
+    (process.env.DB_NAME && database !== process.env.DB_NAME)
+  )
+    throw new Error('请核对 DB_NAME 与开发库名');
+  process.env.DB_NAME = database;
+  runtime.host = 'postgres:5432';
+  return runtime.href;
+}
+
+function serveDevelopment(runtime, ...args) {
+  process.env.DATABASE_URL = runtime.href;
+  console.log('公寓独立经营 · 本地数据库 ' + runtime.pathname.slice(1));
+  serve('pnpm', ...args);
+}
 
 function run(command, ...args) {
   const result = spawnSync(command, args, {
@@ -99,6 +156,8 @@ function prepareClient() {
 
 switch (mode) {
   case 'docker':
+    process.env.APARTMENT_RUNTIME_URL = containerRuntimeUrl();
+
     serve(
       'docker',
       ...composeArgs,
@@ -124,19 +183,39 @@ switch (mode) {
   case 'db':
     compose('up', '-d', '--wait', 'postgres');
     break;
+  case 'api':
+    serveDevelopment(
+      apartmentRuntimeUrl(),
+      '--filter',
+      '@rental-hub/api',
+      'dev',
+    );
+    break;
   case 'setup':
-  case 'host':
+  case 'host': {
+    const runtime = apartmentRuntimeUrl();
     run('pnpm', 'install', '--prefer-offline', '--frozen-lockfile');
     compose('up', '-d', '--wait', 'postgres');
     run('pnpm', 'db:migrate');
+    process.env.APARTMENT_RUNTIME_URL = runtime.href;
+    run('pnpm', '--filter', '@rental-hub/api', 'apartment:prepare');
+    delete process.env.APARTMENT_RUNTIME_URL;
     prepareClient();
     if (mode === 'host') {
       console.log(
         `客户端 http://localhost:${process.env.WEB_HTTP_PORT || 5178}`,
       );
-      serve('pnpm', '--parallel', '--filter', './apps/*', 'run', 'dev');
+      serveDevelopment(
+        runtime,
+        '--parallel',
+        '--filter',
+        './apps/*',
+        'run',
+        'dev',
+      );
     }
     break;
+  }
   default:
     throw new Error(`未知开发命令 ${mode}`);
 }

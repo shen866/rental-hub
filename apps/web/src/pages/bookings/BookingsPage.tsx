@@ -1,7 +1,9 @@
+import usePageState from '../../hooks/usePageState';
 import { useEffect, useState } from 'react';
 import { AddOutline } from 'antd-mobile-icons';
-import { Button, InfiniteScroll, Toast } from 'antd-mobile';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Button, InfiniteScroll, SearchBar, Tabs, Toast } from 'antd-mobile';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { useBusinessNavigate } from '../../lib/businessRoutes';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   bookingsControllerList,
@@ -17,20 +19,20 @@ import useCardList from '../../hooks/useCardList';
 import { businessToday, getErrorMessage } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import BookingCard from './BookingCard';
-import BookingFilterDrawer, {
-  type BookingFilters,
-} from './BookingFilterDrawer';
+import type { BookingsControllerListParams } from '@rental-hub/api-client';
+
 import BookingFormPopup, {
   type BookingCollectionDraft,
 } from './BookingFormPopup';
 
+type BookingFilters = Pick<BookingsControllerListParams, 'status' | 'keyword'>;
 const PAGE_SIZE = 24;
 
 /** 查看和维护独立的预订记录。 */
 export default function BookingsPage() {
   const [params] = useSearchParams();
   const location = useLocation();
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const resume = (
     location.state as { bookingDraft?: BookingCollectionDraft } | null
   )?.bookingDraft;
@@ -40,7 +42,7 @@ export default function BookingsPage() {
   const [creating, setCreating] = useState(
     () => !!resume || params.get('action') === 'create',
   );
-  const [filters, setFilters] = useState<BookingFilters>(() => ({
+  const [filters, setFilters] = usePageState<BookingFilters>('filters', () => ({
     status: params.get('status') === 'OPEN' ? 'OPEN' : undefined,
     keyword: params.get('keyword')?.trim() || undefined,
   }));
@@ -56,7 +58,11 @@ export default function BookingsPage() {
   const query = useCardList(
     bookingsControllerList,
     getBookingsControllerListQueryKey,
-    { ...filters, pageSize: PAGE_SIZE },
+    {
+      ...filters,
+      keyword: filters.keyword?.trim() || undefined,
+      pageSize: PAGE_SIZE,
+    },
     { query: { enabled: canView } },
   );
 
@@ -99,10 +105,7 @@ export default function BookingsPage() {
       });
   }
 
-  function applyFilters({ status, keyword }: BookingFilters) {
-    setFilters({ status, keyword: keyword?.trim() || undefined });
-  }
-
+  const filtered = Boolean(filters.status || filters.keyword);
   const items = query.data?.data.items ?? [];
 
   const nextExpiry = items.reduce(
@@ -133,16 +136,39 @@ export default function BookingsPage() {
   }, [nextExpiry, query.dataUpdatedAt, queryClient]);
 
   return (
-    <DetailPageLayout title="预订" back="/dashboard">
+    <DetailPageLayout inShell title="预订" back="/dashboard">
       {canView && (
-        <div className="flex items-center justify-between gap-3">
-          <BookingFilterDrawer filters={filters} onApply={applyFilters} />
-          {canCreate && (
-            <Button color="primary" onClick={() => setCreating(true)}>
-              <AddOutline aria-hidden="true" /> 新增预订
-            </Button>
-          )}
-        </div>
+        <>
+          <Tabs
+            aria-label="预订状态"
+            className="content-tabs"
+            activeLineMode="fixed"
+            activeKey={filters.status ?? 'ALL'}
+            onChange={(status) =>
+              setFilters({
+                ...filters,
+                status: status === 'OPEN' ? status : undefined,
+              })
+            }
+          >
+            <Tabs.Tab className="tab-item" key="ALL" title="全部预订" />
+            <Tabs.Tab className="tab-item" key="OPEN" title="待签约" />
+          </Tabs>
+          <div className="list-toolbar">
+            <SearchBar
+              className="list-search"
+              aria-label="查找预订"
+              placeholder="搜索联系人、手机号或备注"
+              value={filters.keyword ?? ''}
+              onChange={(keyword) => setFilters({ ...filters, keyword })}
+            />
+            {canCreate && (
+              <Button color="primary" onClick={() => setCreating(true)}>
+                <AddOutline aria-hidden="true" /> 新增预订
+              </Button>
+            )}
+          </div>
+        </>
       )}
       {!canView && (
         <p className="supporting-text">当前账号没有查看预订的权限。</p>
@@ -154,10 +180,14 @@ export default function BookingsPage() {
             error={query.data ? undefined : query.error}
             empty={!items.length}
             emptyDescription={
-              filters.status || filters.keyword
-                ? '没有符合筛选条件的预订'
-                : '暂无预订记录'
+              filtered ? '没有符合筛选条件的预订' : '暂无预订记录'
             }
+            emptyHint={
+              !filtered && canCreate
+                ? '使用上方「新增预订」登记入住意向'
+                : undefined
+            }
+            onClear={filtered ? () => setFilters({}) : undefined}
             onRetry={() => void query.refetch()}
           >
             {items.map((booking) => (

@@ -1,3 +1,4 @@
+import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import { RequireAny } from '../../../common/decorators/require-any-permissions.decorator';
 import {
@@ -36,6 +37,7 @@ import {
 import { LeaseChargesService } from '../services/lease-charges.service';
 
 @ApiTags('LeaseCharges')
+@SessionScope('business')
 @Controller('staff/leases/:leaseId/charges')
 export class LeaseChargesController {
   constructor(private readonly service: LeaseChargesService) {}

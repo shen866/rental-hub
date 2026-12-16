@@ -18,25 +18,159 @@ const BASE_PATH = BASE_URL.replace(/\/$/, '');
 export const withBase = (url: string) =>
   url.startsWith('/') ? `${BASE_PATH}${url}` : url;
 
+let operating:
+  { token: string; epoch: string; membershipId: string } | undefined;
+export function bindBusiness(session?: typeof operating) {
+  operating = session;
+}
+let pageToken: string | null | undefined;
+export function bindAccount(token: string | null) {
+  operating = undefined;
+  pageToken = token;
+}
+
+/** 发送和消费异步结果时均校验页面绑定，旧标签不能借用新账号。 */
+function captureSession(checkApartment: boolean) {
+  const token = localStorage.getItem('token');
+  const epoch = localStorage.getItem('apartmentEpoch');
+  const current = operating;
+  function assertCurrent() {
+    if (
+      (pageToken !== undefined && pageToken !== token) ||
+      token !== localStorage.getItem('token') ||
+      (checkApartment &&
+        (epoch !== localStorage.getItem('apartmentEpoch') ||
+          current !== operating ||
+          (current && current.epoch !== epoch)))
+    )
+      throw new ApiError(409, '会话已切换，请刷新', null);
+  }
+  assertCurrent();
+  return { token, assertCurrent };
+}
+
+/** 下载或解码完成前发生切换时，丢弃旧会话文件。 */
+export async function readAuthenticatedFile<T>(
+  url: string,
+  read: (file: Blob) => Promise<T>,
+  signal?: AbortSignal,
+) {
+  const { token, assertCurrent } = captureSession(true);
+  if (!token || !operating) throw new ApiError(401, '请先进入公寓', null);
+  const response = await fetch(withBase(url), {
+    signal,
+    headers: { Authorization: 'Bearer ' + operating.token },
+  });
+  assertCurrent();
+  if (response.status === 403)
+    window.dispatchEvent(new Event('apartment-forbidden'));
+  if (response.status === 401)
+    window.dispatchEvent(new Event('apartment-expired'));
+  if (!response.ok) throw new ApiError(response.status, '文件加载失败', null);
+  const file = await response.blob();
+  assertCurrent();
+  const result = await read(file);
+  assertCurrent();
+  signal?.throwIfAborted();
+  return result;
+}
+
+const activeReceipts = new Set<string>();
+
+/** 网络断开、标签切换或刷新后，先回原公寓核对流水，避免以新请求号重复付款。 */
+function markPayment(membershipId: string) {
+  const prefix = 'pending:' + membershipId + ':';
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key?.startsWith(prefix) && activeReceipts.has(key))
+      throw new ApiError(409, '正在核对收付款结果，请稍候', null);
+    if (key?.startsWith(prefix))
+      throw new ApiError(
+        409,
+        '上笔收付款结果未知，请前往「管理」的「收支流水」核对后重新进入公寓',
+        null,
+      );
+  }
+  const key = prefix + crypto.randomUUID();
+  localStorage.setItem(key, new Date().toISOString());
+  activeReceipts.add(key);
+  return key;
+}
+
 export const customInstance = async <T>(
   url: string,
   options: RequestInit = {},
 ): Promise<T> => {
-  const token = localStorage.getItem('token');
-
+  const apartment =
+    url.startsWith('/api/v1/staff/') &&
+    !url.startsWith('/api/v1/staff/auth/') &&
+    !url.startsWith('/api/v1/staff/imports/model');
+  const business = apartment ? operating : undefined;
+  const { token, assertCurrent } = captureSession(
+    apartment || url.endsWith('/auth/apartment-session'),
+  );
   const headers = new Headers(options.headers);
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
+  const expectedEpoch = headers.get('X-Apartment-Epoch');
+  headers.delete('X-Apartment-Epoch');
+  if (
+    apartment &&
+    (!business || !token || (expectedEpoch && expectedEpoch !== business.epoch))
+  )
+    throw new ApiError(401, '公寓已切换，请刷新', null);
+  const credential = apartment ? business?.token : token;
+  if (credential) headers.set('Authorization', 'Bearer ' + credential);
+
+  const writing =
+    apartment &&
+    !['GET', 'HEAD'].includes(options.method?.toUpperCase() ?? 'GET');
+  const receipt =
+    writing &&
+    business &&
+    /\/(payments|refunds|disbursements|pay|settle|reverse|collect|transfer|terminate|checkout|bookings)(\/|$)/.test(
+      url,
+    )
+      ? markPayment(business.membershipId)
+      : undefined;
+
+  let response: Response;
+  try {
+    response = await fetch(withBase(url), { ...options, headers });
+  } catch (error) {
+    if (receipt) activeReceipts.delete(receipt);
+    assertCurrent();
+    if (writing) window.dispatchEvent(new Event('apartment-write-uncertain'));
+    throw error;
   }
-
-  const response = await fetch(withBase(url), { ...options, headers });
   const body = await parseBody(response);
-
+  if (receipt) activeReceipts.delete(receipt);
+  assertCurrent();
+  if (
+    writing &&
+    (response.status >= 500 ||
+      (response.ok && response.status !== 204 && body === undefined))
+  ) {
+    window.dispatchEvent(new Event('apartment-write-uncertain'));
+    throw new ApiError(response.status, '提交结果未知，请先核对公寓数据', body);
+  }
+  if (receipt) localStorage.removeItem(receipt);
   if (!response.ok) {
+    if (apartment && response.status === 403)
+      window.dispatchEvent(new Event('apartment-forbidden'));
+    const accountInvalid =
+      body &&
+      typeof body === 'object' &&
+      'code' in body &&
+      body.code === 'ACCOUNT_SESSION_INVALID';
+    if (apartment && response.status === 401 && !accountInvalid) {
+      window.dispatchEvent(new Event('apartment-expired'));
+      throw new ApiError(401, extractMessage(body), body);
+    }
     if (
       response.status === 401 &&
       token === localStorage.getItem('token') &&
-      (!url.includes('/api/v1/staff/auth/') || url.endsWith('/auth/profile'))
+      (accountInvalid ||
+        !url.includes('/api/v1/staff/auth/') ||
+        url.endsWith('/auth/profile'))
     ) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');

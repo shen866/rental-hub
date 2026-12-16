@@ -1,4 +1,4 @@
-import { Button, Dialog, Toast } from 'antd-mobile';
+import { Dialog, Toast, type SwipeActionProps, SwipeAction } from 'antd-mobile';
 import {
   migrationSheets,
   useMigrationImportsControllerResolveMissingRoom,
@@ -71,18 +71,31 @@ export default function BatchReviewIssues({
   return (
     <section className={styles.issuePanel}>
       <h2>
-        校验问题 <small>{count}</small>
+        校验问题 <small>{count || (batch.failedRows ? '明细待核对' : 0)}</small>
       </h2>
-      {!count && <p>未发现校验问题。</p>}
+      {!count && (
+        <p>
+          {batch.failedRows
+            ? '存在未通过校验的记录，请检查台账记录或重新上传。'
+            : '未发现校验问题。'}
+        </p>
+      )}
       {mappings.map((message, i) => (
         <article key={i}>
-          <small>字段映射</small>
-          <p>{message}</p>
-          {editable && (
-            <Button size="small" onClick={onMapping}>
-              调整映射
-            </Button>
-          )}
+          <SwipeAction
+            className="select-none"
+            aria-label={`字段映射 · ${message}`}
+            rightActions={
+              editable
+                ? [{ key: 'mapping', text: '调整映射', onClick: onMapping }]
+                : []
+            }
+          >
+            <div className="py-3">
+              <small>字段映射</small>
+              <p>{message}</p>
+            </div>
+          </SwipeAction>
         </article>
       ))}
       {issues.map(({ item, kind }, i) => {
@@ -98,57 +111,64 @@ export default function BatchReviewIssues({
           def?.key === 'leases' &&
           item.field === 'roomNo' &&
           roomNo;
+        const title = [kind, def?.title, n && `第 ${n} 行`, label]
+          .filter(Boolean)
+          .join(' · ');
+        const actions: SwipeActionProps['rightActions'] = [];
+        if (editable) {
+          if (missing && row) {
+            if (!resolve.isPending)
+              actions.push(
+                {
+                  key: 'add',
+                  color: 'primary',
+                  text: '补齐房间',
+                  onClick: () => void repair(row.rowNumber, roomNo, 'addRoom'),
+                },
+                {
+                  key: 'delete',
+                  text: '删除租约',
+                  color: 'danger',
+                  onClick: () =>
+                    void repair(row.rowNumber, roomNo, 'removeLease'),
+                },
+              );
+          } else if (def && row && (label || !item.field)) {
+            actions.push({
+              key: 'edit',
+              text: '编辑' + def.rowLabel,
+              onClick: () => onEdit(def.key, row),
+            });
+          } else if (
+            def?.key === 'apartments' &&
+            !bySheet.get('apartments')?.size
+          ) {
+            actions.push({
+              key: 'add',
+              color: 'primary',
+              text: '补录公寓',
+              onClick: () => onEdit('apartments'),
+            });
+          } else if (batch.workbookReview) {
+            actions.push({
+              key: 'mapping',
+              text: '调整字段映射',
+              onClick: onMapping,
+            });
+          }
+        }
         return (
-          <article key={i + '-row'}>
-            <small>
-              {[kind, def?.title, n && `第 ${n} 行`, label]
-                .filter(Boolean)
-                .join(' · ')}
-            </small>
-            <p>{typeof item.message === 'string' && item.message}</p>
-            {editable && (
-              <div className={styles.actions}>
-                {missing && row ? (
-                  <>
-                    <Button
-                      size="small"
-                      color="primary"
-                      fill="outline"
-                      disabled={resolve.isPending}
-                      onClick={() =>
-                        void repair(row.rowNumber, roomNo, 'addRoom')
-                      }
-                    >
-                      补齐对应房间
-                    </Button>
-                    <Button
-                      size="small"
-                      color="danger"
-                      fill="outline"
-                      disabled={resolve.isPending}
-                      onClick={() =>
-                        void repair(row.rowNumber, roomNo, 'removeLease')
-                      }
-                    >
-                      删除未匹配房间的租约
-                    </Button>
-                  </>
-                ) : def && row && (label || !item.field) ? (
-                  <Button size="small" onClick={() => onEdit(def.key, row)}>
-                    编辑{def.rowLabel}
-                  </Button>
-                ) : def?.key === 'apartments' &&
-                  !bySheet.get('apartments')?.size ? (
-                  <Button size="small" onClick={() => onEdit('apartments')}>
-                    补录公寓
-                  </Button>
-                ) : batch.workbookReview ? (
-                  <Button size="small" onClick={onMapping}>
-                    调整字段映射
-                  </Button>
-                ) : null}
+          <article key={i + '-row' + String(resolve.isPending)}>
+            <SwipeAction
+              className="select-none"
+              aria-label={title}
+              rightActions={actions}
+            >
+              <div className="py-3">
+                <small>{title}</small>
+                <p>{typeof item.message === 'string' && item.message}</p>
               </div>
-            )}
+            </SwipeAction>
           </article>
         );
       })}

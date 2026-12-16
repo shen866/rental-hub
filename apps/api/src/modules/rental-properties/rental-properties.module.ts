@@ -1,3 +1,6 @@
+import { IdentityModule } from '../identity/identity.module';
+import { ApartmentRoomsController } from './apartment-rooms.controller';
+import { ApartmentRoomsService } from './apartment-rooms.service';
 import { AuditModule } from '../audit/audit.module';
 import { OperatingRecordDeletionService } from './operating-record-deletion.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -12,13 +15,19 @@ import { RoomsController } from './rooms.controller';
 import { RentalPropertiesService } from './rental-properties.service';
 @Module({
   imports: [
+    IdentityModule,
     ApartmentsModule,
     AuditModule,
     TypeOrmModule.forFeature([Room]),
     WorkOrderAvailabilityDataModule,
   ],
-  controllers: [ApartmentsController, RoomsController],
+  controllers: [
+    ApartmentsController,
+    RoomsController,
+    ApartmentRoomsController,
+  ],
   providers: [
+    ApartmentRoomsService,
     RoomsService,
     RoomLifecycleService,
     RentalPropertiesService,

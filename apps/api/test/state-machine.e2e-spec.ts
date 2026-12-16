@@ -1,9 +1,16 @@
+import {
+  createMember,
+  createTestApp,
+  createUser,
+  enterFixture,
+  nextPhone,
+  switchToNewApartment,
+} from './helpers';
 import { AcceptWorkOrderService } from '../src/modules/accounting/accept-work-order.service';
 import { BadRequestException, INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { Apartment } from '../src/modules/apartments/entities/apartment.entity';
 import {
   Room,
   RoomStatus,
@@ -46,7 +53,6 @@ import {
   WorkOrderType,
 } from '../src/modules/work-orders/entities/work-order.entity';
 import { WorkOrdersService } from '../src/modules/work-orders/work-orders.service';
-import { createTestApp, createUser, nextPhone } from './helpers';
 
 const date = (value: string) => new Date(`${value}T00:00:00Z`);
 
@@ -70,13 +76,10 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
 
   /** 创建互不共享的真实房源、拿房合同和租客，避免用例间唯一索引互相干扰。 */
   async function createPropertyFixture(roomStatus = RoomStatus.VACANT) {
+    const apartment = { id: await switchToNewApartment(app, headers) };
     const landlord = await dataSource.getRepository(Landlord).save({
       name: '状态机测试房东',
       phone: nextPhone(),
-    });
-    const apartment = await dataSource.getRepository(Apartment).save({
-      name: '状态机测试公寓',
-      address: '状态机测试地址',
     });
     const masterLease = await dataSource.getRepository(MasterLease).save({
       apartmentId: apartment.id,
@@ -151,12 +154,12 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
   }
 
   it('按公寓筛选收付款流水，并在筛选后统计总数和分页', async () => {
+    enterFixture(app, headers);
     const fixture = await createPropertyFixture();
-    const other = await createPropertyFixture();
     const paidAt = date('2026-11-16');
     const method = PaymentMethod.BANK_TRANSFER;
     const expenseRepository = dataSource.getRepository(Expense);
-    for (const property of [fixture, other]) {
+    for (const property of [fixture]) {
       const lease = await createLease(property, LeaseStatus.ACTIVE);
       await dataSource.getRepository(Payment).save({
         leaseId: lease.id,
@@ -208,10 +211,10 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
       pageSize: 1,
     };
     const disbursementCases = [
-      { filters: {}, total: 4 },
+      { filters: {}, total: 2 },
       { filters: { apartmentId: query.apartmentId }, total: 2 },
-      { filters: { method }, total: 4 },
-      { filters: { paidFrom: query.paidFrom, paidTo: query.paidTo }, total: 4 },
+      { filters: { method }, total: 2 },
+      { filters: { paidFrom: query.paidFrom, paidTo: query.paidTo }, total: 2 },
     ];
     for (const { filters, total } of disbursementCases) {
       const response = await client
@@ -252,6 +255,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
   });
 
   it('期初部分已付在继续付款和刷新后保留，最终金额与 PAID 正确', async () => {
+    enterFixture(app, headers);
     const fixture = await createPropertyFixture();
     const expense = await dataSource.transaction((manager) =>
       app.get(ManualExpensesService).createOpeningPayable(
@@ -309,6 +313,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
   });
 
   it('登记退租意向后仍通过数据库唯一索引排除全部占用状态', async () => {
+    enterFixture(app, headers);
     const fixture = await createPropertyFixture(RoomStatus.OCCUPIED);
     const lease = await createLease(fixture, LeaseStatus.ACTIVE);
     await dataSource.query(
@@ -330,16 +335,15 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
   });
 
   it('工单未完成时可流转，执行完成经验收后进入终态', async () => {
+    enterFixture(app, headers);
     const fixture = await createPropertyFixture();
     const service = app.get(WorkOrdersService);
     const operator = await dataSource
       .getRepository(User)
       .findOneByOrFail({ id: operatorId });
-    const assignee = await dataSource.getRepository(User).save({
-      account: 'work-order-staff',
-      username: '工单执行人',
-      passwordHash: 'test-only',
-    });
+    const assignee = {
+      id: (await createMember(app, headers, 'operator')).userId,
+    };
     const order = await service.create(
       {
         apartmentId: fixture.apartment.id,
@@ -377,6 +381,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
   });
 
   it('房间无法恢复在租时，作废回滚租约、房态和单据', async () => {
+    enterFixture(app, headers);
     const fixture = await createPropertyFixture(RoomStatus.OCCUPIED);
     const lease = await createLease(fixture, LeaseStatus.TERMINATED);
     const { checkout, settlement } = await createSettledCheckout(lease.id);

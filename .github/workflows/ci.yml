@@ -36,6 +36,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: node scripts/test-api-healthcheck.mjs
       - run: pnpm check
+      - name: 公寓隔离恢复与回退检查
+        run: bash scripts/test-apartment-restore.sh
       - run: pnpm test:recognition
       - run: pnpm --filter @rental-hub/web exec playwright install --with-deps --only-shell chromium
       - run: pnpm --filter @rental-hub/web test:browser

@@ -1,5 +1,5 @@
 import { AddOutline, CalendarOutline } from 'antd-mobile-icons';
-import { Selector, TextArea, Toast, Switch, DatePicker } from 'antd-mobile';
+import { TextArea, Toast, Switch, DatePicker } from 'antd-mobile';
 import { useRef, useState } from 'react';
 import {
   useWorkOrderMutations,
@@ -9,6 +9,7 @@ import {
   type RoomOptionDto,
 } from '@rental-hub/api-client';
 import dayjs from 'dayjs';
+import Selector from '../../../components/Selector';
 import Form from '../../../components/Form';
 import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import { useSearchParams } from 'react-router-dom';
@@ -17,7 +18,6 @@ import { getErrorMessage } from '../../../lib/format';
 import { hasPermission } from '../../../lib/permissions';
 import { useAuth } from '../../../auth/AuthContext';
 import usePageBack from '../../../hooks/usePageBack';
-import ApartmentPicker from '../../apartments/ApartmentPicker';
 import WorkOrderRoomField from './WorkOrderRoomField';
 
 type Values = Omit<CreateWorkOrderDto, 'type' | 'expectedCompletionAt'> & {
@@ -27,7 +27,7 @@ type Values = Omit<CreateWorkOrderDto, 'type' | 'expectedCompletionAt'> & {
 
 /** 登记统一工单，并按类型和房间生成可编辑的默认事项。 */
 export default function WorkOrderCreatePage() {
-  const { user } = useAuth();
+  const { user, apartment } = useAuth();
   const [params] = useSearchParams();
   const goBack = usePageBack();
   const [form] = Form.useForm<Values>();
@@ -38,9 +38,6 @@ export default function WorkOrderCreatePage() {
     () =>
       workOrderTypeOptions.find(({ value }) => value === params.get('type'))
         ?.value ?? 'REPAIR',
-  );
-  const [initialApartmentId] = useState(
-    () => params.get('apartmentId') ?? undefined,
   );
   const canCreate = workOrderCreate.every((permission) =>
     hasPermission(user, permission),
@@ -54,10 +51,9 @@ export default function WorkOrderCreatePage() {
       Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
   });
   const pending = mutations.create.isPending;
+  const affectsRental = Form.useWatch<boolean>('affectsRental', form);
   const types = Form.useWatch<Values['type']>('type', form);
   const selectedType = types?.[0] ?? initialType;
-  const apartmentId =
-    Form.useWatch<string>('apartmentId', form) ?? initialApartmentId;
   /** 只替换空白或仍由系统生成的事项，保留用户手动编辑的内容。 */
   const updateDefaultDescription = (
     type: CreateWorkOrderDto['type'],
@@ -72,6 +68,8 @@ export default function WorkOrderCreatePage() {
     generatedDescription.current = description;
   };
 
+  if (!apartment) return null;
+  const apartmentId = apartment.apartmentId;
   return (
     <DetailPageLayout desktopDrawer title="创建工单" back="/work-orders">
       {canCreate ? (
@@ -80,7 +78,6 @@ export default function WorkOrderCreatePage() {
           form={form}
           initialValues={{
             type: [initialType],
-            apartmentId: initialApartmentId,
             affectsRental: false,
           }}
           onFinish={({
@@ -93,6 +90,7 @@ export default function WorkOrderCreatePage() {
               data: {
                 type,
                 ...values,
+                apartmentId,
                 expectedCompletionAt: expectedCompletionAt.toISOString(),
               },
             });
@@ -128,19 +126,13 @@ export default function WorkOrderCreatePage() {
                 }}
               />
             </Form.Item>
-            <Form.Item
-              name="apartmentId"
-              label="公寓"
-              rules={[{ required: true }]}
-            >
-              <ApartmentPicker
-                onChange={() => {
-                  form.setFieldValue('roomIds', []);
-                  setSelectedRooms([]);
-                  updateDefaultDescription(selectedType, []);
-                }}
-              />
-            </Form.Item>
+            {
+              <Form.Item label="办理地点">
+                {[apartment.name, apartment.address]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Form.Item>
+            }
             {apartmentId && (
               <Form.Item
                 name="roomIds"
@@ -166,6 +158,14 @@ export default function WorkOrderCreatePage() {
             >
               <Switch />
             </Form.Item>
+            {affectsRental && selectedRooms.length > 0 && (
+              <p
+                role="status"
+                className="mx-4 px-3 py-2 rounded-lg text-ui-secondary text-status-warning bg-(--surface-warning)"
+              >
+                本工单完成前，已选的 {selectedRooms.length} 间房将暂停新签。
+              </p>
+            )}
           </Form.Section>
           <Form.Section title="办理要求">
             <Form.Item
@@ -206,7 +206,7 @@ export default function WorkOrderCreatePage() {
             <Form.Item
               name="description"
               label="具体事项"
-              extra="已根据工单类型和房间生成默认文本，可按需修改。"
+              description="选择房间后自动填写，可修改。"
               rules={[{ required: true, whitespace: true }]}
             >
               <TextArea

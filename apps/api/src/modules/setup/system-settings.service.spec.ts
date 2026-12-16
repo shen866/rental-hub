@@ -1,56 +1,14 @@
-import { Repository } from 'typeorm';
-import { SystemState } from './entities/system-state.entity';
 import { SystemSettingsService } from './system-settings.service';
-
-describe('SystemSettingsService 系统配置', () => {
-  const stateRepository = {
-    findOneBy: jest.fn(),
-    update: jest.fn(),
+it('读取公寓设置，缺少归属时拒绝回退到全局设置', async () => {
+  const settings = {
+    meterReadingReminderDays: 0,
+    skipWorkOrderAcceptance: true,
   };
-  const service = new SystemSettingsService(
-    stateRepository as unknown as Repository<SystemState>,
-  );
-
-  beforeEach(() => jest.clearAllMocks());
-
-  it('配置记录不存在时返回默认抄表提醒和工单验收配置', async () => {
-    stateRepository.findOneBy.mockResolvedValue(null);
-
-    await expect(service.getSystemSettings()).resolves.toEqual({
-      meterReadingReminderDays: 7,
-      skipWorkOrderAcceptance: false,
-    });
-  });
-
-  it.each([
-    { meterReadingReminderDays: 0 },
-    { skipWorkOrderAcceptance: false },
-  ])('只写入提交的配置 %j', async (patch) => {
-    await service.updateSystemSettings(patch);
-    expect(stateRepository.update).toHaveBeenCalledWith(
-      { key: 'default' },
-      patch,
-    );
-  });
-
-  it('保存后返回最新抄表提醒和工单验收配置', async () => {
-    stateRepository.findOneBy.mockResolvedValue({
-      meterReadingReminderDays: 3,
-      skipWorkOrderAcceptance: true,
-    });
-
-    await expect(
-      service.updateSystemSettings({
-        meterReadingReminderDays: 3,
-        skipWorkOrderAcceptance: true,
-      }),
-    ).resolves.toEqual({
-      meterReadingReminderDays: 3,
-      skipWorkOrderAcceptance: true,
-    });
-    expect(stateRepository.update).toHaveBeenCalledWith(
-      { key: 'default' },
-      { meterReadingReminderDays: 3, skipWorkOrderAcceptance: true },
-    );
-  });
+  const query = jest
+    .fn()
+    .mockResolvedValueOnce([settings])
+    .mockResolvedValue([]);
+  const service = new SystemSettingsService({ manager: { query } } as never);
+  await expect(service.getSystemSettings()).resolves.toEqual(settings);
+  await expect(service.getSystemSettings()).rejects.toThrow('缺少公寓设置');
 });

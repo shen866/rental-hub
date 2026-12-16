@@ -1,3 +1,5 @@
+import { useAuth } from '../../../../../auth/AuthContext';
+import Selector from '../../../../../components/Selector';
 import LeaseTermOptions from '../../../../leases/LeaseTermOptions';
 import { leaseEndDate, termRule } from '../../../../leases/lease-term';
 import {
@@ -6,7 +8,7 @@ import {
 } from './master-lease-escalations';
 import DetailPageLayout from '../../../../../components/DetailPageLayout/DetailPageLayout';
 import { FileOutline } from 'antd-mobile-icons';
-import { Input, Selector, Toast } from 'antd-mobile';
+import { Input, Toast } from 'antd-mobile';
 import {
   useMasterLeasesControllerSign,
   type SignMasterLeaseDto,
@@ -32,6 +34,7 @@ export default function MasterLeaseSignForm({
   onClose: () => void;
   onSuccess: () => Promise<void>;
 }) {
+  const { apartment } = useAuth();
   const [form] = Form.useForm();
   const startDate = Form.useWatch<string>('startDate', form);
   const sign = useMasterLeasesControllerSign({
@@ -82,6 +85,12 @@ export default function MasterLeaseSignForm({
         if (!sign.isPending) onClose();
       }}
     >
+      {apartment && (
+        <p className="break-all supporting-text">
+          {continuing ? '续签' : '拿房'} · {apartment.name} ·{' '}
+          {apartment.address}
+        </p>
+      )}
       <Form
         className="card-frame bg-surface py-3"
         form={form}
@@ -100,7 +109,10 @@ export default function MasterLeaseSignForm({
           </Form.Submit>
         }
       >
-        <Form.Section title="房东与合同期限">
+        <Form.Section
+          title="房东与合同期限"
+          note="合同开始日用于确定租期，实际接管情况请单独填写。"
+        >
           <Form.Item
             name="landlordId"
             label="房东"
@@ -143,7 +155,10 @@ export default function MasterLeaseSignForm({
             </Form.Item>
           )}
         </Form.Section>
-        <Form.Section title="租金与付款约定">
+        <Form.Section
+          title="租金与付款约定"
+          note="起收租日期决定从哪天开始计租，付款日为每期约定的支付日期。"
+        >
           <Form.Item
             name="rentAmount"
             label="每月租金"

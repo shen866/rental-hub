@@ -1,3 +1,4 @@
+import { businessContext } from '../../../shared/database/business-context';
 import { ImportModelService } from './import-model.service';
 import { assist, remember } from '../smart/assistant';
 import { SmartActionDto } from '../dto/smart-review.dto';
@@ -106,13 +107,19 @@ export class ImportsService {
     );
   }
 
+  private templateMember() {
+    const member = businessContext.getStore()?.membershipId;
+    if (!member) throw new BadRequestException('请先进入公寓');
+    return member;
+  }
+
   /** 本地识别后再访问远端，服务故障不丢失本地结果。 */
-  private async prepareSmart(buffer: Buffer, operatorId: string) {
+  private async prepareSmart(buffer: Buffer) {
     const smart = await recognize(buffer);
     try {
       await assist(
         this.dataSource.manager,
-        operatorId,
+        this.templateMember(),
         smart,
         await this.models.active(),
       );
@@ -124,7 +131,7 @@ export class ImportsService {
 
   /** 智能批次与模板批次共用事务和业务校验，来源决策独立于可编辑行。 */
   async createSmart(buffer: Buffer, fileName: string, operatorId: string) {
-    const smart = await this.prepareSmart(buffer, operatorId);
+    const smart = await this.prepareSmart(buffer);
     const { rows, issues } = decideReview(smart);
     return this.saveNewBatch(
       {
@@ -165,7 +172,6 @@ export class ImportsService {
         throw new ConflictException('原件或批次已变化，请刷新');
       replacement = await this.prepareSmart(
         await this.source(this.dataSource.manager, batch),
-        operatorId,
       );
     }
     await this.mutatePendingBatch(
@@ -445,7 +451,29 @@ export class ImportsService {
     if (batch.status !== ImportBatchStatus.PENDING)
       return { ...batch, leaseStatusCounts };
     const rows = this.migrationRows(batch);
-    const review = migrationReview(resolveWorkbookRows(rows));
+    const resolved = resolveWorkbookRows(rows);
+    const review = migrationReview(resolved);
+    const numbers = [
+      ...new Set(
+        [...resolved.leases, ...(resolved.rooms ?? [])]
+          .map((row) => row.roomNo)
+          .filter(Boolean),
+      ),
+    ];
+    const [capacity] = await this.dataSource.manager.query<
+      { currentRooms: number; roomLimit: number; matched: number }[]
+    >(
+      `SELECT usage.rooms AS "roomLimit",usage."roomCount" AS "currentRooms",
+ (SELECT count(*)::int FROM rooms WHERE "apartmentId"=usage."apartmentId" AND "deletedAt" IS NULL AND "roomNo"=ANY($1::text[])) AS matched
+ FROM apartment_usage usage WHERE "apartmentId"=NULLIF(current_setting('app.apartment_id',true),'')::uuid`,
+      [numbers],
+    );
+    if (capacity) {
+      review.currentRooms = capacity.currentRooms;
+      review.roomLimit = capacity.roomLimit;
+      review.newRooms = numbers.length - capacity.matched;
+    }
+
     const apartment = rows.apartments[0];
     if (apartment?.apartmentName) {
       const matches = await this.findByApartmentName(
@@ -690,7 +718,11 @@ export class ImportsService {
         operatorId,
       );
       if (batch.workbookReview?.smart)
-        await remember(manager, operatorId, batch.workbookReview.smart);
+        await remember(
+          manager,
+          this.templateMember(),
+          batch.workbookReview.smart,
+        );
       await manager.getRepository(ImportBatch).update(batch.id, {
         rows,
         status: ImportBatchStatus.COMPLETED,
@@ -926,18 +958,35 @@ export class ImportsService {
     return { ...batch, ...result };
   }
 
-  /** 同名公寓沿用已有编号，新公寓从批次 UUID 派生稳定编号。 */
+  /** 导入资料必须与会话公寓一致。 */
   private async resolveBatchRows(manager: EntityManager, batch: ImportBatch) {
     const rows = this.migrationRows(batch);
     const apartment = rows.apartments[0];
-    if (!apartment) return resolveWorkbookRows(rows);
-    const existing = apartment.apartmentName
-      ? await this.findByApartmentName(manager, apartment.apartmentName)
-      : [];
-    const code = existing.length === 1 ? existing[0].code : null;
+    const scope = businessContext.getStore();
+    if (!scope) throw new BadRequestException('请先进入公寓');
+    const selected = await manager
+      .getRepository(Apartment)
+      .findOneByOrFail({ id: scope.apartmentId });
+    const code = workbookApartmentCode(rows);
+    if (
+      (apartment?.apartmentName &&
+        selected.name.toLowerCase() !==
+          apartment.apartmentName.trim().toLowerCase()) ||
+      (code &&
+        selected.code &&
+        code.toLowerCase() !== selected.code.toLowerCase()) ||
+      (apartment?.address &&
+        selected.address &&
+        apartment.address.trim() !== selected.address.trim())
+    )
+      throw new BadRequestException(
+        '文件中的公寓与当前公寓不一致，请核对名称、地址和编号',
+      );
     return resolveWorkbookRows(
       rows,
-      code ?? `GY-${batch.id.replaceAll('-', '')}`,
+      selected.code ??
+        code ??
+        (apartment ? 'GY-' + selected.id.replaceAll('-', '') : undefined),
     );
   }
 

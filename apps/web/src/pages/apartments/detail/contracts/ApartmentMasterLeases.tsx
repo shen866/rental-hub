@@ -1,6 +1,6 @@
-import { Button, InfiniteScroll, List } from 'antd-mobile';
-import { FileOutline } from 'antd-mobile-icons';
-import { useNavigate } from 'react-router-dom';
+import { InfiniteScroll, List } from 'antd-mobile';
+import PropertyActions from '../PropertyActions';
+import { useBusinessNavigate } from '../../../../lib/businessRoutes';
 import {
   getMasterLeasesControllerListQueryKey,
   masterLeasesControllerList,
@@ -24,7 +24,7 @@ export default function ApartmentMasterLeases({
 }: {
   apartment: Apartment;
 }) {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const { user } = useAuth();
   const canView = hasPermission(user, 'master_lease:view');
   const canSign =
@@ -43,6 +43,7 @@ export default function ApartmentMasterLeases({
   const leases = list.data?.data.items ?? [];
   const history = leases.filter((lease) => lease.id !== currentId);
   const canRecord =
+    !currentId &&
     canSign &&
     (!canView ||
       (list.isSuccess &&
@@ -54,21 +55,24 @@ export default function ApartmentMasterLeases({
 
   return (
     <section aria-label="拿房合同" className="flex flex-col gap-3">
-      <div className="section-heading [--section-heading-margin-bottom:0px]">
-        <h2>拿房合同</h2>
-        {canRecord && (
-          <Button
-            size="small"
-            color="primary"
-            onClick={() =>
-              void navigate(`/apartments/${apartment.id}/contracts/new`)
-            }
-          >
-            <FileOutline aria-hidden="true" />
-            录入合同
-          </Button>
-        )}
-      </div>
+      {canRecord && (
+        <PropertyActions
+          primary
+          label="合同操作"
+          actions={[
+            {
+              text: '录入合同',
+              run: () =>
+                void navigate(`/apartments/${apartment.id}/contracts/new`),
+            },
+          ]}
+        />
+      )}
+      {!currentId && (
+        <div className="section-heading [--section-heading-margin-bottom:0px]">
+          <h2>拿房合同</h2>
+        </div>
+      )}
       {canView ? (
         <>
           <AsyncContent
@@ -83,7 +87,6 @@ export default function ApartmentMasterLeases({
                 key={currentId}
                 lease={current.data.data}
                 isCurrent
-                embedded
               />
             )}
           </AsyncContent>

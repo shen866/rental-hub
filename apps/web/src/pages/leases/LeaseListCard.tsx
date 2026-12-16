@@ -4,10 +4,10 @@ import type {
   LeaseListItemResponseDto,
   LeasePendingSummaryDto,
 } from '@rental-hub/api-client';
-import { useNavigate } from 'react-router-dom';
+import { useBusinessNavigate } from '../../lib/businessRoutes';
 import ActionCard from '../../components/ActionCard';
 import { mobileStatusColor } from '../../lib/status-color';
-import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
+import { formatDate, formatMoney } from '../../lib/format';
 import { leaseStatusLabels } from '../../lib/labels';
 
 /** 将命中的第一段原文标亮，保留其余文本和原始大小写。 */
@@ -27,45 +27,29 @@ function highlightMatch(value: string, keyword?: string) {
   );
 }
 
-/** 整张卡片打开租约操作面板，按权限和余额提供收款入口。 */
+/** 整卡进入租约详情，列表只展示租约与账单摘要。 */
 export default function LeaseListCard({
   lease,
   pending,
   keyword,
-  canCollect,
 }: {
   lease: LeaseListItemResponseDto;
   keyword?: string;
-  canCollect: boolean;
   pending?: LeasePendingSummaryDto | null;
 }) {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const room = lease.room?.roomNo ?? '未知房间';
-  const apartment = lease.room?.apartment?.name ?? '未知公寓';
   const tenant = lease.tenant?.name ?? '未知租客';
-  const monthlyItems = lease.monthlyFixedItems ?? [];
   const hasBalance = !!pending && pending.pending > 0;
   const checkoutDate =
     lease.status !== 'TERMINATED' &&
     !lease.managementHandoverId &&
     lease.checkoutPlan?.terminateDate;
-  const collect = canCollect && hasBalance && pending.collectible > 0;
   return (
     <ActionCard
-      className="min-w-0 border border-solid border-line rounded-ui-card [overflow-wrap:anywhere]"
-      aria-label={`${apartment} ${room} · ${tenant}的租约操作`}
+      className="card-frame h-full min-w-0 [overflow-wrap:anywhere]"
+      aria-label={`查看 ${''}${room} · ${tenant}的租约详情`}
       onView={() => void navigate(`/leases/${lease.id}`)}
-      actions={
-        collect
-          ? [
-              {
-                key: 'collect',
-                text: '收款',
-                onClick: () => void navigate(`/leases/${lease.id}/collect`),
-              },
-            ]
-          : undefined
-      }
     >
       <header className="flex items-center">
         <span
@@ -77,16 +61,17 @@ export default function LeaseListCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2">
             <h2 className="text-ui-section">
-              {highlightMatch(apartment, keyword)} ·{' '}
-              {highlightMatch(room, keyword)}
+              {
+                <>
+                  {highlightMatch(room, keyword)} ·{' '}
+                  {highlightMatch(tenant, keyword)}
+                </>
+              }
             </h2>
             <span className="text-muted text-ui-meta">
               {highlightMatch(lease.ref, keyword)}
             </span>
           </div>
-          <p className="m-0 text-ui-meta text-muted">
-            签约日期 {formatDateTime(lease.createdAt).split(' ')[0]}
-          </p>
         </div>
         <div className="ml-3 flex shrink-0 items-center gap-1 text-muted">
           <Tag
@@ -102,43 +87,24 @@ export default function LeaseListCard({
           />
         </div>
       </header>
-      <div className="mt-2 flex flex-wrap items-end gap-2">
-        <div className="flex min-w-0 flex-1 basis-auto items-end gap-2 tabular-nums">
-          <strong className="text-xl leading-ui-display">
-            <span className="sr-only">每月固定费用</span>
+      <div className="mt-3 flex flex-wrap items-end gap-2">
+        <div className="flex min-w-0 flex-1 basis-auto flex-wrap items-end gap-2 tabular-nums">
+          <strong className="text-xl leading-ui-display whitespace-nowrap">
             {formatMoney(lease.monthlyFixedAmount)}
           </strong>
-          {monthlyItems.length > 0 && (
-            <>
-              <span className="text-ui-meta text-muted">=</span>
-              <div className="flex min-w-0 flex-wrap items-end gap-x-2 gap-y-1">
-                {monthlyItems.map((item, index) => (
-                  <div key={index} className="flex max-w-full items-end gap-1">
-                    {index > 0 && (
-                      <span className="text-ui-meta text-muted">+</span>
-                    )}
-                    <div className="min-w-0">
-                      <span className="block text-[11px] leading-tight text-muted">
-                        {item.name}
-                      </span>
-                      <span className="block text-ui-meta">
-                        {formatMoney(item.amount)}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
+          <span className="text-ui-meta text-muted">每月固定费用</span>
         </div>
         {pending !== undefined && (
-          <span className="ml-auto text-muted text-ui-meta">
-            {hasBalance ? '账单未结清' : '账单已结清'}
+          <span
+            className={`ml-auto text-ui-secondary ${hasBalance ? 'text-status-warning font-semibold' : 'text-muted'}`}
+          >
+            {hasBalance
+              ? '未结清 ' + formatMoney(pending.pending)
+              : '账单已结清'}
           </span>
         )}
       </div>
       <footer className="flex justify-between gap-2 text-muted text-ui-meta items-baseline flex-wrap mt-2 pt-2 [border-top:1px_solid_var(--line)]">
-        <span>租客：{highlightMatch(tenant, keyword)}</span>
         <span>
           租期 {formatDate(lease.startDate)}{' '}
           {lease.endDate ? `至 ${formatDate(lease.endDate)}` : '起 · 不定期'}

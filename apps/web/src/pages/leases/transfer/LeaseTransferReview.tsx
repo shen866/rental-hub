@@ -1,6 +1,6 @@
 import { RightOutline } from 'antd-mobile-icons';
-import { Selector } from 'antd-mobile';
 import type { TransferSettlementQuoteDto } from '@rental-hub/api-client';
+import Selector from '../../../components/Selector';
 import DescriptionList from '../../../components/DescriptionList/DescriptionList';
 import Form from '../../../components/Form';
 import { formatMoney } from '../../../lib/format';

@@ -58,7 +58,7 @@ export default function BookingFormPopup({
     onSubmit({
       ...values,
       roomLabel: room
-        ? `${room.apartmentName} · ${room.roomNo}`
+        ? room.roomNo
         : draft?.roomId === values.roomId[0]
           ? draft.roomLabel
           : undefined,

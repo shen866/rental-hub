@@ -12,12 +12,11 @@
 
 ## 项目文档与进度跟踪
 
-供 Agent 开发和评审时直接遵循的规范保留在仓库，包括各级 `AGENTS.md`、[响应式 UI/UX 规范](apps/web/UI-GUIDELINES.md)和[移动端管理系统设计语言规范](docs/移动端管理系统设计语言规范.md)。执行规范以当前分支的仓库文件为准。
+开发与评审遵循当前分支各级 `AGENTS.md`。前端统一规范见 [apps/web/AGENTS.md](apps/web/AGENTS.md)，页面视觉与交互见[前端设计系统](apps/web/DESIGN-SYSTEM.md)。
 
-项目进度、验收记录、业务与系统设计、部署与运维手册统一在 Notion 维护，不在仓库重复保存。
-
-- 从[项目总览](https://app.notion.com/p/43505f375f0581729dafcd619dbfe4ff)进入[项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)，按验收目标跟踪需求、开发进展、验证结果和下一步。验收与生产发布分别记录。
-- 设计变更维护在[系统设计档案](https://app.notion.com/p/43405f375f0581fb9ddddf999d74792f)。查阅[领域设计](https://app.notion.com/p/43405f375f058191807bf3b7024cb9c8)和[用户故事](https://app.notion.com/p/43405f375f0581c2b3efee35bdcea44b)，从[功能索引](https://app.notion.com/p/43405f375f058147a4c7f45d6d647566)定位对应分册，在进度事项中关联设计链接。
+- [领域模型](docs/domain/model.md)随代码维护，定义业务术语、领域边界与状态转换。
+- 需求及其实现文档只在 Notion 维护，包括[用户故事](https://app.notion.com/p/43405f375f0581c2b3efee35bdcea44b)、[功能索引](https://app.notion.com/p/43405f375f058147a4c7f45d6d647566)和功能分册。在[项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)按验收目标记录进展、阻塞、验证和下一步。验收与生产发布分别记录。
+- [README](README.md) 面向开发者，不含产品教程。保留[开发指南](docs/development.md)、[部署与运维手册](deploy/README.md)、各级 Agent 规则和前端规范。安装、初始化、运行、验证和恢复均不得依赖 Notion。
 
 Agent 新增、修改或删除文档须有用户明确要求或事先确认。发现需要同步的内容时，先说明涉及的 Notion 页面或仓库规范文件及改动范围。此规则同样适用于各端规范中的文档同步要求。
 
@@ -35,6 +34,7 @@ rental-hub/
 ├── docker-compose.yml          # 生产运行配置，使用发布目录指定的镜像
 ├── docker-compose.build.yml    # 生产源码构建覆盖，由安装脚本使用
 ├── docker-compose.dev.yml      # 开发数据库；--profile full 为容器化兜底
+├── docs/domain/model.md       # 领域模型
 ├── deploy/                     # 安装、备份、迁移、升级、恢复脚本
 ├── scripts/dev.mjs             # pnpm dev：数据库 + 迁移 + 宿主 api/web
 ├── .github/workflows/          # GitHub CI 校验代码、源码安装与恢复
@@ -48,7 +48,7 @@ rental-hub/
 
 安装 Docker，执行 `nvm install`、`corepack enable`。日常使用 `pnpm dev` 启动数据库、迁移、生成客户端并运行 API 和 Web。`pnpm dev:setup` 只准备依赖、数据库和客户端，适合随后单独启动某一端。全容器开发使用 `pnpm dev:docker` 开启 Compose Watch，`pnpm dev:down` 停止容器。
 
-GitHub CI 校验 PR 和 main。生产发布时推送到 GitHub 的 main，等 Gitee 镜像同步后，在对应的 Gitee Go 流水线运行中核对提交号并手动执行「部署 production」。腾讯云 Agent 从该提交构建并安装。首次配置、备份与恢复步骤见[部署与运维手册](https://app.notion.com/p/43505f375f058144be73efdd374ade3a)。
+首次开发按[开发指南](docs/development.md)配置公寓库和受限运行账号。旧单组织数据只允许在独立恢复副本中转换。GitHub CI 校验 PR 和 main。生产发布时推送到 GitHub 的 main，等 Gitee 镜像同步后，在对应的 Gitee Go 流水线运行中核对提交号并手动执行「部署 production」。腾讯云 Agent 从该提交构建并安装。首次配置、备份与恢复步骤见[部署与运维手册](deploy/README.md)。
 
 ## API 契约工作流（重要）
 
@@ -57,6 +57,23 @@ GitHub CI 校验 PR 和 main。生产发布时推送到 GitHub 的 main，等 Gi
 1. 修改后端接口后运行 `pnpm codegen`（会重建后端、导出 `apps/api/openapi.json`、用 orval 按 tags 拆分生成到 `packages/api-client/src/generated/`）。
 2. `src/generated` 是产物、不入库；手写层是 `custom-instance.ts`（注入 `Authorization: Bearer`，解包统一响应 `{ data: ... }`，401 时清除 token 并跳转 `/login`，错误抛 `ApiError`）。
 3. `apps/api/openapi.json` 与 `packages/api-client/src/index.ts` 需随接口提交；GitHub Actions 运行 `pnpm codegen:check` 核对已提交的契约。
+
+## Agent 本地测试运行规则
+
+**按本次改动的风险选择能验证行为的最小测试范围，验证充分后停止。** 只考虑当前任务涉及的改动，工作区其他变更不触发额外回归。CI 继续执行现有检查，保留全部测试用例和断言。
+
+| 改动或任务                               | 本地验证范围                                                                                               |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 只读分析、文档、注释、纯格式调整         | 检查相关内容和差异即可，默认不启动应用、数据库、构建或测试。                                               |
+| 局部业务逻辑、工具函数、组件             | 优先检查变更文件并运行直接相关的单测。类型或接口变化时检查受影响的包，接口变更仍遵循上方契约工作流。       |
+| 数据库迁移、约束、事务、并发、回滚或重放 | 运行对应的 PostgreSQL 集成测试，核对最终数据状态。                                                         |
+| 鉴权、权限、公寓隔离或跨模块请求流程     | 检查相关守卫和受影响的 HTTP E2E 用例，覆盖允许与拒绝路径。                                                 |
+| 页面布局、交互或跨端流程                 | 只验证受影响的页面、操作和视口。需要真实浏览器或前后端联动才能验证时，选对应场景，不默认跑整套浏览器验收。 |
+
+- **运行时机**：同一批改动完成后集中验证。排错先复现并重跑失败用例，只有影响范围扩大或现有结果不足时才扩大范围。未改动相关代码、配置或环境时，复用已有结果。
+- **全量回归**：仅在用户明确要求、需要复现 CI 故障，或公共基础设施变更影响广泛且定向验证不足时，运行必要的整套检查。提交、推送或任务收尾本身不触发 `pnpm check`、`pnpm test:api`、全量集成、E2E 或浏览器测试。
+- **专项测试**：仅在用户明确要求对应专项或当前任务确需验证相应指标、场景时，运行 `test:load`、`test:scale`、`test:quarter`、`test:operations`。`pnpm test:e2e` 默认也会运行小规模负载、规模数据和三个月经营场景，局部回归必须按文件选择。
+- **资源控制**：启动重型测试前说明验证目标和范围。优先用 Jest 的 `--runTestsByPath` 选文件，必要时用 `-t` 选用例。不要并行启动多套重型测试或与全量构建抢占资源，不提高仓库默认并发。汇报实际验证范围和仍未验证的相关风险。
 
 ## 代码规范
 

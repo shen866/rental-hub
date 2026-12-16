@@ -1,3 +1,11 @@
+import {
+  createMember,
+  createTestApp,
+  createUser,
+  enterFixture,
+  switchToNewApartment,
+} from './helpers';
+import { migrationDatabase } from './postgres.setup';
 import * as provider from '../src/modules/imports/smart/provider';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -7,7 +15,6 @@ import request from 'supertest';
 import * as XLSX from 'xlsx';
 import { DataSource } from 'typeorm';
 import { ImportModelProfiles1797638400005 } from '../src/database/migrations/1797638400005-ImportModelProfiles';
-import { createTestApp, createUser } from './helpers';
 import type { BatchReviewDto } from '../src/modules/imports/dto/batch-review.dto';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
 
@@ -80,6 +87,13 @@ describe('模型配置与智能导入', () => {
   beforeAll(async () => {
     app = await createTestApp();
     owner = await createUser(app, 'owner');
+    await app
+      .get(DataSource)
+      .query(
+        `INSERT INTO platform_user_roles SELECT $1,id FROM platform_roles WHERE name='技术管理员'`,
+        [owner.userId],
+      );
+
     await new Promise<void>((resolve) =>
       server.listen(0, '127.0.0.1', resolve),
     );
@@ -102,15 +116,16 @@ describe('模型配置与智能导入', () => {
   async function createProfile(): Promise<number> {
     const saved = await request(app.getHttpServer())
       .put(base)
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .send({ ...config, url, apiKey: 'secret-value' })
       .expect(200);
     return saved.body.data.models[0].id;
   }
 
   it('校验超级管理员、地址和密钥边界，真实 HTTP 探测不保存输入', async () => {
+    enterFixture(app, owner.headers);
     const req = request(app.getHttpServer());
-    const other = await createUser(app, 'administrator');
+    const other = await createMember(app, owner.headers, 'administrator');
     await req.get(base).set(other.headers).expect(403);
     await req
       .put(base)
@@ -124,19 +139,24 @@ describe('模型配置与智能导入', () => {
       .expect(403);
     await req
       .put(base)
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .send({ ...config, url: 'https://127.0.0.1/api' })
       .expect(400);
     const data = { ...config, url, apiKey: 'secret-value' };
     await req
       .post(base + '/probe')
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .send(data)
       .expect(200);
     expect(
-      (await req.get(base).set(owner.headers).expect(200)).body.data,
+      (await req.get(base).auth(owner.token, { type: 'bearer' }).expect(200))
+        .body.data,
     ).toEqual({ enabled: false, models: [] });
-    const saved = await req.put(base).set(owner.headers).send(data).expect(200);
+    const saved = await req
+      .put(base)
+      .auth(owner.token, { type: 'bearer' })
+      .send(data)
+      .expect(200);
     const profileId = saved.body.data.models[0].id;
     expect(saved.body.data.models[0]).toMatchObject({
       hasKey: true,
@@ -151,30 +171,36 @@ describe('模型配置与智能导入', () => {
     ).not.toContain(data.apiKey);
     await req
       .put(base)
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .send({ ...config, id: profileId, url: 'https://example.org/other' })
       .expect(400);
     await req
       .post(base + '/probe')
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .send({ ...config, id: profileId, url })
       .expect(200);
   });
   it('单模型迁移保留原开关和密钥，无需重新填写即可探测', async () => {
+    enterFixture(app, owner.headers);
     await createProfile();
     const migration = new ImportModelProfiles1797638400005();
     const req = request(app.getHttpServer());
     await req
       .put(base + '/enabled')
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .send({ enabled: true })
       .expect(200);
-    await app.get(DataSource).transaction(async (manager) => {
+    await (
+      await migrationDatabase()
+    ).transaction(async (manager) => {
       const runner = manager.queryRunner!;
       await migration.down(runner);
       await migration.up(runner);
     });
-    const result = await req.get(base).set(owner.headers).expect(200);
+    const result = await req
+      .get(base)
+      .auth(owner.token, { type: 'bearer' })
+      .expect(200);
     expect(result.body.data).toMatchObject({
       enabled: true,
       models: [{ id: 1, isDefault: true, hasKey: true }],
@@ -182,43 +208,44 @@ describe('模型配置与智能导入', () => {
     const profileId = 1;
     await req
       .post(base + '/probe')
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .send({ ...config, url, id: profileId })
       .expect(200);
     await req
       .put(base + '/enabled')
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .send({ enabled: false })
       .expect(200);
   });
   it('多份配置独立保存密钥，切换默认项保留开关，删除默认项停止调用', async () => {
+    enterFixture(app, owner.headers);
     const req = request(app.getHttpServer());
     const profileId = await createProfile();
     const added = await req
       .put(base)
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .send({ ...config, url, name: '第二份', apiKey: 'another-key' })
       .expect(200);
     const second = added.body.data.models[1].id;
     expect(added.text).not.toContain('another-key');
     await req
       .post(base + '/probe')
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .send({ ...config, url, id: second })
       .expect(400);
     await req
       .post(base + '/probe')
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .send({ ...config, url, id: profileId })
       .expect(200);
     await req
       .put(base + '/enabled')
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .send({ enabled: true })
       .expect(200);
     const selected = await req
       .put(base + '/' + second + '/default')
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .expect(200);
     expect(selected.body.data).toMatchObject({
       enabled: true,
@@ -229,7 +256,7 @@ describe('模型配置与智能导入', () => {
     });
     const result = await req
       .delete(base + '/' + second)
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .expect(200);
     expect(result.body.data).toMatchObject({
       enabled: false,
@@ -237,13 +264,14 @@ describe('模型配置与智能导入', () => {
     });
     await req
       .put(base)
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .send({ ...config, url, id: second })
       .expect(404);
   });
   it('目录仅允许超级管理员访问，复用本配置密钥并禁止跨厂商转发', async () => {
+    enterFixture(app, owner.headers);
     const req = request(app.getHttpServer());
-    const admin = await createUser(app, 'administrator');
+    const admin = await createMember(app, owner.headers, 'administrator');
     const endpoint = 'https://api.deepseek.com/chat/completions';
     const path = base + '/catalog';
     await req
@@ -251,7 +279,11 @@ describe('模型配置与智能导入', () => {
       .set(admin.headers)
       .send({ url: endpoint, apiKey: 'fixture' })
       .expect(403);
-    await req.post(path).set(owner.headers).send({ url: endpoint }).expect(400);
+    await req
+      .post(path)
+      .auth(owner.token, { type: 'bearer' })
+      .send({ url: endpoint })
+      .expect(400);
     const mock = jest.spyOn(provider, 'fetchCatalog').mockResolvedValue([
       {
         id: 'deepseek-flash',
@@ -262,19 +294,19 @@ describe('模型配置与智能导入', () => {
     try {
       const saved = await req
         .put(base)
-        .set(owner.headers)
+        .auth(owner.token, { type: 'bearer' })
         .send({ ...config, url: endpoint, apiKey: 'fixture-secret' })
         .expect(200);
       const id = saved.body.data.models[0].id;
       await req
         .post(path)
-        .set(owner.headers)
+        .auth(owner.token, { type: 'bearer' })
         .send({ url: 'https://api.openai.com/v1/responses', id })
         .expect(400);
       expect(mock).not.toHaveBeenCalled();
       const result = await req
         .post(path)
-        .set(owner.headers)
+        .auth(owner.token, { type: 'bearer' })
         .send({ url: endpoint, id })
         .expect(200);
       expect(result.body.data).toEqual({
@@ -289,34 +321,36 @@ describe('模型配置与智能导入', () => {
       expect(mock).toHaveBeenCalledWith(endpoint, 'fixture-secret');
       await req
         .post(path)
-        .set(owner.headers)
+        .auth(owner.token, { type: 'bearer' })
         .send({ url: endpoint, id, apiKey: 'draft-key' })
         .expect(200);
       expect(mock).toHaveBeenLastCalledWith(endpoint, 'draft-key');
       await req
         .post(path)
-        .set(owner.headers)
+        .auth(owner.token, { type: 'bearer' })
         .send({ url: endpoint, id })
         .expect(200);
       expect(mock).toHaveBeenLastCalledWith(endpoint, 'fixture-secret');
       await req
         .delete(base + '/' + id)
-        .set(owner.headers)
+        .auth(owner.token, { type: 'bearer' })
         .expect(200);
     } finally {
       mock.mockRestore();
     }
   });
   it('探测显示上游鉴权失败原因，不透传密钥', async () => {
+    enterFixture(app, owner.headers);
     const result = await request(app.getHttpServer())
       .post(base + '/probe')
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .send({ ...config, url, apiKey: 'invalid-secret' })
       .expect(400);
     expect(result.text).toContain('HTTP 401');
     expect(result.text).not.toContain('invalid-secret');
   });
   it('自定义 JSON 按响应路径提取结果，路径错误时探测失败', async () => {
+    enterFixture(app, owner.headers);
     const data = {
       ...config,
       url,
@@ -329,21 +363,22 @@ describe('模型配置与智能导入', () => {
     const req = request(app.getHttpServer());
     await req
       .post(base + '/probe')
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .send(data)
       .expect(200);
     await req
       .post(base + '/probe')
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .send({ ...data, responsePath: 'unknown' })
       .expect(400);
   });
   it.each(['responses', 'anthropic', 'gemini'])(
     '通过 %s 真实 HTTP 探测',
     async (format) => {
+      enterFixture(app, owner.headers);
       await request(app.getHttpServer())
         .post(base + '/probe')
-        .set(owner.headers)
+        .auth(owner.token, { type: 'bearer' })
         .send({ ...config, format, url, apiKey: 'secret-value' })
         .expect(200);
     },
@@ -384,12 +419,19 @@ describe('模型配置与智能导入', () => {
   }
   if (process.env.E2E_IMPORT_BROWSER === '1')
     it('浏览器配置、上传、复核和迁入', async () => {
+      enterFixture(app, owner.headers);
       const profileId = await createProfile();
       await request(app.getHttpServer())
         .put(base)
-        .set(owner.headers)
+        .auth(owner.token, { type: 'bearer' })
         .send({ ...config, id: profileId, url, clearKey: true })
         .expect(200);
+      await switchToNewApartment(
+        app,
+        owner.headers,
+        '合成公寓浏览器',
+        '保密地址',
+      );
       browserTest = true;
       const child = spawn(
         process.execPath,
@@ -402,7 +444,6 @@ describe('模型配置与智能导入', () => {
             CHROMIUM_PATH: process.env.CHROMIUM_PATH,
             TEST_APP_ORIGIN: await app.getUrl(),
             TEST_TOKEN: owner.token,
-            TEST_MODEL_URL: url,
           },
           stdio: ['pipe', 'inherit', 'inherit'],
         },
@@ -421,13 +462,15 @@ describe('模型配置与智能导入', () => {
       ).toHaveLength(1);
     });
   it('仅传业务词和坐标，拒绝虚构来源，手动确认后迁入并复用模板', async () => {
+    enterFixture(app, owner.headers);
     const profileId = await createProfile();
     const req = request(app.getHttpServer());
     await req
       .put(base + '/enabled')
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .send({ enabled: true })
       .expect(200);
+    await switchToNewApartment(app, owner.headers, '合成公寓乙', '保密地址');
     const file = workbook();
     const upload = async () =>
       (
@@ -508,20 +551,21 @@ describe('模型配置与智能导入', () => {
     ).toBe('历史模板');
     await req
       .put(base)
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .send({ ...config, id: profileId, url, clearKey: true })
       .expect(200);
     expect(
-      (await req.get(base).set(owner.headers)).body.data.models[0].hasKey,
+      (await req.get(base).auth(owner.token, { type: 'bearer' })).body.data
+        .models[0].hasKey,
     ).toBe(false);
     const empty = await req
       .delete(base + '/' + profileId)
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .expect(200);
     expect(empty.body.data).toEqual({ enabled: false, models: [] });
     await req
       .put(base + '/enabled')
-      .set(owner.headers)
+      .auth(owner.token, { type: 'bearer' })
       .send({ enabled: true })
       .expect(400);
   });

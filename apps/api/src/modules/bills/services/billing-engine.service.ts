@@ -90,7 +90,6 @@ import {
   type UtilityReadings,
 } from '../../../common/utils/meter-readings';
 import type { RequiredReadingMonth } from '../../../common/utils/reading-task-status';
-import { SystemState } from '../../setup/entities/system-state.entity';
 
 const DEFAULT_BILLING_LEAD_DAYS = 7;
 
@@ -972,9 +971,11 @@ export class BillingEngineService {
   }
 
   private async billingLeadDays(manager: EntityManager): Promise<number> {
-    const state = await manager.getRepository(SystemState).findOne({
-      where: { key: 'default' },
-    });
+    const state = (
+      await manager.query<{ billingLeadDays: number }[]>(
+        'SELECT "billingLeadDays" FROM apartment_settings',
+      )
+    )[0];
     return state?.billingLeadDays ?? DEFAULT_BILLING_LEAD_DAYS;
   }
 

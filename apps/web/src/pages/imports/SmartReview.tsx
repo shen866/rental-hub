@@ -1,6 +1,6 @@
 /** 智能迁入复核。仅提交当前操作，成功后用服务端重新校验的批次替换预览。 */
 import { useState } from 'react';
-import { Button, Dialog, Toast } from 'antd-mobile';
+import { Button, Dialog, Toast, SwipeAction } from 'antd-mobile';
 import {
   migrationSheets,
   useMigrationImportsControllerReviewSmart,
@@ -227,6 +227,7 @@ function FieldEditor({
         <Button
           size="small"
           fill="none"
+          className="brand-foreground"
           color="primary"
           onClick={() =>
             locate([...item.labels, ...(ref ? [ref] : item.candidates)])
@@ -359,15 +360,22 @@ function Supplements({
         补录缺少的字段 · {Object.keys(record.supplements ?? {}).length} 项
       </summary>
       {Object.entries(record.supplements ?? {}).map(([key, text]) => (
-        <p key={key}>
-          {choices.find((c) => c.field === key)?.label} · {text}{' '}
-          <Button
-            size="small"
-            onClick={() => save({ action: 'supplement', field: key })}
-          >
-            撤销补录
-          </Button>
-        </p>
+        <SwipeAction
+          key={key}
+          aria-label={`补录 ${choices.find((c) => c.field === key)?.label ?? key}`}
+          rightActions={[
+            {
+              key: 'remove',
+              color: 'danger',
+              text: '撤销补录',
+              onClick: () => save({ action: 'supplement', field: key }),
+            },
+          ]}
+        >
+          <div className="py-3 select-none">
+            {choices.find((c) => c.field === key)?.label} · {text}
+          </div>
+        </SwipeAction>
       ))}
       <div className="grid gap-2 sm:grid-cols-3">
         <label>
@@ -621,17 +629,27 @@ export default function SmartReview({
         <section>
           <h2>未解释与单格排除</h2>
           {pending.slice(0, limit).map((c) => (
-            <div className={actions} key={c.ref}>
-              <Button size="small" fill="none" onClick={() => locate([c.ref])}>
+            <SwipeAction
+              key={c.ref}
+              aria-label={`单元格 ${c.ref} 的操作`}
+              rightActions={[
+                {
+                  key: 'locate',
+                  color: 'primary',
+                  text: '定位原表',
+                  onClick: () => locate([c.ref]),
+                },
+                {
+                  key: 'toggle',
+                  text: c.status === 'excluded' ? '恢复' : '排除',
+                  onClick: () => save({ action: 'excludeCell', ref: c.ref }),
+                },
+              ]}
+            >
+              <div className="py-3 select-none">
                 {c.ref} · {c.display.slice(0, 36) || '公式'}
-              </Button>
-              <Button
-                size="small"
-                onClick={() => save({ action: 'excludeCell', ref: c.ref })}
-              >
-                {c.status === 'excluded' ? '恢复' : '排除'}
-              </Button>
-            </div>
+              </div>
+            </SwipeAction>
           ))}
           {pending.length > limit && (
             <Button size="small" onClick={() => setLimit(limit + 30)}>

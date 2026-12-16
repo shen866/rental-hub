@@ -71,7 +71,11 @@ export class RoomsService extends RoomRecordsService {
     }));
     const result = await paginate(
       this.roomsRepository,
-      { where, relations: { apartment: true }, order: { createdAt: 'DESC' } },
+      {
+        where,
+        relations: { apartment: true },
+        order: { createdAt: 'DESC', id: 'ASC' },
+      },
       query.page,
       query.pageSize,
     );

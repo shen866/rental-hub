@@ -83,6 +83,7 @@ export default function MeterReadingPopup({
             </p>
             <Button
               size="small"
+              className="brand-foreground"
               color="primary"
               fill="outline"
               loading={contextQuery.isFetching}

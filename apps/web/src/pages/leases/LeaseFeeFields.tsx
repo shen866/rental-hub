@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Button, Input, Selector } from 'antd-mobile';
+import { Button, Input } from 'antd-mobile';
 import { AddOutline, DeleteOutline, DownOutline } from 'antd-mobile-icons';
 import { useFeeTypesControllerList } from '@rental-hub/api-client';
+import Selector from '../../components/Selector';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import CompactTaskOverlay from '../../components/CompactTaskOverlay';
 
@@ -124,6 +125,7 @@ export default function LeaseFeeFields({
           <Button
             type="button"
             size="small"
+            className="brand-foreground"
             color="primary"
             fill="outline"
             disabled={

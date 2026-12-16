@@ -1,9 +1,14 @@
+import {
+  createMember,
+  createTestApp,
+  createUser,
+  enterFixture,
+} from './helpers';
 import { setTimeout as delay } from 'node:timers/promises';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { OutboxDispatcher } from '../src/modules/events/outbox-dispatcher.service';
-import { createTestApp, createUser } from './helpers';
 import { scales, seedScale, Scale } from './scale-fixture';
 
 interface PoolStats {
@@ -26,8 +31,12 @@ it('连接池耗尽时存活探针可用，就绪探针和业务请求及时返�
     db.createQueryRunner(),
   );
   try {
+    // 整分钟触发的预订和出账任务会占用等待队列，单独测量探针与业务请求。
+    for (const job of app.get(SchedulerRegistry).getCronJobs().values())
+      await job.stop();
     await app.get(OutboxDispatcher).onApplicationShutdown();
     const { headers } = await createUser(app, 'owner');
+    enterFixture(app, headers);
     try {
       await Promise.all(runners.map((r) => r.connect()));
       const results = await Promise.allSettled(
@@ -63,11 +72,11 @@ const heapBudgetMiB = 32;
 const p95BudgetMs = 2000;
 
 /** 每轮每条路由只访问一次，同一出口 IP 下保留真实限流。 */
-function operations({ rooms, occupied, years }: Scale) {
+function operations({ rooms, occupied, years }: Scale, apartmentId: string) {
   const bills = occupied * (12 * years + 2);
   return [
     ['rooms?pageSize=50', { total: rooms }],
-    ['apartments?pageSize=1', { total: 1 }],
+    ['apartments/' + apartmentId, { id: apartmentId }],
     ['leases?pageSize=50', { total: occupied * years }],
     ['payments?pageSize=20', { total: bills - occupied / 10 }],
     ['payments/summary?period=2025-12', { amount: occupied * 1120 }],
@@ -175,9 +184,14 @@ it(
         await job.stop();
       const db = app.get(DataSource);
       const pool = poolStats(db);
-      const routes = operations(scale);
+      const { headers } = await createUser(app, 'owner');
+      enterFixture(app, headers);
+      const [{ id }] = await db.query<{ id: string }[]>(
+        'SELECT id FROM apartments',
+      );
+      const routes = operations(scale, id);
       const staff = await Promise.all(
-        routes.map(() => createUser(app, 'administrator')),
+        routes.map(() => createMember(app, headers, 'administrator')),
       );
       expect(new Set(staff.map((s) => s.userId)).size).toBe(routes.length);
       await seedScale(db, staff[0].userId, scale);

@@ -1,12 +1,16 @@
-import { TextArea, Card, Dialog, Input, Selector, Toast } from 'antd-mobile';
+import {
+  Button,
+  TextArea,
+  Card,
+  Dialog,
+  Input,
+  Result,
+  Toast,
+} from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import {
-  useLocation,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../../lib/businessRoutes';
 import {
   bookingsControllerCreate,
   leaseChargesControllerIssue,
@@ -16,6 +20,7 @@ import {
   type PaymentMethod,
   type TransferLeaseDto,
 } from '@rental-hub/api-client';
+import Selector from '../../../../components/Selector';
 import Form from '../../../../components/Form';
 import type { BookingCollectionDraft } from '../../../bookings/BookingFormPopup';
 import DetailPageLayout from '../../../../components/DetailPageLayout/DetailPageLayout';
@@ -54,10 +59,10 @@ export default function BusinessCollectionPage({
   const [form] = Form.useForm<CollectionForm>();
   const [params] = useSearchParams();
   const location = useLocation();
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const goBack = usePageBack();
   const client = useQueryClient();
-  const { user } = useAuth();
+  const { user, apartment } = useAuth();
   const requestId = useRef(crypto.randomUUID());
   const [confirmation, setConfirmation] = useState<CollectionForm | null>(null);
   const draft = location.state as CollectionDraft | null;
@@ -163,11 +168,7 @@ export default function BusinessCollectionPage({
     onError: (error) =>
       Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
   });
-  const leaseLabel = [
-    contract?.room?.apartment?.name,
-    contract?.room?.roomNo,
-    contract?.tenant?.name,
-  ]
+  const leaseLabel = [contract?.room?.roomNo, contract?.tenant?.name]
     .filter(Boolean)
     .join(' · ');
   const title = incidental
@@ -210,14 +211,34 @@ export default function BusinessCollectionPage({
   }
   return (
     <DetailPageLayout
+      footer={
+        allowed &&
+        !validContext && (
+          <Button
+            block
+            color="primary"
+            size="middle"
+            onClick={() =>
+              void navigate(id ? `/leases/${id}` : '/bookings', {
+                replace: true,
+              })
+            }
+          >
+            {id ? '返回租约详情' : '返回预订'}
+          </Button>
+        )
+      }
       desktopDrawer
       title={title}
       back={id ? `/leases/${id}` : '/bookings'}
     >
       {!allowed || !validContext ? (
-        <p>
-          {allowed ? '请从对应业务重新进入收款页。' : '当前账号没有办理权限。'}
-        </p>
+        <Result
+          className="card-frame"
+          status="info"
+          title={allowed ? '缺少收款资料' : '当前账号没有办理权限。'}
+          description={allowed ? '请从对应业务重新进入收款页。' : undefined}
+        />
       ) : (
         <AsyncContent
           loading={lease.isLoading}
@@ -229,11 +250,18 @@ export default function BusinessCollectionPage({
               {heading}
             </h2>
             {booking && (
-              <p className="text-muted text-ui-secondary">
-                {[booking.contactName, booking.roomLabel, booking.checkInDate]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
+              <div className="grid gap-1 mt-3 text-ui-secondary text-muted">
+                <span>
+                  预订人 ·
+                  <strong className="text-ink">
+                    {booking.contactName || '未登记姓名'}
+                  </strong>
+                </span>
+                {booking.roomLabel && <span>房间 · {booking.roomLabel}</span>}
+                {booking.checkInDate && (
+                  <span>计划入住 · {booking.checkInDate}</span>
+                )}
+              </div>
             )}
             {(booking || transfer) && (
               <p
@@ -324,7 +352,11 @@ export default function BusinessCollectionPage({
                 label="收款方式"
                 rules={[{ required: true, type: 'array', min: 1 }]}
               >
-                <Selector className="field-selector" options={methods} />
+                <Selector
+                  columns={3}
+                  className="field-selector [--selector-padding-inline:4px]"
+                  options={methods}
+                />
               </Form.Item>
               {!booking && (
                 <Form.Item name="note" label="备注">
@@ -343,7 +375,18 @@ export default function BusinessCollectionPage({
       <Dialog
         visible={!!confirmation}
         title="核对现场结算收款"
-        content={`本次实收 ${formatMoney(Number(confirmation?.amount ?? 0))}。超出结算净额的部分按账期核销其他账单，余款转为租约预付款。`}
+        content={
+          <>
+            {
+              <div className="mb-3 break-all text-left">
+                <strong>{apartment.name}</strong>
+                <p className="supporting-text">{apartment.address}</p>
+                <p className="mt-1">{leaseLabel}</p>
+              </div>
+            }
+            {`本次实收 ${formatMoney(Number(confirmation?.amount ?? 0))}。超出结算净额的部分按账期核销其他账单，余款转为租约预付款。`}
+          </>
+        }
         actions={[
           [
             {

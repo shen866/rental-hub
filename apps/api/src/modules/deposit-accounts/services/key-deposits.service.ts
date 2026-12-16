@@ -1,3 +1,4 @@
+import { requestRecordId } from '../../../shared/database/request-record';
 import {
   recordKeyHandover,
   linkKeyBill,
@@ -59,7 +60,13 @@ export class KeyDepositsService {
     operatorId: string,
     manager: EntityManager,
   ) {
+    const recordId = await requestRecordId(
+      manager,
+      'key_records',
+      input.requestId,
+    );
     const replay = await this.replay(
+      recordId,
       leaseId,
       KeyRecordAction.ISSUE,
       input,
@@ -76,7 +83,7 @@ export class KeyDepositsService {
           )
         : null;
     return recordKeyHandover(manager, {
-      id: input.requestId,
+      id: recordId,
       leaseId,
       action: KeyRecordAction.ISSUE,
       quantity: input.quantity,
@@ -95,7 +102,13 @@ export class KeyDepositsService {
     operatorId: string,
     manager: EntityManager,
   ) {
+    const recordId = await requestRecordId(
+      manager,
+      'key_records',
+      input.requestId,
+    );
     const replay = await this.replay(
+      recordId,
       leaseId,
       KeyRecordAction.RETURN,
       input,
@@ -112,7 +125,7 @@ export class KeyDepositsService {
       snapshot.balance,
     );
     const record = await recordKeyHandover(manager, {
-      id: input.requestId,
+      id: recordId,
       leaseId,
       action: KeyRecordAction.RETURN,
       quantity: input.quantity,
@@ -198,6 +211,7 @@ export class KeyDepositsService {
 
   /** 同一操作重复提交只重放原结果，修改数量或金额必须发起新操作。 */
   private async replay(
+    recordId: string,
     leaseId: string,
     action: KeyRecordAction,
     input: KeyActionInput,
@@ -205,7 +219,7 @@ export class KeyDepositsService {
   ) {
     const record = await manager
       .getRepository(KeyRecord)
-      .findOneBy({ id: input.requestId });
+      .findOneBy({ id: recordId });
     if (!record) return null;
     if (
       record.checkoutId ||

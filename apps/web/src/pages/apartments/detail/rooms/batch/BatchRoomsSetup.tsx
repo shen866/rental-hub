@@ -1,6 +1,7 @@
 import { Input, Button } from 'antd-mobile';
 import { AddOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
+import usePopupTarget from '../../../../../hooks/usePopupTarget';
 import Form from '../../../../../components/Form';
 import AddFloorsForm from './AddFloorsForm';
 import AddNumbersForm from './AddNumbersForm';
@@ -11,47 +12,45 @@ export default function BatchRoomsSetup({
   matrix,
   pending,
   onChange,
-  onFormOpenChange,
 }: {
   matrix: RoomMatrix;
   pending: boolean;
   onChange: (matrix: RoomMatrix) => boolean;
-  onFormOpenChange: (open: boolean) => void;
 }) {
   const [mode, setMode] = useState<'floors' | 'numbers' | null>(null);
-  const openForm = (next: 'floors' | 'numbers' | null) => {
-    setMode(next);
-    onFormOpenChange(next !== null);
-  };
+  const [panel, transition] = usePopupTarget(mode);
+  const AddRoomsForm = panel === 'floors' ? AddFloorsForm : AddNumbersForm;
   return (
     <section>
-      <div className="flex gap-3">
+      <div className="flex gap-2 [&>button]:flex-1">
         <Button
           size="small"
           color="primary"
-          fill={mode === 'floors' ? 'solid' : 'outline'}
+          fill="outline"
+          className="brand-foreground"
           disabled={pending}
-          onClick={() => openForm('floors')}
+          onClick={() => setMode('floors')}
         >
           <AddOutline aria-hidden="true" />
-          添加层
+          添加楼层
         </Button>
         <Button
           size="small"
           color="primary"
-          fill={mode === 'numbers' ? 'solid' : 'outline'}
+          fill="outline"
+          className="brand-foreground"
           disabled={pending || !getMatrixAxes(matrix).floors.length}
-          onClick={() => openForm('numbers')}
+          onClick={() => setMode('numbers')}
         >
           <AddOutline aria-hidden="true" />
           添加编号
         </Button>
       </div>
-      <Form>
-        <Form.Item label="前缀">
+      <Form className="-mx-4">
+        <Form.Item label="房号前缀（选填）">
           <Input
             className="field-input"
-            aria-label="前缀"
+            aria-label="房号前缀（选填）"
             maxLength={20}
             disabled={pending}
             value={matrix.prefix}
@@ -61,20 +60,13 @@ export default function BatchRoomsSetup({
           />
         </Form.Item>
       </Form>
-      {mode === 'floors' && (
-        <AddFloorsForm
+      {panel && (
+        <AddRoomsForm
+          transition={transition}
           matrix={matrix}
           pending={pending}
           onChange={onChange}
-          onClose={() => openForm(null)}
-        />
-      )}
-      {mode === 'numbers' && (
-        <AddNumbersForm
-          matrix={matrix}
-          pending={pending}
-          onChange={onChange}
-          onClose={() => openForm(null)}
+          onClose={() => setMode(null)}
         />
       )}
     </section>

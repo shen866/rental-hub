@@ -39,10 +39,10 @@ export class PermissionsGuard implements CanActivate {
 
     const request = context.switchToHttp().getRequest<
       Request & {
-        user?: { role?: { permissions?: string[] } | null };
+        scopedPermissions?: string[];
       }
     >();
-    const granted = request.user?.role?.permissions ?? [];
+    const granted = request.scopedPermissions ?? [];
     const allAllowed =
       required === undefined ||
       required.every((permission) => hasPermission(granted, permission));

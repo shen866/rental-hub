@@ -1,120 +1,150 @@
-import {
-  AppOutline,
-  BillOutline,
-  FileOutline,
-  UserOutline,
-  UnorderedListOutline,
-} from 'antd-mobile-icons';
-import { Link, Outlet, useLocation } from 'react-router-dom';
-import { useSetupControllerGetStatus } from '@rental-hub/api-client';
+import { Dialog } from 'antd-mobile';
+import { LeftOutline } from 'antd-mobile-icons';
+import { Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
-import { availablePages, moduleLabels } from '../../lib/navigation';
+import useApartmentSwitch from '../../auth/useApartmentSwitch';
+import usePageBack from '../../hooks/usePageBack';
+import useDesktopLayout from '../../hooks/useDesktopLayout';
+import { apartmentPath, BusinessLink } from '../../lib/businessRoutes';
+import ApartmentNavigator from '../../pages/settings/ApartmentNavigator';
+import useApartmentMenu from '../../pages/settings/useApartmentMenu';
+import { PageIdentity } from '../PageIdentity';
 import styles from './ManagementShell.module.css';
 
-const businessTabs = [
-  { module: 'billing', icon: <BillOutline /> },
-  { module: 'property', icon: <UnorderedListOutline /> },
-  { module: 'rental', icon: <FileOutline /> },
-] as const;
-
-const parentPath: Record<string, string> = {
-  'meter-readings': '/dashboard',
-  'work-orders': '/dashboard',
-  expenses: '/dashboard',
-  payments: '/more',
-  bookings: '/dashboard',
-  checkouts: '/dashboard',
-  rooms: '/apartments',
-  'master-leases': '/apartments',
-  deposits: '/more',
-  settings: '/more',
-  imports: '/more',
-  'apartment-operations': '/dashboard',
-};
-
-/**
- * 承接受保护的业务路由，按当前账号权限显示桌面侧栏和移动端底部导航。
- * 无需底部导航的子路由组使用 hideBottomNav。同一路径上的查询参数变化保留当前页面实例。
- */
-export default function ManagementShell({
-  hideBottomNav = false,
-}: {
-  hideBottomNav?: boolean;
-}) {
+/** 公寓内只显示本寓入口。授权汇总、账号和公寓选择留在外层。 */
+export default function ManagementShell() {
   const location = useLocation();
-  const { user } = useAuth();
-  const organization =
-    useSetupControllerGetStatus().data?.data.organizationName;
-  const pathname = location.pathname.replace(/\/+$/, '') || '/';
-  const sectionPath = pathname.split('/')[1];
-  const currentPage = parentPath[sectionPath] ?? `/${sectionPath}`;
-  const visibleTabs = [
-    {
-      key: '/dashboard',
-      title: moduleLabels.dashboard,
-      icon: <AppOutline />,
-      active: currentPage === '/dashboard',
-    },
-    ...businessTabs.flatMap(({ module, icon }) => {
-      const pages = availablePages(module, user);
-      const [first] = pages;
-      return first
-        ? [
-            {
-              key: first.path,
-              title: moduleLabels[module],
-              icon,
-              active: pages.some(({ path }) => path === currentPage),
-            },
-          ]
-        : [];
-    }),
-    {
-      key: '/more',
-      title: moduleLabels.profile,
-      icon: <UserOutline />,
-      active: currentPage === '/more',
-    },
-  ];
-  const showBottomNav = !hideBottomNav;
-  const contentClassName = [
-    styles.content,
-    styles.contained,
-    showBottomNav && styles.withBottomNav,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const { user, apartment } = useAuth();
+  const { busy, switchApartment } = useApartmentSwitch();
+  const desktop = useDesktopLayout();
+  const back = usePageBack();
 
+  const property = apartment;
+  const dashboard = '/dashboard';
+  const pathname = location.pathname.replace(/\/+$/, '') || '/';
+  const groups = useApartmentMenu(!desktop, pathname);
+  if (!apartment) return null;
+  const resolve = (path: string) => apartmentPath(path, apartment.apartmentId);
+  const isDashboard = pathname === resolve(dashboard);
+
+  const currentPath = pathname + location.search;
+  const selected = groups
+    .flatMap((group) => group.items.map((item) => item.path))
+    .filter(
+      (path) =>
+        currentPath === resolve(path) ||
+        pathname === resolve(path) ||
+        pathname.startsWith(resolve(path) + '/'),
+    )
+    .sort((a, b) => resolve(b).length - resolve(a).length)[0];
+  function returnHome() {
+    void switchApartment();
+  }
+  function goBack() {
+    if (isDashboard) returnHome();
+    else back(dashboard);
+  }
+  const identity = property && (
+    <span className="flex min-w-0 items-center justify-center gap-1">
+      <span className="truncate">{property.name}</span>
+      {property.address && (
+        <span className="max-w-[46%] shrink-0 truncate">
+          · {property.address}
+        </span>
+      )}
+    </span>
+  );
+  function inspect() {
+    if (!property) return;
+    void Dialog.alert({
+      title: '当前公寓',
+      content: (
+        <div className="text-left break-all">
+          <strong>{property.name}</strong>
+          <p className="mt-2 text-muted">{property.address}</p>
+          <p className="mt-3">
+            {user?.username} · {user?.role?.name}
+          </p>
+        </div>
+      ),
+      confirmText: '知道了',
+    });
+  }
   return (
     <div className={styles.shell}>
-      <nav
-        className={
-          showBottomNav
-            ? styles.navigation
-            : `${styles.navigation} max-lg:hidden`
-        }
-        aria-label="主导航"
-      >
-        <Link className={styles.brand} to="/dashboard">
-          {organization || 'Rental Hub'}
-        </Link>
-        {visibleTabs.map(({ key, active, title, icon }) => (
-          <Link
-            className={styles.navLink}
-            key={key}
-            to={key}
-            aria-current={active ? 'location' : undefined}
+      {desktop && (
+        <nav className={styles.navigation} aria-label="主导航">
+          <button
+            type="button"
+            className={styles.brand + ' text-left'}
+            disabled={busy}
+            onClick={returnHome}
+            aria-label="切换公寓"
           >
-            <span className={styles.navIcon} aria-hidden="true">
-              {icon}
+            <span className="flex gap-1 items-center text-brand-ink text-ui-secondary">
+              <LeftOutline aria-hidden="true" />
+              我的公寓
             </span>
-            {title}
-          </Link>
-        ))}
-      </nav>
-      <main className={contentClassName}>
-        {/* 路径标识页面实例，同一路径上的 query 变化保留本地状态。 */}
-        <Outlet key={pathname} />
+            <span className="mt-3 line-clamp-2 break-all">
+              {property?.name ?? '公寓'}
+            </span>
+            <span className="mt-1 line-clamp-2 text-ui-meta text-muted font-normal">
+              {[property?.address, user?.role?.name]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </button>
+          {groups.map(({ title, items }, index) => (
+            <section key={title} className={index ? 'mt-6' : undefined}>
+              <h2 className="mx-3 mb-0.5 text-ui-meta text-muted font-medium">
+                {title}
+              </h2>
+              {items.map((item) => (
+                <BusinessLink
+                  key={item.path}
+                  to={item.path}
+                  className={styles.navLink}
+                  onClick={(event) => {
+                    if (currentPath === resolve(item.path))
+                      event.preventDefault();
+                  }}
+                  aria-current={selected === item.path ? 'location' : undefined}
+                >
+                  <span className={styles.navIcon} aria-hidden="true">
+                    <item.icon />
+                  </span>
+                  {item.label}
+                </BusinessLink>
+              ))}
+            </section>
+          ))}
+        </nav>
+      )}
+      <main
+        className={[styles.content, styles.contained].filter(Boolean).join(' ')}
+      >
+        <PageIdentity.Provider
+          value={{
+            label: isDashboard ? undefined : identity,
+            inspect: property ? inspect : undefined,
+            back: (
+              <button
+                type="button"
+                className="page-header-back"
+                disabled={isDashboard && busy}
+                onClick={goBack}
+                aria-label="返回"
+              >
+                <LeftOutline aria-hidden="true" />
+              </button>
+            ),
+            menu: !desktop && (
+              <ApartmentNavigator groups={groups} pathname={currentPath} />
+            ),
+          }}
+        >
+          <Outlet key={currentPath} />
+        </PageIdentity.Provider>
       </main>
     </div>
   );

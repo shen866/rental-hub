@@ -1,9 +1,10 @@
 import { CheckOutline } from 'antd-mobile-icons';
-import { Selector, Input, Toast } from 'antd-mobile';
+import { Input, Toast } from 'antd-mobile';
 import { useRoomsControllerUpdate, type Room } from '@rental-hub/api-client';
+import Selector from '../../components/Selector';
 import Form from '../../components/Form';
 import { amountRule } from '../../lib/amount-rule';
-import FullPageTaskLayout from '../../components/FullPageTaskLayout';
+import ResponsiveOverlay from '../../components/ResponsiveOverlay/ResponsiveOverlay';
 import { getErrorMessage } from '../../lib/format';
 import RoomCountFields, {
   getRoomCountInputs,
@@ -77,13 +78,15 @@ export default function RoomEditPopup({
   };
 
   return (
-    <FullPageTaskLayout
+    <ResponsiveOverlay
+      presentation="drawer"
       visible={visible}
       afterClose={afterClose}
       label={`编辑房间 ${room.roomNo}`}
       onClose={mutation.isPending ? undefined : onClose}
     >
       <Form
+        className="-mx-4"
         initialValues={{
           roomNo: room.roomNo,
           ...getRoomCountInputs(room),
@@ -95,9 +98,8 @@ export default function RoomEditPopup({
         onFinish={submit}
         footer={
           <Form.Submit
-            size="small"
+            block
             color="primary"
-
             loading={mutation.isPending}
             disabled={mutation.isPending}
           >
@@ -155,6 +157,6 @@ export default function RoomEditPopup({
           </Form.Item>
         )}
       </Form>
-    </FullPageTaskLayout>
+    </ResponsiveOverlay>
   );
 }

@@ -1,3 +1,4 @@
+import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import { SmartActionDto } from '../dto/smart-review.dto';
 import {
   Body,
@@ -76,6 +77,7 @@ const workbookUpload = FileInterceptor('file', {
  * （同文件公寓行优先，其次已迁入公寓的编号）。批次待提交时可继续办理或清除，提交即启用经营。
  */
 @ApiTags('migration-imports')
+@SessionScope('business')
 @Controller('staff/imports/migration')
 @RequirePermissions(PERMISSIONS.IMPORT_MANAGE)
 export class MigrationImportsController {

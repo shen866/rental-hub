@@ -1,3 +1,4 @@
+import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import {
   Body,
   Controller,
@@ -23,6 +24,7 @@ import { FeeTypeNameDto } from '../dto/fee-type.dto';
 import { FeeTypesService } from '../services/fee-types.service';
 
 @ApiTags('FeeTypes')
+@SessionScope('business')
 @Controller('staff/fee-types')
 export class FeeTypesController {
   constructor(private readonly types: FeeTypesService) {}

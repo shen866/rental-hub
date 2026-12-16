@@ -78,12 +78,18 @@
 
 @utility list-search {
   @apply field-search;
-  --field-border: var(--line);
+  --field-border: color-mix(in srgb, var(--line), var(--adm-color-weak) 18%);
+}
+
+/* 透明底的操作和标签使用可在深、浅色表面阅读的前景色。 */
+@utility brand-foreground {
+  --adm-color-primary: var(--brand-ink);
 }
 
 @utility field-selector {
   @apply text-ui-body leading-ui-body;
   --color: var(--field-surface);
+  --checked-text-color: var(--brand-ink);
   --checked-color: var(--adm-color-wathet);
   --border: 1px solid var(--field-border);
   --checked-border: 1px solid var(--field-focus);
@@ -138,28 +144,11 @@
   }
 }
 
-@utility page-header {
-  @apply sticky top-0 z-20 min-w-0;
-  margin-top: calc(
-    0px - var(--page-header-block-padding) - env(safe-area-inset-top, 0px)
-  );
-  margin-inline: calc(0px - var(--page-gutter) - env(safe-area-inset-left, 0px))
-    calc(0px - var(--page-gutter) - env(safe-area-inset-right, 0px));
-  padding: calc(
-      var(--page-header-block-padding) + env(safe-area-inset-top, 0px)
-    )
-    calc(var(--page-gutter) + env(safe-area-inset-right, 0px))
-    var(--page-header-block-padding)
-    calc(var(--page-gutter) + env(safe-area-inset-left, 0px));
-  background: var(--page-header-background, var(--page-bg));
-
-  & h1 {
-    @apply m-0 truncate text-ink;
-  }
-}
-
 @utility content-tabs {
   @apply max-w-full rounded-ui-card bg-surface lg:w-fit;
+  --fixed-active-line-width: 24px;
+  --active-line-border-radius: 3px;
+  --active-line-color: var(--brand-ink);
   --active-line-height: 3px;
   --active-title-color: var(--status-processing);
   --title-font-size: var(--text-secondary);
@@ -215,4 +204,19 @@
   padding: var(--space-8) var(--toolbar-inset-right) var(--space-8)
     var(--toolbar-inset-left);
   background: var(--detail-list-background, var(--page-bg));
+}
+
+@utility view-switch {
+  @apply rounded-field;
+  --segmented-background: var(--line);
+  --segmented-item-selected-color: var(--brand-ink);
+
+  & label {
+    @apply grid min-h-11 items-center rounded-field;
+  }
+
+  & label:has(input:focus-visible) {
+    outline: 2px solid var(--field-focus);
+    outline-offset: -2px;
+  }
 }

@@ -2,7 +2,8 @@ import { Button, Input, ProgressBar, Toast } from 'antd-mobile';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../lib/businessRoutes';
 import {
   leaseTransferControllerTransfer,
   getLeaseTransferControllerPreviewUrl,
@@ -65,7 +66,7 @@ export default function LeaseTransferForm({
 }) {
   const { user } = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const queryClient = useQueryClient();
   const draft = location.state as {
     leaseId?: string;
@@ -168,13 +169,10 @@ export default function LeaseTransferForm({
     water,
     power,
   };
-  const priorRoom = [lease.room?.apartment?.name, lease.room?.roomNo]
-    .filter(Boolean)
-    .join(' ');
+  const priorRoom = [lease.room?.roomNo].filter(Boolean).join(' ');
   const targetRoom = availability.data?.data.items[0];
   const targetLabel =
-    targetRoom &&
-    [targetRoom.apartmentName, targetRoom.roomNo].filter(Boolean).join(' ');
+    targetRoom && [targetRoom.roomNo].filter(Boolean).join(' ');
   const canContinue =
     (!finalStep ||
       (quote.isSuccess &&

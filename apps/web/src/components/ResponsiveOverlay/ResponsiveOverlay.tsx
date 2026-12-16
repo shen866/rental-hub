@@ -18,10 +18,11 @@ import {
   TaskFormContext,
 } from '../DetailPageLayout/footer-context';
 import { trapTabFocus } from '../../lib/trap-tab-focus';
-import OverlayContentLayout from './OverlayContentLayout';
+import OverlayHeader from './OverlayHeader';
 
 export type ResponsiveOverlayProps = {
   visible: boolean;
+  hasChanges?: boolean;
   action?: ReactNode;
   afterClose?: () => void;
   label: string;
@@ -39,14 +40,30 @@ type SurfaceLayout =
       routePage?: never;
     }
   | {
-      presentation: ExpandedPresentation;
+      presentation: ExpandedPresentation | 'drawer';
       overflowPresentation?: never;
       routePage?: boolean;
     };
 
+/** 只恢复本层打开时禁用的元素，关闭子抽屉时外层仍然隔离页面。 */
+function disableBackground(frame: HTMLElement) {
+  const background = Array.from(document.body.children).filter(
+    (el): el is HTMLElement =>
+      el instanceof HTMLElement &&
+      !el.contains(frame) &&
+      !el.inert &&
+      !['SCRIPT', 'STYLE', 'LINK'].includes(el.tagName),
+  );
+  for (const el of background) el.inert = true;
+  return () => {
+    for (const el of background) el.inert = false;
+  };
+}
+
 /** 管理容器切换、焦点及未保存表单的关闭行为。 */
 export default function ResponsiveOverlay({
   visible,
+  hasChanges = false,
   action,
   afterClose,
   label,
@@ -63,6 +80,7 @@ export default function ResponsiveOverlay({
     : presentation;
   const task = current === 'task';
   const side = current === 'side-panel';
+  const drawer = current === 'drawer';
   const fullPage = task || current === 'detail-page';
   const dialog = current === 'dialog';
   const centered = current === 'modal' || dialog;
@@ -144,7 +162,7 @@ export default function ResponsiveOverlay({
   /** 关闭入口、遮罩和 Escape 共用放弃修改确认。成功提交由调用方直接关闭。 */
   async function requestClose() {
     if (!visible || !onClose || confirming.current) return;
-    if (dirty.current) {
+    if (dirty.current || hasChanges) {
       confirming.current = true;
       try {
         if (
@@ -190,14 +208,7 @@ export default function ResponsiveOverlay({
     if (!shown || !fullPage) return;
     const frame = panel.current;
     if (!frame) return;
-    const background = Array.from(document.body.children).filter(
-      (el): el is HTMLElement =>
-        el instanceof HTMLElement &&
-        !el.contains(frame) &&
-        !el.inert &&
-        !['SCRIPT', 'STYLE', 'LINK'].includes(el.tagName),
-    );
-    for (const el of background) el.inert = true;
+    const restoreBackground = disableBackground(frame);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const size = () => {
@@ -211,19 +222,53 @@ export default function ResponsiveOverlay({
     (input?.isConnected ? input : frame).focus({ preventScroll: true });
     lastInput.current = null;
     return () => {
-      for (const el of background) el.inert = false;
+      restoreBackground();
       document.body.style.overflow = overflow;
       viewport?.removeEventListener('resize', size);
       viewport?.removeEventListener('scroll', size);
     };
   }, [desktop, fullPage, shown, viewport]);
 
+  useLayoutEffect(() => {
+    if (!drawer || !visible || !layout) return;
+    return disableBackground(layout);
+  }, [drawer, layout, visible]);
+
+  // 抽屉随可视区域调整高度和底部位置，软键盘弹起时保留操作区。
+  useLayoutEffect(() => {
+    if (!drawer || !popupVisible || !layout) return;
+    const frame = layout.closest<HTMLElement>('[role="dialog"]');
+    if (!frame) return;
+    const sync = () => {
+      const height = viewport?.height ?? window.innerHeight;
+      const offset = viewport?.offsetTop ?? 0;
+      frame.style.maxHeight =
+        (desktop ? height : Math.max(0, height - 24)) + 'px';
+      frame.style.marginBottom =
+        Math.max(0, window.innerHeight - offset - height) + 'px';
+    };
+    sync();
+    viewport?.addEventListener('resize', sync);
+    viewport?.addEventListener('scroll', sync);
+    window.addEventListener('resize', sync);
+    return () => {
+      viewport?.removeEventListener('resize', sync);
+      viewport?.removeEventListener('scroll', sync);
+      window.removeEventListener('resize', sync);
+    };
+  }, [desktop, drawer, layout, popupVisible, viewport]);
+
   const focusPanel = useCallback((element: HTMLDivElement | null) => {
     if (!element) return;
     const focused = lastInput.current;
     if (!returnFocus.current && document.activeElement instanceof HTMLElement)
       returnFocus.current = document.activeElement;
-    (focused?.isConnected ? focused : element).focus({ preventScroll: true });
+    const initial = element.querySelector<HTMLElement>(
+      'input[data-initial-focus], [data-initial-focus] input',
+    );
+    (focused?.isConnected ? focused : (initial ?? element)).focus({
+      preventScroll: true,
+    });
     lastInput.current = null;
   }, []);
 
@@ -244,7 +289,9 @@ export default function ResponsiveOverlay({
   const content =
     (shown || popupVisible) &&
     createPortal(
-      <PageFooterContext.Provider value={fullPage ? pageFooter : null}>
+      <PageFooterContext.Provider
+        value={fullPage || drawer ? pageFooter : null}
+      >
         <TaskFormContext.Provider value>
           <FormProvider
             onFormChange={(_, { changedFields }) => {
@@ -271,7 +318,6 @@ export default function ResponsiveOverlay({
               localTask={!routePage}
               title={label}
               back={close}
-              backLabel={`关闭${label}`}
               ref={panel}
               inert={!visible}
               role={routePage ? 'main' : 'dialog'}
@@ -301,16 +347,38 @@ export default function ResponsiveOverlay({
       aria-modal={side || dialog ? undefined : true}
       aria-label={dialog ? undefined : label}
       data-detail-panel={side && visible ? '' : undefined}
-      className="max-h-[inherit] overflow-y-auto overscroll-contain outline-none"
+      className={
+        drawer
+          ? 'flex max-h-[inherit] min-h-0 flex-col outline-none lg:h-full'
+          : 'max-h-[inherit] overflow-y-auto overscroll-contain outline-none'
+      }
     >
-      <OverlayContentLayout
+      <div
         ref={setLayout}
-        title={label}
-        onClose={close}
-        action={action}
+        className={
+          drawer
+            ? 'sheet-scroll min-h-0 overflow-y-auto overscroll-contain lg:flex-1'
+            : 'sheet-scroll'
+        }
       >
+        <OverlayHeader
+          title={label}
+          onClose={close}
+          className={
+            side || (drawer && desktop)
+              ? 'mb-2 -mx-4 px-4 pt-[env(safe-area-inset-top)]'
+              : 'mb-2'
+          }
+        />
         <div ref={mountContent} className="contents" />
-      </OverlayContentLayout>
+        {action && <footer className="task-actions">{action}</footer>}
+      </div>
+      {drawer && (
+        <div
+          ref={setPageFooter}
+          className="shrink-0 border-0 border-t border-solid border-line bg-surface px-4 pt-3 pb-[calc(var(--space-12)+env(safe-area-inset-bottom,0px))] empty:hidden"
+        />
+      )}
     </div>
   );
 
@@ -347,14 +415,20 @@ export default function ResponsiveOverlay({
         <Popup
           visible={popupVisible}
           destroyOnClose
-          position={side ? 'right' : 'bottom'}
+          position={side || (drawer && desktop) ? 'right' : 'bottom'}
           mask={!side}
           disableBodyScroll={!side}
           closeOnMaskClick
           afterClose={handlePopupClose}
           onClose={close}
           style={{ touchAction: 'auto' }}
-          bodyClassName={side ? 'bottom-sheet sheet-side' : 'bottom-sheet'}
+          bodyClassName={
+            drawer
+              ? 'form-drawer'
+              : side
+                ? 'bottom-sheet sheet-side'
+                : 'bottom-sheet'
+          }
         >
           {frame}
         </Popup>

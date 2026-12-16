@@ -1,5 +1,14 @@
+import {
+  activateApartment,
+  createMember,
+  createTestApp,
+  createUser,
+  enterFixture,
+  nextPhone,
+  switchToNewApartment,
+} from './helpers';
+import { migrationDatabase } from './postgres.setup';
 import { LeaseContractLifecycle1797379200000 } from '../src/database/migrations/1797379200000-LeaseContractLifecycle';
-import { saveRoleWithPermissions } from '../src/modules/identity/role-permissions';
 import { LeaseContinuationService } from '../src/modules/accounting/lease-continuation.module';
 import { LeaseLifecycleService } from '../src/modules/leases';
 import { WorkOrdersService } from '../src/modules/work-orders';
@@ -26,14 +35,7 @@ import { LedgerService } from '../src/modules/ledger/ledger.service';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
 import { Deposit } from '../src/modules/deposit-accounts/entities/deposit.entity';
-import { User } from '../src/modules/identity/entities/user.entity';
 import { Tenant } from '../src/modules/tenants/entities/tenant.entity';
-import {
-  activateApartment,
-  createTestApp,
-  createUser,
-  nextPhone,
-} from './helpers';
 
 describe('出租、装修范围与原合同续约 (e2e)', () => {
   let app: INestApplication;
@@ -54,37 +56,17 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     await app.close();
   });
 
-  it('公寓搜索按游标续载，创建和编辑保存默认水电单价', async () => {
+  it('公寓编辑保存水电单价，经营会话不能枚举公寓', async () => {
+    enterFixture(app, headers);
     const req = request(app.getHttpServer());
     const path = '/api/v1/staff/apartments';
-    const prefix = `搜索-${randomUUID()}`;
-    const created = await req
-      .post(path)
-      .set(headers)
-      .send({
-        name: ` ${prefix} 00 `,
-        address: ' 云栖路 18 号 ',
-        defaultWaterUnitPrice: 4.5,
-        defaultPowerUnitPrice: 1.2,
-      })
-      .expect(201);
-    expect(created.body.data).toMatchObject({
-      name: `${prefix} 00`,
-      address: '云栖路 18 号',
-      defaultWaterUnitPrice: 4.5,
-      defaultPowerUnitPrice: 1.2,
-    });
-    await req
-      .post(path)
-      .set(headers)
-      .send({ name: ' ', address: '云栖路' })
-      .expect(400);
-    await req
-      .post(path)
-      .set(headers)
-      .send({ name: prefix, address: ' ' })
-      .expect(400);
-    const id = created.body.data.id as string;
+    const prefix = '搜索-' + randomUUID();
+    const id = await switchToNewApartment(
+      app,
+      headers,
+      prefix + ' 00',
+      '云栖路 18 号',
+    );
     await req
       .patch(`${path}/${id}`)
       .set(headers)
@@ -99,47 +81,17 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       defaultWaterUnitPrice: null,
       defaultPowerUnitPrice: 1.5,
     });
-    await dataSource.getRepository(Apartment).insert(
-      Array.from({ length: 31 }, (_, index) => ({
-        name: `${prefix} ${String(index + 1).padStart(2, '0')}`,
-        address: '云栖路 18 号',
-      })),
-    );
-    const first = (
-      await req
-        .get(path + '/options/search')
-        .set(headers)
-        .query({ keyword: prefix })
-        .expect(200)
-    ).body.data;
-    expect(first.items).toHaveLength(30);
-    expect(first.items[0]).toEqual({ id, name: `${prefix} 00` });
-    const second = (
-      await req
-        .get(path + '/options/search')
-        .set(headers)
-        .query({
-          keyword: prefix,
-          cursor: first.nextCursor,
-        })
-        .expect(200)
-    ).body.data;
-    expect(second.items.map((option: { name: string }) => option.name)).toEqual(
-      [`${prefix} 30`, `${prefix} 31`],
-    );
-    expect(second.nextCursor).toBeUndefined();
+    await req.get(path).set(headers).expect(404);
+    await req
+      .get(path + '/options/search')
+      .set(headers)
+      .expect(404);
   });
 
   /** 每个用例创建独立房源、两间房和租客，使用真实签约与工单端点。 */
   async function fixture() {
     const req = request(app.getHttpServer());
-    const created = await req
-      .post('/api/v1/staff/apartments')
-      .set(headers)
-      .send({ name: `装修-${randomUUID()}`, address: '测试地址' })
-      .expect(201);
-    expect(created.body.data.status).toBe('PREPARING');
-    const apartmentId = created.body.data.id as string;
+    const apartmentId = await switchToNewApartment(app, headers);
     await activateApartment(app, headers, apartmentId);
     await req
       .post(`/api/v1/staff/apartments/${apartmentId}/rooms/batch`)
@@ -165,7 +117,74 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     return { req, apartmentId, rooms, lease };
   }
 
+  it('当前公寓新增单间并整批定价，拒绝重复、越权和跨公寓房间', async () => {
+    enterFixture(app, headers);
+    const other = await fixture();
+    const { req, apartmentId, rooms } = await fixture();
+    const path = '/api/v1/staff/apartments/' + apartmentId + '/rooms';
+    const operator = await createMember(app, headers, 'operator');
+    const single = { roomNo: ' A-301 ' };
+    await req.post(path).set(operator.headers).send(single).expect(403);
+    const added = await req.post(path).set(headers).send(single).expect(201);
+    expect(added.body.data.roomNo).toBe('A-301');
+    await req.post(path).set(headers).send(single).expect(409);
+    const price = (...ids: string[]) => ({
+      rooms: ids.map((id) => ({ id, targetRent: 1899.5 })),
+    });
+    const patch = (...ids: string[]) =>
+      req
+        .patch(path + '/rents')
+        .set(headers)
+        .send(price(...ids));
+    const first = rooms[0].id;
+    await req
+      .patch(path + '/rents')
+      .set(operator.headers)
+      .send(price(first))
+      .expect(403);
+    await patch(first, first).expect(400);
+    await patch(first, other.rooms[0].id).expect(404);
+    const rent = async (id: string) =>
+      (await dataSource.getRepository(Room).findOneByOrFail({ id })).targetRent;
+    expect(await rent(first)).toBeNull();
+    await patch(first, added.body.data.id).expect(200);
+    expect(await rent(first)).toBe(1899.5);
+    expect(await rent(added.body.data.id)).toBe(1899.5);
+    expect(await rent(rooms[1].id)).toBeNull();
+    expect(
+      await dataSource.getRepository(Room).findOneBy({ id: other.rooms[0].id }),
+    ).toBeNull();
+  });
+
+  it('并发新增同号单间只创建一次，整批调价不改已签租约和账单', async () => {
+    enterFixture(app, headers);
+    const { req, apartmentId, lease, rooms } = await fixture();
+    const path = '/api/v1/staff/apartments/' + apartmentId + '/rooms';
+    const create = () => req.post(path).set(headers).send({ roomNo: '301' });
+    const results = await Promise.all([create(), create()]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(await dataSource.manager.countBy(Room, { apartmentId })).toBe(3);
+    const signed = await req
+      .post('/api/v1/staff/leases')
+      .set(headers)
+      .send(lease)
+      .expect(201);
+    const leaseId = signed.body.data.id as string;
+    await req
+      .patch(path + '/rents')
+      .set(headers)
+      .send({ rooms: rooms.map(({ id }) => ({ id, targetRent: 2000 })) })
+      .expect(200);
+    expect(
+      await dataSource.manager.findOneByOrFail(Lease, { id: leaseId }),
+    ).toMatchObject({ rentAmount: 1000 });
+    expect(
+      await dataSource.manager.findBy(Bill, { leaseId, name: '房租' }),
+    ).toMatchObject([{ totalAmount: 1000 }]);
+  });
+
   it('同房并发签约只有一份租约，失败方不留下租客和房租', async () => {
+    enterFixture(app, headers);
     const { req, lease } = await fixture();
     const phones = [lease.tenant.phone, nextPhone()];
     const responses = await Promise.all(
@@ -236,6 +255,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   }
 
   it('旧工单表、遗留字段和旧状态枚举已清理', async () => {
+    enterFixture(app, headers);
     const legacyTables = await dataSource.query(`
       SELECT table_name FROM information_schema.tables
       WHERE table_schema = 'public' AND table_name IN ('work_orders', 'renovations')
@@ -261,6 +281,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   });
 
   it('新签取公寓默认水电单价，合同可以单独约定，清除标准不修改已签合同', async () => {
+    enterFixture(app, headers);
     const { req, apartmentId, rooms, lease } = await fixture();
     const path = `/api/v1/staff/apartments/${apartmentId}`;
     const rates = { defaultWaterUnitPrice: 4.65, defaultPowerUnitPrice: 1.1 };
@@ -301,6 +322,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   });
 
   it('房间接口以数量保存户型，区分零和未知并校验整数', async () => {
+    enterFixture(app, headers);
     const f = await fixture();
     const batchPath = `/api/v1/staff/apartments/${f.apartmentId}/rooms/batch`;
     await f.req
@@ -350,6 +372,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   });
 
   it('同一房间可更正和清空楼层', async () => {
+    enterFixture(app, headers);
     const f = await fixture();
     const created = await f.req
       .post(`/api/v1/staff/apartments/${f.apartmentId}/rooms/batch`)
@@ -371,6 +394,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   });
 
   it('统一工单支持多房间、筛选和相同的执行验收流程', async () => {
+    enterFixture(app, headers);
     const f = await fixture();
     const url = '/api/v1/staff/work-orders';
     const roomIds = f.rooms.map(({ id }) => id);
@@ -461,6 +485,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   });
 
   it('影响出租只限制所选房间，验收完成后释放限制', async () => {
+    enterFixture(app, headers);
     const f = await fixture();
     const id = await createRenovation(f);
     const apartment = await f.req
@@ -496,6 +521,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   });
 
   it('出租与维护独立：已签合同保持出租，验收完成只解除维护', async () => {
+    enterFixture(app, headers);
     const f = await fixture();
     const signed = await f.req
       .post('/api/v1/staff/leases')
@@ -532,6 +558,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   });
 
   it('不影响出租的工单不显示维护中，也不限制签约选房', async () => {
+    enterFixture(app, headers);
     const f = await fixture();
     await createRenovation(f, 0, 3, false);
     const room = await f.req
@@ -551,6 +578,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   it.each(['QUARTERLY', 'YEARLY'])(
     '拒绝新签 %s 付款周期',
     async (rentCycle) => {
+      enterFixture(app, headers);
       const f = await fixture();
       await f.req
         .post('/api/v1/staff/leases')
@@ -561,6 +589,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   );
 
   it('提前 30 天录入租约，签约后立即出租且不依赖收款', async () => {
+    enterFixture(app, headers);
     const f = await fixture();
     const result = await f.req
       .post('/api/v1/staff/leases')
@@ -609,6 +638,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   it.each(['initialWaterReading', 'initialPowerReading'])(
     '签约表底 %s 为空时拒绝写入；补录零读数后可以签约',
     async (meter) => {
+      enterFixture(app, headers);
       const f = await fixture();
       const sign = (readings: Record<string, number | null>) =>
         f.req
@@ -637,6 +667,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   );
 
   it('同一手机号可用于两份合同，修改其中一份的租客资料不影响另一份', async () => {
+    enterFixture(app, headers);
     const f = await fixture();
     const sign = (roomId: string) =>
       f.req
@@ -660,6 +691,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   });
 
   it('两位租客同时签同一间房，仅胜方占房并出账，另一方获得房态冲突原因', async () => {
+    enterFixture(app, headers);
     const f = await fixture();
     const contacts = [
       f.lease.tenant,
@@ -720,6 +752,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   });
 
   it('原合同续约保留 id、编号、押金与账单，记录条款变更', async () => {
+    enterFixture(app, headers);
     const f = await fixture();
     const signed = await f.req
       .post('/api/v1/staff/leases')
@@ -762,6 +795,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   });
 
   it('固定期满自动生成唯一无固定期限新约，原合同到期且房间继续占用', async () => {
+    enterFixture(app, headers);
     const f = await fixture();
     const signed = await f.req
       .post('/api/v1/staff/leases')
@@ -820,6 +854,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     expect(room.body.data.rentalStatus).toBe('RENTED');
   });
   it('续住期间办理的退房意向随新租约接续，原约正常到期', async () => {
+    enterFixture(app, headers);
     const f = await fixture();
     const { body } = await f.req
       .post('/api/v1/staff/leases')
@@ -854,6 +889,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   });
 
   it('升级已转不定期的旧合同保留编号和账单，新合同接续押金', async () => {
+    enterFixture(app, headers);
     const f = await fixture();
     const signed = await f.req
       .post('/api/v1/staff/leases')
@@ -861,10 +897,13 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       .send(f.lease)
       .expect(201);
     const { id, ref } = signed.body.data;
-    const runner = dataSource.createQueryRunner();
+    const runner = (await migrationDatabase()).createQueryRunner();
     await runner.connect();
     await runner.startTransaction();
     try {
+      await runner.query("SELECT set_config('app.apartment_id',$1,true)", [
+        f.apartmentId,
+      ]);
       const migration = new LeaseContractLifecycle1797379200000();
       const bills = await runner.manager
         .getRepository(Bill)
@@ -912,6 +951,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   });
 
   it('未约定续住时原租约到期，退房结算只解除占用，允许同房重新签约', async () => {
+    enterFixture(app, headers);
     const f = await fixture();
     const signed = await f.req
       .post('/api/v1/staff/leases')
@@ -974,6 +1014,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   });
 
   it('退租意向独立于租约期限与出账，取消仅清除意向', async () => {
+    enterFixture(app, headers);
     const f = await fixture();
     const signed = await f.req
       .post('/api/v1/staff/leases')
@@ -1044,6 +1085,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   });
 
   it('预订要求完整的联系人、手机号、房间和当天或未来的入住日期，到期后退出待签列表并自动取消', async () => {
+    enterFixture(app, headers);
     const f = await fixture();
     const path = '/api/v1/staff/bookings';
     const data = {
@@ -1055,17 +1097,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       roomId: f.rooms[0].id,
       checkInDate: businessToday(),
     };
-    const clerk = await createUser(app);
-    const role = await dataSource.transaction((manager) =>
-      saveRoleWithPermissions(manager, {
-        code: 'booking-clerk',
-        name: '签约经办',
-        permissions: ['lease:manage'],
-      }),
-    );
-    await dataSource
-      .getRepository(User)
-      .update(clerk.userId, { roleId: role.id });
+    const clerk = await createMember(app, headers, ['lease:manage']);
     await f.req.post(path).set(clerk.headers).send(data).expect(403);
     for (const field of Object.keys(data)) {
       await f.req
@@ -1089,6 +1121,16 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     const created = await f.req.post(path).set(headers).send(data).expect(201);
     const id = created.body.data.id as string;
     const bookings = dataSource.getRepository(Booking);
+    await f.req
+      .patch(path + '/' + id + '/close')
+      .set(headers)
+      .expect(409);
+    expect(await availableRooms(f, 0, 30)).not.toContain(data.roomId);
+    expect(await bookings.findOneByOrFail({ id })).toMatchObject({
+      closedAt: null,
+      depositAmount: 500,
+      paymentId: null,
+    });
     await app.get(BookingsService).cancelExpired();
     expect(await bookings.findOneByOrFail({ id })).toMatchObject({
       checkInDate: businessToday(),
@@ -1151,6 +1193,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   });
 
   it('从预订签约时仅结束来源预订，失败回滚，重复签约被拒绝', async () => {
+    enterFixture(app, headers);
     const f = await fixture();
     const bookings = dataSource.getRepository(Booking);
     const [source, other] = await bookings.save([
@@ -1205,6 +1248,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   });
 
   it('定金锁房，来源预订签约时只入账一次，多收金额留作预付款', async () => {
+    enterFixture(app, headers);
     const f = await fixture();
     const path = '/api/v1/staff/bookings';
     const roomId = f.rooms[0].id;
@@ -1222,18 +1266,25 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
         .post(path)
         .set(headers)
         .send({ ...data, requestId });
+    const secondId = randomUUID();
     const results = await Promise.all([
       reserve(data.requestId),
-      reserve(randomUUID()),
+      reserve(secondId),
     ]);
     expect(results.map((r) => r.status).sort()).toEqual([201, 400]);
     const booking = results.find((r) => r.status === 201)!.body.data as Booking;
     const id = booking.id;
-    await reserve(id).expect(201);
+    await reserve(results[0].status === 201 ? data.requestId : secondId).expect(
+      201,
+    );
     await f.req
       .post(path)
       .set(headers)
-      .send({ ...data, requestId: id, depositAmount: 1 })
+      .send({
+        ...data,
+        requestId: results[0].status === 201 ? data.requestId : secondId,
+        depositAmount: 1,
+      })
       .expect(409);
     expect(await availableRooms(f, 0, 30)).not.toContain(roomId);
     await dataSource.getRepository(Booking).save({ contactName: '尚未选房' });
@@ -1297,7 +1348,9 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       await dataSource.getRepository(Booking).findOneByOrFail({ id }),
     ).toMatchObject({ paymentId: payment.id });
     await sign({ bookingId: id }).expect(400);
-    await reserve(id).expect(201);
+    await reserve(results[0].status === 201 ? data.requestId : secondId).expect(
+      201,
+    );
     expect(await payments.countBy({ leaseId })).toBe(1);
   });
 });

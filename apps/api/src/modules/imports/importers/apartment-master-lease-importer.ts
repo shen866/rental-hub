@@ -303,17 +303,7 @@ export class ApartmentMasterLeaseImporter {
       }
       return { apartment: existing, created: false };
     }
-    const apartment = await this.apartmentsService.createImportedApartment(
-      manager,
-      {
-        name: row.apartmentName!,
-        address: row.address!,
-        defaultWaterUnitPrice: row.defaultWaterUnitPrice || null,
-        defaultPowerUnitPrice: row.defaultPowerUnitPrice || null,
-        code: row.apartmentCode,
-      },
-    );
-    return { apartment, created: true };
+    throw new BadRequestException('请先选择已建档公寓');
   }
 
   /** 房东查找或建档：按名称匹配；不存在则建档（缺电话为待补录档案，提示在 warnings 给出） */

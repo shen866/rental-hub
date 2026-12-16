@@ -1,3 +1,4 @@
+import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import { LeaseContractSide } from '../entities/lease-contract.entity';
 import {
   BadRequestException,
@@ -43,6 +44,7 @@ import {
 
 /** 租约合同照片：租客侧 / 房东侧合同影像件的上传、预览与删除 */
 @ApiTags('Leases')
+@SessionScope('business')
 @Controller('staff/leases/:leaseId/contracts')
 export class LeaseContractsController {
   constructor(private readonly leaseContractsService: LeaseContractsService) {}

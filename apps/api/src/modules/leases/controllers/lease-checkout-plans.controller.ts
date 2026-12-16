@@ -1,3 +1,4 @@
+import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import {
   Body,
   Controller,
@@ -18,6 +19,7 @@ import { PERMISSIONS } from '../../identity/permissions.constants';
 import { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
 import { LeaseCheckoutPlansService } from '../services/lease-checkout-plans.service';
 @ApiTags('Leases')
+@SessionScope('business')
 @Controller('staff/leases')
 export class LeaseCheckoutPlansController {
   constructor(private readonly plans: LeaseCheckoutPlansService) {}

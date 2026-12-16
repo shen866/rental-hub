@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 baseline=${1:-.}
 command -v jq >/dev/null
+unset APARTMENT_PASSWORD APARTMENT_DATABASE_URL
 unset API_IMAGE WEB_IMAGE POSTGRES_IMAGE DB_USER DB_NAME DB_PASSWORD JWT_SECRET SETUP_TOKEN
 unset BACKUP_DIR AGE_RECIPIENT AGE_KEY_FILE RCLONE_REMOTE BACKUP_RETAIN_DAYS VITE_BASE_PATH
 unset IMPORT_LLM_SECRET IMPORT_LLM_PRIVATE_ENDPOINT COMPOSE_FILE IMAGE_PULL_POLICY
@@ -68,7 +69,7 @@ check_release() {
     [[ $(docker inspect -f '{{.Config.Image}}' "$(compose ps -q "$service")") == "rental-hub/$service:${1##*/}" ]]
   done
   "$1/deploy/smoke.sh" "$(origin)"
-  token=$(login)
+  token=$(enter)
   check_payment rental_hub
 }
 
@@ -77,12 +78,23 @@ echo '空库安装，初始化管理员与已付款支出'
 old=$(current)
 release=$old
 cp "$site/.env" "$site/original.env"
-credentials=$(jq -nc --arg password "Test$(openssl rand -hex 10)9" '{account:"drill-owner",password:$password}')
+credentials=$(jq -nc --arg password "Test$(openssl rand -hex 10)9" '{account:"13900000000",password:$password}')
 jq --arg key "$(sed -n 's/^SETUP_TOKEN=//p' "$site/.env")" \
-  '. + {organizationName:"验收公寓",username:"演练管理员",confirmPassword:.password,setupToken:$key}' \
+  '. + {username:"演练管理员",confirmPassword:.password,setupToken:$key}' \
   <<<"$credentials" | post setup | jq -e '.data.userId != null'
-token=$(login)
-apt=$(post staff/apartments <<<'{"name":"验收楼","address":"测试地址"}' | jq -er '.data.id')
+# 系统管理员初始化后即可建寓，建寓前核对实际生效的账号额度。
+[[ $(sql rental_hub 'SELECT apartments,owned FROM effective_quotas JOIN system_admin ON id="userId"') == '-1|0' ]]
+provision() {
+  token=$(login)
+  post staff/auth/apartments <<<"{\"name\":\"$1\",\"address\":\"测试地址\",\"requestId\":\"$(sql rental_hub 'SELECT gen_random_uuid()')\"}" | jq -er '.data.apartmentId'
+}
+enter() {
+  token=$(login)
+  post staff/auth/apartment-session <<<"{\"apartmentId\":\"$apt\"}" | jq -er '.data.apartmentToken'
+}
+apt=$(provision 验收楼)
+[[ $(sql rental_hub 'SELECT "apartmentId" FROM owned_apartments JOIN system_admin USING ("userId")') == "$apt" ]]
+token=$(enter)
 post staff/expenses/manual <<EOF_JSON | jq -e '.data.id != null'
 {"apartmentId":"$apt","expenseCategory":"维修费","amount":123.45,"occurredDate":"2026-01-01","paid":true,"method":"CASH"}
 EOF_JSON
@@ -236,8 +248,8 @@ if command -v age >/dev/null && command -v age-keygen >/dev/null; then
 fi
 
 echo '备份后追加数据，验证恢复时间点、原库隔离与恢复库启动'
-later=$(post staff/apartments <<<'{"name":"备份后新增","address":"测试地址"}' | jq -er '.data.id')
-"$new/deploy/restore.sh" "$archive"
+later=$(provision 备份后新增)
+expect_failure '存在数据差异' "$new/deploy/restore.sh" "$archive"
 restored=$(sql rental_hub "SELECT datname FROM pg_database WHERE datname LIKE 'rental_restore_%'")
 [[ $restored =~ ^rental_restore_[0-9]+_[0-9]+$ ]]
 check_payment "$restored"
@@ -245,9 +257,14 @@ check_business "$restored"
 [[ $(sql "$restored" 'SELECT id FROM apartment_overview') == "$apt" ]]
 [[ $(sql rental_hub 'SELECT count(*) FROM apartment_overview') == 2 ]]
 compose stop web api
+"$new/deploy/restore.sh" --refresh
+refreshed=$(sql rental_hub "SELECT datname FROM pg_database WHERE datname LIKE 'rental_restore_%' AND datname <> '$restored'")
+[[ $refreshed =~ ^rental_restore_[0-9]+_[0-9]+$ ]]
+[[ $(sql "$refreshed" 'SELECT count(*) FROM apartment_overview') == 2 ]]
+check_payment "$refreshed"
 printf 'DB_NAME=%s\n' "$restored" >>"$site/.env"
 "$new/deploy/deploy.sh"
-token=$(login)
+token=$(enter)
 endpoint=$(origin)/api/v1/staff/apartments
 curl -fsS --max-time 10 -H "Authorization: Bearer $token" "$endpoint/$apt" | jq -e --arg id "$apt" '.data.id == $id'
 [[ $(curl -sS --max-time 10 -H "Authorization: Bearer $token" -o /dev/null -w '%{http_code}' "$endpoint/$later") == 404 ]]

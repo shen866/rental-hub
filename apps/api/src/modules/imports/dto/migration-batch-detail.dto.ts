@@ -11,6 +11,9 @@ export class MigrationReviewDto {
   matchedApartmentName?: string;
   matchedAddress?: string;
   roomCount: number;
+  currentRooms?: number;
+  newRooms?: number;
+  roomLimit?: number;
   vacantRooms: number;
   leaseCount: number;
   received: number;

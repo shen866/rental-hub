@@ -7,7 +7,7 @@ if [[ -e "$env_file" ]]; then
 fi
 tmp=$(mktemp "$install_dir/.env.XXXXXXXX")
 trap 'rm -f "$tmp"' EXIT
-for key in DB_PASSWORD JWT_SECRET SETUP_TOKEN; do
+for key in DB_PASSWORD APARTMENT_PASSWORD JWT_SECRET SETUP_TOKEN; do
   value=$(openssl rand -hex 32)
   printf '%s=%s\n' "$key" "$value" >> "$tmp"
 done

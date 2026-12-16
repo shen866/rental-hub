@@ -1,3 +1,4 @@
+import ActionCard from '../../../components/ActionCard';
 import { useEffect, useRef, useState } from 'react';
 import {
   CheckCircleFill,
@@ -13,7 +14,6 @@ import {
   Empty,
   Dialog,
   Input,
-  Selector,
   Picker,
   SearchBar,
   Switch,
@@ -22,6 +22,7 @@ import {
 } from 'antd-mobile';
 import {
   getImportModelControllerGetQueryKey,
+  useAccountAccessControllerSelf,
   useImportModelControllerGet,
   useImportModelControllerCatalog,
   useImportModelControllerProbe,
@@ -33,12 +34,11 @@ import {
   useImportModelControllerSelect,
   useImportModelControllerRemove,
 } from '@rental-hub/api-client';
-import { useAuth } from '../../../auth/AuthContext';
+import Selector from '../../../components/Selector';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import Form from '../../../components/Form';
 import usePageBack from '../../../hooks/usePageBack';
-import { hasPermission } from '../../../lib/permissions';
 import { getErrorMessage } from '../../../lib/format';
 
 type Values = Omit<SaveImportModelDto, 'format'> & {
@@ -167,8 +167,10 @@ function providerName(
 /** 总开关与默认模型独立管理。新增和编辑使用同一表单，退出后销毁密钥草稿。 */
 export default function ImportModelPage() {
   const goBack = usePageBack();
-  const { user } = useAuth();
-  const allowed = hasPermission(user, '*');
+  const grants = useAccountAccessControllerSelf().data?.data.grants;
+  const canEdit = !!grants?.some((g) => g === 'admin' || g === 'modelEdit');
+  const canProbe = !!grants?.some((g) => g === 'admin' || g === 'modelProbe');
+  const allowed = !!grants?.some((g) => g === 'model' || g === 'admin');
   const client = useQueryClient();
   const query = useImportModelControllerGet({ query: { enabled: allowed } });
   const [editor, setEditor] = useState<ImportModelViewDto | 'new'>();
@@ -184,6 +186,7 @@ export default function ImportModelPage() {
   const busy = toggle.isPending || select.isPending || remove.isPending;
   const data = query.data?.data;
   const models = data?.models ?? [];
+  const primary = models.find((item) => item.isDefault);
   const confirmDelete = async (item: ImportModelViewDto) => {
     if (
       await Dialog.confirm({
@@ -195,9 +198,11 @@ export default function ImportModelPage() {
     )
       remove.mutate({ id: item.id });
   };
-  if (allowed && editor)
+  if (allowed && (canEdit || canProbe) && editor)
     return (
       <ModelEditor
+        canEdit={canEdit}
+        canProbe={canProbe}
         item={editor === 'new' ? undefined : editor}
         close={() => setEditor(undefined)}
       />
@@ -206,10 +211,10 @@ export default function ImportModelPage() {
     <DetailPageLayout
       desktopDrawer
       title="智能导入大模型"
-      back={() => goBack('/more')}
+      back={() => goBack('/platform')}
     >
       {!allowed ? (
-        <p>仅超级管理员可管理模型配置。</p>
+        <p>当前账号没有模型配置权限。</p>
       ) : (
         <AsyncContent
           loading={query.isLoading}
@@ -224,7 +229,7 @@ export default function ImportModelPage() {
               <Switch
                 aria-label="启用大模型建议"
                 checked={!!data?.enabled}
-                disabled={busy || !models.length}
+                disabled={!canEdit || busy || !models.length}
                 onChange={(enabled) => toggle.mutate({ data: { enabled } })}
               />
             </div>
@@ -233,13 +238,30 @@ export default function ImportModelPage() {
                 ? '开启后，所有经办人的智能导入都会在本地识别存疑时调用默认模型。'
                 : '请先添加模型配置，再开启大模型建议。'}
             </p>
+            <div className="review-summary my-3">
+              <strong>
+                默认模型 · {primary?.name || primary?.model || '未指定'}
+              </strong>
+              {primary && (
+                <span>{primary.hasKey ? '密钥已保存' : '未配置密钥'}</span>
+              )}
+            </div>{' '}
+            <div className="flex items-start gap-2 text-sm leading-relaxed text-muted">
+              <CheckShieldOutline
+                className="mt-0.5 shrink-0 text-brand-ink"
+                fontSize={18}
+                aria-hidden="true"
+              />
+              仅向模型发送表头业务词、坐标和类型，不发送原文件或数据行。建议需人工复核。
+            </div>{' '}
           </div>
           <div className="flex items-center justify-between gap-3">
             <h2 className="m-0 text-base font-semibold">
               模型配置{models.length ? ' · ' + models.length : ''}
             </h2>
-            {models.length > 0 && (
+            {canEdit && models.length > 0 && (
               <Button
+                className="brand-foreground"
                 color="primary"
                 fill="none"
                 disabled={busy}
@@ -252,75 +274,82 @@ export default function ImportModelPage() {
           {!models.length && (
             <div className="card-frame bg-surface p-4 text-center">
               <Empty description="暂无模型配置" />
-              <Button
-                color="primary"
-                disabled={busy}
-                onClick={() => setEditor('new')}
-              >
-                新增模型
-              </Button>
-            </div>
-          )}
-          {models.map((item) => (
-            <div key={item.id} className="card-frame bg-surface px-4 pt-4">
-              <div className="flex items-center justify-between gap-2">
-                <strong className="break-all text-base">
-                  {item.name ||
-                    (providerName(item) === manual
-                      ? item.model
-                      : providerName(item))}
-                </strong>
-                {item.isDefault && (
-                  <Tag color="primary" fill="outline" className="shrink-0">
-                    默认模型
-                  </Tag>
-                )}
-              </div>
-              <p className="my-2 break-all text-sm text-muted">
-                {item.model} · {new URL(item.url).hostname}
-              </p>
-              <p className="mt-0 mb-3 text-ui-meta text-muted">
-                {item.hasKey ? '密钥已加密保存' : '未配置密钥'} · 上下文{' '}
-                {item.contextWindow.toLocaleString()} tokens
-              </p>
-              <div className="flex items-center justify-end gap-2 border-t border-solid border-line border-x-0 border-b-0">
-                {!item.isDefault && (
-                  <Button
-                    fill="none"
-                    color="primary"
-                    disabled={busy}
-                    onClick={() => select.mutate({ id: item.id })}
-                  >
-                    设为默认
-                  </Button>
-                )}
+              {canEdit && (
                 <Button
-                  fill="none"
                   color="primary"
                   disabled={busy}
-                  onClick={() => setEditor(item)}
+                  onClick={() => setEditor('new')}
                 >
-                  编辑
+                  新增模型
                 </Button>
-                <Button
-                  fill="none"
-                  color="danger"
-                  disabled={busy}
-                  onClick={() => void confirmDelete(item)}
-                >
-                  删除
-                </Button>
-              </div>
+              )}
             </div>
-          ))}
-          <div className="flex items-start gap-2 text-sm leading-relaxed text-muted">
-            <CheckShieldOutline
-              className="mt-0.5 shrink-0 text-brand-ink"
-              fontSize={18}
-              aria-hidden="true"
-            />
-            仅向模型发送表头业务词、坐标和类型，不发送原文件或数据行。建议需人工复核。
-          </div>
+          )}
+          {models.map((item) => {
+            const name =
+              item.name ||
+              (providerName(item) === manual ? item.model : providerName(item));
+            return (
+              <ActionCard
+                key={item.id}
+                className="card-frame"
+                aria-label={`模型 ${name} · ${item.model} 的操作`}
+                actions={[
+                  ...(canEdit && !item.isDefault
+                    ? [
+                        {
+                          key: 'default',
+                          text: '设为默认',
+                          disabled: busy,
+                          onClick: () => select.mutate({ id: item.id }),
+                        },
+                      ]
+                    : []),
+                  ...(canEdit || canProbe
+                    ? [
+                        {
+                          key: 'edit',
+                          text: canEdit ? '编辑' : '测试连接',
+                          disabled: busy,
+                          onClick: () => setEditor(item),
+                        },
+                      ]
+                    : []),
+                  ...(canEdit
+                    ? [
+                        {
+                          key: 'delete',
+                          text: '删除',
+                          danger: true,
+                          disabled: busy,
+                          onClick: () => void confirmDelete(item),
+                        },
+                      ]
+                    : []),
+                ]}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="break-all text-base">{name}</strong>
+                  {item.isDefault && (
+                    <Tag
+                      color="primary"
+                      fill="outline"
+                      className="brand-foreground shrink-0"
+                    >
+                      默认模型
+                    </Tag>
+                  )}
+                </div>
+                <p className="my-2 break-all text-sm text-muted">
+                  {item.model} · {new URL(item.url).hostname}
+                </p>
+                <p className="m-0 text-ui-meta text-muted">
+                  {item.hasKey ? '密钥已加密保存' : '未配置密钥'} · 上下文{' '}
+                  {item.contextWindow.toLocaleString()} tokens
+                </p>
+              </ActionCard>
+            );
+          })}
         </AsyncContent>
       )}
     </DetailPageLayout>
@@ -329,9 +358,13 @@ export default function ImportModelPage() {
 
 /** 连接探测只发送固定文本。编辑时按配置 ID 复用已加密密钥。 */
 function ModelEditor({
+  canEdit,
+  canProbe,
   item,
   close,
 }: {
+  canEdit: boolean;
+  canProbe: boolean;
   item?: ImportModelViewDto;
   close: () => void;
 }) {
@@ -371,7 +404,8 @@ function ModelEditor({
   const draftKey = Form.useWatch('apiKey', form)?.trim();
   const clearKey = Form.useWatch('clearKey', form);
   const modelId = Form.useWatch('model', form) ?? settings.model;
-  const canFetch = !!preset && !clearKey && !!(draftKey || reuseKey);
+  const canFetch =
+    canProbe && !!preset && !clearKey && !!(draftKey || reuseKey);
   const catalog = useModelCatalog(
     canFetch ? preset.url : undefined,
     draftKey || undefined,
@@ -419,6 +453,7 @@ function ModelEditor({
   };
   /** 将表单数值和协议选择转换为接口参数，空白密钥保留原值。 */
   function submit(v: Values, test = false) {
+    if (test ? !canProbe : !canEdit) return;
     const { requestTemplate, responsePath, keyHeader, ...common } = v;
     const data = {
       ...common,
@@ -537,9 +572,10 @@ function ModelEditor({
               <Button
                 size="middle"
                 block
+                className="brand-foreground"
                 color="primary"
                 fill="outline"
-                disabled={pending}
+                disabled={!canProbe || pending}
                 loading={probe.isPending}
                 onClick={() => {
                   setTested(false);
@@ -555,7 +591,7 @@ function ModelEditor({
               <Form.Submit
                 color="primary"
                 loading={save.isPending}
-                disabled={pending}
+                disabled={!canEdit || pending}
               >
                 保存模型配置
               </Form.Submit>
@@ -662,7 +698,7 @@ function ModelEditor({
                   size="small"
                   fill="none"
                   color="primary"
-                  className="shrink-0"
+                  className="brand-foreground shrink-0"
                   disabled={pending}
                   onClick={() => applyLimits(modelId, defaults)}
                 >
@@ -894,6 +930,7 @@ function CatalogModelField({
           <Button
             fill="none"
             size="small"
+            className="brand-foreground"
             color="primary"
             disabled={disabled}
             onClick={() => {
@@ -909,7 +946,7 @@ function CatalogModelField({
             fill="none"
             size="small"
             color="primary"
-            className="shrink-0"
+            className="brand-foreground shrink-0"
             disabled={disabled}
             onClick={refresh}
           >
@@ -925,6 +962,7 @@ function CatalogModelField({
           title={
             models.length > 8 ? (
               <SearchBar
+                className="list-search"
                 placeholder="搜索模型 ID"
                 value={filter}
                 onChange={setFilter}

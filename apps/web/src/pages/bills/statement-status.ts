@@ -1,4 +1,21 @@
-import type { BillStatementDto } from '@rental-hub/api-client';
+import type {
+  BillsControllerStatementsView,
+  BillStatementDto,
+} from '@rental-hub/api-client';
+
+export const statementViewLabels: Record<
+  BillsControllerStatementsView,
+  string
+> = {
+  COLLECTIBLE: '未收齐',
+  UNPAID: '待收款',
+  PARTIAL: '部分收款',
+  PAID: '已结清',
+  REFUND: '待退款',
+  PENDING: '待确认',
+  VOID: '已作废',
+  WRITTEN_OFF: '已核销',
+};
 
 /** 根据明细核销情况计算整单的展示状态。 */
 export function statementStatus(bill: BillStatementDto) {

@@ -1,9 +1,14 @@
+import {
+  createApartment,
+  createTestApp,
+  createUser,
+  enterFixture,
+} from './helpers';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { OutboxDispatcher } from '../src/modules/events/outbox-dispatcher.service';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
-import { createTestApp, createUser } from './helpers';
 import { scales, seedScale, Scale } from './scale-fixture';
 
 const scaleName = process.env.RENTAL_SCALE ?? 'small';
@@ -40,7 +45,14 @@ async function measure(
         }).toMatchObject(expected);
       } else expect(data).toMatchObject(expected);
       if (i > 0) {
-        maxSql = Math.max(maxSql, queries.mock.calls.length);
+        // 单独统计业务 SQL，排除每条独立语句的事务与身份绑定。
+        const business = queries.mock.calls.filter(
+          ([sql]) =>
+            !/^\s*(START TRANSACTION|COMMIT|SELECT set_config|SELECT 1 FROM apartment_access|SELECT p.id AS "roleId"|SELECT 1 FROM users WHERE id=|SELECT 1 FROM apartment_members)/i.test(
+              sql,
+            ),
+        );
+        maxSql = Math.max(maxSql, business.length);
         durations.push(elapsed);
       }
     }
@@ -79,7 +91,7 @@ function workloads(
   return {
     'rooms?pageSize=50': { total: rooms },
     'rooms?pageSize=1&status=VACANT': { total: rooms - occupied },
-    'apartments?pageSize=1': { total: 1 },
+    ['apartments/' + apartmentId]: { id: apartmentId },
     'leases?pageSize=50&activity=OCCUPIED&sortBy=roomNo': { total: occupied },
     'leases?pageSize=50': { total: occupied * years },
     'payments/summary?period=2025-12': { amount: received },
@@ -196,53 +208,6 @@ async function checkPaymentPage(
   }
 }
 
-/** 多栋公寓的现金、押金和空账分开核对，SQL 次数不随公寓数增长。 */
-async function checkApartments(
-  db: DataSource,
-  userId: string,
-  read: (path: string) => Promise<unknown>,
-) {
-  const path = 'ledger/overview?period=2025-12';
-  const {
-    rows: [first],
-  } = (await read(path)) as { rows: object[] };
-  await db.query(
-    `INSERT INTO apartments(name,address) SELECT '新增'||i,'测试路' FROM generate_series(1,5) i`,
-  );
-  await db.query(
-    `WITH extra AS (
-INSERT INTO expenses("apartmentId",source,"expenseCategory","occurredDate","billingDate","dueDate","periodStart","totalAmount","paidAmount",status)
-SELECT id,'MANUAL','维修费','2025-12-01','2025-12-01','2025-12-01','2025-12-01',75,75,'PAID' FROM apartments WHERE name='新增1' RETURNING id)
-INSERT INTO disbursements("expenseId","paidById",amount,"paidAt",method) SELECT id,$1,75,'2025-12-02','CASH' FROM extra`,
-    [userId],
-  );
-  const queries = jest.spyOn(db.logger, 'logQuery');
-  try {
-    const data = await read(path);
-    expect(queries.mock.calls.length).toBeLessThanOrEqual(15);
-    expect(data).toMatchObject({
-      apartmentCount: 6,
-      paid: 175,
-      rows: expect.arrayContaining([
-        first,
-        expect.objectContaining({
-          apartmentName: '新增1',
-          paid: 75,
-          received: 0,
-          depositNetPosition: 0,
-        }),
-        expect.objectContaining({
-          apartmentName: '新增2',
-          paid: 0,
-          received: 0,
-        }),
-      ]),
-    });
-  } finally {
-    queries.mockRestore();
-  }
-}
-
 it('多年经营数据的账单、实收、押金和利润与独立核算一致', async () => {
   if (!Object.hasOwn(scales, scaleName))
     throw new Error('RENTAL_SCALE 必须为 small、medium 或 large');
@@ -255,6 +220,7 @@ it('多年经营数据的账单、实收、押金和利润与独立核算一致'
     await app.get(OutboxDispatcher).onApplicationShutdown();
     const db = app.get(DataSource);
     const { userId, headers } = await createUser(app, 'owner');
+    enterFixture(app, headers);
     await seedScale(db, userId, scale);
     const client = request(app.getHttpServer());
     const read = async (path: string): Promise<unknown> =>
@@ -291,7 +257,30 @@ it('多年经营数据的账单、实收、押金和利润与独立核算一致'
     await checkPaymentPage(db, read);
     await checkReadingGap(db, read, scale.years);
     await checkShiftedStatement(db, scale.occupied, read);
-    await checkApartments(db, userId, read);
+    const other = await createUser(app, 'creator');
+    const second = await createApartment(app, other.headers);
+    const smaller = { rooms: 30, occupied: 20, years: 1 };
+    await second.run(() => seedScale(db, other.userId, smaller));
+    const path = 'ledger/overview?period=2025-12';
+    const [firstLedger, secondLedger] = await Promise.all([
+      read(path),
+      client
+        .get('/api/v1/staff/' + path)
+        .set(second.headers)
+        .expect(200),
+    ]);
+    expect(firstLedger).toMatchObject({
+      apartmentCount: 1,
+      paid: 100,
+      received: scale.occupied * 1120,
+      rows: [{ apartmentId }],
+    });
+    expect(secondLedger.body.data).toMatchObject({
+      apartmentCount: 1,
+      paid: 100,
+      received: smaller.occupied * 1120,
+      rows: [{ apartmentId: second.id }],
+    });
   } finally {
     await app.close();
   }

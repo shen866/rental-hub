@@ -1,0 +1,40 @@
+@reference '../../global.css';
+
+@layer components {
+  .card {
+    @apply min-w-0 bg-surface flex flex-col;
+    &:has(.open:hover, .open:focus-visible) {
+      border-color: var(--brand-ink);
+    }
+  }
+  .open {
+    @apply flex flex-1 flex-col gap-2 p-4 rounded-ui-card border-0 bg-transparent text-left text-ink tabular-nums active:bg-surface-info;
+    font: inherit;
+    & > span {
+      @apply w-full;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--brand-ink);
+    }
+  }
+  .icon {
+    @apply size-10 shrink-0 grid place-items-center text-2xl text-brand-ink rounded-xl bg-surface-info;
+  }
+  .metrics {
+    @apply grid auto-cols-fr grid-flow-col py-2 rounded-lg bg-page text-center text-muted text-ui-meta;
+    & strong {
+      @apply block mt-1 text-ui-page text-ink leading-ui-display;
+      overflow-wrap: anywhere;
+    }
+    & > span + span {
+      border-left: 1px solid var(--line);
+    }
+  }
+  .payment {
+    @apply flex flex-wrap mt-auto gap-1 items-center rounded-lg bg-surface-info px-3 py-2 text-ui-secondary text-brand-ink;
+    & strong {
+      @apply ms-auto text-brand-ink text-ui-section;
+      overflow-wrap: anywhere;
+    }
+  }
+}

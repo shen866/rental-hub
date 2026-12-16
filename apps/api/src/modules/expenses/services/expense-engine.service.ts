@@ -53,7 +53,6 @@ import {
   ExpenseStatus,
 } from '../entities/expense.entity';
 import { ExpensePaymentsService } from './expense-payments.service';
-import { SystemState } from '../../setup/entities/system-state.entity';
 
 const DEFAULT_BILLING_LEAD_DAYS = 7;
 
@@ -605,9 +604,11 @@ export class ExpenseEngineService {
       masterLease.nextBillingDate ?? origin.toDate(),
     );
     let cursor = priorCursor.isBefore(origin, 'day') ? origin : priorCursor;
-    const state = await manager.getRepository(SystemState).findOne({
-      where: { key: 'default' },
-    });
+    const state = (
+      await manager.query<{ billingLeadDays: number }[]>(
+        'SELECT "billingLeadDays" FROM apartment_settings',
+      )
+    )[0];
     const leadDays = state?.billingLeadDays ?? DEFAULT_BILLING_LEAD_DAYS;
     const horizon = startOfDay(options?.horizon ?? businessDateStart())
       .add(leadDays, 'day')
@@ -908,9 +909,11 @@ export class ExpenseEngineService {
     billingDate: Date,
     manager: EntityManager,
   ): Promise<string[]> {
-    const state = await manager.getRepository(SystemState).findOne({
-      where: { key: 'default' },
-    });
+    const state = (
+      await manager.query<{ billingLeadDays: number }[]>(
+        'SELECT "billingLeadDays" FROM apartment_settings',
+      )
+    )[0];
     const leadDays = state?.billingLeadDays ?? DEFAULT_BILLING_LEAD_DAYS;
     const billingDay = startOfDay(billingDate)
       .subtract(leadDays, 'day')

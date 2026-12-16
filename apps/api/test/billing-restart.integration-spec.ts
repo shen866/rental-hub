@@ -1,3 +1,4 @@
+import { createTestApp, createUser, enterFixture } from './helpers';
 import { BillingEngineService } from '../src/modules/bills';
 import { ExpenseEngineService } from '../src/modules/expenses';
 import { BillingAttempt } from '../src/shared/database/billing-attempt.entity';
@@ -10,7 +11,6 @@ import {
   ExpenseSource,
 } from '../src/modules/expenses/entities/expense.entity';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
-import { createTestApp, createUser } from './helpers';
 import { createPaidLease } from './paid-lease.fixture';
 
 it('停机跨过两个出账日，启动补齐两期租金和整租应付，同日再次重启保留原单与现金', async () => {
@@ -35,10 +35,14 @@ it('停机跨过两个出账日，启动补齐两期租金和整租应付，同�
     try {
       await app.get(DailyBillingJob).run();
       const { headers } = await createUser(app, 'owner');
+      enterFixture(app, headers);
       leaseId = (
         await createPaidLease(app, headers, { startDate: '2026-01-01' })
       ).id;
       const db = app.get(DataSource).manager;
+      await db.query(
+        `UPDATE apartment_access SET "billingStart"='2026-01-01' WHERE "apartmentId"=current_setting('app.apartment_id')::uuid`,
+      );
       masterLeaseId = (await db.findOneByOrFail(Lease, { id: leaseId }))
         .masterLeaseId;
       expect(await db.countBy(Bill, { leaseId, name: '房租' })).toBe(1);
@@ -56,7 +60,7 @@ it('停机跨过两个出账日，启动补齐两期租金和整租应付，同�
     for (let restart = 0; restart < 2; restart++) {
       const boot = await createTestApp();
       try {
-        await boot.get(DailyBillingJob).run();
+        for (let i = 0; i < 3; i++) await boot.get(DailyBillingJob).run();
         const db = boot.get(DataSource).manager;
         const rent = await db.find(Bill, {
           where: { leaseId, name: '房租' },

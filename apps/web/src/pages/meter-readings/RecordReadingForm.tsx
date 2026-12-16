@@ -1,5 +1,5 @@
 import { CheckOutline } from 'antd-mobile-icons';
-import { TextArea, Input, Selector, Toast } from 'antd-mobile';
+import { TextArea, Input, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -7,8 +7,9 @@ import {
   useMeterReadingsControllerRecord,
   type MeterReadingTaskDto,
 } from '@rental-hub/api-client';
+import Selector from '../../components/Selector';
 import Form from '../../components/Form';
-import DescriptionList from '../../components/DescriptionList/DescriptionList';
+
 import type { PopupTransition } from '../../hooks/usePopupTarget';
 import FullPageTaskLayout from '../../components/FullPageTaskLayout';
 import { getErrorMessage } from '../../lib/format';
@@ -123,25 +124,11 @@ export default function RecordReadingForm({
   );
   const fields = (
     <>
-      <section className="py-3 px-4 bg-surface border border-solid border-line rounded-ui-card">
+      <section className="review-summary">
         <strong>
           {task.apartmentName} · {task.roomNo}
         </strong>
-        <DescriptionList
-          layout="stacked"
-          mobileColumns={2}
-          className="p-3 my-2 rounded-field bg-(--adm-color-fill-content) [&_dd]:font-semibold"
-          items={[
-            {
-              label: '上期水表读数',
-              value: task.previousWaterValue ?? '未记录',
-            },
-            {
-              label: '上期电表读数',
-              value: task.previousPowerValue ?? '未记录',
-            },
-          ]}
-        />
+        <span className="text-brand-ink">抄表月份 · {task.month}</span>
       </section>
       <Form
         className={standalone ? 'card-frame bg-surface py-3' : undefined}
@@ -155,12 +142,14 @@ export default function RecordReadingForm({
         onFinish={save}
         footer={submitButton}
       >
-        <Form.Item label="抄表月份">
-          <span>{task.month}</span>
-        </Form.Item>
         <Form.Item
           name="waterValue"
-          label="本期水表读数"
+          label="本期水表读数（m³）"
+          description={
+            task.previousWaterValue == null
+              ? '上期未记录'
+              : `上期水表读数 ${task.previousWaterValue} m³`
+          }
           rules={[{ required: true }]}
         >
           <Input
@@ -229,7 +218,12 @@ export default function RecordReadingForm({
         )}
         <Form.Item
           name="powerValue"
-          label="本期电表读数"
+          label="本期电表读数（kWh）"
+          description={
+            task.previousPowerValue == null
+              ? '上期未记录'
+              : `上期电表读数 ${task.previousPowerValue} kWh`
+          }
           rules={[{ required: true }]}
         >
           <Input

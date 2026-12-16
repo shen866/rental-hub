@@ -1,7 +1,7 @@
-import { Selector } from 'antd-mobile';
 import { Dialog } from 'antd-mobile';
 import { useState } from 'react';
 import { Switch } from 'antd-mobile';
+import Selector from '../../../../components/Selector';
 import LeaseFeeFields from '../../LeaseFeeFields';
 import {
   toLeaseFeeFormValues,

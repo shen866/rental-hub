@@ -1,3 +1,9 @@
+import {
+  createTestApp,
+  createUser,
+  enterFixture,
+  switchToNewApartment,
+} from './helpers';
 import request from 'supertest';
 import { Bill, BillStatus } from '../src/modules/bills/entities/bill.entity';
 import { MeterType } from '../src/modules/apartments/entities/meter.entity';
@@ -10,13 +16,14 @@ import { ExpenseEngineService } from '../src/modules/expenses';
 import { LedgerService } from '../src/modules/ledger/ledger.service';
 import { ImportsService } from '../src/modules/imports/services/imports.service';
 import { HistoryExcelParser } from '../src/modules/imports/parsers/history-excel.parser';
-import { createTestApp, createUser } from './helpers';
 
 it('四表迁入后重跑首账，已结租金不重出，未结费用不漏出，导出可逐项核对', async () => {
   const app = await createTestApp();
   try {
     await app.get(DailyBillingJob).run();
     const { userId, headers } = await createUser(app, 'owner');
+    enterFixture(app, headers);
+    await switchToNewApartment(app, headers, '接管核账样本', '测试地址');
     const service = app.get(ImportsService);
     const parser = app.get(HistoryExcelParser);
     const month = startOfDay(businessDateStart()).startOf('month');

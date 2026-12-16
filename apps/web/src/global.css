@@ -28,6 +28,7 @@
   --color-income-on-summary: var(--income-on-summary);
   --color-expense-on-summary: var(--expense-on-summary);
   --color-primary: var(--adm-color-primary);
+  --text-color-primary: var(--brand-ink);
   --color-brand-ink: var(--brand-ink);
   --color-field-border: var(--field-border);
   --color-field-surface: var(--field-surface);
@@ -93,6 +94,11 @@ html body {
 
   :where(button, input, textarea, select) {
     font: inherit;
+  }
+
+  :where(button) {
+    min-inline-size: var(--field-height);
+    min-block-size: var(--field-height);
   }
 
   [role='link'] {

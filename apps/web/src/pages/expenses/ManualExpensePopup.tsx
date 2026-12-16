@@ -1,3 +1,4 @@
+import Selector from '../../components/Selector';
 import Form from '../../components/Form';
 import FullPageTaskLayout from '../../components/FullPageTaskLayout';
 import { ReceiptOutline } from 'antd-mobile-icons';
@@ -9,22 +10,19 @@ import {
   manualExpenseName,
   useExpensesControllerAdjustManual,
   useExpensesControllerCreateManual,
-  type Apartment,
   type Expense,
   type ManualExpenseDto,
   type ManualExpenseDtoExpenseType,
 } from '@rental-hub/api-client';
 import { amountRule } from '../../lib/amount-rule';
-import { TextArea, Input, Selector, Toast } from 'antd-mobile';
+import { TextArea, Input, Toast } from 'antd-mobile';
 import { useAuth } from '../../auth/AuthContext';
 import DateField from '../../components/DateField';
-import ApartmentPicker from '../apartments/ApartmentPicker';
 import { getErrorMessage, today } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import { expensePaymentMethods } from './expense-payment-methods';
 
 type ManualExpenseFields = {
-  apartmentId?: string;
   expenseType?: ManualExpenseDtoExpenseType[];
   expenseCategory: string;
   amount: string;
@@ -39,19 +37,17 @@ type ManualExpenseFields = {
 export default function ManualExpensePopup({
   visible,
   afterClose,
-  fixedApartment,
   expense,
   onClose,
   onSaved,
 }: {
   visible: boolean;
   afterClose?: () => void;
-  fixedApartment?: Pick<Apartment, 'id' | 'name'>;
   expense?: Expense;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
-  const { user } = useAuth();
+  const { user, apartment } = useAuth();
   const onError = (error: unknown) => {
     Toast.show({ icon: 'fail', content: getErrorMessage(error) });
   };
@@ -63,7 +59,7 @@ export default function ManualExpensePopup({
   });
   const pending = create.isPending || adjust.isPending;
   const title = expense ? '调整手工支出' : '登记支出';
-  const apartmentId = fixedApartment?.id ?? expense?.apartmentId;
+  const apartmentId = apartment?.apartmentId;
   const [form] = Form.useForm();
   const paid = Form.useWatch('paid', form) as string[] | undefined;
   const category = manualExpenseCategory(expense?.expenseType);
@@ -82,7 +78,7 @@ export default function ManualExpensePopup({
 
   /** 提交当前表单，公寓详情入口始终使用该公寓的 ID。 */
   const submit = (values: ManualExpenseFields) => {
-    const selectedApartmentId = fixedApartment?.id ?? values.apartmentId;
+    const selectedApartmentId = apartmentId;
     if (pending || !selectedApartmentId) return;
     const note = values.note?.trim();
     const data = {
@@ -141,17 +137,7 @@ export default function ManualExpensePopup({
           </Form.Submit>
         }
       >
-        {fixedApartment ? (
-          <Form.Item label="归属公寓">{fixedApartment.name}</Form.Item>
-        ) : (
-          <Form.Item
-            name="apartmentId"
-            label="归属公寓"
-            rules={[{ required: true }]}
-          >
-            <ApartmentPicker title="公寓" />
-          </Form.Item>
-        )}
+        <Form.Item label="归属公寓">{apartment?.name}</Form.Item>
         <Form.Item
           name="expenseType"
           label="费用分类"

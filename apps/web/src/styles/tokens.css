@@ -1,19 +1,20 @@
 /* 公开组件变量和页面变量共享同一主题，包括挂载到 body 的弹层。 */
 html:root {
+  --adm-button-border-radius: var(--field-radius);
   --adm-card-border-radius: var(--radius-card);
   --adm-tag-border-radius: 4px;
-  --adm-color-primary: #1677ff;
+  --adm-color-primary: #1856c9;
   --adm-color-success: #2aaf7d;
   --adm-color-warning: #e88a24;
   --adm-color-danger: #ee4d4d;
-  --adm-color-text: light-dark(#1f2329, #eff2f6);
-  --adm-color-text-secondary: light-dark(#5d6570, #bcc3cd);
-  --adm-color-weak: light-dark(#8a9099, #a4abb6);
-  --adm-color-light: light-dark(#a0a6af, #919baa);
-  --adm-color-background: light-dark(#fff, #20242b);
-  --adm-color-border: light-dark(#ebedf0, #383e48);
+  --adm-color-text: light-dark(#18263b, #f0f5fc);
+  --adm-color-text-secondary: light-dark(#52647b, #b9c6d9);
+  --adm-color-weak: light-dark(#627188, #a4b3c8);
+  --adm-color-light: light-dark(#627188, #a4b3c8);
+  --adm-color-background: light-dark(#fff, #1c2533);
+  --adm-color-border: light-dark(#dbe4ef, #344155);
   --adm-color-fill-content: light-dark(#f7f8fa, #2b313a);
-  --adm-color-wathet: light-dark(#e8f1ff, #233751);
+  --adm-color-wathet: light-dark(#eaf1ff, #243b60);
   --adm-font-family:
     Inter, -apple-system, 'Segoe UI', 'Noto Sans SC', 'PingFang SC',
     'Microsoft YaHei', sans-serif;
@@ -23,52 +24,28 @@ html:root {
   --ink: var(--adm-color-text);
   --muted: var(--adm-color-text-secondary);
   --surface: var(--adm-color-background);
-  --page-bg: light-dark(#f5f6f8, #13171d);
+  --page-bg: light-dark(#f1f5fa, #101621);
   --line: var(--adm-color-border);
   --surface-info: var(--adm-color-wathet);
   --surface-success: light-dark(#e5f7f1, #203b33);
   --surface-warning: light-dark(#fff2e5, #3b3025);
   /* 描边和文字随背景切换；实心标签使用能承托白字的底色。 */
-  --status-success-solid: color-mix(
-    in srgb,
-    var(--adm-color-success) 57%,
-    black
-  );
-  --status-processing-solid: color-mix(
-    in srgb,
-    var(--adm-color-primary) 73%,
-    black
-  );
-  --status-warning-solid: color-mix(
-    in srgb,
-    var(--adm-color-warning) 49%,
-    black
-  );
-  --status-error-solid: color-mix(in srgb, var(--adm-color-danger) 70%, black);
-  --status-default-solid: color-mix(in srgb, var(--adm-color-weak) 68%, black);
-  --status-success: light-dark(
-    var(--status-success-solid),
-    var(--adm-color-success)
-  );
-  --status-processing: light-dark(
-    var(--status-processing-solid),
-    color-mix(in srgb, var(--adm-color-primary) 68%, white)
-  );
-  --status-warning: light-dark(
-    var(--status-warning-solid),
-    var(--adm-color-warning)
-  );
-  --status-error: light-dark(
-    var(--status-error-solid),
-    var(--adm-color-danger)
-  );
+  --status-success-solid: #116747;
+  --status-processing-solid: #194eb5;
+  --status-warning-solid: #874907;
+  --status-error-solid: #b22539;
+  --status-default-solid: #52647b;
+  --status-success: light-dark(var(--status-success-solid), #64daac);
+  --status-processing: light-dark(var(--status-processing-solid), #9dbeff);
+  --status-warning: light-dark(var(--status-warning-solid), #ffc17a);
+  --status-error: light-dark(var(--status-error-solid), #ff99a7);
   --status-default: var(--muted);
 
   --income: light-dark(#b42335, #ff9099);
   --expense: light-dark(#126742, #74d6a8);
   --income-on-summary: #ffdde0;
   --expense-on-summary: #c4ffda;
-  --summary-gradient: linear-gradient(118deg, #154eaa, #1766ca 70%, #2475d4);
+  --summary-gradient: linear-gradient(112deg, #102f69, #174ca7 65%, #126ba8);
   --summary-ink: #fff;
   --summary-divider: rgb(255 255 255 / 30%);
   --brand-tint: var(--surface-info);
@@ -89,23 +66,23 @@ html:root {
   --mobile-page-width: 480px;
   --content-width: 1200px;
   --page-gutter: var(--space-16);
-  --section-gap: var(--space-16);
+  --section-gap: var(--space-12);
   --page-header-nav-height: 48px;
   --page-header-block-padding: 2px;
 
   --radius-summary: 16px;
   --radius-card: 12px;
   --shadow-low: 0 1px 4px light-dark(rgb(23 32 51 / 8%), rgb(0 0 0 / 20%));
-  --shadow-card: 0 3px 12px light-dark(rgb(32 43 60 / 4%), rgb(0 0 0 / 24%));
+  --shadow-card: 0 2px 5px light-dark(rgb(32 43 60 / 5%), rgb(0 0 0 / 24%));
   --shadow-overlay: 0 8px 24px light-dark(rgb(31 35 41 / 12%), rgb(0 0 0 / 40%));
 
   --field-height: max(44px, 2.75rem);
   --field-radius: var(--adm-radius-m);
-  --field-padding: var(--space-8);
+  --field-padding: var(--space-12);
   --field-surface: var(--surface);
-  --field-border: light-dark(#d9dde3, #525c69);
+  --field-border: light-dark(#c8d3e2, #566781);
   --field-placeholder: var(--adm-color-weak);
-  --field-focus: var(--adm-color-primary);
+  --field-focus: light-dark(var(--adm-color-primary), #9dbeff);
 
   --text-page: 1.125rem;
   --text-title: 1.0625rem;

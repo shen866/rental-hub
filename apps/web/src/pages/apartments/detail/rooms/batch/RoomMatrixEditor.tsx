@@ -131,50 +131,57 @@ export default function RoomMatrixEditor({
             已有 {existingCount} 间 · 新增 {newCount} 间
           </span>
         </h3>
-        <Button
-          size="small"
-          fill="none"
-          color="primary"
-          disabled={pending}
-          aria-label="交换行列"
-          aria-pressed={transposed}
-          onClick={() => setTransposed((value) => !value)}
-        >
-          <LoopOutline aria-hidden="true" />
-          交换行列
-        </Button>
+        {!!matrix.cells.length && (
+          <Button
+            size="small"
+            fill="none"
+            className="brand-foreground"
+            color="primary"
+            disabled={pending}
+            aria-label="交换行列"
+            aria-pressed={transposed}
+            onClick={() => setTransposed((value) => !value)}
+          >
+            <LoopOutline aria-hidden="true" />
+            交换行列
+          </Button>
+        )}
       </div>
-      <div
-        className="scope-batch-rooms-batch-matrix-legend flex flex-wrap gap-4 my-3 mx-0 text-ui-caption [&>span]:flex
+      {!!matrix.cells.length && (
+        <>
+          <div
+            className="scope-batch-rooms-batch-matrix-legend flex flex-wrap gap-4 my-3 mx-0 text-ui-caption [&>span]:flex
         [&>span]:items-center [&>span]:gap-1 [&>span::before]:content-[''] [&>span::before]:w-2.5
         [&>span::before]:h-2.5 [&>span::before]:rounded-[3px] [&>span::before]:[background:currentColor]"
-      >
-        <span
-          className="[.scope-batch-rooms-batch-matrix-room&]:[color:var(--matrix-existing-color)]
+          >
+            <span
+              className="[.scope-batch-rooms-batch-matrix-room&]:[color:var(--matrix-existing-color)]
           [.scope-batch-rooms-batch-matrix-legend_&]:[color:var(--matrix-existing-color)]"
-        >
-          已有房间
-        </span>
-        <span
-          className="[.scope-batch-rooms-batch-matrix-room&]:[color:var(--matrix-new-color)]
+            >
+              已有房间
+            </span>
+            <span
+              className="[.scope-batch-rooms-batch-matrix-room&]:[color:var(--matrix-new-color)]
           [.scope-batch-rooms-batch-matrix-legend_&]:[color:var(--matrix-new-color)]"
-        >
-          本次新增
-        </span>
-      </div>
-      <p className="meta-text [margin:var(--space-8)_0_var(--space-12)] [overflow-wrap:anywhere]">
-        点击新增房间、楼层或编号可移除本次新增的房间。
-      </p>
-      <div
-        className="[--matrix-border:color-mix(in_srgb,var(--ink)_35%,var(--line))] [--matrix-axis-width:56px]
-          [--matrix-cell-width:74px] [--matrix-header-height:36px] [--matrix-row-height:52px] w-fit max-w-full
+            >
+              本次新增
+            </span>
+          </div>
+          <p className="meta-text [margin:var(--space-8)_0_var(--space-12)] [overflow-wrap:anywhere]">
+            {newCount
+              ? '点击房号、楼层或编号可移除本次新增的房间。'
+              : '已有房间将保留。选择「添加编号」可为现有楼层补充房间。'}
+          </p>
+          <div
+            className="[--matrix-border:color-mix(in_srgb,var(--ink)_35%,var(--line))] [--matrix-axis-width:56px]
+          [--matrix-cell-width:74px] [--matrix-header-height:36px] [--matrix-row-height:52px] w-full max-w-full
           overflow-x-auto [border:1px_solid_var(--matrix-border)] rounded-[12px] [overscroll-behavior-x:contain]"
-        tabIndex={0}
-        role="region"
-        aria-label="房间矩阵，可横向滚动"
-      >
-        <table
-          className="[border-spacing:0] [table-layout:fixed] text-ui-secondary [&_th]:[box-sizing:border-box]
+            tabIndex={0}
+            role="region"
+            aria-label="房间矩阵，可横向滚动"
+          >
+            <table
+              className="[border-spacing:0] [table-layout:fixed] text-ui-secondary [&_th]:[box-sizing:border-box]
             [&_th]:h-(--matrix-row-height) [&_th]:p-1 [&_th]:[border-bottom:1px_solid_var(--matrix-border)]
             [&_th]:[border-right:1px_solid_var(--matrix-border)] [&_th]:text-center [&_th]:whitespace-nowrap
             [&_th]:overflow-hidden [&_td]:[box-sizing:border-box] [&_td]:h-(--matrix-row-height) [&_td]:p-1
@@ -184,57 +191,59 @@ export default function RoomMatrixEditor({
             [&_thead_th]:h-(--matrix-header-height) [&_td]:relative [&_tr>:first-child]:sticky
             [&_tr>:first-child]:left-0 [&_tr>:first-child]:z-1 [&_tr>:last-child]:border-r-0
             [&_tr:last-child_td]:border-b-0 [&_tbody_tr:last-child_th]:border-b-0
-            [&_col]:w-(--matrix-cell-width) [&_col:first-child]:w-(--matrix-axis-width)"
-          style={{
-            width: `calc(var(--matrix-axis-width) + ${columns.length} * var(--matrix-cell-width))`,
-          }}
-        >
-          <colgroup>
-            <col />
-            {columns.map((column) => (
-              <col key={column} />
-            ))}
-          </colgroup>
-          <thead>
-            <tr>
-              <th aria-hidden="true" />
-              {columns.map((column) => (
-                <th scope="col" key={column}>
-                  {renderHeader(column, transposed)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row}>
-                <th scope="row">{renderHeader(row, !transposed)}</th>
+            [&_col:first-child]:w-(--matrix-axis-width)"
+              style={{
+                width: `max(100%, calc(var(--matrix-axis-width) + ${columns.length} * var(--matrix-cell-width)))`,
+              }}
+            >
+              <colgroup>
+                <col />
                 {columns.map((column) => (
-                  <td
-                    key={column}
-                    className={
-                      occupied.get(
-                        `${transposed ? column : row}:${transposed ? row : column}`,
-                      )?.existingRooms?.length
-                        ? '[background:var(--matrix-existing-background)]'
-                        : occupied.has(
-                              `${transposed ? column : row}:${transposed ? row : column}`,
-                            )
-                          ? '[background:var(--matrix-new-background)]'
-                          : undefined
-                    }
-                  >
-                    {renderRoom(
-                      transposed ? column : row,
-                      transposed ? row : column,
-                    )}
-                  </td>
+                  <col key={column} />
                 ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+              </colgroup>
+              <thead>
+                <tr>
+                  <th aria-hidden="true" />
+                  {columns.map((column) => (
+                    <th scope="col" key={column}>
+                      {renderHeader(column, transposed)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row}>
+                    <th scope="row">{renderHeader(row, !transposed)}</th>
+                    {columns.map((column) => (
+                      <td
+                        key={column}
+                        className={
+                          occupied.get(
+                            `${transposed ? column : row}:${transposed ? row : column}`,
+                          )?.existingRooms?.length
+                            ? '[background:var(--matrix-existing-background)]'
+                            : occupied.has(
+                                  `${transposed ? column : row}:${transposed ? row : column}`,
+                                )
+                              ? '[background:var(--matrix-new-background)]'
+                              : undefined
+                        }
+                      >
+                        {renderRoom(
+                          transposed ? column : row,
+                          transposed ? row : column,
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
       {!!matrix.unmappedRooms.length && (
         <section
           className="[&_h4]:[margin:var(--space-16)_0_var(--space-8)] [&>div]:flex [&>div]:flex-wrap [&>div]:gap-2
@@ -259,7 +268,7 @@ export default function RoomMatrixEditor({
       )}
       {!matrix.cells.length && !matrix.unmappedRooms.length && (
         <p className="meta-text [margin:var(--space-8)_0_var(--space-12)] [overflow-wrap:anywhere]">
-          点击“添加层”开始选择楼层和编号。空白格表示未添加房间。
+          点击“添加楼层”开始选择楼层和编号。空白格表示未添加房间。
         </p>
       )}
     </section>

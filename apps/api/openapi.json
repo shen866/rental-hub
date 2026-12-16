@@ -70,64 +70,6 @@
         "tags": ["Health"]
       }
     },
-    "/api/v1/staff/users": {
-      "get": {
-        "operationId": "UsersController_listUsers",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "description": "页码，从 1 开始",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "description": "每页条数",
-            "schema": {
-              "minimum": 1,
-              "maximum": 1000,
-              "default": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "keyword",
-            "required": false,
-            "in": "query",
-            "description": "关键词：模糊匹配账号、姓名或手机号",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaginatedUser"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "用户列表（服务端分页，含角色，可按账号/姓名/手机号搜索）",
-        "tags": ["Users"]
-      }
-    },
     "/api/v1/staff/users/options": {
       "get": {
         "operationId": "UsersController_listOptions",
@@ -156,16 +98,67 @@
         "tags": ["Users"]
       }
     },
-    "/api/v1/staff/users/members": {
+    "/api/v1/staff/auth/access": {
+      "get": {
+        "operationId": "AccountAccessController_self",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformUserDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "账号授权",
+        "tags": ["AccountAccess"]
+      }
+    },
+    "/api/v1/staff/auth/apartments": {
+      "get": {
+        "operationId": "AccountAccessController_choices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApartmentChoiceDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "本人可进入公寓",
+        "tags": ["AccountAccess"]
+      },
       "post": {
-        "operationId": "UsersController_addMember",
+        "operationId": "AccountAccessController_provision",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddMemberDto"
+                "$ref": "#/components/schemas/ProvisionApartmentDto"
               }
             }
           }
@@ -176,16 +169,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UserResponseDto"
+                  "$ref": "#/components/schemas/SelectApartmentDto"
                 }
               }
             }
-          },
-          "404": {
-            "description": "角色不存在"
-          },
-          "409": {
-            "description": "该账号已注册"
           }
         },
         "security": [
@@ -193,13 +180,167 @@
             "bearer": []
           }
         ],
-        "summary": "添加成员（创建账号并设置角色）",
-        "tags": ["Users"]
+        "summary": "创建公寓及首位所有者",
+        "tags": ["AccountAccess"]
       }
     },
-    "/api/v1/staff/users/members/{id}": {
-      "patch": {
-        "operationId": "UsersController_updateMember",
+    "/api/v1/staff/auth/apartment-session": {
+      "post": {
+        "operationId": "AccountAccessController_enter",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectApartmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentSessionDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "进入公寓",
+        "tags": ["AccountAccess"]
+      }
+    },
+    "/api/v1/staff/auth/invitations": {
+      "get": {
+        "operationId": "AccountAccessController_inbox",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InvitationDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "查看本人邀请",
+        "tags": ["AccountAccess"]
+      }
+    },
+    "/api/v1/staff/auth/invitations/accept": {
+      "post": {
+        "operationId": "AccountAccessController_accept",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptInvitationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectApartmentDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "接受邀请",
+        "tags": ["AccountAccess"]
+      }
+    },
+    "/api/v1/platform/users": {
+      "get": {
+        "operationId": "PlatformController_users",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlatformUserDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "查看用户、系统角色与额度",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/appeals": {
+      "get": {
+        "operationId": "PlatformController_appeals",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PhoneAppealDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "待人工核验的换号申请",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/appeals/{id}": {
+      "put": {
+        "operationId": "PlatformController_reviewAppeal",
         "parameters": [
           {
             "name": "id",
@@ -215,7 +356,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateMemberDto"
+                "$ref": "#/components/schemas/ToggleDto"
               }
             }
           }
@@ -230,9 +371,6 @@
                 }
               }
             }
-          },
-          "404": {
-            "description": "成员不存在"
           }
         },
         "security": [
@@ -240,11 +378,651 @@
             "bearer": []
           }
         ],
-        "summary": "更新成员（姓名/角色/停用状态）",
-        "tags": ["Users"]
+        "summary": "系统管理员核验并处理换号申请",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/overview": {
+      "get": {
+        "operationId": "PlatformController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "系统资源使用情况",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/roles": {
+      "get": {
+        "operationId": "PlatformController_roles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemRolesDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "角色与权限目录",
+        "tags": ["Platform"]
       },
+      "put": {
+        "operationId": "PlatformController_saveRole",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSystemRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "保存系统角色",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/roles/{id}/retire": {
+      "put": {
+        "operationId": "PlatformController_retireRole",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除未分配角色",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/users/{id}/roles": {
+      "put": {
+        "operationId": "PlatformController_assign",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignSystemRolesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "分配系统角色",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/users/{id}/handover": {
+      "put": {
+        "operationId": "PlatformController_handover",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoverDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "交接系统管理员",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/defaults": {
+      "get": {
+        "operationId": "PlatformController_defaults",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotaDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "系统默认额度",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/quotas": {
+      "put": {
+        "operationId": "PlatformController_quotas",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveQuotaDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "调整资源额度",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/users/{id}/status": {
+      "patch": {
+        "operationId": "PlatformController_status",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToggleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "停用或恢复账号",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/apartments": {
+      "get": {
+        "operationId": "PlatformController_apartments",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlatformApartmentDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "查看公寓服务状态",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/apartments/{id}/access": {
+      "patch": {
+        "operationId": "PlatformController_access",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "停用或恢复公寓",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/apartments/{id}/breaks/{version}/confirm": {
+      "put": {
+        "operationId": "PlatformController_confirmBreak",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "确认补跑公寓停用期间缺失的出账任务",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/audits": {
+      "get": {
+        "operationId": "PlatformController_logs",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlatformLogDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "最近一百条平台操作",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/staff/apartment-admin/authorization": {
+      "get": {
+        "operationId": "ApartmentAdminController_authorization",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentAuthorizationDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "重新核验当前公寓身份和有效权限",
+        "tags": ["ApartmentAdmin"]
+      }
+    },
+    "/api/v1/staff/apartment-admin/settings": {
+      "get": {
+        "operationId": "ApartmentAdminController_settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "读取本公寓经营设置",
+        "tags": ["ApartmentAdmin"]
+      },
+      "patch": {
+        "operationId": "ApartmentAdminController_updateSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApartmentSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "更新本公寓经营设置",
+        "tags": ["ApartmentAdmin"]
+      }
+    },
+    "/api/v1/staff/apartment-admin/team": {
+      "get": {
+        "operationId": "ApartmentAdminController_teamInfo",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "本公寓成员与岗位",
+        "tags": ["ApartmentAdmin"],
+        "x-permission-requirements": {
+          "room:manage": ["room:view"],
+          "apartment:manage": ["apartment:view"],
+          "lease:manage": ["lease:view"],
+          "contract_photo:delete": ["lease:view"],
+          "contract:void": ["lease:view"],
+          "checkout:void": ["lease:view"],
+          "landlord:manage": ["landlord:view"],
+          "master_lease:manage": ["master_lease:view"],
+          "bill:manage": ["bill:view"],
+          "bill:adjust": ["bill:view"],
+          "bill:void": ["bill:view"],
+          "bill:write_off": ["bill:view"],
+          "payment:collect": ["bill:view"],
+          "payment:refund": ["bill:view"],
+          "meter:record": ["bill:view"],
+          "meter:transition_confirm": ["bill:view", "meter:record"],
+          "expense:manage": ["expense:view"],
+          "expense:adjust": ["expense:view"],
+          "disbursement:pay": ["expense:view"],
+          "disbursement:correct": ["expense:view"],
+          "work_order:manage": ["work_order:view"],
+          "work_order:accept": ["work_order:view"]
+        }
+      }
+    },
+    "/api/v1/staff/apartment-admin/invitations": {
+      "post": {
+        "operationId": "ApartmentAdminController_invite",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "按手机号邀请成员，七天内注册可接受",
+        "tags": ["ApartmentAdmin"]
+      }
+    },
+    "/api/v1/staff/apartment-admin/invitations/{id}": {
       "delete": {
-        "operationId": "UsersController_removeMember",
+        "operationId": "ApartmentAdminController_revoke",
         "parameters": [
           {
             "name": "id",
@@ -265,9 +1043,6 @@
                 }
               }
             }
-          },
-          "404": {
-            "description": "成员不存在"
           }
         },
         "security": [
@@ -275,13 +1050,179 @@
             "bearer": []
           }
         ],
-        "summary": "移除成员（删除账号）",
-        "tags": ["Users"]
+        "summary": "撤销邀请",
+        "tags": ["ApartmentAdmin"]
       }
     },
-    "/api/v1/staff/users/members/{id}/ownership": {
+    "/api/v1/staff/apartment-admin/members/{id}/delegation": {
+      "put": {
+        "operationId": "ApartmentAdminController_delegate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DelegateMembersDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "所有者单独授权在职管理员管理普通成员",
+        "tags": ["ApartmentAdmin"]
+      }
+    },
+    "/api/v1/staff/apartment-admin/members/{id}/status": {
+      "patch": {
+        "operationId": "ApartmentAdminController_status",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "停用或恢复成员",
+        "tags": ["ApartmentAdmin"]
+      }
+    },
+    "/api/v1/staff/apartment-admin/members/{id}/roles": {
+      "put": {
+        "operationId": "ApartmentAdminController_assign",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignedRolesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "分配主辅岗位",
+        "tags": ["ApartmentAdmin"]
+      }
+    },
+    "/api/v1/staff/apartment-admin/members/{id}": {
+      "delete": {
+        "operationId": "ApartmentAdminController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "结束成员关系",
+        "tags": ["ApartmentAdmin"]
+      }
+    },
+    "/api/v1/staff/apartment-admin/members/{id}/ownership": {
       "post": {
-        "operationId": "UsersController_transferOwnership",
+        "operationId": "ApartmentAdminController_transfer",
         "parameters": [
           {
             "name": "id",
@@ -319,69 +1260,13 @@
             "bearer": []
           }
         ],
-        "summary": "所有者验证当前密码并将所有权交给在职管理员",
-        "tags": ["Users"]
+        "summary": "交接公寓所有权",
+        "tags": ["ApartmentAdmin"]
       }
     },
-    "/api/v1/staff/roles": {
-      "get": {
-        "operationId": "RolesController_listRoles",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "description": "页码，从 1 开始",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "description": "每页条数",
-            "schema": {
-              "minimum": 1,
-              "maximum": 1000,
-              "default": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "keyword",
-            "required": false,
-            "in": "query",
-            "description": "关键词：模糊匹配角色名或编码",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaginatedRole"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "角色列表（系统预置 + 自定义，服务端分页，可按名称/编码搜索）",
-        "tags": ["Roles"]
-      },
+    "/api/v1/staff/apartment-admin/roles": {
       "post": {
-        "operationId": "RolesController_createRole",
+        "operationId": "ApartmentAdminController_createRole",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -399,7 +1284,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Role"
+                  "$ref": "#/components/schemas/SuccessResponseDto"
                 }
               }
             }
@@ -410,24 +1295,30 @@
             "bearer": []
           }
         ],
-        "summary": "创建自定义角色",
-        "tags": ["Roles"]
+        "summary": "创建本公寓角色",
+        "tags": ["ApartmentAdmin"]
       }
     },
-    "/api/v1/staff/roles/permissions": {
-      "get": {
-        "operationId": "RolesController_permissionCatalog",
-        "parameters": [],
+    "/api/v1/staff/apartment-admin/roles/{id}": {
+      "delete": {
+        "operationId": "ApartmentAdminController_retireRole",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
+                  "$ref": "#/components/schemas/SuccessResponseDto"
                 }
               }
             }
@@ -438,63 +1329,11 @@
             "bearer": []
           }
         ],
-        "tags": ["Roles"],
-        "x-permission-requirements": {
-          "room:manage": ["room:view"],
-          "apartment:manage": ["apartment:view"],
-          "lease:manage": ["lease:view"],
-          "contract_photo:delete": ["lease:view"],
-          "contract:void": ["lease:view"],
-          "checkout:void": ["lease:view"],
-          "landlord:manage": ["landlord:view"],
-          "master_lease:manage": ["master_lease:view"],
-          "bill:manage": ["bill:view"],
-          "bill:adjust": ["bill:view"],
-          "bill:void": ["bill:view"],
-          "bill:write_off": ["bill:view"],
-          "payment:collect": ["bill:view"],
-          "payment:refund": ["bill:view"],
-          "meter:record": ["bill:view"],
-          "meter:transition_confirm": ["bill:view", "meter:record"],
-          "expense:manage": ["expense:view"],
-          "expense:adjust": ["expense:view"],
-          "disbursement:pay": ["expense:view"],
-          "disbursement:correct": ["expense:view"],
-          "work_order:manage": ["work_order:view"],
-          "work_order:accept": ["work_order:view"]
-        }
-      }
-    },
-    "/api/v1/staff/roles/invalid-permissions": {
-      "get": {
-        "operationId": "RolesController_invalidPermissions",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Role"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": ["Roles"]
-      }
-    },
-    "/api/v1/staff/roles/{id}/repair-permissions": {
-      "post": {
-        "operationId": "RolesController_repairPermissions",
+        "summary": "删除未使用的自定义岗位",
+        "tags": ["ApartmentAdmin"]
+      },
+      "put": {
+        "operationId": "ApartmentAdminController_updateRole",
         "parameters": [
           {
             "name": "id",
@@ -510,79 +1349,347 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RepairRolePermissionsDto"
+                "$ref": "#/components/schemas/CreateRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "更新自定义角色",
+        "tags": ["ApartmentAdmin"]
+      }
+    },
+    "/api/v1/staff/auth/access/code": {
+      "post": {
+        "operationId": "AuthController_sendAccessCode",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessCodeDto"
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": ["Roles"]
-      }
-    },
-    "/api/v1/staff/roles/{id}/permission-history": {
-      "get": {
-        "operationId": "RolesController_permissionHistory",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/RolePermissionHistory"
-                  }
+                  "$ref": "#/components/schemas/SuccessResponseDto"
                 }
               }
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": ["Roles"]
+        "summary": "获取登录或找回密码验证码",
+        "tags": ["Auth"]
       }
     },
-    "/api/v1/staff/roles/{id}": {
-      "patch": {
-        "operationId": "RolesController_updateRole",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+    "/api/v1/staff/auth/login/sms": {
+      "post": {
+        "operationId": "AuthController_smsLogin",
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateRoleDto"
+                "$ref": "#/components/schemas/PhoneCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "验证码登录",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/v1/staff/auth/recover": {
+      "post": {
+        "operationId": "AuthController_recover",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "通过注册号码找回密码",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/v1/staff/auth/phone/old": {
+      "post": {
+        "operationId": "AuthController_oldCode",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "验证当前号码",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/v1/staff/auth/phone/new": {
+      "post": {
+        "operationId": "AuthController_newCode",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationPhoneDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "验证新号码",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/v1/staff/auth/phone/appeal": {
+      "post": {
+        "operationId": "AuthController_appeal",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BindPhoneDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "验证新号码并提交换号申诉",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/v1/staff/auth/phone/bind": {
+      "post": {
+        "operationId": "AuthController_bind",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BindPhoneDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "绑定或更换手机号",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/v1/staff/auth/register/code": {
+      "post": {
+        "operationId": "AuthController_sendRegistrationCode",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationPhoneDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "向注册手机号发送验证码",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/v1/staff/auth/register": {
+      "post": {
+        "operationId": "AuthController_register",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SmsRegistrationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "验证手机号并注册账号",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/v1/staff/auth/password/code": {
+      "post": {
+        "operationId": "AuthController_sendPasswordCode",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "向当前账号的注册手机号发送验证码",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/v1/staff/auth/password/sms": {
+      "patch": {
+        "operationId": "AuthController_changePasswordBySms",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SmsPasswordDto"
               }
             }
           }
@@ -597,12 +1704,6 @@
                 }
               }
             }
-          },
-          "400": {
-            "description": "系统预置角色不可修改"
-          },
-          "404": {
-            "description": "角色不存在"
           }
         },
         "security": [
@@ -610,46 +1711,8 @@
             "bearer": []
           }
         ],
-        "summary": "更新角色",
-        "tags": ["Roles"]
-      },
-      "delete": {
-        "operationId": "RolesController_deleteRole",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "系统预置角色不可删除或该角色下仍有活跃用户"
-          },
-          "404": {
-            "description": "角色不存在"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "删除角色",
-        "tags": ["Roles"]
+        "summary": "验证注册手机号后修改密码",
+        "tags": ["Auth"]
       }
     },
     "/api/v1/staff/auth/login": {
@@ -695,7 +1758,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProfileResponseDto"
+                  "$ref": "#/components/schemas/AuthUserDto"
                 }
               }
             }
@@ -742,7 +1805,7 @@
             "bearer": []
           }
         ],
-        "summary": "修改自己的姓名和联系手机号",
+        "summary": "修改自己的姓名",
         "tags": ["Auth"]
       }
     },
@@ -782,6 +1845,99 @@
         ],
         "summary": "修改密码",
         "tags": ["Auth"]
+      }
+    },
+    "/api/v1/platform/sms": {
+      "get": {
+        "operationId": "SmsSettingsController_settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SmsSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "查看短信验证码接口配置",
+        "tags": ["Platform"]
+      },
+      "put": {
+        "operationId": "SmsSettingsController_save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSmsSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "保存短信验证码接口配置",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/sms/test": {
+      "post": {
+        "operationId": "SmsSettingsController_test",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestSmsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "通过已保存接口发送无认证效力的测试短信",
+        "tags": ["Platform"]
       }
     },
     "/api/v1/setup/status": {
@@ -833,241 +1989,8 @@
             "description": "系统已完成初始化"
           }
         },
-        "summary": "首次初始化：创建组织与管理员账号",
+        "summary": "首次初始化：创建首位平台管理员",
         "tags": ["Setup"]
-      }
-    },
-    "/api/v1/staff/system-settings": {
-      "get": {
-        "operationId": "SystemSettingsController_get",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SystemSettingsDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "读取全局业务配置",
-        "tags": ["SystemSettings"]
-      },
-      "patch": {
-        "operationId": "SystemSettingsController_update",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateSystemSettingsDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SystemSettingsDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "更新全局业务配置",
-        "tags": ["SystemSettings"]
-      }
-    },
-    "/api/v1/staff/apartments": {
-      "get": {
-        "operationId": "ApartmentsController_list",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "description": "页码，从 1 开始",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "description": "每页条数",
-            "schema": {
-              "minimum": 1,
-              "maximum": 1000,
-              "default": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "keyword",
-            "required": false,
-            "in": "query",
-            "description": "关键词：模糊匹配公寓名称或地址",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": ["PREPARING", "OPERATING", "CLOSED"]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaginatedApartment"
-                }
-              }
-            }
-          }
-        },
-        "summary": "公寓列表（服务端分页；可按状态/关键词筛选）",
-        "tags": ["Apartments"]
-      },
-      "post": {
-        "operationId": "ApartmentsController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateApartmentDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Apartment"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "公寓名称已存在"
-          }
-        },
-        "summary": "创建公寓",
-        "tags": ["Apartments"]
-      }
-    },
-    "/api/v1/staff/apartments/options": {
-      "get": {
-        "operationId": "ApartmentsController_listOptions",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "description": "页码，从 1 开始",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "description": "每页条数",
-            "schema": {
-              "minimum": 1,
-              "maximum": 1000,
-              "default": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "keyword",
-            "required": false,
-            "in": "query",
-            "description": "关键词：模糊匹配公寓名称",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListOptionsListOptionDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "公寓字典（下拉框/筛选器用，仅 id + name）",
-        "tags": ["Apartments"]
-      }
-    },
-    "/api/v1/staff/apartments/options/search": {
-      "get": {
-        "operationId": "ApartmentsController_searchOptions",
-        "parameters": [
-          {
-            "name": "keyword",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 200,
-              "type": "string"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 1536,
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SearchApartmentOptionsResultDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "按名称搜索公寓，按游标滚动加载",
-        "tags": ["Apartments"]
       }
     },
     "/api/v1/staff/apartments/{id}": {
@@ -1136,16 +2059,15 @@
           },
           "404": {
             "description": "公寓不存在"
-          },
-          "409": {
-            "description": "公寓名称已存在"
           }
         },
         "summary": "更新公寓",
         "tags": ["Apartments"]
-      },
-      "delete": {
-        "operationId": "ApartmentsController_remove",
+      }
+    },
+    "/api/v1/staff/apartments/{id}/rooms": {
+      "post": {
+        "operationId": "ApartmentsController_createRoom",
         "parameters": [
           {
             "name": "id",
@@ -1156,6 +2078,58 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomNumberDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentRoomDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "房间号已存在"
+          }
+        },
+        "summary": "新增单间并重算公寓成本分摊",
+        "tags": ["Apartments"]
+      }
+    },
+    "/api/v1/staff/apartments/{id}/rooms/rents": {
+      "patch": {
+        "operationId": "ApartmentsController_updateRoomRents",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomRentsDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -1166,12 +2140,9 @@
                 }
               }
             }
-          },
-          "404": {
-            "description": "公寓不存在"
           }
         },
-        "summary": "永久删除公寓及其下游记录",
+        "summary": "批量设置同一公寓的房间目标月租",
         "tags": ["Apartments"]
       }
     },
@@ -1544,6 +2515,98 @@
         },
         "summary": "永久删除房间及其下游记录",
         "tags": ["Rooms"]
+      }
+    },
+    "/api/v1/staff/apartment-admin/rooms": {
+      "get": {
+        "operationId": "ApartmentRoomsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedApartmentRoomDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "当前公寓房间及目标租金",
+        "tags": ["ApartmentRooms"]
+      }
+    },
+    "/api/v1/staff/apartment-admin/rooms/{id}": {
+      "get": {
+        "operationId": "ApartmentRoomsController_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentRoomDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "当前公寓房间详情",
+        "tags": ["ApartmentRooms"]
       }
     },
     "/api/v1/staff/tenants": {
@@ -2522,6 +3585,25 @@
                 "DEPOSIT",
                 "WORK_ORDER",
                 "EXTRA"
+              ]
+            }
+          },
+          {
+            "name": "view",
+            "required": false,
+            "in": "query",
+            "description": "按整张账单而非单项费用筛选。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "COLLECTIBLE",
+                "UNPAID",
+                "PARTIAL",
+                "PAID",
+                "REFUND",
+                "PENDING",
+                "VOID",
+                "WRITTEN_OFF"
               ]
             }
           },
@@ -6489,6 +7571,89 @@
         "tags": ["Ledger"]
       }
     },
+    "/api/v1/staff/ledger/cash": {
+      "get": {
+        "operationId": "LedgerController_cash",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "period",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedOperatingCashDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "本公寓脱敏经营流水，押金单列不计入",
+        "tags": ["Ledger"]
+      }
+    },
+    "/api/v1/staff/ledger/cash/export": {
+      "get": {
+        "operationId": "LedgerController_exportCash",
+        "parameters": [
+          {
+            "name": "period",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "导出本公寓整月经营流水，不含押金",
+        "tags": ["Ledger"]
+      }
+    },
     "/api/v1/staff/ledger/rooms/{id}": {
       "get": {
         "operationId": "LedgerController_roomPeriod",
@@ -6583,6 +7748,77 @@
           }
         },
         "tags": ["Reminders"]
+      }
+    },
+    "/api/v1/staff/auth/apartment-summaries": {
+      "get": {
+        "operationId": "DashboardController_cards",
+        "parameters": [
+          {
+            "name": "membershipIds",
+            "required": true,
+            "in": "query",
+            "description": "仅查询本人有效成员关系，按页读取。",
+            "schema": {
+              "minItems": 1,
+              "maxItems": 12,
+              "uniqueItems": true,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CardSummaryDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "按本人各公寓的实际授权读取导航卡片",
+        "tags": ["Dashboard"]
+      }
+    },
+    "/api/v1/staff/dashboard/summary": {
+      "get": {
+        "operationId": "DashboardController_summary",
+        "parameters": [
+          {
+            "name": "billingMonth",
+            "required": false,
+            "in": "query",
+            "description": "不传时汇总所有交租月份。",
+            "schema": {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "当前公寓房态、合同和整单状态统计",
+        "tags": ["Dashboard"]
       }
     },
     "/api/v1/staff/work-orders": {
@@ -7997,7 +9233,7 @@
             }
           }
         },
-        "summary": "超级管理员配置智能导入模型",
+        "summary": "保存智能导入模型配置",
         "tags": ["migration-imports"]
       }
     },
@@ -8151,9 +9387,9 @@
     }
   },
   "info": {
-    "title": "rental-hub-api 公寓租赁管理 API（独立部署）",
-    "description": "公寓租赁管理系统 REST 接口文档（公寓、房间、租客、租约、账单、抄表、收款）。业务接口需携带 Bearer JWT 请求头；权限由当前用户的系统角色控制。成功响应统一包装为 { data: ... }，错误响应为 { statusCode, message }。",
-    "version": "2.0（独立部署）",
+    "title": "rental-hub-api 公寓租赁管理 API",
+    "description": "公寓租赁管理系统 REST 接口文档（公寓、房间、租客、租约、账单、抄表、收款）。经营接口需携带当前公寓的 Bearer JWT，按公寓成员岗位授权。成功响应统一包装为 { data: ... }，错误响应为 { statusCode, message }。",
+    "version": "2.0",
     "contact": {}
   },
   "tags": [],
@@ -8226,139 +9462,6 @@
           "createdAt"
         ]
       },
-      "Role": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "code": {
-            "type": "string",
-            "description": "角色编码，全局唯一（预置角色为 owner/administrator/operator）"
-          },
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string",
-            "nullable": true
-          },
-          "permissions": {
-            "description": "权限串数组，'*' 表示全部权限",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "system": {
-            "type": "boolean",
-            "description": "是否为系统预置角色（预置角色不可修改/删除）"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "code",
-          "name",
-          "permissions",
-          "system",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "User": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "account": {
-            "type": "string",
-            "description": "登录账号，全局唯一"
-          },
-          "phone": {
-            "type": "string",
-            "nullable": true
-          },
-          "username": {
-            "type": "string"
-          },
-          "passwordHash": {
-            "type": "string"
-          },
-          "roleId": {
-            "type": "string",
-            "nullable": true,
-            "description": "关联角色（独立部署模式下，角色为系统全局配置）"
-          },
-          "role": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Role"
-              }
-            ]
-          },
-          "additionalRoles": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Role"
-            }
-          },
-          "passwordChangedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "description": "密码最后修改时间，早于该时间签发的 JWT 一律失效"
-          },
-          "disabledAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "description": "停用时间；非空时禁止登录并立即使既有 JWT 失效"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "account",
-          "phone",
-          "username",
-          "passwordHash",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "PaginatedUser": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/User"
-            }
-          },
-          "total": {
-            "type": "number"
-          }
-        },
-        "required": ["items", "total"]
-      },
       "UserOptionDto": {
         "type": "object",
         "properties": {
@@ -8371,118 +9474,324 @@
         },
         "required": ["id", "username"]
       },
-      "AddMemberDto": {
+      "QuotaDto": {
         "type": "object",
         "properties": {
-          "phone": {
-            "type": "string",
-            "nullable": true,
-            "description": "联系手机号，传 null 或空字符串可清除",
-            "format": "mobile-phone"
+          "apartments": {
+            "type": "number"
           },
-          "username": {
-            "type": "string"
+          "members": {
+            "type": "number"
           },
-          "password": {
-            "type": "string"
-          },
-          "roleId": {
-            "type": "string"
-          },
-          "additionalRoleIds": {
-            "uniqueItems": true,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          "account": {
-            "type": "string",
-            "description": "创建时自定义的唯一登录账号",
-            "maxLength": 100,
-            "pattern": "^\\S+$"
+          "rooms": {
+            "type": "number"
           }
         },
-        "required": ["username", "password", "roleId", "account"]
+        "required": ["apartments", "members", "rooms"]
       },
-      "UserResponseDto": {
+      "PlatformUserDto": {
         "type": "object",
         "properties": {
-          "phone": {
-            "type": "string",
-            "nullable": true
+          "smsRegistered": {
+            "type": "boolean"
           },
-          "id": {
-            "type": "string"
+          "owned": {
+            "type": "number"
           },
-          "account": {
-            "type": "string"
+          "joined": {
+            "type": "number"
           },
-          "username": {
-            "type": "string"
-          },
-          "roleId": {
-            "type": "string",
-            "nullable": true
-          },
-          "additionalRoleIds": {
+          "roleIds": {
             "type": "array",
             "items": {
               "type": "string"
             }
           },
-          "role": {
-            "type": "object",
-            "nullable": true
+          "roleNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
-          "disabledAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
+          "overrides": {
+            "$ref": "#/components/schemas/QuotaDto"
           },
-          "createdAt": {
-            "format": "date-time",
+          "id": {
             "type": "string"
           },
-          "updatedAt": {
-            "format": "date-time",
+          "username": {
             "type": "string"
+          },
+          "account": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "activated": {
+            "type": "boolean"
+          },
+          "grants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "apartments": {
+            "type": "number"
+          },
+          "members": {
+            "type": "number"
+          },
+          "rooms": {
+            "type": "number"
           }
         },
         "required": [
-          "phone",
+          "smsRegistered",
+          "owned",
+          "joined",
+          "roleIds",
+          "roleNames",
+          "overrides",
           "id",
-          "account",
           "username",
-          "roleId",
-          "role",
-          "disabledAt",
-          "createdAt",
-          "updatedAt"
+          "account",
+          "disabled",
+          "activated",
+          "grants",
+          "apartments",
+          "members",
+          "rooms"
         ]
       },
-      "UpdateMemberDto": {
+      "ApartmentChoiceDto": {
         "type": "object",
         "properties": {
-          "username": {
+          "members": {
+            "type": "number"
+          },
+          "rooms": {
+            "type": "number"
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "membershipId": {
             "type": "string"
           },
           "roleId": {
             "type": "string"
           },
-          "additionalRoleIds": {
-            "uniqueItems": true,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
+          "roleCode": {
+            "type": "string"
           },
-          "disabled": {
+          "systemRole": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "isOwner": {
             "type": "boolean"
           }
-        }
+        },
+        "required": [
+          "members",
+          "rooms",
+          "apartmentId",
+          "membershipId",
+          "roleId",
+          "roleCode",
+          "systemRole",
+          "name",
+          "address",
+          "role",
+          "isOwner"
+        ]
+      },
+      "ProvisionApartmentDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "\\S"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "\\S"
+          },
+          "defaultWaterUnitPrice": {
+            "type": "number",
+            "maximum": 99999999.99,
+            "minimum": 1
+          },
+          "defaultPowerUnitPrice": {
+            "type": "number",
+            "maximum": 99999999.99,
+            "minimum": 1
+          }
+        },
+        "required": ["requestId", "name", "address"]
+      },
+      "SelectApartmentDto": {
+        "type": "object",
+        "properties": {
+          "apartmentId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": ["apartmentId"]
+      },
+      "ApartmentSessionDto": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "number"
+          },
+          "rooms": {
+            "type": "number"
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "membershipId": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string"
+          },
+          "roleCode": {
+            "type": "string"
+          },
+          "systemRole": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "isOwner": {
+            "type": "boolean"
+          },
+          "apartmentToken": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "members",
+          "rooms",
+          "apartmentId",
+          "membershipId",
+          "roleId",
+          "roleCode",
+          "systemRole",
+          "name",
+          "address",
+          "role",
+          "isOwner",
+          "apartmentToken",
+          "permissions"
+        ]
+      },
+      "InvitationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "inviter": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "name", "address", "roles", "expiresAt", "inviter"]
+      },
+      "AcceptInvitationDto": {
+        "type": "object",
+        "properties": {
+          "invitationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "token": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": ["invitationId", "token"]
+      },
+      "PhoneAppealDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": ["id", "userId", "phone", "expiresAt"]
+      },
+      "ToggleDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "\\S"
+          }
+        },
+        "required": ["enabled", "reason"]
       },
       "SuccessResponseDto": {
         "type": "object",
@@ -8494,6 +9803,665 @@
         },
         "required": ["success"]
       },
+      "SystemOverviewDto": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "number"
+          },
+          "apartments": {
+            "type": "number"
+          },
+          "rooms": {
+            "type": "number"
+          },
+          "fullUsers": {
+            "type": "number"
+          },
+          "fullMembers": {
+            "type": "number"
+          },
+          "fullRooms": {
+            "type": "number"
+          },
+          "exceeded": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "users",
+          "apartments",
+          "rooms",
+          "fullUsers",
+          "fullMembers",
+          "fullRooms",
+          "exceeded"
+        ]
+      },
+      "SystemPermissionDto": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "requires": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["group", "key", "label", "requires"]
+      },
+      "SystemRoleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "assigned": {
+            "type": "number"
+          }
+        },
+        "required": ["id", "name", "description", "permissions", "assigned"]
+      },
+      "SystemRolesDto": {
+        "type": "object",
+        "properties": {
+          "catalog": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SystemPermissionDto"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SystemRoleDto"
+            }
+          }
+        },
+        "required": ["catalog", "roles"]
+      },
+      "SaveSystemRoleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "\\S"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "permissions": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "overview",
+                "health",
+                "accounts",
+                "status",
+                "roles",
+                "roleCreate",
+                "roleEdit",
+                "roleDelete",
+                "assign",
+                "access",
+                "suspend",
+                "restore",
+                "quota",
+                "userQuota",
+                "apartmentQuota",
+                "defaults",
+                "model",
+                "modelEdit",
+                "modelProbe",
+                "audit",
+                "exportAudit"
+              ]
+            }
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "\\S"
+          }
+        },
+        "required": ["name", "description", "permissions", "reason"]
+      },
+      "ReasonDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "\\S"
+          }
+        },
+        "required": ["reason"]
+      },
+      "AssignSystemRolesDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "\\S"
+          },
+          "roleIds": {
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": ["reason", "roleIds"]
+      },
+      "HandoverDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "\\S"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 72,
+            "pattern": "\\S"
+          }
+        },
+        "required": ["reason", "password"]
+      },
+      "SaveQuotaDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "\\S"
+          },
+          "scope": {
+            "type": "string",
+            "enum": ["defaults", "user", "apartment"]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "apartments": {
+            "type": "number",
+            "description": "-2 跟随默认，-1 不限，非负数表示上限",
+            "minimum": -2,
+            "maximum": 2147483647
+          },
+          "members": {
+            "type": "number",
+            "minimum": -2,
+            "maximum": 2147483647
+          },
+          "rooms": {
+            "type": "number",
+            "minimum": -2,
+            "maximum": 2147483647
+          }
+        },
+        "required": ["reason", "scope", "apartments", "members", "rooms"]
+      },
+      "ServiceBreakDto": {
+        "type": "object",
+        "properties": {
+          "accessVersion": {
+            "type": "number"
+          },
+          "confirmed": {
+            "type": "boolean"
+          },
+          "suspendedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "restoredAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": ["accessVersion", "confirmed", "suspendedAt", "restoredAt"]
+      },
+      "PlatformApartmentDto": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string"
+          },
+          "members": {
+            "type": "number"
+          },
+          "rooms": {
+            "type": "number"
+          },
+          "memberCount": {
+            "type": "number"
+          },
+          "roomCount": {
+            "type": "number"
+          },
+          "breaks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceBreakDto"
+            }
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "suspended": {
+            "type": "boolean"
+          },
+          "accessVersion": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "owner",
+          "members",
+          "rooms",
+          "memberCount",
+          "roomCount",
+          "breaks",
+          "apartmentId",
+          "name",
+          "address",
+          "suspended",
+          "accessVersion"
+        ]
+      },
+      "AccessStatusDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "\\S"
+          },
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": ["enabled", "reason", "expectedVersion"]
+      },
+      "PlatformLogDto": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "actorId": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "summary",
+          "action",
+          "actorId",
+          "targetId",
+          "createdAt",
+          "reason"
+        ]
+      },
+      "ApartmentAuthorizationDto": {
+        "type": "object",
+        "properties": {
+          "membershipId": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "isOwner": {
+            "type": "boolean"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["membershipId", "roleId", "role", "isOwner", "permissions"]
+      },
+      "ApartmentSettingsDto": {
+        "type": "object",
+        "properties": {
+          "billingLeadDays": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 30
+          },
+          "meterReadingReminderDays": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 30
+          },
+          "skipWorkOrderAcceptance": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "billingLeadDays",
+          "meterReadingReminderDays",
+          "skipWorkOrderAcceptance"
+        ]
+      },
+      "RoleChangeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          }
+        },
+        "required": ["name", "permissions", "createdAt", "actor", "action"]
+      },
+      "TeamMemberDto": {
+        "type": "object",
+        "properties": {
+          "canManageMembers": {
+            "type": "boolean"
+          },
+          "manageable": {
+            "type": "boolean"
+          },
+          "canTakeOwnership": {
+            "type": "boolean"
+          },
+          "roleId": {
+            "type": "string"
+          },
+          "additionalRoleIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "membershipId": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "account": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "isOwner": {
+            "type": "boolean"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "canManageMembers",
+          "manageable",
+          "canTakeOwnership",
+          "roleId",
+          "additionalRoleIds",
+          "membershipId",
+          "username",
+          "account",
+          "disabled",
+          "isOwner",
+          "roles"
+        ]
+      },
+      "ApartmentRoleDto": {
+        "type": "object",
+        "properties": {
+          "assignable": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "system": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "assignable",
+          "id",
+          "name",
+          "code",
+          "permissions",
+          "system"
+        ]
+      },
+      "PendingInviteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "account": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["id", "account", "expiresAt", "roles"]
+      },
+      "TeamDto": {
+        "type": "object",
+        "properties": {
+          "memberLimit": {
+            "type": "number"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleChangeDto"
+            }
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamMemberDto"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApartmentRoleDto"
+            }
+          },
+          "catalog": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "invitations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingInviteDto"
+            }
+          }
+        },
+        "required": [
+          "memberLimit",
+          "history",
+          "members",
+          "roles",
+          "catalog",
+          "invitations"
+        ]
+      },
+      "InviteAccountDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "pattern": "^1[3-9]\\d{9}$"
+          },
+          "roleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "additionalRoleIds": {
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": ["phone", "roleId"]
+      },
+      "CredentialDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": ["token", "expiresAt"]
+      },
+      "DelegateMembersDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": ["enabled"]
+      },
+      "MemberStatusDto": {
+        "type": "object",
+        "properties": {
+          "disabled": {
+            "type": "boolean"
+          }
+        },
+        "required": ["disabled"]
+      },
+      "AssignedRolesDto": {
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "additionalRoleIds": {
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": ["roleId"]
+      },
       "TransferOwnershipDto": {
         "type": "object",
         "properties": {
@@ -8502,80 +10470,6 @@
           }
         },
         "required": ["password"]
-      },
-      "PaginatedRole": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Role"
-            }
-          },
-          "total": {
-            "type": "number"
-          }
-        },
-        "required": ["items", "total"]
-      },
-      "RepairRolePermissionsDto": {
-        "type": "object",
-        "properties": {
-          "permissions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "reason": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": ["permissions", "reason"]
-      },
-      "RolePermissionHistory": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "roleId": {
-            "type": "string"
-          },
-          "operatorId": {
-            "type": "string",
-            "nullable": true
-          },
-          "before": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "after": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "reason": {
-            "type": "string"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "roleId",
-          "operatorId",
-          "before",
-          "after",
-          "reason",
-          "createdAt"
-        ]
       },
       "CreateRoleDto": {
         "type": "object",
@@ -8595,43 +10489,45 @@
         },
         "required": ["name", "permissions"]
       },
-      "UpdateRoleDto": {
+      "AccessCodeDto": {
         "type": "object",
         "properties": {
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "permissions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "LoginDto": {
-        "type": "object",
-        "properties": {
-          "password": {
+          "purpose": {
             "type": "string",
-            "minLength": 6
+            "enum": ["login", "recover"]
           },
-          "account": {
+          "phone": {
             "type": "string",
-            "description": "创建时自定义的唯一登录账号",
-            "maxLength": 100,
-            "pattern": "^\\S+$"
+            "description": "中国大陆手机号，同时作为登录账号",
+            "pattern": "^1[3-9]\\d{9}$"
           }
         },
-        "required": ["password", "account"]
+        "required": ["purpose", "phone"]
+      },
+      "PhoneCodeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          },
+          "phone": {
+            "type": "string",
+            "description": "中国大陆手机号，同时作为登录账号",
+            "pattern": "^1[3-9]\\d{9}$"
+          }
+        },
+        "required": ["code", "phone"]
       },
       "AuthUserDto": {
         "type": "object",
         "properties": {
           "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "disabledAt": {
+            "format": "date-time",
             "type": "string",
             "nullable": true
           },
@@ -8641,47 +10537,11 @@
           "account": {
             "type": "string"
           },
+          "smsRegistered": {
+            "type": "boolean"
+          },
           "username": {
             "type": "string"
-          },
-          "roleId": {
-            "type": "string",
-            "nullable": true,
-            "description": "关联角色 ID（独立部署模式下角色为系统全局配置）"
-          },
-          "role": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "description": {
-                "type": "string",
-                "nullable": true
-              },
-              "permissions": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "system": {
-                "type": "boolean"
-              }
-            },
-            "required": ["id", "code", "name", "permissions", "system"]
-          },
-          "disabledAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "description": "停用时间；非空表示账号不可登录"
           },
           "createdAt": {
             "format": "date-time",
@@ -8694,8 +10554,10 @@
         },
         "required": [
           "phone",
+          "disabledAt",
           "id",
           "account",
+          "smsRegistered",
           "username",
           "createdAt",
           "updatedAt"
@@ -8705,8 +10567,7 @@
         "type": "object",
         "properties": {
           "accessToken": {
-            "type": "string",
-            "description": "JWT 访问令牌"
+            "type": "string"
           },
           "user": {
             "$ref": "#/components/schemas/AuthUserDto"
@@ -8714,60 +10575,116 @@
         },
         "required": ["accessToken", "user"]
       },
-      "ProfileResponseDto": {
+      "RecoveryDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          },
+          "phone": {
+            "type": "string",
+            "description": "中国大陆手机号，同时作为登录账号",
+            "pattern": "^1[3-9]\\d{9}$"
+          },
+          "newPassword": {
+            "type": "string"
+          }
+        },
+        "required": ["code", "phone", "newPassword"]
+      },
+      "RegistrationPhoneDto": {
         "type": "object",
         "properties": {
           "phone": {
             "type": "string",
-            "nullable": true
-          },
-          "id": {
-            "type": "string"
-          },
-          "account": {
-            "type": "string"
-          },
-          "username": {
-            "type": "string"
-          },
-          "roleId": {
-            "type": "string",
-            "nullable": true,
-            "description": "关联角色 ID"
-          },
-          "role": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "code": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "permissions": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              }
-            },
-            "required": ["id", "code", "name", "permissions"]
+            "description": "中国大陆手机号，同时作为登录账号",
+            "pattern": "^1[3-9]\\d{9}$"
           }
         },
-        "required": ["phone", "id", "account", "username"]
+        "required": ["phone"]
+      },
+      "BindPhoneDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          },
+          "phone": {
+            "type": "string",
+            "description": "中国大陆手机号，同时作为登录账号",
+            "pattern": "^1[3-9]\\d{9}$"
+          },
+          "oldCode": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 72,
+            "pattern": "\\S"
+          }
+        },
+        "required": ["code", "phone", "password"]
+      },
+      "SmsRegistrationDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "description": "中国大陆手机号，同时作为登录账号",
+            "pattern": "^1[3-9]\\d{9}$"
+          },
+          "username": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "\\S"
+          },
+          "code": {
+            "type": "string",
+            "description": "六位短信验证码",
+            "pattern": "^\\d{6}$"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": ["phone", "username", "code", "password"]
+      },
+      "SmsPasswordDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "六位短信验证码",
+            "pattern": "^\\d{6}$"
+          },
+          "newPassword": {
+            "type": "string"
+          }
+        },
+        "required": ["code", "newPassword"]
+      },
+      "LoginDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 6
+          },
+          "account": {
+            "type": "string",
+            "description": "登录手机号或待绑定的历史账号",
+            "maxLength": 100,
+            "pattern": "^\\S+$"
+          }
+        },
+        "required": ["password", "account"]
       },
       "UpdateProfileDto": {
         "type": "object",
         "properties": {
-          "phone": {
-            "type": "string",
-            "nullable": true,
-            "description": "联系手机号，传 null 或空字符串可清除",
-            "format": "mobile-phone"
-          },
           "username": {
             "type": "string",
             "maxLength": 100,
@@ -8788,12 +10705,141 @@
         },
         "required": ["oldPassword", "newPassword"]
       },
+      "SmsSettingsDto": {
+        "type": "object",
+        "properties": {
+          "hasSecret": {
+            "type": "boolean"
+          },
+          "fromEnvironment": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string",
+            "enum": ["spug", "custom"]
+          },
+          "url": {
+            "type": "string",
+            "description": "公网地址。模板编码用 {secret} 占位。",
+            "maxLength": 512
+          },
+          "method": {
+            "type": "string",
+            "enum": ["GET", "JSON", "FORM"]
+          },
+          "params": {
+            "type": "string",
+            "description": "JSON 字段映射",
+            "maxLength": 4096
+          },
+          "header": {
+            "type": "string",
+            "description": "可选密钥请求头，Bearer 表示标准令牌",
+            "pattern": "^[A-Za-z0-9-]{0,64}$"
+          },
+          "successPath": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[\\w-]+(\\.[\\w-]+)*$"
+          },
+          "successValue": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "hasSecret",
+          "fromEnvironment",
+          "enabled",
+          "provider",
+          "url",
+          "method",
+          "params",
+          "header",
+          "successPath",
+          "successValue"
+        ]
+      },
+      "SaveSmsSettingsDto": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string",
+            "description": "留空保留同一接口原凭证",
+            "pattern": "^[!-~]{1,512}$"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string",
+            "enum": ["spug", "custom"]
+          },
+          "url": {
+            "type": "string",
+            "description": "公网地址。模板编码用 {secret} 占位。",
+            "maxLength": 512
+          },
+          "method": {
+            "type": "string",
+            "enum": ["GET", "JSON", "FORM"]
+          },
+          "params": {
+            "type": "string",
+            "description": "JSON 字段映射",
+            "maxLength": 4096
+          },
+          "header": {
+            "type": "string",
+            "description": "可选密钥请求头，Bearer 表示标准令牌",
+            "pattern": "^[A-Za-z0-9-]{0,64}$"
+          },
+          "successPath": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[\\w-]+(\\.[\\w-]+)*$"
+          },
+          "successValue": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "enabled",
+          "provider",
+          "url",
+          "method",
+          "params",
+          "header",
+          "successPath",
+          "successValue"
+        ]
+      },
+      "TestSmsDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "pattern": "^1[3-9]\\d{9}$"
+          }
+        },
+        "required": ["phone"]
+      },
       "SetupStatusDto": {
         "type": "object",
         "properties": {
           "initialized": {
             "type": "boolean",
             "description": "是否已完成首次初始化"
+          },
+          "smsEnabled": {
+            "type": "boolean",
+            "description": "是否启用短信注册与改密"
           },
           "setupRequired": {
             "type": "boolean",
@@ -8802,33 +10848,22 @@
           "setupTokenRequired": {
             "type": "boolean",
             "description": "初始化是否需要提交 SETUP_TOKEN 令牌"
-          },
-          "organizationName": {
-            "type": "string",
-            "description": "组织名称（初始化向导设置，未初始化时为空字符串）"
           }
         },
         "required": [
           "initialized",
+          "smsEnabled",
           "setupRequired",
-          "setupTokenRequired",
-          "organizationName"
+          "setupTokenRequired"
         ]
       },
       "InitializeSystemDto": {
         "type": "object",
         "properties": {
-          "phone": {
+          "account": {
             "type": "string",
-            "nullable": true,
-            "description": "联系手机号，传 null 或空字符串可清除",
-            "format": "mobile-phone"
-          },
-          "organizationName": {
-            "type": "string",
-            "description": "组织名称",
-            "minLength": 1,
-            "maxLength": 100
+            "description": "首次登录时验证管理员手机号。",
+            "pattern": "^1[3-9]\\d{9}$"
           },
           "username": {
             "type": "string",
@@ -8847,21 +10882,9 @@
           "setupToken": {
             "type": "string",
             "description": "初始化令牌（服务端配置 SETUP_TOKEN 时必填）"
-          },
-          "account": {
-            "type": "string",
-            "description": "创建时自定义的唯一登录账号",
-            "maxLength": 100,
-            "pattern": "^\\S+$"
           }
         },
-        "required": [
-          "organizationName",
-          "username",
-          "password",
-          "confirmPassword",
-          "account"
-        ]
+        "required": ["account", "username", "password", "confirmPassword"]
       },
       "InitializeResultDto": {
         "type": "object",
@@ -8873,34 +10896,99 @@
         },
         "required": ["userId"]
       },
-      "SystemSettingsDto": {
+      "Apartment": {
         "type": "object",
         "properties": {
-          "meterReadingReminderDays": {
-            "type": "number",
-            "description": "抄表任务到期前多少天进入待办；0 表示仅到期或逾期后提醒"
-          },
-          "skipWorkOrderAcceptance": {
+          "isRenovating": {
             "type": "boolean",
-            "description": "执行负责人标记完成后是否跳过验收并直接完成工单"
+            "description": "当前存在影响出租的未完成工单，不改变经营状态；字段名保留兼容。"
+          },
+          "defaultWaterUnitPrice": {
+            "type": "number",
+            "nullable": true,
+            "description": "新签租约默认水费（元/吨），未设置时由经办人填写。"
+          },
+          "defaultPowerUnitPrice": {
+            "type": "number",
+            "nullable": true,
+            "description": "新签租约默认电费（元/度），未设置时由经办人填写。"
+          },
+          "landlordContact": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": ["id", "name", "phone"]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "description": "迁入建档编号：数据迁入时写入，作为跨工作表与跨批次的公寓关联键"
+          },
+          "address": {
+            "type": "string"
+          },
+          "currentMasterLeaseId": {
+            "type": "string",
+            "nullable": true,
+            "description": "当前承包合同；到期且仍在管理时继续关联。"
+          },
+          "floors": {
+            "type": "number",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": ["PREPARING", "OPERATING", "CLOSED"]
+          },
+          "canRent": {
+            "type": "boolean"
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Room"
+            }
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
           }
         },
-        "required": ["meterReadingReminderDays", "skipWorkOrderAcceptance"]
-      },
-      "UpdateSystemSettingsDto": {
-        "type": "object",
-        "properties": {
-          "meterReadingReminderDays": {
-            "type": "number",
-            "description": "抄表任务到期前多少天进入待办；0 表示仅到期或逾期后提醒",
-            "minimum": 0,
-            "maximum": 30
-          },
-          "skipWorkOrderAcceptance": {
-            "type": "boolean",
-            "description": "执行负责人标记完成后是否跳过验收并直接完成工单"
-          }
-        }
+        "required": [
+          "id",
+          "name",
+          "address",
+          "status",
+          "canRent",
+          "rooms",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "Room": {
         "type": "object",
@@ -9030,188 +11118,6 @@
           "updatedAt"
         ]
       },
-      "Apartment": {
-        "type": "object",
-        "properties": {
-          "isRenovating": {
-            "type": "boolean",
-            "description": "当前存在影响出租的未完成工单，不改变经营状态；字段名保留兼容。"
-          },
-          "defaultWaterUnitPrice": {
-            "type": "number",
-            "nullable": true,
-            "description": "新签租约默认水费（元/吨），未设置时由经办人填写。"
-          },
-          "defaultPowerUnitPrice": {
-            "type": "number",
-            "nullable": true,
-            "description": "新签租约默认电费（元/度），未设置时由经办人填写。"
-          },
-          "landlordContact": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "phone": {
-                "type": "string",
-                "nullable": true
-              }
-            },
-            "required": ["id", "name", "phone"]
-          },
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "code": {
-            "type": "string",
-            "nullable": true,
-            "description": "迁入建档编号：数据迁入时写入，作为跨工作表与跨批次的公寓关联键"
-          },
-          "address": {
-            "type": "string"
-          },
-          "currentMasterLeaseId": {
-            "type": "string",
-            "nullable": true,
-            "description": "当前承包合同；到期且仍在管理时继续关联。"
-          },
-          "floors": {
-            "type": "number",
-            "nullable": true
-          },
-          "status": {
-            "enum": ["PREPARING", "OPERATING", "CLOSED"],
-            "type": "string"
-          },
-          "canRent": {
-            "type": "boolean"
-          },
-          "rooms": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Room"
-            }
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "deletedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "address",
-          "status",
-          "canRent",
-          "rooms",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "PaginatedApartment": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Apartment"
-            }
-          },
-          "total": {
-            "type": "number"
-          }
-        },
-        "required": ["items", "total"]
-      },
-      "ListOptionDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "选项值"
-          },
-          "name": {
-            "type": "string",
-            "description": "选项显示名"
-          }
-        },
-        "required": ["id", "name"]
-      },
-      "ListOptionsListOptionDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ListOptionDto"
-            }
-          },
-          "total": {
-            "type": "number"
-          }
-        },
-        "required": ["items", "total"]
-      },
-      "SearchApartmentOptionsResultDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ListOptionDto"
-            }
-          },
-          "nextCursor": {
-            "type": "string",
-            "description": "下一批结果的游标，末批省略。"
-          }
-        },
-        "required": ["items"]
-      },
-      "CreateApartmentDto": {
-        "type": "object",
-        "properties": {
-          "defaultWaterUnitPrice": {
-            "type": "number",
-            "nullable": true,
-            "description": "新签租约默认水费单价，传 null 清除。",
-            "maximum": 99999999.99,
-            "minimum": 1
-          },
-          "defaultPowerUnitPrice": {
-            "type": "number",
-            "nullable": true,
-            "description": "新签租约默认电费单价，传 null 清除。",
-            "maximum": 99999999.99,
-            "minimum": 1
-          },
-          "name": {
-            "type": "string",
-            "maxLength": 100
-          },
-          "address": {
-            "type": "string",
-            "maxLength": 200
-          }
-        },
-        "required": ["name", "address"]
-      },
       "UpdateApartmentDto": {
         "type": "object",
         "properties": {
@@ -9238,6 +11144,63 @@
             "maxLength": 200
           }
         }
+      },
+      "RoomNumberDto": {
+        "type": "object",
+        "properties": {
+          "roomNo": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "\\S"
+          }
+        },
+        "required": ["roomNo"]
+      },
+      "ApartmentRoomDto": {
+        "type": "object",
+        "properties": {
+          "targetRent": {
+            "type": "number",
+            "nullable": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "roomNo": {
+            "type": "string"
+          }
+        },
+        "required": ["targetRent", "id", "roomNo"]
+      },
+      "RoomRentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetRent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9999999999.99
+          }
+        },
+        "required": ["id", "targetRent"]
+      },
+      "RoomRentsDto": {
+        "type": "object",
+        "properties": {
+          "rooms": {
+            "minItems": 1,
+            "uniqueItems": true,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoomRentDto"
+            }
+          }
+        },
+        "required": ["rooms"]
       },
       "BatchRoomItemDto": {
         "type": "object",
@@ -9448,6 +11411,21 @@
             ]
           }
         }
+      },
+      "PaginatedApartmentRoomDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApartmentRoomDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
       },
       "TenantCurrentRoomDto": {
         "type": "object",
@@ -10889,6 +12867,77 @@
           "lease",
           "payments",
           "allocations",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "account": {
+            "type": "string",
+            "description": "登录账号，全局唯一"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "smsRegistered": {
+            "type": "boolean",
+            "description": "仅经短信验证的登录手机号可用于验证码登录及找回密码。"
+          },
+          "username": {
+            "type": "string"
+          },
+          "passwordHash": {
+            "type": "string"
+          },
+          "role": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "permissions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": ["name", "permissions"]
+          },
+          "passwordChangedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "密码最后修改时间，早于该时间签发的 JWT 一律失效"
+          },
+          "disabledAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "停用时间；非空时禁止登录并立即使既有 JWT 失效"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "account",
+          "phone",
+          "smsRegistered",
+          "username",
+          "passwordHash",
           "createdAt",
           "updatedAt"
         ]
@@ -15096,6 +17145,20 @@
         },
         "required": ["checkout", "renewal"]
       },
+      "ListOptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "选项值"
+          },
+          "name": {
+            "type": "string",
+            "description": "选项显示名"
+          }
+        },
+        "required": ["id", "name"]
+      },
       "FeeTypeNameDto": {
         "type": "object",
         "properties": {
@@ -17767,6 +19830,36 @@
           "rows"
         ]
       },
+      "OperatingCashDto": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "incoming": {
+            "type": "boolean"
+          },
+          "amount": {
+            "type": "number"
+          }
+        },
+        "required": ["day", "incoming", "amount"]
+      },
+      "PaginatedOperatingCashDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatingCashDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
+      },
       "ReminderItemDto": {
         "type": "object",
         "properties": {
@@ -17822,6 +19915,140 @@
           "dueDate",
           "metadata"
         ]
+      },
+      "CardSummaryDto": {
+        "type": "object",
+        "properties": {
+          "membershipId": {
+            "type": "string"
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "canViewLedger": {
+            "type": "boolean"
+          },
+          "rooms": {
+            "type": "number"
+          },
+          "vacant": {
+            "type": "number"
+          },
+          "plannedCheckouts": {
+            "type": "number"
+          },
+          "collectibleCount": {
+            "type": "number"
+          },
+          "collectibleAmount": {
+            "type": "number"
+          },
+          "readingTasks": {
+            "type": "number"
+          },
+          "unavailable": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "membershipId",
+          "apartmentId",
+          "canViewLedger",
+          "unavailable"
+        ]
+      },
+      "RoomCountDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_START",
+              "VACANT",
+              "OCCUPIED",
+              "PENDING_MOVE_IN",
+              "PENDING_MOVE_OUT",
+              "EXITED"
+            ]
+          },
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": ["status", "count"]
+      },
+      "LeaseCountDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "TERMINATED", "EXPIRED"]
+          },
+          "count": {
+            "type": "number"
+          },
+          "planned": {
+            "type": "number"
+          },
+          "transfers": {
+            "type": "number"
+          },
+          "occupied": {
+            "type": "number"
+          }
+        },
+        "required": ["status", "count", "planned", "transfers", "occupied"]
+      },
+      "StatementCountDto": {
+        "type": "object",
+        "properties": {
+          "view": {
+            "type": "string",
+            "enum": [
+              "COLLECTIBLE",
+              "UNPAID",
+              "PARTIAL",
+              "PAID",
+              "REFUND",
+              "PENDING",
+              "VOID",
+              "WRITTEN_OFF"
+            ]
+          },
+          "count": {
+            "type": "number"
+          },
+          "amount": {
+            "type": "number"
+          }
+        },
+        "required": ["view", "count", "amount"]
+      },
+      "DashboardSummaryDto": {
+        "type": "object",
+        "properties": {
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoomCountDto"
+            }
+          },
+          "leases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseCountDto"
+            }
+          },
+          "statements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementCountDto"
+            }
+          }
+        }
       },
       "WorkOrderApartmentDto": {
         "type": "object",
@@ -18575,6 +20802,15 @@
             "type": "string"
           },
           "roomCount": {
+            "type": "number"
+          },
+          "currentRooms": {
+            "type": "number"
+          },
+          "newRooms": {
+            "type": "number"
+          },
+          "roomLimit": {
             "type": "number"
           },
           "vacantRooms": {

@@ -1,25 +1,32 @@
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { SmsGatewayService } from '../sms';
+import {
+  ForbiddenException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { hashPassword, verifyPassword } from '../../common/utils/password.util';
 import { AuditService } from '../audit';
 import { OperationAuditOutcome } from '../audit/entities/operation-audit.entity';
 import { User } from '../identity/entities/user.entity';
-import { toUserResponse, UserResponseDto, UsersService } from '../identity';
+import { toUserResponse, AuthUserDto, UsersService } from '../identity';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 
 export interface AuthResult {
   accessToken: string;
-  user: UserResponseDto;
+  user: AuthUserDto;
 }
 
-/** 登录与密码管理（私有部署模式，无公开注册） */
+/** 登录与密码管理 */
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
 
   constructor(
+    private readonly gateway: SmsGatewayService,
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
@@ -55,12 +62,12 @@ export class AuthService {
     return result;
   }
 
-  updateProfile(userId: string, username: string, phone?: string | null) {
-    return this.usersService.updateProfile(userId, username, phone);
+  updateProfile(userId: string, username: string) {
+    return this.usersService.updateProfile(userId, username);
   }
 
   /** 查询当前登录用户信息 */
-  async getProfile(userId: string): Promise<UserResponseDto> {
+  async getProfile(userId: string): Promise<AuthUserDto> {
     const user = await this.usersService.findById(userId);
     if (!user || user.disabledAt) throw new UnauthorizedException('账号不可用');
     return toUserResponse(user);
@@ -70,6 +77,9 @@ export class AuthService {
   async changePassword(userId: string, dto: ChangePasswordDto): Promise<void> {
     const user = await this.usersService.findByIdForAuth(userId);
     if (!user || user.disabledAt) throw new UnauthorizedException('账号不可用');
+
+    if (user.smsRegistered && (await this.gateway.enabled()))
+      throw new ForbiddenException('请使用注册手机号接收验证码后改密');
 
     const matched = await verifyPassword(dto.oldPassword, user.passwordHash);
     if (!matched) throw new UnauthorizedException('原密码错误');
@@ -92,8 +102,9 @@ export class AuthService {
   }
 
   /** 组装令牌与脱敏后的用户信息 */
-  private async buildAuthResult(user: User): Promise<AuthResult> {
+  async buildAuthResult(user: User): Promise<AuthResult> {
     const accessToken = await this.jwtService.signAsync({
+      scope: 'account',
       sub: user.id,
       sessionVersion: user.sessionVersion,
     });

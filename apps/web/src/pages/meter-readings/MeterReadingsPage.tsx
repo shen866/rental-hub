@@ -1,5 +1,6 @@
+import usePageState from '../../hooks/usePageState';
 import { RightOutline, UploadOutline } from 'antd-mobile-icons';
-import { Button, Card, Tag, Toast } from 'antd-mobile';
+import { Button, Card, Tag, Toast, SearchBar } from 'antd-mobile';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -15,7 +16,6 @@ import DescriptionList from '../../components/DescriptionList/DescriptionList';
 import RecordDetailOverlay from '../../components/RecordDetailOverlay';
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import ApartmentPicker from '../apartments/ApartmentPicker';
 import { formatDate } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -59,10 +59,10 @@ export default function MeterReadingsPage() {
   const [searchParams] = useSearchParams();
 
   const [focusConsumed, setFocusConsumed] = useState(false);
-  const [taskFilter, setTaskFilter] = useState(
+  const [taskFilter, setTaskFilter] = usePageState(
+    'taskFilter',
     DEFAULT_READING_TASK_QUERY.upcomingDays,
   );
-  const [apartmentId, setApartmentId] = useState('');
   const [detailTask, setDetailTask] = useState<MeterReadingTaskDto | null>(
     null,
   );
@@ -71,28 +71,30 @@ export default function MeterReadingsPage() {
   const [shownTask, detailTransition] = usePopupTarget(detailTask);
   const [formTask, taskTransition] = usePopupTarget(task);
   const [showImport, importTransition] = usePopupTarget(importVisible);
-  const [focusLeaseId] = useState(
+  const [focusLeaseId, setFocusLeaseId] = useState(
     () => searchParams.get('leaseId') ?? undefined,
   );
   const [focusMonth] = useState(() => searchParams.get('month') ?? undefined);
 
   const canViewRooms = hasPermission(user, 'bill:view');
-  const canViewApartments = hasPermission(user, 'apartment:view');
 
   const rooms = useMeterReadingsControllerListTasks(
     {
       ...DEFAULT_READING_TASK_QUERY,
       upcomingDays: taskFilter,
       leaseId: focusLeaseId,
-      apartmentId: apartmentId || undefined,
     },
     { query: { enabled: canViewRooms } },
   );
   const canManageRooms = hasPermission(user, 'meter:record');
+  const [roomNo, setRoomNo] = usePageState('roomNo', '');
   const tasks = rooms.data?.data.items ?? [];
+  const visibleTasks = tasks.filter((item) =>
+    item.roomNo.toLowerCase().includes(roomNo.trim().toLowerCase()),
+  );
 
   useEffect(() => {
-    if (focusConsumed || rooms.isLoading || !focusLeaseId) return;
+    if (focusConsumed || !rooms.isSuccess || !focusLeaseId) return;
     const target = tasks.find(
       (item) =>
         item.leaseId === focusLeaseId &&
@@ -107,13 +109,23 @@ export default function MeterReadingsPage() {
       });
     }
     setFocusConsumed(true);
-  }, [rooms.isLoading, focusConsumed, focusLeaseId, focusMonth, tasks]);
+  }, [rooms.isSuccess, focusConsumed, focusLeaseId, focusMonth, tasks]);
 
-  const taskName = (item: MeterReadingTaskDto) =>
-    `${item.apartmentName} · ${item.roomNo}`;
+  const filtered = Boolean(
+    roomNo ||
+    focusLeaseId ||
+    taskFilter !== DEFAULT_READING_TASK_QUERY.upcomingDays,
+  );
+  function clearFilters() {
+    setRoomNo('');
+    setFocusLeaseId(undefined);
+    setTaskFilter(DEFAULT_READING_TASK_QUERY.upcomingDays);
+  }
+
+  const taskName = (item: MeterReadingTaskDto) => item.roomNo;
   if (!canViewRooms) {
     return (
-      <DetailPageLayout title="抄表" back="/dashboard">
+      <DetailPageLayout inShell title="抄表" back="/dashboard">
         <Card className="card-frame">
           <p className="supporting-text">当前账号没有查看抄表任务的权限。</p>
         </Card>
@@ -133,7 +145,7 @@ export default function MeterReadingsPage() {
     </Button>
   );
   return (
-    <DetailPageLayout title="抄表" back="/dashboard">
+    <DetailPageLayout inShell title="抄表" back="/dashboard">
       <div className="flex flex-col gap-3">
         <div
           className={
@@ -148,42 +160,58 @@ export default function MeterReadingsPage() {
               {importButton}
             </div>
           )}
-          {!desktop && canViewApartments && (
-            <span className="text-ui-meta text-muted mt-1">公寓范围</span>
-          )}
-          {canViewApartments && (
-            <ApartmentPicker
-              title="公寓"
-              triggerVariant="text"
-              clearable
 
-              value={apartmentId}
-              onChange={setApartmentId}
-            />
-          )}
           {!desktop && (
             <span className="text-ui-meta text-muted mt-1">
               未来几天到期（含已到期）
             </span>
           )}
           <ReadingTaskFilter value={taskFilter} onChange={setTaskFilter} />
+          <SearchBar
+            className="field-search w-full lg:max-w-xs"
+            placeholder="在当前任务中搜索房号"
+            value={roomNo}
+            onChange={setRoomNo}
+          />
           {desktop && importButton}
         </div>
         {!desktop && (
           <div className="flex items-center justify-between w-full gap-2 [&_span]:text-ui-meta [&_span]:text-muted">
             <h2>房间任务</h2>
-            {rooms.isSuccess && <span>{rooms.data.data.total} 项</span>}
+            {rooms.isSuccess && (
+              <span>
+                {visibleTasks.length === rooms.data.data.total
+                  ? '共 ' + visibleTasks.length
+                  : visibleTasks.length + ' / ' + rooms.data.data.total}{' '}
+                项
+              </span>
+            )}
           </div>
         )}
+        {rooms.isSuccess &&
+          visibleTasks.some((task) => task.readingStatus === 'OVERDUE') && (
+            <p className="rounded-lg bg-(--surface-warning) text-status-warning px-3 py-2 text-ui-secondary">
+              当前列表中有{' '}
+              {
+                visibleTasks.filter((task) => task.readingStatus === 'OVERDUE')
+                  .length
+              }{' '}
+              个逾期任务，请优先抄表。
+            </p>
+          )}
         <AsyncContent
           loading={rooms.isLoading}
           error={rooms.error}
-          empty={!tasks.length}
-          emptyDescription="暂无房间抄表任务"
+          empty={!visibleTasks.length}
+          emptyDescription={
+            filtered ? '没有符合条件的抄表任务' : '当前时段暂无抄表任务'
+          }
+          emptyHint={filtered ? undefined : '可扩大天数范围查看后续任务'}
+          onClear={filtered ? clearFilters : undefined}
           onRetry={() => void rooms.refetch()}
         >
           <div className={desktop ? 'flex flex-col gap-0' : 'grid gap-2'}>
-            {tasks.map((item) => {
+            {visibleTasks.map((item) => {
               const statusLabel =
                 readingLabels[item.readingStatus] ?? item.readingStatus;
               const statusTag = (

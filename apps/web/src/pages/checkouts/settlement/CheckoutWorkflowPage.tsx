@@ -1,6 +1,7 @@
-import { Card, Result, Steps } from 'antd-mobile';
+import { Button, Card, Result, Steps } from 'antd-mobile';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../lib/businessRoutes';
 import { useLeasesControllerGetById } from '@rental-hub/api-client';
 import { useAuth } from '../../../auth/AuthContext';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
@@ -10,7 +11,7 @@ import { hasPermission } from '../../../lib/permissions';
 import { canChangeLease, isCheckoutSettlementDue } from '../../leases/lease';
 import CheckoutSettleForm from './CheckoutSettleForm';
 
-const titles = ['填写退租情况', '确认退租结算单', '支付或退款'];
+const titles = ['退房验收', '核对结算', '收款或退款'];
 
 /** 办理已到期退租计划的验收、结算与收付。 */
 export default function CheckoutWorkflowPage() {
@@ -21,6 +22,7 @@ export default function CheckoutWorkflowPage() {
 /** 按租约隔离办理状态，结束后保留收付结果。 */
 function CheckoutWorkflow({ id }: { id: string }) {
   const { user } = useAuth();
+  const navigate = useBusinessNavigate();
   const [step, setStep] = useState(0);
   const [net, setNet] = useState<number>();
   const allowed =
@@ -30,11 +32,29 @@ function CheckoutWorkflow({ id }: { id: string }) {
   const plan = lease?.checkoutPlan;
   return (
     <main className="min-h-dvh bg-page px-4 pb-8 pt-[env(safe-area-inset-top)] mx-auto max-w-205">
-      <DetailPageLayout desktopDrawer title="退租结算" back={`/leases/${id}`}>
+      <DetailPageLayout
+        footer={
+          allowed &&
+          net !== undefined && (
+            <Button
+              block
+              color="primary"
+              size="middle"
+              onClick={() => void navigate(`/leases/${id}`, { replace: true })}
+            >
+              查看租约
+            </Button>
+          )
+        }
+        desktopDrawer
+        title="退租结算"
+        back={`/leases/${id}`}
+      >
         {!allowed ? (
           <p>当前账号没有办理退租结算的权限。</p>
         ) : net !== undefined ? (
           <Result
+            className="card-frame"
             status="success"
             title="退租结算已完成"
             description={
@@ -60,13 +80,9 @@ function CheckoutWorkflow({ id }: { id: string }) {
                 <p>请于 {plan.terminateDate} 起办理退租结算。</p>
               ) : (
                 <>
-                  <Card>
+                  <Card className="card-frame">
                     <h2>
-                      {[
-                        lease.room?.apartment?.name,
-                        lease.room?.roomNo,
-                        lease.tenant?.name,
-                      ]
+                      {[lease.room?.roomNo, lease.tenant?.name]
                         .filter(Boolean)
                         .join(' · ')}
                     </h2>

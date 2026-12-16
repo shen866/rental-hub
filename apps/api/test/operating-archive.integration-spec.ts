@@ -1,3 +1,9 @@
+import {
+  createTestApp,
+  createUser,
+  enterFixture,
+  switchToNewApartment,
+} from './helpers';
 import { randomUUID } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { DataSource } from 'typeorm';
@@ -25,12 +31,13 @@ import { MigrationImporter } from '../src/modules/imports/importers/migration-im
 import { apartmentArchive } from '../src/modules/imports/exporters/apartment-archive';
 import { loadMigrationRows } from '../src/modules/imports/exporters/system-data-export';
 import { HistoryExcelParser } from '../src/modules/imports/parsers/history-excel.parser';
-import { createTestApp, createUser } from './helpers';
 
 it('正式工作簿迁入空库后保留公寓应付、月费进度、换房与普通退租意向', async () => {
   const app = await createTestApp();
   try {
-    const { userId } = await createUser(app, 'owner');
+    const { userId, headers } = await createUser(app, 'owner');
+    enterFixture(app, headers);
+    await switchToNewApartment(app, headers, '往返测试', '测试地址');
     const db = app.get(DataSource);
     const parser = app.get(HistoryExcelParser);
     const day = startOfDay(businessDateStart());

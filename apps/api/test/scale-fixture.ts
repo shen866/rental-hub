@@ -22,7 +22,7 @@ export async function seedScale(db: DataSource, userId: string, scale: Scale) {
       [rooms, occupied, years, userId],
     );
     await m.query(`
-      INSERT INTO apartments(name,address) VALUES ('基准公寓','测试路');
+      UPDATE apartments SET name='基准公寓',address='测试路';
       INSERT INTO landlords(name) VALUES ('测试业主');
       INSERT INTO master_leases("apartmentId","landlordId","startDate","endDate","rentAmount")
         SELECT a.id,l.id, make_date(first_year,1,1),'2030-12-31', rooms*600

@@ -6,7 +6,7 @@ import {
   type Tenant,
 } from '@rental-hub/api-client';
 import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
-import { getErrorMessage } from '../../../../lib/format';
+import { maskPhone, getErrorMessage } from '../../../../lib/format';
 import PersonFormPopup from '../../../people/PersonFormPopup';
 
 /** 在合同内查看租客资料，补录后同步刷新关联租约。 */
@@ -38,6 +38,7 @@ export default function LeaseTenantProfile({
           <Button
             size="small"
             fill="none"
+            className="brand-foreground"
             color="primary"
             onClick={() => setEditing(true)}
           >
@@ -49,7 +50,7 @@ export default function LeaseTenantProfile({
       <DescriptionList
         items={[
           { label: '姓名', value: tenant.name || '待补录' },
-          { label: '手机号', value: tenant.phone || '待补录' },
+          { label: '手机号', value: maskPhone(tenant.phone) || '待补录' },
           { label: '证件号码', value: tenant.idNumber || '未填写' },
           { label: '紧急联系人', value: tenant.emergencyContact || '未填写' },
           { label: '备注', value: tenant.note || '—' },

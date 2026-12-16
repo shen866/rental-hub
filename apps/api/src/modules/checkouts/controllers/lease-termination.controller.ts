@@ -1,3 +1,4 @@
+import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import {
   Body,
   Controller,
@@ -32,6 +33,7 @@ import { CheckoutService } from '../checkout.service';
 import { TerminateLeaseResultDto } from '../dto/terminate-lease-result.dto';
 
 @ApiTags('Leases')
+@SessionScope('business')
 @Controller('staff/leases')
 export class LeaseTerminationController {
   constructor(

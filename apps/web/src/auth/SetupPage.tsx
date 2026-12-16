@@ -11,7 +11,6 @@ import Form from '../components/Form';
 import { getErrorMessage } from '../lib/format';
 
 type SetupFields = {
-  organizationName: string;
   username: string;
   account: string;
   password: string;
@@ -19,7 +18,7 @@ type SetupFields = {
   setupToken?: string;
 };
 
-/** 创建组织和首个管理员账号。 */
+/** 创建首个系统管理员账号。 */
 export default function SetupPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -53,13 +52,14 @@ export default function SetupPage() {
 
   return (
     <div className="page-sections max-w-155 my-[clamp(var(--space-16),5vh,64px)] mx-auto px-(--page-gutter)">
+      <strong className="text-brand-ink text-ui-title">Rental Hub</strong>
       <Card
         className="card-frame"
         headerClassName="section-heading"
         title={<h2>首次使用设置</h2>}
       >
         <p className="supporting-text">
-          创建组织信息与首个管理员账号。初始化仅可执行一次。
+          {'创建首位系统管理员。建寓资格需另行授予。'}
         </p>
         <Form
           className="card-full-width"
@@ -78,31 +78,25 @@ export default function SetupPage() {
             </Form.Submit>
           }
         >
-          <Form.Item
-            name="organizationName"
-            label="组织名称"
-            rules={[{ required: true }, { max: 100 }]}
-          >
-            <Input className="field-input" placeholder="请输入组织名称" />
-          </Form.Item>
-          <Form.Section title="管理员账号">
-            <div className="form-field-pair">
+          <Form.Section title={'系统管理员'}>
+            <div className="grid sm:grid-cols-2">
               <Form.Item
                 name="account"
-                label="登录账号"
+                label="管理员手机号"
                 rules={[
                   {
                     required: true,
-                    pattern: /^\S+$/,
-                    message: '请输入不含空格的账号',
+                    pattern: /^1[3-9]\d{9}$/,
+                    message: '请输入正确的手机号',
                   },
                 ]}
               >
                 <Input
                   className="field-input"
-                  maxLength={100}
+                  maxLength={11}
+                  type="tel"
                   autoComplete="username"
-                  placeholder="自定义登录账号"
+                  placeholder="首次登录后完成短信验证"
                 />
               </Form.Item>
               <Form.Item
@@ -117,6 +111,7 @@ export default function SetupPage() {
               <Form.Item
                 name="password"
                 label="登录密码"
+                description="8–72 位，包含字母和数字"
                 rules={[
                   { required: true },
                   { min: 8, max: 72 },
@@ -126,7 +121,7 @@ export default function SetupPage() {
                 <Input
                   className="field-input"
                   type="password"
-                  placeholder="8–72 位，包含字母和数字"
+                  placeholder="请输入登录密码"
                 />
               </Form.Item>
               <Form.Item

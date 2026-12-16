@@ -1,7 +1,7 @@
 import { useLeasesControllerCancelCheckout } from '@rental-hub/api-client';
 import { Button, Dialog, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useBusinessNavigate } from '../../lib/businessRoutes';
 import { getErrorMessage } from '../../lib/format';
 import { isCheckoutSettlementDue } from './lease';
 
@@ -13,7 +13,7 @@ export default function LeaseCheckoutPlanActions({
   leaseId: string;
   terminateDate: string;
 }) {
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const queryClient = useQueryClient();
   const cancel = useLeasesControllerCancelCheckout({
     mutation: {

@@ -13,7 +13,7 @@ function parseCorsOrigins(): string[] {
   return process.env.NODE_ENV === 'production' ? [] : ['http://localhost:5173'];
 }
 
-/** 应用级配置（独立部署模式） */
+/** 应用级配置 */
 export default registerAs('app', () => {
   const jwtSecret = process.env.JWT_SECRET ?? DEV_JWT_SECRET;
   if (process.env.NODE_ENV === 'production' && jwtSecret === DEV_JWT_SECRET) {
@@ -27,6 +27,7 @@ export default registerAs('app', () => {
     port: parseInt(process.env.API_PORT ?? String(DEFAULT_API_PORT), 10),
     /** JWT 签名密钥 */
     jwtSecret,
+    smsTemplateCode: process.env.SPUG_SMS_TEMPLATE_CODE?.trim(),
     /** JWT 过期时间，格式同 jsonwebtoken expiresIn */
     jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '30d',
     /** bcrypt 密码散列强度 */

@@ -1,3 +1,4 @@
+import { useAuth } from '../../../../../auth/AuthContext';
 import {
   leaseEndDate,
   leaseTermMonths,
@@ -14,7 +15,8 @@ import {
   type FormProps,
 } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import { useBusinessNavigate } from '../../../../../lib/businessRoutes';
 import {
   leasesControllerCreate,
   useRoomsControllerListOptions,
@@ -90,6 +92,7 @@ export default function LeaseCreateForm({
   room: Room;
 }) {
   const goBack = usePageBack();
+  const { apartment } = useAuth();
   const roomId = room.id;
   const location = useLocation();
   const state = location.state as SigningState | null;
@@ -99,9 +102,11 @@ export default function LeaseCreateForm({
     draft?.values.rentAmount ?? room.targetRent?.toString() ?? '';
   const restoreSigningDraft =
     state?.restoreSigningDraft && draft?.roomId === roomId;
-  const navigate = useNavigate();
+  const navigate = useBusinessNavigate();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<LeaseForm>();
+  const rent = Form.useWatch<string>('rentAmount', form);
+  const deposit = Form.useWatch<string>('roomDepositAmount', form);
   const leaseStart = Form.useWatch<string>('startDate', form);
   const termMonths = Form.useWatch<string>('termMonths', form);
   const leaseEnd = leaseEndDate(leaseStart, termMonths);
@@ -247,12 +252,25 @@ export default function LeaseCreateForm({
     >
       <div className="flex items-center justify-between gap-3 font-semibold [overflow-wrap:anywhere]">
         <span>
-          {room.apartment?.name} {room.roomNo}
+          {
+            <>
+              <strong>签约房间 · {room.roomNo}</strong>
+              <span className="block text-ui-meta font-normal text-muted">
+                {apartment.address}
+              </span>
+            </>
+          }
         </span>
         {contact?.depositAmount ? (
           <span>定金 {formatMoney(contact.depositAmount)} 将转为租约付款</span>
         ) : (
-          <Button size="small" fill="none" color="primary" onClick={changeRoom}>
+          <Button
+            className="brand-foreground shrink-0"
+            size="small"
+            fill="none"
+            color="primary"
+            onClick={changeRoom}
+          >
             更换房间
           </Button>
         )}
@@ -331,7 +349,11 @@ export default function LeaseCreateForm({
         }
       >
         <div className="card-frame bg-surface">
-          <Form.Section title="租客与租期" columns={2}>
+          <Form.Section
+            title="租客与租期"
+            note="先确认起租日和租期，再核对到期日。"
+            columns={2}
+          >
             <Form.Item
               name="tenantName"
               label="租客姓名"
@@ -506,6 +528,24 @@ export default function LeaseCreateForm({
               />
             </Form.Item>
           </Form.Section>
+          <section className="review-summary mx-4 mb-4" aria-label="签约核对">
+            <strong className="basis-full">{room.roomNo} · 签约核对</strong>
+            <span>
+              月租{' '}
+              {rent && Number.isFinite(Number(rent))
+                ? formatMoney(Number(rent))
+                : '待填写'}
+            </span>
+            <span>
+              房租押金{' '}
+              {deposit && Number.isFinite(Number(deposit))
+                ? formatMoney(Number(deposit))
+                : '待填写'}
+            </span>
+            <span className="basis-full">
+              另请核对附加费、水电单价和入住读数。
+            </span>
+          </section>
         </div>
       </Form>
     </DetailPageLayout>

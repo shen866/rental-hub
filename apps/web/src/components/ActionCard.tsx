@@ -1,4 +1,5 @@
 import { ActionSheet, Card, type ActionSheetProps } from 'antd-mobile';
+import { MoreOutline } from 'antd-mobile-icons';
 import {
   useCallback,
   useRef,
@@ -76,8 +77,7 @@ export default function ActionCard({
         aria-label={label}
         aria-haspopup={showMenu ? 'dialog' : hasPopup}
         aria-expanded={showMenu ? visible : undefined}
-        className="block h-full rounded-ui-card cursor-pointer focus-visible:[outline:2px_solid_var(--adm-color-primary)]
-          focus-visible:[outline-offset:2px]"
+        className="record-trigger block h-full cursor-pointer"
         role="button"
         tabIndex={0}
         onClick={open}
@@ -89,7 +89,19 @@ export default function ActionCard({
           }
         }}
       >
-        <Card {...cardProps} />
+        <Card {...cardProps}>
+          {showMenu && !onView ? (
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">{cardProps.children}</div>
+              <MoreOutline
+                className="shrink-0 text-muted text-lg"
+                aria-hidden="true"
+              />
+            </div>
+          ) : (
+            cardProps.children
+          )}
+        </Card>
       </div>
       {showMenu && (
         <ActionSheet

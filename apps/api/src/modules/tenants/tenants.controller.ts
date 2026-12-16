@@ -1,3 +1,4 @@
+import { SessionScope } from '../../common/decorators/session-scope.decorator';
 import { OperatingRecordDeletionService } from '../rental-properties';
 import { User } from '../identity/entities/user.entity';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -28,6 +29,7 @@ import { TenantsService } from './tenants.service';
 
 /** 租客管理接口（查看需 lease:view，增删改需 lease:manage） */
 @ApiTags('Tenants')
+@SessionScope('business')
 @Controller('staff/tenants')
 export class TenantsController {
   constructor(
