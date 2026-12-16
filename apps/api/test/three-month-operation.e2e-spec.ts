@@ -1,5 +1,11 @@
+import {
+  createApartment,
+  createMember,
+  createTestApp,
+  enterFixture,
+  nextPhone,
+} from './helpers';
 import { migrationDatabase } from './postgres.setup';
-import { enterFixture, createUser, provision } from './helpers';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import {
   Lease,
@@ -18,7 +24,6 @@ import {
   ExpenseSource,
   ExpenseStatus,
 } from '../src/modules/expenses/entities/expense.entity';
-import { createTestApp, nextPhone } from './helpers';
 
 const startDate = '2099-01-01';
 const endDate = '2099-12-31';
@@ -150,11 +155,19 @@ describe('20 间公寓连续三个账期经营验收', () => {
       })
       .expect(201);
     headers = await login(owner);
-    apartmentId = await provision(app, headers, '三月公寓', '模拟路1号');
+    const apartment = await createApartment(
+      app,
+      headers,
+      '三月公寓',
+      '模拟路1号',
+    );
+    headers = apartment.headers;
+    apartmentId = apartment.id;
+    enterFixture(app, headers);
     await db.query('UPDATE apartment_access SET "billingStart"=$1', [
       startDate,
     ]);
-    const { headers: partner } = await createUser(app, 'partner');
+    const { headers: partner } = await createMember(app, headers, 'partner');
     await http
       .get(base + 'ledger/overview?period=2099-01')
       .set(partner)
@@ -455,9 +468,9 @@ describe('20 间公寓连续三个账期经营验收', () => {
   }
 
   it('从首次安装到经营退出，逐月核对实际收付、押金和毛利', async () => {
-    enterFixture();
     await at(startDate);
     await setup();
+    enterFixture(app, headers);
     await sign();
     await payContract(ExpenseSource.CONTRACT, masterRent);
     await payContract(ExpenseSource.DEPOSIT, masterDeposit);

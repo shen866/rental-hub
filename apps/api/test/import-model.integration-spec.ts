@@ -1,5 +1,11 @@
+import {
+  createMember,
+  createTestApp,
+  createUser,
+  enterFixture,
+  switchToNewApartment,
+} from './helpers';
 import { migrationDatabase } from './postgres.setup';
-import { enterFixture, provision } from './helpers';
 import * as provider from '../src/modules/imports/smart/provider';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -9,7 +15,6 @@ import request from 'supertest';
 import * as XLSX from 'xlsx';
 import { DataSource } from 'typeorm';
 import { ImportModelProfiles1797638400005 } from '../src/database/migrations/1797638400005-ImportModelProfiles';
-import { createTestApp, createUser } from './helpers';
 import type { BatchReviewDto } from '../src/modules/imports/dto/batch-review.dto';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
 
@@ -118,9 +123,9 @@ describe('模型配置与智能导入', () => {
   }
 
   it('校验超级管理员、地址和密钥边界，真实 HTTP 探测不保存输入', async () => {
-    enterFixture();
+    enterFixture(app, owner.headers);
     const req = request(app.getHttpServer());
-    const other = await createUser(app, 'administrator');
+    const other = await createMember(app, owner.headers, 'administrator');
     await req.get(base).set(other.headers).expect(403);
     await req
       .put(base)
@@ -176,7 +181,7 @@ describe('模型配置与智能导入', () => {
       .expect(200);
   });
   it('单模型迁移保留原开关和密钥，无需重新填写即可探测', async () => {
-    enterFixture();
+    enterFixture(app, owner.headers);
     await createProfile();
     const migration = new ImportModelProfiles1797638400005();
     const req = request(app.getHttpServer());
@@ -213,7 +218,7 @@ describe('模型配置与智能导入', () => {
       .expect(200);
   });
   it('多份配置独立保存密钥，切换默认项保留开关，删除默认项停止调用', async () => {
-    enterFixture();
+    enterFixture(app, owner.headers);
     const req = request(app.getHttpServer());
     const profileId = await createProfile();
     const added = await req
@@ -264,9 +269,9 @@ describe('模型配置与智能导入', () => {
       .expect(404);
   });
   it('目录仅允许超级管理员访问，复用本配置密钥并禁止跨厂商转发', async () => {
-    enterFixture();
+    enterFixture(app, owner.headers);
     const req = request(app.getHttpServer());
-    const admin = await createUser(app, 'administrator');
+    const admin = await createMember(app, owner.headers, 'administrator');
     const endpoint = 'https://api.deepseek.com/chat/completions';
     const path = base + '/catalog';
     await req
@@ -335,7 +340,7 @@ describe('模型配置与智能导入', () => {
     }
   });
   it('探测显示上游鉴权失败原因，不透传密钥', async () => {
-    enterFixture();
+    enterFixture(app, owner.headers);
     const result = await request(app.getHttpServer())
       .post(base + '/probe')
       .auth(owner.token, { type: 'bearer' })
@@ -345,7 +350,7 @@ describe('模型配置与智能导入', () => {
     expect(result.text).not.toContain('invalid-secret');
   });
   it('自定义 JSON 按响应路径提取结果，路径错误时探测失败', async () => {
-    enterFixture();
+    enterFixture(app, owner.headers);
     const data = {
       ...config,
       url,
@@ -370,7 +375,7 @@ describe('模型配置与智能导入', () => {
   it.each(['responses', 'anthropic', 'gemini'])(
     '通过 %s 真实 HTTP 探测',
     async (format) => {
-      enterFixture();
+      enterFixture(app, owner.headers);
       await request(app.getHttpServer())
         .post(base + '/probe')
         .auth(owner.token, { type: 'bearer' })
@@ -414,14 +419,19 @@ describe('模型配置与智能导入', () => {
   }
   if (process.env.E2E_IMPORT_BROWSER === '1')
     it('浏览器配置、上传、复核和迁入', async () => {
-      enterFixture();
+      enterFixture(app, owner.headers);
       const profileId = await createProfile();
       await request(app.getHttpServer())
         .put(base)
         .auth(owner.token, { type: 'bearer' })
         .send({ ...config, id: profileId, url, clearKey: true })
         .expect(200);
-      await provision(app, owner.headers, '合成公寓浏览器', '保密地址');
+      await switchToNewApartment(
+        app,
+        owner.headers,
+        '合成公寓浏览器',
+        '保密地址',
+      );
       browserTest = true;
       const child = spawn(
         process.execPath,
@@ -452,7 +462,7 @@ describe('模型配置与智能导入', () => {
       ).toHaveLength(1);
     });
   it('仅传业务词和坐标，拒绝虚构来源，手动确认后迁入并复用模板', async () => {
-    enterFixture();
+    enterFixture(app, owner.headers);
     const profileId = await createProfile();
     const req = request(app.getHttpServer());
     await req
@@ -460,7 +470,7 @@ describe('模型配置与智能导入', () => {
       .auth(owner.token, { type: 'bearer' })
       .send({ enabled: true })
       .expect(200);
-    await provision(app, owner.headers, '合成公寓乙', '保密地址');
+    await switchToNewApartment(app, owner.headers, '合成公寓乙', '保密地址');
     const file = workbook();
     const upload = async () =>
       (

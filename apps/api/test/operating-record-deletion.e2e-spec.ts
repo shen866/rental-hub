@@ -1,4 +1,10 @@
-import { enterFixture } from './helpers';
+import {
+  createMember,
+  createTestApp,
+  createUser,
+  enterFixture,
+  nextPhone,
+} from './helpers';
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
@@ -9,7 +15,6 @@ import { Bill } from '../src/modules/bills/entities/bill.entity';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
 import { Tenant } from '../src/modules/tenants/entities/tenant.entity';
-import { createTestApp, createUser, nextPhone } from './helpers';
 import { createPaidLease } from './paid-lease.fixture';
 
 describe('经营记录永久删除 (e2e)', () => {
@@ -28,11 +33,11 @@ describe('经营记录永久删除 (e2e)', () => {
   });
 
   it('删除已收款租约后清除归属账务并释放房间，保留租客和其他房间', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { req, id, apartmentId } = await createPaidLease(app, headers);
     const lease = await db.getRepository(Lease).findOneByOrFail({ id });
     const url = `/api/v1/staff/leases/${id}`;
-    const staff = await createUser(app, 'administrator');
+    const staff = await createMember(app, headers, 'administrator');
     await req.delete(url).set(staff.headers).expect(403);
     expect(
       await db.getRepository(Payment).countBy({ leaseId: id }),
@@ -78,7 +83,7 @@ describe('经营记录永久删除 (e2e)', () => {
   });
 
   it('删除已占用房间级联租约、预订和仪表，原房号可重新使用', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { req, id, apartmentId } = await createPaidLease(app, headers);
     const lease = await db.getRepository(Lease).findOneByOrFail({ id });
     const room = await db
@@ -116,7 +121,7 @@ describe('经营记录永久删除 (e2e)', () => {
   });
 
   it('房东可编辑但不可删除，仍可单独删除拿房合同', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { req, id, apartmentId } = await createPaidLease(app, headers);
     const lease = await db.getRepository(Lease).findOneByOrFail({ id });
     const contractUrl = `/api/v1/staff/master-leases/${lease.masterLeaseId}`;
@@ -153,7 +158,7 @@ describe('经营记录永久删除 (e2e)', () => {
   });
 
   it('删除租客同时清除续租换房下游租约和来源预订', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await createPaidLease(app, headers);
     const successor = await createPaidLease(app, headers);
     const original = await db
@@ -196,7 +201,7 @@ describe('经营记录永久删除 (e2e)', () => {
   });
 
   it('审计写入失败时回滚租约、账务及房态', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { req, id } = await createPaidLease(app, headers);
     const lease = await db.getRepository(Lease).findOneByOrFail({ id });
     const audit = jest.spyOn(app.get(AuditService), 'record');
@@ -218,7 +223,7 @@ describe('经营记录永久删除 (e2e)', () => {
   });
 
   it('删除未出账的预约服务，已出账服务仍须停用', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { req, path } = await createPaidLease(app, headers);
     const today = businessToday();
     const create = (name: string, startDate: string) =>
@@ -246,7 +251,7 @@ describe('经营记录永久删除 (e2e)', () => {
   });
 
   it('允许删除最新未出账读数，拒绝删除较早读数', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { req, id } = await createPaidLease(app, headers);
     const lease = await db.getRepository(Lease).findOneByOrFail({ id });
     const [meter] = await db.query<{ id: string }[]>(
@@ -276,7 +281,7 @@ describe('经营记录永久删除 (e2e)', () => {
   });
 
   it('可单独删除预订和工单，工单产生的应付随工单清理', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { req, apartmentId } = await createPaidLease(app, headers);
     const room = await db
       .getRepository(Room)

@@ -1,4 +1,4 @@
-import { enterFixture } from './helpers';
+import { createTestApp, createUser, enterFixture } from './helpers';
 import {
   ExpenseEngineService,
   ExpensePaymentsService,
@@ -18,7 +18,6 @@ import { PaymentsService } from '../src/modules/bills';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
 import { PaymentRefund } from '../src/modules/bills/entities/payment-refund.entity';
 import { PaymentMethod } from '../src/shared/payment-method.enum';
-import { createTestApp, createUser } from './helpers';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
 import { createPaidLease, createUnpaidFee } from './paid-lease.fixture';
 
@@ -36,7 +35,7 @@ describe('收款、退款与冲正并发一致性', () => {
   afterAll(() => app.close());
 
   it('两个租约同时提交同一交易号，只有归属租约可重放且不可改金额或方式', async () => {
-    enterFixture();
+    enterFixture(app, owner.headers);
     const a = await createPaidLease(app, owner.headers);
     const b = await createPaidLease(app, owner.headers);
     const input = {
@@ -71,7 +70,7 @@ describe('收款、退款与冲正并发一致性', () => {
   });
 
   it('交易号换请求键重试仍须保持原账单顺序和收款日期，不能改写已核销金额', async () => {
-    enterFixture();
+    enterFixture(app, owner.headers);
     const { id } = await createPaidLease(app, owner.headers);
     const first = await createUnpaidFee(app, id, '服务费', 100);
     const second = await createUnpaidFee(app, id, '维护费', 80);
@@ -102,7 +101,7 @@ describe('收款、退款与冲正并发一致性', () => {
   });
 
   it('同一原收款重复退款只退一次，不同请求竞争余额不超退，退款后不能冲正', async () => {
-    enterFixture();
+    enterFixture(app, owner.headers);
     const { id } = await createPaidLease(app, owner.headers);
     const [payment] = await service.recordLeasePayment(id, owner.userId, {
       amount: 100,
@@ -144,7 +143,7 @@ describe('收款、退款与冲正并发一致性', () => {
   });
 
   it('整租付款和单笔付款争用同一应付，禁止超付，重复冲正只产生一笔负流水', async () => {
-    enterFixture();
+    enterFixture(app, owner.headers);
     const { id } = await createPaidLease(app, owner.headers);
     const { masterLeaseId } = await db.manager.findOneByOrFail(Lease, { id });
     await app

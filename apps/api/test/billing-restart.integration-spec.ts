@@ -1,4 +1,4 @@
-import { enterFixture } from './helpers';
+import { createTestApp, createUser, enterFixture } from './helpers';
 import { BillingEngineService } from '../src/modules/bills';
 import { ExpenseEngineService } from '../src/modules/expenses';
 import { BillingAttempt } from '../src/shared/database/billing-attempt.entity';
@@ -11,11 +11,9 @@ import {
   ExpenseSource,
 } from '../src/modules/expenses/entities/expense.entity';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
-import { createTestApp, createUser } from './helpers';
 import { createPaidLease } from './paid-lease.fixture';
 
 it('停机跨过两个出账日，启动补齐两期租金和整租应付，同日再次重启保留原单与现金', async () => {
-  enterFixture();
   jest.useFakeTimers({
     now: new Date('2026-01-01T12:00:00+08:00'),
     doNotFake: [
@@ -37,6 +35,7 @@ it('停机跨过两个出账日，启动补齐两期租金和整租应付，同�
     try {
       await app.get(DailyBillingJob).run();
       const { headers } = await createUser(app, 'owner');
+      enterFixture(app, headers);
       leaseId = (
         await createPaidLease(app, headers, { startDate: '2026-01-01' })
       ).id;

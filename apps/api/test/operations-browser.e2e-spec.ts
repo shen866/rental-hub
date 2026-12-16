@@ -1,3 +1,9 @@
+import {
+  createMember,
+  createTestApp,
+  createUser,
+  enterFixture,
+} from './helpers';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { DataSource } from 'typeorm';
@@ -12,7 +18,6 @@ import {
   Lease,
   LeaseStatus,
 } from '../src/modules/leases/entities/lease.entity';
-import { createUser, enterFixture, createTestApp } from './helpers';
 
 const browserTimeoutMs = 150_000;
 const browserTest = process.env.E2E_OPERATIONS_BROWSER === '1' ? it : it.skip;
@@ -22,8 +27,8 @@ browserTest(
     const app = await createTestApp();
     try {
       const owner = await createUser(app, 'owner');
-      const member = await createUser(app, 'operator');
-      enterFixture();
+      const member = await createMember(app, owner.headers, 'operator');
+      enterFixture(app, owner.headers);
       await app
         .get(DataSource)
         .query(

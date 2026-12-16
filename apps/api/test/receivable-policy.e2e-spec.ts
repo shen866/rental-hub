@@ -1,4 +1,9 @@
-import { enterFixture } from './helpers';
+import {
+  createMember,
+  createTestApp,
+  createUser,
+  enterFixture,
+} from './helpers';
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DataSource, In } from 'typeorm';
@@ -14,7 +19,6 @@ import { PaymentsService } from '../src/modules/bills';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
 import { PaymentRefund } from '../src/modules/bills/entities/payment-refund.entity';
 import { createReceivable } from '../src/modules/bills/utils/create-receivable';
-import { createTestApp, createUser } from './helpers';
 import { createPaidLease, createUnpaidFee } from './paid-lease.fixture';
 
 describe('账期、减免与核销追缴 (e2e)', () => {
@@ -58,7 +62,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
   }
 
   it('催收和今日到期均按整单交租日统计，忽略待抄费用，收齐后同步移除', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     const today = startOfDay(date);
     const yesterday = today.subtract(1, 'day').toDate();
@@ -164,7 +168,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
   it.each([true, false])(
     '两张账单按选中顺序分摊 150 元，B 单优先 %s',
     async (bFirst) => {
-      enterFixture();
+      enterFixture(app, headers);
       const f = await fixture();
       const a = randomUUID(),
         b = randomUUID();
@@ -213,7 +217,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
   );
 
   it('十一月用电按所属十二月整单计应收，一月到账仅计一月实收', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     const header = {
       leaseId: f.id,
@@ -302,7 +306,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
   });
 
   it('100 元原额、10 元差额与 90 元整单实收独立留痕，重试不重复', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     const id = await fee(f);
     const before = await ledger(f);
@@ -321,7 +325,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
       amount: 10,
       reason: '减免尾款',
     };
-    const collector = await createUser(app, ['payment:collect']);
+    const collector = await createMember(app, headers, ['payment:collect']);
     await f.req.post(url).set(collector.headers).send(adjustment).expect(403);
     await f.req
       .post(leaseUrl)
@@ -380,7 +384,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
   });
 
   it('混合收款及次月原款退款只将各自发生月的经营部分计入实收', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await createPaidLease(app, headers, {
       startDate: date,
       paymentAmount: 2100,
@@ -413,7 +417,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
   });
 
   it('工作台按到期月汇总租金和经营支出，剔除混收押金，区分预收款和跨月实付', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await createPaidLease(app, headers, {
       startDate: date,
       paymentAmount: 2100,
@@ -462,7 +466,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
   });
 
   it('不同租约并发误用同一减免请求编号时，只开一张差额单', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const first = await fixture();
     const second = await fixture();
     const ids = await Promise.all([fee(first), fee(second)]);
@@ -493,7 +497,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
   });
 
   it('历史减免保留原分摊记录，冲正后原单重新待收', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     const base = (await ledger(f)).billProgress;
     const id = await fee(f);
@@ -545,7 +549,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
   });
 
   it('整单收款拒绝将同一请求号用于其他账单', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     const other = await fee(f);
     const id = await fee(f);
@@ -570,7 +574,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
   });
 
   it('100 元收 80 元后核销，普通收款跳过尾款，整单追缴 5 元后剩余损失 15 元', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     const due = startOfDay(businessDateStart()).subtract(1, 'day');
     const period = due.format('YYYY-MM');
@@ -689,7 +693,7 @@ describe('账期、减免与核销追缴 (e2e)', () => {
   });
 
   it('整单追缴分摊到同一账单的两项核销费用', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     const statementId = randomUUID();
     const fees = await db.transaction(async (manager) => {

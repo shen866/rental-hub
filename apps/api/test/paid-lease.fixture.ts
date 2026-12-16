@@ -10,7 +10,7 @@ import { BillCategory } from '../src/modules/bills/entities/receivable.types';
 import { Lease, RentCycle } from '../src/modules/leases/entities/lease.entity';
 import { ExtraBillsService } from '../src/modules/bills/services/extra-bills.service';
 import { businessContext } from '../src/shared/database/business-context';
-import { provision, activateApartment, nextPhone } from './helpers';
+import { switchToNewApartment, activateApartment, nextPhone } from './helpers';
 
 const roomCounts = new WeakMap<object, number>();
 
@@ -43,7 +43,7 @@ export async function createPaidLease(
   const apartmentId =
     index || options.currentApartment
       ? context.apartmentId
-      : await provision(app, headers);
+      : await switchToNewApartment(app, headers);
   if (!index)
     await activateApartment(
       app,

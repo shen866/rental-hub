@@ -190,8 +190,8 @@ async function verifyRoutes({ page }) {
   assert.match(scope, /^\/a\/[0-9a-f-]{36}$/);
   for (const [label, route] of [
     ['账单', 'finance/bills'],
-    ['房间', 'rooms'],
     ['租约', 'leases'],
+    ['房间', 'rooms'],
   ]) {
     await jump(page, label);
     await page.waitForURL('**' + scope + '/' + route);
@@ -206,33 +206,44 @@ async function verifyRoutes({ page }) {
       '一级页面横向溢出 ' + label,
     );
   }
-  for (const [label, route] of [
+  // 返回租约页会同时请求列表、状态统计和待退房数量。分两组验证真实的返回路径。
+  const verifyReturn = async (source, targets) => {
+    for (const [label, route] of targets) {
+      await jump(page, label);
+      await page.waitForURL('**' + scope + '/' + route);
+      await page.locator('[data-detail-page-frame] h1').first().waitFor();
+      assert.equal(
+        await page.getByText('全部公寓', { exact: true }).count(),
+        0,
+      );
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        '二级页面横向溢出 ' + label,
+      );
+      await page.goBack();
+      await page.waitForURL('**' + scope + '/' + source);
+    }
+  };
+  await verifyReturn('rooms', [
     ['预订', 'operations/bookings'],
     ['退房结算', 'operations/checkouts'],
     ['水电抄表', 'operations/meter-readings'],
     ['工单', 'operations/work-orders'],
     ['经营明细', 'finance/overview'],
     ['收支流水', 'finance/payments'],
+  ]);
+  await jump(page, '租约');
+  await page.waitForURL('**' + scope + '/leases');
+  await verifyReturn('leases', [
     ['支出记录', 'finance/expenses'],
     ['押金台账', 'finance/deposits'],
     ['公寓档案', 'property'],
     ['附加费类型', 'manage/fee-types'],
     ['租客与房东', 'manage/people'],
     ['数据迁移', 'manage/imports/migration'],
-  ]) {
-    await jump(page, label);
-    await page.waitForURL('**' + scope + '/' + route);
-    await page.locator('[data-detail-page-frame] h1').first().waitFor();
-    assert.equal(await page.getByText('全部公寓', { exact: true }).count(), 0);
-    assert(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-      '二级页面横向溢出 ' + label,
-    );
-    await page.goBack();
-    await page.waitForURL('**' + scope + '/leases');
-  }
+  ]);
 }
 
 /** 底部面板和桌面抽屉共用单行标题栏，关闭入口固定在标题右侧。 */
@@ -882,20 +893,6 @@ try {
       });
       assert.deepEqual(issues, [], name + ' ' + width + ' ' + issues.join(','));
     }
-    const shortcuts = mobile.page.getByRole('region', { name: '快捷办理' });
-    for (const name of ['创建租约', '抄表录入', '待收款', '成员管理']) {
-      const box = await shortcuts
-        .getByRole('button', { name, exact: true })
-        .boundingBox();
-      assert(
-        box &&
-          box.width >= 44 &&
-          box.height >= 44 &&
-          box.y >= 0 &&
-          box.y + box.height <= 860,
-        '首屏快捷入口 ' + name + ' ' + width,
-      );
-    }
   }
   await mobile.page.setViewportSize({ width: 390, height: 860 });
   await mobile.page
@@ -1132,6 +1129,48 @@ try {
   await mobile.page.goBack();
   await verifyDashboard(mobile.page);
   await verifyCollection(mobile);
+  // 开业准备和手动展开的全部待办会占用额外高度。首屏检查使用已开业公寓的默认工作台。
+  await reminders.getByRole('button', { name: '查看全部' }).waitFor();
+  await reminders.getByText('统计加载中').first().waitFor({ state: 'hidden' });
+  for (const width of [320, 390, 462, 768, 1440]) {
+    await mobile.page.setViewportSize({ width, height: 860 });
+    await mobile.page
+      .getByRole('navigation', { name: '主导航' })
+      .waitFor({ state: width < 1024 ? 'detached' : 'visible' });
+    const shortcuts = mobile.page.getByRole('region', { name: '快捷办理' });
+    for (const name of ['创建租约', '抄表录入', '待收款', '成员管理']) {
+      const box = await shortcuts
+        .getByRole('button', { name, exact: true })
+        .boundingBox();
+      assert(
+        box &&
+          box.width >= 44 &&
+          box.height >= 44 &&
+          box.y >= 0 &&
+          box.y + box.height <= 860,
+        '首屏快捷入口 ' + name + ' ' + width + ' ' + JSON.stringify(box),
+      );
+    }
+  }
+  await mobile.page.setViewportSize({ width: 390, height: 860 });
+  await mobile.page
+    .getByRole('navigation', { name: '主导航' })
+    .waitFor({ state: 'detached' });
+  await mobile.click('登记支出');
+  const draft = mobile.page.getByRole('dialog', {
+    name: '登记支出',
+    exact: true,
+  });
+  await draft.locator('#expenseCategory').fill('甲路未提交');
+  await draft.locator('#amount').fill('123');
+  const staleWrites = [];
+  mobile.page.on('request', (req) => {
+    if (
+      (req.method() === 'POST' && req.url().endsWith('/expenses/manual')) ||
+      (req.method() === 'PATCH' && req.url().includes('/rooms/'))
+    )
+      staleWrites.push(req.url());
+  });
   const other = await client(768, mobile.page.context());
   await other.click('乙路');
   await verifyDashboard(other.page);
@@ -1145,6 +1184,8 @@ try {
   await other.see('所选月份暂无账单');
   assert.equal(await other.page.getByText(/甲路租客|ZD-/).count(), 0);
   await mobile.see('我的公寓');
+  await draft.waitFor({ state: 'detached' });
+  assert.deepEqual(staleWrites, []);
   assert.equal(await mobile.page.getByText('保存设置').count(), 0);
   await other.page.getByRole('button', { name: '返回', exact: true }).click();
   await returnToApartments(other.page);
@@ -1156,9 +1197,19 @@ try {
   await other.click('甲路');
   await other.page.waitForURL(first);
   await returnToApartments(other.page);
+  await mobile.click('甲路');
+  await verifyDashboard(mobile.page);
+  await jump(mobile.page, '房间');
+  await mobile.page.getByRole('link', { name: /查看房间 301/ }).click();
+  await mobile.click('编辑房间');
+  await editRoom.locator('#roomNo').fill('甲路未提交');
+  await other.see('我的公寓');
   await other.click('乙路');
   await other.page.waitForURL('**/a/*/dashboard');
   assert.notEqual(other.page.url(), first);
+  await mobile.see('我的公寓');
+  await editRoom.waitFor({ state: 'detached' });
+  assert.deepEqual(staleWrites, []);
   await returnToApartments(other.page);
   await other.page.route(
     '**/auth/apartment-session',

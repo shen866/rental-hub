@@ -1,4 +1,10 @@
-import { enterFixture, provision } from './helpers';
+import {
+  createMember,
+  createTestApp,
+  createUser,
+  enterFixture,
+  switchToNewApartment,
+} from './helpers';
 import * as businessDates from '../src/common/utils/date.util';
 import { MeterReading } from '../src/modules/apartments/entities/meter-reading.entity';
 import request from 'supertest';
@@ -30,7 +36,6 @@ import { PaymentRefund } from '../src/modules/bills/entities/payment-refund.enti
 import { Settlement } from '../src/modules/checkouts/entities/settlement.entity';
 import { Deposit } from '../src/modules/deposit-accounts/entities/deposit.entity';
 import { BillingEngineService } from '../src/modules/bills';
-import { createTestApp, createUser } from './helpers';
 
 /** 使用真实数据库验证合同外费用、钥匙资金及退租轧差。 */
 describe('合同外收费 (e2e)', () => {
@@ -64,9 +69,9 @@ describe('合同外收费 (e2e)', () => {
   }
 
   it('仅授予台账权限即可核对当月实收与剩余应收', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { req, apartmentId } = await fixture(date, 600);
-    const account = await createUser(app, 'partner');
+    const account = await createMember(app, headers, 'partner');
     const result = await req
       .get(`/api/v1/staff/ledger/apartments/${apartmentId}`)
       .query({ period: date.slice(0, 7) })
@@ -82,7 +87,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('指定较新的账单优先收款，再核销其他账单并保留预付款；并发重试只产生一笔实收', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture(date);
     const { id: other } = await createUnpaidFee(app, f.id, '维修费', 70);
     const { id: preferred } = await createUnpaidFee(
@@ -145,7 +150,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('整单收款优先指定账单，费用减免独立更新整单余额', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture(date, 1, [{ name: '管理费', amount: 50 }]);
     const rentBefore = await db
       .getRepository(Bill)
@@ -252,7 +257,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('按交租月份筛选整单，同月分次出账分别列示', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture(date);
     const makeBill = (
       name: string,
@@ -309,7 +314,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('并发补出同一账期仅增加一次租金；缺读数仍推进到下一期', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture(date);
     const engine = app.get(BillingEngineService);
     const horizon = now.add(1, 'month').toDate();
@@ -334,7 +339,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('出账游标写入失败时回滚当期全部费用，重试可完整补出', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture(date);
     const bills = db.getRepository(Bill);
     const leases = db.getRepository(Lease);
@@ -368,7 +373,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('收款和退款重试复用原流水，超额退款或改额重放不改变已收额', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture(date, 1, [{ name: '管理费', amount: 50 }]);
     const fee = await db
       .getRepository(Bill)
@@ -408,7 +413,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('跨月调租和水电改价后，更正已收两期的中间读数，按各期单价补差且不改实收', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture(date);
     const path = '/api/v1/staff/leases/' + f.id;
     const terms = {
@@ -535,7 +540,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('水电各自补读数和结清，待抄表不阻塞租金出账，重出只补作废费用', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture(date, undefined, [{ name: '管理费', amount: 50 }]);
     const horizon = now.add(1, 'month').toDate();
     const engine = app.get(BillingEngineService);
@@ -664,7 +669,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('同次批量补录的水电共用新账单，失败项不影响已确认费用', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture(date);
     await app
       .get(BillingEngineService)
@@ -701,8 +706,8 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('合同内附加费随租金存储及出账，变更不改写历史账单', async () => {
-    enterFixture();
-    await provision(app, headers);
+    enterFixture(app, headers);
+    await switchToNewApartment(app, headers);
     const catalog = '/api/v1/staff/fee-types';
     const api = request(app.getHttpServer());
     const custom = await api
@@ -788,7 +793,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('网费从合同外开通，旧合同已约定的网费不能再收一次', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture(date);
     const types = await f.req
       .get('/api/v1/staff/fee-types')
@@ -823,7 +828,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('旧季付合同续签按月继承租金和附加费，保留已收房租', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await createPaidLease(app, headers, {
       startDate: date,
       rentCycle: 'QUARTERLY',
@@ -855,7 +860,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('已收季度网费转换为月费，覆盖期内可停用、重开，覆盖期后随季度租金出账', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await createPaidLease(app, headers, {
       startDate: date,
       rentCycle: 'QUARTERLY',
@@ -933,7 +938,7 @@ describe('合同外收费 (e2e)', () => {
   it.each(['QUARTERLY', 'YEARLY'] as const)(
     '%s 租约按原周期出账，跳过首段并支持预约取消、停用及重开',
     async (rentCycle) => {
-      enterFixture();
+      enterFixture(app, headers);
       const f = await createPaidLease(app, headers, {
         startDate: date,
         rentCycle,
@@ -999,7 +1004,7 @@ describe('合同外收费 (e2e)', () => {
   );
 
   it('抄表历史跨年时包含两端月份，排除前后相邻月份', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture(date);
     const repo = db.getRepository(MeterReading);
     const { meterId } = await repo.findOneByOrFail({ leaseId: f.id });
@@ -1023,7 +1028,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('按租约查询历史抄表读数，不混入其他租约', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture(date);
     const other = await fixture(date);
     const result = await f.req
@@ -1046,7 +1051,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('账期中途开通只从下一完整账期收费；零头可手动收取指定金额', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     const repo = db.getRepository(Bill);
     const fees = { leaseId: f.id, source: BillSource.EXTRA };
@@ -1100,7 +1105,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('发放和退还手填数量、押金总额，重试不重复记账', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     const operatingReceipts = async () => {
       const result = await f.req
@@ -1211,7 +1216,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('已结清单锁定原额，补收和退款独立开单、重放幂等并保留双向关联', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     const original = await db
       .getRepository(Bill)
@@ -1331,7 +1336,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('减免与退款共用原单实收额度，拒绝超额和无效输入，未退差额单可作废重开', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     const original = await db
       .getRepository(Bill)
@@ -1408,7 +1413,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('收款时已减免的金额不会变成可退现金，未结清单不能开差额单', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     const fee = await createUnpaidFee(app, f.id, '服务费', 100);
     const id = fee.id;
@@ -1456,7 +1461,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('结清后冲正仍锁金额，水电重算和读数补录不能改写已结清单', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     const bill = await db.getRepository(Bill).findOneOrFail({
       where: { leaseId: f.id, category: BillCategory.RENT },
@@ -1508,7 +1513,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('零押金发放和退还保留记录，不产生虚构收退款', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     await f.req
       .post(`${f.path}/keys`)
@@ -1537,7 +1542,7 @@ describe('合同外收费 (e2e)', () => {
   it.each(['账单', '租约'])(
     '%s 入口拒绝将押金抵扣登记为实收',
     async (target) => {
-      enterFixture();
+      enterFixture(app, headers);
       const f = await fixture(date, 1, [{ name: '管理费', amount: 50 }]);
       const fee = await db
         .getRepository(Bill)
@@ -1571,7 +1576,7 @@ describe('合同外收费 (e2e)', () => {
   }
 
   it('季付退租以本期已住天数试算并入账，剩余天数不计租', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const start = now.subtract(40, 'day');
     const startDate = start.format('YYYY-MM-DD');
     const lease = await createPaidLease(app, headers, {
@@ -1634,7 +1639,7 @@ describe('合同外收费 (e2e)', () => {
   ])(
     '提前退租 $terminationReason：押金与责任分项结清，实际收付等于净额',
     async (expected) => {
-      enterFixture();
+      enterFixture(app, headers);
       const f = await fixture();
       await f.req
         .post(`/api/v1/staff/leases/${f.id}/checkout-plan`)
@@ -1689,7 +1694,7 @@ describe('合同外收费 (e2e)', () => {
   it.each([250, 280])(
     '退租应补收 250 元，少收可重试，实际收 %i 元时超额记预付款',
     async (actualAmount) => {
-      enterFixture();
+      enterFixture(app, headers);
       const f = await fixture();
       const settlePath = await startCheckout(f);
       const inspection = {
@@ -1781,7 +1786,7 @@ describe('合同外收费 (e2e)', () => {
   );
 
   it('净退付缺方式时撤销整笔结算，补齐后释放房间，重复提交不再支付', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     const lease = await db.getRepository(Lease).findOneByOrFail({ id: f.id });
     const cash = db.getRepository(Payment);
@@ -1829,7 +1834,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('卫生费逐项参与退租轧差，遗失钥匙押金不退，已部分退还的押金不重复退', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     await f.req
       .post(`${f.path}/keys`)
@@ -1894,7 +1899,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('工作台按房间选择临时收费租约，仅返回已生效的合同', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture(date);
     const rent = await db.getRepository(Lease).findOneByOrFail({ id: f.id });
     const select = () =>
@@ -1915,7 +1920,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('临时收费一次收清，并发重试只登记一笔实收', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture(date, 600);
     const requestId = randomUUID();
     const input = {
@@ -1949,7 +1954,7 @@ describe('合同外收费 (e2e)', () => {
     ).toMatchObject([{ method: 'WECHAT', amount: 35, unallocatedAmount: 0 }]);
   });
   it('周期末换房结算协商费用，沿用网费，分别办理新旧房钥匙', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const start = now.add(1, 'day').subtract(1, 'month').format('YYYY-MM-DD');
     const f = await fixture(start);
     await f.req
@@ -2126,7 +2131,7 @@ describe('合同外收费 (e2e)', () => {
     }
   });
   it('房租已部分收款时补开网费单，不重新分配已经收取的押金', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture(date, 1050);
     const before = await db
       .getRepository(Deposit)
@@ -2148,7 +2153,7 @@ describe('合同外收费 (e2e)', () => {
     ).toBe(1);
   });
   it('按约定日期完成结算后可作废无净现金结算并恢复钥匙', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     await f.req
       .post(`${f.path}/keys`)
@@ -2215,7 +2220,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('未收的下期房租和固定费不阻止退租，报价不动账，撤销后原单恢复', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture(date, 1050, [{ name: '管理费', amount: 50 }]);
     await app
       .get(BillingEngineService)
@@ -2273,7 +2278,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it.each([0, 50])('作废退租恢复原押金应收（实收 %i 元）', async (paid) => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture(date, 1000 + paid);
     const deposits = db.getRepository(Deposit);
     const bills = db.getRepository(Bill);
@@ -2311,7 +2316,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('现场退租补出遗漏的服务费，结清后重试不重复出账', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const start = now.subtract(1, 'month').format('YYYY-MM-DD');
     const f = await fixture(start);
     await db.getRepository(LeaseCharge).save({
@@ -2352,7 +2357,7 @@ describe('合同外收费 (e2e)', () => {
   });
 
   it('退出直接解约并保留原账单，禁止从经营接口删除公寓', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture(date, 1050);
     const lease = await db.getRepository(Lease).findOneByOrFail({ id: f.id });
     const room = await db

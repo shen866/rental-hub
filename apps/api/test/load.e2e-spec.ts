@@ -1,10 +1,14 @@
-import { enterFixture } from './helpers';
+import {
+  createMember,
+  createTestApp,
+  createUser,
+  enterFixture,
+} from './helpers';
 import { setTimeout as delay } from 'node:timers/promises';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { OutboxDispatcher } from '../src/modules/events/outbox-dispatcher.service';
-import { createTestApp, createUser } from './helpers';
 import { scales, seedScale, Scale } from './scale-fixture';
 
 interface PoolStats {
@@ -19,7 +23,6 @@ function poolStats(db: DataSource) {
 }
 
 it('连接池耗尽时存活探针可用，就绪探针和业务请求及时返回 503，释放后恢复', async () => {
-  enterFixture();
   const app = await createTestApp();
   const db = app.get(DataSource);
   const pool = poolStats(db);
@@ -33,6 +36,7 @@ it('连接池耗尽时存活探针可用，就绪探针和业务请求及时返�
       await job.stop();
     await app.get(OutboxDispatcher).onApplicationShutdown();
     const { headers } = await createUser(app, 'owner');
+    enterFixture(app, headers);
     try {
       await Promise.all(runners.map((r) => r.connect()));
       const results = await Promise.allSettled(
@@ -174,20 +178,20 @@ async function runLoad(
 it(
   '多用户轮换执行经营查询和事务写入，连接排队后可回收且账目一致',
   async () => {
-    enterFixture();
     const app = await createTestApp();
     try {
       for (const job of app.get(SchedulerRegistry).getCronJobs().values())
         await job.stop();
       const db = app.get(DataSource);
       const pool = poolStats(db);
-      await createUser(app, 'owner');
+      const { headers } = await createUser(app, 'owner');
+      enterFixture(app, headers);
       const [{ id }] = await db.query<{ id: string }[]>(
         'SELECT id FROM apartments',
       );
       const routes = operations(scale, id);
       const staff = await Promise.all(
-        routes.map(() => createUser(app, 'administrator')),
+        routes.map(() => createMember(app, headers, 'administrator')),
       );
       expect(new Set(staff.map((s) => s.userId)).size).toBe(routes.length);
       await seedScale(db, staff[0].userId, scale);

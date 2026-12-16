@@ -1,6 +1,6 @@
+import { createMember, createTestApp, createUser } from './helpers';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { createTestApp, createUser } from './helpers';
 
 describe('团队权限与所有权交接', () => {
   let app: INestApplication;
@@ -15,7 +15,7 @@ describe('团队权限与所有权交接', () => {
 
   it('拆分制单、调账和付款权限，旧权限不会自动换成更大的授权', async () => {
     const http = request(app.getHttpServer());
-    const staff = await createUser(app, [
+    const staff = await createMember(app, owner.headers, [
       'expense:manage',
       'bill:manage',
       'room:edit',
@@ -73,7 +73,7 @@ describe('团队权限与所有权交接', () => {
       .expect(401);
   });
   it('相同账号的成员权限仅在获授权的公寓有效', async () => {
-    const staff = await createUser(app, 'operator');
+    const staff = await createMember(app, owner.headers, 'operator');
     const http = request(app.getHttpServer());
     await http.get('/api/v1/staff/rooms').set(staff.headers).expect(200);
     const other = await createUser(app, 'owner');

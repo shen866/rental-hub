@@ -190,7 +190,7 @@ describe('受限账号逐寓经营', () => {
       token,
     };
   }
-  it('跨寓合同与文件不可见，独立收款与经营概览一致', async () => {
+  it('双实例出账、跨寓收退款、事件重放与跨日停用恢复', async () => {
     const a = await operate(2200),
       b = await operate(3100);
     const job = app.get(DailyBillingJob);
@@ -204,21 +204,12 @@ describe('受限账号逐寓经营', () => {
     } finally {
       await otherInstance.close();
     }
-    const pathToContracts = 'leases/' + a.lease.id + '/contracts';
-    const png = Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO5XxOoAAAAASUVORK5CYII=',
-      'base64',
-    );
-    const image = await client()
-      .post(base + pathToContracts + '?side=TENANT')
-      .auth(a.token, { type: 'bearer' })
-      .attach('file', png, 'contract.png')
-      .expect(201);
-    const file = pathToContracts + '/' + image.body.data.id + '/file';
-    expect((await a.get(file).expect(200)).body).toEqual(png);
-    await b.get(file).expect(404);
     await job.run(businessDateStart());
-    const jobs = await db.query('SELECT * FROM apartment_jobs');
+    const ids = [a.apartmentId, b.apartmentId];
+    const jobs = await db.query(
+      'SELECT * FROM apartment_jobs WHERE "apartmentId"=ANY($1)',
+      [ids],
+    );
     expect(jobs).toHaveLength(8);
     expect(
       jobs.every(
@@ -259,7 +250,8 @@ describe('受限账号逐寓经营', () => {
     }
     expect(
       await db.query(
-        'SELECT 1 FROM apartment_jobs WHERE attempts=1 AND "finishedAt" IS NOT NULL',
+        'SELECT 1 FROM apartment_jobs WHERE "apartmentId"=ANY($1) AND attempts=1 AND "finishedAt" IS NOT NULL',
+        [ids],
       ),
     ).toHaveLength(16);
     for (const [own, expected] of [
@@ -282,29 +274,6 @@ describe('受限账号逐寓经营', () => {
       );
       return row.id;
     };
-    const operator = randomUUID();
-    for (const own of [a, b]) {
-      await businessContext.run(systemContext(own.apartmentId, 0), async () => {
-        await db.query(
-          `INSERT INTO import_plan_templates(operator,signature,headers,mapping)
-          VALUES ($1,'same','[]',$2)`,
-          [operator, JSON.stringify([own.amount])],
-        );
-      });
-    }
-    for (const own of [a, b]) {
-      await businessContext.run(systemContext(own.apartmentId, 0), async () => {
-        expect(
-          await db.query(
-            `SELECT mapping FROM import_plan_templates WHERE operator=$1`,
-            [operator],
-          ),
-        ).toEqual([{ mapping: [own.amount] }]);
-        await db.query('DELETE FROM import_plan_templates WHERE operator=$1', [
-          operator,
-        ]);
-      });
-    }
     const mixed = randomUUID();
     await a
       .post('leases/' + a.lease.id + '/payments', {
@@ -369,6 +338,154 @@ describe('受限账号逐寓经营', () => {
         ]),
       ).rejects.toMatchObject({ code: '23503' });
     });
+    const refund = { requestId: randomUUID(), amount: 50, method: 'CASH' };
+    const path = 'payments/' + a.payment.id + '/refunds';
+    const balances = () =>
+      Promise.all(
+        [a, b].map((own) =>
+          businessContext.run(systemContext(own.apartmentId, 0), () =>
+            db.query(
+              'SELECT id,amount FROM payments UNION ALL SELECT id,amount FROM payment_refunds ORDER BY id',
+            ),
+          ),
+        ),
+      );
+    const beforeRefund = await balances();
+    await b.post(path, refund).expect(404);
+    expect(await balances()).toEqual(beforeRefund);
+    await a.post(path, refund).expect(201);
+    const cash = 'ledger/cash?period=' + startDate.slice(0, 7);
+    const entries = (await a.get(cash).expect(200)).body.data;
+    expect(entries.total).toBe(2);
+    expect(entries.items).toEqual(
+      expect.arrayContaining(
+        [2200, -50].map((amount) => ({
+          amount,
+          incoming: true,
+          day: startDate,
+        })),
+      ),
+    );
+    expect((await b.get(cash).expect(200)).body.data).toEqual({
+      total: 1,
+      items: [{ amount: 3100, incoming: true, day: startDate }],
+    });
+    expect(
+      (await a.get(cash + '&pageSize=1&page=3').expect(200)).body.data,
+    ).toEqual({ total: 2, items: [] });
+    const overview = 'ledger/overview?period=' + startDate.slice(0, 7);
+    expect((await a.get(overview).expect(200)).body.data.received).toBe(2150);
+    expect((await b.get(overview).expect(200)).body.data.received).toBe(3100);
+    const refunded = await a
+      .get('ledger/cash/export?period=' + startDate.slice(0, 7))
+      .expect(200);
+    expect(refunded.text).toContain(startDate + ',经营实收,-50.00');
+    expect(refunded.text).not.toContain('3100.00');
+    const seen: string[] = [];
+    const eventType = 'test.apartment-replay';
+    const unsubscribe = app.get(DomainEventBus).subscribe(eventType, () => {
+      seen.push(businessContext.getStore()!.apartmentId);
+    });
+    const eventId = randomUUID();
+    await businessContext.run(systemContext(a.apartmentId, 0), () =>
+      db.query(
+        `INSERT INTO outbox_events (id,"eventType","aggregateType","aggregateId",payload,status,attempts)
+       VALUES ($1,$2,'lease',$3,'{}','FAILED',5)`,
+        [eventId, eventType, a.lease.id],
+      ),
+    );
+    const replay = 'outbox/' + eventId + '/replay';
+    await b.post(replay, {}).expect(404);
+    await a.post(replay, {}).expect(201);
+    const dispatcher = app.get(OutboxDispatcher);
+    for (let i = 0; i < 50 && !seen.length; i++) {
+      await dispatcher.dispatchPending();
+      if (!seen.length) await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+    unsubscribe();
+    expect(seen).toEqual([a.apartmentId]);
+    expect(
+      await db.query(
+        `SELECT "apartmentId",outcome FROM operation_audits WHERE scope='apartment' AND "membershipId" IS NOT NULL AND "targetId"=$1 ORDER BY outcome`,
+        [eventId],
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        { apartmentId: a.apartmentId, outcome: 'SUCCESS' },
+        { apartmentId: b.apartmentId, outcome: 'FAILURE' },
+      ]),
+    );
+    const endpoint = '/api/v1/platform/apartments/' + a.apartmentId;
+    const access = (enabled: boolean, expectedVersion: number) =>
+      client()
+        .patch(endpoint + '/access')
+        .auth(account, { type: 'bearer' })
+        .send({ enabled, expectedVersion, reason: '跨日停用' })
+        .expect(200);
+    const later = new Date(nextDay.getTime() + 86_400_000);
+    const completed = (id: string) =>
+      db.query(
+        'SELECT stage FROM apartment_jobs WHERE "apartmentId"=$1 AND day=$2 AND "finishedAt" IS NOT NULL',
+        [id, later.toISOString().slice(0, 10)],
+      );
+    await access(false, 0);
+    await job.run(later);
+    expect(await completed(a.apartmentId)).toHaveLength(0);
+    expect(await completed(b.apartmentId)).toHaveLength(4);
+    await access(true, 1);
+    await job.run(later);
+    expect(await completed(a.apartmentId)).toHaveLength(0);
+    await client()
+      .put(endpoint + '/breaks/1/confirm')
+      .auth(account, { type: 'bearer' })
+      .send({ reason: '已核对遗漏期间' })
+      .expect(200);
+    await job.run(later);
+    expect(await completed(a.apartmentId)).toHaveLength(4);
+    await a.get(overview).expect(401);
+    await b.get(overview).expect(200);
+  });
+
+  it('合同影像、导入模板、批次和经营导出按公寓隔离', async () => {
+    const a = await operate(2200),
+      b = await operate(3100);
+    const db = app.get(DataSource);
+    const pathToContracts = 'leases/' + a.lease.id + '/contracts';
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO5XxOoAAAAASUVORK5CYII=',
+      'base64',
+    );
+    const image = await client()
+      .post(base + pathToContracts + '?side=TENANT')
+      .auth(a.token, { type: 'bearer' })
+      .attach('file', png, 'contract.png')
+      .expect(201);
+    const file = pathToContracts + '/' + image.body.data.id + '/file';
+    expect((await a.get(file).expect(200)).body).toEqual(png);
+    await b.get(file).expect(404);
+    const operator = randomUUID();
+    for (const own of [a, b]) {
+      await businessContext.run(systemContext(own.apartmentId, 0), async () => {
+        await db.query(
+          `INSERT INTO import_plan_templates(operator,signature,headers,mapping)
+          VALUES ($1,'same','[]',$2)`,
+          [operator, JSON.stringify([own.amount])],
+        );
+      });
+    }
+    for (const own of [a, b]) {
+      await businessContext.run(systemContext(own.apartmentId, 0), async () => {
+        expect(
+          await db.query(
+            `SELECT mapping FROM import_plan_templates WHERE operator=$1`,
+            [operator],
+          ),
+        ).toEqual([{ mapping: [own.amount] }]);
+        await db.query('DELETE FROM import_plan_templates WHERE operator=$1', [
+          operator,
+        ]);
+      });
+    }
     for (const [own, other] of [
       [a, b],
       [b, a],
@@ -443,32 +560,11 @@ describe('受限账号逐寓经营', () => {
         ledger.rows.map((r: { apartmentId: string }) => r.apartmentId),
       ).toEqual([own.apartmentId]);
     }
-    const refund = { requestId: randomUUID(), amount: 50, method: 'CASH' };
-    const path = 'payments/' + a.payment.id + '/refunds';
-    await b.post(path, refund).expect(404);
-    await a.post(path, refund).expect(201);
-    const cash = 'ledger/cash?period=' + startDate.slice(0, 7);
-    const entries = (await a.get(cash).expect(200)).body.data;
-    expect(entries.total).toBe(2);
-    expect(entries.items).toEqual(
-      expect.arrayContaining(
-        [2200, -50].map((amount) => ({
-          amount,
-          incoming: true,
-          day: startDate,
-        })),
-      ),
-    );
-    expect((await b.get(cash).expect(200)).body.data).toEqual({
-      total: 1,
-      items: [{ amount: 3100, incoming: true, day: startDate }],
-    });
-    expect(
-      (await a.get(cash + '&pageSize=1&page=3').expect(200)).body.data,
-    ).toEqual({ total: 2, items: [] });
-    const overview = 'ledger/overview?period=' + startDate.slice(0, 7);
-    expect((await a.get(overview).expect(200)).body.data.received).toBe(2150);
-    expect((await b.get(overview).expect(200)).body.data.received).toBe(3100);
+  });
+  it('跨寓工单、换房与预订押金不能串用', async () => {
+    const a = await operate(2200),
+      b = await operate(3100);
+    const db = app.get(DataSource);
     const repair = {
       type: 'REPAIR',
       description: '检修门锁',
@@ -509,11 +605,6 @@ describe('受限账号逐寓经营', () => {
         await db.query('SELECT 1 FROM meters WHERE "roomId"=$1', [b.room.id]),
       ).toHaveLength(0);
     });
-    const refunded = await a
-      .get('ledger/cash/export?period=' + startDate.slice(0, 7))
-      .expect(200);
-    expect(refunded.text).toContain(startDate + ',经营实收,-50.00');
-    expect(refunded.text).not.toContain('3100.00');
     const bookingKey = randomUUID();
     const bookingIds = new Set<string>();
     for (const own of [a, b]) {
@@ -550,71 +641,7 @@ describe('受限账号逐寓经营', () => {
         { id: bookingB },
       ]);
     });
-    const seen: string[] = [];
-    const eventType = 'test.apartment-replay';
-    const unsubscribe = app.get(DomainEventBus).subscribe(eventType, () => {
-      seen.push(businessContext.getStore()!.apartmentId);
-    });
-    const eventId = randomUUID();
-    await businessContext.run(systemContext(a.apartmentId, 0), () =>
-      db.query(
-        `INSERT INTO outbox_events (id,"eventType","aggregateType","aggregateId",payload,status,attempts)
-       VALUES ($1,$2,'lease',$3,'{}','FAILED',5)`,
-        [eventId, eventType, a.lease.id],
-      ),
-    );
-    const replay = 'outbox/' + eventId + '/replay';
-    await b.post(replay, {}).expect(404);
-    await a.post(replay, {}).expect(201);
-    const dispatcher = app.get(OutboxDispatcher);
-    for (let i = 0; i < 50 && !seen.length; i++) {
-      await dispatcher.dispatchPending();
-      if (!seen.length) await new Promise((resolve) => setTimeout(resolve, 30));
-    }
-    unsubscribe();
-    expect(seen).toEqual([a.apartmentId]);
-    expect(
-      await db.query(
-        `SELECT "apartmentId",outcome FROM operation_audits WHERE scope='apartment' AND "membershipId" IS NOT NULL AND "targetId"=$1 ORDER BY outcome`,
-        [eventId],
-      ),
-    ).toEqual(
-      expect.arrayContaining([
-        { apartmentId: a.apartmentId, outcome: 'SUCCESS' },
-        { apartmentId: b.apartmentId, outcome: 'FAILURE' },
-      ]),
-    );
-    const endpoint = '/api/v1/platform/apartments/' + a.apartmentId;
-    const access = (enabled: boolean, expectedVersion: number) =>
-      client()
-        .patch(endpoint + '/access')
-        .auth(account, { type: 'bearer' })
-        .send({ enabled, expectedVersion, reason: '跨日停用' })
-        .expect(200);
-    const later = new Date(nextDay.getTime() + 86_400_000);
-    const completed = (id: string) =>
-      db.query(
-        'SELECT stage FROM apartment_jobs WHERE "apartmentId"=$1 AND day=$2 AND "finishedAt" IS NOT NULL',
-        [id, later.toISOString().slice(0, 10)],
-      );
-    await access(false, 0);
-    await job.run(later);
-    expect(await completed(a.apartmentId)).toHaveLength(0);
-    expect(await completed(b.apartmentId)).toHaveLength(4);
-    await access(true, 1);
-    await job.run(later);
-    expect(await completed(a.apartmentId)).toHaveLength(0);
-    await client()
-      .put(endpoint + '/breaks/1/confirm')
-      .auth(account, { type: 'bearer' })
-      .send({ reason: '已核对遗漏期间' })
-      .expect(200);
-    await job.run(later);
-    expect(await completed(a.apartmentId)).toHaveLength(4);
-    await a.get(overview).expect(401);
-    await b.get(overview).expect(200);
   });
-
   it('计划退房与到期结算分别计数，同房多期抄表逐项核对', async () => {
     const day = (n: number) =>
       startOfDay(startDate).add(n, 'day').format('YYYY-MM-DD');

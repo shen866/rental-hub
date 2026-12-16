@@ -1,4 +1,10 @@
-import { enterFixture, provision } from './helpers';
+import {
+  createTestApp,
+  createUser,
+  enterFixture,
+  nextPhone,
+  switchToNewApartment,
+} from './helpers';
 import { OutboxEvent } from '../src/modules/events/outbox-event.entity';
 import { DomainEventType } from '../src/modules/events/domain-event';
 import * as businessDates from '../src/common/utils/date.util';
@@ -29,7 +35,6 @@ import {
   MasterLeaseStatus,
 } from '../src/modules/master-leases/entities/master-lease.entity';
 import { ExpireMasterLeasesService } from '../src/modules/master-leases/services/expire-master-leases.service';
-import { createTestApp, createUser, nextPhone } from './helpers';
 
 describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   let app: INestApplication;
@@ -55,7 +60,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     dates?: { startDate: string; paymentDay: number },
   ) {
     const req = request(app.getHttpServer());
-    const apartmentId = await provision(app, headers);
+    const apartmentId = await switchToNewApartment(app, headers);
     const landlord = await req
       .post('/api/v1/staff/landlords')
       .set(headers)
@@ -92,7 +97,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   }
 
   it('纯押金更正沿用原归期，预览后支付租金仍可按一次押金计划确认', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { id, payload } = await recordContract(100);
     const engine = app.get(ExpenseEngineService);
     await engine.billExpensesUpTo(id, {
@@ -148,7 +153,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   });
 
   it('提前按协商期限出账后，更正原到期日保留已按新期限出具的账单', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const date = (month: number) =>
       today.add(month, 'month').format('YYYY-MM-DD');
     const { id } = await recordContract();
@@ -196,7 +201,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   it.each([-1, 0])(
     '协商延期生效日偏移 %i 天更正原到期日，最终期限仍为协商延期',
     async (offset) => {
-      enterFixture();
+      enterFixture(app, headers);
       const { id } = await recordContract();
       const req = request(app.getHttpServer());
       const path = '/api/v1/staff/master-leases/' + id;
@@ -260,7 +265,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   );
 
   it('反序登记两次期限变更，原期限更正后依次撤销仍还原更正值', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { id } = await recordContract();
     const req = request(app.getHttpServer());
     const path = '/api/v1/staff/master-leases/' + id;
@@ -322,7 +327,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   });
 
   it('签约后接管，提前七天出首期应付且免租期不计费，重复补跑不重复出账', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const start = today.add(2, 'month').startOf('month').add(4, 'day');
     const { id, payload } = await recordContract(
       0,
@@ -400,7 +405,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   }
 
   it('已付房租调减后实际追回一次，超额拒绝且重放不重复写负流水', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { id, repo, req } = await correctPaidRent(800);
     const credit = await repo.findOneByOrFail({
       masterLeaseId: id,
@@ -431,7 +436,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   });
 
   it('已付清租金调减再恢复且未办理追回时，无待付待追回余额', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { id, repo } = await correctPaidRent(800, 1000);
     const rows = await repo.find({
       where: { masterLeaseId: id },
@@ -445,7 +450,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   });
 
   it('月末账期并发登记协商价后更正原租金，只调整旧账期并保留新价', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     let origin = today.add(1, 'month').endOf('month').startOf('day');
     while (origin.date() !== 31 || origin.add(1, 'month').date() === 31)
       origin = origin.add(1, 'month').endOf('month').startOf('day');
@@ -538,7 +543,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   it.each([-1, 4])(
     '作废首期后移动起收租日 %i 天再还原，仅重出作废期',
     async (offset) => {
-      enterFixture();
+      enterFixture(app, headers);
       const { id, payload } = await recordContract();
       const req = request(app.getHttpServer()),
         path = '/api/v1/staff/master-leases/' + id;
@@ -604,7 +609,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     },
   );
   it('预览协商变更后发生出账，须重新确认实际生效账期', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { id } = await recordContract();
     const req = request(app.getHttpServer());
     const path = '/api/v1/staff/master-leases/' + id + '/amendments';
@@ -649,7 +654,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   });
 
   it('已结清拿房账单的录入差额另开冲减单，协商价按日期适用', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { id } = await recordContract();
     await app
       .get(ExpenseEngineService)
@@ -717,7 +722,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   });
 
   it('待生效免租及递增变更从下一未出账期执行', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { id } = await recordContract();
     const engine = app.get(ExpenseEngineService);
     const repo = dataSource.getRepository(Expense);
@@ -790,7 +795,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   });
 
   it('起收租日更正预览重划账期，保留已结清原单并追溯租金递增差额', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { id } = await recordContract();
     const engine = app.get(ExpenseEngineService);
     const repo = dataSource.getRepository(Expense);
@@ -905,7 +910,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   it.each([-1, 4])(
     '起收租日移动 %i 天再还原，保留出账期数、净额和下次出账日',
     async (offset) => {
-      enterFixture();
+      enterFixture(app, headers);
       const { id, payload } = await recordContract();
       const repo = dataSource.getRepository(Expense);
       const contracts = dataSource.getRepository(MasterLease);
@@ -964,7 +969,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   );
 
   it('拿房合同下期上调押金，原押金付款和原单保留', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { id } = await recordContract(1000);
     const req = request(app.getHttpServer());
     const expenses = dataSource.getRepository(Expense);
@@ -1048,7 +1053,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   });
 
   it('未付租金调减先冲抵原单，恢复原价时只补差，不产生现金', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { id } = await recordContract();
     const repo = dataSource.getRepository(Expense);
     const path = '/api/v1/staff/master-leases/' + id;
@@ -1091,7 +1096,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   });
 
   it('拿房合同到期日缩短、延长和恢复按已入账净额补差', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { id, payload } = await recordContract();
     const req = request(app.getHttpServer());
     const path = '/api/v1/staff/master-leases/' + id;
@@ -1143,7 +1148,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   it.each([false, true])(
     '拿房合同待生效变更可更正及撤销，撤销=%s',
     async (cancel) => {
-      enterFixture();
+      enterFixture(app, headers);
       const { id } = await recordContract();
       const req = request(app.getHttpServer());
       const path = '/api/v1/staff/master-leases/' + id;
@@ -1213,7 +1218,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   );
 
   it('未接管不能出租，重复确认保留首次接管时间', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await recordContract(0, false);
     const req = request(app.getHttpServer());
     const url = '/api/v1/staff/master-leases/' + f.id;
@@ -1251,7 +1256,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   });
 
   it('房东押金应付与实付归入押金台账，经营收付不计押金', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { id, apartmentId } = await recordContract(1000);
     const req = request(app.getHttpServer());
     const result = await req
@@ -1296,7 +1301,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   });
 
   it('公寓水费走手工应付，付款记录归入水电汇总', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { apartmentId, id } = await recordContract();
     const req = request(app.getHttpServer());
     await req
@@ -1345,7 +1350,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   });
 
   it('签约同时确认接管后房间可出租，旧端点不再受理', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const fixture = await recordContract();
     expect(fixture.result.status).toBe(MasterLeaseStatus.ACTIVE);
     expect(fixture.result).not.toHaveProperty('deliveryDate');
@@ -1381,7 +1386,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   });
 
   it('上海零点仅流转昨天结束的合同，重复执行只发一次到期事件', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const service = app.get(ExpireMasterLeasesService);
     const contracts = dataSource.getRepository(MasterLease);
     const events = dataSource.getRepository(OutboxEvent);
@@ -1421,7 +1426,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   });
 
   it('到期后可录入新合同，旧合同终止不能清空新合同或释放其房间', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const fixture = await recordContract();
     await dataSource.getRepository(MasterLease).update(fixture.id, {
       startDate: today.subtract(1, 'year').toDate(),
@@ -1473,7 +1478,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   });
 
   it('退出后更正押金，保留退出收支和已提前出账的租金', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { id } = await recordContract();
     const path = '/api/v1/staff/master-leases/' + id;
     const req = request(app.getHttpServer());
@@ -1515,7 +1520,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
   });
 
   it('合同期内可终止，公寓与房间同步退出经营', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const fixture = await recordContract();
     await request(app.getHttpServer())
       .post(`/api/v1/staff/master-leases/${fixture.id}/exit`)

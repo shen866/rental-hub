@@ -10,7 +10,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { useApartmentRuntime } from './postgres.setup';
-import { createTestApp } from './helpers';
+import { createTestApp, createUser, createApartment } from './helpers';
 
 describe('平台、账号与公寓授权', () => {
   let app: INestApplication;
@@ -44,6 +44,115 @@ describe('平台、账号与公寓授权', () => {
   });
   afterAll(async () => {
     await app?.close();
+  });
+
+  it('同一账号并发重试建寓只消耗一个名额', async () => {
+    const root = await login('13900000000');
+    const input = { name: '并发公寓', address: '重试路' };
+    const create = (data: typeof input & { requestId: string }) =>
+      client()
+        .post(auth + '/apartments')
+        .set(root)
+        .send(data);
+    const race = { ...input, requestId: randomUUID() };
+    const [one, two] = await Promise.all([
+      create(race).expect(201),
+      create(race).expect(201),
+    ]);
+    expect(one.body.data).toEqual(two.body.data);
+
+    expect(
+      await app
+        .get(DataSource)
+        .query('SELECT id FROM apartment_directory WHERE address=$1', [
+          '重试路',
+        ]),
+    ).toEqual([{ id: one.body.data.apartmentId }]);
+  });
+  const getTeam = async (headers: ReturnType<typeof bearer>) =>
+    (
+      await client()
+        .get(admin + '/team')
+        .set(headers)
+        .expect(200)
+    ).body.data;
+  const role = async (headers: ReturnType<typeof bearer>, code: string) =>
+    (await getTeam(headers)).roles.find(
+      (r: { code: string }) => r.code === code,
+    ).id;
+  const inviteTo =
+    (account: string) => (headers: ReturnType<typeof bearer>, roleId: string) =>
+      client()
+        .post(admin + '/invitations')
+        .set(headers)
+        .send({ phone: account, roleId });
+  const redeem = (
+    data: { token: string; invitationId: string },
+    headers: ReturnType<typeof bearer>,
+  ) =>
+    client()
+      .post(auth + '/invitations/accept')
+      .set(headers)
+      .send(data);
+
+  it('跨寓岗位、失效邀请与已撤销邀请均不能授权，历史只在原寓可见', async () => {
+    const owner = await createUser(app, 'creator');
+    const root = owner.headers;
+    const { headers: first } = await createApartment(app, root);
+    const { headers: second } = await createApartment(app, root);
+    const recipient = await createUser(app);
+    await app
+      .get(DataSource)
+      .query(
+        'UPDATE users SET account=phone,"smsRegistered"=true WHERE id=$1',
+        [recipient.userId],
+      );
+    const member = recipient.headers;
+    const invite = inviteTo(recipient.phone);
+    await invite(first, await role(second, 'partner')).expect(400);
+    await client()
+      .post(admin + '/roles')
+      .set(first)
+      .send({ name: '查房', permissions: ['room:view'] })
+      .expect(201);
+    const custom = (await getTeam(first)).roles.find(
+      (r: { name: string }) => r.name === '查房',
+    ).id;
+    await client()
+      .delete(admin + '/roles/' + custom)
+      .set(second)
+      .expect(404);
+    const issueForMember = async () => {
+      const { token } = (await invite(first, custom).expect(201)).body.data;
+      const invitationId = (await getTeam(first)).invitations[0].id;
+      return { token, invitationId };
+    };
+    const expired = await issueForMember();
+    await redeem(expired, root).expect(409);
+    await app
+      .get(DataSource)
+      .query('UPDATE apartment_invitations SET "expiresAt"=now() WHERE id=$1', [
+        expired.invitationId,
+      ]);
+    await redeem(expired, member).expect(409);
+    const revoked = await issueForMember();
+    await client()
+      .delete(admin + '/roles/' + custom)
+      .set(first)
+      .expect(409);
+    const invitationId = revoked.invitationId;
+    await client()
+      .delete(admin + '/invitations/' + invitationId)
+      .set(first)
+      .expect(200);
+    await redeem(revoked, member).expect(409);
+    await client()
+      .delete(admin + '/roles/' + custom)
+      .set(first)
+      .expect(200);
+    expect((await getTeam(first)).history).toHaveLength(2);
+    expect((await getTeam(second)).history).toHaveLength(0);
+    await invite(first, custom).expect(400);
   });
 
   /** 验证同名公寓、同账号多身份、撤权、停用及重入。 */
@@ -98,12 +207,6 @@ describe('平台、账号与公寓授权', () => {
         address: '乙路',
       }).expect(201)
     ).body.data.apartmentId;
-    const race = { ...input, requestId: randomUUID() };
-    const [one, two] = await Promise.all([
-      create(race).expect(201),
-      create(race).expect(201),
-    ]);
-    expect(one.body.data).toEqual(two.body.data);
     const enter = async (
       headers: ReturnType<typeof bearer>,
       apartmentId: string,
@@ -227,75 +330,7 @@ describe('平台、账号与公寓授权', () => {
       .get(platform + '/users')
       .set(member)
       .expect(403);
-    const getTeam = async (headers: ReturnType<typeof bearer>) =>
-      (
-        await client()
-          .get(admin + '/team')
-          .set(headers)
-          .expect(200)
-      ).body.data;
-    const role = async (headers: ReturnType<typeof bearer>, code: string) =>
-      (await getTeam(headers)).roles.find(
-        (r: { code: string }) => r.code === code,
-      ).id;
-    const invite = (headers: ReturnType<typeof bearer>, roleId: string) =>
-      client()
-        .post(admin + '/invitations')
-        .set(headers)
-        .send({ phone: account, roleId });
-    await invite(first, await role(second, 'partner')).expect(400);
-    await client()
-      .post(admin + '/roles')
-      .set(first)
-      .send({ name: '查房', permissions: ['room:view'] })
-      .expect(201);
-    const custom = (await getTeam(first)).roles.find(
-      (r: { name: string }) => r.name === '查房',
-    ).id;
-    await client()
-      .delete(admin + '/roles/' + custom)
-      .set(second)
-      .expect(404);
-    const issueForMember = async () => {
-      const { token } = (await invite(first, custom).expect(201)).body.data;
-      const invitationId = (await getTeam(first)).invitations[0].id;
-      return { token, invitationId };
-    };
-    const redeem = (
-      data: { token: string; invitationId: string },
-      headers = member,
-    ) =>
-      client()
-        .post(auth + '/invitations/accept')
-        .set(headers)
-        .send(data);
-    const expired = await issueForMember();
-    await redeem(expired, root).expect(409);
-    await app
-      .get(DataSource)
-      .query('UPDATE apartment_invitations SET "expiresAt"=now() WHERE id=$1', [
-        expired.invitationId,
-      ]);
-    await redeem(expired).expect(409);
-    const revoked = await issueForMember();
-    await client()
-      .delete(admin + '/roles/' + custom)
-      .set(first)
-      .expect(409);
-    const invitationId = revoked.invitationId;
-    await client()
-      .delete(admin + '/invitations/' + invitationId)
-      .set(first)
-      .expect(200);
-    await redeem(revoked).expect(409);
-    await client()
-      .delete(admin + '/roles/' + custom)
-      .set(first)
-      .expect(200);
-    expect((await getTeam(first)).history).toHaveLength(2);
-    expect((await getTeam(second)).history).toHaveLength(0);
-    await invite(first, custom).expect(400);
-
+    const invite = inviteTo(account);
     const c = (
       await create({
         ...input,
@@ -486,6 +521,7 @@ describe('平台、账号与公寓授权', () => {
       .set(mc)
       .expect(403);
     await addRoom(mc, c).expect(403);
+    const secondMembership = (await getTeam(second)).members[0].membershipId;
     const oldOwner = (await getTeam(ma)).members[1].membershipId;
     await client()
       .delete(admin + '/members/' + oldOwner)
@@ -499,6 +535,14 @@ describe('平台、账号与公寓授权', () => {
       .get(admin + '/settings')
       .set(second)
       .expect(200);
+    const refreshed = await client()
+      .get(auth + '/apartment-summaries')
+      .set(root)
+      .query({ membershipIds: [oldOwner, secondMembership] })
+      .expect(200);
+    expect(refreshed.body.data).toMatchObject([
+      { apartmentId: b, membershipId: secondMembership },
+    ]);
     await client()
       .post(admin + '/roles')
       .set(ma)

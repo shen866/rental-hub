@@ -1,12 +1,11 @@
+import { createTestApp, createUser, enterFixture } from './helpers';
 import { migrationDatabase } from './postgres.setup';
-import { enterFixture } from './helpers';
 import { Room } from '../src/modules/apartments/entities/room.entity';
 import { LeaseCorrections1796860800000 } from '../src/database/migrations/1796860800000-LeaseCorrections';
 import { INestApplication } from '@nestjs/common';
 import { BillingEngineService } from '../src/modules/bills';
 import { DataSource } from 'typeorm';
 import { createPaidLease } from './paid-lease.fixture';
-import { createTestApp, createUser } from './helpers';
 import { Bill, BillStatus } from '../src/modules/bills/entities/bill.entity';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
@@ -30,7 +29,7 @@ describe('未履约编辑和合同变更', () => {
   }
 
   it('已履约租约不允许编辑，旧的历史更正接口已移除', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     const path = '/api/v1/staff/leases/' + f.id;
     const lease = (await f.req.get(path).set(headers).expect(200)).body.data;
@@ -53,7 +52,7 @@ describe('未履约编辑和合同变更', () => {
       .expect(404);
   });
   it('待入住可编辑，重出未收首期，收款后拒绝原表单', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await createPaidLease(app, headers, {
       startDate: today.add(1, 'day').format('YYYY-MM-DD'),
       paymentAmount: 0,
@@ -100,7 +99,7 @@ describe('未履约编辑和合同变更', () => {
       .expect(409);
   });
   it('同一时间只能有一条待生效费用调整，租期与押金立即变更且不改实收', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     const path = '/api/v1/staff/leases/' + f.id;
     const get = async () =>
@@ -155,7 +154,7 @@ describe('未履约编辑和合同变更', () => {
     });
   });
   it('押金下调在减免未收部分后仅退实际多收，过期请求不能重复生成', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     const path = '/api/v1/staff/leases/' + f.id;
     const get = async () =>
@@ -179,7 +178,7 @@ describe('未履约编辑和合同变更', () => {
     expect(await db.manager.countBy(Payment, { leaseId: f.id })).toBe(1);
   });
   it('改期需核对原计划，取消后目标房重新可选', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await createPaidLease(app, headers);
     const path = '/api/v1/staff/leases/' + f.id;
     const target = await db.manager.findOneByOrFail(Room, {
@@ -228,7 +227,7 @@ describe('未履约编辑和合同变更', () => {
     expect(await available()).toHaveLength(1);
   });
   it('换房预留排除其他签约，换房时按天退租并抵扣新房首期，金额变化整体回滚', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await createPaidLease(app, headers);
     const path = '/api/v1/staff/leases/' + f.id;
     const target = await db.manager.findOneByOrFail(Room, {
@@ -306,7 +305,7 @@ describe('未履约编辑和合同变更', () => {
     ).toMatchObject({ amount: quote.netAmount });
   });
   it('预览协商变更后发生出账，须重新确认实际生效账期', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const { id, req } = await fixture();
     const path = '/api/v1/staff/leases/' + id + '/amendments';
     const input = {
@@ -348,7 +347,7 @@ describe('未履约编辑和合同变更', () => {
   });
 
   it('月中协商在下次出账生效，整期采用新租金、附加费和水电单价', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     const effectiveDate = today.add(10, 'day').format('YYYY-MM-DD');
     const url = `/api/v1/staff/leases/${f.id}`;
@@ -420,7 +419,7 @@ describe('未履约编辑和合同变更', () => {
   it.each([false, true])(
     '出租合同待生效变更可更正及撤销，撤销=%s',
     async (cancel) => {
-      enterFixture();
+      enterFixture(app, headers);
       const f = await fixture();
       const repo = db.getRepository(Lease);
       const original = await repo.findOneByOrFail({ id: f.id });
@@ -504,7 +503,7 @@ describe('未履约编辑和合同变更', () => {
   );
 
   it('迁移按存量续约记录还原出账版本及当时的水电单价', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await fixture();
     const engine = app.get(BillingEngineService);
     await engine.billUpTo(f.id, { horizon: today.add(1, 'month').toDate() });

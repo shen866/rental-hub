@@ -1,4 +1,4 @@
-import { enterFixture } from './helpers';
+import { createTestApp, createUser, enterFixture } from './helpers';
 import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource, IsNull } from 'typeorm';
@@ -15,16 +15,15 @@ import {
   OutboxStatus,
 } from '../src/modules/events/outbox-event.entity';
 import { BillingAttempt } from '../src/shared/database/billing-attempt.entity';
-import { createTestApp, createUser } from './helpers';
 import { createPaidLease } from './paid-lease.fixture';
 
 it('收款事件消费失败五次后并发重放，审计可追踪且不重复记账', async () => {
-  enterFixture();
   const app = await createTestApp();
   try {
     const dispatcher = app.get(OutboxDispatcher);
     await dispatcher.onApplicationShutdown();
     const owner = await createUser(app, 'owner');
+    enterFixture(app, owner.headers);
     const logs = jest.spyOn(Logger.prototype, 'log').mockImplementation();
     const errors = jest.spyOn(Logger.prototype, 'error').mockImplementation();
     const db = app.get(DataSource).manager;
@@ -86,12 +85,12 @@ it('收款事件消费失败五次后并发重放，审计可追踪且不重复�
 });
 
 it('单份应收和应付失败后同日补跑，已成功对象不再执行，失败记录自动关闭', async () => {
-  enterFixture();
   const app = await createTestApp();
   try {
     const job = app.get(DailyBillingJob);
     await job.run();
     const owner = await createUser(app, 'owner');
+    enterFixture(app, owner.headers);
     await createPaidLease(app, owner.headers);
     await createPaidLease(app, owner.headers);
     jest

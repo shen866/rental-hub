@@ -154,7 +154,7 @@ it('同一出口并发登录遵守五次上限，已登录账号仍能独立修�
   try {
     const client = request(app.getHttpServer());
     const users = await Promise.all(
-      Array.from({ length: 24 }, () => createUser(app, 'operator')),
+      Array.from({ length: 24 }, () => createUser(app)),
     );
     const login = await Promise.all(
       users

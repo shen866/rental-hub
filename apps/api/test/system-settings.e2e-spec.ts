@@ -1,7 +1,6 @@
-import { enterFixture } from './helpers';
+import { createTestApp, createUser, enterFixture } from './helpers';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { createTestApp, createUser } from './helpers';
 
 describe('系统设置 (e2e)', () => {
   let app: INestApplication;
@@ -16,7 +15,7 @@ describe('系统设置 (e2e)', () => {
   afterAll(async () => app.close());
 
   it('本公寓保存设置不影响另一公寓', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const api = request(app.getHttpServer());
     await api
       .patch(path)
@@ -44,7 +43,7 @@ describe('系统设置 (e2e)', () => {
     { skipWorkOrderAcceptance: null },
     { meterReadingReminderDays: 31 },
   ])('拒绝无效配置 %j', async (patch) => {
-    enterFixture();
+    enterFixture(app, headers);
     await request(app.getHttpServer())
       .patch(path)
       .set(headers)

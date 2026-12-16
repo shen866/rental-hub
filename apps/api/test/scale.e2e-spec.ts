@@ -1,10 +1,14 @@
-import { enterFixture } from './helpers';
+import {
+  createApartment,
+  createTestApp,
+  createUser,
+  enterFixture,
+} from './helpers';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { OutboxDispatcher } from '../src/modules/events/outbox-dispatcher.service';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
-import { createTestApp, createUser } from './helpers';
 import { scales, seedScale, Scale } from './scale-fixture';
 
 const scaleName = process.env.RENTAL_SCALE ?? 'small';
@@ -205,7 +209,6 @@ async function checkPaymentPage(
 }
 
 it('多年经营数据的账单、实收、押金和利润与独立核算一致', async () => {
-  enterFixture();
   if (!Object.hasOwn(scales, scaleName))
     throw new Error('RENTAL_SCALE 必须为 small、medium 或 large');
   const scale = scales[scaleName as keyof typeof scales];
@@ -217,6 +220,7 @@ it('多年经营数据的账单、实收、押金和利润与独立核算一致'
     await app.get(OutboxDispatcher).onApplicationShutdown();
     const db = app.get(DataSource);
     const { userId, headers } = await createUser(app, 'owner');
+    enterFixture(app, headers);
     await seedScale(db, userId, scale);
     const client = request(app.getHttpServer());
     const read = async (path: string): Promise<unknown> =>
@@ -253,10 +257,29 @@ it('多年经营数据的账单、实收、押金和利润与独立核算一致'
     await checkPaymentPage(db, read);
     await checkReadingGap(db, read, scale.years);
     await checkShiftedStatement(db, scale.occupied, read);
-    await createUser(app, 'owner');
-    expect(await read('ledger/overview?period=2025-12')).toMatchObject({
+    const other = await createUser(app, 'creator');
+    const second = await createApartment(app, other.headers);
+    const smaller = { rooms: 30, occupied: 20, years: 1 };
+    await second.run(() => seedScale(db, other.userId, smaller));
+    const path = 'ledger/overview?period=2025-12';
+    const [firstLedger, secondLedger] = await Promise.all([
+      read(path),
+      client
+        .get('/api/v1/staff/' + path)
+        .set(second.headers)
+        .expect(200),
+    ]);
+    expect(firstLedger).toMatchObject({
       apartmentCount: 1,
       paid: 100,
+      received: scale.occupied * 1120,
+      rows: [{ apartmentId }],
+    });
+    expect(secondLedger.body.data).toMatchObject({
+      apartmentCount: 1,
+      paid: 100,
+      received: smaller.occupied * 1120,
+      rows: [{ apartmentId: second.id }],
     });
   } finally {
     await app.close();

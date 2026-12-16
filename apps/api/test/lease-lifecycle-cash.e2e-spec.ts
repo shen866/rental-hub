@@ -1,4 +1,9 @@
-import { enterFixture } from './helpers';
+import {
+  createMember,
+  createTestApp,
+  createUser,
+  enterFixture,
+} from './helpers';
 import * as businessDates from '../src/common/utils/date.util';
 import { LeaseLifecycleService } from '../src/modules/leases';
 import { randomUUID } from 'node:crypto';
@@ -20,7 +25,6 @@ import {
   LegacyLeaseStage,
 } from '../src/modules/leases/entities/lease.entity';
 import { LeaseAmendment } from '../src/modules/leases/entities/lease-amendment.entity';
-import { createTestApp, createUser } from './helpers';
 import { createPaidLease } from './paid-lease.fixture';
 
 describe('租约变更和资金回退', () => {
@@ -66,7 +70,7 @@ describe('租约变更和资金回退', () => {
   }
 
   it('存量待首款租约即使只有已结清的首期单有实收，也禁止作废和释放房间', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await createPaidLease(app, headers, { paymentAmount: 1000 });
     const initial = await state(f.id);
     expect(initial.bills.map((bill) => bill.paidAmount).sort()).toEqual([
@@ -85,7 +89,7 @@ describe('租约变更和资金回退', () => {
   });
 
   it('催收与账单逾期筛选均只包含昨日以前到期且有确认余额的账单', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await createPaidLease(app, headers, { paymentAmount: 1 });
     const bills = db.getRepository(Bill);
     const candidates = await bills.findBy({ leaseId: f.id });
@@ -131,7 +135,7 @@ describe('租约变更和资金回退', () => {
   });
 
   it('原房续租拒绝改押金，并发续同一到期日只改一次，沿用到期选择和历史资金', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await createPaidLease(app, headers, { autoRenew: false });
     const before = await state(f.id);
     const renew = (terms: object) =>
@@ -166,7 +170,7 @@ describe('租约变更和资金回退', () => {
   ])(
     '换房退钥匙押金 %i 元时预览与实际收退净额均为 %i 元',
     async (keyRefundAmount, netAmount) => {
-      enterFixture();
+      enterFixture(app, headers);
       const last = today.date(Math.min(today.date(), 26));
       const first = last.add(1, 'day').subtract(1, 'month');
       const f = await createPaidLease(app, headers, {
@@ -253,11 +257,11 @@ describe('租约变更和资金回退', () => {
   );
 
   it('跨公寓换房在计划阶段拒绝，双方账款保持不变', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const source = await createPaidLease(app, headers);
     const original = { ...headers };
     const target = await createUser(app, 'owner');
-    enterFixture();
+    enterFixture(app, headers);
     const other = await createPaidLease(app, target.headers);
     const room = await db
       .getRepository(Room)
@@ -285,7 +289,7 @@ describe('租约变更和资金回退', () => {
   });
 
   it('登记和取消只改变计划，到日仍须现场结算，并发提交只交接一次', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await createPaidLease(app, headers);
     const before = await state(f.id);
     const rooms = db.getRepository(Room);
@@ -400,7 +404,7 @@ describe('租约变更和资金回退', () => {
   });
 
   it('升级前已经结算的换房保留约定日期，交接时不重复结算', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await createPaidLease(app, headers);
     const before = await state(f.id);
     const rooms = db.getRepository(Room);
@@ -490,7 +494,7 @@ describe('租约变更和资金回退', () => {
   it.each([0, 600, 2500])(
     '换房新押金约定 %i：差额并入换房收退，新房不重复出押金账单',
     async (requested) => {
-      enterFixture();
+      enterFixture(app, headers);
       // 选最近且次日在各月都存在的周期边界，避免跨二月时倒推起租日漂移。
       const last = today.date(Math.min(today.date(), 26));
       const first = last.add(1, 'day').subtract(1, 'month');
@@ -617,7 +621,7 @@ describe('租约变更和资金回退', () => {
   );
 
   it('冲正跨房租和押金的多付收款，重复提交只产生一笔红冲，房间保持占用', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await createPaidLease(app, headers, {
       startDate: date,
       paymentAmount: 2100,
@@ -681,10 +685,10 @@ describe('租约变更和资金回退', () => {
   });
 
   it('仅有租约管理权限时拒绝退租补收并回滚；显式清空验收字段后按复核结果结算', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await createPaidLease(app, headers);
     const plan = `/api/v1/staff/leases/${f.id}/checkout-plan`;
-    const member = await createUser(app, ['lease:manage']);
+    const member = await createMember(app, headers, ['lease:manage']);
     await f.req
       .post(plan)
       .set(headers)
@@ -727,7 +731,7 @@ describe('租约变更和资金回退', () => {
   });
 
   it('退租押金与定损、水电一次轧差，重复退房不再退付', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const f = await createPaidLease(app, headers);
     const plan = '/api/v1/staff/leases/' + f.id + '/checkout-plan';
     await f.req
@@ -774,7 +778,7 @@ describe('租约变更和资金回退', () => {
   it.each([0, 1000])(
     '退房结算含 %i 元定损，验证无净收付时可以作废',
     async (damageDeduction) => {
-      enterFixture();
+      enterFixture(app, headers);
       const f = await createPaidLease(app, headers);
       const before = await state(f.id);
       const checkoutPlan = `/api/v1/staff/leases/${f.id}/checkout-plan`;
@@ -783,7 +787,7 @@ describe('租约变更和资金回退', () => {
         .set(headers)
         .send({ terminateDate: date, terminationReason: 'MUTUAL' })
         .expect(201);
-      const operator = await createUser(app, 'operator');
+      const operator = await createMember(app, headers, 'operator');
       const inspection = {
         finalWaterReading: 0,
         finalPowerReading: 0,

@@ -4,7 +4,12 @@ import * as XLSX from 'xlsx';
 import { DataSource } from 'typeorm';
 import type { WorkbookReviewDto } from '../src/modules/imports/dto/workbook-preview.dto';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
-import { enterFixture, provision, createTestApp, createUser } from './helpers';
+import {
+  enterFixture,
+  switchToNewApartment,
+  createTestApp,
+  createUser,
+} from './helpers';
 
 describe('自有台账迁入', () => {
   let app: INestApplication;
@@ -124,8 +129,8 @@ describe('自有台账迁入', () => {
   });
 
   it('上传即生成草稿，映射可重新解析，替换失败保留原行，仅确认后接管当前公寓', async () => {
-    enterFixture();
-    await provision(app, owner.headers, '自有台账测试', '测试地址');
+    enterFixture(app, owner.headers);
+    await switchToNewApartment(app, owner.headers, '自有台账测试', '测试地址');
     const book = XLSX.utils.book_new();
     const today = startOfDay(businessDateStart());
     XLSX.utils.book_append_sheet(

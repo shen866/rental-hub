@@ -1,11 +1,10 @@
-import { enterFixture } from './helpers';
+import { createTestApp, createUser, enterFixture } from './helpers';
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
 import { Room } from '../src/modules/apartments/entities/room.entity';
 import { LeaseCharge } from '../src/modules/bills/entities/lease-charge.entity';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
-import { createTestApp, createUser } from './helpers';
 import { createPaidLease } from './paid-lease.fixture';
 
 describe('租约列表', () => {
@@ -18,7 +17,7 @@ describe('租约列表', () => {
   afterAll(() => app.close());
 
   it('对完整结果筛选起租日和编号，再按房间号自然顺序或签约时间倒序分页', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const today = startOfDay(businessDateStart());
     const older = await createPaidLease(app, headers, {
       startDate: today.subtract(2, 'month').format('YYYY-MM-DD'),
@@ -71,7 +70,7 @@ describe('租约列表', () => {
   });
 
   it('工作台按当前会话统计房态、租约和待收整单', async () => {
-    enterFixture();
+    enterFixture(app, headers);
     const startDate = startOfDay(businessDateStart()).format('YYYY-MM-DD');
     const { req, apartmentId } = await createPaidLease(app, headers, {
       startDate,
@@ -105,7 +104,7 @@ describe('租约列表', () => {
   ] as const)(
     '将 %s 租金和每期附加费折月，仅加已生效的服务月费',
     async (rentCycle, expected, rent, sanitation) => {
-      enterFixture();
+      enterFixture(app, headers);
       const lease = await createPaidLease(app, headers, {
         rentCycle,
         fees: [{ name: '卫生费', amount: 105.5 }],

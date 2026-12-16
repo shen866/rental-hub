@@ -78,13 +78,12 @@ echo '空库安装，初始化管理员与已付款支出'
 old=$(current)
 release=$old
 cp "$site/.env" "$site/original.env"
-credentials=$(jq -nc --arg password "Test$(openssl rand -hex 10)9" '{account:"drill-owner",password:$password}')
+credentials=$(jq -nc --arg password "Test$(openssl rand -hex 10)9" '{account:"13900000000",password:$password}')
 jq --arg key "$(sed -n 's/^SETUP_TOKEN=//p' "$site/.env")" \
   '. + {username:"演练管理员",confirmPassword:.password,setupToken:$key}' \
   <<<"$credentials" | post setup | jq -e '.data.userId != null'
-token=$(login)
-admin=$(sql rental_hub 'SELECT id FROM users')
-curl -fsS -X PUT -H 'Content-Type: application/json' -H "Authorization: Bearer $token" -d '{"permission":"create","enabled":true,"reason":"部署演练"}' "$(origin)/api/v1/platform/users/$admin/grants"
+# 系统管理员初始化后即可建寓，建寓前核对实际生效的账号额度。
+[[ $(sql rental_hub 'SELECT apartments,owned FROM effective_quotas JOIN system_admin ON id="userId"') == '-1|0' ]]
 provision() {
   token=$(login)
   post staff/auth/apartments <<<"{\"name\":\"$1\",\"address\":\"测试地址\",\"requestId\":\"$(sql rental_hub 'SELECT gen_random_uuid()')\"}" | jq -er '.data.apartmentId'
@@ -94,6 +93,7 @@ enter() {
   post staff/auth/apartment-session <<<"{\"apartmentId\":\"$apt\"}" | jq -er '.data.apartmentToken'
 }
 apt=$(provision 验收楼)
+[[ $(sql rental_hub 'SELECT "apartmentId" FROM owned_apartments JOIN system_admin USING ("userId")') == "$apt" ]]
 token=$(enter)
 post staff/expenses/manual <<EOF_JSON | jq -e '.data.id != null'
 {"apartmentId":"$apt","expenseCategory":"维修费","amount":123.45,"occurredDate":"2026-01-01","paid":true,"method":"CASH"}
