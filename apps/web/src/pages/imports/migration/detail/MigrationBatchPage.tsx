@@ -36,6 +36,7 @@ import AsyncContent from '../../../../components/AsyncContent/AsyncContent';
 import DetailPageLayout from '../../../../components/DetailPageLayout/DetailPageLayout';
 import { formatMoney, getErrorMessage } from '../../../../lib/format';
 import { hasPermission } from '../../../../lib/permissions';
+import TakeoverReview from './TakeoverReview';
 import MigrationRecord from './MigrationRecord';
 import MigrationRowEditor from './MigrationRowEditor';
 import MigrationBatchSummary from './MigrationBatchSummary';
@@ -559,49 +560,19 @@ export default function MigrationBatchPage() {
         editable &&
         batchReady &&
         batch.totalRows > 0 && (
-          <Card className="card-frame bg-surface" title="接管核对">
-            <p>
-              {review.matchedApartmentId
-                ? `复用公寓 · ${review.matchedApartmentName} · ${review.matchedAddress}`
-                : getSheetRows(batch.rows, 'apartments').length === 1 &&
-                    !batch.failedRows
-                  ? '将建立公寓档案'
-                  : '请核对公寓台账'}
-            </p>
-            {review.matchedApartmentId &&
-              hasPermission(user, 'apartment:view') && (
-                <Button
-                  size="small"
-                  onClick={() =>
-                    void navigate(`/apartments/${review.matchedApartmentId}`)
-                  }
-                >
-                  查看已有公寓
-                </Button>
-              )}
-            <p>
-              {review.newRooms != null && (
-                <span className="block">
-                  当前 {review.currentRooms} /{' '}
-                  {review.roomLimit === -1 ? '不限' : review.roomLimit} 间 ·
-                  匹配 {review.roomCount - review.newRooms} 间 · 新增{' '}
-                  {review.newRooms} 间
-                  {extra > 0
-                    ? ' · 超出上限 ' + extra + ' 间，请先调整额度或减少新增房间'
-                    : ''}
-                </span>
-              )}
-              {review.roomCount} 间房 · {review.leaseCount} 份租约 ·{' '}
-              {review.vacantRooms} 间空房
-            </p>
-            <p>
-              历史实收 {formatMoney(review.received)} · 实付{' '}
-              {formatMoney(review.paid)}
-            </p>
-            <p>
-              押金实收 {formatMoney(review.tenantDeposits)} · 付房东押金余额{' '}
-              {formatMoney(review.landlordDeposit)}
-            </p>
+          <TakeoverReview
+            review={review}
+            extraRooms={extra}
+            canCreateProfile={
+              getSheetRows(batch.rows, 'apartments').length === 1 &&
+              !batch.failedRows
+            }
+            onViewApartment={
+              hasPermission(user, 'apartment:view')
+                ? (id) => void navigate(`/apartments/${id}`)
+                : undefined
+            }
+          >
             {migrationSheets
               .filter((item) =>
                 batch.errors?.some((error) => error.sheet === item.key),
@@ -618,7 +589,7 @@ export default function MigrationBatchPage() {
                   核对{item.title}问题
                 </Button>
               ))}
-          </Card>
+          </TakeoverReview>
         )}
       {panel === 'overview' && batch && completed && batchReady && (
         <section
