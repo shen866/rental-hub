@@ -1,3 +1,4 @@
+import { RightOutline } from 'antd-mobile-icons';
 import ActionCard from '../../components/ActionCard';
 import usePageState from '../../hooks/usePageState';
 import dayjs from 'dayjs';
@@ -5,6 +6,7 @@ import { useState } from 'react';
 import {
   Button,
   Card,
+  Checkbox,
   Input,
   Toast,
   Dialog,
@@ -42,6 +44,29 @@ type Edit =
   | { kind: 'role'; role?: ApartmentRoleDto };
 type Change = () => Promise<{ data: CredentialDto | { success: boolean } }>;
 
+const scopes = [
+  ['房源', 'apartment', 'room'],
+  ['租约', 'lease', 'contract', 'contract_photo', 'checkout'],
+  ['账单与收款', 'bill', 'meter', 'payment', 'deposit'],
+  ['房东与拿房', 'landlord', 'master_lease'],
+  ['应付与付款', 'expense', 'disbursement'],
+  ['工单', 'work_order'],
+  ['经营与数据', 'ledger', 'settings', 'import'],
+];
+
+/** 保留尚未分类的授权，避免详情遗漏新权限。 */
+function groupPermissions(permissions: string[]) {
+  const groups = new Map(scopes.map(([name]) => [name, new Array<string>()]));
+  groups.set('其他', []);
+  for (const permission of permissions) {
+    const prefix = permission.split(':')[0];
+    const scope =
+      scopes.find(([, ...keys]) => keys.includes(prefix))?.[0] ?? '其他';
+    groups.get(scope)?.push(permission);
+  }
+  return [...groups].filter(([, items]) => items.length > 0);
+}
+
 /** 成员使用关系编号，邀请和岗位变更共用权限预览。 */
 export default function TeamManagement({
   owner,
@@ -55,6 +80,7 @@ export default function TeamManagement({
   leave: () => void;
 }) {
   const [tab, setTab] = usePageState('tab', 'members');
+  const [viewId, setViewId] = useState<string>();
   const [edit, setEdit] = useState<Edit>();
   const [credential, setCredential] = useState<CredentialDto>();
   const [rolesChanged, setRolesChanged] = useState(false);
@@ -81,6 +107,7 @@ export default function TeamManagement({
     },
   });
   const data = team.data?.data;
+  const viewedRole = owner && data?.roles.find((role) => role.id === viewId);
   const [keyword, setKeyword] = usePageState('memberSearch', '');
   const members = data?.members.filter((member) =>
     [
@@ -106,8 +133,7 @@ export default function TeamManagement({
         .flatMap((r) => r.permissions),
     ),
   ];
-  const label = (p: string) =>
-    permissionDetails[p]?.label ?? (p === 'settings:manage' ? '经营设置' : p);
+  const label = (p: string) => permissionDetails[p]?.label ?? p;
   function open(value: Edit) {
     setEdit(value);
     setPrimary(value.kind === 'assign' ? [value.member.roleId] : []);
@@ -214,7 +240,9 @@ export default function TeamManagement({
           edit.kind === 'invite'
             ? '邀请成员'
             : edit.kind === 'role'
-              ? '自定义岗位'
+              ? edit.role
+                ? '编辑岗位'
+                : '新增岗位'
               : edit.member.username +
                 ' · ' +
                 (edit.kind === 'transfer' ? '交接所有权' : '调整岗位')
@@ -223,6 +251,9 @@ export default function TeamManagement({
         <Form
           className="card-full-width"
           key={edit.kind}
+          onValuesChange={() => {
+            if (edit.kind === 'role') setRolesChanged(true);
+          }}
           initialValues={edit.kind === 'role' ? edit.role : undefined}
           onFinish={(values: {
             phone: string;
@@ -304,13 +335,56 @@ export default function TeamManagement({
                 <Input className="field-input" maxLength={50} />
               </Form.Item>
               <Form.Item name="permissions" label="岗位权限">
-                <Selector
-                  multiple
-                  options={(data?.catalog ?? []).map((value) => ({
-                    value,
-                    label: label(value),
-                  }))}
-                />
+                <Checkbox.Group>
+                  <div className="page-sections">
+                    {groupPermissions(data?.catalog ?? []).map(
+                      ([name, items]) => (
+                        <section key={name} aria-label={name}>
+                          <div className="flex items-center justify-between rounded-lg bg-surface-info px-3 py-2 text-ui-secondary text-brand-ink">
+                            <strong>{name}</strong>
+                            <Form.Subscribe to={['permissions']}>
+                              {(_, { getFieldValue }) => {
+                                const selected =
+                                  (getFieldValue('permissions') as
+                                    string[] | undefined) ?? [];
+                                return (
+                                  <span
+                                    className="tabular-nums"
+                                    aria-live="polite"
+                                  >
+                                    已选{' '}
+                                    {
+                                      items.filter((item) =>
+                                        selected.includes(item),
+                                      ).length
+                                    }{' '}
+                                    / {items.length}
+                                  </span>
+                                );
+                              }}
+                            </Form.Subscribe>
+                          </div>
+                          {items.map((item) => (
+                            <Checkbox
+                              block
+                              key={item}
+                              value={item}
+                              className="py-2"
+                              disabled={busy}
+                            >
+                              <strong className="text-ui-body">
+                                {label(item)}
+                              </strong>
+                              <span className="supporting-text block">
+                                {permissionDetails[item]?.description}
+                              </span>
+                            </Checkbox>
+                          ))}
+                        </section>
+                      ),
+                    )}
+                  </div>
+                </Checkbox.Group>
               </Form.Item>
             </>
           ) : (
@@ -503,57 +577,113 @@ export default function TeamManagement({
         </Card>
       )}
       {tab === 'roles' && owner && (
-        <Card
-          className="card-frame"
-          title="岗位权限"
-          extra={
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <strong>共 {data?.roles.length ?? 0} 个岗位</strong>
             <Button
+              color="primary"
               size="small"
               disabled={busy}
               onClick={() => open({ kind: 'role' })}
             >
               新增岗位
             </Button>
-          }
-        >
-          {data?.roles.map((role) => (
-            <ActionCard
-              key={role.id}
-              className="break-all [--adm-card-padding-inline:0]"
-              aria-label={`岗位 ${role.name} 的操作`}
-              actions={
-                role.system
-                  ? []
-                  : [
-                      {
-                        key: 'edit',
-                        text: '编辑岗位',
-                        disabled: busy,
-                        onClick: () => open({ kind: 'role', role }),
-                      },
-                      {
-                        key: 'delete',
-                        text: '删除岗位',
-                        disabled: busy,
-                        danger: true,
-                        onClick: () =>
-                          void confirm('删除岗位「' + role.name + '」？', () =>
-                            apartmentAdminControllerRetireRole(
-                              role.id,
-                              request,
+          </div>
+          <div className="card-grid">
+            {data?.roles.map((role) => (
+              <ActionCard
+                key={role.id}
+                className="card-frame h-full break-all"
+                onView={() => setViewId(role.id)}
+                aria-label={`岗位 ${role.name} 的操作`}
+                actions={
+                  role.system
+                    ? []
+                    : [
+                        {
+                          key: 'edit',
+                          text: '编辑岗位',
+                          disabled: busy,
+                          onClick: () => open({ kind: 'role', role }),
+                        },
+                        {
+                          key: 'delete',
+                          text: '删除岗位',
+                          disabled: busy,
+                          danger: true,
+                          onClick: () =>
+                            void confirm(
+                              '删除岗位「' + role.name + '」？',
+                              () =>
+                                apartmentAdminControllerRetireRole(
+                                  role.id,
+                                  request,
+                                ),
                             ),
-                          ),
-                      },
-                    ]
-              }
+                        },
+                      ]
+                }
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <strong className="text-ui-body">{role.name}</strong>
+                  <span className="shrink-0 text-ui-meta text-muted">
+                    {role.system ? '系统预设' : '自定义'}
+                  </span>
+                </div>
+                <p className="supporting-text">
+                  {groupPermissions(role.permissions)
+                    .map(([name, items]) =>
+                      items.length === 1 ? label(items[0]) : name,
+                    )
+                    .join(' · ') || '暂无业务权限'}
+                </p>
+                <div className="mt-3 flex items-center justify-between text-ui-secondary text-brand-ink">
+                  <span className="tabular-nums">
+                    {role.permissions.length} 项权限
+                  </span>
+                  <RightOutline aria-hidden="true" />
+                </div>
+              </ActionCard>
+            ))}
+          </div>
+          {viewedRole && (
+            <FullPageTaskLayout
+              visible
+              label="岗位详情"
+              onClose={() => setViewId(undefined)}
             >
-              <strong>{role.name}</strong>
-              <p className="supporting-text">
-                {role.permissions.map(label).join('、')}
-              </p>
-            </ActionCard>
-          ))}
-        </Card>
+              <div className="page-sections">
+                <div className="break-all">
+                  <strong>{viewedRole.name}</strong>
+                  <p className="supporting-text">
+                    {viewedRole.permissions.length
+                      ? viewedRole.permissions.length + ' 项权限'
+                      : '暂无业务权限'}
+                  </p>
+                </div>
+                {groupPermissions(viewedRole.permissions).map(
+                  ([name, items]) => (
+                    <Card
+                      className="card-frame"
+                      key={name}
+                      title={name}
+                      extra={items.length + ' 项'}
+                    >
+                      {items.map((item) => (
+                        <div key={item} className="py-2 break-all">
+                          <strong>{label(item)}</strong>
+                          <p className="supporting-text">
+                            {permissionDetails[item]?.description}
+                          </p>
+                        </div>
+                      ))}
+                    </Card>
+                  ),
+                )}
+              </div>
+            </FullPageTaskLayout>
+          )}
+        </>
       )}
       {tab === 'roles' && owner && !!data?.history.length && (
         <Card className="card-frame" title="最近岗位变更">

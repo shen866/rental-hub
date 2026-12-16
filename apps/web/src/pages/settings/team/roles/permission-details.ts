@@ -2,6 +2,15 @@ export const permissionDetails: Record<
   string,
   { label: string; description: string }
 > = {
+  'settings:manage': { label: '经营设置', description: '修改公寓的经营设置。' },
+  'import:manage': {
+    label: '数据导入',
+    description: '管理公寓业务数据的导入。',
+  },
+  'master_lease:exit': {
+    label: '拿房退租',
+    description: '办理与房东的拿房合同退租。',
+  },
   'meter:record': {
     label: '登记抄表',
     description: '按房间录入水表、电表读数，也可批量登记。',
