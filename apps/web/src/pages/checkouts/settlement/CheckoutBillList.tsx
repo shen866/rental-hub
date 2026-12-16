@@ -79,19 +79,21 @@ export default function CheckoutBillList({
                           {
                             key: 'collect',
                             text: '收款',
-                            color:'primary',
+                            color: 'primary',
                             onClick: () => onCollect(id),
                           },
                         ]
                       : []
                   }
                 >
-                  <div className="continuous-list-padded select-none"><strong>{label}</strong>
-                  <p className="meta-text">
-                    待收 {formatMoney(remaining)}
-                    {!canCollect && ' · 需收款权限'}
-                  </p>
-                </div></SwipeAction>
+                  <div className="continuous-list-padded select-none">
+                    <strong>{label}</strong>
+                    <p className="meta-text">
+                      待收 {formatMoney(remaining)}
+                      {!canCollect && ' · 需收款权限'}
+                    </p>
+                  </div>
+                </SwipeAction>
               );
             })}
             {bills.some((fee) => !fee.statementId) && (

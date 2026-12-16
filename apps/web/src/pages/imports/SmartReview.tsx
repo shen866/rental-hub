@@ -365,13 +365,16 @@ function Supplements({
           aria-label={`补录 ${choices.find((c) => c.field === key)?.label ?? key}`}
           rightActions={[
             {
-              key: 'remove', color:'danger',
+              key: 'remove',
+              color: 'danger',
               text: '撤销补录',
               onClick: () => save({ action: 'supplement', field: key }),
             },
           ]}
         >
-          <div className="py-3 select-none">{choices.find((c) => c.field === key)?.label} · {text}</div>
+          <div className="py-3 select-none">
+            {choices.find((c) => c.field === key)?.label} · {text}
+          </div>
         </SwipeAction>
       ))}
       <div className="grid gap-2 sm:grid-cols-3">
@@ -631,7 +634,8 @@ export default function SmartReview({
               aria-label={`单元格 ${c.ref} 的操作`}
               rightActions={[
                 {
-                  key: 'locate', color:'primary',
+                  key: 'locate',
+                  color: 'primary',
                   text: '定位原表',
                   onClick: () => locate([c.ref]),
                 },
@@ -642,7 +646,9 @@ export default function SmartReview({
                 },
               ]}
             >
-              <div className="py-3 select-none">{c.ref} · {c.display.slice(0, 36) || '公式'}</div>
+              <div className="py-3 select-none">
+                {c.ref} · {c.display.slice(0, 36) || '公式'}
+              </div>
             </SwipeAction>
           ))}
           {pending.length > limit && (

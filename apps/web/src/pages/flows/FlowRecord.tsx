@@ -175,38 +175,40 @@ export default function FlowRecord({
                 : undefined
             }
           >
-            <ActionCard className="[--adm-card-padding-inline:0]"
-            bodyClassName="continuous-list-padded grid gap-1"
-            aria-label={`查看流水详情 ${direction} ${amount} ${subject} ${status ?? ''}`}
-            aria-haspopup="dialog"
-            onView={() => setDetailsOpen(true)}
+            <ActionCard
+              className="[--adm-card-padding-inline:0]"
+              bodyClassName="continuous-list-padded grid gap-1"
+              aria-label={`查看流水详情 ${direction} ${amount} ${subject} ${status ?? ''}`}
+              aria-haspopup="dialog"
+              onView={() => setDetailsOpen(true)}
             >
-<span className="flex items-center flex-wrap gap-1 [&_strong]:text-ui-title [&_strong]:ms-auto">
-              {directionTag}
-              {status && (
-                <Tag
-                  className="status-tag"
-                  fill="outline"
-                  color={mobileStatusColor('REVERSED')}
-                >
-                  {status}
-                </Tag>
-              )}
-              <strong className={amountClassName}>{amount}</strong>
-            </span>
-            <span className="text-ui-body font-semibold [overflow-wrap:anywhere]">
-              {subject || receipt?.name || '—'}
-            </span>
-            <span className="flex items-baseline gap-2 text-ui-meta text-muted [&_svg]:self-center [&_svg]:ms-auto [&_svg]:flex-none">
-              <time dateTime={item.paidAt}>
-                {dayjs(item.paidAt).format('HH:mm')}
-              </time>
-              <span>
-                {[method, receipt?.source].filter(Boolean).join(' · ')}
+              <span className="flex items-center flex-wrap gap-1 [&_strong]:text-ui-title [&_strong]:ms-auto">
+                {directionTag}
+                {status && (
+                  <Tag
+                    className="status-tag"
+                    fill="outline"
+                    color={mobileStatusColor('REVERSED')}
+                  >
+                    {status}
+                  </Tag>
+                )}
+                <strong className={amountClassName}>{amount}</strong>
               </span>
-              <RightOutline aria-hidden="true" />
-            </span>
-          </ActionCard></SwipeAction>
+              <span className="text-ui-body font-semibold [overflow-wrap:anywhere]">
+                {subject || receipt?.name || '—'}
+              </span>
+              <span className="flex items-baseline gap-2 text-ui-meta text-muted [&_svg]:self-center [&_svg]:ms-auto [&_svg]:flex-none">
+                <time dateTime={item.paidAt}>
+                  {dayjs(item.paidAt).format('HH:mm')}
+                </time>
+                <span>
+                  {[method, receipt?.source].filter(Boolean).join(' · ')}
+                </span>
+                <RightOutline aria-hidden="true" />
+              </span>
+            </ActionCard>
+          </SwipeAction>
         </div>
       )}
       <RecordDetailOverlay

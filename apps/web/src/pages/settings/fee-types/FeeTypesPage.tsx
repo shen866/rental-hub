@@ -3,7 +3,14 @@ import { confirmDeletion } from '../../../lib/confirm-deletion';
 import { BusinessRedirect } from '../../../lib/businessRoutes';
 import { useRef, useState, type ComponentRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Input, SearchBar, Toast, SwipeAction } from 'antd-mobile';
+import {
+  Button,
+  Card,
+  Input,
+  SearchBar,
+  Toast,
+  SwipeAction,
+} from 'antd-mobile';
 import {
   feeTypesControllerCreate,
   feeTypesControllerRemove,
@@ -153,27 +160,32 @@ export default function FeeTypesPage() {
                     key={type.id + String(mutation.isPending)}
                     className="continuous-list-row"
                     aria-label={`附加费类型 ${type.name} 的操作`}
-                    rightActions={mutation.isPending ? [] : [
-                      {
-                        key: 'rename',
-                        text: '改名', color:'primary',
-                        
-                        onClick: () => {
-                          setEditingId(type.id);
-                          form.setFieldsValue({ name: type.name });
-                          input.current?.focus();
-                        },
-                      },
-                      {
-                        key: 'remove',
-                        text: '移除',
-                        color: 'danger',
-                        
-                        onClick: () => void handleRemove(type),
-                      },
-                    ]}
+                    rightActions={
+                      mutation.isPending
+                        ? []
+                        : [
+                            {
+                              key: 'rename',
+                              text: '改名',
+                              color: 'primary',
+                              onClick: () => {
+                                setEditingId(type.id);
+                                form.setFieldsValue({ name: type.name });
+                                input.current?.focus();
+                              },
+                            },
+                            {
+                              key: 'remove',
+                              text: '移除',
+                              color: 'danger',
+                              onClick: () => void handleRemove(type),
+                            },
+                          ]
+                    }
                   >
-                    <div className="continuous-list-padded min-h-14 flex items-center break-all select-none">{type.name}</div>
+                    <div className="continuous-list-padded min-h-14 flex items-center break-all select-none">
+                      {type.name}
+                    </div>
                   </SwipeAction>
                 ))}
               </div>

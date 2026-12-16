@@ -32,6 +32,7 @@ async function verifyControls(width, colorScheme) {
   const page = await browser.newPage({
     viewport: { width, height: width === 320 ? 568 : 844 },
     colorScheme,
+    hasTouch: width < 768,
   });
   page.setDefaultTimeout(5000);
   await page.addInitScript((user) => {
@@ -142,11 +143,37 @@ async function verifyControls(width, colorScheme) {
     assert.ok(back.width >= 44 && back.height >= 44);
   }
   await page.goto('https://ui.test/settings/fee-types');
-  const fee = button('附加费类型 物业管理费 的操作');
-  await fee.waitFor();
-  assert.equal(await button('改名').count(), 0);
-  await fee.press('Enter');
-  await button('改名').click();
+  const fee = page.getByLabel('附加费类型 物业管理费 的操作');
+  const rename = fee.getByRole('button', { name: '改名' });
+  await fee.scrollIntoViewIfNeeded();
+  const row = await fee.boundingBox();
+  assert.ok((await rename.boundingBox()).x >= row.x + row.width - 1);
+  if (width === 768) {
+    await rename.focus();
+    await rename.press('Enter');
+  } else {
+    const x = row.x + row.width - 20;
+    const y = row.y + row.height / 2;
+    if (width < 768) {
+      const session = await page.context().newCDPSession(page);
+      const touch = (type, offset) =>
+        session.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: type === 'touchEnd' ? [] : [{ x: x - offset, y }],
+        });
+      await touch('touchStart', 0);
+      for (const offset of [10, 50, 100, 160]) await touch('touchMove', offset);
+      await touch('touchEnd');
+      await session.detach();
+      await rename.tap();
+    } else {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 160, y, { steps: 12 });
+      await page.mouse.up();
+      await rename.click();
+    }
+  }
   const input = page.getByPlaceholder('输入新名称');
   assert.equal(await input.inputValue(), '物业管理费');
   assert.ok(await input.evaluate((el) => el === document.activeElement));

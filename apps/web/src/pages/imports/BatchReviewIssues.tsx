@@ -85,9 +85,11 @@ export default function BatchReviewIssues({
                 : []
             }
           >
-            <div className="py-3"><small>字段映射</small>
-            <p>{message}</p>
-          </div></SwipeAction>
+            <div className="py-3">
+              <small>字段映射</small>
+              <p>{message}</p>
+            </div>
+          </SwipeAction>
         </article>
       ))}
       {issues.map(({ item, kind }, i) => {
@@ -109,23 +111,22 @@ export default function BatchReviewIssues({
         const actions: SwipeActionProps['rightActions'] = [];
         if (editable) {
           if (missing && row) {
- if (!resolve.isPending)
-            actions.push(
-              {
-                key: 'add', color:'primary',
-                text: '补齐房间',
-                
-                onClick: () => void repair(row.rowNumber, roomNo, 'addRoom'),
-              },
-              {
-                key: 'delete',
-                text: '删除租约',
-                color: 'danger',
-                
-                onClick: () =>
-                  void repair(row.rowNumber, roomNo, 'removeLease'),
-              },
-            );
+            if (!resolve.isPending)
+              actions.push(
+                {
+                  key: 'add',
+                  color: 'primary',
+                  text: '补齐房间',
+                  onClick: () => void repair(row.rowNumber, roomNo, 'addRoom'),
+                },
+                {
+                  key: 'delete',
+                  text: '删除租约',
+                  color: 'danger',
+                  onClick: () =>
+                    void repair(row.rowNumber, roomNo, 'removeLease'),
+                },
+              );
           } else if (def && row && (label || !item.field)) {
             actions.push({
               key: 'edit',
@@ -137,7 +138,8 @@ export default function BatchReviewIssues({
             !bySheet.get('apartments')?.size
           ) {
             actions.push({
-              key: 'add', color:'primary',
+              key: 'add',
+              color: 'primary',
               text: '补录公寓',
               onClick: () => onEdit('apartments'),
             });
@@ -156,9 +158,11 @@ export default function BatchReviewIssues({
               aria-label={title}
               rightActions={actions}
             >
-              <div className="py-3"><small>{title}</small>
-              <p>{typeof item.message === 'string' && item.message}</p>
-            </div></SwipeAction>
+              <div className="py-3">
+                <small>{title}</small>
+                <p>{typeof item.message === 'string' && item.message}</p>
+              </div>
+            </SwipeAction>
           </article>
         );
       })}

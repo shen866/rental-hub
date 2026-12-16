@@ -310,24 +310,28 @@ export default function LeaseContractInfoSection({
           </h3>
           <div className="flex flex-col gap-0">
             {lease.rentChanges?.map((change) => (
-              <div className="record-row" key={change.id + String(cancel.isPending)}>
+              <div
+                className="record-row"
+                key={change.id + String(cancel.isPending)}
+              >
                 <SwipeAction
                   className="select-none"
                   aria-label={`${formatDate(change.effectiveDate)} 起的合同变更 · ${change.reason}`}
                   rightActions={
-                    !cancel.isPending && canAmend && lease.editableRentChangeIds?.includes(change.id)
+                    !cancel.isPending &&
+                    canAmend &&
+                    lease.editableRentChangeIds?.includes(change.id)
                       ? [
                           {
-                            key: 'edit', color:'primary',
+                            key: 'edit',
+                            color: 'primary',
                             text: '修改调整',
-                            
                             onClick: () => setEditing(change),
                           },
                           {
                             key: 'cancel',
                             text: '撤销变更',
                             color: 'danger',
-                            
                             onClick: () => void handleCancel(change),
                           },
                         ]
@@ -393,7 +397,8 @@ export default function LeaseContractInfoSection({
                     hasPermission(user, 'bill:view')
                       ? [
                           {
-                            key: 'bill', color:'primary',
+                            key: 'bill',
+                            color: 'primary',
                             text: '查看差额账单',
                             onClick: () =>
                               void navigate(
