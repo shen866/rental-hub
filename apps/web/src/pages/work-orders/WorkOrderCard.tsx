@@ -1,4 +1,3 @@
-import { useParams } from 'react-router-dom';
 import { Tag } from 'antd-mobile';
 import {
   AppstoreOutline,
@@ -29,7 +28,6 @@ export default function WorkOrderCard({
   order: WorkOrderDto;
   onOpen: () => void;
 }) {
-  const { scopeId } = useParams();
   const Icon = orderIcons[order.type];
 
   return (
@@ -48,17 +46,15 @@ export default function WorkOrderCard({
             <h3>{order.description}</h3>
             <p>
               {workOrderTypeLabels[order.type]} ·{' '}
-              {scopeId
-                ? order.rooms.length
-                  ? order.rooms
-                      .slice(0, 3)
-                      .map((room) => room.roomNo)
-                      .join('、') +
-                    (order.rooms.length > 3
-                      ? ' 等 ' + order.rooms.length + ' 间'
-                      : '')
-                  : '未指定房间'
-                : order.apartment.name + ' · ' + order.rooms.length + ' 间房'}
+              {order.rooms.length
+                ? order.rooms
+                    .slice(0, 3)
+                    .map((room) => room.roomNo)
+                    .join('、') +
+                  (order.rooms.length > 3
+                    ? ' 等 ' + order.rooms.length + ' 间'
+                    : '')
+                : '未指定房间'}
               {order.affectsRental && (
                 <Tag
                   className="ms-1 status-tag"

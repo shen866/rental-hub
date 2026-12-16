@@ -64,7 +64,7 @@ export default function LeaseTransferForm({
   newStartDate: string;
   selectedRoomId: string;
 }) {
-  const { user, apartment } = useAuth();
+  const { user } = useAuth();
   const location = useLocation();
   const navigate = useBusinessNavigate();
   const queryClient = useQueryClient();
@@ -169,18 +169,10 @@ export default function LeaseTransferForm({
     water,
     power,
   };
-  const priorRoom = [
-    !apartment && lease.room?.apartment?.name,
-    lease.room?.roomNo,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const priorRoom = [lease.room?.roomNo].filter(Boolean).join(' ');
   const targetRoom = availability.data?.data.items[0];
   const targetLabel =
-    targetRoom &&
-    [!apartment && targetRoom.apartmentName, targetRoom.roomNo]
-      .filter(Boolean)
-      .join(' ');
+    targetRoom && [targetRoom.roomNo].filter(Boolean).join(' ');
   const canContinue =
     (!finalStep ||
       (quote.isSuccess &&

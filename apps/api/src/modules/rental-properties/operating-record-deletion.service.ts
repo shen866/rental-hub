@@ -9,7 +9,6 @@ import { RoomLifecycleService } from './room-lifecycle.service';
 import { deleteOperatingRecords } from './delete-operating-records';
 
 const roots = {
-  apartment: ['apartments', '公寓'],
   room: ['rooms', '房间'],
   lease: ['leases', '租约'],
   masterLease: ['master_leases', '拿房合同'],

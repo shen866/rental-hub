@@ -21,7 +21,7 @@ const PAGE_SIZE = 24;
 
 /** 按计划租期选择可出租房间，直接打开签约表单。 */
 export default function RoomOverviewPage() {
-  const { user, apartment } = useAuth();
+  const { user } = useAuth();
   const state = useLocation().state as { signingStartIndex?: number } | null;
   const navigate = useBusinessNavigate();
   const [params] = useSearchParams();
@@ -30,9 +30,7 @@ export default function RoomOverviewPage() {
     'selection',
     () => ({
       keyword: params.get('keyword') || undefined,
-      apartmentId: apartment
-        ? undefined
-        : params.get('apartmentId') || undefined,
+
       availableFrom: params.get('availableFrom') || undefined,
       availableTo: params.get('availableTo') || undefined,
     }),
@@ -40,14 +38,13 @@ export default function RoomOverviewPage() {
 
   const canCreateLease =
     hasPermission(user, 'room:view') && hasPermission(user, 'lease:manage');
-  const canViewApartments = !apartment && hasPermission(user, 'apartment:view');
   const availableFrom = selection.availableFrom || undefined;
   const availableTo = availableFrom
     ? selection.availableTo || undefined
     : undefined;
   const filters = {
     keyword: selection.keyword?.trim() || undefined,
-    apartmentId: canViewApartments ? selection.apartmentId : undefined,
+
     availableFrom,
     availableTo,
   };
@@ -92,14 +89,11 @@ export default function RoomOverviewPage() {
       ) : (
         <>
           <p className="supporting-text">
-            {apartment
-              ? '选择可出租房间，下一步填写租客和租期。'
-              : '请选择要签约的房间'}
+            {'选择可出租房间，下一步填写租客和租期。'}
           </p>
           <RoomOverviewFilterDrawer
             filters={filters}
             onApply={setSelection}
-            canViewApartments={canViewApartments}
             total={rooms.data?.data.total}
           />
           <AsyncContent
@@ -111,7 +105,7 @@ export default function RoomOverviewPage() {
             }
             emptyHint={filtered ? undefined : '可在筛选中选择其他起租日期'}
             emptyAction={
-              apartment && !filtered ? (
+              !filtered ? (
                 <button
                   className="text-primary bg-transparent border-0 p-3"
                   type="button"

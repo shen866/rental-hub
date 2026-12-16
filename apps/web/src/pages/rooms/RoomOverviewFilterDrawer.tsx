@@ -1,37 +1,27 @@
 import LeaseTermOptions from '../leases/LeaseTermOptions';
 import { leaseEndDate, leaseTermMonths } from '../leases/lease-term';
 import { SearchBar } from 'antd-mobile';
-import { useApartmentsControllerGetById } from '@rental-hub/api-client';
 import Form from '../../components/Form';
 import DateField from '../../components/DateField';
-import ApartmentPicker from '../apartments/ApartmentPicker';
 import FilterPanel from '../../components/FilterPanel';
 
 export type RoomOverviewFilters = {
-  apartmentId?: string;
   keyword?: string;
   availableFrom?: string;
   availableTo?: string;
 };
 
-/** 应用公寓、房号与计划租期，计划结束日晚于开始日。 */
+/** 应用房号与计划租期，计划结束日晚于开始日。 */
 export default function RoomOverviewFilterDrawer({
   filters,
   onApply,
-  canViewApartments,
   total,
 }: {
   filters: RoomOverviewFilters;
   onApply: (value: RoomOverviewFilters) => void;
-  canViewApartments: boolean;
   total?: number;
 }) {
-  const apartment = useApartmentsControllerGetById(filters.apartmentId ?? '', {
-    query: { enabled: canViewApartments && !!filters.apartmentId },
-  }).data?.data;
   const summary = [
-    filters.apartmentId &&
-      `公寓：${(apartment || undefined)?.name ?? '指定公寓'}`,
     filters.keyword && `房号：${filters.keyword}`,
     filters.availableFrom &&
       `计划租期：${filters.availableFrom}${filters.availableTo ? ` 至 ${filters.availableTo}` : ''}`,
@@ -64,22 +54,6 @@ export default function RoomOverviewFilterDrawer({
       >
         {(draft, setDraft) => (
           <>
-            {canViewApartments && (
-              <Form.Item label="公寓">
-                <ApartmentPicker
-                  title="公寓"
-                  clearable
-
-                  value={draft.apartmentId}
-                  onChange={(apartmentId) =>
-                    setDraft({
-                      ...draft,
-                      apartmentId: apartmentId || undefined,
-                    })
-                  }
-                />
-              </Form.Item>
-            )}
             <Form.Item label="房号">
               <SearchBar
                 aria-label="房号"

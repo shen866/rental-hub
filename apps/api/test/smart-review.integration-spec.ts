@@ -1,3 +1,4 @@
+import { enterFixture, provision } from './helpers';
 /** 仅使用测试框架分配的临时数据库和内存合成文件，验证完整的智能迁入事务。 */
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -18,6 +19,8 @@ describe('可追溯智能迁入', () => {
     await app?.close();
   });
   it('锁定原件、操作人、来源与版本，手工确认后才允许一次性写入', async () => {
+    enterFixture();
+    await provision(app, owner.headers, '合成公寓甲', '合成地址');
     const today = startOfDay(businessDateStart());
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(

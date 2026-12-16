@@ -13,7 +13,6 @@ try {
       initialized: true,
       id: 'test',
       username: '合成账号',
-      role: { permissions: ['*'] },
     };
     await page.addInitScript((u) => {
       localStorage.setItem('token', 'mock');
@@ -28,7 +27,7 @@ try {
       const req = route.request();
       const path = new URL(req.url()).pathname;
       if (path.startsWith('/api/')) {
-        let data = user;
+        let data = path.endsWith('/auth/access') ? { grants: ['model'] } : user;
         if (path.includes('/imports/model')) {
           data = settings;
           if (req.method() !== 'GET') {
@@ -112,7 +111,7 @@ try {
             : 'text/html',
       });
     });
-    await page.goto('http://fixture.test/settings/import-model');
+    await page.goto('http://fixture.test/platform/model');
     await page.getByText('新增模型', { exact: true }).click();
     const context = page.getByRole('spinbutton', {
       name: '上下文窗口（tokens）',

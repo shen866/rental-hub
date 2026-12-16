@@ -16,17 +16,18 @@ import {
   bindAccount,
   bindBusiness,
   type ApartmentSessionDto,
-  useSetupControllerGetStatus,
   useAccountAccessControllerEnter,
   useAuthControllerGetProfile,
   type AuthUserDto,
 } from '@rental-hub/api-client';
 
-import { apartmentPath } from '../lib/businessRoutes';
+export type SessionUser = AuthUserDto & {
+  role?: { name: string; permissions: string[] };
+};
 
 interface AuthContextValue {
   token: string | null;
-  user: AuthUserDto | null;
+  user: SessionUser | null;
   signIn: (token: string, user: AuthUserDto) => void;
   signOut: () => void;
   apartment?: ApartmentSessionDto;
@@ -68,7 +69,7 @@ function useRouteHistory(
     if (!entry || (entry.key ?? 'default') !== location.key) return;
     const path = location.pathname.replace(/\/+$/, '');
     const index = entry.idx ?? 0;
-    if (path === '/my-apartments' || path === '/apartments')
+    if (path === '/my-apartments')
       home.current = { homeIndex: index, homePath: path };
     else if (entry.homeIndex !== undefined && entry.homePath)
       home.current = { homeIndex: entry.homeIndex, homePath: entry.homePath };
@@ -156,6 +157,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
   const signOut = useCallback(() => {
     queryClient.clear();
+    localStorage.removeItem('apartmentEpoch');
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setApartment(undefined);
@@ -166,18 +168,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const current = user;
     const refreshed = profile.data?.data;
-    if (current && refreshed && refreshed.id === current.id) {
-      const nextUser: AuthUserDto = {
-        ...current,
-        ...refreshed,
-        role: refreshed.role
-          ? {
-              ...refreshed.role,
-              description: current.role?.description,
-              system: current.role?.system ?? false,
-            }
-          : null,
-      };
+    if (refreshed && (!current || refreshed.id === current.id)) {
+      const nextUser = refreshed;
       if (JSON.stringify(current) !== JSON.stringify(nextUser)) {
         localStorage.setItem('user', JSON.stringify(nextUser));
         setUser(nextUser);
@@ -196,16 +188,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         apartment && user
           ? {
               ...user,
-              roleId: apartment.roleId,
               role: {
-                id: apartment.roleId,
                 name: apartment.role,
-                system: apartment.systemRole,
-                code: apartment.roleCode,
                 permissions: apartment.permissions,
               },
             }
-          : user,
+          : user
+            ? { ...user, role: undefined }
+            : null,
       apartment,
       operate,
       signIn,
@@ -248,8 +238,6 @@ function ResumeApartment({ id, epoch }: { id: string; epoch: string }) {
 /** 区分账号、平台和公寓路由。后退时拒绝在另一套公寓下重新打开旧任务。 */
 export function RequireAuth() {
   const { token, apartment } = useAuth();
-  const status = useSetupControllerGetStatus();
-  const scoped = status.data?.data.apartmentMode;
   const location = useLocation();
   const path = location.pathname.replace(/\/+$/, '') || '/';
   const { scopeId } = useParams();
@@ -259,7 +247,7 @@ export function RequireAuth() {
     path === '/my-apartments' ||
     path.startsWith('/my-apartments/');
   const platform = path === '/platform' || path.startsWith('/platform/');
-  const business = !!scopeId;
+
   const entry = window.history.state as {
     key?: string;
     apartmentId?: string;
@@ -279,31 +267,7 @@ export function RequireAuth() {
     [scopeId, location.pathname, location.search, location.hash],
   );
   if (!token) return <Navigate to="/login" replace state={{ from }} />;
-  if (!status.data)
-    return (
-      <button
-        type="button"
-        className="p-5 text-primary"
-        onClick={() => void status.refetch()}
-      >
-        重新加载系统状态
-      </button>
-    );
-  if (!scoped)
-    return account || platform || business ? (
-      <Navigate to="/apartments" replace />
-    ) : (
-      <Outlet />
-    );
   if (account || platform) return <Outlet />;
-  if (path === '/apartments' || path === '/dashboard')
-    return <Navigate to="/my-apartments" replace />;
-  if (path === '/settings/password')
-    return <Navigate to="/account/password" replace />;
-  if (path === '/settings/import-model')
-    return <Navigate to="/platform/model" replace />;
-  if (path === '/apartments/add/new')
-    return <Navigate to="/my-apartments/new" replace />;
   if (stale || (scopeId && apartment && scopeId !== apartment.apartmentId))
     return <Navigate to="/my-apartments" replace />;
   if (!apartment) {
@@ -317,15 +281,5 @@ export function RequireAuth() {
       return <ResumeApartment id={scopeId} epoch={epoch} />;
     return <Navigate to="/my-apartments" replace state={directLink} />;
   }
-  if (!business)
-    return (
-      <Navigate
-        to={apartmentPath(
-          path + location.search + location.hash,
-          apartment.apartmentId,
-        )}
-        replace
-      />
-    );
   return <Outlet key={apartment.membershipId} />;
 }

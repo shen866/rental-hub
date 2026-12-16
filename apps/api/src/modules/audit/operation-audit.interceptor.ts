@@ -54,7 +54,6 @@ export class OperationAuditInterceptor implements NestInterceptor {
     scope: Scope | undefined,
     claims?: JwtPayload,
   ): Partial<OperationAuditEntry> {
-    if (process.env.APARTMENT_MODE !== 'true') return {};
     if (scope === 'business' || scope === 'apartment')
       return {
         scope: 'apartment',

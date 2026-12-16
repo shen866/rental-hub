@@ -9,7 +9,10 @@ import { Bill } from '../src/modules/bills/entities/bill.entity';
 import { BillCategory } from '../src/modules/bills/entities/receivable.types';
 import { Lease, RentCycle } from '../src/modules/leases/entities/lease.entity';
 import { ExtraBillsService } from '../src/modules/bills/services/extra-bills.service';
-import { activateApartment, nextPhone } from './helpers';
+import { businessContext } from '../src/shared/database/business-context';
+import { provision, activateApartment, nextPhone } from './helpers';
+
+const roomCounts = new WeakMap<object, number>();
 
 /** 通过业务接口签约并登记首款；默认结清本次签约生成的全部应收。 */
 export async function createPaidLease(
@@ -19,6 +22,7 @@ export async function createPaidLease(
     startDate?: string;
     paymentAmount?: number;
     billingHorizon?: Date;
+    currentApartment?: boolean;
     fees?: { name: string; amount: number }[];
     autoRenew?: boolean;
     rentCycle?: 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
@@ -33,19 +37,25 @@ export async function createPaidLease(
     autoRenew,
   } = options;
   const req = request(app.getHttpServer());
-  const apartment = await req
-    .post('/api/v1/staff/apartments')
-    .set(headers)
-    .send({ name: `费用-${randomUUID()}`, address: '测试' })
-    .expect(201);
-  const apartmentId = apartment.body.data.id as string;
-  // 保留历史起租日的可签范围，从今天起收整租租金，省去房东侧历史应付补账。
-  const rentStartDate = now.format('YYYY-MM-DD');
-  await activateApartment(app, headers, apartmentId, rentStartDate);
+  const context = businessContext.getStore()!;
+  const index = roomCounts.get(context) ?? 0;
+  roomCounts.set(context, index + 1);
+  const apartmentId =
+    index || options.currentApartment
+      ? context.apartmentId
+      : await provision(app, headers);
+  if (!index)
+    await activateApartment(
+      app,
+      headers,
+      apartmentId,
+      now.format('YYYY-MM-DD'),
+    );
+  const roomNo = String(101 + index * 2);
   const rooms = await req
     .post(`/api/v1/staff/apartments/${apartmentId}/rooms/batch`)
     .set(headers)
-    .send({ rooms: [{ roomNo: '101' }, { roomNo: '102' }] })
+    .send({ rooms: [{ roomNo }, { roomNo: String(102 + index * 2) }] })
     .expect(201);
   const [room] = rooms.body.data as { id: string }[];
   const contract = {
@@ -98,6 +108,7 @@ export async function createPaidLease(
     req,
     id,
     apartmentId,
+    roomNo,
     path: `/api/v1/staff/leases/${id}/charges`,
   };
 }

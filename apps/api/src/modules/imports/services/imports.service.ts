@@ -107,13 +107,19 @@ export class ImportsService {
     );
   }
 
+  private templateMember() {
+    const member = businessContext.getStore()?.membershipId;
+    if (!member) throw new BadRequestException('请先进入公寓');
+    return member;
+  }
+
   /** 本地识别后再访问远端，服务故障不丢失本地结果。 */
-  private async prepareSmart(buffer: Buffer, operatorId: string) {
+  private async prepareSmart(buffer: Buffer) {
     const smart = await recognize(buffer);
     try {
       await assist(
         this.dataSource.manager,
-        businessContext.getStore()?.membershipId ?? operatorId,
+        this.templateMember(),
         smart,
         await this.models.active(),
       );
@@ -125,7 +131,7 @@ export class ImportsService {
 
   /** 智能批次与模板批次共用事务和业务校验，来源决策独立于可编辑行。 */
   async createSmart(buffer: Buffer, fileName: string, operatorId: string) {
-    const smart = await this.prepareSmart(buffer, operatorId);
+    const smart = await this.prepareSmart(buffer);
     const { rows, issues } = decideReview(smart);
     return this.saveNewBatch(
       {
@@ -166,7 +172,6 @@ export class ImportsService {
         throw new ConflictException('原件或批次已变化，请刷新');
       replacement = await this.prepareSmart(
         await this.source(this.dataSource.manager, batch),
-        operatorId,
       );
     }
     await this.mutatePendingBatch(
@@ -693,7 +698,7 @@ export class ImportsService {
       if (batch.workbookReview?.smart)
         await remember(
           manager,
-          businessContext.getStore()?.membershipId ?? operatorId,
+          this.templateMember(),
           batch.workbookReview.smart,
         );
       await manager.getRepository(ImportBatch).update(batch.id, {
@@ -931,45 +936,35 @@ export class ImportsService {
     return { ...batch, ...result };
   }
 
-  /** 同名公寓沿用已有编号，新公寓从批次 UUID 派生稳定编号。 */
+  /** 导入资料必须与会话公寓一致。 */
   private async resolveBatchRows(manager: EntityManager, batch: ImportBatch) {
     const rows = this.migrationRows(batch);
     const apartment = rows.apartments[0];
     const scope = businessContext.getStore();
-    if (scope) {
-      const selected = await manager
-        .getRepository(Apartment)
-        .findOneByOrFail({ id: scope.apartmentId });
-      const code = workbookApartmentCode(rows);
-      if (
-        (apartment?.apartmentName &&
-          selected.name.toLowerCase() !==
-            apartment.apartmentName.trim().toLowerCase()) ||
-        (code &&
-          selected.code &&
-          code.toLowerCase() !== selected.code.toLowerCase()) ||
-        (apartment?.address &&
-          selected.address &&
-          apartment.address.trim() !== selected.address.trim())
-      )
-        throw new BadRequestException(
-          '文件中的公寓与当前公寓不一致，请核对名称、地址和编号',
-        );
-      return resolveWorkbookRows(
-        rows,
-        selected.code ??
-          code ??
-          (apartment ? 'GY-' + selected.id.replaceAll('-', '') : undefined),
+    if (!scope) throw new BadRequestException('请先进入公寓');
+    const selected = await manager
+      .getRepository(Apartment)
+      .findOneByOrFail({ id: scope.apartmentId });
+    const code = workbookApartmentCode(rows);
+    if (
+      (apartment?.apartmentName &&
+        selected.name.toLowerCase() !==
+          apartment.apartmentName.trim().toLowerCase()) ||
+      (code &&
+        selected.code &&
+        code.toLowerCase() !== selected.code.toLowerCase()) ||
+      (apartment?.address &&
+        selected.address &&
+        apartment.address.trim() !== selected.address.trim())
+    )
+      throw new BadRequestException(
+        '文件中的公寓与当前公寓不一致，请核对名称、地址和编号',
       );
-    }
-    if (!apartment) return resolveWorkbookRows(rows);
-    const existing = apartment.apartmentName
-      ? await this.findByApartmentName(manager, apartment.apartmentName)
-      : [];
-    const code = existing.length === 1 ? existing[0].code : null;
     return resolveWorkbookRows(
       rows,
-      code ?? `GY-${batch.id.replaceAll('-', '')}`,
+      selected.code ??
+        code ??
+        (apartment ? 'GY-' + selected.id.replaceAll('-', '') : undefined),
     );
   }
 

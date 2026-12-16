@@ -10,7 +10,7 @@ import {
   type To,
 } from 'react-router-dom';
 
-/** 单组织与公寓复用业务页面。路由注册、链接和命令式跳转使用同一套路径。 */
+/** 路由注册、链接和命令式跳转使用同一套路径。 */
 export function apartmentPath(path: string, id: string) {
   const [, pathname, suffix] = /^([^?#]*)(.*)$/.exec(path) ?? [];
   if (!pathname?.startsWith('/') || pathname.startsWith('/a/')) return path;
@@ -20,17 +20,12 @@ export function apartmentPath(path: string, id: string) {
     )
   )
     return path;
-  if (pathname === '/settings/password') return '/account/password' + suffix;
-  if (pathname === '/settings/import-model') return '/platform/model' + suffix;
   const prefix = '/a/' + id;
   if (pathname === '/rooms') return prefix + '/leases/new' + suffix;
   if (pathname === '/apartments') return prefix + '/rooms' + suffix;
-  if (pathname === '/apartments/add/new') return '/my-apartments/new';
-  if (pathname === '/apartments/add/operating')
-    return prefix + '/manage/imports/migration' + suffix;
   if (pathname.startsWith('/apartments/')) {
     const [, , target, ...parts] = pathname.split('/');
-    if (target !== id && target !== ':propertyId') return '/my-apartments';
+    if (target !== id) return '/my-apartments';
     if (!parts.length && new URLSearchParams(suffix).get('tab') === 'rooms')
       return prefix + '/rooms';
     return (

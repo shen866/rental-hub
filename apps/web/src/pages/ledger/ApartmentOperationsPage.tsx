@@ -16,7 +16,7 @@ import ApartmentLedgerRows from './ApartmentLedgerRows';
 /** 独立展示所选经营月份的各公寓经营明细及对账入口。 */
 export default function ApartmentOperationsPage() {
   const goBack = usePageBack();
-  const { user, apartment } = useAuth();
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
 
   const [period, setPeriod] = usePageState('period', () => {
@@ -41,7 +41,7 @@ export default function ApartmentOperationsPage() {
   return (
     <DetailPageLayout
       inShell
-      title={apartment ? '本公寓经营明细' : '各公寓经营明细'}
+      title={'本公寓经营明细'}
       back={() => goBack('/dashboard')}
     >
       {canViewLedger ? (
@@ -139,9 +139,7 @@ export default function ApartmentOperationsPage() {
           <ApartmentLedgerRows key={period} rows={rows} period={period} />
         </AsyncContent>
       )}
-      {apartment && canViewLedger && (
-        <OperatingCashList key={period} period={period} />
-      )}
+      {canViewLedger && <OperatingCashList key={period} period={period} />}
     </DetailPageLayout>
   );
 }

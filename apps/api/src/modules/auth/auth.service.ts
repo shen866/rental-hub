@@ -5,13 +5,13 @@ import { hashPassword, verifyPassword } from '../../common/utils/password.util';
 import { AuditService } from '../audit';
 import { OperationAuditOutcome } from '../audit/entities/operation-audit.entity';
 import { User } from '../identity/entities/user.entity';
-import { toUserResponse, UserResponseDto, UsersService } from '../identity';
+import { toUserResponse, AuthUserDto, UsersService } from '../identity';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 
 export interface AuthResult {
   accessToken: string;
-  user: UserResponseDto;
+  user: AuthUserDto;
 }
 
 /** 登录与密码管理（私有部署模式，无公开注册） */
@@ -60,10 +60,10 @@ export class AuthService {
   }
 
   /** 查询当前登录用户信息 */
-  async getProfile(userId: string): Promise<UserResponseDto> {
+  async getProfile(userId: string): Promise<AuthUserDto> {
     const user = await this.usersService.findById(userId);
     if (!user || user.disabledAt) throw new UnauthorizedException('账号不可用');
-    return this.profile(user);
+    return toUserResponse(user);
   }
 
   /** 校验旧密码后更新密码，旧令牌随之失效 */
@@ -91,23 +91,13 @@ export class AuthService {
     });
   }
 
-  private profile(user: User) {
-    if (process.env.APARTMENT_MODE !== 'true') return toUserResponse(user);
-    return toUserResponse({
-      ...user,
-      role: null,
-      roleId: null,
-      additionalRoles: [],
-    });
-  }
-
   /** 组装令牌与脱敏后的用户信息 */
   private async buildAuthResult(user: User): Promise<AuthResult> {
     const accessToken = await this.jwtService.signAsync({
-      ...(process.env.APARTMENT_MODE === 'true' && { scope: 'account' }),
+      scope: 'account',
       sub: user.id,
       sessionVersion: user.sessionVersion,
     });
-    return { accessToken, user: this.profile(user) };
+    return { accessToken, user: toUserResponse(user) };
   }
 }

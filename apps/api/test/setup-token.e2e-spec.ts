@@ -26,7 +26,6 @@ describe('Setup with SETUP_TOKEN (e2e)', () => {
     await request(app.getHttpServer())
       .post('/api/v1/setup')
       .send({
-        organizationName: 'E2E令牌组织',
         username: '管理员',
         account: `staff-${nextPhone()}`,
         password: 'SetupPass123',
@@ -40,7 +39,6 @@ describe('Setup with SETUP_TOKEN (e2e)', () => {
     await request(app.getHttpServer())
       .post('/api/v1/setup')
       .send({
-        organizationName: 'E2E令牌组织',
         username: '管理员',
         account: `staff-${nextPhone()}`,
         password: 'SetupPass123',

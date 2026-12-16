@@ -4,22 +4,11 @@ import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcryptjs';
 import { AuditService } from '../audit';
-import { Role } from '../identity/entities/role.entity';
 import { User } from '../identity/entities/user.entity';
 import { UsersService } from '../identity';
 import { AuthService } from './auth.service';
 
-const ownerRole: Role = {
-  id: 'role-owner',
-  code: 'owner',
-  name: '所有者',
-  description: null,
-  permissions: ['*'],
-  system: true,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-};
-
+const ownerRole = { name: '所有者', permissions: ['*'] };
 const mockUser = (overrides: Partial<User> = {}): User =>
   ({
     id: 'u1',
@@ -27,7 +16,7 @@ const mockUser = (overrides: Partial<User> = {}): User =>
     username: '张三',
     passwordHash: 'hash',
     sessionVersion: 2,
-    roleId: null,
+
     role: null,
     ...overrides,
   }) as User;
@@ -77,6 +66,7 @@ describe('AuthService', () => {
       expect(result.accessToken).toBe('token');
       expect(result.user).not.toHaveProperty('passwordHash');
       expect(jwtService.signAsync).toHaveBeenCalledWith({
+        scope: 'account',
         sub: 'u1',
         sessionVersion: 2,
       });
@@ -105,18 +95,15 @@ describe('AuthService', () => {
   });
 
   describe('getProfile', () => {
-    it('返回用户信息且包含 roleId 与 role', async () => {
-      usersService.findById.mockResolvedValue(
-        mockUser({ roleId: ownerRole.id, role: ownerRole }),
-      );
+    it('返回用户信息且不包含全局岗位', async () => {
+      usersService.findById.mockResolvedValue(mockUser({ role: ownerRole }));
       const profile = await service.getProfile('u1');
       expect(profile).toMatchObject({
         id: 'u1',
         phone: '19900000000',
         username: '张三',
-        roleId: ownerRole.id,
-        role: ownerRole,
       });
+      expect(profile).not.toHaveProperty('role');
     });
 
     it('用户不存在抛出 401', async () => {

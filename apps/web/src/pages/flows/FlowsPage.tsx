@@ -50,12 +50,10 @@ export default function FlowsPage() {
   const [params] = useSearchParams();
 
   const [tab, setTab] = usePageState('tab', () => params.get('tab') ?? 'all');
-  const [filters, setFilters] = usePageState<FlowFilters>('filters', () => ({
-    apartmentId:
-      !apartment && hasPermission(user, 'apartment:view')
-        ? params.get('apartmentId') || undefined
-        : undefined,
-  }));
+  const [filters, setFilters] = usePageState<FlowFilters>(
+    'filters',
+    () => ({}),
+  );
   const [target, setTarget] = useState<Payment | Disbursement | null>(null);
   const [reverseTarget, reverseTransition] = usePopupTarget(target);
 
@@ -155,10 +153,10 @@ export default function FlowsPage() {
   return (
     <DetailPageLayout inShell title="收支流水" back="/more">
       <div className="flex flex-col gap-3">
-        {apartment && hasPendingPayment && (
+        {hasPendingPayment && (
           <Card className="card-frame" title="上笔收付款结果待核对">
             <p className="break-all">
-              请核对「{apartment.name} · {apartment.address}
+              请核对「{apartment?.name} · {apartment?.address}
               」的交易记录。确认结果前请勿重复收付。
             </p>
             <Button
@@ -173,9 +171,7 @@ export default function FlowsPage() {
         )}
         <div
           className={
-            desktop && !apartment
-              ? 'flex flex-col gap-2 [&>div:first-child]:flex [&>div:first-child]:items-baseline [&>div:first-child]:gap-2'
-              : 'flex items-center justify-between gap-3 [&>div]:flex [&>div]:items-baseline [&>div]:gap-2'
+            'flex items-center justify-between gap-3 [&>div]:flex [&>div]:items-baseline [&>div]:gap-2'
           }
         >
           <div>
@@ -186,7 +182,7 @@ export default function FlowsPage() {
           </div>
           <FlowFilterPanel filters={filters} onApply={setFilters} />
         </div>
-        {apartment && (
+        {
           <div className="flex flex-wrap items-center gap-2">
             {[
               { label: '今日', from: today },
@@ -225,7 +221,7 @@ export default function FlowsPage() {
               </Button>
             )}
           </div>
-        )}
+        }
         {canViewPayments && canViewDisbursements && (
           <Tabs
             activeLineMode="fixed"

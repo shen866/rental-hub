@@ -10,7 +10,6 @@ export default registerAs('database', () => {
   }
   return {
     url,
-    // 默认关闭；仅本地调试可显式设置 DB_SYNCHRONIZE=true 临时开启（勿用于生产）
-    synchronize: process.env.DB_SYNCHRONIZE === 'true',
+    synchronize: false,
   };
 });

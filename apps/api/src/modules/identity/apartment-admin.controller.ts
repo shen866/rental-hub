@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiOkResponse,
+  ApiExtension,
   ApiCreatedResponse,
   ApiTags,
   ApiBearerAuth,
@@ -35,7 +36,7 @@ import {
 import { ApartmentTeamService } from './apartment-team.service';
 
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
-import { PERMISSIONS } from './permissions.constants';
+import { PERMISSIONS, permissionRequirements } from './permissions.constants';
 import { TransferOwnershipDto } from './dto/transfer-ownership.dto';
 import { CreateRoleDto } from './dto/create-role.dto';
 
@@ -69,6 +70,7 @@ export class ApartmentAdminController {
   }
 
   @Get('team')
+  @ApiExtension('x-permission-requirements', permissionRequirements)
   @RequirePermissions(PERMISSIONS.USER_MANAGE)
   @ApiOperation({ summary: '本公寓成员与岗位' })
   @ApiOkResponse({ type: TeamDto })

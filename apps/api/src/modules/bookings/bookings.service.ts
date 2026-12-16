@@ -135,7 +135,7 @@ export class BookingsService {
   /** 补齐所有到期预订，包括服务停机期间错过的入住时间。 */
   @Cron('* * * * *')
   async runExpiration() {
-    if (process.env.APARTMENT_MODE === 'true' && !businessContext.getStore()) {
+    if (!businessContext.getStore()) {
       for (const row of await runningApartments(this.bookings.manager)) {
         await businessContext.run(
           systemContext(row.apartmentId, row.accessVersion),

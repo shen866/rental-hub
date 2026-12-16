@@ -16,7 +16,8 @@ import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { User } from '../identity/entities/user.entity';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { AuthService } from './auth.service';
-import { AuthResponseDto, ProfileResponseDto } from './dto/auth-response.dto';
+import { AuthUserDto } from '../identity';
+import { AuthResponseDto } from './dto/auth-response.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 
@@ -41,7 +42,7 @@ export class AuthController {
   @Get('profile')
   @ApiBearerAuth()
   @ApiOperation({ summary: '获取当前用户信息' })
-  @ApiOkResponse({ type: ProfileResponseDto })
+  @ApiOkResponse({ type: AuthUserDto })
   @ApiUnauthorizedResponse({ description: '未登录或登录已失效' })
   getProfile(@CurrentUser() user: User) {
     return this.authService.getProfile(user.id);

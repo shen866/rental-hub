@@ -1,4 +1,3 @@
-import { businessContext } from '../../../shared/database/business-context';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { type EntityManager } from 'typeorm';
@@ -202,24 +201,18 @@ export async function remember(
       templates.set(shape.signature, { operator, ...shape, mapping });
     }
   }
-  if (templates.size && businessContext.getStore()) {
-    for (const t of templates.values())
-      await manager.query(
-        `INSERT INTO import_plan_templates(operator,signature,headers,mapping) VALUES ($1,$2,$3,$4)
+
+  for (const t of templates.values())
+    await manager.query(
+      `INSERT INTO import_plan_templates(operator,signature,headers,mapping) VALUES ($1,$2,$3,$4)
     ON CONFLICT ("scopeId",operator,signature) DO UPDATE SET headers=excluded.headers,mapping=excluded.mapping`,
-        [
-          t.operator,
-          t.signature,
-          JSON.stringify(t.headers),
-          JSON.stringify(t.mapping),
-        ],
-      );
-    return;
-  }
-  if (templates.size)
-    await manager
-      .getRepository(ImportTemplate)
-      .upsert([...templates.values()], ['operator', 'signature']);
+      [
+        t.operator,
+        t.signature,
+        JSON.stringify(t.headers),
+        JSON.stringify(t.mapping),
+      ],
+    );
 }
 
 /** 模型只可引用本区已识别的公开表头和正式列。整份计划通过后才添加建议。 */

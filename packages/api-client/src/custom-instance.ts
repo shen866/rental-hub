@@ -56,14 +56,13 @@ export async function readAuthenticatedFile<T>(
   signal?: AbortSignal,
 ) {
   const { token, assertCurrent } = captureSession(true);
+  if (!token || !operating) throw new ApiError(401, '请先进入公寓', null);
   const response = await fetch(withBase(url), {
     signal,
-    headers: token
-      ? { Authorization: 'Bearer ' + (operating?.token ?? token) }
-      : {},
+    headers: { Authorization: 'Bearer ' + operating.token },
   });
   assertCurrent();
-  if (response.status === 401 && operating)
+  if (response.status === 401)
     window.dispatchEvent(new Event('apartment-expired'));
   if (!response.ok) throw new ApiError(response.status, '文件加载失败', null);
   const file = await response.blob();
@@ -100,35 +99,24 @@ export const customInstance = async <T>(
   url: string,
   options: RequestInit = {},
 ): Promise<T> => {
-  const business =
-    operating &&
+  const apartment =
     url.startsWith('/api/v1/staff/') &&
     !url.startsWith('/api/v1/staff/auth/') &&
-    !url.startsWith('/api/v1/staff/imports/model')
-      ? operating
-      : undefined;
-  const apartment =
-    !!business || url.startsWith('/api/v1/staff/apartment-admin/');
+    !url.startsWith('/api/v1/staff/imports/model');
+  const business = apartment ? operating : undefined;
   const { token, assertCurrent } = captureSession(
     apartment || url.endsWith('/auth/apartment-session'),
   );
   const headers = new Headers(options.headers);
-  if (business) {
-    headers.set('Authorization', 'Bearer ' + business.token);
-    headers.set('X-Apartment-Epoch', business.epoch);
-  }
-  const epoch = headers.get('X-Apartment-Epoch');
+  const expectedEpoch = headers.get('X-Apartment-Epoch');
   headers.delete('X-Apartment-Epoch');
   if (
     apartment &&
-    (!epoch ||
-      !headers.has('Authorization') ||
-      epoch !== localStorage.getItem('apartmentEpoch'))
+    (!business || !token || (expectedEpoch && expectedEpoch !== business.epoch))
   )
     throw new ApiError(401, '公寓已切换，请刷新', null);
-  if (token && !apartment) {
-    headers.set('Authorization', `Bearer ${token}`);
-  }
+  const credential = apartment ? business?.token : token;
+  if (credential) headers.set('Authorization', 'Bearer ' + credential);
 
   const writing =
     apartment &&

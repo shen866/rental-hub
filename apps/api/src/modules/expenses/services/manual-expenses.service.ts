@@ -259,10 +259,17 @@ export class ManualExpensesService {
   private async validate(manager: EntityManager, input: ManualExpenseDto) {
     if (!input.expenseCategory.trim())
       throw new BadRequestException('支出分类必填');
-    const apartment = await manager.getRepository(Apartment).findOne({
-      where: { id: input.apartmentId },
-      lock: { mode: 'pessimistic_read' },
-    });
+    // 公寓概览是只读视图，先在底表锁住档案和经营关系。
+    await manager.query('SELECT id FROM apartments WHERE id=$1 FOR SHARE', [
+      input.apartmentId,
+    ]);
+    await manager.query(
+      'SELECT "apartmentId" FROM apartment_management WHERE "apartmentId"=$1 FOR SHARE',
+      [input.apartmentId],
+    );
+    const apartment = await manager
+      .getRepository(Apartment)
+      .findOneBy({ id: input.apartmentId });
     if (!apartment) throw new BadRequestException('公寓不存在');
     if (apartment.status === ApartmentStatus.CLOSED) {
       const archived = await manager

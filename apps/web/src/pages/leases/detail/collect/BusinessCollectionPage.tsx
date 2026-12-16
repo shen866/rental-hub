@@ -168,11 +168,7 @@ export default function BusinessCollectionPage({
     onError: (error) =>
       Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
   });
-  const leaseLabel = [
-    apartment ? undefined : contract?.room?.apartment?.name,
-    contract?.room?.roomNo,
-    contract?.tenant?.name,
-  ]
+  const leaseLabel = [contract?.room?.roomNo, contract?.tenant?.name]
     .filter(Boolean)
     .join(' · ');
   const title = incidental
@@ -374,13 +370,13 @@ export default function BusinessCollectionPage({
         title="核对现场结算收款"
         content={
           <>
-            {apartment && (
+            {
               <div className="mb-3 break-all text-left">
                 <strong>{apartment.name}</strong>
                 <p className="supporting-text">{apartment.address}</p>
                 <p className="mt-1">{leaseLabel}</p>
               </div>
-            )}
+            }
             {`本次实收 ${formatMoney(Number(confirmation?.amount ?? 0))}。超出结算净额的部分按账期核销其他账单，余款转为租约预付款。`}
           </>
         }

@@ -74,8 +74,6 @@ export class OutboxDispatcher
     if (this.delivering) return 0;
     this.delivering = true;
     try {
-      if (process.env.APARTMENT_MODE !== 'true')
-        return await this.deliverBatch(batchSize);
       const scope = businessContext.getStore();
       const apartments = await runningApartments(this.dataSource.manager);
       let count = 0;

@@ -55,7 +55,6 @@ describe('受限账号逐寓经营', () => {
   });
   afterAll(async () => {
     await app?.close();
-    delete process.env.APARTMENT_MODE;
   });
   /** 同房号、同手机号、同一幂等键建立互相独立的真实合同及收款。 */
   async function operate(amount: number, takeover = startDate) {
@@ -87,7 +86,7 @@ describe('受限账号逐寓经营', () => {
       expect([result.status, result.body.message]).toEqual([201, undefined]);
       return result.body.data;
     };
-    await post('apartments', { name: '禁止', address: '测试' }).expect(403);
+    await post('apartments', { name: '禁止', address: '测试' }).expect(404);
     const [room] = await create('apartments/' + apartmentId + '/rooms/batch', {
       rooms: [{ roomNo: '301' }],
     });
@@ -167,7 +166,10 @@ describe('受限账号逐寓经营', () => {
       amount: amount / 10,
     });
     const summary = (await get('dashboard/summary').expect(200)).body.data;
-    await get('dashboard/summary?apartmentId=' + randomUUID()).expect(404);
+    expect(
+      (await get('dashboard/summary?apartmentId=' + randomUUID()).expect(200))
+        .body.data,
+    ).toEqual(summary);
     expect(summary.rooms).toContainEqual({ status: 'OCCUPIED', count: 1 });
     expect(summary.leases).toContainEqual(
       expect.objectContaining({ status: 'ACTIVE', count: 1 }),

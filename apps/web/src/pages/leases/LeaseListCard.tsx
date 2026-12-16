@@ -1,4 +1,3 @@
-import { useParams } from 'react-router-dom';
 import { Tag } from 'antd-mobile';
 import { FileOutline, RightOutline } from 'antd-mobile-icons';
 import type {
@@ -39,9 +38,7 @@ export default function LeaseListCard({
   pending?: LeasePendingSummaryDto | null;
 }) {
   const navigate = useBusinessNavigate();
-  const { scopeId } = useParams();
   const room = lease.room?.roomNo ?? '未知房间';
-  const apartment = lease.room?.apartment?.name ?? '未知公寓';
   const tenant = lease.tenant?.name ?? '未知租客';
   const hasBalance = !!pending && pending.pending > 0;
   const checkoutDate =
@@ -51,7 +48,7 @@ export default function LeaseListCard({
   return (
     <ActionCard
       className="card-frame h-full min-w-0 [overflow-wrap:anywhere]"
-      aria-label={`查看 ${scopeId ? '' : apartment + ' '}${room} · ${tenant}的租约详情`}
+      aria-label={`查看 ${''}${room} · ${tenant}的租约详情`}
       onView={() => void navigate(`/leases/${lease.id}`)}
     >
       <header className="flex items-center">
@@ -64,17 +61,12 @@ export default function LeaseListCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2">
             <h2 className="text-ui-section">
-              {scopeId ? (
+              {
                 <>
                   {highlightMatch(room, keyword)} ·{' '}
                   {highlightMatch(tenant, keyword)}
                 </>
-              ) : (
-                <>
-                  {highlightMatch(apartment, keyword)} ·{' '}
-                  {highlightMatch(room, keyword)}
-                </>
-              )}
+              }
             </h2>
             <span className="text-muted text-ui-meta">
               {highlightMatch(lease.ref, keyword)}
@@ -114,7 +106,6 @@ export default function LeaseListCard({
         )}
       </div>
       <footer className="flex justify-between gap-2 text-muted text-ui-meta items-baseline flex-wrap mt-2 pt-2 [border-top:1px_solid_var(--line)]">
-        {!scopeId && <span>租客：{highlightMatch(tenant, keyword)}</span>}
         <span>
           租期 {formatDate(lease.startDate)}{' '}
           {lease.endDate ? `至 ${formatDate(lease.endDate)}` : '起 · 不定期'}

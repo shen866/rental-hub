@@ -25,13 +25,7 @@ export class DailyBillingJob
   implements OnApplicationBootstrap, BeforeApplicationShutdown
 {
   private readonly logger = new Logger(DailyBillingJob.name);
-  private readonly completed = new Set<string>();
-  private readonly retryTargets = new Map<string, Set<string>>();
-  private businessDay?: string;
-  private inFlight?: {
-    lifecycle: Promise<{ leasesReady: boolean; masterLeasesReady: boolean }>;
-    done: Promise<void>;
-  };
+  private inFlight?: Promise<void>;
   private shuttingDown = false;
 
   constructor(
@@ -40,60 +34,33 @@ export class DailyBillingJob
     private readonly bills: BillingEngineService,
     private readonly expenses: ExpenseEngineService,
     private readonly continuation: LeaseContinuationService,
-    private readonly db?: DataSource,
+    private readonly db: DataSource,
   ) {}
 
-  /** 启动时先等到期状态补齐，出账可在后台继续。 */
-  async onApplicationBootstrap(): Promise<void> {
-    void this.run();
-    await this.inFlight?.lifecycle;
+  onApplicationBootstrap() {
+    return this.run();
   }
 
   async beforeApplicationShutdown(): Promise<void> {
     this.shuttingDown = true;
-    await this.inFlight?.done;
+    await this.inFlight;
   }
 
   /** 上海零点切换业务日，后续触发仅补跑当天尚未完成的阶段。 */
   @Cron('*/5 * * * *', { timeZone: 'Asia/Shanghai' })
   run(today = businessDateStart()): Promise<void> {
     if (this.shuttingDown) return Promise.resolve();
-    if (this.inFlight) return this.inFlight.done;
-
-    if (process.env.APARTMENT_MODE === 'true') {
-      const done = this.runApartments(today)
-        .catch((error) => this.logger.error(diagnostic(error)))
-        .finally(() => {
-          this.inFlight = undefined;
-        });
-      this.inFlight = {
-        lifecycle: done.then(() => ({
-          leasesReady: true,
-          masterLeasesReady: true,
-        })),
-        done,
-      };
-      return done;
-    }
-    const day = dateKeyOf(today);
-    if (day !== this.businessDay) {
-      this.businessDay = day;
-      this.completed.clear();
-      this.retryTargets.clear();
-    }
-    const lifecycle = this.prepareContracts(today, day);
-    const done = lifecycle
-      .then((ready) => this.generateBills(today, day, ready))
+    this.inFlight ??= this.runApartments(today)
+      .catch((error) => this.logger.error(diagnostic(error)))
       .finally(() => {
         this.inFlight = undefined;
       });
-    this.inFlight = { lifecycle, done };
-    return done;
+    return this.inFlight;
   }
 
-  /** 单寓失败不阻塞其他公寓。按业务日重试断点，停用期间的历史补跑需单独确认。 */
+  /** 每套公寓独立补齐未完成的业务日。 */
   private async runApartments(today: Date) {
-    const db = this.db!;
+    const db = this.db;
     for (const { apartmentId, accessVersion } of await runningApartments(
       db.manager,
     )) {
@@ -173,23 +140,12 @@ export class DailyBillingJob
     stage: string,
     generate: (ids?: ReadonlySet<string>) => Promise<{ failedIds: string[] }>,
   ) {
-    if (businessContext.getStore()) {
-      await runApartmentStage(
-        this.db!,
-        day,
-        stage,
-        async (ids) => (await generate(ids)).failedIds,
-      );
-      return;
-    }
-    await this.runStage(day, stage, async () => {
-      const { failedIds } = await generate(this.retryTargets.get(stage));
-      if (failedIds.length) {
-        this.retryTargets.set(stage, new Set(failedIds));
-        throw new AggregateError([], '部分合同出账失败');
-      }
-      this.retryTargets.delete(stage);
-    });
+    await runApartmentStage(
+      this.db,
+      day,
+      stage,
+      async (ids) => (await generate(ids)).failedIds,
+    );
   }
 
   /** 仅成功的阶段记为完成，处理失败后等待下一次触发。 */
@@ -198,22 +154,8 @@ export class DailyBillingJob
     stage: string,
     execute: () => Promise<unknown>,
   ): Promise<boolean> {
-    if (businessContext.getStore())
-      return runApartmentStage(this.db!, day, stage, async () => {
-        await execute();
-      });
-    if (this.completed.has(stage)) return true;
-    const start = Date.now();
-    try {
+    return runApartmentStage(this.db, day, stage, async () => {
       await execute();
-      this.completed.add(stage);
-      this.logger.log(`${day} ${stage}完成 durationMs=${Date.now() - start}`);
-      return true;
-    } catch (error) {
-      this.logger.error(
-        `${day} ${stage}失败 durationMs=${Date.now() - start} reason=${diagnostic(error)}`,
-      );
-      return false;
-    }
+    });
   }
 }

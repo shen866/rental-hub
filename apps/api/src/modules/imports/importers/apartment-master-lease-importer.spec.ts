@@ -90,11 +90,13 @@ const lookupBuilder = (lookups: {
 });
 
 /** 只准备导入器实际调用的仓库；缺少仓库会直接报错，避免假通过 */
-const setup = () => {
+const setup = (selected = false) => {
   const repos = new Map<unknown, RepoMock>(
     ENTITIES.map((entity) => [entity, repoMock()]),
   );
-  const apartmentLookups: { code?: object | null; names?: object[] } = {};
+  const apartmentLookups: { code?: object | null; names?: object[] } = selected
+    ? { code: { id: 'apt-1', code: 'GY001', name: '阳光公寓' } }
+    : {};
   repos
     .get(Apartment)!
     .createQueryBuilder.mockImplementation(() =>
@@ -117,8 +119,6 @@ const setup = () => {
     undefined as never,
   );
   const apartmentsService = {
-    createImportedApartment:
-      apartments.createImportedApartment.bind(apartments),
     setImportedApartmentCode:
       apartments.setImportedApartmentCode.bind(apartments),
     register: jest.fn(),
@@ -293,8 +293,8 @@ describe('ApartmentMasterLeaseImporter.check', () => {
 });
 
 describe('ApartmentMasterLeaseImporter.execute', () => {
-  it('新建公寓与房东：写入编号、合同直接生效、游标预置到接管起点、公寓随合同启用', async () => {
-    const { repos, manager, importer, apartmentsService } = setup();
+  it('复用公寓并新建房东、合同直接生效、游标预置到接管起点、公寓随合同启用', async () => {
+    const { repos, manager, importer, apartmentsService } = setup(true);
     const { outcomes, warnings } = await importer.execute(
       manager,
       [row({ depositAmount: 5000 })],
@@ -303,11 +303,7 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
       'op-1',
     );
 
-    const apartmentSave = repos.get(Apartment)!.save.mock.calls[0][0] as Record<
-      string,
-      unknown
-    >;
-    expect(apartmentSave.code).toBe('GY001');
+    expect(repos.get(Apartment)!.save).not.toHaveBeenCalled();
     const leaseSave = repos.get(MasterLease)!.save.mock.calls[0][0] as Record<
       string,
       unknown
@@ -326,10 +322,10 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
     );
     expect(outcomes[0]).toEqual({
       rowNumber: 2,
-      apartmentId: 'saved-1',
+      apartmentId: 'apt-1',
       masterLeaseId: 'saved-1',
       landlordId: 'saved-1',
-      apartmentCreated: true,
+      apartmentCreated: false,
       landlordCreated: true,
     });
     expect(warnings).toEqual([]);
@@ -381,7 +377,7 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
   });
 
   it('按历史实际余额登记押金，且不虚构当日付款流水', async () => {
-    const { manager, importer, landlordDepositService } = setup();
+    const { manager, importer, landlordDepositService } = setup(true);
     await importer.execute(
       manager,
       [row({ depositAmount: 5000 })],
@@ -406,7 +402,7 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
   });
 
   it('无押金行不建押金记录', async () => {
-    const { manager, importer, landlordDepositService } = setup();
+    const { manager, importer, landlordDepositService } = setup(true);
     await importer.execute(
       manager,
       [row()],
@@ -418,7 +414,7 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
   });
 
   it('月付合同接管起点按月步进', async () => {
-    const { repos, manager, importer } = setup();
+    const { repos, manager, importer } = setup(true);
     await importer.execute(
       manager,
       [row({ rentCycle: '月付', startDate: '2024-01-15' })],
@@ -435,7 +431,7 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
   });
 
   it('房东缺手机号为提示而非错误；未填基线读数不落读数', async () => {
-    const { manager, importer } = setup();
+    const { manager, importer } = setup(true);
     const { warnings } = await importer.execute(
       manager,
       [

@@ -14,6 +14,7 @@ export async function useApartmentRuntime(
     role: string,
   ) => Promise<void>,
 ) {
+  if (runtimeRole) return;
   const role = 'rh_test_' + randomBytes(12).toString('hex');
   const password = randomBytes(32).toString('hex');
   const url = new URL(process.env.DATABASE_URL!);
@@ -21,7 +22,7 @@ export async function useApartmentRuntime(
   try {
     await AppDataSource.transaction(async (manager) => {
       await manager.query(
-        `CREATE ROLE "${role}" LOGIN PASSWORD '${password}' VALID UNTIL '${new Date(Date.now() + 3600000).toISOString()}'`,
+        `CREATE ROLE "${role}" LOGIN PASSWORD '${password}' VALID UNTIL '${new Date(jest.getRealSystemTime() + 3600000).toISOString()}'`,
       );
       if (convert) await convert(manager, role);
       else await prepareApartmentRuntime(manager, role);
@@ -33,7 +34,6 @@ export async function useApartmentRuntime(
   url.username = role;
   url.password = password;
   process.env.DATABASE_URL = url.href;
-  process.env.APARTMENT_MODE = 'true';
 }
 
 /** 建库和删库都通过维护库连接执行，操作后立即释放连接。 */
@@ -60,6 +60,13 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  if (AppDataSource.isInitialized) await AppDataSource.destroy();
   if (created) await runAdminQuery(`DROP DATABASE "${databaseName}"`);
   if (runtimeRole) await runAdminQuery(`DROP ROLE "${runtimeRole}"`);
 });
+
+/** 仅用于临时库的 DDL 与离线迁移，应用本身始终使用受限连接。 */
+export async function migrationDatabase() {
+  if (!AppDataSource.isInitialized) await AppDataSource.initialize();
+  return AppDataSource;
+}

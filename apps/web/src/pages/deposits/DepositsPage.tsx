@@ -39,7 +39,7 @@ function balance(
 
 /** 租客和房东押金分别使用其权限、状态词汇与查询。 */
 export default function DepositsPage() {
-  const { user, apartment } = useAuth();
+  const { user } = useAuth();
   const canTenant = hasPermission(user, 'deposit:view');
   const canLandlord = hasPermission(user, 'master_lease:view');
   const [side, setSide] = usePageState(
@@ -191,10 +191,7 @@ export default function DepositsPage() {
                       ? [row.lease?.room?.roomNo, row.lease?.tenant?.name]
                           .filter(Boolean)
                           .join(' · ') || row.leaseId
-                      : [
-                          !apartment && row.masterLease?.apartment?.name,
-                          row.masterLease?.landlord?.name,
-                        ]
+                      : [row.masterLease?.landlord?.name]
                           .filter(Boolean)
                           .join(' · ') || row.masterLeaseId
                   }

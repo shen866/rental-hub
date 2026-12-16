@@ -21,7 +21,7 @@ export default function CheckoutWorkflowPage() {
 
 /** 按租约隔离办理状态，结束后保留收付结果。 */
 function CheckoutWorkflow({ id }: { id: string }) {
-  const { user, apartment } = useAuth();
+  const { user } = useAuth();
   const navigate = useBusinessNavigate();
   const [step, setStep] = useState(0);
   const [net, setNet] = useState<number>();
@@ -82,11 +82,7 @@ function CheckoutWorkflow({ id }: { id: string }) {
                 <>
                   <Card className="card-frame">
                     <h2>
-                      {[
-                        !apartment && lease.room?.apartment?.name,
-                        lease.room?.roomNo,
-                        lease.tenant?.name,
-                      ]
+                      {[lease.room?.roomNo, lease.tenant?.name]
                         .filter(Boolean)
                         .join(' · ')}
                     </h2>

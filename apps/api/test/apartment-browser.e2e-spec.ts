@@ -3,6 +3,7 @@ import { promisify } from 'node:util';
 import { useApartmentRuntime } from './postgres.setup';
 import { createTestApp } from './helpers';
 
+const browserTimeoutMs = 150_000;
 const run = process.env.E2E_OPERATIONS_BROWSER === '1' ? it : it.skip;
 run(
   '平台开户、授予建寓资格和公寓设置跨端验证',
@@ -14,7 +15,7 @@ run(
         process.execPath,
         ['../web/test/apartment-live.mjs'],
         {
-          timeout: 100000,
+          timeout: browserTimeoutMs,
           env: {
             PATH: process.env.PATH,
             HOME: process.env.HOME,
@@ -25,8 +26,7 @@ run(
       );
     } finally {
       await app.close();
-      delete process.env.APARTMENT_MODE;
     }
   },
-  120000,
+  browserTimeoutMs + 20_000,
 );

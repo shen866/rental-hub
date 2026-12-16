@@ -1,14 +1,13 @@
 import type { EntityManager } from 'typeorm';
 import { bindApartment } from '../../shared/database/apartment-context';
-import { SYSTEM_ROLE_PRESETS } from './roles.service';
+import { APARTMENT_ROLE_PRESETS } from './roles.service';
 
 /** 只同步预置岗位的规范权限，保留已分配的岗位编号。 */
 export async function syncApartmentRoles(
   manager: EntityManager,
   apartmentId: string,
 ) {
-  for (const role of SYSTEM_ROLE_PRESETS) {
-    if (role.code === 'owner') continue;
+  for (const role of APARTMENT_ROLE_PRESETS) {
     await manager.query(
       `INSERT INTO apartment_roles ("apartmentId",code,name,permissions,system) VALUES ($1,$2,$3,$4,true)
    ON CONFLICT ("apartmentId",code) DO UPDATE SET name=excluded.name, permissions=excluded.permissions,"retiredAt"=NULL

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { HistogramOutline } from 'antd-mobile-icons';
-import { useParams } from 'react-router-dom';
 import {
   useDashboardControllerSummary,
   type StatementCountDto,
@@ -31,11 +30,10 @@ type Props =
 
 /** 按需查看当前公寓的全量分布。选择某项后由所在列表应用条件，保持路由不变。 */
 export default function ApartmentStatistics(props: Props) {
-  const { propertyId } = useParams();
   const [open, setOpen] = useState(false);
   const [month, setMonth] = usePageState('statisticsMonth', '');
   const query = useDashboardControllerSummary(
-    { apartmentId: propertyId, billingMonth: month || undefined },
+    { billingMonth: month || undefined },
     { query: { enabled: open } },
   );
   const { rooms, leases, statements } = query.data?.data ?? {};

@@ -18,7 +18,6 @@ import { getErrorMessage } from '../../../lib/format';
 import { hasPermission } from '../../../lib/permissions';
 import { useAuth } from '../../../auth/AuthContext';
 import usePageBack from '../../../hooks/usePageBack';
-import ApartmentPicker from '../../apartments/ApartmentPicker';
 import WorkOrderRoomField from './WorkOrderRoomField';
 
 type Values = Omit<CreateWorkOrderDto, 'type' | 'expectedCompletionAt'> & {
@@ -40,9 +39,6 @@ export default function WorkOrderCreatePage() {
       workOrderTypeOptions.find(({ value }) => value === params.get('type'))
         ?.value ?? 'REPAIR',
   );
-  const [initialApartmentId] = useState(
-    () => apartment?.apartmentId ?? params.get('apartmentId') ?? undefined,
-  );
   const canCreate = workOrderCreate.every((permission) =>
     hasPermission(user, permission),
   );
@@ -57,8 +53,6 @@ export default function WorkOrderCreatePage() {
   const pending = mutations.create.isPending;
   const types = Form.useWatch<Values['type']>('type', form);
   const selectedType = types?.[0] ?? initialType;
-  const apartmentId =
-    Form.useWatch<string>('apartmentId', form) ?? initialApartmentId;
   /** 只替换空白或仍由系统生成的事项，保留用户手动编辑的内容。 */
   const updateDefaultDescription = (
     type: CreateWorkOrderDto['type'],
@@ -73,6 +67,8 @@ export default function WorkOrderCreatePage() {
     generatedDescription.current = description;
   };
 
+  if (!apartment) return null;
+  const apartmentId = apartment.apartmentId;
   return (
     <DetailPageLayout desktopDrawer title="创建工单" back="/work-orders">
       {canCreate ? (
@@ -81,7 +77,6 @@ export default function WorkOrderCreatePage() {
           form={form}
           initialValues={{
             type: [initialType],
-            apartmentId: initialApartmentId,
             affectsRental: false,
           }}
           onFinish={({
@@ -94,7 +89,7 @@ export default function WorkOrderCreatePage() {
               data: {
                 type,
                 ...values,
-                apartmentId: apartment?.apartmentId ?? values.apartmentId,
+                apartmentId,
                 expectedCompletionAt: expectedCompletionAt.toISOString(),
               },
             });
@@ -130,27 +125,13 @@ export default function WorkOrderCreatePage() {
                 }}
               />
             </Form.Item>
-            {apartment ? (
+            {
               <Form.Item label="办理地点">
                 {[apartment.name, apartment.address]
                   .filter(Boolean)
                   .join(' · ')}
               </Form.Item>
-            ) : (
-              <Form.Item
-                name="apartmentId"
-                label="公寓"
-                rules={[{ required: true }]}
-              >
-                <ApartmentPicker
-                  onChange={() => {
-                    form.setFieldValue('roomIds', []);
-                    setSelectedRooms([]);
-                    updateDefaultDescription(selectedType, []);
-                  }}
-                />
-              </Form.Item>
-            )}
+            }
             {apartmentId && (
               <Form.Item
                 name="roomIds"

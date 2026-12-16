@@ -70,9 +70,7 @@ export default function LeaseDetailPage() {
     lease.status !== 'TERMINATED' &&
     !lease.managementHandoverId;
   const title = lease
-    ? apartment
-      ? `${lease.room?.roomNo ?? '房间'} · ${lease.tenant?.name ?? '租客'}`
-      : `${lease.room?.apartment?.name ?? '公寓'} ${lease.room?.roomNo ?? '房间'} · ${lease.tenant?.name ?? '租客'}`
+    ? `${lease.room?.roomNo ?? '房间'} · ${lease.tenant?.name ?? '租客'}`
     : '租约详情';
   const showTabs = canView && !!lease && !query.isLoading && !query.isError;
 

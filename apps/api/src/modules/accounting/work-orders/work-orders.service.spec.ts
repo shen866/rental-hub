@@ -1,3 +1,7 @@
+import {
+  businessContext,
+  systemContext,
+} from '../../../shared/database/business-context';
 import { AcceptWorkOrderService } from '../../accounting';
 import { DataSource } from 'typeorm';
 import { User } from '../../identity/entities/user.entity';
@@ -8,6 +12,12 @@ import {
   WorkOrderType,
 } from '../../work-orders/entities/work-order.entity';
 import { WorkOrdersService } from '../../work-orders';
+beforeEach(() => {
+  jest
+    .spyOn(businessContext, 'getStore')
+    .mockReturnValue(systemContext('apt-1', 0));
+});
+afterEach(() => jest.restoreAllMocks());
 
 describe('WorkOrdersService', () => {
   function setup(
@@ -38,6 +48,7 @@ describe('WorkOrdersService', () => {
       findOneBy: jest.fn().mockResolvedValue({ id: 'u2', username: '维修员' }),
     };
     const manager = {
+      query: jest.fn().mockResolvedValue([{}]),
       getRepository: (entity: unknown) => {
         if (entity === WorkOrder) return workOrderRepo;
         if (entity === User) return userRepo;

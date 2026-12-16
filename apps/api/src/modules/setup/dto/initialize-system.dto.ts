@@ -4,17 +4,11 @@ import { LoginAccountDto } from '../../../common/dto/login-account.dto';
 import { IsOptional, IsString, Length } from 'class-validator';
 import { StrongPassword } from '../../../common/decorators/strong-password.decorator';
 
-/** 首次初始化请求：创建组织信息与首个 owner 账号 */
+/** 首次初始化请求：创建首位平台管理员 */
 export class InitializeSystemDto extends IntersectionType(
   LoginAccountDto,
   ContactPhoneDto,
 ) {
-  /** 单组织安装时填写 */
-  @IsOptional()
-  @IsString()
-  @Length(1, 100)
-  organizationName?: string;
-
   /** 管理员姓名 */
   @IsString()
   @Length(1, 50)

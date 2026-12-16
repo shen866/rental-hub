@@ -16,7 +16,6 @@ export const businessContext = new AsyncLocalStorage<BusinessContext>();
 export class BusinessConnections implements OnModuleInit {
   constructor(private readonly db: DataSource) {}
   onModuleInit() {
-    if (process.env.APARTMENT_MODE !== 'true') return;
     const create = this.db.createQueryRunner.bind(
       this.db,
     ) as DataSource['createQueryRunner'];

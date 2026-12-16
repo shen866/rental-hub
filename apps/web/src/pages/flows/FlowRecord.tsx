@@ -1,4 +1,3 @@
-import { useParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { RightOutline, UndoOutline } from 'antd-mobile-icons';
 import { Button, Tag, SwipeAction } from 'antd-mobile';
@@ -28,25 +27,17 @@ export default function FlowRecord({
   canReverse: boolean;
   onReverse: () => void;
 }) {
-  const { scopeId } = useParams();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const isPayment = 'lease' in item;
   const receipt = isPayment ? receiptLabels(item) : null;
   const location = isPayment
-    ? [!scopeId && item.lease.room?.apartment?.name, item.lease.room?.roomNo]
-        .filter(Boolean)
-        .join(' ')
+    ? [item.lease.room?.roomNo].filter(Boolean).join(' ')
     : '';
   const tenant = isPayment ? item.lease.tenant?.name : undefined;
   const subject = isPayment
     ? [location, tenant].filter(Boolean).join(' · ')
     : [
-        scopeId
-          ? (item.expense.payee ?? item.expense.masterLease?.landlord?.name)
-          : (item.expense.apartment?.name ??
-            item.expense.masterLease?.apartment?.name ??
-            item.expense.payee ??
-            '公寓'),
+        item.expense.payee ?? item.expense.masterLease?.landlord?.name,
         expenseName(item.expense),
       ]
         .filter(Boolean)

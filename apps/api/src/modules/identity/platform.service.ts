@@ -51,7 +51,6 @@ export class PlatformService {
 
   /** 在新请求进入前恢复各公寓预置岗位，不改自定义岗位或新增成员。 */
   async onApplicationBootstrap() {
-    if (process.env.APARTMENT_MODE !== 'true') return;
     await this.db.transaction(async (manager) => {
       await manager.query(
         "SELECT pg_advisory_xact_lock(hashtext('platform_grants'))",

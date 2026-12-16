@@ -1,7 +1,6 @@
 import { HistogramOutline, RightOutline } from 'antd-mobile-icons';
 import { BusinessLink } from '../../lib/businessRoutes';
 import type { LedgerOverviewResponseDto } from '@rental-hub/api-client';
-import { useAuth } from '../../auth/AuthContext';
 import MonthField from '../../components/MonthField';
 import { currentMonth, formatMoney } from '../../lib/format';
 import styles from './Dashboard.module.css';
@@ -20,7 +19,6 @@ export default function DashboardStatistics({
   monthCollected?: number;
   canViewLedger: boolean;
 }) {
-  const { apartment } = useAuth();
   const monthLabel = month === currentMonth() ? '本月' : '所选月';
   const total = formatMoney(canViewLedger ? data?.grossProfit : monthCollected);
   const metrics = [
@@ -59,7 +57,7 @@ export default function DashboardStatistics({
           <strong data-long={total.length > 12 || undefined}>{total}</strong>
           {canViewLedger && (
             <BusinessLink to={'/apartment-operations?period=' + month}>
-              {apartment ? '本公寓经营明细' : '各公寓经营明细'}
+              {'本公寓经营明细'}
               <RightOutline aria-hidden="true" />
             </BusinessLink>
           )}

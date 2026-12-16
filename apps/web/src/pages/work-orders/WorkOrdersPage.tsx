@@ -36,7 +36,7 @@ const PAGE_SIZE = 20;
 /** 统一登记、流转、执行和验收所有类型的工单。 */
 export default function WorkOrdersPage() {
   const [params] = useSearchParams();
-  const { user, apartment } = useAuth();
+  const { user } = useAuth();
   const navigate = useBusinessNavigate();
   const desktop = useDesktopLayout();
   const cache = useQueryClient();
@@ -49,7 +49,6 @@ export default function WorkOrdersPage() {
         ({ value }) => value === params.get('type'),
       )?.value,
       scope: scope === 'OPEN' || scope === 'CLOSED' ? scope : undefined,
-      apartmentId: params.get('apartmentId') || undefined,
     };
   });
 
@@ -59,13 +58,11 @@ export default function WorkOrdersPage() {
   const [detailExpenseId, expenseTransition] = usePopupTarget(expenseId);
 
   const canView = hasPermission(user, 'work_order:view');
-  const canViewApartments = !apartment && hasPermission(user, 'apartment:view');
   const { type, scope } = filters;
-  const apartmentId = canViewApartments ? filters.apartmentId : undefined;
   const list = useCardList(
     workOrdersControllerList,
     getWorkOrdersControllerListQueryKey,
-    { type, scope, apartmentId, pageSize: PAGE_SIZE },
+    { type, scope, pageSize: PAGE_SIZE },
     { query: { enabled: canView } },
   );
   const remove = useWorkOrdersControllerRemove({
@@ -98,7 +95,6 @@ export default function WorkOrdersPage() {
   function openCreateForm() {
     const search = new URLSearchParams();
     if (type) search.set('type', type);
-    if (apartmentId) search.set('apartmentId', apartmentId);
     void navigate({ pathname: '/work-orders/new', search: search.toString() });
   }
   function openEditor(next: WorkOrderDto) {
@@ -123,7 +119,7 @@ export default function WorkOrdersPage() {
     else if (action === 'accept') mutations.accept.mutate({ id });
   };
 
-  const filtered = Boolean(type || scope || apartmentId);
+  const filtered = Boolean(type || scope);
   const stages = Object.values(WorkOrderDtoStatus).filter((stage) =>
     scope === 'OPEN'
       ? stage !== 'COMPLETED'
@@ -167,8 +163,7 @@ export default function WorkOrdersPage() {
       )}
       {canView && (
         <WorkOrderFilterDrawer
-          filters={{ type, apartmentId }}
-          canViewApartments={canViewApartments}
+          filters={{ type }}
           onApply={(next) => setFilters({ ...next, scope })}
         />
       )}

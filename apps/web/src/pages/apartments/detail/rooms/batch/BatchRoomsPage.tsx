@@ -43,8 +43,8 @@ async function loadRooms(apartmentId: string, signal: AbortSignal) {
 
 /** 保留公寓的楼层视图与选房条件，写入操作在独立抽屉中办理。 */
 export default function BatchRoomsPage() {
-  const { scopeId, propertyId } = useParams();
-  const id = scopeId ?? propertyId ?? '';
+  const { scopeId } = useParams();
+  const id = scopeId ?? '';
   const [params] = useSearchParams();
   const { user, apartment: session } = useAuth();
   const cache = useQueryClient();
@@ -60,13 +60,11 @@ export default function BatchRoomsPage() {
   const busy = useIsMutating() > 0;
   const profile = hasPermission(user, 'apartment:view');
   const allowed =
-    (profile || !!scopeId) &&
-    hasPermission(user, 'room:view') &&
-    hasPermission(user, 'room:manage');
+    hasPermission(user, 'room:view') && hasPermission(user, 'room:manage');
   const apartment = useApartmentsControllerGetById(id, {
     query: { enabled: allowed && profile },
   });
-  const property = session ?? (apartment.data?.data || undefined);
+  const property = session;
   const status = (apartment.data?.data || undefined)?.status;
   const editable = allowed && (!profile || (!!status && status !== 'CLOSED'));
   const rooms = useQuery({
@@ -79,11 +77,10 @@ export default function BatchRoomsPage() {
   });
   const back = `/apartments/${id}/rooms`;
   useEffect(() => {
-    if (!scopeId) return;
     const warn = () => setUncertain(true);
     window.addEventListener('apartment-write-uncertain', warn);
     return () => window.removeEventListener('apartment-write-uncertain', warn);
-  }, [scopeId]);
+  }, []);
 
   const allRooms = rooms.data ?? [];
   const filter = keyword.trim().toLowerCase();

@@ -13,7 +13,7 @@ function parseCorsOrigins(): string[] {
   return process.env.NODE_ENV === 'production' ? [] : ['http://localhost:5173'];
 }
 
-/** 应用级配置（独立部署模式） */
+/** 应用级配置 */
 export default registerAs('app', () => {
   const jwtSecret = process.env.JWT_SECRET ?? DEV_JWT_SECRET;
   if (process.env.NODE_ENV === 'production' && jwtSecret === DEV_JWT_SECRET) {

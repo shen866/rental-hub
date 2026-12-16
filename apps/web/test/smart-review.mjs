@@ -1,3 +1,4 @@
+import { mockApartment } from './apartment-session.mjs';
 /** 无网络浏览器回归。用正式构建和合成工作簿驱动页面，所有 HTTP 请求均在浏览器内拦截。 */
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -44,7 +45,6 @@ try {
       initialized: true,
       id: 'test',
       username: '合成账号',
-      role: { permissions: ['*'] },
     };
     const page = await browser.newPage({ viewport: { width, height: 820 } });
     page.setDefaultTimeout(4000);
@@ -107,7 +107,10 @@ try {
             : 'text/html',
       });
     });
-    await page.goto('http://fixture.test/imports/migration/test');
+    await mockApartment(page);
+    await page.goto(
+      'http://fixture.test/a/fixture/manage/imports/migration/test',
+    );
     const button = (name) => page.getByRole('button', { name }).first();
     await button(/查看原表/)
       .click()

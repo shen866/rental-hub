@@ -104,7 +104,8 @@ export class WorkOrdersService {
   async transfer(id: string, assigneeId: string) {
     return this.dataSource.transaction(async (manager) => {
       const current = businessContext.getStore();
-      if (current) {
+      if (!current) throw new BadRequestException('请先进入公寓');
+      {
         const active = await manager.query<unknown[]>(
           `SELECT 1 FROM apartment_members m JOIN users u ON u.id=m."userId"
         WHERE m."userId"=$1 AND m."apartmentId"=$2 AND m."endedAt" IS NULL AND m."disabledAt" IS NULL AND u."disabledAt" IS NULL FOR SHARE OF u`,

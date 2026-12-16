@@ -1,3 +1,4 @@
+import { enterFixture, provision } from './helpers';
 import { randomUUID } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { DataSource } from 'typeorm';
@@ -28,9 +29,11 @@ import { HistoryExcelParser } from '../src/modules/imports/parsers/history-excel
 import { createTestApp, createUser } from './helpers';
 
 it('正式工作簿迁入空库后保留公寓应付、月费进度、换房与普通退租意向', async () => {
+  enterFixture();
   const app = await createTestApp();
   try {
-    const { userId } = await createUser(app, 'owner');
+    const { userId, headers } = await createUser(app, 'owner');
+    await provision(app, headers, '往返测试', '测试地址');
     const db = app.get(DataSource);
     const parser = app.get(HistoryExcelParser);
     const day = startOfDay(businessDateStart());

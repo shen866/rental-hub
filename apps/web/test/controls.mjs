@@ -1,3 +1,4 @@
+import { mockApartment } from './apartment-session.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -9,7 +10,6 @@ const account = {
   initialized: true,
   id: 'test',
   username: '测试',
-  role: { permissions: ['*'] },
 };
 const statement = {
   id: 'test',
@@ -70,7 +70,8 @@ async function verifyControls(width, colorScheme) {
   });
 
   const button = (name) => page.getByRole('button', { name, exact: true });
-  await page.goto('http://ui.test/leases');
+  await mockApartment(page);
+  await page.goto('http://ui.test/a/fixture/leases');
   await page.getByText('尚无租约记录').waitFor();
   assert.equal(await page.getByText('找找其他的吧').count(), 0);
   const create = button('创建租约');
@@ -102,7 +103,7 @@ async function verifyControls(width, colorScheme) {
   await button('清除筛选条件').click();
   await page.getByText('尚无租约记录').waitFor();
   assert.equal(new URL(page.url()).search, '');
-  await page.goto('http://ui.test/bills');
+  await page.goto('http://ui.test/a/fixture/finance/bills');
   await page.getByText('待收金额').waitFor();
   const amounts = page.getByText('¥12,345,678.90', { exact: true });
   assert.equal(await amounts.count(), 4);
@@ -118,7 +119,7 @@ async function verifyControls(width, colorScheme) {
       }),
     );
   }
-  for (const name of ['搜索账单', '更多账单操作']) {
+  for (const name of ['更多账单操作']) {
     const box = await button(name).boundingBox();
     assert.ok(box.width >= 44 && box.height >= 44);
   }
@@ -126,23 +127,23 @@ async function verifyControls(width, colorScheme) {
     await page.evaluate(() => document.documentElement.scrollWidth),
     width,
   );
-  await button('搜索账单').click();
+  await page.getByPlaceholder('搜索账单号、租客或房间').click();
   await page.locator('input:focus').waitFor();
   for (const [url, empty] of [
-    ['/bookings?keyword=test', '暂无预订记录'],
-    ['/work-orders?scope=OPEN', '暂无工单'],
-    ['/rooms?keyword=101', '今天暂无可出租房间'],
+    ['/operations/bookings?keyword=test', '暂无预订记录'],
+    ['/operations/work-orders?scope=OPEN', '暂无工单'],
+    ['/leases/new?keyword=101', '今天暂无可出租房间'],
   ]) {
-    await page.goto('https://ui.test' + url);
+    await page.goto('https://ui.test/a/fixture' + url);
     await button('清除筛选条件').click();
     await page.getByText(empty, { exact: true }).waitFor();
     assert.equal(await page.getByText('找找其他的吧').count(), 0);
     assert.equal(await button('清除筛选条件').count(), 0);
-    assert.equal(page.url(), 'https://ui.test' + url);
+    assert.equal(page.url(), 'https://ui.test/a/fixture' + url);
     const back = await button('返回').boundingBox();
     assert.ok(back.width >= 44 && back.height >= 44);
   }
-  await page.goto('https://ui.test/settings/fee-types');
+  await page.goto('https://ui.test/a/fixture/manage/fee-types');
   const fee = page.getByLabel('附加费类型 物业管理费 的操作');
   const rename = fee.getByRole('button', { name: '改名' });
   await fee.scrollIntoViewIfNeeded();
@@ -181,7 +182,7 @@ async function verifyControls(width, colorScheme) {
   assert.equal(await page.getByPlaceholder('输入类型名称').inputValue(), '');
   await button('添加').click();
   await page.getByText('请输入附加费类型名称').waitFor();
-  await page.goto('https://ui.test/bookings/collect');
+  await page.goto('https://ui.test/a/fixture/operations/bookings/collect');
   await button('返回预订').click();
   await page.getByText('暂无预订记录').waitFor();
   await page.close();

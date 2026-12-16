@@ -32,8 +32,7 @@ services:
     restart: unless-stopped
     init: true
     environment:
-      DATABASE_URL: ${APARTMENT_DATABASE_URL:-postgresql://${DB_USER:-postgres}:${DB_PASSWORD:?DB_PASSWORD is required}@postgres:5432/${DB_NAME:-rental_hub}}
-      APARTMENT_MODE: ${APARTMENT_MODE:-false}
+      DATABASE_URL: ${APARTMENT_DATABASE_URL:-postgresql://rental_hub_app:${APARTMENT_PASSWORD:-}@postgres:5432/${DB_NAME:-rental_hub}}
       COMPOSE_DATABASE_NAME: ${DB_NAME:-rental_hub}
       NODE_ENV: production
       API_PORT: 3006

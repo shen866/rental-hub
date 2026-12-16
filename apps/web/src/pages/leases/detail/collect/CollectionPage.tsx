@@ -214,11 +214,7 @@ export default function CollectionPage({
         {formatMoney(Math.max(receiptCents - allocatableCents, 0) / 100)}
       </span>
     );
-  const leaseLabel = [
-    apartment ? undefined : contract?.room?.apartment?.name,
-    contract?.room?.roomNo,
-    contract?.tenant?.name,
-  ]
+  const leaseLabel = [contract?.room?.roomNo, contract?.tenant?.name]
     .filter(Boolean)
     .join(' · ');
   const heading = recoveryId
@@ -353,13 +349,13 @@ export default function CollectionPage({
       content={
         confirmation && (
           <div className="text-start">
-            {apartment && (
+            {
               <div className="mb-3 break-all text-left">
                 <strong>{apartment.name}</strong>
                 <p className="supporting-text">{apartment.address}</p>
                 <p className="mt-1">{leaseLabel}</p>
               </div>
-            )}
+            }
             <DescriptionList layout="rows" items={confirmation.amounts} />
             {confirmation.handling && (
               <p className="mt-2 supporting-text">{confirmation.handling}</p>

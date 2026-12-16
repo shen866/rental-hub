@@ -4,7 +4,7 @@ import * as XLSX from 'xlsx';
 import { DataSource } from 'typeorm';
 import type { WorkbookReviewDto } from '../src/modules/imports/dto/workbook-preview.dto';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
-import { createTestApp, createUser } from './helpers';
+import { enterFixture, provision, createTestApp, createUser } from './helpers';
 
 describe('自有台账迁入', () => {
   let app: INestApplication;
@@ -123,7 +123,9 @@ describe('自有台账迁入', () => {
       .expect(400);
   });
 
-  it('上传即生成草稿，映射可重新解析，替换失败保留原行，确认后才启用公寓', async () => {
+  it('上传即生成草稿，映射可重新解析，替换失败保留原行，仅确认后接管当前公寓', async () => {
+    enterFixture();
+    await provision(app, owner.headers, '自有台账测试', '测试地址');
     const book = XLSX.utils.book_new();
     const today = startOfDay(businessDateStart());
     XLSX.utils.book_append_sheet(
@@ -184,19 +186,21 @@ describe('自有台账迁入', () => {
       updatedAt: body.data.updatedAt,
       sheets: [{ ...review.mapping[0], fields }],
     };
-    const saved = await req
-      .put(path + '/mapping')
-      .set(owner.headers)
-      .send(revised)
-      .expect(200);
-    expect(saved.body.data.rows.apartments[0]).toMatchObject({
-      apartmentName: '测试业主',
-      landlordName: '自有台账测试',
-    });
+    // 修改映射不能把另一个公寓的档案写入当前会话。
     await req
       .put(path + '/mapping')
       .set(owner.headers)
       .send(revised)
+      .expect(400);
+    const saved = await req
+      .put(path + '/mapping')
+      .set(owner.headers)
+      .send({ ...revised, sheets: review.mapping })
+      .expect(200);
+    await req
+      .put(path + '/mapping')
+      .set(owner.headers)
+      .send({ ...revised, sheets: review.mapping })
       .expect(409);
     await req
       .put(path + '/mapping')
@@ -209,7 +213,7 @@ describe('自有台账迁入', () => {
       .expect(400);
     const detail = await req.get(path).set(owner.headers).expect(200);
     expect(detail.body.data.rows).toEqual(saved.body.data.rows);
-    expect(detail.body.data.workbookReview.mapping).toEqual(revised.sheets);
+    expect(detail.body.data.workbookReview.mapping).toEqual(review.mapping);
     await req
       .post(path + '/file')
       .set(owner.headers)
@@ -221,7 +225,7 @@ describe('自有台账迁入', () => {
       .attach('file', file, 'replace.xlsx')
       .expect(201);
     expect(replacement.body.data.rows).toEqual(batch.rows);
-    expect(await apartments()).toHaveLength(0);
+    expect(await apartments()).toHaveLength(1);
     await req
       .post(path + '/confirm')
       .set(owner.headers)

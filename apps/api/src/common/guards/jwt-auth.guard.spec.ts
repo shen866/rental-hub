@@ -57,7 +57,11 @@ describe('JwtAuthGuard', () => {
 
   it('令牌有效时将用户挂载到请求', async () => {
     reflector.getAllAndOverride.mockReturnValue(false);
-    jwtService.verifyAsync.mockResolvedValue({ sub: 'u1' });
+    jwtService.verifyAsync.mockResolvedValue({
+      sub: 'u1',
+      sessionVersion: 0,
+      scope: 'account',
+    });
     usersService.findById.mockResolvedValue({ id: 'u1', sessionVersion: 0 });
     const context = buildContext({ authorization: 'Bearer good' });
     await expect(guard.canActivate(context)).resolves.toBe(true);
@@ -67,7 +71,11 @@ describe('JwtAuthGuard', () => {
 
   it('用户不存在抛出 401', async () => {
     reflector.getAllAndOverride.mockReturnValue(false);
-    jwtService.verifyAsync.mockResolvedValue({ sub: 'u1' });
+    jwtService.verifyAsync.mockResolvedValue({
+      sub: 'u1',
+      sessionVersion: 0,
+      scope: 'account',
+    });
     usersService.findById.mockResolvedValue(null);
     await expect(
       guard.canActivate(buildContext({ authorization: 'Bearer good' })),
@@ -89,7 +97,11 @@ describe('JwtAuthGuard', () => {
 
   it('账号停用后既有令牌立即失效', async () => {
     reflector.getAllAndOverride.mockReturnValue(false);
-    jwtService.verifyAsync.mockResolvedValue({ sub: 'u1' });
+    jwtService.verifyAsync.mockResolvedValue({
+      sub: 'u1',
+      sessionVersion: 0,
+      scope: 'account',
+    });
     usersService.findById.mockResolvedValue({
       id: 'u1',
       disabledAt: new Date(),

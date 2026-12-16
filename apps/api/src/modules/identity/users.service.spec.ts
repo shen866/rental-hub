@@ -4,26 +4,18 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AuditService } from '../audit';
-import { Role } from './entities/role.entity';
 import { User } from './entities/user.entity';
 import { UsersService } from './users.service';
 
 describe('UsersService', () => {
   let service: UsersService;
   let repository: jest.Mocked<Repository<User>>;
-  const ownerRole: Role = {
-    id: 'role-owner',
-    code: 'owner',
-    name: '所有者',
-    description: null,
-    permissions: ['*'],
-    system: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  };
-
   beforeEach(async () => {
     repository = {
+      manager: {
+        transaction: (run: (manager: object) => unknown) =>
+          run({ update: repository.update, query: jest.fn() }),
+      },
       create: jest.fn((data) => data) as never,
       save: jest.fn((data) => Promise.resolve({ id: 'u1', ...data })) as never,
       findOne: jest.fn(),
@@ -50,18 +42,16 @@ describe('UsersService', () => {
   });
 
   describe('findById', () => {
-    it('按 ID 查找用户（含 role 关系）', async () => {
+    it('按 ID 查找用户（不加载全局岗位）', async () => {
       repository.findOne.mockResolvedValue({
         id: 'u1',
-        role: ownerRole,
       } as unknown as User);
       const user = await service.findById('u1');
       expect(repository.findOne).toHaveBeenCalledWith({
         select: expect.objectContaining({ sessionVersion: true }),
         where: { id: 'u1' },
-        relations: { role: true, additionalRoles: true },
       });
-      expect(user?.role?.code).toBe('owner');
+      expect(user?.role).toBeUndefined();
     });
   });
 
@@ -74,6 +64,7 @@ describe('UsersService', () => {
       });
       await service.updatePassword('u1', 'new-hash', 2);
       expect(repository.update).toHaveBeenCalledWith(
+        User,
         expect.objectContaining({ id: 'u1', sessionVersion: 2 }),
         {
           sessionVersion: 3,

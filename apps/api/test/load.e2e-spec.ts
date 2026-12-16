@@ -1,3 +1,4 @@
+import { enterFixture } from './helpers';
 import { setTimeout as delay } from 'node:timers/promises';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import request from 'supertest';
@@ -18,6 +19,7 @@ function poolStats(db: DataSource) {
 }
 
 it('连接池耗尽时存活探针可用，就绪探针和业务请求及时返回 503，释放后恢复', async () => {
+  enterFixture();
   const app = await createTestApp();
   const db = app.get(DataSource);
   const pool = poolStats(db);
@@ -66,11 +68,11 @@ const heapBudgetMiB = 32;
 const p95BudgetMs = 2000;
 
 /** 每轮每条路由只访问一次，同一出口 IP 下保留真实限流。 */
-function operations({ rooms, occupied, years }: Scale) {
+function operations({ rooms, occupied, years }: Scale, apartmentId: string) {
   const bills = occupied * (12 * years + 2);
   return [
     ['rooms?pageSize=50', { total: rooms }],
-    ['apartments?pageSize=1', { total: 1 }],
+    ['apartments/' + apartmentId, { id: apartmentId }],
     ['leases?pageSize=50', { total: occupied * years }],
     ['payments?pageSize=20', { total: bills - occupied / 10 }],
     ['payments/summary?period=2025-12', { amount: occupied * 1120 }],
@@ -172,13 +174,18 @@ async function runLoad(
 it(
   '多用户轮换执行经营查询和事务写入，连接排队后可回收且账目一致',
   async () => {
+    enterFixture();
     const app = await createTestApp();
     try {
       for (const job of app.get(SchedulerRegistry).getCronJobs().values())
         await job.stop();
       const db = app.get(DataSource);
       const pool = poolStats(db);
-      const routes = operations(scale);
+      await createUser(app, 'owner');
+      const [{ id }] = await db.query<{ id: string }[]>(
+        'SELECT id FROM apartments',
+      );
+      const routes = operations(scale, id);
       const staff = await Promise.all(
         routes.map(() => createUser(app, 'administrator')),
       );

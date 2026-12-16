@@ -155,9 +155,7 @@ export default function MigrationImportPage({
               </Button>
             </div>
             <p className="supporting-text mb-4">
-              {apartment
-                ? '迁入「' + apartment.name + ' · ' + apartment.address + '」。'
-                : '每个文件对应一套公寓，'}
+              {'迁入「' + apartment.name + ' · ' + apartment.address + '」。'}
               支持系统模板或自有台账。上传 .xlsx 文件（最大 5
               MB）后可调整字段映射。
             </p>
@@ -223,15 +221,13 @@ export default function MigrationImportPage({
       {canExport && !onboarding && (
         <section className="card-frame bg-surface flex items-center justify-between flex-wrap gap-3 p-4">
           <div>
-            <h2>{apartment ? '导出本公寓' : '导出公寓'}</h2>
+            <h2>{'导出本公寓'}</h2>
             <p className="supporting-text mt-1">
-              {apartment
-                ? '只包含「' +
-                  apartment.name +
-                  ' · ' +
-                  apartment.address +
-                  '」的数据'
-                : '每套公寓独立成表，打包下载'}
+              {'只包含「' +
+                apartment.name +
+                ' · ' +
+                apartment.address +
+                '」的数据'}
             </p>
           </div>
           <Button

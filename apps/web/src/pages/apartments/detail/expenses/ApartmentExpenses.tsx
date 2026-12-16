@@ -101,7 +101,7 @@ export default function ApartmentExpenses({
       {canManage && (
         <ManualExpensePopup
           visible={manualOpen}
-          fixedApartment={apartment}
+
           onClose={() => setManualOpen(false)}
           onSaved={async () => {
             await queryClient.invalidateQueries();

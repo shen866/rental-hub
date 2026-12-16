@@ -250,18 +250,14 @@ export default function LeaseCreateForm({
     >
       <div className="flex items-center justify-between gap-3 font-semibold [overflow-wrap:anywhere]">
         <span>
-          {apartment ? (
+          {
             <>
               <strong>签约房间 · {room.roomNo}</strong>
               <span className="block text-ui-meta font-normal text-muted">
                 {apartment.address}
               </span>
             </>
-          ) : (
-            <>
-              {room.apartment?.name} {room.roomNo}
-            </>
-          )}
+          }
         </span>
         {contact?.depositAmount ? (
           <span>定金 {formatMoney(contact.depositAmount)} 将转为租约付款</span>

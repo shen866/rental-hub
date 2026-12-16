@@ -30,7 +30,7 @@ export default function LeaseTransferPage() {
   const entryLeaseId = params.get('leaseId')?.trim();
   const selected = location.state as { leaseId?: string } | null;
   const id = entryLeaseId || selected?.leaseId || '';
-  const { user, apartment } = useAuth();
+  const { user } = useAuth();
   const client = useQueryClient();
   const allowed = ['lease:view', 'lease:manage', 'room:view'].every(
     (permission) => hasPermission(user, permission),
@@ -80,13 +80,7 @@ export default function LeaseTransferPage() {
     entryLeaseId && lease ? (
       <Form.Item label="旧房间">
         <span>
-          {[
-            !apartment && lease.room?.apartment?.name,
-            lease.room?.roomNo,
-            lease.tenant?.name,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+          {[lease.room?.roomNo, lease.tenant?.name].filter(Boolean).join(' · ')}
         </span>
       </Form.Item>
     ) : (
@@ -136,20 +130,9 @@ export default function LeaseTransferPage() {
                     修改计划
                   </Button>
                   <p>
-                    {[
-                      !apartment && lease.room?.apartment?.name,
-                      lease.room?.roomNo,
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}{' '}
-                    →{' '}
+                    {[lease.room?.roomNo].filter(Boolean).join(' ')} →{' '}
                     {target.data?.data
-                      ? [
-                          !apartment && target.data.data.apartment?.name,
-                          target.data.data.roomNo,
-                        ]
-                          .filter(Boolean)
-                          .join(' ')
+                      ? [target.data.data.roomNo].filter(Boolean).join(' ')
                       : '目标房间'}
                   </p>
                   {target.isError && (

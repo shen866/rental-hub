@@ -373,10 +373,8 @@ export class BillsService {
   }
 
   /** 先按整单归集，不展开核销明细，避免多次收款重复计算同一项费用。 */
-  private statementAmounts(month?: string, apartmentId?: string) {
-    const fees = this.filteredBills({ apartmentId }).andWhere(
-      'statement.id IS NOT NULL',
-    );
+  private statementAmounts(month?: string) {
+    const fees = this.filteredBills({}).andWhere('statement.id IS NOT NULL');
     if (month)
       fees.andWhere(`to_char(statement."dueDate",'YYYY-MM') = :summaryMonth`, {
         summaryMonth: month,
@@ -406,8 +404,8 @@ export class BillsService {
   }
 
   /** 与清单共用同一个状态判断。应收与应退独立统计，不能互相抵销。 */
-  async statementSummary(month?: string, apartmentId?: string) {
-    const statements = this.statementAmounts(month, apartmentId);
+  async statementSummary(month?: string) {
+    const statements = this.statementAmounts(month);
     const views = Object.values(StatementView);
     const totals = await this.dataSource
       .createQueryBuilder()

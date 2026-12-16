@@ -1,28 +1,36 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import request from 'supertest';
-import { DataSource } from 'typeorm';
 import {
   convertSnapshot,
   quarantineInventory,
 } from '../src/database/snapshot-scope';
 import { databaseName } from './env.setup';
-import { createTestApp, createUser } from './helpers';
-import { useApartmentRuntime } from './postgres.setup';
-import { createPaidLease } from './paid-lease.fixture';
+import { createTestApp } from './helpers';
+import { hash } from 'bcryptjs';
+import { JwtService } from '@nestjs/jwt';
+import { migrationDatabase, useApartmentRuntime } from './postgres.setup';
 
 it('隔离快照拆分共用档案、重复转换不重记、原全局角色失效', async () => {
-  const legacy = await createTestApp();
-  const owner = await createUser(legacy, 'owner');
-  const employee = await createUser(legacy, 'administrator');
-  const a = await createPaidLease(legacy, owner.headers);
-  const b = await createPaidLease(legacy, owner.headers);
-  const db = legacy.get(DataSource);
-  await db.query(
-    'UPDATE master_leases SET "landlordId"=(SELECT "landlordId" FROM master_leases LIMIT 1)',
+  // 离线构造尚未分配归属的快照，不启动旧模式应用。
+  const db = await migrationDatabase();
+  const [owner, employee] = await db.query<
+    { userId: string; account: string }[]
+  >(
+    `INSERT INTO users(account,username,"passwordHash") VALUES ('owner','所有者',$1),('staff','员工',$1) RETURNING id AS "userId",account`,
+    [await hash('e2e-pass-123456', 4)],
   );
-  await db.query(
-    'UPDATE leases SET "tenantId"=(SELECT "tenantId" FROM leases LIMIT 1)',
+  await db.query(`UPDATE system_state SET initialized=true;
+    INSERT INTO apartments(name,address) VALUES ('甲','测试'),('乙','测试');
+    INSERT INTO landlords(name) VALUES ('共用房东');
+    INSERT INTO tenants(name,phone,"profileStatus") VALUES ('共用租客','13900000000','COMPLETE');
+    INSERT INTO master_leases("apartmentId","landlordId","startDate","endDate","rentAmount") SELECT a.id,l.id,'2025-01-01','2030-01-01',3000 FROM apartments a CROSS JOIN landlords l;
+    INSERT INTO rooms("apartmentId","roomNo") SELECT id,'101' FROM apartments;
+    INSERT INTO leases(ref,"roomId","tenantId","masterLeaseId","startDate","endDate","rentAmount","waterUnitPrice","powerUnitPrice","depositAmount",status)
+      SELECT row_number() over()::text,r.id,t.id,m.id,'2025-01-01','2026-12-31',1000,4,1,1000,'ACTIVE' FROM rooms r JOIN master_leases m USING("apartmentId") CROSS JOIN tenants t;
+    INSERT INTO payments("leaseId","recordedById",amount,method,"paidAt") SELECT id,(SELECT id FROM users WHERE account='owner'),1000,'CASH',now() FROM leases;`);
+  const [a, b] = await db.query<{ id: string; apartmentId: string }[]>(
+    'SELECT l.id,r."apartmentId" FROM leases l JOIN rooms r ON r.id=l."roomId"',
   );
   const [batch] = await db.query(
     `INSERT INTO import_batches ("fileName",status,"sourceFile") VALUES ('共用原件.xlsx','COMPLETED','secret') RETURNING id`,
@@ -35,7 +43,7 @@ it('隔离快照拆分共用档案、重复转换不重记、原全局角色失�
     `INSERT INTO operation_audits(action,"targetType","targetId") VALUES ('history.lease','Leases',$1),('history.unknown','legacy',NULL)`,
     [a.id],
   );
-  await legacy.close();
+  await db.destroy();
   const plan = {
     database: databaseName,
     adminId: owner.userId,
@@ -124,7 +132,10 @@ it('隔离快照拆分共用档案、重复转换不重记、原全局角色失�
     const auth = '/api/v1/staff/auth/';
     await req
       .get(auth + 'profile')
-      .set(owner.headers)
+      .auth(
+        scoped.get(JwtService).sign({ sub: owner.userId, sessionVersion: 0 }),
+        { type: 'bearer' },
+      )
       .expect(401);
     const token = (
       await req
@@ -142,6 +153,5 @@ it('隔离快照拆分共用档案、重复转换不重记、原全局角色失�
     ).toMatchObject([{ apartmentId: a.apartmentId, role: '合伙人' }]);
   } finally {
     await scoped.close();
-    delete process.env.APARTMENT_MODE;
   }
 });

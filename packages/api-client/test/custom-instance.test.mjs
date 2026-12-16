@@ -22,14 +22,20 @@ beforeEach(() => {
     setItem: (key, value) => storage.set(key, value),
     removeItem: (key) => storage.delete(key),
   };
-  globalThis.window = { location: { pathname: '/bills', href: '/bills' } };
+  bindAccount('old');
+  localStorage.setItem('apartmentEpoch', 'a');
+  bindBusiness({ token: 'first', epoch: 'a', membershipId: 'one' });
+  globalThis.window = {
+    dispatchEvent: () => true,
+    location: { pathname: '/bills', href: '/bills' },
+  };
 });
 const staff = '/api/v1/staff/';
 const unauthorized = () =>
   Response.json({ message: '凭证无效' }, { status: 401 });
 
-for (const path of ['bills', 'auth/profile', 'auth/login']) {
-  test(path + ' 返回 401 时仅业务请求和身份刷新清除会话', async (t) => {
+for (const path of ['imports/model', 'auth/profile', 'auth/login']) {
+  test(path + ' 返回 401 时仅平台请求和身份刷新清除会话', async (t) => {
     t.mock.method(globalThis, 'fetch', unauthorized);
     await assert.rejects(customInstance(staff + path), {
       name: 'ApiError',
@@ -43,6 +49,21 @@ for (const path of ['bills', 'auth/profile', 'auth/login']) {
   });
 }
 
+test('仅有账号令牌不能读写经营数据或下载公寓文件', async (t) => {
+  bindBusiness();
+  const fetch = t.mock.method(globalThis, 'fetch', unauthorized);
+  await assert.rejects(customInstance(staff + 'bills'), ApiError);
+  await assert.rejects(
+    customInstance(staff + 'payments', { method: 'POST', headers: aptHeaders }),
+    ApiError,
+  );
+  await assert.rejects(
+    readAuthenticatedFile('/photo', (blob) => blob.text()),
+    ApiError,
+  );
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal(localStorage.getItem('token'), 'old');
+});
 test('重新登录后旧请求的 401 不影响新账号', async (t) => {
   const pending = Promise.withResolvers();
   t.mock.method(globalThis, 'fetch', () => pending.promise);
@@ -64,7 +85,7 @@ test('使用当前令牌并保留调用方请求头、响应元数据和零值',
     headers: { 'x-test': 'abc' },
   });
   const { headers } = fetch.mock.calls[0].arguments[1];
-  assert.equal(headers.get('authorization'), 'Bearer old');
+  assert.equal(headers.get('authorization'), 'Bearer first');
   assert.equal(headers.get('x-test'), 'abc');
   assert.equal(result.data, 0);
   assert.equal(result.status, 201);

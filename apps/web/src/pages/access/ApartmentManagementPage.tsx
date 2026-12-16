@@ -45,7 +45,6 @@ export default function ApartmentManagementPage({
     (session.isOwner || session.permissions.includes('settings:manage'));
   const request = {
     headers: {
-      Authorization: 'Bearer ' + session?.apartmentToken,
       'X-Apartment-Epoch': epoch,
     },
   };

@@ -22,7 +22,6 @@ import {
 } from 'antd-mobile';
 import {
   getImportModelControllerGetQueryKey,
-  useSetupControllerGetStatus,
   useAccountAccessControllerSelf,
   useImportModelControllerGet,
   useImportModelControllerCatalog,
@@ -36,12 +35,10 @@ import {
   useImportModelControllerRemove,
 } from '@rental-hub/api-client';
 import Selector from '../../../components/Selector';
-import { useAuth } from '../../../auth/AuthContext';
 import AsyncContent from '../../../components/AsyncContent/AsyncContent';
 import DetailPageLayout from '../../../components/DetailPageLayout/DetailPageLayout';
 import Form from '../../../components/Form';
 import usePageBack from '../../../hooks/usePageBack';
-import { hasPermission } from '../../../lib/permissions';
 import { getErrorMessage } from '../../../lib/format';
 
 type Values = Omit<SaveImportModelDto, 'format'> & {
@@ -170,14 +167,8 @@ function providerName(
 /** 总开关与默认模型独立管理。新增和编辑使用同一表单，退出后销毁密钥草稿。 */
 export default function ImportModelPage() {
   const goBack = usePageBack();
-  const { user } = useAuth();
-  const scoped = useSetupControllerGetStatus().data?.data.apartmentMode;
-  const grants = useAccountAccessControllerSelf({
-    query: { enabled: !!scoped },
-  }).data?.data.grants;
-  const allowed = scoped
-    ? !!grants?.some((g) => g === 'model' || g === 'admin')
-    : hasPermission(user, '*');
+  const grants = useAccountAccessControllerSelf().data?.data.grants;
+  const allowed = !!grants?.some((g) => g === 'model' || g === 'admin');
   const client = useQueryClient();
   const query = useImportModelControllerGet({ query: { enabled: allowed } });
   const [editor, setEditor] = useState<ImportModelViewDto | 'new'>();
@@ -215,7 +206,7 @@ export default function ImportModelPage() {
     <DetailPageLayout
       desktopDrawer
       title="智能导入大模型"
-      back={() => goBack(scoped ? '/platform' : '/more')}
+      back={() => goBack('/platform')}
     >
       {!allowed ? (
         <p>当前账号没有模型配置权限。</p>

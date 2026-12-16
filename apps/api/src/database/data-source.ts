@@ -27,13 +27,13 @@ const ext = __filename.endsWith('.ts') ? 'ts' : 'js';
 const entities = [resolve(__dirname, `../**/*.entity.${ext}`)];
 const migrations = [resolve(__dirname, `./migrations/*.${ext}`)];
 
-export function createDataSource(url: string, synchronize = false): DataSource {
+function createDataSource(url: string): DataSource {
   return new DataSource({
     type: 'postgres',
     url,
     entities,
     migrations,
-    synchronize,
+    synchronize: false,
     migrationsTransactionMode: 'each',
   });
 }

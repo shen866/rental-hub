@@ -17,7 +17,7 @@ export default function ApartmentNavigator({
   groups: ReturnType<typeof useApartmentMenu>;
   pathname: string;
 }) {
-  const { scopeId, propertyId } = useParams();
+  const { scopeId } = useParams();
   const [open, setOpen] = useState(false);
   const direct = useDirectActions();
   const resolve = (path: string) =>
@@ -37,8 +37,7 @@ export default function ApartmentNavigator({
         icon,
       })),
     },
-    ...(shortcuts.length &&
-    (propertyId || !pathname.split('?')[0].endsWith('/dashboard'))
+    ...(shortcuts.length && !pathname.split('?')[0].endsWith('/dashboard')
       ? [
           {
             title: '快捷办理',

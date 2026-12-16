@@ -3,14 +3,9 @@ import {
   Column,
   CreateDateColumn,
   Entity,
-  JoinColumn,
-  ManyToOne,
-  ManyToMany,
-  JoinTable,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { Role } from './role.entity';
 
 /** 用户账号 */
 @Entity('users')
@@ -31,21 +26,8 @@ export class User {
   @Column({ select: false })
   passwordHash: string;
 
-  /** 关联角色（独立部署模式下，角色为系统全局配置） */
-  @Column({ nullable: true })
-  roleId?: string | null;
-
-  @ManyToOne(() => Role, { nullable: true, onDelete: 'SET NULL' })
-  @JoinColumn({ name: 'roleId' })
-  role?: Role | null;
-
-  @ManyToMany(() => Role)
-  @JoinTable({
-    name: 'user_additional_roles',
-    joinColumn: { name: 'userId' },
-    inverseJoinColumn: { name: 'roleId' },
-  })
-  additionalRoles?: Role[];
+  /** 仅由公寓会话守卫填充，不从账号加载。 */
+  role?: { name: string; permissions: string[] } | null;
 
   /** 停用或改密时递增，重新启用后旧会话仍然失效。 */
   @ApiHideProperty()

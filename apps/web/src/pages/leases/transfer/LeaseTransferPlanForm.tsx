@@ -1,4 +1,3 @@
-import { useParams } from 'react-router-dom';
 import { Button, Toast, TextArea } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
@@ -32,7 +31,6 @@ export default function LeaseTransferPlanForm({
   sourceField: ReactNode;
   onSaved: () => void;
 }) {
-  const { scopeId } = useParams();
   const goBack = usePageBack();
   const client = useQueryClient();
   const [form] = Form.useForm<PlanFormValues>();
@@ -87,9 +85,7 @@ export default function LeaseTransferPlanForm({
       if (room)
         setSelectedRoom({
           value: room.id,
-          label: [!scopeId && room.apartmentName, room.roomNo]
-            .filter(Boolean)
-            .join(' '),
+          label: [room.roomNo].filter(Boolean).join(' '),
         });
     }
   }

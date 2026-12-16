@@ -35,7 +35,6 @@ describe('validateEnv production secrets', () => {
   it('公寓运行角色与部署账号只能连接同一备份库', () => {
     const config = {
       ...productionConfig(),
-      APARTMENT_MODE: 'true',
       COMPOSE_DATABASE_NAME: 'rental',
     };
     const url =

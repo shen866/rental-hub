@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, InfiniteScroll, SearchBar, Tabs } from 'antd-mobile';
 import {
@@ -33,7 +33,8 @@ export default function ApartmentsAccessPage() {
   const [limit, setLimit] = usePageState('limit', cardPageSize);
   const [focus, setFocus] = usePageState('focus', '');
   const restored = useRef(false);
-  const target = (location.state as { target?: string } | null)?.target;
+  const { target, afterLogin } =
+    (location.state as { target?: string; afterLogin?: boolean } | null) ?? {};
   const options = { query: { refetchOnWindowFocus: true, gcTime: 0 } };
   const self = useAccountAccessControllerSelf(options);
   const choices = useAccountAccessControllerChoices(options);
@@ -93,6 +94,36 @@ export default function ApartmentsAccessPage() {
         })),
   );
   const enter = useEnterApartment();
+  const autoEntered = useRef(false);
+  const only = list.length === 1 ? list[0] : undefined;
+  // 仅登录后的首次选择可自动进入，保留平台管理、待处理邀请和外部链接的选择机会。
+  useEffect(() => {
+    if (
+      !afterLogin ||
+      autoEntered.current ||
+      !choices.isSuccess ||
+      !self.isSuccess ||
+      invitations === undefined
+    )
+      return;
+    autoEntered.current = true;
+    window.history.replaceState(
+      { ...window.history.state, usr: target ? { target } : null },
+      '',
+    );
+    if (!only || platform || invitations !== 0 || (target && !linked)) return;
+    enter.open(only.apartmentId, target);
+  }, [
+    afterLogin,
+    choices.isSuccess,
+    only,
+    self.isSuccess,
+    platform,
+    invitations,
+    target,
+    linked,
+    enter,
+  ]);
   async function openApartment(
     id: string,
     membershipId: string,

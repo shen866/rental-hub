@@ -1,4 +1,3 @@
-import { useParams } from 'react-router-dom';
 import { Tag } from 'antd-mobile';
 import { BillOutline, RightOutline } from 'antd-mobile-icons';
 import { billName, type BillStatementDto } from '@rental-hub/api-client';
@@ -14,14 +13,12 @@ export default function BillStatementCard({
   statement: BillStatementDto;
 }) {
   const navigate = useBusinessNavigate();
-  const { scopeId } = useParams();
+
   const lease = statement.fees[0]?.lease;
   const status = statementStatus(statement);
   const tenant = lease?.tenant?.name;
   const room =
-    [!scopeId && lease?.room?.apartment?.name, lease?.room?.roomNo]
-      .filter(Boolean)
-      .join(' · ') || '房间信息缺失';
+    [lease?.room?.roomNo].filter(Boolean).join(' · ') || '房间信息缺失';
   return (
     <ActionCard
       onView={() => void navigate(`/bills/${statement.id}`)}
@@ -38,12 +35,9 @@ export default function BillStatementCard({
         <div className="min-w-0 flex-1">
           <strong className="block text-base tabular-nums">
             {room}
-            {scopeId && tenant ? ' · ' + tenant : ''}
+            {tenant ? ' · ' + tenant : ''}
           </strong>
           <div className="flex flex-wrap gap-x-3 text-xs text-muted">
-            {!scopeId && tenant && (
-              <span className="truncate">租客 {tenant}</span>
-            )}
             <span className="tabular-nums">账单号 {statement.ref}</span>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { mockApartment } from './apartment-session.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -28,7 +29,6 @@ async function verify(width, path, permissions, exercise) {
     id: 'staff',
     initialized: true,
     username: '测试',
-    role: { permissions },
   };
   await page.addInitScript((u) => {
     localStorage.setItem('token', 'session');
@@ -95,12 +95,15 @@ async function verify(width, path, permissions, exercise) {
     });
   });
   try {
-    await page.goto('https://fixture.test' + path);
+    await mockApartment(page, permissions);
+    await page.goto('https://fixture.test/a/fixture' + path);
     const button = (name) => page.getByRole('button', { name, exact: true });
     const amount = page.locator('input[inputmode=decimal]').first();
-    const revoke = () =>
-      profile.resolve({ ...user, role: { permissions: [] } });
-    if (!path.includes('revoke')) profile.resolve(user);
+    profile.resolve(user);
+    const revoke = async () => {
+      await mockApartment(page, []);
+      await page.reload();
+    };
     /** 挂起第一次提交，再次点击后仍然只能发出一笔写请求。 */
     async function submit(name, endpoint, expected, confirm) {
       const action = button(name);
@@ -159,7 +162,7 @@ try {
       ['payment:collect'],
       async ({ page, button, revoke, writes }) => {
         await button('确认收款').waitFor();
-        revoke();
+        await revoke();
         await page.getByText('当前账号没有办理权限。').waitFor();
         assert.equal(await button('确认收款').count(), 0);
         assert.deepEqual(writes, []);

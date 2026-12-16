@@ -651,7 +651,12 @@ try {
   for (const address of ['甲路', '乙路']) {
     if (address === '乙路') {
       const singleOwner = await client(320);
-      await singleOwner.login('operator');
+      await singleOwner.login('operator', '房间');
+      await singleOwner.page.waitForURL('**/a/*/dashboard');
+      await singleOwner.page
+        .getByRole('button', { name: '返回', exact: true })
+        .click();
+      await singleOwner.page.waitForURL('**/my-apartments');
       await singleOwner.see('甲路');
       await singleOwner.see('空房');
       assert.equal(new URL(singleOwner.page.url()).pathname, '/my-apartments');
@@ -1042,6 +1047,8 @@ try {
 
   await root.see('我的公寓');
   await root.page.goto(origin + '/bills');
+  await root.see('页面不存在');
+  await root.click('返回公寓列表');
   await root.see('我的公寓');
   await root.click('个人账号');
   await root.click('退出登录');

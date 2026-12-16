@@ -20,7 +20,7 @@ export default function BillDetailPage() {
   const { statementId = '' } = useParams();
   const [params] = useSearchParams();
   const navigate = useBusinessNavigate();
-  const { user, apartment } = useAuth();
+  const { user } = useAuth();
   const [sharing, setSharing] = useState(false);
   const [feeId, setFeeId] = useState(() => params.get('fee'));
 
@@ -51,9 +51,7 @@ export default function BillDetailPage() {
     <DetailPageLayout
       inShell
       title={
-        apartment && lease?.room?.roomNo
-          ? lease.room.roomNo + ' · 账单详情'
-          : '账单详情'
+        lease?.room?.roomNo ? lease.room.roomNo + ' · 账单详情' : '账单详情'
       }
       back="/bills"
       footer={
@@ -126,12 +124,7 @@ export default function BillDetailPage() {
                   <div>
                     <strong>{tenant}</strong>
                     <small>
-                      {[
-                        apartment ? undefined : lease?.room?.apartment?.name,
-                        lease?.room?.roomNo,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
+                      {[lease?.room?.roomNo].filter(Boolean).join(' · ')}
                     </small>
                   </div>
                   {hasPermission(user, 'lease:view') && (

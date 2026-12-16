@@ -22,7 +22,7 @@ import { mobileStatusColor } from '../../lib/status-color';
 /** 按验收状态查找跨合同的退房记录。 */
 export default function CheckoutsPage() {
   const navigate = useBusinessNavigate();
-  const { user, apartment } = useAuth();
+  const { user } = useAuth();
   const [params] = useSearchParams();
   const canViewLeases = hasPermission(user, 'lease:view');
   const [filter, setFilter] = usePageState<string>('filter', () =>
@@ -143,11 +143,7 @@ export default function CheckoutsPage() {
                     title={
                       <h2>
                         {row.lease
-                          ? [
-                              !apartment && row.lease.room?.apartment?.name,
-                              row.lease.room?.roomNo,
-                              row.lease.tenant?.name,
-                            ]
+                          ? [row.lease.room?.roomNo, row.lease.tenant?.name]
                               .filter(Boolean)
                               .join(' · ') || '租客退租'
                           : (row.masterLease?.apartment?.name ?? '房东退房')}

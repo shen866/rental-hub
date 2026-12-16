@@ -1,7 +1,7 @@
+import { enterFixture } from './helpers';
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
-import { Apartment } from '../src/modules/apartments/entities/apartment.entity';
 import {
   Room,
   RoomStatus,
@@ -48,14 +48,12 @@ describe('Payment refunds with PostgreSQL (integration)', () => {
   });
 
   it('退还原收款时优先退未分配余额，再回滚账单核销且原流水金额不变', async () => {
+    enterFixture();
     const landlord = await dataSource.getRepository(Landlord).save({
       name: '退款测试房东',
       phone: nextPhone(),
     });
-    const apartment = await dataSource.getRepository(Apartment).save({
-      name: '退款测试公寓',
-      address: '退款测试地址',
-    });
+    const apartment = { id: enterFixture() };
     const masterLease = await dataSource.getRepository(MasterLease).save({
       apartmentId: apartment.id,
       landlordId: landlord.id,

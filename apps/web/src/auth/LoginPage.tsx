@@ -1,10 +1,7 @@
 import { LockOutline } from 'antd-mobile-icons';
 import { Button, Input, Toast } from 'antd-mobile';
 import { useLocation, useNavigate } from 'react-router-dom';
-import {
-  useSetupControllerGetStatus,
-  useAuthControllerLogin,
-} from '@rental-hub/api-client';
+import { useAuthControllerLogin } from '@rental-hub/api-client';
 import type { AuthResponseDto } from '@rental-hub/api-client';
 import Form from '../components/Form';
 import { getErrorMessage } from '../lib/format';
@@ -13,23 +10,21 @@ import { useAuth } from './AuthContext';
 /** 登录后默认进入公寓列表，保留显式访问的业务链接。 */
 export default function LoginPage() {
   const { signIn } = useAuth();
-  const scoped = useSetupControllerGetStatus().data?.data.apartmentMode;
   const navigate = useNavigate();
   const location = useLocation();
   const from =
-    (location.state as { from?: string } | null)?.from ?? '/apartments';
+    (location.state as { from?: string } | null)?.from ?? '/my-apartments';
   const login = useAuthControllerLogin({
     mutation: {
       onSuccess: ({ data }) => {
         const payload = data as AuthResponseDto;
         signIn(payload.accessToken, payload.user);
-        void navigate(scoped ? '/my-apartments' : from, {
+        void navigate('/my-apartments', {
           replace: true,
-          state: scoped
-            ? {
-                target: from.startsWith('/a/') ? from : undefined,
-              }
-            : undefined,
+          state: {
+            afterLogin: true,
+            target: from.startsWith('/a/') ? from : undefined,
+          },
         });
       },
       onError: (error) => {
@@ -106,7 +101,7 @@ export default function LoginPage() {
             />
           </Form.Item>
         </Form>
-        {scoped && (
+        {
           <Button
             className="brand-foreground touch-action-button mt-1"
             fill="none"
@@ -117,7 +112,7 @@ export default function LoginPage() {
           >
             激活账号或重设密码
           </Button>
-        )}
+        }
       </div>
     </main>
   );

@@ -31,7 +31,7 @@ function formatSettlementNet(value?: number | null) {
 export default function CheckoutPage() {
   const navigate = useBusinessNavigate();
   const { id = '' } = useParams();
-  const { user, apartment } = useAuth();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [voidVisible, setVoidVisible] = useState(false);
   const canViewLease = hasPermission(user, 'lease:view');
@@ -107,7 +107,7 @@ export default function CheckoutPage() {
                       {
                         label: '房间',
                         value: lease
-                          ? `${apartment ? '' : (lease.room?.apartment?.name ?? '')} ${lease.room?.roomNo ?? ''}`
+                          ? `${''} ${lease.room?.roomNo ?? ''}`
                           : (checkout.masterLease?.apartment?.name ?? '—'),
                       },
                       {

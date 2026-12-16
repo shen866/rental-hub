@@ -23,7 +23,6 @@ describe('Setup (e2e)', () => {
   });
 
   const validPayload = () => ({
-    organizationName: 'E2E初始化组织',
     username: '初始化管理员',
     account: `staff-${nextPhone()}`,
     password: 'SetupPass123',
@@ -76,7 +75,7 @@ describe('Setup (e2e)', () => {
         .expect(400);
     });
 
-    it('初始化成功：创建 owner 账号并更新状态，新账号可登录', async () => {
+    it('初始化成功：创建平台管理员 账号并更新状态，新账号可登录', async () => {
       const payload = validPayload();
       const res = await request(app.getHttpServer())
         .post('/api/v1/setup')
@@ -94,12 +93,12 @@ describe('Setup (e2e)', () => {
         .send({ account: payload.account, password: payload.password })
         .expect(201);
       expect(login.body.data.accessToken).toEqual(expect.any(String));
-      expect(login.body.data.user.role.code).toBe('owner');
+      expect(login.body.data.user).not.toHaveProperty('role');
 
       const state = await dataSource.query(
         `SELECT "organizationName", "initializedBy" FROM "system_state" WHERE "key" = 'default'`,
       );
-      expect(state[0].organizationName).toBe(payload.organizationName);
+      expect(state[0].organizationName).toBeNull();
       expect(state[0].initializedBy).toBe(res.body.data.userId);
     });
 

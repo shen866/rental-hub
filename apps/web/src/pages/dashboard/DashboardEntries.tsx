@@ -24,18 +24,16 @@ export default function DashboardEntries({
   const pages = useApartmentPages('dashboard');
   const id = useId();
   const summary = useDashboardControllerSummary(
-    !apartment && property ? { apartmentId: property.id } : {},
+    {},
     {
       query: {
-        enabled:
-          !!(apartment || property) &&
-          ['room:view', 'lease:view', 'bill:view'].some((key) =>
-            hasPermission(user, key),
-          ),
+        enabled: ['room:view', 'lease:view', 'bill:view'].some((key) =>
+          hasPermission(user, key),
+        ),
       },
     },
   );
-  const current = apartment ?? property;
+  const current = apartment;
   if (!current) return null;
   const { rooms, leases, statements } = summary.data?.data ?? {};
   const vacant = rooms?.find((item) => item.status === 'VACANT')?.count ?? 0;
@@ -81,11 +79,11 @@ export default function DashboardEntries({
             {current.address || '公寓信息'}
           </span>
         </button>
-        {apartment && (
+        {
           <span className="rounded-md px-2 py-1 max-w-[32%] break-all text-ui-meta bg-white/15">
             {apartment.role}
           </span>
-        )}
+        }
       </div>
       <div className={styles.entries}>
         {pages.map(({ title, path, icon: Icon }) => (

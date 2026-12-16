@@ -1,3 +1,7 @@
+import {
+  businessContext,
+  systemContext,
+} from '../../../shared/database/business-context';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { ImportsService } from './imports.service';
@@ -9,6 +13,13 @@ import {
 import type { MigrationBatchRows } from '../types/migration-batch.type';
 import type { ApartmentImportRow } from '../types/apartment-row.type';
 import type { ImportBatchRow } from '../types/history-row.type';
+beforeEach(() => {
+  jest.spyOn(businessContext, 'getStore').mockReturnValue({
+    ...systemContext('apt-1', 0),
+    membershipId: 'member-1',
+  });
+});
+afterEach(() => jest.restoreAllMocks());
 const KIND = ImportBatchKind.MIGRATION;
 
 const apartmentRow = (
@@ -94,7 +105,21 @@ const setup = (initial: ImportBatch = batch()) => {
     find: jest.fn().mockResolvedValue([]),
     findBy: jest.fn().mockResolvedValue([]),
   };
-  const manager = { getRepository: () => batchRepo, query: jest.fn() };
+  const manager = {
+    getRepository: (entity: { name: string }) =>
+      entity.name === 'Apartment'
+        ? {
+            ...batchRepo,
+            findOneByOrFail: () =>
+              Promise.resolve({
+                id: 'apt-1',
+                name: '阳光公寓',
+                code: 'GY001',
+              }),
+          }
+        : batchRepo,
+    query: jest.fn(),
+  };
   const dataSource = {
     manager,
     getRepository: () => batchRepo,
@@ -419,7 +444,7 @@ describe('单公寓文件', () => {
       expect.objectContaining({
         managementFee: 0,
         powerUnitPrice: 2,
-        apartmentCode: 'GY-batch1',
+        apartmentCode: 'GY001',
       }),
     ]);
     expect(updated.rows!.leases[0].powerUnitPrice).toBeUndefined();

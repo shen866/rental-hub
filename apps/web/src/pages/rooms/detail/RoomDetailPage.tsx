@@ -122,26 +122,19 @@ export default function RoomDetailPage() {
   const activeTab =
     canViewLease && requestedTab === 'leases' ? 'leases' : 'room';
   const tabs = canViewLease ? [roomTab, leasesTab] : [roomTab];
-  const title = room
-    ? apartment
-      ? '房间 ' + room.roomNo
-      : `${room.apartment?.name ?? ''} ${room.roomNo}`
-    : '房间详情';
-  const back = () =>
-    goBack(
-      !apartment && room?.apartmentId
-        ? `/apartments/${room.apartmentId}/rooms`
-        : '/apartments',
-    );
+  const title = room ? '房间 ' + room.roomNo : '房间详情';
+  const back = () => goBack('/apartments');
 
   async function handleDelete() {
     if (!room || remove.isPending) return;
     if (
       await confirmDeletion(
         `永久删除房间「${room.roomNo}」？`,
-        (apartment
-          ? '公寓「' + apartment.name + ' · ' + apartment.address + '」内，'
-          : '') +
+        '公寓「' +
+          apartment.name +
+          ' · ' +
+          apartment.address +
+          '」内，' +
           '房间的预订、仪表、抄表、专属工单、租约及续租换房后续合同、账单和资金记录将一起删除，无法恢复。',
       )
     )
@@ -259,15 +252,7 @@ export default function RoomDetailPage() {
                 >
                   <DescriptionList
                     items={[
-                      ...(!apartment
-                        ? [
-                            {
-                              label: '所属公寓',
-                              value: room.apartment?.name ?? '—',
-                            },
-                            { label: '房间号', value: room.roomNo },
-                          ]
-                        : []),
+                      ...[],
                       {
                         label: '目标月租金',
                         value:

@@ -59,7 +59,7 @@ export const migrationSheets: { key: MigrationSheetKey; title: string; rowLabel:
 );
 
 const requirements =
-  spec.paths['/api/v1/staff/roles/permissions'].get[
+  spec.paths['/api/v1/staff/apartment-admin/team'].get[
     'x-permission-requirements'
   ];
 writeFileSync(

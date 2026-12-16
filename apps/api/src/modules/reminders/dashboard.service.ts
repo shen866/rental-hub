@@ -58,24 +58,19 @@ export class DashboardService {
     return result;
   }
 
-  /** 独立公寓只使用已授权的会话范围，单组织必须指定一套公寓。 */
-  async summary(
-    permissions: string[],
-    { apartmentId, billingMonth }: DashboardQueryDto,
-  ) {
-    if (process.env.APARTMENT_MODE === 'true') {
-      if (!businessContext.getStore()?.membershipId || apartmentId)
-        throw new NotFoundException();
-    } else if (!apartmentId) throw new NotFoundException();
+  /** 汇总当前已授权公寓。 */
+  async summary(permissions: string[], { billingMonth }: DashboardQueryDto) {
+    if (!businessContext.getStore()?.membershipId)
+      throw new NotFoundException();
     const [rooms, leases, statements] = await Promise.all([
       hasPermission(permissions, PERMISSIONS.ROOM_VIEW)
-        ? this.rooms(apartmentId)
+        ? this.rooms()
         : undefined,
       hasPermission(permissions, PERMISSIONS.LEASE_VIEW)
-        ? this.leases(apartmentId)
+        ? this.leases()
         : undefined,
       hasPermission(permissions, PERMISSIONS.BILL_VIEW)
-        ? this.bills.statementSummary(billingMonth, apartmentId)
+        ? this.bills.statementSummary(billingMonth)
         : undefined,
     ]);
     return { rooms, leases, statements };
@@ -127,7 +122,7 @@ export class DashboardService {
   }
 
   /** 仅统计已纳入管理的房间，范围与房间列表一致。 */
-  private rooms(apartmentId?: string) {
+  private rooms() {
     const query = this.db
       .getRepository(Room)
       .createQueryBuilder('room')
@@ -135,13 +130,11 @@ export class DashboardService {
       .addSelect('COUNT(*)::int', 'count')
       .where('(room."importBatchId" IS NULL OR room."managedAt" IS NOT NULL)')
       .groupBy('room.status');
-    if (apartmentId)
-      query.andWhere('room."apartmentId" = :apartmentId', { apartmentId });
     return query.getRawMany<RoomCountDto>();
   }
 
   /** 合同状态互斥，履约计划仅统计仍占用房间的租约。 */
-  private leases(apartmentId?: string) {
+  private leases() {
     const query = this.db
       .getRepository(Lease)
       .createQueryBuilder('lease')
@@ -163,10 +156,6 @@ export class DashboardService {
         `NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED')`,
       )
       .groupBy('lease.status');
-    if (apartmentId)
-      query
-        .innerJoin('lease.room', 'room')
-        .andWhere('room."apartmentId" = :apartmentId', { apartmentId });
     return query.getRawMany<LeaseCountDto>();
   }
 }

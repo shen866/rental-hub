@@ -12,21 +12,31 @@ import {
   Lease,
   LeaseStatus,
 } from '../src/modules/leases/entities/lease.entity';
-import { createTestApp } from './helpers';
+import { createUser, enterFixture, createTestApp } from './helpers';
 
 const browserTimeoutMs = 150_000;
 const browserTest = process.env.E2E_OPERATIONS_BROWSER === '1' ? it : it.skip;
 browserTest(
-  '桌面初始化与签约，手机收款和退房，双端核账并验证成员会话',
+  '桌面建档与签约，手机收款和退房，双端核账并验证成员会话',
   async () => {
-    const app = await createTestApp(false);
+    const app = await createTestApp();
     try {
+      const owner = await createUser(app, 'owner');
+      const member = await createUser(app, 'operator');
+      enterFixture();
+      await app
+        .get(DataSource)
+        .query(
+          `UPDATE apartments SET name='青松验收公寓',address='验收路 1 号',"defaultWaterUnitPrice"=4,"defaultPowerUnitPrice"=1`,
+        );
       await promisify(execFile)(
         process.execPath,
         ['../web/test/operations-live.mjs'],
         {
           timeout: browserTimeoutMs,
           env: {
+            TEST_ACCOUNT: owner.account,
+            TEST_MEMBER: member.account,
             PATH: process.env.PATH,
             HOME: process.env.HOME,
             CHROMIUM_PATH: process.env.CHROMIUM_PATH,

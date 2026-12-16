@@ -29,8 +29,7 @@ export function validateEnv(
       DATABASE_URL: z.string().min(1, '不能为空'),
       DB_PASSWORD: z.string().optional(),
       COMPOSE_DATABASE_NAME: z.string().min(1).optional(),
-      APARTMENT_MODE: z.enum(['true', 'false']).optional(),
-      DB_SYNCHRONIZE: z.enum(['true', 'false']).optional(),
+      DB_SYNCHRONIZE: z.literal('false').optional(),
       SETUP_TOKEN: z.string().optional(),
       TRUST_PROXY: z.string().regex(/^\d+$/).default('0'),
       TEST_DATABASE_URL: z.string().optional(),
@@ -103,13 +102,6 @@ export function validateEnv(
           code: 'custom',
           path: ['DATABASE_URL'],
           message: 'DATABASE_URL 格式无效',
-        });
-      }
-      if (data.DB_SYNCHRONIZE === 'true') {
-        context.addIssue({
-          code: 'custom',
-          path: ['DB_SYNCHRONIZE'],
-          message: '生产环境禁止开启 DB_SYNCHRONIZE',
         });
       }
     });

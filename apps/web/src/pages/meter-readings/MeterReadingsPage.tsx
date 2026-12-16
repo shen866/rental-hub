@@ -16,7 +16,6 @@ import DescriptionList from '../../components/DescriptionList/DescriptionList';
 import RecordDetailOverlay from '../../components/RecordDetailOverlay';
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import ApartmentPicker from '../apartments/ApartmentPicker';
 import { formatDate } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -56,18 +55,13 @@ function previousReadings(task: MeterReadingTaskDto) {
 /** 房间分表抄表任务及读数录入。 */
 export default function MeterReadingsPage() {
   const desktop = useDesktopLayout();
-  const { user, apartment } = useAuth();
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
 
   const [focusConsumed, setFocusConsumed] = useState(false);
   const [taskFilter, setTaskFilter] = usePageState(
     'taskFilter',
     DEFAULT_READING_TASK_QUERY.upcomingDays,
-  );
-  const [apartmentId, setApartmentId] = usePageState('apartmentId', () =>
-    !apartment && hasPermission(user, 'apartment:view')
-      ? searchParams.get('apartmentId') || ''
-      : '',
   );
   const [detailTask, setDetailTask] = useState<MeterReadingTaskDto | null>(
     null,
@@ -83,14 +77,12 @@ export default function MeterReadingsPage() {
   const [focusMonth] = useState(() => searchParams.get('month') ?? undefined);
 
   const canViewRooms = hasPermission(user, 'bill:view');
-  const canViewApartments = !apartment && hasPermission(user, 'apartment:view');
 
   const rooms = useMeterReadingsControllerListTasks(
     {
       ...DEFAULT_READING_TASK_QUERY,
       upcomingDays: taskFilter,
       leaseId: focusLeaseId,
-      apartmentId: apartmentId || undefined,
     },
     { query: { enabled: canViewRooms } },
   );
@@ -122,18 +114,15 @@ export default function MeterReadingsPage() {
   const filtered = Boolean(
     roomNo ||
     focusLeaseId ||
-    apartmentId ||
     taskFilter !== DEFAULT_READING_TASK_QUERY.upcomingDays,
   );
   function clearFilters() {
     setRoomNo('');
     setFocusLeaseId(undefined);
-    setApartmentId('');
     setTaskFilter(DEFAULT_READING_TASK_QUERY.upcomingDays);
   }
 
-  const taskName = (item: MeterReadingTaskDto) =>
-    apartment ? item.roomNo : `${item.apartmentName} · ${item.roomNo}`;
+  const taskName = (item: MeterReadingTaskDto) => item.roomNo;
   if (!canViewRooms) {
     return (
       <DetailPageLayout inShell title="抄表" back="/dashboard">
@@ -171,19 +160,7 @@ export default function MeterReadingsPage() {
               {importButton}
             </div>
           )}
-          {!desktop && canViewApartments && (
-            <span className="text-ui-meta text-muted mt-1">公寓范围</span>
-          )}
-          {canViewApartments && (
-            <ApartmentPicker
-              title="公寓"
-              triggerVariant="text"
-              clearable
 
-              value={apartmentId}
-              onChange={setApartmentId}
-            />
-          )}
           {!desktop && (
             <span className="text-ui-meta text-muted mt-1">
               未来几天到期（含已到期）

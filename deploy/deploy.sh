@@ -46,10 +46,10 @@ SQL
 
 # 迁移容器单次取得建表账号。常驻服务只接收运行连接。
 migrate_database() {
-  local DATABASE_URL
-  DATABASE_URL=$(compose_at "$target" exec -T postgres sh -ec 'printf "postgresql://%s:%s@postgres:5432/%s" "$POSTGRES_USER" "$POSTGRES_PASSWORD" "$POSTGRES_DB"') || return 1
-  export DATABASE_URL
-  compose_at "$target" run --rm --no-deps -e DATABASE_URL api migrate
+  local MIGRATION_DATABASE_URL
+  MIGRATION_DATABASE_URL=$(compose_at "$target" exec -T postgres sh -ec 'printf "postgresql://%s:%s@postgres:5432/%s" "$POSTGRES_USER" "$POSTGRES_PASSWORD" "$POSTGRES_DB"') || return 1
+  export MIGRATION_DATABASE_URL
+  compose_at "$target" run --rm --no-deps -e MIGRATION_DATABASE_URL api bootstrap
 }
 
 # Use the release's own compose file, images and smoke check on rollback.

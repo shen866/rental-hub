@@ -1,7 +1,8 @@
+import { enterFixture } from './helpers';
 import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource, IsNull } from 'typeorm';
-import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
+import { businessDateStart } from '../src/common/utils/date.util';
 import { DailyBillingJob } from '../src/daily-billing/daily-billing.job';
 import { BillingEngineService } from '../src/modules/bills';
 import { ExpenseEngineService } from '../src/modules/expenses';
@@ -18,6 +19,7 @@ import { createTestApp, createUser } from './helpers';
 import { createPaidLease } from './paid-lease.fixture';
 
 it('收款事件消费失败五次后并发重放，审计可追踪且不重复记账', async () => {
+  enterFixture();
   const app = await createTestApp();
   try {
     const dispatcher = app.get(OutboxDispatcher);
@@ -84,11 +86,12 @@ it('收款事件消费失败五次后并发重放，审计可追踪且不重复�
 });
 
 it('单份应收和应付失败后同日补跑，已成功对象不再执行，失败记录自动关闭', async () => {
+  enterFixture();
   const app = await createTestApp();
   try {
     const job = app.get(DailyBillingJob);
     await job.run();
-    const owner = await createUser(app, 'administrator');
+    const owner = await createUser(app, 'owner');
     await createPaidLease(app, owner.headers);
     await createPaidLease(app, owner.headers);
     jest
@@ -98,7 +101,7 @@ it('单份应收和应付失败后同日补跑，已成功对象不再执行，�
       .spyOn(app.get(ExpenseEngineService), 'billExpensesUpTo')
       .mockRejectedValueOnce(new Error('secret-789'));
     const attempts = app.get(DataSource).getRepository(BillingAttempt);
-    const today = startOfDay(businessDateStart()).add(1, 'day').toDate();
+    const today = businessDateStart();
     await job.run(today);
     const pending = await attempts.findBy({ resolvedAt: IsNull() });
     expect(pending.map((r) => r.side).sort()).toEqual([

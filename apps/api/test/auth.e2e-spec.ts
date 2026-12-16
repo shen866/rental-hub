@@ -60,7 +60,7 @@ describe('Auth (e2e)', () => {
         .expect(200);
       expect(res.body.data.id).toBe(userId);
       expect(res.body.data.phone).toBe(phone);
-      expect(res.body.data).toHaveProperty('role');
+      expect(res.body.data).not.toHaveProperty('role');
     });
 
     it('未携带令牌返回 401', async () => {

@@ -1,22 +1,11 @@
 import { Dialog } from 'antd-mobile';
-import {
-  AppOutline,
-  HistogramOutline,
-  LeftOutline,
-  LocationOutline,
-  UserOutline,
-} from 'antd-mobile-icons';
-import { Outlet, useLocation, useParams } from 'react-router-dom';
-import {
-  useApartmentsControllerGetById,
-  useSetupControllerGetStatus,
-} from '@rental-hub/api-client';
+import { AppOutline, LeftOutline } from 'antd-mobile-icons';
+import { Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import useApartmentSwitch from '../../auth/useApartmentSwitch';
-import usePageBack, { useApartmentHome } from '../../hooks/usePageBack';
+import usePageBack from '../../hooks/usePageBack';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import { apartmentPath, BusinessLink } from '../../lib/businessRoutes';
-import { hasPermission } from '../../lib/permissions';
 import ApartmentNavigator from '../../pages/settings/ApartmentNavigator';
 import useApartmentMenu, {
   useApartmentPages,
@@ -24,48 +13,32 @@ import useApartmentMenu, {
 import { PageIdentity } from '../PageIdentity';
 import styles from './ManagementShell.module.css';
 
-/** 公寓内只显示本寓入口。组织级汇总、账号和公寓选择留在外层。 */
+/** 公寓内只显示本寓入口。授权汇总、账号和公寓选择留在外层。 */
 export default function ManagementShell() {
-  const { propertyId } = useParams();
   const location = useLocation();
   const { user, apartment } = useAuth();
   const { busy, switchApartment } = useApartmentSwitch();
   const desktop = useDesktopLayout();
   const back = usePageBack();
-  const home = useApartmentHome();
-  const organizationName =
-    useSetupControllerGetStatus().data?.data.organizationName;
-  const profile = useApartmentsControllerGetById(propertyId ?? '', {
-    query: { enabled: !!propertyId && hasPermission(user, 'apartment:view') },
-  });
+
   const groups = useApartmentMenu(!desktop);
   const pages = useApartmentPages('navigation');
-  const property = apartment ?? (profile.data?.data || undefined);
-  const inside = !!apartment || !!propertyId;
-  const root = apartment ? '/my-apartments' : '/apartments';
-  const dashboard = propertyId
-    ? '/apartments/' + propertyId + '/dashboard'
-    : '/dashboard';
+  const property = apartment;
+  const dashboard = '/dashboard';
   const pathname = location.pathname.replace(/\/+$/, '') || '/';
-  const resolve = (path: string) =>
-    apartment ? apartmentPath(path, apartment.apartmentId) : path;
+  if (!apartment) return null;
+  const resolve = (path: string) => apartmentPath(path, apartment.apartmentId);
   const isDashboard = pathname === resolve(dashboard);
-  const isRoot = pathname === root;
+
   const currentPath = pathname + location.search;
-  const tabs = inside
-    ? [
-        { key: dashboard, title: '工作台', icon: <AppOutline /> },
-        ...pages.map(({ path, title, icon: Icon }) => ({
-          key: path,
-          title,
-          icon: <Icon />,
-        })),
-      ]
-    : [
-        { key: '/apartments', title: '公寓', icon: <LocationOutline /> },
-        { key: '/dashboard', title: '经营总览', icon: <HistogramOutline /> },
-        { key: '/more', title: '我的', icon: <UserOutline /> },
-      ];
+  const tabs = [
+    { key: dashboard, title: '工作台', icon: <AppOutline /> },
+    ...pages.map(({ path, title, icon: Icon }) => ({
+      key: path,
+      title,
+      icon: <Icon />,
+    })),
+  ];
   const selected = [
     ...tabs.map((item) => item.key),
     ...groups.flatMap((group) => group.items.map((item) => item.path)),
@@ -77,15 +50,12 @@ export default function ManagementShell() {
         pathname.startsWith(resolve(path) + '/'),
     )
     .sort((a, b) => resolve(b).length - resolve(a).length)[0];
-  const bottom = !inside && tabs.some((tab) => tab.key === pathname);
-  const globalList = pathname === '/leases' || pathname === '/bills';
   function returnHome() {
-    if (apartment) void switchApartment();
-    else home(root);
+    void switchApartment();
   }
   function goBack() {
-    if (inside && isDashboard) returnHome();
-    else back(inside || globalList ? dashboard : root);
+    if (isDashboard) returnHome();
+    else back(dashboard);
   }
   const identity = property && (
     <span className="flex min-w-0 items-center gap-1">
@@ -115,35 +85,30 @@ export default function ManagementShell() {
   }
   return (
     <div className={styles.shell}>
-      {(desktop || bottom) && (
+      {desktop && (
         <nav className={styles.navigation} aria-label="主导航">
-          {desktop &&
-            (inside ? (
-              <button
-                type="button"
-                className={styles.brand + ' text-left'}
-                disabled={busy}
-                onClick={returnHome}
-                aria-label="切换公寓"
-              >
-                <span className="flex gap-1 items-center text-brand-ink text-ui-secondary">
-                  <LeftOutline aria-hidden="true" />
-                  我的公寓
-                </span>
-                <span className="mt-3 line-clamp-2 break-all">
-                  {property?.name ?? '公寓'}
-                </span>
-                <span className="mt-1 line-clamp-2 text-ui-meta text-muted font-normal">
-                  {[property?.address, user?.role?.name]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-              </button>
-            ) : (
-              <div className={styles.brand}>
-                {organizationName || 'Rental Hub'}
-              </div>
-            ))}
+          {desktop && (
+            <button
+              type="button"
+              className={styles.brand + ' text-left'}
+              disabled={busy}
+              onClick={returnHome}
+              aria-label="切换公寓"
+            >
+              <span className="flex gap-1 items-center text-brand-ink text-ui-secondary">
+                <LeftOutline aria-hidden="true" />
+                我的公寓
+              </span>
+              <span className="mt-3 line-clamp-2 break-all">
+                {property?.name ?? '公寓'}
+              </span>
+              <span className="mt-1 line-clamp-2 text-ui-meta text-muted font-normal">
+                {[property?.address, user?.role?.name]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </button>
+          )}
           {tabs.map(({ key, title, icon }) => (
             <BusinessLink
               className={styles.navLink}
@@ -151,15 +116,6 @@ export default function ManagementShell() {
               to={key}
               onClick={(event) => {
                 if (pathname === resolve(key)) event.preventDefault();
-                else if (
-                  key === root &&
-                  !event.metaKey &&
-                  !event.ctrlKey &&
-                  !event.shiftKey
-                ) {
-                  event.preventDefault();
-                  returnHome();
-                }
               }}
               aria-current={selected === key ? 'location' : undefined}
             >
@@ -199,30 +155,24 @@ export default function ManagementShell() {
         </nav>
       )}
       <main
-        className={[
-          styles.content,
-          styles.contained,
-          bottom && styles.withBottomNav,
-        ]
-          .filter(Boolean)
-          .join(' ')}
+        className={[styles.content, styles.contained].filter(Boolean).join(' ')}
       >
         <PageIdentity.Provider
           value={{
             label: isDashboard ? undefined : identity,
             inspect: property ? inspect : undefined,
-            back: !isRoot && (
+            back: (
               <button
                 type="button"
                 className={styles.back}
-                disabled={inside && isDashboard && busy}
+                disabled={isDashboard && busy}
                 onClick={goBack}
                 aria-label="返回"
               >
                 <LeftOutline aria-hidden="true" />
               </button>
             ),
-            centered: inside && isDashboard,
+            centered: isDashboard,
             menu: !desktop && (
               <ApartmentNavigator
                 pages={tabs}

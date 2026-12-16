@@ -9,10 +9,8 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
 });
 const errors = [];
-const account = 'owner04';
-const password = 'TestRent004';
-const teamPassword = 'TeamRent004';
-
+const account = process.env.TEST_ACCOUNT;
+const password = 'e2e-pass-123456';
 /** 各独立会话只加载本次构建和临时库 API。手机使用触摸事件。 */
 async function client(mobile) {
   const page = await browser.newPage({
@@ -59,42 +57,16 @@ async function client(mobile) {
     await page.getByPlaceholder('请输入账号').fill(user);
     await page.getByPlaceholder('请输入密码').fill(pass);
     await click('登录');
-    await page.waitForURL((url) =>
-      ['/apartments', '/more'].includes(url.pathname),
-    );
+    await page.waitForURL('**/a/*/dashboard');
   };
   return { page, text, press, click, fill, see, login };
 }
 
-/** 桌面端从空库开始，合同从上海当天起租，签约时使用公寓默认水电价。 */
+/** 桌面端从新公寓开始，合同从上海当天起租，签约时使用公寓默认水电价。 */
 async function sign({ page, text, click, fill, see, press, login }) {
-  await page.goto(origin);
-  await page.waitForURL('**/setup');
-  await text('完成初始化').waitFor();
-  for (const [field, value] of Object.entries({
-    organizationName: '四期测试',
-    account,
-    username: '测试店长',
-    password,
-    confirmPassword: password,
-  }))
-    await fill(field, value);
-  await click('完成初始化');
-  await page.waitForURL('**/login');
+  await page.goto(origin + '/login');
   await login(account, password);
-  await see('我的公寓');
-  await press(page.getByRole('button', { name: '添加公寓' }));
-  await click('开始承包');
-  await see('公寓基本信息');
-  for (const [field, value] of Object.entries({
-    name: '青松验收公寓',
-    address: '验收路 1 号',
-    defaultWaterUnitPrice: '4',
-    defaultPowerUnitPrice: '1',
-  }))
-    await fill(field, value);
-  await click('创建');
-  await click('录入合同');
+  await click('登记拿房合同');
   await click('新增房东');
   await see('保存');
   await fill('name', '测试房东');
@@ -137,7 +109,7 @@ async function sign({ page, text, click, fill, see, press, login }) {
   assert.equal(await floor.getByText('¥1,950.00').count(), 2);
   await see('未定价');
   await press(page.getByRole('button', { name: '返回', exact: true }));
-  await page.waitForURL('**/apartments/*/rooms');
+  await page.waitForURL('**/a/*/rooms');
   await press(page.getByRole('link', { name: /查看房间 101/ }));
   await click('立即签约');
   await page.getByPlaceholder('请输入姓名').fill('测试租客');
@@ -152,60 +124,12 @@ async function sign({ page, text, click, fill, see, press, login }) {
   await see('发起退租');
 }
 
-/** 组织级记录明确范围，支持公寓筛选的列表携带来源公寓。 */
-async function verifyPropertyMenu({ page, press }) {
-  const id = new URL(page.url()).pathname.split('/')[2];
-  await press(page.getByRole('button', { name: '全部功能', exact: true }));
-  const menu = page.getByRole('navigation', { name: '公寓功能' });
-  await menu
-    .getByRole('link', { name: '预订（全组织）', exact: true })
-    .waitFor();
-  for (const name of ['水电抄表', '工单', '收支流水', '支出记录']) {
-    const href = await menu
-      .getByRole('link', { name, exact: true })
-      .getAttribute('href');
-    assert.equal(new URL(href, origin).searchParams.get('apartmentId'), id);
-  }
-  await press(menu.getByRole('link', { name: '工单', exact: true }));
-  await page.waitForURL('**/work-orders?apartmentId=' + id);
-  await page.getByRole('tab', { name: '全部工单' }).waitFor();
-  await page.goBack();
-  await page.waitForURL('**/apartments/*/dashboard');
-}
-
 /** 手机登记收款，桌面发起退租。手机核对尾期费用后退款，再由桌面复核。 */
 async function checkout(d, m) {
   await m.page.goto(origin + '/login');
   await m.login(account, password);
-  await m.click('经营总览');
-  await m.press(m.page.getByRole('link', { name: /空房数量/ }));
-  await m.see('102');
-  assert.equal(await m.text('101').count(), 0);
-  await m.page.goBack();
-  const pending = m.page.getByRole('link', { name: /账单收款/ });
-  await pending.getByText(/3,600/).waitFor();
-  await m.press(pending);
-  await m.see('全部月份 · 未收齐');
-  await m.see('¥3,600.00');
-  await m.page.goBack();
-  await m.click('全部账单');
-  await m.page.waitForURL('**/bills');
-  const back = m.page.getByRole('button', { name: '返回', exact: true });
-  await back.click();
-  await m.page.waitForURL('**/dashboard');
-  await back.click();
-  await m.page.waitForURL('**/apartments');
-  await m.click('青松验收公寓');
-  await m.page.waitForURL('**/apartments/*/dashboard');
-  await m.page
-    .getByRole('heading', { name: '青松验收公寓', exact: true })
-    .waitFor();
-  const overview = m.page.getByRole('region', { name: '公寓概况' });
-  await overview.getByText('有效 1 份').waitFor();
-  await overview.getByText('¥3,600.00').waitFor();
-  await verifyPropertyMenu(m);
   await m.click('账单');
-  await m.page.waitForURL('**/apartments/*/bills');
+  await m.page.waitForURL('**/a/*/finance/bills');
   await m.see('¥3,600.00');
   await m.press(m.page.getByRole('button', { name: '账单统计' }));
   const stats = m.page.getByRole('region', { name: '账单状态' });
@@ -226,7 +150,7 @@ async function checkout(d, m) {
   await m.click('确认收款');
   await m.click('确认登记');
   await m.see('已结清');
-  await back.click();
+  await m.page.getByRole('button', { name: '返回', exact: true }).click();
   await m.see('0 张待收账单');
   await m.page.setViewportSize({ width: 375, height: 812 });
   await m.page.reload();
@@ -237,9 +161,9 @@ async function checkout(d, m) {
   await d.click('确认发起退租');
   await d.see('办理退房结算');
   await m.page.getByRole('button', { name: '返回', exact: true }).click();
-  await m.page.waitForURL('**/apartments/*/dashboard');
+  await m.page.waitForURL('**/a/*/dashboard');
   await m.click('租约');
-  await m.page.waitForURL('**/apartments/*/leases');
+  await m.page.waitForURL('**/a/*/leases');
   await m.press(m.page.getByText(/测试租客/).first());
   await m.click('办理退房结算');
   await m.page.getByPlaceholder('吨', { exact: true }).fill('15');
@@ -258,12 +182,10 @@ async function checkout(d, m) {
   await d.click('账单流水');
   await d.see('¥-1,655.00');
   await d.see('¥3,600.00');
-  const nav = d.page.getByRole('navigation', { name: '主导航' });
-  await nav.getByRole('link', { name: '全部房间' }).click();
+  await d.click('房间');
   await d.see('102');
-  await nav.getByRole('link', { name: '拿房合同', exact: true }).click();
+  await d.click('拿房合同');
   await d.see('青松验收公寓');
-  await d.click('我的');
   await d.click('收支流水');
   await d.see('共 2 笔');
   await d.see('¥3,600.00');
@@ -271,98 +193,17 @@ async function checkout(d, m) {
   await d.page.goBack();
 }
 
-/** 管家手机登录后由桌面停用再启用。旧会话不得恢复，重新登录后只显示获授权入口。 */
-async function verifyMember(d) {
-  await d.click('员工与角色');
-  await d.click('添加');
-  await d.see('添加成员');
-  await d.fill('account', 'clerk04');
-  await d.fill('username', '测试管家');
-  await d.fill('password', teamPassword);
-  await d.click('租房管家');
-  await d.click('添加成员');
-  await d.see('已启用');
+/** 管家使用自己的公寓授权登录，验证没有成员管理入口。 */
+async function verifyMember() {
   const staff = await client(true);
-  // 登录重定向不能等待浏览器为详情动画捕获快照。
-  await staff.page.addInitScript(() => {
-    const start = document.startViewTransition?.bind(document);
-    if (!start) return;
-    document.startViewTransition = (...args) => {
-      if (location.pathname === '/login')
-        throw new Error('登录重定向不应启动详情转场');
-      return start(...args);
-    };
-  });
-  await staff.page.goto(origin + '/more');
-  await staff.page.waitForURL('**/login');
-  await staff.login('clerk04', teamPassword);
-  await staff.page.waitForURL('**/more');
-  await staff.see('测试管家');
-  assert.equal(await staff.text('员工与角色').count(), 0);
-  await staff.click('租客档案');
-  await staff.press(staff.page.getByText(/测试租客/).first());
-  await staff.see('关联租约');
-  assert.equal(await staff.text('删除租客').count(), 0);
-  assert.equal(await staff.text('房东').count(), 0);
-  await staff.page.goto(origin + '/more');
-  await staff.see('测试管家');
-  await d.page.getByRole('button', { name: /员工 测试管家 .*clerk04/ }).click();
-  await d.click('停用账号');
-  await d.see('已停用');
-  await d.page.getByRole('button', { name: /员工 测试管家 .*clerk04/ }).click();
-  await d.click('启用账号');
-  await d.see('已启用');
-  await staff.page.reload();
-  await staff.login('clerk04', teamPassword);
-  await staff.click('我的');
-  await staff.click('修改密码');
-  const nextPassword = 'TeamRent005';
-  await staff.see('账号安全');
-  await staff.fill('oldPassword', teamPassword);
-  await staff.fill('newPassword', nextPassword);
-  await staff.fill('confirmation', 'Mismatch123');
-  await staff.click('确认修改');
-  await staff.see('两次输入的新密码不一致');
-  await staff.fill('confirmation', nextPassword);
-  await staff.click('确认修改');
-  await staff.login('clerk04', nextPassword);
-  await staff.page.waitForURL('**/apartments');
-  await staff.click('我的');
-  await staff.see('测试管家');
-}
-
-/** 只收窄客户端收到的岗位权限，验证独立查询入口不会依赖公寓查看或永久删除。 */
-async function verifyReadOnlyMenu({ page, press, see }) {
-  await page.route('**/staff/auth/profile', async (route) => {
-    const response = await route.fetch();
-    const json = await response.json();
-    json.data.role.permissions = [
-      'room:view',
-      'master_lease:view',
-      'landlord:view',
-    ];
-    await route.fulfill({ response, json });
-  });
-  await page.goto(origin + '/apartments');
-  await see('当前账号没有查看公寓的权限');
-  for (const [name, record] of [
-    ['全部房间', '102'],
-    ['拿房合同', '青松验收公寓'],
-    ['房东档案', '测试房东'],
-  ]) {
-    await press(page.getByRole('button', { name: '全部功能', exact: true }));
-    const menu = page.getByRole('navigation', { name: '公寓功能' });
-    await menu.waitFor();
-    assert.equal(
-      await menu
-        .getByRole('link', { name: /租客|全部租约|全部账单|公寓档案/ })
-        .count(),
-      0,
-    );
-    await press(menu.getByRole('link', { name, exact: true }));
-    await menu.waitFor({ state: 'hidden' });
-    await see(record);
-  }
+  await staff.page.goto(origin + '/login');
+  await staff.login(process.env.TEST_MEMBER, password);
+  await staff.page.getByRole('button', { name: '全部功能' }).click();
+  const menu = staff.page.getByRole('navigation', { name: '公寓功能' });
+  await menu.waitFor();
+  assert.equal(await menu.getByText('成员管理').count(), 0);
+  await menu.getByRole('link', { name: '租约', exact: true }).click();
+  await staff.see('测试租客');
 }
 try {
   const d = await client(false);
@@ -387,8 +228,7 @@ try {
     console.error('跨端收款和退房');
     await checkout(d, m);
     console.error('成员权限及重新登录');
-    await verifyMember(d);
-    await verifyReadOnlyMenu(m);
+    await verifyMember();
     assert.deepEqual(errors, []);
   } catch (error) {
     console.error(errors);

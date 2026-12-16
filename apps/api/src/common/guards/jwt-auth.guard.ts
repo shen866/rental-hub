@@ -1,4 +1,3 @@
-import { memberPermissions } from '../../modules/identity/permissions.constants';
 import {
   CanActivate,
   ExecutionContext,
@@ -61,10 +60,7 @@ export class JwtAuthGuard implements CanActivate {
         context.getHandler(),
         context.getClass(),
       ]);
-      if (
-        process.env.APARTMENT_MODE === 'true' &&
-        (scope === 'apartment' || scope === 'business')
-      )
+      if (scope === 'apartment' || scope === 'business')
         throw new UnauthorizedException({
           code: 'APARTMENT_SESSION_INVALID',
           message: '请重新进入公寓',
@@ -76,29 +72,22 @@ export class JwtAuthGuard implements CanActivate {
     if (!user) throw this.invalid('账号不存在');
     if (user.disabledAt) throw this.invalid('账号已停用');
 
-    // 升级前签发的令牌没有版本号，只能沿用原先的改密时间校验。
-    const legacy = payload.sessionVersion === undefined;
     if (
-      (legacy ? 0 : payload.sessionVersion) !== user.sessionVersion ||
-      (legacy &&
-        user.passwordChangedAt &&
-        (!payload.iat || payload.iat * 1000 < user.passwordChangedAt.getTime()))
-    ) {
+      payload.sessionVersion === undefined ||
+      payload.sessionVersion !== user.sessionVersion
+    )
       throw this.invalid('登录已失效，请重新登录');
-    }
 
-    if (user.role) user.role.permissions = memberPermissions(user);
     request.claims = payload;
     request.user = user;
     return true;
   }
 
   private invalid(message: string) {
-    return new UnauthorizedException(
-      process.env.APARTMENT_MODE === 'true'
-        ? { message, code: 'ACCOUNT_SESSION_INVALID' }
-        : message,
-    );
+    return new UnauthorizedException({
+      message,
+      code: 'ACCOUNT_SESSION_INVALID',
+    });
   }
 
   /** 从 Authorization 头解析 Bearer 令牌 */

@@ -29,7 +29,7 @@ import styles from './Dashboard.module.css';
 /** 按业务权限展示当前待办统计，每项打开对应业务列表。 */
 export default function DashboardReminders() {
   const [expanded, setExpanded] = useState(false);
-  const { user, apartment } = useAuth();
+  const { user } = useAuth();
   const canViewBills = hasPermission(user, 'bill:view');
   const canViewLeases = hasPermission(user, 'lease:view');
   const canViewBookings = canViewLeases || hasPermission(user, 'lease:manage');
@@ -53,10 +53,7 @@ export default function DashboardReminders() {
     {
       query: {
         enabled: canViewBills,
-        select: ({ data }) =>
-          apartment
-            ? data.total
-            : new Set(data.items.map((task) => task.roomId)).size,
+        select: ({ data }) => data.total,
       },
     },
   );
@@ -123,7 +120,7 @@ export default function DashboardReminders() {
       icon: <BillOutline />,
       hasPending: readings.isSuccess && readingRoomCount > 0,
       count: readingRoomCount,
-      unit: apartment ? '项' : '间房',
+      unit: '项',
       path: '/meter-readings',
       query: readings,
     },
@@ -152,13 +149,12 @@ export default function DashboardReminders() {
     .sort((a, b) => Number(b.hasPending) - Number(a.hasPending));
 
   if (!pendingRows.length) return null;
-  const visibleRows =
-    apartment && !expanded
-      ? pendingRows.filter((row) => row.hasPending || !row.query.isSuccess)
-      : pendingRows;
-  const canExpand =
-    apartment &&
-    pendingRows.some((row) => row.query.isSuccess && !row.hasPending);
+  const visibleRows = !expanded
+    ? pendingRows.filter((row) => row.hasPending || !row.query.isSuccess)
+    : pendingRows;
+  const canExpand = pendingRows.some(
+    (row) => row.query.isSuccess && !row.hasPending,
+  );
   return (
     <section
       className={'card-frame ' + styles.card}
@@ -167,7 +163,7 @@ export default function DashboardReminders() {
       <div className={styles.heading}>
         <h2 id="reminders-heading">
           <ClockCircleOutline aria-hidden="true" />
-          {apartment ? '待办事项' : '待办事务统计'}
+          {'待办事项'}
         </h2>
         {canExpand && (
           <Button

@@ -27,7 +27,10 @@ const dto: ManualExpenseDto = {
 describe('ManualExpensesService', () => {
   let service: ManualExpensesService;
   let expensePayments: { recordExpensePayment: jest.Mock };
-  let manager: { getRepository: (entity: unknown) => unknown };
+  let manager: {
+    query: jest.Mock;
+    getRepository: (entity: unknown) => unknown;
+  };
   let expenseItemSave: jest.Mock;
   let expenseRepo: { save: jest.Mock; findOne: jest.Mock };
 
@@ -45,7 +48,7 @@ describe('ManualExpensesService', () => {
       [
         Apartment,
         {
-          findOne: jest
+          findOneBy: jest
             .fn()
             .mockResolvedValue({ id: 'a1', status: 'OPERATING' }),
         },
@@ -68,7 +71,10 @@ describe('ManualExpensesService', () => {
       ],
       [ExpenseAudit, { save: jest.fn((data: object) => data) }],
     ]);
-    manager = { getRepository: (entity) => repoMap.get(entity) };
+    manager = {
+      query: jest.fn(),
+      getRepository: (entity) => repoMap.get(entity),
+    };
     expensePayments = {
       recordExpensePayment: jest.fn().mockResolvedValue({ id: 'dis1' }),
     };

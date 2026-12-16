@@ -37,8 +37,7 @@ export class AuditService {
         membershipId: current.membershipId,
         actorId: current.actorId,
       };
-    if (!entry.scope && process.env.APARTMENT_MODE === 'true')
-      entry = { ...entry, scope: 'account' };
+    if (!entry.scope) entry = { ...entry, scope: 'account' };
     const repository = manager
       ? manager.getRepository(OperationAudit)
       : this.auditsRepository;

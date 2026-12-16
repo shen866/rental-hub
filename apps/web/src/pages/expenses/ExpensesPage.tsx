@@ -34,7 +34,6 @@ import MonthlyExpenseStats from './MonthlyExpenseStats';
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import ApartmentPicker from '../apartments/ApartmentPicker';
 import useListStatusCounts from '../../hooks/useListStatusCounts';
 import { formatMoney, getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
@@ -57,7 +56,7 @@ const views: Array<{
 /** 应付台账：查看、登记付款、调整及作废。 */
 export default function ExpensesPage() {
   const [searchParams] = useSearchParams();
-  const { user, apartment } = useAuth();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
 
   const [creating, setCreating] = useState(false);
@@ -72,9 +71,6 @@ export default function ExpensesPage() {
   const [deepLinkExpenseId, setDeepLinkExpenseId] = useState(
     () => searchParams.get('expenseId') || null,
   );
-  const [apartmentId, setApartmentId] = usePageState('apartmentId', () =>
-    apartment ? undefined : searchParams.get('apartmentId') || undefined,
-  );
   const [masterLeaseId, setMasterLeaseId] = usePageState(
     'masterLeaseId',
     () => searchParams.get('masterLeaseId') || undefined,
@@ -82,7 +78,6 @@ export default function ExpensesPage() {
   const paymentRequestId = useRef(crypto.randomUUID());
 
   const canView = hasPermission(user, 'expense:view');
-  const canViewApartments = !apartment && hasPermission(user, 'apartment:view');
   const [adjustedExpense, adjustTransition] = usePopupTarget(
     action === 'adjust' && selected,
   );
@@ -93,7 +88,6 @@ export default function ExpensesPage() {
     {
       view,
       pageSize: 20,
-      apartmentId,
       masterLeaseId,
     },
     { query: { enabled: canView } },
@@ -137,7 +131,6 @@ export default function ExpensesPage() {
     views.map((item) => item.key),
     (value) => ({
       view: value,
-      apartmentId,
       masterLeaseId,
     }),
     expensesControllerList,
@@ -167,11 +160,7 @@ export default function ExpensesPage() {
   const changeView = (nextView: string) => {
     setView(views.find(({ key }) => key === nextView)?.key ?? 'ALL');
   };
-  const filtered = Boolean(apartmentId || masterLeaseId || view !== 'ALL');
-  const changeApartment = (nextId?: string) => {
-    setApartmentId(nextId);
-    setMasterLeaseId(undefined);
-  };
+  const filtered = Boolean(masterLeaseId || view !== 'ALL');
   /** 登记当前应付单的付款。 */
   const submitPay = (values: {
     amount: string;
@@ -261,13 +250,12 @@ export default function ExpensesPage() {
           }}
         />
       )}
-      <MonthlyExpenseStats apartmentId={apartmentId} />
+      <MonthlyExpenseStats />
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
           <div className="flex-wrap [--section-heading-margin-bottom:0px] section-heading">
             <h2>支出明细</h2>
-            {apartment &&
-              hasPermission(user, 'expense:manage') &&
+            {hasPermission(user, 'expense:manage') &&
               hasPermission(user, 'apartment:view') && (
                 <Button
                   color="primary"
@@ -277,16 +265,6 @@ export default function ExpensesPage() {
                   登记支出
                 </Button>
               )}
-            {canViewApartments && (
-              <ApartmentPicker
-                title="筛选公寓"
-                triggerVariant="text"
-                clearable
-
-                value={apartmentId}
-                onChange={(id) => changeApartment(id || undefined)}
-              />
-            )}
           </div>
           <Tabs
             activeLineMode="fixed"
@@ -312,7 +290,7 @@ export default function ExpensesPage() {
           onClear={
             filtered
               ? () => {
-                  changeApartment();
+                  setMasterLeaseId(undefined);
                   setView('ALL');
                 }
               : undefined

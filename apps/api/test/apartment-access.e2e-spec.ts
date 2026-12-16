@@ -43,7 +43,6 @@ describe('平台、账号与公寓授权', () => {
       .expect(201);
   });
   afterAll(async () => {
-    delete process.env.APARTMENT_MODE;
     await app?.close();
   });
 
@@ -62,7 +61,7 @@ describe('平台、账号与公寓授权', () => {
         .set(root)
         .send({ permission, enabled, reason: '测试授权' });
     await grant(rootId, 'admin', false).expect(409);
-    await client().get('/api/v1/staff/users').set(root).expect(403);
+    await client().get('/api/v1/staff/users').set(root).expect(404);
     await client()
       .get(admin + '/settings')
       .set(root)

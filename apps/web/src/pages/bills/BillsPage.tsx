@@ -1,6 +1,6 @@
 import TaskLinks from '../../components/TaskLinks';
 import usePageState from '../../hooks/usePageState';
-import { MoreOutline, SearchOutline } from 'antd-mobile-icons';
+import { MoreOutline } from 'antd-mobile-icons';
 import {
   Segmented,
   ActionSheet,
@@ -10,7 +10,7 @@ import {
   Tabs,
 } from 'antd-mobile';
 import { useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   BillsControllerStatementsView,
   useBillsControllerList,
@@ -43,9 +43,8 @@ const sortOptions = [
 
 /** 以应收截止月份浏览账单。 */
 export default function BillsPage() {
-  const { propertyId: apartmentId } = useParams();
-  const { user, apartment } = useAuth();
-  const canExport = !apartment || hasPermission(user, 'data:export');
+  const { user } = useAuth();
+  const canExport = hasPermission(user, 'data:export');
   const [params] = useSearchParams();
   const [view, setView] = usePageState('statementView', () =>
     Object.values(BillsControllerStatementsView).find(
@@ -74,21 +73,21 @@ export default function BillsPage() {
   const [status, setStatus] = usePageState('status', '未收齐');
   const [sort, setSort] = usePageState('sort', 'issued');
   const [moreOpen, setMoreOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = usePageState('searchOpen', false);
+
   const [search, setSearch] = usePageState('search', '');
   const [limit, setLimit] = usePageState('limit', DISPLAY_BATCH);
   const [batchMeterOpen, setBatchMeterOpen] = useState(false);
   const canView = hasPermission(user, 'bill:view');
   const monthlyBills = useBillStatements(
-    { apartmentId, billingMonth: month },
+    { billingMonth: month },
     canView && !view,
   );
   const dueTodayBills = useBillStatements(
-    { apartmentId, billingMonth: month, dueToday: true },
+    { billingMonth: month, dueToday: true },
     canView && !view && dueToday,
   );
   const pending = useBillsControllerList(
-    { apartmentId, status: 'PENDING', pageSize: 100 },
+    { status: 'PENDING', pageSize: 100 },
     {
       query: {
         enabled: canView && !view && hasPermission(user, 'meter:record'),
@@ -119,12 +118,7 @@ export default function BillsPage() {
   const keyword = search.trim().toLocaleLowerCase();
   const bills = (query.data ?? []).filter((bill) => {
     const lease = bill.fees[0]?.lease;
-    const text = [
-      bill.ref,
-      lease?.tenant?.name,
-      !apartment ? lease?.room?.apartment?.name : undefined,
-      lease?.room?.roomNo,
-    ]
+    const text = [bill.ref, lease?.tenant?.name, lease?.room?.roomNo]
       .join(' ')
       .toLocaleLowerCase();
     return (
@@ -159,8 +153,7 @@ export default function BillsPage() {
     <PrimaryPageLayout
       title={moduleLabels.billing}
       actions={
-        canView &&
-        (apartment || apartmentId) && (
+        canView && (
           <ApartmentStatistics
             title="账单"
             onSelect={(next, period) => {
@@ -178,7 +171,7 @@ export default function BillsPage() {
         <FilteredStatements
           view={view}
           month={viewMonth}
-          apartmentId={apartmentId}
+
           search={filteredKeyword}
           setSearch={setFilteredKeyword}
           onClear={() => {
@@ -197,7 +190,7 @@ export default function BillsPage() {
               selectStatus(value);
             }}
           />
-          {apartment && (
+          {
             <TaskLinks
               label="财务相关任务"
               items={[
@@ -211,13 +204,13 @@ export default function BillsPage() {
                   : []),
               ]}
             />
-          )}
+          }
           <div className="flex flex-wrap items-center gap-2">
-            {(apartment || searchOpen) && (
+            {
               <SearchBar
                 className="list-search flex-[1_1_10rem] lg:max-w-115"
                 aria-label="搜索账单号、租客或房间"
-                autoFocus={!apartment}
+
                 placeholder="搜索账单号、租客或房间"
                 value={search}
                 onChange={(value) => {
@@ -225,22 +218,8 @@ export default function BillsPage() {
                   setLimit(DISPLAY_BATCH);
                 }}
               />
-            )}
+            }
             <div className="ms-auto flex items-center flex-wrap gap-2">
-              {!apartment && (
-                <Button
-                  aria-label="搜索账单"
-                  className="touch-action-button text-lg"
-                  aria-expanded={searchOpen}
-                  size="small"
-                  onClick={() => {
-                    setSearchOpen(!searchOpen);
-                    setSearch('');
-                  }}
-                >
-                  <SearchOutline aria-hidden="true" />
-                </Button>
-              )}
               {canExport && (
                 <Button
                   aria-label="更多账单操作"

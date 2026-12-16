@@ -1,3 +1,4 @@
+import { enterFixture, provision } from './helpers';
 import { BadRequestException } from '@nestjs/common';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
@@ -36,6 +37,8 @@ describe('经营台账迁移', () => {
   });
 
   it('整批关联新租约与应收，导出保留房态、余额、表底及编号，再次提交拒绝重复接管', async () => {
+    enterFixture();
+    await provision(app, owner.headers, '迁移公寓', '测试地址');
     const { userId } = owner;
     const service = app.get(ImportsService);
     const parser = app.get(HistoryExcelParser);
@@ -354,6 +357,10 @@ describe('经营台账迁移', () => {
       }),
     );
     const checkoutId = randomUUID();
+    await db.query(
+      `INSERT INTO checkouts(id,"leaseId",status,"terminateDate") VALUES ($1,$2,'SETTLED',CURRENT_DATE)`,
+      [checkoutId, leaseId],
+    );
     await db.transaction((m) =>
       keys.prepareCheckout(leaseId, 1, 40, checkoutId, userId, m),
     );
@@ -369,17 +376,9 @@ describe('经营台账迁移', () => {
         },
       ],
     });
-    const foreignBill = await service.createBatch(
-      foreignBillFile,
-      '其他公寓.xlsx',
-      userId,
-    );
-    expect(foreignBill.errors).toContainEqual(
-      expect.objectContaining({ field: 'roomNo', sheet: 'openingBills' }),
-    );
-    await expect(service.confirm(foreignBill.id, userId)).rejects.toThrow(
-      '未通过校验',
-    );
+    await expect(
+      service.createBatch(foreignBillFile, '其他公寓.xlsx', userId),
+    ).rejects.toThrow('当前公寓不一致');
     const billFile = parser.buildMigrationWorkbook({
       apartments: [],
       leases: [],
@@ -444,6 +443,8 @@ describe('经营台账迁移', () => {
   });
 
   it('迁入后退租先补齐周期应收，保留欠款供收款，收清才可结算', async () => {
+    enterFixture();
+    await provision(app, owner.headers, '退租拦截公寓', '测试地址');
     const { userId, headers } = owner;
     const month = startOfDay(businessDateStart()).startOf('month');
     const startDate = month.subtract(2, 'month').format('YYYY-MM-DD');
@@ -545,6 +546,8 @@ describe('经营台账迁移', () => {
     });
   });
   it('在线空草稿可继续编辑，整批确认后接续经营，重复提交不能重复建档', async () => {
+    enterFixture();
+    await provision(app, owner.headers, '在线测试公寓', '测试地址');
     const http = request(app.getHttpServer());
     const path = '/api/v1/staff/imports/migration/batches';
     const draft = await http

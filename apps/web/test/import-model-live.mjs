@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const {
   TEST_APP_ORIGIN: origin,
-  TEST_MODEL_URL: url,
+
   TEST_TOKEN: token,
 } = process.env;
 assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
@@ -17,10 +17,6 @@ try {
   page.setDefaultTimeout(6000);
   await page.addInitScript((t) => {
     localStorage.setItem('token', t);
-    localStorage.setItem(
-      'user',
-      JSON.stringify({ role: { permissions: ['*'] } }),
-    );
   }, token);
   await page.route('**/*', (route) => {
     const u = new URL(route.request().url());
@@ -39,10 +35,9 @@ try {
   const click = async (label) =>
     page.getByText(label, { exact: true }).first().click();
   try {
-    await page.goto(origin + '/settings/import-model');
+    await page.goto(origin + '/platform/model');
+    await page.getByRole('button', { name: /^模型 .* 的操作$/ }).click();
     await click('编辑');
-    await page.getByPlaceholder('https://…/v1/chat/completions').fill(url);
-    await page.getByPlaceholder('填写服务商提供的模型名称').fill('fixture');
     await page.locator('input[type=password]').fill('secret-value');
     await click('测试连接');
     await page.getByText('连接成功', { exact: false }).waitFor();
@@ -50,7 +45,9 @@ try {
     await page.getByText('密钥已加密保存', { exact: false }).waitFor();
     await page.getByRole('switch').first().click();
     await page.locator('[role="switch"][aria-checked="true"]').waitFor();
-    await page.goto(origin + '/imports/migration');
+    await page.goto(origin + '/my-apartments');
+    await click('合成公寓浏览器');
+    await click('迁入台账');
     await page
       .locator('input[type=file]')
       .first()

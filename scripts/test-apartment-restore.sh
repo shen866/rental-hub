@@ -2,7 +2,7 @@
 # 在一次性独立项目中使用本地 PostgreSQL 镜像，拒绝访问开发和生产容器。
 set -euo pipefail
 cd "$(dirname "$0")/.."
-unset BACKUP_DIR RCLONE_REMOTE AGE_RECIPIENT COMPOSE_FILE COMPOSE_PROFILES APARTMENT_MODE APARTMENT_DATABASE_URL
+unset BACKUP_DIR RCLONE_REMOTE AGE_RECIPIENT COMPOSE_FILE COMPOSE_PROFILES APARTMENT_PASSWORD APARTMENT_DATABASE_URL
 export COMPOSE_PROJECT_NAME="rh-scope-$(openssl rand -hex 8)"
 site=$(mktemp -d)
 release=$site/releases/current
