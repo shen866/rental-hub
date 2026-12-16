@@ -1,7 +1,7 @@
 import { Dialog, Input, Toast } from 'antd-mobile';
 import {
-  useApartmentRoomsControllerUpdateRents,
-  type ApartmentSessionDto,
+  useApartmentsControllerUpdateRoomRents,
+  type Apartment,
   type Room,
 } from '@rental-hub/api-client';
 import Form from '../../../../../components/Form';
@@ -11,14 +11,16 @@ import { formatMoney, getErrorMessage } from '../../../../../lib/format';
 /** 在抽屉内完整列出调价范围，保留原目标租金直到用户确认。 */
 export default function RoomPricingForm({
   rooms,
+  apartmentId,
   apartment,
   onSaved,
 }: {
   rooms: Room[];
-  apartment: ApartmentSessionDto;
+  apartmentId: string;
+  apartment: Pick<Apartment, 'name' | 'address'>;
   onSaved: () => Promise<void>;
 }) {
-  const save = useApartmentRoomsControllerUpdateRents({
+  const save = useApartmentsControllerUpdateRoomRents({
     mutation: {
       onSuccess: async () => {
         await onSaved();
@@ -57,6 +59,7 @@ export default function RoomPricingForm({
     });
     if (confirmed)
       save.mutate({
+        id: apartmentId,
         data: { rooms: changes.map(({ id }) => ({ id, targetRent: amount })) },
       });
   }

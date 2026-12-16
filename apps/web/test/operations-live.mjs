@@ -113,18 +113,33 @@ async function sign({ page, text, click, fill, see, press, login }) {
   await click('录入合同');
   await see('合同生效');
   await click('房间');
-  await click('批量添加');
+  await press(page.getByRole('button', { name: '房间管理', exact: true }));
+  await click('新增单间');
+  await fill('roomNo', 'A-301');
+  await click('保存房间');
+  await see('已选 0 / 1 间');
+  await click('批量建房');
   await click('添加楼层');
-  for (const value of [
-    '1',
-    '01',
-    '02',
-    '添加 2 间房间',
-    '保存新增的 2 间房',
-    '101',
-    '立即签约',
-  ])
+  for (const value of ['1', '01', '02', '添加 2 间房间', '保存新增的 2 间房'])
     await click(value);
+  await see('已选 0 / 3 间');
+  const floor = page.getByRole('group', { name: '1 层', exact: true });
+  await press(floor.getByRole('button', { name: '选中本层' }));
+  await click('批量定价');
+  await fill('targetRent', '1950');
+  await click('为 2 间房定价');
+  await page
+    .locator('.adm-dialog')
+    .getByText(/青松验收公寓/)
+    .waitFor();
+  await click('确认定价');
+  await see('已选 0 / 3 间');
+  assert.equal(await floor.getByText('¥1,950.00').count(), 2);
+  await see('未定价');
+  await press(page.getByRole('button', { name: '返回', exact: true }));
+  await page.waitForURL('**/apartments/*/rooms');
+  await press(page.getByRole('link', { name: /查看房间 101/ }));
+  await click('立即签约');
   await page.getByPlaceholder('请输入姓名').fill('测试租客');
   await page.getByPlaceholder('请输入手机号').fill('13900004002');
   await click('12个月');

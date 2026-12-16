@@ -40,7 +40,6 @@ export default function RoomOverviewGroups({
         rooms={rooms}
         selectedIds={selectedIds}
         showListingInfo={showListingInfo}
-        action="select"
         onOpen={onOpen}
       />
     );
@@ -63,7 +62,6 @@ export default function RoomOverviewGroups({
             rooms={group}
             selectedIds={selectedIds}
             showListingInfo={showListingInfo}
-            action="select"
             onOpen={onOpen}
           />
         </section>

@@ -50,7 +50,7 @@ export default function BatchRoomsPage() {
   const cache = useQueryClient();
   const goBack = usePageBack();
   const [task, setTask] = useState<keyof typeof taskLabels | null>(
-    !scopeId ? 'batch' : params.get('action') === 'new' ? 'single' : null,
+    params.get('action') === 'new' ? 'single' : null,
   );
   const [drawer, transition] = usePopupTarget(task);
   const [dirty, setDirty] = useState(false);
@@ -66,7 +66,8 @@ export default function BatchRoomsPage() {
   const apartment = useApartmentsControllerGetById(id, {
     query: { enabled: allowed && profile },
   });
-  const status = (apartment.data?.data || null)?.status;
+  const property = session ?? (apartment.data?.data || undefined);
+  const status = (apartment.data?.data || undefined)?.status;
   const editable = allowed && (!profile || (!!status && status !== 'CLOSED'));
   const rooms = useQuery({
     queryKey: [
@@ -110,7 +111,6 @@ export default function BatchRoomsPage() {
   function afterClose() {
     transition.afterClose();
     setDirty(false);
-    if (!scopeId) goBack(back);
   }
 
   async function saved() {
@@ -123,10 +123,10 @@ export default function BatchRoomsPage() {
   return (
     <DetailPageLayout
       inShell
-      title={scopeId ? '房间管理' : '批量添加房间'}
+      title="房间管理"
       back={() => goBack(back)}
       footer={
-        scopeId && canEdit && allRooms.length > 0 ? (
+        canEdit && allRooms.length > 0 ? (
           <div className="flex items-center gap-2">
             <span className="mr-auto text-ui-secondary tabular-nums">
               已选 {chosen.length} / {allRooms.length} 间
@@ -138,7 +138,7 @@ export default function BatchRoomsPage() {
             )}
             <Button
               color="primary"
-              disabled={!chosen.length || !session}
+              disabled={!chosen.length || !property}
               onClick={() => setTask('pricing')}
             >
               批量定价
@@ -172,71 +172,58 @@ export default function BatchRoomsPage() {
             <p>当前公寓或账号无法管理房间。</p>
           ) : (
             <>
-              {scopeId && (
+              <div className="flex gap-2 [&>button]:flex-1 lg:[&>button]:flex-none">
+                <Button color="primary" onClick={() => setTask('batch')}>
+                  <AppstoreOutline aria-hidden="true" /> 批量建房
+                </Button>
+                <Button onClick={() => setTask('single')}>
+                  <AddOutline aria-hidden="true" /> 新增单间
+                </Button>
+              </div>
+              {allRooms.length > 0 && (
                 <>
-                  <div className="flex gap-2 [&>button]:flex-1 lg:[&>button]:flex-none">
-                    <Button color="primary" onClick={() => setTask('batch')}>
-                      <AppstoreOutline aria-hidden="true" /> 批量建房
-                    </Button>
-                    <Button onClick={() => setTask('single')}>
-                      <AddOutline aria-hidden="true" /> 新增单间
+                  <div className="list-toolbar">
+                    <SearchBar
+                      className="list-search"
+                      placeholder="搜索房间号"
+                      aria-label="搜索房间号"
+                      value={keyword}
+                      onChange={setKeyword}
+                    />
+                    <Button
+                      className="brand-foreground"
+                      color="primary"
+                      size="small"
+                      fill="none"
+                      disabled={!visible.length}
+                      onClick={() => toggle(visible)}
+                    >
+                      {allSelected ? '取消全选' : filter ? '全选结果' : '全选'}
                     </Button>
                   </div>
-                  {allRooms.length > 0 && (
-                    <>
-                      <div className="list-toolbar">
-                        <SearchBar
-                          className="list-search"
-                          placeholder="搜索房间号"
-                          aria-label="搜索房间号"
-                          value={keyword}
-                          onChange={setKeyword}
-                        />
-                        <Button
-                          className="brand-foreground"
-                          color="primary"
-                          size="small"
-                          fill="none"
-                          disabled={!visible.length}
-                          onClick={() => toggle(visible)}
-                        >
-                          {allSelected
-                            ? '取消全选'
-                            : filter
-                              ? '全选结果'
-                              : '全选'}
-                        </Button>
-                      </div>
-                      <p className="supporting-text">
-                        点选房间或整层，统一设置目标月租。
-                      </p>
-                    </>
-                  )}
-                  <AsyncContent
-                    loading={false}
-                    empty={!visible.length}
-                    emptyDescription={
-                      filter ? '没有匹配的房间' : '尚未添加房间'
-                    }
-                    emptyHint={
-                      filter
-                        ? undefined
-                        : '按楼层批量建房，或单独新增自定义房号。'
-                    }
-                    onClear={filter ? () => setKeyword('') : undefined}
-                  >
-                    <RoomMatrixFloors
-                      className="grid gap-4"
-                      rooms={visible}
-                      showListingInfo
-                      action="select"
-                      selectedIds={selected}
-                      onOpen={(room) => toggle([room])}
-                      onToggleFloor={toggle}
-                    />
-                  </AsyncContent>
+                  <p className="supporting-text">
+                    点选房间或整层，统一设置目标月租。
+                  </p>
                 </>
               )}
+              <AsyncContent
+                loading={false}
+                empty={!visible.length}
+                emptyDescription={filter ? '没有匹配的房间' : '尚未添加房间'}
+                emptyHint={
+                  filter ? undefined : '按楼层批量建房，或单独新增自定义房号。'
+                }
+                onClear={filter ? () => setKeyword('') : undefined}
+              >
+                <RoomMatrixFloors
+                  className="grid gap-4"
+                  rooms={visible}
+                  showListingInfo
+                  selectedIds={selected}
+                  onOpen={(room) => toggle([room])}
+                  onToggleFloor={toggle}
+                />
+              </AsyncContent>
               {drawer && (
                 <ResponsiveOverlay
                   presentation="drawer"
@@ -247,12 +234,13 @@ export default function BatchRoomsPage() {
                   hasChanges={dirty}
                 >
                   {drawer === 'single' ? (
-                    <SingleRoomForm onSaved={saved} />
+                    <SingleRoomForm apartmentId={id} onSaved={saved} />
                   ) : drawer === 'pricing' ? (
-                    session && (
+                    property && (
                       <RoomPricingForm
                         rooms={chosen}
-                        apartment={session}
+                        apartmentId={id}
+                        apartment={property}
                         onSaved={saved}
                       />
                     )

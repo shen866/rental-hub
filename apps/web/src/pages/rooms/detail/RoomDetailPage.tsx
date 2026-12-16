@@ -188,7 +188,7 @@ export default function RoomDetailPage() {
           <>
             {activeTab === 'room' ? (
               <>
-                {apartment && current && canViewLease && (
+                {current && canViewLease && (
                   <Button
                     block
                     size="middle"

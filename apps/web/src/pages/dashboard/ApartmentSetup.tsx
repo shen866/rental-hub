@@ -45,7 +45,7 @@ export default function ApartmentSetup() {
               )
             }
           >
-            批量建房
+            房间管理
           </Button>
         )}
         {imports && (

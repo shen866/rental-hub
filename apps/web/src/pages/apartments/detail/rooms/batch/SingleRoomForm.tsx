@@ -1,15 +1,17 @@
 import { Input, Toast } from 'antd-mobile';
-import { useApartmentRoomsControllerCreate } from '@rental-hub/api-client';
+import { useApartmentsControllerCreateRoom } from '@rental-hub/api-client';
 import Form from '../../../../../components/Form';
 import { getErrorMessage } from '../../../../../lib/format';
 
-/** 自定义房号走原有单间建房接口，保存后回到同一公寓的定价矩阵。 */
+/** 在指定公寓新增自定义房号，保存后回到同一公寓的定价矩阵。 */
 export default function SingleRoomForm({
+  apartmentId,
   onSaved,
 }: {
+  apartmentId: string;
   onSaved: () => Promise<void>;
 }) {
-  const create = useApartmentRoomsControllerCreate({
+  const create = useApartmentsControllerCreateRoom({
     mutation: {
       onError: (error) => Toast.show(getErrorMessage(error)),
       onSuccess: async () => {
@@ -22,7 +24,8 @@ export default function SingleRoomForm({
     <Form
       className="-mx-4"
       onFinish={({ roomNo }: { roomNo: string }) =>
-        create.mutate({ data: { roomNo: roomNo.trim() } })
+        !create.isPending &&
+        create.mutate({ id: apartmentId, data: { roomNo: roomNo.trim() } })
       }
       footer={
         <Form.Submit

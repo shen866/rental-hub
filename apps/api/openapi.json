@@ -2247,6 +2247,87 @@
         "tags": ["Apartments"]
       }
     },
+    "/api/v1/staff/apartments/{id}/rooms": {
+      "post": {
+        "operationId": "ApartmentsController_createRoom",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomNumberDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentRoomDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "房间号已存在"
+          }
+        },
+        "summary": "新增单间并重算公寓成本分摊",
+        "tags": ["Apartments"]
+      }
+    },
+    "/api/v1/staff/apartments/{id}/rooms/rents": {
+      "patch": {
+        "operationId": "ApartmentsController_updateRoomRents",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomRentsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "批量设置同一公寓的房间目标月租",
+        "tags": ["Apartments"]
+      }
+    },
     "/api/v1/staff/apartments/{id}/rooms/batch": {
       "post": {
         "operationId": "ApartmentsController_batchCreateRooms",
@@ -2674,39 +2755,6 @@
         ],
         "summary": "当前公寓房间及目标租金",
         "tags": ["ApartmentRooms"]
-      },
-      "post": {
-        "operationId": "ApartmentRoomsController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RoomNumberDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApartmentRoomDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "在当前公寓建房",
-        "tags": ["ApartmentRooms"]
       }
     },
     "/api/v1/staff/apartment-admin/rooms/{id}": {
@@ -2740,41 +2788,6 @@
           }
         ],
         "summary": "当前公寓房间详情",
-        "tags": ["ApartmentRooms"]
-      }
-    },
-    "/api/v1/staff/apartment-admin/rooms/rents": {
-      "patch": {
-        "operationId": "ApartmentRoomsController_updateRents",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RoomRentsDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "批量设置当前公寓挂牌目标价",
         "tags": ["ApartmentRooms"]
       }
     },
@@ -11337,6 +11350,63 @@
           }
         }
       },
+      "RoomNumberDto": {
+        "type": "object",
+        "properties": {
+          "roomNo": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "\\S"
+          }
+        },
+        "required": ["roomNo"]
+      },
+      "ApartmentRoomDto": {
+        "type": "object",
+        "properties": {
+          "targetRent": {
+            "type": "number",
+            "nullable": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "roomNo": {
+            "type": "string"
+          }
+        },
+        "required": ["targetRent", "id", "roomNo"]
+      },
+      "RoomRentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetRent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9999999999.99
+          }
+        },
+        "required": ["id", "targetRent"]
+      },
+      "RoomRentsDto": {
+        "type": "object",
+        "properties": {
+          "rooms": {
+            "minItems": 1,
+            "uniqueItems": true,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoomRentDto"
+            }
+          }
+        },
+        "required": ["rooms"]
+      },
       "BatchRoomItemDto": {
         "type": "object",
         "properties": {
@@ -11547,22 +11617,6 @@
           }
         }
       },
-      "ApartmentRoomDto": {
-        "type": "object",
-        "properties": {
-          "targetRent": {
-            "type": "number",
-            "nullable": true
-          },
-          "id": {
-            "type": "string"
-          },
-          "roomNo": {
-            "type": "string"
-          }
-        },
-        "required": ["targetRent", "id", "roomNo"]
-      },
       "PaginatedApartmentRoomDto": {
         "type": "object",
         "properties": {
@@ -11577,46 +11631,6 @@
           }
         },
         "required": ["items", "total"]
-      },
-      "RoomNumberDto": {
-        "type": "object",
-        "properties": {
-          "roomNo": {
-            "type": "string",
-            "maxLength": 100,
-            "pattern": "\\S"
-          }
-        },
-        "required": ["roomNo"]
-      },
-      "RoomRentDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "targetRent": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 9999999999.99
-          }
-        },
-        "required": ["id", "targetRent"]
-      },
-      "RoomRentsDto": {
-        "type": "object",
-        "properties": {
-          "rooms": {
-            "minItems": 1,
-            "maxItems": 100,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RoomRentDto"
-            }
-          }
-        },
-        "required": ["rooms"]
       },
       "TenantCurrentRoomDto": {
         "type": "object",

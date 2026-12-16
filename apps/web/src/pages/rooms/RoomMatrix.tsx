@@ -22,21 +22,19 @@ export type MatrixRoom = Pick<
 
 export type RoomMatrixProps<T extends MatrixRoom> = {
   rooms: T[];
-  action?: 'view' | 'edit' | 'select';
   showListingInfo?: boolean;
   selectedIds?: string[];
-  onOpen: (room: NoInfer<T>) => void;
+  onOpen?: (room: NoInfer<T>) => void;
 };
 
 /** 用紧凑网格展示房号、出租状态及选择状态。 */
 export default function RoomMatrix<T extends MatrixRoom>({
   rooms,
-  action = 'view',
   showListingInfo = false,
   selectedIds,
   onOpen,
 }: RoomMatrixProps<T>) {
-  const actionLabel = { view: '查看', edit: '编辑', select: '选择' }[action];
+  const actionLabel = onOpen ? '选择' : '查看';
   const roomClassName = `flex min-w-0 cursor-pointer flex-col items-start
     border border-[color:color-mix(in_srgb,currentColor_40%,var(--line))]
     bg-[color:color-mix(in_srgb,currentColor_4%,var(--surface))] text-start no-underline
@@ -124,7 +122,7 @@ export default function RoomMatrix<T extends MatrixRoom>({
             )}
           </>
         );
-        return action === 'view' ? (
+        return !onOpen ? (
           <BusinessLink
             key={room.id}
             to={`/rooms/${room.id}`}
@@ -142,7 +140,6 @@ export default function RoomMatrix<T extends MatrixRoom>({
             style={{ color: accent }}
             aria-label={label}
             aria-pressed={selected}
-            aria-haspopup={action === 'edit' ? 'dialog' : undefined}
             onClick={() => onOpen(room)}
           >
             {content}

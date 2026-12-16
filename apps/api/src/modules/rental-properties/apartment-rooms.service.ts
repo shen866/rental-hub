@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, ILike, IsNull, Not } from 'typeorm';
+import { DataSource, EntityManager, ILike, In, IsNull, Not } from 'typeorm';
 import { paginate } from '../../common/utils/paginate';
 import {
   ApartmentsService,
@@ -91,24 +91,17 @@ export class ApartmentRoomsService {
   }
 
   /** 新房间及分摊、操作记录一并提交。 */
-  create(actor: ApartmentActor, roomNo: string) {
+  create(apartmentId: string, roomNo: string, actorId: string) {
     return this.db.transaction(async (manager) => {
-      const { apartmentId, membershipId } = await this.sessions.lock(
-        manager,
-        actor,
-        PERMISSIONS.ROOM_MANAGE,
-      );
       const [room] = await this.rooms.createRooms(manager, apartmentId, [
         { roomNo: roomNo.trim() },
       ]);
       if (!room) throw new ConflictException('房间号已存在');
       await this.audit.record(
         {
-          scope: 'apartment',
-          apartmentId,
-          membershipId,
-          actorId: actor.id,
+          actorId,
           action: 'room.create',
+          details: { apartmentId },
           targetId: room.id,
         },
         manager,
@@ -118,26 +111,35 @@ export class ApartmentRoomsService {
   }
 
   /** 混入非当前公寓的房间时回滚整批挂牌价修改及其审计。 */
-  updateRents(actor: ApartmentActor, dto: RoomRentsDto) {
+  updateRents(apartmentId: string, dto: RoomRentsDto, actorId: string) {
     return this.db.transaction(async (manager) => {
-      const { apartmentId, membershipId } = await this.sessions.lock(
-        manager,
-        actor,
-        PERMISSIONS.ROOM_MANAGE,
-      );
       await this.apartments.assertApartmentEditable(apartmentId, manager);
-      for (const { id, targetRent } of dto.rooms) {
-        const room = await this.findRoom(manager, apartmentId, id);
+      // 先按固定顺序锁定同一公寓的可见房间，整批核对后才修改目标价。
+      const ids = dto.rooms.map(({ id }) => id);
+      const rooms = await manager.find(Room, {
+        select: projection,
+        where: visibleRooms(apartmentId).map((condition) => ({
+          ...condition,
+          id: In(ids),
+        })),
+        order: { id: 'ASC' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (rooms.length !== ids.length)
+        throw new NotFoundException('房间不存在');
+      const prices = new Map(
+        dto.rooms.map(({ id, targetRent }) => [id.toLowerCase(), targetRent]),
+      );
+      for (const room of rooms) {
+        const id = room.id;
+        const targetRent = prices.get(id)!;
         await this.lifecycle.saveManualEdit(room, { targetRent }, manager);
         await this.audit.record(
           {
-            scope: 'apartment',
-            apartmentId,
-            membershipId,
-            actorId: actor.id,
+            actorId,
             action: 'room.target-rent',
             targetId: id,
-            details: { before: room.targetRent, targetRent },
+            details: { apartmentId, before: room.targetRent, targetRent },
           },
           manager,
         );

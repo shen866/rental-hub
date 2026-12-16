@@ -165,6 +165,68 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     return { req, apartmentId, rooms, lease };
   }
 
+  it('单组织新增单间并整批定价，拒绝重复、越权和跨公寓房间', async () => {
+    const { req, apartmentId, rooms } = await fixture();
+    const other = await fixture();
+    const path = '/api/v1/staff/apartments/' + apartmentId + '/rooms';
+    const operator = await createUser(app, 'operator');
+    const single = { roomNo: ' A-301 ' };
+    await req.post(path).set(operator.headers).send(single).expect(403);
+    const added = await req.post(path).set(headers).send(single).expect(201);
+    expect(added.body.data.roomNo).toBe('A-301');
+    await req.post(path).set(headers).send(single).expect(409);
+    const price = (...ids: string[]) => ({
+      rooms: ids.map((id) => ({ id, targetRent: 1899.5 })),
+    });
+    const patch = (...ids: string[]) =>
+      req
+        .patch(path + '/rents')
+        .set(headers)
+        .send(price(...ids));
+    const first = rooms[0].id;
+    await req
+      .patch(path + '/rents')
+      .set(operator.headers)
+      .send(price(first))
+      .expect(403);
+    await patch(first, first).expect(400);
+    await patch(first, other.rooms[0].id).expect(404);
+    const rent = async (id: string) =>
+      (await dataSource.getRepository(Room).findOneByOrFail({ id })).targetRent;
+    expect(await rent(first)).toBeNull();
+    await patch(first, added.body.data.id).expect(200);
+    expect(await rent(first)).toBe(1899.5);
+    expect(await rent(added.body.data.id)).toBe(1899.5);
+    expect(await rent(rooms[1].id)).toBeNull();
+    expect(await rent(other.rooms[0].id)).toBeNull();
+  });
+
+  it('并发新增同号单间只创建一次，整批调价不改已签租约和账单', async () => {
+    const { req, apartmentId, lease, rooms } = await fixture();
+    const path = '/api/v1/staff/apartments/' + apartmentId + '/rooms';
+    const create = () => req.post(path).set(headers).send({ roomNo: '301' });
+    const results = await Promise.all([create(), create()]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(await dataSource.manager.countBy(Room, { apartmentId })).toBe(3);
+    const signed = await req
+      .post('/api/v1/staff/leases')
+      .set(headers)
+      .send(lease)
+      .expect(201);
+    const leaseId = signed.body.data.id as string;
+    await req
+      .patch(path + '/rents')
+      .set(headers)
+      .send({ rooms: rooms.map(({ id }) => ({ id, targetRent: 2000 })) })
+      .expect(200);
+    expect(
+      await dataSource.manager.findOneByOrFail(Lease, { id: leaseId }),
+    ).toMatchObject({ rentAmount: 1000 });
+    expect(
+      await dataSource.manager.findBy(Bill, { leaseId, name: '房租' }),
+    ).toMatchObject([{ totalAmount: 1000 }]);
+  });
+
   it('同房并发签约只有一份租约，失败方不留下租客和房租', async () => {
     const { req, lease } = await fixture();
     const phones = [lease.tenant.phone, nextPhone()];

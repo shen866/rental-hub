@@ -15,6 +15,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  ApiCreatedResponse,
   ApiConflictResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -40,6 +41,12 @@ import {
   UpdateApartmentDto,
 } from '../apartments';
 import { Apartment } from '../apartments/entities/apartment.entity';
+import { ApartmentRoomsService } from './apartment-rooms.service';
+import {
+  ApartmentRoomDto,
+  RoomNumberDto,
+  RoomRentsDto,
+} from './dto/apartment-room.dto';
 import { RoomsService } from './rooms.service';
 
 /** 公寓管理接口 */
@@ -51,6 +58,7 @@ export class ApartmentsController {
     private readonly deletion: OperatingRecordDeletionService,
     private readonly rental: RentalPropertiesService,
     private readonly apartmentsService: ApartmentsService,
+    private readonly apartmentRooms: ApartmentRoomsService,
     private readonly roomsService: RoomsService,
   ) {}
 
@@ -124,6 +132,31 @@ export class ApartmentsController {
   ) {
     await this.deletion.remove('apartment', id, user.id);
     return { success: true };
+  }
+
+  @Post(':id/rooms')
+  @RequirePermissions(PERMISSIONS.ROOM_MANAGE)
+  @ApiOperation({ summary: '新增单间并重算公寓成本分摊' })
+  @ApiCreatedResponse({ type: ApartmentRoomDto })
+  @ApiConflictResponse({ description: '房间号已存在' })
+  createRoom(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RoomNumberDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.apartmentRooms.create(id, dto.roomNo, user.id);
+  }
+
+  @Patch(':id/rooms/rents')
+  @RequirePermissions(PERMISSIONS.ROOM_MANAGE)
+  @ApiOperation({ summary: '批量设置同一公寓的房间目标月租' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  updateRoomRents(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RoomRentsDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.apartmentRooms.updateRents(id, dto, user.id);
   }
 
   /** 批量创建房间（重复房间号自动跳过） */

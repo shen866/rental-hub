@@ -28,7 +28,7 @@ export default function PropertyDashboardPage() {
       visible: property?.canRent && can('lease:manage') && can('room:view'),
     },
     {
-      label: '批量建房',
+      label: '房间管理',
       path: base + '/rooms/batch',
       visible:
         property?.status !== 'CLOSED' && can('room:view') && can('room:manage'),

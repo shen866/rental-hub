@@ -169,7 +169,7 @@ export default function useApartmentMenu(compact: boolean) {
         },
         {
           path: base + '/rooms/batch',
-          label: apartment ? '房间管理' : '批量建房',
+          label: '房间管理',
           icon: UnorderedListOutline,
           visible:
             !!id &&

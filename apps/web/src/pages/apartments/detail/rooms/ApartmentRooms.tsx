@@ -1,5 +1,5 @@
 import usePageState from '../../../../hooks/usePageState';
-import { AddOutline, SetOutline } from 'antd-mobile-icons';
+import { SetOutline } from 'antd-mobile-icons';
 import {
   Button,
   Segmented,
@@ -9,7 +9,6 @@ import {
 } from 'antd-mobile';
 import { useState } from 'react';
 import { useBusinessNavigate } from '../../../../lib/businessRoutes';
-import { useParams } from 'react-router-dom';
 import useCardList from '../../../../hooks/useCardList';
 import { roomStatusLabels } from '../../../../lib/labels';
 import {
@@ -48,7 +47,6 @@ export default function ApartmentRooms({
   status: RoomsControllerListStatus | '';
   setStatus: (status: RoomsControllerListStatus | '') => void;
 }) {
-  const { scopeId } = useParams();
   const navigate = useBusinessNavigate();
   const [view, setView] = usePageState<'matrix' | 'list'>('view', 'matrix');
   const [actionRoomId, setActionRoomId] = useState<string | null>(null);
@@ -145,12 +143,7 @@ export default function ApartmentRooms({
                 void navigate(`/apartments/${apartmentId}/rooms/batch`)
               }
             >
-              {scopeId ? (
-                <SetOutline aria-hidden="true" />
-              ) : (
-                <AddOutline aria-hidden="true" />
-              )}
-              {scopeId ? '房间管理' : '批量添加'}
+              <SetOutline aria-hidden="true" /> 房间管理
             </Button>
           )}
         </div>
@@ -163,9 +156,7 @@ export default function ApartmentRooms({
         emptyHint={
           filtered || !editable
             ? undefined
-            : scopeId
-              ? '在「房间管理」中按楼层批量建房，或直接新增一间。'
-              : '使用「批量添加」按楼层和编号建房。'
+            : '在「房间管理」中按楼层批量建房，或直接新增一间。'
         }
         onClear={
           filtered
@@ -176,7 +167,7 @@ export default function ApartmentRooms({
             : undefined
         }
         emptyAction={
-          !filtered && scopeId && editable ? (
+          !filtered && editable ? (
             <Button
               color="primary"
               size="small"
@@ -205,11 +196,9 @@ export default function ApartmentRooms({
           </div>
         ) : (
           <RoomMatrixFloors
-            className={scopeId ? 'grid gap-4' : 'card-grid'}
+            className="grid gap-4"
             rooms={rooms}
-            showListingInfo={!!scopeId}
-            action={!scopeId && evaluating && editable ? 'edit' : 'view'}
-            onOpen={setEditingRoom}
+            showListingInfo
           />
         )}
       </AsyncContent>

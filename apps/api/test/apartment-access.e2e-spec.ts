@@ -144,10 +144,14 @@ describe('平台、账号与公寓授权', () => {
       ).body.data.billingLeadDays,
     ).toBe(7);
     const rooms = admin + '/rooms';
-    const addRoom = (headers: ReturnType<typeof bearer>) =>
-      client().post(rooms).set(headers).send({ roomNo: '301' });
-    const ra = (await addRoom(first).expect(201)).body.data;
-    const rb = (await addRoom(second).expect(201)).body.data;
+    const roomPath = (id: string) =>
+      '/api/v1/staff/apartments/' + id + '/rooms';
+    const addRoom = (headers: ReturnType<typeof bearer>, id: string) =>
+      client().post(roomPath(id)).set(headers).send({ roomNo: '301' });
+    await addRoom(first, b).expect(404);
+    await addRoom(root, a).expect(401);
+    const ra = (await addRoom(first, a).expect(201)).body.data;
+    const rb = (await addRoom(second, b).expect(201)).body.data;
     expect(ra.id).not.toBe(rb.id);
     await client().get(rooms).set(root).expect(401);
     for (const [headers, own, other] of [
@@ -169,7 +173,7 @@ describe('平台、账号与公寓授权', () => {
     }
     const rent = (...ids: string[]) =>
       client()
-        .patch(rooms + '/rents')
+        .patch(roomPath(a) + '/rents')
         .set(first)
         .send({ rooms: ids.map((id) => ({ id, targetRent: 1200 })) });
     await rent(ra.id, rb.id).expect(404);
@@ -359,7 +363,7 @@ describe('平台、账号与公寓授权', () => {
       .get('/api/v1/staff/dashboard/summary')
       .set(member)
       .expect(401);
-    await addRoom(mb).expect(403);
+    await addRoom(mb, b).expect(403);
     const cash = await client()
       .get('/api/v1/staff/ledger/cash?period=2026-12')
       .set(mb)
@@ -478,7 +482,7 @@ describe('平台、账号与公寓授权', () => {
       .get('/api/v1/staff/ledger/cash?period=2026-12')
       .set(mc)
       .expect(403);
-    await addRoom(mc).expect(403);
+    await addRoom(mc, c).expect(403);
     const oldOwner = (await getTeam(ma)).members[1].membershipId;
     await client()
       .delete(admin + '/members/' + oldOwner)
@@ -518,7 +522,7 @@ describe('平台、账号与公寓授权', () => {
     expect(joined).not.toBe(oldOwner);
     const readOnly = await enter(root, a);
     await client().get(rooms).set(readOnly).expect(200);
-    await addRoom(readOnly).expect(403);
+    await addRoom(readOnly, a).expect(403);
     await client()
       .put(admin + '/members/' + joined + '/roles')
       .set(ma)
@@ -539,13 +543,13 @@ describe('平台、账号与公寓授权', () => {
     const originalCreate = roomService.create.bind(roomService);
     const inFlight = jest
       .spyOn(roomService, 'create')
-      .mockImplementationOnce(async (actor, number) => {
+      .mockImplementationOnce(async (...args) => {
         await access(false, 0).expect(200);
-        return originalCreate(actor, number);
+        return originalCreate(...args);
       });
     try {
       await client()
-        .post(rooms)
+        .post(roomPath(b))
         .set(second)
         .send({ roomNo: '302' })
         .expect(401);
@@ -553,7 +557,11 @@ describe('平台、账号与公寓授权', () => {
     } finally {
       inFlight.mockRestore();
     }
-    await client().post(rooms).set(second).send({ roomNo: '302' }).expect(401);
+    await client()
+      .post(roomPath(b))
+      .set(second)
+      .send({ roomNo: '302' })
+      .expect(401);
     await access(true, 0).expect(409);
     await access(true, 1).expect(200);
     const restored = await enter(root, b);

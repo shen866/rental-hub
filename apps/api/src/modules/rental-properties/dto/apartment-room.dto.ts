@@ -11,6 +11,7 @@ import {
   IsArray,
   ArrayNotEmpty,
   ArrayMaxSize,
+  ArrayUnique,
   ValidateNested,
   ValidateIf,
 } from 'class-validator';
@@ -41,6 +42,7 @@ export class RoomRentsDto {
   @IsArray()
   @ArrayNotEmpty()
   @ArrayMaxSize(100)
+  @ArrayUnique((room: RoomRentDto) => room?.id)
   @ValidateNested({ each: true })
   @Type(() => RoomRentDto)
   rooms: RoomRentDto[];

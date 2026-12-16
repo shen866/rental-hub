@@ -63,6 +63,11 @@ export class RoomRecordsService {
       apartmentId,
       manager,
     );
+    // 同一公寓的单间和批量建房共用事务锁，避免并发查重和重算分摊。
+    await manager.query(
+      'SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))',
+      ['create-rooms:' + apartment.id],
+    );
     const deduped = rooms.filter(
       (room, index) =>
         rooms.findIndex((item) => item.roomNo === room.roomNo) === index,
