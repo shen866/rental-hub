@@ -102,6 +102,6 @@ curl -fsS http://localhost:5178/api/v1/setup/status
 | [scripts/dev.mjs](scripts/dev.mjs)          | 本地开发启动入口                              |
 | [deploy](deploy/)                           | 安装后的发布、备份、恢复和检查脚本            |
 
-日常开发先读[仓库约定](AGENTS.md)，再查[后端约定](apps/api/AGENTS.md)、[前端约定](apps/web/AGENTS.md)和[页面规范](apps/web/UI-GUIDELINES.md)。提交前运行 `pnpm check`，涉及数据库或业务流程时按[开发指南](docs/development.md)补跑对应测试。
+日常开发先读[仓库约定](AGENTS.md)，再查[后端约定](apps/api/AGENTS.md)、[前端约定](apps/web/AGENTS.md)和[前端设计系统](apps/web/DESIGN-SYSTEM.md)。提交前运行 `pnpm check`，涉及数据库或业务流程时按[开发指南](docs/development.md)补跑对应测试。
 
-业务和系统设计见 [Notion 设计档案](https://app.notion.com/p/43405f375f0581fb9ddddf999d74792f)。
+业务术语、领域边界与状态转换见[领域模型](docs/domain/model.md)。需求和开发进度见 [Notion 项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)。

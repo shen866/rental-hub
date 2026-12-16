@@ -12,12 +12,11 @@
 
 ## 项目文档与进度跟踪
 
-开发与评审遵循当前分支各级 `AGENTS.md`。前端统一规范见 [apps/web/AGENTS.md](apps/web/AGENTS.md)，页面视觉与交互见[页面设计规范](apps/web/UI-GUIDELINES.md)。
+开发与评审遵循当前分支各级 `AGENTS.md`。前端统一规范见 [apps/web/AGENTS.md](apps/web/AGENTS.md)，页面视觉与交互见[前端设计系统](apps/web/DESIGN-SYSTEM.md)。
 
-源码使用、开发、测试、部署和运维说明随代码版本保存在仓库。[README.md](README.md) 面向拿到源码的开发者，说明如何安装依赖、配置环境、迁移数据、启动和验证本地服务，不包含产品操作教程。详细步骤见[开发指南](docs/development.md)和[部署与运维手册](deploy/README.md)。拿到代码的开发者应能在没有 Notion 权限时完成安装、初始化、运行、验证和恢复。整理设计档案时保留这些文件、各级 `AGENTS.md` 和前端规范。
-
-- 业务与系统设计文档放在 Notion。需求跟踪仍使用[项目总览](https://app.notion.com/p/43505f375f0581729dafcd619dbfe4ff)中的[项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)，按验收目标记录进展、验证结果和下一步。验收与生产发布分别记录。
-- 设计变更维护在[系统设计档案](https://app.notion.com/p/43405f375f0581fb9ddddf999d74792f)。查阅[领域设计](https://app.notion.com/p/43405f375f058191807bf3b7024cb9c8)和[用户故事](https://app.notion.com/p/43405f375f0581c2b3efee35bdcea44b)，从[功能索引](https://app.notion.com/p/43405f375f058147a4c7f45d6d647566)定位对应分册，在进度事项中关联设计链接。
+- [领域模型](docs/domain/model.md)随代码维护，定义业务术语、领域边界与状态转换。
+- 需求及其实现文档只在 Notion 维护，包括[用户故事](https://app.notion.com/p/43405f375f0581c2b3efee35bdcea44b)、[功能索引](https://app.notion.com/p/43405f375f058147a4c7f45d6d647566)和功能分册。在[项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)按验收目标记录进展、阻塞、验证和下一步。验收与生产发布分别记录。
+- [README](README.md) 面向开发者，不含产品教程。保留[开发指南](docs/development.md)、[部署与运维手册](deploy/README.md)、各级 Agent 规则和前端规范。安装、初始化、运行、验证和恢复均不得依赖 Notion。
 
 Agent 新增、修改或删除文档须有用户明确要求或事先确认。发现需要同步的内容时，先说明涉及的 Notion 页面或仓库规范文件及改动范围。此规则同样适用于各端规范中的文档同步要求。
 
@@ -35,6 +34,7 @@ rental-hub/
 ├── docker-compose.yml          # 生产运行配置，使用发布目录指定的镜像
 ├── docker-compose.build.yml    # 生产源码构建覆盖，由安装脚本使用
 ├── docker-compose.dev.yml      # 开发数据库；--profile full 为容器化兜底
+├── docs/domain/model.md       # 领域模型
 ├── deploy/                     # 安装、备份、迁移、升级、恢复脚本
 ├── scripts/dev.mjs             # pnpm dev：数据库 + 迁移 + 宿主 api/web
 ├── .github/workflows/          # GitHub CI 校验代码、源码安装与恢复
