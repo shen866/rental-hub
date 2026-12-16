@@ -48,7 +48,7 @@ rental-hub/
 
 安装 Docker，执行 `nvm install`、`corepack enable`。日常使用 `pnpm dev` 启动数据库、迁移、生成客户端并运行 API 和 Web。`pnpm dev:setup` 只准备依赖、数据库和客户端，适合随后单独启动某一端。全容器开发使用 `pnpm dev:docker` 开启 Compose Watch，`pnpm dev:down` 停止容器。
 
-首次开发按[开发指南](docs/development.md)选择单组织或多租户环境。GitHub CI 校验 PR 和 main。生产发布时推送到 GitHub 的 main，等 Gitee 镜像同步后，在对应的 Gitee Go 流水线运行中核对提交号并手动执行「部署 production」。腾讯云 Agent 从该提交构建并安装。首次配置、备份与恢复步骤见[部署与运维手册](deploy/README.md)。
+首次开发按[开发指南](docs/development.md)配置公寓库和受限运行账号。旧单组织数据只允许在独立恢复副本中转换。GitHub CI 校验 PR 和 main。生产发布时推送到 GitHub 的 main，等 Gitee 镜像同步后，在对应的 Gitee Go 流水线运行中核对提交号并手动执行「部署 production」。腾讯云 Agent 从该提交构建并安装。首次配置、备份与恢复步骤见[部署与运维手册](deploy/README.md)。
 
 ## API 契约工作流（重要）
 

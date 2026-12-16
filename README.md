@@ -17,17 +17,17 @@ Corepack 按 [package.json](package.json) 选择 pnpm 10。首次启动前，先
 
 | 当前环境                               | 启动方式                                                                   |
 | -------------------------------------- | -------------------------------------------------------------------------- |
-| 刚拿到代码，使用默认空库               | 直接执行下方命令，默认启动单组织模式                                       |
+| 刚拿到代码，使用默认空库               | 直接执行下方命令，自动准备公寓库及受限账号                                 |
 | 本地已有配置，包括已迁移的多租户库     | 直接执行下方命令，复用已有的 `.env.local` 和数据                           |
 | 已有 PostgreSQL 备份，想在本地接着开发 | 先[从备份恢复到独立开发库](docs/development.md#从备份恢复本地开发数据)     |
-| 首次搭建多租户环境                     | 先[新建独立开发库并授权](docs/development.md#新建多租户开发库)             |
+| 需要指定独立开发库                     | 先[新建独立开发库并授权](docs/development.md#新建多租户开发库)             |
 | 要将已有单组织数据转为多租户           | 先[备份原库并在副本上转换](docs/development.md#把现有单组织数据迁入独立库) |
 
 ```sh
 pnpm dev
 ```
 
-[启动脚本](scripts/dev.mjs) 会在缺少 `.env.local` 时复制 [.env.example](.env.example)，按锁文件安装依赖，等待数据库就绪，执行待应用的迁移，按需生成 API 客户端，再并行启动 API 和 Web。看到「API 已就绪」后打开 [http://localhost:5178](http://localhost:5178)。
+[启动脚本](scripts/dev.mjs) 会在缺少 `.env.local` 时复制 [.env.example](.env.example)，按锁文件安装依赖，等待数据库就绪，执行待应用的迁移并准备公寓授权，按需生成 API 客户端，再并行启动 API 和 Web。看到「API 已就绪」后打开 [http://localhost:5178](http://localhost:5178)。
 
 ## 分步安装和启动
 
@@ -40,7 +40,7 @@ pnpm install --frozen-lockfile
 test -f .env.local || cp .env.example .env.local
 ```
 
-从根目录安装一次即可覆盖所有工作区。编辑 `.env.local`，确认 `DATABASE_URL` 指向本地开发库，且 `DB_SYNCHRONIZE=false`。默认端口为 PostgreSQL 5432、API 3006、Web 5178。改端口时同步调整[数据库连接和前端代理](docs/development.md#先确认当前环境)。
+从根目录安装一次即可覆盖所有工作区。编辑 `.env.local`，确认 `DATABASE_URL` 和 `DEV_APARTMENT_DATABASE_URL` 分别使用同一开发库的迁移账号和受限运行账号，且 `DB_SYNCHRONIZE=false`。默认端口为 PostgreSQL 5432、API 3006、Web 5178。改端口时同步调整[数据库连接和前端代理](docs/development.md#先确认当前环境)。
 
 ### 2. 启动数据库并执行迁移
 
@@ -53,15 +53,15 @@ pnpm db:show
 
 `pnpm db:dev` 启动 [Docker 开发数据库](docker-compose.dev.yml)。`pnpm db:show` 中的 `[ ]` 表示待执行，`[X]` 表示已执行。`pnpm db:migrate` 按顺序运行[迁移文件](apps/api/src/database/migrations/)，空库会从基线建表，已有库只应用尚未执行的迁移。拉取包含新迁移的代码后也适用。
 
-**迁移只作用于 `DATABASE_URL` 指向的库。** 从另一台机器带入已有记录需要单独[恢复备份](docs/development.md#从备份恢复本地开发数据)。首次启用多租户还要准备受限账号并运行 `apartment:prepare`，详见[多租户开发步骤](docs/development.md#新建多租户开发库)。
+**迁移只作用于 `DATABASE_URL` 指向的库。** 从另一台机器带入已有记录需要单独[恢复备份](docs/development.md#从备份恢复本地开发数据)。下一步的 `pnpm dev:setup` 会自动准备默认受限账号和授权，详见[多租户开发步骤](docs/development.md#新建多租户开发库)。
 
 ### 3. 生成客户端并启动开发服务
 
 ```sh
-pnpm --filter @rental-hub/api-client codegen
+pnpm dev:setup
 ```
 
-该命令使用已提交的 [OpenAPI 契约](apps/api/openapi.json) 生成客户端。也可以直接执行 `pnpm dev:setup` 完成从安装依赖到生成客户端的全部准备工作。它不会启动前后端。
+该命令完成数据库授权，并按已提交的 [OpenAPI 契约](apps/api/openapi.json) 生成客户端。它不会启动前后端。
 
 在两个终端中分别执行以下命令，两个进程都支持热更新。
 
@@ -77,7 +77,7 @@ curl -fsS http://localhost:3006/api/health/ready
 curl -fsS http://localhost:5178/api/v1/setup/status
 ```
 
-第一条检查 API 与数据库是否就绪，预期返回 `"status":"ok"`。第二条通过 Vite 代理访问 API。新库首次启动时 `data.initialized=false` 属于正常情况，可打开 [初始化页面](http://localhost:5178/setup)。多租户环境还应返回 `data.apartmentMode=true`。
+第一条检查 API 与数据库是否就绪，预期返回 `"status":"ok"`。第二条通过 Vite 代理访问 API。新库首次启动时 `data.initialized=false` 属于正常情况，可打开 [初始化页面](http://localhost:5178/setup)。初始化后以平台管理员登录。
 
 按 Ctrl+C 停止开发服务。数据库会继续运行，执行 `pnpm db:dev:down` 可停止数据库并保留数据。下次开发直接运行 `pnpm dev`。
 

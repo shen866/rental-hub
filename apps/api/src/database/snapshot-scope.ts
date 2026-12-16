@@ -12,26 +12,24 @@ const planSchema = z
   .object({
     database: z.string(),
     adminId: uuid,
-    apartments: z
-      .array(
-        z
-          .object({
-            apartmentId: uuid,
-            ownerId: uuid,
-            members: z
-              .array(
-                z
-                  .object({
-                    userId: uuid,
-                    roles: z.array(z.string().min(1)).min(1),
-                  })
-                  .strict(),
-              )
-              .default([]),
-          })
-          .strict(),
-      )
-      .min(1),
+    apartments: z.array(
+      z
+        .object({
+          apartmentId: uuid,
+          ownerId: uuid,
+          members: z
+            .array(
+              z
+                .object({
+                  userId: uuid,
+                  roles: z.array(z.string().min(1)).min(1),
+                })
+                .strict(),
+            )
+            .default([]),
+        })
+        .strict(),
+    ),
     assignments: z
       .array(
         z
@@ -363,6 +361,8 @@ async function migrateMembers(manager: EntityManager, plan: Plan) {
 }
 
 const unassignedTables = [
+  // 尚未建寓时有效名称已保留在默认费用中，旧档案连同停用项留待核对。
+  'fee_types',
   'import_plan_templates',
   'import_batches',
   'outbox_events',

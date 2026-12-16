@@ -853,6 +853,31 @@
         "tags": ["Platform"]
       }
     },
+    "/api/v1/staff/apartment-admin/authorization": {
+      "get": {
+        "operationId": "ApartmentAdminController_authorization",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentAuthorizationDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "重新核验当前公寓身份和有效权限",
+        "tags": ["ApartmentAdmin"]
+      }
+    },
     "/api/v1/staff/apartment-admin/settings": {
       "get": {
         "operationId": "ApartmentAdminController_settings",
@@ -10134,6 +10159,30 @@
           "createdAt",
           "reason"
         ]
+      },
+      "ApartmentAuthorizationDto": {
+        "type": "object",
+        "properties": {
+          "membershipId": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "isOwner": {
+            "type": "boolean"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["membershipId", "roleId", "role", "isOwner", "permissions"]
       },
       "ApartmentSettingsDto": {
         "type": "object",

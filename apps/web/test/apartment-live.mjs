@@ -59,6 +59,38 @@ async function client(width, context) {
   await page.goto(origin);
   return { page, fill, click, see, login };
 }
+/** 所有者调整合伙人岗位后，旧页面重新聚焦必须退出流水，重新进入只展示新授权。 */
+async function verifyRoleRefresh(root, teamRequest) {
+  await root.click('本公寓经营明细');
+  await root.see('本月暂无经营流水');
+  const headers = {
+    authorization: await teamRequest.headerValue('authorization'),
+  };
+  const teamUrl = teamRequest.url();
+  const response = await root.page.request.get(teamUrl, { headers });
+  assert.equal(response.status(), 200);
+  const { members, roles } = (await response.json()).data;
+  const member = members.find(
+    (item) => !item.isOwner && item.roles.includes('合伙人'),
+  );
+  const operator = roles.find((item) => item.code === 'operator');
+  const result = await root.page.request.put(
+    new URL('members/' + member.membershipId + '/roles', teamUrl).href,
+    {
+      headers,
+      data: { roleId: operator.id },
+    },
+  );
+  assert.equal(result.status(), 200);
+  await root.page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await root.page.waitForURL('**/my-apartments');
+  await root.see('租房管家');
+  await root.click('甲路');
+  await verifyDashboard(root.page);
+  assert.equal(await root.page.getByText('本公寓经营明细').count(), 0);
+  assert.equal(await root.page.getByText('本月暂无经营流水').count(), 0);
+}
+
 /** 仅修改本次浏览器响应，模拟抄表统计失败，核对大额换行和重试。 */
 async function verifyCardRecovery({ page, see }) {
   await page.route(
@@ -1040,6 +1072,7 @@ try {
   await mobile.page.waitForURL('**/my-apartments');
   await mobile.click('甲路');
   await verifyDashboard(mobile.page);
+  const teamRequest = mobile.page.waitForRequest('**/apartment-admin/team');
   await jump(mobile.page, '成员管理');
   await mobile.click('邀请成员');
   await mobile.fill('phone', '13900000100');
@@ -1121,6 +1154,7 @@ try {
   );
   await root.page.keyboard.press('Escape');
   await partnerMenu.waitFor({ state: 'hidden' });
+  await verifyRoleRefresh(root, await teamRequest);
   await mobile.click('关闭');
   await mobile.page.getByRole('button', { name: '返回', exact: true }).click();
   await verifyDashboard(mobile.page);

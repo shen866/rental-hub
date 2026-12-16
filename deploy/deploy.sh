@@ -32,12 +32,17 @@ check_scope_version() {
   version=$(compose_at "$release" exec -T postgres sh -ec 'psql -XAtq -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' <<'SQL'
 SELECT to_regclass('public.system_state') IS NOT NULL AS has_state \gset
 \if :has_state
-SELECT coalesce((to_jsonb(s)->>'scopeVersion')::int,0) FROM system_state s WHERE key='default';
+SELECT CASE WHEN initialized AND coalesce((to_jsonb(s)->>'scopeVersion')::int,0)=0
+  THEN -1 ELSE coalesce((to_jsonb(s)->>'scopeVersion')::int,0) END FROM system_state s WHERE key='default';
 \else
 SELECT 0;
 \endif
 SQL
   ) || return 1
+  if [[ "$version" == -1 ]]; then
+    echo '存量库必须先在独立恢复副本上完成公寓归属转换，已拒绝原地升级' >&2
+    return 1
+  fi
   if [[ "$version" != 0 && ( "$version" != 1 || ! -f "$directory/deploy/scope-version" || "$(cat "$directory/deploy/scope-version")" != "$version" ) ]]; then
     echo '公寓数据版本不兼容，已拒绝切换应用' >&2
     return 1

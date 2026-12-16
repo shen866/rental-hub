@@ -64,6 +64,10 @@ for pass in 1 2; do
 done
 [[ $(sql "$target" 'SELECT count(*) FROM apartment_access') == 2 ]]
 [[ $(sql rehearsal 'SELECT "scopeVersion" FROM system_state') == 0 ]]
+mkdir -p "$site/releases/legacy"
+printf '%s\n%s\n' "$release" "$site/releases/legacy" >"$site/releases.state"
+if "$release/deploy/deploy.sh" rollback >"$site/legacy" 2>&1; then exit 1; fi
+grep '已拒绝原地升级' "$site/legacy"
 # 在演练源库模拟已切换的数据版本，旧包无版本声明，候选包启动固定失败。
 sql rehearsal 'UPDATE system_state SET "scopeVersion"=1,"apartmentMode"=true'
 old=$site/releases/old

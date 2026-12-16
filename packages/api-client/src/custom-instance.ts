@@ -62,6 +62,8 @@ export async function readAuthenticatedFile<T>(
     headers: { Authorization: 'Bearer ' + operating.token },
   });
   assertCurrent();
+  if (response.status === 403)
+    window.dispatchEvent(new Event('apartment-forbidden'));
   if (response.status === 401)
     window.dispatchEvent(new Event('apartment-expired'));
   if (!response.ok) throw new ApiError(response.status, '文件加载失败', null);
@@ -152,6 +154,8 @@ export const customInstance = async <T>(
   }
   if (receipt) localStorage.removeItem(receipt);
   if (!response.ok) {
+    if (apartment && response.status === 403)
+      window.dispatchEvent(new Event('apartment-forbidden'));
     const accountInvalid =
       body &&
       typeof body === 'object' &&

@@ -1,3 +1,4 @@
+import type { ApartmentAuthorizationDto } from '../../modules/identity';
 import {
   CanActivate,
   ExecutionContext,
@@ -37,6 +38,7 @@ export class SessionScopeGuard implements CanActivate {
       claims: JwtPayload;
       business?: BusinessContext;
       scopedPermissions?: string[];
+      apartmentAuthorization?: ApartmentAuthorizationDto;
     }>();
     if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, targets))
       return true;
@@ -64,6 +66,14 @@ export class SessionScopeGuard implements CanActivate {
     if (scope === 'apartment' || scope === 'business') {
       if (claims.scope !== 'apartment') throw invalidApartment();
       const member = await this.sessions.resolve(this.db.manager, claims);
+      const { membershipId, roleId, role, isOwner, permissions } = member;
+      request.apartmentAuthorization = {
+        membershipId,
+        roleId,
+        role,
+        isOwner,
+        permissions,
+      };
       user.claims = claims;
       request.scopedPermissions = member.permissions;
       user.role = {

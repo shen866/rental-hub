@@ -8,14 +8,14 @@
 
 `pnpm dev` 首次创建 `.env.local`，以后保留原值。终端已导出的同名变量优先。修改连接后要重启开发进程。不要把本地口令、数据库备份或真实导入文件提交到 Git。
 
-| 配置                         | 作用                                                                                                        |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`               | 宿主机执行迁移的连接。单组织模式也用它运行 API                                                              |
-| `DEV_APARTMENT_DATABASE_URL` | 可选。指向已准备好的多租户库。根目录 `pnpm dev` 和 `pnpm dev:api` 用它运行 API 并设置 `APARTMENT_MODE=true` |
-| `TEST_DATABASE_URL`          | 测试实例和临时库名前缀，独立于日常开发库                                                                    |
-| `DB_PORT`                    | Docker 映射到宿主机的端口，默认 5432。变更时同步调整以上连接                                                |
-| `API_PORT`、`WEB_HTTP_PORT`  | 默认 3006 和 5178。若设置了 `VITE_API_TARGET`，同时核对代理目标                                             |
-| `DB_SYNCHRONIZE`             | 保持 `false`，通过迁移维护表结构                                                                            |
+| 配置                         | 作用                                                            |
+| ---------------------------- | --------------------------------------------------------------- |
+| `DATABASE_URL`               | 仅供迁移和离线转换使用                                          |
+| `DEV_APARTMENT_DATABASE_URL` | 必填。API 使用同库的受限账号。模板默认口令由启动脚本随机生成    |
+| `TEST_DATABASE_URL`          | 测试实例和临时库名前缀，独立于日常开发库                        |
+| `DB_PORT`                    | Docker 映射到宿主机的端口，默认 5432。变更时同步调整以上连接    |
+| `API_PORT`、`WEB_HTTP_PORT`  | 默认 3006 和 5178。若设置了 `VITE_API_TARGET`，同时核对代理目标 |
+| `DB_SYNCHRONIZE`             | 保持 `false`，通过迁移维护表结构                                |
 
 已配置的工作区直接运行 `pnpm dev`，再[检查启动结果](../README.md#4-验证启动结果)。以下步骤用于新建开发库或迁入数据，按需要选一条路径。
 
@@ -72,8 +72,6 @@ DB_SYNCHRONIZE=false
 下列命令适用于空库和已启用多租户的恢复副本。按顺序执行，任一步失败都先核对错误再继续。
 
 ```sh
-pnpm dev:setup
-APARTMENT_RUNTIME_USER=rental_hub_dev_app pnpm --filter @rental-hub/api apartment:prepare
 pnpm dev
 ```
 
@@ -107,7 +105,6 @@ dev_db pg_restore --list < "$archive" > /dev/null &&
 
 | 原库与目标             | 操作                                                                                                                        |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| 单组织，继续单组织开发 | 更新 `DATABASE_URL`，移除 `DEV_APARTMENT_DATABASE_URL`，执行 `pnpm dev` 补齐表结构并启动                                    |
 | 多租户，继续多租户开发 | [配置受限运行账号](#配置受限运行账号)，两条 URL 指向同一副本。恢复时未复制权限，需执行[迁移表结构并授权](#迁移表结构并授权) |
 | 单组织，转换为多租户   | 继续下一节，先完成归属转换再启动服务                                                                                        |
 
@@ -117,7 +114,7 @@ dev_db pg_restore --list < "$archive" > /dev/null &&
 
 1. 先[从备份恢复本地开发数据](#从备份恢复本地开发数据)，保留同一终端里的 `target` 和 `dev_db`。已有独立恢复副本时无需再次建库。将 `target` 设为该副本的完整库名。
 
-2. [配置受限运行账号](#配置受限运行账号)，将 `.env.local` 中两个 URL 的库名都改为恢复库名。运行 `pnpm dev:setup` 补齐副本的表结构。此时不要启动 API。用以下只读查询核对名单。
+2. [配置受限运行账号](#配置受限运行账号)，将 `.env.local` 中两个 URL 的库名都改为恢复库名。仅运行 `pnpm db:migrate` 补齐副本的表结构。转换前不要运行会自动执行授权的 `pnpm dev:setup`。此时不要启动 API。用以下只读查询核对名单。
 
    ```bash
    dev_db psql -U postgres -d "$target" -c 'SELECT id,account,"disabledAt" FROM users'
@@ -137,7 +134,7 @@ dev_db pg_restore --list < "$archive" > /dev/null &&
 
 4. 核对输出中的 `balances` 和 `quarantine`，比对各公寓的房间、租约、实际收付和两侧押金。没有可靠归属的记录保留在隔离表。核对通过后执行 `pnpm dev`，用原账号重新登录。逐套检查权限、房间数和经营流水。无需再次初始化。
 
-转换只接受规定格式的独立恢复库。重复执行已完成的转换不会重新分配成员。若要调整原始映射并重做，使用保留的备份另建副本。若需回到单组织环境，先停止应用，保留新库，恢复原 `DATABASE_URL` 并移除 `DEV_APARTMENT_DATABASE_URL`，再启动。两套库的后续写入不会自动合并。
+转换只接受规定格式的独立恢复库。重复执行已完成的转换不会重新分配成员。若要调整原始映射并重做，使用保留的备份另建副本。当前版本只接受已完成公寓归属转换的数据库。两套库的后续写入不会自动合并。
 
 ## 开发与验证
 
@@ -154,7 +151,7 @@ dev_db pg_restore --list < "$archive" > /dev/null &&
 | 后端架构、单测、真实数据库集成和 HTTP 测试 | `pnpm test:api`，也可单跑 `pnpm test:integration` 或 `pnpm test:e2e`     |
 | Excel 识别回归                             | `pnpm test:recognition`                                                  |
 
-全容器模式使用 [Compose Watch](../docker-compose.dev.yml) 和容器内的 `postgres` 地址，使用 `DB_NAME` 指定的库。它不会执行宿主机的多租户连接切换。验证多租户请使用根目录 `pnpm dev`。两种模式默认占用相同端口，不要同时启动。
+全容器模式使用 [Compose Watch](../docker-compose.dev.yml) 和容器内的 `postgres` 地址，使用 `DB_NAME` 指定的库。启动时同样先迁移和授权，再以受限账号运行 API。两种模式默认占用相同端口，不要同时启动。
 
 **接口变更**从 NestJS 控制器和 DTO 开始。运行 `pnpm codegen` 后提交 [openapi.json](../apps/api/openapi.json) 和 [客户端入口](../packages/api-client/src/index.ts) 的变更。生成目录 `packages/api-client/src/generated/` 不入库，前端直接使用生成的类型和 hooks。用 `pnpm codegen:check` 检查一致性。
 
@@ -172,7 +169,7 @@ pnpm test:operations
 
 | 现象                         | 先检查                                                                                                                   |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| 页面仍是原来的单组织界面     | 对比 5178 与 3006 的 `/api/v1/setup/status`，确认代理连到本项目。检查启动日志、两条 URL 和终端导出的变量，重启后重新登录 |
+| 页面仍是旧版本               | 对比 5178 与 3006 的 `/api/v1/setup/status`，确认代理连到本项目。检查启动日志、两条 URL 和终端导出的变量，重启后重新登录 |
 | 提示数据库授权模式不匹配     | 核对库名、独立角色和 `apartment:prepare` 结果。不要手改 `system_state` 或关闭行级隔离                                    |
 | 端口冲突或启动了另一份工作区 | 核对端口及 `VITE_API_TARGET`。需要独立实例时同时区分 `COMPOSE_PROJECT_NAME`、`DEV_DB_VOLUME` 和端口                      |
 | 找不到生成的客户端           | 在根目录执行 `pnpm dev:setup`，接口有变更时执行 `pnpm codegen`                                                           |

@@ -472,6 +472,21 @@ describe('平台、账号与公寓授权', () => {
       .get(admin + '/team')
       .set(ma)
       .expect(403);
+    const authorization = async (headers: ReturnType<typeof bearer>) =>
+      (
+        await client()
+          .get(admin + '/authorization')
+          .set(headers)
+          .expect(200)
+      ).body.data;
+    await client()
+      .get(admin + '/authorization')
+      .set(root)
+      .expect(401);
+    expect(await authorization(first)).toMatchObject({
+      isOwner: true,
+      permissions: ['*'],
+    });
     const transfer = () =>
       client()
         .post(admin + '/members/' + id + '/ownership')
@@ -484,6 +499,12 @@ describe('平台、账号与公寓授权', () => {
       .get(admin + '/team')
       .set(first)
       .expect(403);
+    expect(await authorization(first)).toMatchObject({ isOwner: false });
+    expect((await authorization(first)).permissions).not.toContain('*');
+    expect(await authorization(ma)).toMatchObject({
+      isOwner: true,
+      permissions: ['*'],
+    });
     const operatorId = (await getTeam(operatorHome)).members[1].membershipId;
     const ownCards = (
       await client()
@@ -570,6 +591,20 @@ describe('平台、账号与公寓授权', () => {
     const readOnly = await enter(root, a);
     await client().get(rooms).set(readOnly).expect(200);
     await addRoom(readOnly, a).expect(403);
+    const editViewer = (permission: string) =>
+      client()
+        .put(admin + '/roles/' + viewer.id)
+        .set(ma)
+        .send({ name: '只读房间', permissions: [permission] })
+        .expect(200);
+    await editViewer('ledger:view');
+    expect(await authorization(readOnly)).toMatchObject({
+      membershipId: joined,
+      permissions: ['ledger:view'],
+    });
+    await client().get(rooms).set(readOnly).expect(403);
+    await editViewer('room:view');
+    await client().get(rooms).set(readOnly).expect(200);
     await client()
       .put(admin + '/members/' + joined + '/roles')
       .set(ma)
@@ -579,6 +614,23 @@ describe('平台、账号与公寓授权', () => {
       .get(admin + '/settings')
       .set(readOnly)
       .expect(200);
+    await client()
+      .put(admin + '/members/' + joined + '/roles')
+      .set(ma)
+      .send({ roleId: viewer.id })
+      .expect(200);
+    await client()
+      .get(admin + '/settings')
+      .set(readOnly)
+      .expect(403);
+    expect(await authorization(readOnly)).toMatchObject({
+      roleId: viewer.id,
+      permissions: ['room:view'],
+    });
+    await client()
+      .get(admin + '/authorization')
+      .set(first)
+      .expect(401);
     await client().get(rooms).set(first).expect(401);
     const access = (enabled: boolean, expectedVersion: number) =>
       client()

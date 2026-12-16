@@ -1,5 +1,6 @@
 import {
   Get,
+  Req,
   Patch,
   Post,
   Delete,
@@ -17,10 +18,12 @@ import {
   ApiBearerAuth,
   ApiOperation,
 } from '@nestjs/swagger';
+import { Authenticated } from '../../common/decorators/authenticated.decorator';
 import { SessionScope } from '../../common/decorators/session-scope.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import {
+  ApartmentAuthorizationDto,
   ApartmentSettingsDto,
   TeamDto,
   CredentialDto,
@@ -49,6 +52,16 @@ export class ApartmentAdminController {
     private readonly sessions: ApartmentSessionService,
     private readonly team: ApartmentTeamService,
   ) {}
+
+  @Get('authorization')
+  @Authenticated()
+  @ApiOperation({ summary: '重新核验当前公寓身份和有效权限' })
+  @ApiOkResponse({ type: ApartmentAuthorizationDto })
+  authorization(
+    @Req() request: { apartmentAuthorization: ApartmentAuthorizationDto },
+  ) {
+    return request.apartmentAuthorization;
+  }
 
   @Get('settings')
   @RequirePermissions(PERMISSIONS.SETTINGS_MANAGE)

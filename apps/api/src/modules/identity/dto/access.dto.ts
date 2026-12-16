@@ -46,6 +46,13 @@ export class ApartmentChoiceDto {
   role: string;
   isOwner: boolean;
 }
+export class ApartmentAuthorizationDto {
+  membershipId: string;
+  roleId: string;
+  role: string;
+  isOwner: boolean;
+  permissions: string[];
+}
 export class ApartmentSessionDto extends ApartmentChoiceDto {
   apartmentToken: string;
   permissions: string[];

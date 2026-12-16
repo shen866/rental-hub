@@ -1,3 +1,4 @@
+import { businessTables } from '../src/database/business-scope';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { createApartmentPair } from './apartment-pair.fixture';
 import { businessContext } from '../src/shared/database/business-context';
@@ -16,6 +17,44 @@ describe('转换后公寓运行账号', () => {
       await task.stop();
   });
   afterAll(() => pair?.app.close());
+
+  it('新增实体必须纳入业务隔离或明确其全局用途', async () => {
+    const views = await pair.db.query<{ name: string }[]>(
+      `SELECT relname AS name FROM pg_class WHERE relnamespace='public'::regnamespace
+       AND relkind='v' AND 'security_invoker=true'=ANY(reloptions)`,
+    );
+    const classified = new Set([
+      ...businessTables,
+      'users',
+      'system_state',
+      'operation_audits',
+      'import_model_settings',
+      ...views.map((view) => view.name),
+    ]);
+    expect(
+      pair.db.entityMetadatas
+        .map((meta) => meta.tableName)
+        .filter((table) => !classified.has(table)),
+    ).toEqual([]);
+  });
+
+  it('所有带 scopeId 的业务表纳入清单并在运行连接上启用行级隔离', async () => {
+    const rows = await pair.db.query<
+      { name: string; active: boolean; required: boolean }[]
+    >(`
+      SELECT c.relname AS name,row_security_active(c.oid) AS active,a.attnotnull AS required
+      FROM pg_class c JOIN pg_attribute a ON a.attrelid=c.oid
+      WHERE c.relnamespace='public'::regnamespace AND c.relkind IN ('r','p')
+      AND a.attname='scopeId' AND NOT a.attisdropped ORDER BY c.relname`);
+    expect(rows.map((row) => row.name).sort()).toEqual(
+      [
+        ...businessTables,
+        'apartment_request_records',
+        'apartment_dispatch_claims',
+      ].sort(),
+    );
+    expect(rows.filter((row) => !row.active || !row.required)).toEqual([]);
+  });
 
   it('跨寓引用房东导致事务整体回滚，原合同与对方档案均保留', async () => {
     const { db, a, b } = pair;

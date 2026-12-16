@@ -13,6 +13,8 @@ import { Navigate, Outlet, useLocation, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ApiError,
+  getApartmentAdminControllerAuthorizationQueryKey,
+  useApartmentAdminControllerAuthorization,
   bindAccount,
   bindBusiness,
   type ApartmentSessionDto,
@@ -96,6 +98,60 @@ function useRouteHistory(
   }, [location, token, apartment]);
 }
 
+const authorizationIntervalMs = 30_000;
+
+/** 权限取决于当前成员。变更后销毁整页，避免旧抽屉、文件和查询结果在新岗位下复用。 */
+function useApartmentAuthorization(apartment?: ApartmentSessionDto) {
+  const { data, refetch } = useApartmentAdminControllerAuthorization({
+    query: {
+      queryKey: [
+        ...getApartmentAdminControllerAuthorizationQueryKey(),
+        apartment?.membershipId,
+        apartment && localStorage.getItem('apartmentEpoch'),
+      ],
+      enabled: !!apartment,
+      gcTime: 0,
+      retry: false,
+      refetchInterval: authorizationIntervalMs,
+      refetchOnWindowFocus: 'always',
+      refetchOnReconnect: 'always',
+    },
+    request: { cache: 'no-store' },
+  });
+  useEffect(() => {
+    if (!apartment) return;
+    function expired() {
+      window.location.replace(import.meta.env.BASE_URL + 'my-apartments');
+    }
+    function verify() {
+      void refetch({ cancelRefetch: false });
+    }
+    const current = data?.data;
+    if (
+      current &&
+      (current.membershipId !== apartment.membershipId ||
+        current.roleId !== apartment.roleId ||
+        current.role !== apartment.role ||
+        current.isOwner !== apartment.isOwner ||
+        current.permissions.length !== apartment.permissions.length ||
+        current.permissions.some(
+          (permission) => !apartment.permissions.includes(permission),
+        ))
+    ) {
+      expired();
+      return;
+    }
+    window.addEventListener('focus', verify);
+    window.addEventListener('apartment-forbidden', verify);
+    window.addEventListener('apartment-expired', expired);
+    return () => {
+      window.removeEventListener('focus', verify);
+      window.removeEventListener('apartment-forbidden', verify);
+      window.removeEventListener('apartment-expired', expired);
+    };
+  }, [apartment, data, refetch]);
+}
+
 /** 在同一来源下复用本地登录态。 */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -109,14 +165,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     setApartment(session);
   }, []);
-  useEffect(() => {
-    if (!apartment) return;
-    function expired() {
-      window.location.replace(import.meta.env.BASE_URL + 'my-apartments');
-    }
-    window.addEventListener('apartment-expired', expired);
-    return () => window.removeEventListener('apartment-expired', expired);
-  }, [apartment]);
+  useApartmentAuthorization(apartment);
   const [token, setToken] = useState(() => {
     const initial = localStorage.getItem('token');
     bindAccount(initial);
