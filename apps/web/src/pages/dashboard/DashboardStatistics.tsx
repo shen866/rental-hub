@@ -5,7 +5,7 @@ import MonthField from '../../components/MonthField';
 import { currentMonth, formatMoney } from '../../lib/format';
 import styles from './Dashboard.module.css';
 
-/** 展示所选月份的经营统计，仅有账单查看权限时展示月已收。 */
+/** 按月展示经营收入和成本，仅有账单查看权限时展示实收。 */
 export default function DashboardStatistics({
   month,
   onMonthChange,
@@ -20,17 +20,17 @@ export default function DashboardStatistics({
   canViewLedger: boolean;
 }) {
   const monthLabel = month === currentMonth() ? '本月' : '所选月';
-  const total = formatMoney(canViewLedger ? data?.grossProfit : monthCollected);
+  const collected = formatMoney(monthCollected);
   const metrics = [
     {
       label: '经营收入',
-      color: 'text-income',
+      color: 'text-income-on-summary',
       amount: data?.receivable,
       estimate: data?.expectedReceivable,
     },
     {
       label: '经营成本',
-      color: 'text-expense',
+      color: 'text-expense-on-summary',
       amount: data?.payable,
       estimate: data?.expectedPayable,
     },
@@ -40,32 +40,38 @@ export default function DashboardStatistics({
   const showBars =
     scale > 0 && metrics.every(({ amount }) => amount != null && amount >= 0);
   return (
-    <section aria-label="经营统计" className={'card-frame ' + styles.summary}>
-      <div className={styles.profit}>
-        <div className={styles.heading}>
-          <h2>
-            <HistogramOutline aria-hidden="true" />
-            {canViewLedger ? `${monthLabel}经营毛利` : '当月实收'}
-          </h2>
-          <MonthField
-            appearance="borderless"
-            value={month}
-            onChange={onMonthChange}
-          />
-        </div>
-        <div className={styles.balance}>
-          <strong data-long={total.length > 12 || undefined}>{total}</strong>
-          {canViewLedger && (
-            <BusinessLink to={'/apartment-operations?period=' + month}>
-              {'本公寓经营明细'}
+    <section aria-label="经营统计" className={styles.summary}>
+      <div className={styles.heading}>
+        <h2>
+          {canViewLedger ? (
+            <BusinessLink
+              className="inline-flex items-center gap-1 min-h-11 text-inherit no-underline hover:underline"
+              to={'/apartment-operations?period=' + month}
+            >
+              本公寓经营明细
               <RightOutline aria-hidden="true" />
             </BusinessLink>
+          ) : (
+            <>
+              <HistogramOutline aria-hidden="true" />
+              当月实收
+            </>
           )}
-        </div>
-        {canViewLedger && data && data.writeOffLoss > 0 && (
-          <small>已扣核销损失 {formatMoney(data.writeOffLoss)}</small>
-        )}
+        </h2>
+        <MonthField
+          appearance="borderless"
+          value={month}
+          onChange={onMonthChange}
+        />
       </div>
+      {!canViewLedger && (
+        <strong
+          className={styles.collected}
+          data-long={collected.length > 12 || undefined}
+        >
+          {collected}
+        </strong>
+      )}
       {canViewLedger && (
         <dl className={styles.metrics}>
           {metrics.map(({ label, amount, estimate, color }) => (
@@ -84,9 +90,7 @@ export default function DashboardStatistics({
                   </span>
                 )}
                 {estimate != null && estimate !== 0 && (
-                  <small className="text-muted">
-                    含待出账预计额 {formatMoney(estimate)}
-                  </small>
+                  <small>含待出账预计额 {formatMoney(estimate)}</small>
                 )}
               </dd>
             </div>

@@ -1,11 +1,10 @@
-import { useContext, useId } from 'react';
-import { LocationOutline, RightOutline } from 'antd-mobile-icons';
+import { useId } from 'react';
+import { RightOutline } from 'antd-mobile-icons';
 import {
   useDashboardControllerSummary,
   type Apartment,
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
-import { PageIdentity } from '../../components/PageIdentity';
 import { BusinessLink } from '../../lib/businessRoutes';
 import { formatMoney } from '../../lib/format';
 import { apartmentStatusLabels } from '../../lib/labels';
@@ -19,8 +18,7 @@ export default function DashboardEntries({
 }: {
   property?: Apartment;
 }) {
-  const { apartment, user } = useAuth();
-  const identity = useContext(PageIdentity);
+  const { user } = useAuth();
   const pages = useApartmentPages('dashboard');
   const id = useId();
   const summary = useDashboardControllerSummary(
@@ -33,8 +31,7 @@ export default function DashboardEntries({
       },
     },
   );
-  const current = apartment;
-  if (!current) return null;
+  if (!pages.length) return null;
   const { rooms, leases, statements } = summary.data?.data ?? {};
   const vacant = rooms?.find((item) => item.status === 'VACANT')?.count ?? 0;
   const active = leases?.find((item) => item.status === 'ACTIVE')?.count ?? 0;
@@ -66,25 +63,7 @@ export default function DashboardEntries({
       : ['基本资料'],
   };
   return (
-    <section className={styles.overview} aria-label="公寓概况">
-      <div className="flex items-center gap-2 mb-2">
-        <button
-          type="button"
-          className="flex flex-1 items-center gap-1 min-h-11 min-w-0 bg-transparent text-inherit border-0 p-0 text-left text-ui-secondary"
-          onClick={identity?.inspect}
-          aria-label={`${current.name} · ${current.address}，核对当前公寓`}
-        >
-          <LocationOutline className="shrink-0 text-lg" aria-hidden="true" />
-          <span className="line-clamp-2 break-all">
-            {current.address || '公寓信息'}
-          </span>
-        </button>
-        {
-          <span className="rounded-md px-2 py-1 max-w-[32%] break-all text-ui-meta bg-white/15">
-            {apartment.role}
-          </span>
-        }
-      </div>
+    <section aria-label="公寓概况">
       <div className={styles.entries}>
         {pages.map(({ title, path, icon: Icon }) => (
           <BusinessLink
@@ -108,7 +87,7 @@ export default function DashboardEntries({
       {summary.isError && (
         <button
           type="button"
-          className="min-h-11 -mb-3 bg-transparent border-0 text-inherit"
+          className="min-h-11 bg-transparent border-0 text-brand-ink"
           onClick={() => void summary.refetch()}
         >
           重新加载统计

@@ -796,6 +796,7 @@ try {
   await mobile.page.waitForURL('**/a/*/dashboard');
   await verifyDashboard(mobile.page);
   await mobile.see('本公寓经营明细');
+  assert.equal(await mobile.page.getByText(/经营毛利/).count(), 0);
   const overview = mobile.page.getByRole('region', { name: '公寓概况' });
   await overview.getByText('共 3 间').waitFor();
   await overview.getByText('有效 0 份').waitFor();
@@ -829,7 +830,28 @@ try {
       }),
       '公寓名称未居中 ' + width,
     );
-    for (const name of ['公寓概况', '待办事项', '经营统计']) {
+    const headerCard = mobile.page.getByRole('region', {
+      name: '公寓信息',
+      exact: true,
+    });
+    await headerCard.getByRole('region', { name: '经营统计' }).waitFor();
+    const boxes = await overview
+      .getByRole('link')
+      .evaluateAll((links) =>
+        links.map((link) => link.getBoundingClientRect().toJSON()),
+      );
+    assert.equal(boxes.length, 4);
+    const [rooms, leases, bills, property] = boxes;
+    assert(
+      rooms.top === leases.top &&
+        bills.top === property.top &&
+        rooms.bottom <= bills.top &&
+        rooms.left === bills.left &&
+        leases.left === property.left &&
+        rooms.right <= leases.left,
+      '公寓入口应按两行两列排列 ' + width,
+    );
+    for (const name of ['公寓信息', '公寓概况', '待办事项', '经营统计']) {
       const card = mobile.page.getByRole('region', { name, exact: true });
       await card.waitFor();
       const issues = await card.evaluate((el) => {

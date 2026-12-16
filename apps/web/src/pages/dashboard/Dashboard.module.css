@@ -3,20 +3,19 @@
 @layer components {
   .overview {
     @apply relative overflow-hidden rounded-ui-summary px-3 pt-2 pb-3 md:px-4 md:pb-4;
+    container-type: inline-size;
     background:
       url('./apartment-floor-plan.svg') no-repeat right top / auto 90%,
       var(--summary-gradient);
     color: var(--summary-ink);
   }
   .entries {
-    @apply grid grid-cols-2 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none gap-px bg-line rounded-xl overflow-hidden tabular-nums;
+    @apply grid grid-cols-2 auto-rows-fr gap-px bg-line rounded-xl overflow-hidden tabular-nums;
     & a {
       @apply flex flex-col gap-1.5 min-w-0 px-3 py-3 bg-surface text-ink no-underline hover:bg-surface-info active:bg-surface-info;
       overflow-wrap: anywhere;
       &:last-child:nth-child(odd) {
-        @variant max-lg {
-          grid-column: 1 / -1;
-        }
+        grid-column: 1 / -1;
       }
       &:focus-visible {
         outline-offset: -3px;
@@ -41,7 +40,7 @@
       @apply text-brand-ink text-ui-secondary font-semibold;
     }
     & small {
-      @apply text-ui-meta text-muted;
+      @apply text-ui-meta text-muted whitespace-nowrap;
     }
   }
   .launcher {
@@ -66,40 +65,23 @@
     @apply grid-cols-3;
   }
 
-  .statistics {
-    @apply grid min-w-0 gap-(--section-gap) lg:grid-cols-2;
-    overflow-anchor: none;
-    &:empty {
-      display: none;
-    }
-    & > :last-child:nth-child(odd) {
-      grid-column: 1 / -1;
-    }
-  }
-
-  .card,
-  .summary {
-    @apply flex flex-col min-w-0 bg-surface tabular-nums;
+  .card {
+    @apply flex flex-col min-w-0 bg-surface tabular-nums px-4 pt-2 pb-4;
     container-type: inline-size;
     & :is(button, a) {
       scroll-margin-block: 96px;
     }
     & a {
-      @apply min-h-11 no-underline;
+      @apply min-h-11 no-underline rounded-lg hover:bg-surface-info active:bg-surface-info;
       color: inherit;
       &:focus-visible {
         outline: 2px solid currentColor;
         outline-offset: -2px;
       }
     }
-  }
-  .card {
-    @apply px-4 pt-2 pb-4;
+
     & [data-emphasis] {
       @apply text-brand-ink bg-surface-info;
-    }
-    & a {
-      @apply rounded-lg hover:bg-surface-info active:bg-surface-info;
     }
   }
   .breakdown {
@@ -166,63 +148,41 @@
   }
 
   .summary {
-    @apply overflow-hidden;
-  }
-  .profit {
-    @apply relative isolate flex flex-col grow justify-center px-4 pt-2 pb-4 overflow-hidden;
-    background: var(--summary-gradient);
-    color: var(--summary-ink);
+    @apply tabular-nums;
+    border-top: 1px solid var(--summary-divider);
     --adm-button-text-color: var(--summary-ink);
-    &::after {
-      content: '';
-      position: absolute;
-      z-index: -1;
-      width: 56%;
-      aspect-ratio: 1;
-      top: 45%;
-      right: -12%;
-      border-radius: 50%;
-      box-shadow:
-        0 0 0 22px rgb(255 255 255 / 5%),
-        0 0 0 50px rgb(255 255 255 / 4%),
-        0 0 0 82px rgb(255 255 255 / 3%);
-    }
     & h2,
     & h2 svg {
       color: inherit;
     }
   }
-  .balance {
-    @apply flex flex-wrap items-center justify-between gap-x-2;
-    & strong {
-      @apply font-bold leading-ui-display whitespace-nowrap;
-      font-size: clamp(1.5rem, 9cqi, var(--text-total));
-      &[data-long] {
-        font-size: clamp(1rem, 7cqi, var(--text-total));
-      }
-    }
-    & a {
-      @apply flex items-center gap-1 text-ui-secondary ms-auto;
+  @container (max-width: 300px) {
+    .summary h2 a {
+      @apply text-ui-secondary;
       & svg {
         @apply text-ui-meta;
       }
-      &:is(:hover, :active) {
-        text-decoration: underline;
-      }
+    }
+  }
+  .collected {
+    @apply block font-bold leading-ui-display whitespace-nowrap;
+    font-size: clamp(1.5rem, 9cqi, var(--text-total));
+    &[data-long] {
+      font-size: clamp(1rem, 7cqi, var(--text-total));
     }
   }
   .summary small {
-    @apply block mt-1 text-ui-meta;
+    @apply block mt-1 text-ui-meta text-(--summary-ink);
     overflow-wrap: anywhere;
   }
   .metrics {
-    @apply flex flex-wrap gap-4 m-0 p-4;
+    @apply flex flex-wrap gap-4 m-0 pt-1 pb-1;
     & > div {
       flex: 1 0 7rem;
       min-width: min-content;
     }
     & dt {
-      @apply text-muted text-ui-secondary;
+      @apply text-ui-secondary;
     }
     & dd {
       @apply m-0 mt-1;
@@ -232,7 +192,7 @@
       white-space: nowrap;
     }
     & .track {
-      @apply mt-2 h-1;
+      @apply mt-2 h-1 bg-(--summary-divider);
     }
   }
   .track {
