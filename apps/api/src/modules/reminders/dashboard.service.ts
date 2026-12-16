@@ -14,6 +14,7 @@ import { Lease } from '../leases/entities/lease.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import type {
   CardSummaryDto,
+  DashboardQueryDto,
   LeaseCountDto,
   RoomCountDto,
 } from './dashboard.dto';
@@ -57,19 +58,24 @@ export class DashboardService {
     return result;
   }
 
-  /** 各组分别校验查看权限，不请求无权数据。 */
-  async summary(permissions: string[], month?: string) {
-    if (!businessContext.getStore()?.membershipId)
-      throw new NotFoundException();
+  /** 独立公寓只使用已授权的会话范围，单组织必须指定一套公寓。 */
+  async summary(
+    permissions: string[],
+    { apartmentId, billingMonth }: DashboardQueryDto,
+  ) {
+    if (process.env.APARTMENT_MODE === 'true') {
+      if (!businessContext.getStore()?.membershipId || apartmentId)
+        throw new NotFoundException();
+    } else if (!apartmentId) throw new NotFoundException();
     const [rooms, leases, statements] = await Promise.all([
       hasPermission(permissions, PERMISSIONS.ROOM_VIEW)
-        ? this.rooms()
+        ? this.rooms(apartmentId)
         : undefined,
       hasPermission(permissions, PERMISSIONS.LEASE_VIEW)
-        ? this.leases()
+        ? this.leases(apartmentId)
         : undefined,
       hasPermission(permissions, PERMISSIONS.BILL_VIEW)
-        ? this.bills.statementSummary(month)
+        ? this.bills.statementSummary(billingMonth, apartmentId)
         : undefined,
     ]);
     return { rooms, leases, statements };
@@ -120,20 +126,23 @@ export class DashboardService {
     }
   }
 
-  private rooms() {
-    return this.db
+  /** 仅统计已纳入管理的房间，范围与房间列表一致。 */
+  private rooms(apartmentId?: string) {
+    const query = this.db
       .getRepository(Room)
       .createQueryBuilder('room')
       .select('room.status', 'status')
       .addSelect('COUNT(*)::int', 'count')
       .where('(room."importBatchId" IS NULL OR room."managedAt" IS NOT NULL)')
-      .groupBy('room.status')
-      .getRawMany<RoomCountDto>();
+      .groupBy('room.status');
+    if (apartmentId)
+      query.andWhere('room."apartmentId" = :apartmentId', { apartmentId });
+    return query.getRawMany<RoomCountDto>();
   }
 
   /** 合同状态互斥，履约计划仅统计仍占用房间的租约。 */
-  private leases() {
-    return this.db
+  private leases(apartmentId?: string) {
+    const query = this.db
       .getRepository(Lease)
       .createQueryBuilder('lease')
       .select('lease.status', 'status')
@@ -153,7 +162,11 @@ export class DashboardService {
       .where(
         `NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED')`,
       )
-      .groupBy('lease.status')
-      .getRawMany<LeaseCountDto>();
+      .groupBy('lease.status');
+    if (apartmentId)
+      query
+        .innerJoin('lease.room', 'room')
+        .andWhere('room."apartmentId" = :apartmentId', { apartmentId });
+    return query.getRawMany<LeaseCountDto>();
   }
 }

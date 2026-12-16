@@ -53,8 +53,10 @@ export default function PrimaryPageLayout({
       >
         <div
           className={
-            'primary-page-inner flex min-h-13 items-center justify-between ' +
-            (compact ? 'gap-1' : 'gap-3')
+            'primary-page-inner min-h-13 items-center ' +
+            (identity?.centered
+              ? 'grid grid-cols-[44px_minmax(0,1fr)_44px] gap-1'
+              : 'flex justify-between ' + (compact ? 'gap-1' : 'gap-3'))
           }
         >
           {identity?.back}
@@ -62,7 +64,11 @@ export default function PrimaryPageLayout({
             aria-label={title}
             className={
               'min-w-0 whitespace-nowrap leading-ui-display font-semibold' +
-              (compact ? ' flex-1' : '')
+              (identity?.centered
+                ? ' text-center truncate'
+                : compact
+                  ? ' flex-1'
+                  : '')
             }
           >
             {identity?.label ? (
@@ -82,7 +88,6 @@ export default function PrimaryPageLayout({
             )}
           </h1>
           {actions}
-          {identity?.home}
           {identity?.menu}
         </div>
       </header>

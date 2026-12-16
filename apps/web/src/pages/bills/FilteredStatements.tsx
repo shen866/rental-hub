@@ -5,7 +5,6 @@ import {
   type BillsControllerStatementsView,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import usePageState from '../../hooks/usePageState';
 import useCardList from '../../hooks/useCardList';
 import BillStatementCard from './BillStatementCard';
 import { statementViewLabels } from './statement-status';
@@ -14,18 +13,24 @@ import { statementViewLabels } from './statement-status';
 export default function FilteredStatements({
   view,
   month,
+  apartmentId,
+  search,
+  setSearch,
   onClear,
 }: {
   view: BillsControllerStatementsView;
   month?: string;
+  apartmentId?: string;
+  search: string;
+  setSearch: (value: string) => void;
   onClear: () => void;
 }) {
-  const [search, setSearch] = usePageState('filteredKeyword', '');
   const list = useCardList(
     billsControllerStatements,
     getBillsControllerStatementsQueryKey,
     {
       view,
+      apartmentId,
       billingMonth: month,
       keyword: search.trim() || undefined,
       pageSize: 24,

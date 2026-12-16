@@ -16,7 +16,7 @@ export default function ApartmentOverview({
   const query = useLedgerControllerApartmentPeriod(apartmentId, { period });
   const data = query.data?.data;
   return (
-    <section className="grid gap-2 mt-3 pt-3 [border-top:1px_solid_var(--line)]">
+    <section className="grid gap-2 pt-3">
       <div className="grid grid-cols-[1fr_auto] items-center gap-2">
         <h2>经营概况</h2>
         <MonthField value={period} onChange={onPeriodChange} />

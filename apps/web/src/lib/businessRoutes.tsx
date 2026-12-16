@@ -42,7 +42,7 @@ export function apartmentPath(path: string, id: string) {
     return prefix + '/manage/preferences' + suffix;
   if (pathname === '/settings/fee-types')
     return prefix + '/manage/fee-types' + suffix;
-  if (pathname === '/more') return prefix + '/manage' + suffix;
+  if (pathname === '/more') return prefix + '/dashboard' + suffix;
   if (pathname === '/apartment-operations')
     return prefix + '/finance/overview' + suffix;
   const group = pathname.split('/')[1];

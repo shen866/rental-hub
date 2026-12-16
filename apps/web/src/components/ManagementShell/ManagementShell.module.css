@@ -84,20 +84,9 @@
     }
   }
 
-  .back,
-  .tool {
-    @apply shrink-0 min-h-11 min-w-11 border-0 bg-transparent rounded-lg text-ink no-underline grid place-content-center justify-items-center p-0 active:bg-surface-info;
-  }
-
   .back {
+    @apply shrink-0 min-h-11 min-w-11 border-0 bg-transparent rounded-lg text-ink no-underline grid place-content-center justify-items-center p-0 active:bg-surface-info;
     @apply -ms-3 text-[22px];
-  }
-
-  .tool {
-    @apply text-ui-meta text-brand-ink gap-0.5;
-  }
-  .tool svg {
-    @apply text-[20px];
   }
 
   .navIcon {

@@ -18,7 +18,7 @@ import {
   TaskFormContext,
 } from '../DetailPageLayout/footer-context';
 import { trapTabFocus } from '../../lib/trap-tab-focus';
-import OverlayContentLayout from './OverlayContentLayout';
+import OverlayHeader from './OverlayHeader';
 
 export type ResponsiveOverlayProps = {
   visible: boolean;
@@ -349,15 +349,18 @@ export default function ResponsiveOverlay({
           : 'max-h-[inherit] overflow-y-auto overscroll-contain outline-none'
       }
     >
-      <OverlayContentLayout
-        scrollable={drawer}
+      <div
         ref={setLayout}
-        title={label}
-        onClose={close}
-        action={action}
+        className={
+          drawer
+            ? 'sheet-scroll min-h-0 overflow-y-auto overscroll-contain lg:flex-1'
+            : 'sheet-scroll'
+        }
       >
+        <OverlayHeader title={label} onClose={close} className="mb-2" />
         <div ref={mountContent} className="contents" />
-      </OverlayContentLayout>
+        {action && <footer className="task-actions">{action}</footer>}
+      </div>
       {drawer && (
         <div
           ref={setPageFooter}

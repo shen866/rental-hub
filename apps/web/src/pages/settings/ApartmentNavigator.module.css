@@ -1,12 +1,6 @@
 @reference '../../global.css';
 
 @layer components {
-  .trigger {
-    @apply shrink-0 min-h-11 min-w-11 grid place-content-center justify-items-center gap-0.5 p-0 border-0 bg-transparent text-brand-ink text-ui-meta rounded-lg active:bg-surface-info;
-  }
-  .trigger svg {
-    @apply text-[20px];
-  }
   .directory {
     @apply grid gap-4 py-2 text-left;
   }

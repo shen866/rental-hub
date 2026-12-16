@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { AppstoreOutline } from 'antd-mobile-icons';
 import { useParams } from 'react-router-dom';
-import CompactTaskOverlay from '../../components/CompactTaskOverlay';
+import ResponsiveOverlay from '../../components/ResponsiveOverlay/ResponsiveOverlay';
 import { apartmentPath, BusinessLink } from '../../lib/businessRoutes';
 import useDirectActions from '../dashboard/useDirectActions';
 import type useApartmentMenu from './useApartmentMenu';
@@ -30,7 +30,7 @@ export default function ApartmentNavigator({
     items: { path: string; label: string; icon: ReactNode }[];
   }[] = [
     {
-      title: '查看与管理',
+      title: '常用页面',
       items: pages.map(({ key, title, icon }) => ({
         path: key,
         label: title,
@@ -62,7 +62,7 @@ export default function ApartmentNavigator({
     <>
       <button
         type="button"
-        className={styles.trigger}
+        className="page-header-tool"
         aria-label="全部功能"
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -71,7 +71,8 @@ export default function ApartmentNavigator({
         <AppstoreOutline aria-hidden="true" />
         菜单
       </button>
-      <CompactTaskOverlay
+      <ResponsiveOverlay
+        presentation="drawer"
         label="全部功能"
         visible={open}
         onClose={() => setOpen(false)}
@@ -102,7 +103,7 @@ export default function ApartmentNavigator({
             </section>
           ))}
         </nav>
-      </CompactTaskOverlay>
+      </ResponsiveOverlay>
     </>
   );
 }

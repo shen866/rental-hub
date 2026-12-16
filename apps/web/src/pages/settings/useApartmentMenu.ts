@@ -17,10 +17,10 @@ import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 
 /** 工作台、功能面板和桌面侧栏共用同一组本寓首页入口。 */
-export function useApartmentPages() {
+export function useApartmentPages(surface: 'dashboard' | 'navigation') {
   const { user, apartment } = useAuth();
   const { propertyId } = useParams();
-  const base = '/apartments/' + propertyId;
+  const base = '/apartments/' + (apartment?.apartmentId ?? propertyId);
   return apartment || propertyId
     ? [
         {
@@ -44,17 +44,19 @@ export function useApartmentPages() {
           visible: hasPermission(user, 'bill:view'),
         },
         {
-          title: apartment ? '管理' : '公寓档案',
-          path: apartment ? '/more' : base,
-          icon: SetOutline,
-          visible: !!apartment || hasPermission(user, 'apartment:view'),
+          title: '公寓档案',
+          path: base,
+          icon: LocationOutline,
+          visible:
+            (!apartment || surface === 'dashboard') &&
+            hasPermission(user, 'apartment:view'),
         },
       ].filter((item) => item.visible)
     : [];
 }
 
 /** 经营事项、核账和公寓管理分别按当前成员权限展示，零待办时仍能找到历史记录。 */
-export default function useApartmentMenu(compact = false) {
+export default function useApartmentMenu(compact: boolean) {
   const { user, apartment } = useAuth();
 
   if (!apartment) return [];

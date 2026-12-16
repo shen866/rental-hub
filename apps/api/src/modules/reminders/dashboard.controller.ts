@@ -31,9 +31,6 @@ export class DashboardController {
   @ApiOperation({ summary: '当前公寓房态、合同和整单状态统计' })
   @ApiOkResponse({ type: DashboardSummaryDto })
   summary(@CurrentUser() user: User, @Query() query: DashboardQueryDto) {
-    return this.dashboard.summary(
-      user.role?.permissions ?? [],
-      query.billingMonth,
-    );
+    return this.dashboard.summary(user.role?.permissions ?? [], query);
   }
 }

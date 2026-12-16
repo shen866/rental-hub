@@ -1,4 +1,3 @@
-import { useApartmentsControllerGetById } from '@rental-hub/api-client';
 import { Button } from 'antd-mobile';
 import { useAuth } from '../../auth/AuthContext';
 import { useBusinessNavigate } from '../../lib/businessRoutes';
@@ -8,15 +7,7 @@ import { hasPermission } from '../../lib/permissions';
 export default function ApartmentSetup() {
   const { apartment, user } = useAuth();
   const navigate = useBusinessNavigate();
-  const profile = useApartmentsControllerGetById(apartment?.apartmentId ?? '', {
-    query: { enabled: !!apartment && hasPermission(user, 'apartment:view') },
-  });
-  if (
-    !apartment ||
-    !profile.data?.data ||
-    profile.data.data.status !== 'PREPARING'
-  )
-    return null;
+  if (!apartment) return null;
   const rooms =
     hasPermission(user, 'room:manage') && hasPermission(user, 'room:view');
   const contracts =

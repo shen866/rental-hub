@@ -22,6 +22,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import useCardList from '../../hooks/useCardList';
 import useListStatusCounts from '../../hooks/useListStatusCounts';
+import ApartmentStatistics from '../dashboard/ApartmentStatistics';
 import LeaseListCard from './LeaseListCard';
 
 const skeletonDelayMs = 220;
@@ -199,7 +200,22 @@ export default function LeasesPage() {
   }
 
   return (
-    <PrimaryPageLayout title={moduleLabels.rental}>
+    <PrimaryPageLayout
+      title={moduleLabels.rental}
+      actions={
+        canView &&
+        (apartment || propertyId) && (
+          <ApartmentStatistics
+            title="租约"
+            onSelect={(status, activity) => {
+              setKeyword('');
+              setPanelFilters({ sortBy: panelFilters.sortBy, activity });
+              setSegment(status ?? 'ALL');
+            }}
+          />
+        )
+      }
+    >
       {!canView && (
         <Card className="card-frame">
           <p className="supporting-text">当前账号没有查看租约的权限。</p>

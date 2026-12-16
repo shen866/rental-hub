@@ -8,7 +8,6 @@ import { BusinessLink } from '../../lib/businessRoutes';
 import { currentMonth } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import ApartmentOverview from '../apartments/detail/overview/ApartmentOverview';
-import ApartmentRoomSummary from '../apartments/ApartmentRoomSummary';
 import DashboardEntries from './DashboardEntries';
 
 /** 单组织下使用公寓编号查询房源和月度数据，团队与系统设置仍归组织管理。 */
@@ -58,7 +57,7 @@ export default function PropertyDashboardPage() {
     },
   ].filter((action) => action.visible);
   return (
-    <PrimaryPageLayout title="工作台">
+    <PrimaryPageLayout title={property?.name ?? '公寓'}>
       {!can('apartment:view') ? (
         <p>当前账号没有查看公寓的权限。</p>
       ) : (
@@ -88,17 +87,15 @@ export default function PropertyDashboardPage() {
                   </div>
                 </section>
               )}
-              <section className="card-frame bg-surface p-4">
-                <h2 className="section-heading">房源概览</h2>
-                <ApartmentRoomSummary apartment={property} />
-                {property.status === 'OPERATING' && can('ledger:view') && (
+              {property.status === 'OPERATING' && can('ledger:view') && (
+                <div className="card-frame bg-surface px-4 pb-4">
                   <ApartmentOverview
                     apartmentId={propertyId}
                     period={month}
                     onPeriodChange={setMonth}
                   />
-                )}
-              </section>
+                </div>
+              )}
             </>
           )}
         </AsyncContent>

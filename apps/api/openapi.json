@@ -7964,6 +7964,16 @@
         "operationId": "DashboardController_summary",
         "parameters": [
           {
+            "name": "apartmentId",
+            "required": false,
+            "in": "query",
+            "description": "单组织模式下指定公寓，公寓模式使用当前会话。",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "billingMonth",
             "required": false,
             "in": "query",

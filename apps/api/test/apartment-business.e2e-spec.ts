@@ -167,6 +167,7 @@ describe('受限账号逐寓经营', () => {
       amount: amount / 10,
     });
     const summary = (await get('dashboard/summary').expect(200)).body.data;
+    await get('dashboard/summary?apartmentId=' + randomUUID()).expect(404);
     expect(summary.rooms).toContainEqual({ status: 'OCCUPIED', count: 1 });
     expect(summary.leases).toContainEqual(
       expect.objectContaining({ status: 'ACTIVE', count: 1 }),

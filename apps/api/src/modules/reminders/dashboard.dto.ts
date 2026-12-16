@@ -28,6 +28,11 @@ export class CardQueryDto {
 }
 
 export class DashboardQueryDto {
+  /** 单组织模式下指定公寓，公寓模式使用当前会话。 */
+  @IsOptional()
+  @IsUUID()
+  apartmentId?: string;
+
   /** 不传时汇总所有交租月份。 */
   @IsOptional()
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/)

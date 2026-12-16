@@ -68,6 +68,35 @@ describe('租约列表', () => {
     expect((await list({ pageSize: 1 })).body.data.items[0].id).toBe(recent.id);
   });
 
+  it('单组织工作台按公寓统计房态、租约和待收整单', async () => {
+    const startDate = startOfDay(businessDateStart()).format('YYYY-MM-DD');
+    const { req, apartmentId } = await createPaidLease(app, headers, {
+      startDate,
+      paymentAmount: 0,
+    });
+    const other = await createPaidLease(app, headers, { startDate });
+    const summary = () =>
+      req.get('/api/v1/staff/dashboard/summary').set(headers);
+    await summary().expect(404);
+    const { body } = await summary().query({ apartmentId }).expect(200);
+    expect(body.data.rooms).toHaveLength(2);
+    expect(body.data.rooms).toContainEqual({ status: 'OCCUPIED', count: 1 });
+    expect(body.data.leases).toMatchObject([{ status: 'ACTIVE', count: 1 }]);
+    expect(body.data.statements).toContainEqual({
+      view: 'COLLECTIBLE',
+      count: 1,
+      amount: 2000,
+    });
+    const paid = await summary()
+      .query({ apartmentId: other.apartmentId })
+      .expect(200);
+    expect(paid.body.data.statements).toContainEqual({
+      view: 'COLLECTIBLE',
+      count: 0,
+      amount: 0,
+    });
+  });
+
   it.each([
     ['MONTHLY', 1127.5, 1000, 105.5],
     ['QUARTERLY', 390.5, 333.33, 35.17],

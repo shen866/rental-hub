@@ -1,16 +1,30 @@
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import TaskLinks from '../../components/TaskLinks';
-import { useApartmentsControllerGetById } from '@rental-hub/api-client';
+import {
+  RoomsControllerListStatus,
+  useApartmentsControllerGetById,
+} from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import PrimaryPageLayout from '../../components/PrimaryPageLayout';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
+import usePageState from '../../hooks/usePageState';
+import ApartmentStatistics from '../dashboard/ApartmentStatistics';
 import ApartmentRooms from './detail/rooms/ApartmentRooms';
 
 /** 公寓已在登录或切换时确定，房间直接按楼层展示，无需再次选择。 */
 export default function CurrentRoomsPage() {
   const { propertyId } = useParams();
   const { apartment, user } = useAuth();
+  const [params] = useSearchParams();
+  const [keyword, setKeyword] = usePageState('roomNumber', '');
+  const [status, setStatus] = usePageState<RoomsControllerListStatus | ''>(
+    'roomStatus',
+    () =>
+      Object.values(RoomsControllerListStatus).find(
+        (value) => value === params.get('status'),
+      ) ?? '',
+  );
   const apartmentId = apartment?.apartmentId ?? propertyId ?? '';
   const profile = hasPermission(user, 'apartment:view');
   const view = hasPermission(user, 'room:view');
@@ -18,16 +32,29 @@ export default function CurrentRoomsPage() {
     query: { enabled: !!apartmentId && profile },
   });
   if (!apartmentId) return null;
-  const status = (query.data?.data || undefined)?.status;
+  const propertyStatus = (query.data?.data || undefined)?.status;
   const mode =
-    status === 'CLOSED'
+    propertyStatus === 'CLOSED'
       ? 'terminated'
-      : status === 'PREPARING'
+      : propertyStatus === 'PREPARING'
         ? 'evaluating'
         : 'operating';
   const manage = hasPermission(user, 'room:manage') && mode !== 'terminated';
   return (
-    <PrimaryPageLayout title="房间">
+    <PrimaryPageLayout
+      title="房间"
+      actions={
+        view && (
+          <ApartmentStatistics
+            title="房间"
+            onSelect={(value) => {
+              setKeyword('');
+              setStatus(value);
+            }}
+          />
+        )
+      }
+    >
       <TaskLinks
         label="房间相关任务"
         items={[
@@ -76,6 +103,10 @@ export default function CurrentRoomsPage() {
         {view ? (
           <ApartmentRooms
             apartmentId={apartmentId}
+            keyword={keyword}
+            setKeyword={setKeyword}
+            status={status}
+            setStatus={setStatus}
             mode={mode}
             canManage={manage}
             onChanged={() => {

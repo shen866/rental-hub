@@ -55,7 +55,6 @@ import CurrentRoomsPage from './pages/apartments/CurrentRoomsPage';
 import InvitationsPage from './pages/access/InvitationsPage';
 import ProvisionPage from './pages/access/ProvisionPage';
 import AccountPage from './pages/access/AccountPage';
-import ApartmentMenuPage from './pages/settings/ApartmentMenuPage';
 import MyPage from './pages/settings/MyPage';
 
 const queryClient = new QueryClient({
@@ -71,10 +70,6 @@ function businessRoutes(scoped: boolean) {
       <Route element={<ManagementShell />}>
         <Route path={path('/dashboard')} element={<DashboardPage />} />
         <Route
-          path={path('/more')}
-          element={scoped ? <ApartmentMenuPage /> : <MyPage />}
-        />
-        <Route
           path={path('/apartments')}
           element={scoped ? <CurrentRoomsPage /> : <ApartmentsPage />}
         />
@@ -88,12 +83,17 @@ function businessRoutes(scoped: boolean) {
               element={<Navigate to="dashboard" replace />}
             />
             <Route
+              path="/a/:scopeId/manage"
+              element={<Navigate to="../dashboard" relative="path" replace />}
+            />
+            <Route
               path={path('/rooms/pricing')}
               element={<Navigate to="../batch" relative="path" replace />}
             />
           </>
         ) : (
           <>
+            <Route path="/more" element={<MyPage />} />
             <Route
               path="/apartments/:propertyId/dashboard"
               element={<PropertyDashboardPage />}

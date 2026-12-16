@@ -151,10 +151,20 @@ async function checkout(d, m) {
   await m.page.waitForURL('**/apartments');
   await m.click('青松验收公寓');
   await m.page.waitForURL('**/apartments/*/dashboard');
-  await m.see('工作台');
+  await m.page
+    .getByRole('heading', { name: '青松验收公寓', exact: true })
+    .waitFor();
+  const overview = m.page.getByRole('region', { name: '公寓概况' });
+  await overview.getByText('有效 1 份').waitFor();
+  await overview.getByText('¥3,600.00').waitFor();
   await m.click('账单');
   await m.page.waitForURL('**/apartments/*/bills');
   await m.see('¥3,600.00');
+  await m.press(m.page.getByRole('button', { name: '账单统计' }));
+  const stats = m.page.getByRole('region', { name: '账单状态' });
+  await m.press(stats.getByRole('button', { name: /未收齐.*3,600/ }));
+  await m.see('全部月份 · 未收齐');
+  await m.click('按月查看');
   await m.press(m.page.getByText(/ZD-/).first());
   await m.page.waitForURL('**/bills/*');
   await m.click('登记收款');

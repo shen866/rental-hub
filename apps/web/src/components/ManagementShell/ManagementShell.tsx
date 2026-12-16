@@ -39,7 +39,7 @@ export default function ManagementShell() {
     query: { enabled: !!propertyId && hasPermission(user, 'apartment:view') },
   });
   const groups = useApartmentMenu(!desktop);
-  const pages = useApartmentPages();
+  const pages = useApartmentPages('navigation');
   const property = apartment ?? (profile.data?.data || undefined);
   const inside = !!apartment || !!propertyId;
   const root = apartment ? '/my-apartments' : '/apartments';
@@ -128,7 +128,7 @@ export default function ManagementShell() {
                   我的公寓
                 </span>
                 <span className="mt-3 line-clamp-2 break-all">
-                  {property?.name ?? '公寓工作台'}
+                  {property?.name ?? '公寓'}
                 </span>
                 <span className="mt-1 line-clamp-2 text-ui-meta text-muted font-normal">
                   {[property?.address, user?.role?.name]
@@ -222,12 +222,7 @@ export default function ManagementShell() {
                       <LeftOutline aria-hidden="true" />
                     </button>
                   ),
-                  home: inside && !isDashboard && !desktop && (
-                    <BusinessLink className={styles.tool} to={dashboard}>
-                      <AppOutline aria-hidden="true" />
-                      工作台
-                    </BusinessLink>
-                  ),
+                  centered: inside && isDashboard,
                   menu: inside && !desktop && (
                     <ApartmentNavigator
                       pages={tabs}

@@ -5,7 +5,7 @@ export const PageIdentity = createContext<
       label?: ReactNode;
       inspect?: () => void;
       back: ReactNode;
-      home?: ReactNode;
+      centered: boolean;
       menu?: ReactNode;
     }
   | undefined

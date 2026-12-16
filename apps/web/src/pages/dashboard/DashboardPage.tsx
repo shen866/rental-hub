@@ -4,6 +4,7 @@ import { Button } from 'antd-mobile';
 import { BillOutline, FileOutline, UserOutline } from 'antd-mobile-icons';
 import { BusinessLink, useBusinessNavigate } from '../../lib/businessRoutes';
 import {
+  useApartmentsControllerGetById,
   useLedgerControllerOverview,
   useSetupControllerGetStatus,
   usePaymentsControllerSummary,
@@ -13,9 +14,9 @@ import DashboardEntries from './DashboardEntries';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import { currentMonth } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
+import useApartmentSwitch from '../../auth/useApartmentSwitch';
 import { hasPermission } from '../../lib/permissions';
 import DashboardStatistics from './DashboardStatistics';
-import ApartmentStatistics from './ApartmentStatistics';
 import DashboardRoomStatistics from './DashboardRoomStatistics';
 import ApartmentSetup from './ApartmentSetup';
 import DashboardActions from './DashboardActions';
@@ -27,6 +28,7 @@ import styles from './Dashboard.module.css';
 export default function DashboardPage() {
   const navigate = useBusinessNavigate();
   const { user, apartment } = useAuth();
+  const { hasPendingPayment } = useApartmentSwitch();
 
   const [month, setMonth] = usePageState('month', currentMonth);
 
@@ -35,6 +37,9 @@ export default function DashboardPage() {
   const canViewBills = hasPermission(user, 'bill:view');
   const organizationName =
     useSetupControllerGetStatus().data?.data.organizationName;
+  const profile = useApartmentsControllerGetById(apartment?.apartmentId ?? '', {
+    query: { enabled: !!apartment && hasPermission(user, 'apartment:view') },
+  });
   const overview = useLedgerControllerOverview(
     { period: month },
     { query: { enabled: canViewLedger } },
@@ -45,6 +50,7 @@ export default function DashboardPage() {
     { query: { enabled: canViewBills && !canViewLedger } },
   );
 
+  const property = profile.data?.data || undefined;
   const statistics = canViewLedger ? overview : payments;
   const reports = [
     {
@@ -72,7 +78,7 @@ export default function DashboardPage() {
 
   return (
     <PrimaryPageLayout
-      title={apartment ? '工作台' : '经营总览'}
+      title={apartment?.name ?? '经营总览'}
       actions={
         !apartment && (
           <Button
@@ -111,9 +117,28 @@ export default function DashboardPage() {
           ))}
         </nav>
       )}
-      {apartment && <DashboardEntries />}
+      {apartment && <DashboardEntries property={property} />}
+      {hasPendingPayment && (
+        <div role="alert" className="card-frame bg-surface p-4">
+          <strong>上笔收付款结果待核对</strong>
+          <p>请先核对本公寓流水，避免重复收付。</p>
+          {canViewBills || hasPermission(user, 'expense:view') ? (
+            <BusinessLink
+              className="inline-flex min-h-11 items-center"
+              to="/payments"
+            >
+              前往核对
+            </BusinessLink>
+          ) : (
+            <p>请联系有流水权限的成员核对后再切换公寓。</p>
+          )}
+        </div>
+      )}
+      {apartment && !apartment.permissions.length && (
+        <p>当前岗位没有业务权限，请联系公寓所有者。</p>
+      )}
       {apartment && <DashboardActions />}
-      {apartment && <ApartmentSetup />}
+      {apartment && property?.status === 'PREPARING' && <ApartmentSetup />}
       {apartment && tasks}
       <div className={styles.statistics}>
         {(canViewBills || canViewLedger) && (
@@ -131,7 +156,7 @@ export default function DashboardPage() {
             />
           </AsyncContent>
         )}
-        {apartment ? <ApartmentStatistics /> : <DashboardRoomStatistics />}
+        {!apartment && <DashboardRoomStatistics />}
       </div>
       {!apartment && tasks}
       {!apartment && <DashboardActions />}

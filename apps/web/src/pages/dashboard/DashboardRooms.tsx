@@ -1,6 +1,5 @@
 import type { RoomCountDto } from '@rental-hub/api-client';
-import { KeyOutline, RightOutline } from 'antd-mobile-icons';
-import { BusinessLink } from '../../lib/businessRoutes';
+import { KeyOutline } from 'antd-mobile-icons';
 import { roomStatusLabels } from '../../lib/labels';
 import styles from './Dashboard.module.css';
 
@@ -31,28 +30,29 @@ function distribution(
   return `conic-gradient(${stops.join(', ')})`;
 }
 
-/** 标题右侧进入房间列表，图例直接打开相应房态。 */
-export default function DashboardRooms({ rooms }: { rooms: RoomCountDto[] }) {
+/** 点选图例后在当前列表查看相应房态。 */
+export default function DashboardRooms({
+  rooms,
+  onSelect,
+}: {
+  rooms: RoomCountDto[];
+  onSelect: (status: RoomCountDto['status']) => void;
+}) {
   const total = rooms.reduce((n, row) => n + row.count, 0);
-  const segments = Object.entries(colors).map(([status, color]) => ({
-    status,
-    color,
-    count: rooms.find((row) => row.status === status)?.count ?? 0,
-  }));
+  const segments = (Object.keys(colors) as (keyof typeof colors)[]).map(
+    (status) => ({
+      status,
+      color: colors[status],
+      count: rooms.find((row) => row.status === status)?.count ?? 0,
+    }),
+  );
   return (
-    <section
-      className={'card-frame ' + styles.card}
-      aria-labelledby="rooms-heading"
-    >
+    <section className={styles.breakdown} aria-labelledby="rooms-heading">
       <div className={styles.heading}>
         <h2 id="rooms-heading">
           <KeyOutline aria-hidden="true" />
           房间状态
         </h2>
-        <BusinessLink to="/apartments">
-          全部房间
-          <RightOutline aria-hidden="true" />
-        </BusinessLink>
       </div>
       <div className={styles.rooms}>
         <div
@@ -65,17 +65,18 @@ export default function DashboardRooms({ rooms }: { rooms: RoomCountDto[] }) {
         </div>
         <div className={styles.legend}>
           {segments.map(({ status, color, count }) => (
-            <BusinessLink
+            <button
+              type="button"
               key={status}
-              to={'/apartments?status=' + status}
+              onClick={() => onSelect(status)}
               data-emphasis={status === 'VACANT' || undefined}
             >
               <span>
                 <i style={{ background: color }} aria-hidden="true" />
-                {status === 'VACANT' ? '空房数量' : roomStatusLabels[status]}
+                {roomStatusLabels[status]}
               </span>
               <strong>{count}</strong>
-            </BusinessLink>
+            </button>
           ))}
         </div>
       </div>

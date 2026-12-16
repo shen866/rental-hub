@@ -28,6 +28,7 @@ import useBillStatements from './useBillStatements';
 import FilteredStatements from './FilteredStatements';
 import BillStatementCard from './BillStatementCard';
 import BatchMeterReadingPopup from './BatchMeterReadingPopup';
+import ApartmentStatistics from '../dashboard/ApartmentStatistics';
 import PendingBillsSummary from './PendingBillsSummary';
 import { exportStatements } from './export-statements';
 import { statementStatus } from './statement-status';
@@ -47,7 +48,7 @@ export default function BillsPage() {
   const canExport = !apartment || hasPermission(user, 'data:export');
   const [params] = useSearchParams();
   const [view, setView] = usePageState('statementView', () =>
-    apartment
+    apartment || apartmentId
       ? Object.values(BillsControllerStatementsView).find(
           (key) => key === params.get('view'),
         )
@@ -64,6 +65,14 @@ export default function BillsPage() {
       ? requestedMonth
       : currentMonth;
   });
+  const [viewMonth, setViewMonth] = usePageState<string | undefined>(
+    'statementViewMonth',
+    () => (params.has('month') ? month : undefined),
+  );
+  const [filteredKeyword, setFilteredKeyword] = usePageState(
+    'filteredKeyword',
+    '',
+  );
   const [status, setStatus] = usePageState('status', '未收齐');
   const [sort, setSort] = usePageState('sort', 'issued');
   const [moreOpen, setMoreOpen] = useState(false);
@@ -149,14 +158,35 @@ export default function BillsPage() {
     setLimit(DISPLAY_BATCH);
   }
   return (
-    <PrimaryPageLayout title={moduleLabels.billing}>
+    <PrimaryPageLayout
+      title={moduleLabels.billing}
+      actions={
+        canView &&
+        (apartment || apartmentId) && (
+          <ApartmentStatistics
+            title="账单"
+            onSelect={(next, period) => {
+              setFilteredKeyword('');
+              setViewMonth(period);
+              setView(next);
+            }}
+          />
+        )
+      }
+    >
       {!canView ? (
         <p>当前账号没有查看账单的权限。</p>
       ) : view ? (
         <FilteredStatements
           view={view}
-          month={params.has('month') ? month : undefined}
-          onClear={() => setView(undefined)}
+          month={viewMonth}
+          apartmentId={apartmentId}
+          search={filteredKeyword}
+          setSearch={setFilteredKeyword}
+          onClear={() => {
+            if (viewMonth) selectMonth(viewMonth);
+            setView(undefined);
+          }}
         />
       ) : (
         <>

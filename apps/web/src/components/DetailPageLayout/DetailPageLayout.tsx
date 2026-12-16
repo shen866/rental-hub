@@ -16,6 +16,7 @@ import { useScrolledPastHeader } from '../../hooks/useScrolledPastHeader';
 import { trapTabFocus } from '../../lib/trap-tab-focus';
 import { PageFooterContext } from './footer-context';
 import { PageIdentity } from '../PageIdentity';
+import OverlayHeader from '../ResponsiveOverlay/OverlayHeader';
 import styles from './DetailPageLayout.module.css';
 
 type PageTabs = {
@@ -117,56 +118,66 @@ export default function DetailPageLayout({
       }
       aria-label={title}
     >
-      <header className={styles.header} ref={headerRef ?? ownHeaderRef}>
-        <NavBar
-          className={`page-navbar ${styles.inner}`}
-          back={null}
-          right={
-            identity && (
-              <div className="flex items-center justify-end">
-                {identity.inspect && (
-                  <Button
-                    size="large"
-                    fill="none"
-                    onClick={identity.inspect}
-                    aria-label="核对当前公寓"
-                  >
-                    <LocationOutline aria-hidden="true" />
-                  </Button>
-                )}
-                {inShell && identity.menu}
-              </div>
-            )
-          }
-          left={
-            onBack && (
-              <Button
-                ref={(button) => {
-                  // NavBar 的左侧插槽自带按钮角色，保留内部原生按钮作为唯一返回入口。
-                  const slot = button?.nativeElement?.parentElement;
-                  if (slot?.getAttribute('role') === 'button')
-                    slot.removeAttribute('role');
-                }}
-                fill="none"
-                size="large"
-                aria-label={backLabel}
-                onClick={onBack}
-              >
-                <LeftOutline aria-hidden="true" />
-              </Button>
-            )
-          }
-        >
-          <h1 className="m-0 truncate text-ink" title={title}>
-            {title}
-          </h1>
-          {currentSubtitle && (
-            <span className="block truncate text-muted text-ui-meta font-semibold">
-              {currentSubtitle}
-            </span>
-          )}
-        </NavBar>
-      </header>
+      {drawer || localTask ? (
+        <OverlayHeader
+          ref={headerRef ?? ownHeaderRef}
+          className={styles.inner + ' pt-[env(safe-area-inset-top)]'}
+          heading="h1"
+          title={title}
+          onClose={onBack}
+        />
+      ) : (
+        <header className={styles.header} ref={headerRef ?? ownHeaderRef}>
+          <NavBar
+            className={`page-navbar ${styles.inner}`}
+            back={null}
+            right={
+              identity && (
+                <div className="flex items-center justify-end">
+                  {identity.inspect && (
+                    <Button
+                      size="large"
+                      fill="none"
+                      onClick={identity.inspect}
+                      aria-label="核对当前公寓"
+                    >
+                      <LocationOutline aria-hidden="true" />
+                    </Button>
+                  )}
+                  {inShell && identity.menu}
+                </div>
+              )
+            }
+            left={
+              onBack && (
+                <Button
+                  ref={(button) => {
+                    // NavBar 的左侧插槽自带按钮角色，保留内部原生按钮作为唯一返回入口。
+                    const slot = button?.nativeElement?.parentElement;
+                    if (slot?.getAttribute('role') === 'button')
+                      slot.removeAttribute('role');
+                  }}
+                  fill="none"
+                  size="large"
+                  aria-label={backLabel}
+                  onClick={onBack}
+                >
+                  <LeftOutline aria-hidden="true" />
+                </Button>
+              )
+            }
+          >
+            <h1 className="m-0 truncate text-ink" title={title}>
+              {title}
+            </h1>
+            {currentSubtitle && (
+              <span className="block truncate text-muted text-ui-meta font-semibold">
+                {currentSubtitle}
+              </span>
+            )}
+          </NavBar>
+        </header>
+      )}
       <div className={styles.scroll} ref={scrollRef}>
         <div className={`page-sections ${styles.inner} ${styles.body}`}>
           {tabs && (

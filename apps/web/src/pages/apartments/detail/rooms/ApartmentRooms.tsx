@@ -9,13 +9,13 @@ import {
 } from 'antd-mobile';
 import { useState } from 'react';
 import { useBusinessNavigate } from '../../../../lib/businessRoutes';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import useCardList from '../../../../hooks/useCardList';
 import { roomStatusLabels } from '../../../../lib/labels';
 import {
   roomsControllerList,
   getRoomsControllerListQueryKey,
-  RoomsControllerListStatus,
+  type RoomsControllerListStatus,
   type Room,
 } from '@rental-hub/api-client';
 import usePopupTarget from '../../../../hooks/usePopupTarget';
@@ -34,26 +34,25 @@ export default function ApartmentRooms({
   mode,
   onChanged,
   canManage,
+  keyword,
+  setKeyword,
+  status,
+  setStatus,
 }: {
   apartmentId: string;
   mode: ApartmentRoomMode;
   onChanged: () => void;
   canManage: boolean;
+  keyword: string;
+  setKeyword: (keyword: string) => void;
+  status: RoomsControllerListStatus | '';
+  setStatus: (status: RoomsControllerListStatus | '') => void;
 }) {
   const { scopeId } = useParams();
   const navigate = useBusinessNavigate();
   const [view, setView] = usePageState<'matrix' | 'list'>('view', 'matrix');
   const [actionRoomId, setActionRoomId] = useState<string | null>(null);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
-  const [params] = useSearchParams();
-  const [keyword, setKeyword] = usePageState('roomNumber', '');
-  const [status, setStatus] = usePageState<RoomsControllerListStatus | ''>(
-    'roomStatus',
-    () =>
-      Object.values(RoomsControllerListStatus).find(
-        (value) => value === params.get('status'),
-      ) ?? '',
-  );
   const filtered = !!(status || keyword.trim());
   const query = useCardList(
     roomsControllerList,
