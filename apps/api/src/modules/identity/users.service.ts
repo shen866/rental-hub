@@ -1,7 +1,11 @@
 import { businessContext } from '../../shared/database/business-context';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { EntityManager, IsNull, Repository } from 'typeorm';
 import { User } from './entities/user.entity';
 
 @Injectable()
@@ -28,6 +32,7 @@ export class UsersService {
       select: {
         id: true,
         account: true,
+        smsRegistered: true,
         username: true,
         phone: true,
         disabledAt: true,
@@ -38,6 +43,10 @@ export class UsersService {
       },
       where: { id },
     });
+  }
+
+  accountExists(account: string) {
+    return this.usersRepository.existsBy({ account });
   }
 
   /** 仅认证流程显式加载密码散列。 */
@@ -59,15 +68,78 @@ export class UsersService {
       .getOne();
   }
 
-  async updateProfile(id: string, username: string, phone?: string | null) {
-    await this.usersRepository.update(id, { username: username.trim(), phone });
+  /** 已验证号码作为登录账号。注册不授予平台权限或公寓成员资格。 */
+  async registerPhone(
+    manager: EntityManager,
+    phone: string,
+    username: string,
+    passwordHash: string,
+  ) {
+    await manager.query(
+      'SELECT pg_advisory_xact_lock(hashtextextended($1,3))',
+      [phone],
+    );
+    const [user] = await manager.query<{ id: string }[]>(
+      `INSERT INTO users(account,phone,username,"passwordHash","smsRegistered")
+       VALUES ($1,$1,$2,$3,true) ON CONFLICT (account) DO NOTHING RETURNING id`,
+      [phone, username.trim(), passwordHash],
+    );
+    if (!user) throw new ConflictException('账号已存在，请登录或联系管理员');
+    await this.claimInvitations(manager, user.id, phone);
+    return user.id;
   }
 
-  /** 仅在核对原密码期间账号状态未变化时更新，避免并发改密覆盖先提交的新密码。 */
+  private async claimInvitations(
+    manager: EntityManager,
+    id: string,
+    phone: string,
+  ) {
+    await manager.query(
+      'UPDATE apartment_invitations SET "targetUserId"=$1,"targetPhone"=NULL WHERE "targetPhone"=$2 AND "closedAt" IS NULL AND "expiresAt">now()',
+      [id, phone],
+    );
+  }
+
+  /** 申请仅绑定本人已验证的新号码，密码、账号状态或手机号变化都会令原申请失效。 */
+  async requestPhoneReview(manager: EntityManager, user: User, phone: string) {
+    const [row] = await manager.query<{ id: string }[]>(
+      `INSERT INTO phone_appeals("userId",phone,version)
+ SELECT id,$2,"sessionVersion" FROM users WHERE id=$1 AND "sessionVersion"=$3 AND "disabledAt" IS NULL AND "smsRegistered" AND account<>$2
+ AND NOT EXISTS(SELECT FROM system_admin WHERE "userId"=$1)
+ ON CONFLICT ("userId") DO UPDATE SET id=gen_random_uuid(),phone=excluded.phone,version=excluded.version,"expiresAt"=excluded."expiresAt" RETURNING id`,
+      [user.id, phone, user.sessionVersion],
+    );
+    if (!row) throw new ConflictException('当前账号无法通过普通申诉更换号码');
+    return row.id;
+  }
+
+  /** 验证后的手机号成为唯一登录标识，换号不改变用户 ID。 */
+  async bindPhone(
+    manager: EntityManager,
+    user: Pick<User, 'id' | 'sessionVersion'>,
+    phone: string,
+  ) {
+    await manager.query(
+      'SELECT pg_advisory_xact_lock(hashtextextended($1,3))',
+      [phone],
+    );
+    const [updated] = await manager.query<unknown[]>(
+      'WITH changed AS (UPDATE users SET account=$1,phone=$1,"smsRegistered"=true,"sessionVersion"="sessionVersion"+1 WHERE id=$2 AND "sessionVersion"=$3 AND "disabledAt" IS NULL RETURNING id) SELECT id FROM changed',
+      [phone, user.id, user.sessionVersion],
+    );
+    if (!updated) throw new ConflictException('账号状态已变化，请重新登录');
+    await this.claimInvitations(manager, user.id, phone);
+  }
+
+  async updateProfile(id: string, username: string) {
+    await this.usersRepository.update(id, { username: username.trim() });
+  }
+  /** 仅在验证身份期间账号状态未变化时更新，避免并发改密覆盖先提交的新密码。 */
   async updatePassword(
     id: string,
     passwordHash: string,
     sessionVersion: number,
+    transaction?: EntityManager,
   ): Promise<void> {
     const criteria = { id, sessionVersion, disabledAt: IsNull() };
     const changes = {
@@ -75,16 +147,11 @@ export class UsersService {
       passwordChangedAt: new Date(),
       sessionVersion: sessionVersion + 1,
     };
-    const result = await this.usersRepository.manager.transaction(
-      async (manager) => {
-        const updated = await manager.update(User, criteria, changes);
-        if (updated.affected)
-          await manager.query('DELETE FROM account_tokens WHERE "userId"=$1', [
-            id,
-          ]);
-        return updated;
-      },
-    );
+    const write = (manager: EntityManager) =>
+      manager.update(User, criteria, changes);
+    const result = transaction
+      ? await write(transaction)
+      : await this.usersRepository.manager.transaction(write);
     if (!result.affected)
       throw new UnauthorizedException('账号状态已变化，请重新登录');
   }

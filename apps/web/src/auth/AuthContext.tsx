@@ -244,6 +244,7 @@ export function RequireAuth() {
   const account =
     path === '/account' ||
     path === '/account/password' ||
+    path === '/account/phone' ||
     path === '/my-apartments' ||
     path.startsWith('/my-apartments/');
   const platform = path === '/platform' || path.startsWith('/platform/');

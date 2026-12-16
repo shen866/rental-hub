@@ -65,8 +65,11 @@ export default function ProvisionPage() {
         error={self.error}
         onRetry={() => void self.refetch()}
       >
-        {!self.data?.data.grants.includes('create') ? (
-          <p>当前账号没有创建公寓的资格。</p>
+        {!create.data &&
+        self.data &&
+        self.data.data.apartments >= 0 &&
+        self.data.data.owned >= self.data.data.apartments ? (
+          <p>已达到公寓数量上限，请联系系统管理员。</p>
         ) : create.data ? (
           <Button
             block

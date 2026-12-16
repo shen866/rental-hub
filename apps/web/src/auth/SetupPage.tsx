@@ -18,7 +18,7 @@ type SetupFields = {
   setupToken?: string;
 };
 
-/** 创建首个平台管理员账号。 */
+/** 创建首个系统管理员账号。 */
 export default function SetupPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -58,7 +58,7 @@ export default function SetupPage() {
         title={<h2>首次使用设置</h2>}
       >
         <p className="supporting-text">
-          {'创建首位平台管理员。建寓资格需另行授予。'}
+          {'创建首位系统管理员。建寓资格需另行授予。'}
         </p>
         <Form
           className="card-full-width"
@@ -77,24 +77,25 @@ export default function SetupPage() {
             </Form.Submit>
           }
         >
-          <Form.Section title={'平台管理员'}>
+          <Form.Section title={'系统管理员'}>
             <div className="form-field-pair">
               <Form.Item
                 name="account"
-                label="登录账号"
+                label="管理员手机号"
                 rules={[
                   {
                     required: true,
-                    pattern: /^\S+$/,
-                    message: '请输入不含空格的账号',
+                    pattern: /^1[3-9]\d{9}$/,
+                    message: '请输入正确的手机号',
                   },
                 ]}
               >
                 <Input
                   className="field-input"
-                  maxLength={100}
+                  maxLength={11}
+                  type="tel"
                   autoComplete="username"
-                  placeholder="自定义登录账号"
+                  placeholder="首次登录后完成短信验证"
                 />
               </Form.Item>
               <Form.Item

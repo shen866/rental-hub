@@ -22,6 +22,11 @@ export function validateEnv(
         .enum(['development', 'production', 'test'])
         .default('development'),
       API_PORT: z.string().regex(/^\d+$/, '必须是数字').default('3006'),
+      SPUG_SMS_TEMPLATE_CODE: z
+        .string()
+        .trim()
+        .regex(/^[a-zA-Z0-9_-]*$/)
+        .optional(),
       JWT_SECRET: z.string().min(1, '不能为空'),
       JWT_EXPIRES_IN: z.string().min(1, '不能为空').default('30d'),
       BCRYPT_SALT_ROUNDS: z.string().regex(/^\d+$/, '必须是数字').default('10'),

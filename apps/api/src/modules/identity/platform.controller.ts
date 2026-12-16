@@ -1,6 +1,5 @@
 import {
   Get,
-  Post,
   Put,
   Patch,
   Body,
@@ -11,7 +10,6 @@ import {
 } from '@nestjs/common';
 import {
   ApiOkResponse,
-  ApiCreatedResponse,
   ApiTags,
   ApiBearerAuth,
   ApiOperation,
@@ -21,10 +19,15 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import {
   PlatformUserDto,
-  CredentialDto,
-  NewAccountDto,
+  PhoneAppealDto,
+  SaveSystemRoleDto,
+  AssignSystemRolesDto,
+  HandoverDto,
+  SaveQuotaDto,
+  SystemOverviewDto,
+  QuotaDto,
+  SystemRolesDto,
   ReasonDto,
-  GrantDto,
   ToggleDto,
   PlatformApartmentDto,
   AccessStatusDto,
@@ -44,41 +47,89 @@ export class PlatformController {
   constructor(private readonly platform: PlatformService) {}
 
   @Get('users')
-  @ApiOperation({ summary: '查账号与授权' })
+  @ApiOperation({ summary: '查看用户、系统角色与额度' })
   @ApiOkResponse({ type: PlatformUserDto, isArray: true })
   users(@CurrentUser() user: User) {
     return this.platform.users(user);
   }
 
-  @Post('users')
-  @ApiOperation({ summary: '开户并签发激活凭证' })
-  @ApiCreatedResponse({ type: CredentialDto })
-  open(@CurrentUser() user: User, @Body() dto: NewAccountDto) {
-    return this.platform.open(user, dto);
+  @Get('appeals')
+  @ApiOperation({ summary: '待人工核验的换号申请' })
+  @ApiOkResponse({ type: PhoneAppealDto, isArray: true })
+  appeals(@CurrentUser() user: User) {
+    return this.platform.appeals(user);
+  }
+  @Put('appeals/:id')
+  @ApiOperation({ summary: '系统管理员核验并处理换号申请' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  reviewAppeal(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ToggleDto,
+  ) {
+    return this.platform.reviewAppeal(user, id, dto);
   }
 
-  @Post('users/:id/credentials')
-  @ApiOperation({ summary: '重新签发一次性凭证' })
-  @ApiCreatedResponse({ type: CredentialDto })
-  reissue(
+  @Get('overview')
+  @ApiOperation({ summary: '系统资源使用情况' })
+  @ApiOkResponse({ type: SystemOverviewDto })
+  overview(@CurrentUser() user: User) {
+    return this.platform.overview(user);
+  }
+  @Get('roles')
+  @ApiOperation({ summary: '角色与权限目录' })
+  @ApiOkResponse({ type: SystemRolesDto })
+  roles(@CurrentUser() user: User) {
+    return this.platform.roles(user);
+  }
+  @Put('roles')
+  @ApiOperation({ summary: '保存系统角色' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  saveRole(@CurrentUser() user: User, @Body() dto: SaveSystemRoleDto) {
+    return this.platform.saveRole(user, dto);
+  }
+  @Put('roles/:id/retire')
+  @ApiOperation({ summary: '删除未分配角色' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  retireRole(
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ReasonDto,
   ) {
-    return this.platform.reissue(user, id, dto.reason);
+    return this.platform.retireRole(user, id, dto.reason);
   }
-
-  @Put('users/:id/grants')
-  @ApiOperation({ summary: '修改平台权限或建寓资格' })
+  @Put('users/:id/roles')
+  @ApiOperation({ summary: '分配系统角色' })
   @ApiOkResponse({ type: SuccessResponseDto })
-  grant(
+  assign(
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: GrantDto,
+    @Body() dto: AssignSystemRolesDto,
   ) {
-    return this.platform.changeAccount(user, id, dto, dto.permission);
+    return this.platform.assign(user, id, dto);
   }
-
+  @Put('users/:id/handover')
+  @ApiOperation({ summary: '交接系统管理员' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  handover(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: HandoverDto,
+  ) {
+    return this.platform.handover(user, id, dto);
+  }
+  @Get('defaults')
+  @ApiOperation({ summary: '系统默认额度' })
+  @ApiOkResponse({ type: QuotaDto })
+  defaults(@CurrentUser() user: User) {
+    return this.platform.defaults(user);
+  }
+  @Put('quotas')
+  @ApiOperation({ summary: '调整资源额度' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  quotas(@CurrentUser() user: User, @Body() dto: SaveQuotaDto) {
+    return this.platform.quotas(user, dto);
+  }
   @Patch('users/:id/status')
   @ApiOperation({ summary: '停用或恢复账号' })
   @ApiOkResponse({ type: SuccessResponseDto })

@@ -11,6 +11,14 @@ const timestampFormat = new Intl.DateTimeFormat('sv-SE', {
   hourCycle: 'h23',
 });
 
+/** 仅用于展示，保留区号、尾号及旧账号原文。 */
+export function maskPhone(value?: string | null) {
+  return (value ?? '').replace(
+    /^(\s*(?:\+?86[ -]?)?1[3-9]\d)[ -]?\d{4}[ -]?(\d{4}\s*)$/,
+    '$1****$2',
+  );
+}
+
 export function formatMoney(value?: number | null) {
   if (value == null) return '—';
   return `¥${value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

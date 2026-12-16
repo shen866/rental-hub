@@ -168,6 +168,8 @@ function providerName(
 export default function ImportModelPage() {
   const goBack = usePageBack();
   const grants = useAccountAccessControllerSelf().data?.data.grants;
+  const canEdit = !!grants?.some((g) => g === 'admin' || g === 'modelEdit');
+  const canProbe = !!grants?.some((g) => g === 'admin' || g === 'modelProbe');
   const allowed = !!grants?.some((g) => g === 'model' || g === 'admin');
   const client = useQueryClient();
   const query = useImportModelControllerGet({ query: { enabled: allowed } });
@@ -195,9 +197,11 @@ export default function ImportModelPage() {
     )
       remove.mutate({ id: item.id });
   };
-  if (allowed && editor)
+  if (allowed && (canEdit || canProbe) && editor)
     return (
       <ModelEditor
+        canEdit={canEdit}
+        canProbe={canProbe}
         item={editor === 'new' ? undefined : editor}
         close={() => setEditor(undefined)}
       />
@@ -224,7 +228,7 @@ export default function ImportModelPage() {
               <Switch
                 aria-label="启用大模型建议"
                 checked={!!data?.enabled}
-                disabled={busy || !models.length}
+                disabled={!canEdit || busy || !models.length}
                 onChange={(enabled) => toggle.mutate({ data: { enabled } })}
               />
             </div>
@@ -238,7 +242,7 @@ export default function ImportModelPage() {
             <h2 className="m-0 text-base font-semibold">
               模型配置{models.length ? ' · ' + models.length : ''}
             </h2>
-            {models.length > 0 && (
+            {canEdit && models.length > 0 && (
               <Button
                 className="brand-foreground"
                 color="primary"
@@ -253,13 +257,15 @@ export default function ImportModelPage() {
           {!models.length && (
             <div className="card-frame bg-surface p-4 text-center">
               <Empty description="暂无模型配置" />
-              <Button
-                color="primary"
-                disabled={busy}
-                onClick={() => setEditor('new')}
-              >
-                新增模型
-              </Button>
+              {canEdit && (
+                <Button
+                  color="primary"
+                  disabled={busy}
+                  onClick={() => setEditor('new')}
+                >
+                  新增模型
+                </Button>
+              )}
             </div>
           )}
           {models.map((item) => {
@@ -272,7 +278,7 @@ export default function ImportModelPage() {
                 className="card-frame"
                 aria-label={`模型 ${name} · ${item.model} 的操作`}
                 actions={[
-                  ...(!item.isDefault
+                  ...(canEdit && !item.isDefault
                     ? [
                         {
                           key: 'default',
@@ -282,19 +288,27 @@ export default function ImportModelPage() {
                         },
                       ]
                     : []),
-                  {
-                    key: 'edit',
-                    text: '编辑',
-                    disabled: busy,
-                    onClick: () => setEditor(item),
-                  },
-                  {
-                    key: 'delete',
-                    text: '删除',
-                    danger: true,
-                    disabled: busy,
-                    onClick: () => void confirmDelete(item),
-                  },
+                  ...(canEdit || canProbe
+                    ? [
+                        {
+                          key: 'edit',
+                          text: canEdit ? '编辑' : '测试连接',
+                          disabled: busy,
+                          onClick: () => setEditor(item),
+                        },
+                      ]
+                    : []),
+                  ...(canEdit
+                    ? [
+                        {
+                          key: 'delete',
+                          text: '删除',
+                          danger: true,
+                          disabled: busy,
+                          onClick: () => void confirmDelete(item),
+                        },
+                      ]
+                    : []),
                 ]}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -335,9 +349,13 @@ export default function ImportModelPage() {
 
 /** 连接探测只发送固定文本。编辑时按配置 ID 复用已加密密钥。 */
 function ModelEditor({
+  canEdit,
+  canProbe,
   item,
   close,
 }: {
+  canEdit: boolean;
+  canProbe: boolean;
   item?: ImportModelViewDto;
   close: () => void;
 }) {
@@ -377,7 +395,8 @@ function ModelEditor({
   const draftKey = Form.useWatch('apiKey', form)?.trim();
   const clearKey = Form.useWatch('clearKey', form);
   const modelId = Form.useWatch('model', form) ?? settings.model;
-  const canFetch = !!preset && !clearKey && !!(draftKey || reuseKey);
+  const canFetch =
+    canProbe && !!preset && !clearKey && !!(draftKey || reuseKey);
   const catalog = useModelCatalog(
     canFetch ? preset.url : undefined,
     draftKey || undefined,
@@ -425,6 +444,7 @@ function ModelEditor({
   };
   /** 将表单数值和协议选择转换为接口参数，空白密钥保留原值。 */
   function submit(v: Values, test = false) {
+    if (test ? !canProbe : !canEdit) return;
     const { requestTemplate, responsePath, keyHeader, ...common } = v;
     const data = {
       ...common,
@@ -546,7 +566,7 @@ function ModelEditor({
                 className="brand-foreground"
                 color="primary"
                 fill="outline"
-                disabled={pending}
+                disabled={!canProbe || pending}
                 loading={probe.isPending}
                 onClick={() => {
                   setTested(false);
@@ -562,7 +582,7 @@ function ModelEditor({
               <Form.Submit
                 color="primary"
                 loading={save.isPending}
-                disabled={pending}
+                disabled={!canEdit || pending}
               >
                 保存模型配置
               </Form.Submit>

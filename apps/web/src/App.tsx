@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import NotFoundPage from './pages/NotFoundPage';
 import { BrowserRouter, Navigate, Route } from 'react-router-dom';
 import { AuthProvider, RequireAuth } from './auth/AuthContext';
+import RegisterPage from './auth/RegisterPage';
 import LoginPage from './auth/LoginPage';
 import ManagementShell from './components/ManagementShell/ManagementShell';
 import DetailRouteTransitions from './components/DetailRouteTransitions/DetailRouteTransitions';
@@ -26,6 +27,7 @@ import LeasesPage from './pages/leases/LeasesPage';
 import LeaseTransferPage from './pages/leases/transfer/LeaseTransferPage';
 import LeaseDetailPage from './pages/leases/detail/LeaseDetailPage';
 import FeeTypesPage from './pages/settings/fee-types/FeeTypesPage';
+import SmsSettingsPage from './pages/access/SmsSettingsPage';
 import ImportModelPage from './pages/settings/system/ImportModelPage';
 import ChangePasswordPage from './pages/settings/password/ChangePasswordPage';
 import SetupGate from './auth/SetupGate';
@@ -44,7 +46,7 @@ import BatchRoomsPage from './pages/apartments/detail/rooms/batch/BatchRoomsPage
 import MasterLeaseCreatePage from './pages/apartments/detail/contracts/new/MasterLeaseCreatePage';
 import ApartmentsAccessPage from './pages/access/ApartmentsAccessPage';
 import PlatformPage from './pages/access/PlatformPage';
-import ActivatePage from './pages/access/ActivatePage';
+import PhoneBinding from './auth/PhoneBinding';
 import { apartmentPath } from './lib/businessRoutes';
 import ApartmentManagementPage from './pages/access/ApartmentManagementPage';
 import CurrentRoomsPage from './pages/apartments/CurrentRoomsPage';
@@ -183,11 +185,21 @@ export default function App() {
               <Route path="/setup" element={<SetupPage />} />
               <Route index element={<Navigate to="/my-apartments" replace />} />
               <Route path="/login" element={<LoginPage />} />
-              <Route path="/activate" element={<ActivatePage />} />
+              <Route path="/register" element={<RegisterPage />} />
+
               <Route element={<RequireAuth />}>
                 <Route
                   path="/my-apartments"
                   element={<ApartmentsAccessPage />}
+                />
+                <Route path="/account/phone" element={<PhoneBinding />} />
+                <Route
+                  path="/platform/roles"
+                  element={<PlatformPage section="roles" />}
+                />
+                <Route
+                  path="/platform/quotas"
+                  element={<PlatformPage section="quotas" />}
                 />
                 <Route path="/account" element={<AccountPage />} />
                 <Route path="/platform" element={<PlatformPage />} />
@@ -200,6 +212,7 @@ export default function App() {
                   path="/account/password"
                   element={<ChangePasswordPage />}
                 />
+                <Route path="/platform/sms" element={<SmsSettingsPage />} />
                 <Route path="/platform/model" element={<ImportModelPage />} />
                 <Route
                   path="/platform/accounts"

@@ -1,3 +1,4 @@
+import { SmsGatewayService } from '../sms';
 import {
   BadRequestException,
   ConflictException,
@@ -18,12 +19,13 @@ import { InitializeSystemDto } from './dto/initialize-system.dto';
 import { SetupStatusDto } from './dto/setup-status.dto';
 import { STATE_KEY, SystemState } from './entities/system-state.entity';
 
-/** 初始化首位平台管理员 */
+/** 初始化首位系统管理员 */
 @Injectable()
 export class SetupService implements OnApplicationBootstrap {
   private readonly logger = new Logger(SetupService.name);
 
   constructor(
+    private readonly gateway: SmsGatewayService,
     @InjectRepository(SystemState)
     private readonly stateRepository: Repository<SystemState>,
     @InjectDataSource()
@@ -70,6 +72,7 @@ export class SetupService implements OnApplicationBootstrap {
     const initialized = state?.initialized ?? false;
     return {
       initialized,
+      smsEnabled: await this.gateway.enabled(),
       setupRequired: !initialized,
       setupTokenRequired:
         this.configService.get<string | null>('app.setupToken') !== null,
@@ -120,16 +123,15 @@ export class SetupService implements OnApplicationBootstrap {
       const user = await manager.save(
         manager.create(User, {
           account: dto.account,
-          phone: dto.phone ?? null,
+          phone: dto.account,
           username: dto.username,
           passwordHash,
         }),
       );
 
-      await manager.query(
-        'INSERT INTO platform_grants ("userId",permission,"grantedBy") VALUES ($1, $2, $1)',
-        [user.id, 'admin'],
-      );
+      await manager.query('INSERT INTO system_admin ("userId") VALUES ($1)', [
+        user.id,
+      ]);
       await manager.update(
         SystemState,
         { key: STATE_KEY },

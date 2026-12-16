@@ -181,7 +181,16 @@ export default function MigrationBatchPage() {
     (selectedPanel === 'mapping' && batch?.workbookReview)
       ? selectedPanel
       : 'overview';
+  const capacity = batch?.review;
+  const extra =
+    capacity?.roomLimit != null && capacity.roomLimit >= 0 && capacity.newRooms
+      ? Math.max(
+          0,
+          (capacity.currentRooms ?? 0) + capacity.newRooms - capacity.roomLimit,
+        )
+      : 0;
   const canConfirm =
+    !extra &&
     !!batch &&
     batch.totalRows > 0 &&
     !batch.failedRows &&
@@ -547,6 +556,17 @@ export default function MigrationBatchPage() {
                 </Button>
               )}
             <p>
+              {review.newRooms != null && (
+                <span className="block">
+                  当前 {review.currentRooms} /{' '}
+                  {review.roomLimit === -1 ? '不限' : review.roomLimit} 间 ·
+                  匹配 {review.roomCount - review.newRooms} 间 · 新增{' '}
+                  {review.newRooms} 间
+                  {extra > 0
+                    ? ' · 超出上限 ' + extra + ' 间，请先调整额度或减少新增房间'
+                    : ''}
+                </span>
+              )}
               {review.roomCount} 间房 · {review.leaseCount} 份租约 ·{' '}
               {review.vacantRooms} 间空房
             </p>

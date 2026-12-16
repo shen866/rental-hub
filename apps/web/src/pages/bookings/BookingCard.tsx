@@ -7,7 +7,7 @@ import type { Booking } from '@rental-hub/api-client';
 import ActionCard from '../../components/ActionCard';
 import DescriptionList from '../../components/DescriptionList/DescriptionList';
 import RecordDetailOverlay from '../../components/RecordDetailOverlay';
-import { businessToday, formatMoney } from '../../lib/format';
+import { maskPhone, businessToday, formatMoney } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
 import { mobileStatusColor } from '../../lib/status-color';
 
@@ -137,7 +137,7 @@ export default function BookingCard({
             </span>
             <div className="[overflow-wrap:anywhere] record-identity">
               <h3>{booking.contactName ?? '历史预订'}</h3>
-              <p>{booking.phone ?? '未填写手机号'}</p>
+              <p>{maskPhone(booking.phone) || '未填写手机号'}</p>
             </div>
             <Tag
               className="status-tag"
@@ -176,7 +176,7 @@ export default function BookingCard({
           >
             <DescriptionList
               items={[
-                { label: '手机号', value: booking.phone ?? '—' },
+                { label: '手机号', value: maskPhone(booking.phone) || '—' },
                 ...stayDetails,
                 ...(booking.note
                   ? [{ label: '备注', value: booking.note, fullWidth: true }]

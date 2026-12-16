@@ -259,7 +259,9 @@ async function verifyControls(width, colorScheme) {
     route.fulfill({ json: { data: [] } }),
   );
   await page.route('**/staff/auth/access', (route) =>
-    route.fulfill({ json: { data: { grants: ['admin'] } } }),
+    route.fulfill({
+      json: { data: { grants: ['admin'], owned: 0, apartments: -1 } },
+    }),
   );
   await page.goto('https://ui.test/my-apartments');
   await button('系统管理').waitFor();

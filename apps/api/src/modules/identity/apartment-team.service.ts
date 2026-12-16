@@ -27,6 +27,7 @@ import {
 import { CreateRoleDto } from './dto/create-role.dto';
 import { RolesService } from './roles.service';
 import { PERMISSIONS } from './permissions.constants';
+import { checkMemberLimit, reserveOwnership } from './quota';
 import { User } from './entities/user.entity';
 
 const digest = (value: string) =>
@@ -78,8 +79,8 @@ export class ApartmentTeamService {
         [apartmentId],
       );
       const invitations = await manager.query<PendingInviteDto[]>(
-        `SELECT i.id,u.account,i."expiresAt",${invitationRoles}
- FROM apartment_invitations i JOIN users u ON u.id=i."targetUserId" WHERE i."apartmentId"=$1 AND ${pending} AND ($2 OR i."inviterMembershipId"=$3)`,
+        `SELECT i.id,coalesce(u.account,i."targetPhone") account,i."expiresAt",${invitationRoles}
+ FROM apartment_invitations i LEFT JOIN users u ON u.id=i."targetUserId" WHERE i."apartmentId"=$1 AND ${pending} AND ($2 OR i."inviterMembershipId"=$3)`,
         [apartmentId, caller.isOwner, caller.membershipId],
       );
       const history = await manager.query<RoleChangeDto[]>(
@@ -90,6 +91,7 @@ export class ApartmentTeamService {
         [apartmentId],
       );
       return {
+        memberLimit: caller.members,
         history: caller.isOwner ? history : [],
         members: members.map((m) => ({
           ...m,
@@ -164,25 +166,32 @@ export class ApartmentTeamService {
       );
       const { apartmentId, membershipId } = caller;
       const ids = await this.assigned(manager, apartmentId, dto, caller);
-      const [user] = await manager.query<{ id: string }[]>(
-        `SELECT id FROM users WHERE account=$1 AND "disabledAt" IS NULL AND "activatedAt" IS NOT NULL`,
-        [dto.account],
+      await checkMemberLimit(manager, apartmentId);
+      await manager.query(
+        'SELECT pg_advisory_xact_lock(hashtextextended($1,3))',
+        [dto.phone],
       );
-      if (!user) throw new NotFoundException('请核对账号及激活状态');
-      await this.ensureAbsent(manager, apartmentId, user.id);
+      const [user] = await manager.query<{ id: string; available: boolean }[]>(
+        'SELECT id,"smsRegistered" AND "disabledAt" IS NULL AND "activatedAt" IS NOT NULL available FROM users WHERE account=$1',
+        [dto.phone],
+      );
+      if (user && !user.available)
+        throw new ConflictException('对方手机号尚未验证或账号不可用');
+      if (user) await this.ensureAbsent(manager, apartmentId, user.id);
       const token = randomBytes(32).toString('hex');
       await manager.query(
-        'UPDATE apartment_invitations SET "closedAt"=now() WHERE "apartmentId"=$1 AND "targetUserId"=$2 AND "closedAt" IS NULL AND ($3 OR "inviterMembershipId"=$4)',
-        [apartmentId, user.id, caller.isOwner, membershipId],
+        'UPDATE apartment_invitations SET "closedAt"=now() WHERE "apartmentId"=$1 AND ("targetUserId"=$2 OR "targetPhone"=$5) AND "closedAt" IS NULL AND ($3 OR "inviterMembershipId"=$4)',
+        [apartmentId, user?.id, caller.isOwner, membershipId, dto.phone],
       );
       const [row] = await manager.query<{ id: string; expiresAt: Date }[]>(
-        `INSERT INTO apartment_invitations ("apartmentId","inviterMembershipId","targetUserId",digest,"inviterVersion") VALUES ($1,$2,$3,$4,$5) RETURNING id,"expiresAt"`,
+        `INSERT INTO apartment_invitations ("apartmentId","inviterMembershipId","targetUserId",digest,"inviterVersion","targetPhone") VALUES ($1,$2,$3,$4,$5,$6) RETURNING id,"expiresAt"`,
         [
           apartmentId,
           membershipId,
-          user.id,
+          user?.id,
           digest(token),
           actor.claims.memberVersion,
+          user ? null : dto.phone,
         ],
       );
       await manager.query(
@@ -265,6 +274,7 @@ export class ApartmentTeamService {
         assigned.some((r) => !this.assignable(r, inviter))
       )
         throw unavailable();
+      await checkMemberLimit(manager, apartmentId);
       await this.ensureAbsent(manager, apartmentId, actor.id);
       const [{ id: membershipId }] = await manager.query<{ id: string }[]>(
         'INSERT INTO apartment_members ("apartmentId","userId") VALUES ($1,$2) RETURNING id',
@@ -413,8 +423,8 @@ export class ApartmentTeamService {
       );
       if (!(await verifyPassword(password, credential.passwordHash)))
         throw new ForbiddenException('当前密码不正确');
-      const rows = await manager.query<unknown[]>(
-        `SELECT 1 FROM apartment_members m JOIN users u ON u.id=m."userId"
+      const rows = await manager.query<{ id: string }[]>(
+        `SELECT u.id FROM apartment_members m JOIN users u ON u.id=m."userId"
  JOIN apartment_member_roles l ON l."subjectId"=m.id JOIN apartment_roles r ON r.id=l."roleId"
  WHERE m.id=$1 AND m."apartmentId"=$2 AND m."disabledAt" IS NULL AND m."endedAt" IS NULL AND u."disabledAt" IS NULL
  AND r.code='administrator' AND r.system FOR SHARE OF u`,
@@ -422,6 +432,7 @@ export class ApartmentTeamService {
       );
       if (!rows.length || id.toLowerCase() === membershipId)
         throw new BadRequestException('请选择本公寓其他在职管理员');
+      await reserveOwnership(manager, rows[0].id);
       await manager.query(
         'UPDATE apartment_members SET "canManageMembers"=false WHERE id=ANY($1::uuid[])',
         [[id, membershipId]],

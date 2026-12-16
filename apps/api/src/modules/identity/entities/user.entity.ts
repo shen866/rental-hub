@@ -20,6 +20,10 @@ export class User {
   @Column({ type: 'varchar', nullable: true })
   phone: string | null;
 
+  /** 仅经短信验证的登录手机号可用于验证码登录及找回密码。 */
+  @Column({ default: false })
+  smsRegistered: boolean;
+
   @Column()
   username: string;
 

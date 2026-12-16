@@ -59,7 +59,11 @@ export async function prepareApartmentRuntime(
  ALTER TABLE room_furnishings ENABLE ROW LEVEL SECURITY;
  ALTER VIEW apartment_overview SET (security_invoker=true);
  GRANT USAGE ON SCHEMA public TO ${user};
+ REVOKE ALL ON platform_grants,account_tokens FROM ${user};
  REVOKE SELECT ON roles,role_permissions,user_additional_roles FROM ${user};
+ GRANT SELECT ON platform_permissions,owned_apartments,effective_quotas,apartment_usage TO ${user};
+ GRANT SELECT,UPDATE ON platform_defaults TO ${user};
+ GRANT SELECT,INSERT,UPDATE ON system_admin TO ${user};
  GRANT SELECT ON apartment_directory,apartment_overview,apartment_management TO ${user};
  GRANT SELECT,INSERT,UPDATE,DELETE ON ${businessTables.filter((t) => t !== 'apartments').join(',')} TO ${user};
  GRANT SELECT ON apartment_fee_defaults,lease_import_details,primary_payment_bills TO ${user};
@@ -74,7 +78,7 @@ export async function prepareApartmentRuntime(
  GRANT UPDATE ("confirmedAt") ON apartment_service_breaks TO ${user};
  GRANT SELECT,INSERT ON operation_audits,apartment_service_breaks TO ${user};
  GRANT SELECT,INSERT,UPDATE ON room_operating_history,apartments,rooms,users,apartment_access,apartment_members,apartment_invitations,apartment_roles,apartment_settings TO ${user};
- GRANT SELECT,INSERT,UPDATE,DELETE ON platform_grants,account_tokens,apartment_member_roles,apartment_invitation_roles,import_model_settings,room_furnishings TO ${user};
+ GRANT SELECT,INSERT,UPDATE,DELETE ON phone_appeals,platform_roles,platform_user_roles,user_quotas,sms_challenges,apartment_member_roles,apartment_invitation_roles,import_model_settings,room_furnishings TO ${user};
  UPDATE system_state SET "apartmentMode"=true,"scopeVersion"=1 WHERE key='default';
  `);
 }

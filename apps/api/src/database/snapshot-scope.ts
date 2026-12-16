@@ -318,7 +318,7 @@ async function checkScope(manager: EntityManager) {
 /** 只导入明确列出的用户和主辅岗位，不根据旧所有者或手机号推定权限。 */
 async function migrateMembers(manager: EntityManager, plan: Plan) {
   const admins = await manager.query<unknown[]>(
-    'INSERT INTO platform_grants SELECT id,\'admin\',id,now() FROM users WHERE id=$1 AND "disabledAt" IS NULL AND "activatedAt" IS NOT NULL RETURNING 1',
+    'INSERT INTO system_admin ("userId") SELECT id FROM users WHERE id=$1 AND "disabledAt" IS NULL AND "activatedAt" IS NOT NULL RETURNING 1',
     [plan.adminId],
   );
   if (!admins.length) throw new Error('首位管理员无效');

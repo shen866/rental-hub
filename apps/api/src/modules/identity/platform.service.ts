@@ -1,5 +1,5 @@
 import { bindApartment } from '../../shared/database/apartment-context';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   ConflictException,
   ForbiddenException,
@@ -7,20 +7,28 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { reserveOwnership } from './quota';
 import { DataSource, EntityManager } from 'typeorm';
-import { hashPassword } from '../../common/utils/password.util';
+import { verifyPassword } from '../../common/utils/password.util';
 import { AuditService } from '../audit';
+import { UsersService } from './users.service';
 import { User } from './entities/user.entity';
 import {
   AccessStatusDto,
-  GrantDto,
-  NewAccountDto,
+  catalog,
+  requires,
+  SaveQuotaDto,
+  QuotaDto,
+  SaveSystemRoleDto,
+  SystemRoleDto,
+  AssignSystemRolesDto,
+  HandoverDto,
+  SystemOverviewDto,
   PlatformApartmentDto,
   PlatformLogDto,
   PlatformUserDto,
+  PhoneAppealDto,
   ProvisionApartmentDto,
-  RedeemCredentialDto,
   ToggleDto,
 } from './dto/access.dto';
 import {
@@ -30,14 +38,19 @@ import {
 
 const digest = (value: string) =>
   createHash('sha256').update(value).digest('hex');
-const userProjection = `SELECT u.id,u.username,u.account,u."disabledAt" IS NOT NULL AS disabled,u."activatedAt" IS NOT NULL AS activated,
- ARRAY(SELECT permission FROM platform_grants WHERE "userId"=u.id ORDER BY permission) AS grants FROM users u`;
+const userProjection = `SELECT u.id,u.username,u.account,u."smsRegistered",u."disabledAt" IS NOT NULL AS disabled,u."activatedAt" IS NOT NULL AS activated,
+ q.apartments,q.members,q.rooms,q.owned,
+ json_build_object('apartments',coalesce(o.apartments,-2),'members',coalesce(o.members,-2),'rooms',coalesce(o.rooms,-2)) overrides,
+ (SELECT count(*)::int FROM apartment_members m JOIN apartment_access x USING ("apartmentId") WHERE m."userId"=u.id AND m."endedAt" IS NULL AND m.id<>x."ownerMembershipId") joined,
+ ARRAY(SELECT "roleId" FROM platform_user_roles WHERE "userId"=u.id ORDER BY "roleId") AS "roleIds",
+ ARRAY(SELECT name FROM platform_user_roles JOIN platform_roles ON id="roleId" WHERE "userId"=u.id ORDER BY "roleId") AS "roleNames",
+ ARRAY(SELECT permission FROM platform_permissions WHERE "userId"=u.id ORDER BY permission) AS grants FROM users u JOIN effective_quotas q ON q.id=u.id LEFT JOIN user_quotas o ON o."userId"=u.id`;
 
 @Injectable()
 export class PlatformService {
   constructor(
     private readonly db: DataSource,
-    private readonly config: ConfigService,
+    private readonly accounts: UsersService,
     private readonly audit: AuditService,
   ) {}
 
@@ -53,7 +66,7 @@ export class PlatformService {
   async onApplicationBootstrap() {
     await this.db.transaction(async (manager) => {
       await manager.query(
-        "SELECT pg_advisory_xact_lock(hashtext('platform_grants'))",
+        "SELECT pg_advisory_xact_lock(hashtext('system_management'))",
       );
       const apartments = await manager.query<{ apartmentId: string }[]>(
         'SELECT "apartmentId" FROM apartment_access ORDER BY "apartmentId" FOR UPDATE',
@@ -63,7 +76,7 @@ export class PlatformService {
     });
   }
 
-  /** 平台管理员不自动获取建寓资格，所有授权写入按同一顺序复核。 */
+  /** 授权和角色变更串行，管理员身份不属于可分配权限。 */
   private async authorize(
     manager: EntityManager,
     actor: User,
@@ -71,52 +84,327 @@ export class PlatformService {
   ) {
     if (manager.queryRunner?.isTransactionActive)
       await manager.query(
-        "SELECT pg_advisory_xact_lock(hashtext('platform_grants'))",
+        "SELECT pg_advisory_xact_lock(hashtext('system_management'))",
       );
-    const grants = await manager.query<unknown[]>(
-      `SELECT 1 FROM platform_grants g JOIN users u ON u.id=g."userId"
- WHERE u.id=$1 AND u."disabledAt" IS NULL AND u."sessionVersion"=$2 AND g.permission=ANY($3::text[])`,
-      [
-        actor.id,
-        actor.sessionVersion,
-        permission === 'create' ? [permission] : ['admin', permission],
-      ],
+    const rows = await manager.query<{ permission: string }[]>(
+      `SELECT permission FROM platform_permissions g JOIN users u ON u.id=g."userId"
+ WHERE u.id=$1 AND u."disabledAt" IS NULL AND u."sessionVersion"=$2`,
+      [actor.id, actor.sessionVersion],
     );
-    if (!grants.length)
+    const grants = rows.map((r) => r.permission);
+    if (!grants.includes('admin') && !grants.includes(permission))
       throw new ForbiddenException({
-        code:
-          permission === 'create' ? 'CREATE_NOT_GRANTED' : 'PERMISSION_DENIED',
+        code: 'PERMISSION_DENIED',
         message: '没有该项授权',
       });
+    return grants;
   }
 
-  /** 仅有建寓授权管理权限时不返回其他平台岗位。 */
   async users(actor: User) {
-    const { grants } = await this.self(actor.id);
-    if (
-      grants.includes('grant-create') &&
-      !grants.some((p) => p === 'admin' || p === 'accounts')
-    ) {
-      await this.authorize(this.db.manager, actor, 'grant-create');
-      return this.db.query<
-        PlatformUserDto[]
-      >(`SELECT u.id,u.username,u.account,u."disabledAt" IS NOT NULL AS disabled,u."activatedAt" IS NOT NULL AS activated,
-      ARRAY(SELECT permission FROM platform_grants WHERE "userId"=u.id AND permission='create') AS grants FROM users u ORDER BY u.account`);
-    }
     await this.authorize(this.db.manager, actor, 'accounts');
     return this.db.query<PlatformUserDto[]>(
       userProjection + ' ORDER BY u.account',
     );
   }
 
+  async appeals(actor: User) {
+    await this.authorize(this.db.manager, actor, 'admin');
+    return this.db.query<PhoneAppealDto[]>(
+      'SELECT a.id,a."userId",a.phone,a."expiresAt" FROM phone_appeals a JOIN users u ON u.id=a."userId" WHERE a.version=u."sessionVersion" AND u."disabledAt" IS NULL AND a."expiresAt">now() ORDER BY a."expiresAt"',
+    );
+  }
+
+  /** 只允许系统管理员对指定版本的申请作决定，旧申请重放不得误批新号码。 */
+  reviewAppeal(actor: User, id: string, dto: ToggleDto) {
+    return this.db.transaction(async (manager) => {
+      const grants = await this.authorize(manager, actor, 'admin');
+      const [row] = await manager.query<
+        (PhoneAppealDto & { version: number })[]
+      >(
+        'SELECT * FROM phone_appeals WHERE id=$1 AND "expiresAt">now() FOR UPDATE',
+        [id],
+      );
+      if (!row) throw new ConflictException('申请已失效，请刷新');
+      await this.target(manager, actor, row.userId, grants);
+      if (dto.enabled)
+        await this.accounts.bindPhone(
+          manager,
+          { id: row.userId, sessionVersion: row.version },
+          row.phone,
+        );
+      await manager.query('DELETE FROM phone_appeals WHERE id=$1', [id]);
+      return this.record(
+        manager,
+        actor,
+        'phone.review',
+        row.userId,
+        dto.reason,
+        { enabled: dto.enabled, requestId: id },
+      );
+    });
+  }
+
+  /** 概览只返回汇总，不授予用户或公寓明细读取权。 */
+  async overview(actor: User) {
+    await this.authorize(this.db.manager, actor, 'overview');
+    const [result] = await this.db.query<SystemOverviewDto[]>(`SELECT
+ (SELECT count(*)::int FROM users) users,
+ (SELECT count(*)::int FROM effective_quotas WHERE apartments>=0 AND owned>=apartments) "fullUsers",
+ count(*)::int apartments,coalesce(sum("roomCount"),0)::int rooms,
+ count(*) FILTER(WHERE members>=0 AND "memberCount">=members)::int "fullMembers",
+ count(*) FILTER(WHERE rooms>=0 AND "roomCount">=rooms)::int "fullRooms",
+ count(*) FILTER(WHERE members>=0 AND "memberCount">members OR rooms>=0 AND "roomCount">rooms)::int exceeded
+ FROM apartment_usage JOIN apartment_directory ON id="apartmentId"`);
+    return result;
+  }
+
+  async roles(actor: User) {
+    await this.authorize(this.db.manager, actor, 'roles');
+    const roles = await this.db.query<SystemRoleDto[]>(
+      `SELECT r.*,count(l."userId")::int assigned FROM platform_roles r LEFT JOIN platform_user_roles l ON l."roleId"=r.id GROUP BY r.id ORDER BY name`,
+    );
+    return { roles, catalog };
+  }
+
+  private checkDelegation(grants: string[], permissions: string[]) {
+    if (
+      !grants.includes('admin') &&
+      permissions.some((p) => !grants.includes(p))
+    )
+      throw new ForbiddenException('不能变更超出本人权限范围的角色');
+  }
+
+  /** 修改已有角色时同时校验原权限及新权限，避免通过重写或自授提升权限。 */
+  saveRole(actor: User, dto: SaveSystemRoleDto) {
+    return this.db.transaction(async (manager) => {
+      const grants = await this.authorize(
+        manager,
+        actor,
+        dto.id ? 'roleEdit' : 'roleCreate',
+      );
+      this.checkDelegation(grants, dto.permissions);
+      if (
+        dto.name.trim() === '系统管理员' ||
+        dto.permissions.some((p) =>
+          requires[p]?.some((key) => !dto.permissions.includes(key)),
+        )
+      )
+        throw new BadRequestException('名称不可用或缺少依赖权限');
+      const id = dto.id ?? randomUUID();
+      const [old] = await manager.query<SystemRoleDto[]>(
+        'SELECT * FROM platform_roles WHERE id=$1',
+        [id],
+      );
+      if (dto.id && !old) throw new NotFoundException('角色不存在');
+      if (old) this.checkDelegation(grants, old.permissions);
+      await manager.query(
+        `INSERT INTO platform_roles(id,name,description,permissions) VALUES($1,$2,$3,$4)
+ ON CONFLICT(id) DO UPDATE SET name=excluded.name,description=excluded.description,permissions=excluded.permissions`,
+        [id, dto.name.trim(), dto.description.trim(), dto.permissions],
+      );
+      return this.record(manager, actor, 'system.role.save', id, dto.reason, {
+        before: old?.permissions,
+        after: dto.permissions,
+        name: dto.name,
+      });
+    });
+  }
+
+  /** 已分配角色必须先解除用户关联。 */
+  retireRole(actor: User, id: string, reason: string) {
+    return this.db.transaction(async (manager) => {
+      const grants = await this.authorize(manager, actor, 'roleDelete');
+      const [old] = await manager.query<SystemRoleDto[]>(
+        'SELECT * FROM platform_roles WHERE id=$1',
+        [id],
+      );
+      if (!old) throw new NotFoundException('角色不存在');
+      this.checkDelegation(grants, old.permissions);
+      if (
+        (
+          await manager.query<unknown[]>(
+            'SELECT FROM platform_user_roles WHERE "roleId"=$1',
+            [id],
+          )
+        ).length
+      )
+        throw new ConflictException('请先解除角色分配');
+      await manager.query('DELETE FROM platform_roles WHERE id=$1', [id]);
+      return this.record(manager, actor, 'system.role.delete', id, reason, {
+        name: old.name,
+      });
+    });
+  }
+
+  /** 用户写操作均保护系统管理员，普通授权者不能变更上级或自己。 */
+  private async target(
+    manager: EntityManager,
+    actor: User,
+    id: string,
+    grants: string[],
+  ) {
+    const [target] = await manager.query<PlatformUserDto[]>(
+      userProjection + ' WHERE u.id=$1 FOR UPDATE OF u',
+      [id],
+    );
+    if (!target) throw new NotFoundException('用户不存在');
+    if (target.grants.includes('admin') || actor.id === target.id)
+      throw new ForbiddenException('不能修改自己或系统管理员');
+    this.checkDelegation(grants, target.grants);
+    return target;
+  }
+
+  /** 整体替换角色，用户不能直接获取权限键。 */
+  assign(actor: User, id: string, dto: AssignSystemRolesDto) {
+    return this.db.transaction(async (manager) => {
+      const grants = await this.authorize(manager, actor, 'assign');
+      const target = await this.target(manager, actor, id, grants);
+      if (!target.activated || target.disabled || !target.smsRegistered)
+        throw new ConflictException('请先完成手机号验证并启用账号');
+      const roles = await manager.query<SystemRoleDto[]>(
+        'SELECT permissions FROM platform_roles WHERE id=ANY($1::uuid[])',
+        [dto.roleIds],
+      );
+      if (roles.length !== dto.roleIds.length)
+        throw new ConflictException('请重新选择角色');
+      this.checkDelegation(
+        grants,
+        roles.flatMap((r) => r.permissions),
+      );
+      await manager.query('DELETE FROM platform_user_roles WHERE "userId"=$1', [
+        id,
+      ]);
+      await manager.query(
+        'INSERT INTO platform_user_roles SELECT $1,unnest($2::uuid[])',
+        [id, dto.roleIds],
+      );
+      return this.record(manager, actor, 'system.role.assign', id, dto.reason, {
+        before: target.roleIds,
+        after: dto.roleIds,
+      });
+    });
+  }
+
+  /** 唯一管理员原子交接，双方重新登录。 */
+  handover(actor: User, id: string, dto: HandoverDto) {
+    return this.db.transaction(async (manager) => {
+      const grants = await this.authorize(manager, actor, 'admin');
+      const target = await this.target(manager, actor, id, grants);
+      const [owner] = await manager.query<{ passwordHash: string }[]>(
+        'SELECT "passwordHash" FROM users WHERE id=$1 AND "sessionVersion"=$2 FOR UPDATE',
+        [actor.id, actor.sessionVersion],
+      );
+      if (!owner || !(await verifyPassword(dto.password, owner.passwordHash)))
+        throw new ForbiddenException('当前密码不正确');
+      if (!target.smsRegistered || target.disabled || !target.activated)
+        throw new ConflictException('接收人须为已验证手机号的正常用户');
+      await manager.query(
+        'UPDATE system_admin SET "userId"=$1 WHERE "userId"=$2',
+        [id, actor.id],
+      );
+      await manager.query(
+        'DELETE FROM platform_user_roles WHERE "userId"=ANY($1::uuid[])',
+        [[id, actor.id]],
+      );
+      await manager.query(
+        'UPDATE users SET "sessionVersion"="sessionVersion"+1 WHERE id=ANY($1::uuid[])',
+        [[id, actor.id]],
+      );
+      return this.record(manager, actor, 'system.handover', id, dto.reason);
+    });
+  }
+
+  async defaults(actor: User) {
+    await this.authorize(this.db.manager, actor, 'quota');
+    const [row] = await this.db.query<QuotaDto[]>(
+      'SELECT apartments,members,rooms FROM platform_defaults',
+    );
+    return row;
+  }
+
+  /** 允许降低额度，保留存量业务。用户默认值只应用到随后创建的公寓。 */
+  quotas(actor: User, dto: SaveQuotaDto) {
+    return this.db.transaction(async (manager) => {
+      const { scope, id, apartments, members, rooms, reason } = dto;
+      const grants = await this.authorize(
+        manager,
+        actor,
+        scope === 'defaults' ? scope : scope + 'Quota',
+      );
+      if (
+        members === 0 ||
+        (scope !== 'user' && Math.min(apartments, members, rooms) < -1)
+      )
+        throw new BadRequestException('请核对额度，成员至少一人');
+      if (scope === 'defaults') {
+        await manager.query(
+          'UPDATE platform_defaults SET apartments=$1,members=$2,rooms=$3',
+          [apartments, members, rooms],
+        );
+      } else if (!id) throw new BadRequestException('缺少调整对象');
+      else if (scope === 'user') {
+        await this.target(manager, actor, id, grants);
+        await manager.query(
+          'SELECT pg_advisory_xact_lock(hashtextextended($1,2))',
+          [id.toLowerCase()],
+        );
+        await manager.query(
+          `INSERT INTO user_quotas VALUES($1,nullif($2::int,-2),nullif($3::int,-2),nullif($4::int,-2)) ON CONFLICT ("userId") DO UPDATE SET apartments=excluded.apartments,members=excluded.members,rooms=excluded.rooms`,
+          [id, apartments, members, rooms],
+        );
+      } else {
+        const [row] = await manager.query<unknown[]>(
+          'SELECT 1 FROM apartment_access WHERE "apartmentId"=$1 FOR UPDATE',
+          [id],
+        );
+        if (!row) throw new NotFoundException('公寓不存在');
+        await manager.query(
+          'UPDATE apartment_access SET members=$2,rooms=$3 WHERE "apartmentId"=$1',
+          [id, members, rooms],
+        );
+      }
+      return this.record(
+        manager,
+        actor,
+        'quota.' + scope,
+        scope === 'defaults' ? actor.id : id!,
+        reason,
+        { apartments, members, rooms },
+      );
+    });
+  }
+
+  /** 与角色、额度或交接变更同事务写入操作原因。 */
+  private async record(
+    manager: EntityManager,
+    actor: User,
+    action: string,
+    targetId: string,
+    reason: string,
+    changes: Record<string, unknown> = {},
+  ) {
+    await this.audit.record(
+      {
+        scope: 'platform',
+        action,
+        actorId: actor.id,
+        targetId,
+        details: { reason, ...changes },
+      },
+      manager,
+    );
+    return { success: true };
+  }
+
+  /** 仅查询公寓目录和容量统计，不暴露经营记录。 */
   async apartments(actor: User) {
     await this.authorize(this.db.manager, actor, 'access');
     return this.db.query<
       PlatformApartmentDto[]
-    >(`SELECT x."apartmentId",a.name,a.address,x.suspended,x."accessVersion",
+    >(`SELECT usage.*,owner.username AS owner,a.name,a.address,x.suspended,x."accessVersion",
  COALESCE((SELECT json_agg(json_build_object('accessVersion',b."accessVersion",'confirmed',b."confirmedAt" IS NOT NULL,'suspendedAt',b."suspendedAt",'restoredAt',b."restoredAt") ORDER BY b."accessVersion" DESC)
  FROM apartment_service_breaks b WHERE b."apartmentId"=x."apartmentId"),'[]') AS breaks
- FROM apartment_access x JOIN apartment_directory a ON a.id=x."apartmentId" ORDER BY a.name,a.id`);
+ FROM apartment_access x JOIN apartment_usage usage USING ("apartmentId") JOIN apartment_members m ON m.id=x."ownerMembershipId" JOIN users owner ON owner.id=m."userId" JOIN apartment_directory a ON a.id=x."apartmentId" ORDER BY a.name,a.id`);
   }
 
   async logs(actor: User) {
@@ -124,210 +412,43 @@ export class PlatformService {
     return this.db.query<
       PlatformLogDto[]
     >(`SELECT action,"actorId","targetId","createdAt",COALESCE(details->>'reason','') AS reason,
- concat_ws(' · ',CASE WHEN outcome='FAILURE' THEN '失败' END,details->>'permission',CASE WHEN details?'enabled' THEN CASE WHEN (details->>'enabled')::boolean THEN '启用' ELSE '停用' END END) AS summary
+ concat_ws(' · ',CASE WHEN outcome='FAILURE' THEN '失败' END,details->>'name',details->>'after',CASE WHEN action LIKE 'quota.%' THEN concat('公寓 ',details->>'apartments',' 成员 ',details->>'members',' 房间 ',details->>'rooms') END,CASE WHEN details?'enabled' THEN CASE WHEN (details->>'enabled')::boolean THEN '启用' ELSE '停用' END END) AS summary
  FROM operation_audits WHERE scope='platform' AND (action NOT LIKE '% /%' OR outcome='FAILURE') ORDER BY "createdAt" DESC,id LIMIT 100`);
   }
 
-  /** 开户不设置长期密码，不覆盖已有账号。 */
-  open(actor: User, dto: NewAccountDto) {
+  /** 管理员交接独立于普通账号状态操作。 */
+  async changeAccount(actor: User, id: string, dto: ToggleDto) {
     return this.db.transaction(async (manager) => {
-      await this.authorize(manager, actor, 'accounts');
-      const [user] = await manager.query<{ id: string }[]>(
-        `INSERT INTO users(account,username,"passwordHash","activatedAt") VALUES ($1,$2,'!',NULL)
- ON CONFLICT (account) DO NOTHING RETURNING id`,
-        [dto.account, dto.username.trim()],
-      );
-      if (!user) throw new ConflictException('账号已存在，请核对后复用');
-      return this.credential(manager, actor, user.id, 'activate', '首次开户');
-    });
-  }
-
-  /** 重发替换旧摘要，运营员不能凭开户权接管平台管理员。 */
-  reissue(actor: User, id: string, reason: string) {
-    return this.db.transaction(async (manager) => {
-      await this.authorize(manager, actor, 'accounts');
-      const [target] = await manager.query<PlatformUserDto[]>(
-        userProjection + ' WHERE u.id=$1 FOR UPDATE',
+      const grants = await this.authorize(manager, actor, 'status');
+      const target = await this.target(manager, actor, id, grants);
+      if (target.disabled === !dto.enabled) return { success: true };
+      const owned = await manager.query<unknown[]>(
+        'SELECT 1 FROM apartment_access x JOIN apartment_members m ON m.id=x."ownerMembershipId" WHERE m."userId"=$1',
         [id],
       );
-      if (!target || target.disabled) throw new NotFoundException('账号不可用');
-      if (target.grants.some((grant) => grant !== 'create'))
-        await this.authorize(manager, actor, 'admin');
-      return this.credential(
-        manager,
-        actor,
-        id,
-        target.activated ? 'reset' : 'activate',
-        reason,
-      );
-    });
-  }
-
-  /** 凭证仅在发行时返回一次，审计不含明文或摘要。 */
-  private async credential(
-    manager: EntityManager,
-    actor: User,
-    id: string,
-    purpose: string,
-    reason: string,
-  ) {
-    const token = randomBytes(32).toString('hex');
-    const [issued] = await manager.query<{ expiresAt: Date }[]>(
-      `INSERT INTO account_tokens ("userId",digest,purpose,"expiresAt") VALUES ($1,$2,$3,now()+interval '30 minutes')
- ON CONFLICT ("userId") DO UPDATE SET digest=excluded.digest,purpose=excluded.purpose,"expiresAt"=excluded."expiresAt" RETURNING "expiresAt"`,
-      [id, digest(token), purpose],
-    );
-    await this.audit.record(
-      {
-        scope: 'platform',
-        action: 'account.' + purpose,
-        actorId: actor.id,
-        targetId: id,
-        details: { reason },
-      },
-      manager,
-    );
-    return { token, expiresAt: issued.expiresAt };
-  }
-
-  /** 核验结果仅用于本人确认。设置密码时仍须再次锁定并验证原始凭证。 */
-  async credentialAccount(token: string) {
-    const [user] = await this.db.query<{ account: string }[]>(
-      `SELECT u.account FROM account_tokens t JOIN users u ON u.id=t."userId"
-      WHERE t.digest=$1 AND t."expiresAt">clock_timestamp() AND u."disabledAt" IS NULL`,
-      [digest(token)],
-    );
-    if (!user)
-      throw new BadRequestException('凭证已失效，请联系开户人重新签发');
-    return user;
-  }
-
-  /** 锁定账号后原子消费，重置密码使所有旧会话立即失效。 */
-  async redeem(dto: RedeemCredentialDto) {
-    const hash = await hashPassword(dto.newPassword, this.config);
-    return this.db.transaction(async (manager) => {
-      const [user] = await manager.query<{ id: string }[]>(
-        `SELECT u.id FROM users u JOIN account_tokens t ON t."userId"=u.id
- WHERE t.digest=$1 AND t."expiresAt">now() AND u."disabledAt" IS NULL FOR UPDATE OF u`,
-        [digest(dto.token)],
-      );
-      if (!user) throw new BadRequestException('凭证已失效');
-      const consumed = await manager.query<{ id: string }[]>(
-        `WITH used AS (DELETE FROM account_tokens WHERE digest=$1 AND "expiresAt">clock_timestamp() RETURNING "userId") SELECT "userId" AS id FROM used`,
-        [digest(dto.token)],
-      );
-      if (!consumed.length) throw new BadRequestException('凭证已失效');
+      if (!dto.enabled && owned.length)
+        throw new ConflictException({
+          code: 'OWNER_TRANSFER_REQUIRED',
+          message: '请先交接所拥有的公寓',
+        });
       await manager.query(
-        `UPDATE users SET "activatedAt"=COALESCE("activatedAt",now()),"passwordHash"=$2,"passwordChangedAt"=now(),"sessionVersion"="sessionVersion"+1 WHERE id=$1`,
-        [user.id, hash],
+        'UPDATE users SET "disabledAt"=CASE WHEN $2 THEN NULL ELSE now() END,"sessionVersion"="sessionVersion"+1 WHERE id=$1',
+        [id, dto.enabled],
       );
-      await this.audit.record(
-        {
-          scope: 'account',
-          action: 'credential.consume',
-          actorId: user.id,
-          targetId: user.id,
-        },
-        manager,
-      );
-      return { success: true };
-    });
-  }
-
-  /** 撤权和停用共用同一把锁，事务提交前保证至少一位有效管理员。 */
-  async changeAccount(
-    actor: User,
-    id: string,
-    dto: ToggleDto,
-    permission?: GrantDto['permission'],
-  ) {
-    return this.db.transaction(async (manager) => {
-      await this.authorize(
-        manager,
-        actor,
-        permission === 'create'
-          ? 'grant-create'
-          : permission
-            ? 'admin'
-            : 'accounts',
-      );
-      const [target] = await manager.query<PlatformUserDto[]>(
-        userProjection + ' WHERE u.id=$1 FOR UPDATE',
-        [id],
-      );
-      if (!target) throw new NotFoundException('账号不存在');
-      if (!permission && target.grants.some((grant) => grant !== 'create'))
-        await this.authorize(manager, actor, 'admin');
-      if (permission) {
-        if (dto.enabled && (!target.activated || target.disabled))
-          throw new ConflictException('账号尚未激活或已停用');
-        if (target.grants.includes(permission) === dto.enabled)
-          return { success: true };
-        if (dto.enabled) {
-          await manager.query(
-            'INSERT INTO platform_grants ("userId",permission,"grantedBy") VALUES ($1,$2,$3)',
-            [id, permission, actor.id],
-          );
-          if (permission !== 'create')
-            await manager.query(
-              'DELETE FROM account_tokens WHERE "userId"=$1',
-              [id],
-            );
-        } else
-          await manager.query(
-            'DELETE FROM platform_grants WHERE "userId"=$1 AND permission=$2',
-            [id, permission],
-          );
-      } else {
-        if (target.disabled === !dto.enabled) return { success: true };
-        const owned = await manager.query<unknown[]>(
-          'SELECT 1 FROM apartment_access x JOIN apartment_members m ON m.id=x."ownerMembershipId" WHERE m."userId"=$1',
+      if (!dto.enabled)
+        await manager.query(
+          `UPDATE apartment_invitations SET "closedAt"=now() WHERE "closedAt" IS NULL AND ("targetUserId"=$1 OR "inviterMembershipId" IN (SELECT id FROM apartment_members WHERE "userId"=$1))`,
           [id],
         );
-        if (!dto.enabled && owned.length)
-          throw new ConflictException({
-            code: 'OWNER_TRANSFER_REQUIRED',
-            message: '请先交接所拥有的公寓',
-          });
-        await manager.query(
-          'UPDATE users SET "disabledAt"=CASE WHEN $2 THEN NULL ELSE now() END,"sessionVersion"="sessionVersion"+1 WHERE id=$1',
-          [id, dto.enabled],
-        );
-        if (!dto.enabled)
-          await manager.query(
-            `UPDATE apartment_invitations SET "closedAt"=now() WHERE "closedAt" IS NULL AND ("targetUserId"=$1 OR "inviterMembershipId" IN (SELECT id FROM apartment_members WHERE "userId"=$1))`,
-            [id],
-          );
-        await manager.query('DELETE FROM account_tokens WHERE "userId"=$1', [
-          id,
-        ]);
-      }
-      const admins = await manager.query<unknown[]>(
-        `SELECT 1 FROM platform_grants g JOIN users u ON u.id=g."userId" WHERE permission='admin' AND u."disabledAt" IS NULL AND u."activatedAt" IS NOT NULL`,
-      );
-      if (!admins.length)
-        throw new ConflictException({
-          code: 'LAST_PLATFORM_ADMIN',
-          message: '请保留最后一名有效平台管理员',
-        });
-      await this.audit.record(
-        {
-          scope: 'platform',
-          action: permission ? 'platform.grant' : 'account.status',
-          actorId: actor.id,
-          targetId: id,
-          details: { permission, enabled: dto.enabled, reason: dto.reason },
-        },
-        manager,
-      );
-      return { success: true };
+      return this.record(manager, actor, 'account.status', id, dto.reason, {
+        enabled: dto.enabled,
+      });
     });
   }
-
   /** 版本冲突时禁止覆盖其他运营员的决定，停复用均更新公寓版本。 */
   access(actor: User, id: string, dto: AccessStatusDto) {
     return this.db.transaction(async (manager) => {
-      await this.authorize(manager, actor, 'access');
+      await this.authorize(manager, actor, dto.enabled ? 'restore' : 'suspend');
       const [row] = await manager.query<PlatformApartmentDto[]>(
         'SELECT suspended,"accessVersion" FROM apartment_access WHERE "apartmentId"=$1 FOR UPDATE',
         [id],
@@ -367,7 +488,7 @@ export class PlatformService {
   /** 确认指定停用区间，仅允许调度器补齐未完成业务日。 */
   confirmBreak(actor: User, id: string, version: number, reason: string) {
     return this.db.transaction(async (manager) => {
-      await this.authorize(manager, actor, 'access');
+      await this.authorize(manager, actor, 'restore');
       const [active] = await manager.query<unknown[]>(
         'SELECT 1 FROM apartment_access WHERE "apartmentId"=$1 AND NOT suspended FOR UPDATE',
         [id],
@@ -399,7 +520,15 @@ export class PlatformService {
   /** 建档、所有者、岗位、默认配置与审计共同提交，同一账号重试时核对原输入。 */
   provision(actor: User, dto: ProvisionApartmentDto) {
     return this.db.transaction(async (manager) => {
-      await this.authorize(manager, actor, 'create');
+      const [active] = await manager.query<unknown[]>(
+        'SELECT 1 FROM users WHERE id=$1 AND "sessionVersion"=$2 AND "disabledAt" IS NULL FOR SHARE',
+        [actor.id, actor.sessionVersion],
+      );
+      if (!active) throw new ForbiddenException('账号不可用');
+      await manager.query(
+        'SELECT pg_advisory_xact_lock(hashtextextended($1,2))',
+        [actor.id],
+      );
       const name = dto.name.trim(),
         address = dto.address.trim();
       const { defaultWaterUnitPrice: water, defaultPowerUnitPrice: power } =
@@ -422,6 +551,7 @@ export class PlatformService {
           throw new ConflictException('请求编号已用于其他公寓');
         return { apartmentId: prior.apartmentId };
       }
+      const quota = await reserveOwnership(manager, actor.id);
       const apartmentId = randomUUID();
       await bindApartment(manager, apartmentId);
       await manager.query(
@@ -434,6 +564,10 @@ export class PlatformService {
         actor.id,
         dto.requestId,
         key,
+      );
+      await manager.query(
+        'UPDATE apartment_access SET members=$2,rooms=$3 WHERE "apartmentId"=$1',
+        [apartmentId, quota.members, quota.rooms],
       );
       await this.audit.record(
         {

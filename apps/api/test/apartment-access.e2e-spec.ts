@@ -35,7 +35,7 @@ describe('平台、账号与公寓授权', () => {
     await client()
       .post('/api/v1/setup')
       .send({
-        account: 'root',
+        account: '13900000000',
         username: '平台',
         password,
         confirmPassword: password,
@@ -48,19 +48,28 @@ describe('平台、账号与公寓授权', () => {
 
   /** 验证同名公寓、同账号多身份、撤权、停用及重入。 */
   it('平台无业务权限，成员和设置各自独立', async () => {
-    const root = await login('root');
+    const root = await login('13900000000');
     const rootId = (
       await client()
         .get(auth + '/access')
         .set(root)
         .expect(200)
     ).body.data.id;
-    const grant = (id: string, permission: string, enabled: boolean) =>
+    const db = app.get(DataSource);
+    const [tech] = await db.query<{ id: string }[]>(
+      "SELECT id FROM platform_roles WHERE name='技术管理员'",
+    );
+    const assign = (id: string, roleIds: string[]) =>
       client()
-        .put(platform + '/users/' + id + '/grants')
+        .put(platform + '/users/' + id + '/roles')
         .set(root)
-        .send({ permission, enabled, reason: '测试授权' });
-    await grant(rootId, 'admin', false).expect(409);
+        .send({ roleIds, reason: '验证角色' });
+    await assign(rootId, []).expect(403);
+    await client()
+      .patch(platform + '/users/' + rootId + '/status')
+      .set(root)
+      .send({ enabled: false, reason: '保护身份' })
+      .expect(403);
     await client().get('/api/v1/staff/users').set(root).expect(404);
     await client()
       .get(admin + '/settings')
@@ -77,8 +86,7 @@ describe('平台、账号与公寓授权', () => {
         .post(auth + '/apartments')
         .set(root)
         .send(data);
-    await create(input).expect(403);
-    await grant(rootId, 'create', true).expect(200);
+
     const a = (await create(input).expect(201)).body.data.apartmentId;
     expect((await create(input).expect(201)).body.data.apartmentId).toBe(a);
     await create({ ...input, address: '不同' }).expect(409);
@@ -91,19 +99,11 @@ describe('平台、账号与公寓授权', () => {
       }).expect(201)
     ).body.data.apartmentId;
     const race = { ...input, requestId: randomUUID() };
-    const [provisioned] = await Promise.all([
-      create(race),
-      grant(rootId, 'create', false).expect(200),
+    const [one, two] = await Promise.all([
+      create(race).expect(201),
+      create(race).expect(201),
     ]);
-    expect([201, 403]).toContain(provisioned.status);
-    await create({ ...race, requestId: randomUUID() }).expect(403);
-    expect(
-      await app
-        .get(DataSource)
-        .query('SELECT 1 FROM apartment_access WHERE "requestId"=$1', [
-          race.requestId,
-        ]),
-    ).toHaveLength(provisioned.status === 201 ? 1 : 0);
+    expect(one.body.data).toEqual(two.body.data);
     const enter = async (
       headers: ReturnType<typeof bearer>,
       apartmentId: string,
@@ -193,20 +193,35 @@ describe('平台、账号与公寓授权', () => {
       ).body.data.targetRent,
     ).toBe(1200);
     await verifySettingsScope(app.get(DataSource), a, b);
-    const account = 'member';
-    const token = (
-      await client()
-        .post(platform + '/users')
-        .set(root)
-        .send({ account, username: '乙' })
-        .expect(201)
-    ).body.data.token;
-    const activate = () =>
-      client()
-        .post(auth + '/activate')
-        .send({ token, newPassword: password });
-    await activate().expect(201);
-    await activate().expect(400);
+    const account = '13900000001',
+      third = '13900000002';
+    await db.query(
+      'UPDATE users SET account=$1,phone=$1,"smsRegistered"=true WHERE id=$2',
+      ['13900000000', rootId],
+    );
+    const addUser = async (phone: string) => {
+      await db.query(
+        'INSERT INTO users(account,phone,username,"passwordHash","smsRegistered") SELECT $1,$1,$1,"passwordHash",true FROM users WHERE id=$2',
+        [phone, rootId],
+      );
+    };
+    await addUser(account);
+    const [receiver] = await db.query<{ id: string }[]>(
+      'SELECT id FROM users WHERE account=$1',
+      [account],
+    );
+    await client()
+      .put(platform + '/quotas')
+      .set(root)
+      .send({
+        scope: 'user',
+        id: receiver.id,
+        apartments: 2,
+        members: 5,
+        rooms: 50,
+        reason: '接收公寓',
+      })
+      .expect(200);
     const member = await login(account);
     await client()
       .get(platform + '/users')
@@ -227,7 +242,7 @@ describe('平台、账号与公寓授权', () => {
       client()
         .post(admin + '/invitations')
         .set(headers)
-        .send({ account, roleId });
+        .send({ phone: account, roleId });
     await invite(first, await role(second, 'partner')).expect(400);
     await client()
       .post(admin + '/roles')
@@ -280,7 +295,7 @@ describe('平台、账号与公寓授权', () => {
     expect((await getTeam(first)).history).toHaveLength(2);
     expect((await getTeam(second)).history).toHaveLength(0);
     await invite(first, custom).expect(400);
-    await grant(rootId, 'create', true).expect(200);
+
     const c = (
       await create({
         ...input,
@@ -288,7 +303,7 @@ describe('平台、账号与公寓授权', () => {
         address: '丙路',
       }).expect(201)
     ).body.data.apartmentId;
-    await grant(rootId, 'create', false).expect(200);
+
     const operatorHome = await enter(root, c);
     for (const [headers, code] of [
       [operatorHome, 'operator'],
@@ -395,18 +410,7 @@ describe('平台、账号与公寓授权', () => {
       team.members.every((m: { manageable: boolean }) => !m.manageable),
     ).toBe(true);
     await invite(ma, await role(first, 'administrator')).expect(403);
-    const third = 'visitor';
-    const issued = (
-      await client()
-        .post(platform + '/users')
-        .set(root)
-        .send({ account: third, username: '访客' })
-        .expect(201)
-    ).body.data;
-    await client()
-      .post(auth + '/activate')
-      .send({ token: issued.token, newPassword: password })
-      .expect(201);
+    await addUser(third);
     const visitor = await login(third);
     const ordinary = team.roles.find(
       (r: { assignable: boolean }) => r.assignable,
@@ -415,7 +419,7 @@ describe('平台、账号与公寓授权', () => {
       await client()
         .post(admin + '/invitations')
         .set(ma)
-        .send({ account: third, roleId: ordinary.id })
+        .send({ phone: third, roleId: ordinary.id })
         .expect(201)
     ).body.data;
     const delegatedInvite = (await getTeam(ma)).invitations[0];
@@ -507,7 +511,7 @@ describe('平台、账号与公寓授权', () => {
       await client()
         .post(admin + '/invitations')
         .set(ma)
-        .send({ account: 'root', roleId: viewer.id })
+        .send({ phone: '13900000000', roleId: viewer.id })
         .expect(201)
     ).body.data;
     await redeem(
@@ -602,46 +606,14 @@ describe('平台、账号与公寓授权', () => {
       .expect(409);
     await client().get('/api/v1/staff/imports/model').set(ma).expect(403);
     await client().get('/api/v1/staff/imports/model').set(member).expect(403);
-    await grant(memberId, 'model', true).expect(200);
+    await assign(memberId, [tech.id]).expect(200);
     await client().get('/api/v1/staff/imports/model').set(member).expect(200);
-    await grant(memberId, 'model', false).expect(200);
+    await assign(memberId, []).expect(200);
     await client().get('/api/v1/staff/imports/model').set(member).expect(403);
-    const reissue = () =>
-      client()
-        .post(platform + '/users/' + memberId + '/credentials')
-        .set(root)
-        .send({ reason: '找回' })
-        .expect(201);
-    const old = (await reissue()).body.data.token;
-    const fresh = (await reissue()).body.data.token;
     await client()
-      .post(auth + '/credential-account')
-      .send({ token: old })
-      .expect(400);
-    expect(
-      (
-        await client()
-          .post(auth + '/credential-account')
-          .send({ token: fresh })
-          .expect(201)
-      ).body.data,
-    ).toEqual({ account });
-    await client()
-      .post(auth + '/activate')
-      .send({ token: old, newPassword: password })
-      .expect(400);
-    await client()
-      .post(auth + '/activate')
-      .send({ token: fresh, newPassword: password })
-      .expect(201);
-    await client()
-      .get(auth + '/profile')
-      .set(member)
-      .expect(401);
-    await client()
-      .get(admin + '/settings')
-      .set(ma)
-      .expect(401);
+      .post(platform + '/users/' + memberId + '/credentials')
+      .set(root)
+      .expect(404);
     const logs = await app
       .get(DataSource)
       .query('SELECT * FROM operation_audits');
@@ -651,7 +623,7 @@ describe('平台、账号与公寓授权', () => {
     expect(
       logs.some((l: { membershipId: string }) => l.membershipId === oldOwner),
     ).toBe(true);
-    expect(JSON.stringify(logs)).not.toContain(token);
+    expect(JSON.stringify(logs)).not.toContain(rejoin.token);
   });
   it('两套存量样例按指定所有者建立独立岗位并修复预置权限', async () => {
     const db = app.get(DataSource);

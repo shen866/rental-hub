@@ -1,14 +1,10 @@
-import { IntersectionType } from '@nestjs/swagger';
-import { ContactPhoneDto } from '../../../common/dto/contact-phone.dto';
-import { LoginAccountDto } from '../../../common/dto/login-account.dto';
-import { IsOptional, IsString, Length } from 'class-validator';
+import { Matches, IsOptional, IsString, Length } from 'class-validator';
 import { StrongPassword } from '../../../common/decorators/strong-password.decorator';
 
-/** 首次初始化请求：创建首位平台管理员 */
-export class InitializeSystemDto extends IntersectionType(
-  LoginAccountDto,
-  ContactPhoneDto,
-) {
+/** 首次初始化请求：创建首位系统管理员 */
+export class InitializeSystemDto {
+  /** 首次登录时验证管理员手机号。 */
+  @Matches(/^1[3-9]\d{9}$/) account: string;
   /** 管理员姓名 */
   @IsString()
   @Length(1, 50)

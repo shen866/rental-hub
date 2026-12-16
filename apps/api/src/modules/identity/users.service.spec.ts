@@ -14,7 +14,7 @@ describe('UsersService', () => {
     repository = {
       manager: {
         transaction: (run: (manager: object) => unknown) =>
-          run({ update: repository.update, query: jest.fn() }),
+          run({ update: repository.update }),
       },
       create: jest.fn((data) => data) as never,
       save: jest.fn((data) => Promise.resolve({ id: 'u1', ...data })) as never,

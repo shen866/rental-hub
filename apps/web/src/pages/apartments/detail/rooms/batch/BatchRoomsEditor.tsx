@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Input, Toast } from 'antd-mobile';
-import { useApartmentsControllerBatchCreateRooms } from '@rental-hub/api-client';
+import {
+  useAccountAccessControllerChoices,
+  useApartmentsControllerBatchCreateRooms,
+} from '@rental-hub/api-client';
 import Form from '../../../../../components/Form';
 import { amountRule } from '../../../../../lib/amount-rule';
 import { getErrorMessage } from '../../../../../lib/format';
@@ -40,12 +43,22 @@ export default function BatchRoomsEditor({
     },
   });
   const rooms = toRoomDrafts(matrix);
-  const error = rooms.length
-    ? getRoomsError(
-        rooms,
-        existingRooms.map((room) => room.roomNo),
-      )
-    : undefined;
+  const usage = useAccountAccessControllerChoices({
+    query: { refetchOnMount: 'always' },
+  }).data?.data.find((a) => a.apartmentId === apartmentId);
+  const extra =
+    usage && usage.rooms >= 0
+      ? existingRooms.length + rooms.length - usage.rooms
+      : 0;
+  const error =
+    extra > 0
+      ? '超出房间上限 ' + extra + ' 间，请减少新增数量'
+      : rooms.length
+        ? getRoomsError(
+            rooms,
+            existingRooms.map((room) => room.roomNo),
+          )
+        : undefined;
   const dirty = rooms.length > 0 || matrix.prefix !== initial.prefix;
   useEffect(() => onEdit(dirty), [dirty, onEdit]);
 
@@ -88,6 +101,13 @@ export default function BatchRoomsEditor({
           </Form.Submit>
         }
       >
+        {usage && (
+          <p aria-live="polite">
+            当前 {existingRooms.length} /{' '}
+            {usage.rooms < 0 ? '不限' : usage.rooms} 间 · 新增 {rooms.length} 间
+            · 合计 {existingRooms.length + rooms.length} 间
+          </p>
+        )}
         {!!rooms.length && (
           <Form.Item
             name="targetRent"

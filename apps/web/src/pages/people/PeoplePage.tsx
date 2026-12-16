@@ -28,7 +28,7 @@ import usePopupTarget from '../../hooks/usePopupTarget';
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import useCardList from '../../hooks/useCardList';
 import { confirmDeletion } from '../../lib/confirm-deletion';
-import { getErrorMessage } from '../../lib/format';
+import { maskPhone, getErrorMessage } from '../../lib/format';
 import usePeopleAccess from './usePeopleAccess';
 import { hasPermission } from '../../lib/permissions';
 
@@ -157,7 +157,7 @@ export default function PeoplePage() {
             <List.Item
               key={person.id}
               className="continuous-list-row"
-              description={person.phone || '未填写手机号'}
+              description={maskPhone(person.phone) || '未填写手机号'}
               onClick={() => setSelected({ kind, person })}
             >
               {person.name || '待补录'}
@@ -183,7 +183,10 @@ export default function PeoplePage() {
               <DescriptionList
                 items={[
                   { label: '姓名', value: detail.person.name || '待补录' },
-                  { label: '手机号', value: detail.person.phone || '未填写' },
+                  {
+                    label: '手机号',
+                    value: maskPhone(detail.person.phone) || '未填写',
+                  },
                 ]}
               />
             </Card>

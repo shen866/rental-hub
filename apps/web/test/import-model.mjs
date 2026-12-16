@@ -27,7 +27,9 @@ try {
       const req = route.request();
       const path = new URL(req.url()).pathname;
       if (path.startsWith('/api/')) {
-        let data = path.endsWith('/auth/access') ? { grants: ['model'] } : user;
+        let data = path.endsWith('/auth/access')
+          ? { grants: ['model', 'modelEdit', 'modelProbe'] }
+          : user;
         if (path.includes('/imports/model')) {
           data = settings;
           if (req.method() !== 'GET') {

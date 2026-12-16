@@ -118,7 +118,9 @@ const setup = (initial: ImportBatch = batch()) => {
               }),
           }
         : batchRepo,
-    query: jest.fn(),
+    query: jest
+      .fn()
+      .mockResolvedValue([{ currentRooms: 3, roomLimit: 5, matched: 0 }]),
   };
   const dataSource = {
     manager,
@@ -318,6 +320,9 @@ describe('ImportsService 批次创建', () => {
       '迁入台账.xlsx',
       'op-1',
     );
+    expect(created).toMatchObject({
+      review: { currentRooms: 3, roomLimit: 5, newRooms: 1 },
+    });
     expect(created.kind).toBe(KIND);
     expect(created.totalRows).toBe(2);
     expect(apartmentValidator.validate).toHaveBeenCalled();

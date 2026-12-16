@@ -14,6 +14,7 @@ import AsyncContent from '../AsyncContent/AsyncContent';
 
 type EntityOption = {
   label: string;
+  searchText?: string | null;
   value: string;
   disabled?: boolean;
   description?: string;
@@ -81,7 +82,12 @@ export default function EntityPicker<T extends EntityOption>({
   const filtered = onSearch
     ? options
     : options.filter((option) =>
-        [option.label, option.description, groupLabel?.(option)]
+        [
+          option.label,
+          option.description,
+          option.searchText,
+          groupLabel?.(option),
+        ]
           .join(' ')
           .toLocaleLowerCase()
           .includes(keyword.trim().toLocaleLowerCase()),

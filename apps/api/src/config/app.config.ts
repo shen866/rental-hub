@@ -27,6 +27,7 @@ export default registerAs('app', () => {
     port: parseInt(process.env.API_PORT ?? String(DEFAULT_API_PORT), 10),
     /** JWT 签名密钥 */
     jwtSecret,
+    smsTemplateCode: process.env.SPUG_SMS_TEMPLATE_CODE?.trim(),
     /** JWT 过期时间，格式同 jsonwebtoken expiresIn */
     jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '30d',
     /** bcrypt 密码散列强度 */

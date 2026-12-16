@@ -33,25 +33,18 @@ describe('受限账号逐寓经营', () => {
     app = await createTestApp(false);
 
     const user = {
-      account: 'business',
+      account: '13900000003',
       username: '经办人',
       password,
       confirmPassword: password,
     };
-    const { userId } = (
-      await client().post('/api/v1/setup').send(user).expect(201)
-    ).body.data;
+    await client().post('/api/v1/setup').send(user).expect(201);
     account = (
       await client()
         .post(base + 'auth/login')
         .send(user)
         .expect(201)
     ).body.data.accessToken;
-    await client()
-      .put('/api/v1/platform/users/' + userId + '/grants')
-      .auth(account, { type: 'bearer' })
-      .send({ permission: 'create', enabled: true, reason: '双寓验证' })
-      .expect(200);
   });
   afterAll(async () => {
     await app?.close();

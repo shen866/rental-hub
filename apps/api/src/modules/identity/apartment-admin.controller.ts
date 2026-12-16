@@ -80,7 +80,7 @@ export class ApartmentAdminController {
 
   @Post('invitations')
   @RequirePermissions(PERMISSIONS.USER_MANAGE)
-  @ApiOperation({ summary: '邀请已激活账号' })
+  @ApiOperation({ summary: '按手机号邀请成员，七天内注册可接受' })
   @ApiCreatedResponse({ type: CredentialDto })
   invite(@CurrentUser() user: ApartmentActor, @Body() dto: InviteAccountDto) {
     return this.team.invite(user, dto);

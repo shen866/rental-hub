@@ -51,7 +51,7 @@ export class ApartmentSessionService {
   ) {
     return manager.query<Selection[]>(
       `
- SELECT p.id AS "roleId",p.code AS "roleCode",p.system AS "systemRole",a.id AS "apartmentId", a.name,a.address,m.id AS "membershipId", m."sessionVersion" AS "memberVersion", x."accessVersion",
+ SELECT p.id AS "roleId",x.members,x.rooms,p.code AS "roleCode",p.system AS "systemRole",a.id AS "apartmentId", a.name,a.address,m.id AS "membershipId", m."sessionVersion" AS "memberVersion", x."accessVersion",
  x."ownerMembershipId"=m.id AS "isOwner",
  CASE WHEN x."ownerMembershipId"=m.id THEN '所有者' ELSE p.name END AS role,
  CASE WHEN x."ownerMembershipId"=m.id THEN ARRAY['*'] ELSE ARRAY(

@@ -14,8 +14,8 @@ describe('Auth (e2e)', () => {
   });
 
   describe('POST /api/auth/login', () => {
-    it('修改姓名并清空手机号后仍可使用原账号登录', async () => {
-      const { account, headers } = await createUser(app);
+    it('修改姓名不能清空登录手机号', async () => {
+      const { account, headers, phone } = await createUser(app);
       await request(app.getHttpServer())
         .patch('/api/v1/staff/auth/profile')
         .set(headers)
@@ -28,7 +28,7 @@ describe('Auth (e2e)', () => {
       expect(res.body.data.user).toMatchObject({
         account,
         username: '新姓名',
-        phone: null,
+        phone,
       });
       expect(res.body.data.accessToken).toEqual(expect.any(String));
     });

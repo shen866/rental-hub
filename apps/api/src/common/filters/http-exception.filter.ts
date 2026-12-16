@@ -82,6 +82,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
         code?: string;
         constraint?: string;
       };
+      if (code === 'P4101')
+        return {
+          status: 409,
+          message: '房间数量超出上限，请减少新增房间或联系系统管理员',
+        };
       if (code === '23505') {
         const message =
           constraint === 'uq_leases_room_active'

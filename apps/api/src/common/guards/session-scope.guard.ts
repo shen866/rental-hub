@@ -53,11 +53,13 @@ export class SessionScopeGuard implements CanActivate {
     }
     user.role = null;
     if (scope === 'model' && claims.scope === 'account') {
-      const grants = await this.db.query<unknown[]>(
-        `SELECT 1 FROM platform_grants WHERE "userId"=$1 AND permission IN ('admin','model')`,
+      const grants = await this.db.query<{ permission: string }[]>(
+        `SELECT permission FROM platform_permissions WHERE "userId"=$1 AND permission IN ('admin','model','modelEdit','modelProbe')`,
         [user.id],
       );
-      request.scopedPermissions = grants.length ? ['platform:model'] : [];
+      request.scopedPermissions = grants.some((g) => g.permission === 'admin')
+        ? ['*']
+        : grants.map((g) => 'platform:' + g.permission);
     }
     if (scope === 'apartment' || scope === 'business') {
       if (claims.scope !== 'apartment') throw invalidApartment();

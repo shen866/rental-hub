@@ -451,7 +451,29 @@ export class ImportsService {
     if (batch.status !== ImportBatchStatus.PENDING)
       return { ...batch, leaseStatusCounts };
     const rows = this.migrationRows(batch);
-    const review = migrationReview(resolveWorkbookRows(rows));
+    const resolved = resolveWorkbookRows(rows);
+    const review = migrationReview(resolved);
+    const numbers = [
+      ...new Set(
+        [...resolved.leases, ...(resolved.rooms ?? [])]
+          .map((row) => row.roomNo)
+          .filter(Boolean),
+      ),
+    ];
+    const [capacity] = await this.dataSource.manager.query<
+      { currentRooms: number; roomLimit: number; matched: number }[]
+    >(
+      `SELECT usage.rooms AS "roomLimit",usage."roomCount" AS "currentRooms",
+ (SELECT count(*)::int FROM rooms WHERE "apartmentId"=usage."apartmentId" AND "deletedAt" IS NULL AND "roomNo"=ANY($1::text[])) AS matched
+ FROM apartment_usage usage WHERE "apartmentId"=NULLIF(current_setting('app.apartment_id',true),'')::uuid`,
+      [numbers],
+    );
+    if (capacity) {
+      review.currentRooms = capacity.currentRooms;
+      review.roomLimit = capacity.roomLimit;
+      review.newRooms = numbers.length - capacity.matched;
+    }
+
     const apartment = rows.apartments[0];
     if (apartment?.apartmentName) {
       const matches = await this.findByApartmentName(

@@ -5,7 +5,7 @@ import {
   useLandlordsControllerUpdate,
 } from '@rental-hub/api-client';
 import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
-import { formatDate, getErrorMessage } from '../../../../lib/format';
+import { maskPhone, formatDate, getErrorMessage } from '../../../../lib/format';
 
 import PersonFormPopup, {
   type PersonFields,
@@ -47,7 +47,7 @@ export default function ApartmentLandlordProfile({
         className="tabular-nums"
         items={[
           { label: '房东姓名', value: person.name },
-          { label: '联系电话', value: person.phone || '未填写' },
+          { label: '联系电话', value: maskPhone(person.phone) || '未填写' },
           { label: '证件号码', value: person.idNumber || '未填写' },
           { label: '开户行', value: person.bankName || '未填写' },
           { label: '收款账号', value: person.bankAccount || '未填写' },

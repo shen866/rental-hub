@@ -1,33 +1,80 @@
-import { UserOutline, EditSOutline, LockOutline } from 'antd-mobile-icons';
+import {
+  useAccountAccessControllerSelf,
+  useSetupControllerGetStatus,
+} from '@rental-hub/api-client';
+import {
+  UserOutline,
+  EditSOutline,
+  LockOutline,
+  PhonebookOutline,
+} from 'antd-mobile-icons';
 import { useState } from 'react';
 import { Button, Dialog, List } from 'antd-mobile';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
+import { maskPhone } from '../../lib/format';
 import ProfileEditorPopup from '../settings/ProfileEditorPopup';
 
 /** 账号资料与密码由本人管理，不要求平台资格或公寓成员身份。 */
 export default function AccountPage() {
+  const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const [editing, setEditing] = useState(false);
-  const navigate = useNavigate();
+  const self = useAccountAccessControllerSelf().data?.data;
+  const status = useSetupControllerGetStatus();
   return (
     <DetailPageLayout title="个人账号" back="/my-apartments">
       <div className="page-sections w-full min-w-0 mx-auto max-w-155">
-        <section className="card-frame flex items-center gap-3 bg-surface p-4">
-          <span className="grid size-12 shrink-0 place-items-center rounded-full text-primary bg-surface-info text-2xl">
-            <UserOutline aria-hidden="true" />
-          </span>
-          <div className="min-w-0 break-all">
-            <h2>{user?.username}</h2>
-            <p className="supporting-text mt-1">登录账号 · {user?.account}</p>
+        <section className="card-frame bg-surface p-4">
+          <div className="flex items-center gap-3">
+            <span className="grid size-12 shrink-0 place-items-center rounded-full text-primary bg-surface-info text-2xl">
+              <UserOutline aria-hidden="true" />
+            </span>
+            <div className="min-w-0 break-all">
+              <h2>{user?.username}</h2>
+              <p className="supporting-text mt-1">
+                {user?.smsRegistered ? '手机号' : '待绑定账号'} ·{' '}
+                {maskPhone(user?.account)}
+              </p>
+              {self && (
+                <p className="supporting-text mt-1">
+                  系统角色 ·{' '}
+                  {self.grants.includes('admin')
+                    ? '系统管理员'
+                    : self.roleNames.join('、') || '普通用户'}
+                </p>
+              )}
+            </div>
           </div>
+          {self && (
+            <dl className="metric-grid mx-0 mb-0">
+              <div>
+                <dt className="metric-label">拥有公寓</dt>
+                <dd className="metric-value m-0 tabular-nums">
+                  {self.owned.toLocaleString()} /{' '}
+                  {self.apartments < 0
+                    ? '不限'
+                    : self.apartments.toLocaleString()}
+                </dd>
+              </div>
+              <div>
+                <dt className="metric-label">加入公寓</dt>
+                <dd className="metric-value m-0 tabular-nums">
+                  {self.joined.toLocaleString()} 套
+                </dd>
+              </div>
+            </dl>
+          )}
         </section>
         <List className="card-frame overflow-hidden">
           <List.Item
             arrow
             prefix={
-              <EditSOutline className="text-primary" aria-hidden="true" />
+              <EditSOutline
+                className="text-primary text-xl"
+                aria-hidden="true"
+              />
             }
             onClick={() => setEditing(true)}
           >
@@ -35,11 +82,30 @@ export default function AccountPage() {
           </List.Item>
           <List.Item
             arrow
-            prefix={<LockOutline className="text-primary" aria-hidden="true" />}
+            prefix={
+              <LockOutline
+                className="text-primary text-xl"
+                aria-hidden="true"
+              />
+            }
             onClick={() => void navigate('/account/password')}
           >
             修改密码
           </List.Item>
+          {status.data?.data.smsEnabled && (
+            <List.Item
+              arrow
+              prefix={
+                <PhonebookOutline
+                  className="text-primary text-xl"
+                  aria-hidden="true"
+                />
+              }
+              onClick={() => void navigate('/account/phone')}
+            >
+              {user?.smsRegistered ? '更换手机号' : '绑定手机号'}
+            </List.Item>
+          )}
         </List>
         <p className="supporting-text">资料和密码对你加入的所有公寓生效。</p>
         <Button

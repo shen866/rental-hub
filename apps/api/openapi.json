@@ -123,76 +123,6 @@
         "tags": ["AccountAccess"]
       }
     },
-    "/api/v1/staff/auth/credential-account": {
-      "post": {
-        "operationId": "AccountAccessController_credentialAccount",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CheckCredentialDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CredentialAccountDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "核对一次性凭证对应的登录账号，不消耗凭证",
-        "tags": ["AccountAccess"]
-      }
-    },
-    "/api/v1/staff/auth/activate": {
-      "post": {
-        "operationId": "AccountAccessController_activate",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RedeemCredentialDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "激活账号或重置密码",
-        "tags": ["AccountAccess"]
-      }
-    },
     "/api/v1/staff/auth/apartments": {
       "get": {
         "operationId": "AccountAccessController_choices",
@@ -376,29 +306,24 @@
             "bearer": []
           }
         ],
-        "summary": "查账号与授权",
+        "summary": "查看用户、系统角色与额度",
         "tags": ["Platform"]
-      },
-      "post": {
-        "operationId": "PlatformController_open",
+      }
+    },
+    "/api/v1/platform/appeals": {
+      "get": {
+        "operationId": "PlatformController_appeals",
         "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewAccountDto"
-              }
-            }
-          }
-        },
         "responses": {
-          "201": {
+          "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CredentialDto"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PhoneAppealDto"
+                  }
                 }
               }
             }
@@ -409,57 +334,13 @@
             "bearer": []
           }
         ],
-        "summary": "开户并签发激活凭证",
+        "summary": "待人工核验的换号申请",
         "tags": ["Platform"]
       }
     },
-    "/api/v1/platform/users/{id}/credentials": {
-      "post": {
-        "operationId": "PlatformController_reissue",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReasonDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CredentialDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "重新签发一次性凭证",
-        "tags": ["Platform"]
-      }
-    },
-    "/api/v1/platform/users/{id}/grants": {
+    "/api/v1/platform/appeals/{id}": {
       "put": {
-        "operationId": "PlatformController_grant",
+        "operationId": "PlatformController_reviewAppeal",
         "parameters": [
           {
             "name": "id",
@@ -475,7 +356,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GrantDto"
+                "$ref": "#/components/schemas/ToggleDto"
               }
             }
           }
@@ -497,7 +378,282 @@
             "bearer": []
           }
         ],
-        "summary": "修改平台权限或建寓资格",
+        "summary": "系统管理员核验并处理换号申请",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/overview": {
+      "get": {
+        "operationId": "PlatformController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "系统资源使用情况",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/roles": {
+      "get": {
+        "operationId": "PlatformController_roles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemRolesDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "角色与权限目录",
+        "tags": ["Platform"]
+      },
+      "put": {
+        "operationId": "PlatformController_saveRole",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSystemRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "保存系统角色",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/roles/{id}/retire": {
+      "put": {
+        "operationId": "PlatformController_retireRole",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除未分配角色",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/users/{id}/roles": {
+      "put": {
+        "operationId": "PlatformController_assign",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignSystemRolesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "分配系统角色",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/users/{id}/handover": {
+      "put": {
+        "operationId": "PlatformController_handover",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoverDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "交接系统管理员",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/defaults": {
+      "get": {
+        "operationId": "PlatformController_defaults",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotaDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "系统默认额度",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/quotas": {
+      "put": {
+        "operationId": "PlatformController_quotas",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveQuotaDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "调整资源额度",
         "tags": ["Platform"]
       }
     },
@@ -835,7 +991,7 @@
             "bearer": []
           }
         ],
-        "summary": "邀请已激活账号",
+        "summary": "按手机号邀请成员，七天内注册可接受",
         "tags": ["ApartmentAdmin"]
       }
     },
@@ -1194,6 +1350,346 @@
         "tags": ["ApartmentAdmin"]
       }
     },
+    "/api/v1/staff/auth/access/code": {
+      "post": {
+        "operationId": "AuthController_sendAccessCode",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "获取登录或找回密码验证码",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/v1/staff/auth/login/sms": {
+      "post": {
+        "operationId": "AuthController_smsLogin",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "验证码登录",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/v1/staff/auth/recover": {
+      "post": {
+        "operationId": "AuthController_recover",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "通过注册号码找回密码",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/v1/staff/auth/phone/old": {
+      "post": {
+        "operationId": "AuthController_oldCode",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "验证当前号码",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/v1/staff/auth/phone/new": {
+      "post": {
+        "operationId": "AuthController_newCode",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationPhoneDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "验证新号码",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/v1/staff/auth/phone/appeal": {
+      "post": {
+        "operationId": "AuthController_appeal",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BindPhoneDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "验证新号码并提交换号申诉",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/v1/staff/auth/phone/bind": {
+      "post": {
+        "operationId": "AuthController_bind",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BindPhoneDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "绑定或更换手机号",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/v1/staff/auth/register/code": {
+      "post": {
+        "operationId": "AuthController_sendRegistrationCode",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationPhoneDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "向注册手机号发送验证码",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/v1/staff/auth/register": {
+      "post": {
+        "operationId": "AuthController_register",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SmsRegistrationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "验证手机号并注册账号",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/v1/staff/auth/password/code": {
+      "post": {
+        "operationId": "AuthController_sendPasswordCode",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "向当前账号的注册手机号发送验证码",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/v1/staff/auth/password/sms": {
+      "patch": {
+        "operationId": "AuthController_changePasswordBySms",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SmsPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "验证注册手机号后修改密码",
+        "tags": ["Auth"]
+      }
+    },
     "/api/v1/staff/auth/login": {
       "post": {
         "operationId": "AuthController_login",
@@ -1284,7 +1780,7 @@
             "bearer": []
           }
         ],
-        "summary": "修改自己的姓名和联系手机号",
+        "summary": "修改自己的姓名",
         "tags": ["Auth"]
       }
     },
@@ -1324,6 +1820,99 @@
         ],
         "summary": "修改密码",
         "tags": ["Auth"]
+      }
+    },
+    "/api/v1/platform/sms": {
+      "get": {
+        "operationId": "SmsSettingsController_settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SmsSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "查看短信验证码接口配置",
+        "tags": ["Platform"]
+      },
+      "put": {
+        "operationId": "SmsSettingsController_save",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSmsSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "保存短信验证码接口配置",
+        "tags": ["Platform"]
+      }
+    },
+    "/api/v1/platform/sms/test": {
+      "post": {
+        "operationId": "SmsSettingsController_test",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestSmsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "通过已保存接口发送无认证效力的测试短信",
+        "tags": ["Platform"]
       }
     },
     "/api/v1/setup/status": {
@@ -8619,7 +9208,7 @@
             }
           }
         },
-        "summary": "超级管理员配置智能导入模型",
+        "summary": "保存智能导入模型配置",
         "tags": ["migration-imports"]
       }
     },
@@ -8860,9 +9449,48 @@
         },
         "required": ["id", "username"]
       },
+      "QuotaDto": {
+        "type": "object",
+        "properties": {
+          "apartments": {
+            "type": "number"
+          },
+          "members": {
+            "type": "number"
+          },
+          "rooms": {
+            "type": "number"
+          }
+        },
+        "required": ["apartments", "members", "rooms"]
+      },
       "PlatformUserDto": {
         "type": "object",
         "properties": {
+          "smsRegistered": {
+            "type": "boolean"
+          },
+          "owned": {
+            "type": "number"
+          },
+          "joined": {
+            "type": "number"
+          },
+          "roleIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "roleNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "overrides": {
+            "$ref": "#/components/schemas/QuotaDto"
+          },
           "id": {
             "type": "string"
           },
@@ -8883,62 +9511,44 @@
             "items": {
               "type": "string"
             }
+          },
+          "apartments": {
+            "type": "number"
+          },
+          "members": {
+            "type": "number"
+          },
+          "rooms": {
+            "type": "number"
           }
         },
         "required": [
+          "smsRegistered",
+          "owned",
+          "joined",
+          "roleIds",
+          "roleNames",
+          "overrides",
           "id",
           "username",
           "account",
           "disabled",
           "activated",
-          "grants"
+          "grants",
+          "apartments",
+          "members",
+          "rooms"
         ]
-      },
-      "CheckCredentialDto": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string",
-            "pattern": "^[a-f0-9]{64}$"
-          }
-        },
-        "required": ["token"]
-      },
-      "CredentialAccountDto": {
-        "type": "object",
-        "properties": {
-          "account": {
-            "type": "string"
-          }
-        },
-        "required": ["account"]
-      },
-      "RedeemCredentialDto": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string",
-            "pattern": "^[a-f0-9]{64}$"
-          },
-          "newPassword": {
-            "type": "string"
-          }
-        },
-        "required": ["token", "newPassword"]
-      },
-      "SuccessResponseDto": {
-        "type": "object",
-        "properties": {
-          "success": {
-            "type": "boolean",
-            "description": "操作是否成功"
-          }
-        },
-        "required": ["success"]
       },
       "ApartmentChoiceDto": {
         "type": "object",
         "properties": {
+          "members": {
+            "type": "number"
+          },
+          "rooms": {
+            "type": "number"
+          },
           "apartmentId": {
             "type": "string"
           },
@@ -8968,6 +9578,8 @@
           }
         },
         "required": [
+          "members",
+          "rooms",
           "apartmentId",
           "membershipId",
           "roleId",
@@ -9022,6 +9634,12 @@
       "ApartmentSessionDto": {
         "type": "object",
         "properties": {
+          "members": {
+            "type": "number"
+          },
+          "rooms": {
+            "type": "number"
+          },
           "apartmentId": {
             "type": "string"
           },
@@ -9060,6 +9678,8 @@
           }
         },
         "required": [
+          "members",
+          "rooms",
           "apartmentId",
           "membershipId",
           "roleId",
@@ -9115,27 +9735,16 @@
         },
         "required": ["invitationId", "token"]
       },
-      "NewAccountDto": {
+      "PhoneAppealDto": {
         "type": "object",
         "properties": {
-          "username": {
-            "type": "string",
-            "maxLength": 50,
-            "pattern": "\\S"
+          "id": {
+            "type": "string"
           },
-          "account": {
-            "type": "string",
-            "description": "创建时自定义的唯一登录账号",
-            "maxLength": 100,
-            "pattern": "^\\S+$"
-          }
-        },
-        "required": ["username", "account"]
-      },
-      "CredentialDto": {
-        "type": "object",
-        "properties": {
-          "token": {
+          "userId": {
+            "type": "string"
+          },
+          "phone": {
             "type": "string"
           },
           "expiresAt": {
@@ -9143,7 +9752,183 @@
             "type": "string"
           }
         },
-        "required": ["token", "expiresAt"]
+        "required": ["id", "userId", "phone", "expiresAt"]
+      },
+      "ToggleDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "\\S"
+          }
+        },
+        "required": ["enabled", "reason"]
+      },
+      "SuccessResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "操作是否成功"
+          }
+        },
+        "required": ["success"]
+      },
+      "SystemOverviewDto": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "number"
+          },
+          "apartments": {
+            "type": "number"
+          },
+          "rooms": {
+            "type": "number"
+          },
+          "fullUsers": {
+            "type": "number"
+          },
+          "fullMembers": {
+            "type": "number"
+          },
+          "fullRooms": {
+            "type": "number"
+          },
+          "exceeded": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "users",
+          "apartments",
+          "rooms",
+          "fullUsers",
+          "fullMembers",
+          "fullRooms",
+          "exceeded"
+        ]
+      },
+      "SystemPermissionDto": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "requires": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["group", "key", "label", "requires"]
+      },
+      "SystemRoleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "assigned": {
+            "type": "number"
+          }
+        },
+        "required": ["id", "name", "description", "permissions", "assigned"]
+      },
+      "SystemRolesDto": {
+        "type": "object",
+        "properties": {
+          "catalog": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SystemPermissionDto"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SystemRoleDto"
+            }
+          }
+        },
+        "required": ["catalog", "roles"]
+      },
+      "SaveSystemRoleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "\\S"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "permissions": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "overview",
+                "health",
+                "accounts",
+                "status",
+                "roles",
+                "roleCreate",
+                "roleEdit",
+                "roleDelete",
+                "assign",
+                "access",
+                "suspend",
+                "restore",
+                "quota",
+                "userQuota",
+                "apartmentQuota",
+                "defaults",
+                "model",
+                "modelEdit",
+                "modelProbe",
+                "audit",
+                "exportAudit"
+              ]
+            }
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "\\S"
+          }
+        },
+        "required": ["name", "description", "permissions", "reason"]
       },
       "ReasonDto": {
         "type": "object",
@@ -9156,7 +9941,7 @@
         },
         "required": ["reason"]
       },
-      "GrantDto": {
+      "AssignSystemRolesDto": {
         "type": "object",
         "properties": {
           "reason": {
@@ -9164,25 +9949,18 @@
             "maxLength": 300,
             "pattern": "\\S"
           },
-          "permission": {
-            "type": "string",
-            "enum": [
-              "admin",
-              "accounts",
-              "grant-create",
-              "access",
-              "audit",
-              "model",
-              "create"
-            ]
-          },
-          "enabled": {
-            "type": "boolean"
+          "roleIds": {
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
-        "required": ["reason", "permission", "enabled"]
+        "required": ["reason", "roleIds"]
       },
-      "ToggleDto": {
+      "HandoverDto": {
         "type": "object",
         "properties": {
           "reason": {
@@ -9190,11 +9968,48 @@
             "maxLength": 300,
             "pattern": "\\S"
           },
-          "enabled": {
-            "type": "boolean"
+          "password": {
+            "type": "string",
+            "maxLength": 72,
+            "pattern": "\\S"
           }
         },
-        "required": ["reason", "enabled"]
+        "required": ["reason", "password"]
+      },
+      "SaveQuotaDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "\\S"
+          },
+          "scope": {
+            "type": "string",
+            "enum": ["defaults", "user", "apartment"]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "apartments": {
+            "type": "number",
+            "description": "-2 跟随默认，-1 不限，非负数表示上限",
+            "minimum": -2,
+            "maximum": 2147483647
+          },
+          "members": {
+            "type": "number",
+            "minimum": -2,
+            "maximum": 2147483647
+          },
+          "rooms": {
+            "type": "number",
+            "minimum": -2,
+            "maximum": 2147483647
+          }
+        },
+        "required": ["reason", "scope", "apartments", "members", "rooms"]
       },
       "ServiceBreakDto": {
         "type": "object",
@@ -9219,6 +10034,21 @@
       "PlatformApartmentDto": {
         "type": "object",
         "properties": {
+          "owner": {
+            "type": "string"
+          },
+          "members": {
+            "type": "number"
+          },
+          "rooms": {
+            "type": "number"
+          },
+          "memberCount": {
+            "type": "number"
+          },
+          "roomCount": {
+            "type": "number"
+          },
           "breaks": {
             "type": "array",
             "items": {
@@ -9242,6 +10072,11 @@
           }
         },
         "required": [
+          "owner",
+          "members",
+          "rooms",
+          "memberCount",
+          "roomCount",
           "breaks",
           "apartmentId",
           "name",
@@ -9253,20 +10088,20 @@
       "AccessStatusDto": {
         "type": "object",
         "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
           "reason": {
             "type": "string",
             "maxLength": 300,
             "pattern": "\\S"
-          },
-          "enabled": {
-            "type": "boolean"
           },
           "expectedVersion": {
             "type": "number",
             "minimum": 0
           }
         },
-        "required": ["reason", "enabled", "expectedVersion"]
+        "required": ["enabled", "reason", "expectedVersion"]
       },
       "PlatformLogDto": {
         "type": "object",
@@ -9464,6 +10299,9 @@
       "TeamDto": {
         "type": "object",
         "properties": {
+          "memberLimit": {
+            "type": "number"
+          },
           "history": {
             "type": "array",
             "items": {
@@ -9495,15 +10333,21 @@
             }
           }
         },
-        "required": ["history", "members", "roles", "catalog", "invitations"]
+        "required": [
+          "memberLimit",
+          "history",
+          "members",
+          "roles",
+          "catalog",
+          "invitations"
+        ]
       },
       "InviteAccountDto": {
         "type": "object",
         "properties": {
-          "account": {
+          "phone": {
             "type": "string",
-            "maxLength": 100,
-            "pattern": "^\\S+$"
+            "pattern": "^1[3-9]\\d{9}$"
           },
           "roleId": {
             "type": "string",
@@ -9518,7 +10362,20 @@
             }
           }
         },
-        "required": ["account", "roleId"]
+        "required": ["phone", "roleId"]
+      },
+      "CredentialDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": ["token", "expiresAt"]
       },
       "DelegateMembersDto": {
         "type": "object",
@@ -9583,21 +10440,35 @@
         },
         "required": ["name", "permissions"]
       },
-      "LoginDto": {
+      "AccessCodeDto": {
         "type": "object",
         "properties": {
-          "password": {
+          "purpose": {
             "type": "string",
-            "minLength": 6
+            "enum": ["login", "recover"]
           },
-          "account": {
+          "phone": {
             "type": "string",
-            "description": "创建时自定义的唯一登录账号",
-            "maxLength": 100,
-            "pattern": "^\\S+$"
+            "description": "中国大陆手机号，同时作为登录账号",
+            "pattern": "^1[3-9]\\d{9}$"
           }
         },
-        "required": ["password", "account"]
+        "required": ["purpose", "phone"]
+      },
+      "PhoneCodeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          },
+          "phone": {
+            "type": "string",
+            "description": "中国大陆手机号，同时作为登录账号",
+            "pattern": "^1[3-9]\\d{9}$"
+          }
+        },
+        "required": ["code", "phone"]
       },
       "AuthUserDto": {
         "type": "object",
@@ -9617,6 +10488,9 @@
           "account": {
             "type": "string"
           },
+          "smsRegistered": {
+            "type": "boolean"
+          },
           "username": {
             "type": "string"
           },
@@ -9634,6 +10508,7 @@
           "disabledAt",
           "id",
           "account",
+          "smsRegistered",
           "username",
           "createdAt",
           "updatedAt"
@@ -9651,15 +10526,116 @@
         },
         "required": ["accessToken", "user"]
       },
-      "UpdateProfileDto": {
+      "RecoveryDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          },
+          "phone": {
+            "type": "string",
+            "description": "中国大陆手机号，同时作为登录账号",
+            "pattern": "^1[3-9]\\d{9}$"
+          },
+          "newPassword": {
+            "type": "string"
+          }
+        },
+        "required": ["code", "phone", "newPassword"]
+      },
+      "RegistrationPhoneDto": {
         "type": "object",
         "properties": {
           "phone": {
             "type": "string",
-            "nullable": true,
-            "description": "联系手机号，传 null 或空字符串可清除",
-            "format": "mobile-phone"
+            "description": "中国大陆手机号，同时作为登录账号",
+            "pattern": "^1[3-9]\\d{9}$"
+          }
+        },
+        "required": ["phone"]
+      },
+      "BindPhoneDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
           },
+          "phone": {
+            "type": "string",
+            "description": "中国大陆手机号，同时作为登录账号",
+            "pattern": "^1[3-9]\\d{9}$"
+          },
+          "oldCode": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 72,
+            "pattern": "\\S"
+          }
+        },
+        "required": ["code", "phone", "password"]
+      },
+      "SmsRegistrationDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "description": "中国大陆手机号，同时作为登录账号",
+            "pattern": "^1[3-9]\\d{9}$"
+          },
+          "username": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "\\S"
+          },
+          "code": {
+            "type": "string",
+            "description": "六位短信验证码",
+            "pattern": "^\\d{6}$"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": ["phone", "username", "code", "password"]
+      },
+      "SmsPasswordDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "六位短信验证码",
+            "pattern": "^\\d{6}$"
+          },
+          "newPassword": {
+            "type": "string"
+          }
+        },
+        "required": ["code", "newPassword"]
+      },
+      "LoginDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 6
+          },
+          "account": {
+            "type": "string",
+            "description": "登录手机号或待绑定的历史账号",
+            "maxLength": 100,
+            "pattern": "^\\S+$"
+          }
+        },
+        "required": ["password", "account"]
+      },
+      "UpdateProfileDto": {
+        "type": "object",
+        "properties": {
           "username": {
             "type": "string",
             "maxLength": 100,
@@ -9680,12 +10656,141 @@
         },
         "required": ["oldPassword", "newPassword"]
       },
+      "SmsSettingsDto": {
+        "type": "object",
+        "properties": {
+          "hasSecret": {
+            "type": "boolean"
+          },
+          "fromEnvironment": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string",
+            "enum": ["spug", "custom"]
+          },
+          "url": {
+            "type": "string",
+            "description": "公网地址。模板编码用 {secret} 占位。",
+            "maxLength": 512
+          },
+          "method": {
+            "type": "string",
+            "enum": ["GET", "JSON", "FORM"]
+          },
+          "params": {
+            "type": "string",
+            "description": "JSON 字段映射",
+            "maxLength": 4096
+          },
+          "header": {
+            "type": "string",
+            "description": "可选密钥请求头，Bearer 表示标准令牌",
+            "pattern": "^[A-Za-z0-9-]{0,64}$"
+          },
+          "successPath": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[\\w-]+(\\.[\\w-]+)*$"
+          },
+          "successValue": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "hasSecret",
+          "fromEnvironment",
+          "enabled",
+          "provider",
+          "url",
+          "method",
+          "params",
+          "header",
+          "successPath",
+          "successValue"
+        ]
+      },
+      "SaveSmsSettingsDto": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string",
+            "description": "留空保留同一接口原凭证",
+            "pattern": "^[!-~]{1,512}$"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string",
+            "enum": ["spug", "custom"]
+          },
+          "url": {
+            "type": "string",
+            "description": "公网地址。模板编码用 {secret} 占位。",
+            "maxLength": 512
+          },
+          "method": {
+            "type": "string",
+            "enum": ["GET", "JSON", "FORM"]
+          },
+          "params": {
+            "type": "string",
+            "description": "JSON 字段映射",
+            "maxLength": 4096
+          },
+          "header": {
+            "type": "string",
+            "description": "可选密钥请求头，Bearer 表示标准令牌",
+            "pattern": "^[A-Za-z0-9-]{0,64}$"
+          },
+          "successPath": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[\\w-]+(\\.[\\w-]+)*$"
+          },
+          "successValue": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "enabled",
+          "provider",
+          "url",
+          "method",
+          "params",
+          "header",
+          "successPath",
+          "successValue"
+        ]
+      },
+      "TestSmsDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "pattern": "^1[3-9]\\d{9}$"
+          }
+        },
+        "required": ["phone"]
+      },
       "SetupStatusDto": {
         "type": "object",
         "properties": {
           "initialized": {
             "type": "boolean",
             "description": "是否已完成首次初始化"
+          },
+          "smsEnabled": {
+            "type": "boolean",
+            "description": "是否启用短信注册与改密"
           },
           "setupRequired": {
             "type": "boolean",
@@ -9696,16 +10801,20 @@
             "description": "初始化是否需要提交 SETUP_TOKEN 令牌"
           }
         },
-        "required": ["initialized", "setupRequired", "setupTokenRequired"]
+        "required": [
+          "initialized",
+          "smsEnabled",
+          "setupRequired",
+          "setupTokenRequired"
+        ]
       },
       "InitializeSystemDto": {
         "type": "object",
         "properties": {
-          "phone": {
+          "account": {
             "type": "string",
-            "nullable": true,
-            "description": "联系手机号，传 null 或空字符串可清除",
-            "format": "mobile-phone"
+            "description": "首次登录时验证管理员手机号。",
+            "pattern": "^1[3-9]\\d{9}$"
           },
           "username": {
             "type": "string",
@@ -9724,15 +10833,9 @@
           "setupToken": {
             "type": "string",
             "description": "初始化令牌（服务端配置 SETUP_TOKEN 时必填）"
-          },
-          "account": {
-            "type": "string",
-            "description": "创建时自定义的唯一登录账号",
-            "maxLength": 100,
-            "pattern": "^\\S+$"
           }
         },
-        "required": ["username", "password", "confirmPassword", "account"]
+        "required": ["account", "username", "password", "confirmPassword"]
       },
       "InitializeResultDto": {
         "type": "object",
@@ -11733,6 +12836,10 @@
             "type": "string",
             "nullable": true
           },
+          "smsRegistered": {
+            "type": "boolean",
+            "description": "仅经短信验证的登录手机号可用于验证码登录及找回密码。"
+          },
           "username": {
             "type": "string"
           },
@@ -11779,6 +12886,7 @@
           "id",
           "account",
           "phone",
+          "smsRegistered",
           "username",
           "passwordHash",
           "createdAt",
@@ -19645,6 +20753,15 @@
             "type": "string"
           },
           "roomCount": {
+            "type": "number"
+          },
+          "currentRooms": {
+            "type": "number"
+          },
+          "newRooms": {
+            "type": "number"
+          },
+          "roomLimit": {
             "type": "number"
           },
           "vacantRooms": {

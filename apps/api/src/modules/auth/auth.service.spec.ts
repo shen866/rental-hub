@@ -1,3 +1,4 @@
+import { SmsGatewayService } from '../sms';
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -41,6 +42,10 @@ describe('AuthService', () => {
     jwtService = { signAsync: jest.fn().mockResolvedValue('token') };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        {
+          provide: SmsGatewayService,
+          useValue: { enabled: () => Promise.resolve(false) },
+        },
         AuthService,
         { provide: UsersService, useValue: usersService },
         { provide: JwtService, useValue: jwtService },

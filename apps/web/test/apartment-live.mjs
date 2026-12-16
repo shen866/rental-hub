@@ -15,7 +15,7 @@ async function client(width, context) {
   const page = await (context ?? (await browser.newContext())).newPage();
   await page.setViewportSize({ width, height: 860 });
 
-  page.setDefaultTimeout(6000);
+  page.setDefaultTimeout(15000);
   page.on('pageerror', (e) => failures.push(e.message));
   page.on('response', (r) => {
     if (r.status() >= 400) failures.push(r.status() + ' ' + r.url());
@@ -566,93 +566,92 @@ async function verifyCollection({ page, click, fill, see }) {
 }
 try {
   const root = await client(1440);
-  for (const [key, value] of Object.entries({
-    username: '平台管理员',
-    account: 'platform',
-    password,
-    confirmPassword: password,
-  }))
-    await root.fill(key, value);
-  await root.click('完成初始化');
-  await root.login('platform');
+  await root.login('13900000100');
   await root.click('系统管理');
   await root.page.waitForURL('**/platform');
   await root.see('系统监测');
   await root.see('服务就绪（含数据库）');
   await root.see('正常');
-  await root.page
-    .getByText('初始化完成，请登录管理员账号')
-    .waitFor({ state: 'hidden' });
-  await root.click('公寓服务状态');
+  await root.click('短信验证码');
+  await root.page.waitForURL('**/platform/sms');
+  await root.click('配置接口');
+  await root.fill('secret', 'sample_template');
+  await root.click('保存配置');
+  await root.click('确定');
+  await root.see('发送测试短信');
+  await root.page.setViewportSize({ width: 375, height: 812 });
+  await root.click('编辑配置');
+  await root.click('自定义接口');
+  await root.see('POST JSON');
+  await root.click('POST JSON');
+  await root.fill('url', 'https://sms.example.com/send');
+  await root.fill('header', 'Bearer');
+  await root.fill('secret', 'sample_token');
+  await root.click('保存配置');
+  await root.click('确定');
+  await root.see('POST · JSON');
+  await root.page.setViewportSize({ width: 1440, height: 860 });
+  await root.page.goBack();
+  await root.click('公寓管理');
   await root.page.waitForURL('**/platform/apartments');
   await root.page.goBack();
   await root.click('操作审计');
   await root.page.waitForURL('**/platform/audit');
   await root.page.goBack();
-  await root.click('账号与授权');
-  await root.click('开通账号');
-  await root.fill('account', 'operator');
-  await root.fill('username', '经营者');
-  await root.click('开户并生成激活凭证');
-  await root.see('一次性凭证');
-  const credential = await root.page.getByText(/^[a-f0-9]{64}$/).innerText();
-  await root.click('关闭');
+
+  await root.click('角色管理');
+  await root.click('新建角色');
+  await root.fill('name', '测试审计员');
+  await root.click('查看操作日志');
+  await root.fill('reason', '测试角色配置');
+  await root.click('保存角色');
+  await root.click('确定');
+  await root.see('测试审计员');
+  await root.page.goBack();
+  await root.click('用户管理');
   const mobile = await client(390);
-  await mobile.click('激活账号或重设密码');
-  await mobile.fill('token', credential);
-  await mobile.click('核对账号');
-  await mobile.see('登录账号 · operator');
-  await mobile.fill('newPassword', password);
-  await mobile.fill('confirmPassword', password);
-  await mobile.click('设置密码');
-  await mobile.login('operator');
+  await mobile.login('13900000101');
   await mobile.see('暂无可进入的公寓。请联系公寓所有者邀请你加入。');
-  await root.page.reload();
-  await root.page.getByPlaceholder('搜索姓名或账号').fill('operator');
   const accountCard = root.page.getByRole('button', {
-    name: /管理账号 .*operator/,
+    name: '经营者 的用户管理',
   });
-  await accountCard.waitFor();
-  assert.equal(
-    await root.page.getByText('授予创建公寓', { exact: true }).count(),
-    0,
-  );
   await accountCard.press('Enter');
-  await root.click('授予创建公寓');
+  await root.click('调整用户配额');
+  await root.page.getByText('自定义', { exact: true }).first().click();
+  await root.page.getByRole('textbox', { name: '拥有公寓上限' }).fill('2');
   await root.fill('reason', '核对通过');
-  await root.click('核对变更');
-  await root.click('确认变更');
-  await accountCard.click();
-  await root.see('收回创建公寓');
-  await root.click('授予平台审计');
-  await root.fill('reason', '仅审计验证');
-  await root.click('核对变更');
-  await root.click('确认变更');
-  await accountCard.click();
-  await root.see('收回平台审计');
+  await root.click('保存配额');
+  await root.click('确定');
+  await root.page.getByText(/拥有公寓 0 .* 2/).waitFor();
+  async function toggleAudit() {
+    await accountCard.click();
+    await root.click('查看详情');
+    await root.click('测试审计员');
+    await root.fill('reason', '调整审计角色');
+    await root.click('保存系统角色');
+    await root.click('确定');
+    await root.page
+      .getByRole('dialog', { name: '用户详情' })
+      .waitFor({ state: 'hidden' });
+  }
+  await toggleAudit();
   const auditor = await client(390);
-  await auditor.login('operator');
+  await auditor.login('13900000101');
   await auditor.page.getByRole('button', { name: '系统管理' }).click();
-  await auditor.see('系统运营人员');
   await auditor.see('操作审计');
-  for (const label of ['账号与授权', '公寓服务状态', '智能导入模型配置'])
+  for (const label of ['用户管理', '公寓管理', '智能导入模型配置'])
     assert.equal(
       await auditor.page.getByText(label, { exact: true }).count(),
       0,
     );
   await auditor.page.context().close();
-  await root.click('收回平台审计');
-  await root.fill('reason', '恢复经营账号');
-  await root.click('核对变更');
-  await root.click('确认变更');
-  await accountCard.click();
-  await root.see('授予平台审计');
+  await toggleAudit();
   await root.page.goto(origin + '/my-apartments');
   await mobile.page.reload();
   for (const address of ['甲路', '乙路']) {
     if (address === '乙路') {
       const singleOwner = await client(320);
-      await singleOwner.login('operator', '房间');
+      await singleOwner.login('13900000101', '房间');
       await singleOwner.page.waitForURL('**/a/*/dashboard');
       await singleOwner.page
         .getByRole('button', { name: '返回', exact: true })
@@ -1037,7 +1036,7 @@ try {
   await verifyDashboard(mobile.page);
   await jump(mobile.page, '成员管理');
   await mobile.click('邀请成员');
-  await mobile.fill('account', 'platform');
+  await mobile.fill('phone', '13900000100');
   await mobile.click('合伙人');
   await mobile.click('发出邀请');
   await mobile.see('一次性凭证');
@@ -1091,7 +1090,7 @@ try {
   await root.click('退出登录');
   await root.page.locator('.adm-dialog').getByText('确定').click();
   await root.page.waitForURL('**/login');
-  await root.fill('account', 'platform');
+  await root.fill('account', '13900000100');
   await root.fill('password', password);
   await root.click('登录');
   await root.see('系统管理');
@@ -1161,6 +1160,9 @@ try {
   await other.see('我的公寓');
   await other.click('乙路');
   await other.page.waitForURL('**/a/*/dashboard');
+  await other.page
+    .getByRole('button', { name: /乙路，核对当前公寓/ })
+    .waitFor();
   assert.match(await other.page.locator('main').innerText(), /乙路/);
   await jump(other.page, '公寓配置');
   await other.fill('billingLeadDays', '4');

@@ -24,7 +24,7 @@ describe('Setup (e2e)', () => {
 
   const validPayload = () => ({
     username: '初始化管理员',
-    account: `staff-${nextPhone()}`,
+    account: nextPhone(),
     password: 'SetupPass123',
     confirmPassword: 'SetupPass123',
   });

@@ -14,7 +14,7 @@ import CompactTaskOverlay from '../../components/CompactTaskOverlay';
 import usePopupTarget from '../../hooks/usePopupTarget';
 import Form from '../../components/Form';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-import { formatDateTime, getErrorMessage } from '../../lib/format';
+import { maskPhone, formatDateTime, getErrorMessage } from '../../lib/format';
 
 /** 接受邀请只更新成员关系，不替用户切换正在经营的公寓。 */
 export default function InvitationsPage() {
@@ -47,7 +47,7 @@ export default function InvitationsPage() {
     <DetailPageLayout title="待接受邀请" back="/my-apartments">
       <div className="w-full mx-auto max-w-155 page-sections">
         <p className="supporting-text">
-          当前账号 · {user?.username} · {user?.account}
+          当前账号 · {user?.username} · {maskPhone(user?.account)}
         </p>
         <AsyncContent
           loading={inbox.isLoading}

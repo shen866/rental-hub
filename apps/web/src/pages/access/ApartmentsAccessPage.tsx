@@ -40,11 +40,10 @@ export default function ApartmentsAccessPage() {
   const choices = useAccountAccessControllerChoices(options);
   const inbox = useAccountAccessControllerInbox(options);
   const grants = self.data?.data.grants ?? [];
-  const platform = grants.some((g) =>
-    ['admin', 'accounts', 'grant-create', 'access', 'audit', 'model'].includes(
-      g,
-    ),
-  );
+  const platform = grants.length > 0;
+  const quota = self.data?.data;
+  const canCreate =
+    quota && (quota.apartments < 0 || quota.owned < quota.apartments);
   const list = choices.data?.data ?? [];
   const invitations = inbox.data?.data.length;
   const last = sessionStorage.getItem('lastMembership');
@@ -194,6 +193,13 @@ export default function ApartmentsAccessPage() {
             <MailOutline aria-hidden="true" /> 待接受邀请 · {invitations}
           </Button>
         )}
+        {quota && (
+          <p className="supporting-text">
+            已拥有 {quota.owned} /{' '}
+            {quota.apartments < 0 ? '不限' : quota.apartments} 套
+            {!canCreate ? ' · 已达上限，如需增加请联系系统管理员' : ''}
+          </p>
+        )}
         <div className="list-toolbar">
           <SearchBar
             className="list-search"
@@ -205,12 +211,12 @@ export default function ApartmentsAccessPage() {
               setLimit(cardPageSize);
             }}
           />
-          {grants.includes('create') && (
+          {quota && (
             <Button
               className="touch-action-button"
               size="small"
               color="primary"
-              disabled={busy}
+              disabled={busy || !canCreate}
               onClick={async () => {
                 if (await confirmSwitch()) void navigate('/my-apartments/new');
               }}
@@ -272,7 +278,7 @@ export default function ApartmentsAccessPage() {
               ? '没有匹配的公寓'
               : invitations
                 ? '接受邀请后即可进入公寓。'
-                : grants.includes('create')
+                : canCreate
                   ? '还没有公寓，点击「新建公寓」开始经营。'
                   : '暂无可进入的公寓。请联系公寓所有者邀请你加入。'
           }

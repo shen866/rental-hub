@@ -7,7 +7,7 @@ import type {
 import ActionCard from '../../../../components/ActionCard';
 import DescriptionList from '../../../../components/DescriptionList/DescriptionList';
 import RecordDetailOverlay from '../../../../components/RecordDetailOverlay';
-import { formatMoney } from '../../../../lib/format';
+import { maskPhone, formatMoney } from '../../../../lib/format';
 
 type Detail = { label: string; value: string; fullWidth?: boolean };
 
@@ -37,7 +37,7 @@ function summarize(sheet: MigrationSheetKey, values: Record<string, unknown>) {
       details = [
         { label: '地址', value: text('address'), fullWidth: true },
         { label: '房东', value: text('landlordName') },
-        { label: '联系电话', value: text('landlordPhone') },
+        { label: '联系电话', value: maskPhone(text('landlordPhone')) },
         { label: '实际接管日', value: text('takenOverOn') || '确认迁入日' },
         {
           label: '账单已结清月份',

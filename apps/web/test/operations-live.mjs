@@ -53,8 +53,8 @@ async function client(mobile) {
     );
   };
   const login = async (user, pass) => {
-    await see('账号登录');
-    await page.getByPlaceholder('请输入账号').fill(user);
+    await see('密码登录');
+    await page.getByPlaceholder('手机号或待绑定的旧账号').fill(user);
     await page.getByPlaceholder('请输入密码').fill(pass);
     await click('登录');
     await page.waitForURL('**/a/*/dashboard');

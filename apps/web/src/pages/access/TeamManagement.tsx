@@ -32,7 +32,7 @@ import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import FullPageTaskLayout from '../../components/FullPageTaskLayout';
 import Form from '../../components/Form';
 import Selector from '../../components/Selector';
-import { getErrorMessage } from '../../lib/format';
+import { maskPhone, getErrorMessage } from '../../lib/format';
 import { permissionDetails } from '../settings/team/roles/permission-details';
 import CredentialNotice from './CredentialNotice';
 
@@ -225,7 +225,7 @@ export default function TeamManagement({
           key={edit.kind}
           initialValues={edit.kind === 'role' ? edit.role : undefined}
           onFinish={(values: {
-            account: string;
+            phone: string;
             password: string;
             name: string;
             permissions?: string[];
@@ -262,7 +262,7 @@ export default function TeamManagement({
             change.mutate(() =>
               edit.kind === 'invite'
                 ? apartmentAdminControllerInvite(
-                    { ...roles, account: values.account },
+                    { ...roles, phone: values.phone },
                     request,
                   )
                 : apartmentAdminControllerAssign(
@@ -317,13 +317,22 @@ export default function TeamManagement({
             <>
               {edit.kind === 'invite' && (
                 <Form.Item
-                  name="account"
-                  label="对方登录账号"
-                  rules={[{ required: true }]}
+                  name="phone"
+                  label="对方手机号"
+                  description="对方可在 7 天内注册并接受邀请。"
+                  rules={[
+                    {
+                      required: true,
+                      pattern: /^1[3-9]\d{9}$/,
+                      message: '请输入正确的手机号',
+                    },
+                  ]}
                 >
                   <Input
                     className="field-input"
-                    placeholder="输入对方已注册的账号"
+                    type="tel"
+                    maxLength={11}
+                    placeholder="输入对方手机号"
                     autoComplete="off"
                   />
                 </Form.Item>
@@ -399,13 +408,27 @@ export default function TeamManagement({
             <Button
               size="small"
               color="primary"
-              disabled={busy}
+              disabled={
+                busy ||
+                (!!data &&
+                  data.memberLimit >= 0 &&
+                  data.members.length >= data.memberLimit)
+              }
               onClick={() => open({ kind: 'invite' })}
             >
               邀请成员
             </Button>
           }
         >
+          {data && (
+            <p className="supporting-text">
+              成员 {data.members.length} /{' '}
+              {data.memberLimit < 0 ? '不限' : data.memberLimit} 人
+              {data.memberLimit >= 0 && data.members.length >= data.memberLimit
+                ? ' · 已达上限'
+                : ''}
+            </p>
+          )}
           {tab === 'members' && data && (
             <>
               <SearchBar
@@ -426,7 +449,7 @@ export default function TeamManagement({
               <ActionCard
                 key={member.membershipId}
                 className="break-all [--adm-card-padding-inline:0]"
-                aria-label={`成员 ${member.username} · ${member.account} 的操作`}
+                aria-label={`成员 ${member.username} · ${maskPhone(member.account)} 的操作`}
                 actions={memberActions(member)}
               >
                 <div className="flex gap-3 items-center">
@@ -438,7 +461,9 @@ export default function TeamManagement({
                   </span>
                   <div className="min-w-0 flex-1">
                     <strong>{member.username}</strong>
-                    <p className="text-ui-meta text-muted">{member.account}</p>
+                    <p className="text-ui-meta text-muted">
+                      {maskPhone(member.account)}
+                    </p>
                   </div>
                   <span className="text-ui-secondary text-muted max-w-[46%] text-end">
                     {member.isOwner ? '所有者' : member.roles.join('、')}
@@ -455,7 +480,7 @@ export default function TeamManagement({
               <ActionCard
                 key={item.id}
                 className="break-all [--adm-card-padding-inline:0]"
-                aria-label={`邀请 ${item.account} 的操作`}
+                aria-label={`邀请 ${maskPhone(item.account)} 的操作`}
                 actions={[
                   {
                     key: 'revoke',
@@ -463,13 +488,14 @@ export default function TeamManagement({
                     danger: true,
                     disabled: busy,
                     onClick: () =>
-                      void confirm(`撤销对 ${item.account} 的邀请？`, () =>
-                        apartmentAdminControllerRevoke(item.id, request),
+                      void confirm(
+                        `撤销对 ${maskPhone(item.account)} 的邀请？`,
+                        () => apartmentAdminControllerRevoke(item.id, request),
                       ),
                   },
                 ]}
               >
-                {item.account} · {item.roles.join('、')}
+                {maskPhone(item.account)} · {item.roles.join('、')}
               </ActionCard>
             ))}
         </Card>

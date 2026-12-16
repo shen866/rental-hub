@@ -8,12 +8,9 @@ import {
 } from '@nestjs/swagger';
 import { SessionScope } from '../../common/decorators/session-scope.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { SuccessResponseDto } from '../../common/dto/success-response.dto';
+
 import {
   PlatformUserDto,
-  CheckCredentialDto,
-  CredentialAccountDto,
-  RedeemCredentialDto,
   ApartmentChoiceDto,
   SelectApartmentDto,
   ProvisionApartmentDto,
@@ -24,8 +21,6 @@ import {
 import { PlatformService } from './platform.service';
 import { ApartmentSessionService } from './apartment-session.service';
 import { ApartmentTeamService } from './apartment-team.service';
-import { Public } from '../../common/decorators/public.decorator';
-import { Throttle } from '@nestjs/throttler';
 import { Authenticated } from '../../common/decorators/authenticated.decorator';
 import { User } from './entities/user.entity';
 
@@ -46,24 +41,6 @@ export class AccountAccessController {
   @ApiOkResponse({ type: PlatformUserDto })
   self(@CurrentUser() user: User) {
     return this.platform.self(user.id);
-  }
-
-  @Post('credential-account')
-  @Public()
-  @Throttle({ default: { ttl: 60000, limit: 5 } })
-  @ApiOperation({ summary: '核对一次性凭证对应的登录账号，不消耗凭证' })
-  @ApiCreatedResponse({ type: CredentialAccountDto })
-  credentialAccount(@Body() dto: CheckCredentialDto) {
-    return this.platform.credentialAccount(dto.token);
-  }
-
-  @Post('activate')
-  @Public()
-  @Throttle({ default: { ttl: 60000, limit: 5 } })
-  @ApiOperation({ summary: '激活账号或重置密码' })
-  @ApiCreatedResponse({ type: SuccessResponseDto })
-  activate(@Body() dto: RedeemCredentialDto) {
-    return this.platform.redeem(dto);
   }
 
   @Get('apartments')

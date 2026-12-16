@@ -1,7 +1,17 @@
+import { useState } from 'react';
+import SmsCodeField from './SmsCodeField';
+import {
+  useAuthControllerSendAccessCode,
+  useAuthControllerSmsLogin,
+  useAuthControllerRecover,
+} from '@rental-hub/api-client';
 import { LockOutline } from 'antd-mobile-icons';
 import { Button, Input, Toast } from 'antd-mobile';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useAuthControllerLogin } from '@rental-hub/api-client';
+import {
+  useAuthControllerLogin,
+  useSetupControllerGetStatus,
+} from '@rental-hub/api-client';
 import type { AuthResponseDto } from '@rental-hub/api-client';
 import Form from '../components/Form';
 import { getErrorMessage } from '../lib/format';
@@ -14,25 +24,67 @@ export default function LoginPage() {
   const location = useLocation();
   const from =
     (location.state as { from?: string } | null)?.from ?? '/my-apartments';
-  const login = useAuthControllerLogin({
-    mutation: {
-      onSuccess: ({ data }) => {
-        const payload = data as AuthResponseDto;
-        signIn(payload.accessToken, payload.user);
-        void navigate('/my-apartments', {
-          replace: true,
-          state: {
-            afterLogin: true,
-            target: from.startsWith('/a/') ? from : undefined,
-          },
-        });
+  const status = useSetupControllerGetStatus();
+
+  const [mode, setMode] = useState<'password' | 'login' | 'recover'>(
+    'password',
+  );
+  const [form] = Form.useForm();
+  const send = useAuthControllerSendAccessCode({ mutation: { gcTime: 0 } });
+  const onError = (error: unknown) => Toast.show(getErrorMessage(error));
+  function onSuccess({ data }: { data: AuthResponseDto | void }) {
+    if (!data) return;
+    signIn(data.accessToken, data.user);
+    const bind = status.data?.data.smsEnabled && !data.user.smsRegistered;
+    void navigate(bind ? '/account/phone' : '/my-apartments', {
+      replace: true,
+      state: {
+        afterLogin: true,
+        target: from.startsWith('/a/') ? from : undefined,
       },
-      onError: (error) => {
-        Toast.show({ icon: 'fail', content: getErrorMessage(error) });
+    });
+  }
+  const login = useAuthControllerLogin({
+    mutation: { gcTime: 0, onSuccess, onError },
+  });
+  const sms = useAuthControllerSmsLogin({
+    mutation: { gcTime: 0, onSuccess, onError },
+  });
+  const recover = useAuthControllerRecover({
+    mutation: {
+      gcTime: 0,
+      onError,
+      onSuccess: () => {
+        form.resetFields();
+        setMode('password');
+        Toast.show('密码已重置，请重新登录');
       },
     },
   });
-
+  const busy = login.isPending || sms.isPending || recover.isPending;
+  async function sendCode() {
+    const phone: unknown = form.getFieldValue('account');
+    if (typeof phone !== 'string' || !/^1[3-9]\d{9}$/.test(phone))
+      throw new Error('请输入正确的手机号');
+    await send.mutateAsync({
+      data: { phone, purpose: mode === 'login' ? 'login' : 'recover' },
+    });
+  }
+  function submit({
+    account,
+    password,
+    code,
+  }: {
+    account: string;
+    password: string;
+    code: string;
+  }) {
+    if (busy) return;
+    if (mode === 'password') login.mutate({ data: { account, password } });
+    else if (mode === 'login') sms.mutate({ data: { phone: account, code } });
+    else
+      recover.mutate({ data: { phone: account, code, newPassword: password } });
+  }
   return (
     <main
       className="max-w-120 m-auto min-h-[100vh] min-h-[100dvh] bg-surface pb-[env(safe-area-inset-bottom,0px)] lg:grid
@@ -57,62 +109,101 @@ export default function LoginPage() {
         <h1>公寓运营工作台</h1>
       </section>
       <div className="py-7.5 px-6 [&_h2]:mb-4 [&_h2]:text-ui-title lg:self-center lg:p-11">
-        <h2>账号登录</h2>
+        <h2>
+          {mode === 'recover'
+            ? '找回密码'
+            : mode === 'login'
+              ? '验证码登录'
+              : '密码登录'}
+        </h2>
         <Form
+          form={form}
           className="my-0 mx-[-12px]"
-          onFinish={(values: { account: string; password: string }) =>
-            login.mutate({ data: values })
-          }
+          onFinish={submit}
           footer={
             <Form.Submit
               block
               color="primary"
               size="middle"
 
-              disabled={login.isPending}
-              loading={login.isPending}
+              disabled={busy}
+              loading={busy}
             >
               <LockOutline aria-hidden="true" />
-              登录
+              {mode === 'recover' ? '重置密码' : '登录'}
             </Form.Submit>
           }
         >
           <Form.Item
             name="account"
-            label="账号"
-            rules={[{ required: true, message: '请输入账号' }]}
+            label="手机号"
+            rules={[{ required: true, message: '请输入手机号' }]}
           >
             <Input
               className="field-input"
               autoComplete="username"
-              placeholder="请输入账号"
+              placeholder={
+                mode === 'password' ? '手机号或待绑定的旧账号' : '请输入手机号'
+              }
             />
           </Form.Item>
-          <Form.Item
-            name="password"
-            label="密码"
-            rules={[{ required: true, message: '请输入密码' }]}
-          >
-            <Input
-              className="field-input"
-              type="password"
-              autoComplete="current-password"
-              placeholder="请输入密码"
-            />
-          </Form.Item>
+          {mode !== 'password' && (
+            <SmsCodeField send={sendCode} pending={send.isPending} />
+          )}
+          {mode !== 'login' && (
+            <Form.Item
+              name="password"
+              label={mode === 'recover' ? '新密码' : '密码'}
+              rules={[{ required: true, message: '请输入密码' }]}
+            >
+              <Input
+                className="field-input"
+                type="password"
+                autoComplete={
+                  mode === 'recover' ? 'new-password' : 'current-password'
+                }
+                placeholder={
+                  mode === 'recover' ? '8–72 位，包含字母和数字' : '请输入密码'
+                }
+              />
+            </Form.Item>
+          )}
         </Form>
-        {
-          <Button
-            className="brand-foreground touch-action-button mt-1"
-            fill="none"
-            color="primary"
-            size="small"
-            block
-            onClick={() => void navigate('/activate')}
-          >
-            激活账号或重设密码
-          </Button>
-        }
+        {status.data?.data.smsEnabled && (
+          <div className="flex flex-wrap justify-between">
+            {(['password', 'login', 'recover'] as const)
+              .filter((v) => v !== mode)
+              .map((v) => (
+                <Button
+                  size="small"
+                  key={v}
+                  fill="none"
+                  color="primary"
+                  disabled={busy}
+                  onClick={() => {
+                    form.resetFields(['password', 'code']);
+                    setMode(v);
+                  }}
+                >
+                  {
+                    {
+                      password: '密码登录',
+                      login: '验证码登录',
+                      recover: '忘记密码',
+                    }[v]
+                  }
+                </Button>
+              ))}
+            <Button
+              fill="none"
+              size="small"
+              color="primary"
+              onClick={() => void navigate('/register')}
+            >
+              手机号注册
+            </Button>
+          </div>
+        )}
       </div>
     </main>
   );

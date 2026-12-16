@@ -53,7 +53,7 @@ const marchBooks = {
   paid: masterRent,
   tenantDepositNet: 15 * deposit,
 };
-const owner = { account: 'three-month-owner', password: 'LeaseTest1234' };
+const owner = { account: '13900000202', password: 'LeaseTest1234' };
 const base = '/api/v1/staff/';
 
 describe('20 间公寓连续三个账期经营验收', () => {
@@ -150,9 +150,6 @@ describe('20 间公寓连续三个账期经营验收', () => {
       })
       .expect(201);
     headers = await login(owner);
-    await db.query(
-      `INSERT INTO platform_grants("userId",permission,"grantedBy") SELECT id,'create',id FROM users`,
-    );
     apartmentId = await provision(app, headers, '三月公寓', '模拟路1号');
     await db.query('UPDATE apartment_access SET "billingStart"=$1', [
       startDate,

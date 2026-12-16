@@ -107,7 +107,7 @@ export async function createUser(
   const headers = { Authorization: 'Bearer ' + token };
   if (role === 'owner') {
     await db.query(
-      `INSERT INTO platform_grants ("userId",permission,"grantedBy") VALUES ($1,'create',$1)`,
+      `INSERT INTO user_quotas ("userId",apartments,members,rooms) VALUES ($1,-1,-1,-1)`,
       [user.id],
     );
     await provision(app, headers);

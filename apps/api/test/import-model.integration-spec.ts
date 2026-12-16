@@ -85,7 +85,7 @@ describe('模型配置与智能导入', () => {
     await app
       .get(DataSource)
       .query(
-        `INSERT INTO platform_grants ("userId",permission,"grantedBy") VALUES ($1,'model',$1)`,
+        `INSERT INTO platform_user_roles SELECT $1,id FROM platform_roles WHERE name='技术管理员'`,
         [owner.userId],
       );
 
