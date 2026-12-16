@@ -3,7 +3,7 @@ import { confirmDeletion } from '../../../lib/confirm-deletion';
 import { Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { useBusinessNavigate } from '../../../lib/businessRoutes';
+import { useApartmentHome } from '../../../hooks/usePageBack';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useApartmentsControllerGetById,
@@ -15,18 +15,17 @@ import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
 import { getErrorMessage } from '../../../lib/format';
 import ApartmentEditPopup from './ApartmentEditPopup';
-import ApartmentRooms from './rooms/ApartmentRooms';
 import ApartmentWorkbench from './overview/ApartmentWorkbench';
 import ApartmentExpenses from './expenses/ApartmentExpenses';
 
 const workbenchTab = { key: 'workbench', title: '概览' };
-const roomsTab = { key: 'rooms', title: '房间' };
 const expensesTab = { key: 'expenses', title: '费用记录' };
 
 /** 公寓详情按合同生效、到期和终止阶段组合信息。 */
 export default function ApartmentDetailPage() {
-  const { scopeId, id = scopeId ?? '' } = useParams();
-  const navigate = useBusinessNavigate();
+  const { scopeId, propertyId } = useParams();
+  const id = scopeId ?? propertyId ?? '';
+  const home = useApartmentHome();
   const { user, apartment: current } = useAuth();
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
@@ -55,7 +54,7 @@ export default function ApartmentDetailPage() {
   const showExpenses =
     hasPermission(user, 'expense:view') ||
     hasPermission(user, 'expense:manage');
-  const tabs = current ? [workbenchTab] : [workbenchTab, roomsTab];
+  const tabs = [workbenchTab];
   if (showExpenses) tabs.push(expensesTab);
   const selectedTab =
     tabs.find(({ key }) => key === requestedTab) ?? workbenchTab;
@@ -66,10 +65,7 @@ export default function ApartmentDetailPage() {
       onSuccess: async () => {
         Toast.show({ icon: 'success', content: '公寓已删除' });
         await queryClient.invalidateQueries();
-        void navigate('/apartments', {
-          replace: true,
-          state: { returnToParent: true },
-        });
+        home('/apartments');
       },
       onError: (error) =>
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
@@ -78,13 +74,9 @@ export default function ApartmentDetailPage() {
 
   const canDelete = !current && hasPermission(user, 'data:purge');
   const canManage = hasPermission(user, 'apartment:manage');
-  const canViewRooms = hasPermission(user, 'room:view');
-  const canManageRooms = hasPermission(user, 'room:manage');
   const canViewLedger = hasPermission(user, 'ledger:view');
   const apartment = query.data?.data as
     import('@rental-hub/api-client').Apartment | undefined;
-  const evaluating = apartment?.status === 'PREPARING';
-  const terminated = apartment?.status === 'CLOSED';
   const title = current
     ? '公寓档案与拿房合同'
     : (apartment?.name ?? '公寓详情');
@@ -101,12 +93,6 @@ export default function ApartmentDetailPage() {
     )
       remove.mutate({ id });
   };
-  const roomMode = evaluating
-    ? 'evaluating'
-    : terminated
-      ? 'terminated'
-      : 'operating';
-
   /** 保留已打开页签的内容和操作状态。 */
   const changeTab = (tab: string) => {
     setVisitedTabs((current) => new Set([...current, activeTab, tab]));
@@ -117,7 +103,7 @@ export default function ApartmentDetailPage() {
     <DetailPageLayout
       inShell
       title={title}
-      back={current ? '/more' : '/apartments'}
+      back={current ? '/dashboard' : `/apartments/${id}/dashboard`}
       tabs={
         showTabs && tabs.length > 1
           ? {
@@ -153,17 +139,6 @@ export default function ApartmentDetailPage() {
                       onEdit={() => setEditing(true)}
                       onDelete={() => void deleteApartment()}
                       deleting={remove.isPending}
-                    />
-                  )}
-                </div>
-                <div hidden={activeTab !== 'rooms'}>
-                  {(activeTab === 'rooms' || visitedTabs.has('rooms')) && (
-                    <ApartmentRooms
-                      apartmentId={id}
-                      mode={roomMode}
-                      canView={canViewRooms}
-                      onChanged={() => void query.refetch()}
-                      canManage={canManageRooms}
                     />
                   )}
                 </div>

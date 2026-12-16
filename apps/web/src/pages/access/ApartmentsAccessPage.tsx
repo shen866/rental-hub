@@ -1,252 +1,311 @@
-import usePageState from '../../hooks/usePageState';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Button, SearchBar, Tag } from 'antd-mobile';
-import { RightOutline, MailOutline, AddOutline } from 'antd-mobile-icons';
-import { useIsMutating } from '@tanstack/react-query';
+import { Button, InfiniteScroll, SearchBar, Tabs } from 'antd-mobile';
+import {
+  MailOutline,
+  AddOutline,
+  UserOutline,
+  SetOutline,
+} from 'antd-mobile-icons';
+import { useQueries } from '@tanstack/react-query';
 import {
   useAccountAccessControllerChoices,
   useAccountAccessControllerInbox,
   useAccountAccessControllerSelf,
+  getDashboardControllerCardsQueryOptions,
 } from '@rental-hub/api-client';
-import { useAuth } from '../../auth/AuthContext';
+import useApartmentSwitch from '../../auth/useApartmentSwitch';
+import usePageState from '../../hooks/usePageState';
 import PrimaryPageLayout from '../../components/PrimaryPageLayout';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
-
+import ApartmentAccessCard from './ApartmentAccessCard';
 import useEnterApartment from './useEnterApartment';
-import usePageBack from '../../hooks/usePageBack';
 
-/** 登录时按身份分流。主动打开时始终保留选择权和原公寓会话。 */
+const cardPageSize = 12;
+
+/** 公寓列表是所有账号的首页，搜索和归属筛选独立于工作台的会话。 */
 export default function ApartmentsAccessPage() {
   const navigate = useNavigate();
-  const back = usePageBack();
   const location = useLocation();
-  const { user, apartment, signOut } = useAuth();
-  const busy = useIsMutating() > 0;
-
+  const { busy, confirmSwitch } = useApartmentSwitch();
   const [keyword, setKeyword] = usePageState('keyword', '');
-  const landing = useRef(
-    !!(location.state as { landing?: boolean } | null)?.landing,
-  );
-  const self = useAccountAccessControllerSelf();
-  const choices = useAccountAccessControllerChoices();
-  const inbox = useAccountAccessControllerInbox();
+  const [group, setGroup] = usePageState('group', 'all');
+  const [limit, setLimit] = usePageState('limit', cardPageSize);
+  const [focus, setFocus] = usePageState('focus', '');
+  const restored = useRef(false);
   const target = (location.state as { target?: string } | null)?.target;
-  const enter = useEnterApartment(target);
+  const options = { query: { refetchOnWindowFocus: true, gcTime: 0 } };
+  const self = useAccountAccessControllerSelf(options);
+  const choices = useAccountAccessControllerChoices(options);
+  const inbox = useAccountAccessControllerInbox(options);
   const grants = self.data?.data.grants ?? [];
-  const platform = grants.some((g) => g !== 'create');
-  const list = choices.data?.data;
-  const invitations = inbox.data?.data.length;
-  const queries = [self, choices, inbox];
-  const last = sessionStorage.getItem('lastMembership');
-  const matches = list?.filter((a) =>
-    [a.name, a.address, a.role]
-      .join(' ')
-      .toLowerCase()
-      .includes(keyword.trim().toLowerCase()),
+  const platform = grants.some((g) =>
+    ['admin', 'accounts', 'grant-create', 'access', 'audit', 'model'].includes(
+      g,
+    ),
   );
-  useEffect(() => {
-    if (
-      !landing.current ||
-      apartment ||
-      !list ||
-      !self.data ||
-      invitations === undefined
-    )
-      return;
-    landing.current = false;
-    if (
-      list.length === 1 &&
-      (!target || target.startsWith('/a/' + list[0].apartmentId + '/'))
-    )
-      enter.mutate({ data: { apartmentId: list[0].apartmentId } });
-    else if (
-      !list.length &&
-      platform &&
-      !invitations &&
-      !grants.includes('create')
-    )
-      void navigate('/platform', { replace: true });
-  }, [
-    apartment,
-    enter,
-    grants,
-    invitations,
-    list,
-    navigate,
-    platform,
-    self.data,
-    target,
-  ]);
-  function openPlatform() {
-    if (!apartment) return void navigate('/platform');
-    localStorage.setItem('apartmentEpoch', crypto.randomUUID());
-    window.location.replace(import.meta.env.BASE_URL + 'platform');
+  const list = choices.data?.data ?? [];
+  const invitations = inbox.data?.data.length;
+  const last = sessionStorage.getItem('lastMembership');
+  const linked = list.find((a) =>
+    target?.startsWith('/a/' + a.apartmentId + '/'),
+  );
+  const search = keyword.trim().toLowerCase();
+  const matches = list.filter((a) =>
+    [a.name, a.address, a.role].join(' ').toLowerCase().includes(search),
+  );
+  const groups = [
+    { key: 'all', label: '全部', items: matches },
+    {
+      key: 'owned',
+      label: '我拥有的',
+      items: matches.filter((a) => a.isOwner),
+    },
+    {
+      key: 'joined',
+      label: '我加入的',
+      items: matches.filter((a) => !a.isOwner),
+    },
+  ];
+  const filtered = groups.find((item) => item.key === group)?.items ?? matches;
+  const visible = filtered.slice(0, limit);
+  const batches = Array.from(
+    { length: Math.ceil(visible.length / cardPageSize) },
+    (_, i) => visible.slice(i * cardPageSize, (i + 1) * cardPageSize),
+  );
+  const results = useQueries({
+    queries: batches.map((batch) =>
+      getDashboardControllerCardsQueryOptions(
+        { membershipIds: batch.map((a) => a.membershipId) },
+        options,
+      ),
+    ),
+  });
+  const incomplete = results.filter(
+    (result, index) =>
+      !result.isPending &&
+      (result.isError ||
+        batches[index].some((choice) => {
+          const summary = result.data?.data.find(
+            (row) => row.membershipId === choice.membershipId,
+          );
+          return !summary || summary.unavailable.length > 0;
+        })),
+  );
+  const enter = useEnterApartment();
+  async function openApartment(
+    id: string,
+    membershipId: string,
+    link?: string,
+  ) {
+    if (!(await confirmSwitch(id))) return;
+    setFocus(membershipId);
+    enter.open(id, link);
+  }
+  function restore(node: HTMLElement | null) {
+    if (!node || restored.current) return;
+    restored.current = true;
+    node.focus({ preventScroll: true });
+    node.scrollIntoView({ block: 'nearest' });
   }
   return (
-    <main className="mx-auto max-w-240 pb-12">
+    <main className="mx-auto max-w-300 pb-12">
       <PrimaryPageLayout
         title="我的公寓"
         actions={
-          apartment ? (
+          <nav aria-label="账号导航" className="flex items-center gap-1">
+            {platform && (
+              <Button
+                className="touch-action-button"
+                size="small"
+                fill="none"
+                aria-label="系统管理"
+                disabled={busy}
+                onClick={() => void navigate('/platform')}
+              >
+                <SetOutline className="text-xl" aria-hidden="true" />
+                <span className="hidden md:inline">系统管理</span>
+              </Button>
+            )}
             <Button
+              className="touch-action-button"
               size="small"
+              fill="none"
+              aria-label="个人账号"
               disabled={busy}
-              onClick={() =>
-                back('/a/' + apartment?.apartmentId + '/dashboard')
-              }
+              onClick={() => void navigate('/account')}
             >
-              取消切换
+              <UserOutline className="text-xl" aria-hidden="true" />
+              <span className="hidden md:inline">个人账号</span>
             </Button>
-          ) : (
-            <Button size="small" fill="none" onClick={signOut} disabled={busy}>
-              退出登录
-            </Button>
-          )
+          </nav>
         }
       >
-        <AsyncContent
-          loading={queries.some((q) => q.isLoading)}
-          error={queries.find((q) => q.error)?.error}
-          onRetry={() => queries.forEach((q) => void q.refetch())}
-        >
-          <div className="card-frame bg-surface p-4 flex items-center justify-between gap-3 flex-wrap">
-            <div className="break-all min-w-0">
-              <strong>{user?.username}</strong>
-              <p className="supporting-text">{user?.account}</p>
-            </div>
-            <div className="flex gap-2 flex-wrap">
-              {platform && (
-                <Button size="small" disabled={busy} onClick={openPlatform}>
-                  平台管理
-                </Button>
-              )}
-              {grants.includes('create') && (
-                <Button
-                  size="small"
-                  color="primary"
-                  disabled={busy}
-                  onClick={() => void navigate('/my-apartments/new')}
-                >
-                  <AddOutline aria-hidden="true" /> 新建公寓
-                </Button>
-              )}
-            </div>
-          </div>
-          {target && (
-            <p className="supporting-text">
-              {list?.some((a) => target.startsWith('/a/' + a.apartmentId + '/'))
-                ? '选择标有「打开链接」的公寓，继续查看。'
-                : '你没有该链接所属公寓的访问权限。'}
-            </p>
-          )}
-          {!!invitations && (
+        {self.isError && (
+          <Button size="small" onClick={() => void self.refetch()}>
+            重新加载账号权限
+          </Button>
+        )}
+        {inbox.isError && (
+          <Button size="small" onClick={() => void inbox.refetch()}>
+            重新加载邀请
+          </Button>
+        )}
+        {!!invitations && (
+          <Button
+            block
+            className="brand-foreground"
+            color="primary"
+            fill="outline"
+            disabled={busy}
+            onClick={() => void navigate('/my-apartments/invitations')}
+          >
+            <MailOutline aria-hidden="true" /> 待接受邀请 · {invitations}
+          </Button>
+        )}
+        <div className="list-toolbar">
+          <SearchBar
+            className="list-search"
+            placeholder="搜索公寓"
+            aria-label="搜索公寓名称、地址或角色"
+            value={keyword}
+            onChange={(value) => {
+              setKeyword(value);
+              setLimit(cardPageSize);
+            }}
+          />
+          {grants.includes('create') && (
             <Button
-              block
-              className="brand-foreground"
+              className="touch-action-button"
+              size="small"
               color="primary"
-              fill="outline"
               disabled={busy}
-              onClick={() => void navigate('/my-apartments/invitations')}
+              onClick={async () => {
+                if (await confirmSwitch()) void navigate('/my-apartments/new');
+              }}
             >
-              <MailOutline aria-hidden="true" /> 待接受邀请 · {invitations}
+              <AddOutline aria-hidden="true" /> 新建公寓
             </Button>
           )}
-          {list && (list.length > 4 || !!keyword) && (
-            <SearchBar
-              className="field-search"
-              placeholder="搜索公寓名称、地址或角色"
-              value={keyword}
-              onChange={setKeyword}
-            />
-          )}
-          {list?.length === 0 && (
-            <p className="card-frame bg-surface p-5 text-muted">
-              {invitations
+        </div>
+        {target &&
+          choices.isSuccess &&
+          (linked ? (
+            <Button
+              size="small"
+              block
+              disabled={busy}
+              onClick={() =>
+                void openApartment(
+                  linked.apartmentId,
+                  linked.membershipId,
+                  target,
+                )
+              }
+            >
+              <span className="break-all">
+                {linked.name} · {linked.address}
+              </span>{' '}
+              <strong>打开链接</strong>
+            </Button>
+          ) : (
+            <p className="supporting-text">你没有该链接所属公寓的访问权限。</p>
+          ))}
+        {!!list.length && (
+          <Tabs
+            activeLineMode="fixed"
+            className="content-tabs"
+            aria-label="公寓归属"
+            activeKey={group}
+            onChange={(key) => {
+              setGroup(key);
+              setLimit(cardPageSize);
+            }}
+          >
+            {groups.map(({ key, label, items }) => (
+              <Tabs.Tab
+                key={key}
+                className="tab-item"
+                title={label + ' ' + items.length}
+              />
+            ))}
+          </Tabs>
+        )}
+        <AsyncContent
+          loading={choices.isLoading}
+          error={choices.error}
+          onRetry={() => void choices.refetch()}
+          empty={!visible.length}
+          emptyDescription={
+            list.length
+              ? '没有匹配的公寓'
+              : invitations
                 ? '接受邀请后即可进入公寓。'
                 : grants.includes('create')
                   ? '还没有公寓，点击「新建公寓」开始经营。'
-                  : '暂无可进入的公寓。请联系公寓所有者邀请你加入。'}
-            </p>
-          )}
-          {!!list?.length && !matches?.length && (
-            <Button fill="none" block onClick={() => setKeyword('')}>
-              没有匹配的公寓，清除搜索
-            </Button>
-          )}
-          {[true, false].map((owner) => {
-            const items = matches?.filter((a) => a.isOwner === owner);
-            return items?.length ? (
-              <section key={String(owner)} className="grid gap-2">
-                <h2 className="section-heading mb-0">
-                  {owner ? '我拥有的' : '我加入的'} · {items.length}
-                </h2>
-                <div className="card-grid">
-                  {items.map((a) => {
-                    const current = a.membershipId === apartment?.membershipId;
-                    return (
-                      <button
-                        type="button"
-                        key={a.apartmentId}
-                        disabled={busy}
-                        aria-current={current ? 'location' : undefined}
-                        className="card-frame min-w-0 bg-surface text-left flex gap-3 p-4 items-center active:bg-surface-info hover:bg-surface-info aria-[current=location]:bg-surface-info aria-[current=location]:outline aria-[current=location]:outline-primary"
-                        onClick={() =>
-                          current
-                            ? back(
-                                '/a/' + apartment?.apartmentId + '/dashboard',
-                              )
-                            : enter.mutate({
-                                data: { apartmentId: a.apartmentId },
-                              })
-                        }
-                      >
-                        <div className="flex-1 min-w-0 break-all">
-                          <strong className="text-ui-section">{a.name}</strong>
-                          <p className="mt-1 text-ui-body text-muted">
-                            {a.address}
-                          </p>
-                          <div className="flex gap-2 items-center flex-wrap mt-3 text-ui-meta">
-                            <Tag
-                              className="brand-foreground"
-                              color="primary"
-                              fill="outline"
-                            >
-                              {a.role}
-                            </Tag>
-                            {target?.startsWith(
-                              '/a/' + a.apartmentId + '/',
-                            ) && <Tag color="primary">打开链接</Tag>}
-                            {current ? (
-                              <span className="text-primary">当前公寓</span>
-                            ) : (
-                              last === a.membershipId && (
-                                <span className="supporting-text">
-                                  上次进入
-                                </span>
-                              )
-                            )}
-                          </div>
-                        </div>
-                        <RightOutline
-                          className="shrink-0 text-muted"
-                          aria-hidden="true"
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            ) : null;
-          })}
-          {!apartment && (
+                  : '暂无可进入的公寓。请联系公寓所有者邀请你加入。'
+          }
+          onClear={
+            list.length
+              ? () => {
+                  setGroup('all');
+                  setKeyword('');
+                }
+              : undefined
+          }
+        >
+          {!!incomplete.length && (
             <Button
               size="small"
               fill="none"
-              onClick={() => void navigate('/account')}
+              color="primary"
+              className="touch-action-button"
+              disabled={
+                choices.isFetching ||
+                incomplete.some((result) => result.isFetching)
+              }
+              onClick={() => {
+                void choices.refetch();
+                incomplete.forEach((result) => void result.refetch());
+              }}
             >
-              个人账号
+              统计暂不可用，点击重试
             </Button>
+          )}
+          <section aria-label="公寓列表" className="card-grid gap-3">
+            {visible.map((a, index) => {
+              const summaries = results[Math.floor(index / cardPageSize)];
+              return (
+                <ApartmentAccessCard
+                  key={a.membershipId}
+                  choice={a}
+                  busy={busy}
+                  last={last === a.membershipId}
+                  summary={
+                    summaries.isError
+                      ? undefined
+                      : summaries.data?.data.find(
+                          (row) => row.membershipId === a.membershipId,
+                        )
+                  }
+                  loading={summaries.isPending}
+                  failed={summaries.isError}
+                  onOpen={() =>
+                    void openApartment(a.apartmentId, a.membershipId)
+                  }
+                  restore={focus === a.membershipId ? restore : undefined}
+                />
+              );
+            })}
+          </section>
+          {filtered.length > cardPageSize && (
+            <InfiniteScroll
+              hasMore={visible.length < filtered.length}
+              loadMore={() => {
+                setLimit((value) => value + cardPageSize);
+                return Promise.resolve();
+              }}
+            />
           )}
         </AsyncContent>
       </PrimaryPageLayout>

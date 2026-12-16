@@ -142,6 +142,10 @@ async function verifyControls(width, colorScheme) {
     assert.ok(back.width >= 44 && back.height >= 44);
   }
   await page.goto('https://ui.test/settings/fee-types');
+  const fee = button('附加费类型 物业管理费 的操作');
+  await fee.waitFor();
+  assert.equal(await button('改名').count(), 0);
+  await fee.press('Enter');
   await button('改名').click();
   const input = page.getByPlaceholder('输入新名称');
   assert.equal(await input.inputValue(), '物业管理费');

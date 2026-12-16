@@ -34,11 +34,13 @@ export default function OverlayContentLayout({
       }
     >
       <header className="sticky top-0 z-2 flex min-h-15 items-center justify-between gap-2 mb-2 border-b border-line bg-surface">
-        <div className={scrollable && identity ? 'min-w-0 pt-3' : 'min-w-0'}>
+        <div
+          className={scrollable && identity?.label ? 'min-w-0 pt-3' : 'min-w-0'}
+        >
           <h2 className="m-0 min-w-0 text-ui-title [overflow-wrap:anywhere]">
             {title}
           </h2>
-          {identity && (
+          {identity?.label && (
             <button
               type="button"
               className="max-w-full bg-transparent text-ui-meta text-muted border-0 p-0"

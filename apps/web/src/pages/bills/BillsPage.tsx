@@ -10,8 +10,9 @@ import {
   Tabs,
 } from 'antd-mobile';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import {
+  BillsControllerStatementsView,
   useBillsControllerList,
   billName,
   billBillingMonth,
@@ -24,6 +25,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { businessToday } from '../../lib/format';
 import useBillStatements from './useBillStatements';
+import FilteredStatements from './FilteredStatements';
 import BillStatementCard from './BillStatementCard';
 import BatchMeterReadingPopup from './BatchMeterReadingPopup';
 import PendingBillsSummary from './PendingBillsSummary';
@@ -40,9 +42,17 @@ const sortOptions = [
 
 /** 以应收截止月份浏览账单。 */
 export default function BillsPage() {
+  const { propertyId: apartmentId } = useParams();
   const { user, apartment } = useAuth();
   const canExport = !apartment || hasPermission(user, 'data:export');
   const [params] = useSearchParams();
+  const [view, setView] = usePageState('statementView', () =>
+    apartment
+      ? Object.values(BillsControllerStatementsView).find(
+          (key) => key === params.get('view'),
+        )
+      : undefined,
+  );
   const currentMonth = businessToday().slice(0, 7);
   const [dueToday, setDueToday] = usePageState(
     'dueToday',
@@ -62,16 +72,19 @@ export default function BillsPage() {
   const [limit, setLimit] = usePageState('limit', DISPLAY_BATCH);
   const [batchMeterOpen, setBatchMeterOpen] = useState(false);
   const canView = hasPermission(user, 'bill:view');
-  const monthlyBills = useBillStatements({ billingMonth: month }, canView);
+  const monthlyBills = useBillStatements(
+    { apartmentId, billingMonth: month },
+    canView && !view,
+  );
   const dueTodayBills = useBillStatements(
-    { billingMonth: month, dueToday: true },
-    canView && dueToday,
+    { apartmentId, billingMonth: month, dueToday: true },
+    canView && !view && dueToday,
   );
   const pending = useBillsControllerList(
-    { status: 'PENDING', pageSize: 100 },
+    { apartmentId, status: 'PENDING', pageSize: 100 },
     {
       query: {
-        enabled: canView && hasPermission(user, 'meter:record'),
+        enabled: canView && !view && hasPermission(user, 'meter:record'),
       },
     },
   );
@@ -139,6 +152,12 @@ export default function BillsPage() {
     <PrimaryPageLayout title={moduleLabels.billing}>
       {!canView ? (
         <p>当前账号没有查看账单的权限。</p>
+      ) : view ? (
+        <FilteredStatements
+          view={view}
+          month={params.has('month') ? month : undefined}
+          onClear={() => setView(undefined)}
+        />
       ) : (
         <>
           <PendingBillsSummary

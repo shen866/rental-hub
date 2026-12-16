@@ -1,7 +1,7 @@
-import { Button } from 'antd-mobile';
+import { useParams } from 'react-router-dom';
+import TaskLinks from '../../components/TaskLinks';
 import { useApartmentsControllerGetById } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
-import { useBusinessNavigate } from '../../lib/businessRoutes';
 import { hasPermission } from '../../lib/permissions';
 import PrimaryPageLayout from '../../components/PrimaryPageLayout';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
@@ -9,14 +9,15 @@ import ApartmentRooms from './detail/rooms/ApartmentRooms';
 
 /** 公寓已在登录或切换时确定，房间直接按楼层展示，无需再次选择。 */
 export default function CurrentRoomsPage() {
+  const { propertyId } = useParams();
   const { apartment, user } = useAuth();
-  const navigate = useBusinessNavigate();
+  const apartmentId = apartment?.apartmentId ?? propertyId ?? '';
   const profile = hasPermission(user, 'apartment:view');
   const view = hasPermission(user, 'room:view');
-  const query = useApartmentsControllerGetById(apartment?.apartmentId ?? '', {
-    query: { enabled: !!apartment && profile },
+  const query = useApartmentsControllerGetById(apartmentId, {
+    query: { enabled: !!apartmentId && profile },
   });
-  if (!apartment) return null;
+  if (!apartmentId) return null;
   const status = (query.data?.data || undefined)?.status;
   const mode =
     status === 'CLOSED'
@@ -26,22 +27,42 @@ export default function CurrentRoomsPage() {
         : 'operating';
   const manage = hasPermission(user, 'room:manage') && mode !== 'terminated';
   return (
-    <PrimaryPageLayout
-      title="房间"
-      actions={
-        profile && (
-          <Button
-            className="shrink-0"
-            size="small"
-            onClick={() =>
-              void navigate('/apartments/' + apartment.apartmentId)
-            }
-          >
-            公寓档案
-          </Button>
-        )
-      }
-    >
+    <PrimaryPageLayout title="房间">
+      <TaskLinks
+        label="房间相关任务"
+        items={[
+          ...(view &&
+          mode === 'operating' &&
+          hasPermission(user, 'lease:manage')
+            ? [
+                {
+                  path: apartment
+                    ? '/rooms'
+                    : '/rooms?apartmentId=' + apartmentId,
+                  label: '选房签约',
+                },
+              ]
+            : []),
+          ...(hasPermission(user, 'lease:view')
+            ? [
+                {
+                  path: apartment
+                    ? '/leases'
+                    : '/apartments/' + apartmentId + '/leases',
+                  label: '租约',
+                },
+              ]
+            : []),
+          ...(profile
+            ? [
+                {
+                  path: '/apartments/' + apartmentId,
+                  label: '公寓档案',
+                },
+              ]
+            : []),
+        ]}
+      />
       <AsyncContent
         loading={query.isLoading}
         error={query.error}
@@ -54,10 +75,8 @@ export default function CurrentRoomsPage() {
         )}
         {view ? (
           <ApartmentRooms
-            standalone
-            apartmentId={apartment.apartmentId}
+            apartmentId={apartmentId}
             mode={mode}
-            canView
             canManage={manage}
             onChanged={() => {
               if (profile) void query.refetch();

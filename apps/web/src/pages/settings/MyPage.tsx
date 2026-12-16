@@ -7,29 +7,21 @@ import {
   UserOutline,
 } from 'antd-mobile-icons';
 import { Button, Dialog, List } from 'antd-mobile';
-import useApartmentSwitch from '../../auth/useApartmentSwitch';
-import { useAccountAccessControllerInbox } from '@rental-hub/api-client';
-import { Link } from 'react-router-dom';
 import { useState } from 'react';
-import { BusinessLink, useBusinessNavigate } from '../../lib/businessRoutes';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import PrimaryPageLayout from '../../components/PrimaryPageLayout';
 import { moduleLabels } from '../../lib/navigation';
 import ProfileEditorPopup from './ProfileEditorPopup';
-import ApartmentMenu from './ApartmentMenu';
 import ProfileHeader from './ProfileHeader';
 import ProfileSettings from './ProfileSettings';
 import styles from './SettingsMenu.module.css';
 
-/** 按当前经营模式展示管理入口，个人账号独立维护。 */
+/** 我的：账号与设置，以及组织的数据管理入口。 */
 export default function MyPage() {
-  const navigate = useBusinessNavigate();
-  const { user, signOut, apartment } = useAuth();
-  const { busy, switchApartment, hasPendingPayment } = useApartmentSwitch();
-  const inbox = useAccountAccessControllerInbox({
-    query: { enabled: !!apartment },
-  });
+  const navigate = useNavigate();
+  const { user, signOut } = useAuth();
   const [editing, setEditing] = useState(false);
   const canViewFlows =
     hasPermission(user, 'bill:view') || hasPermission(user, 'expense:view');
@@ -44,64 +36,6 @@ export default function MyPage() {
       signOut();
     }
   };
-  if (apartment)
-    return (
-      <PrimaryPageLayout
-        title="管理"
-        actions={
-          <Button
-            className="shrink-0"
-            size="small"
-            onClick={() => void navigate('/account')}
-          >
-            个人账号
-          </Button>
-        }
-      >
-        <div className="flex items-center gap-3 justify-between rounded-ui-summary p-4 [background:var(--summary-gradient)] [color:var(--summary-ink)]">
-          <div className="min-w-0 break-all">
-            <strong className="line-clamp-2">{apartment.name}</strong>
-            <p className="mt-1 text-ui-meta">
-              {apartment.address} · {apartment.role}
-            </p>
-          </div>
-          <Button
-            size="small"
-            className="shrink-0"
-            disabled={busy}
-            onClick={switchApartment}
-          >
-            切换公寓
-          </Button>
-        </div>
-        {!!inbox.data?.data.length && (
-          <Link
-            className="flex items-center justify-between bg-surface rounded-ui-card p-4"
-            to="/my-apartments/invitations"
-          >
-            待接受邀请 · {inbox.data.data.length}
-            <span>查看邀请</span>
-          </Link>
-        )}
-        {hasPendingPayment && (
-          <div role="alert" className="card-frame bg-surface p-4">
-            <strong>上笔收付款结果待核对</strong>
-            <p>请先核对本公寓流水，避免重复收付。</p>
-            {canViewFlows ? (
-              <BusinessLink
-                className="inline-flex min-h-11 items-center"
-                to="/payments"
-              >
-                前往核对
-              </BusinessLink>
-            ) : (
-              <p>请联系有流水权限的成员核对后再切换公寓。</p>
-            )}
-          </div>
-        )}
-        <ApartmentMenu />
-      </PrimaryPageLayout>
-    );
   return (
     <PrimaryPageLayout
       title={moduleLabels.profile}
@@ -129,7 +63,7 @@ export default function MyPage() {
             data-kind="data"
           >
             {canViewFlows && (
-              <BusinessLink
+              <Link
                 to="/payments"
                 className="continuous-list-row text-inherit no-underline"
               >
@@ -139,7 +73,7 @@ export default function MyPage() {
                 >
                   收支流水
                 </List.Item>
-              </BusinessLink>
+              </Link>
             )}
             {canViewDeposits && (
               <List.Item

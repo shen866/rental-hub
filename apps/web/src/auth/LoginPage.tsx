@@ -10,27 +10,23 @@ import Form from '../components/Form';
 import { getErrorMessage } from '../lib/format';
 import { useAuth } from './AuthContext';
 
-/** 登录后返回原业务页面。 */
+/** 登录后默认进入公寓列表，保留显式访问的业务链接。 */
 export default function LoginPage() {
   const { signIn } = useAuth();
   const scoped = useSetupControllerGetStatus().data?.data.apartmentMode;
   const navigate = useNavigate();
   const location = useLocation();
   const from =
-    (location.state as { from?: string } | null)?.from ?? '/dashboard';
+    (location.state as { from?: string } | null)?.from ?? '/apartments';
   const login = useAuthControllerLogin({
     mutation: {
       onSuccess: ({ data }) => {
         const payload = data as AuthResponseDto;
         signIn(payload.accessToken, payload.user);
-        const needsChoice =
-          scoped &&
-          !/^\/(account|my-apartments|platform)(?:[/?#]|$)/.test(from);
-        void navigate(needsChoice ? '/my-apartments' : from, {
+        void navigate(scoped ? '/my-apartments' : from, {
           replace: true,
-          state: needsChoice
+          state: scoped
             ? {
-                landing: true,
                 target: from.startsWith('/a/') ? from : undefined,
               }
             : undefined,

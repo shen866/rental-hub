@@ -1,3 +1,4 @@
+import ActionCard from '../../../components/ActionCard';
 import { useState } from 'react';
 import usePopupTarget from '../../../hooks/usePopupTarget';
 import MasterLeaseTermsTask from './MasterLeaseTermsTask';
@@ -367,58 +368,62 @@ export default function MasterLeaseDetails({
             <h3>合同变更记录</h3>
             {lease.rentChanges?.map((change) => (
               <div className="record-row" key={change.id}>
-                <div className="record-title">
-                  协商变更 · {formatDate(change.effectiveDate)} 起
-                  {change.cancelledAt
-                    ? ' · 已撤销'
-                    : change.effectiveDate > businessToday()
-                      ? ' · 待生效'
-                      : ''}
-                  {!change.cancelledAt && change.correctedAt && ' · 已更正'}
-                </div>
-                <p className="meta-text">
-                  {change.reason}
-                  {change.rentAmount !== undefined &&
-                    ` · ${change.rentCycle ? rentAmountLabels[change.rentCycle] : '租金'} ${formatMoney(change.rentAmount)}`}
-                  {change.depositAmount !== undefined &&
-                    ` · 押金 ${formatMoney(change.depositAmount)}`}
-                  {change.rentCycle &&
-                    change.rentAmount === undefined &&
-                    ` · ${rentCycleLabels[change.rentCycle]}`}
-                  {change.endDate && ` · 到期日 ${formatDate(change.endDate)}`}
-                  {change.rentStartDate &&
-                    ` · 起收租日 ${formatDate(change.rentStartDate)}`}
-                  {change.escalations &&
-                    ` · 递增档位 ${formatEscalations(change.escalations)}`}
-                  {change.paymentDay !== undefined &&
-                    ` · 付款日 ${change.paymentDay} 日`}
-                </p>
-                {canAmend &&
-                  !change.cancelledAt &&
-                  change.effectiveDate > businessToday() &&
-                  (!lease.nextBillingDate ||
-                    change.effectiveDate >=
-                      lease.nextBillingDate.slice(0, 10)) && (
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        size="small"
-                        fill="outline"
-                        disabled={cancel.isPending}
-                        onClick={() => setEditing(change)}
-                      >
-                        更正变更
-                      </Button>
-                      <Button
-                        size="small"
-                        fill="none"
-                        color="danger"
-                        disabled={cancel.isPending}
-                        onClick={() => void handleCancel(change)}
-                      >
-                        撤销变更
-                      </Button>
-                    </div>
-                  )}
+                <ActionCard
+                  className="[--adm-card-padding-inline:0] [--adm-card-body-padding-block:0]"
+                  aria-label={`${formatDate(change.effectiveDate)} 起的合同变更 · ${change.reason}`}
+                  actions={
+                    canAmend &&
+                    !change.cancelledAt &&
+                    change.effectiveDate > businessToday() &&
+                    (!lease.nextBillingDate ||
+                      change.effectiveDate >=
+                        lease.nextBillingDate.slice(0, 10))
+                      ? [
+                          {
+                            key: 'edit',
+                            text: '更正变更',
+                            disabled: cancel.isPending,
+                            onClick: () => setEditing(change),
+                          },
+                          {
+                            key: 'cancel',
+                            text: '撤销变更',
+                            danger: true,
+                            disabled: cancel.isPending,
+                            onClick: () => void handleCancel(change),
+                          },
+                        ]
+                      : []
+                  }
+                >
+                  <div className="record-title">
+                    协商变更 · {formatDate(change.effectiveDate)} 起
+                    {change.cancelledAt
+                      ? ' · 已撤销'
+                      : change.effectiveDate > businessToday()
+                        ? ' · 待生效'
+                        : ''}
+                    {!change.cancelledAt && change.correctedAt && ' · 已更正'}
+                  </div>
+                  <p className="meta-text">
+                    {change.reason}
+                    {change.rentAmount !== undefined &&
+                      ` · ${change.rentCycle ? rentAmountLabels[change.rentCycle] : '租金'} ${formatMoney(change.rentAmount)}`}
+                    {change.depositAmount !== undefined &&
+                      ` · 押金 ${formatMoney(change.depositAmount)}`}
+                    {change.rentCycle &&
+                      change.rentAmount === undefined &&
+                      ` · ${rentCycleLabels[change.rentCycle]}`}
+                    {change.endDate &&
+                      ` · 到期日 ${formatDate(change.endDate)}`}
+                    {change.rentStartDate &&
+                      ` · 起收租日 ${formatDate(change.rentStartDate)}`}
+                    {change.escalations &&
+                      ` · 递增档位 ${formatEscalations(change.escalations)}`}
+                    {change.paymentDay !== undefined &&
+                      ` · 付款日 ${change.paymentDay} 日`}
+                  </p>
+                </ActionCard>
               </div>
             ))}
             {lease.rentCorrections?.map((entry) => (

@@ -123,14 +123,19 @@ export default function DetailPageLayout({
           back={null}
           right={
             identity && (
-              <Button
-                size="large"
-                fill="none"
-                onClick={identity.inspect}
-                aria-label="核对当前公寓"
-              >
-                <LocationOutline aria-hidden="true" />
-              </Button>
+              <div className="flex items-center justify-end">
+                {identity.inspect && (
+                  <Button
+                    size="large"
+                    fill="none"
+                    onClick={identity.inspect}
+                    aria-label="核对当前公寓"
+                  >
+                    <LocationOutline aria-hidden="true" />
+                  </Button>
+                )}
+                {inShell && identity.menu}
+              </div>
             )
           }
           left={

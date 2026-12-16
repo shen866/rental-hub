@@ -220,7 +220,9 @@ export default function ApartmentsPage() {
                     ? findMasterLease(apartment)
                     : undefined
                 }
-                onClick={() => void navigate(`/apartments/${apartment.id}`)}
+                onClick={() =>
+                  void navigate(`/apartments/${apartment.id}/dashboard`)
+                }
               />
             ))}
           </AsyncContent>

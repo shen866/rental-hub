@@ -44,6 +44,57 @@ function readUser(): AuthUserDto | null {
   }
 }
 
+/** 在路由快照动画开始前记住首页位置和当前公寓，刷新只恢复同一代会话。 */
+function useRouteHistory(
+  token: string | null,
+  apartment?: ApartmentSessionDto,
+) {
+  const location = useLocation();
+  const home = useRef<{ homeIndex: number; homePath: string } | undefined>(
+    undefined,
+  );
+  useLayoutEffect(() => {
+    const entry = window.history.state as {
+      key?: string;
+      idx?: number;
+      homeIndex?: number;
+      homePath?: string;
+      epoch?: string;
+    } | null;
+    if (!token) {
+      home.current = undefined;
+      return;
+    }
+    if (!entry || (entry.key ?? 'default') !== location.key) return;
+    const path = location.pathname.replace(/\/+$/, '');
+    const index = entry.idx ?? 0;
+    if (path === '/my-apartments' || path === '/apartments')
+      home.current = { homeIndex: index, homePath: path };
+    else if (entry.homeIndex !== undefined && entry.homePath)
+      home.current = { homeIndex: entry.homeIndex, homePath: entry.homePath };
+    else if (home.current && index <= home.current.homeIndex)
+      home.current = undefined;
+    const epoch = localStorage.getItem('apartmentEpoch');
+    const session =
+      apartment &&
+      path.startsWith('/a/' + apartment.apartmentId + '/') &&
+      epoch &&
+      !entry.epoch
+        ? { epoch, apartmentId: apartment.apartmentId }
+        : undefined;
+    if (
+      session ||
+      (home.current &&
+        (entry.homeIndex !== home.current.homeIndex ||
+          entry.homePath !== home.current.homePath))
+    )
+      window.history.replaceState(
+        { ...entry, ...home.current, ...session },
+        '',
+      );
+  }, [location, token, apartment]);
+}
+
 /** 在同一来源下复用本地登录态。 */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -71,6 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return initial;
   });
   const [user, setUser] = useState<AuthUserDto | null>(readUser);
+  useRouteHistory(token, apartment);
   useEffect(() => {
     function refresh(event: StorageEvent) {
       if (event.key === 'token' || event.key === 'apartmentEpoch')
@@ -216,30 +268,6 @@ export function RequireAuth() {
   const currentEntry = (entry?.key ?? 'default') === location.key;
   const epoch = localStorage.getItem('apartmentEpoch');
   const stale = currentEntry && !!entry?.epoch && entry.epoch !== epoch;
-  useLayoutEffect(() => {
-    if (
-      scopeId === apartment?.apartmentId &&
-      business &&
-      currentEntry &&
-      apartment &&
-      !stale &&
-      epoch &&
-      !entry?.epoch
-    )
-      window.history.replaceState(
-        { ...window.history.state, epoch, apartmentId: apartment.apartmentId },
-        '',
-      );
-  }, [
-    business,
-    scopeId,
-    currentEntry,
-    apartment,
-    stale,
-    epoch,
-    entry?.epoch,
-    location.key,
-  ]);
   const [from] = useState(() =>
     token ? undefined : location.pathname + location.search + location.hash,
   );
@@ -263,11 +291,13 @@ export function RequireAuth() {
     );
   if (!scoped)
     return account || platform || business ? (
-      <Navigate to="/dashboard" replace />
+      <Navigate to="/apartments" replace />
     ) : (
       <Outlet />
     );
   if (account || platform) return <Outlet />;
+  if (path === '/apartments' || path === '/dashboard')
+    return <Navigate to="/my-apartments" replace />;
   if (path === '/settings/password')
     return <Navigate to="/account/password" replace />;
   if (path === '/settings/import-model')
@@ -275,16 +305,7 @@ export function RequireAuth() {
   if (path === '/apartments/add/new')
     return <Navigate to="/my-apartments/new" replace />;
   if (stale || (scopeId && apartment && scopeId !== apartment.apartmentId))
-    return (
-      <Navigate
-        to={
-          apartment
-            ? apartmentPath('/dashboard', apartment.apartmentId)
-            : '/my-apartments'
-        }
-        replace
-      />
-    );
+    return <Navigate to="/my-apartments" replace />;
   if (!apartment) {
     if (
       scopeId &&

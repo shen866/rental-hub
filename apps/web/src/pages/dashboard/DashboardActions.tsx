@@ -1,10 +1,7 @@
 import { Button } from 'antd-mobile';
 import {
-  FileOutline,
+  TeamOutline,
   CollectMoneyOutline,
-  CalendarOutline,
-  SetOutline,
-  HistogramOutline,
   ReceiptOutline,
 } from 'antd-mobile-icons';
 import { useState } from 'react';
@@ -16,13 +13,14 @@ import IncidentalLeasePicker from './IncidentalLeasePicker';
 import ManualExpensePopup from '../expenses/ManualExpensePopup';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
-import { workOrderCreate } from '../../lib/navigation';
+import useDirectActions from './useDirectActions';
+import styles from './Dashboard.module.css';
 
 /** 按办理权限直接进入各业务表单。 */
 export default function DashboardActions() {
   const navigate = useBusinessNavigate();
   const [params] = useSearchParams();
-  const { user } = useAuth();
+  const { user, apartment } = useAuth();
   const queryClient = useQueryClient();
   const [registeringExpense, setRegisteringExpense] = useState(
     () => params.get('action') === 'register-expense',
@@ -43,42 +41,15 @@ export default function DashboardActions() {
   const [showExpense, expenseTransition] = usePopupTarget(
     canRegisterExpense && registeringExpense,
   );
+  const direct = useDirectActions();
   const visibleShortcuts = [
-    {
-      title: '创建工单',
-      onClick: () => void navigate('/work-orders/new'),
-      icon: <SetOutline />,
-      tone: '[color:var(--adm-color-warning)]',
-      visible: workOrderCreate.every((permission) =>
-        hasPermission(user, permission),
-      ),
-    },
-    {
-      title: '创建租约',
-      onClick: () => void navigate('/rooms'),
-      icon: <FileOutline />,
-      tone: '[color:var(--adm-color-success)]',
-      visible:
-        hasPermission(user, 'lease:manage') && hasPermission(user, 'room:view'),
-    },
-    {
-      title: '新增预订',
-      onClick: () => void navigate('/bookings?action=create'),
-      icon: <CalendarOutline />,
-      tone: '[color:var(--accent-purple)]',
-      visible:
-        hasPermission(user, 'lease:manage') &&
-        hasPermission(user, 'payment:collect') &&
-        hasPermission(user, 'room:view'),
-    },
-    {
-      title: '水电抄表',
-      onClick: () => void navigate('/meter-readings/new'),
-      icon: <HistogramOutline />,
-      tone: 'text-primary',
-      visible:
-        hasPermission(user, 'bill:view') && hasPermission(user, 'meter:record'),
-    },
+    ...direct.map(({ title, path, icon: Icon, tone }) => ({
+      title,
+      icon: <Icon />,
+      tone,
+      visible: true,
+      onClick: () => void navigate(path),
+    })),
     {
       title: '临时收费',
       onClick: () => setChoosingLease(true),
@@ -93,6 +64,14 @@ export default function DashboardActions() {
       tone: '[color:var(--adm-color-success)]',
       visible: canRegisterExpense,
     },
+    {
+      title: '成员管理',
+      onClick: () => void navigate('/settings/team'),
+      icon: <TeamOutline />,
+      tone: 'text-primary',
+      visible:
+        apartment && (apartment.isOwner || hasPermission(user, 'user:manage')),
+    },
   ].filter((item) => item.visible);
   function closeExpense() {
     setRegisteringExpense(false);
@@ -100,20 +79,14 @@ export default function DashboardActions() {
 
   if (!visibleShortcuts.length) return null;
   return (
-    <section aria-labelledby="dashboard-shortcuts-heading">
-      <div className="section-heading">
+    <section
+      className="card-frame p-3 bg-surface"
+      aria-labelledby="dashboard-shortcuts-heading"
+    >
+      <div className="section-heading px-1 mb-2">
         <h2 id="dashboard-shortcuts-heading">快捷办理</h2>
       </div>
-      <div
-        className={
-          '@container grid gap-2 p-2 card-frame bg-surface ' +
-          (visibleShortcuts.length === 4
-            ? 'grid-cols-2 min-[375px]:grid-cols-4'
-            : visibleShortcuts.length < 3
-              ? 'grid-flow-col auto-cols-fr'
-              : 'grid-cols-3')
-        }
-      >
+      <div className={styles.launcher}>
         {visibleShortcuts.map((item) => (
           <Button
             size="small"

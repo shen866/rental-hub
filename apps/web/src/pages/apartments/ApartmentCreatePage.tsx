@@ -46,7 +46,16 @@ export default function ApartmentCreatePage() {
   });
 
   if (!hasPermission(user, 'apartment:manage'))
-    return <p>当前账号没有创建公寓的权限。</p>;
+    return (
+      <FullPageTaskLayout
+        routePage
+        label="开始承包"
+        visible
+        onClose={() => goBack('/apartments')}
+      >
+        <p>当前账号没有创建公寓的权限。</p>
+      </FullPageTaskLayout>
+    );
   return (
     <FullPageTaskLayout
       routePage

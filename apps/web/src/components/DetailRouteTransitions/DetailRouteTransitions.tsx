@@ -23,6 +23,12 @@ export default function DetailRouteTransitions({
   const [screen, setScreen] = useState(location);
   const previous = useRef({ location, index });
 
+  // 新打开的公寓页面从首屏开始，后退时由浏览器恢复来源位置。
+  useLayoutEffect(() => {
+    if (screen.key === location.key && action === NavigationType.Push)
+      window.scrollTo(0, 0);
+  }, [screen, location.key, action]);
+
   useLayoutEffect(() => {
     const from = previous.current;
     const desktop = window.matchMedia('(min-width: 1024px)').matches;

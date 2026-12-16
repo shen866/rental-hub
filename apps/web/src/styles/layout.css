@@ -9,6 +9,16 @@
       calc(var(--page-gutter) + env(safe-area-inset-right, 0px));
   }
 
+  .apartment-page-header {
+    @apply sticky top-0 z-20 bg-surface;
+    padding-top: env(safe-area-inset-top, 0px);
+    border-bottom: 1px solid var(--line);
+
+    & h1 {
+      @apply text-ui-page;
+    }
+  }
+
   .primary-page-header {
     @apply sticky z-20;
     --header-color-weight: calc(var(--collapse-progress, 0) * 100%);

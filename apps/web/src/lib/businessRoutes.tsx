@@ -14,7 +14,12 @@ import {
 export function apartmentPath(path: string, id: string) {
   const [, pathname, suffix] = /^([^?#]*)(.*)$/.exec(path) ?? [];
   if (!pathname?.startsWith('/') || pathname.startsWith('/a/')) return path;
-  if (pathname === '/account' || pathname.startsWith('/account/')) return path;
+  if (
+    ['/account', '/my-apartments', '/platform'].some(
+      (root) => pathname === root || pathname.startsWith(root + '/'),
+    )
+  )
+    return path;
   if (pathname === '/settings/password') return '/account/password' + suffix;
   if (pathname === '/settings/import-model') return '/platform/model' + suffix;
   const prefix = '/a/' + id;
@@ -25,7 +30,7 @@ export function apartmentPath(path: string, id: string) {
     return prefix + '/manage/imports/migration' + suffix;
   if (pathname.startsWith('/apartments/')) {
     const [, , target, ...parts] = pathname.split('/');
-    if (target !== id && target !== ':id') return '/my-apartments';
+    if (target !== id && target !== ':propertyId') return '/my-apartments';
     if (!parts.length && new URLSearchParams(suffix).get('tab') === 'rooms')
       return prefix + '/rooms';
     return (

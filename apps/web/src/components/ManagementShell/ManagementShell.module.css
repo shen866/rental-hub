@@ -63,11 +63,16 @@
     @apply active:bg-surface-info;
 
     &[aria-current='location'] {
-      @apply font-semibold text-status-processing;
+      @apply font-semibold text-brand-ink;
+      @variant max-lg {
+        & .navIcon {
+          @apply rounded-full bg-surface-info;
+        }
+      }
     }
 
     @variant lg {
-      @apply flex-none min-h-10 flex-row justify-start gap-3 rounded-[14px] px-3 py-1 text-ui-body;
+      @apply flex-none min-h-11 flex-row justify-start gap-3 rounded-lg px-3 py-1 text-ui-body;
 
       &[aria-current='location'] {
         @apply bg-surface-info;
@@ -77,6 +82,22 @@
         @apply bg-page;
       }
     }
+  }
+
+  .back,
+  .tool {
+    @apply shrink-0 min-h-11 min-w-11 border-0 bg-transparent rounded-lg text-ink no-underline grid place-content-center justify-items-center p-0 active:bg-surface-info;
+  }
+
+  .back {
+    @apply -ms-3 text-[22px];
+  }
+
+  .tool {
+    @apply text-ui-meta text-brand-ink gap-0.5;
+  }
+  .tool svg {
+    @apply text-[20px];
   }
 
   .navIcon {

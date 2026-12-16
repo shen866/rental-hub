@@ -262,14 +262,13 @@ export default function FlowsPage() {
                 [&_th]:bg-page [&_th]:text-muted [&_td:nth-child(4)]:text-right
                 [&_td:nth-child(4)]:whitespace-nowrap [&_th:nth-child(4)]:text-right
                 [&_th:nth-child(4)]:whitespace-nowrap [&_small]:block [&_small]:text-muted [&_small]:mt-1
-                [&_td:last-child]:text-center [&_th:last-child]:text-center
                 [&_tbody_tr:focus-within]:[background:var(--adm-color-fill-content)]
                 [&_tbody_tr:hover]:[background:var(--adm-color-fill-content)]"
               >
                 <caption>收支流水明细</caption>
                 <thead>
                   <tr>
-                    {['收支类型', '关联业务', '支付时间', '金额', '操作'].map(
+                    {['收支类型', '关联业务', '支付时间', '金额'].map(
                       (label) => (
                         <th key={label} scope="col">
                           {label}

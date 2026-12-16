@@ -98,7 +98,7 @@ export default function RoomDetailPage() {
             : undefined;
         Toast.show({ icon: 'success', content: '房间已删除' });
         await navigate(
-          apartmentId ? `/apartments/${apartmentId}?tab=rooms` : '/apartments',
+          apartmentId ? `/apartments/${apartmentId}/rooms` : '/apartments',
           { replace: true },
         );
         await cache.invalidateQueries();
@@ -130,7 +130,7 @@ export default function RoomDetailPage() {
   const back = () =>
     goBack(
       !apartment && room?.apartmentId
-        ? `/apartments/${room.apartmentId}`
+        ? `/apartments/${room.apartmentId}/rooms`
         : '/apartments',
     );
 

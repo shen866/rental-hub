@@ -15,7 +15,8 @@ import MasterLeaseSignForm from './MasterLeaseSignForm';
 /** 从公寓录入拿房合同，签约前检查已有合同及权限。 */
 export default function MasterLeaseCreatePage() {
   const goBack = usePageBack();
-  const { scopeId, id = scopeId ?? '' } = useParams();
+  const { scopeId, propertyId } = useParams();
+  const id = scopeId ?? propertyId ?? '';
   const navigate = useBusinessNavigate();
   const { user } = useAuth();
   const cache = useQueryClient();

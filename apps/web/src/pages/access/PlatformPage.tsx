@@ -1,3 +1,4 @@
+import ActionCard from '../../components/ActionCard';
 import {
   TeamOutline,
   LocationOutline,
@@ -6,6 +7,7 @@ import {
 } from 'antd-mobile-icons';
 import usePageState from '../../hooks/usePageState';
 import { useState } from 'react';
+import PlatformHealth from './PlatformHealth';
 import { useNavigate } from 'react-router-dom';
 import {
   Button,
@@ -32,6 +34,7 @@ import {
   type CredentialDto,
   type GrantDto,
 } from '@rental-hub/api-client';
+import FullPageTaskLayout from '../../components/FullPageTaskLayout';
 import Form from '../../components/Form';
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
@@ -63,7 +66,6 @@ export default function PlatformPage({
   const navigate = useNavigate();
   const cache = useQueryClient();
   const [keyword, setKeyword] = usePageState('keyword', '');
-  const [selectedAccount, setSelectedAccount] = useState<string>();
   const [opening, setOpening] = useState(false);
   const [suspendedOnly, setSuspendedOnly] = usePageState(
     'suspendedOnly',
@@ -80,7 +82,14 @@ export default function PlatformPage({
       key: 'accounts',
       icon: TeamOutline,
       label: '账号与授权',
-      description: '开户、重设密码、分配平台权限与建寓资格',
+      description: grants.includes('admin')
+        ? '开户、重设密码、分配平台权限与建寓资格'
+        : [
+            can('accounts') ? '开户与重设密码' : '',
+            can('grant-create') ? '管理建寓资格' : '',
+          ]
+            .filter(Boolean)
+            .join('、'),
       allowed: can('accounts') || can('grant-create'),
     },
     {
@@ -151,76 +160,73 @@ export default function PlatformPage({
       ? [{ accounts: users, apartments, audit: logs }[section]]
       : []),
   ];
-  return (
-    <DetailPageLayout
-      title={selected?.label ?? '平台管理'}
-      back={
-        section
-          ? '/platform'
-          : () => void navigate('/my-apartments', { replace: true })
-      }
-    >
-      <div className="page-sections w-full min-w-0 max-w-200 mx-auto">
-        {credential ? (
-          <CredentialNotice
-            value={credential}
-            close={() => {
-              setCredential(undefined);
-              save.reset();
+  const content = (
+    <div className="page-sections w-full min-w-0 max-w-200 mx-auto">
+      {credential ? (
+        <CredentialNotice
+          value={credential}
+          close={() => {
+            setCredential(undefined);
+            save.reset();
+          }}
+        />
+      ) : action ? (
+        <FullPageTaskLayout
+          visible
+          label={action.title}
+          onClose={save.isPending ? undefined : () => setAction(undefined)}
+        >
+          <Form
+            className="card-full-width"
+            onFinish={({ reason }: { reason: string }) => {
+              void Dialog.confirm({
+                title: action.title,
+                content: reason,
+                confirmText: '确认变更',
+              }).then((confirmed) => {
+                if (!confirmed) return;
+                save.mutate(() => action.run(reason));
+              });
             }}
-          />
-        ) : action ? (
-          <Card className="card-frame" title={action.title}>
-            <Form
-              className="card-full-width"
-              inlineFooter
-              onFinish={({ reason }: { reason: string }) => {
-                void Dialog.confirm({
-                  title: action.title,
-                  content: reason,
-                  confirmText: '确认变更',
-                }).then((confirmed) => {
-                  if (!confirmed) return;
-                  save.mutate(() => action.run(reason));
-                });
-              }}
-              footer={
-                <div className="flex items-center justify-end gap-3">
-                  <Button
-                    disabled={save.isPending}
-                    onClick={() => setAction(undefined)}
-                  >
-                    取消
-                  </Button>
-                  <Form.Submit color="primary" disabled={save.isPending}>
-                    核对变更
-                  </Form.Submit>
-                </div>
-              }
-            >
-              <Form.Item
-                label="变更原因"
-                name="reason"
-                rules={[{ required: true }]}
+            footer={
+              <Form.Submit
+                block
+                loading={save.isPending}
+                color="primary"
+                disabled={save.isPending}
               >
-                <Input
-                  className="field-input"
-                  maxLength={300}
-                  placeholder="填写原因，便于后续审计"
-                />
-              </Form.Item>
-            </Form>
-          </Card>
-        ) : (
-          <AsyncContent
-            loading={queries.some((q) => q.isLoading)}
-            error={queries.find((q) => q.error)?.error}
-            onRetry={() => void cache.invalidateQueries()}
+                核对变更
+              </Form.Submit>
+            }
           >
-            {!items.length || (section && !selected) ? (
-              <p>当前账号没有此平台管理权限。</p>
-            ) : !section ? (
-              <List className="card-frame overflow-hidden" header="平台服务">
+            <Form.Item
+              label="变更原因"
+              name="reason"
+              rules={[{ required: true }]}
+            >
+              <Input
+                className="field-input"
+                maxLength={300}
+                placeholder="填写原因，便于后续审计"
+              />
+            </Form.Item>
+          </Form>
+        </FullPageTaskLayout>
+      ) : (
+        <AsyncContent
+          loading={queries.some((q) => q.isLoading)}
+          error={queries.find((q) => q.error)?.error}
+          onRetry={() => void cache.invalidateQueries()}
+        >
+          {!items.length || (section && !selected) ? (
+            <p>当前账号没有此平台管理权限。</p>
+          ) : !section ? (
+            <>
+              <PlatformHealth admin={grants.includes('admin')} />
+              <List
+                className="card-frame overflow-hidden"
+                header="系统管理功能"
+              >
                 {items.map((item) => (
                   <List.Item
                     key={item.key}
@@ -237,130 +243,160 @@ export default function PlatformPage({
                   </List.Item>
                 ))}
               </List>
-            ) : null}
-            {!section && (
-              <Button
-                block
-                onClick={() =>
-                  void navigate('/my-apartments', { replace: true })
+            </>
+          ) : null}
+          {selected && section === 'accounts' && can('accounts') && opening && (
+            <FullPageTaskLayout
+              visible
+              label="开通账号"
+              onClose={save.isPending ? undefined : () => setOpening(false)}
+            >
+              <Form
+                className="card-full-width"
+                onFinish={(data: { account: string; username: string }) =>
+                  save.mutate(() => platformControllerOpen(data))
+                }
+                footer={
+                  <Form.Submit
+                    block
+                    loading={save.isPending}
+                    disabled={save.isPending}
+                    color="primary"
+                  >
+                    开户并生成激活凭证
+                  </Form.Submit>
                 }
               >
-                我的公寓
-              </Button>
-            )}
-            {selected &&
-              section === 'accounts' &&
-              can('accounts') &&
-              opening && (
-                <Card
-                  className="card-frame"
-                  title="开通账号"
-                  extra={
-                    <Button
-                      size="small"
-                      disabled={save.isPending}
-                      onClick={() => setOpening(false)}
-                    >
-                      取消
-                    </Button>
-                  }
-                >
-                  <Form
-                    className="card-full-width"
-                    inlineFooter
-                    onFinish={(data: { account: string; username: string }) =>
-                      save.mutate(() => platformControllerOpen(data))
-                    }
-                    footer={
-                      <Form.Submit disabled={save.isPending} color="primary">
-                        开户并生成激活凭证
-                      </Form.Submit>
-                    }
+                <div className="form-field-pair">
+                  <Form.Item
+                    label="登录账号"
+                    name="account"
+                    rules={[{ required: true }]}
                   >
-                    <div className="form-field-pair">
-                      <Form.Item
-                        label="登录账号"
-                        name="account"
-                        rules={[{ required: true }]}
-                      >
-                        <Input
-                          className="field-input"
-                          autoComplete="off"
-                          placeholder="请输入登录账号"
-                        />
-                      </Form.Item>
-                      <Form.Item
-                        label="姓名"
-                        name="username"
-                        rules={[{ required: true }]}
-                      >
-                        <Input
-                          className="field-input"
-                          maxLength={50}
-                          placeholder="请输入姓名"
-                        />
-                      </Form.Item>
-                    </div>
-                  </Form>
-                </Card>
-              )}
-            {selected && section === 'accounts' && users.data && !opening && (
-              <>
-                <div className="list-toolbar">
-                  <SearchBar
-                    className="list-search"
-                    placeholder="搜索姓名或账号"
-                    value={keyword}
-                    onChange={setKeyword}
-                  />
-                  {can('accounts') && (
-                    <Button
-                      size="small"
-                      className="touch-action-button ms-auto"
-                      color="primary"
-                      onClick={() => setOpening(true)}
-                    >
-                      开通账号
-                    </Button>
-                  )}
+                    <Input
+                      className="field-input"
+                      autoComplete="off"
+                      placeholder="请输入登录账号"
+                    />
+                  </Form.Item>
+                  <Form.Item
+                    label="姓名"
+                    name="username"
+                    rules={[{ required: true }]}
+                  >
+                    <Input
+                      className="field-input"
+                      maxLength={50}
+                      placeholder="请输入姓名"
+                    />
+                  </Form.Item>
                 </div>
-                <p className="supporting-text">
-                  {matchingUsers?.length
-                    ? '共 ' + matchingUsers.length + ' 个账号'
-                    : '没有匹配的账号'}
-                </p>
-              </>
-            )}
-            {selected &&
-              !opening &&
-              section === 'accounts' &&
-              matchingUsers?.map((u) => (
-                <Card
+              </Form>
+            </FullPageTaskLayout>
+          )}
+          {selected && section === 'accounts' && users.data && !opening && (
+            <>
+              <div className="list-toolbar">
+                <SearchBar
+                  className="list-search"
+                  placeholder="搜索姓名或账号"
+                  value={keyword}
+                  onChange={setKeyword}
+                />
+                {can('accounts') && (
+                  <Button
+                    size="small"
+                    className="touch-action-button ms-auto"
+                    color="primary"
+                    onClick={() => setOpening(true)}
+                  >
+                    开通账号
+                  </Button>
+                )}
+              </div>
+              <p className="supporting-text">
+                {matchingUsers?.length
+                  ? '共 ' + matchingUsers.length + ' 个账号'
+                  : '没有匹配的账号'}
+              </p>
+            </>
+          )}
+          {selected &&
+            !opening &&
+            section === 'accounts' &&
+            matchingUsers?.map((u) => {
+              const permissions = (
+                Object.keys(labels) as GrantDto['permission'][]
+              ).filter(
+                (p) =>
+                  u.activated &&
+                  !u.disabled &&
+                  (can('admin') || (p === 'create' && can('grant-create'))),
+              );
+              const actions = [
+                ...permissions.map((permission) => {
+                  const enabled = !u.grants.includes(permission);
+                  const text = (enabled ? '授予' : '收回') + labels[permission];
+                  return {
+                    key: permission,
+                    text,
+                    onClick: () =>
+                      setAction({
+                        title: u.account + ' · ' + text,
+                        run: (reason) =>
+                          platformControllerGrant(u.id, {
+                            permission,
+                            enabled,
+                            reason,
+                          }),
+                      }),
+                  };
+                }),
+                ...(can('accounts') && !u.disabled
+                  ? [
+                      {
+                        key: 'reissue',
+                        text: u.activated ? '签发找回凭证' : '重发激活凭证',
+                        onClick: () =>
+                          setAction({
+                            title: u.account + ' · 签发新凭证，旧凭证将失效',
+                            run: (reason) =>
+                              platformControllerReissue(u.id, { reason }),
+                          }),
+                      },
+                    ]
+                  : []),
+                ...(can('accounts')
+                  ? [
+                      {
+                        key: 'status',
+                        text: u.disabled ? '恢复账号' : '停用账号',
+                        danger: !u.disabled,
+                        onClick: () =>
+                          setAction({
+                            title:
+                              u.account +
+                              (u.disabled ? ' · 恢复账号' : ' · 停用账号'),
+                            run: (reason) =>
+                              platformControllerStatus(u.id, {
+                                enabled: u.disabled,
+                                reason,
+                              }),
+                          }),
+                      },
+                    ]
+                  : []),
+              ];
+              return (
+                <ActionCard
                   className="card-frame"
                   key={u.id}
-                  title={
-                    <span className="break-all">
-                      {u.username} · {u.account}
-                    </span>
-                  }
-                  extra={
-                    (can('accounts') || (u.activated && !u.disabled)) && (
-                      <Button
-                        aria-expanded={selectedAccount === u.id}
-                        disabled={save.isPending}
-                        size="small"
-                        className="whitespace-nowrap"
-                        onClick={() =>
-                          setSelectedAccount(
-                            selectedAccount === u.id ? undefined : u.id,
-                          )
-                        }
-                      >
-                        {selectedAccount === u.id ? '收起' : '管理账号'}
-                      </Button>
-                    )
-                  }
+                  aria-label={`管理账号 ${u.username} · ${u.account}`}
+                  actions={save.isPending ? [] : actions}
                 >
+                  <strong className="break-all">
+                    {u.username} · {u.account}
+                  </strong>
                   <p className="supporting-text">
                     {u.disabled
                       ? '已停用'
@@ -376,216 +412,156 @@ export default function PlatformPage({
                         .join(' · ')}
                     </p>
                   )}
-                  {selectedAccount === u.id && (
-                    <div className="flex flex-wrap gap-2 mt-3">
-                      {u.activated &&
-                        !u.disabled &&
-                        (Object.keys(labels) as GrantDto['permission'][])
-                          .filter(
-                            (p) =>
-                              can('admin') ||
-                              (p === 'create' && can('grant-create')),
-                          )
-                          .map((permission) => {
-                            const enabled = !u.grants.includes(permission);
-                            const title =
-                              (enabled ? '授予' : '收回') + labels[permission];
-                            return (
-                              <Button
-                                key={permission}
-                                size="small"
-                                fill="outline"
-                                color={enabled ? 'default' : 'primary'}
-                                onClick={() =>
-                                  setAction({
-                                    title: u.account + ' · ' + title,
-                                    run: (reason) =>
-                                      platformControllerGrant(u.id, {
-                                        permission,
-                                        enabled,
-                                        reason,
-                                      }),
-                                  })
-                                }
-                              >
-                                {title}
-                              </Button>
-                            );
-                          })}
-                      {can('accounts') && (
-                        <>
-                          {!u.disabled && (
-                            <Button
-                              size="small"
-                              onClick={() =>
-                                setAction({
-                                  title:
-                                    u.account + ' · 签发新凭证，旧凭证将失效',
-                                  run: (reason) =>
-                                    platformControllerReissue(u.id, { reason }),
-                                })
-                              }
-                            >
-                              {u.activated ? '签发找回凭证' : '重发激活凭证'}
-                            </Button>
-                          )}
-                          <Button
-                            size="small"
-                            onClick={() =>
-                              setAction({
-                                title:
-                                  u.account +
-                                  (u.disabled ? ' · 恢复账号' : ' · 停用账号'),
-                                run: (reason) =>
-                                  platformControllerStatus(u.id, {
-                                    enabled: u.disabled,
-                                    reason,
-                                  }),
-                              })
-                            }
-                          >
-                            {u.disabled ? '恢复账号' : '停用账号'}
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </Card>
-              ))}
-            {selected && section === 'apartments' && apartments.data && (
-              <>
-                <SearchBar
-                  className="field-search"
-                  value={keyword}
-                  onChange={setKeyword}
-                  placeholder="搜索公寓名称、地址或编号"
-                />
-                <div className="flex justify-between items-center gap-2">
-                  <p className="supporting-text">
-                    {matchingApartments?.length
-                      ? '共 ' + matchingApartments.length + ' 套公寓'
-                      : apartments.data.data.length
-                        ? '没有匹配的公寓'
-                        : '暂无公寓'}
-                  </p>
-                  <Button
-                    size="small"
-                    aria-pressed={suspendedOnly}
-                    color={suspendedOnly ? 'primary' : 'default'}
-                    onClick={() => setSuspendedOnly(!suspendedOnly)}
-                  >
-                    仅看已停用
-                  </Button>
-                </div>
-              </>
-            )}
-            {selected &&
-              section === 'apartments' &&
-              matchingApartments?.map((a) => (
-                <Card
-                  className="card-frame"
+                </ActionCard>
+              );
+            })}
+          {selected && section === 'apartments' && apartments.data && (
+            <>
+              <SearchBar
+                className="field-search"
+                value={keyword}
+                onChange={setKeyword}
+                placeholder="搜索公寓名称、地址或编号"
+              />
+              <div className="flex justify-between items-center gap-2">
+                <p className="supporting-text">
+                  {matchingApartments?.length
+                    ? '共 ' + matchingApartments.length + ' 套公寓'
+                    : apartments.data.data.length
+                      ? '没有匹配的公寓'
+                      : '暂无公寓'}
+                </p>
+                <Button
+                  size="small"
+                  aria-pressed={suspendedOnly}
+                  color={suspendedOnly ? 'primary' : 'default'}
+                  onClick={() => setSuspendedOnly(!suspendedOnly)}
+                >
+                  仅看已停用
+                </Button>
+              </div>
+            </>
+          )}
+          {selected &&
+            section === 'apartments' &&
+            matchingApartments?.map((a) => {
+              const name = a.name + ' · ' + a.address;
+              const intervals = a.breaks.map((interval) => ({
+                ...interval,
+                period:
+                  dayjs(interval.suspendedAt).format('YYYY-MM-DD HH:mm') +
+                  ' 至 ' +
+                  dayjs(interval.restoredAt).format('YYYY-MM-DD HH:mm'),
+              }));
+              const actions = [
+                ...intervals
+                  .filter((interval) => !a.suspended && !interval.confirmed)
+                  .map((interval) => ({
+                    key: 'break-' + interval.accessVersion,
+                    text: '确认补跑 · ' + interval.period,
+                    onClick: () =>
+                      setAction({
+                        title:
+                          name +
+                          ' · 确认按日补跑 ' +
+                          interval.period +
+                          ' 缺失的任务？',
+                        run: (reason) =>
+                          platformControllerConfirmBreak(
+                            a.apartmentId,
+                            interval.accessVersion,
+                            { reason },
+                          ),
+                      }),
+                  })),
+                {
+                  key: 'access',
+                  text: a.suspended ? '恢复公寓' : '停用公寓',
+                  danger: !a.suspended,
+                  onClick: () =>
+                    setAction({
+                      title:
+                        name +
+                        (a.suspended
+                          ? ' · 恢复访问'
+                          : ' · 停用后成员将无法访问'),
+                      run: (reason) =>
+                        platformControllerAccess(a.apartmentId, {
+                          expectedVersion: a.accessVersion,
+                          enabled: a.suspended,
+                          reason,
+                        }),
+                    }),
+                },
+              ];
+              return (
+                <ActionCard
                   key={a.apartmentId}
-                  title={<span className="break-all">{a.name}</span>}
-                  extra={
+                  className="card-frame"
+                  aria-label={`${name} 的公寓服务操作`}
+                  actions={save.isPending ? [] : actions}
+                >
+                  <div className="flex justify-between gap-2">
+                    <strong className="break-all">{a.name}</strong>
                     <span className="whitespace-nowrap">
                       {a.suspended ? '已停用' : '正常'}
                     </span>
-                  }
-                >
+                  </div>
                   <p className="break-all">
                     {a.address} · {a.apartmentId}
-                    {a.breaks.map((interval) => (
+                    {intervals.map((interval) => (
                       <span className="block" key={interval.suspendedAt}>
-                        停用时段{' '}
-                        {dayjs(interval.suspendedAt).format('YYYY-MM-DD HH:mm')}{' '}
-                        至{' '}
-                        {dayjs(interval.restoredAt).format('YYYY-MM-DD HH:mm')}
-                        {interval.confirmed ? (
-                          ' · 已确认补跑'
-                        ) : a.suspended ? (
-                          ' · 恢复后可核对'
-                        ) : (
-                          <Button
-                            size="mini"
-                            onClick={() =>
-                              setAction({
-                                title:
-                                  a.name +
-                                  ' · ' +
-                                  a.address +
-                                  ' · 确认按日补跑此时段缺失的任务？',
-                                run: (reason) =>
-                                  platformControllerConfirmBreak(
-                                    a.apartmentId,
-                                    interval.accessVersion,
-                                    { reason },
-                                  ),
-                              })
-                            }
-                          >
-                            确认补跑
-                          </Button>
-                        )}
+                        停用时段 {interval.period}
+                        {interval.confirmed
+                          ? ' · 已确认补跑'
+                          : a.suspended
+                            ? ' · 恢复后可核对'
+                            : ' · 待核对'}
                       </span>
                     ))}
                   </p>
-                  <Button
-                    size="small"
-                    className="mt-3"
-                    onClick={() =>
-                      setAction({
-                        title:
-                          a.name +
-                          ' · ' +
-                          a.address +
-                          (a.suspended
-                            ? ' · 恢复访问'
-                            : ' · 停用后成员将无法访问'),
-                        run: (reason) =>
-                          platformControllerAccess(a.apartmentId, {
-                            expectedVersion: a.accessVersion,
-                            enabled: a.suspended,
-                            reason,
-                          }),
-                      })
-                    }
-                  >
-                    {a.suspended ? '恢复公寓' : '停用公寓'}
-                  </Button>
-                </Card>
-              ))}
-            {selected && section === 'audit' && logs.data && (
-              <Card className="card-frame" title="最近平台操作">
-                <SearchBar
-                  className="field-search"
-                  value={keyword}
-                  onChange={setKeyword}
-                  placeholder="搜索操作、原因或人员编号"
-                />
-                {!matchingLogs?.length && (
-                  <p className="supporting-text">
-                    {search ? '未找到匹配的操作' : '暂无平台操作'}
+                </ActionCard>
+              );
+            })}
+          {selected && section === 'audit' && logs.data && (
+            <Card className="card-frame" title="最近平台操作">
+              <SearchBar
+                className="field-search"
+                value={keyword}
+                onChange={setKeyword}
+                placeholder="搜索操作、原因或人员编号"
+              />
+              {!matchingLogs?.length && (
+                <p className="supporting-text">
+                  {search ? '未找到匹配的操作' : '暂无平台操作'}
+                </p>
+              )}
+              {matchingLogs?.map((row, index) => (
+                <div className="break-all py-2" key={index}>
+                  <strong>
+                    {dayjs(row.createdAt).format('YYYY-MM-DD HH:mm')} ·{' '}
+                    {row.action}
+                  </strong>
+                  <p>
+                    {row.summary} · {row.reason}
                   </p>
-                )}
-                {matchingLogs?.map((row, index) => (
-                  <div className="break-all py-2" key={index}>
-                    <strong>
-                      {dayjs(row.createdAt).format('YYYY-MM-DD HH:mm')} ·{' '}
-                      {row.action}
-                    </strong>
-                    <p>
-                      {row.summary} · {row.reason}
-                    </p>
-                    <p className="supporting-text">
-                      经办 {row.actorId} · 目标 {row.targetId}
-                    </p>
-                  </div>
-                ))}
-              </Card>
-            )}
-          </AsyncContent>
-        )}
-      </div>
+                  <p className="supporting-text">
+                    经办 {row.actorId} · 目标 {row.targetId}
+                  </p>
+                </div>
+              ))}
+            </Card>
+          )}
+        </AsyncContent>
+      )}
+    </div>
+  );
+  return (
+    <DetailPageLayout
+      title={selected?.label ?? '系统管理'}
+      back={section ? '/platform' : '/my-apartments'}
+    >
+      {content}
     </DetailPageLayout>
   );
 }

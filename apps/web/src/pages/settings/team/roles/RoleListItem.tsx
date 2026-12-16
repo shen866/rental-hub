@@ -1,9 +1,9 @@
 import { Dialog } from 'antd-mobile';
 import { LockOutline, TeamOutline } from 'antd-mobile-icons';
 import type { Role } from '@rental-hub/api-client';
-import RecordActions from '../../../../components/RecordActions/RecordActions';
+import ActionCard from '../../../../components/ActionCard';
 
-/** 角色管理列表项，突出角色类型、权限规模和滑动维护操作。 */
+/** 角色管理列表项，突出角色类型、权限规模和操作菜单。 */
 export default function RoleListItem({
   role,
   invalid,
@@ -24,32 +24,33 @@ export default function RoleListItem({
   const Icon = role.system ? LockOutline : TeamOutline;
 
   return (
-    <RecordActions
+    <ActionCard
       className="overflow-hidden [-webkit-user-select:none] select-none bg-surface card-frame"
-      rightActions={[
+      aria-label={`角色 ${role.name} 的操作`}
+      actions={[
         ...(invalid
           ? [
               {
                 key: 'repair',
                 text: '修复权限',
-                color: 'warning',
                 onClick: onRepair,
               },
             ]
           : []),
-        { key: 'history', text: '历史', color: 'primary', onClick: onHistory },
+        { key: 'history', text: '历史', onClick: onHistory },
         ...(!role.system
           ? [
               {
                 key: 'edit',
                 text: '编辑',
-                color: 'primary',
+
                 onClick: onEdit,
               },
               {
                 key: 'delete',
                 text: deleting ? '删除中' : '删除',
-                color: 'danger',
+                danger: true,
+                disabled: deleting,
                 onClick: () => {
                   if (deleting) return;
                   void Dialog.confirm({
@@ -63,7 +64,7 @@ export default function RoleListItem({
           : []),
       ]}
     >
-      <div className="flex items-start gap-3 p-4 bg-surface">
+      <div className="flex items-start gap-3">
         <span
           className={`grid flex-none inline-9.5 block-9.5 place-items-center rounded-[12px] bg-surface-info text-primary text-[20px] ${role.system ? '[background:color-mix(in_srgb,var(--accent-purple)_12%,var(--surface))] [color:var(--accent-purple)]' : ''}`}
         >
@@ -91,6 +92,6 @@ export default function RoleListItem({
           </div>
         </div>
       </div>
-    </RecordActions>
+    </ActionCard>
   );
 }

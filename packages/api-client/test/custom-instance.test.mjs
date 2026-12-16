@@ -160,7 +160,11 @@ test('收款断网后拦截原寓重复提交，其他公寓独立', async (t) =
   });
   bindBusiness({ token: 'first', epoch: 'a', membershipId: 'one' });
   await assert.rejects(send(), /offline/);
-  await assert.rejects(send(), /核对流水/);
+  await assert.rejects(send(), {
+    name: 'ApiError',
+    status: 409,
+    message: /结果未知.*收支流水.*核对/,
+  });
   bindBusiness({ token: 'second', epoch: 'a', membershipId: 'two' });
   await assert.rejects(send(), /offline/);
   assert.equal(fetch.mock.callCount(), 2);

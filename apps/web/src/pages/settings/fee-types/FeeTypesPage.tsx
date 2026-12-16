@@ -3,15 +3,7 @@ import { confirmDeletion } from '../../../lib/confirm-deletion';
 import { BusinessRedirect } from '../../../lib/businessRoutes';
 import { useRef, useState, type ComponentRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  Button,
-  Card,
-  Input,
-  List,
-  SearchBar,
-  Space,
-  Toast,
-} from 'antd-mobile';
+import { Button, Card, Input, SearchBar, Toast, SwipeAction } from 'antd-mobile';
 import {
   feeTypesControllerCreate,
   feeTypesControllerRemove,
@@ -155,40 +147,36 @@ export default function FeeTypesPage() {
               emptyHint={search ? undefined : '在上方输入名称即可添加'}
               onClear={search ? () => setKeyword('') : undefined}
             >
-              <List className="continuous-list continuous-list-native card-full-width">
+              <div className="continuous-list card-full-width">
                 {types.map((type) => (
-                  <List.Item
-                    key={type.id}
+                  <SwipeAction
+                    key={type.id + String(mutation.isPending)}
                     className="continuous-list-row"
-                    extra={
-                      <Space>
-                        <Button
-                          size="small"
-                          disabled={mutation.isPending}
-                          onClick={() => {
-                            setEditingId(type.id);
-                            form.setFieldsValue({ name: type.name });
-                            input.current?.focus();
-                          }}
-                        >
-                          改名
-                        </Button>
-                        <Button
-                          size="small"
-                          disabled={mutation.isPending}
-                          color="danger"
-                          fill="none"
-                          onClick={() => void handleRemove(type)}
-                        >
-                          移除
-                        </Button>
-                      </Space>
-                    }
+                    aria-label={`附加费类型 ${type.name} 的操作`}
+                    rightActions={mutation.isPending ? [] : [
+                      {
+                        key: 'rename',
+                        text: '改名', color:'primary',
+                        
+                        onClick: () => {
+                          setEditingId(type.id);
+                          form.setFieldsValue({ name: type.name });
+                          input.current?.focus();
+                        },
+                      },
+                      {
+                        key: 'remove',
+                        text: '移除',
+                        color: 'danger',
+                        
+                        onClick: () => void handleRemove(type),
+                      },
+                    ]}
                   >
-                    {type.name}
-                  </List.Item>
+                    <div className="continuous-list-padded min-h-14 flex items-center break-all select-none">{type.name}</div>
+                  </SwipeAction>
                 ))}
-              </List>
+              </div>
             </AsyncContent>
           </AsyncContent>
         </Card>

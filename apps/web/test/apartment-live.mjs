@@ -49,16 +49,125 @@ async function client(width, context) {
       '页面横向溢出',
     );
   };
-  const login = async (account) => {
+  const login = async (account, home = '我的公寓') => {
     await page.waitForURL('**/login');
     await fill('account', account);
     await fill('password', password);
     await click('登录');
-    await see(account === 'platform' ? '平台管理' : '我的公寓');
+    await see(home);
   };
   await page.goto(origin);
   return { page, fill, click, see, login };
 }
+/** 仅修改本次浏览器响应，模拟抄表统计失败，核对大额换行和重试。 */
+async function verifyCardRecovery({ page, see }) {
+  await page.route(
+    '**/auth/apartment-summaries*',
+    async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      const [card] = json.data;
+      delete card.readingTasks;
+      Object.assign(card, {
+        unavailable: ['readings'],
+        collectibleCount: 1,
+        collectibleAmount: 12345678.9,
+      });
+      await route.fulfill({ response, json });
+    },
+    { times: 1 },
+  );
+  await page.reload();
+  const amount = page.getByText(/12,345,678.90/);
+  await amount.waitFor();
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 860 });
+    for (const colorScheme of ['dark', 'light']) {
+      await page.emulateMedia({ colorScheme });
+      await see('统计暂不可用，点击重试');
+      assert(
+        await amount.evaluate(
+          (el) => el.getBoundingClientRect().right <= innerWidth,
+        ),
+      );
+    }
+  }
+  assert.equal(await page.getByText('待抄表').count(), 0);
+  await page.getByRole('button', { name: /点击重试/ }).click();
+  await see('待抄表');
+  await amount.waitFor({ state: 'detached' });
+}
+
+/** 整卡键盘进入，返回时恢复原来的归属、搜索、焦点，刷新后仍能逐级返回。 */
+async function verifyCards({ page, see }) {
+  const card = page.getByRole('button', { name: /进入.*甲路/ });
+  await card.getByText('空房').waitFor();
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 860 });
+    for (const colorScheme of ['dark', 'light']) {
+      await page.emulateMedia({ colorScheme });
+      await see('全部房间');
+      const bounds = await card.boundingBox();
+      assert(bounds && bounds.height >= 44 && bounds.x + bounds.width <= width);
+      assert.equal(await card.locator('a,button').count(), 0);
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 860 });
+  await page.getByRole('tab', { name: /我拥有的/ }).click();
+  const search = page.getByPlaceholder('搜索公寓');
+  await search.fill('甲路');
+  await card.press('Enter');
+  await page.waitForURL('**/a/*/dashboard');
+  const dashboard = page.url();
+  await page.getByRole('link', { name: '房间', exact: true }).click();
+  await page.waitForURL('**/rooms');
+  const back = page.getByRole('button', { name: '返回', exact: true });
+  await back.click();
+  await page.waitForURL(dashboard);
+  await back.click();
+  await page.waitForURL('**/my-apartments');
+  await card.waitFor();
+  assert.equal(await search.inputValue(), '甲路');
+  assert(await card.evaluate((node) => node === document.activeElement));
+  await page.getByRole('tab', { name: /我拥有的/, selected: true }).waitFor();
+  await search.fill('');
+  await card.click();
+  await page.waitForURL(dashboard);
+  await page.getByRole('link', { name: '公寓配置' }).click();
+  await page.waitForURL('**/manage/preferences');
+  assert(
+    await page.evaluate(
+      () => history.state?.epoch === localStorage.getItem('apartmentEpoch'),
+    ),
+    '配置页应在转场前标记公寓会话',
+  );
+  await page.reload();
+  await see('本公寓经营设置');
+  await back.click();
+  await page.waitForURL(dashboard);
+  await page.goBack();
+  await see('我的公寓');
+}
+
+/** 从业务列表转到本寓其他页面，菜单开关不能污染返回历史。 */
+async function jump(page, name) {
+  const url = page.url();
+  assert.equal(
+    await page.getByRole('navigation', { name: '主导航' }).count(),
+    0,
+  );
+  await page.getByRole('button', { name: '全部功能', exact: true }).click();
+  const menu = page.getByRole('navigation', { name: '公寓功能' });
+  await menu.waitFor();
+  assert.equal(page.url(), url);
+  assert(
+    await menu.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    '功能面板溢出',
+  );
+  await menu.getByRole('link', { name, exact: true }).click();
+  await menu.waitFor({ state: 'hidden' });
+}
+
 /** 检查一级导航和各任务入口生成的实际 URL，浏览器返回必须仍在原公寓。 */
 async function verifyRoutes({ page, click, see }) {
   const scope = new URL(page.url()).pathname.split('/').slice(0, 3).join('/');
@@ -69,10 +178,7 @@ async function verifyRoutes({ page, click, see }) {
     ['租约', 'leases'],
     ['管理', 'manage'],
   ]) {
-    await page
-      .getByRole('navigation')
-      .getByRole('link', { name: label, exact: true })
-      .click();
+    await jump(page, label);
     await page.waitForURL('**' + scope + '/' + route);
     await page
       .getByRole('heading', { name: label, exact: true })
@@ -175,15 +281,34 @@ async function verifyRoomMatrix({ page, click, fill, see }) {
 
 /** 长公寓名不挤压租约统计，待退房筛选可直接切换并恢复列表。 */
 async function verifyLeaseSummary(page) {
-  await page
-    .getByRole('navigation')
-    .getByRole('link', { name: '租约', exact: true })
-    .click();
+  await jump(page, '租约');
   await page.waitForURL('**/a/*/leases');
+
   const total = page.getByText('共 1 份租约', { exact: true });
   const checkouts = page.getByRole('button', { name: '待退房 0', exact: true });
   await total.waitFor();
   await checkouts.waitFor();
+  const lease = page.getByRole('button', { name: /甲路租客的租约详情/ });
+  await lease.getByText(/未结清/).waitFor();
+  assert.equal(await page.getByRole('button', { name: /^收款 / }).count(), 0);
+  await lease.press('Enter');
+  await page.waitForURL('**/a/*/leases/*');
+  await page.getByRole('button', { name: /^收款 .*3,200/ }).waitFor();
+  await page.getByText('账单流水', { exact: true }).click();
+  await page
+    .getByRole('button', { name: /查看账单 ZD-/ })
+    .first()
+    .click();
+  await page.waitForURL('**/finance/bills/*');
+  await page.getByRole('button', { name: '分享账单' }).waitFor();
+  await page.goBack();
+  await page.waitForURL('**/a/*/leases/*');
+  await page.goBack();
+  await page.waitForURL('**/a/*/leases');
+  await page.getByRole('link', { name: '待收款', exact: true }).click();
+  await page.waitForURL('**/finance/bills?view=COLLECTIBLE');
+  await page.getByRole('button', { name: '返回', exact: true }).click();
+  await page.waitForURL('**/a/*/leases');
   const viewport = page.viewportSize();
   for (const width of [320, 390, 467, 768, 1440]) {
     await page.setViewportSize({ width, height: 792 });
@@ -259,10 +384,19 @@ async function verifyCollection({ page, click, fill, see }) {
   await page.goBack();
   await page.waitForURL('**/rooms');
   await verifyLeaseSummary(page);
+  await jump(page, '管理');
+  await click('切换公寓');
   await page
-    .getByRole('navigation')
-    .getByRole('link', { name: '账单', exact: true })
+    .getByRole('button', { name: /进入.*甲路/ })
+    .getByText(/3,200.00/)
     .click();
+  await page.waitForURL('**/dashboard');
+  await click('待收款');
+  await page.waitForURL('**/finance/bills?view=COLLECTIBLE');
+  await see('全部月份 · 未收齐');
+  await page.getByText(/ZD-/).first().waitFor();
+  await page.getByRole('button', { name: '按月查看' }).click();
+
   await page.getByRole('button', { name: /选择账单月份/ }).waitFor();
   assert.equal(
     await page.getByRole('button', { name: /选择账单月份/ }).count(),
@@ -272,12 +406,24 @@ async function verifyCollection({ page, click, fill, see }) {
   await page.getByText(/ZD-/).first().click();
   await page.waitForURL('**/finance/bills/*');
   await page.getByRole('button', { name: '返回', exact: true }).click();
-  await page.waitForURL('**/finance/bills');
+  await page.waitForURL('**/finance/bills?view=COLLECTIBLE');
   assert.equal(
     await page.getByPlaceholder('搜索账单号、租客或房间').inputValue(),
     '甲路租客',
   );
-  await click('去收款');
+  const bill = page
+    .getByRole('button', { name: /查看 .*账单 ZD-.*详情/ })
+    .first();
+  await bill.waitFor();
+  assert.equal(
+    await page
+      .getByRole('button', { name: /去收款|分享账单|登记追缴/ })
+      .count(),
+    0,
+  );
+  await bill.click();
+  await page.waitForURL('**/finance/bills/*');
+  await click('登记收款');
   await click('微信');
   await click('确认收款');
   const dialog = page.locator('.adm-dialog');
@@ -287,11 +433,10 @@ async function verifyCollection({ page, click, fill, see }) {
     .first()
     .waitFor();
   await click('确认登记');
+  await see('已结清');
+  await page.getByRole('button', { name: '返回', exact: true }).click();
   await see('0 张待收账单');
-  await page
-    .getByRole('navigation')
-    .getByRole('link', { name: '工作台', exact: true })
-    .click();
+  await page.getByRole('link', { name: '工作台', exact: true }).click();
   await see('工作台');
 }
 try {
@@ -305,8 +450,14 @@ try {
     await root.fill(key, value);
   await root.click('完成初始化');
   await root.login('platform');
-  if (new URL(root.page.url()).pathname === '/my-apartments')
-    await root.click('平台管理');
+  await root.click('系统管理');
+  await root.page.waitForURL('**/platform');
+  await root.see('系统监测');
+  await root.see('服务就绪（含数据库）');
+  await root.see('正常');
+  await root.page
+    .getByText('初始化完成，请登录管理员账号')
+    .waitFor({ state: 'hidden' });
   await root.click('公寓服务状态');
   await root.page.waitForURL('**/platform/apartments');
   await root.page.goBack();
@@ -333,15 +484,56 @@ try {
   await mobile.see('暂无可进入的公寓。请联系公寓所有者邀请你加入。');
   await root.page.reload();
   await root.page.getByPlaceholder('搜索姓名或账号').fill('operator');
-  await root.click('管理账号');
+  const accountCard = root.page.getByRole('button', {
+    name: /管理账号 .*operator/,
+  });
+  await accountCard.waitFor();
+  assert.equal(
+    await root.page.getByText('授予创建公寓', { exact: true }).count(),
+    0,
+  );
+  await accountCard.press('Enter');
   await root.click('授予创建公寓');
   await root.fill('reason', '核对通过');
   await root.click('核对变更');
   await root.click('确认变更');
+  await accountCard.click();
   await root.see('收回创建公寓');
+  await root.click('授予平台审计');
+  await root.fill('reason', '仅审计验证');
+  await root.click('核对变更');
+  await root.click('确认变更');
+  await accountCard.click();
+  await root.see('收回平台审计');
+  const auditor = await client(390);
+  await auditor.login('operator');
+  await auditor.page.getByRole('button', { name: '系统管理' }).click();
+  await auditor.see('系统运营人员');
+  await auditor.see('操作审计');
+  for (const label of ['账号与授权', '公寓服务状态', '智能导入模型配置'])
+    assert.equal(
+      await auditor.page.getByText(label, { exact: true }).count(),
+      0,
+    );
+  await auditor.page.context().close();
+  await root.click('收回平台审计');
+  await root.fill('reason', '恢复经营账号');
+  await root.click('核对变更');
+  await root.click('确认变更');
+  await accountCard.click();
+  await root.see('授予平台审计');
   await root.page.goto(origin + '/my-apartments');
   await mobile.page.reload();
   for (const address of ['甲路', '乙路']) {
+    if (address === '乙路') {
+      const singleOwner = await client(320);
+      await singleOwner.login('operator');
+      await singleOwner.see('甲路');
+      await singleOwner.see('空房');
+      assert.equal(new URL(singleOwner.page.url()).pathname, '/my-apartments');
+      await verifyCardRecovery(singleOwner);
+      await singleOwner.page.context().close();
+    }
     await mobile.click('新建公寓');
     await mobile.fill('name', '同名公寓'.repeat(10));
     await mobile.fill('address', address);
@@ -361,7 +553,7 @@ try {
       const originalRooms = mobile.page.url();
       await mobile.page.goto(originalRooms + '/pricing');
       await mobile.page.waitForURL('**/my-apartments');
-      await mobile.click('乙路');
+      await mobile.click('打开链接');
       await mobile.page.waitForURL(originalRooms + '/batch');
     }
     await mobile.page.waitForURL('**/rooms/batch');
@@ -411,8 +603,16 @@ try {
       }
       await mobile.click('新增单间');
       await mobile.fill('roomNo', '401');
+      // 外层抽屉入场时会产生亚像素偏移，等右边界贴齐视口再断言尺寸。
+      await mobile.page.waitForFunction(
+        (dialog) => dialog.getBoundingClientRect().right === innerWidth,
+        await single.elementHandle(),
+      );
       const bounds = await single.boundingBox();
-      assert(bounds && bounds.width <= 720 && bounds.height === 860);
+      assert(
+        bounds && bounds.width <= 720 && bounds.height === 860,
+        JSON.stringify(bounds),
+      );
       await mobile.page.keyboard.press('Escape');
       await mobile.click('放弃修改');
       await single.waitFor({ state: 'hidden' });
@@ -422,8 +622,13 @@ try {
     await mobile.page
       .getByRole('button', { name: '返回', exact: true })
       .click();
-    await mobile.click('管理');
-    await mobile.click('经营设置');
+    if (address === '乙路') {
+      await mobile.see('我的公寓');
+      await mobile.click('乙路');
+      await mobile.see('工作台');
+    }
+    await jump(mobile.page, '管理');
+    await mobile.click('公寓配置');
     await mobile.see('本公寓经营设置');
     await mobile.page.reload();
     await mobile.see('本公寓经营设置');
@@ -453,10 +658,93 @@ try {
   }
   await mobile.see('甲路');
   await mobile.see('乙路');
+  await verifyCards(mobile);
   await mobile.click('甲路');
   await mobile.page.waitForURL('**/a/*/dashboard');
   await mobile.see('工作台');
   await mobile.see('本公寓经营明细');
+  await mobile.see('租约状态');
+  const reminders = mobile.page.getByRole('region', { name: '待办事项' });
+  await reminders.getByRole('button', { name: '查看全部' }).click();
+  await reminders.getByRole('link', { name: /账单收款/ }).waitFor();
+  await mobile.see('账单状态');
+  for (const width of [320, 390, 768, 1440]) {
+    await mobile.page.setViewportSize({ width, height: 860 });
+    await mobile.see('账单状态');
+    const navigation = mobile.page.getByRole('navigation', { name: '主导航' });
+    await navigation.waitFor({ state: width < 1024 ? 'detached' : 'visible' });
+    for (const name of [
+      '待办事项',
+      '经营统计',
+      '房间状态',
+      '租约状态',
+      '账单状态',
+    ]) {
+      const card = mobile.page.getByRole('region', { name, exact: true });
+      await card.waitFor();
+      const issues = await card.evaluate((el) => {
+        const errors = [];
+        if (
+          el.scrollWidth > el.clientWidth ||
+          el.getBoundingClientRect().right > window.innerWidth
+        )
+          errors.push('卡片超宽');
+        for (const link of el.querySelectorAll('a,button')) {
+          const rect = link.getBoundingClientRect();
+          if (
+            rect.width < 44 ||
+            rect.height < 44 ||
+            link.scrollWidth > link.clientWidth + 1
+          )
+            errors.push(link.textContent);
+        }
+        return errors;
+      });
+      assert.deepEqual(issues, [], name + ' ' + width + ' ' + issues.join(','));
+    }
+    const shortcuts = mobile.page.getByRole('region', { name: '快捷办理' });
+    for (const name of ['创建租约', '抄表录入', '待收款', '成员管理']) {
+      const box = await shortcuts
+        .getByRole('button', { name, exact: true })
+        .boundingBox();
+      assert(
+        box &&
+          box.width >= 44 &&
+          box.height >= 44 &&
+          box.y >= 0 &&
+          box.y + box.height <= 860,
+        '首屏快捷入口 ' + name + ' ' + width,
+      );
+    }
+  }
+  await mobile.page.setViewportSize({ width: 390, height: 860 });
+  await mobile.page
+    .getByRole('button', { name: '待收款', exact: true })
+    .click();
+  await mobile.see('全部月份 · 未收齐');
+  await mobile.page.getByRole('button', { name: '返回', exact: true }).click();
+  await mobile.page.waitForURL('**/dashboard');
+  const leases = mobile.page.getByRole('region', { name: '租约状态' });
+  await leases.getByRole('link', { name: /待退房/ }).click();
+  await mobile.page.waitForURL('**/leases?activity=CHECKOUT_PLANNED');
+  await mobile.page.goBack();
+  const bills = mobile.page.getByRole('region', { name: '账单状态' });
+  await bills.getByRole('button', { name: '全部月份' }).click();
+  await mobile.page
+    .getByRole('dialog')
+    .getByText(/年 \d+ 月/)
+    .first()
+    .click();
+  const partial = bills.getByRole('link', { name: /部分收款/ });
+  await partial.waitFor();
+  const billPath = await partial.getAttribute('href');
+  assert.match(billPath, /\/finance\/bills\?view=PARTIAL&month=\d{4}-\d{2}$/);
+  await partial.click();
+  await mobile.page.waitForURL('**' + billPath);
+  await mobile.page.goBack();
+  await bills.getByRole('button', { name: '全部月份', exact: true }).click();
+  await bills.getByRole('link', { name: /未收齐/ }).waitFor();
+  assert.match(await partial.getAttribute('href'), /view=PARTIAL$/);
   await mobile.page.getByRole('link', { name: /空房数量/ }).click();
   await mobile.page.waitForURL('**/rooms?status=VACANT');
   await mobile.see('没有符合条件的房间');
@@ -468,13 +756,14 @@ try {
   await mobile.page.goBack();
   await mobile.see('工作台');
   await verifyRoutes(mobile);
-  const roomTab = mobile.page
-    .getByRole('navigation')
-    .getByRole('link', { name: '房间', exact: true });
-  await roomTab.click();
+  await jump(mobile.page, '房间');
   const roomSearch = mobile.page.getByPlaceholder('搜索房间号');
   await roomSearch.fill('301');
   await mobile.page.getByRole('link', { name: /查看房间 301/ }).click();
+  await mobile.page.waitForURL('**/rooms/*');
+  await jump(mobile.page, '创建租约');
+  await mobile.page.waitForURL('**/leases/new');
+  await mobile.page.getByRole('button', { name: '返回', exact: true }).click();
   await mobile.page.waitForURL('**/rooms/*');
   await mobile.page.getByRole('button', { name: '核对当前公寓' }).click();
   await mobile.page.locator('.adm-dialog').getByText('甲路').waitFor();
@@ -489,10 +778,7 @@ try {
   await editRoom.waitFor({ state: 'hidden' });
   await mobile.page.goBack();
   assert.equal(await roomSearch.inputValue(), '301');
-  await mobile.page
-    .getByRole('navigation')
-    .getByRole('link', { name: '管理', exact: true })
-    .click();
+  await jump(mobile.page, '管理');
   await mobile.see('切换公寓');
   for (const width of [320, 390, 768, 1440]) {
     await mobile.page.setViewportSize({ width, height: 860 });
@@ -551,6 +837,7 @@ try {
   const invite = await mobile.page.getByText(/^[a-f0-9]{64}$/).innerText();
   await root.page.goto(origin + '/my-apartments');
   await root.click('待接受邀请 · 1');
+  await root.page.getByRole('button', { name: /查看邀请 .*甲路/ }).click();
   await root.fill('token', invite);
   await root.click('接受邀请');
   await root.page.waitForURL('**/my-apartments');
@@ -563,7 +850,7 @@ try {
   const memberPath = root.page.url() + '/members';
   await root.page.goto(memberPath);
   await root.see('打开链接');
-  await root.click('甲路');
+  await root.click('打开链接');
   await root.see('当前角色没有此管理权限。');
   await root.page.goBack();
   await root.see('我的公寓');
@@ -580,18 +867,41 @@ try {
   await root.page.goBack();
   await root.click('管理');
   await root.click('切换公寓');
-  await root.click('取消切换');
-  await root.click('切换公寓');
+  await root.see('我的公寓');
+  await root.click('甲路');
+  await root.page.waitForURL('**/a/*/dashboard');
+  await root.page.getByRole('button', { name: '返回', exact: true }).click();
 
   await root.see('我的公寓');
   await root.page.goto(origin + '/bills');
   await root.see('我的公寓');
+  await root.click('个人账号');
   await root.click('退出登录');
+  await root.page.locator('.adm-dialog').getByText('确定').click();
   await root.page.waitForURL('**/login');
   await root.fill('account', 'platform');
   await root.fill('password', password);
   await root.click('登录');
+  await root.see('系统管理');
+  await root.see('我的公寓');
+  await root.see('合伙人');
+  await root.see('甲路');
+  assert.equal(await root.page.getByText('空房', { exact: true }).count(), 0);
+  assert.equal(await root.page.getByText(/待收款/).count(), 0);
+  await root.click('甲路');
   await root.see('工作台');
+  await root.page.setViewportSize({ width: 320, height: 740 });
+  await root.page.getByRole('button', { name: '全部功能' }).click();
+  const partnerMenu = root.page.getByRole('navigation', { name: '公寓功能' });
+  await partnerMenu.getByRole('link', { name: '经营明细' }).waitFor();
+  assert.equal(
+    await partnerMenu
+      .getByRole('link', { name: /抄表录入|创建租约|成员管理|待收款|账单/ })
+      .count(),
+    0,
+  );
+  await root.page.keyboard.press('Escape');
+  await partnerMenu.waitFor({ state: 'hidden' });
   await mobile.click('关闭');
   await mobile.page.getByRole('button', { name: '返回', exact: true }).click();
   await mobile.click('工作台');
@@ -615,12 +925,14 @@ try {
   assert.equal(await other.page.getByText(/甲路租客|ZD-/).count(), 0);
   await mobile.see('我的公寓');
   assert.equal(await mobile.page.getByText('保存设置').count(), 0);
-  await other.click('管理');
+  await jump(other.page, '管理');
   await other.click('切换公寓');
   await other.click('甲路');
   await other.page.waitForURL('**/a/*/dashboard');
   const first = other.page.url();
   await other.page.goBack();
+  await other.see('我的公寓');
+  await other.click('甲路');
   await other.page.waitForURL(first);
   await other.click('管理');
   await other.click('切换公寓');
@@ -635,10 +947,11 @@ try {
     { times: 1 },
   );
   await other.click('甲路');
-  await other.click('取消切换');
-  await other.see('切换公寓');
+  await other.see('我的公寓');
+  await other.click('乙路');
+  await other.page.waitForURL('**/a/*/dashboard');
   assert.match(await other.page.locator('main').innerText(), /乙路/);
-  await other.click('经营设置');
+  await other.click('公寓配置');
   await other.fill('billingLeadDays', '4');
   await other.page.route('**/apartment-admin/settings', (route) =>
     route.request().method() === 'PATCH' ? route.abort() : route.continue(),

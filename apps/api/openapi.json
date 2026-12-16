@@ -3758,6 +3758,25 @@
             }
           },
           {
+            "name": "view",
+            "required": false,
+            "in": "query",
+            "description": "按整张账单而非单项费用筛选。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "COLLECTIBLE",
+                "UNPAID",
+                "PARTIAL",
+                "PAID",
+                "REFUND",
+                "PENDING",
+                "VOID",
+                "WRITTEN_OFF"
+              ]
+            }
+          },
+          {
             "name": "hasUnsettled",
             "required": false,
             "in": "query",
@@ -7898,6 +7917,77 @@
           }
         },
         "tags": ["Reminders"]
+      }
+    },
+    "/api/v1/staff/auth/apartment-summaries": {
+      "get": {
+        "operationId": "DashboardController_cards",
+        "parameters": [
+          {
+            "name": "membershipIds",
+            "required": true,
+            "in": "query",
+            "description": "仅查询本人有效成员关系，按页读取。",
+            "schema": {
+              "minItems": 1,
+              "maxItems": 12,
+              "uniqueItems": true,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CardSummaryDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "按本人各公寓的实际授权读取导航卡片",
+        "tags": ["Dashboard"]
+      }
+    },
+    "/api/v1/staff/dashboard/summary": {
+      "get": {
+        "operationId": "DashboardController_summary",
+        "parameters": [
+          {
+            "name": "billingMonth",
+            "required": false,
+            "in": "query",
+            "description": "不传时汇总所有交租月份。",
+            "schema": {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "当前公寓房态、合同和整单状态统计",
+        "tags": ["Dashboard"]
       }
     },
     "/api/v1/staff/work-orders": {
@@ -19921,6 +20011,140 @@
           "dueDate",
           "metadata"
         ]
+      },
+      "CardSummaryDto": {
+        "type": "object",
+        "properties": {
+          "membershipId": {
+            "type": "string"
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "canViewLedger": {
+            "type": "boolean"
+          },
+          "rooms": {
+            "type": "number"
+          },
+          "vacant": {
+            "type": "number"
+          },
+          "plannedCheckouts": {
+            "type": "number"
+          },
+          "collectibleCount": {
+            "type": "number"
+          },
+          "collectibleAmount": {
+            "type": "number"
+          },
+          "readingTasks": {
+            "type": "number"
+          },
+          "unavailable": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "membershipId",
+          "apartmentId",
+          "canViewLedger",
+          "unavailable"
+        ]
+      },
+      "RoomCountDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_START",
+              "VACANT",
+              "OCCUPIED",
+              "PENDING_MOVE_IN",
+              "PENDING_MOVE_OUT",
+              "EXITED"
+            ]
+          },
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": ["status", "count"]
+      },
+      "LeaseCountDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["ACTIVE", "TERMINATED", "EXPIRED"]
+          },
+          "count": {
+            "type": "number"
+          },
+          "planned": {
+            "type": "number"
+          },
+          "transfers": {
+            "type": "number"
+          },
+          "occupied": {
+            "type": "number"
+          }
+        },
+        "required": ["status", "count", "planned", "transfers", "occupied"]
+      },
+      "StatementCountDto": {
+        "type": "object",
+        "properties": {
+          "view": {
+            "type": "string",
+            "enum": [
+              "COLLECTIBLE",
+              "UNPAID",
+              "PARTIAL",
+              "PAID",
+              "REFUND",
+              "PENDING",
+              "VOID",
+              "WRITTEN_OFF"
+            ]
+          },
+          "count": {
+            "type": "number"
+          },
+          "amount": {
+            "type": "number"
+          }
+        },
+        "required": ["view", "count", "amount"]
+      },
+      "DashboardSummaryDto": {
+        "type": "object",
+        "properties": {
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoomCountDto"
+            }
+          },
+          "leases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseCountDto"
+            }
+          },
+          "statements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementCountDto"
+            }
+          }
+        }
       },
       "WorkOrderApartmentDto": {
         "type": "object",

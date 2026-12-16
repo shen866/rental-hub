@@ -277,7 +277,18 @@ describe('平台、账号与公寓授权', () => {
     expect((await getTeam(first)).history).toHaveLength(2);
     expect((await getTeam(second)).history).toHaveLength(0);
     await invite(first, custom).expect(400);
+    await grant(rootId, 'create', true).expect(200);
+    const c = (
+      await create({
+        ...input,
+        requestId: randomUUID(),
+        address: '丙路',
+      }).expect(201)
+    ).body.data.apartmentId;
+    await grant(rootId, 'create', false).expect(200);
+    const operatorHome = await enter(root, c);
     for (const [headers, code] of [
+      [operatorHome, 'operator'],
       [first, 'administrator'],
       [second, 'partner'],
     ] as const) {
@@ -310,6 +321,44 @@ describe('平台、账号与公寓授权', () => {
       .set(mb)
       .expect(403);
     const id = (await getTeam(first)).members[1].membershipId;
+    const partnerId = (await getTeam(second)).members[1].membershipId;
+    const otherId = (await getTeam(first)).members[0].membershipId;
+    const cards = await client()
+      .get(auth + '/apartment-summaries')
+      .set(member)
+      .query({ membershipIds: [id, partnerId, otherId] })
+      .expect(200);
+    expect(cards.body.data).toHaveLength(2);
+    expect(cards.body.data).toContainEqual({
+      membershipId: partnerId,
+      apartmentId: b,
+      canViewLedger: true,
+      unavailable: [],
+    });
+    expect(cards.body.data).toContainEqual(
+      expect.objectContaining({
+        membershipId: id,
+        rooms: expect.any(Number),
+        unavailable: [],
+      }),
+    );
+    expect(
+      (
+        await client()
+          .get('/api/v1/staff/dashboard/summary')
+          .set(mb)
+          .expect(200)
+      ).body.data,
+    ).toEqual({});
+    await client()
+      .get(auth + '/apartment-summaries')
+      .set(mb)
+      .query({ membershipIds: id })
+      .expect(403);
+    await client()
+      .get('/api/v1/staff/dashboard/summary')
+      .set(member)
+      .expect(401);
     await addRoom(mb).expect(403);
     const cash = await client()
       .get('/api/v1/staff/ledger/cash?period=2026-12')
@@ -393,6 +442,43 @@ describe('平台、账号与公寓授权', () => {
       .get(admin + '/team')
       .set(first)
       .expect(403);
+    const operatorId = (await getTeam(operatorHome)).members[1].membershipId;
+    const ownCards = (
+      await client()
+        .get(auth + '/apartment-summaries')
+        .set(member)
+        .query({ membershipIds: [id, partnerId, operatorId] })
+        .expect(200)
+    ).body.data;
+    expect(ownCards).toHaveLength(3);
+    expect(ownCards).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          membershipId: id,
+          canViewLedger: true,
+          rooms: 1,
+        }),
+        {
+          membershipId: partnerId,
+          apartmentId: b,
+          canViewLedger: true,
+          unavailable: [],
+        },
+        expect.objectContaining({
+          membershipId: operatorId,
+          canViewLedger: false,
+          rooms: 0,
+          collectibleCount: 0,
+        }),
+      ]),
+    );
+    const mc = await enter(member, c);
+    await client().get('/api/v1/staff/dashboard/summary').set(mc).expect(200);
+    await client()
+      .get('/api/v1/staff/ledger/cash?period=2026-12')
+      .set(mc)
+      .expect(403);
+    await addRoom(mc).expect(403);
     const oldOwner = (await getTeam(ma)).members[1].membershipId;
     await client()
       .delete(admin + '/members/' + oldOwner)

@@ -1,13 +1,17 @@
-import { Input, Toast, Card } from 'antd-mobile';
+import ActionCard from '../../components/ActionCard';
+import { useState } from 'react';
+import { Input, Toast } from 'antd-mobile';
 import {
   useAccountAccessControllerInbox,
   useAccountAccessControllerAccept,
   getAccountAccessControllerChoicesQueryKey,
 } from '@rental-hub/api-client';
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useApartmentHome } from '../../hooks/usePageBack';
 import { useAuth } from '../../auth/AuthContext';
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
+import CompactTaskOverlay from '../../components/CompactTaskOverlay';
+import usePopupTarget from '../../hooks/usePopupTarget';
 import Form from '../../components/Form';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import { formatDateTime, getErrorMessage } from '../../lib/format';
@@ -15,9 +19,13 @@ import { formatDateTime, getErrorMessage } from '../../lib/format';
 /** 接受邀请只更新成员关系，不替用户切换正在经营的公寓。 */
 export default function InvitationsPage() {
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const home = useApartmentHome();
   const cache = useQueryClient();
+  const [selectedId, setSelectedId] = useState<string>();
   const inbox = useAccountAccessControllerInbox();
+  const [invitation, transition] = usePopupTarget(
+    inbox.data?.data.find((item) => item.id === selectedId),
+  );
   const accept = useAccountAccessControllerAccept({
     mutation: {
       gcTime: 0,
@@ -30,7 +38,7 @@ export default function InvitationsPage() {
             queryKey: getAccountAccessControllerChoicesQueryKey(),
           }),
         ]);
-        void navigate('/my-apartments', { replace: true });
+        home('/my-apartments');
       },
     },
   });
@@ -50,7 +58,10 @@ export default function InvitationsPage() {
           emptyHint="请确认当前登录账号与邀请人填写的账号一致。"
         >
           {inbox.data?.data.map((item) => (
-            <Card
+            <ActionCard
+              aria-label={`查看邀请 · ${item.name} · ${item.address}`}
+              aria-haspopup="dialog"
+              onView={busy ? undefined : () => setSelectedId(item.id)}
               className="card-frame break-all"
               key={item.id}
               title={item.name}
@@ -60,43 +71,53 @@ export default function InvitationsPage() {
                 {item.inviter} 邀请你加入，岗位为{item.roles.join('、')}
               </p>
               <p>有效期至 {formatDateTime(item.expiresAt)}</p>
-              <Form
-                className="card-full-width"
-                inlineFooter
-                onFinish={({ token }: { token: string }) =>
-                  accept.mutate({
-                    data: { invitationId: item.id, token: token.trim() },
-                  })
-                }
-                footer={
-                  <Form.Submit block disabled={busy} color="primary">
-                    接受邀请
-                  </Form.Submit>
-                }
-              >
-                <Form.Item
-                  label="邀请凭证"
-                  name="token"
-                  rules={[
-                    {
-                      required: true,
-                      whitespace: true,
-                      message: '请粘贴邀请凭证',
-                    },
-                  ]}
-                >
-                  <Input
-                    className="field-input"
-                    type="password"
-                    autoComplete="off"
-                    placeholder="粘贴邀请人提供的凭证"
-                  />
-                </Form.Item>
-              </Form>
-            </Card>
+            </ActionCard>
           ))}
         </AsyncContent>
       </div>
+      {invitation && (
+        <CompactTaskOverlay
+          label="加入公寓"
+          {...transition}
+          onClose={busy ? undefined : () => setSelectedId(undefined)}
+        >
+          <p className="break-all mb-2">
+            {invitation.name} · {invitation.address}
+          </p>
+          <Form
+            className="card-full-width"
+            onFinish={({ token }: { token: string }) =>
+              accept.mutate({
+                data: { invitationId: invitation.id, token: token.trim() },
+              })
+            }
+            footer={
+              <Form.Submit block loading={busy} disabled={busy} color="primary">
+                接受邀请
+              </Form.Submit>
+            }
+          >
+            <Form.Item
+              label="邀请凭证"
+              name="token"
+              rules={[
+                {
+                  required: true,
+                  whitespace: true,
+                  message: '请粘贴邀请凭证',
+                },
+              ]}
+            >
+              <Input
+                className="field-input"
+                type="password"
+                autoComplete="off"
+                placeholder="粘贴邀请人提供的凭证"
+              />
+            </Form.Item>
+          </Form>
+        </CompactTaskOverlay>
+      )}
     </DetailPageLayout>
   );
 }

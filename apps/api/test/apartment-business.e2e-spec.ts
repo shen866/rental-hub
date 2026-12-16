@@ -15,6 +15,7 @@ import { DailyBillingJob } from '../src/daily-billing/daily-billing.job';
 import {
   businessDateStart,
   businessToday,
+  startOfDay,
 } from '../src/common/utils/date.util';
 import { useApartmentRuntime } from './postgres.setup';
 import { createTestApp } from './helpers';
@@ -57,7 +58,7 @@ describe('受限账号逐寓经营', () => {
     delete process.env.APARTMENT_MODE;
   });
   /** 同房号、同手机号、同一幂等键建立互相独立的真实合同及收款。 */
-  async function operate(amount: number) {
+  async function operate(amount: number, takeover = startDate) {
     const { apartmentId } = (
       await client()
         .post(base + 'auth/apartments')
@@ -65,13 +66,13 @@ describe('受限账号逐寓经营', () => {
         .send({ name: '同名', address: amount + '号', requestId: randomUUID() })
         .expect(201)
     ).body.data;
-    const token = (
+    const { apartmentToken: token, membershipId } = (
       await client()
         .post(base + 'auth/apartment-session')
         .auth(account, { type: 'bearer' })
         .send({ apartmentId })
         .expect(201)
-    ).body.data.apartmentToken;
+    ).body.data;
     const get = (path: string) =>
       client()
         .get(base + path)
@@ -98,9 +99,9 @@ describe('受限账号逐寓经营', () => {
       apartmentId,
       landlordId: landlord.id,
       confirmTakeover: true,
-      startDate,
+      startDate: takeover,
       endDate: '2100-12-31',
-      rentStartDate: startDate,
+      rentStartDate: takeover,
       rentCycle: 'MONTHLY',
       rentAmount: 1300,
       depositAmount: amount / 2,
@@ -131,10 +132,32 @@ describe('受限账号逐寓经营', () => {
       amount: amount / 2,
       method: 'CASH',
     });
+    const card = async () =>
+      (
+        await client()
+          .get(base + 'auth/apartment-summaries')
+          .query({ membershipIds: membershipId })
+          .auth(account, { type: 'bearer' })
+          .expect(200)
+      ).body.data[0];
+    const before = await card();
+    const due = (await get('bills/statements?view=COLLECTIBLE').expect(200))
+      .body.data;
+    expect(due.total).toBeGreaterThan(0);
+    expect(before).toMatchObject({
+      apartmentId,
+      rooms: 1,
+      vacant: 0,
+      plannedCheckouts: 0,
+      unavailable: [],
+      collectibleCount: due.total,
+      collectibleAmount: amount + amount / 10,
+    });
     const receipt = { requestId, amount, method: 'CASH' };
     const collect = 'leases/' + lease.id + '/payments';
     const [payment] = await create(collect, receipt);
     await create(collect, receipt);
+    expect((await card()).collectibleAmount).toBe(amount / 10);
     expect(
       (await post(collect, { ...receipt, amount: amount - 1 })).status,
     ).toBeGreaterThanOrEqual(400);
@@ -143,9 +166,23 @@ describe('受限账号逐寓经营', () => {
       requestId: randomUUID(),
       amount: amount / 10,
     });
+    const summary = (await get('dashboard/summary').expect(200)).body.data;
+    expect(summary.rooms).toContainEqual({ status: 'OCCUPIED', count: 1 });
+    expect(summary.leases).toContainEqual(
+      expect.objectContaining({ status: 'ACTIVE', count: 1 }),
+    );
+    expect(summary.statements).toContainEqual({
+      view: 'COLLECTIBLE',
+      count: 0,
+      amount: 0,
+    });
+    expect(summary.statements).toContainEqual(
+      expect.objectContaining({ view: 'PAID', amount: amount + amount / 10 }),
+    );
     const batch = await create('imports/migration/batches/draft', {});
     return {
       payment,
+      card,
       create,
       get,
       post,
@@ -580,5 +617,90 @@ describe('受限账号逐寓经营', () => {
     expect(await completed(a.apartmentId)).toHaveLength(4);
     await a.get(overview).expect(401);
     await b.get(overview).expect(200);
+  });
+
+  it('计划退房与到期结算分别计数，同房多期抄表逐项核对', async () => {
+    const day = (n: number) =>
+      startOfDay(startDate).add(n, 'day').format('YYYY-MM-DD');
+    const a = await operate(800, day(-90));
+    const rooms = await a.create(
+      'apartments/' + a.apartmentId + '/rooms/batch',
+      {
+        rooms: Array.from({ length: 10 }, (_, i) => ({
+          roomNo: String(401 + i),
+        })),
+      },
+    );
+    for (const i of [0, 1, 2, 3]) {
+      const lease = await a.create('leases', {
+        roomId: rooms[i].id,
+        tenant: { name: '房客' + i, phone: '1390000002' + i },
+        startDate: day(i === 0 ? -70 : -3),
+        endDate: i === 3 ? day(-1) : day(90),
+        rentAmount: 800,
+        rentCycle: 'MONTHLY',
+        waterUnitPrice: 4,
+        powerUnitPrice: 0.8,
+        roomDepositAmount: 0,
+        initialWaterReading: 0,
+        initialPowerReading: 0,
+        autoRenew: false,
+      });
+      if (i === 0) {
+        await app.get(DailyBillingJob).run(businessDateStart());
+        expect(await a.card()).toMatchObject({
+          collectibleCount: 3,
+          collectibleAmount: 2400,
+        });
+        const pay = (amount: number) =>
+          a.create('leases/' + lease.id + '/payments', {
+            requestId: randomUUID(),
+            amount,
+            method: 'CASH',
+          });
+        await pay(1400);
+        expect(await a.card()).toMatchObject({
+          collectibleCount: 2,
+          collectibleAmount: 1000,
+        });
+        const rows = (
+          await a.get('bills/statements?view=COLLECTIBLE').expect(200)
+        ).body.data;
+        expect(
+          rows.items.map(
+            (s: { collectibleAmount: number }) => s.collectibleAmount,
+          ),
+        ).toEqual(expect.arrayContaining([800, 200]));
+        await pay(200);
+        expect(await a.card()).toMatchObject({
+          collectibleCount: 1,
+          collectibleAmount: 800,
+        });
+      }
+      if (i < 3)
+        await a.create('leases/' + lease.id + '/checkout-plan', {
+          terminateDate: day(i === 0 ? 7 : i - 1),
+          terminationReason: 'LANDLORD',
+        });
+    }
+    const read = async (path: string) =>
+      (await a.get(path).expect(200)).body.data;
+    const tasks = await read('meter-readings/tasks?upcomingDays=5');
+    expect(
+      tasks.items.filter((t: { roomId: string }) => t.roomId === rooms[0].id),
+    ).toHaveLength(2);
+    expect(await a.card()).toMatchObject({
+      rooms: 11,
+      vacant: 6,
+      plannedCheckouts: 3,
+      readingTasks: tasks.total,
+    });
+    expect((await read('rooms?status=VACANT')).total).toBe(6);
+    expect((await read('leases?activity=CHECKOUT_PLANNED')).total).toBe(3);
+    expect(
+      (await read('reminders')).filter(
+        (item: { type: string }) => item.type === 'CHECKOUT_PENDING',
+      ),
+    ).toHaveLength(1);
   });
 });

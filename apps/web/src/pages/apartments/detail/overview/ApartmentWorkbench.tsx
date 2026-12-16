@@ -69,17 +69,19 @@ export default function ApartmentWorkbench({
             )
           }
         />
-        {current && (
+        {(current || hasPermission(user, 'room:view')) && (
           <div className="mt-2 flex flex-wrap items-center gap-x-5 border-0 border-t border-solid border-line">
             {hasPermission(user, 'room:view') && (
               <BusinessLink
                 className="inline-flex items-center min-h-11 text-brand-ink"
-                to="/apartments"
+                to={
+                  current ? '/apartments' : `/apartments/${apartment.id}/rooms`
+                }
               >
-                查看房间
+                {current ? '查看房间' : '房间'}
               </BusinessLink>
             )}
-            {active && canViewLedger && (
+            {current && active && canViewLedger && (
               <BusinessLink
                 className="inline-flex items-center min-h-11 text-brand-ink"
                 to="/apartment-operations"

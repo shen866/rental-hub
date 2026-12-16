@@ -1,5 +1,7 @@
+import ActionCard from '../../components/ActionCard';
 import { formatMoney, formatPercent } from '../../lib/format';
-import { Card, Button } from 'antd-mobile';
+import { Card } from 'antd-mobile';
+import { RightOutline } from 'antd-mobile-icons';
 import { useMemo, useState } from 'react';
 import {
   useApartmentsControllerListOptions,
@@ -67,21 +69,14 @@ export default function ApartmentLedgerRows({
         rows
           .filter((row) => row.apartmentId === apartment.apartmentId)
           .map((row) => (
-            <Card
+            <ActionCard
               key={row.apartmentId}
               className="card-frame"
               title="出租与空置"
-              extra={
-                <Button
-                  size="small"
-                  className="brand-foreground"
-                  color="primary"
-                  fill="outline"
-                  onClick={() => setSelected(row)}
-                >
-                  核对本月明细
-                </Button>
-              }
+              extra={<RightOutline aria-hidden="true" />}
+              aria-label="出租与空置，核对本月明细"
+              aria-haspopup="dialog"
+              onView={() => setSelected(row)}
             >
               <dl className="metric-grid mt-0 border-0 pt-0">
                 <div>
@@ -105,7 +100,7 @@ export default function ApartmentLedgerRows({
                   </dd>
                 </div>
               </dl>
-            </Card>
+            </ActionCard>
           ))
       ) : desktop ? (
         <Card

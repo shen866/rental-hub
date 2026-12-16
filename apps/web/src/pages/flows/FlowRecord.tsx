@@ -1,7 +1,7 @@
 import { useParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { RightOutline, UndoOutline } from 'antd-mobile-icons';
-import { Button, Tag } from 'antd-mobile';
+import { Button, Tag, SwipeAction } from 'antd-mobile';
 import { useState } from 'react';
 import {
   expenseName,
@@ -16,7 +16,7 @@ import { formatDateTime, formatMoney } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
 import DescriptionList from '../../components/DescriptionList/DescriptionList';
 
-/** 展示流水金额和状态，并在操作面板中提供详情与撤销入口。 */
+/** 展示流水金额和状态，点按查看详情，移动端左滑可撤销。 */
 export default function FlowRecord({
   item,
   desktop,
@@ -130,28 +130,27 @@ export default function FlowRecord({
   return (
     <>
       {desktop ? (
-        <tr>
+        <tr className="relative">
           <td>
             {directionTag}
             {status && <small>{status}</small>}
           </td>
           <td>
-            <strong>{subject}</strong>
+            <button
+              type="button"
+              className="border-0 bg-transparent p-0 text-left text-inherit [font:inherit] cursor-pointer after:absolute after:inset-0"
+              aria-label={`查看流水详情 ${subject} ${amount}`}
+              aria-haspopup="dialog"
+              onClick={() => setDetailsOpen(true)}
+            >
+              <strong>{subject || receipt?.name || '—'}</strong>
+            </button>
             {receipt && <small>{receipt.source}</small>}
           </td>
           <td>
             <time dateTime={item.paidAt}>{formatDateTime(item.paidAt)}</time>
           </td>
           <td className={amountClassName}>{amount}</td>
-          <td>
-            <Button
-              size="small"
-              aria-label={`查看流水详情 ${subject}`}
-              onClick={() => setDetailsOpen(true)}
-            >
-              详情
-            </Button>
-          </td>
         </tr>
       ) : (
         <div
@@ -162,26 +161,27 @@ export default function FlowRecord({
             [&:has(+.scope-flow-record-day-heading)]:[border-end-end-radius:var(--radius-card)]
             last:[border-end-start-radius:var(--radius-card)] last:[border-end-end-radius:var(--radius-card)]"
         >
-          <ActionCard
-            className="[--adm-card-padding-inline:0]"
-            bodyClassName="continuous-list-padded grid gap-1"
-            aria-label={`查看流水详情 ${direction} ${amount} ${subject} ${status ?? ''}`}
-            aria-haspopup="dialog"
-            onView={() => setDetailsOpen(true)}
-            actions={
+          <SwipeAction
+            rightActions={
               reversible
                 ? [
                     {
                       key: 'reverse',
                       text: '撤销记录',
-                      danger: true,
+                      color: 'danger',
                       onClick: onReverse,
                     },
                   ]
                 : undefined
             }
           >
-            <span className="flex items-center flex-wrap gap-1 [&_strong]:text-ui-title [&_strong]:ms-auto">
+            <ActionCard className="[--adm-card-padding-inline:0]"
+            bodyClassName="continuous-list-padded grid gap-1"
+            aria-label={`查看流水详情 ${direction} ${amount} ${subject} ${status ?? ''}`}
+            aria-haspopup="dialog"
+            onView={() => setDetailsOpen(true)}
+            >
+<span className="flex items-center flex-wrap gap-1 [&_strong]:text-ui-title [&_strong]:ms-auto">
               {directionTag}
               {status && (
                 <Tag
@@ -206,7 +206,7 @@ export default function FlowRecord({
               </span>
               <RightOutline aria-hidden="true" />
             </span>
-          </ActionCard>
+          </ActionCard></SwipeAction>
         </div>
       )}
       <RecordDetailOverlay

@@ -1,3 +1,4 @@
+import ActionCard from '../../components/ActionCard';
 import usePageState from '../../hooks/usePageState';
 import dayjs from 'dayjs';
 import { useState } from 'react';
@@ -28,6 +29,7 @@ import {
   type ApartmentRoleDto,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
+import FullPageTaskLayout from '../../components/FullPageTaskLayout';
 import Form from '../../components/Form';
 import Selector from '../../components/Selector';
 import { getErrorMessage } from '../../lib/format';
@@ -46,17 +48,16 @@ export default function TeamManagement({
   request,
   epoch,
   leave,
-  onEdit,
 }: {
   owner: boolean;
   request: RequestInit;
   epoch: string;
   leave: () => void;
-  onEdit: (editing: boolean) => void;
 }) {
   const [tab, setTab] = usePageState('tab', 'members');
   const [edit, setEdit] = useState<Edit>();
   const [credential, setCredential] = useState<CredentialDto>();
+  const [rolesChanged, setRolesChanged] = useState(false);
   const [primary, setPrimary] = useState<string[]>([]);
   const [extra, setExtra] = useState<string[]>([]);
   const team = useApartmentAdminControllerTeamInfo({
@@ -75,7 +76,7 @@ export default function TeamManagement({
       if ('token' in data) setCredential(data);
       else Toast.show('已保存');
       setEdit(undefined);
-      onEdit(false);
+
       await team.refetch();
     },
   });
@@ -111,7 +112,7 @@ export default function TeamManagement({
     setEdit(value);
     setPrimary(value.kind === 'assign' ? [value.member.roleId] : []);
     setExtra(value.kind === 'assign' ? value.member.additionalRoleIds : []);
-    onEdit(true);
+    setRolesChanged(false);
   }
   /** 确认目标成员后再提交操作。 */
   async function confirm(title: string, run: Change) {
@@ -125,6 +126,74 @@ export default function TeamManagement({
       change.mutate(run);
   }
   const busy = change.isPending;
+  /** 按成员身份和当前授权生成操作，所有写入继续经过原来的核对流程。 */
+  function memberActions(member: TeamMemberDto) {
+    if (!member.manageable || busy) return [];
+    const id = member.membershipId;
+    return [
+      {
+        key: 'assign',
+        text: '调整岗位',
+        onClick: () => open({ kind: 'assign', member }),
+      },
+      {
+        key: 'status',
+        text: member.disabled ? '恢复成员' : '停用成员',
+        danger: !member.disabled,
+        onClick: () =>
+          void confirm(
+            (member.disabled ? '恢复' : '停用') +
+              member.username +
+              '的本公寓身份？',
+            () =>
+              apartmentAdminControllerStatus(
+                id,
+                { disabled: !member.disabled },
+                request,
+              ),
+          ),
+      },
+      ...(owner && (member.canTakeOwnership || member.canManageMembers)
+        ? [
+            {
+              key: 'delegate',
+              text: member.canManageMembers ? '收回成员管理' : '授予成员管理',
+              onClick: () =>
+                void confirm(
+                  (member.canManageMembers ? '收回' : '授予') +
+                    member.username +
+                    '的成员管理权限？',
+                  () =>
+                    apartmentAdminControllerDelegate(
+                      id,
+                      { enabled: !member.canManageMembers },
+                      request,
+                    ),
+                ),
+            },
+          ]
+        : []),
+      ...(owner && member.canTakeOwnership
+        ? [
+            {
+              key: 'transfer',
+              text: '交接所有权',
+              onClick: () => open({ kind: 'transfer', member }),
+            },
+          ]
+        : []),
+      {
+        key: 'remove',
+        text: '移出本公寓',
+        danger: true,
+        onClick: () =>
+          void confirm(
+            '仅将' + member.username + '移出本公寓，其他公寓不受影响。',
+            () => apartmentAdminControllerRemove(id, request),
+          ),
+      },
+    ];
+  }
   if (credential)
     return (
       <CredentialNotice
@@ -137,9 +206,11 @@ export default function TeamManagement({
     );
   if (edit)
     return (
-      <Card
-        className="card-frame"
-        title={
+      <FullPageTaskLayout
+        visible
+        hasChanges={rolesChanged}
+        onClose={busy ? undefined : () => setEdit(undefined)}
+        label={
           edit.kind === 'invite'
             ? '邀请成员'
             : edit.kind === 'role'
@@ -152,7 +223,6 @@ export default function TeamManagement({
         <Form
           className="card-full-width"
           key={edit.kind}
-          inlineFooter
           initialValues={edit.kind === 'role' ? edit.role : undefined}
           onFinish={(values: {
             account: string;
@@ -160,6 +230,7 @@ export default function TeamManagement({
             name: string;
             permissions?: string[];
           }) => {
+            if (busy) return;
             if (edit.kind === 'transfer') {
               change.mutate(() =>
                 apartmentAdminControllerTransfer(
@@ -202,24 +273,13 @@ export default function TeamManagement({
             );
           }}
           footer={
-            <div className="flex items-center justify-end gap-3">
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  setEdit(undefined);
-                  onEdit(false);
-                }}
-              >
-                取消
-              </Button>
-              <Form.Submit color="primary" disabled={busy}>
-                {edit.kind === 'transfer'
-                  ? '确认交接'
-                  : edit.kind === 'invite'
-                    ? '发出邀请'
-                    : '保存岗位'}
-              </Form.Submit>
-            </div>
+            <Form.Submit block loading={busy} color="primary" disabled={busy}>
+              {edit.kind === 'transfer'
+                ? '确认交接'
+                : edit.kind === 'invite'
+                  ? '发出邀请'
+                  : '保存岗位'}
+            </Form.Submit>
           }
         >
           {edit.kind === 'transfer' ? (
@@ -273,6 +333,7 @@ export default function TeamManagement({
                   options={options}
                   value={primary}
                   onChange={(v) => {
+                    setRolesChanged(true);
                     setPrimary(v);
                     setExtra([]);
                   }}
@@ -291,7 +352,10 @@ export default function TeamManagement({
                             'partner',
                       )}
                       value={extra}
-                      onChange={setExtra}
+                      onChange={(values) => {
+                        setRolesChanged(true);
+                        setExtra(values);
+                      }}
                     />
                   </Form.Item>
                 )}
@@ -306,7 +370,7 @@ export default function TeamManagement({
             </>
           )}
         </Form>
-      </Card>
+      </FullPageTaskLayout>
     );
   return (
     <AsyncContent
@@ -358,133 +422,55 @@ export default function TeamManagement({
             </>
           )}
           {tab === 'members' &&
-            members?.map((member) => {
-              const id = member.membershipId;
-              return (
-                <div
-                  className="py-3 break-all border-0 border-b border-solid border-line last:border-b-0"
-                  key={id}
-                >
-                  <div className="flex gap-3 items-center">
-                    <span
-                      className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-info text-primary font-semibold"
-                      aria-hidden="true"
-                    >
-                      {Array.from(member.username || member.account)[0]}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <strong>{member.username}</strong>
-                      <p className="text-ui-meta text-muted">
-                        {member.account}
-                      </p>
-                    </div>
-                    <span className="text-ui-secondary text-muted max-w-[46%] text-end">
-                      {member.isOwner ? '所有者' : member.roles.join('、')}
-                      {member.disabled ? ' · 已停用' : ''}
-                    </span>
+            members?.map((member) => (
+              <ActionCard
+                key={member.membershipId}
+                className="break-all [--adm-card-padding-inline:0]"
+                aria-label={`成员 ${member.username} · ${member.account} 的操作`}
+                actions={memberActions(member)}
+              >
+                <div className="flex gap-3 items-center">
+                  <span
+                    className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-info text-primary font-semibold"
+                    aria-hidden="true"
+                  >
+                    {Array.from(member.username || member.account)[0]}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <strong>{member.username}</strong>
+                    <p className="text-ui-meta text-muted">{member.account}</p>
                   </div>
-                  {member.manageable && (
-                    <div className="mt-3 flex justify-end gap-2 flex-wrap">
-                      <Button
-                        disabled={busy}
-                        size="small"
-                        onClick={() => open({ kind: 'assign', member })}
-                      >
-                        调整岗位
-                      </Button>
-                      <Button
-                        disabled={busy}
-                        size="small"
-                        onClick={() =>
-                          void confirm(
-                            (member.disabled ? '恢复' : '停用') +
-                              member.username +
-                              '的本公寓身份？',
-                            () =>
-                              apartmentAdminControllerStatus(
-                                id,
-                                { disabled: !member.disabled },
-                                request,
-                              ),
-                          )
-                        }
-                      >
-                        {member.disabled ? '恢复成员' : '停用成员'}
-                      </Button>
-                      {owner &&
-                        (member.canTakeOwnership ||
-                          member.canManageMembers) && (
-                          <Button
-                            disabled={busy}
-                            size="small"
-                            onClick={() =>
-                              void confirm(
-                                (member.canManageMembers ? '收回' : '授予') +
-                                  member.username +
-                                  '的成员管理权限？',
-                                () =>
-                                  apartmentAdminControllerDelegate(
-                                    id,
-                                    { enabled: !member.canManageMembers },
-                                    request,
-                                  ),
-                              )
-                            }
-                          >
-                            {member.canManageMembers
-                              ? '收回成员管理'
-                              : '授予成员管理'}
-                          </Button>
-                        )}
-                      {owner && member.canTakeOwnership && (
-                        <Button
-                          disabled={busy}
-                          size="small"
-                          onClick={() => open({ kind: 'transfer', member })}
-                        >
-                          交接所有权
-                        </Button>
-                      )}
-                      <Button
-                        disabled={busy}
-                        size="small"
-                        color="danger"
-                        fill="outline"
-                        onClick={() =>
-                          void confirm(
-                            '仅将' +
-                              member.username +
-                              '移出本公寓，其他公寓不受影响。',
-                            () => apartmentAdminControllerRemove(id, request),
-                          )
-                        }
-                      >
-                        移出本公寓
-                      </Button>
-                    </div>
-                  )}
+                  <span className="text-ui-secondary text-muted max-w-[46%] text-end">
+                    {member.isOwner ? '所有者' : member.roles.join('、')}
+                    {member.disabled ? ' · 已停用' : ''}
+                  </span>
                 </div>
-              );
-            })}
+              </ActionCard>
+            ))}
           {tab === 'invites' && data?.invitations.length === 0 && (
             <p className="supporting-text">暂无待接受邀请</p>
           )}
           {tab === 'invites' &&
             data?.invitations.map((item) => (
-              <div className="py-2 break-all" key={item.id}>
-                {item.account} · {item.roles.join('、')}{' '}
-                <Button
-                  size="small"
-                  disabled={busy}
-                  onClick={() =>
-                    void confirm('撤销该邀请？', () =>
-                      apartmentAdminControllerRevoke(item.id, request),
-                    )
-                  }
-                >
-                  撤销邀请
-                </Button>
-              </div>
+              <ActionCard
+                key={item.id}
+                className="break-all [--adm-card-padding-inline:0]"
+                aria-label={`邀请 ${item.account} 的操作`}
+                actions={[
+                  {
+                    key: 'revoke',
+                    text: '撤销邀请',
+                    danger: true,
+                    disabled: busy,
+                    onClick: () =>
+                      void confirm(`撤销对 ${item.account} 的邀请？`, () =>
+                        apartmentAdminControllerRevoke(item.id, request),
+                      ),
+                  },
+                ]}
+              >
+                {item.account} · {item.roles.join('、')}
+              </ActionCard>
             ))}
         </Card>
       )}
@@ -503,36 +489,41 @@ export default function TeamManagement({
           }
         >
           {data?.roles.map((role) => (
-            <div key={role.id} className="py-2">
-              <strong>{role.name}</strong>{' '}
-              {!role.system && (
-                <>
-                  <Button
-                    disabled={busy}
-                    size="mini"
-                    onClick={() => open({ kind: 'role', role })}
-                  >
-                    编辑岗位
-                  </Button>
-                  <Button
-                    disabled={busy}
-                    size="mini"
-                    color="danger"
-                    fill="none"
-                    onClick={() =>
-                      void confirm('删除岗位「' + role.name + '」？', () =>
-                        apartmentAdminControllerRetireRole(role.id, request),
-                      )
-                    }
-                  >
-                    删除岗位
-                  </Button>
-                </>
-              )}
+            <ActionCard
+              key={role.id}
+              className="break-all [--adm-card-padding-inline:0]"
+              aria-label={`岗位 ${role.name} 的操作`}
+              actions={
+                role.system
+                  ? []
+                  : [
+                      {
+                        key: 'edit',
+                        text: '编辑岗位',
+                        disabled: busy,
+                        onClick: () => open({ kind: 'role', role }),
+                      },
+                      {
+                        key: 'delete',
+                        text: '删除岗位',
+                        disabled: busy,
+                        danger: true,
+                        onClick: () =>
+                          void confirm('删除岗位「' + role.name + '」？', () =>
+                            apartmentAdminControllerRetireRole(
+                              role.id,
+                              request,
+                            ),
+                          ),
+                      },
+                    ]
+              }
+            >
+              <strong>{role.name}</strong>
               <p className="supporting-text">
                 {role.permissions.map(label).join('、')}
               </p>
-            </div>
+            </ActionCard>
           ))}
         </Card>
       )}

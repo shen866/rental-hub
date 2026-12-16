@@ -1,20 +1,21 @@
 import usePageState from '../../hooks/usePageState';
 import { Button } from 'antd-mobile';
 
-import { UserOutline } from 'antd-mobile-icons';
-import { useBusinessNavigate } from '../../lib/businessRoutes';
+import { BillOutline, FileOutline, UserOutline } from 'antd-mobile-icons';
+import { BusinessLink, useBusinessNavigate } from '../../lib/businessRoutes';
 import {
   useLedgerControllerOverview,
   useSetupControllerGetStatus,
   usePaymentsControllerSummary,
 } from '@rental-hub/api-client';
 import PrimaryPageLayout from '../../components/PrimaryPageLayout';
-import { moduleLabels } from '../../lib/navigation';
+import DashboardEntries from './DashboardEntries';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import { currentMonth } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import DashboardStatistics from './DashboardStatistics';
+import ApartmentStatistics from './ApartmentStatistics';
 import DashboardRoomStatistics from './DashboardRoomStatistics';
 import ApartmentSetup from './ApartmentSetup';
 import DashboardActions from './DashboardActions';
@@ -45,10 +46,33 @@ export default function DashboardPage() {
   );
 
   const statistics = canViewLedger ? overview : payments;
+  const reports = [
+    {
+      title: '全部租约',
+      path: '/leases',
+      icon: FileOutline,
+      visible:
+        hasPermission(user, 'lease:view') ||
+        hasPermission(user, 'lease:manage'),
+    },
+    {
+      title: '全部账单',
+      path: '/bills',
+      icon: BillOutline,
+      visible: canViewBills,
+    },
+  ].filter((item) => item.visible);
+
+  const tasks = (
+    <>
+      <DashboardBillingFailures />
+      <DashboardReminders />
+    </>
+  );
 
   return (
     <PrimaryPageLayout
-      title={moduleLabels.dashboard}
+      title={apartment ? '工作台' : '经营总览'}
       actions={
         !apartment && (
           <Button
@@ -73,32 +97,44 @@ export default function DashboardPage() {
         )
       }
     >
-      {apartment && <ApartmentSetup />}
-      <div className={`${styles.page} ${styles.columns}`}>
-        <div className={styles.column}>
-          {(canViewBills || canViewLedger) && (
-            <AsyncContent
-              loading={statistics.isLoading}
-              error={statistics.error}
-              onRetry={() => void statistics.refetch()}
+      {!apartment && reports.length > 0 && (
+        <nav aria-label="跨公寓查询" className="flex gap-3">
+          {reports.map(({ title, path, icon: Icon }) => (
+            <BusinessLink
+              key={path}
+              className="card-frame bg-surface flex flex-1 items-center justify-center min-h-13 gap-2 text-brand-ink no-underline"
+              to={path}
             >
-              <DashboardStatistics
-                month={month}
-                onMonthChange={setMonth}
-                data={overview.data?.data}
-                monthCollected={payments.data?.data.amount}
-                canViewLedger={canViewLedger}
-              />
-            </AsyncContent>
-          )}
-          <DashboardRoomStatistics />
-        </div>
-        <div className={styles.column}>
-          <DashboardBillingFailures />
-          <DashboardReminders />
-          <DashboardActions />
-        </div>
+              <Icon aria-hidden="true" className="text-xl" />
+              {title}
+            </BusinessLink>
+          ))}
+        </nav>
+      )}
+      {apartment && <DashboardEntries />}
+      {apartment && <DashboardActions />}
+      {apartment && <ApartmentSetup />}
+      {apartment && tasks}
+      <div className={styles.statistics}>
+        {(canViewBills || canViewLedger) && (
+          <AsyncContent
+            loading={statistics.isLoading}
+            error={statistics.error}
+            onRetry={() => void statistics.refetch()}
+          >
+            <DashboardStatistics
+              month={month}
+              onMonthChange={setMonth}
+              data={overview.data?.data}
+              monthCollected={payments.data?.data.amount}
+              canViewLedger={canViewLedger}
+            />
+          </AsyncContent>
+        )}
+        {apartment ? <ApartmentStatistics /> : <DashboardRoomStatistics />}
       </div>
+      {!apartment && tasks}
+      {!apartment && <DashboardActions />}
     </PrimaryPageLayout>
   );
 }

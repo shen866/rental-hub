@@ -1,0 +1,31 @@
+@reference '../../global.css';
+
+@layer components {
+  .trigger {
+    @apply shrink-0 min-h-11 min-w-11 grid place-content-center justify-items-center gap-0.5 p-0 border-0 bg-transparent text-brand-ink text-ui-meta rounded-lg active:bg-surface-info;
+  }
+  .trigger svg {
+    @apply text-[20px];
+  }
+  .directory {
+    @apply grid gap-4 py-2 text-left;
+  }
+  .directory h3 {
+    @apply text-ui-secondary font-semibold text-muted mb-2;
+  }
+  .directory section > div {
+    @apply grid grid-cols-4 gap-1 min-[480px]:grid-cols-5;
+  }
+  .directory section > div:has(> :nth-child(5):last-child) {
+    @apply grid-cols-5;
+  }
+  .directory a {
+    @apply min-w-0 min-h-11 flex flex-col items-center justify-center gap-1 px-0.5 py-1.5 rounded-lg text-ink text-ui-meta text-center no-underline active:bg-surface-info;
+  }
+  .directory a[aria-current] {
+    @apply bg-surface-info font-semibold text-brand-ink;
+  }
+  .directory a span {
+    @apply grid place-items-center text-xl text-brand-ink;
+  }
+}

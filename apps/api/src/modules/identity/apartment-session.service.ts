@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
   NotFoundException,
 } from '@nestjs/common';
+import type { BusinessContext } from '../../shared/database/business-context';
 import { bindApartment } from '../../shared/database/apartment-context';
 import { JwtService } from '@nestjs/jwt';
 import { DataSource, EntityManager } from 'typeorm';
@@ -77,6 +78,45 @@ export class ApartmentSessionService {
     );
   }
 
+  /** 仅为本人有效关系创建只读统计上下文，不向浏览器签发多套业务令牌。 */
+  async summaryScopes(user: User, membershipIds: string[]) {
+    const requested = new Set(membershipIds);
+    const members = await this.selections(this.db.manager, user.id);
+    return members
+      .filter((m) => requested.has(m.membershipId))
+      .map((member) => {
+        const {
+          apartmentId,
+          membershipId,
+          permissions,
+          accessVersion,
+          memberVersion,
+        } = member;
+        const actor = {
+          id: user.id,
+          claims: {
+            sub: user.id,
+            sessionVersion: user.sessionVersion,
+            apartmentId,
+            membershipId,
+            accessVersion,
+            memberVersion,
+          },
+        };
+        const context: BusinessContext = {
+          apartmentId,
+          membershipId,
+          actorId: user.id,
+          authorizeAndBind: async (manager) => {
+            const current = await this.lock(manager, actor, undefined);
+            if (permissions.some((p) => !current.permissions.includes(p)))
+              throw new ForbiddenException('权限已变更');
+          },
+        };
+        return { apartmentId, membershipId, permissions, context };
+      });
+  }
+
   /** 每次切换重新校验成员，令牌只存身份与版本，不缓存权限。 */
   async issue(user: User, apartmentId: string) {
     const selection = (
@@ -117,7 +157,7 @@ export class ApartmentSessionService {
   /** 管理写入与停用、交接、成员变更按同一公寓行串行，锁后重验身份和最新权限。 */
   async lock(
     manager: EntityManager,
-    actor: ApartmentActor,
+    actor: Pick<ApartmentActor, 'id' | 'claims'>,
     permission: string | undefined,
   ) {
     const { claims } = actor;

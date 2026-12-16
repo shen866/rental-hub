@@ -9,6 +9,7 @@ export {
   unusedAdvance,
 } from './services/settlement-bill.service';
 export { MeterReadingsService } from './services/meter-readings.service';
+export { StatementView } from './dto/bill-statement.dto';
 export { BillsService } from './services/bills.service';
 export { allocateBillRef } from './utils/bill-ref';
 export { utilityAmount } from './utils/utility-amount';

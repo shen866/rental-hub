@@ -3,7 +3,7 @@ import usePageState from '../../hooks/usePageState';
 import { AddOutline } from 'antd-mobile-icons';
 import { SearchBar, Card, Button, Tabs, InfiniteScroll } from 'antd-mobile';
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useBusinessNavigate } from '../../lib/businessRoutes';
 import {
   leasesControllerList,
@@ -53,6 +53,7 @@ type LeaseFilters = {
 
 /** 合同列表支持按公寓和履约状态组合筛选。 */
 export default function LeasesPage() {
+  const { propertyId } = useParams();
   const { user, apartment } = useAuth();
   const navigate = useBusinessNavigate();
   const [params] = useSearchParams();
@@ -63,6 +64,9 @@ export default function LeasesPage() {
       apartmentId: apartment
         ? undefined
         : params.get('apartmentId') || undefined,
+      activity: activities.find(
+        (item) => item.value === params.get('activity') && item.value !== 'ALL',
+      )?.value as LeaseFilters['activity'],
       sortBy: params.get('sortBy') === 'createdAt' ? 'createdAt' : undefined,
     }),
   );
@@ -79,8 +83,10 @@ export default function LeasesPage() {
   const [loadingMinHeight, setLoadingMinHeight] = useState(0);
   const canView = hasPermission(user, 'lease:view');
   const canManage = hasPermission(user, 'lease:manage');
-  const canViewApartments = !apartment && hasPermission(user, 'apartment:view');
-  const apartmentId = canViewApartments ? panelFilters.apartmentId : undefined;
+  const canViewApartments =
+    !apartment && !propertyId && hasPermission(user, 'apartment:view');
+  const apartmentId =
+    propertyId ?? (canViewApartments ? panelFilters.apartmentId : undefined);
   const filters = {
     activity: panelFilters.activity,
     apartmentId,
@@ -130,11 +136,11 @@ export default function LeasesPage() {
   const canCreateLease = canManage && canViewRooms;
 
   const hasFilters = Boolean(
-    filters.keyword || apartmentId || segment !== 'ALL' || filters.activity,
+    filters.keyword ||
+    (canViewApartments && apartmentId) ||
+    segment !== 'ALL' ||
+    filters.activity,
   );
-  const canCollect =
-    canViewBills && hasPermission(user, 'payment:collect') && pending.isSuccess;
-
   const retainedData =
     leaseList.isLoading &&
     previousList?.keyword === keyword &&
@@ -205,6 +211,9 @@ export default function LeasesPage() {
           items={[
             { path: '/bookings', label: '预订' },
             ...(canView ? [{ path: '/checkouts', label: '退房结算' }] : []),
+            ...(canViewBills
+              ? [{ path: '/bills?view=COLLECTIBLE', label: '待收款' }]
+              : []),
           ]}
         />
       )}
@@ -225,7 +234,10 @@ export default function LeasesPage() {
           )}
           {canView && (
             <FilterPanel<LeaseFilters>
-              activeCount={Number(!!apartmentId) + Number(!!filters.activity)}
+              activeCount={
+                Number(canViewApartments && !!apartmentId) +
+                Number(!!filters.activity)
+              }
               collapseOnDesktop
               label="租约筛选"
               filters={{ ...panelFilters, apartmentId }}
@@ -285,7 +297,11 @@ export default function LeasesPage() {
               className="touch-action-button"
               size="small"
               color="primary"
-              onClick={() => void navigate('/rooms')}
+              onClick={() =>
+                void navigate(
+                  propertyId ? '/rooms?apartmentId=' + propertyId : '/rooms',
+                )
+              }
             >
               <AddOutline aria-hidden="true" /> 创建租约
             </Button>
@@ -411,7 +427,6 @@ export default function LeasesPage() {
                     ? (pending.data.get(lease.id) ?? null)
                     : undefined
                 }
-                canCollect={canCollect}
               />
             ))}
           </AsyncContent>

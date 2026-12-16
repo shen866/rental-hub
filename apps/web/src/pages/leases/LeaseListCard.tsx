@@ -1,5 +1,5 @@
 import { useParams } from 'react-router-dom';
-import { Button, Tag } from 'antd-mobile';
+import { Tag } from 'antd-mobile';
 import { FileOutline, RightOutline } from 'antd-mobile-icons';
 import type {
   LeaseListItemResponseDto,
@@ -28,16 +28,14 @@ function highlightMatch(value: string, keyword?: string) {
   );
 }
 
-/** 公寓内点击租约进入详情，收款按权限和未结金额单独显示。 */
+/** 整卡进入租约详情，列表只展示租约与账单摘要。 */
 export default function LeaseListCard({
   lease,
   pending,
   keyword,
-  canCollect,
 }: {
   lease: LeaseListItemResponseDto;
   keyword?: string;
-  canCollect: boolean;
   pending?: LeasePendingSummaryDto | null;
 }) {
   const navigate = useBusinessNavigate();
@@ -50,114 +48,88 @@ export default function LeaseListCard({
     lease.status !== 'TERMINATED' &&
     !lease.managementHandoverId &&
     lease.checkoutPlan?.terminateDate;
-  const collect = canCollect && hasBalance && pending.collectible > 0;
-  const collectRent = () => void navigate(`/leases/${lease.id}/collect`);
   return (
-    <article className="min-w-0 card-frame bg-surface flex flex-col">
-      <ActionCard
-        className="min-w-0 [overflow-wrap:anywhere]"
-        aria-label={
-          scopeId
-            ? `查看 ${room} · ${tenant}的租约详情`
-            : `${apartment} ${room} · ${tenant}的租约操作`
-        }
-        onView={() => void navigate(`/leases/${lease.id}`)}
-        actions={
-          !scopeId && collect
-            ? [
-                {
-                  key: 'collect',
-                  text: '收款',
-                  onClick: collectRent,
-                },
-              ]
-            : undefined
-        }
-      >
-        <header className="flex items-center">
-          <span
-            className="mr-2 grid size-10 shrink-0 place-items-center rounded-[12px] bg-surface-info text-xl text-primary"
-            aria-hidden="true"
-          >
-            <FileOutline />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-baseline gap-x-2">
-              <h2 className="text-ui-section">
-                {scopeId ? (
-                  <>
-                    {highlightMatch(room, keyword)} ·{' '}
-                    {highlightMatch(tenant, keyword)}
-                  </>
-                ) : (
-                  <>
-                    {highlightMatch(apartment, keyword)} ·{' '}
-                    {highlightMatch(room, keyword)}
-                  </>
-                )}
-              </h2>
-              <span className="text-muted text-ui-meta">
-                {highlightMatch(lease.ref, keyword)}
-              </span>
-            </div>
-            <p className="m-0 text-ui-meta text-muted">
-              签约日期 {formatDateTime(lease.createdAt).split(' ')[0]}
-            </p>
-          </div>
-          <div className="ml-3 flex shrink-0 items-center gap-1 text-muted">
-            <Tag
-              className="status-tag"
-              color={mobileStatusColor(lease.status)}
-              fill="outline"
-            >
-              {leaseStatusLabels[lease.status] ?? lease.status}
-            </Tag>
-            <RightOutline
-              aria-hidden="true"
-              className="flex-none text-muted pointer-events-none"
-            />
-          </div>
-        </header>
-        <div className="mt-2 flex flex-wrap items-end gap-2">
-          <div className="flex min-w-0 flex-1 basis-auto flex-wrap items-end gap-2 tabular-nums">
-            <strong className="text-xl leading-ui-display whitespace-nowrap">
-              {formatMoney(lease.monthlyFixedAmount)}
-            </strong>
-            <span className="text-ui-meta text-muted">每月固定费用</span>
-          </div>
-          {pending !== undefined && (
-            <span className="ml-auto text-muted text-ui-meta">
-              {hasBalance
-                ? '未结清 ' + formatMoney(pending.pending)
-                : '账单已结清'}
+    <ActionCard
+      className="card-frame h-full min-w-0 [overflow-wrap:anywhere]"
+      aria-label={`查看 ${scopeId ? '' : apartment + ' '}${room} · ${tenant}的租约详情`}
+      onView={() => void navigate(`/leases/${lease.id}`)}
+    >
+      <header className="flex items-center">
+        <span
+          className="mr-2 grid size-10 shrink-0 place-items-center rounded-[12px] bg-surface-info text-xl text-primary"
+          aria-hidden="true"
+        >
+          <FileOutline />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <h2 className="text-ui-section">
+              {scopeId ? (
+                <>
+                  {highlightMatch(room, keyword)} ·{' '}
+                  {highlightMatch(tenant, keyword)}
+                </>
+              ) : (
+                <>
+                  {highlightMatch(apartment, keyword)} ·{' '}
+                  {highlightMatch(room, keyword)}
+                </>
+              )}
+            </h2>
+            <span className="text-muted text-ui-meta">
+              {highlightMatch(lease.ref, keyword)}
             </span>
-          )}
+          </div>
+          <p className="m-0 text-ui-meta text-muted">
+            签约日期 {formatDateTime(lease.createdAt).split(' ')[0]}
+          </p>
         </div>
-        <footer className="flex justify-between gap-2 text-muted text-ui-meta items-baseline flex-wrap mt-2 pt-2 [border-top:1px_solid_var(--line)]">
-          {!scopeId && <span>租客：{highlightMatch(tenant, keyword)}</span>}
-          <span>
-            租期 {formatDate(lease.startDate)}{' '}
-            {lease.endDate ? `至 ${formatDate(lease.endDate)}` : '起 · 不定期'}
+        <div className="ml-3 flex shrink-0 items-center gap-1 text-muted">
+          <Tag
+            className="status-tag"
+            color={mobileStatusColor(lease.status)}
+            fill="outline"
+          >
+            {leaseStatusLabels[lease.status] ?? lease.status}
+          </Tag>
+          <RightOutline
+            aria-hidden="true"
+            className="flex-none text-muted pointer-events-none"
+          />
+        </div>
+      </header>
+      <div className="mt-2 flex flex-wrap items-end gap-2">
+        <div className="flex min-w-0 flex-1 basis-auto flex-wrap items-end gap-2 tabular-nums">
+          <strong className="text-xl leading-ui-display whitespace-nowrap">
+            {formatMoney(lease.monthlyFixedAmount)}
+          </strong>
+          <span className="text-ui-meta text-muted">每月固定费用</span>
+        </div>
+        {pending !== undefined && (
+          <span className="ml-auto text-muted text-ui-meta">
+            {hasBalance
+              ? '未结清 ' + formatMoney(pending.pending)
+              : '账单已结清'}
           </span>
-          {lease.plannedTransferDate && (
-            <strong className="[flex-basis:100%] text-status-warning font-semibold">
-              待换房 · {formatDate(lease.plannedTransferDate)}
-            </strong>
-          )}
-          {checkoutDate && (
-            <strong className="[flex-basis:100%] text-status-warning font-semibold">
-              待退房 · {formatDate(checkoutDate)}
-            </strong>
-          )}
-        </footer>
-      </ActionCard>
-      {scopeId && collect && (
-        <div className="mx-3 flex justify-end py-2 border-0 border-t border-solid border-line">
-          <Button color="primary" size="small" onClick={collectRent}>
-            收款 {formatMoney(pending.collectible)}
-          </Button>
-        </div>
-      )}
-    </article>
+        )}
+      </div>
+      <footer className="flex justify-between gap-2 text-muted text-ui-meta items-baseline flex-wrap mt-2 pt-2 [border-top:1px_solid_var(--line)]">
+        {!scopeId && <span>租客：{highlightMatch(tenant, keyword)}</span>}
+        <span>
+          租期 {formatDate(lease.startDate)}{' '}
+          {lease.endDate ? `至 ${formatDate(lease.endDate)}` : '起 · 不定期'}
+        </span>
+        {lease.plannedTransferDate && (
+          <strong className="[flex-basis:100%] text-status-warning font-semibold">
+            待换房 · {formatDate(lease.plannedTransferDate)}
+          </strong>
+        )}
+        {checkoutDate && (
+          <strong className="[flex-basis:100%] text-status-warning font-semibold">
+            待退房 · {formatDate(checkoutDate)}
+          </strong>
+        )}
+      </footer>
+    </ActionCard>
   );
 }

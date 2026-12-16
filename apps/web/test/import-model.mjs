@@ -237,12 +237,19 @@ try {
     await page.locator('input[type=password]').fill('deepseek-test');
     await page.getByText('从列表选择', { exact: true }).waitFor();
     await page.getByText('保存模型配置', { exact: true }).click();
+    const modelCard = page.getByRole('button', {
+      name: /模型 DeepSeek .*manual-model/,
+    });
+    await modelCard.waitFor();
+    assert.equal(await page.getByText('设为默认', { exact: true }).count(), 0);
+    await modelCard.click();
     await page.getByText('设为默认', { exact: true }).click();
     await page
       .getByText('DeepSeek', { exact: true })
       .locator('..')
       .getByText('默认模型', { exact: true })
       .waitFor();
+    await modelCard.click();
     await page.getByText('编辑', { exact: true }).first().click();
     assert.equal(await page.locator('input[type=password]').inputValue(), '');
     await picker.waitFor();
@@ -258,6 +265,10 @@ try {
     await page.getByPlaceholder('DeepSeek', { exact: true }).fill('默认服务');
     await page.getByText('保存模型配置', { exact: true }).click();
     await page.getByText('默认服务', { exact: true }).waitFor();
+    await page
+      .getByRole('button', { name: /^模型 .* 的操作$/ })
+      .last()
+      .click();
     await page.getByText('删除', { exact: true }).last().click();
     await page.getByText('删除模型配置？').waitFor();
     await page.getByText('删除', { exact: true }).last().click();

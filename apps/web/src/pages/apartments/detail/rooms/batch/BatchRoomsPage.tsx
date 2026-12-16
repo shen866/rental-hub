@@ -14,7 +14,6 @@ import DetailPageLayout from '../../../../../components/DetailPageLayout/DetailP
 import AsyncContent from '../../../../../components/AsyncContent/AsyncContent';
 import usePageBack from '../../../../../hooks/usePageBack';
 import { hasPermission } from '../../../../../lib/permissions';
-import { useBusinessNavigate } from '../../../../../lib/businessRoutes';
 import BatchRoomsEditor from './BatchRoomsEditor';
 import SingleRoomForm from './SingleRoomForm';
 import RoomPricingForm from './RoomPricingForm';
@@ -44,11 +43,11 @@ async function loadRooms(apartmentId: string, signal: AbortSignal) {
 
 /** 保留公寓的楼层视图与选房条件，写入操作在独立抽屉中办理。 */
 export default function BatchRoomsPage() {
-  const { scopeId, id = scopeId ?? '' } = useParams();
+  const { scopeId, propertyId } = useParams();
+  const id = scopeId ?? propertyId ?? '';
   const [params] = useSearchParams();
   const { user, apartment: session } = useAuth();
   const cache = useQueryClient();
-  const navigate = useBusinessNavigate();
   const goBack = usePageBack();
   const [task, setTask] = useState<keyof typeof taskLabels | null>(
     !scopeId ? 'batch' : params.get('action') === 'new' ? 'single' : null,
@@ -77,7 +76,7 @@ export default function BatchRoomsPage() {
     queryFn: ({ signal }) => loadRooms(id, signal),
     enabled: editable,
   });
-  const back = `/apartments/${id}?tab=rooms`;
+  const back = `/apartments/${id}/rooms`;
   useEffect(() => {
     if (!scopeId) return;
     const warn = () => setUncertain(true);
@@ -111,8 +110,7 @@ export default function BatchRoomsPage() {
   function afterClose() {
     transition.afterClose();
     setDirty(false);
-    if (!scopeId)
-      void navigate(back, { replace: true, state: { returnToParent: true } });
+    if (!scopeId) goBack(back);
   }
 
   async function saved() {

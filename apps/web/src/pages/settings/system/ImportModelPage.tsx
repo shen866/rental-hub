@@ -1,3 +1,4 @@
+import ActionCard from '../../../components/ActionCard';
 import { useEffect, useRef, useState } from 'react';
 import {
   CheckCircleFill,
@@ -270,64 +271,63 @@ export default function ImportModelPage() {
               </Button>
             </div>
           )}
-          {models.map((item) => (
-            <div key={item.id} className="card-frame bg-surface px-4 pt-4">
-              <div className="flex items-center justify-between gap-2">
-                <strong className="break-all text-base">
-                  {item.name ||
-                    (providerName(item) === manual
-                      ? item.model
-                      : providerName(item))}
-                </strong>
-                {item.isDefault && (
-                  <Tag
-                    color="primary"
-                    fill="outline"
-                    className="brand-foreground shrink-0"
-                  >
-                    默认模型
-                  </Tag>
-                )}
-              </div>
-              <p className="my-2 break-all text-sm text-muted">
-                {item.model} · {new URL(item.url).hostname}
-              </p>
-              <p className="mt-0 mb-3 text-ui-meta text-muted">
-                {item.hasKey ? '密钥已加密保存' : '未配置密钥'} · 上下文{' '}
-                {item.contextWindow.toLocaleString()} tokens
-              </p>
-              <div className="flex items-center justify-end gap-2 border-t border-solid border-line border-x-0 border-b-0">
-                {!item.isDefault && (
-                  <Button
-                    fill="none"
-                    className="brand-foreground"
-                    color="primary"
-                    disabled={busy}
-                    onClick={() => select.mutate({ id: item.id })}
-                  >
-                    设为默认
-                  </Button>
-                )}
-                <Button
-                  fill="none"
-                  className="brand-foreground"
-                  color="primary"
-                  disabled={busy}
-                  onClick={() => setEditor(item)}
-                >
-                  编辑
-                </Button>
-                <Button
-                  fill="none"
-                  color="danger"
-                  disabled={busy}
-                  onClick={() => void confirmDelete(item)}
-                >
-                  删除
-                </Button>
-              </div>
-            </div>
-          ))}
+          {models.map((item) => {
+            const name =
+              item.name ||
+              (providerName(item) === manual ? item.model : providerName(item));
+            return (
+              <ActionCard
+                key={item.id}
+                className="card-frame"
+                aria-label={`模型 ${name} · ${item.model} 的操作`}
+                actions={[
+                  ...(!item.isDefault
+                    ? [
+                        {
+                          key: 'default',
+                          text: '设为默认',
+                          disabled: busy,
+                          onClick: () => select.mutate({ id: item.id }),
+                        },
+                      ]
+                    : []),
+                  {
+                    key: 'edit',
+                    text: '编辑',
+                    disabled: busy,
+                    onClick: () => setEditor(item),
+                  },
+                  {
+                    key: 'delete',
+                    text: '删除',
+                    danger: true,
+                    disabled: busy,
+                    onClick: () => void confirmDelete(item),
+                  },
+                ]}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="break-all text-base">{name}</strong>
+                  {item.isDefault && (
+                    <Tag
+                      color="primary"
+                      fill="outline"
+                      className="brand-foreground shrink-0"
+                    >
+                      默认模型
+                    </Tag>
+                  )}
+                </div>
+                <p className="my-2 break-all text-sm text-muted">
+                  {item.model} · {new URL(item.url).hostname}
+                </p>
+                <p className="m-0 text-ui-meta text-muted">
+                  {item.hasKey ? '密钥已加密保存' : '未配置密钥'} · 上下文{' '}
+                  {item.contextWindow.toLocaleString()} tokens
+                </p>
+              </ActionCard>
+            );
+          })}
           <div className="flex items-start gap-2 text-sm leading-relaxed text-muted">
             <CheckShieldOutline
               className="mt-0.5 shrink-0 text-brand-ink"

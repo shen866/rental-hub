@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Button, Card } from 'antd-mobile';
+import { Button } from 'antd-mobile';
 import {
   BillOutline,
+  ClockCircleOutline,
   CalendarOutline,
   CheckCircleOutline,
   HandPayCircleOutline,
@@ -12,6 +13,7 @@ import {
 import { BusinessLink } from '../../lib/businessRoutes';
 import {
   useBillsControllerPendingByLease,
+  useDashboardControllerSummary,
   useBookingsControllerList,
   useExpensesControllerList,
   useMeterReadingsControllerListTasks,
@@ -22,6 +24,8 @@ import { useAuth } from '../../auth/AuthContext';
 import { formatMoney } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import { DEFAULT_READING_TASK_QUERY } from '../meter-readings/reading-task-query';
+
+import styles from './Dashboard.module.css';
 
 /** 按业务权限展示当前待办统计，每项打开对应业务列表。 */
 export default function DashboardReminders() {
@@ -44,7 +48,7 @@ export default function DashboardReminders() {
   );
   const receivables = useBillsControllerPendingByLease({
     query: {
-      enabled: canViewBills,
+      enabled: !apartment && canViewBills,
       select: ({ data }) => ({
         leaseCount: data.length,
         amount:
@@ -55,13 +59,25 @@ export default function DashboardReminders() {
       }),
     },
   });
+  const summary = useDashboardControllerSummary(
+    {},
+    {
+      query: {
+        enabled: !!apartment && canViewBills,
+        select: ({ data }) =>
+          data.statements?.find((item) => item.view === 'COLLECTIBLE'),
+      },
+    },
+  );
   const readings = useMeterReadingsControllerListTasks(
     DEFAULT_READING_TASK_QUERY,
     {
       query: {
         enabled: canViewBills,
         select: ({ data }) =>
-          new Set(data.items.map((task) => task.roomId)).size,
+          apartment
+            ? data.total
+            : new Set(data.items.map((task) => task.roomId)).size,
       },
     },
   );
@@ -84,7 +100,9 @@ export default function DashboardReminders() {
   );
 
   const workOrderCount = workOrders.data ?? 0;
-  const unsettledLeaseCount = receivables.data?.leaseCount ?? 0;
+  const billsQuery = apartment ? summary : receivables;
+  const outstanding =
+    (apartment ? summary.data?.count : receivables.data?.leaseCount) ?? 0;
   const unpaidExpenseCount = unpaidExpenses.data ?? 0;
   const readingRoomCount = readings.data ?? 0;
   const pendingCheckoutCount = checkouts.data ?? 0;
@@ -96,7 +114,8 @@ export default function DashboardReminders() {
       title: '工单处理',
       icon: <SetOutline />,
       hasPending: workOrders.isSuccess && workOrderCount > 0,
-      detail: `${workOrderCount} 项未完成`,
+      count: workOrderCount,
+      unit: '项',
       path: '/work-orders?scope=OPEN',
       query: workOrders,
     },
@@ -104,17 +123,20 @@ export default function DashboardReminders() {
       visible: canViewBills,
       title: '账单收款',
       icon: <PayCircleOutline />,
-      hasPending: receivables.isSuccess && unsettledLeaseCount > 0,
-      detail: `待收 ${formatMoney(receivables.data?.amount)}`,
-      path: '/bills',
-      query: receivables,
+      hasPending: billsQuery.isSuccess && outstanding > 0,
+      count: outstanding,
+      unit: apartment ? '张' : '份租约',
+      amount: billsQuery.data?.amount,
+      path: apartment ? '/bills?view=COLLECTIBLE' : '/bills',
+      query: billsQuery,
     },
     {
       visible: canViewExpenses,
       title: '应付支出',
       icon: <HandPayCircleOutline />,
       hasPending: unpaidExpenses.isSuccess && unpaidExpenseCount > 0,
-      detail: `${unpaidExpenseCount} 笔待付款`,
+      count: unpaidExpenseCount,
+      unit: '笔',
       path: '/expenses?view=TODO',
       query: unpaidExpenses,
     },
@@ -123,7 +145,8 @@ export default function DashboardReminders() {
       title: '水电抄表',
       icon: <BillOutline />,
       hasPending: readings.isSuccess && readingRoomCount > 0,
-      detail: `${readingRoomCount} 间房待抄表`,
+      count: readingRoomCount,
+      unit: apartment ? '项' : '间房',
       path: '/meter-readings',
       query: readings,
     },
@@ -132,7 +155,8 @@ export default function DashboardReminders() {
       title: '退房结算',
       icon: <CheckCircleOutline />,
       hasPending: checkouts.isSuccess && pendingCheckoutCount > 0,
-      detail: `${pendingCheckoutCount} 项待结算`,
+      count: pendingCheckoutCount,
+      unit: '项',
       path: '/checkouts?view=CHECKOUT_PENDING',
       query: checkouts,
     },
@@ -141,7 +165,8 @@ export default function DashboardReminders() {
       title: '意向签约',
       icon: <CalendarOutline />,
       hasPending: bookings.isSuccess && openBookingCount > 0,
-      detail: `${openBookingCount} 笔已预订待签约`,
+      count: openBookingCount,
+      unit: '笔',
       path: '/bookings?status=OPEN',
       query: bookings,
     },
@@ -158,15 +183,19 @@ export default function DashboardReminders() {
     apartment &&
     pendingRows.some((row) => row.query.isSuccess && !row.hasPending);
   return (
-    <section aria-labelledby="reminders-heading">
-      <div className="section-heading flex items-center justify-between">
+    <section
+      className={'card-frame ' + styles.card}
+      aria-labelledby="reminders-heading"
+    >
+      <div className={styles.heading}>
         <h2 id="reminders-heading">
+          <ClockCircleOutline aria-hidden="true" />
           {apartment ? '待办事项' : '待办事务统计'}
         </h2>
         {canExpand && (
           <Button
             size="small"
-            className="brand-foreground"
+            className="brand-foreground touch-action-button"
             color="primary"
             fill="none"
             aria-expanded={expanded}
@@ -176,44 +205,43 @@ export default function DashboardReminders() {
           </Button>
         )}
       </div>
-      <Card className="continuous-list card-frame [--list-divider-start:calc(var(--list-inline-padding)_+_var(--space-32)_+_var(--space-12))] [--adm-card-body-padding-block:0] [--adm-card-padding-inline:0]">
-        {!visibleRows.length && (
-          <p className="flex items-center gap-2 px-4 py-3 text-muted">
-            <CheckCircleOutline className="text-income" />
-            暂无待办事项
-          </p>
-        )}
-        {visibleRows.map(({ title, detail, path, query, icon, hasPending }) => (
-          <BusinessLink
-            key={path}
-            to={path}
-            className="continuous-list-row continuous-list-padded grid grid-cols-[32px_minmax(0,1fr)] items-center gap-3 text-ink
-                no-underline active:[background:var(--adm-color-fill-content)]"
-          >
-            <span
-              aria-hidden="true"
-              className={`grid place-items-center h-8 rounded-[8px] text-[18px] ${hasPending ? 'bg-surface-warning text-status-warning' : 'bg-page text-muted'}`}
+      {!visibleRows.length && (
+        <p className="flex items-center gap-2 text-muted py-2">
+          <CheckCircleOutline className="text-status-success" />
+          暂无待办事项
+        </p>
+      )}
+      <div className={styles.tasks}>
+        {visibleRows.map(
+          ({ title, count, unit, amount, path, query, icon, hasPending }) => (
+            <BusinessLink
+              key={path}
+              to={path}
+              data-active={hasPending || undefined}
             >
-              {icon}
-            </span>
-            <span className="grid grid-cols-[max-content_minmax(0,1fr)_auto] items-center gap-2">
-              <strong className="whitespace-nowrap">{title}</strong>
-              <span
-                aria-live="polite"
-                className="text-end text-muted tabular-nums break-all"
-              >
+              <span className={styles.taskName}>
+                <span aria-hidden="true">{icon}</span>
+                {title}
+                <RightOutline
+                  aria-hidden="true"
+                  className="ms-auto text-ui-meta text-muted"
+                />
+              </span>
+              <span aria-live="polite" className={styles.taskCount}>
                 {query.isPending && '统计加载中'}
                 {query.isError && '统计暂不可用'}
-                {query.isSuccess && detail}
+                {query.isSuccess && (
+                  <>
+                    <strong>{count}</strong>
+                    {unit}
+                    {amount != null && <b>{formatMoney(amount)}</b>}
+                  </>
+                )}
               </span>
-              <RightOutline
-                aria-hidden="true"
-                className="text-muted text-[12px]"
-              />
-            </span>
-          </BusinessLink>
-        ))}
-      </Card>
+            </BusinessLink>
+          ),
+        )}
+      </div>
     </section>
   );
 }

@@ -24,8 +24,10 @@ export default function PrimaryPageLayout({
 }) {
   const identity = useContext(PageIdentity);
   const headerRef = useRef<HTMLElement>(null);
+  const compact = !!identity;
 
   useLayoutEffect(() => {
+    if (compact) return;
     const header = headerRef.current;
     if (!header) return;
     function syncCollapseProgress() {
@@ -38,25 +40,50 @@ export default function PrimaryPageLayout({
     syncCollapseProgress();
     window.addEventListener('scroll', syncCollapseProgress, { passive: true });
     return () => window.removeEventListener('scroll', syncCollapseProgress);
-  }, []);
+  }, [compact]);
 
   return (
     <div data-module-page="">
       <header
         ref={headerRef}
-        className="primary-page-header"
+        className={compact ? 'apartment-page-header' : 'primary-page-header'}
         style={
           { '--collapse-distance': `${collapseDistancePx}px` } as CSSProperties
         }
       >
-        <div className="primary-page-inner flex min-h-13 items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="whitespace-nowrap leading-ui-display font-semibold">
-              {title}
-            </h1>
-            {identity?.action}
-          </div>
+        <div
+          className={
+            'primary-page-inner flex min-h-13 items-center justify-between ' +
+            (compact ? 'gap-1' : 'gap-3')
+          }
+        >
+          {identity?.back}
+          <h1
+            aria-label={title}
+            className={
+              'min-w-0 whitespace-nowrap leading-ui-display font-semibold' +
+              (compact ? ' flex-1' : '')
+            }
+          >
+            {identity?.label ? (
+              <button
+                type="button"
+                onClick={identity.inspect}
+                aria-label={title + '，核对当前公寓'}
+                className="block max-w-full p-0 bg-transparent border-0 text-ink text-left"
+              >
+                <span>{title}</span>
+                <span className="block mt-0.5 text-ui-meta text-muted font-normal">
+                  {identity.label}
+                </span>
+              </button>
+            ) : (
+              title
+            )}
+          </h1>
           {actions}
+          {identity?.home}
+          {identity?.menu}
         </div>
       </header>
       <div className="primary-page-inner page-sections pt-(--section-gap)">

@@ -17,7 +17,7 @@ import TeamManagement from './TeamManagement';
 type Section = 'team' | 'settings';
 const titles = {
   team: '成员与角色',
-  settings: '经营设置',
+  settings: '公寓配置',
 };
 
 /** 独立路由只请求当前任务的数据，提交结果不确定时禁止重复操作。 */
@@ -84,14 +84,18 @@ export default function ApartmentManagementPage({
       }))
     )
       return;
-    goBack('/more');
+    goBack('/dashboard');
   }
   function leave() {
     localStorage.setItem('apartmentEpoch', crypto.randomUUID());
     window.location.replace(import.meta.env.BASE_URL + 'my-apartments');
   }
   return (
-    <DetailPageLayout title={titles[section]} back={() => void close()}>
+    <DetailPageLayout
+      inShell={section === 'team'}
+      title={titles[section]}
+      back={() => void close()}
+    >
       <div className="page-sections w-full min-w-0 max-w-200 mx-auto">
         {!canConfigure && !canTeam && <p>当前角色没有此管理权限。</p>}
         {uncertain && (
@@ -122,10 +126,10 @@ export default function ApartmentManagementPage({
                 <Card className="card-frame" title="本公寓经营设置">
                   <Form
                     className="card-full-width"
-                    inlineFooter
                     initialValues={settings.data.data}
                     onValuesChange={() => setDirty(true)}
-                    onFinish={(v: ApartmentSettingsDto) =>
+                    onFinish={(v: ApartmentSettingsDto) => {
+                      if (busy || uncertain) return;
                       save.mutate({
                         data: {
                           ...v,
@@ -134,13 +138,13 @@ export default function ApartmentManagementPage({
                             v.meterReadingReminderDays,
                           ),
                         },
-                      })
-                    }
+                      });
+                    }}
                     footer={
                       <Form.Submit
                         block
                         loading={save.isPending}
-                        disabled={busy}
+                        disabled={busy || uncertain}
                         color="primary"
                       >
                         保存设置
@@ -192,13 +196,12 @@ export default function ApartmentManagementPage({
               )}
             </AsyncContent>
           )}
-          {canTeam && (
+          {canTeam && !uncertain && (
             <TeamManagement
               owner={session.isOwner}
               request={request}
               epoch={epoch}
               leave={leave}
-              onEdit={setDirty}
             />
           )}
         </fieldset>

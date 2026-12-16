@@ -1,4 +1,5 @@
 import { ActionSheet, Card, type ActionSheetProps } from 'antd-mobile';
+import { MoreOutline } from 'antd-mobile-icons';
 import {
   useCallback,
   useRef,
@@ -89,7 +90,19 @@ export default function ActionCard({
           }
         }}
       >
-        <Card {...cardProps} />
+        <Card {...cardProps}>
+          {showMenu && !onView ? (
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">{cardProps.children}</div>
+              <MoreOutline
+                className="shrink-0 text-muted text-lg"
+                aria-hidden="true"
+              />
+            </div>
+          ) : (
+            cardProps.children
+          )}
+        </Card>
       </div>
       {showMenu && (
         <ActionSheet

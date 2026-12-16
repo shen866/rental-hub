@@ -4,7 +4,8 @@ import {
   useAccountAccessControllerSelf,
   useAccountAccessControllerProvision,
 } from '@rental-hub/api-client';
-import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
+import FullPageTaskLayout from '../../components/FullPageTaskLayout';
+import usePageBack from '../../hooks/usePageBack';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import Form from '../../components/Form';
 import ApartmentFields, {
@@ -15,12 +16,13 @@ import useEnterApartment from './useEnterApartment';
 
 /** 创建成功后只重试进入，不重复提交建寓表单。 */
 export default function ProvisionPage() {
+  const back = usePageBack();
   const requestId = useRef('');
   const self = useAccountAccessControllerSelf();
   const enter = useEnterApartment();
   const create = useAccountAccessControllerProvision({
     mutation: {
-      onSuccess: ({ data }) => enter.mutate({ data }),
+      onSuccess: ({ data }) => enter.open(data.apartmentId),
       onError: (error) => Toast.show(getErrorMessage(error)),
     },
   });
@@ -52,7 +54,12 @@ export default function ProvisionPage() {
     });
   }
   return (
-    <DetailPageLayout title="新建公寓" back="/my-apartments">
+    <FullPageTaskLayout
+      routePage
+      visible
+      label="新建公寓"
+      onClose={busy ? undefined : () => back('/my-apartments')}
+    >
       <AsyncContent
         loading={self.isLoading}
         error={self.error}
@@ -65,7 +72,7 @@ export default function ProvisionPage() {
             block
             loading={busy}
             disabled={busy}
-            onClick={() => enter.mutate({ data: create.data.data })}
+            onClick={() => enter.open(create.data.data.apartmentId)}
           >
             公寓已创建，进入工作台
           </Button>
@@ -96,6 +103,6 @@ export default function ProvisionPage() {
           </>
         )}
       </AsyncContent>
-    </DetailPageLayout>
+    </FullPageTaskLayout>
   );
 }

@@ -9,6 +9,7 @@ import LoginPage from './auth/LoginPage';
 import ManagementShell from './components/ManagementShell/ManagementShell';
 import DetailRouteTransitions from './components/DetailRouteTransitions/DetailRouteTransitions';
 import MobileScrollIndicator from './components/MobileScrollIndicator';
+import PropertyDashboardPage from './pages/dashboard/PropertyDashboardPage';
 import DashboardPage from './pages/dashboard/DashboardPage';
 import ApartmentOperationsPage from './pages/ledger/ApartmentOperationsPage';
 import ApartmentCreatePage from './pages/apartments/ApartmentCreatePage';
@@ -54,13 +55,14 @@ import CurrentRoomsPage from './pages/apartments/CurrentRoomsPage';
 import InvitationsPage from './pages/access/InvitationsPage';
 import ProvisionPage from './pages/access/ProvisionPage';
 import AccountPage from './pages/access/AccountPage';
+import ApartmentMenuPage from './pages/settings/ApartmentMenuPage';
 import MyPage from './pages/settings/MyPage';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 });
 
-/** 单组织保持现有入口，独立经营下所有业务路由都要求有效的公寓身份。 */
+/** 按经营模式注册工作台和下钻页面，公寓身份由上层守卫校验。 */
 function businessRoutes(scoped: boolean) {
   const path = (value: string) =>
     scoped ? apartmentPath(value, ':scopeId') : value;
@@ -68,22 +70,47 @@ function businessRoutes(scoped: boolean) {
     <>
       <Route element={<ManagementShell />}>
         <Route path={path('/dashboard')} element={<DashboardPage />} />
-        <Route path={path('/more')} element={<MyPage />} />
+        <Route
+          path={path('/more')}
+          element={scoped ? <ApartmentMenuPage /> : <MyPage />}
+        />
         <Route
           path={path('/apartments')}
           element={scoped ? <CurrentRoomsPage /> : <ApartmentsPage />}
         />
         <Route path={path('/leases')} element={<LeasesPage />} />
         <Route path={path('/bills')} element={<BillsPage />} />
-      </Route>
-      <Route element={<ManagementShell hideBottomNav />}>
+
         {scoped ? (
-          <Route
-            path={path('/rooms/pricing')}
-            element={<Navigate to="../batch" relative="path" replace />}
-          />
+          <>
+            <Route
+              path="/a/:scopeId"
+              element={<Navigate to="dashboard" replace />}
+            />
+            <Route
+              path={path('/rooms/pricing')}
+              element={<Navigate to="../batch" relative="path" replace />}
+            />
+          </>
         ) : (
           <>
+            <Route
+              path="/apartments/:propertyId/dashboard"
+              element={<PropertyDashboardPage />}
+            />
+            <Route
+              path="/apartments/:propertyId/rooms"
+              element={<CurrentRoomsPage />}
+            />
+            <Route
+              path="/apartments/:propertyId/leases"
+              element={<LeasesPage />}
+            />
+            <Route
+              path="/apartments/:propertyId/bills"
+              element={<BillsPage />}
+            />
+
             <Route
               path="/apartments/add/new"
               element={<ApartmentCreatePage />}
@@ -152,15 +179,15 @@ function businessRoutes(scoped: boolean) {
           element={<MigrationBatchPage />}
         />
         <Route
-          path={path('/apartments/:id')}
+          path={path('/apartments/:propertyId')}
           element={<ApartmentDetailPage />}
         />
         <Route
-          path={path('/apartments/:id/rooms/batch')}
+          path={path('/apartments/:propertyId/rooms/batch')}
           element={<BatchRoomsPage />}
         />
         <Route
-          path={path('/apartments/:id/contracts/new')}
+          path={path('/apartments/:propertyId/contracts/new')}
           element={<MasterLeaseCreatePage />}
         />
         <Route path={path('/rooms')} element={<RoomOverviewPage />} />
@@ -198,6 +225,7 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter
+        useTransitions={false}
         basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}
       >
         <MobileScrollIndicator />
@@ -205,7 +233,7 @@ export default function App() {
           <SetupGate>
             <DetailRouteTransitions>
               <Route path="/setup" element={<SetupPage />} />
-              <Route index element={<Navigate to="/dashboard" replace />} />
+              <Route index element={<Navigate to="/apartments" replace />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/activate" element={<ActivatePage />} />
               <Route element={<RequireAuth />}>

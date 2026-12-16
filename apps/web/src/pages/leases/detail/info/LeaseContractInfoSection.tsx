@@ -6,7 +6,7 @@ import { useAuth } from '../../../../auth/AuthContext';
 import { hasPermission } from '../../../../lib/permissions';
 import LeaseTermsForm from './LeaseTermsForm';
 import { correctionChanges } from './lease-correction-fields';
-import { Button, Card, Dialog, Tag, Toast } from 'antd-mobile';
+import { Button, Card, Dialog, Tag, Toast, SwipeAction } from 'antd-mobile';
 import {
   useLeasesControllerCancelAmendment,
   type LeaseDetailResponseDto,
@@ -310,111 +310,119 @@ export default function LeaseContractInfoSection({
           </h3>
           <div className="flex flex-col gap-0">
             {lease.rentChanges?.map((change) => (
-              <div className="record-row" key={change.id}>
-                <div className="record-title">
-                  {change.depositAmount !== undefined
-                    ? '押金调整'
-                    : change.endDate !== undefined
-                      ? '租期调整'
-                      : '租金及费用调整'}{' '}
-                  · {formatDate(change.effectiveDate)} 起
-                  {change.cancelledAt
-                    ? ' · 已撤销'
-                    : change.effectiveDate > businessToday()
-                      ? ' · 待生效'
-                      : ''}
-                  {!change.cancelledAt && change.correctedAt && ' · 已更正'}
-                </div>
-                <p className="meta-text">
-                  {change.reason}
-                  {change.recordedAt &&
-                    ' · 登记于 ' + formatDateTime(change.recordedAt)}
-                  {change.autoRenew !== undefined &&
-                    (change.autoRenew ? ' · 到期自动续住' : ' · 不自动续住')}
-                  {change.previousEndDate !== undefined &&
-                    ' · 原到期日 ' +
-                      (change.previousEndDate
-                        ? formatDate(change.previousEndDate)
-                        : '不定期')}
-                  {change.rentAmount !== undefined &&
-                    change.previousRentAmount !== undefined &&
-                    ' · 原租金 ' + formatMoney(change.previousRentAmount)}
-                  {change.previousDepositAmount !== undefined &&
-                    ' · 原押金 ' + formatMoney(change.previousDepositAmount)}
-                  {change.rentAmount !== undefined &&
-                    ` · 每期租金 ${formatMoney(change.rentAmount)}`}
-                  {change.depositAmount !== undefined &&
-                    ` · 押金 ${formatMoney(change.depositAmount)}`}
-                  {change.rentCycle &&
-                    ` · ${rentCycleLabels[change.rentCycle]}`}
-                  {change.endDate !== undefined &&
-                    ` · ${change.endDate ? '到期日 ' + formatDate(change.endDate) : '不定期'}`}
-                  {change.paymentDay !== undefined &&
-                    ` · 付款日 ${change.paymentDay} 日`}
-                  {change.waterUnitPrice !== undefined &&
-                    ` · 水费 ${formatMoney(change.waterUnitPrice)}/吨`}
-                  {change.powerUnitPrice !== undefined &&
-                    ` · 电费 ${formatMoney(change.powerUnitPrice)}/度`}
-                  {change.fees !== undefined && ' · 附加费已变更'}
-                </p>
-                {canAmend &&
-                  lease.editableRentChangeIds?.includes(change.id) && (
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        size="small"
-                        fill="outline"
-                        disabled={cancel.isPending}
-                        onClick={() => setEditing(change)}
-                      >
-                        修改调整
-                      </Button>
-                      <Button
-                        size="small"
-                        fill="none"
-                        color="danger"
-                        disabled={cancel.isPending}
-                        onClick={() => void handleCancel(change)}
-                      >
-                        撤销变更
-                      </Button>
-                    </div>
-                  )}
+              <div className="record-row" key={change.id + String(cancel.isPending)}>
+                <SwipeAction
+                  className="select-none"
+                  aria-label={`${formatDate(change.effectiveDate)} 起的合同变更 · ${change.reason}`}
+                  rightActions={
+                    !cancel.isPending && canAmend && lease.editableRentChangeIds?.includes(change.id)
+                      ? [
+                          {
+                            key: 'edit', color:'primary',
+                            text: '修改调整',
+                            
+                            onClick: () => setEditing(change),
+                          },
+                          {
+                            key: 'cancel',
+                            text: '撤销变更',
+                            color: 'danger',
+                            
+                            onClick: () => void handleCancel(change),
+                          },
+                        ]
+                      : []
+                  }
+                >
+                  <div className="record-title">
+                    {change.depositAmount !== undefined
+                      ? '押金调整'
+                      : change.endDate !== undefined
+                        ? '租期调整'
+                        : '租金及费用调整'}{' '}
+                    · {formatDate(change.effectiveDate)} 起
+                    {change.cancelledAt
+                      ? ' · 已撤销'
+                      : change.effectiveDate > businessToday()
+                        ? ' · 待生效'
+                        : ''}
+                    {!change.cancelledAt && change.correctedAt && ' · 已更正'}
+                  </div>
+                  <p className="meta-text">
+                    {change.reason}
+                    {change.recordedAt &&
+                      ' · 登记于 ' + formatDateTime(change.recordedAt)}
+                    {change.autoRenew !== undefined &&
+                      (change.autoRenew ? ' · 到期自动续住' : ' · 不自动续住')}
+                    {change.previousEndDate !== undefined &&
+                      ' · 原到期日 ' +
+                        (change.previousEndDate
+                          ? formatDate(change.previousEndDate)
+                          : '不定期')}
+                    {change.rentAmount !== undefined &&
+                      change.previousRentAmount !== undefined &&
+                      ' · 原租金 ' + formatMoney(change.previousRentAmount)}
+                    {change.previousDepositAmount !== undefined &&
+                      ' · 原押金 ' + formatMoney(change.previousDepositAmount)}
+                    {change.rentAmount !== undefined &&
+                      ` · 每期租金 ${formatMoney(change.rentAmount)}`}
+                    {change.depositAmount !== undefined &&
+                      ` · 押金 ${formatMoney(change.depositAmount)}`}
+                    {change.rentCycle &&
+                      ` · ${rentCycleLabels[change.rentCycle]}`}
+                    {change.endDate !== undefined &&
+                      ` · ${change.endDate ? '到期日 ' + formatDate(change.endDate) : '不定期'}`}
+                    {change.paymentDay !== undefined &&
+                      ` · 付款日 ${change.paymentDay} 日`}
+                    {change.waterUnitPrice !== undefined &&
+                      ` · 水费 ${formatMoney(change.waterUnitPrice)}/吨`}
+                    {change.powerUnitPrice !== undefined &&
+                      ` · 电费 ${formatMoney(change.powerUnitPrice)}/度`}
+                    {change.fees !== undefined && ' · 附加费已变更'}
+                  </p>
+                </SwipeAction>
               </div>
             ))}
             {lease.amendments.map((item) => (
               <div className="record-row" key={item.id}>
-                <div className="record-title">
-                  {item.correction ? '录入更正' : '原合同续约'} ·{' '}
-                  {formatDateTime(item.createdAt)}
-                </div>
-                <p className="meta-text mt-1">
-                  {item.correction?.reason ??
-                    '合同条款已变更，历史版本已保留。'}
-                </p>
-                {item.correction?.statementId &&
-                  hasPermission(user, 'bill:view') && (
-                    <Button
-                      size="small"
-                      fill="none"
-                      className="brand-foreground"
-                      color="primary"
-                      onClick={() =>
-                        void navigate(`/bills/${item.correction?.statementId}`)
-                      }
-                    >
-                      查看差额账单
-                    </Button>
+                <SwipeAction
+                  className="select-none"
+                  aria-label={`录入更正 ${formatDateTime(item.createdAt)} 的操作`}
+                  rightActions={
+                    item.correction?.statementId &&
+                    hasPermission(user, 'bill:view')
+                      ? [
+                          {
+                            key: 'bill', color:'primary',
+                            text: '查看差额账单',
+                            onClick: () =>
+                              void navigate(
+                                `/bills/${item.correction?.statementId}`,
+                              ),
+                          },
+                        ]
+                      : []
+                  }
+                >
+                  <div className="record-title">
+                    {item.correction ? '录入更正' : '原合同续约'} ·{' '}
+                    {formatDateTime(item.createdAt)}
+                  </div>
+                  <p className="meta-text mt-1">
+                    {item.correction?.reason ??
+                      '合同条款已变更，历史版本已保留。'}
+                  </p>
+                  {item.correction && (
+                    <DescriptionList
+                      items={correctionChanges(item.before, item.after).map(
+                        (change) => ({
+                          label: change.label,
+                          value: `${change.before} → ${change.after}`,
+                        }),
+                      )}
+                    />
                   )}
-                {item.correction && (
-                  <DescriptionList
-                    items={correctionChanges(item.before, item.after).map(
-                      (change) => ({
-                        label: change.label,
-                        value: `${change.before} → ${change.after}`,
-                      }),
-                    )}
-                  />
-                )}
+                </SwipeAction>
               </div>
             ))}
           </div>

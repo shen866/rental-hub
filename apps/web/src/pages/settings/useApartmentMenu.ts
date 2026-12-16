@@ -1,5 +1,6 @@
 import {
   BillOutline,
+  UnorderedListOutline,
   PayCircleOutline,
   FileOutline,
   TeamOutline,
@@ -11,11 +12,49 @@ import {
   KeyOutline,
   LocationOutline,
 } from 'antd-mobile-icons';
+import { useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 
+/** 工作台、功能面板和桌面侧栏共用同一组本寓首页入口。 */
+export function useApartmentPages() {
+  const { user, apartment } = useAuth();
+  const { propertyId } = useParams();
+  const base = '/apartments/' + propertyId;
+  return apartment || propertyId
+    ? [
+        {
+          title: '房间',
+          path: apartment ? '/apartments' : base + '/rooms',
+          icon: UnorderedListOutline,
+          visible: hasPermission(user, 'room:view'),
+        },
+        {
+          title: '租约',
+          path: apartment ? '/leases' : base + '/leases',
+          icon: FileOutline,
+          visible:
+            hasPermission(user, 'lease:view') ||
+            hasPermission(user, 'lease:manage'),
+        },
+        {
+          title: '账单',
+          path: apartment ? '/bills' : base + '/bills',
+          icon: BillOutline,
+          visible: hasPermission(user, 'bill:view'),
+        },
+        {
+          title: apartment ? '管理' : '公寓档案',
+          path: apartment ? '/more' : base,
+          icon: SetOutline,
+          visible: !!apartment || hasPermission(user, 'apartment:view'),
+        },
+      ].filter((item) => item.visible)
+    : [];
+}
+
 /** 经营事项、核账和公寓管理分别按当前成员权限展示，零待办时仍能找到历史记录。 */
-export default function useApartmentMenu() {
+export default function useApartmentMenu(compact = false) {
   const { user, apartment } = useAuth();
 
   if (!apartment) return [];
@@ -85,31 +124,31 @@ export default function useApartmentMenu() {
       items: [
         {
           path: '/apartments/' + apartment.apartmentId,
-          label: '公寓档案与拿房合同',
+          label: compact ? '公寓档案' : '公寓档案与拿房合同',
           icon: LocationOutline,
           visible: can('apartment:view'),
         },
         {
           path: '/settings/team',
-          label: '成员与角色',
+          label: compact ? '成员管理' : '成员与角色',
           icon: TeamOutline,
           visible: apartment.isOwner || can('user:manage'),
         },
         {
           path: '/settings/system',
-          label: '经营设置',
+          label: '公寓配置',
           icon: SetOutline,
           visible: apartment.isOwner || can('settings:manage'),
         },
         {
           path: '/settings/fee-types',
-          label: '合同内附加费类型',
+          label: compact ? '附加费类型' : '合同内附加费类型',
           icon: BillOutline,
           visible: can('settings:manage'),
         },
         {
           path: '/people',
-          label: '租客与房东档案',
+          label: compact ? '租客与房东' : '租客与房东档案',
           icon: UserOutline,
           visible: can('data:purge'),
         },

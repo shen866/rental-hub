@@ -4,7 +4,7 @@ import {
   useExpensesControllerRetryFailure,
   type BillingAttempt,
 } from '@rental-hub/api-client';
-import RecordActions from '../../components/RecordActions/RecordActions';
+import ActionCard from '../../components/ActionCard';
 import {
   formatBillingFailureReason,
   formatDate,
@@ -12,7 +12,7 @@ import {
   getErrorMessage,
 } from '../../lib/format';
 
-/** 展示单笔出账失败原因，并通过滑动操作执行幂等重试。 */
+/** 展示单笔出账失败原因，并从操作菜单执行幂等重试。 */
 export default function BillingFailureItem({
   record,
   target,
@@ -42,15 +42,16 @@ export default function BillingFailureItem({
   const retry = kind === 'RECEIVABLE' ? billsRetry : expensesRetry;
 
   return (
-    <RecordActions
-      className="scope-record-swipe-record [border-top:1px_solid_var(--line)] [-webkit-user-select:none] select-none first:border-t-0"
-      rightActions={
+    <ActionCard
+      aria-label={`${target} ${record.targetId.slice(0, 8)} 出账失败的操作`}
+      className="[--adm-card-padding-inline:0]"
+      actions={
         canManage
           ? [
               {
                 key: 'retry',
                 text: retry.isPending ? '重试中' : '重试出账',
-                color: 'primary',
+                disabled: retry.isPending,
                 onClick: () => {
                   if (!retry.isPending) retry.mutate({ id: record.id });
                 },
@@ -59,7 +60,7 @@ export default function BillingFailureItem({
           : []
       }
     >
-      <div className="min-h-12 py-4 px-0 [.scope-record-swipe-record:first-child_&]:pt-0 [.scope-record-swipe-record:last-child_&]:pb-0">
+      <div className="min-h-12">
         <strong className="record-title">
           {target} {record.targetId.slice(0, 8)}
         </strong>
@@ -74,6 +75,6 @@ export default function BillingFailureItem({
           失败时间 {formatDateTime(record.createdAt)}
         </p>
       </div>
-    </RecordActions>
+    </ActionCard>
   );
 }
