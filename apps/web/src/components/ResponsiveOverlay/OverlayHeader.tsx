@@ -19,7 +19,7 @@ export default function OverlayHeader({
   return (
     <header
       ref={ref}
-      className={`sticky top-0 z-2 flex min-h-15 shrink-0 items-center justify-between gap-2 border-b border-line bg-surface ${className}`}
+      className={`sticky top-0 z-2 page-header-row min-h-15 shrink-0 border-b border-line bg-surface ${className}`}
     >
       <Heading className="m-0 min-w-0 py-3 text-ui-title [overflow-wrap:anywhere]">
         {title}
@@ -28,7 +28,7 @@ export default function OverlayHeader({
         <Button
           size="large"
           fill="none"
-          className="shrink-0"
+          className="col-start-3 ms-2"
           aria-label={`关闭${title}`}
           onClick={onClose}
         >

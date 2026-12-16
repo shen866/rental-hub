@@ -52,33 +52,23 @@ export default function PrimaryPageLayout({
         }
       >
         <div
-          className={
-            'primary-page-inner min-h-13 items-center ' +
-            (identity?.centered
-              ? 'grid grid-cols-[44px_minmax(0,1fr)_44px] gap-1'
-              : 'flex justify-between ' + (compact ? 'gap-1' : 'gap-3'))
-          }
+          className="primary-page-inner page-header-row min-h-13"
+          data-centered={compact || undefined}
         >
           {identity?.back}
           <h1
             aria-label={title}
-            className={
-              'min-w-0 whitespace-nowrap leading-ui-display font-semibold' +
-              (identity?.centered
-                ? ' text-center truncate'
-                : compact
-                  ? ' flex-1'
-                  : '')
-            }
+            title={title}
+            className="min-w-0 truncate leading-ui-display font-semibold"
           >
             {identity?.label ? (
               <button
                 type="button"
                 onClick={identity.inspect}
                 aria-label={title + '，核对当前公寓'}
-                className="block max-w-full p-0 bg-transparent border-0 text-ink text-left"
+                className="block w-full p-0 bg-transparent border-0 text-ink text-center"
               >
-                <span>{title}</span>
+                <span className="block truncate">{title}</span>
                 <span className="block mt-0.5 text-ui-meta text-muted font-normal">
                   {identity.label}
                 </span>
@@ -87,8 +77,12 @@ export default function PrimaryPageLayout({
               title
             )}
           </h1>
-          {actions}
-          {identity?.menu}
+          {(actions || identity?.menu) && (
+            <div className="page-header-actions">
+              {actions}
+              {identity?.menu}
+            </div>
+          )}
         </div>
       </header>
       <div className="primary-page-inner page-sections pt-(--section-gap)">

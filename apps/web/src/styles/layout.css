@@ -9,6 +9,30 @@
       calc(var(--page-gutter) + env(safe-area-inset-right, 0px));
   }
 
+  .page-header-row {
+    @apply grid items-center;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+
+    &[data-centered] {
+      --side-width: var(--field-height);
+      grid-template-columns: var(--side-width) minmax(0, 1fr) var(--side-width);
+      text-align: center;
+
+      /* 两侧等宽，长标题也不会随右侧操作数量偏移。 */
+      &:has(.page-header-actions > button ~ button) {
+        --side-width: calc(2 * var(--field-height));
+      }
+
+      & .page-header-actions > button {
+        @apply w-(--field-height) px-0;
+      }
+    }
+  }
+
+  .page-header-actions {
+    @apply col-start-3 flex items-center justify-end;
+  }
+
   .page-header-tool {
     @apply shrink-0 min-h-11 min-w-11 grid place-content-center justify-items-center gap-0.5 p-0 border-0 bg-transparent text-brand-ink text-ui-meta rounded-lg active:bg-surface-info;
   }

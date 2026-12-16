@@ -27,6 +27,39 @@ const statement = {
   ],
 };
 
+/** 标题相对整栏居中，左右按钮保留独立热区。 */
+async function verifyPageHeader(page) {
+  const header = page.locator('header').filter({ has: page.locator('h1') });
+  const layout = await header.evaluate((bar) => {
+    const bounds = bar.getBoundingClientRect();
+    const title = bar.querySelector('h1').getBoundingClientRect();
+    const buttons = [...bar.querySelectorAll('button')]
+      .filter((button) => !button.closest('h1'))
+      .map((button) => button.getBoundingClientRect());
+    return {
+      centered:
+        Math.abs(title.left + title.right - bounds.left - bounds.right) <= 1,
+      readable: title.width > 0 && bar.scrollWidth <= bar.clientWidth,
+      accessible:
+        buttons.length > 0 &&
+        buttons.every(
+          (box, index) =>
+            box.width >= 44 &&
+            box.height >= 44 &&
+            box.left >= bounds.left &&
+            box.right <= bounds.right &&
+            (box.right <= title.left || box.left >= title.right) &&
+            (!index || buttons[index - 1].right <= box.left),
+        ),
+    };
+  });
+  assert.deepEqual(
+    layout,
+    { centered: true, readable: true, accessible: true },
+    page.url(),
+  );
+}
+
 /** 只加载生产构建与合成数据，校验小屏和桌面共用的控件行为。 */
 async function verifyControls(width, colorScheme) {
   const page = await browser.newPage({
@@ -74,6 +107,7 @@ async function verifyControls(width, colorScheme) {
   await page.goto('http://ui.test/a/fixture/leases');
   await page.getByText('尚无租约记录').waitFor();
   assert.equal(await page.getByText('找找其他的吧').count(), 0);
+  await verifyPageHeader(page);
   const create = button('创建租约');
   const before = await create.boundingBox();
   await button('筛选').click();
@@ -105,6 +139,7 @@ async function verifyControls(width, colorScheme) {
   assert.equal(new URL(page.url()).search, '');
   await page.goto('http://ui.test/a/fixture/finance/bills');
   await page.getByText('待收金额').waitFor();
+  await verifyPageHeader(page);
   const amounts = page.getByText('¥12,345,678.90', { exact: true });
   assert.equal(await amounts.count(), 4);
   for (const amount of await amounts.all()) {
@@ -140,6 +175,7 @@ async function verifyControls(width, colorScheme) {
     assert.equal(await page.getByText('找找其他的吧').count(), 0);
     assert.equal(await button('清除筛选条件').count(), 0);
     assert.equal(page.url(), 'https://ui.test/a/fixture' + url);
+    await verifyPageHeader(page);
     const back = await button('返回').boundingBox();
     assert.ok(back.width >= 44 && back.height >= 44);
   }
@@ -147,6 +183,7 @@ async function verifyControls(width, colorScheme) {
   const fee = page.getByLabel('附加费类型 物业管理费 的操作');
   const rename = fee.getByRole('button', { name: '改名' });
   await fee.scrollIntoViewIfNeeded();
+  await verifyPageHeader(page);
   const row = await fee.boundingBox();
   assert.ok((await rename.boundingBox()).x >= row.x + row.width - 1);
   if (width === 768) {
@@ -185,6 +222,46 @@ async function verifyControls(width, colorScheme) {
   await page.goto('https://ui.test/a/fixture/operations/bookings/collect');
   await button('返回预订').click();
   await page.getByText('暂无预订记录').waitFor();
+  await mockApartment(page, [], {
+    name: '超长公寓名称'.repeat(12),
+    address: '测试路'.repeat(20),
+  });
+  await page.goto('https://ui.test/a/fixture/dashboard');
+  await page.getByText('当前岗位没有业务权限，请联系公寓所有者。').waitFor();
+  await verifyPageHeader(page);
+  if (width < 1024) {
+    await button('全部功能').click();
+    const close = button('关闭全部功能');
+    await close.waitFor();
+    assert.ok(
+      await close.evaluate((el) => {
+        const heading = el.closest('header').querySelector('h1, h2');
+        return (
+          heading.getBoundingClientRect().right <
+          el.getBoundingClientRect().left
+        );
+      }),
+    );
+    await close.click();
+  }
+  await page.route('**/staff/auth/{apartments,invitations}', (route) =>
+    route.fulfill({ json: { data: [] } }),
+  );
+  await page.route('**/staff/auth/access', (route) =>
+    route.fulfill({ json: { data: { grants: ['admin'] } } }),
+  );
+  await page.goto('https://ui.test/my-apartments');
+  await button('系统管理').waitFor();
+  const heading = await page
+    .getByRole('heading', { name: '我的公寓', exact: true })
+    .boundingBox();
+  const accountNav = await page
+    .getByRole('navigation', { name: '账号导航' })
+    .boundingBox();
+  assert.ok(
+    heading.x + heading.width <= accountNav.x &&
+      accountNav.x + accountNav.width <= width,
+  );
   await page.close();
 }
 

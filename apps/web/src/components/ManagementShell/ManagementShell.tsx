@@ -58,7 +58,7 @@ export default function ManagementShell() {
     else back(dashboard);
   }
   const identity = property && (
-    <span className="flex min-w-0 items-center gap-1">
+    <span className="flex min-w-0 items-center justify-center gap-1">
       <span className="truncate">{property.name}</span>
       {property.address && (
         <span className="max-w-[46%] shrink-0 truncate">
@@ -172,7 +172,6 @@ export default function ManagementShell() {
                 <LeftOutline aria-hidden="true" />
               </button>
             ),
-            centered: isDashboard,
             menu: !desktop && (
               <ApartmentNavigator
                 pages={tabs}

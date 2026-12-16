@@ -129,11 +129,12 @@ export default function DetailPageLayout({
       ) : (
         <header className={styles.header} ref={headerRef ?? ownHeaderRef}>
           <NavBar
-            className={`page-navbar ${styles.inner}`}
+            className={`page-header-row page-navbar ${styles.inner}`}
+            data-centered=""
             back={null}
             right={
-              identity && (
-                <div className="flex items-center justify-end">
+              (identity?.inspect || (inShell && identity?.menu)) && (
+                <div className="page-header-actions">
                   {identity.inspect && (
                     <Button
                       size="large"
