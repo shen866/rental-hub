@@ -36,7 +36,20 @@ async function verifyPageHeader(page) {
     const buttons = [...bar.querySelectorAll('button')]
       .filter((button) => !button.closest('h1'))
       .map((button) => button.getBoundingClientRect());
+    const row = bar.querySelector('.page-header-row');
+    const start =
+      row.getBoundingClientRect().left +
+      parseFloat(getComputedStyle(row).paddingLeft);
+    const back = bar.querySelector('button[aria-label="返回"]');
+    const target = back.getBoundingClientRect();
+    const icon = back.querySelector('svg').getBoundingClientRect();
     return {
+      backAligned:
+        Math.abs(target.left - start) < 0.5 &&
+        target.width === 44 &&
+        target.height === 44 &&
+        Math.abs(icon.left + icon.right - 2 * start - 44) < 1 &&
+        Math.abs(icon.top + icon.bottom - 2 * bounds.top - 52) < 1,
       centered:
         Math.abs(title.left + title.right - bounds.left - bounds.right) <= 1,
       readable: title.width > 0 && bar.scrollWidth <= bar.clientWidth,
@@ -55,7 +68,7 @@ async function verifyPageHeader(page) {
   });
   assert.deepEqual(
     layout,
-    { centered: true, readable: true, accessible: true },
+    { backAligned: true, centered: true, readable: true, accessible: true },
     page.url(),
   );
 }
@@ -176,8 +189,6 @@ async function verifyControls(width, colorScheme) {
     assert.equal(await button('清除筛选条件').count(), 0);
     assert.equal(page.url(), 'https://ui.test/a/fixture' + url);
     await verifyPageHeader(page);
-    const back = await button('返回').boundingBox();
-    assert.ok(back.width >= 44 && back.height >= 44);
   }
   await page.goto('https://ui.test/a/fixture/manage/fee-types');
   const fee = page.getByLabel('附加费类型 物业管理费 的操作');

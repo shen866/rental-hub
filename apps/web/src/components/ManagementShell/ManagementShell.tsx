@@ -130,7 +130,7 @@ export default function ManagementShell() {
             back: (
               <button
                 type="button"
-                className={styles.back}
+                className="page-header-back"
                 disabled={isDashboard && busy}
                 onClick={goBack}
                 aria-label="返回"

@@ -29,6 +29,10 @@
     }
   }
 
+  .page-header-back {
+    @apply grid size-(--field-height) shrink-0 place-items-center rounded-lg border-0 bg-transparent p-0 text-[22px] text-ink active:bg-surface-info;
+  }
+
   .page-header-actions {
     @apply col-start-3 flex items-center justify-end;
   }

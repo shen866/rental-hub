@@ -151,20 +151,20 @@ export default function DetailPageLayout({
             }
             left={
               onBack && (
-                <Button
+                <button
+                  type="button"
+                  className="page-header-back"
                   ref={(button) => {
                     // NavBar 的左侧插槽自带按钮角色，保留内部原生按钮作为唯一返回入口。
-                    const slot = button?.nativeElement?.parentElement;
+                    const slot = button?.parentElement;
                     if (slot?.getAttribute('role') === 'button')
                       slot.removeAttribute('role');
                   }}
-                  fill="none"
-                  size="large"
                   aria-label={backLabel}
                   onClick={onBack}
                 >
                   <LeftOutline aria-hidden="true" />
-                </Button>
+                </button>
               )
             }
           >
