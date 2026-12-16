@@ -88,9 +88,16 @@ export default function RoomOverviewPage() {
         <p className="supporting-text">当前账号没有创建租约的权限。</p>
       ) : (
         <>
-          <p className="supporting-text">
-            {'选择可出租房间，下一步填写租客和租期。'}
-          </p>
+          <section className="review-summary">
+            <strong>选择签约房间</strong>
+            <span>
+              起租 {availableFrom ?? today()}
+              {availableTo && ` 至 ${availableTo}`}
+            </span>
+            <span className="basis-full">
+              点选房间填写租约，可在筛选中调整租期。
+            </span>
+          </section>
           <RoomOverviewFilterDrawer
             filters={filters}
             onApply={setSelection}

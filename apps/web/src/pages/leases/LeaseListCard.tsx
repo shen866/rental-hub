@@ -7,7 +7,7 @@ import type {
 import { useBusinessNavigate } from '../../lib/businessRoutes';
 import ActionCard from '../../components/ActionCard';
 import { mobileStatusColor } from '../../lib/status-color';
-import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
+import { formatDate, formatMoney } from '../../lib/format';
 import { leaseStatusLabels } from '../../lib/labels';
 
 /** 将命中的第一段原文标亮，保留其余文本和原始大小写。 */
@@ -72,9 +72,6 @@ export default function LeaseListCard({
               {highlightMatch(lease.ref, keyword)}
             </span>
           </div>
-          <p className="m-0 text-ui-meta text-muted">
-            签约日期 {formatDateTime(lease.createdAt).split(' ')[0]}
-          </p>
         </div>
         <div className="ml-3 flex shrink-0 items-center gap-1 text-muted">
           <Tag
@@ -90,7 +87,7 @@ export default function LeaseListCard({
           />
         </div>
       </header>
-      <div className="mt-2 flex flex-wrap items-end gap-2">
+      <div className="mt-3 flex flex-wrap items-end gap-2">
         <div className="flex min-w-0 flex-1 basis-auto flex-wrap items-end gap-2 tabular-nums">
           <strong className="text-xl leading-ui-display whitespace-nowrap">
             {formatMoney(lease.monthlyFixedAmount)}
@@ -98,7 +95,9 @@ export default function LeaseListCard({
           <span className="text-ui-meta text-muted">每月固定费用</span>
         </div>
         {pending !== undefined && (
-          <span className="ml-auto text-muted text-ui-meta">
+          <span
+            className={`ml-auto text-ui-secondary ${hasBalance ? 'text-status-warning font-semibold' : 'text-muted'}`}
+          >
             {hasBalance
               ? '未结清 ' + formatMoney(pending.pending)
               : '账单已结清'}

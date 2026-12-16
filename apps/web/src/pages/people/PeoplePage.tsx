@@ -100,7 +100,7 @@ export default function PeoplePage() {
     if (!canDelete || removeTenant.isPending) return;
     if (
       await confirmDeletion(
-        `永久删除租客「${person.name || '待补录'}」？`,
+        `永久删除租客「$<span className="inline-flex items-center gap-3"><span className="record-icon" aria-hidden="true">{person.name?.slice(0,1) || label.slice(0,1)}</span>{person.name || '待补录'}</span>」？`,
         (apartment
           ? '公寓「' + apartment.name + ' · ' + apartment.address + '」内，'
           : '') +
@@ -157,7 +157,11 @@ export default function PeoplePage() {
             <List.Item
               key={person.id}
               className="continuous-list-row"
-              description={maskPhone(person.phone) || '未填写手机号'}
+              extra={
+                <span className="text-ui-secondary text-muted">
+                  {maskPhone(person.phone) || '未填写手机号'}
+                </span>
+              }
               onClick={() => setSelected({ kind, person })}
             >
               {person.name || '待补录'}

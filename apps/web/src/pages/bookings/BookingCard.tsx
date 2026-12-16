@@ -66,7 +66,7 @@ export default function BookingCard({
   const confirmClose = async () => {
     if (
       await Dialog.confirm({
-        content: `结束“${booking.contactName ?? '历史预订'}”的预订？`,
+        content: `结束“${booking.contactName ?? (maskPhone(booking.phone) || '未登记姓名')}”的预订？`,
         confirmText: '结束预订',
       })
     )
@@ -76,7 +76,7 @@ export default function BookingCard({
   async function handleDelete() {
     if (
       await confirmDeletion(
-        `永久删除「${booking.contactName ?? '历史预订'}」的预订？`,
+        `永久删除「${booking.contactName ?? (maskPhone(booking.phone) || '未登记姓名')}」的预订？`,
         booking.paymentId
           ? '预订将永久删除，已转入租约的付款继续归属该租约。'
           : '联系人、预订和该预订的定金登记将一起删除，无法恢复。',
@@ -110,7 +110,7 @@ export default function BookingCard({
   return (
     <>
       <ActionCard
-        aria-label={`预订 ${booking.contactName ?? '历史预订'} 的操作`}
+        aria-label={`预订 ${booking.contactName ?? (maskPhone(booking.phone) || '未登记姓名')} 的操作`}
         onView={() => setShowDetails(true)}
         actions={[
           ...(open && canSign
@@ -136,8 +136,15 @@ export default function BookingCard({
               <CalendarOutline aria-hidden="true" />
             </span>
             <div className="[overflow-wrap:anywhere] record-identity">
-              <h3>{booking.contactName ?? '历史预订'}</h3>
-              <p>{maskPhone(booking.phone) || '未填写手机号'}</p>
+              <h3>
+                {booking.contactName ??
+                  (maskPhone(booking.phone) || '未登记姓名')}
+              </h3>
+              <p>
+                {booking.contactName
+                  ? maskPhone(booking.phone) || '未填写手机号'
+                  : '未登记姓名'}
+              </p>
             </div>
             <Tag
               className="status-tag"
@@ -171,7 +178,12 @@ export default function BookingCard({
         <div className="grid min-w-0 gap-3">
           <Card
             className="card-frame"
-            title={<h2>{booking.contactName ?? '历史预订'}</h2>}
+            title={
+              <h2>
+                {booking.contactName ??
+                  (maskPhone(booking.phone) || '未登记姓名')}
+              </h2>
+            }
             extra={<Tag fill="outline">{status}</Tag>}
           >
             <DescriptionList

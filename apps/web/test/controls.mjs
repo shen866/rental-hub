@@ -226,7 +226,8 @@ async function verifyControls(width, colorScheme) {
   const input = page.getByPlaceholder('输入新名称');
   assert.equal(await input.inputValue(), '物业管理费');
   assert.ok(await input.evaluate((el) => el === document.activeElement));
-  await button('取消').click();
+  await button('关闭修改附加费类型').click();
+  await button('新增类型').click();
   assert.equal(await page.getByPlaceholder('输入类型名称').inputValue(), '');
   await button('添加').click();
   await page.getByText('请输入附加费类型名称').waitFor();

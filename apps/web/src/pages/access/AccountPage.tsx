@@ -103,7 +103,15 @@ export default function AccountPage() {
               }
               onClick={() => void navigate('/account/phone')}
             >
-              {user?.smsRegistered ? '更换手机号' : '绑定手机号'}
+              <span
+                className={
+                  user?.smsRegistered
+                    ? undefined
+                    : 'font-semibold text-brand-ink'
+                }
+              >
+                {user?.smsRegistered ? '更换手机号' : '绑定手机号'}
+              </span>
             </List.Item>
           )}
         </List>
@@ -111,7 +119,7 @@ export default function AccountPage() {
         <Button
           block
           color="danger"
-          fill="outline"
+          fill="none"
           onClick={async () => {
             if (await Dialog.confirm({ content: '确认退出当前账号？' }))
               signOut();

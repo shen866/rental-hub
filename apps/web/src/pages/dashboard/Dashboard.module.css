@@ -10,9 +10,9 @@
     color: var(--summary-ink);
   }
   .entries {
-    @apply grid grid-cols-2 auto-rows-fr gap-px bg-line rounded-xl overflow-hidden tabular-nums;
+    @apply grid h-full grid-cols-2 auto-rows-fr gap-px bg-line rounded-xl overflow-hidden tabular-nums;
     & a {
-      @apply flex flex-col gap-1.5 min-w-0 px-3 py-3 bg-surface text-ink no-underline hover:bg-surface-info active:bg-surface-info;
+      @apply flex flex-col justify-center gap-1.5 min-w-0 px-3 py-3 bg-surface text-ink no-underline hover:bg-surface-info active:bg-surface-info;
       overflow-wrap: anywhere;
       &:last-child:nth-child(odd) {
         grid-column: 1 / -1;

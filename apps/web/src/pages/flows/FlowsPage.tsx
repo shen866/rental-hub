@@ -254,13 +254,13 @@ export default function FlowsPage() {
           onRetry={() => void list.refetch()}
         >
           {desktop ? (
-            <div className="bg-surface border border-solid border-line rounded-ui-card overflow-auto">
+            <div className="bg-surface border border-solid border-line rounded-ui-card overflow-auto max-w-260 mx-auto w-full">
               <table
                 className="continuous-list continuous-list-table w-full [border-collapse:separate] [border-spacing:0] text-left [&_caption]:absolute
                 [&_caption]:[clip-path:inset(50%)] [&_caption]:w-0.25 [&_caption]:h-0.25
                 [&_caption]:overflow-hidden [&_th]:[border-bottom:var(--list-divider)]
                 [&_th]:text-ui-meta
-                [&_th]:bg-page [&_th]:text-muted [&_td:nth-child(4)]:text-right
+                [&_th]:bg-surface-info [&_th]:text-muted [&_td:nth-child(4)]:text-right
                 [&_td:nth-child(4)]:whitespace-nowrap [&_th:nth-child(4)]:text-right
                 [&_th:nth-child(4)]:whitespace-nowrap [&_small]:block [&_small]:text-muted [&_small]:mt-1
                 [&_tbody_tr:focus-within]:[background:var(--adm-color-fill-content)]"

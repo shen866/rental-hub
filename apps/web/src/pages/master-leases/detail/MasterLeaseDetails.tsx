@@ -261,7 +261,7 @@ export default function MasterLeaseDetails({
         headerClassName="section-heading"
         title={<h2>{isCurrent ? '当前拿房合同' : '历史合同'}</h2>}
       >
-        <div className="flex flex-wrap items-start gap-x-8 gap-y-3 tabular-nums border-0 border-b border-solid border-line pb-4 mb-2 md:mb-4">
+        <div className="flex flex-wrap items-start gap-x-8 gap-y-3 tabular-nums bg-surface-info rounded-lg p-3 mb-2 md:mb-4">
           <div className="grow basis-full md:basis-auto">
             <span className="metric-label">合同起止</span>
             <span className="metric-value">

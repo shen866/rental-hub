@@ -421,12 +421,14 @@ export default function TeamManagement({
           }
         >
           {data && (
-            <p className="supporting-text">
+            <p className="review-summary mb-3">
               成员 {data.members.length} /{' '}
               {data.memberLimit < 0 ? '不限' : data.memberLimit} 人
               {data.memberLimit >= 0 && data.members.length >= data.memberLimit
                 ? ' · 已达上限'
-                : ''}
+                : data.memberLimit >= 0
+                  ? ` · 剩余 ${data.memberLimit - data.members.length} 个名额`
+                  : ''}
             </p>
           )}
           {tab === 'members' && data && (

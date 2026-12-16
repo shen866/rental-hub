@@ -14,7 +14,7 @@ export default function TaskLinks({
     <div
       role="group"
       aria-label={label}
-      className="flex flex-wrap items-stretch bg-surface card-frame lg:hidden"
+      className="flex flex-wrap items-stretch -my-1.5 lg:hidden"
     >
       {items.map((item) => (
         <BusinessLink

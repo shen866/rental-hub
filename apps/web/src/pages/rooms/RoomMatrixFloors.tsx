@@ -37,11 +37,18 @@ export default function RoomMatrixFloors<T extends MatrixRoom>({
           aria-label={floor === null ? '楼层未填' : `${floor} 层`}
         >
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 text-ui-secondary text-muted">
+            <h3 className="flex flex-wrap items-center gap-2 text-ui-secondary text-muted">
               {floor === null ? '未分配楼层' : `${floor} 层`}
               <span className="font-normal text-ui-meta">
                 {floorRooms.length} 间
               </span>
+              {matrixProps.showListingInfo && !matrixProps.onOpen && (
+                <span className="text-ui-meta text-status-warning">
+                  空置{' '}
+                  {floorRooms.filter((room) => room.status === 'VACANT').length}{' '}
+                  间
+                </span>
+              )}
             </h3>
             {onToggleFloor && (
               <Button

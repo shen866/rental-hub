@@ -188,6 +188,17 @@ export default function MeterReadingsPage() {
             )}
           </div>
         )}
+        {rooms.isSuccess &&
+          visibleTasks.some((task) => task.readingStatus === 'OVERDUE') && (
+            <p className="rounded-lg bg-(--surface-warning) text-status-warning px-3 py-2 text-ui-secondary">
+              当前列表中有{' '}
+              {
+                visibleTasks.filter((task) => task.readingStatus === 'OVERDUE')
+                  .length
+              }{' '}
+              个逾期任务，请优先抄表。
+            </p>
+          )}
         <AsyncContent
           loading={rooms.isLoading}
           error={rooms.error}

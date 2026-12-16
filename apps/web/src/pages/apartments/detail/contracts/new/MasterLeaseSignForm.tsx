@@ -109,7 +109,10 @@ export default function MasterLeaseSignForm({
           </Form.Submit>
         }
       >
-        <Form.Section title="房东与合同期限">
+        <Form.Section
+          title="房东与合同期限"
+          note="合同开始日用于确定租期，实际接管情况请单独填写。"
+        >
           <Form.Item
             name="landlordId"
             label="房东"
@@ -152,7 +155,10 @@ export default function MasterLeaseSignForm({
             </Form.Item>
           )}
         </Form.Section>
-        <Form.Section title="租金与付款约定">
+        <Form.Section
+          title="租金与付款约定"
+          note="起收租日期决定从哪天开始计租，付款日为每期约定的支付日期。"
+        >
           <Form.Item
             name="rentAmount"
             label="每月租金"

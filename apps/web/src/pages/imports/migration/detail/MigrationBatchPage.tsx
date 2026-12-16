@@ -348,7 +348,7 @@ export default function MigrationBatchPage() {
   return (
     <DetailPageLayout
       inShell
-      title={batch?.fileName ?? '迁入详情'}
+      title="迁入详情"
       back="/imports/migration"
       tabs={
         batch && batchReady
@@ -445,6 +445,30 @@ export default function MigrationBatchPage() {
       >
         {batch && panel === 'overview' && (
           <MigrationBatchSummary batch={batch}>
+            {editable && !canConfirm && (
+              <div
+                className="grid w-full gap-1 rounded-lg p-3 bg-(--surface-warning) text-status-warning text-ui-secondary"
+                role="status"
+              >
+                <strong>暂时无法迁入</strong>
+                {!batch.totalRows && <span>请先添加台账记录。</span>}
+                {!!batch.failedRows && (
+                  <span>
+                    {batch.failedRows} 行未通过校验，请修正后重新核对。
+                  </span>
+                )}
+                {!!batch.workbookReview?.issues.length && (
+                  <span>
+                    请先处理 {batch.workbookReview.issues.length} 项原表问题。
+                  </span>
+                )}
+                {extra > 0 && (
+                  <span>
+                    房间额度不足，还差 {extra} 间。请调整额度或减少新增房间。
+                  </span>
+                )}
+              </div>
+            )}
             {smart && (
               <>
                 <Overview smart={smart} />
@@ -640,25 +664,28 @@ export default function MigrationBatchPage() {
             <SendOutline aria-hidden="true" />
             确认迁入
           </Button>
-          <Button
-            size="middle"
-            color="danger"
-            fill="outline"
-            block
-            loading={removeBatch.isPending}
-            disabled={removeBatch.isPending || confirmBatch.isPending}
-            onClick={async () => {
-              if (
-                await Dialog.confirm({
-                  content: '删除整个待提交批次？',
-                })
-              )
-                removeBatch.mutate({ batchId });
-            }}
-          >
-            <DeleteOutline aria-hidden="true" />
-            删除批次
-          </Button>
+          <details className="secondary-actions">
+            <summary>更多批次操作</summary>
+            <Button
+              size="middle"
+              color="danger"
+              fill="outline"
+              block
+              loading={removeBatch.isPending}
+              disabled={removeBatch.isPending || confirmBatch.isPending}
+              onClick={async () => {
+                if (
+                  await Dialog.confirm({
+                    content: `删除「${batch.fileName}」的整个待提交批次？共 ${batch.totalRows} 行。`,
+                  })
+                )
+                  removeBatch.mutate({ batchId });
+              }}
+            >
+              <DeleteOutline aria-hidden="true" />
+              删除批次
+            </Button>
+          </details>
         </div>
       )}
       <input

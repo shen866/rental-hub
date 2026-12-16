@@ -105,6 +105,8 @@ export default function LeaseCreateForm({
   const navigate = useBusinessNavigate();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<LeaseForm>();
+  const rent = Form.useWatch<string>('rentAmount', form);
+  const deposit = Form.useWatch<string>('roomDepositAmount', form);
   const leaseStart = Form.useWatch<string>('startDate', form);
   const termMonths = Form.useWatch<string>('termMonths', form);
   const leaseEnd = leaseEndDate(leaseStart, termMonths);
@@ -347,7 +349,11 @@ export default function LeaseCreateForm({
         }
       >
         <div className="card-frame bg-surface">
-          <Form.Section title="租客与租期" columns={2}>
+          <Form.Section
+            title="租客与租期"
+            note="先确认起租日和租期，再核对到期日。"
+            columns={2}
+          >
             <Form.Item
               name="tenantName"
               label="租客姓名"
@@ -522,6 +528,24 @@ export default function LeaseCreateForm({
               />
             </Form.Item>
           </Form.Section>
+          <section className="review-summary mx-4 mb-4" aria-label="签约核对">
+            <strong className="basis-full">{room.roomNo} · 签约核对</strong>
+            <span>
+              月租{' '}
+              {rent && Number.isFinite(Number(rent))
+                ? formatMoney(Number(rent))
+                : '待填写'}
+            </span>
+            <span>
+              房租押金{' '}
+              {deposit && Number.isFinite(Number(deposit))
+                ? formatMoney(Number(deposit))
+                : '待填写'}
+            </span>
+            <span className="basis-full">
+              另请核对附加费、水电单价和入住读数。
+            </span>
+          </section>
         </div>
       </Form>
     </DetailPageLayout>

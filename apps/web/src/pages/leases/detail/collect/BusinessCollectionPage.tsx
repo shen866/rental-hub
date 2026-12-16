@@ -250,11 +250,18 @@ export default function BusinessCollectionPage({
               {heading}
             </h2>
             {booking && (
-              <p className="text-muted text-ui-secondary">
-                {[booking.contactName, booking.roomLabel, booking.checkInDate]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
+              <div className="grid gap-1 mt-3 text-ui-secondary text-muted">
+                <span>
+                  预订人 ·
+                  <strong className="text-ink">
+                    {booking.contactName || '未登记姓名'}
+                  </strong>
+                </span>
+                {booking.roomLabel && <span>房间 · {booking.roomLabel}</span>}
+                {booking.checkInDate && (
+                  <span>计划入住 · {booking.checkInDate}</span>
+                )}
+              </div>
             )}
             {(booking || transfer) && (
               <p

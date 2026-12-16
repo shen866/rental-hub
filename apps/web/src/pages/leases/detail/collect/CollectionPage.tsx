@@ -208,10 +208,20 @@ export default function CollectionPage({
     statements.isSuccess &&
     receiptCents > 0 &&
     Number.isFinite(receiptCents) && (
-      <span className="meta-text" aria-live="polite">
-        预计核销 {formatMoney(Math.min(receiptCents, allocatableCents) / 100)} ·
-        未分配转预付款{' '}
-        {formatMoney(Math.max(receiptCents - allocatableCents, 0) / 100)}
+      <span className="review-summary mt-2" aria-live="polite">
+        <span>
+          预计核销 {formatMoney(Math.min(receiptCents, allocatableCents) / 100)}
+        </span>
+        <strong
+          className={
+            receiptCents > allocatableCents
+              ? 'text-status-warning'
+              : 'text-muted'
+          }
+        >
+          未分配转预付款{' '}
+          {formatMoney(Math.max(receiptCents - allocatableCents, 0) / 100)}
+        </strong>
       </span>
     );
   const leaseLabel = [contract?.room?.roomNo, contract?.tenant?.name]
@@ -486,7 +496,7 @@ export default function CollectionPage({
                   {singleBill && !unavailableIds.length
                     ? '账单待收金额'
                     : hasBills
-                      ? '所选账单待收合计'
+                      ? `所选 ${selected.length} 张账单待收合计`
                       : '租约待收合计'}
                 </span>
                 <strong className="text-income text-ui-metric leading-ui-display">

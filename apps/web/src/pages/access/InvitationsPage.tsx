@@ -65,12 +65,19 @@ export default function InvitationsPage() {
               className="card-frame break-all"
               key={item.id}
               title={item.name}
+              extra={
+                <span className="text-brand-ink text-ui-secondary">
+                  查看邀请 ›
+                </span>
+              }
             >
-              <strong>{item.address}</strong>
+              <p className="supporting-text">{item.address}</p>
               <p>
                 {item.inviter} 邀请你加入，岗位为{item.roles.join('、')}
               </p>
-              <p>有效期至 {formatDateTime(item.expiresAt)}</p>
+              <p className="meta-text mt-2">
+                有效期至 {formatDateTime(item.expiresAt)}
+              </p>
             </ActionCard>
           ))}
         </AsyncContent>

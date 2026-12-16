@@ -71,9 +71,15 @@ export default function BatchReviewIssues({
   return (
     <section className={styles.issuePanel}>
       <h2>
-        校验问题 <small>{count}</small>
+        校验问题 <small>{count || (batch.failedRows ? '明细待核对' : 0)}</small>
       </h2>
-      {!count && <p>未发现校验问题。</p>}
+      {!count && (
+        <p>
+          {batch.failedRows
+            ? '存在未通过校验的记录，请检查台账记录或重新上传。'
+            : '未发现校验问题。'}
+        </p>
+      )}
       {mappings.map((message, i) => (
         <article key={i}>
           <SwipeAction

@@ -52,6 +52,7 @@ export default function SetupPage() {
 
   return (
     <div className="page-sections max-w-155 my-[clamp(var(--space-16),5vh,64px)] mx-auto px-(--page-gutter)">
+      <strong className="text-brand-ink text-ui-title">Rental Hub</strong>
       <Card
         className="card-frame"
         headerClassName="section-heading"
@@ -78,7 +79,7 @@ export default function SetupPage() {
           }
         >
           <Form.Section title={'系统管理员'}>
-            <div className="form-field-pair">
+            <div className="grid sm:grid-cols-2">
               <Form.Item
                 name="account"
                 label="管理员手机号"
@@ -110,6 +111,7 @@ export default function SetupPage() {
               <Form.Item
                 name="password"
                 label="登录密码"
+                description="8–72 位，包含字母和数字"
                 rules={[
                   { required: true },
                   { min: 8, max: 72 },
@@ -119,7 +121,7 @@ export default function SetupPage() {
                 <Input
                   className="field-input"
                   type="password"
-                  placeholder="8–72 位，包含字母和数字"
+                  placeholder="请输入登录密码"
                 />
               </Form.Item>
               <Form.Item

@@ -127,13 +127,14 @@ export default function ChangePasswordPage() {
           <Form.Item
             name="newPassword"
             label="新密码"
+            description="8–72 位，包含字母和数字"
             rules={[{ required: true }]}
           >
             <Input
               className="field-input"
               type="password"
               autoComplete="new-password"
-              placeholder="8–72 位，包含字母和数字"
+              placeholder="请输入新密码"
             />
           </Form.Item>
           <Form.Item

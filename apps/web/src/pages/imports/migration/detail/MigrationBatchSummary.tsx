@@ -44,6 +44,7 @@ export default function MigrationBatchSummary({
         {label}
       </span>
 
+      <h2 className="mt-2 break-all">{batch.fileName}</h2>
       <p className="[margin:4px_0_0] text-[13px] text-muted">
         更新于 {formatDateTime(batch.updatedAt)}
       </p>
@@ -52,14 +53,15 @@ export default function MigrationBatchSummary({
           共 {batch.totalRows} 行
         </p>
       )}
-      {(batch.failedRows > 0 || (batch.errors?.length ?? 0) > 0) && (
-        <p className="[color:var(--adm-color-danger)] [margin:4px_0_0] text-[13px]">
-          {batch.failedRows > 0
-            ? `${batch.failedRows} 行校验失败`
-            : '批次校验失败'}
-          {batch.status === 'PENDING' && '，请核对后提交。'}
-        </p>
-      )}
+      {(batch.status !== 'PENDING' || !batch.failedRows) &&
+        (batch.failedRows > 0 || (batch.errors?.length ?? 0) > 0) && (
+          <p className="[color:var(--adm-color-danger)] [margin:4px_0_0] text-[13px]">
+            {batch.failedRows > 0
+              ? `${batch.failedRows} 行校验失败`
+              : '批次校验失败'}
+            {batch.status === 'PENDING' && '，请核对后提交。'}
+          </p>
+        )}
       <div className="[[data-final=true]>&]:justify-center flex flex-wrap gap-2 mt-4">
         {children}
       </div>

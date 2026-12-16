@@ -94,7 +94,7 @@ export default function LoginPage() {
       <section
         className="[background-image:url(./pages/dashboard/apartment-floor-plan.svg),var(--summary-gradient)] bg-no-repeat [background-position:right_bottom,center] [background-size:auto_78%,cover] [color:var(--summary-ink)]
         [padding:calc(var(--space-32)_+_env(safe-area-inset-top,0px))_var(--space-32)_42px]
-        [&_h1]:mt-[clamp(40px,10vh,92px)] [&_h1]:text-ui-metric [&_h1]:leading-ui-display [&_h1]:font-bold
+        [&_h1]:mt-[clamp(28px,6vh,72px)] [&_h1]:text-ui-metric [&_h1]:leading-ui-display [&_h1]:font-bold
         lg:p-11"
       >
         <div className="flex items-center gap-2 text-ui-title font-bold">
@@ -170,14 +170,14 @@ export default function LoginPage() {
           )}
         </Form>
         {status.data?.data.smsEnabled && (
-          <div className="flex flex-wrap justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-y-1 mt-2 pt-2 border-0 border-t border-solid border-line">
             {(['password', 'login', 'recover'] as const)
               .filter((v) => v !== mode)
               .map((v) => (
                 <Button
                   size="small"
                   key={v}
-                  fill="none"
+                  fill={v === 'recover' ? 'none' : 'outline'}
                   color="primary"
                   disabled={busy}
                   onClick={() => {

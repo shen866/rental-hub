@@ -124,6 +124,7 @@ export default function ApartmentManagementPage({
               {settings.data && (
                 <Card className="card-frame" title="本公寓经营设置">
                   <Form
+                    inlineFooter
                     className="card-full-width"
                     initialValues={settings.data.data}
                     onValuesChange={() => setDirty(true)}
@@ -151,7 +152,8 @@ export default function ApartmentManagementPage({
                     }
                   >
                     <p className="px-4 supporting-text">
-                      提前天数可设置为 0 至 30 天，填 0 表示当天。
+                      可提前 0 至 30 天，填 0 表示当天。例如每月 10 日付款，提前
+                      4 天即 6 日出账。
                     </p>
                     <div className="form-field-pair">
                       {[

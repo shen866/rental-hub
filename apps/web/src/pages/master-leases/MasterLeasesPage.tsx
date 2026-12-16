@@ -8,7 +8,8 @@ import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import PrimaryPageLayout from '../../components/PrimaryPageLayout';
 import useCardList from '../../hooks/useCardList';
 import { useBusinessNavigate } from '../../lib/businessRoutes';
-import { formatDate } from '../../lib/format';
+import { formatDate, formatMoney } from '../../lib/format';
+import { rentAmountLabels } from './rent-amount-label';
 import { masterLeaseStatusLabels } from '../../lib/labels';
 import { hasPermission } from '../../lib/permissions';
 
@@ -49,9 +50,16 @@ export default function MasterLeasesPage() {
                       : masterLeaseStatusLabels[lease.status]
                   }
                   description={
-                    formatDate(lease.startDate) +
-                    ' 至 ' +
-                    (lease.endDate ? formatDate(lease.endDate) : '不定期')
+                    <>
+                      <div className="text-ui-body text-ink">
+                        {rentAmountLabels[lease.rentCycle]}{' '}
+                        <strong>{formatMoney(lease.rentAmount)}</strong> ·
+                        付款日 {lease.paymentDay} 日
+                      </div>
+                      {formatDate(lease.startDate) +
+                        ' 至 ' +
+                        (lease.endDate ? formatDate(lease.endDate) : '不定期')}
+                    </>
                   }
                   onClick={() => void navigate('/master-leases/' + lease.id)}
                 >

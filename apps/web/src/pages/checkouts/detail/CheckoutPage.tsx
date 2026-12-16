@@ -224,17 +224,20 @@ export default function CheckoutPage() {
                     </Button>
                   ))}
                 {canVoid && (
-                  <Button
-                    size="middle"
-                    block
-                    color="danger"
-                    fill="outline"
-                    loading={voidMutation.isPending}
-                    onClick={() => setVoidVisible(true)}
-                  >
-                    <StopOutline aria-hidden="true" />
-                    作废结算
-                  </Button>
+                  <details className="secondary-actions">
+                    <summary>更多结算操作</summary>
+                    <Button
+                      size="middle"
+                      block
+                      color="danger"
+                      fill="outline"
+                      loading={voidMutation.isPending}
+                      onClick={() => setVoidVisible(true)}
+                    >
+                      <StopOutline aria-hidden="true" />
+                      作废结算
+                    </Button>
+                  </details>
                 )}
               </>
             )}

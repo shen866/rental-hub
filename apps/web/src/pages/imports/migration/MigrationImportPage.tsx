@@ -156,8 +156,8 @@ export default function MigrationImportPage({
             </div>
             <p className="supporting-text mb-4">
               {'迁入「' + apartment.name + ' · ' + apartment.address + '」。'}
-              支持系统模板或自有台账。上传 .xlsx 文件（最大 5
-              MB）后可调整字段映射。
+              已有台账可选智能识别，标准格式可选上传系统模板。请使用 .xlsx
+              文件（最大 5 MB）后可调整字段映射。
             </p>
             <div className="grid grid-cols-2 gap-2 [&>button:first-child]:col-span-full">
               <Button
@@ -195,9 +195,9 @@ export default function MigrationImportPage({
             </div>
           </section>
           <section className="card-frame bg-surface p-4 md:p-5">
-            <h2>在线填写</h2>
+            <h2>无文件 · 在线填写</h2>
             <p className="supporting-text mb-4">
-              逐项录入公寓、房间、租约和账单，草稿可在迁入批次中继续办理。
+              手动录入房间、租约和账单。草稿可在迁入批次中继续办理。
             </p>
             <Button
               size="small"

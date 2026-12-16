@@ -18,11 +18,14 @@ export default function MonthlyExpenseStats({
       className="min-w-0 p-4 rounded-ui-card bg-surface border border-solid border-line tabular-nums"
       aria-label="本月应付概览"
     >
-      <time className="block mb-2 text-muted text-ui-meta" dateTime={period}>
+      <time
+        className="block mb-2 text-brand-ink font-semibold text-ui-secondary"
+        dateTime={period}
+      >
         {period.replace('-', ' 年 ')} 月
       </time>
       <dl
-        className="flex flex-wrap [&>div]:flex-[1_0_auto] gap-3 m-0 [&_dd]:text-expense
+        className="flex flex-wrap [&>div]:flex-[1_0_auto] gap-3 m-0 [&>div:last-child_dd]:text-expense
         [&_dt]:text-muted [&_dt]:text-ui-meta [&_dd]:[margin:var(--space-4)_0_0] [&_dd]:text-ui-metric
         [&_dd]:font-semibold [&_dd]:whitespace-nowrap [&_dd]:leading-ui-display"
       >

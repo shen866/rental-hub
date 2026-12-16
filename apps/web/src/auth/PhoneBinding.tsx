@@ -73,10 +73,13 @@ export default function PhoneBinding() {
       label={user?.smsRegistered ? '更换手机号' : '绑定手机号'}
       onClose={busy ? undefined : returnToAccount}
     >
-      <p className="supporting-text">
-        当前账号 {maskPhone(user?.account)}
-        。验证成功后需重新登录，公寓与角色保持不变。原号码无法使用时请联系系统管理员核验身份。
+      <p className="review-summary">
+        当前账号 <strong>{maskPhone(user?.account)}</strong>
       </p>
+      <p className="supporting-text mt-2">
+        变更后需重新登录，公寓与角色保持不变。
+      </p>
+      <p className="meta-text">原号码无法使用时，请联系系统管理员核验身份。</p>
       <Form
         form={form}
         onValuesChange={() => setDirty(true)}

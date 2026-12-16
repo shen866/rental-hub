@@ -58,7 +58,7 @@ export default function SystemRoleList({
         )}
       </div>
       <div className="continuous-list card-frame overflow-hidden bg-surface">
-        <div className="continuous-list-row continuous-list-padded">
+        <div className="continuous-list-row continuous-list-padded bg-surface-info">
           <div className="flex items-center gap-2">
             <strong className="record-title">系统管理员</strong>
             <Tag className="status-tag" color="var(--brand-ink)">
@@ -89,7 +89,7 @@ export default function SystemRoleList({
                 )}
               </div>
             </div>
-            <span className="shrink-0 text-ui-secondary text-muted tabular-nums">
+            <span className="shrink-0 text-ui-secondary text-brand-ink font-semibold tabular-nums">
               {role.assigned.toLocaleString('zh-CN')} 人
             </span>
           </SystemListRow>

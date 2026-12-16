@@ -186,6 +186,7 @@ export default function ImportModelPage() {
   const busy = toggle.isPending || select.isPending || remove.isPending;
   const data = query.data?.data;
   const models = data?.models ?? [];
+  const primary = models.find((item) => item.isDefault);
   const confirmDelete = async (item: ImportModelViewDto) => {
     if (
       await Dialog.confirm({
@@ -237,6 +238,22 @@ export default function ImportModelPage() {
                 ? '开启后，所有经办人的智能导入都会在本地识别存疑时调用默认模型。'
                 : '请先添加模型配置，再开启大模型建议。'}
             </p>
+            <div className="review-summary my-3">
+              <strong>
+                默认模型 · {primary?.name || primary?.model || '未指定'}
+              </strong>
+              {primary && (
+                <span>{primary.hasKey ? '密钥已保存' : '未配置密钥'}</span>
+              )}
+            </div>{' '}
+            <div className="flex items-start gap-2 text-sm leading-relaxed text-muted">
+              <CheckShieldOutline
+                className="mt-0.5 shrink-0 text-brand-ink"
+                fontSize={18}
+                aria-hidden="true"
+              />
+              仅向模型发送表头业务词、坐标和类型，不发送原文件或数据行。建议需人工复核。
+            </div>{' '}
           </div>
           <div className="flex items-center justify-between gap-3">
             <h2 className="m-0 text-base font-semibold">
@@ -333,14 +350,6 @@ export default function ImportModelPage() {
               </ActionCard>
             );
           })}
-          <div className="flex items-start gap-2 text-sm leading-relaxed text-muted">
-            <CheckShieldOutline
-              className="mt-0.5 shrink-0 text-brand-ink"
-              fontSize={18}
-              aria-hidden="true"
-            />
-            仅向模型发送表头业务词、坐标和类型，不发送原文件或数据行。建议需人工复核。
-          </div>
         </AsyncContent>
       )}
     </DetailPageLayout>

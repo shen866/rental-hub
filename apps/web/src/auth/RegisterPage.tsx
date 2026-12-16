@@ -51,6 +51,9 @@ export default function RegisterPage() {
   return (
     <DetailPageLayout title="手机号注册" back="/login">
       <div className="w-full mx-auto max-w-140 card-frame bg-surface p-4">
+        <strong className="block text-brand-ink text-ui-title mb-2">
+          Rental Hub
+        </strong>
         <p className="supporting-text mb-3">
           手机号将作为登录账号，用于接收改密验证码。已注册的号码请直接登录。
         </p>
@@ -106,6 +109,7 @@ export default function RegisterPage() {
           <Form.Item
             name="password"
             label="登录密码"
+            description="8–72 位，包含字母和数字"
             rules={[
               {
                 required: true,
@@ -120,7 +124,7 @@ export default function RegisterPage() {
               className="field-input"
               type="password"
               autoComplete="new-password"
-              placeholder="8–72 位，包含字母和数字"
+              placeholder="请输入登录密码"
             />
           </Form.Item>
           <Form.Item

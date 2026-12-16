@@ -263,7 +263,12 @@ export default function ResponsiveOverlay({
     const focused = lastInput.current;
     if (!returnFocus.current && document.activeElement instanceof HTMLElement)
       returnFocus.current = document.activeElement;
-    (focused?.isConnected ? focused : element).focus({ preventScroll: true });
+    const initial = element.querySelector<HTMLElement>(
+      'input[data-initial-focus], [data-initial-focus] input',
+    );
+    (focused?.isConnected ? focused : (initial ?? element)).focus({
+      preventScroll: true,
+    });
     lastInput.current = null;
   }, []);
 

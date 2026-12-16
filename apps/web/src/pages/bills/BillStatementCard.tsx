@@ -55,15 +55,17 @@ export default function BillStatementCard({
       </header>
       <dl
         className="record-amounts [&_dt]:mb-0.5 [&_dt]:text-ui-meta [&_dt]:leading-tight [&_dt]:text-muted
-            [&_dd]:m-0 [&_dd]:text-xl [&_dd]:leading-tight [&_dd]:font-semibold [&_dd]:tabular-nums"
+            [&_dd]:m-0 [&_dd]:whitespace-nowrap [&_dd]:leading-tight [&_dd]:font-semibold [&_dd]:tabular-nums"
       >
         <div>
           <dt>账单总金额</dt>
-          <dd className="text-ink">{formatMoney(statement.totalAmount)}</dd>
+          <dd className="text-ink text-ui-body">
+            {formatMoney(statement.totalAmount)}
+          </dd>
         </div>
         <div className="text-right">
           <dt>待收金额</dt>
-          <dd className="text-income">
+          <dd className="text-income text-xl">
             {formatMoney(statement.collectibleAmount)}
           </dd>
         </div>

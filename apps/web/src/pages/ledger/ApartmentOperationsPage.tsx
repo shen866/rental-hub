@@ -53,7 +53,7 @@ export default function ApartmentOperationsPage() {
           {summary && (
             <>
               <div className="[background:var(--summary-gradient)] [color:var(--summary-ink)] p-4 rounded-ui-summary text-ui-meta tabular-nums">
-                <p>经营毛利</p>
+                <p>经营毛利 · 按经营归属月</p>
                 <strong className="text-ui-total leading-ui-display font-bold">
                   {formatMoney(summary.grossProfit)}
                 </strong>
@@ -74,6 +74,9 @@ export default function ApartmentOperationsPage() {
               </div>
               <div className="grid gap-3 mt-3 md:grid-cols-2 tabular-nums [&_dl]:m-0 [&_dl]:grid [&_dl]:gap-y-3 [&_dl>div]:flex [&_dl>div]:flex-wrap [&_dl>div]:gap-x-3 [&_dl>div]:justify-between [&_dt]:text-muted [&_dd]:m-0 [&_dd]:font-semibold">
                 <Card className="card-frame" title="账期收付进度">
+                  <p className="supporting-text mb-3">
+                    按账单归属期间核对收付进度，与资金实际发生月份可能不同。
+                  </p>
                   <dl>
                     <div>
                       <dt>账期应收</dt>

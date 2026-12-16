@@ -42,12 +42,12 @@ export default function RoomMatrix<T extends MatrixRoom>({
     hover:bg-[color:color-mix(in_srgb,currentColor_7%,var(--surface))]
     focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary
     aria-pressed:border-primary aria-pressed:[box-shadow:inset_0_0_0_1px_var(--adm-color-primary)]
-    box-border ${showListingInfo ? 'min-h-22 gap-1' : 'min-h-16'} w-full justify-center rounded-ui-card px-2.5 py-1`;
+    box-border ${showListingInfo ? 'min-h-24 gap-1.5' : 'min-h-16'} w-full justify-center rounded-ui-card px-2.5 py-1`;
   return (
     <div
       className={
         showListingInfo
-          ? 'grid gap-1.5 grid-cols-[repeat(auto-fill,minmax(min(100%,132px),1fr))]'
+          ? 'grid gap-2 grid-cols-[repeat(auto-fill,minmax(min(100%,148px),1fr))]'
           : 'grid gap-1.5 grid-cols-[repeat(auto-fill,minmax(min(100%,108px),1fr))]'
       }
     >
@@ -65,12 +65,17 @@ export default function RoomMatrix<T extends MatrixRoom>({
         const content = (
           <>
             <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-1">
-              <strong className="flex min-w-0 items-center gap-1 text-ink text-ui-body leading-ui-body tabular-nums">
+              <strong className="flex min-w-0 items-center gap-1 text-ink text-ui-section leading-ui-body tabular-nums">
                 <span className="truncate" title={room.roomNo}>
                   {room.roomNo}
                 </span>
-                {selected && (
-                  <CheckOutline className="shrink-0" aria-hidden="true" />
+                {selectedIds && (
+                  <span
+                    aria-hidden="true"
+                    className={`grid size-4 shrink-0 place-items-center rounded border border-solid ${selected ? 'border-primary bg-primary text-white' : 'border-line bg-surface'}`}
+                  >
+                    {selected && <CheckOutline />}
+                  </span>
                 )}
               </strong>
               {(room.hasOpenBooking || maintaining) && (
@@ -111,7 +116,7 @@ export default function RoomMatrix<T extends MatrixRoom>({
             </div>
             {showListingInfo && (
               <span className="text-ink flex w-full flex-wrap items-baseline justify-between gap-x-1 whitespace-nowrap text-ui-meta leading-4">
-                <span className="text-muted">目标</span>
+                <span className="text-muted">目标月租</span>
                 <b
                   className="tabular-nums"
                   title={rent ? `月租 ${rent}` : undefined}

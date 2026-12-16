@@ -150,9 +150,12 @@ export default function CheckoutsPage() {
                       </h2>
                     }
                   >
-                    <p>退租日期 {formatDate(row.terminateDate)}</p>
+                    <p className="text-ui-secondary text-muted">
+                      {row.leaseId ? '租客退租' : '房东退房'} ·{' '}
+                      {formatDate(row.terminateDate)}
+                    </p>
                     {row.settlement && (
-                      <p>
+                      <p className="review-summary mt-2">
                         结算净额{' '}
                         {formatMoney(row.settlement.settlementNetAmount)}
                       </p>

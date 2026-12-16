@@ -51,6 +51,7 @@ export default function WorkOrderCreatePage() {
       Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
   });
   const pending = mutations.create.isPending;
+  const affectsRental = Form.useWatch<boolean>('affectsRental', form);
   const types = Form.useWatch<Values['type']>('type', form);
   const selectedType = types?.[0] ?? initialType;
   /** 只替换空白或仍由系统生成的事项，保留用户手动编辑的内容。 */
@@ -157,6 +158,14 @@ export default function WorkOrderCreatePage() {
             >
               <Switch />
             </Form.Item>
+            {affectsRental && selectedRooms.length > 0 && (
+              <p
+                role="status"
+                className="mx-4 px-3 py-2 rounded-lg text-ui-secondary text-status-warning bg-(--surface-warning)"
+              >
+                本工单完成前，已选的 {selectedRooms.length} 间房将暂停新签。
+              </p>
+            )}
           </Form.Section>
           <Form.Section title="办理要求">
             <Form.Item

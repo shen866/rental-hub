@@ -107,7 +107,7 @@ export default function DepositsPage() {
                 ...(canTenant && canLandlord
                   ? [
                       {
-                        label: '押金净头寸',
+                        label: '押金净头寸（租客减房东）',
                         value:
                           tenantComplete && landlordComplete
                             ? formatMoney(tenantTotal - landlordTotal)
@@ -118,7 +118,7 @@ export default function DepositsPage() {
               ].map(({ label, value }) => (
                 <div key={label} className="flex-[1_0_7rem] min-w-max">
                   <dt className="metric-label">{label}</dt>
-                  <dd className="text-lg font-semibold tabular-nums m-0 whitespace-nowrap">
+                  <dd className="text-lg text-brand-ink font-semibold tabular-nums m-0 whitespace-nowrap">
                     {value}
                   </dd>
                 </div>

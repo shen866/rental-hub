@@ -11,14 +11,19 @@ export default function NotFoundPage() {
         status="info"
         title={<h1>页面不存在</h1>}
         description={
-          <Button
-            size="middle"
-            color="primary"
-            fill="solid"
-            onClick={() => void navigate('/', { replace: true })}
-          >
-            返回公寓列表
-          </Button>
+          <div className="grid justify-items-center gap-3">
+            <p className="supporting-text">
+              链接可能已失效，请检查地址或重新选择公寓。
+            </p>
+            <Button
+              size="middle"
+              color="primary"
+              fill="solid"
+              onClick={() => void navigate('/', { replace: true })}
+            >
+              返回公寓列表
+            </Button>
+          </div>
         }
       />
     </main>

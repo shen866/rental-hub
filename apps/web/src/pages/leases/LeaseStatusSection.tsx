@@ -2,7 +2,7 @@ import { Button, Card, Tag } from 'antd-mobile';
 import { useBusinessNavigate } from '../../lib/businessRoutes';
 import type { LeaseListItemResponseDto } from '@rental-hub/api-client';
 import { businessToday, formatDate, formatMoney } from '../../lib/format';
-import { leaseStatusLabels } from '../../lib/labels';
+import { leaseStatusLabels, rentCycleLabels } from '../../lib/labels';
 import { mobileStatusColor } from '../../lib/status-color';
 import LeaseCheckoutPlanActions from './LeaseCheckoutPlanActions';
 import { isCheckoutSettlementDue } from './lease';
@@ -10,6 +10,9 @@ import { isCheckoutSettlementDue } from './lease';
 type StatusLease = Pick<
   LeaseListItemResponseDto,
   | 'id'
+  | 'rentCycle'
+  | 'rentAmount'
+  | 'depositAmount'
   | 'status'
   | 'startDate'
   | 'endDate'
@@ -106,6 +109,15 @@ export default function LeaseStatusSection({
           </Tag>
         </div>
         <p className="text-muted text-ui-secondary">{detail}</p>
+        <div className="review-summary">
+          <span>
+            {rentCycleLabels[lease.rentCycle]}租金{' '}
+            <strong>{formatMoney(lease.rentAmount)}</strong>
+          </span>
+          <span>
+            合同押金 <strong>{formatMoney(lease.depositAmount)}</strong>
+          </span>
+        </div>
         {staged && (
           <p className="text-muted text-ui-secondary">迁入资料待确认</p>
         )}

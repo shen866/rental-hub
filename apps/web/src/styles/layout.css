@@ -85,7 +85,7 @@
   }
 
   .card-grid {
-    @apply grid gap-2;
+    @apply grid gap-3 lg:gap-4;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   }
 
@@ -194,6 +194,9 @@
   }
 
   .list-toolbar {
+    @variant lg {
+      flex-wrap: wrap;
+    }
     @apply flex items-center gap-2;
     & > button {
       @apply shrink-0 whitespace-nowrap;

@@ -133,12 +133,17 @@ export default function LeaseTransferPlanForm({
           </Form.Submit>
         }
       >
+        <div className="review-summary mx-4">
+          {(date ?? minDate) <= businessToday()
+            ? '登记后立即进入换房办理，请核对原房间和目标房间。'
+            : '本次只预留新房，交接时再办理换房。'}
+        </div>
         {sourceField}
         <Form.Item
           name="handoverDate"
           label="约定换房日"
           rules={[{ required: true }]}
-          description="登记后将预留新房，取消计划释放房间。可按实际交接日期补办。"
+          description="取消计划会释放预留房间。可按实际交接日期补办。"
         >
           <DateField minDate={earliest} />
         </Form.Item>

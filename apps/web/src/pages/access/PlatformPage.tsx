@@ -317,7 +317,7 @@ export default function PlatformPage({
         >
           {stats && can('overview') && (!section || section === 'quotas') && (
             <Card className="card-frame" title="系统概览">
-              <div className="grid grid-cols-3 gap-3 tabular-nums">
+              <div className="grid grid-cols-3 gap-3 tabular-nums rounded-lg p-3 bg-surface-info text-brand-ink">
                 {[
                   ['用户', stats.users],
                   ['公寓', stats.apartments],
@@ -335,7 +335,15 @@ export default function PlatformPage({
                 达到上限 · 用户 {stats.fullUsers} 人，成员 {stats.fullMembers}{' '}
                 套，房间 {stats.fullRooms} 套
               </p>
-              <p>超额公寓 {stats.exceeded} 套</p>
+              <p
+                className={
+                  stats.exceeded
+                    ? 'text-status-warning font-semibold'
+                    : 'text-muted'
+                }
+              >
+                超额公寓 {stats.exceeded} 套
+              </p>
             </Card>
           )}
           {(!items.length && !can('overview') && !can('health')) ||
@@ -372,6 +380,9 @@ export default function PlatformPage({
           {selected && section === 'quotas' && defaults.data && (
             <>
               <Card title="系统默认配额" className="card-frame">
+                <p className="supporting-text mb-2">
+                  按账号核对可拥有的公寓数，按公寓核对成员和房间上限。
+                </p>
                 <p>拥有公寓 {limit(defaults.data.data.apartments)} 套</p>
                 <p>
                   新建公寓 · 成员 {limit(defaults.data.data.members)} 人 · 房间{' '}
@@ -427,49 +438,62 @@ export default function PlatformPage({
           )}
           {selected && section === 'accounts' && users.data && (
             <>
-              {can('admin') &&
-                appeals.data?.data.map((request) => {
-                  const owner = users.data?.data.find(
-                    (u) => u.id === request.userId,
-                  );
-                  if (!owner) return null;
-                  return (
-                    <ActionCard
-                      key={request.id}
-                      className="card-frame"
-                      aria-label={'换号申诉 · ' + owner.username}
-                      actions={[true, false].map((enabled) => ({
-                        key: String(enabled),
-                        text: enabled ? '已独立核验本人，批准换号' : '拒绝申请',
-                        danger: enabled,
-                        onClick: () =>
-                          setAction({
-                            title:
-                              owner.username +
-                              (enabled
-                                ? ' · 确认已独立核验身份，换至 ' +
-                                  maskPhone(request.phone) +
-                                  ' 并注销旧会话'
-                                : ' · 拒绝换号'),
-                            run: (reason) =>
-                              platformControllerReviewAppeal(request.id, {
-                                enabled,
-                                reason,
+              {can('admin') && !!appeals.data?.data.length && (
+                <details className="secondary-actions">
+                  <summary>
+                    待处理换号申诉 · {appeals.data.data.length} 项
+                  </summary>
+                  <div className="grid gap-2 mb-3">
+                    {appeals.data.data.map((request) => {
+                      const owner = users.data?.data.find(
+                        (u) => u.id === request.userId,
+                      );
+                      if (!owner) return null;
+                      return (
+                        <ActionCard
+                          key={request.id}
+                          className="card-frame"
+                          aria-label={'换号申诉 · ' + owner.username}
+                          actions={[true, false].map((enabled) => ({
+                            key: String(enabled),
+                            text: enabled
+                              ? '已独立核验本人，批准换号'
+                              : '拒绝申请',
+                            danger: enabled,
+                            onClick: () =>
+                              setAction({
+                                title:
+                                  owner.username +
+                                  (enabled
+                                    ? ' · 确认已独立核验身份，换至 ' +
+                                      maskPhone(request.phone) +
+                                      ' 并注销旧会话'
+                                    : ' · 拒绝换号'),
+                                run: (reason) =>
+                                  platformControllerReviewAppeal(request.id, {
+                                    enabled,
+                                    reason,
+                                  }),
                               }),
-                          }),
-                      }))}
-                    >
-                      <strong>换号申诉 · {owner.username}</strong>
-                      <p>
-                        {maskPhone(owner.account)} → {maskPhone(request.phone)}
-                      </p>
-                      <p className="supporting-text">
-                        请通过原有可信渠道核验本人，不能只凭新号码批准。有效至{' '}
-                        {dayjs(request.expiresAt).format('YYYY-MM-DD HH:mm')}
-                      </p>
-                    </ActionCard>
-                  );
-                })}
+                          }))}
+                        >
+                          <strong>换号申诉 · {owner.username}</strong>
+                          <p>
+                            {maskPhone(owner.account)} →{' '}
+                            {maskPhone(request.phone)}
+                          </p>
+                          <p className="supporting-text">
+                            请通过原有可信渠道核验本人，不能只凭新号码批准。有效至{' '}
+                            {dayjs(request.expiresAt).format(
+                              'YYYY-MM-DD HH:mm',
+                            )}
+                          </p>
+                        </ActionCard>
+                      );
+                    })}
+                  </div>
+                </details>
+              )}
               <SystemUserList
                 users={users.data.data}
                 selfId={self.data?.data.id}
@@ -599,15 +623,21 @@ export default function PlatformPage({
                 >
                   <div className="flex justify-between gap-2">
                     <strong className="break-all">{a.name}</strong>
-                    <span className="whitespace-nowrap">
+                    <span
+                      className={
+                        a.suspended
+                          ? 'text-status-error font-semibold whitespace-nowrap'
+                          : 'text-status-success whitespace-nowrap'
+                      }
+                    >
                       {a.suspended ? '已停用' : '正常'}
                     </span>
                   </div>
                   <p className="break-all">
                     所有者 {a.owner} · {a.address}
-                    <span className="block mt-2">
-                      成员 {usage(a.memberCount, a.members)} · 房间{' '}
-                      {usage(a.roomCount, a.rooms)}
+                    <span className="review-summary mt-2">
+                      <span>成员 {usage(a.memberCount, a.members)}</span>
+                      <span>房间 {usage(a.roomCount, a.rooms)}</span>
                     </span>
                     {intervals.map((interval) => (
                       <span className="block" key={interval.suspendedAt}>
@@ -631,6 +661,9 @@ export default function PlatformPage({
                 onChange={setKeyword}
                 placeholder="搜索操作、原因或人员编号"
               />
+              <p className="supporting-text my-2">
+                当前结果 {matchingLogs?.length ?? 0} 条
+              </p>
               {can('exportAudit') && (
                 <Button
                   size="small"
@@ -655,14 +688,20 @@ export default function PlatformPage({
                 </p>
               )}
               {matchingLogs?.map((row, index) => (
-                <div className="break-all py-2" key={index}>
-                  <strong>
-                    {dayjs(row.createdAt).format('YYYY-MM-DD HH:mm')} ·{' '}
-                    {row.action}
-                  </strong>
-                  <p>
-                    {row.summary} · {row.reason}
-                  </p>
+                <div
+                  className="break-all py-3 border-0 border-t border-solid border-line grid gap-1"
+                  key={index}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <strong className="text-brand-ink">{row.action}</strong>
+                    <time className="meta-text">
+                      {dayjs(row.createdAt).format('YYYY-MM-DD HH:mm')}
+                    </time>
+                  </div>
+                  <p>{row.summary}</p>
+                  {row.reason && (
+                    <p className="supporting-text">原因 {row.reason}</p>
+                  )}
                   <p className="supporting-text">
                     经办 {row.actorId} · 目标 {row.targetId}
                   </p>

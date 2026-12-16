@@ -52,9 +52,9 @@ export default function SmsSettingsPage() {
                   </Tag>
                 }
               >
-                <p className="supporting-text">
+                <p className="review-summary mb-3">
                   {sms.enabled
-                    ? '注册、登录、找回密码、换绑和改密使用此接口。'
+                    ? '注册、登录、找回密码、换绑和改密共用此接口。启用状态不代表短信已送达。'
                     : '停用期间保留密码登录。建议先保存配置，发送测试短信后再启用。'}
                 </p>
                 <List mode="default">

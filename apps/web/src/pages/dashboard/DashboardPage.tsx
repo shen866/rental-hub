@@ -61,62 +61,64 @@ export default function DashboardPage() {
   if (!apartment) return null;
   return (
     <PrimaryPageLayout title={apartment.name}>
-      {showStatistics && statistics.isLoading ? (
-        <div
-          role="status"
-          aria-label="正在加载公寓信息"
-          aria-busy="true"
-          className={canViewLedger ? 'h-45 md:h-47' : 'h-35 md:h-38'}
-        >
-          <Skeleton
-            animated
-            className="motion-reduce:animate-none"
-            style={{
-              '--height': '100%',
-              '--border-radius': 'var(--radius-summary)',
-            }}
-          />
-        </div>
-      ) : (
-        <section className={styles.overview} aria-label="公寓信息">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className="flex flex-1 items-center gap-1 min-h-11 min-w-0 bg-transparent text-inherit border-0 p-0 text-left text-ui-secondary"
-              onClick={identity?.inspect}
-              aria-label={`${apartment.name} · ${apartment.address}，核对当前公寓`}
-            >
-              <LocationOutline
-                className="shrink-0 text-lg"
-                aria-hidden="true"
-              />
-              <span className="line-clamp-2 break-all">
-                {apartment.address || '公寓信息'}
-              </span>
-            </button>
-            <span className="rounded-md px-2 py-1 max-w-[32%] break-all text-ui-meta bg-white/15">
-              {apartment.role}
-            </span>
+      <div className="grid gap-(--section-gap) lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        {showStatistics && statistics.isLoading ? (
+          <div
+            role="status"
+            aria-label="正在加载公寓信息"
+            aria-busy="true"
+            className={canViewLedger ? 'h-45 md:h-47' : 'h-35 md:h-38'}
+          >
+            <Skeleton
+              animated
+              className="motion-reduce:animate-none"
+              style={{
+                '--height': '100%',
+                '--border-radius': 'var(--radius-summary)',
+              }}
+            />
           </div>
-          {showStatistics && (
-            <AsyncContent
-              className="rounded-ui-card bg-surface text-ink"
-              loading={false}
-              error={statistics.error}
-              onRetry={() => void statistics.refetch()}
-            >
-              <DashboardStatistics
-                month={month}
-                onMonthChange={setMonth}
-                data={overview.data?.data}
-                monthCollected={payments.data?.data.amount}
-                canViewLedger={canViewLedger}
-              />
-            </AsyncContent>
-          )}
-        </section>
-      )}
-      <DashboardEntries property={property} />
+        ) : (
+          <section className={styles.overview} aria-label="公寓信息">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="flex flex-1 items-center gap-1 min-h-11 min-w-0 bg-transparent text-inherit border-0 p-0 text-left text-ui-secondary"
+                onClick={identity?.inspect}
+                aria-label={`${apartment.name} · ${apartment.address}，核对当前公寓`}
+              >
+                <LocationOutline
+                  className="shrink-0 text-lg"
+                  aria-hidden="true"
+                />
+                <span className="line-clamp-2 break-all">
+                  {apartment.address || '公寓信息'}
+                </span>
+              </button>
+              <span className="rounded-md px-2 py-1 max-w-[32%] break-all text-ui-meta bg-white/15">
+                {apartment.role}
+              </span>
+            </div>
+            {showStatistics && (
+              <AsyncContent
+                className="rounded-ui-card bg-surface text-ink"
+                loading={false}
+                error={statistics.error}
+                onRetry={() => void statistics.refetch()}
+              >
+                <DashboardStatistics
+                  month={month}
+                  onMonthChange={setMonth}
+                  data={overview.data?.data}
+                  monthCollected={payments.data?.data.amount}
+                  canViewLedger={canViewLedger}
+                />
+              </AsyncContent>
+            )}
+          </section>
+        )}
+        <DashboardEntries property={property} />
+      </div>
       {hasPendingPayment && (
         <div role="alert" className="card-frame bg-surface p-4">
           <strong>上笔收付款结果待核对</strong>
@@ -136,9 +138,9 @@ export default function DashboardPage() {
       {!apartment.permissions.length && (
         <p>当前岗位没有业务权限，请联系公寓所有者。</p>
       )}
-      <DashboardActions />
       {property?.status === 'PREPARING' && <ApartmentSetup />}
       {tasks}
+      <DashboardActions />
     </PrimaryPageLayout>
   );
 }

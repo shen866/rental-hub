@@ -81,8 +81,8 @@ export default function ProvisionPage() {
           </Button>
         ) : (
           <>
-            <p className="supporting-text">
-              创建后你将成为这套公寓的所有者。进入工作台后可建房、登记拿房合同或迁入经营数据。
+            <p className="review-summary mb-3">
+              创建后你将成为公寓所有者。可先建房或迁入已有台账，水电单价可稍后补充。
             </p>
             <Form
               className="card-frame bg-surface overflow-hidden"

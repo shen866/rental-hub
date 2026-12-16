@@ -53,8 +53,8 @@ export default function ApartmentWorkbench({
   }, [initialSection]);
 
   return (
-    <div className="grid min-w-0 gap-(--section-gap)">
-      <Card className="card-frame">
+    <div className="grid min-w-0 gap-(--section-gap) lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start">
+      <Card className="card-frame lg:col-span-full">
         <ApartmentProfile apartment={apartment} />
       </Card>
       <PropertyActions

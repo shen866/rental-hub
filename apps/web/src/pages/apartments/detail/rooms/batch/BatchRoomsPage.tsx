@@ -125,7 +125,7 @@ export default function BatchRoomsPage() {
       footer={
         canEdit && allRooms.length > 0 ? (
           <div className="flex items-center gap-2">
-            <span className="mr-auto text-ui-secondary tabular-nums">
+            <span className="mr-auto text-brand-ink font-semibold tabular-nums">
               已选 {chosen.length} / {allRooms.length} 间
             </span>
             {!!chosen.length && (
@@ -199,7 +199,7 @@ export default function BatchRoomsPage() {
                     </Button>
                   </div>
                   <p className="supporting-text">
-                    点选房间或整层，统一设置目标月租。
+                    选择房间后批量定价，也可点「选中本层」整层设置。
                   </p>
                 </>
               )}

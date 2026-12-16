@@ -317,17 +317,20 @@ export default function RoomDetailPage() {
                   )}
                 </Card>
                 {canDelete && (
-                  <Button
-                    size="middle"
-                    fill="none"
-                    color="danger"
-                    className="self-end touch-action-button"
-                    loading={remove.isPending}
-                    disabled={remove.isPending}
-                    onClick={() => void handleDelete()}
-                  >
-                    删除房间
-                  </Button>
+                  <details className="secondary-actions">
+                    <summary>更多房间操作</summary>
+                    <Button
+                      size="middle"
+                      fill="none"
+                      color="danger"
+                      className="self-end touch-action-button"
+                      loading={remove.isPending}
+                      disabled={remove.isPending}
+                      onClick={() => void handleDelete()}
+                    >
+                      删除房间
+                    </Button>
+                  </details>
                 )}
               </>
             ) : (

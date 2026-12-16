@@ -1,7 +1,7 @@
 import usePageState from '../../../hooks/usePageState';
 import { confirmDeletion } from '../../../lib/confirm-deletion';
 import { BusinessRedirect } from '../../../lib/businessRoutes';
-import { useRef, useState, type ComponentRef } from 'react';
+import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Button,
@@ -18,6 +18,7 @@ import {
   getFeeTypesControllerListQueryKey,
   useFeeTypesControllerList,
 } from '@rental-hub/api-client';
+import CompactTaskOverlay from '../../../components/CompactTaskOverlay';
 import Form from '../../../components/Form';
 import { useAuth } from '../../../auth/AuthContext';
 import { hasPermission } from '../../../lib/permissions';
@@ -30,10 +31,8 @@ export default function FeeTypesPage() {
   const { user } = useAuth();
   const canManage = hasPermission(user, 'settings:manage');
   const client = useQueryClient();
-  const [editingId, setEditingId] = useState<string>();
+  const [editor, setEditor] = useState<{ id?: string; name: string }>();
   const [keyword, setKeyword] = usePageState('keyword', '');
-  const input = useRef<ComponentRef<typeof Input>>(null);
-  const [form] = Form.useForm<{ name: string }>();
   const query = useFeeTypesControllerList({ query: { enabled: canManage } });
   const mutation = useMutation({
     mutationFn: async (
@@ -47,8 +46,7 @@ export default function FeeTypesPage() {
     },
     onSuccess: async (_, action) => {
       if ('name' in action) setKeyword('');
-      setEditingId(undefined);
-      form.resetFields();
+      setEditor(undefined);
       await client.invalidateQueries({
         queryKey: getFeeTypesControllerListQueryKey(),
       });
@@ -79,49 +77,43 @@ export default function FeeTypesPage() {
         <p className="supporting-text">
           在签约时选择附加费类型。改名或移除不会修改已签合同和已出账单。
         </p>
-        <SearchBar
-          value={keyword}
-          onChange={setKeyword}
-          placeholder="搜索附加费类型"
-          className="field-search"
-        />
-        <Card className="card-frame">
-          <AsyncContent
-            loading={query.isLoading}
-            error={query.error}
-            onRetry={() => void query.refetch()}
+        <div className="list-toolbar">
+          <SearchBar
+            value={keyword}
+            onChange={setKeyword}
+            placeholder="搜索附加费类型"
+            className="list-search"
+          />
+          <Button
+            color="primary"
+            size="small"
+            disabled={mutation.isPending || !query.isSuccess}
+            onClick={() => setEditor({ name: '' })}
           >
+            新增类型
+          </Button>
+        </div>
+        <CompactTaskOverlay
+          visible={!!editor}
+          label={editor?.id ? '修改附加费类型' : '新增附加费类型'}
+          onClose={mutation.isPending ? undefined : () => setEditor(undefined)}
+        >
+          {editor && (
             <Form
-              form={form}
-              inlineFooter
-              className="card-full-width"
+              initialValues={{ name: editor.name }}
               onFinish={({ name }: { name: string }) => {
                 if (name.trim() && !mutation.isPending)
-                  mutation.mutate({ id: editingId, name: name.trim() });
+                  mutation.mutate({ id: editor.id, name: name.trim() });
               }}
               footer={
-                <div className="flex justify-end gap-2">
-                  {editingId && (
-                    <Button
-                      size="middle"
-                      disabled={mutation.isPending}
-                      onClick={() => {
-                        setEditingId(undefined);
-                        form.resetFields();
-                      }}
-                    >
-                      取消
-                    </Button>
-                  )}
-                  <Form.Submit
-                    size="middle"
-                    color="primary"
-                    loading={mutation.isPending}
-                    disabled={mutation.isPending}
-                  >
-                    {editingId ? '保存' : '添加'}
-                  </Form.Submit>
-                </div>
+                <Form.Submit
+                  block
+                  color="primary"
+                  loading={mutation.isPending}
+                  disabled={mutation.isPending}
+                >
+                  {editor.id ? '保存' : '添加'}
+                </Form.Submit>
               }
             >
               <Form.Item
@@ -136,22 +128,30 @@ export default function FeeTypesPage() {
                 ]}
               >
                 <Input
-                  ref={input}
+                  data-initial-focus="true"
                   className="field-input"
                   aria-label="附加费类型名称"
-                  placeholder={editingId ? '输入新名称' : '输入类型名称'}
+                  placeholder={editor.id ? '输入新名称' : '输入类型名称'}
                   maxLength={50}
                   disabled={mutation.isPending}
                 />
               </Form.Item>
             </Form>
+          )}
+        </CompactTaskOverlay>
+        <Card className="card-frame">
+          <AsyncContent
+            loading={query.isLoading}
+            error={query.error}
+            onRetry={() => void query.refetch()}
+          >
             <AsyncContent
               loading={false}
               empty={!types.length}
               emptyDescription={
                 search ? '没有匹配的附加费类型' : '暂无附加费类型'
               }
-              emptyHint={search ? undefined : '在上方输入名称即可添加'}
+              emptyHint={search ? undefined : '点击「新增类型」添加附加费'}
               onClear={search ? () => setKeyword('') : undefined}
             >
               <div className="continuous-list card-full-width">
@@ -169,9 +169,7 @@ export default function FeeTypesPage() {
                               text: '改名',
                               color: 'primary',
                               onClick: () => {
-                                setEditingId(type.id);
-                                form.setFieldsValue({ name: type.name });
-                                input.current?.focus();
+                                setEditor(type);
                               },
                             },
                             {
@@ -184,7 +182,17 @@ export default function FeeTypesPage() {
                     }
                   >
                     <div className="continuous-list-padded min-h-14 flex items-center break-all select-none">
-                      {type.name}
+                      <span className="flex-1">{type.name}</span>
+                      <Button
+                        className="hidden lg:block"
+                        fill="none"
+                        color="primary"
+                        size="small"
+                        disabled={mutation.isPending}
+                        onClick={() => setEditor(type)}
+                      >
+                        编辑
+                      </Button>
                     </div>
                   </SwipeAction>
                 ))}

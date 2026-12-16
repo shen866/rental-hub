@@ -1,4 +1,22 @@
 @layer components {
+  .review-summary {
+    @apply flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg bg-surface-info px-3 py-2 text-ui-secondary text-brand-ink;
+    overflow-wrap: anywhere;
+    & strong {
+      @apply text-ui-body tabular-nums;
+    }
+  }
+
+  .secondary-actions {
+    @apply rounded-ui-card border border-solid border-line bg-surface px-4 text-ui-secondary text-muted;
+    & summary {
+      @apply cursor-pointer py-3 min-h-11;
+    }
+    & > button {
+      @apply mb-2;
+    }
+  }
+
   .card-frame {
     @apply rounded-ui-card border border-solid border-line shadow-ui-card;
   }
@@ -18,7 +36,7 @@
   .continuous-list {
     --list-inline-padding: var(--space-16);
     --list-block-padding: var(--space-12);
-    --list-row-min-height: 56px;
+    --list-row-min-height: 52px;
     --list-divider: 1px solid var(--line);
   }
 

@@ -3,7 +3,7 @@ html:root {
   --adm-button-border-radius: var(--field-radius);
   --adm-card-border-radius: var(--radius-card);
   --adm-tag-border-radius: 4px;
-  --adm-color-primary: #205ed6;
+  --adm-color-primary: #1856c9;
   --adm-color-success: #2aaf7d;
   --adm-color-warning: #e88a24;
   --adm-color-danger: #ee4d4d;
@@ -12,7 +12,7 @@ html:root {
   --adm-color-weak: light-dark(#627188, #a4b3c8);
   --adm-color-light: light-dark(#627188, #a4b3c8);
   --adm-color-background: light-dark(#fff, #1c2533);
-  --adm-color-border: light-dark(#e1e7f0, #344155);
+  --adm-color-border: light-dark(#dbe4ef, #344155);
   --adm-color-fill-content: light-dark(#f7f8fa, #2b313a);
   --adm-color-wathet: light-dark(#eaf1ff, #243b60);
   --adm-font-family:
@@ -24,7 +24,7 @@ html:root {
   --ink: var(--adm-color-text);
   --muted: var(--adm-color-text-secondary);
   --surface: var(--adm-color-background);
-  --page-bg: light-dark(#f3f6fa, #101621);
+  --page-bg: light-dark(#f1f5fa, #101621);
   --line: var(--adm-color-border);
   --surface-info: var(--adm-color-wathet);
   --surface-success: light-dark(#e5f7f1, #203b33);
@@ -45,7 +45,7 @@ html:root {
   --expense: light-dark(#126742, #74d6a8);
   --income-on-summary: #ffdde0;
   --expense-on-summary: #c4ffda;
-  --summary-gradient: linear-gradient(118deg, #153d91, #1b54be 70%, #205ed6);
+  --summary-gradient: linear-gradient(112deg, #102f69, #174ca7 65%, #126ba8);
   --summary-ink: #fff;
   --summary-divider: rgb(255 255 255 / 30%);
   --brand-tint: var(--surface-info);
@@ -66,14 +66,14 @@ html:root {
   --mobile-page-width: 480px;
   --content-width: 1200px;
   --page-gutter: var(--space-16);
-  --section-gap: var(--space-16);
+  --section-gap: var(--space-12);
   --page-header-nav-height: 48px;
   --page-header-block-padding: 2px;
 
   --radius-summary: 16px;
   --radius-card: 12px;
   --shadow-low: 0 1px 4px light-dark(rgb(23 32 51 / 8%), rgb(0 0 0 / 20%));
-  --shadow-card: 0 3px 12px light-dark(rgb(32 43 60 / 4%), rgb(0 0 0 / 24%));
+  --shadow-card: 0 2px 5px light-dark(rgb(32 43 60 / 5%), rgb(0 0 0 / 24%));
   --shadow-overlay: 0 8px 24px light-dark(rgb(31 35 41 / 12%), rgb(0 0 0 / 40%));
 
   --field-height: max(44px, 2.75rem);

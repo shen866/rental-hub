@@ -11,7 +11,7 @@ import { hasPermission } from '../../../lib/permissions';
 import { canChangeLease, isCheckoutSettlementDue } from '../../leases/lease';
 import CheckoutSettleForm from './CheckoutSettleForm';
 
-const titles = ['填写退租情况', '确认退租结算单', '支付或退款'];
+const titles = ['退房验收', '核对结算', '收款或退款'];
 
 /** 办理已到期退租计划的验收、结算与收付。 */
 export default function CheckoutWorkflowPage() {
