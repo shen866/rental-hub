@@ -77,8 +77,7 @@ export default function ActionCard({
         aria-label={label}
         aria-haspopup={showMenu ? 'dialog' : hasPopup}
         aria-expanded={showMenu ? visible : undefined}
-        className="record-trigger block h-full rounded-ui-card cursor-pointer focus-visible:[outline:2px_solid_var(--adm-color-primary)]
-          focus-visible:[outline-offset:2px]"
+        className="record-trigger block h-full cursor-pointer"
         role="button"
         tabIndex={0}
         onClick={open}

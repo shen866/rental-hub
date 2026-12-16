@@ -131,6 +131,13 @@
 
 @layer components {
   .record-trigger {
+    @apply rounded-ui-card;
+
+    &:focus-visible {
+      outline: 2px solid var(--adm-color-primary);
+      outline-offset: 2px;
+    }
+
     @media (prefers-reduced-motion: no-preference) {
       transition: box-shadow 150ms ease-out;
     }
@@ -143,6 +150,42 @@
 
     &:active {
       box-shadow: 0 0 0 2px var(--field-focus);
+    }
+  }
+
+  .continuous-list-row .record-trigger {
+    /* 侧滑归位后行入口仍需响应点击，拖动中的误触由 SwipeAction 拦截。 */
+    pointer-events: auto;
+    --adm-card-border-radius: 0;
+    --adm-color-background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .continuous-list-row .record-trigger,
+  a.continuous-list-row,
+  .continuous-list-table tbody tr:has(button:enabled) {
+    @media (prefers-reduced-motion: no-preference) {
+      transition: background-color 150ms ease-out;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: color-mix(
+          in srgb,
+          var(--brand-tint) 60%,
+          var(--surface)
+        );
+      }
+    }
+
+    &:active {
+      background-color: var(--brand-tint);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--field-focus);
+      outline-offset: -2px;
     }
   }
 

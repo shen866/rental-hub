@@ -154,11 +154,6 @@
       }
     }
   }
-
-  .sheet-title {
-    @apply sticky top-0 z-2 bg-surface text-ui-title font-semibold leading-ui-heading;
-    padding: var(--space-20) 40px var(--space-12) 0;
-  }
 }
 
 /* 也适用于业务列表自定列宽的网格。 */

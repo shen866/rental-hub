@@ -16,7 +16,6 @@ import {
   Toast,
   Dialog,
   SearchBar,
-  Picker,
   List,
 } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -33,7 +32,6 @@ import {
   usePlatformControllerOverview,
   platformControllerRetireRole,
   type SystemRoleDto,
-  type PlatformUserDto,
   platformControllerAccess,
   platformControllerConfirmBreak,
   platformControllerStatus,
@@ -43,16 +41,16 @@ import Form from '../../components/Form';
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import { maskPhone, getErrorMessage } from '../../lib/format';
+import SystemRoleList from './SystemRoleList';
+import SystemRoleDetail from './SystemRoleDetail';
 import SystemRoleEditor from './SystemRoleEditor';
 import QuotaEditor from './QuotaEditor';
-import SystemUserEditor from './SystemUserEditor';
+import SystemUserList from './SystemUserList';
+import { limit, usage } from './quota-display';
+import SystemUserDetail from './SystemUserDetail';
+import { canReceiveAdmin } from './system-user-status';
+import SystemAdminHandover from './SystemAdminHandover';
 import type { ComponentProps } from 'react';
-const limit = (n: number) => (n < 0 ? '不限' : n);
-const usage = (n: number, max: number) =>
-  n +
-  ' / ' +
-  limit(max) +
-  (max >= 0 && n >= max ? (n > max ? ' · 已超额' : ' · 已达上限') : '');
 type Action = {
   title: string;
   run: (reason: string) => Promise<{ data: { success: boolean } }>;
@@ -67,15 +65,13 @@ export default function PlatformPage({
   const navigate = useNavigate();
   const cache = useQueryClient();
   const [keyword, setKeyword] = usePageState('keyword', '');
-  const [role, setRole] = useState<Partial<SystemRoleDto>>();
+  const [role, setRole] = useState<string | Partial<SystemRoleDto>>();
   const [target, setTarget] = useState<{
-    user: PlatformUserDto;
+    id: string;
     handover: boolean;
   }>();
   const [quota, setQuota] =
     useState<ComponentProps<typeof QuotaEditor>['target']>();
-  const [filter, setFilter] = usePageState('systemFilter', 'all');
-  const [roleFilter, setRoleFilter] = usePageState('systemRoleFilter', '');
   const [changed, setChanged] = useState(false);
 
   const [suspendedOnly, setSuspendedOnly] = usePageState(
@@ -148,6 +144,7 @@ export default function PlatformPage({
       enabled: can('roles') && (section === 'roles' || section === 'accounts'),
     },
   });
+  const detailRole = roles.data?.data.roles.find((item) => item.id === role);
   const defaults = usePlatformControllerDefaults({
     query: { enabled: section === 'quotas' && can('quota') },
   });
@@ -164,46 +161,8 @@ export default function PlatformPage({
   const logs = usePlatformControllerLogs({
     query: { enabled: section === 'audit' && !!selected },
   });
+  const targetUser = users.data?.data.find((user) => user.id === target?.id);
   const search = keyword.trim().toLowerCase();
-  const systemRoles = [
-    ...new Set(
-      users.data?.data.flatMap((u) =>
-        u.grants.includes('admin')
-          ? ['系统管理员']
-          : u.roleNames.length
-            ? u.roleNames
-            : ['普通用户'],
-      ),
-    ),
-  ];
-  const matchingUsers = users.data?.data.filter(
-    (u) =>
-      (!roleFilter ||
-        (u.grants.includes('admin')
-          ? roleFilter === '系统管理员'
-          : u.roleNames.length
-            ? u.roleNames.includes(roleFilter)
-            : roleFilter === '普通用户')) &&
-      (filter === 'all' ||
-        (filter === 'disabled'
-          ? u.disabled
-          : filter === 'active'
-            ? !u.disabled
-            : filter === 'pending'
-              ? !u.smsRegistered
-              : u.apartments >= 0 && u.owned >= u.apartments)) &&
-      [
-        u.account,
-        u.username,
-        ...u.roleNames,
-        u.disabled ? '已停用' : '正常',
-        u.grants.includes('admin') ? '系统管理员' : '',
-        usage(u.owned, u.apartments),
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(search),
-  );
   const matchingApartments = apartments.data?.data.filter(
     (a) =>
       (!suspendedOnly || a.suspended) &&
@@ -253,26 +212,52 @@ export default function PlatformPage({
   ];
   const content = (
     <div className="page-sections w-full min-w-0 max-w-200 mx-auto">
-      {role && roles.data && (
-        <SystemRoleEditor
-          role={role}
+      {detailRole && roles.data && selected && (
+        <SystemRoleDetail
+          key={detailRole.id}
+          role={detailRole}
           catalog={roles.data.data.catalog}
           can={can}
           close={() => setRole(undefined)}
         />
       )}
+      {typeof role === 'object' &&
+        roles.data &&
+        selected &&
+        can('roleCreate') && (
+          <SystemRoleEditor
+            role={role}
+            catalog={roles.data.data.catalog}
+            can={can}
+            close={() => setRole(undefined)}
+          />
+        )}
       {quota && (
         <QuotaEditor target={quota} close={() => setQuota(undefined)} />
       )}
-      {target && (
-        <SystemUserEditor
-          {...target}
-          self={self.data?.data.id === target.user.id}
-          roles={can('roles') ? roles.data?.data : undefined}
-          can={can}
-          close={() => setTarget(undefined)}
-        />
-      )}
+      {target &&
+        targetUser &&
+        selected &&
+        section === 'accounts' &&
+        self.data &&
+        (target.handover ? (
+          can('admin') &&
+          canReceiveAdmin(targetUser, self.data.data.id) && (
+            <SystemAdminHandover
+              user={targetUser}
+              close={() => setTarget(undefined)}
+            />
+          )
+        ) : (
+          <SystemUserDetail
+            key={targetUser.id}
+            user={targetUser}
+            self={self.data.data.id === targetUser.id}
+            roles={can('roles') ? roles.data?.data : undefined}
+            can={can}
+            close={() => setTarget(undefined)}
+          />
+        ))}
       {action ? (
         <FullPageTaskLayout
           hasChanges={changed}
@@ -426,120 +411,22 @@ export default function PlatformPage({
             </>
           )}
           {selected && section === 'roles' && roles.data && (
-            <>
-              {can('roleCreate') && (
-                <Button
-                  color="primary"
-                  size="small"
-                  onClick={() => setRole({})}
-                >
-                  新建角色
-                </Button>
-              )}
-              <Card title="系统管理员" className="card-frame">
-                内置身份 · 全部系统功能 · 仅可交接
-              </Card>
-              {roles.data.data.roles.map((r) => (
-                <ActionCard
-                  key={r.id}
-                  className="card-frame"
-                  aria-label={r.name + ' 的角色操作'}
-                  onView={() => setRole(r)}
-                  actions={[
-                    ...(can('roleCreate') && r.permissions.every(can)
-                      ? [
-                          {
-                            key: 'copy',
-                            text: '复制角色',
-                            onClick: () =>
-                              setRole({
-                                name: r.name + '副本',
-                                description: r.description,
-                                permissions: r.permissions,
-                              }),
-                          },
-                        ]
-                      : []),
-                    ...(can('roleDelete') &&
-                    !r.assigned &&
-                    r.permissions.every(can)
-                      ? [
-                          {
-                            key: 'delete',
-                            text: '删除角色',
-                            danger: true,
-                            onClick: () =>
-                              setAction({
-                                title: '删除角色 · ' + r.name,
-                                run: (reason) =>
-                                  platformControllerRetireRole(r.id, {
-                                    reason,
-                                  }),
-                              }),
-                          },
-                        ]
-                      : []),
-                  ]}
-                >
-                  <strong>{r.name}</strong>
-                  <p>{r.description}</p>
-                  <p className="supporting-text">
-                    {r.permissions.length} 项权限 · {r.assigned} 位用户
-                  </p>
-                </ActionCard>
-              ))}
-            </>
+            <SystemRoleList
+              roles={roles.data.data.roles}
+              can={can}
+              onView={setRole}
+              onCreate={setRole}
+              onDelete={(item) =>
+                setAction({
+                  title: '删除角色 · ' + item.name,
+                  run: (reason) =>
+                    platformControllerRetireRole(item.id, { reason }),
+                })
+              }
+            />
           )}
           {selected && section === 'accounts' && users.data && (
             <>
-              <SearchBar
-                value={keyword}
-                onChange={setKeyword}
-                placeholder="搜索姓名、手机号、角色或状态"
-              />
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="small"
-                  onClick={() =>
-                    void Picker.prompt({
-                      columns: [
-                        [
-                          { label: '全部角色', value: '' },
-                          ...systemRoles.map((label) => ({
-                            label,
-                            value: label,
-                          })),
-                        ],
-                      ],
-                      defaultValue: [roleFilter],
-                    }).then((v) => {
-                      if (v) setRoleFilter(String(v[0]));
-                    })
-                  }
-                >
-                  {roleFilter || '全部角色'} ▾
-                </Button>
-                {[
-                  ['all', '全部'],
-                  ['active', '正常'],
-                  ['pending', '待绑定'],
-                  ['disabled', '已停用'],
-                  ['full', '已达上限'],
-                ].map(([key, label]) => (
-                  <Button
-                    key={key}
-                    size="small"
-                    aria-pressed={key === filter}
-                    color={key === filter ? 'primary' : 'default'}
-                    onClick={() => setFilter(key)}
-                  >
-                    {label}
-                  </Button>
-                ))}
-              </div>
-              <p className="supporting-text">
-                共 {matchingUsers?.length} 位用户 · 新用户通过手机号自行注册
-              </p>
               {can('admin') &&
                 appeals.data?.data.map((request) => {
                   const owner = users.data?.data.find(
@@ -583,88 +470,28 @@ export default function PlatformPage({
                     </ActionCard>
                   );
                 })}
-              {matchingUsers?.map((u) => {
-                const admin = u.grants.includes('admin');
-                const editable =
-                  !admin && self.data?.data.id !== u.id && u.grants.every(can);
-                return (
-                  <ActionCard
-                    className="card-frame"
-                    key={u.id}
-                    aria-label={u.username + ' 的用户管理'}
-                    onView={() => setTarget({ user: u, handover: false })}
-                    actions={[
-                      ...(editable && can('userQuota')
-                        ? [
-                            {
-                              key: 'quota',
-                              text: '调整用户配额',
-                              onClick: () =>
-                                setQuota({ scope: 'user', value: u }),
-                            },
-                          ]
-                        : []),
-                      ...(editable && can('status')
-                        ? [
-                            {
-                              key: 'status',
-                              text: u.disabled ? '恢复账号' : '停用账号',
-                              danger: !u.disabled,
-                              onClick: () =>
-                                setAction({
-                                  title:
-                                    u.username +
-                                    (u.disabled
-                                      ? ' · 恢复账号'
-                                      : ' · 停用账号'),
-                                  run: (reason) =>
-                                    platformControllerStatus(u.id, {
-                                      reason,
-                                      enabled: u.disabled,
-                                    }),
-                                }),
-                            },
-                          ]
-                        : []),
-                      ...(editable &&
-                      can('admin') &&
-                      u.smsRegistered &&
-                      !u.disabled
-                        ? [
-                            {
-                              key: 'handover',
-                              text: '交接系统管理员给此用户',
-                              danger: true,
-                              onClick: () =>
-                                setTarget({ user: u, handover: true }),
-                            },
-                          ]
-                        : []),
-                    ]}
-                  >
-                    <div className="flex justify-between gap-2">
-                      <strong className="break-all">{u.username}</strong>
-                      <span>
-                        {u.disabled
-                          ? '已停用'
-                          : u.smsRegistered
-                            ? '正常'
-                            : '待绑定'}
-                      </span>
-                    </div>
-                    <p className="supporting-text">
-                      {maskPhone(u.account)} ·{' '}
-                      {admin
-                        ? '系统管理员'
-                        : u.roleNames.join('、') || '普通用户'}
-                    </p>
-                    <p className="mt-2">
-                      拥有公寓 {usage(u.owned, u.apartments)} · 加入 {u.joined}{' '}
-                      套
-                    </p>
-                  </ActionCard>
-                );
-              })}
+              <SystemUserList
+                users={users.data.data}
+                selfId={self.data?.data.id}
+                can={can}
+                onView={(user) => setTarget({ id: user.id, handover: false })}
+                onQuota={(user) => setQuota({ scope: 'user', value: user })}
+                onHandover={(user) =>
+                  setTarget({ id: user.id, handover: true })
+                }
+                onStatus={(user) =>
+                  setAction({
+                    title:
+                      user.username +
+                      (user.disabled ? ' · 恢复账号' : ' · 停用账号'),
+                    run: (reason) =>
+                      platformControllerStatus(user.id, {
+                        reason,
+                        enabled: user.disabled,
+                      }),
+                  })
+                }
+              />
             </>
           )}
           {selected && section === 'apartments' && apartments.data && (

@@ -612,11 +612,12 @@ try {
   const mobile = await client(390);
   await mobile.login('13900000101');
   await mobile.see('暂无可进入的公寓。请联系公寓所有者邀请你加入。');
-  const accountCard = root.page.getByRole('button', {
-    name: '经营者 的用户管理',
+  const accountRow = root.page.getByRole('button', {
+    name: '查看用户详情 经营者',
   });
-  await accountCard.press('Enter');
-  await root.click('调整用户配额');
+  await accountRow.focus();
+  await root.page.keyboard.press('Tab');
+  await root.page.keyboard.press('Enter');
   await root.page.getByText('自定义', { exact: true }).first().click();
   await root.page.getByRole('textbox', { name: '拥有公寓上限' }).fill('2');
   await root.fill('reason', '核对通过');
@@ -624,12 +625,20 @@ try {
   await root.click('确定');
   await root.page.getByText(/拥有公寓 0 .* 2/).waitFor();
   async function toggleAudit() {
-    await accountCard.click();
-    await root.click('查看详情');
-    await root.click('测试审计员');
+    await accountRow.click();
+    await root.click('编辑系统角色');
+    await root.page
+      .locator('form')
+      .getByText('测试审计员', { exact: true })
+      .first()
+      .click();
     await root.fill('reason', '调整审计角色');
     await root.click('保存系统角色');
     await root.click('确定');
+    await root.page
+      .getByRole('button', { name: '编辑系统角色', exact: true })
+      .waitFor();
+    await root.page.getByRole('button', { name: '关闭用户详情' }).click();
     await root.page
       .getByRole('dialog', { name: '用户详情' })
       .waitFor({ state: 'hidden' });

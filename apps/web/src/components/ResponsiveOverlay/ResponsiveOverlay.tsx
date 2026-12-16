@@ -313,7 +313,6 @@ export default function ResponsiveOverlay({
               localTask={!routePage}
               title={label}
               back={close}
-              backLabel={`关闭${label}`}
               ref={panel}
               inert={!visible}
               role={routePage ? 'main' : 'dialog'}
@@ -357,7 +356,15 @@ export default function ResponsiveOverlay({
             : 'sheet-scroll'
         }
       >
-        <OverlayHeader title={label} onClose={close} className="mb-2" />
+        <OverlayHeader
+          title={label}
+          onClose={close}
+          className={
+            side || (drawer && desktop)
+              ? 'mb-2 -mx-4 px-4 pt-[env(safe-area-inset-top)]'
+              : 'mb-2'
+          }
+        />
         <div ref={mountContent} className="contents" />
         {action && <footer className="task-actions">{action}</footer>}
       </div>

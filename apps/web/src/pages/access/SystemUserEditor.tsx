@@ -1,41 +1,33 @@
 import { useState } from 'react';
-import { Checkbox, Dialog, Input, List, Toast } from 'antd-mobile';
+import { Checkbox, Dialog, Input, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   type PlatformUserDto,
   type SystemRolesDto,
   usePlatformControllerAssign,
-  usePlatformControllerHandover,
 } from '@rental-hub/api-client';
 import Form from '../../components/Form';
 import FullPageTaskLayout from '../../components/FullPageTaskLayout';
 import { maskPhone, getErrorMessage } from '../../lib/format';
-import { useAuth } from '../../auth/AuthContext';
+import SystemUserPermissions from './SystemUserPermissions';
 
-/** 分配角色时预览权限来源。管理员交接必须单独进行并重新登录。 */
+/** 按所选角色预览合并后的权限，提交时整体替换目标用户的角色。 */
 export default function SystemUserEditor({
   user,
   roles,
   can,
-  self,
-  handover,
   close,
 }: {
   user: PlatformUserDto;
-  roles?: SystemRolesDto;
+  roles: SystemRolesDto;
   can: (key: string) => boolean;
-  self: boolean;
-  handover: boolean;
   close: () => void;
 }) {
-  const { signOut } = useAuth();
   const cache = useQueryClient();
   const [ids, setIds] = useState(user.roleIds);
-  const [dirty, setDirty] = useState(false);
-  const onError = (e: unknown) => Toast.show(getErrorMessage(e));
   const assign = usePlatformControllerAssign({
     mutation: {
-      onError,
+      onError: (e) => Toast.show(getErrorMessage(e)),
       onSuccess: async () => {
         await cache.invalidateQueries();
         close();
@@ -43,149 +35,105 @@ export default function SystemUserEditor({
       },
     },
   });
-  const transfer = usePlatformControllerHandover({
-    mutation: {
-      gcTime: 0,
-      onError,
-      onSuccess: () => {
-        signOut();
-        Toast.show('管理员已交接，请重新登录');
-      },
-    },
-  });
-  const busy = assign.isPending || transfer.isPending;
-  const admin = user.grants.includes('admin');
-  const editable =
-    !admin &&
-    !self &&
-    roles &&
-    can('assign') &&
-    user.smsRegistered &&
-    !user.disabled &&
-    user.grants.every(can);
-  const selected = roles?.roles.filter((r) => ids.includes(r.id)) ?? [];
-  /** 核对变更影响后一次提交。 */
-  async function submit({
-    reason,
-    password,
-  }: {
-    reason: string;
-    password: string;
-  }) {
-    if (busy) return;
-    const content = handover
-      ? '你将失去系统管理员身份，双方必须重新登录。'
-      : '生效角色 ' + (selected.map((r) => r.name).join('、') || '无系统角色');
-    if (
-      !(await Dialog.confirm({
-        title: user.username + ' · ' + maskPhone(user.account),
-        content,
-      }))
-    )
+  const selected = roles.roles.filter((role) => ids.includes(role.id));
+  const added = selected.filter((role) => !user.roleIds.includes(role.id));
+  const removed = roles.roles.filter(
+    (role) => user.roleIds.includes(role.id) && !ids.includes(role.id),
+  );
+  const changed = added.length > 0 || removed.length > 0;
+  const canSubmit =
+    selected.length === ids.length &&
+    selected.every((role) => role.permissions.every(can));
+  const identity = user.username + ' · ' + maskPhone(user.account);
+
+  /** 提交前按新增与移除核对角色，清空时明确说明结果。 */
+  async function submit({ reason }: { reason: string }) {
+    if (assign.isPending || !canSubmit) return;
+    if (!changed) {
+      Toast.show('请先调整系统角色');
       return;
-    if (handover) transfer.mutate({ id: user.id, data: { password, reason } });
-    else assign.mutate({ id: user.id, data: { reason, roleIds: ids } });
+    }
+    const confirmed = await Dialog.confirm({
+      title: <span className="[overflow-wrap:anywhere]">{identity}</span>,
+      content: (
+        <div className="grid gap-2 text-left [overflow-wrap:anywhere]">
+          {!!added.length && (
+            <span>新增 · {added.map((role) => role.name).join('、')}</span>
+          )}
+          {!!removed.length && (
+            <span>移除 · {removed.map((role) => role.name).join('、')}</span>
+          )}
+          {!ids.length && (
+            <strong>保存后该用户将成为普通用户，不再拥有系统角色权限。</strong>
+          )}
+          <span>变更原因 · {reason}</span>
+        </div>
+      ),
+    });
+    if (confirmed)
+      assign.mutate({ id: user.id, data: { reason, roleIds: ids } });
   }
   return (
     <FullPageTaskLayout
-      hasChanges={dirty}
       visible
-      label={handover ? '交接系统管理员' : '用户详情'}
-      onClose={busy ? undefined : close}
+      hasChanges={changed}
+      label="编辑系统角色"
+      onClose={assign.isPending ? undefined : close}
     >
-      <List className="card-frame">
-        <List.Item extra={user.smsRegistered ? '已验证' : '待绑定'}>
-          {user.username} · {maskPhone(user.account)}
-        </List.Item>
-        <List.Item extra={user.joined + ' 套'}>加入公寓</List.Item>
-        <List.Item
-          extra={
-            user.owned +
-            ' / ' +
-            (user.apartments < 0 ? '不限' : user.apartments)
-          }
-        >
-          拥有公寓
-        </List.Item>
-        <List.Item
-          extra={
-            (user.members < 0 ? '不限' : user.members) +
-            ' 人 · ' +
-            (user.rooms < 0 ? '不限' : user.rooms) +
-            ' 间'
-          }
-        >
-          新建公寓额度
-        </List.Item>
-      </List>
       <Form
-        onValuesChange={() => setDirty(true)}
         onFinish={(values: Parameters<typeof submit>[0]) => void submit(values)}
         footer={
-          (handover || editable) && (
-            <Form.Submit
-              block
-              color={handover ? 'danger' : 'primary'}
-              disabled={busy}
-              loading={busy}
-            >
-              {handover ? '确认交接' : '保存系统角色'}
-            </Form.Submit>
-          )
+          <Form.Submit
+            block
+            color="primary"
+            loading={assign.isPending}
+            disabled={assign.isPending || !canSubmit}
+          >
+            保存系统角色
+          </Form.Submit>
         }
       >
-        {handover ? (
-          <Form.Item
-            name="password"
-            label="当前管理员密码"
-            rules={[{ required: true }]}
-          >
-            <Input
-              className="field-input"
-              type="password"
-              autoComplete="current-password"
-            />
-          </Form.Item>
-        ) : admin ? (
-          <p className="py-4">系统管理员 · 全部系统功能，身份受保护</p>
-        ) : (
-          <div className="grid gap-3 py-4">
-            <strong>系统角色</strong>
-            {editable
-              ? roles.roles.map((r) => (
+        <Form.Section title="分配角色" note={identity}>
+          <div className="continuous-list [overflow-wrap:anywhere]">
+            {roles.roles.map((role) => {
+              const allowed = role.permissions.every(can);
+              return (
+                <div
+                  key={role.id}
+                  className="continuous-list-row continuous-list-padded"
+                >
                   <Checkbox
-                    key={r.id}
-                    checked={ids.includes(r.id)}
-                    disabled={!r.permissions.every(can)}
-                    onChange={(v) => {
-                      setDirty(true);
-                      setIds(
-                        v ? [...ids, r.id] : ids.filter((i) => i !== r.id),
-                      );
-                    }}
+                    disabled={!allowed || assign.isPending}
+                    checked={ids.includes(role.id)}
+                    onChange={(checked) =>
+                      setIds((current) =>
+                        checked
+                          ? [...current, role.id]
+                          : current.filter((id) => id !== role.id),
+                      )
+                    }
                   >
-                    {r.name}
+                    {role.name}
                   </Checkbox>
-                ))
-              : user.roleNames.join('、') || '普通用户'}
-            {roles && (
-              <>
-                <strong>实际权限及来源</strong>
-                {roles.catalog.map((p) => {
-                  const source = selected.filter((r) =>
-                    r.permissions.includes(p.key),
-                  );
-                  return source.length ? (
-                    <p key={p.key}>
-                      {p.label} · {source.map((r) => r.name).join('、')}
-                    </p>
-                  ) : null;
-                })}
-              </>
-            )}
+                  {!allowed && (
+                    <p className="supporting-text">超出你的授权范围</p>
+                  )}
+                </div>
+              );
+            })}
           </div>
-        )}
-        {(handover || editable) && (
+        </Form.Section>
+        <Form.Section
+          title="权限预览"
+          note={
+            canSubmit ? undefined : '可分配的角色已变更，请关闭后重新核对。'
+          }
+        >
+          <div className="p-4">
+            <SystemUserPermissions catalog={roles.catalog} roles={selected} />
+          </div>
+        </Form.Section>
+        <Form.Section title="变更记录">
           <Form.Item
             name="reason"
             label="变更原因"
@@ -193,7 +141,7 @@ export default function SystemUserEditor({
           >
             <Input className="field-input" maxLength={300} />
           </Form.Item>
-        )}
+        </Form.Section>
       </Form>
     </FullPageTaskLayout>
   );

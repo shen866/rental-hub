@@ -34,7 +34,6 @@ type PageTabs = {
 export default function DetailPageLayout({
   title,
   back,
-  backLabel = '返回',
   subtitle,
   tabs,
   inShell = false,
@@ -48,7 +47,6 @@ export default function DetailPageLayout({
 }: {
   title: string;
   back?: string | (() => void);
-  backLabel?: string;
   subtitle?: ReactNode;
   tabs?: PageTabs;
   inShell?: boolean;
@@ -76,7 +74,8 @@ export default function DetailPageLayout({
     Boolean(tabs),
     scrollRef,
   );
-  const identity = useContext(PageIdentity);
+  const pageIdentity = useContext(PageIdentity);
+  const identity = localTask ? undefined : pageIdentity;
   const currentSubtitle =
     (subtitle ??
       (tabsScrolledPast &&
@@ -118,7 +117,7 @@ export default function DetailPageLayout({
       }
       aria-label={title}
     >
-      {drawer || localTask ? (
+      {drawer ? (
         <OverlayHeader
           ref={headerRef ?? ownHeaderRef}
           className={styles.inner + ' pt-[env(safe-area-inset-top)]'}
@@ -160,7 +159,7 @@ export default function DetailPageLayout({
                     if (slot?.getAttribute('role') === 'button')
                       slot.removeAttribute('role');
                   }}
-                  aria-label={backLabel}
+                  aria-label="返回"
                   onClick={onBack}
                 >
                   <LeftOutline aria-hidden="true" />

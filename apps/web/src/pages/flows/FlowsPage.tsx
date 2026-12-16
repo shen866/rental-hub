@@ -263,8 +263,7 @@ export default function FlowsPage() {
                 [&_th]:bg-page [&_th]:text-muted [&_td:nth-child(4)]:text-right
                 [&_td:nth-child(4)]:whitespace-nowrap [&_th:nth-child(4)]:text-right
                 [&_th:nth-child(4)]:whitespace-nowrap [&_small]:block [&_small]:text-muted [&_small]:mt-1
-                [&_tbody_tr:focus-within]:[background:var(--adm-color-fill-content)]
-                [&_tbody_tr:hover]:[background:var(--adm-color-fill-content)]"
+                [&_tbody_tr:focus-within]:[background:var(--adm-color-fill-content)]"
               >
                 <caption>收支流水明细</caption>
                 <thead>

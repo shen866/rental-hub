@@ -40,6 +40,10 @@
     }
   }
 
+  .frame[data-desktop-drawer] {
+    --page-gutter: var(--space-16);
+  }
+
   .drawerBody {
     width: 100vw;
     height: 100dvh;
