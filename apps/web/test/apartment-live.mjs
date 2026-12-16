@@ -61,8 +61,14 @@ async function client(width, context) {
 }
 /** 所有者调整合伙人岗位后，旧页面重新聚焦必须退出流水，重新进入只展示新授权。 */
 async function verifyRoleRefresh(root, teamRequest) {
+  // 工作台缓存可先于明细页的概览请求显示。等原岗位的读取完成后再改岗。
+  const overview = root.page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/v1/staff/ledger/overview',
+  );
   await root.click('本公寓经营明细');
   await root.see('本月暂无经营流水');
+  assert.equal((await overview).status(), 200);
   const headers = {
     authorization: await teamRequest.headerValue('authorization'),
   };
