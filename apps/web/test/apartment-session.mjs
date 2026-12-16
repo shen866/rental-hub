@@ -11,17 +11,25 @@ export async function mockApartment(
       '',
     );
   });
+  const authorization = {
+    membershipId: 'member',
+    roleId: 'role',
+    role: '测试岗位',
+    isOwner: false,
+    permissions,
+  };
+  await page.route('**/staff/apartment-admin/authorization', (route) =>
+    route.fulfill({ json: { data: authorization } }),
+  );
   await page.route('**/staff/auth/apartment-session', (route) =>
     route.fulfill({
       json: {
         data: {
           apartmentId: 'fixture',
           apartmentToken: 'business',
-          membershipId: 'member',
+          ...authorization,
           name,
           address,
-          role: '测试岗位',
-          permissions,
         },
       },
     }),
