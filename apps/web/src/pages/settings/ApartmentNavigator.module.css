@@ -2,19 +2,19 @@
 
 @layer components {
   .directory {
-    @apply grid gap-4 py-2 text-left;
+    @apply grid gap-6 py-2 text-left;
   }
   .directory h3 {
-    @apply text-ui-secondary font-semibold text-muted mb-2;
+    @apply text-ui-secondary font-semibold text-muted mb-1;
   }
   .directory section > div {
-    @apply grid grid-cols-4 gap-1 min-[480px]:grid-cols-5;
+    @apply grid grid-cols-4 gap-x-1 min-[480px]:grid-cols-5;
   }
   .directory section > div:has(> :nth-child(5):last-child) {
     @apply grid-cols-5;
   }
   .directory a {
-    @apply min-w-0 min-h-11 flex flex-col items-center justify-center gap-1 px-0.5 py-1.5 rounded-lg text-ink text-ui-meta text-center no-underline active:bg-surface-info;
+    @apply min-w-0 min-h-11 flex flex-col items-center justify-center gap-1 px-0.5 py-1 rounded-lg text-ink text-ui-meta text-center no-underline active:bg-surface-info;
   }
   .directory a[aria-current] {
     @apply bg-surface-info font-semibold text-brand-ink;

@@ -1,4 +1,5 @@
 import {
+  AppOutline,
   BillOutline,
   UnorderedListOutline,
   PayCircleOutline,
@@ -13,6 +14,8 @@ import {
   LocationOutline,
 } from 'antd-mobile-icons';
 import { useAuth } from '../../auth/AuthContext';
+import { apartmentPath } from '../../lib/businessRoutes';
+import useDirectActions from '../dashboard/useDirectActions';
 import usePeopleAccess from '../people/usePeopleAccess';
 import { hasPermission } from '../../lib/permissions';
 
@@ -51,8 +54,10 @@ export function useApartmentPages(surface: 'dashboard' | 'navigation') {
   ].filter((item) => item.visible);
 }
 
-/** 经营事项、核账和公寓管理分别按当前成员权限展示，零待办时仍能找到历史记录。 */
-export default function useApartmentMenu(compact: boolean) {
+/** 两端共用上下游分组，窄屏在工作台以外补充快捷办理入口。 */
+export default function useApartmentMenu(compact: boolean, pathname: string) {
+  const pages = useApartmentPages('navigation');
+  const direct = useDirectActions();
   const { user, apartment } = useAuth();
 
   const id = apartment?.apartmentId;
@@ -65,10 +70,25 @@ export default function useApartmentMenu(compact: boolean) {
     canViewLandlords,
   } = usePeopleAccess();
   if (!apartment) return [];
+  const shortcuts =
+    compact && pathname !== apartmentPath('/dashboard', apartment.apartmentId)
+      ? direct.filter(
+          ({ path }) =>
+            pathname !==
+            apartmentPath(path.split('?')[0], apartment.apartmentId),
+        )
+      : [];
   const groups = [
     {
-      title: '日常经营',
+      title: '下游经营',
       items: [
+        {
+          path: '/dashboard',
+          label: '工作台',
+          icon: AppOutline,
+          visible: true,
+        },
+        ...pages.map((page) => ({ ...page, label: page.title })),
         {
           path: '/bookings',
           label: '预订',
@@ -93,39 +113,11 @@ export default function useApartmentMenu(compact: boolean) {
           icon: SetOutline,
           visible: can('work_order:view'),
         },
+        ...shortcuts.map((action) => ({ ...action, label: action.title })),
       ],
     },
     {
-      title: '财务与对账',
-      items: [
-        {
-          path: '/apartment-operations',
-          label: '经营明细',
-          icon: HistogramOutline,
-          visible: can('ledger:view'),
-        },
-        {
-          path: '/payments',
-          label: '收支流水',
-          icon: PayCircleOutline,
-          visible: can('bill:view', 'expense:view'),
-        },
-        {
-          path: '/expenses',
-          label: '支出记录',
-          icon: FileOutline,
-          visible: can('expense:view'),
-        },
-        {
-          path: '/deposits',
-          label: '押金台账',
-          icon: BillOutline,
-          visible: can('deposit:view', 'master_lease:view'),
-        },
-      ],
-    },
-    {
-      title: '房源与合同',
+      title: '上游管理',
       items: [
         {
           path: base,
@@ -157,11 +149,30 @@ export default function useApartmentMenu(compact: boolean) {
           icon: UserOutline,
           visible: !!peopleTitle,
         },
-      ],
-    },
-    {
-      title: '公寓管理',
-      items: [
+        {
+          path: '/apartment-operations',
+          label: '经营明细',
+          icon: HistogramOutline,
+          visible: can('ledger:view'),
+        },
+        {
+          path: '/payments',
+          label: '收支流水',
+          icon: PayCircleOutline,
+          visible: can('bill:view', 'expense:view'),
+        },
+        {
+          path: '/expenses',
+          label: '支出记录',
+          icon: FileOutline,
+          visible: can('expense:view'),
+        },
+        {
+          path: '/deposits',
+          label: '押金台账',
+          icon: BillOutline,
+          visible: can('deposit:view', 'master_lease:view'),
+        },
         {
           path: '/settings/team',
           label: compact ? '成员管理' : '成员与角色',

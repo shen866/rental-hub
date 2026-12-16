@@ -925,8 +925,22 @@ try {
       name: narrow ? '公寓功能' : '主导航',
     });
     await menu.waitFor();
-    for (const title of ['日常经营', '财务与对账', '房源与合同', '公寓管理']) {
-      await menu.getByRole('heading', { name: title, exact: true }).waitFor();
+    assert.deepEqual(await menu.getByRole('heading').allTextContents(), [
+      '下游经营',
+      '上游管理',
+    ]);
+    const sections = menu.locator('section');
+    for (const label of ['工作台', '房间', '租约', '账单', '预订', '工单']) {
+      await sections
+        .first()
+        .getByRole('link', { name: label, exact: true })
+        .waitFor();
+    }
+    for (const label of ['公寓档案', '拿房合同', '经营明细', '公寓配置']) {
+      await sections
+        .last()
+        .getByRole('link', { name: label, exact: true })
+        .waitFor();
     }
     for (const colorScheme of ['dark', 'light']) {
       await mobile.page.emulateMedia({ colorScheme });

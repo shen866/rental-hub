@@ -44,7 +44,7 @@
     }
 
     @variant lg {
-      @apply sticky inset-x-auto top-0 bottom-auto col-start-1 row-start-1 h-dvh w-full flex-col items-stretch justify-start gap-1 overflow-y-auto px-4 pb-5;
+      @apply sticky inset-x-auto top-0 bottom-auto col-start-1 row-start-1 h-dvh w-full flex-col items-stretch justify-start overflow-y-auto px-4 pb-5;
       overflow-wrap: anywhere;
       border-right: 1px solid var(--line);
     }
