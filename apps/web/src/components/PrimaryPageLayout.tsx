@@ -24,7 +24,7 @@ export default function PrimaryPageLayout({
 }) {
   const identity = useContext(PageIdentity);
   const headerRef = useRef<HTMLElement>(null);
-  const compact = !!identity;
+  const compact = !!identity?.back;
 
   useLayoutEffect(() => {
     if (compact) return;

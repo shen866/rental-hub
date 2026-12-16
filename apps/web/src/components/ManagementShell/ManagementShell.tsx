@@ -51,6 +51,7 @@ export default function ManagementShell() {
     apartment ? apartmentPath(path, apartment.apartmentId) : path;
   const isDashboard = pathname === resolve(dashboard);
   const isRoot = pathname === root;
+  const currentPath = pathname + location.search;
   const tabs = inside
     ? [
         { key: dashboard, title: '工作台', icon: <AppOutline /> },
@@ -71,7 +72,9 @@ export default function ManagementShell() {
   ]
     .filter(
       (path) =>
-        pathname === resolve(path) || pathname.startsWith(resolve(path) + '/'),
+        currentPath === resolve(path) ||
+        pathname === resolve(path) ||
+        pathname.startsWith(resolve(path) + '/'),
     )
     .sort((a, b) => resolve(b).length - resolve(a).length)[0];
   const bottom = !inside && tabs.some((tab) => tab.key === pathname);
@@ -178,7 +181,7 @@ export default function ManagementShell() {
                     to={item.path}
                     className={styles.navLink}
                     onClick={(event) => {
-                      if (pathname === resolve(item.path))
+                      if (currentPath === resolve(item.path))
                         event.preventDefault();
                     }}
                     aria-current={
@@ -205,35 +208,31 @@ export default function ManagementShell() {
           .join(' ')}
       >
         <PageIdentity.Provider
-          value={
-            isRoot
-              ? undefined
-              : {
-                  label: isDashboard ? undefined : identity,
-                  inspect: property ? inspect : undefined,
-                  back: (
-                    <button
-                      type="button"
-                      className={styles.back}
-                      disabled={inside && isDashboard && busy}
-                      onClick={goBack}
-                      aria-label="返回"
-                    >
-                      <LeftOutline aria-hidden="true" />
-                    </button>
-                  ),
-                  centered: inside && isDashboard,
-                  menu: inside && !desktop && (
-                    <ApartmentNavigator
-                      pages={tabs}
-                      groups={groups}
-                      pathname={pathname}
-                    />
-                  ),
-                }
-          }
+          value={{
+            label: isDashboard ? undefined : identity,
+            inspect: property ? inspect : undefined,
+            back: !isRoot && (
+              <button
+                type="button"
+                className={styles.back}
+                disabled={inside && isDashboard && busy}
+                onClick={goBack}
+                aria-label="返回"
+              >
+                <LeftOutline aria-hidden="true" />
+              </button>
+            ),
+            centered: inside && isDashboard,
+            menu: !desktop && (
+              <ApartmentNavigator
+                pages={tabs}
+                groups={groups}
+                pathname={currentPath}
+              />
+            ),
+          }}
         >
-          <Outlet key={pathname} />
+          <Outlet key={currentPath} />
         </PageIdentity.Provider>
       </main>
     </div>

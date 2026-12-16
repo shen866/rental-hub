@@ -6,6 +6,7 @@ import {
   SetOutline,
   HistogramOutline,
 } from 'antd-mobile-icons';
+import { useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { workOrderCreate } from '../../lib/navigation';
@@ -13,17 +14,21 @@ import { workOrderCreate } from '../../lib/navigation';
 /** 工作台和跨页菜单都直接进入已有办理流程，保留单组织模式的授权和名称。 */
 export default function useDirectActions() {
   const { user, apartment } = useAuth();
+  const { propertyId } = useParams();
+  const filter = propertyId ? '?apartmentId=' + propertyId : '';
   return [
     {
       title: '待收款',
-      path: '/bills?view=COLLECTIBLE',
+      path:
+        (propertyId ? '/apartments/' + propertyId : '') +
+        '/bills?view=COLLECTIBLE',
       icon: PayCircleOutline,
       tone: 'text-status-warning',
-      visible: apartment && hasPermission(user, 'bill:view'),
+      visible: hasPermission(user, 'bill:view'),
     },
     {
       title: '创建工单',
-      path: '/work-orders/new',
+      path: '/work-orders/new' + filter,
       icon: SetOutline,
       tone: '[color:var(--adm-color-warning)]',
       visible: workOrderCreate.every((permission) =>
@@ -32,14 +37,14 @@ export default function useDirectActions() {
     },
     {
       title: '创建租约',
-      path: '/rooms',
+      path: '/rooms' + filter,
       icon: apartment ? AddOutline : FileOutline,
       tone: '[color:var(--adm-color-success)]',
       visible:
         hasPermission(user, 'lease:manage') && hasPermission(user, 'room:view'),
     },
     {
-      title: '新增预订',
+      title: propertyId ? '新增预订（全组织）' : '新增预订',
       path: '/bookings?action=create',
       icon: CalendarOutline,
       tone: '[color:var(--accent-purple)]',
@@ -49,7 +54,7 @@ export default function useDirectActions() {
         hasPermission(user, 'room:view'),
     },
     {
-      title: apartment ? '抄表录入' : '水电抄表',
+      title: propertyId ? '抄表录入（全组织）' : '抄表录入',
       path: '/meter-readings/new',
       icon: HistogramOutline,
       tone: 'text-primary',

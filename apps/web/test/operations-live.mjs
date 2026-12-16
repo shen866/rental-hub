@@ -137,11 +137,42 @@ async function sign({ page, text, click, fill, see, press, login }) {
   await see('发起退租');
 }
 
+/** 组织级记录明确范围，支持公寓筛选的列表携带来源公寓。 */
+async function verifyPropertyMenu({ page, press }) {
+  const id = new URL(page.url()).pathname.split('/')[2];
+  await press(page.getByRole('button', { name: '全部功能', exact: true }));
+  const menu = page.getByRole('navigation', { name: '公寓功能' });
+  await menu
+    .getByRole('link', { name: '预订（全组织）', exact: true })
+    .waitFor();
+  for (const name of ['水电抄表', '工单', '收支流水', '支出记录']) {
+    const href = await menu
+      .getByRole('link', { name, exact: true })
+      .getAttribute('href');
+    assert.equal(new URL(href, origin).searchParams.get('apartmentId'), id);
+  }
+  await press(menu.getByRole('link', { name: '工单', exact: true }));
+  await page.waitForURL('**/work-orders?apartmentId=' + id);
+  await page.getByRole('tab', { name: '全部工单' }).waitFor();
+  await page.goBack();
+  await page.waitForURL('**/apartments/*/dashboard');
+}
+
 /** 手机登记收款，桌面发起退租。手机核对尾期费用后退款，再由桌面复核。 */
 async function checkout(d, m) {
   await m.page.goto(origin + '/login');
   await m.login(account, password);
   await m.click('经营总览');
+  await m.press(m.page.getByRole('link', { name: /空房数量/ }));
+  await m.see('102');
+  assert.equal(await m.text('101').count(), 0);
+  await m.page.goBack();
+  const pending = m.page.getByRole('link', { name: /账单收款/ });
+  await pending.getByText(/3,600/).waitFor();
+  await m.press(pending);
+  await m.see('全部月份 · 未收齐');
+  await m.see('¥3,600.00');
+  await m.page.goBack();
   await m.click('全部账单');
   await m.page.waitForURL('**/bills');
   const back = m.page.getByRole('button', { name: '返回', exact: true });
@@ -157,6 +188,7 @@ async function checkout(d, m) {
   const overview = m.page.getByRole('region', { name: '公寓概况' });
   await overview.getByText('有效 1 份').waitFor();
   await overview.getByText('¥3,600.00').waitFor();
+  await verifyPropertyMenu(m);
   await m.click('账单');
   await m.page.waitForURL('**/apartments/*/bills');
   await m.see('¥3,600.00');
@@ -211,6 +243,11 @@ async function checkout(d, m) {
   await d.click('账单流水');
   await d.see('¥-1,655.00');
   await d.see('¥3,600.00');
+  const nav = d.page.getByRole('navigation', { name: '主导航' });
+  await nav.getByRole('link', { name: '全部房间' }).click();
+  await d.see('102');
+  await nav.getByRole('link', { name: '拿房合同', exact: true }).click();
+  await d.see('青松验收公寓');
   await d.click('我的');
   await d.click('收支流水');
   await d.see('共 2 笔');
@@ -247,6 +284,13 @@ async function verifyMember(d) {
   await staff.page.waitForURL('**/more');
   await staff.see('测试管家');
   assert.equal(await staff.text('员工与角色').count(), 0);
+  await staff.click('租客档案');
+  await staff.press(staff.page.getByText(/测试租客/).first());
+  await staff.see('关联租约');
+  assert.equal(await staff.text('删除租客').count(), 0);
+  assert.equal(await staff.text('房东').count(), 0);
+  await staff.page.goto(origin + '/more');
+  await staff.see('测试管家');
   await d.page.getByRole('button', { name: /员工 测试管家 .*clerk04/ }).click();
   await d.click('停用账号');
   await d.see('已停用');
@@ -270,6 +314,40 @@ async function verifyMember(d) {
   await staff.page.waitForURL('**/apartments');
   await staff.click('我的');
   await staff.see('测试管家');
+}
+
+/** 只收窄客户端收到的岗位权限，验证独立查询入口不会依赖公寓查看或永久删除。 */
+async function verifyReadOnlyMenu({ page, press, see }) {
+  await page.route('**/staff/auth/profile', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.data.role.permissions = [
+      'room:view',
+      'master_lease:view',
+      'landlord:view',
+    ];
+    await route.fulfill({ response, json });
+  });
+  await page.goto(origin + '/apartments');
+  await see('当前账号没有查看公寓的权限');
+  for (const [name, record] of [
+    ['全部房间', '102'],
+    ['拿房合同', '青松验收公寓'],
+    ['房东档案', '测试房东'],
+  ]) {
+    await press(page.getByRole('button', { name: '全部功能', exact: true }));
+    const menu = page.getByRole('navigation', { name: '公寓功能' });
+    await menu.waitFor();
+    assert.equal(
+      await menu
+        .getByRole('link', { name: /租客|全部租约|全部账单|公寓档案/ })
+        .count(),
+      0,
+    );
+    await press(menu.getByRole('link', { name, exact: true }));
+    await menu.waitFor({ state: 'hidden' });
+    await see(record);
+  }
 }
 try {
   const d = await client(false);
@@ -295,6 +373,7 @@ try {
     await checkout(d, m);
     console.error('成员权限及重新登录');
     await verifyMember(d);
+    await verifyReadOnlyMenu(m);
     assert.deepEqual(errors, []);
   } catch (error) {
     console.error(errors);

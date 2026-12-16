@@ -50,7 +50,12 @@ export default function FlowsPage() {
   const [params] = useSearchParams();
 
   const [tab, setTab] = usePageState('tab', () => params.get('tab') ?? 'all');
-  const [filters, setFilters] = usePageState<FlowFilters>('filters', {});
+  const [filters, setFilters] = usePageState<FlowFilters>('filters', () => ({
+    apartmentId:
+      !apartment && hasPermission(user, 'apartment:view')
+        ? params.get('apartmentId') || undefined
+        : undefined,
+  }));
   const [target, setTarget] = useState<Payment | Disbursement | null>(null);
   const [reverseTarget, reverseTransition] = usePopupTarget(target);
 

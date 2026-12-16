@@ -10,6 +10,7 @@ import { Button, Dialog, List } from 'antd-mobile';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
+import usePeopleAccess from '../people/usePeopleAccess';
 import { hasPermission } from '../../lib/permissions';
 import PrimaryPageLayout from '../../components/PrimaryPageLayout';
 import { moduleLabels } from '../../lib/navigation';
@@ -28,7 +29,7 @@ export default function MyPage() {
   const canViewDeposits =
     hasPermission(user, 'deposit:view') ||
     hasPermission(user, 'master_lease:view');
-  const canManagePeople = hasPermission(user, 'data:purge');
+  const { title: peopleTitle } = usePeopleAccess();
   const canMigrate =
     hasPermission(user, 'import:manage') || hasPermission(user, 'data:export');
   const logout = async () => {
@@ -54,7 +55,7 @@ export default function MyPage() {
     >
       <ProfileHeader />
       <ProfileSettings />
-      {(canViewFlows || canViewDeposits || canMigrate || canManagePeople) && (
+      {(canViewFlows || canViewDeposits || canMigrate || peopleTitle) && (
         <section>
           <h2 className={styles.heading}>数据管理</h2>
           <List
@@ -85,14 +86,14 @@ export default function MyPage() {
                 押金台账
               </List.Item>
             )}
-            {canManagePeople && (
+            {peopleTitle && (
               <List.Item
                 className="continuous-list-row"
                 prefix={<UserOutline className={styles.icon} />}
                 onClick={() => void navigate('/people')}
                 arrow
               >
-                租客与房东档案
+                {peopleTitle}
               </List.Item>
             )}
             {canMigrate && (

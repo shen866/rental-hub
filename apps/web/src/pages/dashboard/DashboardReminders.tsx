@@ -12,8 +12,7 @@ import {
 } from 'antd-mobile-icons';
 import { BusinessLink } from '../../lib/businessRoutes';
 import {
-  useBillsControllerPendingByLease,
-  useDashboardControllerSummary,
+  useBillsControllerPendingSummary,
   useBookingsControllerList,
   useExpensesControllerList,
   useMeterReadingsControllerListTasks,
@@ -46,29 +45,9 @@ export default function DashboardReminders() {
     { view: 'TODO', pageSize: 1 },
     { query: { enabled: canViewExpenses, select: ({ data }) => data.total } },
   );
-  const receivables = useBillsControllerPendingByLease({
-    query: {
-      enabled: !apartment && canViewBills,
-      select: ({ data }) => ({
-        leaseCount: data.length,
-        amount:
-          data.reduce(
-            (cents, lease) => cents + Math.round(lease.pending * 100),
-            0,
-          ) / 100,
-      }),
-    },
+  const billsQuery = useBillsControllerPendingSummary({
+    query: { enabled: canViewBills },
   });
-  const summary = useDashboardControllerSummary(
-    {},
-    {
-      query: {
-        enabled: !!apartment && canViewBills,
-        select: ({ data }) =>
-          data.statements?.find((item) => item.view === 'COLLECTIBLE'),
-      },
-    },
-  );
   const readings = useMeterReadingsControllerListTasks(
     DEFAULT_READING_TASK_QUERY,
     {
@@ -100,9 +79,7 @@ export default function DashboardReminders() {
   );
 
   const workOrderCount = workOrders.data ?? 0;
-  const billsQuery = apartment ? summary : receivables;
-  const outstanding =
-    (apartment ? summary.data?.count : receivables.data?.leaseCount) ?? 0;
+  const outstanding = billsQuery.data?.data.pendingCount ?? 0;
   const unpaidExpenseCount = unpaidExpenses.data ?? 0;
   const readingRoomCount = readings.data ?? 0;
   const pendingCheckoutCount = checkouts.data ?? 0;
@@ -125,9 +102,9 @@ export default function DashboardReminders() {
       icon: <PayCircleOutline />,
       hasPending: billsQuery.isSuccess && outstanding > 0,
       count: outstanding,
-      unit: apartment ? '张' : '份租约',
-      amount: billsQuery.data?.amount,
-      path: apartment ? '/bills?view=COLLECTIBLE' : '/bills',
+      unit: '张',
+      amount: billsQuery.data?.data.pendingAmount,
+      path: '/bills?view=COLLECTIBLE',
       query: billsQuery,
     },
     {

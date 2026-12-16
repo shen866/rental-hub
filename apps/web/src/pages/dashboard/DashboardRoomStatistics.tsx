@@ -7,6 +7,7 @@ import {
   useApartmentsControllerList,
   useRoomsControllerList,
 } from '@rental-hub/api-client';
+import { BusinessLink } from '../../lib/businessRoutes';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 
@@ -32,6 +33,7 @@ export default function DashboardRoomStatistics() {
   const metrics = [
     {
       label: '公寓数量',
+      path: '/apartments',
       icon: LocationOutline,
       unit: '个',
       visible: canViewApartments,
@@ -39,6 +41,7 @@ export default function DashboardRoomStatistics() {
     },
     {
       label: '房间数量',
+      path: '/rooms/all',
       icon: AppstoreOutline,
       unit: '间',
       visible: canViewRooms,
@@ -46,6 +49,7 @@ export default function DashboardRoomStatistics() {
     },
     {
       label: '空房数量',
+      path: '/rooms/all?status=VACANT',
       icon: KeyOutline,
       unit: '间',
       visible: canViewRooms,
@@ -62,14 +66,14 @@ export default function DashboardRoomStatistics() {
           房源概览
         </h2>
       </div>
-      <dl className={styles.inventory}>
-        {metrics.map(({ label, unit, query, icon: Icon }) => (
-          <div key={label} data-emphasis={label === '空房数量' || undefined}>
-            <dt>
+      <nav aria-label="房源查询" className={styles.inventory}>
+        {metrics.map(({ label, path, unit, query, icon: Icon }) => (
+          <BusinessLink key={label} to={path}>
+            <span>
               <Icon aria-hidden="true" />
               {label}
-            </dt>
-            <dd>
+            </span>
+            <span>
               {query.data ? (
                 <>
                   <strong>{query.data.data.total}</strong> {unit}
@@ -79,10 +83,10 @@ export default function DashboardRoomStatistics() {
               ) : (
                 '加载中…'
               )}
-            </dd>
-          </div>
+            </span>
+          </BusinessLink>
         ))}
-      </dl>
+      </nav>
     </section>
   );
 }

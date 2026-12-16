@@ -357,13 +357,13 @@
   }
   .inventory {
     @apply flex flex-wrap items-stretch grow m-0 mt-1 gap-1;
-    & > div {
-      @apply flex flex-1 flex-col justify-center items-center gap-2 rounded-lg py-3 text-muted bg-page;
+    & > a {
+      @apply flex flex-1 flex-col justify-center items-center gap-2 rounded-lg py-3 text-muted bg-page no-underline hover:bg-surface-info active:bg-surface-info;
     }
-    & dt {
+    & > a > span:first-child {
       @apply text-ui-secondary flex flex-wrap gap-1 items-center justify-center;
     }
-    & dd {
+    & > a > span:last-child {
       @apply m-0 text-ui-meta;
     }
     & strong {

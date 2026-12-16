@@ -64,7 +64,11 @@ export default function MeterReadingsPage() {
     'taskFilter',
     DEFAULT_READING_TASK_QUERY.upcomingDays,
   );
-  const [apartmentId, setApartmentId] = usePageState('apartmentId', '');
+  const [apartmentId, setApartmentId] = usePageState('apartmentId', () =>
+    !apartment && hasPermission(user, 'apartment:view')
+      ? searchParams.get('apartmentId') || ''
+      : '',
+  );
   const [detailTask, setDetailTask] = useState<MeterReadingTaskDto | null>(
     null,
   );

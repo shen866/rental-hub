@@ -920,7 +920,7 @@ try {
       name: narrow ? '公寓功能' : '主导航',
     });
     await menu.waitFor();
-    for (const title of ['日常经营', '财务与对账', '公寓管理']) {
+    for (const title of ['日常经营', '财务与对账', '房源与合同', '公寓管理']) {
       await menu.getByRole('heading', { name: title, exact: true }).waitFor();
     }
     for (const colorScheme of ['dark', 'light']) {

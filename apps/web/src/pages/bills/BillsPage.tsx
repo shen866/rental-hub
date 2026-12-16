@@ -48,11 +48,9 @@ export default function BillsPage() {
   const canExport = !apartment || hasPermission(user, 'data:export');
   const [params] = useSearchParams();
   const [view, setView] = usePageState('statementView', () =>
-    apartment || apartmentId
-      ? Object.values(BillsControllerStatementsView).find(
-          (key) => key === params.get('view'),
-        )
-      : undefined,
+    Object.values(BillsControllerStatementsView).find(
+      (key) => key === params.get('view'),
+    ),
   );
   const currentMonth = businessToday().slice(0, 7);
   const [dueToday, setDueToday] = usePageState(

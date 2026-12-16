@@ -29,6 +29,7 @@ import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout
 import useCardList from '../../hooks/useCardList';
 import { confirmDeletion } from '../../lib/confirm-deletion';
 import { getErrorMessage } from '../../lib/format';
+import usePeopleAccess from './usePeopleAccess';
 import { hasPermission } from '../../lib/permissions';
 
 import PersonContracts from './PersonContracts';
@@ -37,13 +38,25 @@ import PersonContracts from './PersonContracts';
 export default function PeoplePage() {
   const { user, apartment } = useAuth();
   const cache = useQueryClient();
-  const [kind, setKind] = usePageState<'tenant' | 'landlord'>('kind', 'tenant');
+  const { canViewTenants, canViewLandlords, title } = usePeopleAccess();
+  const [requestedKind, setKind] = usePageState<'tenant' | 'landlord'>(
+    'kind',
+    'tenant',
+  );
+  const kind =
+    canViewTenants && canViewLandlords
+      ? requestedKind
+      : canViewTenants
+        ? 'tenant'
+        : 'landlord';
   const [keyword, setKeyword] = usePageState('keyword', '');
   const [selected, setSelected] = useState<{
     kind: 'tenant' | 'landlord';
     person: Landlord | TenantListItemDto;
   } | null>(null);
-  const [detail, detailTransition] = usePopupTarget(selected);
+  const [detail, detailTransition] = usePopupTarget(
+    selected?.kind === kind ? selected : null,
+  );
   const canDelete = hasPermission(user, 'data:purge');
   const params = { keyword: keyword.trim() || undefined, pageSize: 20 };
   const tenants = useCardList(
@@ -51,7 +64,7 @@ export default function PeoplePage() {
     getTenantsControllerListQueryKey,
     params,
     {
-      query: { enabled: canDelete && kind === 'tenant' },
+      query: { enabled: canViewTenants && kind === 'tenant' },
     },
   );
   const landlords = useCardList(
@@ -59,7 +72,7 @@ export default function PeoplePage() {
     getLandlordsControllerListQueryKey,
     params,
     {
-      query: { enabled: canDelete && kind === 'landlord' },
+      query: { enabled: canViewLandlords && kind === 'landlord' },
     },
   );
   const removeTenant = useTenantsControllerRemove({
@@ -84,7 +97,7 @@ export default function PeoplePage() {
     id: string;
     name?: string | null;
   }) {
-    if (removeTenant.isPending) return;
+    if (!canDelete || removeTenant.isPending) return;
     if (
       await confirmDeletion(
         `永久删除租客「${person.name || '待补录'}」？`,
@@ -97,23 +110,25 @@ export default function PeoplePage() {
       removeTenant.mutate({ id: person.id });
   }
 
-  if (!canDelete) return <BusinessRedirect to="/more" replace />;
+  if (!title) return <BusinessRedirect to="/more" replace />;
 
   return (
-    <DetailPageLayout inShell title="租客与房东档案" back="/more">
-      <Tabs
-        activeLineMode="fixed"
-        className="content-tabs"
-        aria-label="人员类型"
-        activeKey={kind}
-        onChange={(key) => {
-          setKeyword('');
-          setKind(key === 'tenant' ? 'tenant' : 'landlord');
-        }}
-      >
-        <Tabs.Tab className="tab-item" key="tenant" title="租客" />
-        <Tabs.Tab className="tab-item" key="landlord" title="房东" />
-      </Tabs>
+    <DetailPageLayout inShell title={title} back="/more">
+      {canViewTenants && canViewLandlords && (
+        <Tabs
+          activeLineMode="fixed"
+          className="content-tabs"
+          aria-label="人员类型"
+          activeKey={kind}
+          onChange={(key) => {
+            setKeyword('');
+            setKind(key === 'tenant' ? 'tenant' : 'landlord');
+          }}
+        >
+          <Tabs.Tab className="tab-item" key="tenant" title="租客" />
+          <Tabs.Tab className="tab-item" key="landlord" title="房东" />
+        </Tabs>
+      )}
       <SearchBar
         value={keyword}
         onChange={setKeyword}
@@ -157,7 +172,7 @@ export default function PeoplePage() {
           loadMore={list.loadMore}
         />
       )}
-      {detail && (
+      {detail && detail.kind === kind && (
         <RecordDetailOverlay
           {...detailTransition}
           label={detail.kind === 'tenant' ? '租客档案' : '房东档案'}
@@ -173,7 +188,7 @@ export default function PeoplePage() {
               />
             </Card>
             <PersonContracts kind={detail.kind} personId={detail.person.id} />
-            {detail.kind === 'tenant' && (
+            {canDelete && detail.kind === 'tenant' && (
               <Button
                 size="middle"
                 color="danger"

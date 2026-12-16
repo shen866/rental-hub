@@ -1,3 +1,5 @@
+import RoomDirectoryPage from './pages/rooms/RoomDirectoryPage';
+import MasterLeasesPage from './pages/master-leases/MasterLeasesPage';
 import PeoplePage from './pages/people/PeoplePage';
 import RecordReadingPage from './pages/meter-readings/new/RecordReadingPage';
 import WorkOrderCreatePage from './pages/work-orders/new/WorkOrderCreatePage';
@@ -93,6 +95,7 @@ function businessRoutes(scoped: boolean) {
           </>
         ) : (
           <>
+            <Route path="/rooms/all" element={<RoomDirectoryPage />} />
             <Route path="/more" element={<MyPage />} />
             <Route
               path="/apartments/:propertyId/dashboard"
@@ -170,6 +173,7 @@ function businessRoutes(scoped: boolean) {
           path={path('/bills/:statementId')}
           element={<BillDetailPage />}
         />
+        <Route path={path('/master-leases')} element={<MasterLeasesPage />} />
         <Route
           path={path('/master-leases/:id')}
           element={<MasterLeasePage />}
