@@ -3,8 +3,9 @@ import { useState } from 'react';
 import usePopupTarget from '../../../hooks/usePopupTarget';
 import MasterLeaseTermsTask from './MasterLeaseTermsTask';
 import { confirmDeletion } from '../../../lib/confirm-deletion';
-import ApartmentExitButton from './ApartmentExitButton';
-import { Button, Card, Dialog, Tag, Toast } from 'antd-mobile';
+import ApartmentExitPopup from './ApartmentExitPopup';
+import PropertyActions from '../../apartments/detail/PropertyActions';
+import { Card, Dialog, Tag, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useMasterLeasesControllerGetDeposit,
@@ -55,16 +56,15 @@ function formatEscalations(escalations: MasterLease['escalations']) {
 export default function MasterLeaseDetails({
   lease,
   isCurrent,
-  embedded = false,
   onDeleted,
 }: {
   lease: MasterLease;
   isCurrent: boolean;
-  embedded?: boolean;
   onDeleted?: () => void | Promise<void>;
 }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const [panel, setPanel] = useState<'deposit' | 'exit'>();
   const [editing, setEditing] = useState<
     'correct' | 'amend' | MasterLeaseRentChangeRecord | null
   >(null);
@@ -158,11 +158,10 @@ export default function MasterLeaseDetails({
     lease.performanceStatus === 'AWAITING_TAKEOVER' &&
     !lease.exitMethod &&
     hasPermission(user, 'master_lease:manage');
-  const hasCardActions = hasDeposit || canExit || canTakeOver;
-  const deleteInActionRow = embedded && hasCardActions;
   const status = lease.status;
   const statusLabel = masterLeaseStatusLabels[lease.status];
 
+  /** 二次确认后按所选变更版本撤销。 */
   async function handleCancel(change: MasterLeaseRentChangeRecord) {
     if (
       !(await Dialog.confirm({
@@ -179,6 +178,7 @@ export default function MasterLeaseDetails({
     });
   }
 
+  /** 确认关联数据的删除范围后再发起删除。 */
   async function handleDelete() {
     if (remove.isPending) return;
     if (
@@ -190,23 +190,49 @@ export default function MasterLeaseDetails({
       remove.mutate({ id: lease.id });
   }
 
-  const deleteButton = canDelete && (
-    <Button
-      size={deleteInActionRow ? 'small' : 'middle'}
-      color="danger"
-      fill="none"
-      block={!deleteInActionRow}
-      className={embedded && !deleteInActionRow ? 'mt-3' : undefined}
-      loading={remove.isPending}
-      disabled={remove.isPending}
-      onClick={() => void handleDelete()}
-    >
-      删除合同
-    </Button>
-  );
-
   return (
     <>
+      <PropertyActions
+        primary
+        label="合同操作"
+        pending={takeover.isPending || remove.isPending}
+        actions={[
+          canTakeOver && {
+            text: '确认已接管',
+            run: () => takeover.mutate({ id: lease.id }),
+          },
+          hasDeposit && { text: '押金记录', run: () => setPanel('deposit') },
+          canAmend && { text: '协商变更', run: () => setEditing('amend') },
+          canCorrect && { text: '更正录入', run: () => setEditing('correct') },
+          canExit && {
+            text: '退出公寓',
+            danger: true,
+            run: () => setPanel('exit'),
+          },
+          canDelete && {
+            text: '删除合同',
+            danger: true,
+            run: () => void handleDelete(),
+          },
+        ]}
+      />
+      {hasDeposit && (
+        <ContractDepositRecords
+          visible={panel === 'deposit'}
+          onClose={() => setPanel(undefined)}
+          deposits={deposit ? [deposit] : []}
+          loading={depositQuery.isLoading}
+          error={depositQuery.error}
+          onRetry={() => void depositQuery.refetch()}
+        />
+      )}
+      {canExit && (
+        <ApartmentExitPopup
+          id={lease.id}
+          open={panel === 'exit'}
+          onClose={() => setPanel(undefined)}
+        />
+      )}
       {task && (
         <MasterLeaseTermsTask
           lease={lease}
@@ -233,36 +259,56 @@ export default function MasterLeaseDetails({
         }
         className="card-frame"
         headerClassName="section-heading"
-        title={<h2>{isCurrent ? '当前合同' : '历史合同'}</h2>}
+        title={<h2>{isCurrent ? '当前拿房合同' : '历史合同'}</h2>}
       >
-        <div className="flex flex-wrap gap-2">
-          {canAmend && (
-            <Button
-              size="small"
-              fill="outline"
-              onClick={() => setEditing('amend')}
-            >
-              协商变更
-            </Button>
-          )}
-          {canCorrect && (
-            <Button
-              size="small"
-              fill="outline"
-              onClick={() => setEditing('correct')}
-            >
-              更正录入
-            </Button>
-          )}
+        <div className="flex flex-wrap items-start gap-x-8 gap-y-3 tabular-nums border-0 border-b border-solid border-line pb-4 mb-2 md:mb-4">
+          <div className="grow basis-full md:basis-auto">
+            <span className="metric-label">合同起止</span>
+            <span className="metric-value">
+              <span className="whitespace-nowrap">
+                {formatDate(lease.startDate)}
+              </span>{' '}
+              至{' '}
+              <span className="whitespace-nowrap">
+                {formatDate(currentEnd)}
+              </span>
+            </span>
+          </div>
+          <div className="grow">
+            <span className="metric-label">
+              {rentAmountLabels[currentCycle]}
+            </span>
+            <span className="metric-value whitespace-nowrap">
+              {formatMoney(currentRent)}
+            </span>
+          </div>
+          <div className="grow">
+            <span className="metric-label">付房东押金</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="metric-value whitespace-nowrap">
+                {formatMoney(currentDeposit)}
+              </span>
+              {hasDeposit && (
+                <Tag
+                  className="status-tag"
+                  color={mobileStatusColor(depositStatus ?? '')}
+                  fill="outline"
+                >
+                  {(depositStatus &&
+                    landlordDepositStatusLabels[depositStatus]) ||
+                    (depositQuery.isPending ? '读取中' : '状态未知')}
+                </Tag>
+              )}
+            </div>
+          </div>
         </div>
         <DescriptionList
-          className="md:[:root_&]:grid-cols-2 md:[&>div]:py-2 md:[&>div]:[border-bottom:1px_solid_var(--line)]
-            [&>:first-child]:col-span-full [&>:last-child]:col-span-full"
+          desktopColumns={3}
+          className="tabular-nums"
           items={[
-            {
-              label: '合同起止',
-              value: `${formatDate(lease.startDate)} 至 ${formatDate(currentEnd)}`,
-            },
+            { label: '房东', value: lease.landlord?.name ?? '—' },
+            { label: '每月付款日', value: `${currentPaymentDay} 日` },
+            { label: '起收租日期', value: formatDate(currentRentStart) },
             {
               label: '履约阶段',
               value: masterLeasePerformanceLabels[lease.performanceStatus],
@@ -303,65 +349,13 @@ export default function MasterLeaseDetails({
                   },
                 ]
               : []),
-            { label: '房东', value: lease.landlord?.name ?? '—' },
             {
-              label: rentAmountLabels[currentCycle],
-              value: formatMoney(currentRent),
+              label: '租金递增',
+              fullWidth: !!currentEscalations?.length,
+              value: formatEscalations(currentEscalations),
             },
-            {
-              label: '每月付款日',
-              value: `${currentPaymentDay} 日`,
-            },
-            {
-              label: '付房东押金',
-              value: (
-                <span className="inline-flex flex-wrap items-center justify-end gap-2">
-                  {formatMoney(currentDeposit)}
-                  {hasDeposit && (
-                    <Tag
-                      className="status-tag"
-                      color={mobileStatusColor(depositStatus ?? '')}
-                      fill="outline"
-                    >
-                      {(depositStatus &&
-                        landlordDepositStatusLabels[depositStatus]) ||
-                        (depositQuery.isPending ? '读取中' : '状态未知')}
-                    </Tag>
-                  )}
-                </span>
-              ),
-            },
-            {
-              label: '起收租日期',
-              value: formatDate(currentRentStart),
-            },
-            { label: '租金递增', value: formatEscalations(currentEscalations) },
           ]}
         />
-        {hasCardActions && (
-          <div className="card-actions">
-            {hasDeposit && (
-              <ContractDepositRecords
-                deposits={deposit ? [deposit] : []}
-                loading={depositQuery.isLoading}
-                error={depositQuery.error}
-                onRetry={() => void depositQuery.refetch()}
-              />
-            )}
-            {canTakeOver && (
-              <Button
-                size="small"
-                loading={takeover.isPending}
-                onClick={() => takeover.mutate({ id: lease.id })}
-              >
-                确认已接管
-              </Button>
-            )}
-            {canExit && <ApartmentExitButton id={lease.id} />}
-            {deleteInActionRow && deleteButton}
-          </div>
-        )}
-        {embedded && !deleteInActionRow && deleteButton}
         {(Boolean(lease.rentChanges?.length) ||
           Boolean(lease.rentCorrections?.length)) && (
           <section>
@@ -490,7 +484,6 @@ export default function MasterLeaseDetails({
       {lease.exitMethod === 'HANDOVER' &&
         lease.exitProgress === 'COMPLETED' && <HandoverArchive id={lease.id} />}
       <ContractCheckouts contract={{ masterLeaseId: lease.id }} />
-      {!embedded && deleteButton}
     </>
   );
 }

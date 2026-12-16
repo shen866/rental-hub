@@ -484,6 +484,7 @@ async function verifyCollection({ page, click, fill, see }) {
     .first()
     .waitFor();
   await page.waitForURL('**/property?section=contracts');
+  await click('公寓操作');
   await click('查看房间');
   await page.waitForURL('**/rooms');
   await page.getByRole('link', { name: /查看房间 301/ }).click();

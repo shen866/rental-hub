@@ -1,4 +1,6 @@
-import { Card, Space, Tag } from 'antd-mobile';
+import { useState } from 'react';
+import { CollectMoneyOutline } from 'antd-mobile-icons';
+import { Button, Card, Space, Tag } from 'antd-mobile';
 import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
 import { mobileStatusColor } from '../../../../lib/status-color';
 import ContractDepositRecords from '../../../deposits/ContractDepositRecords';
@@ -13,6 +15,7 @@ export default function LeaseFinancialSection({
   lease: LeaseDetailResponseDto;
   canViewDeposits: boolean;
 }) {
+  const [visible, setVisible] = useState(false);
   const roomDeposit = lease.deposits.find((deposit) => deposit.type === 'ROOM');
   const deposits = [
     {
@@ -38,7 +41,24 @@ export default function LeaseFinancialSection({
       <div className="section-heading">
         <h2 id="lease-deposits-heading">押金</h2>
         {canViewDeposits && lease.deposits.length > 0 && (
-          <ContractDepositRecords deposits={lease.deposits} />
+          <>
+            {' '}
+            <Button
+              size="small"
+              fill="outline"
+              aria-haspopup="dialog"
+              aria-expanded={visible}
+              onClick={() => setVisible(true)}
+            >
+              <CollectMoneyOutline aria-hidden="true" />
+              押金记录
+            </Button>
+            <ContractDepositRecords
+              deposits={lease.deposits}
+              visible={visible}
+              onClose={() => setVisible(false)}
+            />
+          </>
         )}
       </div>
       <Card className="card-frame">
