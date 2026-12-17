@@ -52,6 +52,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - run: pnpm --filter @rental-hub/api-client codegen
+      # smart-review.mjs imports the compiled API recognition and review modules.
+      - run: pnpm --filter @rental-hub/api build
       - run: pnpm --filter @rental-hub/web exec playwright install --with-deps --only-shell chromium
       - run: pnpm --filter @rental-hub/web exec vite build
       - run: pnpm --filter @rental-hub/web test:browser:built
