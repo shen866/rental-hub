@@ -1,13 +1,8 @@
 import ActionCard from '../../components/ActionCard';
-import {
-  TeamOutline,
-  LocationOutline,
-  FileOutline,
-  SetOutline,
-} from 'antd-mobile-icons';
 import usePageState from '../../hooks/usePageState';
 import { useState } from 'react';
-import PlatformHealth from './PlatformHealth';
+import PlatformOverview from './PlatformOverview';
+import { platformAccess } from './platform-access';
 import { useNavigate } from 'react-router-dom';
 import {
   Button,
@@ -60,7 +55,7 @@ type Action = {
 export default function PlatformPage({
   section,
 }: {
-  section?: 'roles' | 'quotas' | 'accounts' | 'apartments' | 'audit';
+  section: 'roles' | 'quotas' | 'accounts' | 'apartments' | 'audit';
 }) {
   const navigate = useNavigate();
   const cache = useQueryClient();
@@ -82,59 +77,7 @@ export default function PlatformPage({
 
   const self = useAccountAccessControllerSelf();
   const grants = self.data?.data.grants ?? [];
-  const can = (name: string) =>
-    grants.includes('admin') || grants.includes(name);
-  const items = [
-    {
-      key: 'accounts',
-      icon: TeamOutline,
-      label: '用户管理',
-      description: '手机号、系统角色与公寓额度',
-      allowed: can('accounts'),
-    },
-    {
-      key: 'roles',
-      icon: TeamOutline,
-      label: '角色管理',
-      description: '按职责组合功能权限',
-      allowed: can('roles'),
-    },
-    {
-      key: 'quotas',
-      icon: SetOutline,
-      label: '配额管理',
-      description: '默认额度与资源使用情况',
-      allowed: can('quota'),
-    },
-    {
-      key: 'apartments',
-      icon: LocationOutline,
-      label: '公寓管理',
-      description: '核对公寓信息、停用与恢复访问',
-      allowed: can('access'),
-    },
-    {
-      key: 'audit',
-      icon: FileOutline,
-      label: '操作审计',
-      description: '查询平台操作、经办人和变更原因',
-      allowed: can('audit'),
-    },
-    {
-      key: 'sms',
-      icon: SetOutline,
-      label: '短信验证码',
-      description: '配置发送接口与测试短信',
-      allowed: can('admin'),
-    },
-    {
-      key: 'model',
-      icon: SetOutline,
-      label: '智能导入模型配置',
-      description: '维护模型与连接设置',
-      allowed: can('model'),
-    },
-  ].filter((item) => item.allowed);
+  const { can, items } = platformAccess(grants);
   const selected = items.find((item) => item.key === section);
   const appeals = usePlatformControllerAppeals({
     query: { enabled: can('admin') && section === 'accounts' },
@@ -149,7 +92,7 @@ export default function PlatformPage({
     query: { enabled: section === 'quotas' && can('quota') },
   });
   const overview = usePlatformControllerOverview({
-    query: { enabled: can('overview') && (!section || section === 'quotas') },
+    query: { enabled: can('overview') && section === 'quotas' },
   });
   const stats = overview.data?.data;
   const users = usePlatformControllerUsers({
@@ -197,7 +140,7 @@ export default function PlatformPage({
   });
   const queries = [
     self,
-    ...(section && selected
+    ...(selected
       ? [
           { roles, quotas: defaults, accounts: users, apartments, audit: logs }[
             section
@@ -206,9 +149,7 @@ export default function PlatformPage({
       : []),
     ...(section === 'accounts' && can('admin') ? [appeals] : []),
     ...(section === 'accounts' && can('roles') ? [roles] : []),
-    ...((!section || section === 'quotas') && can('overview')
-      ? [overview]
-      : []),
+    ...(section === 'quotas' && can('overview') ? [overview] : []),
   ];
   const content = (
     <div className="page-sections w-full min-w-0 max-w-200 mx-auto">
@@ -315,68 +256,10 @@ export default function PlatformPage({
           error={queries.find((q) => q.error)?.error}
           onRetry={() => void cache.invalidateQueries()}
         >
-          {stats && can('overview') && (!section || section === 'quotas') && (
-            <Card className="card-frame" title="系统概览">
-              <div className="grid grid-cols-3 gap-3 tabular-nums rounded-lg p-3 bg-surface-info text-brand-ink">
-                {[
-                  ['用户', stats.users],
-                  ['公寓', stats.apartments],
-                  ['房间', stats.rooms],
-                ].map(([key, n]) => (
-                  <div key={key}>
-                    <p className="supporting-text">{key}</p>
-                    <strong className="text-ui-title">
-                      {n.toLocaleString()}
-                    </strong>
-                  </div>
-                ))}
-              </div>
-              <p className="supporting-text mt-3">
-                达到上限 · 用户 {stats.fullUsers} 人，成员 {stats.fullMembers}{' '}
-                套，房间 {stats.fullRooms} 套
-              </p>
-              <p
-                className={
-                  stats.exceeded
-                    ? 'text-status-warning font-semibold'
-                    : 'text-muted'
-                }
-              >
-                超额公寓 {stats.exceeded} 套
-              </p>
-            </Card>
+          {stats && can('overview') && section === 'quotas' && (
+            <PlatformOverview stats={stats} />
           )}
-          {(!items.length && !can('overview') && !can('health')) ||
-          (section && !selected) ? (
-            <p>当前账号没有此平台管理权限。</p>
-          ) : !section ? (
-            <>
-              {can('health') && (
-                <PlatformHealth admin={grants.includes('admin')} />
-              )}
-              <List
-                className="card-frame overflow-hidden"
-                header="系统管理功能"
-              >
-                {items.map((item) => (
-                  <List.Item
-                    key={item.key}
-                    arrow
-                    prefix={
-                      <span className="record-icon">
-                        <item.icon aria-hidden="true" />
-                      </span>
-                    }
-                    description={item.description}
-                    onClick={() => void navigate('/platform/' + item.key)}
-                  >
-                    <span>{item.label}</span>
-                  </List.Item>
-                ))}
-              </List>
-            </>
-          ) : null}
-
+          {!selected && <p>当前账号没有此平台管理权限。</p>}
           {selected && section === 'quotas' && defaults.data && (
             <>
               <Card title="系统默认配额" className="card-frame">
@@ -714,10 +597,7 @@ export default function PlatformPage({
     </div>
   );
   return (
-    <DetailPageLayout
-      title={selected?.label ?? '系统管理'}
-      back={section ? '/platform' : '/my-apartments'}
-    >
+    <DetailPageLayout title={selected?.label ?? '系统管理'} back="/platform">
       {content}
     </DetailPageLayout>
   );

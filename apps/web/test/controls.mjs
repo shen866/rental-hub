@@ -261,11 +261,14 @@ async function verifyControls(width, colorScheme) {
   );
   await page.route('**/staff/auth/access', (route) =>
     route.fulfill({
-      json: { data: { grants: ['admin'], owned: 0, apartments: -1 } },
+      json: { data: { grants: ['audit'], owned: 0, apartments: -1 } },
     }),
   );
   await page.goto('https://ui.test/my-apartments');
-  await button('系统管理').waitFor();
+  await button('切换到系统管理').press('Enter');
+  await page.waitForURL('**/platform');
+  await button('切换到我的公寓').click();
+  await page.waitForURL('**/my-apartments');
   const heading = await page
     .getByRole('heading', { name: '我的公寓', exact: true })
     .boundingBox();
@@ -276,6 +279,14 @@ async function verifyControls(width, colorScheme) {
     heading.x + heading.width <= accountNav.x &&
       accountNav.x + accountNav.width <= width,
   );
+  await page.route('**/staff/auth/access', (route) =>
+    route.fulfill({ json: { data: { grants: [], owned: 0, apartments: 0 } } }),
+  );
+  await page.goto('https://ui.test/platform');
+  await page.waitForURL('**/my-apartments');
+  await page.getByRole('heading', { name: '我的公寓' }).waitFor();
+  assert.equal(await page.locator('h1 button').count(), 0);
+  await button('个人账号').waitFor();
   await page.close();
 }
 

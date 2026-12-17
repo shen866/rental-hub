@@ -291,6 +291,7 @@ export function RequireAuth() {
   const path = location.pathname.replace(/\/+$/, '') || '/';
   const { scopeId } = useParams();
   const account =
+    path === '/' ||
     path === '/account' ||
     path === '/account/password' ||
     path === '/account/phone' ||

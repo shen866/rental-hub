@@ -628,10 +628,13 @@ async function verifyCollection({ page, click, fill, see }) {
 }
 try {
   const root = await client(1440);
-  await root.login('13900000100');
-  await root.click('系统管理');
+  await root.login('13900000100', '系统概览');
   await root.page.waitForURL('**/platform');
   await root.see('系统监测');
+  await root.page.getByRole('button', { name: '切换到我的公寓' }).click();
+  await root.page.waitForURL('**/my-apartments');
+  await root.page.getByRole('button', { name: '切换到系统管理' }).click();
+  await root.page.waitForURL('**/platform');
   await root.see('服务就绪（含数据库）');
   await root.see('正常');
   await root.click('短信验证码');
@@ -712,7 +715,7 @@ try {
   await toggleAudit();
   const auditor = await client(390);
   await auditor.login('13900000101');
-  await auditor.page.getByRole('button', { name: '系统管理' }).click();
+  await auditor.page.getByRole('button', { name: '切换到系统管理' }).click();
   await auditor.see('操作审计');
   for (const label of ['用户管理', '公寓管理', '智能导入模型配置'])
     assert.equal(
@@ -1167,7 +1170,8 @@ try {
   await root.fill('password', password);
   await root.click('登录');
   await root.see('系统管理');
-  await root.see('我的公寓');
+  await root.page.waitForURL('**/platform');
+  await root.page.getByRole('button', { name: '切换到我的公寓' }).click();
   await root.see('合伙人');
   await root.see('甲路');
   assert.equal(await root.page.getByText('空房', { exact: true }).count(), 0);

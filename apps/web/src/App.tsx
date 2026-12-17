@@ -7,6 +7,8 @@ import NotFoundPage from './pages/NotFoundPage';
 import { BrowserRouter, Navigate, Route } from 'react-router-dom';
 import { AuthProvider, RequireAuth } from './auth/AuthContext';
 import RegisterPage from './auth/RegisterPage';
+import AccountHome from './auth/AccountHome';
+import PlatformDashboardPage from './pages/access/PlatformDashboardPage';
 import LoginPage from './auth/LoginPage';
 import ManagementShell from './components/ManagementShell/ManagementShell';
 import DetailRouteTransitions from './components/DetailRouteTransitions/DetailRouteTransitions';
@@ -183,11 +185,11 @@ export default function App() {
           <SetupGate>
             <DetailRouteTransitions>
               <Route path="/setup" element={<SetupPage />} />
-              <Route index element={<Navigate to="/my-apartments" replace />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
 
               <Route element={<RequireAuth />}>
+                <Route index element={<AccountHome />} />
                 <Route
                   path="/my-apartments"
                   element={<ApartmentsAccessPage />}
@@ -202,7 +204,7 @@ export default function App() {
                   element={<PlatformPage section="quotas" />}
                 />
                 <Route path="/account" element={<AccountPage />} />
-                <Route path="/platform" element={<PlatformPage />} />
+                <Route path="/platform" element={<PlatformDashboardPage />} />
                 <Route path="/my-apartments/new" element={<ProvisionPage />} />
                 <Route
                   path="/my-apartments/invitations"
