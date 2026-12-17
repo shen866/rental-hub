@@ -15,10 +15,12 @@ const collapseDistancePx = 32;
  */
 export default function PrimaryPageLayout({
   title,
+  titleControl,
   actions,
   children,
 }: {
   title: string;
+  titleControl?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
 }) {
@@ -74,7 +76,7 @@ export default function PrimaryPageLayout({
                 </span>
               </button>
             ) : (
-              title
+              titleControl || title
             )}
           </h1>
           {(actions || identity?.menu) && (

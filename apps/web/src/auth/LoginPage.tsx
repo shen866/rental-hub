@@ -17,13 +17,12 @@ import Form from '../components/Form';
 import { getErrorMessage } from '../lib/format';
 import { useAuth } from './AuthContext';
 
-/** 登录后默认进入公寓列表，保留显式访问的业务链接。 */
+/** 登录后按系统权限选择首页，保留显式访问的业务链接。 */
 export default function LoginPage() {
   const { signIn } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from =
-    (location.state as { from?: string } | null)?.from ?? '/my-apartments';
+  const from = (location.state as { from?: string } | null)?.from ?? '/';
   const status = useSetupControllerGetStatus();
 
   const [mode, setMode] = useState<'password' | 'login' | 'recover'>(
@@ -32,11 +31,12 @@ export default function LoginPage() {
   const [form] = Form.useForm();
   const send = useAuthControllerSendAccessCode({ mutation: { gcTime: 0 } });
   const onError = (error: unknown) => Toast.show(getErrorMessage(error));
+  /** 首次绑定优先于首页跳转。 */
   function onSuccess({ data }: { data: AuthResponseDto | void }) {
     if (!data) return;
     signIn(data.accessToken, data.user);
     const bind = status.data?.data.smsEnabled && !data.user.smsRegistered;
-    void navigate(bind ? '/account/phone' : '/my-apartments', {
+    void navigate(bind ? '/account/phone' : '/', {
       replace: true,
       state: {
         afterLogin: true,

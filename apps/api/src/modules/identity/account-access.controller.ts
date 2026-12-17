@@ -1,4 +1,12 @@
-import { Get, Post, Body, Controller } from '@nestjs/common';
+import {
+  Get,
+  Post,
+  Put,
+  Param,
+  ParseUUIDPipe,
+  Body,
+  Controller,
+} from '@nestjs/common';
 import {
   ApiOkResponse,
   ApiCreatedResponse,
@@ -12,6 +20,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import {
   PlatformUserDto,
   ApartmentChoiceDto,
+  ApartmentPinDto,
   SelectApartmentDto,
   ProvisionApartmentDto,
   ApartmentSessionDto,
@@ -48,6 +57,17 @@ export class AccountAccessController {
   @ApiOkResponse({ type: ApartmentChoiceDto, isArray: true })
   choices(@CurrentUser() user: User) {
     return this.sessions.choices(user.id);
+  }
+
+  @Put('apartments/:membershipId/pin')
+  @ApiOperation({ summary: '设置本人公寓在运营面板的固定状态' })
+  @ApiOkResponse({ type: ApartmentPinDto })
+  setPin(
+    @CurrentUser() user: User,
+    @Param('membershipId', ParseUUIDPipe) membershipId: string,
+    @Body() dto: ApartmentPinDto,
+  ) {
+    return this.sessions.setPin(user.id, membershipId, dto.pinned);
   }
 
   @Post('apartments')

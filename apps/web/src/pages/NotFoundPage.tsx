@@ -1,7 +1,7 @@
 import { Button, Result } from 'antd-mobile';
 import { useNavigate } from 'react-router-dom';
 
-/** 未匹配到业务路由时，提供返回公寓列表的入口。 */
+/** 未匹配到业务路由时，提供返回首页的入口。 */
 export default function NotFoundPage() {
   const navigate = useNavigate();
   return (
@@ -21,7 +21,7 @@ export default function NotFoundPage() {
               fill="solid"
               onClick={() => void navigate('/', { replace: true })}
             >
-              返回公寓列表
+              返回首页
             </Button>
           </div>
         }

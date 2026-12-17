@@ -197,32 +197,7 @@ async function verifyControls(width, colorScheme) {
   await verifyPageHeader(page);
   const row = await fee.boundingBox();
   assert.ok((await rename.boundingBox()).x >= row.x + row.width - 1);
-  if (width === 768) {
-    await rename.focus();
-    await rename.press('Enter');
-  } else {
-    const x = row.x + row.width - 20;
-    const y = row.y + row.height / 2;
-    if (width < 768) {
-      const session = await page.context().newCDPSession(page);
-      const touch = (type, offset) =>
-        session.send('Input.dispatchTouchEvent', {
-          type,
-          touchPoints: type === 'touchEnd' ? [] : [{ x: x - offset, y }],
-        });
-      await touch('touchStart', 0);
-      for (const offset of [10, 50, 100, 160]) await touch('touchMove', offset);
-      await touch('touchEnd');
-      await session.detach();
-      await rename.tap();
-    } else {
-      await page.mouse.move(x, y);
-      await page.mouse.down();
-      await page.mouse.move(x - 160, y, { steps: 12 });
-      await page.mouse.up();
-      await rename.click();
-    }
-  }
+  await revealAction(page, row, rename);
   const input = page.getByPlaceholder('输入新名称');
   assert.equal(await input.inputValue(), '物业管理费');
   assert.ok(await input.evaluate((el) => el === document.activeElement));
@@ -261,13 +236,16 @@ async function verifyControls(width, colorScheme) {
   );
   await page.route('**/staff/auth/access', (route) =>
     route.fulfill({
-      json: { data: { grants: ['admin'], owned: 0, apartments: -1 } },
+      json: { data: { grants: ['audit'], owned: 0, apartments: -1 } },
     }),
   );
   await page.goto('https://ui.test/my-apartments');
-  await button('系统管理').waitFor();
+  await button('切换至系统管理').press('Enter');
+  await page.waitForURL('**/platform');
+  await button('切换至运营面板').click();
+  await page.waitForURL('**/my-apartments');
   const heading = await page
-    .getByRole('heading', { name: '我的公寓', exact: true })
+    .getByRole('heading', { name: '运营面板', exact: true })
     .boundingBox();
   const accountNav = await page
     .getByRole('navigation', { name: '账号导航' })
@@ -276,7 +254,244 @@ async function verifyControls(width, colorScheme) {
     heading.x + heading.width <= accountNav.x &&
       accountNav.x + accountNav.width <= width,
   );
+  await page.route('**/staff/auth/access', (route) =>
+    route.fulfill({ json: { data: { grants: [], owned: 0, apartments: 0 } } }),
+  );
+  await page.goto('https://ui.test/platform');
+  await page.waitForURL('**/my-apartments');
+  await page.getByRole('heading', { name: '运营面板' }).waitFor();
+  assert.equal(await page.locator('h1 button').count(), 0);
+  await button('个人账号').waitFor();
+  await verifyApartmentPanel(page, button);
   await page.close();
+}
+
+/** 手机用触摸滑动，平板用键盘，桌面用鼠标拖动。 */
+async function revealAction(page, row, action) {
+  const { width } = page.viewportSize();
+  if (width === 768) {
+    await action.focus();
+    await action.press('Enter');
+  } else {
+    const x = row.x + row.width - 20;
+    const y = row.y + row.height / 2;
+    if (width < 768) {
+      const session = await page.context().newCDPSession(page);
+      const touch = (type, offset) =>
+        session.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: type === 'touchEnd' ? [] : [{ x: x - offset, y }],
+        });
+      await touch('touchStart', 0);
+      for (const offset of [10, 50, 100, 160]) await touch('touchMove', offset);
+      await touch('touchEnd');
+      await session.detach();
+      await action.tap();
+    } else {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 160, y, { steps: 12 });
+      await page.mouse.up();
+      await action.click();
+    }
+  }
+}
+
+/** 负责运营与创建和所有权独立，三个查找分类均不加载统计。 */
+async function verifyApartmentPanel(page, button) {
+  const joined = {
+    name: '同名公寓'.repeat(10),
+    address: '甲路',
+    apartmentId: 'fixture',
+    membershipId: 'joined',
+    role: '运营',
+    isCreator: false,
+    isOwner: true,
+    pinned: false,
+  };
+  const owned = {
+    ...joined,
+    address: '乙路',
+    apartmentId: 'other',
+    membershipId: 'owned',
+    isOwner: false,
+    isCreator: true,
+  };
+  const apartments = [
+    owned,
+    joined,
+    ...Array.from({ length: 11 }, (_, i) => ({
+      ...owned,
+      apartmentId: 'apt' + i,
+      membershipId: 'member' + i,
+      address: '新路' + i,
+    })),
+  ];
+  let count = 1;
+  const summaries = [];
+  await page.route('**/staff/auth/apartments', (route) =>
+    route.fulfill({ json: { data: apartments.slice(0, count) } }),
+  );
+  await page.route('**/staff/auth/apartments/joined/pin', (route) => {
+    joined.pinned = route.request().postDataJSON().pinned;
+    return route.fulfill({ json: { data: { pinned: joined.pinned } } });
+  });
+  await page.route('**/staff/auth/apartment-summaries*', (route) => {
+    const url = new URL(route.request().url());
+    summaries.push(url.href);
+    const ids = url.searchParams
+      .getAll('membershipIds')
+      .flatMap((value) => value.split(','));
+    assert(ids.length > 0 && ids.length <= 12);
+    return route.fulfill({
+      json: {
+        data: apartments
+          .slice(0, count)
+          .filter(({ membershipId }) => ids.includes(membershipId))
+          .map(({ membershipId }) => ({
+            membershipId,
+            rooms: 12,
+            vacant: 2,
+            plannedCheckouts: 1,
+            readingTasks: 3,
+            ...(membershipId === 'joined'
+              ? {}
+              : { collectibleCount: 1, collectibleAmount: 12.34 }),
+            unavailable: [],
+          })),
+      },
+    });
+  });
+  const search = page.getByPlaceholder('搜索公寓');
+  const all = page.getByRole('radio', { name: /全部公寓/, checked: true });
+  const overview = page.getByRole('region', { name: '经营汇总' });
+  const cards = page.getByRole('article');
+  const managed = page.getByRole('radio', { name: /负责运营/, checked: true });
+  for (count of [1, 2, 13, 9, 8, 3]) {
+    const assigned = count === 2 || count === 13;
+    for (const apartment of apartments) apartment.pinned = assigned;
+    summaries.length = 0;
+    await page.goto('https://ui.test/my-apartments');
+    await cards.first().waitFor();
+    if (count === 1 || assigned) {
+      await cards.first().getByText('空房', { exact: true }).waitFor();
+    } else {
+      await all.waitFor();
+      assert.equal(summaries.length, 0);
+    }
+    assert.equal(await cards.count(), Math.min(count, 12));
+    assert.equal(await overview.count(), Number(assigned));
+    if (assigned) {
+      await managed.waitFor();
+      await overview.getByText(String(count * 12), { exact: true }).waitFor();
+      await overview.getByText('仅汇总有权限且已获取的数据').waitFor();
+    }
+    if (count === 13) {
+      await overview.getByText('¥148.08').waitFor();
+      await button('紧凑视图').click();
+      assert.equal(await cards.getByText('全部房间').count(), 0);
+      await button('卡片视图').click();
+      await cards.first().getByText('全部房间').waitFor();
+      await search.fill('甲路');
+      await overview.getByText('12', { exact: true }).waitFor();
+      await overview.getByText('—', { exact: true }).waitFor();
+      summaries.length = 0;
+      await page.getByRole('radio', { name: /全部公寓/ }).click();
+      await search.fill('');
+      await cards.getByTitle('负责运营').first().waitFor();
+      assert.equal(await overview.count(), 0);
+      assert.equal(await cards.getByText('空房').count(), 0);
+      assert.equal(summaries.length, 0);
+    }
+    assert.equal(
+      await page.getByRole('radiogroup').count(),
+      Number(count >= 2),
+    );
+    assert.equal(await search.count(), Number(count >= 9));
+    assert.equal(
+      await button('搜索公寓').count(),
+      Number(count >= 2 && count <= 8),
+    );
+    if (count === 8) {
+      await button('搜索公寓').click();
+      await search.fill('甲路');
+      assert.equal(await cards.count(), 1);
+      await button('关闭搜索').click();
+      assert.equal(await cards.count(), 8);
+      assert.equal(summaries.length, 0);
+    }
+  }
+  const group = (name) => page.getByRole('radio', { name });
+  const row = page.getByRole('button', { name: /进入.*甲路/ });
+  const other = page.getByRole('button', { name: /进入.*乙路/ });
+  await group(/负责运营/).click();
+  await page.getByText('暂无负责运营的公寓', { exact: true }).waitFor();
+  await group(/负责运营/).press('ArrowRight');
+  await row.waitFor();
+  await other.waitFor();
+  await group(/我创建的/).click();
+  assert.equal(await overview.count(), 0);
+  await other.waitFor();
+  assert.equal(await row.count(), 0);
+  await group(/我加入的/).click();
+  assert.equal(await overview.count(), 0);
+  assert.equal(await button('紧凑视图').count(), 0);
+  await row.waitFor();
+  assert.equal(await other.count(), 0);
+  await button('搜索公寓').click();
+  await search.fill('甲路');
+  for (const action of ['设为负责运营', '取消负责运营']) {
+    await row.waitFor();
+    assert(
+      await row.evaluate(
+        (el) => el.getBoundingClientRect().right <= innerWidth,
+      ),
+    );
+    await row.scrollIntoViewIfNeeded();
+    await revealAction(page, await row.boundingBox(), button(action));
+    assert.equal(new URL(page.url()).pathname, '/my-apartments');
+    if (action === '设为负责运营') {
+      await page.getByTitle('负责运营').waitFor();
+      assert.equal(summaries.length, 0);
+      summaries.length = 0;
+      await page.reload();
+      await managed.waitFor();
+      await cards.getByText('空房', { exact: true }).waitFor();
+      assert.equal(await page.getByRole('article').count(), 1);
+      assert(
+        summaries.length &&
+          summaries.every(
+            (url) => url.includes('joined') && !url.includes('owned'),
+          ),
+      );
+    } else {
+      await all.waitFor();
+      await other.waitFor();
+    }
+  }
+  await page.route('**/staff/apartment-admin/authorization', (route) =>
+    route.fulfill({ json: { data: { ...joined, permissions: [] } } }),
+  );
+  await page.route('**/staff/auth/apartment-session', (route) =>
+    route.fulfill({
+      json: {
+        data: { ...joined, apartmentToken: 'business', permissions: [] },
+      },
+    }),
+  );
+  await group(/全部公寓/).click();
+  await button('搜索公寓').click();
+  await search.fill('甲路');
+  await other.waitFor({ state: 'hidden' });
+  summaries.length = 0;
+  await row.click();
+  await page.waitForURL('**/a/fixture/dashboard');
+  await page.getByRole('heading', { name: joined.name, exact: true }).waitFor();
+  await button('返回').click();
+  await page.getByRole('radio', { name: /全部公寓/, checked: true }).waitFor();
+  assert.equal(await overview.count(), 0);
+  assert.equal(summaries.length, 0);
+  assert.equal(await page.getByPlaceholder('搜索公寓').inputValue(), '甲路');
 }
 
 try {

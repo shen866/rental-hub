@@ -2,39 +2,81 @@
 
 @layer components {
   .card {
-    @apply min-w-0 bg-surface flex flex-col;
-    &:has(.open:hover, .open:focus-visible) {
-      border-color: var(--brand-ink);
+    @apply @container min-w-0 bg-surface flex flex-col gap-2 p-4 tabular-nums;
+    &:not([data-view='card']) {
+      @apply py-3;
+    }
+    &[data-view='compact'] {
+      @apply relative gap-1 md:grid md:grid-cols-2 md:items-center md:gap-x-6;
+      & .open {
+        @apply min-w-0;
+        &::after {
+          content: '';
+          @apply absolute inset-0;
+        }
+      }
+      & > span {
+        @apply col-span-full;
+      }
+    }
+    & button {
+      @apply rounded-lg border-0 cursor-pointer motion-safe:transition-colors;
+      &:focus-visible {
+        outline: 2px solid var(--brand-ink);
+        outline-offset: -2px;
+      }
+      @media (hover: hover) {
+        &:enabled:hover {
+          background-color: color-mix(
+            in srgb,
+            var(--brand-ink) 8%,
+            var(--surface)
+          );
+        }
+      }
+      &:enabled:active {
+        background-color: color-mix(
+          in srgb,
+          var(--brand-ink) 16%,
+          var(--surface)
+        );
+      }
+      &:disabled {
+        @apply cursor-wait;
+      }
     }
   }
   .open {
-    @apply flex flex-1 flex-col gap-2 p-4 rounded-ui-card border-0 bg-transparent text-left text-ink tabular-nums active:bg-surface-info;
+    @apply flex items-center gap-2 min-h-11 p-1 -m-1 bg-transparent text-left text-ink;
     font: inherit;
-    & > span {
-      @apply w-full;
-    }
-    &:focus-visible {
-      outline: 2px solid var(--brand-ink);
-    }
-  }
-  .icon {
-    @apply size-10 shrink-0 grid place-items-center text-2xl text-brand-ink rounded-xl bg-surface-info;
   }
   .metrics {
-    @apply grid auto-cols-fr grid-flow-col py-2 rounded-lg bg-page text-center text-muted text-ui-meta;
-    & strong {
-      @apply block mt-1 text-ui-page text-ink leading-ui-display;
-      overflow-wrap: anywhere;
+    @apply grid auto-cols-fr grid-flow-col rounded-lg bg-page;
+    & button {
+      @apply relative bg-transparent text-muted text-ui-meta py-2 px-0;
     }
-    & > span + span {
-      border-left: 1px solid var(--line);
+    & button + button::before {
+      content: '';
+      @apply absolute start-0 inset-y-2 bg-line w-px motion-safe:transition-opacity;
+    }
+    @media (hover: hover) {
+      & button:enabled:hover::before,
+      & button:enabled:hover + button::before {
+        opacity: 0;
+      }
+    }
+    & strong {
+      @apply flex items-center justify-center mt-1 text-ui-page leading-ui-display;
+      overflow-wrap: anywhere;
     }
   }
   .payment {
-    @apply flex flex-wrap mt-auto gap-1 items-center rounded-lg bg-surface-info px-3 py-2 text-ui-secondary text-brand-ink;
+    @apply flex flex-wrap mt-auto gap-1 items-center min-h-11 bg-page px-3 py-2 text-ui-secondary text-muted;
+    &[data-pending='true'] {
+      @apply bg-surface-warning text-status-warning;
+    }
     & strong {
-      @apply ms-auto text-brand-ink text-ui-section;
-      overflow-wrap: anywhere;
+      @apply flex items-center gap-1 ms-auto whitespace-nowrap text-ui-section;
     }
   }
 }
