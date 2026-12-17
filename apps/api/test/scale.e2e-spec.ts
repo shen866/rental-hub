@@ -48,7 +48,7 @@ async function measure(
         // 单独统计业务 SQL，排除每条独立语句的事务与身份绑定。
         const business = queries.mock.calls.filter(
           ([sql]) =>
-            !/^\s*(START TRANSACTION|COMMIT|SELECT set_config|SELECT 1 FROM apartment_access|SELECT p.id AS "roleId"|SELECT 1 FROM users WHERE id=|SELECT 1 FROM apartment_members)/i.test(
+            !/^\s*(START TRANSACTION|COMMIT|SELECT set_config|SELECT 1 FROM apartment_access|SELECT m\.pinned,p\.id AS "roleId"|SELECT 1 FROM users WHERE id=|SELECT 1 FROM apartment_members)/i.test(
               sql,
             ),
         );

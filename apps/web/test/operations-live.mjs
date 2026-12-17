@@ -57,6 +57,8 @@ async function client(mobile) {
     await page.getByPlaceholder('手机号或待绑定的旧账号').fill(user);
     await page.getByPlaceholder('请输入密码').fill(pass);
     await click('登录');
+    await page.waitForURL('**/my-apartments');
+    await click('青松验收公寓');
     await page.waitForURL('**/a/*/dashboard');
   };
   return { page, text, press, click, fill, see, login };

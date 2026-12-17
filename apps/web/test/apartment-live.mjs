@@ -1170,7 +1170,7 @@ try {
   await root.page.goto(origin + '/bills');
   await root.see('页面不存在');
   await root.click('返回首页');
-  await root.see('运营面板');
+  await root.see('系统管理');
   await root.click('个人账号');
   await root.click('退出登录');
   await root.page.locator('.adm-dialog').getByText('确定').click();
