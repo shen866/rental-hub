@@ -97,6 +97,30 @@ function markPayment(membershipId: string) {
   return key;
 }
 
+/** 手工支出默认同步付款，只有显式待付的制单可以跳过资金核对。 */
+function needsPaymentCheck(url: string, body: RequestInit['body']) {
+  const path = url.split('?')[0];
+  if (path === '/api/v1/staff/expenses/manual') {
+    if (typeof body !== 'string') return true;
+    try {
+      const input: unknown = JSON.parse(body);
+      return !(
+        input &&
+        typeof input === 'object' &&
+        'paid' in input &&
+        input.paid === false
+      );
+    } catch {
+      return true;
+    }
+  }
+  return (
+    /\/(payments|refunds|disbursements|pay|settle|reverse|collect|transfer|terminate|checkout|bookings)(\/|$)/.test(
+      path,
+    ) || /^\/api\/v1\/staff\/expenses\/[^/]+\/recover$/.test(path)
+  );
+}
+
 export const customInstance = async <T>(
   url: string,
   options: RequestInit = {},
@@ -124,11 +148,7 @@ export const customInstance = async <T>(
     apartment &&
     !['GET', 'HEAD'].includes(options.method?.toUpperCase() ?? 'GET');
   const receipt =
-    writing &&
-    business &&
-    /\/(payments|refunds|disbursements|pay|settle|reverse|collect|transfer|terminate|checkout|bookings)(\/|$)/.test(
-      url,
-    )
+    writing && business && needsPaymentCheck(url, options.body)
       ? markPayment(business.membershipId)
       : undefined;
 

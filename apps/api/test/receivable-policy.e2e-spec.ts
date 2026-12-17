@@ -165,6 +165,99 @@ describe('账期、减免与核销追缴 (e2e)', () => {
     });
   });
 
+  it('账单跨页按逾期、交租日、编号排列，未出账排末，自动收款优先旧整单', async () => {
+    enterFixture(app, headers);
+    const f = await fixture();
+    const day = (offset: number) =>
+      startOfDay(date).add(offset, 'day').toDate();
+    const paid = await db.manager.find(Bill, {
+      where: { leaseId: f.id },
+      order: { id: 'ASC' },
+    });
+    expect(paid.length).toBeGreaterThan(0);
+    const [future, today, older, oldest, settled, pending] =
+      await db.transaction(async (manager) => {
+        const header = {
+          leaseId: f.id,
+          source: BillSource.EXTRA,
+          billingCycleStart: day(0),
+        };
+        const add = (due: number, amount: number) =>
+          createReceivable(
+            manager,
+            { ...header, billingDate: day(-10 - due), dueDate: day(due) },
+            {
+              category: BillCategory.FEE,
+              name: '费用' + due,
+              amount,
+            },
+          );
+        return [
+          await add(1, 100),
+          await add(0, 100),
+          await add(-2, 1000),
+          await add(-5, 600),
+          await add(-8, 50),
+          await createReceivable(
+            manager,
+            { ...header, billingDate: day(0), dueDate: null },
+            {
+              category: BillCategory.UTILITY,
+              name: '缺读数',
+              meterType: MeterType.WATER,
+              amount: null,
+              confirmation: AmountConfirmation.MISSING_READING,
+            },
+          ),
+        ];
+      });
+    await f.req
+      .post('/api/v1/staff/leases/' + f.id + '/payments')
+      .set(headers)
+      .send({ ...cash(50), statementIds: [settled.statementId] })
+      .expect(201);
+    // 已收单日期更早，仍应排在所有逾期单之后。当天同日费用按 UUID 打破平局。
+    const sameDay = [today.id, ...paid.map((b) => b.id)].sort();
+    const expected = [
+      oldest.id,
+      older.id,
+      settled.id,
+      ...sameDay,
+      future.id,
+      pending.id,
+    ];
+    const seen: string[] = [];
+    for (let page = 1; page <= Math.ceil(expected.length / 2); page++) {
+      const res = await f.req
+        .get('/api/v1/staff/bills')
+        .set(headers)
+        .query({ leaseId: f.id, page, pageSize: 2 })
+        .expect(200);
+      expect(res.body.data.total).toBe(expected.length);
+      seen.push(...res.body.data.items.map((b: Bill) => b.id));
+    }
+    expect(seen).toEqual(expected);
+    const result = await f.req
+      .post('/api/v1/staff/leases/' + f.id + '/payments')
+      .set(headers)
+      .send(cash(800))
+      .expect(201);
+    const paymentId = result.body.data[0].id as string;
+    const allocations = await db.manager.findBy(PaymentAllocation, {
+      paymentId,
+    });
+    expect(allocations).toHaveLength(2);
+    expect(allocations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ billId: oldest.id, amount: 600 }),
+        expect.objectContaining({ billId: older.id, amount: 200 }),
+      ]),
+    );
+    expect(
+      await db.manager.findOneByOrFail(Bill, { id: older.id }),
+    ).toMatchObject({ paidAmount: 200, totalAmount: 1000 });
+  });
+
   it.each([true, false])(
     '两张账单按选中顺序分摊 150 元，B 单优先 %s',
     async (bFirst) => {
@@ -487,6 +580,17 @@ describe('账期、减免与核销追缴 (e2e)', () => {
       ),
     );
     expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+    const loser = ids[results.findIndex((result) => result.status === 409)];
+    const bills = db.getRepository(Bill);
+    expect(await bills.findBy({ adjustsBillId: In(ids) })).toMatchObject([
+      {
+        id: results.find((result) => result.status === 201)!.body.data.id,
+        totalAmount: -10,
+      },
+    ]);
+    expect(await bills.findOneByOrFail({ id: loser })).toEqual(
+      inputs.find((b) => b.id === loser),
+    );
     expect(
       await db.getRepository(Bill).findOneByOrFail({
         id: results.find((r) => r.status === 201)!.body.data.id,

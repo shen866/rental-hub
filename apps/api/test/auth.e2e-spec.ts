@@ -119,20 +119,32 @@ describe('Auth (e2e)', () => {
     });
 
     it('同一旧密码并发改密只有一次成功，原会话不能继续访问', async () => {
-      const { headers } = await createUser(app);
+      const { headers, account } = await createUser(app);
       const http = request(app.getHttpServer());
       const change = (newPassword: string) =>
         http
           .patch('/api/v1/staff/auth/password')
           .set(headers)
           .send({ oldPassword: 'e2e-pass-123456', newPassword });
-      const results = await Promise.all([
-        change('first-pass-123'),
-        change('second-pass-456'),
-      ]);
+      const passwords = ['first-pass-123', 'second-pass-456'];
+      const results = await Promise.all(passwords.map(change));
       expect(results.filter((r) => r.status === 200)).toHaveLength(1);
       expect(results.find((r) => r.status !== 200)?.status).toBe(401);
       await http.get('/api/v1/staff/auth/profile').set(headers).expect(401);
+      const winner = results.findIndex((r) => r.status === 200);
+      // 单独启动登录实例，避免同一 IP 的限流额度受其他用例影响。
+      const fresh = await createTestApp();
+      try {
+        const login = (password: string) =>
+          request(fresh.getHttpServer())
+            .post('/api/v1/staff/auth/login')
+            .send({ account, password });
+        await login(passwords[winner]).expect(201);
+        await login(passwords[1 - winner]).expect(401);
+        await login('e2e-pass-123456').expect(401);
+      } finally {
+        await fresh.close();
+      }
     });
 
     it('原密码错误返回 401', async () => {

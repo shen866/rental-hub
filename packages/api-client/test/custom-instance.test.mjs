@@ -191,3 +191,72 @@ test('收款断网后拦截原寓重复提交，其他公寓独立', async (t) =
   assert.equal(fetch.mock.callCount(), 2);
   bindBusiness();
 });
+
+for (const path of [
+  'expenses/manual',
+  'leases/id/payments',
+  'payments/id/refunds',
+  'expenses/id/recover',
+]) {
+  for (const failure of ['lost', 'server', 'broken']) {
+    test(
+      path + ' 提交后响应异常，刷新仍需核对，核对后可再次操作 ' + failure,
+      async (t) => {
+        const send = () =>
+          customInstance(staff + path, {
+            method: 'POST',
+            body: JSON.stringify({ paid: true }),
+          });
+        const events = [];
+        window.dispatchEvent = (e) => events.push(e.type);
+        const fetch = t.mock.method(globalThis, 'fetch', () => {
+          if (failure === 'lost') throw Error('响应丢失');
+          return failure === 'server'
+            ? new Response(null, { status: 503 })
+            : new Response('{');
+        });
+        await assert.rejects(send());
+        assert.deepEqual(events, ['apartment-write-uncertain']);
+        const refreshed = await import(
+          '../src/custom-instance.ts?reload=' + crypto.randomUUID()
+        );
+        refreshed.bindAccount('old');
+        refreshed.bindBusiness({
+          token: 'renewed',
+          epoch: 'a',
+          membershipId: 'one',
+        });
+        const retry = () =>
+          refreshed.customInstance(staff + path, {
+            method: 'POST',
+            body: '{}',
+          });
+        await assert.rejects(retry(), { status: 409 });
+        assert.equal(fetch.mock.callCount(), 1);
+        const keys = Array.from({ length: localStorage.length }, (_, i) =>
+          localStorage.key(i),
+        ).filter((k) => k.startsWith('pending:one:'));
+        assert.equal(keys.length, 1);
+        localStorage.removeItem(keys[0]);
+        fetch.mock.mockImplementation(() =>
+          Response.json({ data: { id: 'ok' } }),
+        );
+        assert.deepEqual((await retry()).data, { id: 'ok' });
+        assert.equal(fetch.mock.callCount(), 2);
+      },
+    );
+  }
+}
+test('手工支出缺省为已付款，待付款制单不占用资金核对标记', async (t) => {
+  t.mock.method(globalThis, 'fetch', () => {
+    throw Error('断网');
+  });
+  const send = (body) =>
+    customInstance(staff + 'expenses/manual', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  await assert.rejects(send({ paid: false }), /断网/);
+  await assert.rejects(send({}), /断网/);
+  await assert.rejects(send({ paid: true }), { status: 409 });
+});

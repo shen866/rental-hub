@@ -4,7 +4,7 @@ import { businessContext } from './business-context';
 /** 在写入事务中锁定公寓内的请求编号。 */
 export async function requestRecordId(
   manager: EntityManager,
-  kind: 'bookings' | 'bills' | 'key_records',
+  kind: 'bookings' | 'bills' | 'key_records' | 'expenses',
   requestId: string,
 ) {
   if (!businessContext.getStore()) throw new Error('请求编号需要公寓上下文');

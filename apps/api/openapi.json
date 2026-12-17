@@ -19268,6 +19268,11 @@
       "ManualExpenseDto": {
         "type": "object",
         "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "同一笔登记重试时保持不变，旧客户端可省略。",
+            "format": "uuid"
+          },
           "apartmentId": {
             "type": "string",
             "format": "uuid"
@@ -19330,6 +19335,15 @@
       "AdjustManualExpenseDto": {
         "type": "object",
         "properties": {
+          "revision": {
+            "type": "number",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "\\S"
+          },
           "apartmentId": {
             "type": "string",
             "format": "uuid"
@@ -19344,6 +19358,7 @@
             "pattern": "\\S"
           },
           "expenseType": {
+            "type": "string",
             "enum": [
               "装修改造",
               "卫生清洁",
@@ -19355,8 +19370,7 @@
               "中介服务",
               "赔偿与损失",
               "其他支出"
-            ],
-            "type": "string"
+            ]
           },
           "amount": {
             "type": "number",
@@ -19367,9 +19381,9 @@
             "description": "是否登记时同步付款；缺省为已付款"
           },
           "method": {
+            "type": "string",
             "description": "登记时付款的支付方式",
-            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
-            "type": "string"
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
           },
           "occurredDate": {
             "type": "string"
@@ -19385,24 +19399,15 @@
           "note": {
             "type": "string",
             "maxLength": 2000
-          },
-          "revision": {
-            "type": "number",
-            "minimum": 0
-          },
-          "reason": {
-            "type": "string",
-            "maxLength": 1000,
-            "pattern": "\\S"
           }
         },
         "required": [
+          "revision",
+          "reason",
           "apartmentId",
           "expenseCategory",
           "amount",
-          "occurredDate",
-          "revision",
-          "reason"
+          "occurredDate"
         ]
       },
       "ExpenseAudit": {

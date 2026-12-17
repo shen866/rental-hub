@@ -9,6 +9,16 @@ import { createPipeline } from '../core/pipeline.ts';
 import { features, predict, type Model } from '../train/02-regions/model.ts';
 import { compare, separates } from './regions.ts';
 import { challenge, frozenModel } from './cuts.ts';
+import { blindExitCode } from './blind.ts';
+
+test('盲测退出状态同时检查质量与已有预测基线', () => {
+  for (const unchanged of [true, false, null]) {
+    assert.equal(blindExitCode({ passed: false, unchanged }), 1);
+  }
+  assert.equal(blindExitCode({ passed: true, unchanged: false }), 1);
+  assert.equal(blindExitCode({ passed: true, unchanged: true }), 0);
+  assert.equal(blindExitCode({ passed: true, unchanged: null }), 0);
+});
 
 test('M2 的训练、验证、回归组按布局族隔离，工作簿字节可重现', () => {
   const groups = [

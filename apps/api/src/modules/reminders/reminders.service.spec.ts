@@ -1,3 +1,4 @@
+import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import { businessDateStart } from '../../common/utils/date.util';
 import { DataSource } from 'typeorm';
 import { BillsService, MeterReadingsService } from '../bills';
@@ -19,8 +20,10 @@ describe('RemindersService', () => {
   const repository = {
     find: jest.fn().mockResolvedValue([]),
   };
+  const overdueReminders = jest.fn().mockResolvedValue([]);
+  const getRepository = jest.fn().mockReturnValue(repository);
   const dataSource = {
-    getRepository: jest.fn().mockReturnValue(repository),
+    getRepository,
   } as unknown as DataSource;
   const meterReadings = { listTasks } as unknown as MeterReadingsService;
   const settings = { getSystemSettings: jest.fn() };
@@ -29,12 +32,13 @@ describe('RemindersService', () => {
     settings as unknown as SystemSettingsService,
     meterReadings,
     {
-      overdueReminders: jest.fn().mockResolvedValue([]),
+      overdueReminders,
     } as unknown as BillsService,
   );
 
   beforeEach(() => {
     jest.clearAllMocks();
+    overdueReminders.mockReset().mockResolvedValue([]);
     repository.find.mockResolvedValue([]);
     listTasks.mockResolvedValue({ items: [readingTask], total: 1 });
   });
@@ -43,12 +47,30 @@ describe('RemindersService', () => {
     settings.getSystemSettings.mockResolvedValue({
       meterReadingReminderDays: 3,
     });
-    await expect(service.list(['room:view'])).resolves.toEqual([]);
+    overdueReminders.mockResolvedValueOnce([{ id: 'private-bill' }]);
+    repository.find.mockResolvedValueOnce([
+      {
+        id: 'vacant',
+        roomNo: '101',
+        apartment: { name: '甲' },
+        vacantSince: new Date('2020-01-01'),
+      },
+    ]);
+    await expect(service.list(['room:view'])).resolves.toMatchObject([
+      { id: 'vacancy-vacant' },
+    ]);
+    expect(getRepository.mock.calls).toEqual([[Room]]);
+    expect(overdueReminders).not.toHaveBeenCalled();
     expect(repository.find).toHaveBeenCalledTimes(1);
     expect(repository.find).toHaveBeenCalledWith(
-      expect.objectContaining({ relations: { apartment: true } }),
+      expect.objectContaining({
+        where: expect.objectContaining({ status: RoomStatus.VACANT }),
+        relations: { apartment: true },
+      }),
     );
     expect(listTasks).not.toHaveBeenCalled();
+    await expect(service.list(['room:view'])).resolves.toEqual([]);
+    expect(overdueReminders).not.toHaveBeenCalled();
   });
 
   it('批量核对到期拿房合同，仅返回对应公寓且有权查看的租约', async () => {

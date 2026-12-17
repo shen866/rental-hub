@@ -426,12 +426,20 @@ describe('模型配置与智能导入', () => {
         .auth(owner.token, { type: 'bearer' })
         .send({ ...config, id: profileId, url, clearKey: true })
         .expect(200);
-      await switchToNewApartment(
+      const apartmentId = await switchToNewApartment(
         app,
         owner.headers,
         '合成公寓浏览器',
         '保密地址',
       );
+      const db = app.get(DataSource);
+      const contracts = () =>
+        db.query(
+          'SELECT l.phone, m."rentAmount"::float AS rent FROM master_leases m JOIN landlords l ON l.id=m."landlordId" WHERE m."apartmentId"=$1',
+          [apartmentId],
+        );
+      expect(await contracts()).toEqual([]);
+      expect(await db.query('SELECT status FROM import_batches')).toEqual([]);
       browserTest = true;
       const child = spawn(
         process.execPath,
@@ -453,6 +461,13 @@ describe('模型配置与智能导入', () => {
         0,
       );
       browserTest = false;
+      expect(await contracts()).toEqual([{ phone: '13900000001', rent: 5000 }]);
+      expect(await db.query('SELECT phone FROM landlords')).toEqual([
+        { phone: '13900000001' },
+      ]);
+      expect(await db.query('SELECT status FROM import_batches')).toEqual([
+        { status: 'COMPLETED' },
+      ]);
       expect(
         await app
           .get(DataSource)
