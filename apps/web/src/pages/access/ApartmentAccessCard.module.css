@@ -3,6 +3,22 @@
 @layer components {
   .card {
     @apply @container min-w-0 bg-surface flex flex-col gap-2 p-4 tabular-nums;
+    &:not([data-view='card']) {
+      @apply py-3;
+    }
+    &[data-view='compact'] {
+      @apply relative gap-1 md:grid md:grid-cols-2 md:items-center md:gap-x-6;
+      & .open {
+        @apply min-w-0;
+        &::after {
+          content: '';
+          @apply absolute inset-0;
+        }
+      }
+      & > span {
+        @apply col-span-full;
+      }
+    }
     & button {
       @apply rounded-lg border-0 cursor-pointer motion-safe:transition-colors;
       &:focus-visible {
@@ -11,11 +27,10 @@
       }
       @media (hover: hover) {
         &:enabled:hover {
-          color: var(--brand-ink);
           background-color: color-mix(
             in srgb,
             var(--brand-ink) 8%,
-            var(--brand-tint)
+            var(--surface)
           );
         }
       }
@@ -23,7 +38,7 @@
         background-color: color-mix(
           in srgb,
           var(--brand-ink) 16%,
-          var(--brand-tint)
+          var(--surface)
         );
       }
       &:disabled {
@@ -34,9 +49,6 @@
   .open {
     @apply flex items-center gap-2 min-h-11 p-1 -m-1 bg-transparent text-left text-ink;
     font: inherit;
-  }
-  .icon {
-    @apply size-10 shrink-0 grid place-items-center text-2xl text-brand-ink rounded-xl bg-surface-info;
   }
   .metrics {
     @apply grid auto-cols-fr grid-flow-col rounded-lg bg-page;
@@ -54,12 +66,15 @@
       }
     }
     & strong {
-      @apply flex items-center justify-center mt-1 text-ui-page text-brand-ink leading-ui-display;
+      @apply flex items-center justify-center mt-1 text-ui-page leading-ui-display;
       overflow-wrap: anywhere;
     }
   }
   .payment {
-    @apply flex flex-wrap mt-auto gap-1 items-center min-h-11 bg-surface-info px-3 py-2 text-ui-secondary text-brand-ink;
+    @apply flex flex-wrap mt-auto gap-1 items-center min-h-11 bg-page px-3 py-2 text-ui-secondary text-muted;
+    &[data-pending='true'] {
+      @apply bg-surface-warning text-status-warning;
+    }
     & strong {
       @apply flex items-center gap-1 ms-auto whitespace-nowrap text-ui-section;
     }

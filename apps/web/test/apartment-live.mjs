@@ -49,7 +49,7 @@ async function client(width, context) {
       '页面横向溢出',
     );
   };
-  const login = async (account, home = '我的公寓') => {
+  const login = async (account, home = '运营面板') => {
     await page.waitForURL('**/login');
     await fill('account', account);
     await fill('password', password);
@@ -136,7 +136,18 @@ async function verifyCardRecovery({ page, see }) {
   await amount.waitFor({ state: 'detached' });
 }
 
-/** 卡头键盘进入工作台，统计直达业务列表，返回时恢复原来的归属、搜索、焦点，刷新后仍能逐级返回。 */
+/** 用键盘将公寓设为本人负责运营。 */
+async function markManaged({ page }, address) {
+  const card = page.getByRole('article').filter({ hasText: address });
+  await card
+    .getByRole('button', { name: '设为负责运营', exact: true })
+    .press('Enter');
+  await card
+    .getByRole('button', { name: '取消负责运营' })
+    .waitFor({ state: 'attached' });
+}
+
+/** 卡头键盘进入工作台，统计直达业务列表，返回时恢复焦点，刷新后仍能逐级返回。 */
 async function verifyCards({ page, see }) {
   const card = page.getByRole('button', { name: /进入.*甲路/ });
   const apartment = page.getByRole('article').filter({ has: card });
@@ -152,9 +163,8 @@ async function verifyCards({ page, see }) {
     }
   }
   await page.setViewportSize({ width: 390, height: 860 });
-  await page.getByRole('tab', { name: /我拥有的/ }).click();
-  const search = page.getByPlaceholder('搜索公寓');
-  await search.fill('甲路');
+  await page.getByRole('radio', { name: /负责运营/, checked: true }).waitFor();
+  assert.equal(await page.getByPlaceholder('搜索公寓').count(), 0);
   await card.press('Enter');
   await page.waitForURL('**/a/*/dashboard');
   const dashboard = page.url();
@@ -166,9 +176,8 @@ async function verifyCards({ page, see }) {
   await back.click();
   await page.waitForURL('**/my-apartments');
   await card.waitFor();
-  assert.equal(await search.inputValue(), '甲路');
   assert(await card.evaluate((node) => node === document.activeElement));
-  await page.getByRole('tab', { name: /我拥有的/, selected: true }).waitFor();
+  await see('乙路');
   const base = dashboard.slice(0, -'dashboard'.length);
   for (const [label, path] of [
     ['全部房间', 'rooms'],
@@ -182,7 +191,6 @@ async function verifyCards({ page, see }) {
     await page.waitForURL('**/my-apartments');
     await card.waitFor();
   }
-  await search.fill('');
   await card.click();
   await page.waitForURL(dashboard);
   await jump(page, '公寓配置');
@@ -198,7 +206,7 @@ async function verifyCards({ page, see }) {
   await back.click();
   await page.waitForURL(dashboard);
   await page.goBack();
-  await see('我的公寓');
+  await see('运营面板');
 }
 
 async function verifyDashboard(page) {
@@ -631,9 +639,9 @@ try {
   await root.login('13900000100', '系统概览');
   await root.page.waitForURL('**/platform');
   await root.see('系统监测');
-  await root.page.getByRole('button', { name: '切换到我的公寓' }).click();
+  await root.page.getByRole('button', { name: '切换至运营面板' }).click();
   await root.page.waitForURL('**/my-apartments');
-  await root.page.getByRole('button', { name: '切换到系统管理' }).click();
+  await root.page.getByRole('button', { name: '切换至系统管理' }).click();
   await root.page.waitForURL('**/platform');
   await root.see('服务就绪（含数据库）');
   await root.see('正常');
@@ -715,7 +723,7 @@ try {
   await toggleAudit();
   const auditor = await client(390);
   await auditor.login('13900000101');
-  await auditor.page.getByRole('button', { name: '切换到系统管理' }).click();
+  await auditor.page.getByRole('button', { name: '切换至系统管理' }).click();
   await auditor.see('操作审计');
   for (const label of ['用户管理', '公寓管理', '智能导入模型配置'])
     assert.equal(
@@ -729,12 +737,8 @@ try {
   for (const address of ['甲路', '乙路']) {
     if (address === '乙路') {
       const singleOwner = await client(320);
-      await singleOwner.login('13900000101', '房间');
-      await singleOwner.page.waitForURL('**/a/*/dashboard');
-      await singleOwner.page
-        .getByRole('button', { name: '返回', exact: true })
-        .click();
-      await singleOwner.page.waitForURL('**/my-apartments');
+      await singleOwner.login('13900000101');
+      await markManaged(singleOwner, '甲路');
       await singleOwner.see('甲路');
       await singleOwner.see('空房');
       assert.equal(new URL(singleOwner.page.url()).pathname, '/my-apartments');
@@ -742,6 +746,7 @@ try {
       await singleOwner.page.context().close();
     }
     if (address === '乙路') {
+      await mobile.page.reload();
       await mobile.see('甲路');
       assert.equal(await mobile.page.getByText('新建公寓').count(), 0);
       await mobile.page.getByRole('button', { name: '个人账号' }).click();
@@ -842,7 +847,9 @@ try {
       .getByRole('button', { name: '返回', exact: true })
       .click();
     if (address === '乙路') {
-      await mobile.see('我的公寓');
+      await mobile.see('运营面板');
+      await mobile.page.getByRole('radio', { name: /全部公寓/ }).click();
+      await markManaged(mobile, '乙路');
       await mobile.click('乙路');
       await verifyDashboard(mobile.page);
     } else {
@@ -878,6 +885,7 @@ try {
   }
   await mobile.see('甲路');
   await mobile.see('乙路');
+  await mobile.page.getByRole('radio', { name: /负责运营/ }).click();
   await verifyCards(mobile);
   await mobile.click('甲路');
   await mobile.page.waitForURL('**/a/*/dashboard');
@@ -1123,6 +1131,7 @@ try {
   await root.fill('token', invite);
   await root.click('接受邀请');
   await root.page.waitForURL('**/my-apartments');
+  await markManaged(root, '甲路');
   await root.click('甲路');
   await verifyDashboard(root.page);
   assert.equal(await root.page.getByText('个人账号').count(), 0);
@@ -1135,7 +1144,7 @@ try {
   await root.click('打开链接');
   await root.see('当前角色没有此管理权限。');
   await root.page.goBack();
-  await root.see('我的公寓');
+  await root.see('运营面板');
   await root.click('甲路');
   await root.page
     .getByRole('navigation')
@@ -1152,16 +1161,16 @@ try {
     .getByRole('navigation', { name: '主导航' })
     .getByRole('button', { name: '切换公寓' })
     .click();
-  await root.see('我的公寓');
+  await root.see('运营面板');
   await root.click('甲路');
   await root.page.waitForURL('**/a/*/dashboard');
   await root.page.getByRole('button', { name: '返回', exact: true }).click();
 
-  await root.see('我的公寓');
+  await root.see('运营面板');
   await root.page.goto(origin + '/bills');
   await root.see('页面不存在');
-  await root.click('返回公寓列表');
-  await root.see('我的公寓');
+  await root.click('返回首页');
+  await root.see('运营面板');
   await root.click('个人账号');
   await root.click('退出登录');
   await root.page.locator('.adm-dialog').getByText('确定').click();
@@ -1171,7 +1180,7 @@ try {
   await root.click('登录');
   await root.see('系统管理');
   await root.page.waitForURL('**/platform');
-  await root.page.getByRole('button', { name: '切换到我的公寓' }).click();
+  await root.page.getByRole('button', { name: '切换至运营面板' }).click();
   await root.see('合伙人');
   await root.see('甲路');
   assert.equal(await root.page.getByText('空房', { exact: true }).count(), 0);
@@ -1255,7 +1264,7 @@ try {
   await other.click('全部');
   await other.see('所选月份暂无账单');
   assert.equal(await other.page.getByText(/甲路租客|ZD-/).count(), 0);
-  await mobile.see('我的公寓');
+  await mobile.see('运营面板');
   await draft.waitFor({ state: 'detached' });
   assert.deepEqual(staleWrites, []);
   assert.equal(await mobile.page.getByText('保存设置').count(), 0);
@@ -1265,7 +1274,7 @@ try {
   await other.page.waitForURL('**/a/*/dashboard');
   const first = other.page.url();
   await other.page.goBack();
-  await other.see('我的公寓');
+  await other.see('运营面板');
   await other.click('甲路');
   await other.page.waitForURL(first);
   await returnToApartments(other.page);
@@ -1275,11 +1284,11 @@ try {
   await mobile.page.getByRole('link', { name: /查看房间 301/ }).click();
   await mobile.click('编辑房间');
   await editRoom.locator('#roomNo').fill('甲路未提交');
-  await other.see('我的公寓');
+  await other.see('运营面板');
   await other.click('乙路');
   await other.page.waitForURL('**/a/*/dashboard');
   assert.notEqual(other.page.url(), first);
-  await mobile.see('我的公寓');
+  await mobile.see('运营面板');
   await editRoom.waitFor({ state: 'detached' });
   assert.deepEqual(staleWrites, []);
   await returnToApartments(other.page);
@@ -1289,7 +1298,7 @@ try {
     { times: 1 },
   );
   await other.click('甲路');
-  await other.see('我的公寓');
+  await other.see('运营面板');
   await other.click('乙路');
   await other.page.waitForURL('**/a/*/dashboard');
   await other.page

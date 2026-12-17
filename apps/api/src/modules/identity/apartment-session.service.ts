@@ -51,8 +51,8 @@ export class ApartmentSessionService {
   ) {
     return manager.query<Selection[]>(
       `
- SELECT p.id AS "roleId",x.members,x.rooms,p.code AS "roleCode",p.system AS "systemRole",a.id AS "apartmentId", a.name,a.address,m.id AS "membershipId", m."sessionVersion" AS "memberVersion", x."accessVersion",
- x."ownerMembershipId"=m.id AS "isOwner",
+ SELECT m.pinned,p.id AS "roleId",x.members,x.rooms,p.code AS "roleCode",p.system AS "systemRole",a.id AS "apartmentId", a.name,a.address,m.id AS "membershipId", m."sessionVersion" AS "memberVersion", x."accessVersion",
+ x."ownerMembershipId"=m.id AS "isOwner", x."createdBy"=m."userId" AS "isCreator",
  CASE WHEN x."ownerMembershipId"=m.id THEN '所有者' ELSE p.name END AS role,
  CASE WHEN x."ownerMembershipId"=m.id THEN ARRAY['*'] ELSE ARRAY(
  SELECT DISTINCT p.permission FROM apartment_member_roles l JOIN apartment_roles r ON r.id=l."roleId"
@@ -76,6 +76,21 @@ export class ApartmentSessionService {
       ({ accessVersion: _, memberVersion: _v, permissions: _p, ...choice }) =>
         choice,
     );
+  }
+
+  /** 固定仅属于当前有效成员关系，不变更授权或会话版本。 */
+  async setPin(userId: string, membershipId: string, pinned: boolean) {
+    const [rows] = await this.db.query<[{ pinned: boolean }[], number]>(
+      `UPDATE apartment_members m SET pinned=$3
+       FROM apartment_access x JOIN apartment_directory a ON a.id=x."apartmentId"
+       WHERE m."apartmentId"=a.id AND m."userId"=$1 AND m.id=$2
+       AND m."endedAt" IS NULL AND m."disabledAt" IS NULL
+       AND NOT x.suspended AND a."deletedAt" IS NULL
+       RETURNING m.pinned`,
+      [userId, membershipId, pinned],
+    );
+    if (!rows.length) throw new NotFoundException('公寓不可用');
+    return rows[0];
   }
 
   /** 仅为本人有效关系创建只读统计上下文，不向浏览器签发多套业务令牌。 */

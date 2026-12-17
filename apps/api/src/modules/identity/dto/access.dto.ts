@@ -33,7 +33,12 @@ export class ProvisionApartmentDto {
   @Max(99999999.99)
   defaultPowerUnitPrice?: number;
 }
+export class ApartmentPinDto {
+  @IsBoolean() pinned: boolean;
+}
 export class ApartmentChoiceDto {
+  isCreator: boolean;
+  pinned: boolean;
   members: number;
   rooms: number;
   apartmentId: string;

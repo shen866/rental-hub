@@ -184,6 +184,50 @@
         "tags": ["AccountAccess"]
       }
     },
+    "/api/v1/staff/auth/apartments/{membershipId}/pin": {
+      "put": {
+        "operationId": "AccountAccessController_setPin",
+        "parameters": [
+          {
+            "name": "membershipId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApartmentPinDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentPinDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "设置本人公寓在运营面板的固定状态",
+        "tags": ["AccountAccess"]
+      }
+    },
     "/api/v1/staff/auth/apartment-session": {
       "post": {
         "operationId": "AccountAccessController_enter",
@@ -9568,6 +9612,12 @@
       "ApartmentChoiceDto": {
         "type": "object",
         "properties": {
+          "isCreator": {
+            "type": "boolean"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
           "members": {
             "type": "number"
           },
@@ -9603,6 +9653,8 @@
           }
         },
         "required": [
+          "isCreator",
+          "pinned",
           "members",
           "rooms",
           "apartmentId",
@@ -9615,6 +9667,15 @@
           "role",
           "isOwner"
         ]
+      },
+      "ApartmentPinDto": {
+        "type": "object",
+        "properties": {
+          "pinned": {
+            "type": "boolean"
+          }
+        },
+        "required": ["pinned"]
       },
       "ProvisionApartmentDto": {
         "type": "object",
@@ -9659,6 +9720,12 @@
       "ApartmentSessionDto": {
         "type": "object",
         "properties": {
+          "isCreator": {
+            "type": "boolean"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
           "members": {
             "type": "number"
           },
@@ -9703,6 +9770,8 @@
           }
         },
         "required": [
+          "isCreator",
+          "pinned",
           "members",
           "rooms",
           "apartmentId",

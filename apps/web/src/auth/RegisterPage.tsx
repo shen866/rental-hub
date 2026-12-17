@@ -13,7 +13,7 @@ import SmsCodeField from './SmsCodeField';
 
 const phonePattern = /^1[3-9]\d{9}$/;
 
-/** 用手机号创建独立账号，注册后通过既有登录流程进入公寓列表。 */
+/** 用手机号创建独立账号，注册后通过既有登录流程进入运营面板。 */
 export default function RegisterPage() {
   const navigate = useNavigate();
   const [form] = Form.useForm<SmsRegistrationDto>();

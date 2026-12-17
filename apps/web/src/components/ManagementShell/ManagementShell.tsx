@@ -83,7 +83,7 @@ export default function ManagementShell() {
           >
             <span className="flex gap-1 items-center text-brand-ink text-ui-secondary">
               <LeftOutline aria-hidden="true" />
-              我的公寓
+              运营面板
             </span>
             <span className="mt-3 line-clamp-2 break-all">
               {property?.name ?? '公寓'}

@@ -46,6 +46,42 @@ describe('平台、账号与公寓授权', () => {
     await app?.close();
   });
 
+  it('固定公寓仅限本人账号和有效成员关系，重复设置保持同一结果', async () => {
+    const owner = await createUser(app, 'creator');
+    const other = await createUser(app);
+    const { headers } = await createApartment(app, owner.headers);
+    const choices = async () =>
+      (
+        await client()
+          .get(auth + '/apartments')
+          .set(owner.headers)
+          .expect(200)
+      ).body.data;
+    const [choice] = await choices();
+    expect(choice.pinned).toBe(false);
+    const pin = (actor: typeof headers, pinned: boolean) =>
+      client()
+        .put(auth + '/apartments/' + choice.membershipId + '/pin')
+        .set(actor)
+        .send({ pinned });
+    await pin(other.headers, true).expect(404);
+    await pin(headers, true).expect(403);
+    expect((await choices())[0].pinned).toBe(false);
+    await pin(owner.headers, true).expect(200);
+    await pin(owner.headers, true).expect(200);
+    expect((await choices())[0].pinned).toBe(true);
+    await pin(owner.headers, false).expect(200);
+    expect((await choices())[0].pinned).toBe(false);
+    await app
+      .get(DataSource)
+      .query(
+        'UPDATE apartment_access SET suspended=true WHERE "apartmentId"=$1',
+        [choice.apartmentId],
+      );
+    await pin(owner.headers, true).expect(404);
+    expect(await choices()).toEqual([]);
+  });
+
   it('同一账号并发重试建寓只消耗一个名额', async () => {
     const root = await login('13900000000');
     const input = { name: '并发公寓', address: '重试路' };
@@ -499,6 +535,22 @@ describe('平台、账号与公寓授权', () => {
       .get(admin + '/team')
       .set(first)
       .expect(403);
+    for (const [actor, isCreator] of [
+      [root, true],
+      [member, false],
+    ] as const) {
+      const choices = await client()
+        .get(auth + '/apartments')
+        .set(actor)
+        .expect(200);
+      expect(choices.body.data).toContainEqual(
+        expect.objectContaining({
+          apartmentId: a,
+          isCreator,
+          isOwner: !isCreator,
+        }),
+      );
+    }
     expect(await authorization(first)).toMatchObject({ isOwner: false });
     expect((await authorization(first)).permissions).not.toContain('*');
     expect(await authorization(ma)).toMatchObject({
