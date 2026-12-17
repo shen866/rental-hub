@@ -4,16 +4,73 @@ on:
     branches: [main]
   push:
     branches: [main]
+  schedule:
+    - cron: '17 19 * * *'
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
+env:
+  HUSKY: '0'
 
 jobs:
-  verify:
+  plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    outputs:
+      web: ${{ steps.scope.outputs.web }}
+      postgres: ${{ steps.scope.outputs.postgres }}
+      images: ${{ steps.scope.outputs.images }}
+      restore: ${{ steps.scope.outputs.restore }}
+      recognition: ${{ steps.scope.outputs.recognition }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: scope
+        run: node scripts/ci-scope.mjs >> "$GITHUB_OUTPUT"
+
+  static:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: node --test scripts/ci-scope.test.mjs
+      - run: node scripts/test-api-healthcheck.mjs
+      - run: pnpm check
+
+  web:
+    needs: plan
+    if: needs.plan.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @rental-hub/api-client codegen
+      # smart-review.mjs imports the compiled API recognition and review modules.
+      - run: pnpm --filter @rental-hub/api build
+      - run: pnpm --filter @rental-hub/web exec playwright install --with-deps --only-shell chromium
+      - run: pnpm --filter @rental-hub/web exec vite build
+      - run: pnpm --filter @rental-hub/web test:browser:built
+
+  postgres:
+    needs: plan
+    if: needs.plan.outputs.postgres != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(needs.plan.outputs.postgres) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rental_hub_test
+      JWT_SECRET: ci-only-test-secret
     services:
       postgres:
         image: postgres:16-alpine
@@ -21,38 +78,30 @@ jobs:
           POSTGRES_PASSWORD: postgres
         ports: ['5432:5432']
         options: --health-cmd pg_isready --health-interval 3s --health-timeout 3s --health-retries 20
-    env:
-      HUSKY: '0'
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rental_hub_test
-      JWT_SECRET: ci-only-test-secret
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: node scripts/test-api-healthcheck.mjs
-      - run: pnpm check
-      - name: 公寓隔离恢复与回退检查
-        run: bash scripts/test-apartment-restore.sh
-      - run: pnpm test:recognition
-      - run: pnpm --filter @rental-hub/web exec playwright install --with-deps --only-shell chromium
-      - run: pnpm --filter @rental-hub/web test:browser
-      - run: pnpm test:integration
-        env:
-          E2E_IMPORT_BROWSER: '1'
-      - run: pnpm test:e2e
+      - uses: ./.github/actions/setup
+      - if: matrix.suite == 'browser'
+        run: |
+          pnpm --filter @rental-hub/api-client codegen
+          pnpm --filter @rental-hub/web exec playwright install --with-deps --only-shell chromium
+          pnpm --filter @rental-hub/web exec vite build
+      - run: node scripts/ci-scope.mjs ${{ matrix.suite }}
         env:
           E2E_OPERATIONS_BROWSER: '1'
+          E2E_IMPORT_BROWSER: '1'
+      - if: matrix.suite == 'integration' && needs.plan.outputs.restore == 'true'
+        run: bash scripts/test-apartment-restore.sh
+      - if: matrix.suite == 'integration' && needs.plan.outputs.recognition == 'true'
+        run: pnpm test:recognition
 
   test-images:
-    needs: verify
+    needs: plan
+    if: needs.plan.outputs.images != '[]'
     strategy:
+      fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        runner: ${{ fromJSON(needs.plan.outputs.images) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     steps:
@@ -61,3 +110,21 @@ jobs:
           persist-credentials: false
       - name: 验证部署、升级、故障回退与隔离恢复
         run: bash scripts/test-deployment.sh
+
+  verify:
+    if: always()
+    needs: [plan, static, web, postgres, test-images]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check required jobs
+        env:
+          JOBS: ${{ toJSON(needs) }}
+        run: |
+          jq -e '
+            .plan.outputs as $scope |
+            .plan.result == "success" and
+            .static.result == (if env.GITHUB_EVENT_NAME == "schedule" then "skipped" else "success" end) and
+            .web.result == (if $scope.web == "true" then "success" else "skipped" end) and
+            .postgres.result == (if $scope.postgres == "[]" then "skipped" else "success" end) and
+            .["test-images"].result == (if $scope.images == "[]" then "skipped" else "success" end)
+          ' <<< "$JOBS"
