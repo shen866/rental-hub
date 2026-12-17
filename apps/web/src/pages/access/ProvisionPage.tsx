@@ -175,28 +175,28 @@ export default function ProvisionPage() {
                 type="button"
                 aria-expanded={ratesOpen}
                 disabled={busy}
-                className="mt-2 flex w-full cursor-pointer items-center gap-2 border-0 border-t border-solid border-line bg-transparent px-4 py-4 text-left text-ink"
+                className="mt-2 flex w-full flex-wrap cursor-pointer items-center gap-2 border-0 border-t border-solid border-line bg-transparent px-4 py-4 text-left text-ink"
                 onClick={() => void toggleRates()}
               >
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="flex flex-wrap items-center justify-between gap-1">
-                    <span className="text-ui-body font-semibold">
-                      默认水电单价
-                    </span>
-                    {!ratesOpen && (
-                      <span className="text-ui-meta text-muted tabular-nums">
-                        {summary}
-                      </span>
-                    )}
+                <span className="flex flex-col gap-1">
+                  <span className="text-ui-body font-semibold">
+                    默认水电单价
                   </span>
                   <span className="text-ui-meta text-muted">
                     用于新签租约，可稍后设置
                   </span>
                 </span>
-                <DownOutline
-                  aria-hidden="true"
-                  className={ratesOpen ? 'rotate-180' : undefined}
-                />
+                <span className="ms-auto flex min-w-0 items-center gap-2">
+                  {!ratesOpen && (
+                    <span className="text-ui-meta text-muted tabular-nums">
+                      {summary}
+                    </span>
+                  )}
+                  <DownOutline
+                    aria-hidden="true"
+                    className={ratesOpen ? 'rotate-180' : undefined}
+                  />
+                </span>
               </button>
               <div hidden={!ratesOpen}>
                 <div className="form-field-pair">
