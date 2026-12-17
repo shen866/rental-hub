@@ -632,6 +632,9 @@ async function verifyCollection({ page, click, fill, see }) {
   await page.getByRole('button', { name: '返回', exact: true }).click();
   await see('0 张待收账单');
   await page.getByRole('button', { name: '返回', exact: true }).click();
+  await page.waitForURL('**/my-apartments');
+  await see('运营面板');
+  await click('甲路');
   await verifyDashboard(page);
 }
 try {
