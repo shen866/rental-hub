@@ -9,6 +9,7 @@ import {
 } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../../lib/format';
 
+import ApartmentRateFields from '../ApartmentRateFields';
 import ApartmentFields, { type ApartmentFormValues } from '../ApartmentFields';
 
 /** 编辑公寓资料和新签租约默认费率，成功后刷新详情并关闭弹层。 */
@@ -82,6 +83,9 @@ export default function ApartmentEditPopup({
         }
       >
         <ApartmentFields />
+        <div className="form-field-pair">
+          <ApartmentRateFields />
+        </div>
       </Form>
     </FullPageTaskLayout>
   );
