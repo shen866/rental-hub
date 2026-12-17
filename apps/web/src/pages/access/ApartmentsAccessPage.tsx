@@ -11,14 +11,14 @@ import { useQueries } from '@tanstack/react-query';
 import {
   useAccountAccessControllerChoices,
   useAccountAccessControllerInbox,
-  useAccountAccessControllerSelf,
   getDashboardControllerCardsQueryOptions,
 } from '@rental-hub/api-client';
-import useApartmentSwitch from '../../auth/useApartmentSwitch';
+import { apartmentPath } from '../../lib/businessRoutes';
 import usePageState from '../../hooks/usePageState';
 import PrimaryPageLayout from '../../components/PrimaryPageLayout';
 import AsyncContent from '../../components/AsyncContent/AsyncContent';
 import ApartmentAccessCard from './ApartmentAccessCard';
+import useApartmentAccess from './useApartmentAccess';
 import useEnterApartment from './useEnterApartment';
 
 const cardPageSize = 12;
@@ -27,7 +27,8 @@ const cardPageSize = 12;
 export default function ApartmentsAccessPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { busy, confirmSwitch } = useApartmentSwitch();
+  const { self, busy, confirmSwitch, atLimit, startCreation } =
+    useApartmentAccess();
   const [keyword, setKeyword] = usePageState('keyword', '');
   const [group, setGroup] = usePageState('group', 'all');
   const [limit, setLimit] = usePageState('limit', cardPageSize);
@@ -36,14 +37,10 @@ export default function ApartmentsAccessPage() {
   const { target, afterLogin } =
     (location.state as { target?: string; afterLogin?: boolean } | null) ?? {};
   const options = { query: { refetchOnWindowFocus: true, gcTime: 0 } };
-  const self = useAccountAccessControllerSelf(options);
   const choices = useAccountAccessControllerChoices(options);
   const inbox = useAccountAccessControllerInbox(options);
   const grants = self.data?.data.grants ?? [];
   const platform = grants.length > 0;
-  const quota = self.data?.data;
-  const canCreate =
-    quota && (quota.apartments < 0 || quota.owned < quota.apartments);
   const list = choices.data?.data ?? [];
   const invitations = inbox.data?.data.length;
   const last = sessionStorage.getItem('lastMembership');
@@ -181,7 +178,7 @@ export default function ApartmentsAccessPage() {
             重新加载邀请
           </Button>
         )}
-        {!!invitations && (
+        {!!list.length && !!invitations && (
           <Button
             block
             className="brand-foreground"
@@ -193,14 +190,7 @@ export default function ApartmentsAccessPage() {
             <MailOutline aria-hidden="true" /> 待接受邀请 · {invitations}
           </Button>
         )}
-        {quota && (
-          <p className="supporting-text">
-            已拥有 {quota.owned} /{' '}
-            {quota.apartments < 0 ? '不限' : quota.apartments} 套
-            {!canCreate ? ' · 已达上限，如需增加请联系系统管理员' : ''}
-          </p>
-        )}
-        <div className="list-toolbar">
+        {!!list.length && (
           <SearchBar
             className="list-search"
             placeholder="搜索公寓"
@@ -211,20 +201,7 @@ export default function ApartmentsAccessPage() {
               setLimit(cardPageSize);
             }}
           />
-          {quota && (
-            <Button
-              className="touch-action-button"
-              size="small"
-              color="primary"
-              disabled={busy || !canCreate}
-              onClick={async () => {
-                if (await confirmSwitch()) void navigate('/my-apartments/new');
-              }}
-            >
-              <AddOutline aria-hidden="true" /> 新建公寓
-            </Button>
-          )}
-        </div>
+        )}
         {target &&
           choices.isSuccess &&
           (linked ? (
@@ -273,14 +250,40 @@ export default function ApartmentsAccessPage() {
           error={choices.error}
           onRetry={() => void choices.refetch()}
           empty={!visible.length}
-          emptyDescription={
+          emptyDescription={list.length ? '没有匹配的公寓' : '还没有公寓'}
+          emptyHint={
             list.length
-              ? '没有匹配的公寓'
+              ? undefined
               : invitations
-                ? '接受邀请后即可进入公寓。'
-                : canCreate
-                  ? '还没有公寓，点击「新建公寓」开始经营。'
-                  : '暂无可进入的公寓。请联系公寓所有者邀请你加入。'
+                ? `有 ${invitations} 条待接受邀请，点击「加入公寓」查看。`
+                : atLimit
+                  ? '新建额度已用完，可联系公寓所有者邀请你加入。'
+                  : '加入已有公寓需要公寓所有者的邀请。'
+          }
+          emptyAction={
+            !list.length && (
+              <div className="flex justify-center flex-wrap gap-2">
+                {self.data && (
+                  <Button
+                    color="primary"
+                    size="middle"
+                    disabled={busy || atLimit}
+                    onClick={startCreation}
+                  >
+                    <AddOutline aria-hidden="true" /> 新建公寓
+                  </Button>
+                )}
+                <Button
+                  color="primary"
+                  size="middle"
+                  fill={atLimit ? 'solid' : 'outline'}
+                  disabled={busy}
+                  onClick={() => void navigate('/my-apartments/invitations')}
+                >
+                  <MailOutline aria-hidden="true" /> 加入公寓
+                </Button>
+              </div>
+            )
           }
           onClear={
             list.length
@@ -327,8 +330,12 @@ export default function ApartmentsAccessPage() {
                   }
                   loading={summaries.isPending}
                   failed={summaries.isError}
-                  onOpen={() =>
-                    void openApartment(a.apartmentId, a.membershipId)
+                  onOpen={(path) =>
+                    void openApartment(
+                      a.apartmentId,
+                      a.membershipId,
+                      path && apartmentPath(path, a.apartmentId),
+                    )
                   }
                   restore={focus === a.membershipId ? restore : undefined}
                 />

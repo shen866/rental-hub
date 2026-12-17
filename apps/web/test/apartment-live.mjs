@@ -136,10 +136,11 @@ async function verifyCardRecovery({ page, see }) {
   await amount.waitFor({ state: 'detached' });
 }
 
-/** 整卡键盘进入，返回时恢复原来的归属、搜索、焦点，刷新后仍能逐级返回。 */
+/** 卡头键盘进入工作台，统计直达业务列表，返回时恢复原来的归属、搜索、焦点，刷新后仍能逐级返回。 */
 async function verifyCards({ page, see }) {
   const card = page.getByRole('button', { name: /进入.*甲路/ });
-  await card.getByText('空房').waitFor();
+  const apartment = page.getByRole('article').filter({ has: card });
+  await apartment.getByText('空房').waitFor();
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 860 });
     for (const colorScheme of ['dark', 'light']) {
@@ -168,6 +169,19 @@ async function verifyCards({ page, see }) {
   assert.equal(await search.inputValue(), '甲路');
   assert(await card.evaluate((node) => node === document.activeElement));
   await page.getByRole('tab', { name: /我拥有的/, selected: true }).waitFor();
+  const base = dashboard.slice(0, -'dashboard'.length);
+  for (const [label, path] of [
+    ['全部房间', 'rooms'],
+    ['空房', 'rooms?status=VACANT'],
+    ['待退房', 'leases?activity=CHECKOUT_PLANNED'],
+    ['待抄表', 'operations/meter-readings'],
+  ]) {
+    await apartment.getByText(label, { exact: true }).click();
+    await page.waitForURL(base + path);
+    await back.click();
+    await page.waitForURL('**/my-apartments');
+    await card.waitFor();
+  }
   await search.fill('');
   await card.click();
   await page.waitForURL(dashboard);
@@ -561,11 +575,10 @@ async function verifyCollection({ page, click, fill, see }) {
   await jump(page, '工作台');
   await returnToApartments(page);
   await page
-    .getByRole('button', { name: /进入.*甲路/ })
+    .getByRole('article')
+    .filter({ hasText: '甲路' })
     .getByText(/3,200.00/)
     .click();
-  await page.waitForURL('**/dashboard');
-  await click('待收款');
   await page.waitForURL('**/finance/bills?view=COLLECTIBLE');
   await see('全部月份 · 未收齐');
   await page.getByText(/ZD-/).first().waitFor();
@@ -660,7 +673,11 @@ try {
   await root.click('用户管理');
   const mobile = await client(390);
   await mobile.login('13900000101');
-  await mobile.see('暂无可进入的公寓。请联系公寓所有者邀请你加入。');
+  await mobile.see('还没有公寓');
+  await mobile.see('加入公寓');
+  assert(
+    await mobile.page.getByRole('button', { name: '新建公寓' }).isDisabled(),
+  );
   const accountRow = root.page.getByRole('button', {
     name: '查看用户详情 经营者',
   });
@@ -720,6 +737,11 @@ try {
       assert.equal(new URL(singleOwner.page.url()).pathname, '/my-apartments');
       await verifyCardRecovery(singleOwner);
       await singleOwner.page.context().close();
+    }
+    if (address === '乙路') {
+      await mobile.see('甲路');
+      assert.equal(await mobile.page.getByText('新建公寓').count(), 0);
+      await mobile.page.getByRole('button', { name: '个人账号' }).click();
     }
     await mobile.click('新建公寓');
     await mobile.fill('name', '同名公寓'.repeat(10));
@@ -1092,7 +1114,8 @@ try {
   await mobile.see('一次性凭证');
   const invite = await mobile.page.getByText(/^[a-f0-9]{64}$/).innerText();
   await root.page.goto(origin + '/my-apartments');
-  await root.click('待接受邀请 · 1');
+  await root.see('有 1 条待接受邀请，点击「加入公寓」查看。');
+  await root.click('加入公寓');
   await root.page.getByRole('button', { name: /查看邀请 .*甲路/ }).click();
   await root.fill('token', invite);
   await root.click('接受邀请');

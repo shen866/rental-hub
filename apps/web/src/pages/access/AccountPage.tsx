@@ -1,8 +1,6 @@
+import { useSetupControllerGetStatus } from '@rental-hub/api-client';
 import {
-  useAccountAccessControllerSelf,
-  useSetupControllerGetStatus,
-} from '@rental-hub/api-client';
-import {
+  AddOutline,
   UserOutline,
   EditSOutline,
   LockOutline,
@@ -15,13 +13,15 @@ import { useAuth } from '../../auth/AuthContext';
 import DetailPageLayout from '../../components/DetailPageLayout/DetailPageLayout';
 import { maskPhone } from '../../lib/format';
 import ProfileEditorPopup from '../settings/ProfileEditorPopup';
+import useApartmentAccess from './useApartmentAccess';
 
 /** 账号资料与密码由本人管理，不要求平台资格或公寓成员身份。 */
 export default function AccountPage() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const [editing, setEditing] = useState(false);
-  const self = useAccountAccessControllerSelf().data?.data;
+  const { self: access, busy, atLimit, startCreation } = useApartmentAccess();
+  const self = access.data?.data;
   const status = useSetupControllerGetStatus();
   return (
     <DetailPageLayout title="个人账号" back="/my-apartments">
@@ -48,23 +48,42 @@ export default function AccountPage() {
             </div>
           </div>
           {self && (
-            <dl className="metric-grid mx-0 mb-0">
-              <div>
-                <dt className="metric-label">拥有公寓</dt>
-                <dd className="metric-value m-0 tabular-nums">
-                  {self.owned.toLocaleString()} /{' '}
-                  {self.apartments < 0
-                    ? '不限'
-                    : self.apartments.toLocaleString()}
-                </dd>
+            <div className="mt-4 border-0 border-t border-solid border-line pt-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <dl className="m-0 flex flex-1 flex-wrap gap-2">
+                  <div className="flex-auto whitespace-nowrap">
+                    <dt className="metric-label">拥有公寓</dt>
+                    <dd className="metric-value m-0 tabular-nums">
+                      {self.owned.toLocaleString()} /{' '}
+                      {self.apartments < 0
+                        ? '不限'
+                        : self.apartments.toLocaleString()}
+                    </dd>
+                  </div>
+                  <div className="flex-auto whitespace-nowrap">
+                    <dt className="metric-label">加入公寓</dt>
+                    <dd className="metric-value m-0 tabular-nums">
+                      {self.joined.toLocaleString()} 套
+                    </dd>
+                  </div>
+                </dl>
+                <Button
+                  size="small"
+                  color="primary"
+                  fill="outline"
+                  className="brand-foreground touch-action-button whitespace-nowrap"
+                  disabled={busy || atLimit}
+                  onClick={startCreation}
+                >
+                  <AddOutline aria-hidden="true" /> 新建公寓
+                </Button>
               </div>
-              <div>
-                <dt className="metric-label">加入公寓</dt>
-                <dd className="metric-value m-0 tabular-nums">
-                  {self.joined.toLocaleString()} 套
-                </dd>
-              </div>
-            </dl>
+              {atLimit && (
+                <p className="supporting-text mt-2">
+                  已达拥有上限，如需增加请联系系统管理员
+                </p>
+              )}
+            </div>
           )}
         </section>
         <List className="card-frame overflow-hidden">
