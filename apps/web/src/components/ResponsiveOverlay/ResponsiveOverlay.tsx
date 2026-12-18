@@ -3,6 +3,7 @@ import {
   useState,
   useEffectEvent,
   useCallback,
+  useContext,
   useLayoutEffect,
   useRef,
   type KeyboardEvent,
@@ -13,6 +14,7 @@ import { FormProvider } from 'rc-field-form';
 import usePopupVisible from '../../hooks/usePopupVisible';
 import useDesktopLayout from '../../hooks/useDesktopLayout';
 import DetailPageLayout from '../DetailPageLayout/DetailPageLayout';
+import { MobileRoutePresentation } from '../MobileRouteOutlet/RouteScene';
 import {
   PageFooterContext,
   TaskFormContext,
@@ -74,6 +76,7 @@ export default function ResponsiveOverlay({
   routePage = false,
 }: ResponsiveOverlayProps & SurfaceLayout) {
   const desktop = useDesktopLayout();
+  const routePresent = useContext(MobileRoutePresentation)?.present ?? true;
   const [expanded, setExpanded] = useState(false);
   const current = expanded
     ? (overflowPresentation ?? presentation)
@@ -205,7 +208,7 @@ export default function ResponsiveOverlay({
   }, [shown]);
 
   useLayoutEffect(() => {
-    if (!shown || !fullPage) return;
+    if (!routePresent || !shown || !fullPage) return;
     const frame = panel.current;
     if (!frame) return;
     const restoreBackground = disableBackground(frame);
@@ -227,12 +230,12 @@ export default function ResponsiveOverlay({
       viewport?.removeEventListener('resize', size);
       viewport?.removeEventListener('scroll', size);
     };
-  }, [desktop, fullPage, shown, viewport]);
+  }, [desktop, fullPage, routePresent, shown, viewport]);
 
   useLayoutEffect(() => {
-    if (!drawer || !visible || !layout) return;
+    if (!routePresent || !drawer || !visible || !layout) return;
     return disableBackground(layout);
-  }, [drawer, layout, visible]);
+  }, [drawer, layout, routePresent, visible]);
 
   // 抽屉随可视区域调整高度和底部位置，软键盘弹起时保留操作区。
   useLayoutEffect(() => {
@@ -286,6 +289,7 @@ export default function ResponsiveOverlay({
   }
 
   const close = onClose ? () => void requestClose() : undefined;
+  if (!routePresent && !routePage) return null;
   const content =
     (shown || popupVisible) &&
     createPortal(

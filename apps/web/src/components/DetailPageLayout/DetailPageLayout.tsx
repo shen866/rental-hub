@@ -1,5 +1,6 @@
 import { Button, NavBar, Popup, Tabs } from 'antd-mobile';
 import { LocationOutline, LeftOutline } from 'antd-mobile-icons';
+import { motion } from 'motion/react';
 import {
   useCallback,
   useContext,
@@ -16,6 +17,7 @@ import { useScrolledPastHeader } from '../../hooks/useScrolledPastHeader';
 import { trapTabFocus } from '../../lib/trap-tab-focus';
 import { PageFooterContext } from './footer-context';
 import { PageIdentity } from '../PageIdentity';
+import { MobileRoutePresentation } from '../MobileRouteOutlet/RouteScene';
 import OverlayHeader from '../ResponsiveOverlay/OverlayHeader';
 import styles from './DetailPageLayout.module.css';
 
@@ -75,7 +77,13 @@ export default function DetailPageLayout({
     scrollRef,
   );
   const pageIdentity = useContext(PageIdentity);
+  const route = useContext(MobileRoutePresentation);
   const identity = localTask ? undefined : pageIdentity;
+  const routed = !localTask && !desktop && route;
+  const exiting = route && !route.present;
+  const slideIn = routed && route.direction === 'forward';
+  const slideOut = routed && route.direction === 'back';
+  const routeLayer = routed ? (exiting ? (slideOut ? 42 : 40) : 41) : undefined;
   const currentSubtitle =
     (subtitle ??
       (tabsScrolledPast &&
@@ -101,14 +109,29 @@ export default function DetailPageLayout({
     trapTabFocus(event, event.currentTarget);
   }
   const content = (
-    <div
+    <motion.div
       {...frame}
+      initial={slideIn ? { x: '100%' } : false}
+      animate={routed ? { x: 0 } : undefined}
+      exit={
+        routed
+          ? {
+              x: slideOut ? '100%' : 0,
+              transition: { duration: slideOut ? 0.24 : 0, ease: 'easeIn' },
+            }
+          : undefined
+      }
+      transition={{ duration: slideIn ? 0.26 : 0, ease: 'easeOut' }}
+      style={{ zIndex: routeLayer }}
+      inert={frame.inert || exiting || undefined}
+      aria-hidden={exiting || undefined}
       ref={frame.ref ?? (drawer ? focusDrawer : undefined)}
       onKeyDown={frame.onKeyDown ?? (drawer ? handleDrawerKeyDown : undefined)}
       role={drawer ? 'dialog' : frame.role}
       tabIndex={drawer ? -1 : frame.tabIndex}
       aria-modal={drawer || frame.role === 'dialog' || undefined}
       data-detail-page-frame=""
+      data-route-motion={routed ? route.direction : undefined}
       data-detail-in-shell={inShell || undefined}
       data-desktop-drawer={drawer || undefined}
       data-local-task={(localTask && !drawer) || undefined}
@@ -205,7 +228,7 @@ export default function DetailPageLayout({
           {footer}
         </div>
       </footer>
-    </div>
+    </motion.div>
   );
   return desktopDrawer ? (
     <Popup
@@ -214,6 +237,7 @@ export default function DetailPageLayout({
       mask={drawer}
       disableBodyScroll={drawer}
       getContainer={null}
+      style={routeLayer ? { '--z-index': String(routeLayer) } : undefined}
       bodyClassName={styles.drawerBody}
       bodyStyle={{ background: 'transparent' }}
     >

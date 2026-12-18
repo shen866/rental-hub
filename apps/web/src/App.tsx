@@ -4,15 +4,16 @@ import RecordReadingPage from './pages/meter-readings/new/RecordReadingPage';
 import WorkOrderCreatePage from './pages/work-orders/new/WorkOrderCreatePage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import NotFoundPage from './pages/NotFoundPage';
-import { BrowserRouter, Navigate, Route } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, RequireAuth } from './auth/AuthContext';
 import RegisterPage from './auth/RegisterPage';
 import AccountHome from './auth/AccountHome';
 import PlatformDashboardPage from './pages/access/PlatformDashboardPage';
 import LoginPage from './auth/LoginPage';
 import ManagementShell from './components/ManagementShell/ManagementShell';
-import DetailRouteTransitions from './components/DetailRouteTransitions/DetailRouteTransitions';
+import MobileRouteOutlet from './components/MobileRouteOutlet/MobileRouteOutlet';
 import MobileScrollIndicator from './components/MobileScrollIndicator';
+import ScrollOnPush from './components/ScrollOnPush';
 import DashboardPage from './pages/dashboard/DashboardPage';
 import ApartmentOperationsPage from './pages/ledger/ApartmentOperationsPage';
 import ApartmentDetailPage from './pages/apartments/detail/ApartmentDetailPage';
@@ -181,58 +182,80 @@ export default function App() {
         basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}
       >
         <MobileScrollIndicator />
+        <ScrollOnPush />
         <AuthProvider>
           <SetupGate>
-            <DetailRouteTransitions>
+            <Routes>
               <Route path="/setup" element={<SetupPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
 
               <Route element={<RequireAuth />}>
-                <Route index element={<AccountHome />} />
                 <Route
-                  path="/my-apartments"
-                  element={<ApartmentsAccessPage />}
-                />
-                <Route path="/account/phone" element={<PhoneBinding />} />
+                  element={
+                    <MobileRouteOutlet
+                      key="account"
+                      primaryPaths={['/', '/my-apartments']}
+                    />
+                  }
+                >
+                  <Route index element={<AccountHome />} />
+                  <Route
+                    path="/my-apartments"
+                    element={<ApartmentsAccessPage />}
+                  />
+                  <Route path="/account/phone" element={<PhoneBinding />} />
+                  <Route path="/account" element={<AccountPage />} />
+                  <Route
+                    path="/my-apartments/new"
+                    element={<ProvisionPage />}
+                  />
+                  <Route
+                    path="/my-apartments/invitations"
+                    element={<InvitationsPage />}
+                  />
+                  <Route
+                    path="/account/password"
+                    element={<ChangePasswordPage />}
+                  />
+                </Route>
                 <Route
-                  path="/platform/roles"
-                  element={<PlatformPage section="roles" />}
-                />
-                <Route
-                  path="/platform/quotas"
-                  element={<PlatformPage section="quotas" />}
-                />
-                <Route path="/account" element={<AccountPage />} />
-                <Route path="/platform" element={<PlatformDashboardPage />} />
-                <Route path="/my-apartments/new" element={<ProvisionPage />} />
-                <Route
-                  path="/my-apartments/invitations"
-                  element={<InvitationsPage />}
-                />
-                <Route
-                  path="/account/password"
-                  element={<ChangePasswordPage />}
-                />
-                <Route path="/platform/sms" element={<SmsSettingsPage />} />
-                <Route path="/platform/model" element={<ImportModelPage />} />
-                <Route
-                  path="/platform/accounts"
-                  element={<PlatformPage section="accounts" />}
-                />
-                <Route
-                  path="/platform/apartments"
-                  element={<PlatformPage section="apartments" />}
-                />
-                <Route
-                  path="/platform/audit"
-                  element={<PlatformPage section="audit" />}
-                />
+                  element={
+                    <MobileRouteOutlet
+                      key="platform"
+                      primaryPaths={['/platform']}
+                    />
+                  }
+                >
+                  <Route path="/platform" element={<PlatformDashboardPage />} />
+                  <Route
+                    path="/platform/roles"
+                    element={<PlatformPage section="roles" />}
+                  />
+                  <Route
+                    path="/platform/quotas"
+                    element={<PlatformPage section="quotas" />}
+                  />
+                  <Route path="/platform/sms" element={<SmsSettingsPage />} />
+                  <Route path="/platform/model" element={<ImportModelPage />} />
+                  <Route
+                    path="/platform/accounts"
+                    element={<PlatformPage section="accounts" />}
+                  />
+                  <Route
+                    path="/platform/apartments"
+                    element={<PlatformPage section="apartments" />}
+                  />
+                  <Route
+                    path="/platform/audit"
+                    element={<PlatformPage section="audit" />}
+                  />
+                </Route>
 
                 {businessRoutes()}
               </Route>
               <Route path="*" element={<NotFoundPage />} />
-            </DetailRouteTransitions>
+            </Routes>
           </SetupGate>
         </AuthProvider>
       </BrowserRouter>

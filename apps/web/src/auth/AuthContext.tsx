@@ -47,7 +47,7 @@ function readUser(): AuthUserDto | null {
   }
 }
 
-/** 在路由快照动画开始前记住首页位置和当前公寓，刷新只恢复同一代会话。 */
+/** 在路由切换时记住首页位置和当前公寓，刷新只恢复同一代会话。 */
 function useRouteHistory(
   token: string | null,
   apartment?: ApartmentSessionDto,

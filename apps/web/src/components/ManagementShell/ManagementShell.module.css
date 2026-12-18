@@ -96,7 +96,7 @@
     );
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-24));
 
-    &:has(> [data-module-page]) {
+    &:has(> [data-mobile-route-scene] > [data-module-page]) {
       @apply max-w-none px-0 pt-0;
     }
 

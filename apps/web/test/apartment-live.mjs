@@ -1038,6 +1038,8 @@ try {
     name: '录入拿房合同',
     exact: true,
   });
+  // 等待合同数据加载完成，避免把正在卸载的同名加载页作为抽屉标题栏测量。
+  await contract.locator('form').waitFor();
   await verifyOverlayHeading(contract, '录入拿房合同');
   await contract.getByRole('button', { name: '关闭录入拿房合同' }).click();
   await mobile.page.setViewportSize({ width: 390, height: 860 });

@@ -9,7 +9,12 @@ const bundle = await build({
   logLevel: 'error',
   build: { write: false, rolldownOptions: { input: 'test/finance.jsx' } },
 });
-const js = bundle.output.find((file) => file.isEntry).code;
+const entry = bundle.output.find((file) => file.isEntry);
+const scripts = new Map(
+  bundle.output
+    .filter((file) => file.type === 'chunk')
+    .map((file) => ['/' + file.fileName, file.code]),
+);
 const css = bundle.output
   .filter((file) => file.fileName.endsWith('.css'))
   .map((file) => file.source)
@@ -94,14 +99,17 @@ async function verify(
             : 'text/html',
       });
     }
-    if (url === '/finance.js')
-      return route.fulfill({ body: js, contentType: 'text/javascript' });
+    const script = scripts.get(url);
+    if (script)
+      return route.fulfill({ body: script, contentType: 'text/javascript' });
     return route.fulfill({
       contentType: 'text/html',
       body:
         '<meta name="viewport" content="width=device-width"><style>' +
         css +
-        '</style><div id="root"></div><script type="module" src="/finance.js"></script>',
+        '</style><div id="root"></div><script type="module" src="/' +
+        entry.fileName +
+        '"></script>',
     });
   });
   try {

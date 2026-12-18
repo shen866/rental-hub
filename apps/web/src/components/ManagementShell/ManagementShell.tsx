@@ -1,6 +1,6 @@
 import { Dialog } from 'antd-mobile';
 import { LeftOutline } from 'antd-mobile-icons';
-import { Outlet, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import useApartmentSwitch from '../../auth/useApartmentSwitch';
 import usePageBack from '../../hooks/usePageBack';
@@ -9,6 +9,7 @@ import { apartmentPath, BusinessLink } from '../../lib/businessRoutes';
 import ApartmentNavigator from '../../pages/settings/ApartmentNavigator';
 import useApartmentMenu from '../../pages/settings/useApartmentMenu';
 import { PageIdentity } from '../PageIdentity';
+import MobileRouteOutlet from '../MobileRouteOutlet/MobileRouteOutlet';
 import styles from './ManagementShell.module.css';
 
 /** 公寓内只显示本寓入口。授权汇总、账号和公寓选择留在外层。 */
@@ -143,7 +144,16 @@ export default function ManagementShell() {
             ),
           }}
         >
-          <Outlet key={currentPath} />
+          <MobileRouteOutlet
+            key={apartment.membershipId}
+            primaryPaths={[
+              '/dashboard',
+              '/apartments',
+              '/leases',
+              '/bills',
+              '/master-leases',
+            ].map(resolve)}
+          />
         </PageIdentity.Provider>
       </main>
     </div>

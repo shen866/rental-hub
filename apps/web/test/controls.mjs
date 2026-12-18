@@ -150,6 +150,7 @@ async function verifyControls(width, colorScheme) {
   await button('清除筛选条件').click();
   await page.getByText('尚无租约记录').waitFor();
   assert.equal(new URL(page.url()).search, '');
+  if (width === 320) await verifyMobileRouteTransition(page, create);
   await page.goto('http://ui.test/a/fixture/finance/bills');
   await page.getByText('待收金额').waitFor();
   await verifyPageHeader(page);
@@ -264,6 +265,82 @@ async function verifyControls(width, colorScheme) {
   await button('个人账号').waitFor();
   await verifyApartmentPanel(page, button);
   await page.close();
+}
+
+/** 验证实际移动轨迹、返回页恢复、退场禁止交互及切换桌面后的清理。 */
+async function verifyMobileRouteTransition(page, create) {
+  const errors = [];
+  const collectError = (error) => errors.push(error.message);
+  page.on('pageerror', collectError);
+  const viewport = page.viewportSize();
+  await page.evaluate(() => {
+    window.routeMotionSamples = [];
+    const sample = () => {
+      for (const frame of document.querySelectorAll('[data-route-motion]')) {
+        window.routeMotionSamples.push({
+          direction: frame.dataset.routeMotion,
+          x: frame.getBoundingClientRect().left,
+          inert: frame.inert,
+        });
+      }
+      window.routeMotionFrame = requestAnimationFrame(sample);
+    };
+    window.routeMotionFrame = requestAnimationFrame(sample);
+  });
+  const detail = page.locator('[data-detail-page-frame][data-route-motion]');
+  await create.click();
+  await page.waitForURL('**/leases/new');
+  await page.getByText('选择签约房间').waitFor();
+  await page.waitForFunction(() => {
+    const frame = document.querySelector('[data-route-motion="forward"]');
+    return frame && Math.abs(frame.getBoundingClientRect().left) < 1;
+  });
+  await page.getByRole('button', { name: '返回', exact: true }).click();
+  await page.waitForURL('**/leases');
+  await detail.waitFor({ state: 'detached' });
+  await page.getByText('尚无租约记录').waitFor();
+  const samples = await page.evaluate(() => window.routeMotionSamples);
+  assert.ok(
+    samples.some(
+      ({ direction, x, inert }) => direction === 'forward' && x > 1 && !inert,
+    ),
+  );
+  assert.ok(
+    samples.some(
+      ({ direction, x, inert }) => direction === 'back' && x > 1 && inert,
+    ),
+  );
+
+  await create.click();
+  await page.waitForURL('**/leases/new');
+  await page.getByText('选择签约房间').waitFor();
+  await page.goBack();
+  await page.waitForURL('**/leases');
+  await page.setViewportSize({ width: 1440, height: viewport.height });
+  await page.getByText('尚无租约记录').waitFor();
+  await page
+    .locator('[data-mobile-route-scene][inert]')
+    .waitFor({ state: 'detached' });
+  assert.equal(await detail.count(), 0);
+  await create.click();
+  await page.waitForURL('**/leases/new');
+  await page.getByText('选择签约房间').waitFor();
+  assert.equal(await detail.count(), 0);
+  await page.goBack();
+  await page.getByText('尚无租约记录').waitFor();
+  await page.setViewportSize(viewport);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await create.click();
+  await page.waitForURL('**/leases/new');
+  await page
+    .locator('[data-detail-page-frame][data-route-motion="none"]')
+    .waitFor();
+  await page.goBack();
+  await page.getByText('尚无租约记录').waitFor();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(() => cancelAnimationFrame(window.routeMotionFrame));
+  assert.deepEqual(errors, []);
+  page.off('pageerror', collectError);
 }
 
 /** 手机用触摸滑动，平板用键盘，桌面用鼠标拖动。 */
