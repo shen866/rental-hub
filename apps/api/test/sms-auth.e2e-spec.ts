@@ -106,11 +106,14 @@ describe('短信注册和修改密码', () => {
   it('不能给未验证的联系号码发送改密短信', async () => {
     const { headers } = await createUser(app);
     const http = request(app.getHttpServer());
+    const before = sent.length;
     await http.post(path + '/password/code').expect(401);
+    expect(sent).toHaveLength(before);
     await http
       .post(path + '/password/code')
       .set(headers)
       .expect(403);
+    expect(sent).toHaveLength(before);
   });
 
   it('五次错误后正确码也不能使用，过期码不可用', async () => {

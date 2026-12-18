@@ -16,7 +16,7 @@ import { PaymentMethod } from '../../../shared/payment-method.enum';
 import { ManualExpenseType } from '../../../shared/opening-bill-categories';
 export { ManualExpenseType } from '../../../shared/opening-bill-categories';
 
-export class ManualExpenseDto {
+class ManualExpenseFields {
   @IsUUID() apartmentId: string;
   @IsOptional() @IsString() @MaxLength(200) payee?: string;
   @IsString() @Matches(/\S/) @MaxLength(100) expenseCategory: string;
@@ -32,7 +32,11 @@ export class ManualExpenseDto {
   @IsOptional() @IsString() @MaxLength(2000) voucher?: string;
   @IsOptional() @IsString() @MaxLength(2000) note?: string;
 }
-export class AdjustManualExpenseDto extends ManualExpenseDto {
+export class ManualExpenseDto extends ManualExpenseFields {
+  /** 同一笔登记重试时保持不变，旧客户端可省略。 */
+  @IsOptional() @IsUUID() requestId?: string;
+}
+export class AdjustManualExpenseDto extends ManualExpenseFields {
   @IsInt() @Min(0) revision: number;
   @IsString() @Matches(/\S/) @MaxLength(1000) reason: string;
 }

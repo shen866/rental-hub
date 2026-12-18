@@ -1,4 +1,5 @@
 import { createTestApp, createUser, enterFixture } from './helpers';
+import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource, IsNull } from 'typeorm';
@@ -16,6 +17,70 @@ import {
 } from '../src/modules/events/outbox-event.entity';
 import { BillingAttempt } from '../src/shared/database/billing-attempt.entity';
 import { createPaidLease } from './paid-lease.fixture';
+
+it('两个实例在同一公寓争用投递权，已完成和耗尽预算的事件不会重复消费', async () => {
+  const app = await createTestApp();
+  try {
+    const first = app.get(OutboxDispatcher);
+    await first.onApplicationShutdown();
+    const other = await createTestApp();
+    try {
+      const second = other.get(OutboxDispatcher);
+      await second.onApplicationShutdown();
+      const owner = await createUser(app, 'owner');
+      enterFixture(app, owner.headers);
+      const repo = app.get(DataSource).getRepository(OutboxEvent);
+      const eventType = 'test.claim';
+      const write = (status: OutboxStatus, attempts: number) =>
+        repo.save({
+          eventType,
+          aggregateType: 'test',
+          aggregateId: randomUUID(),
+          payload: {},
+          status,
+          attempts,
+        });
+      const sent = await write(OutboxStatus.DISPATCHED, 1);
+      const exhausted = await write(
+        OutboxStatus.FAILED,
+        OutboxDispatcher.MAX_ATTEMPTS,
+      );
+      const pending = await write(OutboxStatus.PENDING, 0);
+      const retry = await write(OutboxStatus.FAILED, 1);
+      const seen: string[] = [];
+      const competitors: number[] = [];
+      other.get(DomainEventBus).subscribe(eventType, (_, meta) => {
+        seen.push(meta.eventId);
+      });
+      app.get(DomainEventBus).subscribe(eventType, async (_, meta) => {
+        seen.push(meta.eventId);
+        // 第一个消费者尚未确认时，第二个连接池实际尝试领取同一批。
+        competitors.push(await second.dispatchPending());
+      });
+      await first.dispatchPending();
+      expect(competitors).toEqual([0, 0]);
+      expect(seen.sort()).toEqual([pending.id, retry.id].sort());
+      expect(await second.dispatchPending()).toBe(0);
+      expect(await repo.findOneByOrFail({ id: sent.id })).toMatchObject({
+        status: sent.status,
+        attempts: 1,
+      });
+      expect(await repo.findOneByOrFail({ id: exhausted.id })).toMatchObject({
+        status: exhausted.status,
+        attempts: exhausted.attempts,
+      });
+      for (const row of [pending, retry])
+        expect(await repo.findOneByOrFail({ id: row.id })).toMatchObject({
+          status: OutboxStatus.DISPATCHED,
+          attempts: row.attempts + 1,
+        });
+    } finally {
+      await other.close();
+    }
+  } finally {
+    await app.close();
+  }
+});
 
 it('收款事件消费失败五次后并发重放，审计可追踪且不重复记账', async () => {
   const app = await createTestApp();

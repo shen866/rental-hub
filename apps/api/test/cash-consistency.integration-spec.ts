@@ -1,4 +1,9 @@
-import { createTestApp, createUser, enterFixture } from './helpers';
+import {
+  createMember,
+  createTestApp,
+  createUser,
+  enterFixture,
+} from './helpers';
 import {
   ExpenseEngineService,
   ExpensePaymentsService,
@@ -8,6 +13,12 @@ import {
   ExpenseSource,
   ExpenseStatus,
 } from '../src/modules/expenses/entities/expense.entity';
+import request from 'supertest';
+import { ExpenseAudit } from '../src/modules/expenses/entities/expense-audit.entity';
+import {
+  ExpenseCategory,
+  ExpenseItem,
+} from '../src/modules/expenses/entities/expense-item.entity';
 import { Disbursement } from '../src/modules/expenses/entities/disbursement.entity';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
 import { businessDateStart } from '../src/common/utils/date.util';
@@ -140,6 +151,153 @@ describe('收款、退款与冲正并发一致性', () => {
     expect(
       await db.manager.countBy(Payment, { reversalOfId: payment.id }),
     ).toBe(0);
+  });
+
+  it('反序录入两期应付，合同付款优先核销旧账期', async () => {
+    enterFixture(app, owner.headers);
+    const { id } = await createPaidLease(app, owner.headers);
+    const { masterLeaseId } = await db.manager.findOneByOrFail(Lease, { id });
+    const [recentId, oldestId] = [randomUUID(), randomUUID()].sort();
+    const insert = async (id: string, date: string, amount: number) => {
+      const billingDate = new Date(date);
+      const row = await db.manager.save(Expense, {
+        id,
+        masterLeaseId,
+        billingDate,
+        periodStart: billingDate,
+        dueDate: billingDate,
+        totalAmount: amount,
+        source: ExpenseSource.CONTRACT,
+        status: ExpenseStatus.UNPAID,
+      });
+      await db.manager.save(ExpenseItem, {
+        expenseId: row.id,
+        category: ExpenseCategory.RENT,
+        name: '房租',
+        amount,
+        periodStart: billingDate,
+        periodEnd: billingDate,
+      });
+      return row.id;
+    };
+    const recent = await insert(recentId, '2020-02-01', 800);
+    const oldest = await insert(oldestId, '2020-01-01', 1000);
+    const requestId = randomUUID();
+    await app
+      .get(ExpensePaymentsService)
+      .recordMasterLeasePayment(masterLeaseId, owner.userId, {
+        amount: 1200,
+        method: PaymentMethod.CASH,
+        requestId,
+      });
+    const cash = await db.manager.findBy(Disbursement, { requestId });
+    expect(cash).toHaveLength(2);
+    for (const [expenseId, amount, status] of [
+      [oldest, 1000, ExpenseStatus.PAID],
+      [recent, 200, ExpenseStatus.UNPAID],
+    ] as const) {
+      expect(cash).toContainEqual(
+        expect.objectContaining({ expenseId, amount }),
+      );
+      expect(
+        await db.manager.findOneByOrFail(Expense, { id: expenseId }),
+      ).toMatchObject({ paidAmount: amount, status });
+    }
+  });
+
+  it('手工支出付款写入后失败整体回滚，响应丢失后同键并发重试只登记一次', async () => {
+    enterFixture(app, owner.headers);
+    const { apartmentId } = await createPaidLease(app, owner.headers);
+    const data = {
+      apartmentId,
+      expenseCategory: '维修',
+      amount: 100,
+      method: 'CASH',
+      occurredDate: '2026-01-05',
+      requestId: randomUUID(),
+    };
+    const post = (changes: object = {}) =>
+      request(app.getHttpServer())
+        .post('/api/v1/staff/expenses/manual')
+        .set(owner.headers)
+        .send({ ...data, ...changes });
+    const counts = () =>
+      Promise.all([
+        db.manager.count(Expense),
+        db.manager.count(ExpenseItem),
+        db.manager.count(Disbursement),
+        db.manager.count(ExpenseAudit),
+      ]);
+    const before = await counts();
+    const payments = app.get(ExpensePaymentsService);
+    const pay = payments.recordExpensePayment.bind(payments);
+    const fault = jest
+      .spyOn(payments, 'recordExpensePayment')
+      .mockImplementationOnce(async (...args) => {
+        await pay(...args);
+        throw new ConflictException('模拟付款失败');
+      });
+    try {
+      expect((await post().expect(409)).body.message).toContain('模拟付款失败');
+    } finally {
+      fault.mockRestore();
+    }
+    expect(await counts()).toEqual(before);
+    const [first, second] = await Promise.all([
+      post().expect(201),
+      post({ paid: true }).expect(201),
+    ]);
+    const id = first.body.data.id as string;
+    expect(second.body.data.id).toBe(id);
+    expect((await post().expect(201)).body.data.id).toBe(id);
+    for (const change of [
+      { amount: 101 },
+      { method: 'WECHAT' },
+      { paid: false },
+      { expenseCategory: '保洁' },
+      { occurredDate: '2026-01-06' },
+    ])
+      await post(change).expect(409);
+    expect(await counts()).toEqual(before.map((n) => n + 1));
+    expect(
+      await db.manager.findBy(Disbursement, { expenseId: id }),
+    ).toMatchObject([
+      { amount: 100, method: 'CASH', paidAt: new Date(data.occurredDate) },
+    ]);
+  });
+
+  it('手工支出重试以原始登记为准，不能覆盖已调整的金额或由其他成员重放', async () => {
+    enterFixture(app, owner.headers);
+    const { apartmentId } = await createPaidLease(app, owner.headers);
+    const member = await createMember(app, owner.headers, ['expense:manage']);
+    const original = {
+      apartmentId,
+      expenseCategory: '保洁',
+      amount: 100,
+      paid: false,
+      occurredDate: '2026-01-05',
+    };
+    const requestId = randomUUID();
+    const post = (headers: Record<string, string>, amount = original.amount) =>
+      request(app.getHttpServer())
+        .post('/api/v1/staff/expenses/manual')
+        .set(headers)
+        .send({ ...original, amount, requestId });
+    const id = (await post(owner.headers).expect(201)).body.data.id as string;
+    await request(app.getHttpServer())
+      .post('/api/v1/staff/expenses/' + id + '/adjust')
+      .set(owner.headers)
+      .send({ ...original, amount: 120, revision: 0, reason: '补计用料' })
+      .expect(201);
+    await post(member.headers).expect(409);
+    await post(owner.headers, 120).expect(409);
+    expect((await post(owner.headers).expect(201)).body.data).toMatchObject({
+      id,
+      totalAmount: 120,
+      revision: 1,
+    });
+    expect(await db.manager.countBy(ExpenseAudit, { expenseId: id })).toBe(2);
+    expect(await db.manager.countBy(Disbursement, { expenseId: id })).toBe(0);
   });
 
   it('整租付款和单笔付款争用同一应付，禁止超付，重复冲正只产生一笔负流水', async () => {

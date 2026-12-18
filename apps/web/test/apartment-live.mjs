@@ -637,6 +637,54 @@ async function verifyCollection({ page, click, fill, see }) {
   await click('甲路');
   await verifyDashboard(page);
 }
+/** 服务端已完成付款，但客户端没有收到响应。刷新后仍须核对流水才能继续。 */
+async function verifyLostExpense({ page, click, see }) {
+  const endpoint = '**/staff/expenses/manual';
+  const submitted = [];
+  await page.route(endpoint, async (route) => {
+    submitted.push(route.request().postDataJSON());
+    const response = await route.fetch();
+    assert.equal(response.status(), 201);
+    await route.abort('failed');
+  });
+  await click('登记支出');
+  const dialog = page.getByRole('dialog', { name: '登记支出', exact: true });
+  await dialog.getByText('清洁保洁', { exact: true }).click();
+  await dialog.locator('#expenseCategory').fill('乙路保洁核对');
+  await dialog.locator('#amount').fill('123.45');
+  await dialog.getByText('已付款', { exact: true }).click();
+  await dialog.getByText('现金', { exact: true }).click();
+  const submit = dialog.getByRole('button', { name: '登记支出', exact: true });
+  await submit.click();
+  await see('上笔收付款结果待核对');
+  assert.equal(submitted[0].paid, true);
+  assert.match(submitted[0].requestId, /^[0-9a-f-]{36}$/);
+  await submit.click();
+  await page.getByText(/上笔收付款结果未知/).waitFor();
+  assert.equal(submitted.length, 1);
+  await page.unroute(endpoint);
+  await page.reload();
+  await see('上笔收付款结果待核对');
+  await click('前往核对');
+  const flow = page.getByText('乙路保洁核对', { exact: true });
+  await flow.waitFor();
+  assert.equal(await flow.count(), 1);
+  await page
+    .getByText(/123[.]45/)
+    .first()
+    .waitFor();
+  await click('核对后重新进入公寓');
+  await click('返回核对');
+  await see('上笔收付款结果待核对');
+  await click('核对后重新进入公寓');
+  await click('已核对流水');
+  await see('运营面板');
+  await click('乙路');
+  await page.waitForURL('**/a/*/dashboard');
+  await see('登记支出');
+  assert.equal(await page.getByText('上笔收付款结果待核对').count(), 0);
+}
+
 try {
   const root = await client(1440);
   await root.login('13900000100', '系统概览');
@@ -1308,6 +1356,7 @@ try {
     .getByRole('button', { name: /乙路，核对当前公寓/ })
     .waitFor();
   assert.match(await other.page.locator('main').innerText(), /乙路/);
+  await verifyLostExpense(other);
   await jump(other.page, '公寓配置');
   await other.fill('billingLeadDays', '4');
   await other.page.route('**/apartment-admin/settings', (route) =>

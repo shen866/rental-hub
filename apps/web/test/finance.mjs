@@ -19,7 +19,13 @@ const browser = await chromium.launch({
 });
 
 /** 拦截资金请求并保持提交中，核对按钮状态、请求次数与实际提交内容。 */
-async function verify(width, path, permissions, exercise) {
+async function verify(
+  width,
+  path,
+  permissions,
+  exercise,
+  { clock = false } = {},
+) {
   const page = await browser.newPage({ viewport: { width, height: 820 } });
   page.setDefaultTimeout(6000);
   const errors = [];
@@ -42,7 +48,11 @@ async function verify(width, path, permissions, exercise) {
     if (url.startsWith('/api/')) {
       if (url.endsWith('/auth/profile'))
         return route.fulfill({ json: { data: await profile.promise } });
-      if (url.endsWith('/fee-types'))
+      if (
+        url.endsWith('/fee-types') ||
+        url.endsWith('/auth/apartments') ||
+        url.endsWith('/auth/invitations')
+      )
         return route.fulfill({ json: { data: [] } });
       if (url.endsWith('/rooms/options'))
         return route.fulfill({
@@ -96,7 +106,12 @@ async function verify(width, path, permissions, exercise) {
   });
   try {
     await mockApartment(page, permissions);
+    if (clock) await page.clock.install();
+    const initial = path.startsWith('/leases/')
+      ? page.waitForResponse('**/staff/apartment-admin/authorization')
+      : undefined;
     await page.goto('https://fixture.test/a/fixture' + path);
+    await initial;
     const button = (name) => page.getByRole('button', { name, exact: true });
     const amount = page.locator('input[inputmode=decimal]').first();
     profile.resolve(user);
@@ -153,7 +168,67 @@ async function verify(width, path, permissions, exercise) {
     await page.close();
   }
 }
+/** 通过公寓会话恢复加载真实收款页。先打开确认框，再改变服务端权限。 */
+async function checkAuthorization(trigger, revoked) {
+  await verify(
+    375,
+    '/leases/lease/collect?check=' + trigger,
+    ['payment:collect'],
+    async ({ page, amount, button, writes }) => {
+      await amount.fill('128.50');
+      await button('确认收款').click();
+      const confirm = page.getByText('确认登记', { exact: true });
+      await confirm.waitFor();
+      let attempts = 0;
+      await page.route('**/staff/leases/lease/payments', (route) => {
+        attempts++;
+        return route.fulfill({ status: 403, json: { message: '禁止收款' } });
+      });
+      const path = '**/staff/apartment-admin/authorization';
+      if (revoked)
+        await page.route(path, (route) =>
+          route.fulfill({
+            json: {
+              data: {
+                membershipId: 'member',
+                roleId: 'role',
+                role: '测试岗位',
+                isOwner: false,
+                permissions: [],
+              },
+            },
+          }),
+        );
+      const checked = page.waitForResponse(path);
+      if (trigger === '403') await confirm.click();
+      if (trigger === 'reconnect')
+        await page.evaluate(() => {
+          window.dispatchEvent(new Event('offline'));
+          window.dispatchEvent(new Event('online'));
+        });
+      if (trigger === 'interval') await page.clock.fastForward(30_001);
+      await (await checked).finished();
+      if (revoked) {
+        await page.waitForURL('**/my-apartments');
+        await page.getByText('运营面板', { exact: true }).first().waitFor();
+        await confirm.waitFor({ state: 'detached' });
+        assert.equal(await button('确认收款').count(), 0);
+      } else {
+        await page.getByText('禁止收款', { exact: true }).waitFor();
+        await button('确认收款').waitFor();
+        assert.match(page.url(), /collect/);
+        assert.equal(await amount.inputValue(), '128.50');
+      }
+      assert.equal(attempts, trigger === '403' ? 1 : 0);
+      assert.deepEqual(writes, []);
+    },
+    { clock: trigger === 'interval' },
+  );
+}
 try {
+  for (const trigger of ['403', 'reconnect', 'interval'])
+    await checkAuthorization(trigger, true);
+  await checkAuthorization('403', false);
   for (const width of [375, 1280]) {
     const collect = '/leases/lease/collect';
     await verify(

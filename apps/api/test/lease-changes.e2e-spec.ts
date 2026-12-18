@@ -1,4 +1,8 @@
 import { createTestApp, createUser, enterFixture } from './helpers';
+import { ConflictException } from '@nestjs/common';
+import { SignTransferLeaseService } from '../src/modules/accounting/tenant/sign-transfer-lease.service';
+import { Settlement } from '../src/modules/checkouts/entities/settlement.entity';
+import { Checkout } from '../src/modules/inspections/entities/checkout.entity';
 import { migrationDatabase } from './postgres.setup';
 import { Room } from '../src/modules/apartments/entities/room.entity';
 import { LeaseCorrections1796860800000 } from '../src/database/migrations/1796860800000-LeaseCorrections';
@@ -291,6 +295,36 @@ describe('未履约编辑和合同变更', () => {
         });
     await run(5).expect(400);
     expect(await db.manager.countBy(Lease, { roomId: target.id })).toBe(0);
+    const order = { id: 'ASC' } as const;
+    /** 检查两间房和该公寓的全部资金、验收记录，避免仅验证 HTTP 失败。 */
+    const snapshot = async () => ({
+      rooms: await db.manager.find(Room, { order }),
+      leases: await db.manager.find(Lease, { order }),
+      bills: await db.manager.find(Bill, { order }),
+      deposits: await db.manager.find(Deposit, {
+        relations: { transactions: true },
+        order: { ...order, transactions: order },
+      }),
+      payments: await db.manager.find(Payment, { order }),
+      checkouts: await db.manager.find(Checkout, { order }),
+      settlements: await db.manager.find(Settlement, { order }),
+    });
+    const before = await snapshot();
+    const signer = app.get(SignTransferLeaseService);
+    const sign = signer.signTransferLease.bind(signer);
+    const fault = jest
+      .spyOn(signer, 'signTransferLease')
+      .mockImplementationOnce(async (...args) => {
+        await sign(...args);
+        throw new ConflictException('模拟新约写入后失败');
+      });
+    try {
+      const failed = await run(quote.netAmount).expect(409);
+      expect(failed.body.message).toContain('模拟新约写入后失败');
+    } finally {
+      fault.mockRestore();
+    }
+    expect(await snapshot()).toEqual(before);
     const result = await run(quote.netAmount).expect(201);
     const id = result.body.data.renewal.leaseId as string;
     expect(await db.manager.findOneByOrFail(Lease, { id })).toMatchObject({

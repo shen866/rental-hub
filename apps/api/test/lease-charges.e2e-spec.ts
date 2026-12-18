@@ -1449,11 +1449,56 @@ describe('合同外收费 (e2e)', () => {
     const refreshed = await db.getRepository(Bill).findOneByOrFail({ id });
     const refund = { ...input, revision: refreshed.revision };
     await f.req.post(path).set(headers).send(refund).expect(400);
+    const over = await f.req
+      .post(path)
+      .set(headers)
+      .send({ ...refund, amount: 70.01 })
+      .expect(400);
+    expect(over.body.message).toContain('可用额度 ¥70.00');
     await f.req
       .post(path)
       .set(headers)
       .send({ ...refund, amount: 70 })
       .expect(201);
+    const differences = await db
+      .getRepository(Bill)
+      .findBy({ adjustsBillId: id });
+    expect(
+      differences
+        .map((b) => b.totalAmount)
+        .sort((a, b) => Number(a) - Number(b)),
+    ).toEqual([-70, -30]);
+    const original = await db.getRepository(Bill).findOneByOrFail({ id });
+    const excess = await f.req
+      .post(path)
+      .set(headers)
+      .send({
+        ...refund,
+        requestId: randomUUID(),
+        revision: original.revision,
+        amount: 0.01,
+      })
+      .expect(400);
+    expect(excess.body.message).toContain('可用额度 ¥0.00');
+    const credit = differences.find((b) => b.totalAmount === -70)!;
+    const pay = { requestId: randomUUID(), amount: 70, method: 'CASH' };
+    for (let attempt = 0; attempt < 2; attempt++)
+      await f.req
+        .post('/api/v1/staff/bills/' + credit.id + '/refunds')
+        .set(headers)
+        .send(pay)
+        .expect(201);
+    expect(
+      await db.manager.findBy(Payment, { billId: credit.id }),
+    ).toMatchObject([{ amount: -70 }]);
+    const detail = await f.req
+      .get('/api/v1/staff/bills/' + credit.id)
+      .set(headers)
+      .expect(200);
+    expect(detail.body.data).toMatchObject({
+      paidAmount: -70,
+      refundAvailable: 0,
+    });
     await f.req
       .post(path)
       .send({ ...input, requestId: randomUUID(), amount: 1 })

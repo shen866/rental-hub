@@ -10,7 +10,12 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { useApartmentRuntime } from './postgres.setup';
-import { createTestApp, createUser, createApartment } from './helpers';
+import {
+  createTestApp,
+  createUser,
+  createApartment,
+  createMember,
+} from './helpers';
 
 describe('平台、账号与公寓授权', () => {
   let app: INestApplication;
@@ -20,6 +25,7 @@ describe('平台、账号与公寓授权', () => {
   const admin = '/api/v1/staff/apartment-admin';
   const client = () => request(app.getHttpServer());
   const bearer = (token: string) => ({ Authorization: 'Bearer ' + token });
+  let root: ReturnType<typeof bearer>;
   const login = async (account: string) =>
     bearer(
       (
@@ -41,6 +47,7 @@ describe('平台、账号与公寓授权', () => {
         confirmPassword: password,
       })
       .expect(201);
+    root = await login('13900000000');
   });
   afterAll(async () => {
     await app?.close();
@@ -83,7 +90,6 @@ describe('平台、账号与公寓授权', () => {
   });
 
   it('同一账号并发重试建寓只消耗一个名额', async () => {
-    const root = await login('13900000000');
     const input = { name: '并发公寓', address: '重试路' };
     const create = (data: typeof input & { requestId: string }) =>
       client()
@@ -191,9 +197,230 @@ describe('平台、账号与公寓授权', () => {
     await invite(first, custom).expect(400);
   });
 
-  /** 验证同名公寓、同账号多身份、撤权、停用及重入。 */
-  it('平台无业务权限，成员和设置各自独立', async () => {
-    const root = await login('13900000000');
+  const enter = async (
+    headers: ReturnType<typeof bearer>,
+    apartmentId: string,
+  ) =>
+    bearer(
+      (
+        await client()
+          .post(auth + '/apartment-session')
+          .set(headers)
+          .send({ apartmentId })
+          .expect(201)
+      ).body.data.apartmentToken,
+    );
+  const rooms = admin + '/rooms';
+  const roomPath = (id: string) => '/api/v1/staff/apartments/' + id + '/rooms';
+  const addRoom = (headers: ReturnType<typeof bearer>, id: string) =>
+    client().post(roomPath(id)).set(headers).send({ roomNo: '301' });
+
+  it('受委派管理员不可管理自己或所有者，撤权后邀请失效', async () => {
+    const owner = await createUser(app, 'owner');
+    const first = owner.headers;
+    const member = await createMember(app, first, 'administrator');
+    const ma = member.headers;
+    const members = (await getTeam(first)).members;
+    const ownerId = members.find(
+      (m: { isOwner: boolean }) => m.isOwner,
+    ).membershipId;
+    const id = members.find(
+      (m: { isOwner: boolean }) => !m.isOwner,
+    ).membershipId;
+    const delegate = (enabled: boolean) =>
+      client()
+        .put(admin + '/members/' + id + '/delegation')
+        .set(first)
+        .send({ enabled });
+    await delegate(true).expect(200);
+    const team = await getTeam(ma);
+    expect(
+      team.members.map((m: { membershipId: string }) => m.membershipId).sort(),
+    ).toEqual([ownerId, id].sort());
+    expect(
+      team.members.every((m: { manageable: boolean }) => !m.manageable),
+    ).toBe(true);
+    const guest = await createUser(app);
+    const visitor = bearer(guest.token);
+    const third = guest.phone;
+    await app
+      .get(DataSource)
+      .query('UPDATE users SET "smsRegistered"=true WHERE id=$1', [
+        guest.userId,
+      ]);
+    const invite = inviteTo(third);
+    await invite(ma, await role(first, 'administrator')).expect(403);
+    expect((await getTeam(ma)).invitations).toHaveLength(0);
+    const ordinary = team.roles.find(
+      (r: { assignable: boolean }) => r.assignable,
+    );
+    const pending = (await invite(ma, ordinary.id).expect(201)).body.data;
+    const delegatedInvite = (await getTeam(ma)).invitations[0];
+    await delegate(false).expect(200);
+    await redeem(
+      { invitationId: delegatedInvite.id, token: pending.token },
+      visitor,
+    ).expect(409);
+    await client()
+      .get(admin + '/team')
+      .set(ma)
+      .expect(403);
+  });
+
+  it('事务前停用拒绝在途写入，重新开放后仅新会话可访问并确认补跑', async () => {
+    const { id: b, headers: second } = await createApartment(app, root);
+    await addRoom(second, b).expect(201);
+    const access = (enabled: boolean, expectedVersion: number) =>
+      client()
+        .patch(platform + '/apartments/' + b + '/access')
+        .set(root)
+        .send({ enabled, expectedVersion, reason: '测试' });
+    // 请求已经通过守卫，在进入领域写事务前停用，锁后校验必须拦截它。
+    const roomService = app.get(ApartmentRoomsService);
+    const originalCreate = roomService.create.bind(roomService);
+    const inFlight = jest
+      .spyOn(roomService, 'create')
+      .mockImplementationOnce(async (...args) => {
+        await access(false, 0).expect(200);
+        return originalCreate(...args);
+      });
+    try {
+      await client()
+        .post(roomPath(b))
+        .set(second)
+        .send({ roomNo: '302' })
+        .expect(401);
+      expect(inFlight).toHaveBeenCalledTimes(1);
+    } finally {
+      inFlight.mockRestore();
+    }
+    await client()
+      .post(roomPath(b))
+      .set(second)
+      .send({ roomNo: '302' })
+      .expect(401);
+    await access(true, 0).expect(409);
+    await access(true, 1).expect(200);
+    const restored = await enter(root, b);
+    expect(
+      (await client().get(rooms).set(restored).expect(200)).body.data.total,
+    ).toBe(1);
+    const resumed = (
+      await client()
+        .get(platform + '/apartments')
+        .set(root)
+        .expect(200)
+    ).body.data.find((p: { apartmentId: string }) => p.apartmentId === b);
+    expect(resumed.breaks).toHaveLength(1);
+    expect(resumed.breaks[0].confirmed).toBe(false);
+    const recover = () =>
+      client()
+        .put(platform + '/apartments/' + b + '/breaks/1/confirm')
+        .set(root)
+        .send({ reason: '核对补跑' });
+    await recover().expect(200);
+    await recover().expect(409);
+    await client()
+      .get(admin + '/settings')
+      .set(second)
+      .expect(401);
+    await client()
+      .get(admin + '/settings')
+      .set(await enter(root, b))
+      .expect(200);
+  });
+
+  it('同名公寓设置、房间、批量定价与操作审计各自独立', async () => {
+    const { id: a, headers: first } = await createApartment(
+      app,
+      root,
+      '同名',
+      '甲路',
+    );
+    const { id: b, headers: second } = await createApartment(
+      app,
+      root,
+      '同名',
+      '乙路',
+    );
+    await client()
+      .get(platform + '/users')
+      .set(first)
+      .expect(403);
+    await client().get('/api/v1/staff/bills').set(first).expect(200);
+    const settings = {
+      billingLeadDays: 5,
+      meterReadingReminderDays: 0,
+      skipWorkOrderAcceptance: true,
+    };
+    await client()
+      .patch(admin + '/settings')
+      .set(first)
+      .send(settings)
+      .expect(200);
+    expect(
+      (
+        await client()
+          .get(admin + '/settings')
+          .set(second)
+          .expect(200)
+      ).body.data.billingLeadDays,
+    ).toBe(7);
+    await addRoom(first, b).expect(404);
+    await addRoom(root, a).expect(401);
+    const ra = (await addRoom(first, a).expect(201)).body.data;
+    const rb = (await addRoom(second, b).expect(201)).body.data;
+    expect(ra.id).not.toBe(rb.id);
+    await client().get(rooms).set(root).expect(401);
+    for (const [headers, own, other] of [
+      [first, ra, rb],
+      [second, rb, ra],
+    ] as const) {
+      expect(
+        (
+          await client()
+            .get(rooms + '?keyword=301')
+            .set(headers)
+            .expect(200)
+        ).body.data,
+      ).toMatchObject({ items: [own], total: 1 });
+      await client()
+        .get(rooms + '/' + other.id)
+        .set(headers)
+        .expect(404);
+    }
+    const rent = (...ids: string[]) =>
+      client()
+        .patch(roomPath(a) + '/rents')
+        .set(first)
+        .send({ rooms: ids.map((id) => ({ id, targetRent: 1200 })) });
+    await rent(ra.id, rb.id).expect(404);
+    expect(
+      (
+        await client()
+          .get(rooms + '/' + ra.id)
+          .set(first)
+          .expect(200)
+      ).body.data,
+    ).toEqual(ra);
+    await rent(ra.id).expect(200);
+    expect(
+      (
+        await client()
+          .get(rooms + '/' + ra.id)
+          .set(first)
+      ).body.data.targetRent,
+    ).toBe(1200);
+    await verifySettingsScope(app.get(DataSource), a, b);
+    const logs = await app
+      .get(DataSource)
+      .query('SELECT * FROM operation_audits');
+    expect(
+      logs.filter((l: { action: string }) => l.action === 'room.target-rent'),
+    ).toHaveLength(1);
+  });
+
+  it('平台与经营权限分离，跨寓岗位在所有权交接、撤权和重入后按最新身份生效', async () => {
     const rootId = (
       await client()
         .get(auth + '/access')
@@ -243,97 +470,10 @@ describe('平台、账号与公寓授权', () => {
         address: '乙路',
       }).expect(201)
     ).body.data.apartmentId;
-    const enter = async (
-      headers: ReturnType<typeof bearer>,
-      apartmentId: string,
-    ) =>
-      bearer(
-        (
-          await client()
-            .post(auth + '/apartment-session')
-            .set(headers)
-            .send({ apartmentId })
-            .expect(201)
-        ).body.data.apartmentToken,
-      );
     const first = await enter(root, a),
       second = await enter(root, b);
-    await client()
-      .get(platform + '/users')
-      .set(first)
-      .expect(403);
-    await client().get('/api/v1/staff/bills').set(first).expect(200);
-    const settings = {
-      billingLeadDays: 5,
-      meterReadingReminderDays: 0,
-      skipWorkOrderAcceptance: true,
-    };
-    await client()
-      .patch(admin + '/settings')
-      .set(first)
-      .send(settings)
-      .expect(200);
-    expect(
-      (
-        await client()
-          .get(admin + '/settings')
-          .set(second)
-          .expect(200)
-      ).body.data.billingLeadDays,
-    ).toBe(7);
-    const rooms = admin + '/rooms';
-    const roomPath = (id: string) =>
-      '/api/v1/staff/apartments/' + id + '/rooms';
-    const addRoom = (headers: ReturnType<typeof bearer>, id: string) =>
-      client().post(roomPath(id)).set(headers).send({ roomNo: '301' });
-    await addRoom(first, b).expect(404);
-    await addRoom(root, a).expect(401);
-    const ra = (await addRoom(first, a).expect(201)).body.data;
-    const rb = (await addRoom(second, b).expect(201)).body.data;
-    expect(ra.id).not.toBe(rb.id);
-    await client().get(rooms).set(root).expect(401);
-    for (const [headers, own, other] of [
-      [first, ra, rb],
-      [second, rb, ra],
-    ] as const) {
-      expect(
-        (
-          await client()
-            .get(rooms + '?keyword=301')
-            .set(headers)
-            .expect(200)
-        ).body.data,
-      ).toMatchObject({ items: [own], total: 1 });
-      await client()
-        .get(rooms + '/' + other.id)
-        .set(headers)
-        .expect(404);
-    }
-    const rent = (...ids: string[]) =>
-      client()
-        .patch(roomPath(a) + '/rents')
-        .set(first)
-        .send({ rooms: ids.map((id) => ({ id, targetRent: 1200 })) });
-    await rent(ra.id, rb.id).expect(404);
-    expect(
-      (
-        await client()
-          .get(rooms + '/' + ra.id)
-          .set(first)
-          .expect(200)
-      ).body.data,
-    ).toEqual(ra);
-    await rent(ra.id).expect(200);
-    expect(
-      (
-        await client()
-          .get(rooms + '/' + ra.id)
-          .set(first)
-      ).body.data.targetRent,
-    ).toBe(1200);
-    await verifySettingsScope(app.get(DataSource), a, b);
-    const account = '13900000001',
-      third = '13900000002';
+    await addRoom(first, a).expect(201);
+    const account = '13900000001';
     await db.query(
       'UPDATE users SET account=$1,phone=$1,"smsRegistered"=true WHERE id=$2',
       ['13900000000', rootId],
@@ -470,35 +610,6 @@ describe('平台、账号与公寓授权', () => {
       .set(mb)
       .send({})
       .expect(403);
-    const delegate = (enabled: boolean) =>
-      client()
-        .put(admin + '/members/' + id + '/delegation')
-        .set(first)
-        .send({ enabled });
-    await delegate(true).expect(200);
-    const team = await getTeam(ma);
-    expect(
-      team.members.every((m: { manageable: boolean }) => !m.manageable),
-    ).toBe(true);
-    await invite(ma, await role(first, 'administrator')).expect(403);
-    await addUser(third);
-    const visitor = await login(third);
-    const ordinary = team.roles.find(
-      (r: { assignable: boolean }) => r.assignable,
-    );
-    const pending = (
-      await client()
-        .post(admin + '/invitations')
-        .set(ma)
-        .send({ phone: third, roleId: ordinary.id })
-        .expect(201)
-    ).body.data;
-    const delegatedInvite = (await getTeam(ma)).invitations[0];
-    await delegate(false).expect(200);
-    await redeem(
-      { invitationId: delegatedInvite.id, token: pending.token },
-      visitor,
-    ).expect(409);
     await client()
       .post(admin + '/members/' + id + '/ownership')
       .set(first)
@@ -684,64 +795,6 @@ describe('平台、账号与公寓授权', () => {
       .set(first)
       .expect(401);
     await client().get(rooms).set(first).expect(401);
-    const access = (enabled: boolean, expectedVersion: number) =>
-      client()
-        .patch(platform + '/apartments/' + b + '/access')
-        .set(root)
-        .send({ enabled, expectedVersion, reason: '测试' });
-    // 请求已经通过守卫，在进入领域写事务前停用，锁后校验必须拦截它。
-    const roomService = app.get(ApartmentRoomsService);
-    const originalCreate = roomService.create.bind(roomService);
-    const inFlight = jest
-      .spyOn(roomService, 'create')
-      .mockImplementationOnce(async (...args) => {
-        await access(false, 0).expect(200);
-        return originalCreate(...args);
-      });
-    try {
-      await client()
-        .post(roomPath(b))
-        .set(second)
-        .send({ roomNo: '302' })
-        .expect(401);
-      expect(inFlight).toHaveBeenCalledTimes(1);
-    } finally {
-      inFlight.mockRestore();
-    }
-    await client()
-      .post(roomPath(b))
-      .set(second)
-      .send({ roomNo: '302' })
-      .expect(401);
-    await access(true, 0).expect(409);
-    await access(true, 1).expect(200);
-    const restored = await enter(root, b);
-    expect(
-      (await client().get(rooms).set(restored).expect(200)).body.data.total,
-    ).toBe(1);
-    const resumed = (
-      await client()
-        .get(platform + '/apartments')
-        .set(root)
-        .expect(200)
-    ).body.data.find((p: { apartmentId: string }) => p.apartmentId === b);
-    expect(resumed.breaks).toHaveLength(1);
-    expect(resumed.breaks[0].confirmed).toBe(false);
-    const recover = () =>
-      client()
-        .put(platform + '/apartments/' + b + '/breaks/1/confirm')
-        .set(root)
-        .send({ reason: '核对补跑' });
-    await recover().expect(200);
-    await recover().expect(409);
-    await client()
-      .get(admin + '/settings')
-      .set(second)
-      .expect(401);
-    await client()
-      .get(admin + '/settings')
-      .set(await enter(root, b))
-      .expect(200);
     const memberId = (
       await client()
         .get(auth + '/access')
@@ -765,9 +818,6 @@ describe('平台、账号与公寓授权', () => {
     const logs = await app
       .get(DataSource)
       .query('SELECT * FROM operation_audits');
-    expect(
-      logs.filter((l: { action: string }) => l.action === 'room.target-rent'),
-    ).toHaveLength(1);
     expect(
       logs.some((l: { membershipId: string }) => l.membershipId === oldOwner),
     ).toBe(true);

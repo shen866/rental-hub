@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import Selector from '../../components/Selector';
 import Form from '../../components/Form';
 import FullPageTaskLayout from '../../components/FullPageTaskLayout';
@@ -51,8 +52,15 @@ export default function ManualExpensePopup({
   const onError = (error: unknown) => {
     Toast.show({ icon: 'fail', content: getErrorMessage(error) });
   };
+  const requestId = useRef<string | null>(null);
   const create = useExpensesControllerCreateManual({
-    mutation: { onSuccess: onSaved, onError },
+    mutation: {
+      onSuccess: () => {
+        requestId.current = null;
+        return onSaved();
+      },
+      onError,
+    },
   });
   const adjust = useExpensesControllerAdjustManual({
     mutation: { onSuccess: onSaved, onError },
@@ -103,8 +111,10 @@ export default function ManualExpensePopup({
         },
       });
     } else {
+      requestId.current ??= crypto.randomUUID();
       create.mutate({
         data: {
+          requestId: requestId.current,
           ...data,
           method: values.method?.[0],
           paid: values.paid?.[0] === 'paid',

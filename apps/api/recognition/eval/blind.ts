@@ -155,6 +155,14 @@ export function prepare(batch: (typeof batches)[number]) {
   throw Error('未知批次');
 }
 
+/** 未登记预测摘要时仍须满足分区与采纳两项质量要求。 */
+export function blindExitCode(summary: {
+  passed: boolean;
+  unchanged: boolean | null;
+}) {
+  return summary.passed && summary.unchanged !== false ? 0 : 1;
+}
+
 async function main() {
   const files = ['eval/frozen.sha256', 'eval/blind.sha256']
     .map((p) => readFileSync(p, 'utf8').trim())
@@ -311,7 +319,7 @@ async function main() {
   );
   writeFileSync(dir + '/summary.json', JSON.stringify(summary, null, 2));
   console.log({ dir, total, physical, unchanged, passed: summary.passed });
-  if (unchanged === false) process.exitCode = 1;
+  process.exitCode = blindExitCode(summary);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)

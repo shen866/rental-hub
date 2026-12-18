@@ -8,6 +8,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { requestRecordId } from '../../../shared/database/request-record';
 import { DataSource, EntityManager } from 'typeorm';
 import { ManagementHandover } from '../../master-leases/entities/management-handover.entity';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
@@ -42,11 +43,15 @@ export class ManualExpensesService {
     input: ManualExpenseDto,
     operatorId: string,
     manager: EntityManager,
-    sourceWorkOrderId?: string,
+    {
+      sourceWorkOrderId,
+      recordId,
+    }: { sourceWorkOrderId?: string; recordId?: string } = {},
   ) {
     await this.validate(manager, input);
     const expense = await manager.getRepository(Expense).save({
       ...this.values(input),
+      ...(recordId && { id: recordId }),
       ...(sourceWorkOrderId ? { sourceWorkOrderId } : {}),
       masterLeaseId: null,
       status: ExpenseStatus.UNPAID,
@@ -80,12 +85,9 @@ export class ManualExpensesService {
       workOrderId,
     );
     if (existing) return existing;
-    const expense = await this.createUnpaid(
-      input,
-      operatorId,
-      manager,
-      workOrderId,
-    );
+    const expense = await this.createUnpaid(input, operatorId, manager, {
+      sourceWorkOrderId: workOrderId,
+    });
     return expense.id;
   }
 
@@ -163,7 +165,23 @@ export class ManualExpensesService {
     if (input.paid !== false && !input.method)
       throw new BadRequestException('请选择实际付款方式');
     return this.dataSource.transaction(async (manager) => {
-      const expense = await this.createUnpaid(input, operatorId, manager);
+      const recordId = input.requestId
+        ? await requestRecordId(manager, 'expenses', input.requestId)
+        : undefined;
+      if (recordId) {
+        const existing = await manager.findOneBy(Expense, { id: recordId });
+        if (existing) {
+          const audit = await manager.findOneByOrFail(ExpenseAudit, {
+            expenseId: recordId,
+            action: 'CREATE',
+          });
+          this.assertReplay(audit, input, operatorId);
+          return existing;
+        }
+      }
+      const expense = await this.createUnpaid(input, operatorId, manager, {
+        recordId,
+      });
       if (input.paid !== false)
         await this.expensePayments.recordExpensePayment(
           expense.id,
@@ -184,7 +202,10 @@ export class ManualExpensesService {
         action: 'CREATE',
         reason: '登记手工经营支出',
         before: {},
-        after: { ...(paid ?? expense) },
+        after: {
+          ...(paid ?? expense),
+          paymentMethod: input.paid === false ? null : input.method,
+        },
       });
       return paid ?? expense;
     });
@@ -253,6 +274,26 @@ export class ManualExpensesService {
     return this.dataSource
       .getRepository(ExpenseAudit)
       .find({ where: { expenseId }, order: { createdAt: 'DESC' } });
+  }
+
+  /** 使用创建快照核对重试，后续调整或冲正不能改变第一次登记的含义。 */
+  private assertReplay(
+    audit: ExpenseAudit,
+    input: ManualExpenseDto,
+    operatorId: string,
+  ) {
+    const expected = {
+      ...this.values(input),
+      paymentMethod: input.paid === false ? null : input.method,
+    };
+    const matches = Object.entries(expected).every(([key, value]) => {
+      const original = audit.after[key];
+      return value instanceof Date
+        ? String(original).slice(0, 10) === value.toISOString().slice(0, 10)
+        : value === original;
+    });
+    if (audit.operatorId !== operatorId || !matches)
+      throw new ConflictException('同一请求编号不能用于不同支出');
   }
 
   /** 手工支出按公寓归集。 */
