@@ -1,0 +1,47 @@
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { bindAccount } from '@rental-hub/api-client';
+import LoginPage from './auth/LoginPage';
+import ManagementShell from './components/ManagementShell';
+import DashboardPage from './pages/dashboard/DashboardPage';
+import RoomsPage from './pages/rooms/RoomsPage';
+import Examples from './components/Examples';
+
+/** 账号切换先清理内存查询，受保护页面只在绑定新凭证后挂载。 */
+export default function App() {
+  const location = useLocation();
+  const client = useQueryClient();
+  const [token, setToken] = useState(() => localStorage.getItem('token'));
+  function changeAccount(next: string | null) {
+    client.clear();
+    if (next) localStorage.setItem('token', next);
+    else localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    bindAccount(next);
+    setToken(next);
+  }
+  if (import.meta.env.DEV && location.pathname === '/examples')
+    return <Examples />;
+  if (!token)
+    return location.pathname === '/login' ? (
+      <LoginPage onLogin={changeAccount} />
+    ) : (
+      <Navigate to="/login" replace state={{ from: location.pathname }} />
+    );
+  const state = location.state as { from?: string } | null;
+  return (
+    <Routes>
+      <Route element={<ManagementShell onLogout={() => changeAccount(null)} />}>
+        <Route index element={<DashboardPage />} />
+        <Route path="rooms" element={<RoomsPage />} />
+      </Route>
+      <Route
+        path="*"
+        element={
+          <Navigate replace to={state?.from === '/rooms' ? '/rooms' : '/'} />
+        }
+      />
+    </Routes>
+  );
+}

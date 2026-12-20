@@ -35,7 +35,7 @@
     "test:architecture": "node --test eslint-rules/*.test.mjs",
     "lint": "pnpm -r lint",
     "lint:ci": "pnpm -r lint:ci",
-    "typecheck": "pnpm --filter @rental-hub/api typecheck && pnpm --filter @rental-hub/web typecheck",
+    "typecheck": "pnpm --filter @rental-hub/api typecheck && pnpm --filter @rental-hub/web typecheck && pnpm --filter @rental-hub/client typecheck",
     "format": "prettier --write \"apps/**/*.{ts,tsx}\" \"packages/**/*.ts\"",
     "format:check": "prettier --check \"apps/**/*.{ts,tsx}\" \"packages/**/*.ts\"",
     "codegen": "pnpm --filter @rental-hub/api generate:openapi && pnpm --filter @rental-hub/api-client codegen",
@@ -45,7 +45,8 @@
     "dev:setup": "node scripts/dev.mjs setup",
     "check": "pnpm codegen:check && pnpm lint:ci && pnpm format:check && pnpm typecheck && pnpm test:architecture && pnpm test",
     "test:integration": "pnpm --filter @rental-hub/api test:integration",
-    "test:api": "pnpm test:architecture && pnpm --filter @rental-hub/api test && pnpm test:integration && pnpm test:e2e"
+    "test:api": "pnpm test:architecture && pnpm --filter @rental-hub/api test && pnpm test:integration && pnpm test:e2e",
+    "dev:client": "pnpm --filter @rental-hub/client dev"
   },
   "lint-staged": {
     "*.{ts,tsx}": [

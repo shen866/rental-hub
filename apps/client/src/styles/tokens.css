@@ -1,0 +1,52 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f3f6fa, #101722);
+  --paper: light-dark(white, #1b2638);
+  --ink: light-dark(#132342, #eff5ff);
+  --muted: light-dark(#52637b, #b8c5dc);
+  --line: light-dark(#dfe7f2, #35435a);
+  --blue: light-dark(#1459db, #93beff);
+  --tint: light-dark(#e8f1ff, #243c5e);
+  --danger: light-dark(#b31d35, #ff9cad);
+  --action: #1659da;
+  --hero: #1546a1;
+  --radius: 16px;
+  --gap: 12px;
+  --pad: 16px;
+  --hit: 44px;
+  --shadow: 0 2px 7px #13234208;
+  --bar: 68px;
+}
+@media (max-width: 370px) {
+  :root {
+    --pad: 12px;
+  }
+}
+[data-tone='occupied'] {
+  --fg: light-dark(#007454, #6fdfb9);
+  --tone: light-dark(#ddf5ec, #143e36);
+}
+[data-tone='vacant'] {
+  --fg: light-dark(#944900, #ffc26f);
+  --tone: light-dark(#fff0d6, #49301a);
+}
+[data-tone='planned'] {
+  --fg: light-dark(#6936b8, #c9acff);
+  --tone: light-dark(#ebe3ff, #362951);
+}
+[data-tone='pending'] {
+  --fg: var(--blue);
+  --tone: var(--tint);
+}
+[data-tone='repair'] {
+  --fg: var(--danger);
+  --tone: light-dark(#ffe4e3, #502731);
+}
+[data-tone='inactive'],
+[data-tone='unknown'] {
+  --fg: var(--muted);
+  --tone: var(--line);
+}
+[data-tone='unknown'] {
+  --tone: var(--bg);
+}
