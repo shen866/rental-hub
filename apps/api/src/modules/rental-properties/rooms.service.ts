@@ -19,6 +19,32 @@ import {
 } from '../apartments';
 import { Room } from '../apartments/entities/room.entity';
 import { bookedRoomIds, openBookingsSql } from './open-bookings';
+
+/** 房间列表和选房字典共享签约条件，预订转签、原换房改期只排除自己的预留。 */
+function availableRoomSql(id: string) {
+  return `NOT EXISTS (SELECT FROM (${openBookingsSql}) booked WHERE booked."roomId" = (${id})
+      AND booked.id IS DISTINCT FROM CAST(:sourceBooking AS uuid))
+    AND NOT EXISTS (SELECT FROM lease_transfer_plans p WHERE p."targetRoomId" = (${id})
+      AND p."leaseId" IS DISTINCT FROM CAST(:sourceTransfer AS uuid))
+    AND NOT EXISTS (SELECT FROM leases l WHERE l."roomId" = (${id}) AND l."deletedAt" IS NULL
+      AND (l."occupiesRoom" OR EXISTS (SELECT FROM lease_import_handovers h
+        WHERE h."leaseId"=l.id AND h."managementStatus"='STAGED' AND h.occupancy='在住')))
+    AND EXISTS (SELECT FROM rooms unit JOIN apartment_overview a ON a.id=unit."apartmentId"
+      JOIN master_leases m ON m.id=a."currentMasterLeaseId"
+      WHERE unit.id = (${id}) AND unit.status='VACANT' AND a."canRent"
+        AND CAST(:rentStart AS date)<=CAST(:rentEnd AS date)
+        AND m."startDate"<=CAST(:rentStart AS date) AND m."endDate">=CAST(:rentEnd AS date))`;
+}
+
+function rentalPeriod(query: ListRoomOptionsQueryDto) {
+  return {
+    sourceBooking: query.bookingId ?? null,
+    sourceTransfer: query.transferLeaseId ?? null,
+    rentStart: query.availableFrom,
+    rentEnd: query.availableTo ?? query.availableFrom,
+  };
+}
+
 @Injectable()
 export class RoomsService extends RoomRecordsService {
   /** 批量附加租务预订状态，保留房间原有展示字段。 */
@@ -54,14 +80,13 @@ export class RoomsService extends RoomRecordsService {
       ...visibility,
       ...(query.availableFrom
         ? {
-            apartment: { canRent: true },
             id: Raw<string>(
               (id) =>
-                `NOT EXISTS (SELECT 1 FROM (${openBookingsSql}) booked WHERE booked."roomId" = ${id}) AND NOT EXISTS (SELECT FROM lease_transfer_plans p WHERE p."targetRoomId"=${id})` +
+                availableRoomSql(id) +
                 (periodBlockedRooms.length
                   ? ` AND ${id} NOT IN (:...periodBlockedRooms)`
                   : ''),
-              { periodBlockedRooms },
+              { ...rentalPeriod(query), periodBlockedRooms },
             ),
           }
         : {}),
@@ -125,18 +150,7 @@ export class RoomsService extends RoomRecordsService {
       manager,
     );
     if (query.availableFrom)
-      qb.andWhere(
-        `NOT EXISTS (SELECT 1 FROM (${openBookingsSql}) booked WHERE booked."roomId"=room.id ${query.bookingId ? 'AND booked.id <> :bookingId' : ''})`,
-        {
-          bookingId: query.bookingId,
-        },
-      );
-    if (query.availableFrom)
-      qb.andWhere(
-        'NOT EXISTS (SELECT FROM lease_transfer_plans p WHERE p."targetRoomId"=room.id AND p."leaseId" IS DISTINCT FROM CAST(:transfer AS uuid))',
-        { transfer: query.transferLeaseId ?? null },
-      );
-    if (query.availableFrom) qb.andWhere('apartment."canRent"');
+      qb.andWhere(availableRoomSql('room.id'), rentalPeriod(query));
     if (query.availableFrom && blockedIds.length)
       qb.andWhere('room.id NOT IN (:...blockedIds)', { blockedIds });
     const [rooms, total] = await qb.skip(skip).take(take).getManyAndCount();

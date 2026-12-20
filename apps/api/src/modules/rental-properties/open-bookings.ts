@@ -1,13 +1,17 @@
 import type { EntityManager } from 'typeorm';
 /** 定金预订在入住日结束前独占房间。 */
-export const openBookingsSql = `
-  SELECT b."roomId", b.id
+export const openBookingsOn = (daySql: string) => `
+  SELECT b."roomId", b.id, b."checkInDate"
   FROM bookings b
   WHERE b."roomId" IS NOT NULL
     AND b."closedAt" IS NULL
     AND b."depositAmount" IS NOT NULL
-    AND b."checkInDate" >= (clock_timestamp() AT TIME ZONE 'Asia/Shanghai')::date
+    AND b."checkInDate" >= ${daySql}
 `;
+
+export const openBookingsSql = openBookingsOn(
+  "(clock_timestamp() AT TIME ZONE 'Asia/Shanghai')::date",
+);
 
 export async function bookedRoomIds(manager: EntityManager, ids: string[]) {
   if (!ids.length) return new Set<string>();

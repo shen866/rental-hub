@@ -1,3 +1,4 @@
+import { RoomStateService } from './room-state.service';
 import { IdentityModule } from '../identity/identity.module';
 import { ApartmentRoomsController } from './apartment-rooms.controller';
 import { ApartmentRoomsService } from './apartment-rooms.service';
@@ -29,12 +30,14 @@ import { RentalPropertiesService } from './rental-properties.service';
   providers: [
     ApartmentRoomsService,
     RoomsService,
+    RoomStateService,
     RoomLifecycleService,
     RentalPropertiesService,
     OperatingRecordDeletionService,
   ],
   exports: [
     RoomsService,
+    RoomStateService,
     RoomLifecycleService,
     ApartmentsModule,
     OperatingRecordDeletionService,

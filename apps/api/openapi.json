@@ -2453,6 +2453,81 @@
         "tags": ["Rooms"]
       }
     },
+    "/api/v1/staff/rooms/states": {
+      "get": {
+        "operationId": "RoomsController_statesByDay",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "起始上海业务日，默认今天",
+            "schema": {
+              "format": "date",
+              "pattern": "^(?!0000)\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "含结束日，默认与起始日相同，最多 62 天，每页房间数与天数乘积不超过 10000",
+            "schema": {
+              "format": "date",
+              "pattern": "^(?!0000)\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "roomId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomStatePageDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "按房间分页查询当前房态或业务日时间轴",
+        "tags": ["Rooms"]
+      }
+    },
     "/api/v1/staff/rooms/{id}": {
       "get": {
         "operationId": "RoomsController_getById",
@@ -11718,6 +11793,141 @@
           }
         },
         "required": ["items", "total"]
+      },
+      "RoomDayDto": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "source": {
+            "enum": ["HISTORY", "CURRENT", "PROJECTED", "MISSING"],
+            "type": "string",
+            "description": "历史日终、当前快照、依据当前事实推演、缺少历史"
+          },
+          "operation": {
+            "enum": ["PREPARING", "OPERATING", "CLOSED", "UNKNOWN"],
+            "type": "string"
+          },
+          "occupancy": {
+            "enum": ["VACANT", "OCCUPIED", "UNKNOWN"],
+            "type": "string"
+          },
+          "fulfillment": {
+            "enum": ["NONE", "PENDING_MOVE_IN", "ONGOING", "UNKNOWN"],
+            "type": "string"
+          },
+          "booking": {
+            "enum": ["NONE", "RESERVED", "UNKNOWN"],
+            "type": "string"
+          },
+          "plan": {
+            "enum": [
+              "NONE",
+              "CHECKOUT",
+              "TRANSFER_OUT",
+              "TRANSFER_IN",
+              "HANDOVER",
+              "UNKNOWN"
+            ],
+            "type": "string",
+            "description": "预约不解除占用。HANDOVER 表示已办理、待实际交接"
+          },
+          "maintenance": {
+            "enum": ["NONE", "BLOCKING", "UNKNOWN"],
+            "type": "string",
+            "description": "仅标记影响出租的工单"
+          },
+          "signing": {
+            "enum": ["DIRECT", "BOOKING_ONLY", "BLOCKED", "UNKNOWN"],
+            "type": "string",
+            "description": "当日房态资格。实际办理仍校验租期、权限和锁内最新状态"
+          },
+          "expiry": {
+            "enum": ["OPEN_ENDED", "NORMAL", "EXPIRING", "EXPIRED"],
+            "type": "string",
+            "description": "租约查看权限可见，到期日含当天，30 天内为近期到期"
+          },
+          "contractStatus": {
+            "enum": ["ACTIVE", "EXPIRED"],
+            "type": "string",
+            "description": "占房合同当前登记状态，与日期推演的到期提示独立"
+          },
+          "leaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "planDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "bookingId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "仅允许从此预订转签"
+          }
+        },
+        "required": [
+          "day",
+          "source",
+          "operation",
+          "occupancy",
+          "fulfillment",
+          "booking",
+          "plan",
+          "maintenance",
+          "signing"
+        ]
+      },
+      "RoomTimelineDto": {
+        "type": "object",
+        "properties": {
+          "floor": {
+            "type": "number",
+            "nullable": true
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoomDayDto"
+            }
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "roomId": {
+            "type": "string"
+          },
+          "roomNo": {
+            "type": "string"
+          }
+        },
+        "required": ["floor", "days", "apartmentId", "roomId", "roomNo"]
+      },
+      "RoomStatePageDto": {
+        "type": "object",
+        "properties": {
+          "businessDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "total": {
+            "type": "number",
+            "description": "总房间数，按房间分页"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoomTimelineDto"
+            }
+          }
+        },
+        "required": ["businessDay", "total", "items"]
       },
       "UpdateRoomDto": {
         "type": "object",

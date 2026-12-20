@@ -209,6 +209,35 @@ describe('未履约编辑和合同变更', () => {
           .expect(200)
       ).body.data.items;
     await schedule(plan).expect(201);
+    const states = async () =>
+      (await f.req.get('/api/v1/staff/rooms/states').set(headers).expect(200))
+        .body.data.items;
+    expect(await states()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          roomNo: '101',
+          days: [
+            expect.objectContaining({
+              plan: 'TRANSFER_OUT',
+              planDate: first,
+              occupancy: 'OCCUPIED',
+              signing: 'BLOCKED',
+            }),
+          ],
+        }),
+        expect.objectContaining({
+          roomNo: '102',
+          days: [
+            expect.objectContaining({
+              plan: 'TRANSFER_IN',
+              planDate: first,
+              occupancy: 'VACANT',
+              signing: 'BLOCKED',
+            }),
+          ],
+        }),
+      ]),
+    );
     expect(await available()).toHaveLength(0);
     const next = {
       ...plan,
@@ -229,6 +258,14 @@ describe('未履约编辑和合同变更', () => {
       .set(headers)
       .expect(204);
     expect(await available()).toHaveLength(1);
+    expect(await states()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          roomNo: '102',
+          days: [expect.objectContaining({ plan: 'NONE', signing: 'DIRECT' })],
+        }),
+      ]),
+    );
   });
   it('换房预留排除其他签约，换房时按天退租并抵扣新房首期，金额变化整体回滚', async () => {
     enterFixture(app, headers);
