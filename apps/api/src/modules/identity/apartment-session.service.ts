@@ -71,6 +71,16 @@ export class ApartmentSessionService {
     );
   }
 
+  /** 组合摘要只返回本人可进入的公寓，未授权房源的栋数不计入房间统计。 */
+  async groupChoices(manager: EntityManager, userId: string) {
+    const rows = await this.selections(manager, userId);
+    return rows.map(({ apartmentId, name, rooms, permissions }) => ({
+      apartmentId,
+      name,
+      rooms: hasPermission(permissions, PERMISSIONS.ROOM_VIEW) ? rooms : null,
+    }));
+  }
+
   async choices(id: string) {
     return (await this.selections(this.db.manager, id)).map(
       ({ accessVersion: _, memberVersion: _v, permissions: _p, ...choice }) =>

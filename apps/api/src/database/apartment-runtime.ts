@@ -78,6 +78,7 @@ export async function prepareApartmentRuntime(
  GRANT UPDATE ("confirmedAt") ON apartment_service_breaks TO ${user};
  GRANT SELECT,INSERT ON operation_audits,apartment_service_breaks TO ${user};
  GRANT SELECT,INSERT,UPDATE ON room_operating_history,apartments,rooms,users,apartment_access,apartment_members,apartment_invitations,apartment_roles,apartment_settings TO ${user};
+ GRANT SELECT,INSERT,UPDATE,DELETE ON apartment_groups,apartment_group_items TO ${user};
  GRANT SELECT,INSERT,UPDATE,DELETE ON phone_appeals,platform_roles,platform_user_roles,user_quotas,sms_challenges,apartment_member_roles,apartment_invitation_roles,import_model_settings,room_furnishings TO ${user};
  UPDATE system_state SET "apartmentMode"=true,"scopeVersion"=1 WHERE key='default';
  `);

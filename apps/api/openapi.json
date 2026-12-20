@@ -4973,6 +4973,265 @@
         "tags": ["Bookings"]
       }
     },
+    "/api/v1/staff/auth/apartment-groups": {
+      "get": {
+        "operationId": "ApartmentGroupsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApartmentGroupDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "本人组合及当前可见公寓，全部公寓由账号公寓列表提供",
+        "tags": ["ApartmentGroups"]
+      },
+      "post": {
+        "operationId": "ApartmentGroupsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApartmentGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentGroupDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "创建个人公寓组合",
+        "tags": ["ApartmentGroups"]
+      }
+    },
+    "/api/v1/staff/auth/apartment-groups/order": {
+      "put": {
+        "operationId": "ApartmentGroupsController_reorder",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderApartmentGroupsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApartmentGroupDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "按当前版本重排全部个人组合",
+        "tags": ["ApartmentGroups"]
+      }
+    },
+    "/api/v1/staff/auth/apartment-groups/{id}": {
+      "get": {
+        "operationId": "ApartmentGroupsController_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentGroupDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "查看个人组合",
+        "tags": ["ApartmentGroups"]
+      },
+      "patch": {
+        "operationId": "ApartmentGroupsController_rename",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameApartmentGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentGroupDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "重命名个人组合",
+        "tags": ["ApartmentGroups"]
+      },
+      "delete": {
+        "operationId": "ApartmentGroupsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除个人组合，保留公寓及其业务记录",
+        "tags": ["ApartmentGroups"]
+      }
+    },
+    "/api/v1/staff/auth/apartment-groups/{id}/items": {
+      "put": {
+        "operationId": "ApartmentGroupsController_replace",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceGroupItemsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentGroupDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "按顺序替换组合内当前可见的公寓",
+        "tags": ["ApartmentGroups"]
+      }
+    },
     "/api/v1/staff/leases": {
       "get": {
         "operationId": "LeasesController_list",
@@ -15526,6 +15785,142 @@
           "roomId",
           "checkInDate"
         ]
+      },
+      "GroupApartmentDto": {
+        "type": "object",
+        "properties": {
+          "apartmentId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["apartmentId", "name"]
+      },
+      "ApartmentGroupDto": {
+        "type": "object",
+        "properties": {
+          "apartments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupApartmentDto"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "sortOrder": {
+            "type": "number"
+          },
+          "apartmentCount": {
+            "type": "number"
+          },
+          "roomCount": {
+            "type": "number",
+            "description": "仅统计有房源查看权限的公寓。"
+          },
+          "roomScopeCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "apartments",
+          "id",
+          "name",
+          "version",
+          "sortOrder",
+          "apartmentCount",
+          "roomCount",
+          "roomScopeCount"
+        ]
+      },
+      "CreateApartmentGroupDto": {
+        "type": "object",
+        "properties": {
+          "apartmentIds": {
+            "description": "按显示顺序提交，空数组表示清空可见公寓。",
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 50,
+            "pattern": "\\S"
+          }
+        },
+        "required": ["apartmentIds", "name"]
+      },
+      "OrderedGroupDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number",
+            "minimum": 1
+          }
+        },
+        "required": ["id", "version"]
+      },
+      "ReorderApartmentGroupsDto": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "description": "全部个人组合及各自的当前版本。",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderedGroupDto"
+            }
+          }
+        },
+        "required": ["groups"]
+      },
+      "RenameApartmentGroupDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 50,
+            "pattern": "\\S"
+          },
+          "version": {
+            "type": "number",
+            "minimum": 1
+          }
+        },
+        "required": ["name", "version"]
+      },
+      "ReplaceGroupItemsDto": {
+        "type": "object",
+        "properties": {
+          "apartmentIds": {
+            "description": "按显示顺序提交，空数组表示清空可见公寓。",
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "version": {
+            "type": "number",
+            "minimum": 1
+          }
+        },
+        "required": ["apartmentIds", "version"]
       },
       "MonthlyFixedFeeItemDto": {
         "type": "object",

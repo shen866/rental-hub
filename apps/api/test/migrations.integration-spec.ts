@@ -1,3 +1,4 @@
+import { ApartmentGroups1797638400017 } from '../src/database/migrations/1797638400017-ApartmentGroups';
 import { ApartmentPaymentReferences1797638400012 } from '../src/database/migrations/1797638400012-ApartmentPaymentReferences';
 import { OperatingQueryIndexes1797638400007 } from '../src/database/migrations/1797638400007-OperatingQueryIndexes';
 import { UserSessionVersion1797638400006 } from '../src/database/migrations/1797638400006-UserSessionVersion';
@@ -9,6 +10,31 @@ import { AppDataSource } from '../src/database/data-source';
 describe('首次安装和重复迁移', () => {
   beforeAll(() => AppDataSource.initialize());
   afterAll(() => AppDataSource.destroy());
+
+  it('个人公寓组合表与成员退出触发器可回滚并重建', async () => {
+    const runner = AppDataSource.createQueryRunner();
+    await runner.startTransaction();
+    try {
+      const migration = new ApartmentGroups1797638400017();
+      const schema = () =>
+        runner.query(`SELECT
+        to_regclass('apartment_groups') IS NOT NULL AS groups,
+        to_regclass('apartment_group_items') IS NOT NULL AS items,
+        EXISTS (SELECT FROM pg_trigger WHERE tgrelid='apartment_members'::regclass
+          AND tgname='remove_ended_group_items') AS cleanup`);
+      const installed = [{ groups: true, items: true, cleanup: true }];
+      expect(await schema()).toEqual(installed);
+      await migration.down(runner);
+      expect(await schema()).toEqual([
+        { groups: false, items: false, cleanup: false },
+      ]);
+      await migration.up(runner);
+      expect(await schema()).toEqual(installed);
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  });
 
   it('收款排序与待收账单索引可回滚并重建', async () => {
     const runner = AppDataSource.createQueryRunner();

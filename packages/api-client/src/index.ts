@@ -1,5 +1,6 @@
 export * from './generated/account-access/account-access';
 export * from './generated/apartment-admin/apartment-admin';
+export * from './generated/apartment-groups/apartment-groups';
 export * from './generated/apartment-rooms/apartment-rooms';
 export * from './generated/apartments/apartments';
 export * from './generated/auth/auth';
