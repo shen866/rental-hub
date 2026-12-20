@@ -1,0 +1,233 @@
+import request from 'supertest';
+import { createApartmentPair } from './apartment-pair.fixture';
+import { createMember, createUser } from './helpers';
+import { createPaidLease } from './paid-lease.fixture';
+import { StatementDataService } from '../src/modules/bills';
+import { businessContext } from '../src/shared/database/business-context';
+import { businessToday } from '../src/common/utils/date.util';
+
+describe('跨公寓经营查询', () => {
+  let pair: Awaited<ReturnType<typeof createApartmentPair>>;
+  const base = '/api/v1/staff/';
+  const api = () => request(pair.app.getHttpServer());
+  const post = (
+    kind: string,
+    query: object = {},
+    headers = pair.owner.headers,
+  ) =>
+    api()
+      .post(base + 'auth/workspace/' + kind)
+      .set(headers)
+      .send({ type: 'ALL', ...query });
+  beforeAll(async () => {
+    pair = await createApartmentPair();
+    for (const a of [pair.a, pair.b]) {
+      await a.run(() =>
+        createPaidLease(pair.app, a.headers, {
+          currentApartment: true,
+          startDate: businessToday(),
+          paymentAmount: a === pair.a ? 101.23 : 0,
+        }),
+      );
+    }
+  });
+  afterAll(async () => {
+    await pair?.app.close();
+  });
+
+  it('同名同房号同日起租，摘要和整单余额与单公寓一致', async () => {
+    const { a, b } = pair;
+    const summary = (await post('summary').expect(200)).body.data;
+    expect(summary).toMatchObject({
+      scopeCount: 2,
+      partial: false,
+      rooms: 4,
+      vacant: 2,
+      occupiedLeases: 2,
+    });
+    const singles = await Promise.all(
+      [a, b].map(
+        async (apartment) =>
+          (
+            await api()
+              .get(base + 'bills/statements')
+              .set(apartment.headers)
+              .query({ view: 'COLLECTIBLE' })
+              .expect(200)
+          ).body.data.items,
+      ),
+    );
+    const statements = (await post('statements').expect(200)).body.data;
+    expect(statements.total).toBeGreaterThanOrEqual(2);
+    expect(statements.total).toBe(summary.collectibleCount);
+    expect(statements.collectibleAmount).toBe(summary.collectibleAmount);
+    expect(statements.collectibleAmount).toBeCloseTo(
+      singles.flat().reduce((n, s) => n + s.collectibleAmount, 0),
+      2,
+    );
+    for (const row of singles.flat()) {
+      expect(statements.items).toContainEqual(
+        expect.objectContaining({
+          id: row.id,
+          collectibleAmount: row.collectibleAmount,
+          paidAmount: row.paidAmount,
+          totalAmount: row.totalAmount,
+        }),
+      );
+    }
+    const filter = {
+      apartmentIds: [a.id],
+      keyword: '101',
+      billingMonth: businessToday().slice(0, 7),
+    };
+    const one = (await post('summary', filter).expect(200)).body.data;
+    const list = (await post('statements', filter).expect(200)).body.data;
+    expect(one.collectibleCount).toBeGreaterThan(0);
+    expect(list).toMatchObject({
+      total: one.collectibleCount,
+      collectibleAmount: one.collectibleAmount,
+    });
+    expect(
+      (await post('rooms', { vacantOnly: true }).expect(200)).body.data.total,
+    ).toBe(summary.vacant);
+    expect(
+      (await post('leases', { view: 'EXPIRING' }).expect(200)).body.data.total,
+    ).toBe(summary.expiring);
+    expect(
+      (await post('rooms', { apartmentIds: [] }).expect(200)).body.data,
+    ).toMatchObject({ total: 0, items: [], partial: false });
+    expect(
+      (await post('rooms', { type: 'APARTMENT', id: b.id }).expect(200)).body
+        .data.items,
+    ).toMatchObject([
+      { roomNo: '101', days: [{ occupancy: 'OCCUPIED' }] },
+      { roomNo: '102', days: [{ occupancy: 'VACANT' }] },
+    ]);
+  });
+
+  it.each(['rooms', 'leases', 'statements'])(
+    '%s 单条翻页不重复不遗漏，变化的筛选和游标不可混用',
+    async (kind) => {
+      const full = (await post(kind).expect(200)).body.data;
+      const rows = [];
+      let cursor: string | undefined;
+      do {
+        const page = (await post(kind, { limit: 1, cursor }).expect(200)).body
+          .data;
+        expect(page.total).toBe(full.total);
+        expect(page.items).toHaveLength(1);
+        rows.push(...page.items);
+        expect(rows.length).toBeLessThanOrEqual(full.total);
+        cursor = page.nextCursor;
+        if (rows.length === 1) {
+          expect(cursor).toBeTruthy();
+          await post(kind, { cursor, keyword: '101' }).expect(409);
+          await post(kind, { cursor: 'invalid' }).expect(400);
+        }
+      } while (cursor);
+      expect(rows).toEqual(full.items);
+      expect(new Set(rows.map((r) => r.id ?? r.roomId)).size).toBe(full.total);
+    },
+  );
+
+  it('按权限缩小范围，拒绝他人组合、越界筛选、公寓凭证及版本变化后的翻页', async () => {
+    const { a, b, owner, app } = pair;
+    const other = await createUser(app);
+    const user = await createMember(app, a.headers, ['bill:view']);
+    const headers = { Authorization: 'Bearer ' + user.token };
+    const summary = (await post('summary', {}, headers).expect(200)).body.data;
+    expect(summary).toMatchObject({
+      roomScopeCount: 0,
+      leaseScopeCount: 0,
+      billScopeCount: 1,
+    });
+    expect(summary.apartments[0]).not.toHaveProperty('rooms');
+    expect((await post('rooms', {}, headers).expect(200)).body.data.total).toBe(
+      0,
+    );
+    await post('statements', { apartmentIds: [b.id] }, headers).expect(403);
+    await post('summary', {}, a.headers).expect(403);
+    const path = base + 'auth/apartment-groups';
+    const { id } = (
+      await api()
+        .post(path)
+        .set(owner.headers)
+        .send({ name: '测试', apartmentIds: [a.id, b.id] })
+        .expect(201)
+    ).body.data;
+    const query = { type: 'GROUP', id, limit: 1 };
+    await post('leases', query, other.headers).expect(404);
+    const { nextCursor } = (await post('leases', query).expect(200)).body.data;
+    await api()
+      .put(path + '/' + id + '/items')
+      .set(owner.headers)
+      .send({ version: 1, apartmentIds: [a.id] })
+      .expect(200);
+    await post('leases', { ...query, cursor: nextCursor }).expect(409);
+    expect((await post('leases', query).expect(200)).body.data.total).toBe(1);
+    await post('leases', { ...query, apartmentIds: [b.id] }).expect(403);
+  });
+
+  it('停用后旧游标失效，重新查询不返回已停用公寓，恢复后原游标仍失效', async () => {
+    const { db, b } = pair;
+    const before = (await post('rooms', { limit: 1 }).expect(200)).body.data;
+    const setAccess = (suspended: boolean) =>
+      db.query(
+        'UPDATE apartment_access SET suspended=$1,"accessVersion"="accessVersion"+1 WHERE "apartmentId"=$2',
+        [suspended, b.id],
+      );
+    await setAccess(true);
+    try {
+      await post('rooms', { cursor: before.nextCursor }).expect(409);
+      expect((await post('rooms').expect(200)).body.data).toMatchObject({
+        scopeCount: 1,
+        total: 2,
+      });
+    } finally {
+      await setAccess(false);
+    }
+    await post('rooms', { cursor: before.nextCursor }).expect(409);
+    await post('leases', { cursor: before.nextCursor }).expect(409);
+    for (const limit of [null, 0, 101])
+      await post('rooms', { limit }).expect(400);
+    await post('statements', { view: 'BAD' }).expect(400);
+    await post('summary', { billingMonth: '2026-13' }).expect(400);
+  });
+
+  it('单寓失败仅返回标明范围的部分合计，完整对账返回 503 并可重试', async () => {
+    const { app, a, b } = pair;
+    const service = app.get(StatementDataService);
+    const read = service.window.bind(service);
+    const one = (await post('statements', { apartmentIds: [a.id] }).expect(200))
+      .body.data;
+    const first = (await post('statements', { limit: 1 }).expect(200)).body
+      .data;
+    const stub = jest.spyOn(service, 'window').mockImplementation((...args) => {
+      if (businessContext.getStore()?.apartmentId === b.id)
+        throw new Error('测试单寓暂不可用');
+      return read(...args);
+    });
+    try {
+      for (const kind of ['summary', 'statements']) {
+        const part = (await post(kind).expect(200)).body.data;
+        expect(part).toMatchObject({
+          partial: true,
+          failedApartmentIds: [b.id],
+          collectibleAmount: one.collectibleAmount,
+        });
+        expect(part.nextCursor).toBeUndefined();
+        await post(kind, { requireComplete: true }).expect(503);
+      }
+      await post('statements', { cursor: first.nextCursor }).expect(503);
+    } finally {
+      stub.mockRestore();
+    }
+    expect(
+      (await post('statements', { requireComplete: true }).expect(200)).body
+        .data,
+    ).toMatchObject({
+      partial: false,
+      collectibleAmount: first.collectibleAmount,
+    });
+  });
+});

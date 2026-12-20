@@ -5342,6 +5342,146 @@
         "tags": ["OperatingScope"]
       }
     },
+    "/api/v1/staff/auth/workspace/summary": {
+      "post": {
+        "operationId": "WorkspaceController_summary",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceSummaryQueryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "跨公寓工作台摘要及分栋指标",
+        "tags": ["Workspace"]
+      }
+    },
+    "/api/v1/staff/auth/workspace/rooms": {
+      "post": {
+        "operationId": "WorkspaceController_rooms",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceRoomsQueryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceRoomsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "跨公寓今日房态，按公寓、楼层和房号排列",
+        "tags": ["Workspace"]
+      }
+    },
+    "/api/v1/staff/auth/workspace/leases": {
+      "post": {
+        "operationId": "WorkspaceController_leases",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceLeasesQueryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceLeasesDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "跨公寓租约，按起租日倒序",
+        "tags": ["Workspace"]
+      }
+    },
+    "/api/v1/staff/auth/workspace/statements": {
+      "post": {
+        "operationId": "WorkspaceController_statements",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceStatementsQueryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceStatementsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "跨公寓整单账单，按应收日升序",
+        "tags": ["Workspace"]
+      }
+    },
     "/api/v1/staff/leases": {
       "get": {
         "operationId": "LeasesController_list",
@@ -16294,6 +16434,627 @@
           }
         },
         "required": ["apartments", "accountId", "sessionVersion"]
+      },
+      "WorkspaceSummaryQueryDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": ["ALL", "GROUP", "APARTMENT"],
+            "type": "string",
+            "description": "全部公寓、个人组合或单栋公寓"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "组合或公寓 ID，全部范围不传"
+          },
+          "apartmentIds": {
+            "uniqueItems": true,
+            "description": "页面筛选，省略表示不限制，空数组表示不选任何公寓",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "requireComplete": {
+            "type": "boolean",
+            "description": "完整对账模式，任一授权公寓失败即返回 503"
+          },
+          "billingMonth": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "keyword": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": ["type"]
+      },
+      "WorkspaceCardDto": {
+        "type": "object",
+        "properties": {
+          "rooms": {
+            "type": "number"
+          },
+          "vacant": {
+            "type": "number"
+          },
+          "occupiedLeases": {
+            "type": "number"
+          },
+          "expiring": {
+            "type": "number"
+          },
+          "plannedCheckouts": {
+            "type": "number"
+          },
+          "collectibleCount": {
+            "type": "number"
+          },
+          "collectibleAmount": {
+            "type": "number"
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "apartmentName": {
+            "type": "string"
+          }
+        },
+        "required": ["apartmentId", "apartmentName"]
+      },
+      "WorkspaceSummaryDto": {
+        "type": "object",
+        "properties": {
+          "businessDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "scopeCount": {
+            "type": "number",
+            "description": "本次有权访问的公寓数量，含加载失败的公寓"
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "为 true 时数量与金额仅覆盖读取成功的公寓，不可作为完整对账结果"
+          },
+          "failedApartmentIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "apartments": {
+            "description": "无对应权限的指标不返回",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceCardDto"
+            }
+          },
+          "rooms": {
+            "type": "number"
+          },
+          "vacant": {
+            "type": "number"
+          },
+          "occupiedLeases": {
+            "type": "number"
+          },
+          "expiring": {
+            "type": "number"
+          },
+          "plannedCheckouts": {
+            "type": "number"
+          },
+          "collectibleCount": {
+            "type": "number"
+          },
+          "collectibleAmount": {
+            "type": "number"
+          },
+          "roomScopeCount": {
+            "type": "number"
+          },
+          "leaseScopeCount": {
+            "type": "number"
+          },
+          "billScopeCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "businessDay",
+          "scopeCount",
+          "partial",
+          "failedApartmentIds",
+          "apartments",
+          "rooms",
+          "vacant",
+          "occupiedLeases",
+          "expiring",
+          "plannedCheckouts",
+          "collectibleCount",
+          "collectibleAmount",
+          "roomScopeCount",
+          "leaseScopeCount",
+          "billScopeCount"
+        ]
+      },
+      "WorkspaceRoomsQueryDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": ["ALL", "GROUP", "APARTMENT"],
+            "type": "string",
+            "description": "全部公寓、个人组合或单栋公寓"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "组合或公寓 ID，全部范围不传"
+          },
+          "apartmentIds": {
+            "uniqueItems": true,
+            "description": "页面筛选，省略表示不限制，空数组表示不选任何公寓",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "requireComplete": {
+            "type": "boolean",
+            "description": "完整对账模式，任一授权公寓失败即返回 503"
+          },
+          "limit": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "沿用上一页返回的游标，409 时清空列表并重新查询"
+          },
+          "vacantOnly": {
+            "type": "boolean"
+          },
+          "keyword": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": ["type"]
+      },
+      "WorkspaceRoomDto": {
+        "type": "object",
+        "properties": {
+          "floor": {
+            "type": "number",
+            "nullable": true
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoomDayDto"
+            }
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "roomId": {
+            "type": "string"
+          },
+          "roomNo": {
+            "type": "string"
+          },
+          "apartmentName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "floor",
+          "days",
+          "apartmentId",
+          "roomId",
+          "roomNo",
+          "apartmentName"
+        ]
+      },
+      "WorkspaceRoomsDto": {
+        "type": "object",
+        "properties": {
+          "businessDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "scopeCount": {
+            "type": "number",
+            "description": "本次有权访问的公寓数量，含加载失败的公寓"
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "为 true 时数量与金额仅覆盖读取成功的公寓，不可作为完整对账结果"
+          },
+          "failedApartmentIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "末页或部分结果不返回游标"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceRoomDto"
+            }
+          },
+          "vacant": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "businessDay",
+          "scopeCount",
+          "partial",
+          "failedApartmentIds",
+          "items",
+          "vacant",
+          "total"
+        ]
+      },
+      "WorkspaceLeasesQueryDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": ["ALL", "GROUP", "APARTMENT"],
+            "type": "string",
+            "description": "全部公寓、个人组合或单栋公寓"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "组合或公寓 ID，全部范围不传"
+          },
+          "apartmentIds": {
+            "uniqueItems": true,
+            "description": "页面筛选，省略表示不限制，空数组表示不选任何公寓",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "requireComplete": {
+            "type": "boolean",
+            "description": "完整对账模式，任一授权公寓失败即返回 503"
+          },
+          "limit": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "沿用上一页返回的游标，409 时清空列表并重新查询"
+          },
+          "view": {
+            "enum": ["ALL", "OCCUPIED", "EXPIRING", "CHECKOUT"],
+            "type": "string",
+            "default": "OCCUPIED"
+          },
+          "keyword": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": ["type"]
+      },
+      "LeaseRowDto": {
+        "type": "object",
+        "properties": {
+          "roomNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "tenantName": {
+            "type": "string",
+            "nullable": true
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "checkoutDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "roomId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "occupiesRoom": {
+            "type": "boolean"
+          },
+          "expiring": {
+            "type": "boolean"
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "apartmentName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "roomNo",
+          "tenantName",
+          "startDate",
+          "endDate",
+          "checkoutDate",
+          "id",
+          "ref",
+          "roomId",
+          "status",
+          "occupiesRoom",
+          "expiring",
+          "apartmentId",
+          "apartmentName"
+        ]
+      },
+      "WorkspaceLeasesDto": {
+        "type": "object",
+        "properties": {
+          "businessDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "scopeCount": {
+            "type": "number",
+            "description": "本次有权访问的公寓数量，含加载失败的公寓"
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "为 true 时数量与金额仅覆盖读取成功的公寓，不可作为完整对账结果"
+          },
+          "failedApartmentIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "末页或部分结果不返回游标"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseRowDto"
+            }
+          },
+          "expiring": {
+            "type": "number"
+          },
+          "plannedCheckouts": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "businessDay",
+          "scopeCount",
+          "partial",
+          "failedApartmentIds",
+          "items",
+          "expiring",
+          "plannedCheckouts",
+          "total"
+        ]
+      },
+      "WorkspaceStatementsQueryDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": ["ALL", "GROUP", "APARTMENT"],
+            "type": "string",
+            "description": "全部公寓、个人组合或单栋公寓"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "组合或公寓 ID，全部范围不传"
+          },
+          "apartmentIds": {
+            "uniqueItems": true,
+            "description": "页面筛选，省略表示不限制，空数组表示不选任何公寓",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "requireComplete": {
+            "type": "boolean",
+            "description": "完整对账模式，任一授权公寓失败即返回 503"
+          },
+          "limit": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "沿用上一页返回的游标，409 时清空列表并重新查询"
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "COLLECTIBLE",
+              "UNPAID",
+              "PARTIAL",
+              "PAID",
+              "REFUND",
+              "PENDING",
+              "VOID",
+              "WRITTEN_OFF",
+              "ALL"
+            ],
+            "default": "COLLECTIBLE"
+          },
+          "billingMonth": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "keyword": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": ["type"]
+      },
+      "StatementRowDto": {
+        "type": "object",
+        "properties": {
+          "roomNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "tenantName": {
+            "type": "string",
+            "nullable": true
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "leaseId": {
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "number"
+          },
+          "paidAmount": {
+            "type": "number"
+          },
+          "collectibleAmount": {
+            "type": "number"
+          },
+          "refundAmount": {
+            "type": "number"
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "apartmentName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "roomNo",
+          "tenantName",
+          "dueDate",
+          "id",
+          "ref",
+          "leaseId",
+          "totalAmount",
+          "paidAmount",
+          "collectibleAmount",
+          "refundAmount",
+          "apartmentId",
+          "apartmentName"
+        ]
+      },
+      "WorkspaceStatementsDto": {
+        "type": "object",
+        "properties": {
+          "businessDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "scopeCount": {
+            "type": "number",
+            "description": "本次有权访问的公寓数量，含加载失败的公寓"
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "为 true 时数量与金额仅覆盖读取成功的公寓，不可作为完整对账结果"
+          },
+          "failedApartmentIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "末页或部分结果不返回游标"
+          },
+          "collectibleAmount": {
+            "type": "number",
+            "description": "全筛选范围待收金额，部分结果仅计成功公寓"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementRowDto"
+            }
+          },
+          "refundAmount": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "businessDay",
+          "scopeCount",
+          "partial",
+          "failedApartmentIds",
+          "collectibleAmount",
+          "items",
+          "refundAmount",
+          "total"
+        ]
       },
       "MonthlyFixedFeeItemDto": {
         "type": "object",

@@ -1,3 +1,9 @@
+import {
+  workspaceControllerSummary,
+  workspaceControllerRooms,
+  workspaceControllerLeases,
+  workspaceControllerStatements,
+} from './generated/workspace/workspace';
 import { accountAccessControllerEnter } from './generated/account-access/account-access';
 import { operatingScopeControllerResolve } from './generated/operating-scope/operating-scope';
 import type {
@@ -74,6 +80,12 @@ export function createOperatingSession() {
     return {
       apartments: structuredClone(data.apartments),
       enter,
+      workspace: {
+        summary: scopedQuery(workspaceControllerSummary, input, request),
+        rooms: scopedQuery(workspaceControllerRooms, input, request),
+        leases: scopedQuery(workspaceControllerLeases, input, request),
+        statements: scopedQuery(workspaceControllerStatements, input, request),
+      },
       queryKey: ['operating', partition] as const,
     };
   }
@@ -103,4 +115,20 @@ function bindTarget(
     };
   }
   return { apartmentId, request, queryOptions };
+}
+
+/** 只传递当前选择的经营范围，操作权限由各数据接口决定。切换期间的旧响应由绑定请求拦截。 */
+function scopedQuery<
+  Q extends Pick<ResolveOperatingScopeDto, 'type' | 'id' | 'apartmentIds'>,
+  R,
+>(
+  read: (query: Q, options?: RequestInit) => Promise<R>,
+  { type, id, apartmentIds }: ResolveOperatingScopeDto,
+  request: RequestInit,
+) {
+  return (
+    filters: Omit<Q, 'type' | 'id' | 'apartmentIds'>,
+    signal?: AbortSignal,
+  ) =>
+    read({ ...filters, type, id, apartmentIds } as Q, { ...request, signal });
 }

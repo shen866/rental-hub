@@ -1,3 +1,4 @@
+import { WorkspaceModule } from './modules/workspace/workspace.module';
 import { RateLimitStorage } from './common/guards/rate-limit-storage';
 import { BusinessConnections } from './shared/database/business-context';
 import { BusinessInterceptor } from './common/interceptors/business.interceptor';
@@ -64,6 +65,7 @@ import { WorkOrderAccountingModule } from './modules/accounting/work-orders-acco
     BookingsModule,
     ApartmentGroupsModule,
     OperatingScopeModule,
+    WorkspaceModule,
     TenantAccountingModule,
     CheckoutsModule,
     LandlordsModule,

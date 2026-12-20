@@ -46,7 +46,7 @@ export class OperatingScopeService {
   resolve(
     user: User,
     selection: ScopeSelectionDto,
-    required: OperatingPermission,
+    required: OperatingPermission | readonly OperatingPermission[],
   ) {
     const { type, id, apartmentIds } = selection;
     if (
@@ -68,9 +68,13 @@ export class OperatingScopeService {
         (type === 'APARTMENT' ? [id!.toLowerCase()] : [...byId.keys()]);
       if (type === 'APARTMENT' && !byId.has(ids[0]))
         throw new NotFoundException('公寓不可用');
+      const permissions = typeof required === 'string' ? [required] : required;
       const available = ids.flatMap((key) => {
         const member = byId.get(key);
-        return member && hasPermission(member.permissions, required)
+        return member &&
+          permissions.some((permission) =>
+            hasPermission(member.permissions, permission),
+          )
           ? [member]
           : [];
       });

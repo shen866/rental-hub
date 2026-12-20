@@ -1,3 +1,4 @@
+import { queryWindow, type QueryWindow } from '../../common/utils/query-window';
 import {
   BadRequestException,
   ForbiddenException,
@@ -31,7 +32,7 @@ type FactRow = Omit<RoomTimelineDto, 'days'> &
   Omit<RoomFacts, 'blocked'> & { history: RoomHistory[] };
 const visibleRooms = `FROM rooms r WHERE r."deletedAt" IS NULL
   AND (r."importBatchId" IS NULL OR r."managedAt" IS NOT NULL)
-  AND ($1::uuid IS NULL OR r.id=$1)`;
+  AND ($1::uuid[] IS NULL OR r.id=ANY($1::uuid[]))`;
 
 @Injectable()
 export class RoomStateService {
@@ -53,51 +54,111 @@ export class RoomStateService {
       const [{ total, instant }] = await manager.query<
         { total: number; instant: Date }[]
       >(`SELECT count(*)::int AS total, now() AS instant ${visibleRooms}`, [
-        query.roomId ?? null,
+        query.roomId ? [query.roomId] : null,
       ]);
       const businessDay = businessToday(instant);
       const days = businessDays(query, businessDay, take);
       if (skip >= total) return { businessDay, total, items: [] };
       const rows = await this.readFacts(
         manager,
-        query.roomId,
+        query.roomId ? [query.roomId] : undefined,
         skip,
         take,
         days[0],
         businessDay,
       );
-      const blocked = new Set(
-        days.at(-1)! >= businessDay
-          ? await this.workOrders.blockedRoomIds(undefined, undefined, manager)
-          : [],
-      );
-      const items = rows.map(
-        ({ roomId, roomNo, floor, apartmentId, history, ...row }) => {
-          const facts = { ...row, blocked: blocked.has(roomId) };
-          return {
-            apartmentId,
-            roomId,
-            roomNo,
-            floor,
-            days: days.map((day) =>
-              day < businessDay
-                ? historicalRoomDay(
-                    day,
-                    history.find((h) => h.since <= day),
-                  )
-                : projectRoomDay(facts, day, businessDay, leaseView),
-            ),
-          };
-        },
+      const items = await this.timelines(
+        manager,
+        rows,
+        days,
+        businessDay,
+        leaseView,
       );
       return { businessDay, total, items };
     });
   }
 
+  /** 组合下按公寓、楼层、房号和主键排序，只对这一页的候选房间展开房态。 */
+  async window(
+    manager: EntityManager,
+    window: QueryWindow,
+    permissions: string[],
+    today: string,
+    vacantOnly: boolean,
+  ) {
+    if (!hasPermission(permissions, PERMISSIONS.ROOM_VIEW))
+      throw new ForbiddenException('缺少房源查看权限');
+    const page = await queryWindow<{ id: string }, { vacant: number }>(
+      manager,
+      window,
+      `
+      SELECT r.id,r."apartmentId"::text||':'||coalesce(lpad((2147483647::bigint-r.floor)::text,10,'0'),'Z')||':'||r."roomNo"||':'||r.id AS "sortKey",
+        r.status='VACANT' AS vacant ${visibleRooms}
+        AND ($2::text IS NULL OR strpos(lower(r."roomNo"),lower($2))>0)
+        AND (NOT $3::boolean OR r.status='VACANT')`,
+      [null, window.keyword ?? null, vacantOnly],
+      'count(*) FILTER (WHERE vacant)::int AS vacant',
+    );
+    const ids = page.items.map((item) => item.id);
+    const rows = ids.length
+      ? await this.readFacts(manager, ids, 0, ids.length, today, today)
+      : [];
+    const data = await this.timelines(
+      manager,
+      rows,
+      [today],
+      today,
+      hasPermission(permissions, PERMISSIONS.LEASE_VIEW),
+    );
+    const byId = new Map(data.map((item) => [item.roomId, item]));
+    return {
+      ...page,
+      items: page.items.map(({ sortKey, id }) => ({
+        sortKey,
+        ...byId.get(id)!,
+      })),
+    };
+  }
+
+  /** 日历与组合列表共享同一快照中的工单限制、履约信息与日期边界。 */
+  private async timelines(
+    manager: EntityManager,
+    rows: FactRow[],
+    days: string[],
+    businessDay: string,
+    leaseView: boolean,
+  ) {
+    if (!rows.length) return [];
+    const blocked = new Set(
+      days.at(-1)! >= businessDay
+        ? await this.workOrders.blockedRoomIds(undefined, undefined, manager)
+        : [],
+    );
+    return rows.map(
+      ({ roomId, roomNo, floor, apartmentId, history, ...row }) => {
+        const facts = { ...row, blocked: blocked.has(roomId) };
+        return {
+          apartmentId,
+          roomId,
+          roomNo,
+          floor,
+          days: days.map((day) =>
+            day < businessDay
+              ? historicalRoomDay(
+                  day,
+                  history.find((h) => h.since <= day),
+                )
+              : projectRoomDay(facts, day, businessDay, leaseView),
+          ),
+        };
+      },
+    );
+  }
+
   /** 先选房再关联唯一占用、预订和计划。历史仅取窗口内的变更及窗口开始前最后一个日终状态。 */
   private readFacts(
     manager: EntityManager,
-    roomId: string | undefined,
+    roomIds: string[] | undefined,
     skip: number,
     take: number,
     from: string,
@@ -128,7 +189,7 @@ export class RoomStateService {
       LEFT JOIN LATERAL (SELECT * FROM (${openBookingsOn('$5::date')}) active WHERE active."roomId"=r.id
         ORDER BY active."checkInDate" DESC,active.id LIMIT 1) b ON true
       ORDER BY r.floor DESC NULLS LAST,r."roomNo",r.id`,
-      [roomId ?? null, take, skip, from, today],
+      [roomIds ?? null, take, skip, from, today],
     );
   }
 }

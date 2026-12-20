@@ -1,3 +1,9 @@
+import {
+  visibleFees,
+  statementAmounts,
+  statementViews,
+  OPEN_BILL_STATUSES,
+} from './statement-amounts';
 import { isHandedOver } from '../../leases/entities/lease.entity';
 import {
   BillStatementDto,
@@ -63,24 +69,6 @@ import {
 import { PaymentRefund } from '../entities/payment-refund.entity';
 
 dayjs.extend(utc);
-
-/** 逾期派生口径（T3 决策：不落库、不依赖 cron）：未结清且 dueDate 早于今天 */
-const OPEN_BILL_STATUSES = [
-  BillStatus.UNPAID,
-  BillStatus.PARTIAL,
-  BillStatus.PENDING,
-];
-
-const statementViews: Record<StatementView, string> = {
-  COLLECTIBLE: 'collectible > 0',
-  UNPAID: 'collectible > 0 AND NOT partial',
-  PARTIAL: 'collectible > 0 AND partial',
-  REFUND: 'refund > 0',
-  VOID: 'voided',
-  WRITTEN_OFF: 'collectible=0 AND refund=0 AND written',
-  PENDING: 'collectible=0 AND refund=0 AND NOT written AND pending',
-  PAID: 'collectible=0 AND refund=0 AND NOT voided AND NOT written AND NOT pending',
-};
 
 /** 账单列表/计数/分组共用的筛选条件 */
 interface BillFilters {
@@ -372,40 +360,9 @@ export class BillsService {
     };
   }
 
-  /** 先按整单归集，不展开核销明细，避免多次收款重复计算同一项费用。 */
-  private statementAmounts(month?: string) {
-    const fees = this.filteredBills({}).andWhere('statement.id IS NOT NULL');
-    if (month)
-      fees.andWhere(`to_char(statement."dueDate",'YYYY-MM') = :summaryMonth`, {
-        summaryMonth: month,
-      });
-    return fees
-      .select('statement.id', 'id')
-      .addSelect(
-        `SUM(CASE WHEN bill.status IN (:...openStatuses) AND bill."totalAmount">0
-        THEN GREATEST(0,COALESCE(bill."confirmedAmount",bill."totalAmount")-bill."paidAmount") ELSE 0 END)`,
-        'collectible',
-      )
-      .addSelect(
-        `SUM(CASE WHEN bill.status NOT IN ('VOID','WRITTEN_OFF','UNVERIFIED','PENDING')
-        THEN GREATEST(0,bill."paidAmount"-bill."totalAmount") ELSE 0 END)`,
-        'refund',
-      )
-      .addSelect(
-        `SUM(bill."paidAmount"-bill."settlementOffsetAmount"-COALESCE((SELECT sum(a."discountAmount") FROM payment_allocations a WHERE a."billId"=bill.id),0))`,
-        'paid',
-      )
-      .addSelect(`bool_or(bill."paidAmount">0)`, 'partial')
-      .addSelect(`bool_and(bill.status='VOID')`, 'voided')
-      .addSelect(`bool_or(bill.status='WRITTEN_OFF')`, 'written')
-      .addSelect(`bool_or(bill.status='PENDING')`, 'pending')
-      .setParameter('openStatuses', OPEN_BILL_STATUSES)
-      .groupBy('statement.id');
-  }
-
   /** 与清单共用同一个状态判断。应收与应退独立统计，不能互相抵销。 */
   async statementSummary(month?: string) {
-    const statements = this.statementAmounts(month);
+    const statements = statementAmounts(this.bills(), month);
     const views = Object.values(StatementView);
     const totals = await this.dataSource
       .createQueryBuilder()
@@ -446,7 +403,7 @@ export class BillsService {
         month: query.billingMonth,
       });
     if (query.view) {
-      const amounts = this.statementAmounts(query.billingMonth);
+      const amounts = statementAmounts(this.bills(), query.billingMonth);
       match.andWhere(
         `statement.id IN (SELECT s.id FROM (${amounts.getQuery()}) s WHERE ${statementViews[query.view]})`,
         amounts.getParameters(),
@@ -948,19 +905,7 @@ export class BillsService {
 
   /** 列表分页与分段计数共用可见范围，不连接收款等一对多明细。 */
   private filteredBills(filters: BillFilters) {
-    const qb = this.bills()
-      .createQueryBuilder('bill')
-      .innerJoin('bill.lease', 'lease')
-      .leftJoin('bill.issuance', 'issuance')
-      .leftJoin('issuance.statement', 'statement')
-      .leftJoin('lease.room', 'room')
-      .leftJoin('lease.tenant', 'tenant')
-      .where(
-        `lease."managementHandoverId" IS NULL AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=lease.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))`,
-      )
-      .andWhere('bill.status != :unverifiedStatus', {
-        unverifiedStatus: BillStatus.UNVERIFIED,
-      });
+    const qb = visibleFees(this.bills());
     this.applyBillFilters(qb, filters);
     return qb;
   }

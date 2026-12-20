@@ -201,3 +201,46 @@ test('切换时收款结果未知只锁定原公寓，保留原请求号，禁�
   assert.equal(fetch.mock.callCount(), before);
   assert.ok([...storage.keys()].some((k) => k.startsWith('pending:member-a:')));
 });
+
+test('跨公寓查询沿用组合与账号凭证，切换后不消费上一组合响应', async (t) => {
+  const late = Promise.withResolvers();
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', (url, options) => {
+    assert.equal(options.headers.get('Authorization'), 'Bearer account');
+    if (url.endsWith('/resolve'))
+      return ok({
+        accountId: 'u',
+        sessionVersion: 1,
+        apartments: [member('a')],
+      });
+    const input = JSON.parse(options.body);
+    requests.push(input);
+    return url.endsWith('/statements') ? late.promise : ok({ total: 1 });
+  });
+  const client = createOperatingSession();
+  const { workspace } = await client.select({
+    ...all,
+    type: 'GROUP',
+    id: 'group',
+    apartmentIds: ['a'],
+  });
+  await workspace.summary({});
+  await workspace.rooms({ vacantOnly: true });
+  await workspace.leases({ view: 'EXPIRING' });
+  const pending = workspace.statements({
+    cursor: 'page2',
+    requireComplete: true,
+  });
+  assert.equal(requests.length, 4);
+  for (const request of requests) {
+    assert.equal(request.type, 'GROUP');
+    assert.equal(request.id, 'group');
+    assert.deepEqual(request.apartmentIds, ['a']);
+    assert.equal(request.permission, undefined);
+  }
+  assert.equal(requests[3].cursor, 'page2');
+  await client.select(all);
+  late.resolve(ok({ total: 3 }));
+  await assert.rejects(pending, { status: 409 });
+  await assert.rejects(workspace.rooms({}), { status: 409 });
+});

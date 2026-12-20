@@ -1,4 +1,4 @@
-import { RoomStateService } from './room-state.service';
+import { RoomStateDataModule } from './room-state-data.module';
 import { IdentityModule } from '../identity/identity.module';
 import { ApartmentRoomsController } from './apartment-rooms.controller';
 import { ApartmentRoomsService } from './apartment-rooms.service';
@@ -17,6 +17,7 @@ import { RentalPropertiesService } from './rental-properties.service';
 @Module({
   imports: [
     IdentityModule,
+    RoomStateDataModule,
     ApartmentsModule,
     AuditModule,
     TypeOrmModule.forFeature([Room]),
@@ -30,14 +31,13 @@ import { RentalPropertiesService } from './rental-properties.service';
   providers: [
     ApartmentRoomsService,
     RoomsService,
-    RoomStateService,
     RoomLifecycleService,
     RentalPropertiesService,
     OperatingRecordDeletionService,
   ],
   exports: [
+    RoomStateDataModule,
     RoomsService,
-    RoomStateService,
     RoomLifecycleService,
     ApartmentsModule,
     OperatingRecordDeletionService,
