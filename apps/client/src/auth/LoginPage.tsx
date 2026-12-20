@@ -1,4 +1,5 @@
-import type { FormEvent } from 'react';
+import AccountAccess, { type AccessMode } from './AccountAccess';
+import { useState, type FormEvent } from 'react';
 import { ApiError, useAuthControllerLogin } from '@rental-hub/api-client';
 import { AppOutline } from 'antd-mobile-icons';
 
@@ -8,6 +9,8 @@ export default function LoginPage({
 }: {
   onLogin: (token: string) => void;
 }) {
+  const [mode, setMode] = useState<AccessMode>();
+  const [notice, setNotice] = useState('');
   const login = useAuthControllerLogin<Error>({
     mutation: {
       gcTime: 0,
@@ -65,7 +68,33 @@ export default function LoginPage({
         <button className="primary" disabled={login.isPending}>
           {login.isPending ? '登录中…' : '登录'}
         </button>
+        <div className="line">
+          <button type="button" onClick={() => setMode('register')}>
+            注册账号
+          </button>
+          <button type="button" onClick={() => setMode('login')}>
+            短信登录
+          </button>
+          <button type="button" onClick={() => setMode('recover')}>
+            找回密码
+          </button>
+        </div>
+        {notice && <small role="status">{notice}</small>}
       </form>
+      {mode && (
+        <AccountAccess
+          mode={mode}
+          onClose={() => setMode(undefined)}
+          onDone={(token) => {
+            if (token) onLogin(token);
+            else {
+              setMode(undefined);
+              setNotice('操作成功，请使用密码登录');
+              login.reset();
+            }
+          }}
+        />
+      )}
     </main>
   );
 }

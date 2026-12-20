@@ -1,3 +1,5 @@
+import { hasPermission, PERMISSIONS } from '../identity/permissions.constants';
+import type { JournalEntryDto } from './dto/ledger-response.dto';
 import { businessContext } from '../../shared/database/business-context';
 import { resolvePagination } from '../../common/utils/paginate';
 import type { PaginatedResult } from '../../common/dto/paginated-result.dto';
@@ -79,16 +81,41 @@ dayjs.extend(utc);
 
 // 汇总和脱敏明细共用现金口径。仅使用经营金额，不读取姓名、联系方式、备注或凭证。
 const operatingCashSql = `
- SELECT r."apartmentId",cash."occurredAt",true AS incoming,cash.amount
+ SELECT r."apartmentId",cash."occurredAt",true AS incoming,cash.amount,cash."transactionId",cash."paymentId" AS "sourceId",
+ CASE WHEN cash."paymentId" IS NULL THEN 'booking' ELSE 'payment' END AS kind
  FROM (${operatingReceiptEntriesSql}) cash JOIN rooms r ON r.id=cash."roomId"
  UNION ALL
- SELECT COALESCE(e."apartmentId",m."apartmentId"),d."paidAt",false,d.amount
+ SELECT COALESCE(e."apartmentId",m."apartmentId"),d."paidAt",false,d.amount,d.id,e.id,'expense'
  FROM disbursements d JOIN expenses e ON e.id=d."expenseId" LEFT JOIN master_leases m ON m.id=e."masterLeaseId"
  WHERE e.source <> 'DEPOSIT'
  UNION ALL
- SELECT "apartmentId","terminatedAt",true,"exitIncome" FROM master_leases
+ SELECT "apartmentId","terminatedAt",true,"exitIncome",id,id,'master' FROM master_leases
  UNION ALL
- SELECT "apartmentId","terminatedAt",false,"exitExpense" FROM master_leases`;
+ SELECT "apartmentId","terminatedAt",false,"exitExpense",id,id,'master' FROM master_leases`;
+
+// 月结与工作台共用到期日、抵扣及减免口径。
+const progressSql = `WITH tenant_leases AS (
+        SELECT l.id,r."apartmentId" FROM leases l JOIN rooms r ON r.id=l."roomId" WHERE r."apartmentId"=ANY($1::uuid[]) AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=l.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))
+      ), period_bills AS (
+        SELECT l."apartmentId",b.id, COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") AS day, b.status, b."confirmedAmount", b."paidAmount", b."settlementOffsetAmount"
+        FROM bills b JOIN tenant_leases l ON l.id=b."leaseId"
+        LEFT JOIN bill_statement_items i ON i."billId"=b.id
+        LEFT JOIN bill_statements s ON s.id=i."statementId"
+        WHERE b.category <> 'DEPOSIT' AND b."deletedAt" IS NULL AND b.status NOT IN ('VOID','UNVERIFIED') AND b."confirmedAmount" > 0
+          AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") >= $4
+          AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") < $5
+      ), bill_amounts AS (
+        SELECT b."apartmentId",b.id,b.day,b.status, b."confirmedAmount"-b."paidAmount" AS balance,
+          b."confirmedAmount" - b."settlementOffsetAmount" - COALESCE((
+            SELECT SUM(a."discountAmount") FROM payment_allocations a WHERE a."billId"=b.id
+          ),0) AS due
+        FROM period_bills b
+      ), expense_amounts AS (
+ SELECT COALESCE(e."apartmentId",m."apartmentId") AS "apartmentId",e.id,e."dueDate" AS day,e."totalAmount"-e."settlementOffsetAmount" AS due, e."paidAmount"
+ FROM expenses e LEFT JOIN master_leases m ON m.id=e."masterLeaseId"
+        WHERE COALESCE(e."apartmentId",m."apartmentId")=ANY($1) AND e.source <> 'DEPOSIT'
+          AND e."deletedAt" IS NULL AND e.status <> 'VOID' AND e."totalAmount">0 AND e."dueDate">=$4 AND e."dueDate"<$5
+        )`;
 
 type VacancyDay = {
   apartmentId: string;
@@ -226,13 +253,70 @@ export class LedgerService {
     };
   }
 
+  /** 逐栋在同一数据库快照中生成进度和明细。来源链接受各业务权限限制。 */
+  async journal(period: string, permissions: string[]) {
+    const scope = businessContext.getStore();
+    if (!scope) throw new NotFoundException();
+    const { start, end, cashStart, cashEnd } = this.resolvePeriod(period);
+    return this.dataSource.transaction('REPEATABLE READ', async (manager) => {
+      const apt = await manager.findOneByOrFail(Apartment, {
+        id: scope.apartmentId,
+      });
+      const [totals] = await this.apartmentRows([apt], period, manager);
+      const entries = await manager.query<JournalEntryDto[]>(
+        `
+ ${progressSql}, movements AS (
+ SELECT '租客押金' AS category,t."createdAt"::timestamptz AS at,t.id,
+ CASE WHEN t.type='CHARGE' THEN t.amount ELSE -t.amount END AS amount,l.id AS source,'lease' AS kind
+ FROM deposit_transactions t JOIN deposits d ON d.id=t."depositId" AND d."deletedAt" IS NULL
+ JOIN leases l ON l.id=d."leaseId" AND l."deletedAt" IS NULL JOIN rooms r ON r.id=l."roomId" AND r."deletedAt" IS NULL
+ WHERE r."apartmentId"=ANY($1) AND t."createdAt"<$3::timestamptz::timestamp
+ UNION ALL
+ SELECT '房东押金',t."paidAt",t.id,CASE WHEN t.type='PAY' THEN t.amount ELSE -t.amount END,m.id,'master'
+ FROM landlord_deposit_transactions t JOIN landlord_deposits d ON d.id=t."landlordDepositId"
+ JOIN master_leases m ON m.id=d."masterLeaseId" WHERE m."apartmentId"=ANY($1) AND t."paidAt"<$3
+ ), lines AS (
+ SELECT day::date::text AS day,'到期应收' AS category,due AS amount,id AS "sourceId",'bill' AS "sourceType",id AS "transactionId" FROM bill_amounts
+ UNION ALL SELECT day::date::text,'到期应付',due,id,'expense',id FROM expense_amounts
+ UNION ALL SELECT to_char("occurredAt" AT TIME ZONE 'Asia/Shanghai','YYYY-MM-DD'),CASE WHEN incoming THEN '经营实收' ELSE '经营实付' END,
+ amount,COALESCE("sourceId","transactionId"),kind,"transactionId" FROM (${operatingCashSql}) c
+ WHERE "apartmentId"=ANY($1) AND "occurredAt">=$2 AND "occurredAt"<$3 AND amount<>0
+ UNION ALL SELECT to_char(at AT TIME ZONE 'Asia/Shanghai','YYYY-MM-DD'),category,amount,source,kind,id FROM movements WHERE at>=$2
+ UNION ALL SELECT '期初',category,sum(amount),NULL,NULL,NULL FROM movements WHERE at<$2 GROUP BY category
+ )
+ SELECT day,category,amount::float8,"sourceId","sourceType","transactionId" FROM lines ORDER BY day,category,"transactionId"`,
+        [[apt.id], cashStart, cashEnd, start, end],
+      );
+      const grants: Record<string, string> = {
+        bill: PERMISSIONS.BILL_VIEW,
+        payment: PERMISSIONS.BILL_VIEW,
+        expense: PERMISSIONS.EXPENSE_VIEW,
+        master: PERMISSIONS.MASTER_LEASE_VIEW,
+        lease: PERMISSIONS.LEASE_VIEW,
+        booking: PERMISSIONS.LEASE_VIEW,
+      };
+      return {
+        totals,
+        entries: entries.map((row) =>
+          row.sourceType && hasPermission(permissions, grants[row.sourceType])
+            ? row
+            : { day: row.day, category: row.category, amount: row.amount },
+        ),
+      };
+    });
+  }
+
   /** 按公寓一次归集所有收付与退出流水，避免每栋楼重新扫描整月账目。 */
-  private async apartmentRows(apartments: Apartment[], period: string) {
+  private async apartmentRows(
+    apartments: Apartment[],
+    period: string,
+    manager: Pick<DataSource, 'query' | 'getRepository'> = this.dataSource,
+  ) {
     if (!apartments.length) return [];
     const ids = apartments.map((a) => a.id);
-    const snapshots = await this.snapshots(ids, period);
+    const snapshots = await this.snapshots(ids, period, undefined, manager);
     const { start, end, cashStart, cashEnd } = this.resolvePeriod(period);
-    const balances = await this.dataSource.query<
+    const balances = await manager.query<
       Array<{
         apartmentId: string;
         received: string;
@@ -244,35 +328,14 @@ export class LedgerService {
         billPaid: string;
       }>
     >(
-      `WITH tenant_leases AS (
-        SELECT l.id,r."apartmentId" FROM leases l JOIN rooms r ON r.id=l."roomId" WHERE r."apartmentId"=ANY($1::uuid[]) AND (NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=l.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED'))
-      ), period_bills AS (
-        SELECT l."apartmentId",b.id, b.status, b."confirmedAmount", b."paidAmount", b."settlementOffsetAmount"
-        FROM bills b JOIN tenant_leases l ON l.id=b."leaseId"
-        LEFT JOIN bill_statement_items i ON i."billId"=b.id
-        LEFT JOIN bill_statements s ON s.id=i."statementId"
-        WHERE b.category <> 'DEPOSIT' AND b."deletedAt" IS NULL AND b.status NOT IN ('VOID','UNVERIFIED') AND b."confirmedAmount" > 0
-          AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") >= $4
-          AND COALESCE(s."dueDate",b."dueDate",b."billingCycleStart") < $5
-      ), bill_amounts AS (
-        SELECT b."apartmentId",b.status, b."confirmedAmount"-b."paidAmount" AS balance,
-          b."confirmedAmount" - b."settlementOffsetAmount" - COALESCE((
-            SELECT SUM(a."discountAmount") FROM payment_allocations a WHERE a."billId"=b.id
-          ),0) AS due
-        FROM period_bills b
-      ), progress AS (
+      `${progressSql}, progress AS (
         SELECT "apartmentId",
           SUM(GREATEST(balance,0)) FILTER (WHERE status IN ('UNPAID','PARTIAL','PENDING')) AS remaining,
           SUM(due) AS "billReceivable", SUM(due-GREATEST(balance,0)) AS "billReceived"
         FROM bill_amounts GROUP BY 1
       ), payables AS (
-        SELECT COALESCE(e."apartmentId",m."apartmentId") AS "apartmentId",
-          SUM(e."totalAmount"-e."settlementOffsetAmount") AS "billPayable",
-          SUM(LEAST(e."paidAmount",e."totalAmount"-e."settlementOffsetAmount")) AS "billPaid"
-        FROM expenses e LEFT JOIN master_leases m ON m.id=e."masterLeaseId"
-        WHERE COALESCE(e."apartmentId",m."apartmentId")=ANY($1) AND e.source <> 'DEPOSIT'
-          AND e."deletedAt" IS NULL AND e.status <> 'VOID' AND e."totalAmount">0 AND e."dueDate">=$4 AND e."dueDate"<$5
-        GROUP BY 1
+        SELECT "apartmentId",SUM(due) AS "billPayable",SUM(LEAST("paidAmount",due)) AS "billPaid"
+ FROM expense_amounts GROUP BY 1
       ), cash_totals AS (
         SELECT "apartmentId",SUM(amount) FILTER (WHERE incoming) AS received,
           SUM(amount) FILTER (WHERE NOT incoming) AS paid
@@ -307,11 +370,16 @@ export class LedgerService {
   }
 
   /** 总览、单公寓和房间共用同一批量读取流程，按房间和拿房合同分配到各自公寓。 */
-  private async snapshots(ids: string[], period: string, roomId?: string) {
+  private async snapshots(
+    ids: string[],
+    period: string,
+    roomId?: string,
+    manager: Pick<DataSource, 'query' | 'getRepository'> = this.dataSource,
+  ) {
     const apartmentId = Any(ids);
     const { start, end, cashEnd } = this.resolvePeriod(period);
     const today = businessDateStart();
-    const allRooms = await this.dataSource.getRepository(Room).find({
+    const allRooms = await manager.getRepository(Room).find({
       select: {
         id: true,
         apartmentId: true,
@@ -328,7 +396,7 @@ export class LedgerService {
     );
     const roomIds = managedRooms.map((room) => room.id);
     const leases = (
-      await this.dataSource.getRepository(Lease).find({
+      await manager.getRepository(Lease).find({
         where: {
           room: { apartmentId, ...(roomId ? { id: roomId } : {}) },
           startDate: LessThan(end),
@@ -346,7 +414,7 @@ export class LedgerService {
           ].includes(lease.legacyStage)) &&
         isImportedLeaseManaged(lease.importHandover),
     );
-    const allMasters = await this.dataSource.getRepository(MasterLease).find({
+    const allMasters = await manager.getRepository(MasterLease).find({
       where: { apartmentId },
       order: { createdAt: 'DESC' },
     });
@@ -355,11 +423,11 @@ export class LedgerService {
     );
 
     const bills = roomIds.length
-      ? await this.monthlyBills(roomIds, start, end)
+      ? await this.monthlyBills(roomIds, start, end, manager)
       : [];
     // 定金在到期日终成为收入，实收仍归原收款月份。签约转款已归租约账单。
     const retainedDeposits = roomIds.length
-      ? await this.dataSource.getRepository(Booking).find({
+      ? await manager.getRepository(Booking).find({
           select: { roomId: true, depositAmount: true },
           where: {
             roomId: In(roomIds),
@@ -375,7 +443,7 @@ export class LedgerService {
           },
         })
       : [];
-    const expenses = await this.dataSource.getRepository(Expense).find({
+    const expenses = await manager.getRepository(Expense).find({
       where: [
         {
           status: Not(ExpenseStatus.VOID),
@@ -390,17 +458,15 @@ export class LedgerService {
       ],
       relations: { items: true },
     });
-    const landlordDeposits = await this.dataSource
-      .getRepository(LandlordDeposit)
-      .find({
-        where: { masterLease: { apartmentId } },
-        relations: { transactions: true },
-      });
+    const landlordDeposits = await manager.getRepository(LandlordDeposit).find({
+      where: { masterLease: { apartmentId } },
+      relations: { transactions: true },
+    });
     const vacancies = masterLeases.length
-      ? await this.vacancyRows(ids, roomId, start, end, today)
+      ? await this.vacancyRows(ids, roomId, start, end, today, manager)
       : [];
     // 无时区的流水时间按数据库时区解释，按公寓和流水类型合计后再核算净额。
-    const transactions = await this.dataSource.query<
+    const transactions = await manager.query<
       Array<{
         apartmentId: string;
         type: DepositTransactionType;
@@ -663,7 +729,12 @@ export class LedgerService {
   }
 
   /** 预计应收按费用周期去重，收入按整单交租日归期。跨月时任一命中都必须保留。 */
-  private monthlyBills(roomIds: string[], start: Date, end: Date) {
+  private monthlyBills(
+    roomIds: string[],
+    start: Date,
+    end: Date,
+    manager: Pick<DataSource, 'query' | 'getRepository'>,
+  ) {
     const scope = {
       source: In([
         BillSource.INITIAL,
@@ -676,7 +747,7 @@ export class LedgerService {
       lease: { roomId: Any(roomIds) },
     };
     const month = Between(start, dayjs.utc(end).subtract(1, 'day').toDate());
-    return this.dataSource.getRepository(Bill).find({
+    return manager.getRepository(Bill).find({
       select: {
         id: true,
         leaseId: true,
@@ -840,9 +911,10 @@ export class LedgerService {
     start: Date,
     end: Date,
     today: Date,
+    manager: Pick<DataSource, 'query' | 'getRepository'>,
   ) {
     if (start > today) return [];
-    return this.dataSource.query<VacancyDay[]>(
+    return manager.query<VacancyDay[]>(
       `SELECT r."apartmentId",day::date::text AS day, h.status,h."shareRatio" AS share,
         (h.status='VACANT' OR (h.status='PENDING_MOVE_IN' AND day::date<h."handoverOn") OR
           (h.status='PENDING_MOVE_OUT' AND day::date>=h."handoverOn")) IS TRUE AS vacant

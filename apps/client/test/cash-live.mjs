@@ -104,6 +104,12 @@ try {
   await page.locator('select[name=reason]').selectOption('MUTUAL');
   await click('确认预约退房');
   await click('办理退房');
+  await click('取消退房预约');
+  await click('预约退房');
+  await page.locator('select[name=reason]').selectOption('MUTUAL');
+  await click('确认预约退房');
+  await click('办理退房');
+  await fill('inspection', '交回钥匙，设备完好');
   await fill('water', '0');
   await fill('power', '0');
   await click('补齐账单并试算');

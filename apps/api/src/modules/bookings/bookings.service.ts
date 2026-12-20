@@ -34,7 +34,14 @@ export class BookingsService {
   ) {}
 
   /** 按预订状态与联系人信息筛选后分页。 */
-  list({ page, pageSize, status, keyword }: ListBookingsQueryDto) {
+  list({
+    page,
+    pageSize,
+    status,
+    keyword,
+    bookingId,
+    requestId,
+  }: ListBookingsQueryDto) {
     const where =
       status === 'OPEN'
         ? {
@@ -48,6 +55,20 @@ export class BookingsService {
             ),
           }
         : {};
+    if (bookingId && requestId)
+      throw new BadRequestException('预订编号和请求号只能选一个查询');
+    const matchId = bookingId
+      ? { id: bookingId }
+      : requestId
+        ? {
+            id: Raw(
+              (alias) =>
+                alias +
+                ' IN (SELECT "recordId" FROM apartment_request_records WHERE kind=\'bookings\' AND "requestId"=:requestId)',
+              { requestId },
+            ),
+          }
+        : {};
     const term = keyword?.trim();
     const match = ILike(`%${term}%`);
     return paginate(
@@ -55,11 +76,11 @@ export class BookingsService {
       {
         where: term
           ? [
-              { ...where, contactName: match },
-              { ...where, phone: match },
-              { ...where, note: match },
+              { ...where, ...matchId, contactName: match },
+              { ...where, ...matchId, phone: match },
+              { ...where, ...matchId, note: match },
             ]
-          : where,
+          : { ...where, ...matchId },
         order: { createdAt: 'DESC', id: 'DESC' },
       },
       page,
@@ -67,6 +88,20 @@ export class BookingsService {
     );
   }
 
+  /** 仅结束与本次办理对应的同寓、同房、同手机号意向。 */
+  async finishVisit(
+    manager: EntityManager,
+    id: string,
+    roomId: string,
+    phone: string,
+  ) {
+    const [, count] = await manager.query<[unknown[], number]>(
+      'UPDATE leasing_visits SET "closedAt"=now(),version=version+1 WHERE id=$1 AND "roomId"=$2 AND phone=$3 AND "closedAt" IS NULL',
+      [id, roomId, phone],
+    );
+    if (!count)
+      throw new ConflictException('来源带看已变化，请核对房间和手机号');
+  }
   /** 实收登记与房间锁定同事务提交，重试同一次收款返回原预订。 */
   async create(dto: CreateBookingDto, userId: string) {
     const note = dto.note?.trim() || null;
@@ -112,6 +147,8 @@ export class BookingsService {
       );
       if (!room)
         throw new BadRequestException('该房间当前不可预订，请重新选择空房');
+      if (dto.visitId)
+        await this.finishVisit(manager, dto.visitId, dto.roomId, dto.phone);
       return bookings.save(
         bookings.create({
           id: recordId,

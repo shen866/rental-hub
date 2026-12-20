@@ -54,6 +54,14 @@ export class PaymentsController {
     return this.paymentsService.monthSummary(query.period);
   }
 
+  @Get(':id/refunds')
+  @RequirePermissions(PERMISSIONS.BILL_VIEW)
+  @ApiOperation({ summary: '按原收款查询退款记录' })
+  @ApiOkResponse({ type: [PaymentRefund] })
+  listRefunds(@Param('id', ParseUUIDPipe) id: string) {
+    return this.paymentsService.listRefunds(id);
+  }
+
   @Post(':id/refunds')
   @RequirePermissions(PERMISSIONS.PAYMENT_REFUND)
   @ApiOperation({ summary: '登记原收款退款（保留原收款与核销历史）' })

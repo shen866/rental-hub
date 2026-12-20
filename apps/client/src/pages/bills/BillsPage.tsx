@@ -1,5 +1,7 @@
+import { Statement } from './Details';
+import { WorkspaceStatementsQueryDtoView } from '@rental-hub/api-client';
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import {
   billsControllerStatements,
@@ -25,18 +27,30 @@ export default function BillsPage() {
   const from = useLocation().state as Filter | null;
   const { scope, refresh, can, label } = useScope();
   const filter = from && can(from.apartmentId, 'bill:view') ? from : null;
-  const [all, setAll] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const view =
+    Object.values(WorkspaceStatementsQueryDtoView).find(
+      (k) => k === params.get('view'),
+    ) ?? 'COLLECTIBLE';
+  const month = params.get('month') ?? '';
+  function change(key: string, value: string) {
+    if (value) params.set(key, value);
+    else params.delete(key);
+    setParams(params, { replace: true, state: filter });
+  }
+  const [detail, show] = useState<StatementRowDto>();
   const [selected, setSelected] = useState<StatementRowDto>();
   const [flows, setFlows] = useState(false);
   const query = useInfiniteQuery({
-    queryKey: [...scope.queryKey, 'statements', all, filter],
+    queryKey: [...scope.queryKey, 'statements', view, month, filter],
     initialPageParam: '',
     queryFn: async ({ pageParam, signal }) => {
       if (!filter)
         return (
           await scope.workspace.statements(
             {
-              view: all ? 'ALL' : 'COLLECTIBLE',
+              view,
+              billingMonth: month || undefined,
               cursor: pageParam || undefined,
             },
             signal,
@@ -50,7 +64,8 @@ export default function BillsPage() {
       const { data } = await billsControllerStatements(
         {
           leaseId: filter.leaseId,
-          view: all ? undefined : 'COLLECTIBLE',
+          view: view === 'ALL' ? undefined : view,
+          billingMonth: month || undefined,
           page,
           pageSize: 20,
         },
@@ -79,9 +94,34 @@ export default function BillsPage() {
   return (
     <div className="stack">
       <div className="line toolbar">
-        <button aria-pressed={!all} onClick={() => setAll(!all)}>
-          {all ? '全部账单' : '只看未收'}
-        </button>
+        <label>
+          账单状态
+          <select value={view} onChange={(e) => change('view', e.target.value)}>
+            {Object.entries({
+              COLLECTIBLE: '只看未收',
+              ALL: '全部账单',
+              UNPAID: '未收款',
+              PARTIAL: '部分收款',
+              PAID: '已收',
+              REFUND: '待退',
+              PENDING: '待确认',
+              WRITTEN_OFF: '已核销',
+              VOID: '作废',
+            }).map(([v, t]) => (
+              <option key={v} value={v}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          交租月份
+          <input
+            type="month"
+            value={month}
+            onChange={(e) => change('month', e.target.value)}
+          />
+        </label>
         <button onClick={() => setFlows(true)}>收款流水</button>
       </div>
       {scope.apartments.map((member) => (
@@ -106,7 +146,7 @@ export default function BillsPage() {
               message={
                 !scope.apartments.length
                   ? '暂无账单查看权限'
-                  : all
+                  : view !== 'COLLECTIBLE'
                     ? '暂无账单'
                     : '暂无待收账单'
               }
@@ -133,6 +173,7 @@ export default function BillsPage() {
                       ? '待退 ' + money(row.refundAmount)
                       : '待收 ' + money(row.collectibleAmount)}
                   </strong>
+                  <button onClick={() => show(row)}>账单明细</button>
                   {row.collectibleAmount > 0 &&
                     can(row.apartmentId, 'payment:collect') && (
                       <button
@@ -155,6 +196,11 @@ export default function BillsPage() {
             </button>
           )}
         </>
+      )}
+      {detail && (
+        <Drawer title="账单明细" onClose={() => show(undefined)}>
+          <Statement id={detail.apartmentId} item={detail.id} />
+        </Drawer>
       )}
       {selected && (
         <Drawer title="登记收款" onClose={refresh}>

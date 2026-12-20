@@ -1,3 +1,6 @@
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { User } from '../identity/entities/user.entity';
+import { MonthlyJournalDto } from './dto/ledger-response.dto';
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { SessionScope } from '../../common/decorators/session-scope.decorator';
 import { Controller, Get, Param, Query, Res } from '@nestjs/common';
@@ -24,6 +27,22 @@ import { LedgerService } from './ledger.service';
 @Controller('staff/ledger')
 export class LedgerController {
   constructor(private readonly ledgerService: LedgerService) {}
+
+  @Get('journal')
+  @RequirePermissions(PERMISSIONS.LEDGER_VIEW)
+  @ApiOperation({ summary: '本月经营对账和授权单据来源' })
+  @ApiOkResponse({ type: MonthlyJournalDto })
+  journal(@Query('period') period: string, @CurrentUser() user: User) {
+    return this.ledgerService.journal(period, user.role?.permissions ?? []);
+  }
+
+  @Get('journal/export')
+  @RequirePermissions(PERMISSIONS.LEDGER_VIEW, PERMISSIONS.DATA_EXPORT)
+  @ApiOperation({ summary: '重新校验导出权限并获取当月对账快照' })
+  @ApiOkResponse({ type: MonthlyJournalDto })
+  exportJournal(@Query('period') period: string, @CurrentUser() user: User) {
+    return this.ledgerService.journal(period, user.role?.permissions ?? []);
+  }
 
   @Get('overview')
   @RequirePermissions(PERMISSIONS.LEDGER_VIEW)

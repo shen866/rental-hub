@@ -26,6 +26,7 @@ export function useRooms() {
   const last = pages?.at(-1);
   const rooms = isError ? [] : (pages?.flatMap((page) => page.items) ?? []);
   return {
+    reload: query.refetch,
     error: query.error,
     last,
     byApartment: Map.groupBy(rooms, (room) => room.apartmentId),

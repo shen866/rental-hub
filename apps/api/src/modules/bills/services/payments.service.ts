@@ -137,6 +137,7 @@ export class PaymentsService {
 
   /** 收款记录列表（按收款时间倒序，可按公寓、方式与收款时间范围筛选；含账单/租约/房间/租客与操作人；操作人敏感字段不下发） */
   async list({
+    paymentId,
     requestId,
     apartmentId,
     method,
@@ -155,7 +156,13 @@ export class PaymentsService {
     // 分摊是一对多，先按流水主键分页，避免全量展开分摊再排序去重。
     const filtered = this.payments()
       .createQueryBuilder('payment')
-      .setFindOptions({ where: requestId ? { ...where, requestId } : where });
+      .setFindOptions({
+        where: {
+          ...where,
+          ...(requestId ? { requestId } : {}),
+          ...(paymentId ? { id: paymentId } : {}),
+        },
+      });
     const [total, rows] = await Promise.all([
       filtered.clone().getCount(),
       filtered
@@ -310,6 +317,19 @@ export class PaymentsService {
         manager,
         bill.leaseId,
       );
+  }
+
+  /** 复用收款可见性检查，不展开用户资料。 */
+  async listRefunds(paymentId: string) {
+    const visible = await this.payments().existsBy({
+      ...this.paymentFilters({}),
+      id: paymentId,
+    });
+    if (!visible) throw new NotFoundException('收款流水不存在');
+    return this.dataSource.getRepository(PaymentRefund).find({
+      where: { paymentId },
+      order: { refundedAt: 'DESC', id: 'DESC' },
+    });
   }
 
   /** 追缴按整单核对剩余核销损失，到账款分配到该单的费用。 */

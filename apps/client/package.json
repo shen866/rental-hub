@@ -9,6 +9,7 @@
     "dev": "vite --logLevel warn",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
     "test:browser": "pnpm build && node test/browser.mjs",
+    "test:design": "node test/design.mjs",
     "preview": "vite preview",
     "lint": "eslint \"src/**/*.{ts,tsx}\" --fix",
     "lint:ci": "eslint \"src/**/*.{ts,tsx}\"",

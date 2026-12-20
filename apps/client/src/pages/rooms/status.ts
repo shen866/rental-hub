@@ -10,7 +10,7 @@ export const labels = {
 };
 
 /** 颜色只突出一个状态，细节仍按服务端各维度展示，预约退房不释放占用。 */
-export function status(day?: RoomDayDto) {
+export function status(day?: RoomDayDto): keyof typeof labels {
   if (!day || day.operation === 'UNKNOWN') return 'unknown';
   if (day.operation !== 'OPERATING') return 'inactive';
   if (day.maintenance === 'BLOCKING') return 'repair';

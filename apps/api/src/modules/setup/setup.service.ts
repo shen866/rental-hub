@@ -50,6 +50,8 @@ export class SetupService implements OnApplicationBootstrap {
           ...businessTables,
           'apartment_settings',
           'apartment_request_records',
+          'leasing_visits',
+          'lease_move_ins',
           'apartment_dispatch_claims',
         ],
       ],

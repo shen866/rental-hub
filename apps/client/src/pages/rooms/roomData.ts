@@ -1,0 +1,20 @@
+/** 按表单的单位解析房间资料，保留显式填写的零。 */
+export function roomData(fields: FormData) {
+  const number = (key: string) =>
+    fields.get(key) ? Number(fields.get(key)) : null;
+  return {
+    area: number('area'),
+    targetRent: number('targetRent'),
+    bedroomCount: number('bedroomCount'),
+    bathroomCount: number('bathroomCount'),
+    livingRoomCount: number('livingRoomCount'),
+    furnishings: [
+      ...new Set(
+        (fields.get('furnishings') as string)
+          .split(/[,，、]/)
+          .map((s) => s.trim())
+          .filter(Boolean),
+      ),
+    ],
+  };
+}

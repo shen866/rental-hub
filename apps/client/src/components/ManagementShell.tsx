@@ -1,14 +1,12 @@
+import { PortfolioSwitch } from './business/Cards';
+import { operations } from '../pages/operations/routes';
+import AccountAccess from '../auth/AccountAccess';
+import { Entry, type Panel } from '../auth/entry';
+import { Icon, logo } from './Icon';
+import Directory from './Directory';
 import { useMemo, useReducer, useState, useRef, useLayoutEffect } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import {
-  AppOutline,
-  DownOutline,
-  UserOutline,
-  HistogramOutline,
-  BillOutline,
-  FileOutline,
-} from 'antd-mobile-icons';
 import {
   useAuthControllerGetProfile,
   type AuthUserDto,
@@ -42,21 +40,31 @@ export default function ManagementShell({
 }: {
   onLogout: () => void;
 }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const apartmentFilter =
+    pathname === '/bills' || pathname === '/leases'
+      ? new URLSearchParams(search).get('apt')
+      : null;
   const navigate = useNavigate();
   const busy = useIsMutating() > 0;
+  const operation = operations.find(([path]) => path === pathname);
   const permission =
-    pathname === '/bills'
-      ? 'bill:view'
-      : pathname === '/leases'
-        ? 'lease:view'
-        : 'room:view';
+    operation?.[2] ??
+    (pathname === '/apartments'
+      ? 'apartment:view'
+      : pathname === '/team'
+        ? 'user:manage'
+        : pathname === '/bills'
+          ? 'bill:view'
+          : pathname === '/leases'
+            ? 'lease:view'
+            : 'room:view');
   const content = useRef<HTMLElement>(null);
-  const [panel, setPanel] = useState<'scope' | 'user' | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
   const [chosen, setSelection] = useState<Selection>();
   const [version, refresh] = useReducer((n: number) => n + 1, 0);
   const profile = useAuthControllerGetProfile<
-    Pick<AuthUserDto, 'username' | 'id'>,
+    Pick<AuthUserDto, 'username' | 'id' | 'smsRegistered'>,
     Error
   >({
     query: { select: ({ data }) => data || undefined },
@@ -68,73 +76,139 @@ export default function ManagementShell({
   }, [pathname]);
   const close = () => setPanel(null);
   return (
-    <div className="shell">
-      <nav aria-label="主导航">
-        <strong className="brand">
-          <AppOutline />
-          RentalHub
-        </strong>
-        <NavLink to="/">
-          <HistogramOutline />
-          工作台
-        </NavLink>
-        <NavLink to="/bills">
-          <BillOutline />
-          账单
-        </NavLink>
-        <NavLink to="/rooms">
-          <AppOutline />
-          房源
-        </NavLink>
-        <NavLink to="/leases">
-          <FileOutline />
-          租约
-        </NavLink>
+    <div id="app">
+      <nav aria-label="主导航" aria-hidden={panel !== null}>
+        <b className="brand">{logo}RentalHub</b>
+        {(
+          [
+            ['/', '工作台', 'App'],
+            ['/bills', '账单', 'Bill'],
+            ['/recruit', '招租', 'Recruit'],
+            ['/rooms', '房源', 'Home'],
+            ['/leases', '租约', 'File'],
+          ] as const
+        ).map(([path, label, icon]) => (
+          <NavLink to={path} key={path}>
+            <Icon name={icon} size={23} />
+            {label}
+          </NavLink>
+        ))}
       </nav>
-      <header>
-        <h1>
-          {{ '/rooms': '房源', '/bills': '账单', '/leases': '租约' }[
-            pathname
-          ] ?? '工作台'}
-        </h1>
-        <button
-          className="switch"
-          disabled={busy || !profile.data}
-          aria-haspopup="dialog"
-          onClick={() => setPanel('scope')}
-        >
-          <span>{selection.name}</span>
-          <DownOutline />
-        </button>
-        <button
-          aria-label="个人账号"
-          disabled={busy}
-          onClick={() => setPanel('user')}
-        >
-          <UserOutline />
-        </button>
-      </header>
-      <main key={version} ref={content}>
-        {profile.error ? (
-          <Notice error={profile.error} retry={() => void profile.refetch()} />
-        ) : profile.isPending ? (
-          <Notice message="正在验证账号…" />
-        ) : (
-          <OperatingView
-            key={permission}
-            permission={permission}
-            selection={selection}
-            refresh={refresh}
-          />
+      <Entry.Provider value={setPanel}>
+        <main ref={content} aria-hidden={panel !== null}>
+          <div id="content">
+            <header>
+              <h1>
+                {{
+                  '/all': '全部功能',
+                  '/apartments': '公寓档案',
+                  '/team': '成员与岗位',
+                  ...Object.fromEntries(
+                    operations.map(([path, title]) => [path, title]),
+                  ),
+                  '/rooms': '房源',
+                  '/bills': '账单',
+                  '/recruit': '招租',
+                  '/leases': '租约',
+                }[pathname] ?? '工作台'}
+              </h1>
+              <div className="grow" />
+              <PortfolioSwitch
+                name={selection.name}
+                disabled={busy || !profile.data}
+                onClick={() => setPanel('scope')}
+              />
+              <NavLink
+                className="headIcon"
+                aria-label="全部"
+                title="全部功能"
+                aria-haspopup="dialog"
+                to="/all"
+                onClick={(e) => {
+                  if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault();
+                    setPanel('directory');
+                  }
+                }}
+              >
+                <Icon name="Tiles" />
+              </NavLink>
+              <button
+                className="headIcon"
+                aria-label="个人账号"
+                disabled={busy}
+                onClick={() => setPanel('user')}
+              >
+                <Icon name="UserCircle" size={26} />
+              </button>
+            </header>
+
+            {profile.error ? (
+              <Notice
+                error={profile.error}
+                retry={() => void profile.refetch()}
+              />
+            ) : profile.isPending ? (
+              <Notice message="正在验证账号…" />
+            ) : (
+              <OperatingView
+                key={
+                  version +
+                  permission +
+                  (apartmentFilter ?? '') +
+                  (pathname === '/recruit' ? search : '')
+                }
+                apartmentFilter={apartmentFilter}
+                permission={permission}
+                selection={selection}
+                refresh={refresh}
+                rename={(id, name) => {
+                  if (selection.type === 'APARTMENT' && selection.id === id) {
+                    const next = { ...selection, name };
+                    sessionStorage.setItem(key, JSON.stringify(next));
+                    setSelection(next);
+                  }
+                  refresh();
+                }}
+              />
+            )}
+          </div>
+        </main>
+        {panel === 'directory' && (
+          <Drawer title="全部功能" onClose={close}>
+            <Directory onNavigate={close} />
+          </Drawer>
         )}
-      </main>
-      {panel === 'scope' && (
+      </Entry.Provider>
+      {(panel === 'password' || panel === 'bind') && (
+        <AccountAccess
+          mode={panel}
+          bound={!!profile.data?.smsRegistered}
+          onClose={() => setPanel('user')}
+          onDone={() => onLogout()}
+        />
+      )}
+      {(panel === 'scope' ||
+        panel === 'create' ||
+        panel === 'join' ||
+        panel === 'groups') && (
         <ScopePicker
+          initial={panel === 'scope' ? undefined : panel}
           current={selection}
+          onTeam={() => {
+            close();
+            void navigate('/team');
+          }}
           onClose={close}
           onSelect={(value) => {
             close();
-            if (pathname === '/bills')
+            if (
+              operation ||
+              pathname === '/bills' ||
+              pathname === '/leases' ||
+              pathname === '/rooms' ||
+              pathname === '/recruit'
+            )
               void navigate(pathname, { replace: true });
             if (value.type === 'ALL') sessionStorage.removeItem(key);
             else sessionStorage.setItem(key, JSON.stringify(value));
@@ -146,6 +220,12 @@ export default function ManagementShell({
       {panel === 'user' && (
         <Drawer title="个人账号" onClose={close}>
           <strong>{profile.data?.username}</strong>
+          <button className="option" onClick={() => setPanel('password')}>
+            修改密码
+          </button>
+          <button className="option" onClick={() => setPanel('bind')}>
+            绑定或更换手机
+          </button>
           <button
             className="option"
             onClick={() => {

@@ -170,6 +170,12 @@ function buildPrepaidItems(
 export class BillingEngineService {
   private readonly logger = new Logger(BillingEngineService.name);
 
+  /** 签约预览与实际出账共用预付周期和尾期折算，押金另列。 */
+  previewInitialRent(lease: Lease) {
+    const periods = this.calculateBillingPeriods(lease, lease.startDate);
+    const [rent] = buildPrepaidItems(lease, periods);
+    return { rent: rent.amount!, periodEnd: dateKeyOf(periods.prepaid.end) };
+  }
   constructor(
     private readonly dataSource: DataSource,
     private readonly paymentsService: PaymentsService,

@@ -160,6 +160,8 @@ export class LeaseDetailResponseDto extends LeaseWithRelationsDto {
   transferDefaults?: LeaseWithRelationsDto;
   transferSuccessorId?: string;
   planNote?: string;
+  /** 仅存量草稿和待首款合同，作废时仍需核验实收。 */
+  canVoid?: boolean;
   canEdit: boolean;
   billingDates: string[];
   transferFromLeaseId?: string | null;
@@ -171,4 +173,10 @@ export class DepositChangeResultDto {
   statementId?: string;
   /** 本次差额单未结净额，负数为待退。 */
   remaining: number;
+}
+
+export class InitialRentDto {
+  /** 首期按实际覆盖天数折算的房租，不含押金及按期附加费。 */
+  rent: number;
+  periodEnd: string;
 }

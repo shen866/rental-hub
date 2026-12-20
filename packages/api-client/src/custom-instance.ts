@@ -152,6 +152,12 @@ function markPayment(membershipId: string, receipt?: string) {
 /** 手工支出默认同步付款，只有显式待付的制单可以跳过资金核对。 */
 function needsPaymentCheck(url: string, body: RequestInit['body']) {
   const path = url.split('?')[0];
+  if (
+    /\/work-orders\/[^/]+\/transfer$|\/transfer\/preview$|\/bookings\/[^/]+\/close$/.test(
+      path,
+    )
+  )
+    return false;
   if (path === '/api/v1/staff/expenses/manual') {
     if (typeof body !== 'string') return true;
     try {
@@ -223,7 +229,9 @@ export const customInstance = async <T>(
     apartment &&
     !['GET', 'HEAD'].includes(options.method?.toUpperCase() ?? 'GET');
   const receipt =
-    writing && business && needsPaymentCheck(url, options.body)
+    writing &&
+    business &&
+    (bound?.receipt || needsPaymentCheck(url, options.body))
       ? markPayment(business.membershipId, bound?.receipt)
       : undefined;
 

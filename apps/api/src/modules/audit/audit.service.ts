@@ -26,6 +26,21 @@ export class AuditService {
     private readonly auditsRepository: Repository<OperationAudit>,
   ) {}
 
+  /** 仅允许从当前公寓查询指定单据的复制时间，不向普通成员暴露审计详情。 */
+  statementCopies(id: string) {
+    const current = businessContext.getStore();
+    if (!current) throw new Error('缺少公寓上下文');
+    return this.auditsRepository.find({
+      where: {
+        apartmentId: current.apartmentId,
+        targetId: id,
+        targetType: 'statement',
+        action: 'statement.copy',
+      },
+      select: { id: true, createdAt: true },
+      order: { createdAt: 'DESC', id: 'DESC' },
+    });
+  }
   /** 经营事务从授权上下文取经办身份，登录等账号操作不继承任何公寓。 */
   record(entry: OperationAuditEntry, manager?: EntityManager) {
     const current = businessContext.getStore();

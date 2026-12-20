@@ -31,12 +31,33 @@ const coverage = {
   failedApartmentIds: [],
 };
 
+/** 以同宽原型作为外壳基线。摘要因真实权限覆盖提示可增高。 */
+async function shell(page) {
+  return page.evaluate(() =>
+    ['nav', '#content>header', '.hero', '.quick', '.portfolioSwitch'].map(
+      (selector) => {
+        const el = document.querySelector(selector);
+        const style = getComputedStyle(el);
+        return [
+          selector,
+          el.offsetWidth,
+          selector === '.hero' ? null : el.offsetHeight,
+          style.backgroundColor,
+          style.borderRadius,
+        ];
+      },
+    ),
+  );
+}
+
 /** 拦截生成客户端的 HTTP 请求，校验账号绑定、范围参数、分页和失败后的重新解析。 */
 async function exercise(browser, url, width) {
   const page = await browser.newPage({
     viewport: { width, height: 787 },
     colorScheme: width === 768 ? 'dark' : 'light',
   });
+  await page.goto(new URL('../design/RentalHub.html', import.meta.url).href);
+  const expected = await shell(page);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.setDefaultTimeout(4000);
@@ -55,7 +76,42 @@ async function exercise(browser, url, width) {
       return input.password === 'wrong1'
         ? reject(401)
         : ok({ accessToken: 'example', user: { username: '用户' } });
+    if (req.url().includes('/staff/rooms/')) {
+      assert.equal(req.headers().authorization, 'Bearer bound');
+      assert.equal(req.headers()['x-target-apartment-id'], 'a');
+      if (req.url().includes('/states?')) {
+        const params = new URL(req.url()).searchParams;
+        const from = params.get('from');
+        const start = (Number(params.get('page')) - 1) * 50;
+        return ok({
+          ...coverage,
+          total: 200,
+          items: items.slice(start, start + 50).map((item) => ({
+            ...item,
+            days: Array.from({ length: 14 }, (_, i) => {
+              const day = new Date(Date.parse(from) + 86400000 * i)
+                .toISOString()
+                .slice(0, 10);
+              const past = day < coverage.businessDay;
+              return {
+                ...item.days[0],
+                day,
+                operation: past ? 'UNKNOWN' : 'OPERATING',
+                source: past
+                  ? 'MISSING'
+                  : day === coverage.businessDay
+                    ? 'CURRENT'
+                    : 'PROJECTED',
+              };
+            }),
+          })),
+        });
+      }
+      return ok({ roomNo: '120', floor: 1, area: 25 });
+    }
     assert.equal(req.headers().authorization, 'Bearer example');
+    if (path === 'apartment-session')
+      return ok({ ...apartment, apartmentToken: 'bound' });
     if (path === 'profile') return ok({ username: '用户' });
     if (path === 'apartments') return ok([apartment]);
     if (path === 'apartment-groups')
@@ -145,6 +201,7 @@ async function exercise(browser, url, width) {
   );
   if (process.env.CLIENT_SNAPSHOTS)
     await page.screenshot({
+      animations: 'disabled',
       path: process.env.CLIENT_SNAPSHOTS + '/dashboard-' + width + '.png',
     });
   assert.match(await page.locator('.hero').innerText(), /12,345.67/);
@@ -161,9 +218,29 @@ async function exercise(browser, url, width) {
       ),
       true,
     );
+  assert.deepEqual(await shell(page), expected);
+  const quick = await page.locator('.quick').boundingBox();
+  const hero = await page.locator('.hero').boundingBox();
+  assert.ok(
+    width >= 941
+      ? quick.x >= hero.x + hero.width && quick.y === hero.y
+      : quick.y >= hero.y + hero.height,
+  );
+  assert.equal(await page.locator('nav a').nth(2).innerText(), '招租');
   await checkWidth();
+  await page.getByRole('link', { name: '全部', exact: true }).click();
+  await page.getByRole('link', { name: '房源日历' }).waitFor();
+  await checkWidth();
+  if (process.env.CLIENT_SNAPSHOTS)
+    await page.screenshot({
+      animations: 'disabled',
+      path: process.env.CLIENT_SNAPSHOTS + '/directory-' + width + '.png',
+    });
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: '工作台' }).click();
+  await page.locator('.preview').waitFor();
   const nav = await page.locator('nav').boundingBox();
-  assert.equal(nav.y === 0, width >= 1024);
+  assert.equal(nav.y === 0, width >= 941);
   const trigger = page.locator('.switch');
   await trigger.focus();
   await page.keyboard.press('Enter');
@@ -176,15 +253,56 @@ async function exercise(browser, url, width) {
   await checkWidth();
   if (process.env.CLIENT_SNAPSHOTS)
     await page.screenshot({
+      animations: 'disabled',
       path: process.env.CLIENT_SNAPSHOTS + '/rooms-' + width + '.png',
     });
   const floor = page.locator('.floor strong').first();
   const x = (await floor.boundingBox()).x;
   await page.locator('.matrix').evaluate((el) => (el.scrollLeft = 320));
-  assert.equal((await floor.boundingBox()).x, x);
+  // 规范要求横滑后楼层列左侧留白从 6 px 收至 2 px。
+  const fixedX =
+    x -
+    Math.min(4, await page.locator('.matrix').evaluate((el) => el.scrollLeft));
+  assert.equal((await floor.boundingBox()).x, fixedX);
+  await page.locator('.matrix').evaluate((el) => (el.scrollLeft = 480));
+  assert.equal((await floor.boundingBox()).x, fixedX);
+  assert.ok(
+    await page
+      .locator('.matrix button')
+      .first()
+      .evaluate(
+        (el) => el.scrollHeight <= el.clientHeight && el.clientHeight === 44,
+      ),
+  );
   await page.locator('.matrix button').last().click();
   await page.getByRole('dialog', { name: '房间详情' }).waitFor();
+  await page.getByText(/25 ㎡/).waitFor();
+  assert.equal(await page.getByText('编辑房间').count(), 0);
   await page.getByRole('button', { name: '关闭' }).click();
+  await page.getByRole('button', { name: '日历', exact: true }).click();
+  await page.getByLabel('日历起始日').fill('2026-12-19');
+  await page.getByText('缺记录').first().waitFor();
+  await page.getByText('01-01', { exact: false }).first().waitFor();
+  await checkWidth();
+  if (process.env.CLIENT_SNAPSHOTS)
+    await page.screenshot({
+      animations: 'disabled',
+      path: process.env.CLIENT_SNAPSHOTS + '/calendar-' + width + '.png',
+    });
+  const row = page.locator('.calendar tbody th').first();
+  const heading = page.locator('.calendar thead th').nth(1);
+  const left = (await row.boundingBox()).x;
+  const top = (await heading.boundingBox()).y;
+  await page.locator('.calendar').evaluate((el) => el.scrollTo(256, 240));
+  assert.ok(Math.abs((await row.boundingBox()).x - left) <= 5);
+  assert.ok(Math.abs((await heading.boundingBox()).y - top) <= 5);
+  await page.getByText('下一页').click();
+  await page.getByText(/第 2 页/).waitFor();
+  await page.getByRole('button', { name: '列表', exact: true }).click();
+  await page.getByLabel('搜索公寓或房号').fill('1001');
+  await page.getByText('匹配 1 间').waitFor();
+  await checkWidth();
+  await page.getByRole('button', { name: '速览', exact: true }).click();
   await trigger.click();
   await page.getByRole('button', { name: /空组合/ }).click();
   await page.getByText(/当前组合为空/).waitFor();
@@ -219,7 +337,7 @@ const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 try {
   const browser = await chromium.launch();
   try {
-    for (const width of [320, 390, 768, 1440])
+    for (const width of [320, 390, 768, 940, 941, 1440])
       await exercise(browser, server.resolvedUrls.local[0], width);
   } finally {
     await browser.close();

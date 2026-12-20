@@ -4,6 +4,8 @@ import { PaymentMethod } from '../../../shared/payment-method.enum';
 
 /** 付款记录列表查询参数 */
 export class ListDisbursementsQueryDto extends PaginationQueryDto {
+  @IsOptional() @IsUUID() disbursementId?: string;
+  @IsOptional() @IsUUID() requestId?: string;
   /** 所属公寓 ID */
   @IsOptional()
   @IsUUID()

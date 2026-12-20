@@ -1,3 +1,4 @@
+import { PaymentActions } from './Details';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { paymentsControllerList } from '@rental-hub/api-client';
@@ -10,6 +11,7 @@ import { methods } from './MethodField';
 export default function Receipts({ initialId }: { initialId?: string }) {
   const { scope, refresh } = useScope();
   const [id, setId] = useState(initialId ?? scope.apartments[0]?.apartmentId);
+  const [selected, select] = useState('');
   const [page, setPage] = useState(1);
   const query = useQuery({
     queryKey: [...scope.queryKey, id, 'payments', page],
@@ -63,6 +65,13 @@ export default function Receipts({ initialId }: { initialId?: string }) {
                 })}{' '}
                 {p.reversedAt ? '已冲正' : ''}
               </p>
+              <button
+                aria-expanded={selected === p.id}
+                onClick={() => select(selected === p.id ? '' : p.id)}
+              >
+                {selected === p.id ? '收起流水' : '查看收退详情'}
+              </button>
+              {selected === p.id && <PaymentActions id={id} row={p} />}
               <small>请求号 {p.requestId ?? '—'}</small>
             </article>
           ))}

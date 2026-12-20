@@ -22,7 +22,11 @@ export default function Notice({
   return (
     <section className="card notice" role={error ? 'alert' : 'status'}>
       {message ?? reason}
-      {retry && <button onClick={retry}>重新加载</button>}
+      {retry && (
+        <button type="button" onClick={retry}>
+          重新加载
+        </button>
+      )}
     </section>
   );
 }

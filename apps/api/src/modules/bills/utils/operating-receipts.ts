@@ -3,7 +3,7 @@
  * 原款退款的分摊为负数，在退款发生日扣除其中的经营部分。
  */
 const leaseReceiptsSql = `
-  SELECT p."leaseId", p."paidAt" AS "occurredAt",
+  SELECT p.id AS "transactionId",p.id AS "paymentId",p."leaseId", p."paidAt" AS "occurredAt",
          p.amount - COALESCE((
            SELECT SUM(a.amount) FROM payment_allocations a
            JOIN bills b ON b.id = a."billId"
@@ -11,7 +11,7 @@ const leaseReceiptsSql = `
          ), 0) AS amount
   FROM payments p
   UNION ALL
-  SELECT p."leaseId", f."refundedAt" AS "occurredAt",
+  SELECT f.id AS "transactionId",p.id AS "paymentId",p."leaseId", f."refundedAt" AS "occurredAt",
          -f.amount - COALESCE((
            SELECT SUM(a.amount) FROM payment_allocations a
            JOIN bills b ON b.id = a."billId"
@@ -21,10 +21,10 @@ const leaseReceiptsSql = `
 `;
 
 export const operatingReceiptEntriesSql = `
-  SELECT l."roomId", cash."occurredAt", cash.amount FROM (${leaseReceiptsSql}) cash
+  SELECT l."roomId", cash."occurredAt", cash.amount,cash."transactionId",cash."paymentId" FROM (${leaseReceiptsSql}) cash
   JOIN leases l ON l.id = cash."leaseId"
   WHERE NOT EXISTS (SELECT FROM lease_import_handovers h WHERE h."leaseId"=l.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED')
   UNION ALL
-  SELECT b."roomId", b."depositPaidAt", b."depositAmount" FROM bookings b
+  SELECT b."roomId", b."depositPaidAt", b."depositAmount",b.id,NULL::uuid FROM bookings b
   WHERE b."depositAmount" IS NOT NULL AND b."paymentId" IS NULL
 `;

@@ -1,6 +1,8 @@
+import LeaseDetails from './LeaseDetails';
+import type { WorkspaceLeasesQueryDtoView } from '@rental-hub/api-client';
 import { useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { LeaseRowDto } from '@rental-hub/api-client';
 import { useScope } from '../../auth/useScope';
 import Drawer from '../../components/Drawer';
@@ -12,16 +14,23 @@ import Checkout from '../checkouts/Checkout';
 export default function LeasesPage() {
   const { scope, refresh, can, label } = useScope();
   const navigate = useNavigate();
-  const [plans, setPlans] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const view: WorkspaceLeasesQueryDtoView =
+    (['EXPIRING', 'CHECKOUT', 'ALL'] as const).find(
+      (key) => params.get('view') === key,
+    ) ?? 'OCCUPIED';
+  const [detail, setDetail] = useState<LeaseRowDto>();
+  const [keyword, search] = useState('');
   const [lease, setLease] = useState<LeaseRowDto>();
   const query = useInfiniteQuery({
-    queryKey: [...scope.queryKey, 'leases', plans],
+    queryKey: [...scope.queryKey, 'leases', view, keyword],
     initialPageParam: '',
     queryFn: async ({ pageParam, signal }) =>
       (
         await scope.workspace.leases(
           {
-            view: plans ? 'CHECKOUT' : 'OCCUPIED',
+            view,
+            keyword: keyword || undefined,
             cursor: pageParam || undefined,
           },
           signal,
@@ -34,13 +43,46 @@ export default function LeasesPage() {
   return (
     <div className="stack">
       <div className="line toolbar">
-        <strong>
-          {plans ? '预约退房' : '在履租约'} · {page?.total ?? '—'}
-        </strong>
-        <button aria-pressed={plans} onClick={() => setPlans(!plans)}>
-          {plans ? '全部在履' : '只看预约退房'}
-        </button>
+        <strong>租约 · {page?.total ?? '—'}</strong>
+        {(
+          [
+            ['OCCUPIED', '在履'],
+            ['CHECKOUT', '只看预约退房'],
+            ['EXPIRING', '即将到期'],
+            ['ALL', '全部租约'],
+          ] as const
+        ).map(([key, title]) => (
+          <button
+            key={key}
+            aria-pressed={view === key}
+            onClick={() =>
+              setParams(
+                { ...Object.fromEntries(params), view: key },
+                { replace: true },
+              )
+            }
+          >
+            {title}
+          </button>
+        ))}
       </div>
+      <input
+        aria-label="搜索租约"
+        placeholder="搜索房号、租客或合同号"
+        value={keyword}
+        onChange={(e) => search(e.target.value)}
+      />
+      {detail && (
+        <Drawer
+          title="租约详情"
+          onClose={() => {
+            setDetail(undefined);
+            void query.refetch();
+          }}
+        >
+          <LeaseDetails row={detail} today={page.businessDay} />
+        </Drawer>
+      )}
       {scope.apartments.map((member) => (
         <CashRecovery key={member.membershipId} member={member} />
       ))}
@@ -70,8 +112,11 @@ export default function LeasesPage() {
                 <p>
                   {row.startDate} 至 {row.endDate ?? '无固定期限'}
                 </p>
+                {row.expiring && <strong>即将到期</strong>}
+                {!row.occupiesRoom && <small>已结束</small>}
                 {row.checkoutDate && <p>预约退房 · {row.checkoutDate}</p>}
                 <div className="line">
+                  <button onClick={() => setDetail(row)}>租约详情</button>
                   {can(row.apartmentId, 'bill:view') && (
                     <button
                       onClick={() =>
@@ -88,7 +133,7 @@ export default function LeasesPage() {
                       查看账单
                     </button>
                   )}
-                  {can(row.apartmentId, 'lease:manage') && (
+                  {row.occupiesRoom && can(row.apartmentId, 'lease:manage') && (
                     <button onClick={() => setLease(row)}>
                       {row.checkoutDate ? '办理退房' : '预约退房'}
                     </button>

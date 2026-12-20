@@ -90,6 +90,7 @@ export default function Checkout({
     quote.mutate({
       finalWaterReading: Number(fields.get('water')),
       finalPowerReading: Number(fields.get('power')),
+      inspectionNote: (fields.get('inspection') as string) || undefined,
       damageDeduction: Number(fields.get('damage')),
       rentSettlementMode: daily ? 'DAILY' : 'MONTHLY',
       dailyRent: daily ? Number(fields.get('daily')) : undefined,
@@ -194,6 +195,10 @@ export default function Checkout({
                       />
                     </label>
                   </div>
+                  <label>
+                    交接验收说明
+                    <input name="inspection" />
+                  </label>
                   <label>
                     定损扣款（元）
                     <input

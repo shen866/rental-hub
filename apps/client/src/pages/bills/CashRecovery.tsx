@@ -56,15 +56,23 @@ export default function CashRecovery({
     <section className="card stack" role="alert">
       <strong>
         {label(member.apartmentId, member.name)} ·{' '}
-        {receipt.kind === 'collection' ? '收款' : '退房结算'}
+        {
+          {
+            posting: receipt.kind === 'posting' ? receipt.operation : '',
+            collection: '收款',
+            booking: '预订定金',
+            transfer: '换房',
+            settlement: '退房结算',
+          }[receipt.kind]
+        }
         结果待核对
       </strong>
       <span>
         {money(receipt.amount)}{' '}
-        {receipt.kind === 'collection' && methods[receipt.method]}
+        {'method' in receipt && receipt.method && methods[receipt.method]}
       </span>
       <small>
-        {receipt.kind === 'collection'
+        {'requestId' in receipt
           ? '请求号 ' + receipt.requestId
           : '租约 ' + receipt.leaseId}
       </small>
@@ -77,15 +85,24 @@ export default function CashRecovery({
       {check.data && !check.data.matched && (
         <>
           <small>尚未查到对应记录，请确认原交易状态，不要重复收付。</small>
-          {receipt.kind === 'settlement' &&
-            can(apartmentId, 'lease:manage') && (
-              <button
-                disabled={reopen.isPending || check.isPending}
-                onClick={() => reopen.mutate(receipt.attempt)}
-              >
-                核实租约并重新准备结算
-              </button>
-            )}
+          {receipt.kind === 'posting' && (
+            <small>
+              请在原单 {receipt.targetId} 按原金额和方式重试，沿用原交易标识。
+            </small>
+          )}
+          {receipt.kind === 'booking' && (
+            <small>
+              在招租页选择原房间，按原资料和金额重新预订，将复用原请求号。
+            </small>
+          )}
+          {'attempt' in receipt && can(apartmentId, 'lease:manage') && (
+            <button
+              disabled={reopen.isPending || check.isPending}
+              onClick={() => reopen.mutate(receipt.attempt)}
+            >
+              核实租约并重新准备结算
+            </button>
+          )}
           {receipt.kind === 'collection' &&
             can(apartmentId, 'payment:collect') && (
               <button

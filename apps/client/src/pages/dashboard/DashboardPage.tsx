@@ -1,5 +1,16 @@
+import Drawer from '../../components/Drawer';
+import { Button, Info, ListRow } from '../../components/ui/Controls';
+import {
+  Overview,
+  ApartmentCard,
+  ApartmentSummary,
+  ActionGrid,
+} from '../../components/business/Cards';
+import Tasks from './Tasks';
+import { useContext, useState } from 'react';
+import { Entry } from '../../auth/entry';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import Notice from '../../components/Notice';
 import { money } from '../../lib/money';
@@ -8,6 +19,9 @@ import { useRooms } from '../rooms/useRooms';
 
 /** 金额及数量按各自覆盖范围展示，缺失指标不填零。 */
 export default function DashboardPage() {
+  const navigate = useNavigate();
+  const [task, show] = useState('');
+  const open = useContext(Entry);
   const { scope, selection, refresh, label } = useScope();
   const summary = useQuery({
     queryKey: [...scope.queryKey, 'summary'],
@@ -20,33 +34,117 @@ export default function DashboardPage() {
   if (!data) return <Notice message="正在加载工作台…" />;
   if (!data.scopeCount)
     return (
-      <Notice
-        message={
-          selection.type === 'GROUP'
-            ? '当前组合为空或没有可查看的公寓'
-            : '暂无可查看的公寓，请确认成员权限'
-        }
-      />
+      <div className="stack">
+        <Notice
+          message={
+            selection.type === 'GROUP'
+              ? '当前组合为空或没有可查看的公寓'
+              : '暂无可查看的公寓，请确认成员权限'
+          }
+        />
+        <div className="pair">
+          <button className="primary" onClick={() => open('create')}>
+            新建公寓
+          </button>
+          <button className="option" onClick={() => open('join')}>
+            加入公寓
+          </button>
+        </div>
+      </div>
     );
+
+  const go = (to: string) => () => {
+    void navigate(to);
+  };
+  const tasks = () => show('tasks');
+  const selected = data.apartments.find((a) => a.apartmentId === task);
+  const vacant = '/rooms?view=list&tone=vacant';
   const metrics = [
     {
-      name: '空置房间',
+      label: '空置房间',
       value: data.vacant + ' 间',
       count: data.roomScopeCount,
+      onClick: go(vacant),
     },
     {
-      name: '待收金额',
-      value: money(data.collectibleAmount),
+      label: '待收金额',
+      value: money(data.collectibleAmount).replace(/\.00$/, ''),
       count: data.billScopeCount,
+      onClick: go('/bills'),
     },
     {
-      name: '近期到期',
+      label: '近期到期',
       value: data.expiring + ' 份',
       count: data.leaseScopeCount,
+      onClick: go('/leases?view=EXPIRING'),
     },
-  ];
+  ].map((m) => ({
+    ...m,
+    value: m.count ? m.value : '—',
+    coverage: !m.count
+      ? '暂无可用数据'
+      : m.count < data.scopeCount
+        ? '覆盖 ' + m.count + ' 栋'
+        : undefined,
+  }));
+  const todo = (
+    <>
+      <ListRow
+        icon="ExclamationCircle"
+        title="出账异常"
+        description="检查并重试"
+        onClick={go('/meters')}
+      />
+      <ListRow
+        icon="Meter"
+        title="水电抄表"
+        description="待录入读数"
+        onClick={go('/meters')}
+      />
+      <ListRow
+        icon="Visit"
+        title="带看安排"
+        description="待跟进"
+        onClick={go('/recruit?view=visits')}
+      />
+      <ListRow
+        icon="Bill"
+        title="账单收款"
+        description={
+          data.billScopeCount && data.collectibleCount !== undefined
+            ? data.collectibleCount + ' 笔待收'
+            : undefined
+        }
+        tail={metrics[1].value}
+        onClick={go('/bills')}
+      />
+      <ListRow
+        icon="Wrench"
+        title="工单处理"
+        description="维修与跟进"
+        onClick={go('/orders')}
+      />
+      <ListRow
+        icon="Receipt"
+        title="退房结算"
+        description="计划退房"
+        tail={
+          data.leaseScopeCount && data.plannedCheckouts !== undefined
+            ? data.plannedCheckouts + ' 项'
+            : '—'
+        }
+        onClick={go('/leases?view=CHECKOUT')}
+      />
+      <ListRow
+        icon="Book"
+        title="意向签约"
+        description="已预订待签约"
+        onClick={go('/recruit?view=bookings')}
+      />
+    </>
+  );
   return (
-    <div className="stack">
+    <>
       {data.partial && (
         <Notice
           message={
@@ -57,67 +155,154 @@ export default function DashboardPage() {
           retry={refresh}
         />
       )}
-      <section className="hero">
-        <div className="line">
-          <h2>今日待办</h2>
-          <time>{data.businessDay}</time>
-        </div>
-        <div className="metrics">
-          {metrics.map((m) => (
-            <div key={m.name}>
-              {m.name}
-              <strong>{m.count ? m.value : '—'}</strong>
-              {m.count < data.scopeCount && (
-                <small>
-                  {m.count ? '覆盖 ' + m.count + ' 栋' : '暂无可用数据'}
-                </small>
-              )}
+      <div className="dash">
+        <Overview metrics={metrics} onTasks={tasks} />
+        <ActionGrid
+          quick
+          items={[
+            {
+              icon: 'Charge',
+              label: '登记收款',
+              count: data.billScopeCount ? data.collectibleCount : undefined,
+              onClick: go('/bills'),
+            },
+            {
+              icon: 'Sign',
+              label: '创建租约',
+              onClick: go('/recruit?view=sign'),
+            },
+            { icon: 'Meter', label: '水电抄表', onClick: go('/meters') },
+            { icon: 'Tasks', label: '工单与退房', onClick: tasks },
+          ]}
+        />
+        <div style={{ minWidth: 0 }}>
+          <div className="heading" style={{ marginTop: 0 }}>
+            <div className="flex">
+              <h2>公寓</h2>
+              <span className="summary">
+                {data.apartments.length} 栋
+                {data.roomScopeCount === data.apartments.length
+                  ? ' · ' + data.rooms + ' 间 · ' + data.vacant + ' 空'
+                  : ''}
+              </span>
             </div>
-          ))}
+            <div className="actions">
+              <Button variant="link" onClick={() => open('groups')}>
+                管理组合
+              </Button>
+              <Button icon="Add" onClick={() => open('create')}>
+                新建公寓
+              </Button>
+            </div>
+          </div>
+          {(rooms.error || rooms.last?.partial) && (
+            <Notice message="房态加载不完整" retry={refresh} />
+          )}
+          <div className="apartments">
+            {data.apartments.map((a) => {
+              const items = rooms.byApartment.get(a.apartmentId);
+              const add =
+                a.rooms === 0 &&
+                scope.apartments.some(
+                  (m) =>
+                    m.apartmentId === a.apartmentId &&
+                    m.permissions.some((p) => p === '*' || p === 'room:manage'),
+                );
+              return (
+                <ApartmentCard
+                  key={a.apartmentId}
+                  title={label(a.apartmentId, a.apartmentName)}
+                  total={a.rooms}
+                  vacant={a.vacant}
+                  status={a.rooms === 0 ? '待建房' : undefined}
+                  onOpen={() => show(a.apartmentId)}
+                  preview={items && <RoomMatrix rooms={items} />}
+                  onRooms={
+                    items
+                      ? go('/rooms#apt-' + a.apartmentId)
+                      : add
+                        ? go('/rooms?view=new&apt=' + a.apartmentId)
+                        : undefined
+                  }
+                />
+              );
+            })}
+          </div>
+          {rooms.loading && !rooms.error && (
+            <small role="status">正在加载房态…</small>
+          )}
         </div>
-      </section>
-      <div className="line">
-        <h2>公寓 · {data.apartments.length} 栋</h2>
-        <Link to="/rooms">房间速览 ›</Link>
+        <div className="aside">
+          <div className="card panel">
+            <h2>待办事务</h2>
+            {todo}
+          </div>
+          <div className="card panel">
+            <h2>房源</h2>
+            <ListRow
+              icon="Grid"
+              title="房间速览"
+              description={
+                data.roomScopeCount
+                  ? data.rooms -
+                    data.vacant +
+                    ' 间在租 · ' +
+                    data.vacant +
+                    ' 间空置'
+                  : undefined
+              }
+              onClick={go('/rooms')}
+            />
+            <ListRow
+              icon="Calendar"
+              title="房源日历"
+              description="查看历史与未来房态"
+              onClick={go('/rooms?view=calendar')}
+            />
+          </div>
+        </div>
       </div>
-      {(rooms.error || rooms.last?.partial) && (
-        <Notice message="房态加载不完整" retry={refresh} />
+      {task === 'tasks' && (
+        <Drawer title="待办事务" onClose={() => show('')}>
+          <div>
+            {todo}
+            <ListRow
+              title="应付与支出"
+              icon="Outgo"
+              onClick={go('/expenses')}
+            />
+            <ListRow
+              title="经营月报"
+              icon="Histogram"
+              onClick={go('/ledger')}
+            />
+          </div>
+        </Drawer>
       )}
-      <div className="cards">
-        {data.apartments.map((a) => {
-          const items = rooms.byApartment.get(a.apartmentId);
-          return (
-            <article key={a.apartmentId} className="card line">
-              <div>
-                <h3>{label(a.apartmentId, a.apartmentName)}</h3>
-                {a.rooms !== undefined && (
-                  <p>
-                    {a.rooms} 间 · 空置 {a.vacant}
-                  </p>
-                )}
-                {a.collectibleAmount !== undefined && (
-                  <p>
-                    待收 <b>{money(a.collectibleAmount)}</b>
-                  </p>
-                )}
-                {a.expiring !== undefined && <p>近期到期 {a.expiring} 份</p>}
-              </div>
-              {items && (
-                <Link
-                  className="preview"
-                  to={'/rooms#apt-' + a.apartmentId}
-                  aria-label={'查看' + a.apartmentName + '房间速览'}
-                >
-                  <RoomMatrix rooms={items} />
-                </Link>
-              )}
-            </article>
-          );
-        })}
-      </div>
-      {rooms.loading && !rooms.error && (
-        <small role="status">正在加载房态…</small>
+      {selected && (
+        <Drawer
+          title={label(task, selected.apartmentName)}
+          onClose={() => show('')}
+          grouped
+        >
+          {selected.rooms !== undefined && selected.vacant !== undefined && (
+            <ApartmentSummary
+              place={selected.apartmentName}
+              total={selected.rooms}
+              vacant={selected.vacant}
+            />
+          )}
+          {selected.collectibleAmount !== undefined && (
+            <Info label="待收">{money(selected.collectibleAmount)}</Info>
+          )}
+          {selected.expiring !== undefined && (
+            <Info label="近期到期">{selected.expiring} 份</Info>
+          )}
+          {scope.apartments.some((m) => m.apartmentId === task) && (
+            <Tasks id={task} />
+          )}
+        </Drawer>
       )}
-    </div>
+    </>
   );
 }
