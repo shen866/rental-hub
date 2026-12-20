@@ -153,7 +153,12 @@ export default function ManagementShell({
               <Notice message="正在验证账号…" />
             ) : (
               <OperatingView
-                key={version + permission + (apartmentFilter ?? '')}
+                key={
+                  version +
+                  permission +
+                  (apartmentFilter ?? '') +
+                  (pathname === '/recruit' ? search : '')
+                }
                 apartmentFilter={apartmentFilter}
                 permission={permission}
                 selection={selection}

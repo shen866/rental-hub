@@ -262,7 +262,17 @@ export default function RecruitPage() {
     fromRoom?.apartmentId ?? scope.apartments[0]?.apartmentId,
   );
   const member = scope.apartments.find((a) => a.apartmentId === id);
-  const [tab, setTab] = useState(fromRoom?.booking ? '预订' : '可带看');
+  const [tab, setTab] = useState(
+    fromRoom?.booking
+      ? '预订'
+      : member && can(id, 'lease:view')
+        ? intent === 'visits'
+          ? '预约带看'
+          : intent === 'bookings'
+            ? '预订'
+            : '可带看'
+        : '可带看',
+  );
 
   const [page, setPage] = useState(1);
   const [selection, select] = useState<Selection>();
@@ -294,7 +304,11 @@ export default function RecruitPage() {
   const today = rooms.last?.businessDay;
   if (!today || rooms.loading) return <LoadingState>加载房态中…</LoadingState>;
   const all = rooms.byApartment.get(id) ?? [];
-  const filtered = all.filter(available);
+  const directOnly =
+    intent === 'sign' || (intent === 'reserve' && can(id, 'payment:collect'));
+  const filtered = all.filter(
+    (r) => available(r) && (!directOnly || r.days[0].signing === 'DIRECT'),
+  );
   return (
     <div className="stack">
       <div className="controlField">

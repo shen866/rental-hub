@@ -217,7 +217,7 @@ try {
   await page.reload();
   await see('开业组合');
   await tab('工作台');
-  await see('公寓 · 2 栋');
+  await page.locator('.heading .summary').filter({ hasText: '2 栋' }).waitFor();
   await page
     .locator('.building .stats')
     .filter({ hasText: /5 间.*空置 5/ })

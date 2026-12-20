@@ -40,6 +40,25 @@ const coverage = {
   failedApartmentIds: [],
 };
 
+/** 以同宽原型作为外壳基线。摘要因真实权限覆盖提示可增高。 */
+async function shell(page) {
+  return page.evaluate(() =>
+    ['nav', '#content>header', '.hero', '.quick', '.portfolioSwitch'].map(
+      (selector) => {
+        const el = document.querySelector(selector);
+        const style = getComputedStyle(el);
+        return [
+          selector,
+          el.offsetWidth,
+          selector === '.hero' ? null : el.offsetHeight,
+          style.backgroundColor,
+          style.borderRadius,
+        ];
+      },
+    ),
+  );
+}
+
 /** 拦截生成客户端的 HTTP 请求，校验账号绑定、范围参数、分页和失败后的重新解析。 */
 async function exercise(browser, url, width) {
   const page = await browser.newPage({
@@ -204,6 +223,8 @@ async function exercise(browser, url, width) {
     }
     throw Error(path);
   });
+  await page.goto(new URL('../design/RentalHub.html', import.meta.url).href);
+  const expected = await shell(page);
   await page.goto(url);
   await page.getByLabel('手机号或账号').fill('test');
   const password = page.getByLabel('密码');
@@ -241,6 +262,15 @@ async function exercise(browser, url, width) {
       ),
       true,
     );
+  assert.deepEqual(await shell(page), expected);
+  const quick = await page.locator('.quick').boundingBox();
+  const hero = await page.locator('.hero').boundingBox();
+  assert.ok(
+    width >= 941
+      ? quick.x >= hero.x + hero.width && quick.y === hero.y
+      : quick.y >= hero.y + hero.height,
+  );
+  assert.equal(await page.locator('nav a').nth(2).innerText(), '招租');
   await checkWidth();
   const tab = (name) => page.getByRole('link', { name, exact: true }).click();
   const press = (name) =>
@@ -285,7 +315,7 @@ async function exercise(browser, url, width) {
   await page.getByRole('link', { name: '工作台' }).click();
   await page.locator('.preview').waitFor();
   const nav = await page.locator('nav').boundingBox();
-  assert.equal(nav.y === 0, width >= 1024);
+  assert.equal(nav.y === 0, width >= 941);
   const trigger = page.locator('.switch');
   await trigger.focus();
   await page.keyboard.press('Enter');
@@ -378,7 +408,7 @@ const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 try {
   const browser = await chromium.launch();
   try {
-    for (const width of [320, 390, 768, 1440])
+    for (const width of [320, 390, 768, 940, 941, 1440])
       await exercise(browser, server.resolvedUrls.local[0], width);
   } finally {
     await browser.close();

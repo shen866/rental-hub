@@ -56,7 +56,9 @@ export default function RoomsPage() {
     params.get('view') === 'new' ? 'new' : undefined,
   );
   const [keyword, setKeyword] = useState('');
-  const [tone, setTone] = useState('');
+  const [tone, setTone] = useState(
+    params.get('tone') === 'vacant' ? 'vacant' : '',
+  );
   const [selected, setSelected] = useState<{
     room: WorkspaceRoomDto;
     day: RoomDayDto;

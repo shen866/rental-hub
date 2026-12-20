@@ -45,6 +45,7 @@ try {
   const open = async (name) => {
     await tab('全部');
     await tab(name);
+    await page.getByRole('heading', { name, exact: true, level: 1 }).waitFor();
     if (name !== '经营月报')
       await page.getByLabel('办理公寓', { exact: true }).selectOption(APT);
   };

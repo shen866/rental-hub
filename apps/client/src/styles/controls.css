@@ -1943,7 +1943,7 @@ dialog.intentPanel {
     transform: translate(-50%, -8px) scale(0.97);
   }
 }
-button.primary:is(.textAction, .labeledAction) {
+:where(button.primary:is(.textAction, .labeledAction)) {
   min-height: 42px;
   border-radius: var(--control-radius);
   padding: 0 16px;
@@ -2108,4 +2108,29 @@ body:has(dialog[open]) #app main {
     animation: none;
   }
 }
-.card{border-radius:var(--card-radius)}
+.card {
+  border-radius: var(--card-radius);
+}
+
+@media (max-width: 940px) {
+  .heading button.primary {
+    padding: 0;
+  }
+}
+.heading .flex {
+  flex-wrap: wrap;
+}
+.heading .actions {
+  flex: none;
+}
+.slider {
+  flex: none;
+}
+.rooms button[data-tone] {
+  white-space: nowrap;
+  padding: 0 2px;
+  font-size: 14px;
+}
+.focus:has(button > small:last-child) button {
+  justify-content: flex-start;
+}
