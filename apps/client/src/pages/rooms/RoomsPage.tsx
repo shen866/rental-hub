@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
 import Drawer from '../../components/Drawer';
 import Notice from '../../components/Notice';
+import SignLease from '../leases/SignLease';
 import RoomMatrix from './RoomMatrix';
 import { labels, status } from './status';
 import { useRooms } from './useRooms';
@@ -11,8 +12,9 @@ import { useRooms } from './useRooms';
 export default function RoomsPage() {
   const bar = useRef<HTMLDivElement>(null);
   const { hash } = useLocation();
-  const { refresh, selection } = useScope();
+  const { refresh, selection, can, label } = useScope();
   const pendingHash = useRef(hash);
+  const signed = useRef(false);
   const [selected, setSelected] = useState<string>();
   const { last, byApartment, error, loading } = useRooms();
   const rooms = Array.from(byApartment.values()).flat();
@@ -74,16 +76,22 @@ export default function RoomsPage() {
       {!last.partial && !rooms.length && <Notice message="暂无房间" />}
       {Array.from(byApartment, ([id, items]) => (
         <section key={id} id={'apt-' + id} className="building">
-          <h2>{items[0].apartmentName}</h2>
+          <h2>{label(items[0].apartmentId, items[0].apartmentName)}</h2>
           <RoomMatrix rooms={items} onPick={(r) => setSelected(r.roomId)} />
         </section>
       ))}
       {loading && <small role="status">正在加载更多房间…</small>}
       {room && (
-        <Drawer title="房间详情" onClose={() => setSelected(undefined)}>
+        <Drawer
+          title="房间详情"
+          onClose={() => {
+            setSelected(undefined);
+            if (signed.current) refresh();
+          }}
+        >
           <section className="card">
             <h2>
-              {room.apartmentName} · {room.roomNo}
+              {label(room.apartmentId, room.apartmentName)} · {room.roomNo}
             </h2>
             <p>
               {day?.day} · {labels[status(day)]}
@@ -116,6 +124,16 @@ export default function RoomsPage() {
               </>
             )}
           </section>
+          {day?.signing === 'DIRECT' &&
+            can(room.apartmentId, 'lease:manage') && (
+              <SignLease
+                onSigned={() => {
+                  signed.current = true;
+                }}
+                room={room}
+                today={last.businessDay}
+              />
+            )}
         </Drawer>
       )}
     </div>

@@ -60,7 +60,7 @@ type Target = {
 };
 const binding = Symbol('operating-scope');
 type BoundOptions = RequestInit & {
-  [binding]?: { assertCurrent: () => void; target?: Target };
+  [binding]?: { assertCurrent: () => void; target?: Target; receipt?: string };
 };
 
 /** 绑定保存在请求选项上，orval 展开时保留，发送前剥离。凭证不写入缓存键或持久化存储。 */
@@ -73,9 +73,11 @@ export function scopeBinding(active: () => boolean) {
     if (!active() || generation !== accountGeneration)
       throw new ApiError(409, '经营范围已切换，请刷新', null);
   }
-  function request(target?: Target): RequestInit {
+  function request(target?: Target, receipt?: string): RequestInit {
     assertCurrent();
-    const options: BoundOptions = { [binding]: { assertCurrent, target } };
+    const options: BoundOptions = {
+      [binding]: { assertCurrent, target, receipt },
+    };
     return options;
   }
   return { assertCurrent, request };
@@ -118,23 +120,33 @@ export async function readAuthenticatedFile<T>(
 const activeReceipts = new Set<string>();
 
 /** 网络断开、标签切换或刷新后，先回原公寓核对流水，避免以新请求号重复付款。 */
-function markPayment(membershipId: string) {
+function markPayment(membershipId: string, receipt?: string) {
   const prefix = 'pending:' + membershipId + ':';
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
     if (key?.startsWith(prefix) && activeReceipts.has(key))
       throw new ApiError(409, '正在核对收付款结果，请稍候', null);
+    if (
+      key?.startsWith(prefix) &&
+      receipt &&
+      localStorage.getItem(key) === receipt
+    ) {
+      activeReceipts.add(key);
+      return { key, replay: true };
+    }
     if (key?.startsWith(prefix))
       throw new ApiError(
         409,
-        '上笔收付款结果未知，请前往「管理」的「收支流水」核对后重新进入公寓',
+        receipt
+          ? '上笔收付结果未知，请刷新后核对原交易'
+          : '上笔收付款结果未知，请前往「管理」的「收支流水」核对后重新进入公寓',
         null,
       );
   }
   const key = prefix + crypto.randomUUID();
-  localStorage.setItem(key, new Date().toISOString());
+  localStorage.setItem(key, receipt ?? new Date().toISOString());
   activeReceipts.add(key);
-  return key;
+  return { key, replay: false };
 }
 
 /** 手工支出默认同步付款，只有显式待付的制单可以跳过资金核对。 */
@@ -212,20 +224,20 @@ export const customInstance = async <T>(
     !['GET', 'HEAD'].includes(options.method?.toUpperCase() ?? 'GET');
   const receipt =
     writing && business && needsPaymentCheck(url, options.body)
-      ? markPayment(business.membershipId)
+      ? markPayment(business.membershipId, bound?.receipt)
       : undefined;
 
   let response: Response;
   try {
     response = await fetch(withBase(url), { ...init, headers });
   } catch (error) {
-    if (receipt) activeReceipts.delete(receipt);
+    if (receipt) activeReceipts.delete(receipt.key);
     assertCurrent();
     if (writing) window.dispatchEvent(new Event('apartment-write-uncertain'));
     throw error;
   }
   const body = await parseBody(response);
-  if (receipt) activeReceipts.delete(receipt);
+  if (receipt) activeReceipts.delete(receipt.key);
   assertCurrent();
   if (
     writing &&
@@ -235,7 +247,8 @@ export const customInstance = async <T>(
     window.dispatchEvent(new Event('apartment-write-uncertain'));
     throw new ApiError(response.status, '提交结果未知，请先核对公寓数据', body);
   }
-  if (receipt) localStorage.removeItem(receipt);
+  if (receipt && (response.ok || !receipt.replay))
+    localStorage.removeItem(receipt.key);
   if (!response.ok) {
     if (apartment && response.status === 403)
       window.dispatchEvent(new Event('apartment-forbidden'));

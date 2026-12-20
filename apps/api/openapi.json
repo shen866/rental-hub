@@ -4615,6 +4615,16 @@
             }
           },
           {
+            "name": "requestId",
+            "required": false,
+            "in": "query",
+            "description": "按原收款请求号核对交易结果。",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "apartmentId",
             "required": false,
             "in": "query",

@@ -10,6 +10,8 @@ import type {
   OperatingApartmentDto,
   ResolveOperatingScopeDto,
 } from './generated/models';
+import { cashOperations } from './cash-recovery';
+export { pendingCash } from './cash-recovery';
 import { ApiError, scopeBinding } from './custom-instance';
 
 /** 每个视图独立持有一个会话。切换或关闭后，旧凭证和在途响应同时失效。 */
@@ -100,13 +102,19 @@ function bindTarget(
   binding: ReturnType<typeof scopeBinding>,
 ) {
   const { apartmentId, membershipId, accessVersion, memberVersion } = member;
-  const request = binding.request({
-    apartmentId,
-    membershipId,
-    token,
-    accessVersion,
-    memberVersion,
-  });
+  const options = (receipt?: string) =>
+    binding.request(
+      {
+        apartmentId,
+        membershipId,
+        token,
+        accessVersion,
+        memberVersion,
+      },
+      receipt,
+    );
+  const request = options();
+  const cash = cashOperations(membershipId, options, binding.assertCurrent);
   function queryOptions(key: readonly unknown[]) {
     binding.assertCurrent();
     return {
@@ -114,7 +122,7 @@ function bindTarget(
       query: { queryKey: ['operating', partition, apartmentId, ...key] },
     };
   }
-  return { apartmentId, request, queryOptions };
+  return { apartmentId, request, queryOptions, cash };
 }
 
 /** 只传递当前选择的经营范围，操作权限由各数据接口决定。切换期间的旧响应由绑定请求拦截。 */

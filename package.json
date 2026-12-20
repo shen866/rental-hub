@@ -28,6 +28,7 @@
     "test": "pnpm -r --workspace-concurrency=1 test",
     "test:recognition": "cd apps/api/recognition && node --experimental-strip-types --test --test-concurrency=1 eval/*.test.ts eval/*.test.mjs",
     "test:e2e": "pnpm --filter @rental-hub/api test:e2e",
+    "test:client-cash": "pnpm --filter @rental-hub/client build && E2E_CLIENT_CASH=1 pnpm --filter @rental-hub/api exec jest --config ./test/jest-postgres.cjs --runInBand --runTestsByPath test/client-cash.e2e-spec.ts",
     "test:operations": "pnpm --filter @rental-hub/web build && E2E_OPERATIONS_BROWSER=1 pnpm --filter @rental-hub/api exec jest --config ./test/jest-postgres.cjs --runInBand --runTestsByPath test/operations-browser.e2e-spec.ts test/apartment-browser.e2e-spec.ts",
     "test:load": "RENTAL_LOAD_SECONDS=${RENTAL_LOAD_SECONDS:-300} pnpm --filter @rental-hub/api exec node --expose-gc node_modules/jest/bin/jest.js --config ./test/jest-postgres.cjs --runInBand --runTestsByPath test/load.e2e-spec.ts",
     "test:scale": "for size in ${RENTAL_SCALE:-small medium large}; do RENTAL_SCALE=$size pnpm --filter @rental-hub/api exec jest --config ./test/jest-postgres.cjs --runInBand --runTestsByPath test/scale.e2e-spec.ts || exit 1; done",

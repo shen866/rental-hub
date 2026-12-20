@@ -1,3 +1,4 @@
+import { useIsMutating } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { CloseOutline } from 'antd-mobile-icons';
 
@@ -11,6 +12,7 @@ export default function Drawer({
   children: ReactNode;
   onClose: () => void;
 }) {
+  const busy = useIsMutating() > 0;
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -21,15 +23,18 @@ export default function Drawer({
     <dialog
       ref={ref}
       aria-label={title}
-      onCancel={onClose}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) onClose();
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (!busy && event.target === event.currentTarget) onClose();
       }}
     >
       <div>
         <header>
           <h2>{title}</h2>
-          <button aria-label="关闭" onClick={onClose}>
+          <button disabled={busy} aria-label="关闭" onClick={onClose}>
             <CloseOutline />
           </button>
         </header>

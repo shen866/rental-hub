@@ -244,3 +244,85 @@ test('跨公寓查询沿用组合与账号凭证，切换后不消费上一组�
   await assert.rejects(pending, { status: 409 });
   await assert.rejects(workspace.rooms({}), { status: 409 });
 });
+
+test('收款在发出前断网时，只允许用同一公寓原请求号和原金额重试', async (t) => {
+  const attempts = [];
+  mockApi(t, (id, init) => {
+    assert.equal(id, 'a');
+    if (init.method === 'GET') return ok({ items: [] });
+    attempts.push(JSON.parse(init.body));
+    if (attempts.length === 1) throw Error('offline');
+    return ok([{ id: 'payment' }]);
+  });
+  const scope = await createOperatingSession().select(all);
+  const { cash } = await scope.enter('a');
+  const input = {
+    leaseId: 'lease',
+    requestId: 'original',
+    statementId: 'statement',
+    method: 'CASH',
+    amount: 11.23,
+  };
+  await assert.rejects(cash.collect(input), /offline/);
+  assert.equal((await cash.reconcile()).matched, false);
+  await assert.rejects(cash.collect({ ...input, amount: 22 }), { status: 409 });
+  await assert.rejects(cash.collect({ ...input, requestId: 'other' }), {
+    status: 409,
+  });
+  await cash.collect(input);
+  assert.equal(attempts.length, 2);
+  assert.deepEqual(attempts[1], attempts[0]);
+  assert.equal(storage.size, 1);
+});
+
+test('切换范围后延迟到账的收款只能在原公寓匹配流水，不能误认其他租约', async (t) => {
+  const late = Promise.withResolvers();
+  const input = {
+    leaseId: 'lease',
+    requestId: 'original',
+    statementId: 'statement',
+    method: 'CASH',
+    amount: 101,
+  };
+  let found = false;
+  mockApi(t, (id, init) => {
+    assert.equal(id, 'a');
+    if (init.method === 'GET')
+      return ok({ items: [{ ...input, leaseId: found ? 'lease' : 'other' }] });
+    return late.promise;
+  });
+  const client = createOperatingSession();
+  const previous = await (await client.select(all)).enter('a');
+  const pending = previous.cash.collect(input);
+  await client.select({ type: 'APARTMENT', id: 'b', permission: 'bill:view' });
+  late.resolve(ok([]));
+  await assert.rejects(pending, { status: 409 });
+  await assert.rejects(previous.cash.reconcile(), { status: 409 });
+  const { cash } = await (await client.select(all)).enter('a');
+  assert.equal((await cash.reconcile()).matched, false);
+  found = true;
+  assert.equal((await cash.reconcile()).matched, true);
+  assert.equal(storage.size, 1);
+});
+
+test('退房提交结果未知时，重新准备必须由原租约锁内校验通过', async (t) => {
+  let ready = false;
+  mockApi(t, (_, init) => {
+    if (init.method === 'GET') return ok({ items: [] });
+    if (init.body) throw Error('断网');
+    return ready
+      ? ok([])
+      : Response.json({ message: '已退房' }, { status: 400 });
+  });
+  const { cash } = await (
+    await createOperatingSession().select(all)
+  ).enter('a');
+  await assert.rejects(cash.settle('lease', { expectedNetAmount: 0 }), /断网/);
+  const { receipt } = await cash.reconcile();
+  await assert.rejects(cash.reopen('other'), { status: 409 });
+  await assert.rejects(cash.reopen(receipt.attempt), { status: 400 });
+  assert.equal(storage.size, 2);
+  ready = true;
+  await cash.reopen(receipt.attempt);
+  assert.equal(storage.size, 1);
+});

@@ -8,7 +8,7 @@ import { useRooms } from '../rooms/useRooms';
 
 /** 金额及数量按各自覆盖范围展示，缺失指标不填零。 */
 export default function DashboardPage() {
-  const { scope, selection, refresh } = useScope();
+  const { scope, selection, refresh, label } = useScope();
   const summary = useQuery({
     queryKey: [...scope.queryKey, 'summary'],
     queryFn: async ({ signal }) =>
@@ -89,7 +89,7 @@ export default function DashboardPage() {
           return (
             <article key={a.apartmentId} className="card line">
               <div>
-                <h3>{a.apartmentName}</h3>
+                <h3>{label(a.apartmentId, a.apartmentName)}</h3>
                 {a.rooms !== undefined && (
                   <p>
                     {a.rooms} 间 · 空置 {a.vacant}

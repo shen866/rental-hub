@@ -6,6 +6,8 @@ import LoginPage from './auth/LoginPage';
 import ManagementShell from './components/ManagementShell';
 import DashboardPage from './pages/dashboard/DashboardPage';
 import RoomsPage from './pages/rooms/RoomsPage';
+import BillsPage from './pages/bills/BillsPage';
+import LeasesPage from './pages/leases/LeasesPage';
 import Examples from './components/Examples';
 
 /** 账号切换先清理内存查询，受保护页面只在绑定新凭证后挂载。 */
@@ -34,6 +36,8 @@ export default function App() {
     <Routes>
       <Route element={<ManagementShell onLogout={() => changeAccount(null)} />}>
         <Route index element={<DashboardPage />} />
+        <Route path="bills" element={<BillsPage />} />
+        <Route path="leases" element={<LeasesPage />} />
         <Route path="rooms" element={<RoomsPage />} />
       </Route>
       <Route

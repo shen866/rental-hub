@@ -1,0 +1,103 @@
+import { useMutation } from '@tanstack/react-query';
+import {
+  pendingCash,
+  type OperatingApartmentDto,
+} from '@rental-hub/api-client';
+import { useScope } from '../../auth/useScope';
+import { money } from '../../lib/money';
+import ActionError from '../../components/ActionError';
+import { methods } from './MethodField';
+
+/** 仅在原会员的公寓中核对。查无记录时不创建新请求号。 */
+export default function CashRecovery({
+  member,
+}: {
+  member: OperatingApartmentDto;
+}) {
+  const { scope, refresh, can, label } = useScope();
+  const { membershipId, apartmentId } = member;
+  const check = useMutation({
+    mutationFn: async () => {
+      const target = await scope.enter(apartmentId);
+      return target.cash.reconcile();
+    },
+  });
+  const retry = useMutation({
+    mutationFn: async () => {
+      const target = await scope.enter(apartmentId);
+      const { receipt, matched } = await target.cash.reconcile();
+      if (matched) return;
+      if (
+        receipt.kind === 'collection' &&
+        check.data?.receipt.kind === 'collection' &&
+        receipt.requestId === check.data.receipt.requestId
+      )
+        await target.cash.collect(receipt);
+      else throw Error('交易已变化');
+    },
+  });
+  const reopen = useMutation({
+    mutationFn: async (attempt: string) => {
+      const target = await scope.enter(apartmentId);
+      await target.cash.reopen(attempt);
+    },
+    onSuccess: refresh,
+  });
+  const pending = pendingCash(membershipId);
+  if (check.data?.matched || retry.isSuccess)
+    return (
+      <div role="status">
+        已核对原交易<button onClick={refresh}>完成</button>
+      </div>
+    );
+  if (!pending) return null;
+  const { receipt } = pending;
+  return (
+    <section className="card stack" role="alert">
+      <strong>
+        {label(member.apartmentId, member.name)} ·{' '}
+        {receipt.kind === 'collection' ? '收款' : '退房结算'}
+        结果待核对
+      </strong>
+      <span>
+        {money(receipt.amount)}{' '}
+        {receipt.kind === 'collection' && methods[receipt.method]}
+      </span>
+      <small>
+        {receipt.kind === 'collection'
+          ? '请求号 ' + receipt.requestId
+          : '租约 ' + receipt.leaseId}
+      </small>
+      <button
+        disabled={check.isPending || retry.isPending || reopen.isPending}
+        onClick={() => check.mutate()}
+      >
+        核对原交易
+      </button>
+      {check.data && !check.data.matched && (
+        <>
+          <small>尚未查到对应记录，请确认原交易状态，不要重复收付。</small>
+          {receipt.kind === 'settlement' &&
+            can(apartmentId, 'lease:manage') && (
+              <button
+                disabled={reopen.isPending || check.isPending}
+                onClick={() => reopen.mutate(receipt.attempt)}
+              >
+                核实租约并重新准备结算
+              </button>
+            )}
+          {receipt.kind === 'collection' &&
+            can(apartmentId, 'payment:collect') && (
+              <button
+                disabled={retry.isPending || check.isPending}
+                onClick={() => retry.mutate()}
+              >
+                使用原请求号重试
+              </button>
+            )}
+        </>
+      )}
+      <ActionError error={check.error ?? retry.error ?? reopen.error} />
+    </section>
+  );
+}
