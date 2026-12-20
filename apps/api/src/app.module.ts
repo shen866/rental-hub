@@ -17,6 +17,7 @@ import { RentalPropertiesModule } from './modules/rental-properties/rental-prope
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BillsModule } from './modules/bills/bills.module';
+import { OperatingScopeModule } from './modules/operating-scope/operating-scope.module';
 import { ApartmentGroupsModule } from './modules/apartment-groups/apartment-groups.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { CheckoutsModule } from './modules/checkouts/checkouts.module';
@@ -62,6 +63,7 @@ import { WorkOrderAccountingModule } from './modules/accounting/work-orders-acco
     BillsModule,
     BookingsModule,
     ApartmentGroupsModule,
+    OperatingScopeModule,
     TenantAccountingModule,
     CheckoutsModule,
     LandlordsModule,

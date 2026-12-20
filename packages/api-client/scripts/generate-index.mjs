@@ -80,6 +80,7 @@ export { bindBusiness } from './custom-instance';
 export { bindAccount, readAuthenticatedFile } from './custom-instance';`,
 );
 lines.push(`export * from './generated/migration-sheets';`);
+lines.push(`export * from './operating-session';`);
 lines.push(`export * from './status-tone';`);
 lines.push(`export * from './room-layout';`);
 lines.push(`export * from './expense-labels';`);

@@ -36,6 +36,18 @@ export class ApartmentGroupsService {
       this.one(m, userId, id),
     );
   }
+  /** 仅用于在调用方的读快照内解析组合，成员是否可用由身份域判定。 */
+  async selection(manager: EntityManager, userId: string, id: string) {
+    const [group] = await manager.query<{ version: number; ids: string[] }[]>(
+      `SELECT g.version, ARRAY(SELECT i."apartmentId" FROM apartment_group_items i
+        WHERE i."groupId"=g.id ORDER BY i."sortOrder", i."apartmentId") ids
+       FROM apartment_groups g WHERE g."userId"=$1 AND g.id=$2`,
+      [userId, id],
+    );
+    if (!group) throw missing();
+    return group;
+  }
+
   /** 同一账号的新增与排序共享账号锁，避免排序过程中插入新组合。 */
   create(userId: string, dto: CreateApartmentGroupDto) {
     return this.db.transaction(async (m) => {

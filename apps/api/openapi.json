@@ -5232,6 +5232,41 @@
         "tags": ["ApartmentGroups"]
       }
     },
+    "/api/v1/staff/auth/operating-scope/resolve": {
+      "post": {
+        "operationId": "OperatingScopeController_resolve",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveOperatingScopeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingScopeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "按业务权限解析本人可用的经营范围",
+        "tags": ["OperatingScope"]
+      }
+    },
     "/api/v1/staff/leases": {
       "get": {
         "operationId": "LeasesController_list",
@@ -15921,6 +15956,134 @@
           }
         },
         "required": ["apartmentIds", "version"]
+      },
+      "ResolveOperatingScopeDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": ["ALL", "GROUP", "APARTMENT"],
+            "type": "string",
+            "description": "全部公寓、个人组合或单栋公寓"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "组合或公寓 ID，全部范围不传"
+          },
+          "apartmentIds": {
+            "uniqueItems": true,
+            "description": "页面筛选，省略表示不限制，空数组表示不选任何公寓",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "permission": {
+            "enum": [
+              "bill:adjust",
+              "expense:adjust",
+              "disbursement:pay",
+              "disbursement:correct",
+              "meter:record",
+              "payment:collect",
+              "payment:refund",
+              "checkout:void",
+              "work_order:accept",
+              "master_lease:exit",
+              "ownership:transfer",
+              "contract_photo:delete",
+              "apartment:view",
+              "apartment:manage",
+              "room:view",
+              "room:manage",
+              "lease:view",
+              "lease:manage",
+              "bill:view",
+              "bill:manage",
+              "bill:void",
+              "bill:write_off",
+              "contract:void",
+              "meter:transition_confirm",
+              "deposit:view",
+              "landlord:view",
+              "landlord:manage",
+              "master_lease:view",
+              "master_lease:manage",
+              "expense:view",
+              "expense:manage",
+              "ledger:view",
+              "work_order:view",
+              "work_order:manage",
+              "settings:manage",
+              "user:manage",
+              "role:manage",
+              "import:manage",
+              "data:purge",
+              "data:export",
+              "outbox:replay"
+            ],
+            "type": "string",
+            "description": "预览指定操作的可用公寓，业务接口独立校验所需权限"
+          }
+        },
+        "required": ["type", "permission"]
+      },
+      "OperatingApartmentDto": {
+        "type": "object",
+        "properties": {
+          "apartmentId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "membershipId": {
+            "type": "string"
+          },
+          "memberVersion": {
+            "type": "number"
+          },
+          "accessVersion": {
+            "type": "number"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "apartmentId",
+          "name",
+          "membershipId",
+          "memberVersion",
+          "accessVersion",
+          "permissions"
+        ]
+      },
+      "OperatingScopeDto": {
+        "type": "object",
+        "properties": {
+          "groupVersion": {
+            "type": "number",
+            "description": "仅个人组合返回组合版本"
+          },
+          "apartments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperatingApartmentDto"
+            }
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "sessionVersion": {
+            "type": "number"
+          }
+        },
+        "required": ["apartments", "accountId", "sessionVersion"]
       },
       "MonthlyFixedFeeItemDto": {
         "type": "object",

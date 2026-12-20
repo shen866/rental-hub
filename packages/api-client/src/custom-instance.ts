@@ -23,9 +23,11 @@ let operating:
 export function bindBusiness(session?: typeof operating) {
   operating = session;
 }
+let accountGeneration = 0;
 let pageToken: string | null | undefined;
 export function bindAccount(token: string | null) {
   operating = undefined;
+  accountGeneration++;
   pageToken = token;
 }
 
@@ -49,17 +51,55 @@ function captureSession(checkApartment: boolean) {
   return { token, assertCurrent };
 }
 
+type Target = {
+  apartmentId: string;
+  token: string;
+  membershipId: string;
+  accessVersion: number;
+  memberVersion: number;
+};
+const binding = Symbol('operating-scope');
+type BoundOptions = RequestInit & {
+  [binding]?: { assertCurrent: () => void; target?: Target };
+};
+
+/** 绑定保存在请求选项上，orval 展开时保留，发送前剥离。凭证不写入缓存键或持久化存储。 */
+export function scopeBinding(active: () => boolean) {
+  const session = captureSession(false);
+  const generation = accountGeneration;
+  if (!session.token) throw new ApiError(401, '请先登录', null);
+  function assertCurrent() {
+    session.assertCurrent();
+    if (!active() || generation !== accountGeneration)
+      throw new ApiError(409, '经营范围已切换，请刷新', null);
+  }
+  function request(target?: Target): RequestInit {
+    assertCurrent();
+    const options: BoundOptions = { [binding]: { assertCurrent, target } };
+    return options;
+  }
+  return { assertCurrent, request };
+}
+
 /** 下载或解码完成前发生切换时，丢弃旧会话文件。 */
 export async function readAuthenticatedFile<T>(
   url: string,
   read: (file: Blob) => Promise<T>,
   signal?: AbortSignal,
+  options: RequestInit = {},
 ) {
-  const { token, assertCurrent } = captureSession(true);
-  if (!token || !operating) throw new ApiError(401, '请先进入公寓', null);
+  const bound = (options as BoundOptions)[binding];
+  const { token, assertCurrent: check } = captureSession(!bound);
+  const assertCurrent = bound?.assertCurrent ?? check;
+  assertCurrent();
+  const business = bound ? bound.target : operating;
+  if (!token || !business) throw new ApiError(401, '请先进入公寓', null);
   const response = await fetch(withBase(url), {
     signal,
-    headers: { Authorization: 'Bearer ' + operating.token },
+    headers: {
+      Authorization: 'Bearer ' + business.token,
+      ...targetHeaders(bound?.target),
+    },
   });
   assertCurrent();
   if (response.status === 403)
@@ -121,6 +161,19 @@ function needsPaymentCheck(url: string, body: RequestInit['body']) {
   );
 }
 
+function targetHeaders(target?: Target) {
+  if (!target) return {};
+  return {
+    'X-Target-Apartment-Id': target.apartmentId,
+    'X-Target-Authorization': [
+      target.membershipId,
+      target.memberVersion,
+      target.accessVersion,
+    ].join('/'),
+  };
+}
+
+/** 账号请求和单公寓业务请求分开绑定，显式绑定失败时禁止回退到旧版的全局公寓。 */
 export const customInstance = async <T>(
   url: string,
   options: RequestInit = {},
@@ -129,16 +182,26 @@ export const customInstance = async <T>(
     url.startsWith('/api/v1/staff/') &&
     !url.startsWith('/api/v1/staff/auth/') &&
     !url.startsWith('/api/v1/staff/imports/model');
-  const business = apartment ? operating : undefined;
-  const { token, assertCurrent } = captureSession(
-    apartment || url.endsWith('/auth/apartment-session'),
+  const { [binding]: bound, ...init } = options as BoundOptions;
+  if (bound && apartment !== Boolean(bound.target))
+    throw new ApiError(403, '请求与会话范围不一致', null);
+  const business = apartment ? (bound ? bound.target : operating) : undefined;
+  const { token, assertCurrent: check } = captureSession(
+    !bound && (apartment || url.endsWith('/auth/apartment-session')),
   );
+  const assertCurrent = bound?.assertCurrent ?? check;
+  assertCurrent();
   const headers = new Headers(options.headers);
   const expectedEpoch = headers.get('X-Apartment-Epoch');
   headers.delete('X-Apartment-Epoch');
+  for (const [key, value] of Object.entries(targetHeaders(bound?.target)))
+    headers.set(key, value);
   if (
     apartment &&
-    (!business || !token || (expectedEpoch && expectedEpoch !== business.epoch))
+    (!business ||
+      !token ||
+      (expectedEpoch &&
+        (!('epoch' in business) || expectedEpoch !== business.epoch)))
   )
     throw new ApiError(401, '公寓已切换，请刷新', null);
   const credential = apartment ? business?.token : token;
@@ -154,7 +217,7 @@ export const customInstance = async <T>(
 
   let response: Response;
   try {
-    response = await fetch(withBase(url), { ...options, headers });
+    response = await fetch(withBase(url), { ...init, headers });
   } catch (error) {
     if (receipt) activeReceipts.delete(receipt);
     assertCurrent();

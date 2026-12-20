@@ -106,40 +106,52 @@ export class ApartmentSessionService {
   /** 仅为本人有效关系创建只读统计上下文，不向浏览器签发多套业务令牌。 */
   async summaryScopes(user: User, membershipIds: string[]) {
     const requested = new Set(membershipIds);
-    const members = await this.selections(this.db.manager, user.id);
-    return members
-      .filter((m) => requested.has(m.membershipId))
-      .map((member) => {
-        const {
+    const scopes = await this.operatingScopes(this.db.manager, user);
+    return scopes.filter((m) => requested.has(m.membershipId));
+  }
+
+  /** 在调用方快照内读取成员和授权，每次业务事务仍须锁定、复验并绑定单公寓。 */
+  async operatingScopes(manager: EntityManager, user: User) {
+    const members = await this.selections(manager, user.id);
+    return members.map((member) => {
+      const {
+        apartmentId,
+        membershipId,
+        permissions,
+        accessVersion,
+        memberVersion,
+      } = member;
+      const actor = {
+        id: user.id,
+        claims: {
+          sub: user.id,
+          sessionVersion: user.sessionVersion,
           apartmentId,
           membershipId,
-          permissions,
           accessVersion,
           memberVersion,
-        } = member;
-        const actor = {
-          id: user.id,
-          claims: {
-            sub: user.id,
-            sessionVersion: user.sessionVersion,
-            apartmentId,
-            membershipId,
-            accessVersion,
-            memberVersion,
-          },
-        };
-        const context: BusinessContext = {
-          apartmentId,
-          membershipId,
-          actorId: user.id,
-          authorizeAndBind: async (manager) => {
-            const current = await this.lock(manager, actor, undefined);
-            if (permissions.some((p) => !current.permissions.includes(p)))
-              throw new ForbiddenException('权限已变更');
-          },
-        };
-        return { apartmentId, membershipId, permissions, context };
-      });
+        },
+      };
+      const context: BusinessContext = {
+        apartmentId,
+        membershipId,
+        actorId: user.id,
+        authorizeAndBind: async (manager) => {
+          const current = await this.lock(manager, actor, undefined);
+          if (permissions.some((p) => !current.permissions.includes(p)))
+            throw new ForbiddenException('权限已变更');
+        },
+      };
+      return {
+        apartmentId,
+        membershipId,
+        permissions: permissions.toSorted(),
+        accessVersion,
+        memberVersion,
+        name: member.name,
+        context,
+      };
+    });
   }
 
   /** 每次切换重新校验成员，令牌只存身份与版本，不缓存权限。 */
