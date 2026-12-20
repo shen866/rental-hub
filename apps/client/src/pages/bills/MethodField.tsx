@@ -1,3 +1,4 @@
+import { FormChoice } from '../../components/ui/FormPanels';
 import { type PaymentMethod } from '@rental-hub/api-client';
 
 export const methods: Record<PaymentMethod, string> = {
@@ -9,9 +10,9 @@ export const methods: Record<PaymentMethod, string> = {
 };
 export default function MethodField() {
   return (
-    <label>
+    <div className="controlField">
       收付方式
-      <select name="method" required defaultValue="">
+      <FormChoice fieldTitle="收付方式" name="method" required defaultValue="">
         <option value="" disabled>
           请选择实际方式
         </option>
@@ -20,7 +21,7 @@ export default function MethodField() {
             {label}
           </option>
         ))}
-      </select>
-    </label>
+      </FormChoice>
+    </div>
   );
 }

@@ -1,8 +1,10 @@
+import { AmountInput } from '../../components/ui/Inputs';
+import { Button } from '../../components/ui/Controls';
 import { type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { StatementRowDto, PaymentMethod } from '@rental-hub/api-client';
 import { useScope } from '../../auth/useScope';
-import ActionError from '../../components/ActionError';
+import ActionError from '../../components/business/ActionError';
 import { money } from '../../lib/money';
 import MethodField from './MethodField';
 
@@ -44,7 +46,9 @@ export default function Collection({ row }: { row: StatementRowDto }) {
     return (
       <div role="status">
         已登记收款 {money(payment.variables.amount)}
-        <button onClick={refresh}>完成</button>
+        <Button variant="link" onClick={refresh}>
+          完成
+        </Button>
       </div>
     );
   return (
@@ -59,7 +63,7 @@ export default function Collection({ row }: { row: StatementRowDto }) {
       <fieldset disabled={!payment.isIdle} className="stack">
         <label>
           实收金额（元）
-          <input
+          <AmountInput
             name="amount"
             type="number"
             required
@@ -73,7 +77,7 @@ export default function Collection({ row }: { row: StatementRowDto }) {
         <small>
           请确认已经收到款项。优先核销本单，若余额变化，余款将按账期分摊或转预收。
         </small>
-        <button className="primary">确认登记收款</button>
+        <Button type="submit">确认登记收款</Button>
       </fieldset>
       <ActionError error={payment.error} />
     </form>

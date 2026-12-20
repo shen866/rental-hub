@@ -1,5 +1,5 @@
 import { ApiError } from '@rental-hub/api-client';
-import { useScope } from '../auth/useScope';
+import { useScope } from '../../auth/useScope';
 
 /** 未收到明确结果时引导刷新核对，不自动重发写请求。 */
 export default function ActionError({ error }: { error: unknown }) {

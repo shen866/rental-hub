@@ -1,19 +1,24 @@
+import { LoadingState } from '../components/ui/Layout';
 import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { createOperatingSession } from '@rental-hub/api-client';
-import Notice from '../components/Notice';
+import Notice from '../components/ui/Notice';
 import type { Selection } from './ScopePicker';
 
 /** 每次切换都重新解析授权。摘要在服务端独立检查房源、账单和租约权限。 */
 export default function OperatingView({
   selection,
+  apartmentFilter,
   permission,
   refresh,
+  rename,
 }: {
   selection: Selection;
-  permission: 'bill:view' | 'lease:view' | 'room:view';
+  apartmentFilter: string | null;
+  permission: import('@rental-hub/api-client').ResolveOperatingScopeDto['permission'];
   refresh: () => void;
+  rename: (id: string, name: string) => void;
 }) {
   const client = useQueryClient();
   const [session] = useState(createOperatingSession);
@@ -22,13 +27,20 @@ export default function OperatingView({
   const [error, setError] = useState<unknown>();
   useEffect(() => {
     const { type, id } = selection;
-    void session.select({ type, id, permission }).then(setScope, setError);
+    void session
+      .select({
+        type,
+        id,
+        permission,
+        apartmentIds: apartmentFilter ? [apartmentFilter] : undefined,
+      })
+      .then(setScope, setError);
     return () => {
       session.close();
       client.removeQueries({ queryKey: ['operating'] });
     };
-  }, [client, session, selection, permission]);
+  }, [client, session, selection, permission, apartmentFilter]);
   if (error) return <Notice error={error} retry={refresh} />;
-  if (!scope) return <Notice message="正在加载经营范围…" />;
-  return <Outlet context={{ scope, selection, refresh }} />;
+  if (!scope) return <LoadingState>正在加载经营范围…</LoadingState>;
+  return <Outlet context={{ scope, selection, refresh, rename }} />;
 }

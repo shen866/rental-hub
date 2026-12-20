@@ -1,52 +1,560 @@
+/* RentalHub-Design.html · 基础、语义、组件与布局变量 */
+
 :root {
-  color-scheme: light dark;
-  --bg: light-dark(#f3f6fa, #101722);
-  --paper: light-dark(white, #1b2638);
-  --ink: light-dark(#132342, #eff5ff);
-  --muted: light-dark(#52637b, #b8c5dc);
-  --line: light-dark(#dfe7f2, #35435a);
-  --blue: light-dark(#1459db, #93beff);
-  --tint: light-dark(#e8f1ff, #243c5e);
-  --danger: light-dark(#b31d35, #ff9cad);
-  --action: #1659da;
-  --hero: #1546a1;
-  --radius: 16px;
-  --gap: 12px;
-  --pad: 16px;
+  --page-title: 28px;
+  --section-title: 18px;
+  --row-title: 16px;
+  --body-size: 15px;
+  --control-size: 16px;
+  --caption: 13px;
+  --micro: 12px;
+  --xs: 4px;
+  --sm: 8px;
+  --md: 12px;
+  --lg: 16px;
+  --xl: 20px;
+  --gutter: 20px;
+  --card-pad: 16px;
+  --row-pad: 12px 16px;
+  --card-radius: 16px;
+  --control-radius: 11px;
+  --sheet-radius: 24px;
+  --tag-radius: 6px;
   --hit: 44px;
-  --shadow: 0 2px 7px #13234208;
-  --bar: 68px;
+  --submit: 48px;
+  --selection-shadow: 0 1px 4px #1323421a;
+  --fast: 160ms;
+}
+@media (max-width: 940px) {
+  :root {
+    --page-title: 23px;
+    --gutter: 16px;
+  }
 }
 @media (max-width: 370px) {
   :root {
-    --pad: 12px;
+    --gutter: 12px;
+    --card-pad: 12px;
+    --row-pad: 10px 12px;
+    --row-title: 14px;
   }
 }
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: light;
+}
+/* 1 · 基础色板 */
+:root {
+  --p-gray-0: #ffffff;
+  --p-gray-50: #f3f6fa;
+  --p-gray-100: #e5ebf3;
+  --p-gray-200: #b3c0d3;
+  --p-gray-300: #8798b1;
+  --p-gray-400: #607087;
+  --p-gray-500: #52637b;
+  --p-gray-600: #334259;
+  --p-gray-800: #1c2636;
+  --p-gray-900: #101621;
+  --p-blue-0: #f1f6ff;
+  --p-blue-50: #eaf2ff;
+  --p-blue-100: #c5dafe;
+  --p-blue-200: #8bb6ff;
+  --p-blue-300: #5896ff;
+  --p-blue-400: #3876e9;
+  --p-blue-500: #205ed6;
+  --p-blue-600: #194cb5;
+  --p-blue-800: #243e65;
+  --p-blue-900: #152849;
+  --p-green-0: #eefbf5;
+  --p-green-50: #def5eb;
+  --p-green-100: #b9f2d8;
+  --p-green-200: #80e7bd;
+  --p-green-300: #43ce9d;
+  --p-green-400: #179a72;
+  --p-green-500: #087454;
+  --p-green-600: #075940;
+  --p-green-800: #154639;
+  --p-green-900: #0d3027;
+  --p-amber-0: #fff9ee;
+  --p-amber-50: #fff0d8;
+  --p-amber-100: #ffe3ae;
+  --p-amber-200: #ffcb82;
+  --p-amber-300: #ffab47;
+  --p-amber-400: #e58a1d;
+  --p-amber-500: #945006;
+  --p-amber-600: #783e06;
+  --p-amber-800: #503711;
+  --p-amber-900: #332208;
+  --p-red-0: #fff4f4;
+  --p-red-50: #ffe7e6;
+  --p-red-100: #ffcac5;
+  --p-red-200: #ffaaa5;
+  --p-red-300: #ff7775;
+  --p-red-400: #e34b52;
+  --p-red-500: #b42a32;
+  --p-red-600: #921b2a;
+  --p-red-800: #542328;
+  --p-red-900: #391921;
+  --p-purple-0: #f6f3ff;
+  --p-purple-50: #e8e3fc;
+  --p-purple-100: #e2d9ff;
+  --p-purple-200: #d7c7ff;
+  --p-purple-300: #b092fc;
+  --p-purple-400: #8961de;
+  --p-purple-500: #7042be;
+  --p-purple-600: #503094;
+  --p-purple-800: #382960;
+  --p-purple-900: #231944;
+  --p-teal-0: #effcfc;
+  --p-teal-50: #d9f6f6;
+  --p-teal-100: #b2eeef;
+  --p-teal-200: #74dfe2;
+  --p-teal-300: #34c2c5;
+  --p-teal-400: #0b9b9e;
+  --p-teal-500: #08696c;
+  --p-teal-600: #075456;
+  --p-teal-800: #113f45;
+  --p-teal-900: #0b2e31;
+  --p-indigo-0: #f3f4ff;
+  --p-indigo-50: #e6e9ff;
+  --p-indigo-100: #cdd5ff;
+  --p-indigo-200: #b6bdff;
+  --p-indigo-300: #959aff;
+  --p-indigo-400: #7077dc;
+  --p-indigo-500: #5258bd;
+  --p-indigo-600: #41479f;
+  --p-indigo-800: #2b3266;
+  --p-indigo-900: #1b2047;
+  --p-navy: #204784;
+  --p-plum: #643365;
+  --p-copper: #87431e;
+  --p-forest: #105848;
+  --p-iris: #433d8d;
+  --p-slate: #374766;
+  --p-ink: #17263e;
+  --p-mist: #f2f6ff;
+  --p-cloud: #e6edf6;
+  --p-steel: #38465d;
+  --p-azure: #1e5dd2;
+  --p-royal: #1857cf;
+  --p-midnight: #14263f;
+  --p-scarlet: #db283e;
+  --p-crimson: #ff7e86;
+  --p-sky: #d6ebf7;
+  --p-glow: #82ffe3;
+  --p-veil: #08172f59;
+  --p-shade: #00091699;
+  --p-shadow: #152e5614;
+  --p-nightshadow: #00000045;
+  --p-white: #ffffff;
+}
+/* 2 · 语义与主题 */
+:root {
+  --page: var(--p-gray-50);
+  --surface: var(--p-gray-0);
+  --text: var(--p-ink);
+  --secondary: var(--p-gray-400);
+  --divider: var(--p-gray-100);
+  --track: var(--p-cloud);
+  --placeholder: var(--p-gray-400);
+  --disabled: var(--p-gray-500);
+  --inverse: var(--p-white);
+  --brand: var(--p-blue-500);
+  --accent: var(--p-azure);
+  --selected: var(--p-blue-50);
+  --focus: var(--p-blue-500);
+  --hover: var(--p-blue-600);
+  --pressed: var(--p-blue-800);
+  --mask: var(--p-veil);
+  --drop: var(--p-shadow);
+  --apt: var(--p-navy);
+  --lease: var(--p-plum);
+  --unit: var(--p-copper);
+  --fin: var(--p-forest);
+  --prospect: var(--p-iris);
+  --team: var(--p-slate);
+  --agent: var(--p-sky);
+  --assistant: var(--p-glow);
+  --dashboard: var(--p-royal);
+  --notification: var(--p-scarlet);
+  --banner: var(--p-midnight);
+  --success-fg: var(--p-green-500);
+  --success-bg: var(--p-green-50);
+  --success-border: var(--p-green-100);
+  --success-solid: var(--p-green-500);
+  --success-on: var(--p-green-0);
+  --warning-fg: var(--p-amber-500);
+  --warning-bg: var(--p-amber-50);
+  --warning-border: var(--p-amber-100);
+  --warning-solid: var(--p-amber-500);
+  --warning-on: var(--p-amber-0);
+  --error-fg: var(--p-red-500);
+  --error-bg: var(--p-red-50);
+  --error-border: var(--p-red-100);
+  --error-solid: var(--p-red-500);
+  --error-on: var(--p-red-0);
+  --info-fg: var(--p-azure);
+  --info-bg: var(--p-blue-50);
+  --info-border: var(--p-blue-100);
+  --info-solid: var(--p-blue-500);
+  --info-on: var(--p-blue-0);
+  --neutral-fg: var(--p-gray-500);
+  --neutral-bg: var(--p-cloud);
+  --neutral-border: var(--p-gray-100);
+  --neutral-solid: var(--p-gray-500);
+  --neutral-on: var(--p-gray-0);
+  --booked-fg: var(--p-purple-500);
+  --booked-bg: var(--p-purple-50);
+  --booked-border: var(--p-purple-100);
+  --booked-solid: var(--p-purple-500);
+  --booked-on: var(--p-purple-0);
+  --refund-fg: var(--p-indigo-500);
+  --refund-bg: var(--p-indigo-50);
+  --refund-border: var(--p-indigo-100);
+  --refund-solid: var(--p-indigo-500);
+  --refund-on: var(--p-indigo-0);
+  --deposit-fg: var(--p-teal-500);
+  --deposit-bg: var(--p-teal-50);
+  --deposit-border: var(--p-teal-100);
+  --deposit-solid: var(--p-teal-500);
+  --deposit-on: var(--p-teal-0);
+  --overdue-fg: var(--p-red-600);
+  --occupied-fg: var(--success-fg);
+  --occupied-bg: var(--success-bg);
+  --occupied-solid: var(--success-solid);
+  --occupied-border: var(--success-border);
+  --occupied-on: var(--success-on);
+  --vacant-fg: var(--warning-fg);
+  --vacant-bg: var(--warning-bg);
+  --vacant-solid: var(--warning-solid);
+  --vacant-border: var(--warning-border);
+  --vacant-on: var(--warning-on);
+  --reserved-fg: var(--booked-fg);
+  --reserved-bg: var(--booked-bg);
+  --reserved-solid: var(--booked-solid);
+  --reserved-border: var(--booked-border);
+  --reserved-on: var(--booked-on);
+  --arrival-fg: var(--info-fg);
+  --arrival-bg: var(--info-bg);
+  --arrival-solid: var(--info-solid);
+  --arrival-border: var(--info-border);
+  --arrival-on: var(--info-on);
+  --maintenance-fg: var(--error-fg);
+  --maintenance-bg: var(--error-bg);
+  --maintenance-solid: var(--error-solid);
+  --maintenance-border: var(--error-border);
+  --maintenance-on: var(--error-on);
+  --inactive-fg: var(--neutral-fg);
+  --inactive-bg: var(--neutral-bg);
+  --inactive-solid: var(--neutral-solid);
+  --inactive-border: var(--neutral-border);
+  --inactive-on: var(--neutral-on);
+  --income-fg: var(--success-fg);
+  --income-bg: var(--success-bg);
+  --income-solid: var(--success-solid);
+  --income-border: var(--success-border);
+  --income-on: var(--success-on);
+  --expense-fg: var(--error-fg);
+  --expense-bg: var(--error-bg);
+  --expense-solid: var(--error-solid);
+  --expense-border: var(--error-border);
+  --expense-on: var(--error-on);
+  --due-fg: var(--warning-fg);
+  --due-bg: var(--warning-bg);
+  --due-solid: var(--warning-solid);
+  --due-border: var(--warning-border);
+  --due-on: var(--warning-on);
+  --paid-fg: var(--success-fg);
+  --paid-bg: var(--success-bg);
+  --paid-solid: var(--success-solid);
+  --paid-border: var(--success-border);
+  --paid-on: var(--success-on);
+  --void-fg: var(--neutral-fg);
+  --void-bg: var(--neutral-bg);
+  --void-solid: var(--neutral-solid);
+  --void-border: var(--neutral-border);
+  --void-on: var(--neutral-on);
+  --overdue-bg: var(--error-bg);
+  --overdue-solid: var(--error-solid);
+  --overdue-border: var(--error-border);
+  --overdue-on: var(--error-on);
+  --series-1: var(--p-blue-500);
+  --series-2: var(--p-teal-500);
+  --series-3: var(--p-purple-500);
+  --series-4: var(--p-amber-500);
+  --series-5: var(--p-green-500);
+  --series-6: var(--p-red-500);
+  --scale-1: var(--p-blue-50);
+  --scale-2: var(--p-blue-100);
+  --scale-3: var(--p-blue-200);
+  --scale-4: var(--p-blue-400);
+  --scale-5: var(--p-blue-600);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .directoryItem svg {
+    color: color-mix(in srgb, var(--module-color), white 52%) !important;
+  }
+  :root:not([data-theme='light']) {
+    --page: var(--p-gray-900);
+    --surface: var(--p-gray-800);
+    --text: var(--p-mist);
+    --secondary: var(--p-gray-200);
+    --divider: var(--p-gray-600);
+    --track: var(--p-steel);
+    --placeholder: var(--p-gray-200);
+    --disabled: var(--p-gray-200);
+    --accent: var(--p-blue-200);
+    --selected: var(--p-blue-800);
+    --focus: var(--p-blue-200);
+    --mask: var(--p-shade);
+    --drop: var(--p-nightshadow);
+    --agent: var(--p-blue-900);
+    --success-fg: var(--p-green-200);
+    --success-bg: var(--p-green-800);
+    --success-border: var(--p-green-600);
+    --success-solid: var(--p-green-300);
+    --success-on: var(--p-green-900);
+    --warning-fg: var(--p-amber-200);
+    --warning-bg: var(--p-amber-800);
+    --warning-border: var(--p-amber-600);
+    --warning-solid: var(--p-amber-300);
+    --warning-on: var(--p-amber-900);
+    --error-fg: var(--p-red-200);
+    --error-bg: var(--p-red-800);
+    --error-border: var(--p-red-600);
+    --error-solid: var(--p-red-300);
+    --error-on: var(--p-red-900);
+    --info-fg: var(--p-blue-200);
+    --info-bg: var(--p-blue-800);
+    --info-border: var(--p-blue-600);
+    --info-solid: var(--p-blue-300);
+    --info-on: var(--p-blue-900);
+    --neutral-fg: var(--p-mist);
+    --neutral-bg: var(--p-steel);
+    --neutral-border: var(--p-gray-600);
+    --neutral-solid: var(--p-gray-300);
+    --neutral-on: var(--p-gray-900);
+    --booked-fg: var(--p-purple-200);
+    --booked-bg: var(--p-purple-800);
+    --booked-border: var(--p-purple-600);
+    --booked-solid: var(--p-purple-300);
+    --booked-on: var(--p-purple-900);
+    --refund-fg: var(--p-indigo-200);
+    --refund-bg: var(--p-indigo-800);
+    --refund-border: var(--p-indigo-600);
+    --refund-solid: var(--p-indigo-300);
+    --refund-on: var(--p-indigo-900);
+    --deposit-fg: var(--p-teal-200);
+    --deposit-bg: var(--p-teal-800);
+    --deposit-border: var(--p-teal-600);
+    --deposit-solid: var(--p-teal-300);
+    --deposit-on: var(--p-teal-900);
+    --overdue-fg: var(--p-crimson);
+    --series-1: var(--p-blue-300);
+    --series-2: var(--p-teal-300);
+    --series-3: var(--p-purple-300);
+    --series-4: var(--p-amber-300);
+    --series-5: var(--p-green-300);
+    --series-6: var(--p-red-300);
+    --scale-1: var(--p-blue-800);
+    --scale-2: var(--p-blue-600);
+    --scale-3: var(--p-blue-400);
+    --scale-4: var(--p-blue-300);
+    --scale-5: var(--p-blue-100);
+  }
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+  }
+}
+:root[data-theme='dark'] .directoryItem svg {
+  color: color-mix(in srgb, var(--module-color), white 52%) !important;
+}
+:root[data-theme='dark'] {
+  --page: var(--p-gray-900);
+  --surface: var(--p-gray-800);
+  --text: var(--p-mist);
+  --secondary: var(--p-gray-200);
+  --divider: var(--p-gray-600);
+  --track: var(--p-steel);
+  --placeholder: var(--p-gray-200);
+  --disabled: var(--p-gray-200);
+  --accent: var(--p-blue-200);
+  --selected: var(--p-blue-800);
+  --focus: var(--p-blue-200);
+  --mask: var(--p-shade);
+  --drop: var(--p-nightshadow);
+  --agent: var(--p-blue-900);
+  --success-fg: var(--p-green-200);
+  --success-bg: var(--p-green-800);
+  --success-border: var(--p-green-600);
+  --success-solid: var(--p-green-300);
+  --success-on: var(--p-green-900);
+  --warning-fg: var(--p-amber-200);
+  --warning-bg: var(--p-amber-800);
+  --warning-border: var(--p-amber-600);
+  --warning-solid: var(--p-amber-300);
+  --warning-on: var(--p-amber-900);
+  --error-fg: var(--p-red-200);
+  --error-bg: var(--p-red-800);
+  --error-border: var(--p-red-600);
+  --error-solid: var(--p-red-300);
+  --error-on: var(--p-red-900);
+  --info-fg: var(--p-blue-200);
+  --info-bg: var(--p-blue-800);
+  --info-border: var(--p-blue-600);
+  --info-solid: var(--p-blue-300);
+  --info-on: var(--p-blue-900);
+  --neutral-fg: var(--p-mist);
+  --neutral-bg: var(--p-steel);
+  --neutral-border: var(--p-gray-600);
+  --neutral-solid: var(--p-gray-300);
+  --neutral-on: var(--p-gray-900);
+  --booked-fg: var(--p-purple-200);
+  --booked-bg: var(--p-purple-800);
+  --booked-border: var(--p-purple-600);
+  --booked-solid: var(--p-purple-300);
+  --booked-on: var(--p-purple-900);
+  --refund-fg: var(--p-indigo-200);
+  --refund-bg: var(--p-indigo-800);
+  --refund-border: var(--p-indigo-600);
+  --refund-solid: var(--p-indigo-300);
+  --refund-on: var(--p-indigo-900);
+  --deposit-fg: var(--p-teal-200);
+  --deposit-bg: var(--p-teal-800);
+  --deposit-border: var(--p-teal-600);
+  --deposit-solid: var(--p-teal-300);
+  --deposit-on: var(--p-teal-900);
+  --overdue-fg: var(--p-crimson);
+  --series-1: var(--p-blue-300);
+  --series-2: var(--p-teal-300);
+  --series-3: var(--p-purple-300);
+  --series-4: var(--p-amber-300);
+  --series-5: var(--p-green-300);
+  --series-6: var(--p-red-300);
+  --scale-1: var(--p-blue-800);
+  --scale-2: var(--p-blue-600);
+  --scale-3: var(--p-blue-400);
+  --scale-4: var(--p-blue-300);
+  --scale-5: var(--p-blue-100);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+/* 3 · 组件 */
+:root {
+  --label: var(--text);
+  --muted: var(--secondary);
+  --line: var(--divider);
+  --bg: var(--surface);
+  --blue: var(--accent);
+  --tint: var(--selected);
+  --green: var(--success-fg);
+  --mint: var(--success-bg);
+  --amber: var(--warning-fg);
+  --butter: var(--warning-bg);
+  --danger: var(--error-fg);
+  --planned: var(--booked-fg);
+  --bg-grouped: var(--page);
+  --danger-bg: var(--error-bg);
+  --planned-bg: var(--booked-bg);
+  --button-fill: var(--brand);
+  --button-text: var(--inverse);
+  --button-hover: var(--hover);
+  --button-down: var(--pressed);
+  --input-focus: var(--focus);
+  --input-error: var(--error-fg);
+  --pill-unread: var(--notification);
+  --dialog-mask: var(--mask);
+  --toast-surface: var(--banner);
+  --toast-ok: var(--p-green-500);
+  --toast-error: var(--p-red-500);
+  --toast-info: var(--p-blue-500);
+  --card-surface: var(--surface);
+  --flow-in: var(--income-fg);
+  --flow-out: var(--expense-fg);
+  --bill-open: var(--due-fg);
+  --bill-paid: var(--paid-fg);
+  --matrix-rent: var(--occupied-solid);
+  --matrix-free: var(--vacant-solid);
+  --matrix-planned: var(--reserved-solid);
+  --matrix-incoming: var(--arrival-solid);
+  --matrix-repair: var(--maintenance-solid);
+  --chart-in: var(--income-solid);
+  --chart-out: var(--expense-solid);
+}
+:root {
+  --shadow: 0 1px 4px var(--drop);
+  --selection-shadow: 0 1px 4px var(--drop);
+}
+:root {
+  --panel-x: 16px;
+  --panel-gap: 16px;
+  --panel-field: 12px;
+  --bar-y: 10px;
+  --bar-bottom: max(12px, env(safe-area-inset-bottom));
+  --bar-top: max(10px, env(safe-area-inset-top));
+}
+@media (max-width: 374px) {
+  :root {
+    --panel-x: 12px;
+  }
+}
+:root {
+  --card-gap: var(--md);
+  --group-gap: var(--lg);
+  --action-gap: var(--sm);
+  --card-shadow: 0 1px 4px var(--drop);
+  --card-edge: inset 0 0 0 1px var(--divider);
+  --action-pad: 12px 4px;
+  --matrix-pad: 12px;
+}
+@media (max-width: 500px) {
+  :root {
+    --matrix-pad: 10px 8px;
+  }
+}
+:root {
+  --ink: var(--text);
+  --paper: var(--surface);
+  --action: var(--button-fill);
+  --pad: var(--card-pad);
+  --radius: var(--card-radius);
+  --gap: var(--card-gap);
+}
 [data-tone='occupied'] {
-  --fg: light-dark(#007454, #6fdfb9);
-  --tone: light-dark(#ddf5ec, #143e36);
+  --fg: var(--occupied-fg);
+  --tone: var(--occupied-bg);
+  --solid: var(--occupied-solid, var(--fg));
 }
 [data-tone='vacant'] {
-  --fg: light-dark(#944900, #ffc26f);
-  --tone: light-dark(#fff0d6, #49301a);
+  --fg: var(--vacant-fg);
+  --tone: var(--vacant-bg);
+  --solid: var(--vacant-solid, var(--fg));
 }
 [data-tone='planned'] {
-  --fg: light-dark(#6936b8, #c9acff);
-  --tone: light-dark(#ebe3ff, #362951);
+  --fg: var(--reserved-fg);
+  --tone: var(--reserved-bg);
+  --solid: var(--reserved-solid, var(--fg));
 }
 [data-tone='pending'] {
-  --fg: var(--blue);
-  --tone: var(--tint);
+  --fg: var(--arrival-fg);
+  --tone: var(--arrival-bg);
+  --solid: var(--arrival-solid, var(--fg));
 }
 [data-tone='repair'] {
-  --fg: var(--danger);
-  --tone: light-dark(#ffe4e3, #502731);
+  --fg: var(--maintenance-fg);
+  --tone: var(--maintenance-bg);
+  --solid: var(--maintenance-solid, var(--fg));
 }
-[data-tone='inactive'],
-[data-tone='unknown'] {
-  --fg: var(--muted);
-  --tone: var(--line);
+[data-tone='inactive'] {
+  --fg: var(--neutral-fg);
+  --tone: var(--neutral-bg);
+  --solid: var(--neutral-solid, var(--fg));
 }
 [data-tone='unknown'] {
-  --tone: var(--bg);
+  --fg: var(--neutral-fg);
+  --tone: var(--neutral-bg);
+  --solid: var(--neutral-solid, var(--fg));
 }

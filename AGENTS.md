@@ -15,7 +15,8 @@
 开发与评审遵循当前分支各级 `AGENTS.md`。前端统一规范见 [apps/web/AGENTS.md](apps/web/AGENTS.md)，页面视觉与交互见[前端设计系统](apps/web/DESIGN-SYSTEM.md)。
 
 - [领域模型](docs/domain/model.md)随代码维护，定义业务术语、领域边界与状态转换。
-- 需求及其实现文档只在 Notion 维护，包括[用户故事](https://app.notion.com/p/43405f375f0581c2b3efee35bdcea44b)、[功能索引](https://app.notion.com/p/43405f375f058147a4c7f45d6d647566)和功能分册。在[项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)按验收目标记录进展、阻塞、验证和下一步。验收与生产发布分别记录。
+- 新版客户端重建（`apps/client`）的开发计划、进度、验证、验收和发布记录统一维护在 [新版客户端重建计划](docs/client-rebuild.md)，不在 Notion 跟踪。继续开发时先读该文件，收尾时更新同一文件。
+- 其他需求及其实现文档只在 Notion 维护，包括[用户故事](https://app.notion.com/p/43405f375f0581c2b3efee35bdcea44b)、[功能索引](https://app.notion.com/p/43405f375f058147a4c7f45d6d647566)和功能分册。在[项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)按验收目标记录进展、阻塞、验证和下一步。验收与生产发布分别记录。
 - [README](README.md) 面向开发者，不含产品教程。保留[开发指南](docs/development.md)、[部署与运维手册](deploy/README.md)、各级 Agent 规则和前端规范。安装、初始化、运行、验证和恢复均不得依赖 Notion。
 
 Agent 新增、修改或删除文档须有用户明确要求或事先确认。发现需要同步的内容时，先说明涉及的 Notion 页面或仓库规范文件及改动范围。此规则同样适用于各端规范中的文档同步要求。

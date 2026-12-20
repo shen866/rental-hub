@@ -51,6 +51,7 @@ import {
 } from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
 import {
+  InitialRentDto,
   LeaseDetailResponseDto,
   DepositChangeResultDto,
   LeaseListItemResponseDto,
@@ -79,6 +80,14 @@ export class LeasesController {
     return { ...result, items: result.items.map((item) => presentLease(item)) };
   }
 
+  @Post('initial-rent')
+  @HttpCode(200)
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @ApiOperation({ summary: '预览新签首期房租' })
+  @ApiOkResponse({ type: InitialRentDto })
+  initialRent(@Body() dto: CreateLeaseDto) {
+    return this.signLeaseService.preview(dto);
+  }
   @Post()
   @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
   @ApiOperation({ summary: '录入已签租客合同并生成账单' })

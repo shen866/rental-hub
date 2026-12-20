@@ -1,5 +1,12 @@
+import { FormChoice } from '../../components/ui/FormPanels';
+import { LoadingState, Toolbar, CardGrid } from '../../components/ui/Layout';
+import { Button } from '../../components/ui/Controls';
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { BillCard } from '../../components/business/Cards';
+import ChargeFlow, { canCharge } from './ChargeFlow';
+import { Statement } from './Details';
+import { WorkspaceStatementsQueryDtoView } from '@rental-hub/api-client';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import {
   billsControllerStatements,
@@ -7,8 +14,8 @@ import {
   type StatementRowDto,
 } from '@rental-hub/api-client';
 import { useScope } from '../../auth/useScope';
-import Drawer from '../../components/Drawer';
-import Notice from '../../components/Notice';
+import Drawer from '../../components/ui/Drawer';
+import Notice from '../../components/ui/Notice';
 import { money } from '../../lib/money';
 import Collection from './Collection';
 import Receipts from './Receipts';
@@ -25,18 +32,31 @@ export default function BillsPage() {
   const from = useLocation().state as Filter | null;
   const { scope, refresh, can, label } = useScope();
   const filter = from && can(from.apartmentId, 'bill:view') ? from : null;
-  const [all, setAll] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const view =
+    Object.values(WorkspaceStatementsQueryDtoView).find(
+      (k) => k === params.get('view'),
+    ) ?? 'COLLECTIBLE';
+  const month = params.get('month') ?? '';
+  function change(key: string, value: string) {
+    if (value) params.set(key, value);
+    else params.delete(key);
+    setParams(params, { replace: true, state: filter });
+  }
+  const [detail, show] = useState<StatementRowDto>();
   const [selected, setSelected] = useState<StatementRowDto>();
+  const [charge, openCharge] = useState(false);
   const [flows, setFlows] = useState(false);
   const query = useInfiniteQuery({
-    queryKey: [...scope.queryKey, 'statements', all, filter],
+    queryKey: [...scope.queryKey, 'statements', view, month, filter],
     initialPageParam: '',
     queryFn: async ({ pageParam, signal }) => {
       if (!filter)
         return (
           await scope.workspace.statements(
             {
-              view: all ? 'ALL' : 'COLLECTIBLE',
+              view,
+              billingMonth: month || undefined,
               cursor: pageParam || undefined,
             },
             signal,
@@ -50,7 +70,8 @@ export default function BillsPage() {
       const { data } = await billsControllerStatements(
         {
           leaseId: filter.leaseId,
-          view: all ? undefined : 'COLLECTIBLE',
+          view: view === 'ALL' ? undefined : view,
+          billingMonth: month || undefined,
           page,
           pageSize: 20,
         },
@@ -78,24 +99,64 @@ export default function BillsPage() {
   const rows = query.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <div className="stack">
-      <div className="line toolbar">
-        <button aria-pressed={!all} onClick={() => setAll(!all)}>
-          {all ? '全部账单' : '只看未收'}
-        </button>
-        <button onClick={() => setFlows(true)}>收款流水</button>
-      </div>
+      <Toolbar>
+        <div className="controlField">
+          账单状态
+          <FormChoice
+            fieldTitle="账单状态"
+            value={view}
+            onChange={(e) => change('view', e.target.value)}
+          >
+            {Object.entries({
+              COLLECTIBLE: '只看未收',
+              ALL: '全部账单',
+              UNPAID: '未收款',
+              PARTIAL: '部分收款',
+              PAID: '已收',
+              REFUND: '待退',
+              PENDING: '待确认',
+              WRITTEN_OFF: '已核销',
+              VOID: '作废',
+            }).map(([v, t]) => (
+              <option key={v} value={v}>
+                {t}
+              </option>
+            ))}
+          </FormChoice>
+        </div>
+        <label>
+          交租月份
+          <input
+            type="month"
+            value={month}
+            onChange={(e) => change('month', e.target.value)}
+          />
+        </label>
+        <Button variant="link" onClick={() => setFlows(true)}>
+          收款流水
+        </Button>
+        {scope.apartments.some((a) => canCharge(can, a.apartmentId)) && (
+          <Button variant="link" onClick={() => openCharge(true)}>
+            临时收费
+          </Button>
+        )}
+      </Toolbar>
+      {charge && <ChargeFlow onClose={() => openCharge(false)} />}
       {scope.apartments.map((member) => (
         <CashRecovery key={member.membershipId} member={member} />
       ))}
       {filter && (
-        <button onClick={() => void navigate('/bills', { replace: true })}>
+        <Button
+          variant="link"
+          onClick={() => void navigate('/bills', { replace: true })}
+        >
           {filter.roomNo} · {filter.tenantName} × 取消租约筛选
-        </button>
+        </Button>
       )}
       {query.error ? (
         <Notice error={query.error} retry={refresh} />
       ) : query.isPending ? (
-        <Notice message="正在加载账单…" />
+        <LoadingState>正在加载账单…</LoadingState>
       ) : (
         <>
           {query.data.pages.some((p) => p.partial) && (
@@ -106,55 +167,64 @@ export default function BillsPage() {
               message={
                 !scope.apartments.length
                   ? '暂无账单查看权限'
-                  : all
+                  : view !== 'COLLECTIBLE'
                     ? '暂无账单'
                     : '暂无待收账单'
               }
             />
           )}
-          <div className="cards">
+          <CardGrid>
             {rows.map((row) => (
-              <article className="card stack" key={row.apartmentId + row.id}>
-                <div>
-                  <h3>
-                    {label(row.apartmentId, row.apartmentName)} · {row.roomNo} ·{' '}
-                    {row.tenantName}
-                  </h3>
-                  <p>
-                    {row.ref} · 应收日 {row.dueDate.slice(0, 10)}
-                  </p>
-                  <p>
-                    应收 {money(row.totalAmount)} · 已收 {money(row.paidAmount)}
-                  </p>
-                </div>
-                <div className="line">
-                  <strong>
-                    {row.refundAmount > 0
-                      ? '待退 ' + money(row.refundAmount)
-                      : '待收 ' + money(row.collectibleAmount)}
-                  </strong>
-                  {row.collectibleAmount > 0 &&
-                    can(row.apartmentId, 'payment:collect') && (
-                      <button
-                        disabled={blocked.has(row.apartmentId)}
-                        onClick={() => setSelected(row)}
-                      >
-                        登记收款
-                      </button>
-                    )}
-                </div>
-              </article>
+              <BillCard
+                key={row.apartmentId + row.id}
+                title={
+                  label(row.apartmentId, row.apartmentName) +
+                  ' · ' +
+                  (row.roomNo ?? '—')
+                }
+                detail={[
+                  row.tenantName,
+                  row.ref,
+                  '应收日 ' + row.dueDate.slice(0, 10),
+                  '应收 ' + money(row.totalAmount),
+                  '已收 ' + money(row.paidAmount),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                amount={
+                  row.refundAmount > 0
+                    ? '待退 ' + money(row.refundAmount)
+                    : row.collectibleAmount > 0
+                      ? '待收 ' + money(row.collectibleAmount)
+                      : '已收 ' + money(row.paidAmount)
+                }
+                paid={view === 'PAID'}
+                onDetail={() => show(row)}
+                blocked={blocked.has(row.apartmentId)}
+                onCollect={
+                  row.collectibleAmount > 0 &&
+                  can(row.apartmentId, 'payment:collect')
+                    ? () => setSelected(row)
+                    : undefined
+                }
+              />
             ))}
-          </div>
+          </CardGrid>
           {query.hasNextPage && (
-            <button
+            <Button
+              variant="link"
               disabled={query.isFetching}
               onClick={() => void query.fetchNextPage()}
             >
               加载更多
-            </button>
+            </Button>
           )}
         </>
+      )}
+      {detail && (
+        <Drawer title="账单明细" onClose={() => show(undefined)}>
+          <Statement id={detail.apartmentId} item={detail.id} />
+        </Drawer>
       )}
       {selected && (
         <Drawer title="登记收款" onClose={refresh}>

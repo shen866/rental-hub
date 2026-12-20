@@ -1,3 +1,5 @@
+import { MoveInController } from './controllers/move-in.controller';
+import { MoveInService } from './services/move-in.service';
 import { RenewLeaseService } from './services/renew-lease.service';
 import { LeaseContractsController } from './controllers/lease-contracts.controller';
 import { FeeTypesController } from './controllers/fee-types.controller';
@@ -31,7 +33,7 @@ import { LeaseLifecycleModule } from './lease-lifecycle.module';
       Room,
     ]),
   ],
-  controllers: [LeaseContractsController, FeeTypesController],
+  controllers: [MoveInController, LeaseContractsController, FeeTypesController],
   exports: [
     RenewLeaseService,
     FeeTypesService,
@@ -40,6 +42,7 @@ import { LeaseLifecycleModule } from './lease-lifecycle.module';
     LeaseTransferPlansService,
   ],
   providers: [
+    MoveInService,
     RenewLeaseService,
     LeaseTransferPlansService,
     FeeTypesService,

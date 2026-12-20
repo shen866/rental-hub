@@ -109,7 +109,7 @@ describe('跨公寓经营查询', () => {
     '%s 单条翻页不重复不遗漏，变化的筛选和游标不可混用',
     async (kind) => {
       const full = (await post(kind).expect(200)).body.data;
-      const rows = [];
+      const rows: { id?: string; roomId?: string }[] = [];
       let cursor: string | undefined;
       do {
         const page = (await post(kind, { limit: 1, cursor }).expect(200)).body

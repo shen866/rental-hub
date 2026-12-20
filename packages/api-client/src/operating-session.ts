@@ -11,7 +11,7 @@ import type {
   ResolveOperatingScopeDto,
 } from './generated/models';
 import { cashOperations } from './cash-recovery';
-export { pendingCash } from './cash-recovery';
+export { pendingCash, type Posting } from './cash-recovery';
 import { ApiError, scopeBinding } from './custom-instance';
 
 /** 每个视图独立持有一个会话。切换或关闭后，旧凭证和在途响应同时失效。 */

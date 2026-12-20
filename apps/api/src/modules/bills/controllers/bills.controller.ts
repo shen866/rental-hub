@@ -1,3 +1,5 @@
+import { AuditService } from '../../audit';
+import { StatementCopyDto } from '../dto/bill-statement.dto';
 import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import {
   Body,
@@ -71,6 +73,7 @@ import { PaymentsService } from '../services/payments.service';
 @Controller('staff/bills')
 export class BillsController {
   constructor(
+    private readonly audit: AuditService,
     private readonly differences: BillDifferencesService,
     private readonly billsService: BillsService,
     private readonly billingEngine: BillingEngineService,
@@ -165,6 +168,29 @@ export class BillsController {
   @ApiOkResponse({ type: BillStatementDto })
   statement(@Param('id', ParseUUIDPipe) id: string) {
     return this.billsService.statement(id);
+  }
+
+  @Get('statements/:id/copies')
+  @RequirePermissions(PERMISSIONS.BILL_VIEW)
+  @ApiOperation({ summary: '查询本公寓账单分享复制记录' })
+  @ApiOkResponse({ type: [StatementCopyDto] })
+  async copies(@Param('id', ParseUUIDPipe) id: string) {
+    await this.billsService.statement(id);
+    return this.audit.statementCopies(id);
+  }
+
+  @Post('statements/:id/copies')
+  @RequirePermissions(PERMISSIONS.BILL_VIEW)
+  @ApiOperation({ summary: '账单文本复制成功后登记时间' })
+  @ApiCreatedResponse({ type: StatementCopyDto })
+  async recordCopy(@Param('id', ParseUUIDPipe) id: string) {
+    await this.billsService.statement(id);
+    const row = await this.audit.record({
+      action: 'statement.copy',
+      targetType: 'statement',
+      targetId: id,
+    });
+    return { id: row.id, createdAt: row.createdAt };
   }
 
   @Get(':id')

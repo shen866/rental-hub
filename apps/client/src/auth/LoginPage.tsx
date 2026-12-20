@@ -1,4 +1,7 @@
-import type { FormEvent } from 'react';
+import { Button } from '../components/ui/Controls';
+import { TextInput } from '../components/ui/Inputs';
+import { useState, type FormEvent } from 'react';
+import AccountAccess, { type AccessMode } from './AccountAccess';
 import { ApiError, useAuthControllerLogin } from '@rental-hub/api-client';
 import { AppOutline } from 'antd-mobile-icons';
 
@@ -8,6 +11,8 @@ export default function LoginPage({
 }: {
   onLogin: (token: string) => void;
 }) {
+  const [mode, setMode] = useState<AccessMode>();
+  const [notice, setNotice] = useState('');
   const login = useAuthControllerLogin<Error>({
     mutation: {
       gcTime: 0,
@@ -37,7 +42,7 @@ export default function LoginPage({
         <h1>登录公寓工作台</h1>
         <label>
           手机号或账号
-          <input
+          <TextInput
             name="account"
             required
             pattern="\S+"
@@ -47,7 +52,7 @@ export default function LoginPage({
         </label>
         <label>
           密码
-          <input
+          <TextInput
             type="password"
             name="password"
             required
@@ -62,10 +67,44 @@ export default function LoginPage({
               : '登录失败，请检查网络后重试'}
           </span>
         )}
-        <button className="primary" disabled={login.isPending}>
+        <Button type="submit" disabled={login.isPending}>
           {login.isPending ? '登录中…' : '登录'}
-        </button>
+        </Button>
+        <div className="line">
+          <Button
+            variant="link"
+            type="button"
+            onClick={() => setMode('register')}
+          >
+            注册账号
+          </Button>
+          <Button variant="link" type="button" onClick={() => setMode('login')}>
+            短信登录
+          </Button>
+          <Button
+            variant="link"
+            type="button"
+            onClick={() => setMode('recover')}
+          >
+            找回密码
+          </Button>
+        </div>
+        {notice && <small role="status">{notice}</small>}
       </form>
+      {mode && (
+        <AccountAccess
+          mode={mode}
+          onClose={() => setMode(undefined)}
+          onDone={(token) => {
+            if (token) onLogin(token);
+            else {
+              setMode(undefined);
+              setNotice('操作成功，请使用密码登录');
+              login.reset();
+            }
+          }}
+        />
+      )}
     </main>
   );
 }

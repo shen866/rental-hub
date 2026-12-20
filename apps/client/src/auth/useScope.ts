@@ -11,6 +11,7 @@ export function useScope() {
     scope: Scope;
     selection: Selection;
     refresh: () => void;
+    rename: (id: string, name: string) => void;
   }>();
   function can(id: string, permission: string) {
     const grants = context.scope.apartments.find(

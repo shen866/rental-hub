@@ -1,4 +1,10 @@
+import { FormDate, FormChoice } from '../../components/ui/FormPanels';
+import { AmountInput, TextInput } from '../../components/ui/Inputs';
+import { Card } from '../../components/ui/Layout';
+import { Button } from '../../components/ui/Controls';
 import { useState, type FormEvent } from 'react';
+import { ReadingFields } from '../../components/business/ReadingFields';
+import { SettlementBreakdown } from '../../components/business/SettlementBreakdown';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -12,7 +18,7 @@ import {
   type PaymentMethod,
 } from '@rental-hub/api-client';
 import { useScope } from '../../auth/useScope';
-import ActionError from '../../components/ActionError';
+import ActionError from '../../components/business/ActionError';
 import { money } from '../../lib/money';
 import MethodField from '../bills/MethodField';
 
@@ -90,6 +96,7 @@ export default function Checkout({
     quote.mutate({
       finalWaterReading: Number(fields.get('water')),
       finalPowerReading: Number(fields.get('power')),
+      inspectionNote: (fields.get('inspection') as string) || undefined,
       damageDeduction: Number(fields.get('damage')),
       rentSettlementMode: daily ? 'DAILY' : 'MONTHLY',
       dailyRent: daily ? Number(fields.get('daily')) : undefined,
@@ -107,17 +114,22 @@ export default function Checkout({
       <div role="status">
         退房结算完成 · {money(settle.data.settlementNetAmount)}
         {can(apartmentId, 'room:view') ? (
-          <button onClick={() => void navigate('/rooms#apt-' + apartmentId)}>
+          <Button
+            variant="link"
+            onClick={() => void navigate('/rooms#apt-' + apartmentId)}
+          >
             查看房态
-          </button>
+          </Button>
         ) : (
-          <button onClick={refresh}>完成</button>
+          <Button variant="link" onClick={refresh}>
+            完成
+          </Button>
         )}
       </div>
     );
   return (
     <>
-      <section className="card">
+      <Card as="section">
         <h3>
           {label(lease.apartmentId, lease.apartmentName)} · {roomNo} ·{' '}
           {tenantName}
@@ -126,44 +138,51 @@ export default function Checkout({
           {lease.startDate} 至 {lease.endDate ?? '无固定期限'}
         </p>
         {checkoutDate && <p>预约退房 · {checkoutDate}</p>}
-      </section>
+      </Card>
       <ActionError error={plan.error} />
       {!checkoutDate ? (
         <form onSubmit={schedule} className="stack">
-          <label>
+          <div className="controlField">
             退房日期
-            <input
+            <FormDate
+              fieldTitle="退房日期"
               name="day"
               type="date"
               min={lease.startDate}
               required
               defaultValue={today}
             />
-          </label>
-          <label>
+          </div>
+          <div className="controlField">
             解约方式
-            <select name="reason" required defaultValue="">
+            <FormChoice
+              fieldTitle="解约方式"
+              name="reason"
+              required
+              defaultValue=""
+            >
               <option disabled value="">
                 请选择
               </option>
               <option value="MUTUAL">协商一致</option>
               <option value="TENANT">租客提出</option>
               <option value="LANDLORD">出租方提出</option>
-            </select>
-          </label>
-          <button className="primary" disabled={plan.isPending}>
+            </FormChoice>
+          </div>
+          <Button type="submit" disabled={plan.isPending}>
             确认预约退房
-          </button>
+          </Button>
         </form>
       ) : (
         <>
           {!review && (
-            <button
+            <Button
+              variant="link"
               disabled={plan.isPending || quote.isPending}
               onClick={() => plan.mutate(null)}
             >
               取消退房预约
-            </button>
+            </Button>
           )}
           {checkoutDate > today ? (
             <small>预约日期到达后可办理退房结算。</small>
@@ -172,31 +191,14 @@ export default function Checkout({
               <form onSubmit={calculate} hidden={Boolean(review)}>
                 <div className="stack">
                   <h3>交接验收</h3>
-                  <div className="pair">
-                    <label>
-                      水表终读数
-                      <input
-                        name="water"
-                        type="number"
-                        step="0.01"
-                        required
-                        min="0"
-                      />
-                    </label>
-                    <label>
-                      电表终读数
-                      <input
-                        name="power"
-                        type="number"
-                        step="0.01"
-                        required
-                        min="0"
-                      />
-                    </label>
-                  </div>
+                  <ReadingFields water="water" power="power" suffix="终读数" />
+                  <label>
+                    交接验收说明
+                    <TextInput name="inspection" />
+                  </label>
                   <label>
                     定损扣款（元）
-                    <input
+                    <AmountInput
                       name="damage"
                       type="number"
                       required
@@ -205,20 +207,21 @@ export default function Checkout({
                       defaultValue="0"
                     />
                   </label>
-                  <label>
+                  <div className="controlField">
                     租金结算
-                    <select
+                    <FormChoice
+                      fieldTitle="租金结算"
                       value={daily ? 'daily' : 'monthly'}
                       onChange={(e) => setDaily(e.target.value === 'daily')}
                     >
                       <option value="monthly">按月 · 完整月租不退</option>
                       <option value="daily">按日 · 按实际天数</option>
-                    </select>
-                  </label>
+                    </FormChoice>
+                  </div>
                   {daily && (
                     <label>
                       日租金（元）
-                      <input
+                      <AmountInput
                         name="daily"
                         type="number"
                         min="0.01"
@@ -232,7 +235,8 @@ export default function Checkout({
                     <div role="alert">
                       仍有未结费用，请先核对账单。
                       {can(apartmentId, 'bill:view') && (
-                        <button
+                        <Button
+                          variant="link"
                           type="button"
                           onClick={() =>
                             void navigate('/bills', {
@@ -246,35 +250,30 @@ export default function Checkout({
                           }
                         >
                           查看账单
-                        </button>
+                        </Button>
                       )}
                     </div>
                   )}
-                  <button
-                    className="primary"
+                  <Button
+                    type="submit"
                     disabled={quote.isPending || plan.isPending}
                   >
                     补齐账单并试算
-                  </button>
+                  </Button>
                 </div>
               </form>
               {review && (
                 <form onSubmit={confirm} className="stack">
-                  <h3>核对结算单</h3>
-                  {review.items.map((item, i) => (
-                    <div key={i} className="line">
-                      {item.name}
-                      <strong>{money(item.amount)}</strong>
-                    </div>
-                  ))}
-                  <strong>
-                    {net < 0 ? '应退' : net > 0 ? '应补收' : '两清'}{' '}
-                    {money(Math.abs(net))}
-                  </strong>
+                  <SettlementBreakdown
+                    title="核对结算单"
+                    items={review.items}
+                    net={net}
+                  />
                   {net !== 0 && <MethodField />}
                   {!allowed && <span role="alert">没有本次收退款权限</span>}
                   <ActionError error={settle.error} />
-                  <button
+                  <Button
+                    variant="link"
                     type="button"
                     disabled={settle.isPending}
                     onClick={() => {
@@ -283,17 +282,14 @@ export default function Checkout({
                     }}
                   >
                     返回重新试算
-                  </button>
-                  <button
-                    className="primary"
-                    disabled={!allowed || !settle.isIdle}
-                  >
+                  </Button>
+                  <Button type="submit" disabled={!allowed || !settle.isIdle}>
                     {net < 0
                       ? '确认已退款并结算'
                       : net > 0
                         ? '确认已补收并结算'
                         : '确认结算'}
-                  </button>
+                  </Button>
                 </form>
               )}
             </>

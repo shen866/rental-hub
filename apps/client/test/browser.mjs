@@ -5,7 +5,14 @@ import { preview } from 'vite';
 const apartment = {
   apartmentId: 'a',
   name: '青禾里',
-  permissions: ['room:view'],
+  permissions: [
+    'room:view',
+    'lease:view',
+    'lease:manage',
+    'bill:view',
+    'bill:manage',
+    'payment:collect',
+  ].sort(),
   membershipId: 'm',
 };
 const items = Array.from({ length: 200 }, (_, index) => ({
@@ -21,6 +28,8 @@ const items = Array.from({ length: 200 }, (_, index) => ({
       occupancy: index % 10 ? 'OCCUPIED' : 'VACANT',
       plan: 'NONE',
       booking: 'NONE',
+      maintenance: 'NONE',
+      signing: index % 10 ? 'NONE' : 'DIRECT',
     },
   ],
 }));
@@ -55,7 +64,78 @@ async function exercise(browser, url, width) {
       return input.password === 'wrong1'
         ? reject(401)
         : ok({ accessToken: 'example', user: { username: '用户' } });
+    if (req.url().includes('/staff/rooms/')) {
+      assert.equal(req.headers().authorization, 'Bearer bound');
+      assert.equal(req.headers()['x-target-apartment-id'], 'a');
+      if (req.url().includes('/states?')) {
+        const params = new URL(req.url()).searchParams;
+        const from = params.get('from');
+        const start = (Number(params.get('page')) - 1) * 50;
+        return ok({
+          ...coverage,
+          total: 200,
+          items: items.slice(start, start + 50).map((item) => ({
+            ...item,
+            days: Array.from({ length: 14 }, (_, i) => {
+              const day = new Date(Date.parse(from) + 86400000 * i)
+                .toISOString()
+                .slice(0, 10);
+              const past = day < coverage.businessDay;
+              return {
+                ...item.days[0],
+                day,
+                operation: past ? 'UNKNOWN' : 'OPERATING',
+                source: past
+                  ? 'MISSING'
+                  : day === coverage.businessDay
+                    ? 'CURRENT'
+                    : 'PROJECTED',
+              };
+            }),
+          })),
+        });
+      }
+      return ok({ roomNo: '120', floor: 1, area: 25 });
+    }
+    if (req.url().endsWith('/staff/leases/l1')) {
+      assert.equal(req.headers()['x-target-apartment-id'], 'a');
+      return ok({ canSettle: true });
+    }
     assert.equal(req.headers().authorization, 'Bearer example');
+    const unit = {
+      apartmentId: 'a',
+      apartmentName: apartment.name,
+      roomNo: '1002',
+      tenantName: '测试租客',
+      ref: 'A01',
+    };
+    if (path === 'workspace/leases')
+      return ok({
+        ...coverage,
+        total: 1,
+        items: [
+          { ...unit, id: 'l1', occupiesRoom: true, startDate: '2026-12-01' },
+        ],
+      });
+    if (path === 'workspace/statements')
+      return ok({
+        ...coverage,
+        total: 1,
+        items: [
+          {
+            ...unit,
+            id: 'b1',
+            leaseId: 'l1',
+            dueDate: '2026-12-01',
+            totalAmount: 100,
+            paidAmount: 0,
+            collectibleAmount: 100,
+            refundAmount: 0,
+          },
+        ],
+      });
+    if (path === 'apartment-session')
+      return ok({ ...apartment, apartmentToken: 'bound' });
     if (path === 'profile') return ok({ username: '用户' });
     if (path === 'apartments') return ok([apartment]);
     if (path === 'apartment-groups')
@@ -162,6 +242,48 @@ async function exercise(browser, url, width) {
       true,
     );
   await checkWidth();
+  const tab = (name) => page.getByRole('link', { name, exact: true }).click();
+  const press = (name) =>
+    page.getByRole('button', { name, exact: true }).click();
+  await tab('招租');
+  await page
+    .locator('.walkFloor')
+    .getByRole('button', { name: '1001' })
+    .click();
+  await page.getByRole('dialog', { name: '1001 · 招租' }).waitFor();
+  await press('关闭');
+  await checkWidth();
+  await tab('租约');
+  await page.locator('.leaseCard').getByText('测试租客').waitFor();
+  await checkWidth();
+  await tab('账单');
+  await page
+    .locator('.billRows')
+    .getByText(/待收.*100/)
+    .waitFor();
+  await checkWidth();
+  await press('临时收费');
+  await page.locator('.leaseOption').click();
+  await page.getByText('收费事项').waitFor();
+  await page.getByRole('button', { name: /^收付方式，/ }).click();
+  await page.getByRole('option', { name: '现金' }).click();
+  assert.equal(await page.locator('select[name=method]').inputValue(), 'CASH');
+  await press('返回');
+  await page.locator('.leaseOption').waitFor();
+  await press('关闭');
+  await page.getByRole('link', { name: '全部', exact: true }).click();
+  await page.getByRole('link', { name: '房源日历' }).waitFor();
+  await checkWidth();
+  if (process.env.CLIENT_SNAPSHOTS)
+    await page.screenshot({
+      path: process.env.CLIENT_SNAPSHOTS + '/directory-' + width + '.png',
+    });
+  await page
+    .getByRole('dialog', { name: '全部功能' })
+    .getByRole('button', { name: '关闭' })
+    .click();
+  await page.getByRole('link', { name: '工作台' }).click();
+  await page.locator('.preview').waitFor();
   const nav = await page.locator('nav').boundingBox();
   assert.equal(nav.y === 0, width >= 1024);
   const trigger = page.locator('.switch');
@@ -184,7 +306,44 @@ async function exercise(browser, url, width) {
   assert.equal((await floor.boundingBox()).x, x);
   await page.locator('.matrix button').last().click();
   await page.getByRole('dialog', { name: '房间详情' }).waitFor();
+  await page.getByText(/25 ㎡/).waitFor();
+  assert.equal(await page.getByText('编辑房间').count(), 0);
   await page.getByRole('button', { name: '关闭' }).click();
+  await page.getByRole('button', { name: '日历', exact: true }).click();
+  await page.getByRole('button', { name: /^日历起始日日期/ }).click();
+  await page.getByRole('button', { name: '2026-12-19' }).click();
+  await page.getByRole('button', { name: '完成' }).click();
+  assert.equal(
+    await page.getByLabel('日历起始日', { exact: true }).inputValue(),
+    '2026-12-19',
+  );
+  await page.getByText('缺记录').first().waitFor();
+  await page.getByText('01-01', { exact: false }).first().waitFor();
+  await checkWidth();
+  if (process.env.CLIENT_SNAPSHOTS)
+    await page.screenshot({
+      path: process.env.CLIENT_SNAPSHOTS + '/calendar-' + width + '.png',
+    });
+  const row = page.locator('.calendar tbody th').first();
+  const heading = page.locator('.calendar thead th').nth(1);
+  const left = (await row.boundingBox()).x;
+  const top = (await heading.boundingBox()).y;
+  await page.locator('.calendar').evaluate((el) => el.scrollTo(256, 240));
+  assert.ok(Math.abs((await row.boundingBox()).x - left) <= 5);
+  assert.ok(Math.abs((await heading.boundingBox()).y - top) <= 5);
+  await page.getByText('下一页').click();
+  await page.getByText(/第 2 页/).waitFor();
+  await page.getByRole('button', { name: '列表', exact: true }).click();
+  const statusFilter = page.getByRole('button', { name: /^筛选房态，/ });
+  await statusFilter.click();
+  await page.getByRole('option', { name: '空置' }).click();
+  assert.match(await statusFilter.innerText(), /空置/);
+  await statusFilter.click();
+  await page.getByRole('option', { name: '全部房态' }).click();
+  await page.getByLabel('搜索公寓或房号').fill('1001');
+  await page.getByText('匹配 1 间').waitFor();
+  await checkWidth();
+  await page.getByRole('button', { name: '速览', exact: true }).click();
   await trigger.click();
   await page.getByRole('button', { name: /空组合/ }).click();
   await page.getByText(/当前组合为空/).waitFor();
@@ -203,7 +362,7 @@ async function exercise(browser, url, width) {
   await page.locator('.matrix button').nth(199).waitFor();
   partial = true;
   await trigger.click();
-  await page.getByRole('button', { name: '全部公寓' }).click();
+  await page.getByRole('button', { name: '全部公寓', exact: true }).click();
   await page.getByRole('link', { name: '工作台' }).click();
   await page.getByText(/仅统计已加载公寓/).waitFor();
   assert.equal(await restricted.count(), 0);

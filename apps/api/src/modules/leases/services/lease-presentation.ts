@@ -7,6 +7,7 @@ import {
 import { datedTermOn } from '../../../common/utils/dated-rates';
 import {
   type Lease,
+  canVoidContract,
   leaseRentOn,
   rentChangesForVersion,
 } from '../entities/lease.entity';
@@ -95,6 +96,7 @@ export function presentLease<
       lease.paymentDay,
       rentChangesForVersion(lease),
     ),
+    canVoid: canVoidContract(legacyStage),
     canSettle: !!lease.occupiesRoom && !legacyStage,
   };
 }

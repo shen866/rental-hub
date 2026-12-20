@@ -113,6 +113,8 @@ export class ExpensePaymentsService {
 
   /** 付款记录列表（分页，按付款时间倒序，可按公寓、方式与付款时间范围筛选；含应付/拿房合同/公寓/房东与操作人；操作人敏感字段不下发） */
   async list({
+    disbursementId,
+    requestId,
     apartmentId,
     method,
     paidFrom,
@@ -121,6 +123,8 @@ export class ExpensePaymentsService {
     pageSize,
   }: ListDisbursementsQueryDto): Promise<PaginatedResult<Disbursement>> {
     const where: FindOptionsWhere<Disbursement> = {
+      ...(requestId ? { requestId } : {}),
+      ...(disbursementId ? { id: disbursementId } : {}),
       ...(method ? { method } : {}),
     };
     const lower = paidFrom && MoreThanOrEqual(startOfDay(paidFrom).toDate());

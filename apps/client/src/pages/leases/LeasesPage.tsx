@@ -1,10 +1,21 @@
+import {
+  LoadingState,
+  Toolbar,
+  CardGrid,
+  Card,
+} from '../../components/ui/Layout';
+import { Tag, Button } from '../../components/ui/Controls';
+import { SearchBar } from '../../components/ui/Inputs';
 import { useState } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { LeaseCard } from '../../components/business/Cards';
+import LeaseDetails from './LeaseDetails';
+import type { WorkspaceLeasesQueryDtoView } from '@rental-hub/api-client';
+import { useLeaseRows } from './useLeaseRows';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { LeaseRowDto } from '@rental-hub/api-client';
 import { useScope } from '../../auth/useScope';
-import Drawer from '../../components/Drawer';
-import Notice from '../../components/Notice';
+import Drawer from '../../components/ui/Drawer';
+import Notice from '../../components/ui/Notice';
 import CashRecovery from '../bills/CashRecovery';
 import Checkout from '../checkouts/Checkout';
 
@@ -12,42 +23,68 @@ import Checkout from '../checkouts/Checkout';
 export default function LeasesPage() {
   const { scope, refresh, can, label } = useScope();
   const navigate = useNavigate();
-  const [plans, setPlans] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const view: WorkspaceLeasesQueryDtoView =
+    (['EXPIRING', 'CHECKOUT', 'ALL'] as const).find(
+      (key) => params.get('view') === key,
+    ) ?? 'OCCUPIED';
+  const [detail, setDetail] = useState<LeaseRowDto>();
+  const [keyword, search] = useState('');
   const [lease, setLease] = useState<LeaseRowDto>();
-  const query = useInfiniteQuery({
-    queryKey: [...scope.queryKey, 'leases', plans],
-    initialPageParam: '',
-    queryFn: async ({ pageParam, signal }) =>
-      (
-        await scope.workspace.leases(
-          {
-            view: plans ? 'CHECKOUT' : 'OCCUPIED',
-            cursor: pageParam || undefined,
-          },
-          signal,
-        )
-      ).data,
-    getNextPageParam: (p) => p.nextCursor,
-  });
+  const query = useLeaseRows(view, keyword);
   const rows = query.data?.pages.flatMap((p) => p.items) ?? [];
   const page = query.data?.pages[0];
   return (
     <div className="stack">
-      <div className="line toolbar">
-        <strong>
-          {plans ? '预约退房' : '在履租约'} · {page?.total ?? '—'}
-        </strong>
-        <button aria-pressed={plans} onClick={() => setPlans(!plans)}>
-          {plans ? '全部在履' : '只看预约退房'}
-        </button>
-      </div>
+      <Toolbar>
+        <strong>租约 · {page?.total ?? '—'}</strong>
+        {(
+          [
+            ['OCCUPIED', '在履'],
+            ['CHECKOUT', '只看预约退房'],
+            ['EXPIRING', '即将到期'],
+            ['ALL', '全部租约'],
+          ] as const
+        ).map(([key, title]) => (
+          <Button
+            variant="link"
+            key={key}
+            aria-pressed={view === key}
+            onClick={() =>
+              setParams(
+                { ...Object.fromEntries(params), view: key },
+                { replace: true },
+              )
+            }
+          >
+            {title}
+          </Button>
+        ))}
+      </Toolbar>
+      <SearchBar
+        aria-label="搜索租约"
+        placeholder="搜索房号、租客或合同号"
+        value={keyword}
+        onChange={(e) => search(e.target.value)}
+      />
+      {detail && (
+        <Drawer
+          title="租约详情"
+          onClose={() => {
+            setDetail(undefined);
+            void query.refetch();
+          }}
+        >
+          <LeaseDetails row={detail} today={page.businessDay} />
+        </Drawer>
+      )}
       {scope.apartments.map((member) => (
         <CashRecovery key={member.membershipId} member={member} />
       ))}
       {query.error ? (
         <Notice error={query.error} retry={refresh} />
       ) : !page ? (
-        <Notice message="正在加载租约…" />
+        <LoadingState>正在加载租约…</LoadingState>
       ) : (
         <>
           {page.partial && <Notice message="租约加载不完整" retry={refresh} />}
@@ -60,20 +97,43 @@ export default function LeasesPage() {
               }
             />
           )}
-          <div className="cards">
+          <CardGrid>
             {rows.map((row) => (
-              <article className="card" key={row.apartmentId + row.id}>
-                <h3>
-                  {label(row.apartmentId, row.apartmentName)} · {row.roomNo} ·{' '}
-                  {row.tenantName}
-                </h3>
-                <p>
-                  {row.startDate} 至 {row.endDate ?? '无固定期限'}
-                </p>
-                {row.checkoutDate && <p>预约退房 · {row.checkoutDate}</p>}
+              <Card key={row.apartmentId + row.id}>
+                <LeaseCard
+                  title={
+                    label(row.apartmentId, row.apartmentName) +
+                    ' · ' +
+                    (row.roomNo ?? '—')
+                  }
+                  person={row.tenantName ?? '—'}
+                  term={row.startDate + ' 至 ' + (row.endDate ?? '无固定期限')}
+                  tag={
+                    <Tag
+                      tone={
+                        !row.occupiesRoom
+                          ? 'neutral'
+                          : row.checkoutDate || row.expiring
+                            ? 'warning'
+                            : 'occupied'
+                      }
+                    >
+                      {!row.occupiesRoom
+                        ? '已结束'
+                        : row.checkoutDate
+                          ? '预约退房 · ' + row.checkoutDate
+                          : row.expiring
+                            ? '即将到期'
+                            : '在租'}
+                    </Tag>
+                  }
+                  onClick={() => setDetail(row)}
+                  accessibleName="租约详情"
+                />
                 <div className="line">
                   {can(row.apartmentId, 'bill:view') && (
-                    <button
+                    <Button
+                      variant="link"
                       onClick={() =>
                         void navigate('/bills', {
                           state: {
@@ -86,24 +146,25 @@ export default function LeasesPage() {
                       }
                     >
                       查看账单
-                    </button>
+                    </Button>
                   )}
-                  {can(row.apartmentId, 'lease:manage') && (
-                    <button onClick={() => setLease(row)}>
+                  {row.occupiesRoom && can(row.apartmentId, 'lease:manage') && (
+                    <Button variant="link" onClick={() => setLease(row)}>
                       {row.checkoutDate ? '办理退房' : '预约退房'}
-                    </button>
+                    </Button>
                   )}
                 </div>
-              </article>
+              </Card>
             ))}
-          </div>
+          </CardGrid>
           {query.hasNextPage && (
-            <button
+            <Button
+              variant="link"
               disabled={query.isFetching}
               onClick={() => void query.fetchNextPage()}
             >
               加载更多
-            </button>
+            </Button>
           )}
           {lease && (
             <Drawer

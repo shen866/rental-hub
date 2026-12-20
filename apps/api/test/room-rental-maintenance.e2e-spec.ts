@@ -789,7 +789,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   });
 
   it.each(['QUARTERLY', 'YEARLY'])(
-    '拒绝新签 %s 付款周期',
+    '拒绝新签 %s 付款周期时缺少首期房租确认的请求',
     async (rentCycle) => {
       enterFixture(app, headers);
       const f = await fixture();

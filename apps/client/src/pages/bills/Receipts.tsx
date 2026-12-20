@@ -1,8 +1,12 @@
+import { FormChoice } from '../../components/ui/FormPanels';
+import { Button } from '../../components/ui/Controls';
+import { Card } from '../../components/ui/Layout';
 import { useState } from 'react';
+import { PaymentActions } from './Details';
 import { useQuery } from '@tanstack/react-query';
 import { paymentsControllerList } from '@rental-hub/api-client';
 import { useScope } from '../../auth/useScope';
-import Notice from '../../components/Notice';
+import Notice from '../../components/ui/Notice';
 import { money } from '../../lib/money';
 import { methods } from './MethodField';
 
@@ -10,6 +14,7 @@ import { methods } from './MethodField';
 export default function Receipts({ initialId }: { initialId?: string }) {
   const { scope, refresh } = useScope();
   const [id, setId] = useState(initialId ?? scope.apartments[0]?.apartmentId);
+  const [selected, select] = useState('');
   const [page, setPage] = useState(1);
   const query = useQuery({
     queryKey: [...scope.queryKey, id, 'payments', page],
@@ -27,9 +32,10 @@ export default function Receipts({ initialId }: { initialId?: string }) {
   if (!id) return <Notice message="暂无可查看的公寓" />;
   return (
     <>
-      <label>
+      <div className="controlField">
         所属公寓
-        <select
+        <FormChoice
+          fieldTitle="所属公寓"
           value={id}
           onChange={(e) => {
             setId(e.target.value);
@@ -41,8 +47,8 @@ export default function Receipts({ initialId }: { initialId?: string }) {
               {a.name} · {a.apartmentId.slice(-6)}
             </option>
           ))}
-        </select>
-      </label>
+        </FormChoice>
+      </div>
       {query.error ? (
         <Notice error={query.error} retry={refresh} />
       ) : !query.data ? (
@@ -51,7 +57,7 @@ export default function Receipts({ initialId }: { initialId?: string }) {
         <>
           {!query.data.total && <Notice message="暂无收款流水" />}
           {query.data.items.map((p) => (
-            <article className="card" key={p.id}>
+            <Card key={p.id}>
               <strong>
                 {p.lease?.room?.roomNo} · {p.lease?.tenant?.name} ·{' '}
                 {money(p.amount)}
@@ -63,19 +69,32 @@ export default function Receipts({ initialId }: { initialId?: string }) {
                 })}{' '}
                 {p.reversedAt ? '已冲正' : ''}
               </p>
+              <Button
+                variant="link"
+                aria-expanded={selected === p.id}
+                onClick={() => select(selected === p.id ? '' : p.id)}
+              >
+                {selected === p.id ? '收起流水' : '查看收退详情'}
+              </Button>
+              {selected === p.id && <PaymentActions id={id} row={p} />}
               <small>请求号 {p.requestId ?? '—'}</small>
-            </article>
+            </Card>
           ))}
           <div className="line">
-            <button disabled={page === 1} onClick={() => setPage(page - 1)}>
+            <Button
+              variant="link"
+              disabled={page === 1}
+              onClick={() => setPage(page - 1)}
+            >
               上一页
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="link"
               disabled={page * 20 >= query.data.total}
               onClick={() => setPage(page + 1)}
             >
               下一页
-            </button>
+            </Button>
           </div>
         </>
       )}

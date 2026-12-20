@@ -41,6 +41,7 @@ import {
   RentCycle,
   monthlyLeaseAmount,
   canSettleLease,
+  canVoidContract,
   LegacyLeaseStage,
   leaseRentOn,
   rentChangesForVersion,
@@ -720,10 +721,7 @@ export class LeasesService {
       lock: { mode: 'pessimistic_write' },
     });
     if (!lease) throw new NotFoundException('租约不存在');
-    if (
-      lease.legacyStage !== LegacyLeaseStage.DRAFT &&
-      lease.legacyStage !== LegacyLeaseStage.PENDING_PAYMENT
-    ) {
+    if (!canVoidContract(lease.legacyStage)) {
       throw new BadRequestException('仅草稿或待首款租约可以作废');
     }
     return lease;

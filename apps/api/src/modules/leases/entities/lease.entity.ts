@@ -51,6 +51,10 @@ export enum LegacyLeaseStage {
   VOID = 'VOID',
 }
 
+export const canVoidContract = (stage?: LegacyLeaseStage | null) =>
+  stage === LegacyLeaseStage.DRAFT ||
+  stage === LegacyLeaseStage.PENDING_PAYMENT;
+
 export const TRANSFER_OUT_STAGES = [
   LegacyLeaseStage.TRANSFER_OUT,
   LegacyLeaseStage.TRANSFER_OUT_EARLY,
