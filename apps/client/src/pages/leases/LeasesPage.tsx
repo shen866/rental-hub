@@ -145,6 +145,7 @@ export default function LeasesPage() {
         (directory || view !== 'OCCUPIED') && (
           <TaskDrawer
             grouped
+            bodyClassName={ledger && !directory ? 'tw:p-0' : undefined}
             progress={
               directory === 'CHECKOUT'
                 ? {

@@ -12,6 +12,7 @@ import OperatingView from '../auth/OperatingView';
 import ScopePicker, { all, type Selection } from '../auth/ScopePicker';
 import { Notice } from '../components/business';
 import {
+  drawerBodyPadding,
   headerIconClasses,
   mainContentClasses,
   mainFrameClasses,
@@ -249,8 +250,15 @@ export default function ManagementShell({
           </div>
         </main>
         {panel === 'directory' && (
-          <Drawer grouped title="全部功能" onClose={close}>
-            <Directory onNavigate={close} />
+          <Drawer
+            grouped
+            title="全部功能"
+            onClose={close}
+            bodyClassName="tw:p-0"
+          >
+            <div className={drawerBodyPadding}>
+              <Directory onNavigate={close} />
+            </div>
           </Drawer>
         )}
       </Entry.Provider>

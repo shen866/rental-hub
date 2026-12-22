@@ -91,7 +91,7 @@ export default function Directory({ onNavigate }: { onNavigate?: () => void }) {
           <h3
             className={clsx(
               styles.heading,
-              'tw:py-1.5 tw:mt-0 tw:mr-0 tw:mb-1.25 tw:ml-xs',
+              'tw:py-1.5 tw:mt-0 tw:mr-0 tw:mb-1.25 tw:pl-xs',
               'tw:text-body-size',
             )}
           >

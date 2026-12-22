@@ -15,7 +15,7 @@ export function DepositFilters({
   change: (key: string) => void;
 }) {
   return (
-    <div className="tw:grid tw:grid-cols-2 tw:gap-md tw:py-sm tw:sticky tw:top-15.25 tw:bg-surface">
+    <div className="tw:grid tw:grid-cols-2 tw:gap-md tw:py-sm tw:sticky tw:top-0 tw:z-2 tw:bg-surface">
       <SearchField
         aria-label="查找押金"
         placeholder="租客或房号"

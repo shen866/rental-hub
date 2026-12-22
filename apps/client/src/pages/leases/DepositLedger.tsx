@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
 import { Notice } from '../../components/business';
 import { Empty, ListRow, Note } from '../../components/ui';
+import { drawerBodyPadding } from '../../components/ui/styles';
 import { money } from '../../lib/money';
 import { DepositFilters } from './DepositFilters';
 import { type LeaseSelection } from './LeaseDetails';
@@ -36,7 +37,7 @@ export function DepositLedger({
   const first = query.data?.pages[0];
   const rows = query.data?.pages.flatMap((p) => p.items) ?? [];
   return (
-    <div>
+    <div className={drawerBodyPadding}>
       <Note>
         持有押金 {first ? money(first.roomTotal ?? 0) : '—'} · 不计入经营收入
       </Note>

@@ -15,6 +15,7 @@ export {
   actionRowClasses,
   betweenClasses,
   cardClasses,
+  drawerBodyPadding,
   formFooterClasses,
   lineClasses,
   rowClasses,
