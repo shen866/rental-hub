@@ -1533,7 +1533,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
         .findOneByOrFail({ id: fixture.id }),
     ).toMatchObject({
       status: MasterLeaseStatus.TERMINATED,
-      isTerminating: false,
+      exitProgress: 'COMPLETED',
     });
     expect(
       await dataSource

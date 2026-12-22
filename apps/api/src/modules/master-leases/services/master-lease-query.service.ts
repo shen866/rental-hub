@@ -37,7 +37,6 @@ export class MasterLeaseQueryService {
       where: EFFECTIVE_MASTER_LEASE_STATUSES.map((status) => ({
         status,
         terminatedAt: IsNull(),
-        isTerminating: false,
       })),
       relations,
       order: { startDate: 'DESC' },
@@ -50,7 +49,6 @@ export class MasterLeaseQueryService {
       where: {
         apartmentId,
         status: MasterLeaseStatus.ACTIVE,
-        isTerminating: false,
       },
     });
   }

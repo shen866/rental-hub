@@ -15,13 +15,15 @@
     "docs:dev": "vite --config vite.guide.config.ts",
     "docs:build": "tsc -p guide/tsconfig.json && vite build --config vite.guide.config.ts",
     "docs:preview": "vite preview --config vite.guide.config.ts",
-    "test:browser": "pnpm build && node test/browser.mjs",
+    "test:browser": "pnpm build && pnpm test:browser:built",
+    "test:browser:built": "node test/browser.mjs",
     "test:components": "node test/modal.mjs"
   },
   "dependencies": {
     "@rental-hub/api-client": "workspace:*",
     "@tanstack/react-query": "^5.101.4",
     "antd-mobile-icons": "^0.3.0",
+    "clsx": "2.1.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.2"

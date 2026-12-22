@@ -1,3 +1,4 @@
+import { sniffFileContentType } from '../../../common/utils/file-signature';
 import {
   BadRequestException,
   Injectable,
@@ -13,48 +14,11 @@ import {
 } from '../entities/lease-contract.entity';
 import { Lease } from '../entities/lease.entity';
 
-/** 单张照片大小上限（与 FileInterceptor limits 一致，双保险） */
+/** 单个文件大小上限（与 FileInterceptor limits 一致，双保险） */
 export const MAX_CONTRACT_FILE_SIZE = 10 * 1024 * 1024;
 
-/** 同一租约同一归属侧最多保存的照片数 */
+/** 同一租约同一归属侧最多保存的文件数 */
 export const MAX_CONTRACTS_PER_SIDE = 9;
-
-/** 支持的图片 MIME 与魔数前缀（声明的 contentType 须与真实内容一致） */
-const IMAGE_SIGNATURES: ReadonlyArray<{
-  contentType: string;
-  extension: string;
-  magic: (buffer: Buffer) => boolean;
-}> = [
-  {
-    contentType: 'image/jpeg',
-    extension: 'jpg/jpeg',
-    magic: (b) =>
-      b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
-  },
-  {
-    contentType: 'image/png',
-    extension: 'png',
-    magic: (b) =>
-      b.length >= 8 &&
-      b[0] === 0x89 &&
-      b[1] === 0x50 &&
-      b[2] === 0x4e &&
-      b[3] === 0x47,
-  },
-  {
-    contentType: 'image/webp',
-    extension: 'webp',
-    magic: (b) =>
-      b.length >= 12 &&
-      b.toString('ascii', 0, 4) === 'RIFF' &&
-      b.toString('ascii', 8, 12) === 'WEBP',
-  },
-];
-
-/** 依据魔数识别真实图片类型，与声明的 contentType 比对，防止伪造类型上传 */
-export function sniffImageContentType(buffer: Buffer): string | null {
-  return IMAGE_SIGNATURES.find((s) => s.magic(buffer))?.contentType ?? null;
-}
 
 @Injectable()
 export class LeaseContractsService {
@@ -101,7 +65,7 @@ export class LeaseContractsService {
       const count = await contracts.countBy({ leaseId, side });
       if (count >= MAX_CONTRACTS_PER_SIDE) {
         throw new BadRequestException(
-          `同一归属侧最多保存 ${MAX_CONTRACTS_PER_SIDE} 张照片，请先删除多余照片`,
+          `同一归属侧最多保存 ${MAX_CONTRACTS_PER_SIDE} 份附件，请先删除多余附件`,
         );
       }
       const contract = await contracts.save(
@@ -109,7 +73,7 @@ export class LeaseContractsService {
           leaseId,
           side,
           originalName: decodeMultipartFileName(file.originalname),
-          contentType: sniffImageContentType(file.buffer)!,
+          contentType: sniffFileContentType(file.buffer)!,
           data: file.buffer,
         }),
       );
@@ -163,14 +127,14 @@ export class LeaseContractsService {
 
   private assertFileValid(file: Express.Multer.File): void {
     if (!file?.buffer?.length) {
-      throw new BadRequestException('请选择要上传的合同照片');
+      throw new BadRequestException('请选择合同影像');
     }
     if (file.buffer.length > MAX_CONTRACT_FILE_SIZE) {
-      throw new BadRequestException('照片大小不能超过 10 MB');
+      throw new BadRequestException('附件大小不能超过 10 MB');
     }
-    const sniffed = sniffImageContentType(file.buffer);
+    const sniffed = sniffFileContentType(file.buffer);
     if (!sniffed) {
-      throw new BadRequestException('仅支持 jpg、png、webp 格式的图片');
+      throw new BadRequestException('仅支持 JPEG、PNG、WebP 图片或 PDF 文件');
     }
     if (file.mimetype !== sniffed) {
       throw new BadRequestException('图片类型与文件内容不符');

@@ -22,6 +22,7 @@ import {
   MeterTransitionDto,
   correctMeterReading,
   saveMeterReading,
+  nextUsageOffset,
   billingValue,
   MetersService,
 } from '../../apartments';
@@ -470,6 +471,8 @@ export class MeterReadingsService {
     type: MeterType;
     tailStart: Date;
     finalValue: number;
+    transition?: MeterTransitionDto;
+    note?: string;
     terminateDate: Date;
     manager: EntityManager;
   }): Promise<number> {
@@ -503,17 +506,25 @@ export class MeterReadingsService {
       if (monthReading)
         return utilityAmount(
           billingValue(monthReading),
-          addMoney(finalValue, monthReading.usageOffset ?? 0),
+          addMoney(
+            finalValue,
+            nextUsageOffset(monthReading, finalValue, input.transition),
+          ),
           unitPrice,
         );
     }
 
-    const current = await saveMeterReading(manager, {
-      meterId: meter.id,
-      leaseId: lease.id,
-      month: finalMonth,
-      value: finalValue,
-    });
+    const current = await saveMeterReading(
+      manager,
+      {
+        meterId: meter.id,
+        leaseId: lease.id,
+        month: finalMonth,
+        value: finalValue,
+        note: input.note,
+      },
+      input.transition,
+    );
     const previous = await this.previousTailReading(
       manager,
       meter.id,
@@ -523,7 +534,9 @@ export class MeterReadingsService {
     );
     return utilityAmount(
       previous ? billingValue(previous) : meter.initialValue,
-      finalMonth <= lastBilledMonth ? finalValue : billingValue(current),
+      finalMonth <= lastBilledMonth && !input.transition
+        ? finalValue
+        : billingValue(current),
       unitPrice,
     );
   }

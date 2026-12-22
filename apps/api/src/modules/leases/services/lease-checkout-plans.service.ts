@@ -134,15 +134,19 @@ export class LeaseCheckoutPlansService {
   async cancelCheckout(leaseId: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       const lease = await lockEffectiveLease(leaseId, manager);
-      if (lease.checkoutPlan) {
-        await this.leaseLifecycle.setCheckoutPlan(manager, leaseId, null);
-        await this.roomLifecycle.setCheckoutPlanned(
-          manager,
-          lease.roomId,
-          lease.startDate,
-          false,
-        );
-      }
+      await this.cancelLocked(manager, lease);
     });
+  }
+  /** 合同变更已持有租约锁，预约和房间标记须在同一事务内撤销。 */
+  async cancelLocked(manager: EntityManager, lease: Lease) {
+    if (lease.checkoutPlan) {
+      await this.leaseLifecycle.setCheckoutPlan(manager, lease.id, null);
+      await this.roomLifecycle.setCheckoutPlanned(
+        manager,
+        lease.roomId,
+        lease.startDate,
+        false,
+      );
+    }
   }
 }

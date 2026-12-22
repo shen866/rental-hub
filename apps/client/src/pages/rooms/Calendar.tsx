@@ -1,177 +1,149 @@
-import { FormDate } from '../../components/ui/FormPanels';
-import { Button } from '../../components/ui/Controls';
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import {
   roomsControllerStatesByDay,
   type RoomDayDto,
   type WorkspaceRoomDto,
 } from '@rental-hub/api-client';
+import { useQueries } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
-import Notice from '../../components/ui/Notice';
-import { labels, status } from './status';
+import { Notice } from '../../components/business';
+import {
+  Button,
+  Card,
+  Drawer,
+  LoadingState,
+  shiftDay,
+} from '../../components/ui';
+import { labels, roomDisplay } from './status';
+import { Timeline } from './Timeline';
 
-const pageSize = 50;
-const weeks = 2;
-const daysPerWindow = weeks * 7;
-function offset(date: string, days: number) {
-  const value = new Date(date + 'T00:00:00Z');
-  value.setUTCDate(value.getUTCDate() + days);
-  return value.toISOString().slice(0, 10);
+const windowDays = 60;
+const totalDays = 180;
+const pageSize = 100;
+
+/** 每段最多返回 6000 个房间日，按房间和日期拼接，避免分页顺序变化造成错位。 */
+async function loadWindow(start: string, request: RequestInit) {
+  const items = new Map<string, RoomDayDto[]>();
+  for (let page = 1; ; page++) {
+    const { data } = await roomsControllerStatesByDay(
+      { from: start, to: shiftDay(start, windowDays - 1), page, pageSize },
+      request,
+    );
+    for (const item of data.items) items.set(item.roomId, item.days);
+    if (page * pageSize >= data.total) return items;
+  }
 }
 
-/** 日历固定日期与房号，按公寓分批读取。用服务端业务日标明推演与历史的界线。 */
+/** 同屏展示所选公寓，保留服务端的缺失、历史、当前和推演状态。 */
 export default function Calendar({
-  id,
+  buildings,
   today,
   onPick,
 }: {
-  id: string;
+  buildings: [string, WorkspaceRoomDto[]][];
   today: string;
-  onPick: (room: WorkspaceRoomDto, day: RoomDayDto) => void;
+  onPick: (room: WorkspaceRoomDto) => void;
 }) {
-  const { scope, refresh } = useScope();
-  const [page, setPage] = useState(1);
-  const [from, setFrom] = useState(today);
-  const to = offset(from, daysPerWindow - 1);
-  const result = useQuery({
-    queryKey: [...scope.queryKey, id, 'calendar', from, to, page],
-    queryFn: async ({ signal }) => {
-      const target = await scope.enter(id);
-      return (
-        await roomsControllerStatesByDay(
-          { from, to, page, pageSize },
-          { ...target.request, signal },
-        )
-      ).data;
-    },
+  const { scope, label } = useScope();
+  const [picked, setPicked] = useState<{ key: string; date: string }>();
+  const start = shiftDay(today, -80);
+  const results = useQueries({
+    queries: buildings.map(([id]) => ({
+      queryKey: [...scope.queryKey, id, 'calendar', start, totalDays],
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        const target = await scope.enter(id);
+        const windows = await Promise.all(
+          Array.from({ length: totalDays / windowDays }, (_, i) =>
+            loadWindow(shiftDay(start, i * windowDays), {
+              ...target.request,
+              signal,
+            }),
+          ),
+        );
+        return windows;
+      },
+    })),
   });
-  const data = result.data;
-  const first = data?.items[0];
-  const name = scope.apartments.find((a) => a.apartmentId === id).name;
+  const failed = results.find((q) => q.error);
+  if (failed)
+    return (
+      <Notice
+        error={failed.error}
+        busy={failed.isFetching}
+        retry={() => void failed.refetch()}
+      />
+    );
+  if (results.some((q) => !q.data))
+    return <LoadingState>正在加载日历…</LoadingState>;
+  const byId = new Map<string, WorkspaceRoomDto>();
+  const calendar = new Map<string, Map<string, RoomDayDto>>();
+  const groups = buildings.map(([id, rooms], i) => ({
+    id,
+    name: label(id, rooms[0].apartmentName),
+    rooms: rooms.map((room) => {
+      const key = id + ':' + room.roomId;
+      byId.set(key, room);
+      const days = new Map(
+        results[i].data
+          .flatMap((w) => w.get(room.roomId) ?? [])
+          .map((d) => [d.day, d]),
+      );
+      calendar.set(key, days);
+      return {
+        id: key,
+        no: room.roomNo,
+        states: Array.from({ length: totalDays }, (_, i) => {
+          const day = days.get(shiftDay(start, i));
+          return roomDisplay(day);
+        }),
+      };
+    }),
+  }));
+  const room = picked && byId.get(picked.key);
+  const day = picked && calendar.get(picked.key)?.get(picked.date);
+  const { tone, markers } = roomDisplay(day);
   return (
-    <section className="stack">
-      <div className="line">
-        <Button
-          variant="link"
-          aria-label="前两周"
-          disabled={from < '1000-01-15'}
-          onClick={() => setFrom(offset(from, -daysPerWindow))}
-        >
-          ‹
-        </Button>
-        <FormDate
-          fieldTitle="日历起始日"
-          aria-label="日历起始日"
-          type="date"
-          min="1000-01-01"
-          max="9999-12-18"
-          value={from}
-          onChange={(e) => {
-            if (e.target.value && e.target.validity.valid)
-              setFrom(e.target.value);
-          }}
-        />
-        <Button
-          variant="link"
-          aria-label="后两周"
-          disabled={from > '9999-12-04'}
-          onClick={() => setFrom(offset(from, daysPerWindow))}
-        >
-          ›
-        </Button>
-        <Button variant="link" onClick={() => setFrom(today)}>
-          今天
-        </Button>
-      </div>
-      {result.error ? (
-        <Notice error={result.error} retry={refresh} />
-      ) : !data ? (
-        <Notice message="正在读取日历…" />
-      ) : data.businessDay !== today ? (
-        <Notice message="业务日已变化，请刷新房态" retry={refresh} />
-      ) : !first ? (
-        <Notice message="本页暂无房间" retry={refresh} />
-      ) : (
-        <>
-          <small>
-            {from} 至 {to} · 今天以前为历史，之后为推演。缺失记录不计为空置。
-          </small>
-          <div className="calendar" key={from + page}>
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">房号</th>
-                  {first.days.map((d) => (
-                    <th
-                      key={d.day}
-                      scope="col"
-                      aria-current={d.day === today ? 'date' : undefined}
-                    >
-                      {d.day.slice(5)}
-                      <small>
-                        {d.day === today
-                          ? '今天'
-                          : d.day > today
-                            ? '推演'
-                            : '历史'}
-                      </small>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((room) => (
-                  <tr key={room.roomId}>
-                    <th scope="row">{room.roomNo}</th>
-                    {room.days.map((day) => (
-                      <td key={day.day}>
-                        <Button
-                          variant="link"
-                          data-tone={status(day)}
-                          aria-label={
-                            room.roomNo +
-                            ' ' +
-                            day.day +
-                            ' ' +
-                            labels[status(day)]
-                          }
-                          onClick={() =>
-                            onPick({ ...room, apartmentName: name }, day)
-                          }
-                        >
-                          {day.source === 'MISSING'
-                            ? '缺记录'
-                            : labels[status(day)]}
-                        </Button>
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="line">
-            <Button
-              variant="link"
-              disabled={page === 1}
-              onClick={() => setPage(page - 1)}
-            >
-              上一页
-            </Button>
+    <>
+      <Timeline
+        start={start}
+        today={today}
+        days={totalDays}
+        groups={groups}
+        onPick={(key, date) => setPicked({ key, date })}
+      />
+      {room && picked && (
+        <Drawer title="房态详情" onClose={() => setPicked(undefined)}>
+          <Card stack>
+            <h3>
+              {label(room.apartmentId, room.apartmentName)} · {room.roomNo}
+            </h3>
+            <b>
+              {picked.date} · {labels[tone]}
+            </b>
             <small>
-              第 {page} 页 · 共 {data.total} 间
+              {day
+                ? {
+                    CURRENT: '当日房态',
+                    HISTORY: '历史记录',
+                    PROJECTED: '未来推演，以实际办理为准',
+                    MISSING: '当日暂无记录',
+                  }[day.source]
+                : '当日暂无记录'}
             </small>
-            <Button
-              variant="link"
-              disabled={page * pageSize >= data.total}
-              onClick={() => setPage(page + 1)}
-            >
-              下一页
-            </Button>
-          </div>
-        </>
+            {day?.endDate && <p>租约到期 {day.endDate}</p>}
+            {markers && <p>{markers}</p>}
+            {day?.maintenance === 'BLOCKING' && <p>维修工单尚未验收</p>}
+          </Card>
+          <Button
+            onClick={() => {
+              setPicked(undefined);
+              onPick(room);
+            }}
+          >
+            查看当前房间
+          </Button>
+        </Drawer>
       )}
-    </section>
+    </>
   );
 }

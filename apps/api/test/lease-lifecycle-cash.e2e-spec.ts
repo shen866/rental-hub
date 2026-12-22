@@ -114,8 +114,8 @@ describe('租约变更和资金回退', () => {
         .expect(200);
       expect(
         reminders.body.data.filter(
-          (item: { path: string }) =>
-            item.path === '/bills/' + overdue.statementId,
+          (item: { metadata: { statementId?: string } }) =>
+            item.metadata.statementId === overdue.statementId,
         ),
       ).toHaveLength(1);
       const result = await f.req
@@ -222,6 +222,10 @@ describe('租约变更和资金回退', () => {
         .expect(200);
       expect(quote.body.data).toEqual({
         netAmount,
+        carriedDepositAmount: 1000,
+        depositOffsetAmount: 0,
+        waterAmount: 5,
+        powerAmount: 10,
         rentAdjustmentAmount: prepaidRent ? -prepaidRent : 0,
         roomDepositDifference: 0,
       });

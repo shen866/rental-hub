@@ -692,6 +692,12 @@ export class ImportsService {
         throw new BadRequestException('该批次已迁入，请重新上传需要修改的内容');
       if (batch.status !== ImportBatchStatus.PENDING)
         throw new ConflictException('批次不是待提交状态');
+      if (
+        !batch.workbookReview?.smart &&
+        revision !== undefined &&
+        revision !== batch.updatedAt.toISOString()
+      )
+        throw new ConflictException('批次已修改，请刷新并重新核对');
       await this.verifySmart(manager, batch, operatorId, revision);
       if (batch.workbookReview?.issues.length)
         throw new BadRequestException('请先处理字段映射问题');
@@ -955,7 +961,10 @@ export class ImportsService {
       failedRows: this.failedCountOf(errors),
     };
     await manager.getRepository(ImportBatch).update(batch.id, result);
-    return { ...batch, ...result };
+    const { updatedAt } = await manager
+      .getRepository(ImportBatch)
+      .findOneOrFail({ where: { id: batch.id }, select: { updatedAt: true } });
+    return { ...batch, ...result, updatedAt };
   }
 
   /** 导入资料必须与会话公寓一致。 */

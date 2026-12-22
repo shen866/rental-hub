@@ -1,6 +1,9 @@
+import { ApartmentStatus } from '../apartments/entities/apartment.entity';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsString,
+  IsDateString,
+  IsUUID,
   IsBoolean,
   MaxLength,
   ValidateIf,
@@ -55,7 +58,17 @@ export class WorkspaceRoomsQueryDto extends WorkspacePageQueryDto {
   @IsBoolean()
   vacantOnly?: boolean;
 }
-const leaseViews = ['ALL', 'OCCUPIED', 'EXPIRING', 'CHECKOUT'] as const;
+const leaseViews = [
+  'ALL',
+  'OCCUPIED',
+  'EXPIRING',
+  'CHECKOUT',
+  'URGENT',
+  'DEPOSITS',
+  'HELD',
+  'RETURNED',
+  'UNCHARGED',
+] as const;
 export class WorkspaceLeasesQueryDto extends WorkspacePageQueryDto {
   @ApiPropertyOptional({ enum: leaseViews, default: 'OCCUPIED' })
   @ValidateIf((_, value) => value !== undefined)
@@ -63,6 +76,25 @@ export class WorkspaceLeasesQueryDto extends WorkspacePageQueryDto {
   view?: (typeof leaseViews)[number];
 }
 export class WorkspaceStatementsQueryDto extends WorkspacePageQueryDto {
+  @ValidateIf((_, v) => v !== undefined)
+  @IsUUID()
+  leaseId?: string;
+
+  @ValidateIf((_, v) => v !== undefined)
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  from?: string;
+
+  @ValidateIf((_, v) => v !== undefined)
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  to?: string;
+
+  @ValidateIf((_, v) => v !== undefined)
+  @IsString()
+  @MaxLength(100)
+  kind?: string;
+
   @ValidateIf((_, value) => value !== undefined)
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/)
   billingMonth?: string;
@@ -91,7 +123,12 @@ class ApartmentLabelDto {
   apartmentName: string;
 }
 class WorkspaceCardDto extends ApartmentLabelDto {
+  @ApiPropertyOptional({ description: '有公寓查看权限时返回' })
+  address?: string;
+  @ApiPropertyOptional({ enum: ApartmentStatus })
+  status?: ApartmentStatus;
   rooms?: number;
+  occupiedRooms?: number;
   vacant?: number;
   occupiedLeases?: number;
   expiring?: number;
@@ -106,6 +143,7 @@ export class WorkspaceSummaryDto extends WorkspaceCoverageDto {
   })
   apartments: WorkspaceCardDto[];
   rooms: number;
+  occupiedRooms: number;
   vacant: number;
   occupiedLeases: number;
   expiring: number;
@@ -141,14 +179,36 @@ class LeaseRowDto extends ApartmentLabelDto {
   occupiesRoom: boolean;
   @ApiProperty({ type: String, format: 'date', nullable: true }) checkoutDate:
     string | null;
+  @ApiProperty({ type: String, format: 'date', nullable: true }) transferDate:
+    string | null;
   expiring: boolean;
+  expiringSoon: boolean;
+  monthlyRent: number;
+  roomBalance?: number;
+  keyBalance?: number;
+  received?: number;
 }
 export class WorkspaceLeasesDto extends WorkspacePageDto {
+  expiringSoon: number;
+  roomTotal?: number;
+  keyTotal?: number;
   expiring: number;
   plannedCheckouts: number;
   @ApiProperty({ type: [LeaseRowDto] }) items: LeaseRowDto[];
 }
 class StatementRowDto extends ApartmentLabelDto {
+  @ApiProperty({
+    enum: [
+      'PAID',
+      'PARTIAL',
+      'UNPAID',
+      'PENDING',
+      'REFUND',
+      'WRITTEN_OFF',
+      'VOID',
+    ],
+  })
+  status: string;
   id: string;
   ref: string;
   leaseId: string;

@@ -1,3 +1,4 @@
+import { HELD_ROOM_STATUSES } from '../apartments/entities/room.entity';
 import { queryWindow, type QueryWindow } from '../../common/utils/query-window';
 import {
   BadRequestException,
@@ -76,6 +77,31 @@ export class RoomStateService {
       );
       return { businessDay, total, items };
     });
+  }
+
+  /** 按当日房态统计实际占用，已到交房日且无有效占用租约的房间不再计入。 */
+  async summary(
+    manager: EntityManager,
+    keyword: string | undefined,
+    today: string,
+  ) {
+    const [counts] = await manager.query<
+      { total: number; vacant: number; occupied: number }[]
+    >(
+      `
+      SELECT count(*)::int AS total,
+        count(*) FILTER (WHERE r.status='VACANT')::int AS vacant,
+        count(*) FILTER (WHERE
+          (r.status::text=ANY($3::text[]) AND
+            (r.status<>'PENDING_MOVE_OUT' OR r."handoverOn" IS NULL OR r."handoverOn">$4::date))
+          OR EXISTS (SELECT FROM leases l WHERE l."roomId"=r.id AND l."occupiesRoom" AND l."deletedAt" IS NULL
+            AND NOT EXISTS (SELECT FROM lease_import_handovers i WHERE i."leaseId"=l.id AND i."managementStatus"='STAGED'))
+        )::int AS occupied
+      ${visibleRooms}
+        AND ($2::text IS NULL OR strpos(lower(r."roomNo"),lower($2))>0)`,
+      [null, keyword ?? null, HELD_ROOM_STATUSES, today],
+    );
+    return counts;
   }
 
   /** 组合下按公寓、楼层、房号和主键排序，只对这一页的候选房间展开房态。 */

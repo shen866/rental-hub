@@ -120,15 +120,20 @@ export class WorkOrdersService {
       });
       if (!assignee) throw new BadRequestException('负责人不存在或已停用');
       const orders = manager.getRepository(WorkOrder);
-      const result = await orders.update(
-        { id, status: In(OPEN_STATUSES) },
-        { assigneeId, assignee: assignee.username },
-      );
-      if (!result.affected) {
-        if (!(await orders.existsBy({ id })))
-          throw new NotFoundException('工单不存在');
+      const order = await this.lockOrder(manager, id);
+      if (!OPEN_STATUSES.includes(order.status))
         throw new BadRequestException('仅未完成工单可以流转负责人');
-      }
+      await orders.update(
+        { id, status: order.status },
+        {
+          assigneeId,
+          assignee: assignee.username,
+          assignments: [
+            ...order.assignments,
+            { at: new Date().toISOString(), name: assignee.username },
+          ],
+        },
+      );
       return this.getById(manager, id);
     });
   }

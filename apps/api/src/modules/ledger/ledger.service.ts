@@ -165,7 +165,12 @@ export class LedgerService {
     });
     if (!room) throw new NotFoundException('房间不存在');
     const [snapshot] = await this.snapshots([room.apartmentId], period, roomId);
-    return snapshot;
+    const { cashStart, cashEnd } = this.resolvePeriod(period);
+    const [cash] = await this.dataSource.query<{ received: string }[]>(
+      `SELECT COALESCE(SUM(amount),0) AS received FROM (${operatingReceiptEntriesSql}) receipts WHERE "roomId"=$1 AND "occurredAt">=$2 AND "occurredAt"<$3`,
+      [roomId, cashStart, cashEnd],
+    );
+    return { ...snapshot, received: Number(cash.received) };
   }
 
   /** 仅支持已绑定的公寓身份。同一快照内分页并计数，相同时间、方向及金额的流水展示内容相同。 */
@@ -432,6 +437,7 @@ export class LedgerService {
           where: {
             roomId: In(roomIds),
             depositAmount: Not(IsNull()),
+            refundedAt: IsNull(),
             paymentId: IsNull(),
             checkInDate: And(
               Between(
@@ -699,7 +705,20 @@ export class LedgerService {
 
     return {
       apartmentId,
-      ...(roomId ? { roomId } : {}),
+      ...(roomId
+        ? {
+            roomId,
+            remaining: addMoney(
+              ...periodBills
+                .filter((b) =>
+                  ['UNPAID', 'PARTIAL', 'PENDING'].includes(b.status),
+                )
+                .map((b) =>
+                  Math.max(0, subMoney(b.confirmedAmount ?? 0, b.paidAmount)),
+                ),
+            ),
+          }
+        : {}),
       period,
       receivable,
       expectedReceivable,

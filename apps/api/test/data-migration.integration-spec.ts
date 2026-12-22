@@ -204,7 +204,17 @@ describe('经营台账迁移', () => {
       settledAmount: 480,
     });
     expect(corrected.errors).toEqual([]);
-    const confirmed = await service.confirm(batch.id, userId);
+    await expect(
+      service.confirm(batch.id, userId, '2000-01-01T00:00:00.000Z'),
+    ).rejects.toThrow('批次已修改');
+    const confirmed = await service.confirm(
+      batch.id,
+      userId,
+      corrected.updatedAt.toISOString(),
+    );
+    await expect(service.confirm(batch.id, userId)).rejects.toThrow(
+      '该批次已迁入',
+    );
     expect(
       new Set(confirmed.leases.outcomes.map((row) => row.leaseRef)).size,
     ).toBe(2);

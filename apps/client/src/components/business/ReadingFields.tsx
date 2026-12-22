@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { TextInput } from '../ui/TextInput';
 import { Grid } from '../ui/Grid';
 
@@ -25,11 +26,21 @@ export function ReadingFields({
       {Object.entries({ 水表: water, 电表: power }).map(([label, name]) => (
         <label
           key={name}
-          className="tw:grid tw:gap-1.5 tw:font-semibold tw:min-w-0 tw:text-secondary tw:text-caption tw:[&_input]:text-text"
+          className={clsx(
+            'tw:grid tw:gap-1.5',
+            'tw:font-semibold tw:text-secondary tw:text-caption',
+            'tw:min-w-0',
+          )}
         >
           {label}
           {suffix}
-          <TextInput decimal required min={0} name={name} />
+          <TextInput
+            className="tw:text-text"
+            decimal
+            required
+            min={0}
+            name={name}
+          />
         </label>
       ))}
     </Grid>

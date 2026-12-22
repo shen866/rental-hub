@@ -1,0 +1,24 @@
+@reference '../../../global.css';
+
+.wheels::before,
+.wheels::after {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.wheels::before {
+  content: '';
+  z-index: -1;
+  width: 100%;
+  height: var(--tick);
+  background-color: var(--selected);
+  border-radius: theme(--radius-xl);
+}
+.wheels::after {
+  content: '∶';
+  left: calc(50% - var(--xs));
+  color: var(--accent);
+  font-size: theme(--text-display);
+  font-weight: theme(--font-weight-semibold);
+}

@@ -1,3 +1,4 @@
+import type { MergedCheckoutBill } from '../entities/settlement.entity';
 import type { TerminateLeaseDto } from '../dto/terminate-lease.dto';
 import type { ReceivableDraft } from '../../bills/entities/receivable.types';
 import type { Lease } from '../../leases/entities/lease.entity';
@@ -18,6 +19,7 @@ export type LeaseSettlementInput = TerminateLeaseDto & {
   canRefund?: boolean;
   canCollect?: boolean;
   transferRoomDeposit?: number;
+  depositOffsetAmount?: number;
   moveOutOn?: string;
   signForCollection?: () => Promise<string>;
 };
@@ -52,6 +54,7 @@ export type CollectedSettlement = {
   rentResult: SettlementItemsResult;
   depositResult: DepositSettlementResult;
   settlementBillIds: string[];
+  mergedBills: MergedCheckoutBill[];
   settlementNetAmount: number;
   unpaidPeriodicAmount: number;
 };

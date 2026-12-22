@@ -1,7 +1,8 @@
-import { checkboxClasses } from './fieldStyles';
+import { clsx } from 'clsx';
 import { useId, type ComponentProps, type ReactNode } from 'react';
 import { FormItem } from './FormItem';
 import { useValidation } from './formControl';
+import styles from './TextInput.module.css';
 
 type TextInputProps = { label?: ReactNode; error?: string } & (
   | (ComponentProps<'input'> & { multiline?: false; decimal?: boolean })
@@ -38,6 +39,8 @@ export function TextInput({ label, error, ...props }: TextInputProps) {
       ? [describedBy, errorId].filter(Boolean).join(' ')
       : describedBy,
   };
+  const hasLabel = label != null && label !== '';
+  const checkbox = props.multiline !== true && props.type === 'checkbox';
   let input;
   if (props.multiline === true) {
     const { multiline: _multiline, onInvalid, onInput, ...attrs } = props;
@@ -54,12 +57,14 @@ export function TextInput({ label, error, ...props }: TextInputProps) {
           onInput?.(event);
           validation.handlers.onInput();
         }}
-        className={[
-          'tw:min-w-0 tw:w-full tw:resize-y tw:rounded-control tw:border tw:border-divider tw:text-text tw:bg-surface tw:p-2.5 tw:[font:inherit] tw:aria-invalid:border-error-fg',
+        className={clsx(
+          'tw:min-w-0 tw:w-full tw:p-2.5',
+          'tw:resize-y',
+          'tw:rounded-control tw:border tw:border-divider tw:bg-surface tw:[font:inherit]',
+          'tw:text-text',
+          'tw:aria-invalid:border-error-fg',
           attrs.className,
-        ]
-          .filter(Boolean)
-          .join(' ')}
+        )}
       />
     );
   } else {
@@ -85,13 +90,13 @@ export function TextInput({ label, error, ...props }: TextInputProps) {
           onInput?.(event);
           validation.handlers.onInput();
         }}
-        className={[
-          'tw:min-w-0 tw:[:where(&:not([type=checkbox]))]:w-full tw:[:where(&)]:text-control-size tw:[:where(&)]:font-normal tw:[:where(&)]:rounded-control tw:[:where(&)]:bg-surface tw:[:where(&)]:border tw:[:where(&)]:border-solid tw:[:where(&)]:border-divider tw:[:where(&:not([type=checkbox]))]:px-md tw:[:where(&:not([type=checkbox]))]:py-2.5 tw:[:where(&:not([type=checkbox]))]:min-h-hit tw:focus-visible:outline-accent tw:aria-invalid:border-error-fg',
+        className={clsx(
+          styles.control,
+          'tw:min-w-0 tw:focus-visible:outline-accent tw:aria-invalid:border-error-fg',
+          checkbox && hasLabel && 'tw:size-xl tw:m-0 tw:accent-accent',
           props.type === 'search' && 'tw:appearance-none',
           props.className,
-        ]
-          .filter(Boolean)
-          .join(' ')}
+        )}
       />
     );
   }
@@ -100,16 +105,21 @@ export function TextInput({ label, error, ...props }: TextInputProps) {
       {messageText}
     </small>
   );
-  if (label == null || label === '')
+  if (!hasLabel)
     return (
       <>
         {input}
         {message}
       </>
     );
-  if (props.multiline !== true && props.type === 'checkbox')
+  if (checkbox)
     return (
-      <label className={checkboxClasses}>
+      <label
+        className={clsx(
+          'tw:flex tw:items-center tw:gap-2.5 tw:min-h-hit tw:font-normal',
+          'tw:has-[input:enabled]:hover:text-accent tw:has-[input:enabled]:hover:cursor-pointer',
+        )}
+      >
         {input}
         {label}
         {message}

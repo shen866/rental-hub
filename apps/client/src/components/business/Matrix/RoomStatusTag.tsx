@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
 import type { Tone } from './roomMatrix';
 
@@ -12,7 +13,13 @@ export function RoomStatusTag({
   return (
     <span
       data-tone={tone}
-      className="tw:inline-block tw:shrink-0 tw:whitespace-nowrap tw:rounded-tag tw:bg-(--tone) tw:text-(color:--solid) tw:font-semibold tw:leading-[1.4] tw:py-0.5 tw:px-[var(--legend-pad,--spacing(1.5))] tw:max-phone:px-[var(--legend-pad,var(--xs))]"
+      className={clsx(
+        'tw:inline-block tw:shrink-0',
+        'tw:whitespace-nowrap tw:text-(color:--solid) tw:font-semibold tw:leading-[1.4]',
+        'tw:rounded-tag tw:bg-(--tone)',
+        'tw:py-0.5 tw:px-[var(--legend-pad,--spacing(1.5))]',
+        'tw:max-phone:px-[var(--legend-pad,var(--xs))]',
+      )}
     >
       {children}
     </span>

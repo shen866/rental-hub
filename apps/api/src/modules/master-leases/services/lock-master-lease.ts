@@ -29,7 +29,6 @@ export async function lockRentableMasterLease(
   if (
     contract.status !== MasterLeaseStatus.ACTIVE ||
     contract.performanceStatus !== 'OPERATING' ||
-    contract.isTerminating ||
     contract.exitMethod ||
     dateKeyOf(contract.endDate) < businessToday()
   )

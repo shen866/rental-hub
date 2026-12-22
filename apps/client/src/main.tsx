@@ -1,3 +1,4 @@
+import './lib/clientErrors';
 import { FeedbackProvider } from './components/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';

@@ -1,3 +1,4 @@
+import { LeaseLifecycleModule } from '../leases/lease-lifecycle.module';
 import { AuditModule } from '../audit/audit.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LeaseCharge } from '../bills/entities/lease-charge.entity';
@@ -26,6 +27,7 @@ import { LeaseTransferController } from './tenant/lease-transfer.controller';
     AuditModule,
     TypeOrmModule.forFeature([LeaseCharge, Deposit]),
     LeasesModule,
+    LeaseLifecycleModule,
     BillsModule,
     BookingsModule,
     LeaseDepositModule,

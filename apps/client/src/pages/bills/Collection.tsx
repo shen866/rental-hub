@@ -1,16 +1,37 @@
-import { AmountInput } from '../../components/ui/Inputs';
-import { Button } from '../../components/ui/Controls';
-import { type FormEvent } from 'react';
+import type { PaymentMethod, StatementRowDto } from '@rental-hub/api-client';
 import { useMutation } from '@tanstack/react-query';
-import type { StatementRowDto, PaymentMethod } from '@rental-hub/api-client';
+import { type FormEvent } from 'react';
 import { useScope } from '../../auth/useScope';
-import ActionError from '../../components/business/ActionError';
+import {
+  PaymentMethodField,
+  SummaryActions,
+  methods,
+  OperationError,
+} from '../../components/business';
+import { formFooterClasses } from '../../components/ui/styles';
+import {
+  Button,
+  FieldStack,
+  FormStack,
+  Tag,
+  TextInput,
+  useDrawerBusy,
+  useSuccess,
+} from '../../components/ui';
 import { money } from '../../lib/money';
-import MethodField from './MethodField';
+import { InvoiceDetails } from './InvoiceDetails';
+import { InvoiceSummary } from './InvoiceSummary';
 
 /** 优先核销选中整单，提交期间锁定金额及收款方式。 */
-export default function Collection({ row }: { row: StatementRowDto }) {
-  const { scope, refresh, label } = useScope();
+export default function Collection({
+  row,
+  done,
+}: {
+  row: Omit<StatementRowDto, 'status'>;
+  done?: () => void;
+}) {
+  const { scope, refresh, label, can } = useScope();
+  const success = useSuccess();
   const payment = useMutation({
     mutationFn: async ({
       amount,
@@ -30,7 +51,12 @@ export default function Collection({ row }: { row: StatementRowDto }) {
         requestId,
       });
     },
+    onSuccess: (_, { amount, method }) => {
+      success('已登记收款 ' + money(amount) + ' · ' + methods[method]);
+      (done ?? refresh)();
+    },
   });
+  useDrawerBusy(payment.isPending);
   /** 首次提交生成请求号，结果未知时只能转入原交易核对。 */
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,44 +68,58 @@ export default function Collection({ row }: { row: StatementRowDto }) {
       requestId: crypto.randomUUID(),
     });
   }
-  if (payment.isSuccess)
-    return (
-      <div role="status">
-        已登记收款 {money(payment.variables.amount)}
-        <Button variant="link" onClick={refresh}>
-          完成
-        </Button>
-      </div>
-    );
   return (
-    <form onSubmit={submit} className="stack">
-      <strong>
-        {label(row.apartmentId, row.apartmentName)} · {row.roomNo} ·{' '}
-        {row.tenantName}
-      </strong>
-      <p>
-        {row.ref} · 待收 {money(row.collectibleAmount)}
-      </p>
-      <fieldset disabled={!payment.isIdle} className="stack">
-        <label>
-          实收金额（元）
-          <AmountInput
-            name="amount"
-            type="number"
-            required
-            min="0.01"
-            step="0.01"
-            max={row.collectibleAmount}
-            defaultValue={row.collectibleAmount}
-          />
-        </label>
-        <MethodField />
-        <small>
-          请确认已经收到款项。优先核销本单，若余额变化，余款将按账期分摊或转预收。
-        </small>
-        <Button type="submit">确认登记收款</Button>
-      </fieldset>
-      <ActionError error={payment.error} />
-    </form>
+    <FormStack onSubmit={submit}>
+      <InvoiceSummary
+        title={
+          label(row.apartmentId, row.apartmentName) +
+          ' · ' +
+          (row.roomNo ?? row.ref)
+        }
+        tenant={row.tenantName}
+        period={'应收日 ' + row.dueDate.slice(0, 10)}
+        tag={
+          <Tag tone="neutral">{row.paidAmount > 0 ? '部分收款' : '待收'}</Tag>
+        }
+        due={money(row.collectibleAmount)}
+        total={money(row.totalAmount)}
+        paid={money(row.paidAmount)}
+        actions={
+          payment.isIdle &&
+          can(row.apartmentId, 'bill:view') && (
+            <SummaryActions
+              name="账单"
+              view={
+                <InvoiceDetails
+                  apartmentId={row.apartmentId}
+                  item={row.id}
+                  tenant={row.tenantName}
+                />
+              }
+            />
+          )
+        }
+      />
+      <FieldStack disabled={!payment.isIdle}>
+        <TextInput
+          decimal
+          label="本次收款"
+          name="amount"
+          required
+          min="0.01"
+          max={row.collectibleAmount}
+          defaultValue={row.collectibleAmount}
+        />
+        <PaymentMethodField
+          label="收款方式"
+          options={['BANK_TRANSFER', 'WECHAT', 'ALIPAY', 'CASH']}
+          defaultValue="BANK_TRANSFER"
+        />
+        <div data-drawer-footer className={formFooterClasses}>
+          <Button type="submit">确认收款</Button>
+        </div>
+      </FieldStack>
+      <OperationError error={payment.error} requireRefresh />
+    </FormStack>
   );
 }

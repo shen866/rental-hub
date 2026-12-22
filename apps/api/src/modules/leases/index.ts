@@ -19,7 +19,7 @@ export {
 export { presentLease } from './services/lease-presentation';
 export { CreateLeaseDto } from './dto/create-lease.dto';
 export { ListLeasesQueryDto } from './dto/list-leases-query.dto';
-export { RenewLeaseDto } from './dto/renew-lease.dto';
+export { RenewLeaseDto, RenewalPreviewDto } from './dto/renew-lease.dto';
 export { createTransferContract } from './services/create-transfer-contract';
 export {
   continueLeaseContract,

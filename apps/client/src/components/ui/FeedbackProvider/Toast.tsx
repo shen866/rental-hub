@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import {
   useContext,
   useEffectEvent,
@@ -58,10 +59,15 @@ export function Toast({
       onMouseLeave={(e) => onPause?.(e.currentTarget.matches(':focus-within'))}
       onFocus={() => onPause?.(true)}
       onBlur={(e) => onPause?.(e.currentTarget.matches(':hover'))}
-      className={
-        'tw:motion-safe:animate-[feedbackIn_.2s_ease-out] tw:fixed tw:[inset:max(--spacing(3.5),env(safe-area-inset-top))_auto_auto_50%] tw:[transform:translateX(-50%)] tw:m-0 tw:w-max tw:max-w-[min(var(--feedback-width),92vw)] tw:[&:popover-open]:flex ' +
-        feedback
-      }
+      className={clsx(
+        'tw:motion-safe:animate-[feedbackIn_.2s_ease-out]',
+        'tw:fixed',
+        'tw:[inset:max(--spacing(3.5),env(safe-area-inset-top))_auto_auto_50%]',
+        'tw:[transform:translateX(-50%)]',
+        'tw:m-0 tw:w-max tw:max-w-[min(var(--feedback-width),92vw)]',
+        'tw:[&:popover-open]:flex',
+        feedback,
+      )}
       role={kind === 'error' ? 'alert' : 'status'}
       data-kind={kind}
       popover="manual"

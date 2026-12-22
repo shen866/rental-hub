@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { type ComponentProps, type ReactNode } from 'react';
 import {
   headerIconClasses,
@@ -10,17 +11,28 @@ import { type IconName, Icon } from './Icon';
 
 const buttonStyles = {
   plain: '',
-  primary:
-    primaryClasses +
-    ' tw:min-h-10.5 tw:rounded-control tw:px-lg tw:py-0 tw:font-[550]',
+  primary: clsx(
+    primaryClasses,
+    'tw:min-h-10.5 tw:rounded-control tw:px-lg tw:py-0 tw:font-[550]',
+  ),
   soft: softButtonClasses,
   link: linkClasses,
   option: optionClasses,
-  round:
-    'tw:hover:opacity-100 tw:w-[var(--round-size,var(--hit))] tw:flex-none tw:rounded-full tw:bg-page tw:[&_svg]:flex-none',
+  round: clsx(
+    'tw:hover:opacity-100',
+    'tw:w-[var(--round-size,var(--hit))]',
+    'tw:flex-none',
+    'tw:rounded-full tw:bg-page',
+    'tw:[&_svg]:flex-none',
+  ),
   headIcon: headerIconClasses,
-  outlinedIcon:
-    'tw:w-hit tw:min-h-hit tw:p-0 tw:flex-none tw:text-accent tw:border tw:border-solid tw:border-[color-mix(in_srgb,var(--accent)_36%,transparent)] tw:bg-surface tw:rounded-[var(--icon-radius,var(--radius-xl,0.75rem))]',
+  outlinedIcon: clsx(
+    'tw:w-hit tw:min-h-hit tw:p-0',
+    'tw:flex-none',
+    'tw:text-accent',
+    'tw:border tw:border-solid tw:border-[color-mix(in_srgb,var(--accent)_36%,transparent)]',
+    'tw:bg-surface tw:rounded-[var(--icon-radius,var(--radius-xl,0.75rem))]',
+  ),
 };
 type ButtonProps = ComponentProps<'button'> & {
   appearance?: keyof typeof buttonStyles;
@@ -56,7 +68,7 @@ export function Button(props: ButtonProps) {
     ...button
   } = props;
   const iconOnly = label !== undefined;
-  const style = [
+  const style = clsx(
     buttonStyles[appearance],
     iconOnly
       ? 'tw:inline-flex tw:items-center tw:justify-center tw:shrink-0 tw:[&_svg]:block'
@@ -72,9 +84,7 @@ export function Button(props: ButtonProps) {
     tone === 'success' &&
       'tw:data-[button-tone=success]:text-success-fg tw:data-[button-tone=success]:bg-success-bg',
     className,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  );
   return (
     <button
       type="button"

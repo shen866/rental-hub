@@ -1,0 +1,3 @@
+:where(.dialog:has(form)) {
+  scroll-padding-top: var(--hit);
+}

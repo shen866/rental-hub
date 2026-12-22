@@ -1,9 +1,9 @@
-import { LoadingState } from '../components/ui/Layout';
+import { createOperatingSession } from '@rental-hub/api-client';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
-import { createOperatingSession } from '@rental-hub/api-client';
-import Notice from '../components/ui/Notice';
+import { Notice } from '../components/business';
+import { LoadingState } from '../components/ui';
 import type { Selection } from './ScopePicker';
 
 /** 每次切换都重新解析授权。摘要在服务端独立检查房源、账单和租约权限。 */

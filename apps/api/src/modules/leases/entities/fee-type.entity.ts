@@ -1,3 +1,4 @@
+import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import {
   Column,
   CreateDateColumn,
@@ -22,6 +23,18 @@ export class FeeType {
   @Column()
   name: string;
 
+  @Column({
+    type: 'numeric',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+    transformer: decimalTransformer,
+  })
+  defaultPrice: number | null;
+  @Column({ length: 12, default: '次' }) unit: string;
+  @Column({ type: 'varchar', length: 10, default: 'ONCE' }) cycle:
+    'ONCE' | 'MONTHLY';
+  @Column({ default: true }) enabled: boolean;
   @CreateDateColumn()
   createdAt: Date;
 

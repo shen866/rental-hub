@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { linkClasses } from '../../ui/controlStyles';
 /** 展示调用方提供的错误和可选重试操作。 */
 export default function ActionError({
@@ -15,12 +16,17 @@ export default function ActionError({
   return (
     <div
       role={message ? 'alert' : undefined}
-      className="tw:flex tw:items-center tw:justify-between tw:flex-wrap tw:gap-sm tw:bg-error-bg tw:rounded-control tw:px-md tw:text-error-fg"
+      className={clsx(
+        'tw:flex tw:items-center tw:justify-between tw:flex-wrap tw:gap-sm',
+        'tw:bg-error-bg tw:rounded-control',
+        'tw:px-md',
+        'tw:text-error-fg',
+      )}
     >
       {message}
       {retry && (
         <button
-          className={linkClasses + ' tw:shrink-0'}
+          className={clsx(linkClasses, 'tw:shrink-0')}
           type="button"
           disabled={busy}
           aria-busy={busy}

@@ -18,32 +18,20 @@ const BASE_PATH = BASE_URL.replace(/\/$/, '');
 export const withBase = (url: string) =>
   url.startsWith('/') ? `${BASE_PATH}${url}` : url;
 
-let operating:
-  { token: string; epoch: string; membershipId: string } | undefined;
-export function bindBusiness(session?: typeof operating) {
-  operating = session;
-}
 let accountGeneration = 0;
 let pageToken: string | null | undefined;
 export function bindAccount(token: string | null) {
-  operating = undefined;
   accountGeneration++;
   pageToken = token;
 }
 
 /** 发送和消费异步结果时均校验页面绑定，旧标签不能借用新账号。 */
-function captureSession(checkApartment: boolean) {
+function captureSession() {
   const token = localStorage.getItem('token');
-  const epoch = localStorage.getItem('apartmentEpoch');
-  const current = operating;
   function assertCurrent() {
     if (
       (pageToken !== undefined && pageToken !== token) ||
-      token !== localStorage.getItem('token') ||
-      (checkApartment &&
-        (epoch !== localStorage.getItem('apartmentEpoch') ||
-          current !== operating ||
-          (current && current.epoch !== epoch)))
+      token !== localStorage.getItem('token')
     )
       throw new ApiError(409, '会话已切换，请刷新', null);
   }
@@ -65,7 +53,7 @@ type BoundOptions = RequestInit & {
 
 /** 绑定保存在请求选项上，orval 展开时保留，发送前剥离。凭证不写入缓存键或持久化存储。 */
 export function scopeBinding(active: () => boolean) {
-  const session = captureSession(false);
+  const session = captureSession();
   const generation = accountGeneration;
   if (!session.token) throw new ApiError(401, '请先登录', null);
   function assertCurrent() {
@@ -91,10 +79,10 @@ export async function readAuthenticatedFile<T>(
   options: RequestInit = {},
 ) {
   const bound = (options as BoundOptions)[binding];
-  const { token, assertCurrent: check } = captureSession(!bound);
+  const { token, assertCurrent: check } = captureSession();
   const assertCurrent = bound?.assertCurrent ?? check;
   assertCurrent();
-  const business = bound ? bound.target : operating;
+  const business = bound?.target;
   if (!token || !business) throw new ApiError(401, '请先进入公寓', null);
   const response = await fetch(withBase(url), {
     signal,
@@ -104,10 +92,6 @@ export async function readAuthenticatedFile<T>(
     },
   });
   assertCurrent();
-  if (response.status === 403)
-    window.dispatchEvent(new Event('apartment-forbidden'));
-  if (response.status === 401)
-    window.dispatchEvent(new Event('apartment-expired'));
   if (!response.ok) throw new ApiError(response.status, '文件加载失败', null);
   const file = await response.blob();
   assertCurrent();
@@ -191,7 +175,7 @@ function targetHeaders(target?: Target) {
   };
 }
 
-/** 账号请求和单公寓业务请求分开绑定，显式绑定失败时禁止回退到旧版的全局公寓。 */
+/** 经营请求必须显式绑定目标公寓，账号令牌不能用于经营操作。 */
 export const customInstance = async <T>(
   url: string,
   options: RequestInit = {},
@@ -203,24 +187,14 @@ export const customInstance = async <T>(
   const { [binding]: bound, ...init } = options as BoundOptions;
   if (bound && apartment !== Boolean(bound.target))
     throw new ApiError(403, '请求与会话范围不一致', null);
-  const business = apartment ? (bound ? bound.target : operating) : undefined;
-  const { token, assertCurrent: check } = captureSession(
-    !bound && (apartment || url.endsWith('/auth/apartment-session')),
-  );
+  const business = bound?.target;
+  const { token, assertCurrent: check } = captureSession();
   const assertCurrent = bound?.assertCurrent ?? check;
   assertCurrent();
   const headers = new Headers(options.headers);
-  const expectedEpoch = headers.get('X-Apartment-Epoch');
-  headers.delete('X-Apartment-Epoch');
   for (const [key, value] of Object.entries(targetHeaders(bound?.target)))
     headers.set(key, value);
-  if (
-    apartment &&
-    (!business ||
-      !token ||
-      (expectedEpoch &&
-        (!('epoch' in business) || expectedEpoch !== business.epoch)))
-  )
+  if (apartment && (!business || !token))
     throw new ApiError(401, '公寓已切换，请刷新', null);
   const credential = apartment ? business?.token : token;
   if (credential) headers.set('Authorization', 'Bearer ' + credential);
@@ -241,7 +215,6 @@ export const customInstance = async <T>(
   } catch (error) {
     if (receipt) activeReceipts.delete(receipt.key);
     assertCurrent();
-    if (writing) window.dispatchEvent(new Event('apartment-write-uncertain'));
     throw error;
   }
   const body = await parseBody(response);
@@ -252,29 +225,23 @@ export const customInstance = async <T>(
     (response.status >= 500 ||
       (response.ok && response.status !== 204 && body === undefined))
   ) {
-    window.dispatchEvent(new Event('apartment-write-uncertain'));
     throw new ApiError(response.status, '提交结果未知，请先核对公寓数据', body);
   }
   if (receipt && (response.ok || !receipt.replay))
     localStorage.removeItem(receipt.key);
   if (!response.ok) {
-    if (apartment && response.status === 403)
-      window.dispatchEvent(new Event('apartment-forbidden'));
     const accountInvalid =
       body &&
       typeof body === 'object' &&
       'code' in body &&
       body.code === 'ACCOUNT_SESSION_INVALID';
-    if (apartment && response.status === 401 && !accountInvalid) {
-      window.dispatchEvent(new Event('apartment-expired'));
-      throw new ApiError(401, extractMessage(body), body);
-    }
     if (
       response.status === 401 &&
       token === localStorage.getItem('token') &&
       (accountInvalid ||
-        !url.includes('/api/v1/staff/auth/') ||
-        url.endsWith('/auth/profile'))
+        (!apartment &&
+          (!url.includes('/api/v1/staff/auth/') ||
+            url.endsWith('/auth/profile'))))
     ) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');

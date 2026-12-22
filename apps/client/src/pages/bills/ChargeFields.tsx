@@ -1,0 +1,114 @@
+import { clsx } from 'clsx';
+import { type ReactNode } from 'react';
+import { formFooterClasses } from '../../components/ui/styles';
+import { Button, Card, Grid, TextInput } from '../../components/ui';
+
+/** 临时收费选项切换时同步项目名称、单价并重置数量。 */
+export function ChargeFields({
+  options,
+  index,
+  select,
+  name,
+  rename,
+  rate,
+  update,
+  quantity,
+  count,
+  balance,
+  amount,
+  error,
+  disabled,
+}: {
+  options: { name: string; unit: string; rate: string | number }[];
+  index: number;
+  select: (i: number) => void;
+  name: string;
+  rename: (v: string) => void;
+  rate: string;
+  update: (v: string) => void;
+  quantity: string;
+  count: (v: string) => void;
+  balance: string;
+  amount: string;
+  error?: ReactNode;
+  disabled: boolean;
+}) {
+  const unit = options[index]?.unit ?? '次';
+  return (
+    <>
+      {' '}
+      <Card stack>
+        <h3>费用类型</h3>
+        <Grid columns={2} gap="sm">
+          {options.map((item, i) => (
+            <Button
+              appearance="plain"
+              className={clsx(
+                'tw:rounded-control tw:border tw:border-divider',
+                'tw:aria-pressed:text-accent tw:aria-pressed:border-accent tw:aria-pressed:bg-selected',
+              )}
+              key={i}
+              type="button"
+              aria-pressed={index === i}
+
+              onClick={() => {
+                select(i);
+                rename(i === options.length - 1 ? '' : item.name);
+                update(String(item.rate));
+                count('1');
+              }}
+            >
+              {item.name}
+            </Button>
+          ))}
+        </Grid>
+        <TextInput
+          required
+          label="收费项目"
+          name="name"
+          maxLength={50}
+          value={name}
+          onChange={(e) => rename(e.target.value)}
+        />
+        <Grid columns={2}>
+          <TextInput
+            label="单价（元）"
+            name="rate"
+            type="number"
+            step="0.01"
+            required
+            min={0.01}
+            value={rate}
+            onChange={(e) => update(e.target.value)}
+          />
+          <TextInput
+            name="quantity"
+            label={'数量（' + unit + '）'}
+            type="number"
+            min={0.01}
+            step="0.01"
+            value={quantity}
+            required
+            onChange={(e) => count(e.target.value)}
+          />
+        </Grid>
+      </Card>
+      <div />
+      <div data-drawer-footer className={formFooterClasses}>
+        {error}
+        <div className="tw:flex tw:items-center tw:justify-between tw:mb-md">
+          <div>
+            本次收费
+            <small className="tw:block">加入后待收 {balance}</small>
+          </div>
+          <b className="tw:text-total" aria-live="polite">
+            {amount}
+          </b>
+        </div>
+        <Button type="submit" disabled={disabled}>
+          加入待收账单
+        </Button>
+      </div>
+    </>
+  );
+}

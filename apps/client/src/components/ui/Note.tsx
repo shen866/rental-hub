@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { type ReactNode } from 'react';
 
 /**
@@ -14,7 +15,11 @@ export function Note({ children }: { children: ReactNode }) {
   return (
     <div
       data-note=""
-      className="tw:rounded-control tw:bg-selected tw:px-lg tw:py-md tw:text-label tw:leading-[1.55] tw:text-accent tw:wrap-anywhere"
+      className={clsx(
+        'tw:rounded-control tw:bg-selected',
+        'tw:px-lg tw:py-md',
+        'tw:text-label tw:leading-[1.55] tw:text-accent tw:wrap-anywhere',
+      )}
     >
       {children}
     </div>

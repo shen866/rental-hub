@@ -26,7 +26,10 @@ import {
 } from './dto/access.dto';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { RolesService } from './roles.service';
-import { PERMISSIONS } from './permissions.constants';
+import {
+  employeePermissionCatalog,
+  PERMISSIONS,
+} from './permissions.constants';
 import { checkMemberLimit, reserveOwnership } from './quota';
 import { User } from './entities/user.entity';
 
@@ -113,13 +116,20 @@ export class ApartmentTeamService {
     });
   }
 
+  /** 仅向受邀人返回本寓有效岗位的权限，采用成员会话的授权范围。 */
   inbox(id: string) {
     return this.db.query<InvitationDto[]>(
-      `SELECT i.id,a.name,a.address,i."expiresAt",u.username AS inviter,${invitationRoles}
+      `SELECT i.id,a.name,a.address,i."expiresAt",u.username AS inviter,${invitationRoles},
+ ARRAY(SELECT DISTINCT p.permission FROM apartment_invitation_roles l
+ JOIN apartment_roles r ON r.id=l."roleId" AND r."apartmentId"=i."apartmentId"
+ CROSS JOIN LATERAL unnest(r.permissions) AS p(permission)
+ WHERE l."subjectId"=i.id AND r."retiredAt" IS NULL AND (p.permission=ANY($2::text[])
+ OR (r.system AND r.code='administrator' AND p.permission='settings:manage'))
+ ORDER BY p.permission) AS permissions
  FROM apartment_invitations i JOIN apartment_access x USING ("apartmentId") JOIN apartment_directory a ON a.id=i."apartmentId"
  JOIN apartment_members m ON m.id=i."inviterMembershipId" JOIN users u ON u.id=m."userId"
  WHERE i."targetUserId"=$1 AND ${pending} AND NOT x.suspended AND ${validInviter} AND u."disabledAt" IS NULL`,
-      [id],
+      [id, employeePermissionCatalog],
     );
   }
 

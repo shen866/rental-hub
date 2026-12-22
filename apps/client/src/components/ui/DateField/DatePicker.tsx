@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { useRef, useState, type RefObject } from 'react';
 import { DatePopover } from './DatePopover';
 import { Icon } from '../Icon';
@@ -37,16 +38,23 @@ export function DatePicker({
       >
         {showLabel && <span>{label}</span>}
         <div
-          className={
-            'tw:grid tw:gap-sm ' +
-            (withTime
+          className={clsx(
+            'tw:grid tw:gap-sm',
+            withTime
               ? 'tw:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]'
-              : 'tw:grid-cols-1')
-          }
+              : 'tw:grid-cols-1',
+          )}
         >
           {(withTime ? ['date', 'time'] : ['date']).map((v, i) => (
             <button
-              className="tw:justify-between tw:border tw:border-solid tw:border-divider tw:bg-surface tw:rounded-control tw:py-0 tw:px-md tw:text-control-size tw:text-text tw:min-w-0 tw:enabled:hover:border-accent tw:enabled:hover:opacity-100 tw:max-narrow:text-label tw:max-narrow:py-0 tw:max-narrow:px-sm"
+              className={clsx(
+                'tw:justify-between',
+                'tw:border tw:border-solid tw:border-divider tw:bg-surface tw:rounded-control',
+                'tw:py-0 tw:px-md tw:min-w-0',
+                'tw:text-control-size tw:text-text',
+                'tw:enabled:hover:border-accent tw:enabled:hover:opacity-100',
+                'tw:max-narrow:text-label tw:max-narrow:py-0 tw:max-narrow:px-sm',
+              )}
               type="button"
               key={v}
               ref={i ? undefined : trigger}

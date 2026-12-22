@@ -64,9 +64,6 @@ export const isHandedOver = (
   lease?: Pick<Lease, 'managementHandoverId'> | null,
 ) => !!lease?.managementHandoverId;
 
-export const isOpenEndedLease = (lease: { endDate: Date | null }) =>
-  lease.endDate === null;
-
 /** 现场业务须同时核对本租约的占用和历史已结算交接。 */
 export const canSettleLease = (lease: Lease) =>
   (lease.status === LeaseStatus.ACTIVE ||

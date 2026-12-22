@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Choice } from '../../ui/Choice/Choice';
@@ -80,7 +81,13 @@ export function Picker<T extends PickerItem>({
       <button
         type="button"
         key={r.id}
-        className="tw:min-h-submit tw:py-xs tw:px-0.5 tw:gap-px tw:leading-[1.25] tw:rounded-button tw:bg-surface tw:border tw:border-solid tw:border-divider tw:flex-col tw:wrap-anywhere tw:aria-pressed:bg-selected tw:aria-pressed:border-accent tw:aria-pressed:text-accent"
+        className={clsx(
+          'tw:min-h-submit tw:py-xs tw:px-0.5',
+          'tw:gap-px tw:flex-col',
+          'tw:leading-[1.25] tw:wrap-anywhere',
+          'tw:rounded-button tw:bg-surface tw:border tw:border-solid tw:border-divider',
+          'tw:aria-pressed:bg-selected tw:aria-pressed:border-accent tw:aria-pressed:text-accent',
+        )}
         disabled={disabled || r.disabled}
         aria-pressed={active}
         onClick={() => onSelect(r.id)}
@@ -139,11 +146,11 @@ export function Picker<T extends PickerItem>({
                   }
                 />
                 <div
-                  className={
-                    ' tw:gap-1.5 tw:mb-xs ' +
-                    'tw:grid-cols-[repeat(auto-fill,minmax(--spacing(15),1fr))] ' +
-                    signRoomsStyle
-                  }
+                  className={clsx(
+                    'tw:gap-1.5 tw:mb-xs',
+                    'tw:grid-cols-[repeat(auto-fill,minmax(--spacing(15),1fr))]',
+                    signRoomsStyle,
+                  )}
                 >
                   {units.map(cell)}
                 </div>
@@ -155,4 +162,4 @@ export function Picker<T extends PickerItem>({
     </div>
   );
 }
-const signRoomsStyle = [flatButtonClasses, 'tw:grid'].join(' ');
+const signRoomsStyle = clsx(flatButtonClasses, 'tw:grid');

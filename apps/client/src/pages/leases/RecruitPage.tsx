@@ -1,510 +1,495 @@
-import { useConfirmation } from '../../components/ui/Confirmation';
-import { FormDate, FormChoice } from '../../components/ui/FormPanels';
-import { LoadingState, CardGrid } from '../../components/ui/Layout';
-import { Segments, Button } from '../../components/ui/Controls';
-import { TextInput } from '../../components/ui/Inputs';
-import { useState, type FormEvent } from 'react';
-import { ProspectCard } from '../../components/business/ProspectCard';
-import { Picker } from '../../components/business/Picker';
-import { useLocation } from 'react-router-dom';
-import { useQuery, useMutation } from '@tanstack/react-query';
 import {
-  bookingsControllerClose,
   bookingsControllerList,
+  leasesControllerList,
+  roomsControllerList,
   visitsControllerList,
-  visitsControllerCreate,
-  visitsControllerUpdate,
-  pendingCash,
-  type VisitDto,
   type Booking,
-  type WorkspaceRoomDto,
-  type PaymentMethod,
-  type OperatingApartmentDto,
+  type VisitDto,
 } from '@rental-hub/api-client';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
-import Drawer from '../../components/ui/Drawer';
-import Notice from '../../components/ui/Notice';
-import ActionError from '../../components/business/ActionError';
-import { money } from '../../lib/money';
-import MethodField, { methods } from '../bills/MethodField';
+import { Notice, TaskDrawer } from '../../components/business';
+import {
+  Button,
+  Card,
+  Drawer,
+  Grid,
+  ListRow,
+  LoadingState,
+  shiftDay,
+  Steps,
+  Tag,
+  useSuccess,
+} from '../../components/ui';
+import type { StepDefinition } from '../../components/ui';
+import { allPages } from '../../lib/allPages';
 import CashRecovery from '../bills/CashRecovery';
+import RoomDetails from '../rooms/RoomDetails';
+import { monthlyRents, roomLayout } from '../rooms/useInventory';
 import { useRooms } from '../rooms/useRooms';
-import SignLease from './SignLease';
+import { LeaseCard } from './LeaseCard';
+import Prospect, { localTime, type ProspectRow } from './Prospect';
+import { RecruitGroup } from './RecruitGroup';
+import { RecruitView } from './RecruitView';
+import { RentalPicker } from './RentalPicker';
+import { ScheduleTools } from './ScheduleTools';
+import { signingSteps } from './signingTerms';
+import SignLease, { signDrawerClasses, signFooterClasses } from './SignLease';
+import { ViewingPicker } from './ViewingPicker';
 
-type Selection = {
-  room: WorkspaceRoomDto;
-  visit?: VisitDto;
-  booking?: Booking;
-  initialMode?: string;
+const intents: Record<string, string> = {
+  sign: '直接签约',
+  reserve: '新增预订',
+  visit: '安排带看',
 };
-function localTime(value: string) {
-  return new Date(Date.parse(value) + 8 * 3600000).toISOString().slice(0, 16);
-}
-function available(room: WorkspaceRoomDto) {
-  const day = room.days[0];
-  return (
-    day?.operation === 'OPERATING' &&
-    day.maintenance === 'NONE' &&
-    day.booking === 'NONE' &&
-    (day.signing === 'DIRECT' ||
-      ['CHECKOUT', 'TRANSFER_OUT', 'HANDOVER'].includes(day.plan))
-  );
-}
-/** 当前公寓内登记带看或实收，目标房间不可在提交中切换。 */
-function Intent({
-  selection,
-  today,
-  member,
-  done,
+const steps: Record<string, StepDefinition[]> = {
+  新增预订: [
+    { id: 'room', label: '选择房间' },
+    { id: 'booking', label: '预订信息' },
+    { id: 'review', label: '核对预订' },
+  ],
+  安排带看: [
+    { id: 'room', label: '选择房间' },
+    { id: 'visit', label: '带看信息' },
+  ],
+};
+type Entry = { tab: string; row?: ProspectRow };
+
+/** 以公寓和房间共同定位，带看可包含即将到期的在租房，预订与签约只选可出租房。 */
+export default function RecruitPage({
+  task,
 }: {
-  selection: Selection;
-  today: string;
-  member: OperatingApartmentDto;
-  done: (tab: string) => void;
+  task?: {
+    view: 'visits' | 'bookings' | 'sign';
+    back: () => void;
+    close: () => void;
+  };
 }) {
-  const { scope, can } = useScope();
-  const { room, visit, booking } = selection;
-  const { apartmentId, roomId } = room;
-  const [mode, setMode] = useState(
-    booking ? '签约' : visit ? '跟进' : (selection.initialMode ?? '安排带看'),
-  );
-  const [requestId] = useState(() => crypto.randomUUID());
-  const direct = room.days[0].signing === 'DIRECT';
-  const save = useMutation({
-    mutationFn: async ({ form, close }: { form: FormData; close: boolean }) => {
-      const target = await scope.enter(apartmentId);
-      const read = (key: string) => (form.get(key) as string).trim();
-      const details = {
-        roomId,
-        contactName: read('contactName'),
-        phone: read('phone'),
-        note: read('note'),
-      };
-      if (mode === '登记预订') {
-        const receipt = pendingCash(member.membershipId)?.receipt;
-        await target.cash.book({
-          visitId: visit?.id,
-          ...details,
-          checkInDate: read('checkInDate'),
-          depositAmount: Number(read('depositAmount')),
-          depositMethod: read('method') as PaymentMethod,
-          requestId:
-            receipt?.kind === 'booking' && receipt.roomId === roomId
-              ? receipt.requestId
-              : requestId,
-        });
-        return '预订';
-      }
-      const input = {
-        ...details,
-        startsAt: new Date(read('startsAt') + ':00+08:00').toISOString(),
-      };
-      if (visit)
-        await visitsControllerUpdate(
-          visit.id,
-          { ...input, closed: close, version: visit.version },
-          target.request,
-        );
-      else await visitsControllerCreate(input, target.request);
-      return '预约带看';
-    },
-    onSuccess: done,
-  });
-  /** 区分保存和结束，携带原记录版本。 */
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    save.mutate({
-      form: new FormData(event.currentTarget),
-      close:
-        (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') ===
-        'close',
-    });
-  }
-  return (
-    <>
-      {!booking && direct && (
-        <Segments
-          label="办理事项"
-          disabled={save.isPending}
-          items={[
-            visit ? '跟进' : '安排带看',
-            ...(can(apartmentId, 'payment:collect') ? ['登记预订'] : []),
-            '签约',
-          ]}
-          value={mode}
-          onChange={(m) => {
-            save.reset();
-            setMode(m);
-          }}
-        />
-      )}
-      {mode === '签约' ? (
-        <SignLease
-          room={room}
-          booking={booking}
-          visitId={visit?.id}
-          contact={booking ?? visit}
-          today={today}
-        />
-      ) : (
-        <form className="stack" onSubmit={submit}>
-          <label>
-            意向人
-            <TextInput
-              name="contactName"
-              required
-              maxLength={100}
-              defaultValue={visit?.contactName}
-            />
-          </label>
-          <label>
-            联系电话
-            <TextInput
-              name="phone"
-              type="tel"
-              required
-              pattern="1[0-9]{10}"
-              defaultValue={visit?.phone}
-            />
-          </label>
-          {mode === '登记预订' ? (
-            <>
-              <div className="controlField">
-                计划入住日
-                <FormDate
-                  fieldTitle="计划入住日"
-                  type="date"
-                  key="checkInDate"
-                  name="checkInDate"
-                  min={today}
-                  defaultValue={today}
-                  required
-                />
-              </div>
-              <label>
-                实收定金（元）
-                <TextInput
-                  name="depositAmount"
-                  type="number"
-                  min=".01"
-                  step=".01"
-                  required
-                />
-              </label>
-              <MethodField />
-              <small>
-                仅登记已实收款。收款后不可手动取消，入住日结束后自动到期。转签时抵账。
-              </small>
-            </>
-          ) : (
-            <>
-              <div className="controlField">
-                带看时间（北京时间）
-                <FormDate
-                  fieldTitle="带看时间（北京时间）"
-                  key="startsAt"
-                  name="startsAt"
-                  type="datetime-local"
-                  required
-                  defaultValue={visit ? localTime(visit.startsAt) : undefined}
-                />
-              </div>
-              <small>带看不锁房。同一间房同一分钟只能保留一次带看。</small>
-            </>
-          )}
-          <label>
-            跟进备注
-            <TextInput name="note" maxLength={500} defaultValue={visit?.note} />
-          </label>
-          <ActionError error={save.error} />
-          <Button type="submit" disabled={save.isPending}>
-            {mode === '登记预订' ? '确认已收定金' : '保存带看'}
-          </Button>
-          {visit && mode === '跟进' && (
-            <Button
-              variant="link"
-              type="submit"
-              disabled={save.isPending}
-              value="close"
-            >
-              结束带看
-            </Button>
-          )}
-        </form>
-      )}
-    </>
-  );
-}
-
-/** 带看与预订按公寓独立翻页，房态只用于提示，提交仍由服务端复核。 */
-export default function RecruitPage() {
-  const askUser = useConfirmation();
-
-  const { scope, can, label, refresh } = useScope();
-  const rooms = useRooms();
+  const { scope, label, can, refresh } = useScope();
   const location = useLocation();
-  const intent = new URLSearchParams(location.search).get('view');
-  const source = location.state as {
-    apartmentId: string;
-    roomNo: string;
-    booking: boolean;
-  } | null;
-  const fromRoom =
-    source &&
-    scope.apartments.some(
-      (a) =>
-        a.apartmentId === source.apartmentId &&
-        can(a.apartmentId, 'lease:view'),
-    )
-      ? source
-      : null;
-  const [id, setId] = useState(
-    fromRoom?.apartmentId ?? scope.apartments[0]?.apartmentId,
-  );
-  const member = scope.apartments.find((a) => a.apartmentId === id);
-  const [tab, setTab] = useState(
-    fromRoom?.booking
-      ? '预订'
-      : member && can(id, 'lease:view')
-        ? intent === 'visits'
-          ? '预约带看'
-          : intent === 'bookings'
-            ? '预订'
-            : '可带看'
+  const navigate = useNavigate();
+  const intent = task?.view ?? new URLSearchParams(location.search).get('view');
+  const client = useQueryClient();
+  const success = useSuccess();
+  const [tab, select] = useState(
+    intent === 'visits'
+      ? '预约带看'
+      : intent === 'bookings'
+        ? '预订'
         : '可带看',
   );
-
-  const [page, setPage] = useState(1);
-  const [selection, select] = useState<Selection>();
-  const manage = can(id, 'lease:manage');
-  const list = useQuery({
-    queryKey: [...scope.queryKey, 'recruit', id, tab, page],
-    enabled: !!member && tab !== '可带看',
-    queryFn: async () => {
-      const { request } = await scope.enter(id);
-      const params = { page, pageSize: 20 };
-      return tab === '预约带看'
-        ? (await visitsControllerList(params, request)).data
-        : (await bookingsControllerList(params, request)).data;
-    },
-  });
-  function change(next: string) {
-    setTab(next);
-    setPage(1);
-    select(undefined);
-  }
-  const close = useMutation({
-    mutationFn: async (bookingId: string) =>
-      bookingsControllerClose(bookingId, (await scope.enter(id)).request),
-    onSuccess: () => void list.refetch(),
-  });
-  if (!member) return <Notice message="没有可查看的公寓" />;
-  if (rooms.error || rooms.last?.partial)
-    return <Notice message="房态不完整" error={rooms.error} retry={refresh} />;
-  const today = rooms.last?.businessDay;
-  if (!today || rooms.loading) return <LoadingState>加载房态中…</LoadingState>;
-  const all = rooms.byApartment.get(id) ?? [];
-  const directOnly =
-    intent === 'sign' || (intent === 'reserve' && can(id, 'payment:collect'));
-  const filtered = all.filter(
-    (r) => available(r) && (!directOnly || r.days[0].signing === 'DIRECT'),
+  const [byApt, sort] = useState(false);
+  const [trail, set] = useState<Entry[]>(() =>
+    intents[intent] ? [{ tab: intents[intent] }] : [],
   );
-  return (
-    <div className="stack">
-      <div className="controlField">
-        招租公寓
-        <FormChoice
-          fieldTitle="招租公寓"
-          value={id}
-          onChange={(e) => {
-            setId(e.target.value);
-
-            change('可带看');
-          }}
-        >
-          {scope.apartments.map((a) => (
-            <option key={a.apartmentId} value={a.apartmentId}>
-              {label(a.apartmentId, a.name)}
-            </option>
-          ))}
-        </FormChoice>
-      </div>
-      {scope.apartments.map((a) => (
-        <CashRecovery key={a.membershipId} member={a} />
-      ))}
-      <Segments
-        label="招租视图"
-        items={[
-          '可带看',
-          ...(can(id, 'lease:view') ? ['预约带看', '预订'] : []),
-        ]}
-        value={tab}
-        onChange={change}
-      />
-      {tab === '可带看' ? (
-        <>
-          <Picker
-            key={id}
-            singleApartment
-            initialQuery={fromRoom?.apartmentId === id ? fromRoom.roomNo : ''}
-            mode="带看"
-            today={today}
-            selected={[]}
-            disabled={!manage}
-            items={filtered.map((r) => ({
-              id: r.roomId,
-              no: r.roomNo,
-              apartmentId: id,
-              apartment: member.name,
-              floor: String(r.floor ?? '其他'),
-              planned: r.days[0].signing !== 'DIRECT',
-              checkout:
-                r.days[0].signing !== 'DIRECT'
-                  ? (r.days[0].planDate ?? undefined)
-                  : undefined,
-            }))}
-            onSelect={([key]) => {
-              const room = filtered.find((r) => r.roomId === key);
-              if (room && manage) {
-                const direct = room.days[0].signing === 'DIRECT';
-                const initialMode =
-                  direct && intent === 'sign'
-                    ? '签约'
-                    : direct &&
-                        intent === 'reserve' &&
-                        can(id, 'payment:collect')
-                      ? '登记预订'
-                      : '安排带看';
-                select({ room, initialMode });
-              }
-            }}
+  const current = trail.at(-1);
+  const { last, byApartment, error, loading } = useRooms();
+  const groups = Array.from(byApartment);
+  const queries = useQueries({
+    queries: groups.map(([id]) => ({
+      queryKey: [...scope.queryKey, id, 'recruitment'],
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        const request = { ...(await scope.enter(id)).request, signal };
+        const rooms = await allPages((page, pageSize) =>
+          roomsControllerList({ page, pageSize }, request),
+        );
+        const leases =
+          can(id, 'lease:view') && rooms.some((r) => r.targetRent == null)
+            ? await allPages((page, pageSize) =>
+                leasesControllerList(
+                  { activity: 'OCCUPIED', page, pageSize },
+                  request,
+                ),
+              )
+            : [];
+        const visits: VisitDto[] = can(id, 'lease:view')
+          ? await allPages((page, pageSize) =>
+              visitsControllerList({ page, pageSize }, request),
+            )
+          : [];
+        const bookings: Booking[] =
+          can(id, 'lease:view') || can(id, 'lease:manage')
+            ? await allPages((page, pageSize) =>
+                bookingsControllerList(
+                  { page, pageSize, status: 'OPEN' },
+                  request,
+                ),
+              )
+            : [];
+        return {
+          rents: monthlyRents(leases),
+          rooms: new Map(rooms.map((r) => [r.id, r])),
+          visits: Map.groupBy(
+            visits.filter((v) => !v.closedAt),
+            (v) => v.roomId,
+          ),
+          bookings: Map.groupBy(bookings, (b) => b.roomId),
+        };
+      },
+    })),
+  });
+  const failed = queries.find((r) => r.error);
+  if (
+    task &&
+    (error ||
+      last?.partial ||
+      failed ||
+      !last ||
+      loading ||
+      queries.some((q) => !q.data))
+  )
+    return (
+      <Drawer
+        title={
+          task.view === 'sign'
+            ? '创建租约'
+            : task.view === 'visits'
+              ? '带看安排'
+              : '意向签约'
+        }
+        onClose={task.close}
+        onBack={task.back}
+      >
+        {error || last?.partial || failed ? (
+          <Notice
+            message="房态不完整"
+            error={error ?? failed?.error}
+            retry={refresh}
           />
-        </>
+        ) : (
+          <LoadingState>正在读取任务…</LoadingState>
+        )}
+      </Drawer>
+    );
+  if (error || last?.partial || failed)
+    return (
+      <Notice
+        message="房态不完整"
+        error={error ?? failed?.error}
+        retry={refresh}
+      />
+    );
+  if (!last || loading || queries.some((r) => !r.data))
+    return <LoadingState>正在加载招租房源…</LoadingState>;
+  const today = last.businessDay;
+  const units = groups.flatMap(([id, rooms], i) =>
+    rooms.map((room) => {
+      const info = queries[i].data;
+      const profile = info.rooms.get(room.roomId);
+      const day = room.days[0];
+      const rent = profile?.targetRent ?? info.rents.get(day.leaseId);
+      const apartment = label(id, room.apartmentName);
+      const checkout = ['CHECKOUT', 'TRANSFER_OUT', 'HANDOVER'].includes(
+        day.plan,
+      )
+        ? day.planDate
+        : undefined;
+      const expires = day.endDate;
+      const vacant = day.signing === 'DIRECT';
+      const planned =
+        day.occupancy === 'OCCUPIED' &&
+        !!(
+          checkout ||
+          (expires && expires >= today && expires <= shiftDay(today, 7))
+        );
+      return {
+        id: id + ':' + room.roomId,
+        no: room.roomNo,
+        room,
+        profile,
+        apartmentId: id,
+        apartment,
+        floor: String(room.floor ?? '其他'),
+        planned,
+        vacant,
+        checkout,
+        expires,
+        layout: roomLayout(profile),
+        direction: profile?.direction,
+        area: profile?.area,
+        rent,
+        price: rent != null ? '¥' + rent.toLocaleString('zh-CN') : '待定价',
+        visits: info.visits.get(room.roomId) ?? [],
+        bookings: info.bookings.get(room.roomId) ?? [],
+      };
+    }),
+  );
+  const pool = units.filter((u) => {
+    const d = u.room.days[0];
+    return (
+      d.operation === 'OPERATING' &&
+      d.maintenance === 'NONE' &&
+      d.booking === 'NONE' &&
+      (u.vacant || u.planned)
+    );
+  });
+  const visit = tab === '预约带看';
+  const add = visit ? '安排带看' : '新增预订';
+  const schedule = units
+    .flatMap((u) => {
+      const entries: ProspectRow[] = visit
+        ? u.visits.map((visit) => ({ ...u, visit }))
+        : u.bookings.map((booking) => ({ ...u, booking }));
+      return entries.map((row) => {
+        const date = row.visit
+          ? localTime(row.visit.startsAt).slice(0, 10)
+          : row.booking.checkInDate;
+        const time = row.visit
+          ? localTime(row.visit.startsAt).slice(11)
+          : '预计入住';
+        const caption = !date
+          ? '日期待定'
+          : (date === today
+              ? '今天 · '
+              : date === shiftDay(today, 1)
+                ? '明天 · '
+                : '') +
+            (date.slice(0, 4) === today.slice(0, 4)
+              ? ''
+              : date.slice(0, 4) + '年') +
+            Number(date.slice(5, 7)) +
+            '月' +
+            Number(date.slice(8)) +
+            '日';
+        return {
+          row,
+          u,
+          date,
+          time,
+          person: row.visit ?? row.booking,
+          key: byApt ? u.apartment : caption,
+        };
+      });
+    })
+    .sort(
+      (a, b) =>
+        (byApt ? a.key.localeCompare(b.key, 'zh-CN') : 0) ||
+        (a.date + a.time).localeCompare(b.date + b.time),
+    );
+  const push = (tab: string, row?: ProspectRow) =>
+    set((t) => [...t, { tab, row }]);
+  const close = () => {
+    set([]);
+    if (task?.view === 'sign') task.close();
+    else if (intents[intent]) void navigate('/recruit', { replace: true });
+  };
+  const back = () =>
+    task?.view === 'sign' && trail.length === 1
+      ? close()
+      : set((t) => t.slice(0, -1));
+  const manage = scope.apartments.some((a) =>
+    can(a.apartmentId, 'lease:manage'),
+  );
+  function finish(message: string) {
+    success(message);
+    close();
+    void client.invalidateQueries({ queryKey: scope.queryKey });
+  }
+  const picker =
+    current?.tab === '安排带看'
+      ? '带看'
+      : current?.tab === '新增预订'
+        ? '预订'
+        : '签约';
+  /** 打开选房面板时才计算可办理的候选集合。 */
+  function roomSelection(tab: string) {
+    return {
+      today,
+      selected: [],
+      items: pool.filter(
+        (u) =>
+          can(u.apartmentId, 'lease:manage') && (picker === '带看' || u.vacant),
+      ),
+      onSelect: ([id]: string[]) =>
+        push(
+          tab,
+          pool.find((r) => r.id === id),
+        ),
+    };
+  }
+  const requested = new URLSearchParams(location.search).get('room');
+  const row: ProspectRow | undefined =
+    current?.row ??
+    (requested && current?.tab === '直接签约'
+      ? pool.find(
+          (u) =>
+            u.room.roomId === requested &&
+            u.vacant &&
+            can(u.apartmentId, 'lease:manage'),
+        )
+      : undefined);
+  const signing = ['直接签约', '办理签约'].includes(current?.tab);
+  const labels =
+    row && trail.at(-2)?.tab !== current?.tab ? undefined : steps[current?.tab];
+  return (
+    <>
+      {task ? (
+        !current && (
+          <Drawer
+            title={visit ? '带看安排' : '意向签约'}
+            onClose={task.close}
+            onBack={task.back}
+          >
+            {visit && manage && (
+              <Button appearance="soft" onClick={() => push(add)}>
+                安排带看
+              </Button>
+            )}
+            {!schedule.length ? (
+              <Notice message={visit ? '暂无待跟进带看' : '暂无待签约预订'} />
+            ) : (
+              <Card>
+                {schedule.map(({ row, u, person, date, time }) => (
+                  <ListRow
+                    key={u.id + person.id}
+                    icon={visit ? 'Visit' : 'Book'}
+                    title={u.apartment + ' · ' + u.no}
+                    description={person.contactName + ' · ' + date + ' ' + time}
+                    tail={visit ? '带看' : '预订'}
+                    onClick={() => push(visit ? '带看详情' : '预订详情', row)}
+                  />
+                ))}
+              </Card>
+            )}
+          </Drawer>
+        )
       ) : (
         <>
-          <ActionError error={close.error} />
-          {list.error ? (
-            <Notice error={list.error} retry={() => void list.refetch()} />
-          ) : !list.data ? (
-            <LoadingState>加载中…</LoadingState>
-          ) : !list.data.total ? (
-            <Notice message="暂无记录" />
-          ) : (
-            <CardGrid>
-              {list.data.items.map((row: VisitDto | Booking) => {
-                const room = all.find((r) => r.roomId === row.roomId);
-                const ended =
-                  row.closedAt ||
-                  ('checkInDate' in row &&
-                    row.checkInDate &&
-                    row.checkInDate < today);
-                return (
-                  <ProspectCard key={row.id} row={row} roomNo={room?.roomNo}>
-                    {' '}
-                    {'startsAt' in row ? (
-                      <>
-                        <span>
-                          {localTime(row.startsAt).replace('T', ' ')} ·{' '}
-                          {ended ? '已结束' : '待跟进'}
-                        </span>
-                        {manage && room && !ended && (
-                          <Button
-                            variant="link"
-                            onClick={() => select({ room, visit: row })}
-                          >
-                            跟进带看
-                          </Button>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        <span>
-                          {row.checkInDate} ·{' '}
-                          {row.paymentId
-                            ? '已转签'
-                            : ended
-                              ? '已结束'
-                              : '待转签'}
-                        </span>
-                        {row.depositAmount != null && (
-                          <span>
-                            定金 {money(row.depositAmount)} ·{' '}
-                            {methods[row.depositMethod]} ·{' '}
-                            {row.paymentId
-                              ? '已抵账 ' + row.paymentId
-                              : '不可手动取消'}
-                          </span>
-                        )}
-                        {manage && !ended && row.depositAmount == null && (
-                          <Button
-                            variant="link"
-                            disabled={close.isPending}
-                            onClick={() => {
-                              void askUser('确认取消这条未收定金的预订？').then(
-                                (ok) => {
-                                  if (ok) close.mutate(row.id);
-                                },
-                              );
-                            }}
-                          >
-                            取消预订
-                          </Button>
-                        )}
-                        {manage &&
-                          !ended &&
-                          room &&
-                          ['BOOKING_ONLY', 'DIRECT'].includes(
-                            room.days[0].signing,
-                          ) && (
-                            <Button
-                              variant="link"
-                              onClick={() => select({ room, booking: row })}
-                            >
-                              办理转签
-                            </Button>
-                          )}
-                      </>
-                    )}
-                  </ProspectCard>
-                );
-              })}
-            </CardGrid>
-          )}
-          <div className="line">
-            {page > 1 && (
-              <Button variant="link" onClick={() => setPage(page - 1)}>
-                上一页
-              </Button>
-            )}
-            {list.data?.total > page * 20 && (
-              <Button variant="link" onClick={() => setPage(page + 1)}>
-                下一页
-              </Button>
-            )}
-          </div>
+          <RecruitView
+            today={today}
+            tab={tab}
+            select={(v) => {
+              select(v);
+              sort(false);
+            }}
+            pool={pool}
+            pick={(id) =>
+              push(
+                '带看房间',
+                pool.find((r) => r.id === id),
+              )
+            }
+            sign={manage ? () => push('直接签约') : undefined}
+            schedule={
+              <>
+                <ScheduleTools
+                  byApt={byApt}
+                  visit={visit}
+                  sort={() => sort(!byApt)}
+                  add={manage ? () => push(add) : undefined}
+                />
+                {Array.from(
+                  Map.groupBy(schedule, (s) => s.key),
+                  ([key, group]) => (
+                    <RecruitGroup
+                      key={key}
+                      title={key}
+                      count={group.length + (visit ? ' 组带看' : ' 间预订')}
+                    >
+                      <Grid gap="lg">
+                        {group.map(({ row, u, person, date, time }) => (
+                          <LeaseCard
+                            key={u.id + person.id}
+                            title={u.apartment + ' · ' + u.no}
+                            person={person.contactName}
+                            term={date + ' ' + time}
+                            rent={u.price}
+                            tag={
+                              <Tag compact tone={visit ? 'info' : 'purple'}>
+                                {visit ? '待带看' : '已预订'}
+                              </Tag>
+                            }
+                            onClick={() =>
+                              push(visit ? '带看详情' : '预订详情', row)
+                            }
+                          />
+                        ))}
+                      </Grid>
+                    </RecruitGroup>
+                  ),
+                )}
+              </>
+            }
+          />
+          {scope.apartments.map((a) => (
+            <CashRecovery key={a.membershipId} member={a} />
+          ))}
         </>
       )}
-      {selection && (
-        <Drawer
-          title={selection.room.roomNo + ' · 招租'}
-          onClose={() => {
-            select(undefined);
-            void rooms.reload();
-            if (tab !== '可带看') void list.refetch();
-          }}
-        >
-          <Intent
-            selection={selection}
-            member={member}
+      {current &&
+        (current.tab === '房间详情' || current.tab === '编辑房间' ? (
+          <RoomDetails
+            initialEdit={current.tab === '编辑房间'}
+            room={row.room}
             today={today}
-            done={(next) => {
-              change(next);
-              void rooms.reload();
-              if (next === tab) void list.refetch();
-            }}
+            close={back}
+            calendar={() =>
+              void navigate('/rooms?view=calendar&apt=' + row.room.apartmentId)
+            }
           />
-        </Drawer>
-      )}
-    </div>
+        ) : signing && row ? (
+          <SignLease
+            canChangeRoom={
+              current.tab === '直接签约' && trail.at(-2)?.tab === '直接签约'
+            }
+            room={row.room}
+            today={today}
+            booking={row.booking}
+            contact={row.booking ?? row.visit}
+            visitId={row.visit?.id}
+            onBack={back}
+            onClose={close}
+            onSigned={() => finish('签约成功')}
+          />
+        ) : (
+          <TaskDrawer
+            className={signing ? signDrawerClasses : undefined}
+            footerClassName={signing ? signFooterClasses : undefined}
+            footer={
+              signing && <small>仅显示可签约房间，点选后填写租客信息。</small>
+            }
+            title={
+              signing
+                ? '创建租约'
+                : current.tab === '带看房间'
+                  ? '看房信息'
+                  : current.tab
+            }
+            grouped={
+              signing ||
+              ['带看详情', '预订详情', '带看房间'].includes(current.tab)
+            }
+            onClose={close}
+            onBack={
+              task || trail.length > 1 ? back : signing ? close : undefined
+            }
+            progress={
+              labels ? { steps: labels, current: row ? 1 : 0 } : undefined
+            }
+          >
+            {signing && <Steps items={signingSteps} current={0} />}
+            {!row ? (
+              picker === '带看' ? (
+                <ViewingPicker {...roomSelection(current.tab)} />
+              ) : (
+                <RentalPicker key={picker} {...roomSelection(current.tab)} />
+              )
+            ) : (
+              <Prospect
+                key={current.tab}
+                {...row}
+                tab={current.tab}
+                today={today}
+                go={(name, visit) =>
+                  push(name, visit ? { ...row, visit } : row)
+                }
+                finish={finish}
+              />
+            )}
+          </TaskDrawer>
+        ))}
+    </>
   );
 }

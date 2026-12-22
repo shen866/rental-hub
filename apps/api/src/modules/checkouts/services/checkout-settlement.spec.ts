@@ -197,6 +197,7 @@ describe('checkout-settlement（退租结算纯计算）', () => {
         },
         amounts: { tenantPenaltyAmount: 0, landlordCompensationAmount: 0 },
         collected: {
+          mergedBills: [],
           rentResult: emptyRentResult({
             rentSettlementMode: RentSettlementMode.DAILY,
             dailyRent: 100,
@@ -247,6 +248,7 @@ describe('checkout-settlement（退租结算纯计算）', () => {
         dto: { terminationReason: null },
         amounts: { tenantPenaltyAmount: 0, landlordCompensationAmount: 0 },
         collected: {
+          mergedBills: [],
           rentResult: emptyRentResult(),
           depositResult: { items: [], refundedAmount: 1000 },
           settlementBillIds: [],

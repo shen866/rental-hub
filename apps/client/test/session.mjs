@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+/** 只允许访问当前测试的本地服务。静态资源始终来自本次生产构建。 */
+export async function scenario(run, { offline = false } = {}) {
+  const origin = offline
+    ? 'http://127.0.0.1:5276'
+    : process.env.TEST_APP_ORIGIN;
+  assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+  });
+  const errors = [];
+  /** 每个岗位使用独立浏览器上下文，避免继承上一个账号的授权。 */
+  async function client(width = 390) {
+    const mobile = width < 768;
+    const page = await browser.newPage({
+      viewport: { width, height: 844 },
+      isMobile: mobile,
+      hasTouch: mobile,
+      locale: 'zh-CN',
+      timezoneId: 'Asia/Shanghai',
+      baseURL: origin,
+    });
+    page.setDefaultTimeout(7000);
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('response', (r) => {
+      if (r.status() >= 500)
+        errors.push(r.status() + ' ' + new URL(r.url()).pathname);
+    });
+    await page.route('**/*', (route) => {
+      const u = new URL(route.request().url());
+      if (u.origin !== origin) return route.abort();
+      if (u.pathname.startsWith('/api/')) {
+        if (!offline) return route.continue();
+        if (u.pathname === '/api/v1/setup/status')
+          return route.fulfill({
+            json: { data: { initialized: true, setupRequired: false } },
+          });
+        return route.abort();
+      }
+      const file = u.pathname.startsWith('/assets/')
+        ? u.pathname
+        : '/index.html';
+      return route.fulfill({
+        path: fileURLToPath(new URL('../dist' + file, import.meta.url)),
+      });
+    });
+    const dialog = page.locator('dialog[open]').last();
+    const text = (label, where = page) =>
+      where.getByText(label, { exact: true }).filter({ visible: true }).first();
+    const click = (label, where = page) => text(label, where).click();
+    const press = (label) => click(label, dialog);
+    const idle = () => page.waitForLoadState('networkidle');
+    const go = async (path) => {
+      await page.goto(path);
+      await idle();
+    };
+    const field = (name) =>
+      page.locator('[name="' + name + '"]:visible').first();
+    async function fill(fields) {
+      for (const [key, value] of Object.entries(fields))
+        await field(key).fill(value);
+    }
+    async function login(account, password) {
+      await go('/login');
+      await fill({ account, password });
+      await click('登录');
+      await page.waitForURL(origin + '/');
+      await idle();
+    }
+    async function check() {
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+        '页面横向溢出',
+      );
+      assert.deepEqual(errors, []);
+    }
+    return {
+      page,
+      dialog,
+      go,
+      idle,
+      login,
+      fill,
+      field,
+      text,
+      click,
+      press,
+      check,
+    };
+  }
+  try {
+    await run(client);
+    assert.deepEqual(errors, []);
+  } catch (error) {
+    for (const context of browser.contexts())
+      for (const page of context.pages())
+        if (!page.isClosed())
+          console.error(
+            new URL(page.url()).pathname,
+            (await page.locator('body').innerText()).slice(-480),
+          );
+    throw error;
+  } finally {
+    await browser.close();
+  }
+}

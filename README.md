@@ -1,6 +1,6 @@
 # Rental Hub
 
-公寓租赁管理系统，使用 pnpm 工作区管理 NestJS API、React Web 和共享 API 客户端。默认在本机运行前后端，Docker 运行 PostgreSQL 16。
+公寓租赁管理系统，使用 pnpm 工作区管理 NestJS API、React 客户端（唯一前端 [apps/client](apps/client)） 和共享 API 客户端。默认在本机运行前后端，Docker 运行 PostgreSQL 16。
 
 ## 快速启动
 
@@ -27,7 +27,7 @@ Corepack 按 [package.json](package.json) 选择 pnpm 10。首次启动前，先
 pnpm dev
 ```
 
-[启动脚本](scripts/dev.mjs) 会在缺少 `.env.local` 时复制 [.env.example](.env.example)，按锁文件安装依赖，等待数据库就绪，执行待应用的迁移并准备公寓授权，按需生成 API 客户端，再并行启动 API 和 Web。看到「API 已就绪」后打开 [http://localhost:5178](http://localhost:5178)。
+[启动脚本](scripts/dev.mjs) 会在缺少 `.env.local` 时复制 [.env.example](.env.example)，按锁文件安装依赖，等待数据库就绪，执行待应用的迁移并准备公寓授权，按需生成 API 客户端，再并行启动 API 和客户端。看到「API 已就绪」后打开 [http://localhost:5178](http://localhost:5178)。
 
 ## 分步安装和启动
 
@@ -68,7 +68,7 @@ pnpm dev:setup
 | 终端 | 命令           | 默认地址                                       |
 | ---- | -------------- | ---------------------------------------------- |
 | 后端 | `pnpm dev:api` | [API 文档](http://localhost:3006/api/api-docs) |
-| 前端 | `pnpm dev:web` | [Web 开发服务器](http://localhost:5178/)       |
+| 前端 | `pnpm dev:client` | [Web 开发服务器](http://localhost:5178/)       |
 
 ### 4. 验证启动结果
 
@@ -97,11 +97,11 @@ curl -fsS http://localhost:5178/api/v1/setup/status
 | 路径                                        | 内容                                          |
 | ------------------------------------------- | --------------------------------------------- |
 | [apps/api](apps/api/)                       | NestJS 11、TypeORM、PostgreSQL 迁移及后台任务 |
-| [apps/web](apps/web/)                       | React 19、Vite、antd-mobile 响应式页面        |
+| [apps/client](apps/client/)                       | React 19、Vite、Tailwind CSS 响应式页面        |
 | [packages/api-client](packages/api-client/) | OpenAPI 生成的请求、类型与 React Query hooks  |
 | [scripts/dev.mjs](scripts/dev.mjs)          | 本地开发启动入口                              |
 | [deploy](deploy/)                           | 安装后的发布、备份、恢复和检查脚本            |
 
-日常开发先读[仓库约定](AGENTS.md)，再查[后端约定](apps/api/AGENTS.md)、[前端约定](apps/web/AGENTS.md)和[前端设计系统](apps/web/DESIGN-SYSTEM.md)。提交前运行 `pnpm check`，涉及数据库或业务流程时按[开发指南](docs/development.md)补跑对应测试。
+日常开发先读[仓库约定](AGENTS.md)，再查[后端约定](apps/api/AGENTS.md)、[前端约定](apps/client/AGENTS.md)和[前端设计系统](apps/client/DESIGN-SYSTEM.md)。提交前运行 `pnpm check`，涉及数据库或业务流程时按[开发指南](docs/development.md)补跑对应测试。
 
 业务术语、领域边界与状态转换见[领域模型](docs/domain/model.md)。需求和开发进度见 [Notion 项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)。

@@ -1,11 +1,11 @@
 import type { EntityManager } from 'typeorm';
-/** 定金预订在入住日结束前独占房间。 */
+/** 已确认预订在入住日结束前独占房间。 */
 export const openBookingsOn = (daySql: string) => `
   SELECT b."roomId", b.id, b."checkInDate"
   FROM bookings b
   WHERE b."roomId" IS NOT NULL
     AND b."closedAt" IS NULL
-    AND b."depositAmount" IS NOT NULL
+    AND (b."depositAmount" IS NOT NULL OR b."withoutDeposit")
     AND b."checkInDate" >= ${daySql}
 `;
 

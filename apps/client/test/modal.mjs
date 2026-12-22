@@ -395,6 +395,25 @@ async function verify(browser, serve, width) {
   await page.getByRole('spinbutton', { name: '最高预算范围' }).fill('600');
   await page.getByText('最低值不能超过最高值').waitFor({ state: 'hidden' });
   assert.equal(await low.getAttribute('aria-invalid'), null);
+  const enabled = page.getByRole('checkbox', { name: '允许选择' });
+  const disabled = page.getByRole('checkbox', { name: '禁止选择' });
+  const enabledLabel = page.getByText('允许选择', { exact: true });
+  const disabledLabel = page.getByText('禁止选择', { exact: true });
+  await enabledLabel.hover();
+  assert.equal(
+    await enabledLabel.evaluate((el) => getComputedStyle(el).cursor),
+    'pointer',
+  );
+  await enabledLabel.click();
+  assert(await enabled.isChecked());
+  await disabledLabel.hover();
+  assert.notEqual(
+    await disabledLabel.evaluate((el) => getComputedStyle(el).cursor),
+    'pointer',
+  );
+  assert(await disabled.isDisabled());
+  await disabledLabel.click({ force: true });
+  assert(!(await disabled.isChecked()));
   const room301 = page.getByRole('button', { name: '301', exact: true });
   const room302 = page.getByRole('button', { name: '302', exact: true });
   assert.equal(await room301.getAttribute('aria-pressed'), 'true');

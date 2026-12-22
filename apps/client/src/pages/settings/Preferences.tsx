@@ -1,0 +1,70 @@
+import {
+  apartmentAdminControllerSettings,
+  apartmentAdminControllerUpdateSettings,
+} from '@rental-hub/api-client';
+import { Notice, OperatingAction } from '../../components/business';
+import { Card, TextInput } from '../../components/ui';
+import { read, useRead } from '../../lib/operations';
+
+/** 经营参数只应用于当前公寓，切换时重新读取。 */
+export default function Preferences({ id }: { id: string }) {
+  const q = useRead(id, ['settings'], (r) =>
+    apartmentAdminControllerSettings(r),
+  );
+  const d = q.data;
+  if (!d)
+    return (
+      <Notice
+        error={q.error}
+        busy={q.isFetching}
+        retry={() => void q.refetch()}
+        message="正在读取经营设置…"
+      />
+    );
+  return (
+    <Card stack>
+      <h2>出账与工单</h2>
+      <OperatingAction
+        id={id}
+        title="保存经营设置"
+        run={(f, r) =>
+          apartmentAdminControllerUpdateSettings(
+            {
+              billingLeadDays: Number(read(f, 'billingLeadDays')),
+              meterReadingReminderDays: Number(
+                read(f, 'meterReadingReminderDays'),
+              ),
+              skipWorkOrderAcceptance: f.has('skipWorkOrderAcceptance'),
+            },
+            r,
+          )
+        }
+      >
+        <TextInput
+          label="提前出账天数"
+          name="billingLeadDays"
+          type="number"
+          min={0}
+          max={30}
+          required
+          defaultValue={d.billingLeadDays}
+        />
+        <TextInput
+          label="提前提醒抄表天数"
+          name="meterReadingReminderDays"
+          type="number"
+          min={0}
+          max={30}
+          required
+          defaultValue={d.meterReadingReminderDays}
+        />
+        <TextInput
+          label="维修完成后跳过工单验收"
+          name="skipWorkOrderAcceptance"
+          type="checkbox"
+          defaultChecked={d.skipWorkOrderAcceptance}
+        />
+      </OperatingAction>
+    </Card>
+  );
+}

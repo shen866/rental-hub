@@ -61,62 +61,72 @@ export class RentSettlementService {
 
   /** 换房只结清原房，房租押金结转到新房，钥匙押金按本次实际退还额冲减。 */
   async previewTransfer(
-    leaseId: string,
-    date: string,
+    lease: Lease,
+    terminateDate: Date,
+    manager: EntityManager,
     dto: SettleCheckoutDto & {
       roomDepositAmount?: number;
+      depositOffsetAmount?: number;
       finalWaterReading: number;
       finalPowerReading: number;
     },
   ) {
-    return this.dataSource.transaction('REPEATABLE READ', async (manager) => {
-      const lease = await manager
-        .getRepository(Lease)
-        .findOneBy({ id: leaseId });
-      if (!lease) throw new NotFoundException('租约不存在');
-      const terminateDate = startOfDay(date).toDate();
-      const { water, power } = await this.utilityContext(
-        lease,
-        terminateDate,
-        manager,
-      );
-      const { rentAdjustmentAmount } = await this.rentAdjustments(
-        lease,
-        { moveOutOn: date },
-        terminateDate,
-        manager,
-      );
-      const roomDeposit = await manager
-        .getRepository(Deposit)
-        .findOneBy({ leaseId, type: DepositType.ROOM });
-      const roomDepositDifference = subMoney(
-        dto.roomDepositAmount ??
-          leaseDepositOn(lease, startOfDay(date).add(1, 'day').toDate()),
-        roomDeposit ? depositAvailable(roomDeposit) : 0,
-      );
-      const netAmount = addMoney(
-        roomDepositDifference,
-        rentAdjustmentAmount,
-        utilityAmount(
-          water.billingStartValue,
-          dto.finalWaterReading,
-          water.unitPrice,
-        ),
-        utilityAmount(
-          power.billingStartValue,
-          dto.finalPowerReading,
-          power.unitPrice,
-        ),
-        dto.damageDeduction ?? 0,
-        ...(dto.extraFees ?? []).map((fee) => fee.amount),
-        -(dto.keyRefundAmount ?? 0),
-      );
-      return { rentAdjustmentAmount, roomDepositDifference, netAmount };
-    });
+    const leaseId = lease.id;
+    const { water, power } = await this.utilityContext(
+      lease,
+      terminateDate,
+      manager,
+    );
+    const { rentAdjustmentAmount } = await this.rentAdjustments(
+      lease,
+      {
+        moveOutOn: startOfDay(terminateDate).add(1, 'day').format('YYYY-MM-DD'),
+      },
+      terminateDate,
+      manager,
+    );
+    const roomDeposit = await manager
+      .getRepository(Deposit)
+      .findOneBy({ leaseId, type: DepositType.ROOM });
+    const available = roomDeposit ? depositAvailable(roomDeposit) : 0;
+    const desired =
+      dto.roomDepositAmount ??
+      leaseDepositOn(lease, startOfDay(terminateDate).add(1, 'day').toDate());
+    const depositOffsetAmount = dto.depositOffsetAmount ?? 0;
+    const roomDepositDifference = subMoney(desired, available);
+    const waterAmount = utilityAmount(
+      water.billingStartValue,
+      dto.finalWaterReading,
+      water.unitPrice,
+    );
+    const powerAmount = utilityAmount(
+      power.billingStartValue,
+      dto.finalPowerReading,
+      power.unitPrice,
+    );
+    const netAmount = addMoney(
+      roomDepositDifference,
+      depositOffsetAmount,
+      rentAdjustmentAmount,
+      waterAmount,
+      powerAmount,
+      dto.damageDeduction ?? 0,
+      ...(dto.extraFees ?? []).map((fee) => fee.amount),
+      -(dto.keyRefundAmount ?? 0),
+    );
+    return {
+      rentAdjustmentAmount,
+      roomDepositDifference,
+      waterAmount,
+      powerAmount,
+      carriedDepositAmount: Math.min(available, desired),
+      depositOffsetAmount,
+      netAmount,
+    };
   }
 
   /** 按结算日取同一租约的尾期水电依据。 */
-  private async utilityContext(
+  async utilityContext(
     lease: Lease,
     terminateDate: Date,
     manager: EntityManager,
@@ -152,6 +162,9 @@ export class RentSettlementService {
       | 'dailyRent'
       | 'finalWaterReading'
       | 'finalPowerReading'
+      | 'waterTransition'
+      | 'powerTransition'
+      | 'meterNote'
     > & { moveOutOn?: string },
     terminateDate: Date,
     checkoutId: string,
@@ -186,6 +199,8 @@ export class RentSettlementService {
         type: MeterType.WATER,
         tailStart: periodStart,
         finalValue: dto.finalWaterReading,
+        transition: dto.waterTransition,
+        note: dto.meterNote,
         terminateDate,
         manager,
       });
@@ -204,6 +219,8 @@ export class RentSettlementService {
         type: MeterType.POWER,
         tailStart: periodStart,
         finalValue: dto.finalPowerReading,
+        transition: dto.powerTransition,
+        note: dto.meterNote,
         terminateDate,
         manager,
       });

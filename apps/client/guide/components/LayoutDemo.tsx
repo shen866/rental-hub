@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { FlexDemo } from './FlexDemo';
 import { useState, type ReactElement } from 'react';
 import * as U from '../../src/components/ui';
@@ -58,7 +59,11 @@ export function LayoutDemo({
         <div
           tabIndex={0}
           aria-label="可滚动的房源列表"
-          className="tw:max-h-55 tw:overflow-y-auto tw:overscroll-contain tw:rounded-control tw:border tw:border-divider tw:bg-surface tw:focus-visible:outline-accent"
+          className={clsx(
+            'tw:max-h-55 tw:overflow-y-auto tw:overscroll-contain',
+            'tw:rounded-control tw:border tw:border-divider tw:bg-surface',
+            'tw:focus-visible:outline-accent',
+          )}
         >
           <U.StickyToolbar className="tw:flex tw:gap-sm tw:px-md">
             <U.SearchField

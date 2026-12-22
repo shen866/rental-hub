@@ -29,6 +29,6 @@ export function byFloorAndNumber(a: PickerItem, b: PickerItem) {
   );
 }
 export const pickerStyle =
-  ' tw:flex tw:flex-col tw:min-w-0 tw:max-h-[min(66dvh,var(--picker-height))] tw:bg-page';
+  'tw:flex tw:flex-col tw:min-w-0 tw:max-h-[min(66dvh,var(--picker-height))] tw:bg-page';
 export const resultsStyle =
   'tw:overflow-auto tw:overscroll-contain tw:px-(--panel-x) tw:pb-md';

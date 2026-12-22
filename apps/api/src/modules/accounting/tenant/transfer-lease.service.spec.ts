@@ -1,3 +1,4 @@
+import * as dates from '../../../common/utils/date.util';
 import { ManualSettlementRequiredException } from '../../../shared/manual-settlement-required.exception';
 import { LeaseChargesService } from '../../bills';
 import { Lease } from '../../leases/entities/lease.entity';
@@ -34,7 +35,11 @@ describe('TransferLeaseService', () => {
     handoverDate: '2025-03-16',
   };
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
   beforeEach(async () => {
+    jest.spyOn(dates, 'businessToday').mockReturnValue(dto.handoverDate);
     const plan = {
       id: 'lease-1',
       rentChanges: [

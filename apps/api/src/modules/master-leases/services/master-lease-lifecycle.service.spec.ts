@@ -28,7 +28,7 @@ describe('MasterLeaseLifecycleService', () => {
     );
   });
 
-  it('completeTermination：TERMINATING → TERMINATED 并发布事件', async () => {
+  it('completeTermination：办结退出后置为 TERMINATED 并发布事件', async () => {
     await service.completeTermination(manager, 'ml1');
     expect(repo.update).toHaveBeenCalledWith(
       { id: 'ml1', status: expect.anything(), terminatedAt: expect.anything() },
@@ -87,7 +87,6 @@ describe('MasterLeaseLifecycleService', () => {
         apartmentId: 'a1',
         status: MasterLeaseStatus.ACTIVE,
         terminatedAt: null,
-        isTerminating: false,
       }),
     });
     expect(repo.update).toHaveBeenCalledWith(
@@ -95,7 +94,6 @@ describe('MasterLeaseLifecycleService', () => {
       {
         status: MasterLeaseStatus.ACTIVE,
         terminatedAt: null,
-        isTerminating: false,
       },
     );
   });
@@ -105,7 +103,7 @@ describe('MasterLeaseLifecycleService', () => {
       id: 'ml1',
       apartmentId: 'a1',
       status: MasterLeaseStatus.ACTIVE,
-      isTerminating: true,
+      terminatedAt: new Date('2000-01-01T00:00:00Z'),
       endDate: new Date('2000-01-01T00:00:00Z'),
     });
     const result = await service.restoreAfterTerminationVoid(manager, 'ml1');
@@ -116,7 +114,6 @@ describe('MasterLeaseLifecycleService', () => {
       {
         status: MasterLeaseStatus.EXPIRED,
         terminatedAt: null,
-        isTerminating: false,
       },
     );
   });

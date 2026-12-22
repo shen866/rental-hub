@@ -36,7 +36,7 @@ export default tseslint.config(
   },
   {
     // 浏览器端（React + Vite、契约层客户端）
-    files: ['apps/{web,client}/**/*.{ts,tsx}', 'packages/api-client/**/*.ts'],
+    files: ['apps/client/**/*.{ts,tsx}', 'packages/api-client/**/*.ts'],
     languageOptions: {
       globals: globals.browser,
       sourceType: 'module',
@@ -166,6 +166,54 @@ export default tseslint.config(
     },
   },
   {
+    files: ['apps/client/src/{auth,pages}/**/*.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'JSXOpeningElement[name.name=/^(button|dialog|select|textarea|footer|label|fieldset|form|details|summary)$/]',
+          message: '请使用客户端公共组件，统一原型样式和交互。',
+        },
+        {
+          selector:
+            'JSXOpeningElement[name.name="input"]:not(:has(JSXAttribute[name.name="type"][value.value="hidden"]))',
+          message: '请使用公共输入组件。隐藏表单值可使用原生 input。',
+        },
+        {
+          selector:
+            'CallExpression[callee.object.name="window"][callee.property.name=/^(alert|confirm|prompt)$/]',
+          message: '请使用公共确认弹窗或反馈提示。',
+        },
+      ],
+    },
+  },
+  {
+    files: ['apps/client/src/{auth,pages,layout}/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/components/ui/controlStyles',
+                '**/components/ui/layoutStyles',
+                '**/components/ui/structureStyles',
+                '**/components/ui/fieldStyles',
+                '**/components/business/Matrix/roomMatrix',
+                '**/components/business/hero',
+                '**/components/business/Picker/usePickerSearch',
+              ],
+              message:
+                '公共样式从 components/ui/styles 或 components/business/styles 导入；业务值从 components/business 的公共入口导入。',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // 测试文件大量使用 any mock 与 supertest 响应体，放宽类型安全规则
     files: [
       '**/*.spec.ts',
@@ -188,7 +236,7 @@ export default tseslint.config(
     // 构建工具配置文件（vite / vitest config）：不在前端 tsconfig 的
     // include（仅 src）内，projectService 找不到所属工程会直接解析失败；
     // 放在末尾覆盖全局类型感知规则（如 no-floating-promises），对这类文件关闭之
-    files: ['apps/{web,client}/*.config.ts'],
+    files: ['apps/client/*.config.ts'],
     extends: [tseslint.configs.disableTypeChecked],
   },
 );

@@ -1,0 +1,9 @@
+.day[aria-current='date']::after {
+  content: '';
+  position: absolute;
+  bottom: var(--xs);
+  width: var(--xs);
+  height: var(--xs);
+  border-radius: 50%;
+  background-color: currentColor;
+}

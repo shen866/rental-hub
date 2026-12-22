@@ -1,0 +1,4 @@
+.singleApartment
+  [data-drawer-filters]:has([aria-haspopup='dialog']:last-child) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}

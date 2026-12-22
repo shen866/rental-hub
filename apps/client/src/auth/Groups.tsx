@@ -1,43 +1,53 @@
-import { useConfirmation } from '../components/ui/Confirmation';
-import { LoadingState, Card } from '../components/ui/Layout';
-import { CheckGroup, TextInput } from '../components/ui/Inputs';
-import { Button } from '../components/ui/Controls';
-import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ApiError,
   apartmentGroupsControllerCreate as create,
-  apartmentGroupsControllerRename as rename,
-  apartmentGroupsControllerReplace as replace,
-  apartmentGroupsControllerReorder as reorder,
-  apartmentGroupsControllerRemove as remove,
   getApartmentGroupsControllerListQueryKey,
-  useApartmentGroupsControllerList,
+  apartmentGroupsControllerRemove as remove,
+  apartmentGroupsControllerRename as rename,
+  apartmentGroupsControllerReorder as reorder,
+  apartmentGroupsControllerReplace as replace,
   useAccountAccessControllerChoices,
+  useApartmentGroupsControllerList,
   type ApartmentGroupDto,
 } from '@rental-hub/api-client';
-import Drawer from '../components/ui/Drawer';
-import Notice from '../components/ui/Notice';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { actionRowClasses } from '../components/ui/styles';
+import { Notice } from '../components/business';
+import {
+  Button,
+  Card,
+  Drawer,
+  FieldStack,
+  Flex,
+  LoadingState,
+  TextInput,
+  useConfirmation,
+} from '../components/ui';
 import { all, type Selection } from './ScopePicker';
+import { usePortfolio } from './usePortfolio';
 
 /** 名称与成员分别保存，始终使用开始编辑时的版本，避免覆盖其他窗口的修改。 */
 export default function Groups({
+  creating,
   current,
   onSelect,
   onClose,
 }: {
+  creating?: boolean;
   current: Selection;
   onSelect: (value: Selection) => void;
   onClose: () => void;
 }) {
   const askUser = useConfirmation();
 
+  const portfolio = usePortfolio();
   const client = useQueryClient();
   const [draft, setDraft] = useState<{
     group?: ApartmentGroupDto;
     ids: string[];
     name: string;
-  }>();
+  }>(creating ? { name: '', ids: [] } : undefined);
   const list = useApartmentGroupsControllerList();
   const choices = useAccountAccessControllerChoices();
   const change = useMutation({
@@ -64,7 +74,7 @@ export default function Groups({
     change.error instanceof ApiError && change.error.status === 409;
   function close() {
     change.reset();
-    if (draft) setDraft(undefined);
+    if (draft && !creating) setDraft(undefined);
     else onClose();
   }
   function save(run: () => Promise<{ data: ApartmentGroupDto }>) {
@@ -100,7 +110,8 @@ export default function Groups({
   }
   return (
     <Drawer
-      title={draft ? (group ? '编辑组合' : '新建组合') : '管理组合'}
+      busy={change.isPending}
+      title={draft ? (group ? '编辑组合' : '新建组合') : '管理公寓组合'}
       onClose={close}
     >
       {change.isError && (
@@ -109,7 +120,7 @@ export default function Groups({
             ? change.error.message
             : '操作结果未确认，请重新加载核对。'}
           <Button
-            variant="link"
+            appearance="link"
             onClick={() => {
               change.reset();
               setDraft(undefined);
@@ -131,21 +142,19 @@ export default function Groups({
       ) : !groups || !items ? (
         <LoadingState>正在加载组合…</LoadingState>
       ) : (
-        <CheckGroup disabled={busy || conflict} className="stack">
+        <FieldStack disabled={busy || conflict}>
           {draft ? (
             <>
-              <label>
-                组合名称
-                <TextInput
-                  maxLength={50}
-                  disabled={membershipChanged}
-                  value={draft.name}
-                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                />
-              </label>
+              <TextInput
+                label="组合名称"
+                maxLength={50}
+                disabled={membershipChanged}
+                value={draft.name}
+                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+              />
               {group && (
                 <Button
-                  variant="link"
+                  appearance="link"
                   disabled={!name || name === group.name}
                   onClick={() =>
                     save(() =>
@@ -162,27 +171,28 @@ export default function Groups({
                 {group && '名称与公寓名单需分别保存。'}
               </small>
               {items.map((a) => (
-                <label key={a.apartmentId} className="check">
-                  <input
-                    type="checkbox"
-                    disabled={!!group && name !== group.name}
-                    checked={ids.includes(a.apartmentId)}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        ids: e.target.checked
-                          ? [...ids, a.apartmentId]
-                          : ids.filter((id) => id !== a.apartmentId),
-                      })
-                    }
-                  />
-                  <span>
-                    {a.name}{' '}
-                    <small>
-                      {a.address} · {a.apartmentId.slice(-6)}
-                    </small>
-                  </span>
-                </label>
+                <TextInput
+                  key={a.apartmentId}
+                  label={
+                    <span>
+                      {a.name}{' '}
+                      <small>
+                        {a.address} · {a.apartmentId.slice(-6)}
+                      </small>
+                    </span>
+                  }
+                  type="checkbox"
+                  disabled={!!group && name !== group.name}
+                  checked={ids.includes(a.apartmentId)}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      ids: e.target.checked
+                        ? [...ids, a.apartmentId]
+                        : ids.filter((id) => id !== a.apartmentId),
+                    })
+                  }
+                />
               ))}
               <Button
                 disabled={!name || (!!group && name !== group.name)}
@@ -202,20 +212,23 @@ export default function Groups({
             </>
           ) : (
             <>
-              <Button onClick={() => setDraft({ name: '', ids: [] })}>
-                新建组合
-              </Button>
+              <Card stack>
+                <h3>全部公寓 · {portfolio.total}</h3>
+                <small>
+                  组合仅用于切换经营范围，同一公寓可加入多个组合，不改变成员权限。
+                </small>
+              </Card>
               {groups.map((g, i) => (
                 <Card as="section" key={g.id}>
                   <h3>
-                    {g.name} · {g.apartmentCount} 栋
+                    {g.name} · {portfolio.summary(g)}
                   </h3>
                   <p>
                     {g.apartments.map((a) => a.name).join('、') || '空组合'}
                   </p>
-                  <div className="teamActions">
+                  <Flex className={actionRowClasses}>
                     <Button
-                      variant="link"
+                      appearance="link"
                       onClick={() =>
                         setDraft({
                           group: g,
@@ -227,28 +240,35 @@ export default function Groups({
                       编辑
                     </Button>
                     <Button
-                      variant="link"
+                      appearance="link"
                       disabled={!i}
                       onClick={() => move(i, -1)}
                     >
                       上移
                     </Button>
                     <Button
-                      variant="link"
+                      appearance="link"
                       disabled={i === groups.length - 1}
                       onClick={() => move(i, 1)}
                     >
                       下移
                     </Button>
-                    <Button variant="danger" onClick={() => void discard(g)}>
+                    <Button
+                      appearance="plain"
+                      tone="danger"
+                      onClick={() => void discard(g)}
+                    >
                       删除
                     </Button>
-                  </div>
+                  </Flex>
                 </Card>
               ))}
+              <Button onClick={() => setDraft({ name: '', ids: [] })}>
+                新建组合
+              </Button>
             </>
           )}
-        </CheckGroup>
+        </FieldStack>
       )}
     </Drawer>
   );

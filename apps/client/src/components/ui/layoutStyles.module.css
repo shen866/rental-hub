@@ -1,0 +1,19 @@
+.footer [data-primary] {
+  margin: 0;
+  width: 100%;
+  min-height: var(--submit);
+}
+.footer [role='alert'] {
+  margin-top: 0;
+  margin-inline: 0;
+  margin-bottom: var(--sm);
+}
+main .summary {
+  cursor: pointer;
+  padding-block: calc(var(--tw-spacing) * 2.5);
+  font-weight: var(--tw-font-weight-semibold);
+}
+main details[open] > .summary {
+  color: var(--accent);
+  margin-bottom: var(--sm);
+}

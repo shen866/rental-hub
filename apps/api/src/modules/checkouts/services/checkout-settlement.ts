@@ -67,10 +67,12 @@ export function buildTerminationResult(input: {
     damageAmount: dto.damageDeduction ?? 0,
     depositReturnedAmount: collected.depositResult.refundedAmount,
     unpaidPeriodicAmount: collected.unpaidPeriodicAmount,
-    outstandingAmount: addMoney(
-      collected.unpaidPeriodicAmount,
-      Math.max(0, collected.settlementNetAmount),
-    ),
+    outstandingAmount: collected.mergedBills.length
+      ? 0
+      : addMoney(
+          collected.unpaidPeriodicAmount,
+          Math.max(0, collected.settlementNetAmount),
+        ),
   };
 }
 

@@ -1,0 +1,10 @@
+@reference '../../global.css';
+
+@variant desktop {
+  [data-matrix-expanded] .room {
+    min-height: calc(var(--tw-spacing) * 18);
+  }
+  [data-matrix-expanded] .expiry {
+    font-size: var(--micro);
+  }
+}

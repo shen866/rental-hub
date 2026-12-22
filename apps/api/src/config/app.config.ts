@@ -10,7 +10,7 @@ function parseCorsOrigins(): string[] {
       .map((s) => s.trim())
       .filter(Boolean);
   }
-  return process.env.NODE_ENV === 'production' ? [] : ['http://localhost:5173'];
+  return process.env.NODE_ENV === 'production' ? [] : ['http://localhost:5178'];
 }
 
 /** 应用级配置 */

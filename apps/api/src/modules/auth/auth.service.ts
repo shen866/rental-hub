@@ -2,7 +2,6 @@ import { SmsGatewayService } from '../sms';
 import {
   ForbiddenException,
   Injectable,
-  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -23,8 +22,6 @@ export interface AuthResult {
 /** 登录与密码管理 */
 @Injectable()
 export class AuthService {
-  private readonly logger = new Logger(AuthService.name);
-
   constructor(
     private readonly gateway: SmsGatewayService,
     private readonly usersService: UsersService,

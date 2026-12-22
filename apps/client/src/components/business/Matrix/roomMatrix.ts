@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { flatButtonClasses } from '../../ui/controlStyles';
 
 export type Tone = keyof typeof roomStatusLabels;
@@ -11,10 +12,10 @@ export type Unit = {
 export const floorLabel = (n: number | null) => (n === null ? '其他' : n + 'F');
 export const roomChoicesClasses =
   'tw:flex tw:flex-wrap tw:gap-1.5 tw:max-h-55 tw:overflow-auto';
-export const walkFloorStyle = [
+export const walkFloorStyle = clsx(
   flatButtonClasses,
   'tw:grid tw:grid-cols-[--spacing(7.25)_1fr] tw:gap-sm tw:items-start',
-].join(' ');
+);
 export const roomStatusLabels = {
   occupied: '在租',
   vacant: '空置',
@@ -29,7 +30,12 @@ export const floorLabelClasses =
 export const floorUnitsClasses =
   'tw:grid tw:grid-cols-[repeat(auto-fill,minmax(--spacing(16.25),1fr))] tw:gap-1.75';
 
-export const floorButtonClasses =
-  'tw:flex tw:flex-col tw:items-center tw:justify-center tw:min-h-13 tw:rounded-button tw:wrap-anywhere tw:gap-0.5 tw:aria-pressed:shadow-chosen tw:aria-pressed:bg-selected tw:aria-pressed:text-accent';
+export const floorButtonClasses = clsx(
+  'tw:flex tw:flex-col tw:items-center tw:justify-center tw:gap-0.5',
+  'tw:min-h-13',
+  'tw:rounded-button',
+  'tw:wrap-anywhere',
+  'tw:aria-pressed:shadow-chosen tw:aria-pressed:bg-selected tw:aria-pressed:text-accent',
+);
 
 export const roomColumn = (unit: Unit) => unit.no.slice(-2);

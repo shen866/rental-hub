@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { RoomMarkers } from './RoomMarkers';
 import { surfaceClasses } from '../../ui/layoutStyles';
 
@@ -7,6 +8,7 @@ import {
   roomStatusLabels as labels,
   type Unit,
 } from './roomMatrix';
+import styles from './Matrix.module.css';
 
 /** 交互房态矩阵。批量选择时保留同列不可选房间的占位。 */
 export function Matrix({
@@ -44,13 +46,15 @@ export function Matrix({
   return (
     <div
       data-room-matrix=""
-      className={
-        surfaceClasses +
-        ' tw:min-h-0 tw:overscroll-x-contain tw:overflow-auto tw:[scroll-padding-inline-start:--spacing(10.75)] tw:[scroll-snap-type:x_proximity] tw:pl-0 tw:pr-sm tw:py-md'
-      }
+      className={clsx(
+        surfaceClasses,
+        'tw:min-h-0 tw:pl-0 tw:pr-sm tw:py-md',
+        'tw:overscroll-x-contain tw:overflow-auto',
+        'tw:[scroll-padding-inline-start:--spacing(10.75)] tw:[scroll-snap-type:x_proximity]',
+      )}
     >
       <div
-        className={'' + roomsStyle + ' tw:m-0 tw:min-w-full'}
+        className={clsx(roomsStyle, 'tw:m-0 tw:min-w-full')}
         style={{
           width: 35 + columns * (width + 8),
           gridTemplateColumns:
@@ -62,18 +66,23 @@ export function Matrix({
             .map((u) => u.id)
             .filter((id) => !visibleIds || visibleIds.has(id));
           return (
-            <div
-              key={floorLabel(floor)}
-              className=""
-              style={{ display: 'contents' }}
-            >
+            <div key={floorLabel(floor)} className="tw:contents">
               <small
-                className="tw:sticky tw:left-0 tw:pl-1.5 tw:z-1 tw:bg-surface tw:self-stretch tw:flex tw:items-center tw:justify-center tw:shadow-floor tw:text-micro tw:font-semibold tw:tabular-nums"
+                className={clsx(
+                  'tw:sticky tw:left-0 tw:z-1 tw:self-stretch tw:flex tw:items-center tw:justify-center',
+                  'tw:pl-1.5',
+                  'tw:bg-surface tw:shadow-floor',
+                  'tw:text-micro tw:font-semibold tw:tabular-nums',
+                )}
                 style={{ gridColumn: 1, gridRow: i + 1 }}
               >
                 {onFloor ? (
                   <button
-                    className="tw:focus-visible:-outline-offset-3 tw:min-w-0 tw:w-7.25 tw:p-0 tw:not-aria-[pressed=false]:text-accent"
+                    className={clsx(
+                      'tw:focus-visible:-outline-offset-3',
+                      'tw:min-w-0 tw:w-7.25 tw:p-0',
+                      'tw:not-aria-[pressed=false]:text-accent',
+                    )}
                     type="button"
                     aria-label={'选择第 ' + floor + ' 层'}
                     aria-pressed={
@@ -95,7 +104,17 @@ export function Matrix({
                 <button
                   type="button"
                   key={u.id}
-                  className="tw:flex-col tw:gap-0.5 tw:self-stretch tw:bg-(--tone) tw:text-(color:--solid) tw:whitespace-nowrap tw:px-0 tw:py-0.75 tw:text-body-size tw:rounded-button tw:font-semibold tw:[scroll-snap-align:none_start] tw:[scroll-margin-block-start:calc(var(--room-top)_+_var(--hit))] tw:focus-visible:-outline-offset-3 tw:relative tw:disabled:opacity-45 tw:disabled:bg-track tw:disabled:text-secondary tw:aria-pressed:shadow-chosen tw:aria-pressed:after:content-['✓'] tw:after:absolute tw:after:top-px tw:after:right-px tw:after:rounded-full tw:after:w-3.5 tw:after:leading-3.5 tw:after:bg-accent tw:after:text-inverse tw:after:text-badge"
+                  className={clsx(
+                    'tw:flex-col tw:gap-0.5 tw:self-stretch tw:relative',
+                    'tw:bg-(--tone) tw:rounded-button tw:[scroll-snap-align:none_start]',
+                    'tw:[scroll-margin-block-start:calc(var(--room-top)_+_var(--hit))]',
+                    'tw:text-(color:--solid) tw:whitespace-nowrap tw:text-body-size tw:font-semibold',
+                    'tw:px-0 tw:py-0.75',
+                    'tw:focus-visible:-outline-offset-3',
+                    'tw:disabled:opacity-45 tw:disabled:bg-track tw:disabled:text-secondary',
+                    styles.cell,
+                    'tw:aria-pressed:shadow-chosen',
+                  )}
                   data-room-cell=""
                   data-tone={u.tone}
                   disabled={visibleIds && !visibleIds.has(u.id)}

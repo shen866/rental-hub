@@ -1,4 +1,7 @@
+import { clsx } from 'clsx';
 import type { ComponentProps } from 'react';
+import styles from './Flex.module.css';
+
 const spacing = {
   xs: 'tw:gap-xs',
   sm: 'tw:gap-sm',
@@ -31,24 +34,21 @@ export function Flex({
   align,
   gap,
   wrap,
-
   className,
   ...props
 }: FlexProps) {
   return (
     <div
       {...props}
-      className={[
-        'tw:flex tw:min-w-0 tw:[&[hidden]]:hidden',
-        direction === 'column' && 'tw:flex-col tw:[:where(&>*)]:min-w-0',
+      className={clsx(
+        'tw:flex tw:min-w-0 tw:when-hidden:hidden',
+        direction === 'column' && ['tw:flex-col', styles.column],
         justify && distribution[justify],
         align && alignment[align],
         gap && spacing[gap],
         wrap && 'tw:flex-wrap',
         className,
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      )}
     />
   );
 }

@@ -1,51 +1,82 @@
-import { FormDate, FormChoice } from '../../components/ui/FormPanels';
-import { FieldPair } from '../../components/ui/Layout';
-import { TextInput } from '../../components/ui/Inputs';
-import { Button } from '../../components/ui/Controls';
-import { useState, type FormEvent } from 'react';
-import { ReadingFields } from '../../components/business/ReadingFields';
-import { SettlementBreakdown } from '../../components/business/SettlementBreakdown';
-import { useQuery, useMutation } from '@tanstack/react-query';
 import {
-  leaseTransferControllerSchedule,
+  leasesControllerPrepareTransfer,
   leaseTransferControllerCancel,
-  leaseTransferControllerPreview,
+  leaseTransferControllerSchedule,
   roomsControllerListOptions,
   type LeaseDetailResponseDto,
-  type TransferLeaseDto,
   type PaymentMethod,
 } from '@rental-hub/api-client';
-import MethodField from '../bills/MethodField';
-import ActionError from '../../components/business/ActionError';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
 import { useScope } from '../../auth/useScope';
+import { Brief, OperationError } from '../../components/business';
+import {
+  Button,
+  FormStack,
+  Info,
+  shiftDay,
+  useConfirmation,
+  useDrawerBusy,
+} from '../../components/ui';
 import { money } from '../../lib/money';
-
+import { TransferConfirmation } from './TransferConfirmation';
+import { TransferHandover } from './TransferHandover';
+import { TransferSchedule } from './TransferSchedule';
+import { TransferTerms } from './TransferTerms';
+import { useDrawerStep } from '../../components/business';
+import { useTransferSettlement } from './useTransferSettlement';
 /** 按交接日查可换房源，计划落库后才进入验收。 */
 export default function Transfer({
   lease,
   apartmentId,
   today,
   changed,
+  collect,
+  title,
 }: {
   lease: LeaseDetailResponseDto;
   apartmentId: string;
   today: string;
   changed: () => void;
+  collect: () => void;
+  title: string;
 }) {
-  const { scope, can, refresh } = useScope();
+  const { scope, can } = useScope();
   const { id, plannedTransferRoomId: targetRoomId } = lease;
+  const earliest =
+    lease.startDate.slice(0, 10) >= today
+      ? shiftDay(lease.startDate.slice(0, 10), 1)
+      : today;
   const [day, setDay] = useState(
-    lease.plannedTransferDate?.slice(0, 10) ?? today,
+    lease.plannedTransferDate?.slice(0, 10) ?? earliest,
   );
-  const [keyword, search] = useState('');
+  const end = lease.endDate?.slice(0, 10);
+  const [offset, setOffset] = useState(false);
+  const prepare = useMutation({
+    mutationFn: async () =>
+      (
+        await leasesControllerPrepareTransfer(
+          id,
+          (await scope.enter(apartmentId)).request,
+        )
+      ).data,
+    onSuccess: () => setOffset(false),
+  });
+  const balance = prepare.data;
+  const [selected, select] = useState('');
+  const [page, setPage] = useState(1);
+  const ask = useConfirmation();
+  useDrawerStep(selected || !!targetRoomId ? 1 : undefined);
   const rooms = useQuery({
     queryKey: [
       ...scope.queryKey,
+      end,
+      today,
       apartmentId,
       'targets',
       id,
       day,
-      keyword,
+      page,
       targetRoomId,
     ],
     enabled: !!day,
@@ -55,11 +86,12 @@ export default function Transfer({
         await roomsControllerListOptions(
           {
             status: 'VACANT',
-            availableFrom: day,
+            availableFrom: targetRoomId ? (day < today ? today : day) : day,
+            availableTo: end,
             transferLeaseId: id,
-            keyword: keyword || undefined,
+            page,
             roomId: targetRoomId ?? undefined,
-            pageSize: 50,
+            pageSize: 100,
           },
           target.request,
         )
@@ -76,273 +108,160 @@ export default function Transfer({
           {
             targetRoomId: form.get('target') as string,
             handoverDate: day,
+            initialWaterReading: form.get('planWater')
+              ? Number(form.get('planWater'))
+              : undefined,
+            initialPowerReading: form.get('planPower')
+              ? Number(form.get('planPower'))
+              : undefined,
             planNote: (form.get('planNote') as string) || undefined,
           },
           request,
         );
     },
-    onSuccess: () => {
-      search('');
+    onSuccess: (_, form) => {
+      if (!form) setDay(earliest);
+      prepare.reset();
+      setOffset(false);
+      select('');
+      setPage(1);
       changed();
     },
   });
-  const original = lease.transferDefaults ?? lease;
-  const months = { MONTHLY: 1, QUARTERLY: 3, YEARLY: 12 }[original.rentCycle];
-  const fees = original.effectiveFees ?? original.fees;
-  const quote = useMutation({
-    mutationFn: async (form: FormData) => {
-      const number = (key: string) => Number(form.get(key));
-      const terms = {
-        handoverDate: day,
-        finalWaterReading: number('finalWater'),
-        finalPowerReading: number('finalPower'),
-        rentAmount: number('nextRent'),
-        fees: fees.flatMap(({ name }, index) => {
-          const amount = number('fee' + index);
-          return amount > 0 ? [{ name, amount }] : [];
-        }),
-        roomDepositAmount: number('nextDeposit'),
-        transferFeeAmount: number('transferFee'),
-        newEndDate: (form.get('nextEnd') as string) || null,
-        collectFirst: true,
-      };
-      const input: TransferLeaseDto = {
-        ...terms,
-        targetRoomId,
-        initialWaterReading: number('initialWater'),
-        initialPowerReading: number('initialPower'),
-        inspectionNote: (form.get('inspection') as string) || undefined,
-      };
-      const { request } = await scope.enter(apartmentId);
-      const { data } = await leaseTransferControllerPreview(id, terms, request);
-      return { input, data };
-    },
-  });
-  const review = quote.data?.data;
-  const net = review?.netAmount;
-  const allowed =
-    net === 0 ||
-    can(apartmentId, net > 0 ? 'payment:collect' : 'payment:refund');
-  const confirm = useMutation({
-    mutationFn: async (method: PaymentMethod) => {
-      const target = await scope.enter(apartmentId);
-      await target.cash.transfer(
-        id,
-        {
-          ...quote.data.input,
-          expectedNetAmount: net,
-          ...(net > 0
-            ? { paymentMethod: method, paymentAmount: net }
-            : net < 0
-              ? { refundMethod: method }
-              : {}),
-        },
-        review.firstAmount ?? 0,
-      );
-    },
-  });
+  const target = rooms.data?.items.find((r) => r.id === targetRoomId);
+  const route = lease.room.roomNo + ' → ' + (target?.roomNo ?? '目标房间');
+  const { quote, confirm, review, allowed } = useTransferSettlement(
+    lease,
+    apartmentId,
+    balance,
+    offset,
+    route,
+  );
+  const pending =
+    prepare.isPending || plan.isPending || quote.isPending || confirm.isPending;
+  useDrawerBusy(pending);
   /** 已确认的金额仅可随对应的试算快照提交一次。 */
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    if (!targetRoomId) plan.mutate(form);
+    if (pending) return;
+    if (!targetRoomId && selected) plan.mutate(form);
+    else if (!balance || (balance.unpaidAmount > 0 && !offset)) return;
     else if (!review) quote.mutate(form);
     else if (allowed && confirm.isIdle)
       confirm.mutate(form.get('method') as PaymentMethod);
   }
-  if (confirm.isSuccess)
-    return (
-      <div role="status">
-        换房完成 · 净额 {money(net)}
-        <Button variant="link" onClick={refresh}>
-          回查租约
-        </Button>
-      </div>
-    );
-  const target = rooms.data?.items.find((r) => r.id === targetRoomId);
   return (
-    <form className="stack" onSubmit={submit}>
-      <ActionError
-        error={rooms.error ?? plan.error ?? quote.error ?? confirm.error}
+    <FormStack onSubmit={submit}>
+      <OperationError
+        error={
+          rooms.error ??
+          prepare.error ??
+          plan.error ??
+          quote.error ??
+          confirm.error
+        }
       />
       {!targetRoomId ? (
-        <>
-          <div className="controlField">
-            交接日
-            <FormDate
-              fieldTitle="交接日"
-              type="date"
-              min={today}
-              value={day}
-              onChange={(e) => setDay(e.target.value)}
-              required
-            />
-          </div>
-          <label>
-            查找房号
-            <TextInput
-              value={keyword}
-              onChange={(e) => search(e.target.value)}
-            />
-          </label>
-          <div className="controlField">
-            目标空房
-            <FormChoice
-              fieldTitle="目标空房"
-              name="target"
-              required
-              key={day + keyword}
-              defaultValue=""
-            >
-              <option value="">
-                请选择{rooms.data?.total > 50 ? '（请按房号缩小范围）' : ''}
-              </option>
-              {rooms.data?.items.map((room) => (
-                <option key={room.id} value={room.id}>
-                  {room.roomNo}
-                </option>
-              ))}
-            </FormChoice>
-          </div>
-          <label>
-            换房备注
-            <TextInput name="planNote" />
-          </label>
-          <Button type="submit" disabled={plan.isPending || !rooms.data}>
-            预约换房
-          </Button>
-        </>
+        <TransferSchedule
+          {...{
+            selected,
+            select,
+            day,
+            setDay,
+            page,
+            setPage,
+            earliest,
+            end,
+            title,
+            today,
+            lease,
+            rooms,
+            pending,
+          }}
+        />
       ) : (
         <>
-          <strong>
-            {day} 换入 {target?.roomNo ?? targetRoomId} · {lease.planNote}
-          </strong>
+          <Brief
+            title={route}
+            detail={
+              '预约日期 ' + day + (lease.planNote ? ' · ' + lease.planNote : '')
+            }
+          />
+          <div>
+            <Info label="租客">{lease.tenant.name}</Info>
+            <Info label="新月租">
+              {target?.targetRent ? money(target.targetRent) : '待填写'}
+            </Info>
+            <Info label="到期日">{end ?? '不定期'}</Info>
+          </div>
           {!review && (
             <Button
-              variant="link"
+              appearance="link"
               type="button"
-              disabled={plan.isPending || quote.isPending || confirm.isPending}
-              onClick={() => plan.mutate(null)}
+              disabled={pending}
+              onClick={() =>
+                void ask('确认取消换房预约并释放目标房间？').then((ok) => {
+                  if (ok) plan.mutate(null);
+                })
+              }
             >
               取消换房预约
             </Button>
           )}
           {day > today ? (
             <small>交接日到达后可办理换房。</small>
+          ) : !target ? (
+            <small>
+              {rooms.isPending
+                ? '正在查询目标房间…'
+                : '目标房间当前不可换入，请重新预约。'}
+            </small>
           ) : (
             <>
-              <div className="stack" hidden={!!review}>
-                <small>
-                  旧房计租至交接前一日，新房当日起按月计租并收首期。附加费按原约折算，填
-                  0 停收。
-                </small>
-                {fees.map((fee, index) => (
-                  <label key={fee.name}>
-                    {fee.name}（元 / 月）
-                    <TextInput
-                      required
-                      type="number"
-                      min="0"
-                      step=".01"
-                      name={'fee' + index}
-                      defaultValue={
-                        Math.round((fee.amount * 100) / months) / 100
-                      }
-                    />
-                  </label>
-                ))}
-                <ReadingFields
-                  water="finalWater"
-                  power="finalPower"
-                  suffix="终读数（原房）"
+              {!review && (
+                <TransferHandover
+                  pending={pending}
+                  prepare={() => prepare.mutate()}
+                  balance={balance}
+                  offset={offset}
+                  setOffset={setOffset}
+                  collect={collect}
+                  canCollect={
+                    can(apartmentId, 'bill:view') &&
+                    can(apartmentId, 'payment:collect')
+                  }
                 />
-                <ReadingFields
-                  water="initialWater"
-                  power="initialPower"
-                  suffix="底数（新房）"
-                />
-                <FieldPair>
-                  {[
-                    ['nextRent', '新月租'],
-                    ['nextDeposit', '新押金', original.depositAmount],
-                    ['transferFee', '换房费', 0],
-                  ].map(([key, label, initial]) => (
-                    <label key={key}>
-                      {label}
-                      <TextInput
-                        required
-                        name={String(key)}
-                        type="number"
-                        step=".01"
-                        min={key === 'nextRent' ? 0.01 : 0}
-                        defaultValue={initial}
-                      />
-                    </label>
-                  ))}
-                </FieldPair>
-                <div className="controlField">
-                  新到期日（留空为不定期）
-                  <FormDate
-                    fieldTitle="新到期日（留空为不定期）"
-                    name="nextEnd"
-                    type="date"
-                    min={day}
-                  />
-                </div>
-                <label>
-                  交接说明
-                  <TextInput name="inspection" />
-                </label>
-                <Button
-                  variant="link"
-                  type="submit"
-                  disabled={quote.isPending || plan.isPending}
-                >
-                  试算换房
-                </Button>
-              </div>
-              {review && (
+              )}
+              {balance && (!balance.unpaidAmount || offset) && (
                 <>
-                  <SettlementBreakdown
-                    title="核对换房结算"
-                    net={net}
-                    items={[
-                      {
-                        name: '原租金调整',
-                        amount: review.rentAdjustmentAmount,
-                      },
-                      {
-                        name: '押金差额',
-                        amount: review.roomDepositDifference,
-                      },
-                      { name: '新房首期', amount: review.firstAmount ?? 0 },
-                      {
-                        name: '换房费',
-                        amount: quote.data.input.transferFeeAmount,
-                      },
-                    ]}
+                  <TransferTerms
+                    lease={lease}
+                    balance={balance}
+                    offset={offset}
+                    rent={target.targetRent}
+                    reviewing={!!review}
+                    pending={pending}
                   />
-                  {net !== 0 && <MethodField />}
-                  <Button type="submit" disabled={!allowed || !confirm.isIdle}>
-                    {allowed ? '确认换房并结算' : '缺少收付权限'}
-                  </Button>
-                  <Button
-                    variant="link"
-                    type="button"
-                    disabled={confirm.isPending}
-                    onClick={() => {
-                      confirm.reset();
-                      quote.reset();
-                    }}
-                  >
-                    重新试算
-                  </Button>
+                  {review && (
+                    <TransferConfirmation
+                      review={review}
+                      input={quote.data.input}
+                      allowed={allowed}
+                      idle={confirm.isIdle}
+                      pending={confirm.isPending}
+                      reset={() => {
+                        confirm.reset();
+                        quote.reset();
+                      }}
+                    />
+                  )}
                 </>
               )}
             </>
           )}
         </>
       )}
-    </form>
+    </FormStack>
   );
 }

@@ -1,7 +1,14 @@
+import { DepositTransactionType } from '../../deposit-accounts/entities/deposit-transaction.entity';
+import { RoomDepositsService } from '../services/room-deposits.service';
+import {
+  RoomDepositInputDto,
+  RoomDepositSummaryDto,
+} from '../dto/room-deposit.dto';
 import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import { RequireAny } from '../../../common/decorators/require-any-permissions.decorator';
 import {
+  ForbiddenException,
   Body,
   Controller,
   Delete,
@@ -21,7 +28,11 @@ import {
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { User } from '../../identity/entities/user.entity';
-import { PERMISSIONS } from '../../identity/permissions.constants';
+import {
+  PERMISSIONS,
+  settlementCashPermissions,
+  hasPermission,
+} from '../../identity/permissions.constants';
 import { KeyRecord } from '../../leases/entities/key-record.entity';
 import { LeaseCharge } from '../entities/lease-charge.entity';
 import { Bill } from '../entities/bill.entity';
@@ -40,7 +51,47 @@ import { LeaseChargesService } from '../services/lease-charges.service';
 @SessionScope('business')
 @Controller('staff/leases/:leaseId/charges')
 export class LeaseChargesController {
-  constructor(private readonly service: LeaseChargesService) {}
+  constructor(
+    private readonly service: LeaseChargesService,
+    private readonly deposits: RoomDepositsService,
+  ) {}
+  @Get('deposit')
+  @RequirePermissions(PERMISSIONS.LEASE_VIEW, PERMISSIONS.BILL_VIEW)
+  @ApiOkResponse({ type: RoomDepositSummaryDto })
+  async deposit(
+    @Param('leaseId', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+  ) {
+    const summary = await this.deposits.summary(id);
+    if (hasPermission(user.role?.permissions ?? [], PERMISSIONS.DEPOSIT_VIEW))
+      return summary;
+    return {
+      monthlyRent: summary.monthlyRent,
+      totalDueAmount: summary.totalDueAmount,
+    };
+  }
+  /** 按实际资金方向授权，抵扣也会减少持有押金。 */
+  @Post('deposit')
+  @RequirePermissions(
+    PERMISSIONS.LEASE_MANAGE,
+    PERMISSIONS.BILL_MANAGE,
+    PERMISSIONS.DEPOSIT_VIEW,
+  )
+  @ApiCreatedResponse({ type: SuccessResponseDto })
+  manageDeposit(
+    @Param('leaseId', ParseUUIDPipe) id: string,
+    @Body() dto: RoomDepositInputDto,
+    @CurrentUser() user: User,
+  ) {
+    const permissions = settlementCashPermissions(user.role?.permissions);
+    if (
+      !(dto.type === DepositTransactionType.CHARGE
+        ? permissions.canCollect
+        : permissions.canRefund)
+    )
+      throw new ForbiddenException('无押金收退权限');
+    return this.deposits.post(id, dto, user.id);
+  }
 
   @Get()
   @RequirePermissions(PERMISSIONS.LEASE_VIEW, PERMISSIONS.BILL_VIEW)
@@ -98,13 +149,18 @@ export class LeaseChargesController {
   }
 
   @Post('incidental')
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE, PERMISSIONS.PAYMENT_COLLECT)
+  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
   @ApiCreatedResponse({ type: Bill })
   incidental(
     @Param('leaseId', ParseUUIDPipe) leaseId: string,
     @Body() dto: CreateIncidentalFeeDto,
     @CurrentUser() user: User,
   ) {
+    if (
+      !dto.deferred &&
+      !settlementCashPermissions(user.role?.permissions).canCollect
+    )
+      throw new ForbiddenException('无收款权限');
     return this.service.incidental(leaseId, dto, user.id);
   }
 
@@ -116,6 +172,11 @@ export class LeaseChargesController {
     @Body() dto: IssueKeysDto,
     @CurrentUser() user: User,
   ) {
+    if (
+      dto.amount > 0 &&
+      !settlementCashPermissions(user.role?.permissions).canCollect
+    )
+      throw new ForbiddenException('无钥匙押金收退权限');
     return this.service.issue(leaseId, dto, user.id);
   }
 
@@ -127,6 +188,11 @@ export class LeaseChargesController {
     @Body() dto: ReturnKeysDto,
     @CurrentUser() user: User,
   ) {
+    if (
+      dto.amount > 0 &&
+      !settlementCashPermissions(user.role?.permissions).canRefund
+    )
+      throw new ForbiddenException('无钥匙押金收退权限');
     return this.service.returnKeys(leaseId, dto, user.id);
   }
 }

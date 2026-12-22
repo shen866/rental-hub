@@ -1,44 +1,53 @@
-import { Segments, Button } from '../../components/ui/Controls';
-import { TextInput } from '../../components/ui/Inputs';
-import { FieldPair, Card } from '../../components/ui/Layout';
-import { useState, type FormEvent } from 'react';
-import { FloorDraft } from '../../components/business/Housing';
-import { useMutation } from '@tanstack/react-query';
 import {
   apartmentsControllerBatchCreateRooms,
   useAccountAccessControllerChoices,
   type WorkspaceRoomDto,
 } from '@rental-hub/api-client';
+import { useMutation } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
 import { useScope } from '../../auth/useScope';
-import ActionError from '../../components/business/ActionError';
-import Notice from '../../components/ui/Notice';
+import { Notice, OperationError } from '../../components/business';
+import {
+  Button,
+  Card,
+  FieldStack,
+  FormStack,
+  Grid,
+  Segments,
+  TextInput,
+  useDrawerBusy,
+} from '../../components/ui';
+import { FloorDraft } from './FloorDraft';
 import RoomFields from './RoomFields';
 import { roomData } from './roomData';
 
 const previewLimit = 2000;
-/** 先生成完整房号，拒绝重复、超额或无法一次预览的批次。实际新增数以服务器返回为准。 */
+/** 先生成完整房号，批量排除已有和取消勾选的房号，拒绝无效、超额或无法一次预览的批次。实际新增数以服务器返回为准。 */
 export default function AddRooms({
   id,
+  initialize,
   saved,
   rooms,
 }: {
   id: string;
-  saved: () => Promise<void>;
+  initialize?: boolean;
+  saved: (message: string) => Promise<void>;
   rooms: WorkspaceRoomDto[];
 }) {
   const { scope, refresh } = useScope();
-  const [batch, setBatch] = useState(false);
+  const [batch, setBatch] = useState(!!initialize);
   const [single, setSingle] = useState('');
   const [floor, setFloor] = useState('1');
   const [end, setEnd] = useState('1');
   const [count, setCount] = useState('10');
   const [first, setFirst] = useState('1');
   const [prefix, setPrefix] = useState('');
+  const [excluded, setExcluded] = useState(new Set<string>());
   const choices = useAccountAccessControllerChoices();
   const create = useMutation({
     mutationFn: async (fields: FormData) => {
       const data = roomData(fields);
-      const input = preview.map((r) => ({
+      const input = selected.map((r) => ({
         bedroomCount: data.bedroomCount ?? undefined,
         livingRoomCount: data.livingRoomCount ?? undefined,
         bathroomCount: data.bathroomCount ?? undefined,
@@ -58,15 +67,27 @@ export default function AddRooms({
       if (!added) throw new Error('没有收到新增房间结果');
       return added;
     },
+    onSuccess: (added) =>
+      saved(
+        '已新增 ' +
+          added.length +
+          ' 间' +
+          (added.length < total
+            ? '，跳过 ' + (total - added.length) + ' 间重复房号'
+            : ''),
+      ),
   });
+  useDrawerBusy(create.isPending);
   const quota = choices.data?.data.find((a) => a.apartmentId === id)?.rooms;
-  const total = batch ? (Number(end) - Number(floor) + 1) * Number(count) : 1;
+  const generatedCount = batch
+    ? (Number(end) - Number(floor) + 1) * Number(count)
+    : 1;
   const valid =
     Number.isInteger(Number(floor)) &&
     floor !== '' &&
-    Number.isSafeInteger(total) &&
-    total > 0 &&
-    total <= previewLimit &&
+    Number.isSafeInteger(generatedCount) &&
+    generatedCount > 0 &&
+    generatedCount <= previewLimit &&
     (!batch ||
       (end !== '' &&
         Number.isInteger(Number(end)) &&
@@ -76,7 +97,7 @@ export default function AddRooms({
         Number(first) > 0));
   const digits = Math.max(2, String(Number(first) + Number(count) - 1).length);
   const preview = valid
-    ? Array.from({ length: total }, (_, i) => {
+    ? Array.from({ length: generatedCount }, (_, i) => {
         const level =
           Number(floor) + (batch ? Math.floor(i / Number(count)) : 0);
         return {
@@ -90,18 +111,25 @@ export default function AddRooms({
       })
     : [];
   const existing = new Set(rooms.map((r) => r.roomNo));
-  const duplicate = preview.filter((r) => existing.has(r.roomNo));
+  const selected = batch
+    ? preview.filter((r) => !existing.has(r.roomNo) && !excluded.has(r.roomNo))
+    : preview;
+  const total = selected.length;
+  function toggleRoom(no: string) {
+    const next = new Set(excluded);
+    if (next.has(no)) next.delete(no);
+    else next.add(no);
+    setExcluded(next);
+  }
   const error = !valid
     ? '请核对楼层和数量，每批最多预览 ' + previewLimit + ' 间'
-    : duplicate.length
-      ? '已存在房号：' +
-        duplicate
-          .slice(0, 6)
-          .map((r) => r.roomNo)
-          .join('、')
-      : quota !== undefined && quota >= 0 && rooms.length + total > quota
-        ? '超过房间额度，请减少数量或联系管理员'
-        : null;
+    : !batch && existing.has(single.trim())
+      ? '已存在房号：' + single.trim()
+      : !total
+        ? '请至少选择一个未建房号'
+        : quota !== undefined && quota >= 0 && rooms.length + total > quota
+          ? '超过房间额度，请减少数量或联系管理员'
+          : null;
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!error && !create.isPending && quota !== undefined)
@@ -109,98 +137,129 @@ export default function AddRooms({
   }
   if (choices.error)
     return (
-      <Notice error={choices.error} retry={() => void choices.refetch()} />
+      <Notice
+        error={choices.error}
+        busy={choices.isFetching}
+        retry={() => void choices.refetch()}
+      />
     );
   if (choices.data && quota === undefined)
     return (
       <Notice message="当前公寓已不可用，请重新验证权限" retry={refresh} />
     );
-  if (create.data)
-    return (
-      <div className="stack" role="status">
-        已新增 {create.data.length} 间，跳过 {total - create.data.length}{' '}
-        间重复房号
-        <Button onClick={() => void saved()}>完成</Button>
-      </div>
-    );
   return (
-    <form onSubmit={submit}>
-      <fieldset disabled={create.isPending} className="stack">
+    <FormStack className="" onSubmit={submit}>
+      <div data-drawer-preview="" className="unitPreview">
+        <h3>
+          {choices.data?.data.find((a) => a.apartmentId === id)?.name} · 已有{' '}
+          {rooms.length} 间
+        </h3>
+      </div>
+      <FieldStack disabled={create.isPending}>
         <Segments
           label="新增方式"
-          items={['单间', '批量']}
+          items={(['单间', '批量'] as const).map((value) => ({
+            value,
+            label: value,
+          }))}
           value={batch ? '批量' : '单间'}
-          onChange={(v) => setBatch(v === '批量')}
+          onChange={(v) => {
+            setExcluded(new Set());
+            setBatch(v === '批量');
+          }}
         />
-        <FieldPair>
-          <label>
-            {batch ? '起始楼层' : '楼层'}
-            <TextInput
-              type="number"
-              required
-              min="-2147483648"
-              max="2147483647"
-              value={floor}
-              onChange={(e) => setFloor(e.target.value)}
-            />
-          </label>
+        {batch && (
+          <Grid columns={2}>
+            <Button
+              type="button"
+              appearance="option"
+              onClick={() =>
+                setEnd(String(Math.max(Number(floor), Number(end)) + 1))
+              }
+            >
+              ＋ 添加楼层
+            </Button>
+            <Button
+              type="button"
+              appearance="option"
+              onClick={() => setCount(String(Number(count) + 1))}
+            >
+              ＋ 添加编号
+            </Button>
+          </Grid>
+        )}
+        <Grid columns={2}>
+          <TextInput
+            label={batch ? '起始楼层' : '楼层'}
+            type="number"
+            required
+            min="-2147483648"
+            max="2147483647"
+            value={floor}
+            onChange={(e) => {
+              setExcluded(new Set());
+              setFloor(e.target.value);
+            }}
+          />
           {batch ? (
             <>
-              <label>
-                结束楼层
-                <TextInput
-                  type="number"
-                  min={floor}
-                  max="2147483647"
-                  required
-                  value={end}
-                  onChange={(e) => setEnd(e.target.value)}
-                />
-              </label>
-              <label>
-                每层间数
-                <TextInput
-                  type="number"
-                  min="1"
-                  required
-                  value={count}
-                  onChange={(e) => setCount(e.target.value)}
-                />
-              </label>
-              <label>
-                起始序号
-                <TextInput
-                  type="number"
-                  min="1"
-                  max="999999"
-                  required
-                  value={first}
-                  onChange={(e) => setFirst(e.target.value)}
-                />
-              </label>
+              <TextInput
+                label="结束楼层"
+                type="number"
+                min={floor}
+                max="2147483647"
+                required
+                value={end}
+                onChange={(e) => {
+                  setExcluded(new Set());
+                  setEnd(e.target.value);
+                }}
+              />
+              <TextInput
+                label="每层间数"
+                type="number"
+                min="1"
+                required
+                value={count}
+                onChange={(e) => {
+                  setExcluded(new Set());
+                  setCount(e.target.value);
+                }}
+              />
+              <TextInput
+                label="起始序号"
+                type="number"
+                min="1"
+                max="999999"
+                required
+                value={first}
+                onChange={(e) => {
+                  setExcluded(new Set());
+                  setFirst(e.target.value);
+                }}
+              />
             </>
           ) : (
-            <label>
-              房号
-              <TextInput
-                required
-                pattern=".*\S.*"
-                maxLength={100}
-                value={single}
-                onChange={(e) => setSingle(e.target.value)}
-              />
-            </label>
-          )}
-        </FieldPair>
-        {batch && (
-          <label>
-            房号前缀（选填）
             <TextInput
-              maxLength={40}
-              value={prefix}
-              onChange={(e) => setPrefix(e.target.value)}
+              label="房号"
+              required
+              pattern=".*\S.*"
+              maxLength={100}
+              value={single}
+              onChange={(e) => setSingle(e.target.value)}
             />
-          </label>
+          )}
+        </Grid>
+        {batch && (
+          <TextInput
+            label="房号前缀（选填）"
+            maxLength={40}
+            value={prefix}
+            onChange={(e) => {
+              setExcluded(new Set());
+              setPrefix(e.target.value);
+            }}
+          />
         )}
         <small>
           已有 {rooms.length} 间 · 额度{' '}
@@ -208,13 +267,19 @@ export default function AddRooms({
         </small>
         {batch && valid && (
           <Card as="div">
-            <h3>房号预览 · {total} 间</h3>
-            <FloorDraft rooms={preview} existing={existing} />
+            <h3>房号预览 · 待新增 {total} 间</h3>
+            <small>已有房号自动跳过，点击其他房号可取消或恢复选择。</small>
+            <FloorDraft
+              rooms={preview}
+              existing={existing}
+              selected={new Set(selected.map((r) => r.roomNo))}
+              onToggle={toggleRoom}
+            />
           </Card>
         )}
         {error && <small role="alert">{error}</small>}
         <RoomFields />
-        <ActionError error={create.error} />
+        <OperationError error={create.error} />
         <Button
           type="submit"
           disabled={
@@ -223,7 +288,7 @@ export default function AddRooms({
         >
           确认新增 {valid ? total : 0} 间
         </Button>
-      </fieldset>
-    </form>
+      </FieldStack>
+    </FormStack>
   );
 }

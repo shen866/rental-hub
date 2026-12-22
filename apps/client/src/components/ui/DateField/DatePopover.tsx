@@ -1,13 +1,14 @@
+import { clsx } from 'clsx';
 import { useId, useRef, useState, type RefObject } from 'react';
 import { AnchoredPanel } from '../AnchoredPanel/AnchoredPanel';
 import { Button } from '../Button';
 import { CalendarGrid } from './CalendarGrid';
-
 import { segStyle, segmentButtonClasses } from '../Segments';
 import { TimeField } from './TimeField';
 import { flatButtonClasses } from '../controlStyles';
 import { clamp, type Props } from './dates';
 import { placeDate } from '../AnchoredPanel/panelPosition';
+import styles from './DatePopover.module.css';
 
 /** 打开时创建草稿，仅完成操作回传已限制到有效区间的日期时间。 */
 export function DatePopover({
@@ -49,10 +50,20 @@ export function DatePopover({
   }
   const content = (
     <>
-      <div className="tw:pb-md tw:divider-b tw:justify-between tw:group-[:modal]/date:min-h-15.25 tw:group-[:modal]/date:[box-sizing:border-box] tw:group-[:modal]/date:py-2.5 tw:group-[:modal]/date:px-0 tw:group-[:modal]/date:divider-b tw:flex tw:items-center tw:gap-1.5">
+      <div
+        className={clsx(
+          styles.header,
+          'tw:flex tw:items-center tw:justify-between tw:gap-1.5',
+          'tw:pb-md tw:divider-b',
+        )}
+      >
         <b
           id={heading}
-          className="tw:text-subtitle tw:wrap-anywhere tw:max-narrow:text-body-size tw:group-[:modal]/date:text-section-title"
+          className={clsx(
+            'tw:text-subtitle tw:wrap-anywhere',
+            'tw:max-narrow:text-body-size',
+            styles.title,
+          )}
         >
           {label}
         </b>
@@ -67,15 +78,15 @@ export function DatePopover({
         </small>
       </div>
       {withTime && (
-        <div className={'tw:mt-3.5 tw:mx-0 tw:mb-1.5 ' + segStyle}>
+        <div className={clsx('tw:mt-3.5 tw:mx-0 tw:mb-1.5', segStyle)}>
           {['date', 'time'].map((v, i) => (
             <button
               type="button"
               key={v}
-              className={
-                segmentButtonClasses +
-                ' tw:gap-1.5 tw:text-body-size tw:max-narrow:text-label'
-              }
+              className={clsx(
+                segmentButtonClasses,
+                'tw:gap-1.5 tw:text-body-size tw:max-narrow:text-label',
+              )}
               aria-pressed={mode === v}
               onClick={() => show(i ? 'time' : 'date')}
             >
@@ -97,7 +108,15 @@ export function DatePopover({
           {...{ cursor, move, current, low, high, today, selected, choose }}
         />
       )}
-      <div className="tw:divider-t tw:pt-2.5 tw:mt-2.5 tw:group-[:modal]/date:flex-none tw:group-[:modal]/date:bg-surface tw:group-[:modal]/date:divider-t tw:group-[:modal]/date:p-[var(--bar-y)_var(--panel-x)_var(--bar-bottom)] tw:group-[:modal]/date:mx-[calc(-1_*_var(--panel-x))] tw:group-[:modal]/date:sticky tw:group-[:modal]/date:bottom-0 tw:group-[:modal]/date:z-3 tw:group-[:modal]/date:mt-md tw:flex tw:items-center tw:gap-1.5 tw:max-narrow:gap-0.5">
+      <div
+        className={clsx(
+          'tw:divider-t',
+          'tw:pt-2.5 tw:mt-2.5',
+          styles.footer,
+          'tw:flex tw:items-center tw:gap-1.5',
+          'tw:max-narrow:gap-0.5',
+        )}
+      >
         {mode === 'date' && (
           <Button
             className="tw:py-0 tw:px-1.25"
@@ -129,11 +148,17 @@ export function DatePopover({
   return (
     <AnchoredPanel
       labelledBy={heading}
-      surfaceClassName={
-        datePanelStyle +
-        ' ' +
-        'tw:group/date tw:fixed tw:[inset:auto] tw:m-0 tw:max-h-[calc(100dvh_-_var(--xl))] tw:max-w-[calc(100vw_-_var(--xl))] tw:[overscroll-behavior:contain] tw:py-0 tw:px-(--panel-x) tw:[scroll-padding-block:--spacing(15.5)_--spacing(19)]  tw:max-panel:w-full tw:max-panel:max-w-full tw:max-panel:rounded-t-sheet tw:max-panel:rounded-b-none'
-      }
+      surfaceClassName={clsx(
+        datePanelStyle,
+        styles.panel,
+        'tw:inset-auto tw:overscroll-contain',
+        'tw:[scroll-padding-block:--spacing(15.5)_--spacing(19)]',
+        'tw:fixed',
+        'tw:m-0 tw:max-h-[calc(100dvh_-_var(--xl))] tw:max-w-[calc(100vw_-_var(--xl))] tw:py-0',
+        'tw:px-(--panel-x)',
+        'tw:max-panel:w-full tw:max-panel:max-w-full tw:max-panel:rounded-t-sheet',
+        'tw:max-panel:rounded-b-none',
+      )}
       label={label}
       anchor={anchor}
       initialFocus={
@@ -148,8 +173,10 @@ export function DatePopover({
     </AnchoredPanel>
   );
 }
-const datePanelStyle = [
+const datePanelStyle = clsx(
   flatButtonClasses,
-  'tw:text-text tw:bg-surface tw:w-[min(var(--date-panel-width),100%)] tw:border tw:border-solid tw:border-divider tw:rounded-dialog tw:shadow-date tw:text-body-size',
+  'tw:text-text tw:text-body-size',
+  'tw:bg-surface tw:border tw:border-solid tw:border-divider tw:rounded-dialog tw:shadow-date',
+  'tw:w-[min(var(--date-panel-width),100%)]',
   'tw:panel:backdrop:bg-transparent',
-].join(' ');
+);

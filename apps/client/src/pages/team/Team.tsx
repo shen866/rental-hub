@@ -1,35 +1,48 @@
-import { useConfirmation } from '../../components/ui/Confirmation';
-import { LoadingState, CardGrid, Card } from '../../components/ui/Layout';
-import { SearchBar, TextInput } from '../../components/ui/Inputs';
-import { Button, Segments } from '../../components/ui/Controls';
-import { useState } from 'react';
-import { MemberRow } from '../../components/business/MemberRow';
-import { useMutation } from '@tanstack/react-query';
+import { actionRowClasses } from '../../components/ui/styles';
 import {
-  apartmentAdminControllerInvite as invite,
-  apartmentAdminControllerRevoke as revoke,
-  apartmentAdminControllerDelegate as delegate,
-  apartmentAdminControllerStatus as status,
   apartmentAdminControllerAssign as assign,
-  apartmentAdminControllerRemove as remove,
-  apartmentAdminControllerTransfer as transfer,
   apartmentAdminControllerCreateRole as createRole,
-  apartmentAdminControllerUpdateRole as updateRole,
-  apartmentAdminControllerRetireRole as retireRole,
-  useApartmentAdminControllerTeamInfo,
+  apartmentAdminControllerDelegate as delegate,
   getApartmentAdminControllerTeamInfoQueryKey,
-  type TeamMemberDto,
+  apartmentAdminControllerInvite as invite,
+  apartmentAdminControllerRemove as remove,
+  apartmentAdminControllerRetireRole as retireRole,
+  apartmentAdminControllerRevoke as revoke,
+  apartmentAdminControllerStatus as status,
+  apartmentAdminControllerTransfer as transfer,
+  apartmentAdminControllerUpdateRole as updateRole,
+  useApartmentAdminControllerTeamInfo,
   type ApartmentRoleDto,
   type CredentialDto,
   type SuccessResponseDto,
+  type TeamMemberDto,
 } from '@rental-hub/api-client';
+import { useMutation } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useScope } from '../../auth/useScope';
-import ActionError from '../../components/business/ActionError';
-import Notice from '../../components/ui/Notice';
-import Drawer from '../../components/ui/Drawer';
-import RoleEditor from './RoleEditor';
+import { apartmentHeaderClasses } from '../../components/business/styles';
+import { Notice, OperationError } from '../../components/business';
+import { cardClasses } from '../../components/ui/styles';
+import {
+  Button,
+  Card,
+  Disclosure,
+  Drawer,
+  FieldStack,
+  Flex,
+  FormStack,
+  Grid,
+  LoadingState,
+  SearchField,
+  Segments,
+  TextInput,
+  useConfirmation,
+  useSuccess,
+} from '../../components/ui';
 import Assignment from './Assignment';
+import { MemberRow } from './MemberRow';
 import { permissionName } from './permissions';
+import RoleEditor from './RoleEditor';
 
 type Contact = { kind: 'assign' | 'transfer'; member: TeamMemberDto };
 type Editor =
@@ -60,6 +73,7 @@ export default function Team({
   const team = useApartmentAdminControllerTeamInfo(
     target.queryOptions(getApartmentAdminControllerTeamInfoQueryKey()),
   );
+  const success = useSuccess();
   const change = useMutation({
     mutationFn: (run: Change) => run(),
     gcTime: 0,
@@ -69,6 +83,7 @@ export default function Team({
         return;
       }
       if ('token' in data) show(data);
+      else success('已保存');
       edit(undefined);
       await team.refetch();
     },
@@ -102,44 +117,47 @@ export default function Team({
   const full = data.memberLimit >= 0 && data.members.length >= data.memberLimit;
   return (
     <>
+      <section className={apartmentHeaderClasses}>
+        <h2>{title}</h2>
+        <p>
+          成员 {data.members.length} /{' '}
+          {data.memberLimit < 0 ? '不限' : data.memberLimit} · 待接受{' '}
+          {data.invitations.length}
+        </p>
+      </section>
       <Segments
         label="团队管理"
         disabled={busy}
-        items={['成员', '邀请', '岗位']}
+        items={(['成员', '邀请', '岗位'] as const).map((value) => ({
+          value,
+          label: value,
+        }))}
         value={tab}
         onChange={(v) => {
           setTab(v);
           change.reset();
         }}
       />
-      {!editor && <ActionError error={change.error} />}
-      {change.isSuccess && !credential && <small role="status">已保存</small>}
+      {!editor && <OperationError error={change.error} />}
       {tab !== '岗位' && (
-        <div className="line">
-          <b>
-            成员 {data.members.length} /{' '}
-            {data.memberLimit < 0 ? '不限' : data.memberLimit}
-          </b>
-          <Button
-            variant="link"
-            disabled={busy || full}
-            onClick={() => open({ kind: 'invite' })}
-          >
-            {full ? '已达成员上限' : '邀请成员'}
-          </Button>
-        </div>
+        <Button
+          appearance="link"
+          disabled={busy || full}
+          onClick={() => open({ kind: 'invite' })}
+        >
+          {full ? '已达成员上限' : '邀请成员'}
+        </Button>
       )}
       {tab === '成员' && (
         <>
-          <SearchBar
-            type="search"
+          <SearchField
             aria-label="搜索成员"
             placeholder="姓名、账号或岗位"
             value={keyword}
-            onChange={(e) => search(e.target.value)}
+            onChange={search}
           />
           {!members.length && <Notice message="没有匹配的成员" />}
-          <CardGrid>
+          <Grid>
             {members.map((m) => {
               const id = m.membershipId;
               const who = m.username + '（' + mask(m.account) + '）';
@@ -151,15 +169,19 @@ export default function Team({
                 <MemberRow key={id} member={m} title={who}>
                   {' '}
                   {m.manageable && id !== apartment.membershipId && (
-                    <fieldset disabled={busy} className="teamActions">
+                    <FieldStack
+                      variant="plain"
+                      disabled={busy}
+                      className={actionRowClasses}
+                    >
                       <Button
-                        variant="link"
+                        appearance="link"
                         onClick={() => open({ kind: 'assign', member: m })}
                       >
                         调整岗位
                       </Button>
                       <Button
-                        variant="link"
+                        appearance="link"
                         onClick={() =>
                           confirm(toggle + ' ' + who + '？', () =>
                             status(id, { disabled: !m.disabled }, request),
@@ -170,7 +192,7 @@ export default function Team({
                       </Button>
                       {owner && (m.canTakeOwnership || m.canManageMembers) && (
                         <Button
-                          variant="link"
+                          appearance="link"
                           onClick={() =>
                             confirm(grant + ' · ' + who + '？', () =>
                               delegate(
@@ -186,14 +208,15 @@ export default function Team({
                       )}
                       {owner && m.canTakeOwnership && (
                         <Button
-                          variant="link"
+                          appearance="link"
                           onClick={() => open({ kind: 'transfer', member: m })}
                         >
                           交接所有权
                         </Button>
                       )}
                       <Button
-                        variant="danger"
+                        appearance="plain"
+                        tone="danger"
                         onClick={() =>
                           confirm('将 ' + who + ' 移出本公寓？', () =>
                             remove(id, request),
@@ -202,12 +225,12 @@ export default function Team({
                       >
                         移出本公寓
                       </Button>
-                    </fieldset>
+                    </FieldStack>
                   )}
                 </MemberRow>
               );
             })}
-          </CardGrid>
+          </Grid>
         </>
       )}
       {tab === '邀请' &&
@@ -221,7 +244,7 @@ export default function Team({
               </h3>
               <p>有效期至 {new Date(i.expiresAt).toLocaleString()}</p>
               <Button
-                variant="link"
+                appearance="link"
                 disabled={busy}
                 onClick={() =>
                   confirm('撤销对 ' + mask(i.account) + ' 的邀请？', () =>
@@ -241,7 +264,7 @@ export default function Team({
               新增岗位
             </Button>
           )}
-          <CardGrid>
+          <Grid>
             {data.roles.map((r) => (
               <Card key={r.id}>
                 <h3>
@@ -251,16 +274,17 @@ export default function Team({
                   {r.permissions.map(permissionName).join('、') || '暂无权限'}
                 </p>
                 {owner && !r.system && (
-                  <div className="line">
+                  <Flex align="center" justify="space-between" gap="sm" wrap>
                     <Button
-                      variant="link"
+                      appearance="link"
                       disabled={busy}
                       onClick={() => open({ kind: 'role', role: r })}
                     >
                       编辑岗位
                     </Button>
                     <Button
-                      variant="danger"
+                      appearance="plain"
+                      tone="danger"
                       disabled={busy}
                       onClick={() =>
                         confirm('停用岗位「' + r.name + '」？', () =>
@@ -270,14 +294,16 @@ export default function Team({
                     >
                       停用岗位
                     </Button>
-                  </div>
+                  </Flex>
                 )}
               </Card>
             ))}
-          </CardGrid>
+          </Grid>
           {owner && (
-            <details className="card">
-              <summary>岗位变更记录（{data.history.length}）</summary>
+            <Disclosure
+              card
+              summary={<>岗位变更记录（{data.history.length}）</>}
+            >
               {data.history.map((h, i) => (
                 <p key={i}>
                   {new Date(h.createdAt).toLocaleString()} · {h.actor} ·{' '}
@@ -285,12 +311,13 @@ export default function Team({
                   {h.permissions?.map(permissionName).join('、')}
                 </p>
               ))}
-            </details>
+            </Disclosure>
           )}
         </>
       )}
       {credential && (
         <Drawer
+          busy={change.isPending}
           title="邀请凭证"
           onClose={() => {
             show(undefined);
@@ -302,11 +329,14 @@ export default function Team({
             仅显示一次，请私下交给受邀人。有效期至{' '}
             {new Date(credential.expiresAt).toLocaleString()}。
           </small>
-          <code className="card">{credential.token}</code>
+          <code data-drawer-surface="" className={cardClasses}>
+            {credential.token}
+          </code>
         </Drawer>
       )}
       {editor && (
         <Drawer
+          busy={change.isPending}
           title={
             editor.kind === 'role'
               ? editor.role
@@ -328,8 +358,8 @@ export default function Team({
                 ' ' +
                 mask(editor.member.account)}
           </b>
-          <ActionError error={change.error} />
-          <fieldset disabled={busy}>
+          <OperationError error={change.error} />
+          <FieldStack variant="plain" disabled={busy}>
             {editor.kind === 'role' ? (
               <RoleEditor
                 role={editor.role}
@@ -343,8 +373,7 @@ export default function Team({
                 }
               />
             ) : editor.kind === 'transfer' ? (
-              <form
-                className="stack"
+              <FormStack
                 onSubmit={(e) => {
                   e.preventDefault();
                   const password = new FormData(e.currentTarget).get(
@@ -363,17 +392,15 @@ export default function Team({
                   );
                 }}
               >
-                <label>
-                  交接后你将成为管理员，请输入本人密码
-                  <TextInput
-                    type="password"
-                    name="password"
-                    autoComplete="current-password"
-                    required
-                  />
-                </label>
+                <TextInput
+                  label="交接后你将成为管理员，请输入本人密码"
+                  type="password"
+                  name="password"
+                  autoComplete="current-password"
+                  required
+                />
                 <Button type="submit">确认交接</Button>
-              </form>
+              </FormStack>
             ) : (
               <Assignment
                 roles={data.roles}
@@ -387,7 +414,7 @@ export default function Team({
                 }
               />
             )}
-          </fieldset>
+          </FieldStack>
         </Drawer>
       )}
     </>

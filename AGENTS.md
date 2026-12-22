@@ -1,25 +1,22 @@
 # Agent Instructions
 
-> 分层披露：本文档只含 monorepo 全局信息。修改具体端代码前，必须同时阅读该端的 `AGENTS.md`——`apps/api/AGENTS.md`（后端模块边界、运行时架构、命令与安全清单）、`apps/web/AGENTS.md`（响应式客户端规范）。越深层的规则越具体。
+> 分层披露：本文档只含 monorepo 全局信息。修改具体端代码前，必须同时阅读该端的 `AGENTS.md`——`apps/api/AGENTS.md`（后端模块边界、运行时架构、命令与安全清单）、`apps/client/AGENTS.md`（响应式客户端规范）。越深层的规则越具体。
 
 ## 项目简介
 
 本仓库采用 pnpm workspace（Node 22 + pnpm 10）：
 
 - `apps/api`：NestJS 11 + TypeORM + PostgreSQL 16 后端（`@rental-hub/api`）
-- `apps/web`：React 19 + Vite 8 响应式 SPA（`@rental-hub/web`），手机与桌面共用 antd-mobile 5、路由和业务页面
+- `apps/client`：React 19 + Vite 8 响应式 SPA（`@rental-hub/client`），手机与桌面共用组件、路由和业务页面
 - `packages/api-client`：由后端 OpenAPI 生成的 API 客户端与类型（orval + @tanstack/react-query，`@rental-hub/api-client`）
 
 ## 项目文档与进度跟踪
 
-开发与评审遵循当前分支各级 `AGENTS.md`。前端统一规范见 [apps/web/AGENTS.md](apps/web/AGENTS.md)，页面视觉与交互见[前端设计系统](apps/web/DESIGN-SYSTEM.md)。
+开发与评审遵循当前分支各级 `AGENTS.md`。前端统一规范见 [apps/client/AGENTS.md](apps/client/AGENTS.md)，页面视觉与交互见[前端设计系统](apps/client/DESIGN-SYSTEM.md)。
 
 - [领域模型](docs/domain/model.md)随代码维护，定义业务术语、领域边界与状态转换。
-- 新版客户端重建（`apps/client`）的开发计划、进度、验证、验收和发布记录统一维护在 [新版客户端重建计划](docs/client-rebuild.md)，不在 Notion 跟踪。继续开发时先读该文件，收尾时更新同一文件。
-- 其他需求及其实现文档只在 Notion 维护，包括[用户故事](https://app.notion.com/p/43405f375f0581c2b3efee35bdcea44b)、[功能索引](https://app.notion.com/p/43405f375f058147a4c7f45d6d647566)和功能分册。在[项目进度](https://app.notion.com/p/43505f375f05811fb192f3af5227b7dc)按验收目标记录进展、阻塞、验证和下一步。验收与生产发布分别记录。
-- [README](README.md) 面向开发者，不含产品教程。保留[开发指南](docs/development.md)、[部署与运维手册](deploy/README.md)、各级 Agent 规则和前端规范。安装、初始化、运行、验证和恢复均不得依赖 Notion。
-
-Agent 新增、修改或删除文档须有用户明确要求或事先确认。发现需要同步的内容时，先说明涉及的 Notion 页面或仓库规范文件及改动范围。此规则同样适用于各端规范中的文档同步要求。
+- [README](README.md) 面向开发者，不含产品教程。保留[开发指南](docs/development.md)、[部署与运维手册](deploy/README.md)、各级 Agent 规则和前端规范。
+- Agent 修改某一功能设计文档时应该直接将旧表述替换为新表述，而不是在旧表述上进行补充说明。
 
 ## 目录结构
 
@@ -27,7 +24,7 @@ Agent 新增、修改或删除文档须有用户明确要求或事先确认。�
 rental-hub/
 ├── apps/
 │   ├── api/                    # 后端（NestJS），专项规范见 apps/api/AGENTS.md
-│   └── web/                    # 响应式客户端，专项规范见 apps/web/AGENTS.md
+│   └── client/                 # 响应式客户端，专项规范见 apps/client/AGENTS.md
 ├── packages/
 │   └── api-client/
 │       ├── src/generated/      # orval 产物（不入库，ESLint 忽略）
@@ -37,7 +34,7 @@ rental-hub/
 ├── docker-compose.dev.yml      # 开发数据库；--profile full 为容器化兜底
 ├── docs/domain/model.md       # 领域模型
 ├── deploy/                     # 安装、备份、迁移、升级、恢复脚本
-├── scripts/dev.mjs             # pnpm dev：数据库 + 迁移 + 宿主 api/web
+├── scripts/dev.mjs             # pnpm dev：数据库 + 迁移 + 宿主 api/client
 ├── .github/workflows/          # GitHub CI 校验代码、源码安装与恢复
 ├── .workflow/release.yml        # Gitee Go 手动部署到腾讯云
 ├── .nvmrc                        # Node 22 工具链锁定；pnpm 版本由 package.json 的 packageManager 经 corepack 提供
@@ -47,7 +44,7 @@ rental-hub/
 
 ## 快速开始（开发模式）
 
-安装 Docker，执行 `nvm install`、`corepack enable`。日常使用 `pnpm dev` 启动数据库、迁移、生成客户端并运行 API 和 Web。`pnpm dev:setup` 只准备依赖、数据库和客户端，适合随后单独启动某一端。全容器开发使用 `pnpm dev:docker` 开启 Compose Watch，`pnpm dev:down` 停止容器。
+安装 Docker，执行 `nvm install`、`corepack enable`。日常使用 `pnpm dev` 启动数据库、迁移、生成客户端并运行 API 和唯一前端 `apps/client`（默认 5178，单独启动用 `pnpm dev:client`）。`pnpm dev:setup` 只准备依赖、数据库和客户端，适合随后单独启动某一端。全容器开发使用 `pnpm dev:docker` 开启 Compose Watch，`pnpm dev:down` 停止容器。
 
 首次开发按[开发指南](docs/development.md)配置公寓库和受限运行账号。旧单组织数据只允许在独立恢复副本中转换。GitHub CI 校验 PR 和 main。生产发布时推送到 GitHub 的 main，等 Gitee 镜像同步后，在对应的 Gitee Go 流水线运行中核对提交号并手动执行「部署 production」。腾讯云 Agent 从该提交构建并安装。首次配置、备份与恢复步骤见[部署与运维手册](deploy/README.md)。
 

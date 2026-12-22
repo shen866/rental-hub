@@ -8,6 +8,7 @@ export function toWorkOrderDto(
 ): WorkOrderDto {
   return {
     id: order.id,
+    assignments: order.assignments,
     apartmentId: order.apartmentId,
     apartment: { id: order.apartment.id, name: order.apartment.name },
     rooms: order.rooms

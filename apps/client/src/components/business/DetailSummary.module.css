@@ -1,0 +1,18 @@
+.summary > [data-summary-row] {
+  flex-wrap: wrap;
+  gap: var(--xs);
+  margin-top: var(--md);
+  font-size: var(--caption);
+}
+.summary > [data-summary-row],
+.summary small {
+  color: var(--inverse);
+  @supports (color: color-mix(in oklab, red, transparent)) {
+    color: color-mix(in oklab, var(--inverse) 85%, transparent);
+  }
+}
+.summary b {
+  font-weight: var(--tw-font-weight-medium);
+  text-align: right;
+  color: var(--inverse);
+}

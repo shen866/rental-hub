@@ -1,3 +1,5 @@
+import { MeterTransitionKind } from '../../apartments';
+import type { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
 import { datedTermOn } from '../../../common/utils/dated-rates';
 import { rentChangesForVersion } from '../../leases/entities/lease.entity';
 import { recordInspection, settleInspection } from '../../inspections';
@@ -21,7 +23,11 @@ import {
 } from '@nestjs/common';
 import { DataSource, EntityManager, In, Not } from 'typeorm';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
-import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
+import {
+  businessToday,
+  businessDateStart,
+  startOfDay,
+} from '../../../common/utils/date.util';
 import { RoomLifecycleService } from '../../rental-properties';
 import {
   Bill,
@@ -38,9 +44,7 @@ import {
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Lease } from '../../leases/entities/lease.entity';
-import { TerminateLeaseDto } from '../dto/terminate-lease.dto';
 import { SettleCheckoutDto } from '../dto/settle-checkout.dto';
-import { TerminateLeaseResultDto } from '../dto/terminate-lease-result.dto';
 import { Checkout } from '../../inspections/entities/checkout.entity';
 import { Settlement, SettlementStatus } from '../entities/settlement.entity';
 import {
@@ -85,11 +89,75 @@ export class LeaseCheckoutService {
     private readonly billingEngine: BillingEngineService,
   ) {}
 
+  /** 读取交接日的原待收、押金和终表依据，最终金额由试算和结算再次核对。 */
+  checkoutBalance(leaseId: string) {
+    return this.dataSource.transaction('REPEATABLE READ', async (manager) => {
+      const lease = await lockEffectiveLease(leaseId, manager);
+      const plan = this.currentHandover(lease);
+      const date = resolveTerminationDate(lease, plan.terminateDate);
+      return {
+        ...(await this.handoverBalance(leaseId, date, manager)),
+        ...(await this.rentSettlement.utilityContext(lease, date, manager)),
+      };
+    });
+  }
+
+  /** 仅办理到期换房时补齐原房账单，尾期水电按交接前一天计费。 */
+  prepareTransfer(leaseId: string) {
+    return this.dataSource.transaction(async (manager) => {
+      const lease = await lockEffectiveLease(leaseId, manager);
+      const handoverDate = businessToday();
+      if (
+        !lease.plannedTransferDate ||
+        lease.plannedTransferDate > handoverDate
+      )
+        throw new BadRequestException('请先核对已到期的换房预约');
+      this.assertHandoverComplete(lease);
+      const date = resolveTerminationDate(
+        lease,
+        startOfDay(handoverDate).subtract(1, 'day').format('YYYY-MM-DD'),
+      );
+      await this.generateCheckoutBills(leaseId, date, manager);
+      const { water, power } = await this.rentSettlement.utilityContext(
+        lease,
+        date,
+        manager,
+      );
+      return {
+        ...(await this.handoverBalance(leaseId, date, manager)),
+        handoverDate,
+        water,
+        power,
+      };
+    });
+  }
+
+  /** 待收和可结转押金取自同一租约锁内的账单和押金账户。 */
+  private async handoverBalance(
+    leaseId: string,
+    date: Date,
+    manager: EntityManager,
+  ) {
+    const bills = await this.findUnpaidPeriodic(leaseId, manager, date);
+    const keys = await this.keyDeposits.snapshot(leaseId, manager);
+    return {
+      unpaidAmount: addMoney(
+        ...this.mergedBillSnapshots(bills).map((b) => b.amount),
+      ),
+      roomDepositBalance: await this.depositSettlement.roomBalance(
+        leaseId,
+        manager,
+      ),
+      keyHolding: keys.holding,
+      keyDepositBalance: keys.balance,
+    };
+  }
+
   /** 在约定退租日补齐周期账单，返回需要在办理窗口收款的明细。 */
   prepareCheckoutBills(leaseId: string) {
     return this.dataSource.transaction(async (manager) => {
       const lease = await lockEffectiveLease(leaseId, manager);
-      const plan = this.requireDuePlan(lease);
+      const plan = this.currentHandover(lease);
       this.assertHandoverComplete(lease);
       const terminateDate = resolveTerminationDate(lease, plan.terminateDate);
       await this.generateCheckoutBills(lease.id, terminateDate, manager);
@@ -117,8 +185,13 @@ export class LeaseCheckoutService {
           terminateDate,
         );
         assertEarlyTerminationReason(isEarly, input.terminationReason);
-        if ((await this.sumUnpaidPeriodic(leaseId, manager, terminateDate)) > 0)
-          throw new ManualSettlementRequiredException('请先结清历史账单再试算');
+        await this.generateCheckoutBills(leaseId, terminateDate, manager);
+        const unpaid = await this.findUnpaidPeriodic(
+          leaseId,
+          manager,
+          terminateDate,
+        );
+        const merged = this.mergedBillSnapshots(unpaid);
         const context = await this.createTerminationContext(
           lease,
           input,
@@ -126,18 +199,31 @@ export class LeaseCheckoutService {
           isEarly,
           manager,
         );
-        const { items } = await this.buildSettlementItems(
+        const { items, depositResult } = await this.buildSettlementItems(
           context,
           input,
           operatorId,
           manager,
         );
+        const mergedAmount = addMoney(...merged.map((b) => b.amount));
+        const netAmount = addMoney(mergedAmount, settlementNetAmountOf(items));
         throw new CheckoutPaymentQuote({
-          netAmount: settlementNetAmountOf(items),
-          items: items.map((item) => ({
-            name: item.name ?? '结算费用',
-            amount: item.amount ?? 0,
-          })),
+          netAmount,
+          mergedAmount,
+          depositOffsetAmount: Math.max(
+            0,
+            addMoney(depositResult.refundedAmount, Math.min(netAmount, 0)),
+          ),
+          items: [
+            ...merged.map((b) => ({
+              name: '原待收 · ' + b.name + ' · ' + b.ref,
+              amount: b.amount,
+            })),
+            ...items.map((item) => ({
+              name: item.name ?? '结算费用',
+              amount: item.amount ?? 0,
+            })),
+          ],
         });
       });
     } catch (error) {
@@ -154,6 +240,8 @@ export class LeaseCheckoutService {
     operatorId: string,
     cashPermissions = settlementCashPermissions(),
   ) {
+    if (dto.handoverToday && dto.expectedNetAmount == null)
+      throw new BadRequestException('请先核对当天退房结算金额');
     const result = await this.dataSource.transaction(async (manager) => {
       const lease = await lockEffectiveLease(leaseId, manager);
       return this.settleLockedLease(
@@ -161,21 +249,9 @@ export class LeaseCheckoutService {
         { ...this.plannedSettlement(lease, dto), ...cashPermissions },
         operatorId,
         manager,
+        !!dto.handoverToday,
       );
     });
-    if (result instanceof ManualSettlementRequiredException) throw result;
-    return result;
-  }
-
-  /** 强制清退的自动结算与补账分别提交，欠费时保留已生成的应收。 */
-  async terminateLease(
-    leaseId: string,
-    dto: TerminateLeaseDto,
-    operatorId: string,
-  ): Promise<TerminateLeaseResultDto> {
-    const result = await this.dataSource.transaction((manager) =>
-      this.terminateInTransaction(leaseId, dto, operatorId, manager),
-    );
     if (result instanceof ManualSettlementRequiredException) throw result;
     return result;
   }
@@ -186,14 +262,56 @@ export class LeaseCheckoutService {
     date: string,
     dto: SettleCheckoutDto & {
       roomDepositAmount?: number;
+      depositOffsetAmount?: number;
+      collectFirst?: boolean;
       finalWaterReading: number;
       finalPowerReading: number;
     },
   ) {
-    return this.rentSettlement.previewTransfer(leaseId, date, dto);
+    return this.dataSource.transaction('REPEATABLE READ', async (manager) => {
+      const lease = await lockEffectiveLease(leaseId, manager);
+      const end = startOfDay(date).toDate();
+      const bills = await this.findUnpaidPeriodic(leaseId, manager, end);
+      const due = addMoney(
+        ...this.mergedBillSnapshots(bills).map((b) => b.amount),
+      );
+      await this.checkTransferOffset(
+        leaseId,
+        manager,
+        due,
+        dto.depositOffsetAmount,
+        dto.roomDepositAmount,
+        !!dto.collectFirst,
+      );
+      return this.rentSettlement.previewTransfer(lease, end, manager, dto);
+    });
   }
 
-  /** 换房与自动清退在同一租约锁内核对欠费并办理现场结算。 */
+  /** 原房欠费须先收讫，或明确使用足额押金一次抵清，余款转入新房。 */
+  private async checkTransferOffset(
+    leaseId: string,
+    manager: EntityManager,
+    due: number,
+    offset = 0,
+    desired: number | undefined,
+    combined: boolean,
+  ) {
+    if (!due && !offset) return;
+    if (
+      !combined ||
+      offset !== due ||
+      desired == null ||
+      subMoney(
+        await this.depositSettlement.roomBalance(leaseId, manager),
+        due,
+      ) !== desired
+    )
+      throw new BadRequestException(
+        '请重新核对原房待收，先登记收款或用足额押金抵扣',
+      );
+  }
+
+  /** 换房在同一租约锁内核对欠费并办理现场结算。 */
   async terminateInTransaction(
     leaseId: string,
     dto: LeaseSettlementInput,
@@ -213,7 +331,14 @@ export class LeaseCheckoutService {
     lease: Lease,
     dto: SettleCheckoutDto,
   ): LeaseSettlementInput {
-    const plan = this.requireDuePlan(lease);
+    if (
+      dto.handoverToday &&
+      (dto.handoverToday !== businessToday() || lease.checkoutPlan)
+    )
+      throw new BadRequestException('日期或退房预约已变化，请重新核对');
+    if (!dto.handoverToday && !lease.checkoutPlan)
+      throw new BadRequestException('请先发起退租');
+    const plan = this.currentHandover(lease, dto.handoverReason);
     const {
       damageDeduction = plan.inspection?.damageDeduction,
       finalWaterReading = plan.inspection?.finalWaterReading,
@@ -226,13 +351,43 @@ export class LeaseCheckoutService {
       damageDeduction,
       finalWaterReading,
       finalPowerReading,
-      inspectionNote,
+      inspectionNote:
+        [
+          inspectionNote,
+          dto.meterNote && '抄表备注 ' + dto.meterNote,
+          ...(
+            [
+              ['水表', dto.waterTransition],
+              ['电表', dto.powerTransition],
+            ] as const
+          ).map(
+            ([label, t]) =>
+              t &&
+              label +
+                (t.kind === MeterTransitionKind.RESET ? '回零' : '换表') +
+                ' · 旧表终值 ' +
+                t.oldFinalValue +
+                ' · 新表底数 ' +
+                t.newInitialValue +
+                ' · ' +
+                t.reason,
+          ),
+        ]
+          .filter(Boolean)
+          .join(' · ') || inspectionNote,
     };
   }
 
-  private requireDuePlan(lease: Lease) {
-    const plan = lease.checkoutPlan;
-    if (!plan) throw new BadRequestException('请先发起退租');
+  private currentHandover(
+    lease: Lease,
+    terminationReason?: LeaseCheckoutPlanDto['terminationReason'],
+  ): LeaseCheckoutPlanDto {
+    if (lease.plannedTransferDate)
+      throw new BadRequestException('请先取消换房预约');
+    const plan = lease.checkoutPlan ?? {
+      terminateDate: businessToday(),
+      terminationReason,
+    };
     if (startOfDay(plan.terminateDate).isAfter(businessDateStart(), 'day'))
       throw new BadRequestException('尚未到约定退租日，不能办理退租结算');
     return plan;
@@ -244,6 +399,7 @@ export class LeaseCheckoutService {
     dto: LeaseSettlementInput,
     operatorId: string,
     manager: EntityManager,
+    mergeSameDayBills = false,
   ) {
     this.assertHandoverComplete(lease);
     const terminateDate = resolveTerminationDate(lease, dto.terminateDate);
@@ -253,14 +409,35 @@ export class LeaseCheckoutService {
     );
     assertEarlyTerminationReason(isEarly, dto.terminationReason);
     await this.generateCheckoutBills(lease.id, terminateDate, manager);
-    const outstanding = await this.sumUnpaidPeriodic(
+    const unpaid = await this.findUnpaidPeriodic(
       lease.id,
       manager,
       terminateDate,
     );
-    if (outstanding > 0)
+    const outstanding = addMoney(
+      ...unpaid.map((b) => subMoney(requireBillAmount(b), b.paidAmount)),
+    );
+    if (dto.moveOutOn && (dto.depositOffsetAmount || !outstanding))
+      await this.checkTransferOffset(
+        lease.id,
+        manager,
+        outstanding,
+        dto.depositOffsetAmount,
+        dto.transferRoomDeposit,
+        !!dto.signForCollection,
+      );
+    if (
+      outstanding > 0 &&
+      !lease.checkoutPlan &&
+      !mergeSameDayBills &&
+      !dto.depositOffsetAmount
+    )
       return new ManualSettlementRequiredException(
         `仍有周期账单未结清 ¥${outstanding.toFixed(2)}，请先现场收讫`,
+      );
+    if (outstanding > 0 && dto.expectedNetAmount == null)
+      return new ManualSettlementRequiredException(
+        `存在原待收账单 ¥${outstanding.toFixed(2)}，请先核对合并结算金额`,
       );
     /** 补账后若净额发生变化，保留补出的账单供再次核对，撤销本次验收与结算。 */
     const settle = async (settlementManager: EntityManager) => {
@@ -276,6 +453,7 @@ export class LeaseCheckoutService {
         dto,
         operatorId,
         settlementManager,
+        unpaid,
       );
     };
     if (dto.expectedNetAmount == null) return settle(manager);
@@ -339,6 +517,7 @@ export class LeaseCheckoutService {
     dto: LeaseSettlementInput,
     operatorId: string,
     manager: EntityManager,
+    unpaid: Bill[],
   ) {
     const { items, amounts, rentResult, depositResult } =
       await this.buildSettlementItems(context, dto, operatorId, manager);
@@ -351,26 +530,43 @@ export class LeaseCheckoutService {
       manager,
     );
     const settlementBill = await this.settlementBills.createSettlementBill(
-      { lease, terminateDate, items },
+      { lease, terminateDate, items, unpaid },
       manager,
     );
     // 遗留待抄表周期账单的水电已由尾期水电兜底，置零确认使原账单脱离待抄表。
     await this.settlementBills.supersedePendingUtilityBills(lease.id, manager);
+    const mergedBills = this.mergedBillSnapshots(unpaid);
     const collected: CollectedSettlement = {
       rentResult,
       depositResult,
+      mergedBills,
       settlementBillIds: settlementBill?.billIds ?? [],
-      settlementNetAmount: settlementNetAmountOf(items),
-      unpaidPeriodicAmount: await this.sumUnpaidPeriodic(
-        lease.id,
-        manager,
-        terminateDate,
+      settlementNetAmount: addMoney(
+        settlementNetAmountOf(items),
+        ...mergedBills.map((b) => b.amount),
       ),
+      unpaidPeriodicAmount: 0,
     };
+    if (
+      !dto.signForCollection &&
+      mergedBills.length &&
+      collected.settlementNetAmount === dto.expectedNetAmount &&
+      (dto.paymentAmount ?? 0) > Math.max(0, collected.settlementNetAmount)
+    )
+      throw new ManualSettlementRequiredException(
+        '合并结算只登记本次净收款，请重新核对',
+      );
+    const originalIds = [
+      ...mergedBills.map((b) => b.billId),
+      ...collected.settlementBillIds,
+    ];
     if (!dto.signForCollection)
       await this.settleCashMovement(
         context.lease.id,
-        collected,
+        {
+          settlementNetAmount: collected.settlementNetAmount,
+          settlementBillIds: originalIds,
+        },
         dto,
         operatorId,
         manager,
@@ -390,7 +586,7 @@ export class LeaseCheckoutService {
       const successor = await dto.signForCollection();
       const initial = await this.settlementBills.offsetTransfer(
         manager,
-        collected.settlementBillIds,
+        originalIds,
         successor,
       );
       await this.collectTransfer(
@@ -399,7 +595,7 @@ export class LeaseCheckoutService {
         operatorId,
         lease.id,
         successor,
-        collected.settlementBillIds,
+        originalIds,
         initial,
       );
     }
@@ -508,15 +704,18 @@ export class LeaseCheckoutService {
         dailyRentDays: rentResult.dailyRentDays,
         rentAdjustmentAmount: rentResult.rentAdjustmentAmount,
         settlementNetAmount: collected.settlementNetAmount,
+        mergedBills: collected.mergedBills,
         unpaidAmount: collected.unpaidPeriodicAmount,
         utilityAmount: rentResult.utilityAmount,
         damageAmount: dto.damageDeduction ?? 0,
         depositAppliedAmount: 0,
         depositReturnedAmount: collected.depositResult.refundedAmount,
-        outstandingAmount: addMoney(
-          collected.unpaidPeriodicAmount,
-          Math.max(0, collected.settlementNetAmount),
-        ),
+        outstandingAmount: collected.mergedBills.length
+          ? 0
+          : addMoney(
+              collected.unpaidPeriodicAmount,
+              Math.max(0, collected.settlementNetAmount),
+            ),
         status: SettlementStatus.SETTLED,
       }),
     );
@@ -656,18 +855,16 @@ export class LeaseCheckoutService {
         collected.settlementBillIds,
       );
     }
+    if (net < 0)
+      await this.payments.refundSettlement(
+        manager,
+        leaseId,
+        collected.settlementBillIds,
+        operatorId,
+        -net,
+        dto.refundMethod!,
+      );
     for (const billId of collected.settlementBillIds) {
-      const bill = await manager
-        .getRepository(Bill)
-        .findOneByOrFail({ id: billId });
-      const remaining = subMoney(requireBillAmount(bill), bill.paidAmount);
-      if (remaining < 0)
-        await this.payments.recordRefund(
-          billId,
-          operatorId,
-          { amount: -remaining, method: dto.refundMethod! },
-          manager,
-        );
       const updated = await manager
         .getRepository(Bill)
         .findOneByOrFail({ id: billId });
@@ -688,21 +885,16 @@ export class LeaseCheckoutService {
     });
   }
 
-  private async sumUnpaidPeriodic(
-    leaseId: string,
-    manager: EntityManager,
-    terminateDate: Date,
-  ) {
-    const bills = await this.findUnpaidPeriodic(
-      leaseId,
-      manager,
-      terminateDate,
-    );
-    return addMoney(
-      ...bills.map((bill) =>
-        subMoney(requireBillAmount(bill), bill.paidAmount),
-      ),
-    );
+  /** 原账单只记录本次待收，不重复出账，也不改动既有收款凭据。 */
+  private mergedBillSnapshots(bills: Bill[]) {
+    return bills.map((bill) => ({
+      billId: bill.id,
+      ref: bill.ref,
+      name: bill.name,
+      amount: subMoney(requireBillAmount(bill), bill.paidAmount),
+      previousOffset: bill.settlementOffsetAmount,
+      previousLock: bill.amountLockedAt?.toISOString() ?? null,
+    }));
   }
 
   /** 结算拦截和窗口明细共用同一组有待收余额的账单。 */
@@ -721,6 +913,7 @@ export class LeaseCheckoutService {
           BillSource.INITIAL,
           BillSource.PERIODIC,
           BillSource.EXTRA,
+          BillSource.WORK_ORDER,
         ]),
         status: In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
       },

@@ -1,0 +1,152 @@
+import * as api from '@rental-hub/api-client';
+import { Notice, OperatingAction } from '../../components/business';
+import { Button, Card, FieldStack } from '../../components/ui';
+import { money } from '../../lib/money';
+import { useRead } from '../../lib/operations';
+import { Mapping } from './Mapping';
+import { MigrationDownload } from './MigrationDownload';
+import { MigrationResult } from './MigrationResult';
+import { status } from './migrationUtils';
+import { Records } from './Records';
+import SmartReview from './SmartReview';
+
+/** 确认绑定当前版本。超时后先回读原批次，已完成批次不再提供写入口。 */
+export function MigrationReview({
+  id,
+  batch,
+  mapping,
+  show,
+  back,
+}: {
+  id: string;
+  batch: string;
+  mapping: boolean;
+  show: (value: boolean) => void;
+  back: () => void;
+}) {
+  const q = useRead(id, ['migration', batch], (r) =>
+    api.migrationImportsControllerGetBatch(batch, r),
+  );
+  const b = q.data;
+  if (!b)
+    return (
+      <Notice
+        error={q.error}
+        message="正在核对台账…"
+        busy={q.isFetching}
+        retry={() => void q.refetch()}
+      />
+    );
+  const d = b.review,
+    w = b.workbookReview,
+    editable = b.status === 'PENDING';
+  const over =
+    d?.roomLimit != null &&
+    d.roomLimit >= 0 &&
+    (d.currentRooms ?? 0) + (d.newRooms ?? 0) > d.roomLimit;
+  if (mapping && w && !w.smart && editable)
+    return (
+      <Mapping
+        key={b.updatedAt}
+        id={id}
+        batch={b}
+        workbook={w}
+        done={() => show(false)}
+      />
+    );
+  return (
+    <FieldStack>
+      <Card>
+        <h3>
+          {status[b.status]} · {b.fileName}
+        </h3>
+        <small>
+          {b.totalRows} 行 · {b.failedRows} 行异常
+        </small>
+        {w?.issues.map((m, i) => (
+          <Notice key={i} message={m} />
+        ))}
+        {w && !w.smart && editable && (
+          <Button appearance="soft" onClick={() => show(true)}>
+            匹配字段
+          </Button>
+        )}
+        {d && (
+          <>
+            <p>
+              {d.matchedApartmentName} · 房间 {d.roomCount} 间 · 租约{' '}
+              {d.leaseCount} 份
+            </p>
+            <p>
+              历史实收 {money(d.received)} · 实付 {money(d.paid)}
+            </p>
+            <p>
+              租客押金 {money(d.tenantDeposits)} · 房东押金{' '}
+              {money(d.landlordDeposit)}
+            </p>
+            {over && <Notice message="超出房间配额，请先调整额度" />}
+          </>
+        )}
+      </Card>
+      {b.status === 'COMPLETED' && <MigrationResult batch={b} id={id} />}
+      {w?.smart && editable ? (
+        <SmartReview key={b.updatedAt} id={id} batch={b} smart={w.smart} />
+      ) : (
+        <Records key={b.updatedAt} id={id} b={b} />
+      )}
+      {editable && (
+        <OperatingAction
+          id={id}
+          title="确认迁入"
+          disabled={
+            q.isFetching ||
+            q.isError ||
+            over ||
+            !b.totalRows ||
+            !!b.failedRows ||
+            (!!w?.smart && !w.smart.confirmedLinks) ||
+            !!w?.issues.length
+          }
+          confirm={
+            '确认将 ' +
+            b.totalRows +
+            ' 行迁入当前公寓？历史收付将写入经营记录。'
+          }
+          run={async (_, r) => {
+            try {
+              await api.migrationImportsControllerConfirmBatch(
+                batch,
+                { revision: b.updatedAt },
+                r,
+              );
+            } catch (error) {
+              const result = await q.refetch();
+              if (result.data?.status !== 'COMPLETED') throw error;
+            }
+          }}
+        />
+      )}
+      <Button appearance="soft" onClick={() => void q.refetch()}>
+        刷新批次结果
+      </Button>
+      <MigrationDownload
+        id={id}
+        title="下载批次"
+        url={api.getMigrationImportsControllerDownloadBatchUrl(batch)}
+        name={b.fileName}
+      />
+      {b.status === 'FAILED' && (
+        <Notice message="历史失败批次请下载修正后重新上传。" />
+      )}
+      {editable && (
+        <OperatingAction
+          id={id}
+          title="清除草稿"
+          confirm="确定清除本批次及修改？"
+          run={(_, r) => api.migrationImportsControllerRemoveBatch(batch, r)}
+          done={back}
+        />
+      )}
+    </FieldStack>
+  );
+}

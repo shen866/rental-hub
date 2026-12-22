@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { type ReactNode } from 'react';
 
 export const tones = [
@@ -28,12 +29,12 @@ export function Tag({
 }) {
   return (
     <span
-      className={
-        ' tw:text-micro tw:font-semibold tw:rounded-tag tw:whitespace-nowrap ' +
-        (compact
+      className={clsx(
+        'tw:text-micro tw:font-semibold tw:rounded-tag tw:whitespace-nowrap',
+        compact
           ? 'tw:py-0.5 tw:px-1.5 tw:max-narrow:text-fine tw:max-narrow:px-xs'
-          : 'tw:py-0.75 tw:px-sm')
-      }
+          : 'tw:py-0.75 tw:px-sm',
+      )}
       style={{
         color: 'var(--' + tone + '-fg)',
         background: 'var(--' + tone + '-bg)',

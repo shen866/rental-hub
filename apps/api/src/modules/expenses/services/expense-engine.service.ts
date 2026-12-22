@@ -567,8 +567,8 @@ export class ExpenseEngineService {
    * 应付出账唯一入口（定时/手动/签约/续租/退房共用）：把合同出账推进到 horizon（缺省今天）。
    * 游标主幂等：应付与游标推进同事务提交，重复调用自然空转；
    * 存在性检查仅作废回滚窗口的兜底。上界钳 endDate（到期后不再出应付）。
-   * 日常调用最多补 12 期且不接受清退中的合同；forTermination 仅由终止结算传入，
-   * 允许清退中的合同 并完整推进到 horizon，避免未收敛账期随合同进入终态。
+   * 日常调用最多补 12 期，终止结算通过 forTermination 完整推进到 horizon，
+   * 避免未收敛账期随合同进入终态。
    */
   async billExpensesUpTo(
     masterLeaseId: string,
@@ -591,10 +591,7 @@ export class ExpenseEngineService {
       where: { id: masterLeaseId },
       lock: { mode: 'pessimistic_write' },
     });
-    if (
-      !masterLease ||
-      !this.isExpenseBillable(masterLease, options.forTermination)
-    ) {
+    if (!masterLease || !this.isExpenseBillable(masterLease)) {
       return { expenseIds: [] };
     }
 
@@ -878,15 +875,11 @@ export class ExpenseEngineService {
     return (manager ?? this.dataSource).getRepository(ExpenseItem);
   }
 
-  /** 日常仅 ACTIVE/EXPIRED 可出账；终止结算显式允许清退中的合同 并完整补账。 */
-  private isExpenseBillable(
-    masterLease: MasterLease,
-    forTermination = false,
-  ): boolean {
+  /** 仅未办结退出的生效、到期合同可出账。 */
+  private isExpenseBillable(masterLease: MasterLease): boolean {
     return (
       EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status) &&
-      !masterLease.terminatedAt &&
-      (!masterLease.isTerminating || forTermination)
+      !masterLease.terminatedAt
     );
   }
 

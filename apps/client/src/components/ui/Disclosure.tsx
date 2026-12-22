@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import type { ComponentProps, ReactNode } from 'react';
 import { cardClasses, summaryClasses } from './layoutStyles';
 
@@ -32,7 +33,7 @@ export function Disclosure({
     <details
       {...props}
       data-drawer-surface={card ? '' : undefined}
-      className={[card && cardClasses, className].filter(Boolean).join(' ')}
+      className={clsx(card && cardClasses, className)}
     >
       <summary className={titles[summaryVariant]}>{summary}</summary>
       {children}

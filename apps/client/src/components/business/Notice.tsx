@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { softButtonClasses } from '../ui/controlStyles';
 import { cardClasses } from '../ui/layoutStyles';
 import { errorPresentation } from './errorPresentation';
@@ -26,16 +27,18 @@ export default function Notice({
   return (
     <section
       data-drawer-surface=""
-      className={
-        cardClasses +
-        ' tw:grid tw:justify-items-center tw:gap-sm tw:text-secondary tw:[&[role=alert]]:text-error-fg tw:text-center tw:[&_button]:ml-1.5'
-      }
+      className={clsx(
+        cardClasses,
+        'tw:grid tw:justify-items-center tw:gap-sm',
+        'tw:text-center',
+        error ? 'tw:text-error-fg' : 'tw:text-secondary',
+      )}
       role={error ? 'alert' : 'status'}
     >
       {message ?? errorPresentation(error)}
       {retry && (
         <button
-          className={softButtonClasses + ' tw:min-h-hit'}
+          className={clsx(softButtonClasses, 'tw:min-h-hit tw:ml-1.5')}
           type="button"
           disabled={busy}
           aria-busy={busy}

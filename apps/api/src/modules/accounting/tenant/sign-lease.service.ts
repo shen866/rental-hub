@@ -1,3 +1,4 @@
+import { addMoney, roundMoney } from '../../../common/utils/money.util';
 import { LeaseAccountQueryService } from './lease-account-query.service';
 import { MetersService } from '../../apartments';
 import { Booking } from '../../bookings/entities/booking.entity';
@@ -39,14 +40,33 @@ export class SignLeaseService {
 
   /** 预览不创建租客、账单或占用，正式签约仍在事务中核验。 */
   async preview(dto: CreateLeaseDto) {
-    await this.leasesService.assertSignable(dto);
+    const { room } = await this.leasesService.assertSignable(dto);
     const lease = this.dataSource.getRepository(Lease).create({
       rentAmount: dto.rentAmount,
       rentCycle: dto.rentCycle,
       startDate: startOfDay(dto.startDate).toDate(),
       endDate: startOfDay(dto.endDate).toDate(),
     });
-    return this.billingEngine.previewInitialRent(lease);
+    const initial = this.billingEngine.previewInitialRent(lease);
+    const feeAmount = addMoney(...(dto.fees ?? []).map((fee) => fee.amount));
+    const roomDepositAmount = roundMoney(
+      this.leasesService.signingDeposit(dto),
+    );
+    const bookingCredit = dto.bookingId
+      ? await this.bookings.signingCredit(dto.bookingId, room)
+      : 0;
+    return {
+      ...initial,
+      feeAmount,
+      roomDepositAmount,
+      bookingCredit,
+      netAmount: addMoney(
+        initial.rent,
+        feeAmount,
+        roomDepositAmount,
+        -bookingCredit,
+      ),
+    };
   }
   /** 签约即生效，锁定房间并生成账单，收款状态独立维护。 */
   async execute(dto: CreateLeaseDto): Promise<LeaseWithExpiredFlag<Lease>> {

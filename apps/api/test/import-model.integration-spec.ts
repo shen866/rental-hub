@@ -443,7 +443,7 @@ describe('模型配置与智能导入', () => {
       browserTest = true;
       const child = spawn(
         process.execPath,
-        ['../web/test/import-model-live.mjs'],
+        ['../client/test/import-model-live.mjs'],
         {
           env: {
             PATH: process.env.PATH,

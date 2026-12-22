@@ -1,181 +1,210 @@
-import {
-  LoadingState,
-  Toolbar,
-  CardGrid,
-  Card,
-} from '../../components/ui/Layout';
-import { Tag, Button } from '../../components/ui/Controls';
-import { SearchBar } from '../../components/ui/Inputs';
-import { useState } from 'react';
-import { LeaseCard } from '../../components/business/Cards';
-import LeaseDetails from './LeaseDetails';
 import type { WorkspaceLeasesQueryDtoView } from '@rental-hub/api-client';
-import { useLeaseRows } from './useLeaseRows';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import type { LeaseRowDto } from '@rental-hub/api-client';
+import { useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
-import Drawer from '../../components/ui/Drawer';
-import Notice from '../../components/ui/Notice';
-import CashRecovery from '../bills/CashRecovery';
-import Checkout from '../checkouts/Checkout';
+import { searchInputClasses } from '../../components/ui/styles';
 
-/** 按仍占房的租约办理退房，预约本身不释放房间。 */
+import CashRecovery from '../bills/CashRecovery';
+
+import { TaskDrawer } from '../../components/business';
+import { SearchField, StickyToolbar } from '../../components/ui';
+import { DepositLedger, filters, type LedgerPanel } from './DepositLedger';
+import { DepositLink } from './DepositLink';
+import { FilteredList } from './FilteredList';
+import LeaseDetails, { type LeaseSelection } from './LeaseDetails';
+import {
+  LeaseDirectory,
+  directories,
+  type DirectoryKey,
+} from './LeaseDirectory';
+import { LeaseList } from './LeaseList';
+import { LeaseReminder } from './LeaseReminder';
+import { views } from './leaseViews';
+import { useLeasePanels } from './useLeasePanels';
+import { useLeaseRows } from './useLeaseRows';
+
+/** 列表只承担定位。房源和台账也通过同一详情抽屉办理业务。 */
 export default function LeasesPage() {
-  const { scope, refresh, can, label } = useScope();
-  const navigate = useNavigate();
+  const { scope, can } = useScope();
+
   const [params, setParams] = useSearchParams();
-  const view: WorkspaceLeasesQueryDtoView =
-    (['EXPIRING', 'CHECKOUT', 'ALL'] as const).find(
-      (key) => params.get('view') === key,
-    ) ?? 'OCCUPIED';
-  const [detail, setDetail] = useState<LeaseRowDto>();
+  const locationState: unknown = useLocation().state;
+  const from =
+    params.get('lease') && params.get('apt')
+      ? {
+          id: params.get('lease'),
+          apartmentId: params.get('apt'),
+          history: false,
+        }
+      : (locationState as (LeaseSelection & { history?: boolean }) | null);
+  const [detail, setDetail] = useState<LeaseSelection | undefined>(() =>
+    from?.id && can(from.apartmentId, 'lease:view') ? from : undefined,
+  );
+  const { panel, trail, labels, back, setPanel, setTrail } = useLeasePanels(
+    detail && from?.history ? ['办理记录'] : [],
+  );
   const [keyword, search] = useState('');
-  const [lease, setLease] = useState<LeaseRowDto>();
-  const query = useLeaseRows(view, keyword);
-  const rows = query.data?.pages.flatMap((p) => p.items) ?? [];
+  const view =
+    (
+      Object.keys({ ...filters, ...views }) as WorkspaceLeasesQueryDtoView[]
+    ).find((k) => params.get('view') === k) ?? 'OCCUPIED';
+  const ledger = view in filters;
+
+  const [filter, update] = useState({ apt: '', range: '全部', keyword: '' });
+  const [records, openRecords] = useState<LedgerPanel>();
+  const directory = records
+    ? records === '房东与钥匙押金'
+      ? 'extraBonds'
+      : 'bondLog'
+    : (Object.keys(directories) as DirectoryKey[]).find(
+        (k) => params.get('view') === k,
+      );
+  const query = useLeaseRows('OCCUPIED', keyword);
   const page = query.data?.pages[0];
+  function change(key: WorkspaceLeasesQueryDtoView) {
+    openRecords(undefined);
+    update({ apt: '', range: '全部', keyword: '' });
+    const next = new URLSearchParams(params);
+    next.delete('item');
+    next.delete('lease');
+    if (key === 'OCCUPIED') next.delete('view');
+    else next.set('view', key);
+    setParams(next, { replace: true, state: null });
+  }
+  function select(row: LeaseSelection, deposit = false) {
+    setTrail(deposit ? ['押金详情'] : []);
+
+    setDetail(row);
+  }
+  function close() {
+    if (params.has('lease')) {
+      params.delete('lease');
+      setParams(params, { replace: true });
+    }
+    setDetail(undefined);
+    setPanel('租约详情');
+    void query.refetch();
+  }
   return (
-    <div className="stack">
-      <Toolbar>
-        <strong>租约 · {page?.total ?? '—'}</strong>
-        {(
-          [
-            ['OCCUPIED', '在履'],
-            ['CHECKOUT', '只看预约退房'],
-            ['EXPIRING', '即将到期'],
-            ['ALL', '全部租约'],
-          ] as const
-        ).map(([key, title]) => (
-          <Button
-            variant="link"
-            key={key}
-            aria-pressed={view === key}
-            onClick={() =>
-              setParams(
-                { ...Object.fromEntries(params), view: key },
-                { replace: true },
-              )
-            }
-          >
-            {title}
-          </Button>
-        ))}
-      </Toolbar>
-      <SearchBar
-        aria-label="搜索租约"
-        placeholder="搜索房号、租客或合同号"
-        value={keyword}
-        onChange={(e) => search(e.target.value)}
+    <>
+      <StickyToolbar className="tw:flex tw:min-w-0 tw:when-hidden:hidden tw:gap-2.5">
+        <SearchField
+          aria-label="查找租约"
+          value={keyword}
+          placeholder="搜索租客、公寓或房号"
+          onChange={search}
+          className={searchInputClasses}
+        />
+        {scope.apartments.some((a) => can(a.apartmentId, 'deposit:view')) && (
+          <DepositLink open={() => change('DEPOSITS')} />
+        )}
+      </StickyToolbar>
+      <LeaseReminder
+        expiring={page?.expiringSoon}
+        checkouts={page?.plannedCheckouts}
+        open={() => change('URGENT')}
       />
-      {detail && (
-        <Drawer
-          title="租约详情"
-          onClose={() => {
-            setDetail(undefined);
-            void query.refetch();
-          }}
-        >
-          <LeaseDetails row={detail} today={page.businessDay} />
-        </Drawer>
-      )}
       {scope.apartments.map((member) => (
         <CashRecovery key={member.membershipId} member={member} />
       ))}
-      {query.error ? (
-        <Notice error={query.error} retry={refresh} />
-      ) : !page ? (
-        <LoadingState>正在加载租约…</LoadingState>
+      <LeaseList query={query} title="在租合约" select={select} />
+      {detail && page ? (
+        <TaskDrawer
+          grouped={['租约详情', '押金详情', '押金记录', '临时收费'].includes(
+            panel,
+          )}
+          progress={labels ? { steps: labels, current: 0 } : undefined}
+          title={panel}
+          onBack={
+            (directory || ledger) && trail.length === 1
+              ? close
+              : panel !== '租约详情'
+                ? back
+                : view !== 'OCCUPIED' || directory
+                  ? close
+                  : undefined
+          }
+          onClose={() => {
+            close();
+            change('OCCUPIED');
+          }}
+        >
+          <LeaseDetails
+            key={detail.apartmentId + detail.id}
+            row={detail}
+            panel={panel}
+            back={back}
+            setPanel={setPanel}
+            openRelated={(id) =>
+              select({ id, apartmentId: detail.apartmentId })
+            }
+            today={page.businessDay}
+          />
+        </TaskDrawer>
       ) : (
-        <>
-          {page.partial && <Notice message="租约加载不完整" retry={refresh} />}
-          {!rows.length && (
-            <Notice
-              message={
-                scope.apartments.length
-                  ? '暂无符合条件的租约'
-                  : '暂无租约查看权限'
-              }
-            />
-          )}
-          <CardGrid>
-            {rows.map((row) => (
-              <Card key={row.apartmentId + row.id}>
-                <LeaseCard
-                  title={
-                    label(row.apartmentId, row.apartmentName) +
-                    ' · ' +
-                    (row.roomNo ?? '—')
+        (directory || view !== 'OCCUPIED') && (
+          <TaskDrawer
+            grouped
+            progress={
+              directory === 'CHECKOUT'
+                ? {
+                    steps: [
+                      { id: 'lease', label: '选择租约' },
+                      { id: 'settlement', label: '交接结算' },
+                      { id: 'review', label: '核对结算' },
+                    ],
+                    current: 0,
                   }
-                  person={row.tenantName ?? '—'}
-                  term={row.startDate + ' 至 ' + (row.endDate ?? '无固定期限')}
-                  tag={
-                    <Tag
-                      tone={
-                        !row.occupiesRoom
-                          ? 'neutral'
-                          : row.checkoutDate || row.expiring
-                            ? 'warning'
-                            : 'occupied'
-                      }
-                    >
-                      {!row.occupiesRoom
-                        ? '已结束'
-                        : row.checkoutDate
-                          ? '预约退房 · ' + row.checkoutDate
-                          : row.expiring
-                            ? '即将到期'
-                            : '在租'}
-                    </Tag>
+                : undefined
+            }
+            title={
+              directory
+                ? directories[directory]
+                : ledger
+                  ? '押金台账'
+                  : views[view as keyof typeof views]
+            }
+            onClose={() => change('OCCUPIED')}
+            onBack={
+              records
+                ? () => {
+                    openRecords(undefined);
+                    update({ apt: '', range: '全部', keyword: '' });
                   }
-                  onClick={() => setDetail(row)}
-                  accessibleName="租约详情"
+                : undefined
+            }
+          >
+            {directory ? (
+              page && (
+                <LeaseDirectory
+                  key={directory}
+                  filter={filter}
+                  update={update}
+                  view={directory}
+                  today={page.businessDay}
+                  select={(row, panel) => {
+                    setTrail(panel ? [panel] : []);
+                    setDetail(row);
+                  }}
                 />
-                <div className="line">
-                  {can(row.apartmentId, 'bill:view') && (
-                    <Button
-                      variant="link"
-                      onClick={() =>
-                        void navigate('/bills', {
-                          state: {
-                            leaseId: row.id,
-                            apartmentId: row.apartmentId,
-                            roomNo: row.roomNo,
-                            tenantName: row.tenantName,
-                          },
-                        })
-                      }
-                    >
-                      查看账单
-                    </Button>
-                  )}
-                  {row.occupiesRoom && can(row.apartmentId, 'lease:manage') && (
-                    <Button variant="link" onClick={() => setLease(row)}>
-                      {row.checkoutDate ? '办理退房' : '预约退房'}
-                    </Button>
-                  )}
-                </div>
-              </Card>
-            ))}
-          </CardGrid>
-          {query.hasNextPage && (
-            <Button
-              variant="link"
-              disabled={query.isFetching}
-              onClick={() => void query.fetchNextPage()}
-            >
-              加载更多
-            </Button>
-          )}
-          {lease && (
-            <Drawer
-              title={lease.checkoutDate ? '办理退房' : '预约退房'}
-              onClose={refresh}
-            >
-              <Checkout lease={lease} today={page.businessDay} />
-            </Drawer>
-          )}
-        </>
+              )
+            ) : ledger ? (
+              <DepositLedger
+                view={view as keyof typeof filters}
+                change={change}
+                select={(row) => select(row, true)}
+                open={openRecords}
+              />
+            ) : (
+              <FilteredList
+                view={view as keyof typeof views}
+                change={change}
+                select={select}
+              />
+            )}
+          </TaskDrawer>
+        )
       )}
-    </div>
+    </>
   );
 }

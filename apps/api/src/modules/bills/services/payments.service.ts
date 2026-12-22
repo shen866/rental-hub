@@ -145,7 +145,9 @@ export class PaymentsService {
     paidTo,
     page,
     pageSize,
-  }: ListPaymentsQueryDto): Promise<PaginatedResult<Payment>> {
+  }: ListPaymentsQueryDto): Promise<
+    PaginatedResult<Payment & { refunds: PaymentRefund[] }>
+  > {
     const { skip, take } = resolvePagination(page, pageSize);
     const where = this.paymentFilters({
       apartmentId,
@@ -191,7 +193,22 @@ export class PaymentsService {
         delete (payment.recordedBy as Partial<User>).passwordHash;
       }
     }
-    return { items, total };
+    const refunds = await this.dataSource.getRepository(PaymentRefund).find({
+      where: { paymentId: In(items.map((p) => p.id)) },
+      order: { refundedAt: 'DESC', id: 'DESC' },
+    });
+    const byPayment = new Map<string, PaymentRefund[]>();
+    for (const refund of refunds) {
+      const rows = byPayment.get(refund.paymentId) ?? [];
+      rows.push(refund);
+      byPayment.set(refund.paymentId, rows);
+    }
+    return {
+      items: items.map((p) =>
+        Object.assign(p, { refunds: byPayment.get(p.id) ?? [] }),
+      ),
+      total,
+    };
   }
 
   /** 按核销明细回写账单已收与状态，并联动关联押金；未分配收款不计入账单。 */
@@ -662,43 +679,54 @@ export class PaymentsService {
         throw new BadRequestException(
           `退付金额不能超过可退付金额 ¥${available.toFixed(2)}`,
         );
-      const payment = await this.payments(manager).save(
-        this.payments(manager).create({
-          leaseId: bill.leaseId,
-          recordedById: userId,
-          amount: -amount,
-          requestId: request.requestId,
-          refundId: refund?.id ?? null,
-          discountAmount: 0,
-          unallocatedAmount: 0,
-          method: request.method,
-          paidAt: new Date(),
-          note: bill.adjustmentType
-            ? '差额调整退付（实际退付登记）'
-            : '结算退付（实际退付登记）',
-        }),
-      );
-      await this.linkPrimaryBill(manager, payment, billId);
-      await this.allocations(manager).save(
-        this.allocations(manager).create({
-          paymentId: payment.id,
-          billId,
-          amount: -amount,
-          discountAmount: 0,
-        }),
-      );
-      await this.refreshBillTotals(billId, manager);
-      await this.outbox.record(
-        {
-          eventType: DomainEventType.PaymentRecorded,
-          aggregateType: AggregateType.Payment,
-          aggregateId: payment.id,
-          payload: { paymentId: payment.id, billId },
-        },
+      return this.postRefund(
         manager,
+        userId,
+        request,
+        [{ bill, amount }],
+        refund?.id,
       );
-      return payment;
     }
+  }
+
+  /** 调用方已锁租约。一次退房只记一笔现金退付，逐项核销剩余的负向费用。 */
+  async refundSettlement(
+    manager: EntityManager,
+    leaseId: string,
+    billIds: string[],
+    userId: string,
+    amount: number,
+    method: PaymentMethod,
+  ) {
+    const bills = await this.bills(manager).find({
+      where: { id: In(billIds), leaseId, source: BillSource.SETTLEMENT },
+      lock: { mode: 'pessimistic_write' },
+      order: { id: 'ASC' },
+    });
+    const parts = bills.flatMap((bill) => {
+      if (
+        bill.totalAmount === null ||
+        bill.totalAmount >= 0 ||
+        bill.status === BillStatus.VOID ||
+        bill.status === BillStatus.WRITTEN_OFF
+      )
+        return [];
+      const remaining = subMoney(bill.paidAmount, bill.totalAmount);
+      return remaining > 0 ? [{ bill, amount: remaining }] : [];
+    });
+    if (
+      !parts.length ||
+      addMoney(...parts.map((part) => part.amount)) !== amount
+    )
+      throw new BadRequestException('退付明细已变化，请重新试算');
+    const request = { requestId: randomUUID(), amount, method };
+    await this.claimRequest(
+      request.requestId,
+      request,
+      { billId: parts[0].bill.id, refund: true },
+      manager,
+    );
+    return this.postRefund(manager, userId, request, parts);
   }
 
   /** 租约级收款：一笔实收对应多条核销；请求键或第三方交易号重放原处理结果。 */
@@ -894,6 +922,58 @@ export class PaymentsService {
     if (lease?.managementHandoverId)
       throw new BadRequestException('租约已交割，不能登记收退');
     return lease;
+  }
+
+  /** 现金流水、核销明细、费用余额和事件由同一事务提交。 */
+  private async postRefund(
+    manager: EntityManager,
+    userId: string,
+    request: { requestId: string; method: PaymentMethod },
+    parts: { bill: Bill; amount: number }[],
+    refundId?: string,
+  ) {
+    const { bill } = parts[0];
+    const payment = await this.payments(manager).save(
+      this.payments(manager).create({
+        leaseId: bill.leaseId,
+        recordedById: userId,
+        amount: -addMoney(...parts.map((p) => p.amount)),
+        requestId: request.requestId,
+        refundId: refundId ?? null,
+        discountAmount: 0,
+        unallocatedAmount: 0,
+        method: request.method,
+        paidAt: new Date(),
+        note: bill.adjustmentType
+          ? '差额调整退付（实际退付登记）'
+          : '结算退付（实际退付登记）',
+      }),
+    );
+    await this.linkPrimaryBill(manager, payment, bill.id);
+    for (const {
+      bill: { id: billId },
+      amount,
+    } of parts) {
+      await this.allocations(manager).save(
+        this.allocations(manager).create({
+          paymentId: payment.id,
+          billId,
+          amount: -amount,
+          discountAmount: 0,
+        }),
+      );
+      await this.refreshBillTotals(billId, manager);
+      await this.outbox.record(
+        {
+          eventType: DomainEventType.PaymentRecorded,
+          aggregateType: AggregateType.Payment,
+          aggregateId: payment.id,
+          payload: { paymentId: payment.id, billId },
+        },
+        manager,
+      );
+    }
+    return payment;
   }
 
   /** 首项按经办人实际核销顺序登记，纯预收款无首项。 */

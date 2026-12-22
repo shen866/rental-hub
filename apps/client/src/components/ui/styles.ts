@@ -12,7 +12,6 @@ export {
   softButtonClasses,
   symbolClasses,
 } from './controlStyles';
-export { checkboxClasses } from './fieldStyles';
 export {
   actionRowClasses,
   betweenClasses,

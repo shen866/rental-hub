@@ -117,7 +117,7 @@ export class LeaseChargesService {
     });
   }
 
-  /** 临时费用和对应实收在同一事务内登记，重试返回原单。 */
+  /** 临时费用可单独出账，已收款时同事务登记实收。重试校验收款状态。 */
   async incidental(
     leaseId: string,
     dto: CreateIncidentalFeeDto,
@@ -125,21 +125,26 @@ export class LeaseChargesService {
   ) {
     return this.dataSource.transaction(async (manager) => {
       const lease = await this.lockLease(leaseId, manager);
+      if (dto.deferred ? !!dto.method : !dto.method)
+        throw new BadRequestException('请核对临时收费的收款方式');
       const recordId = await requestRecordId(manager, 'bills', dto.requestId);
       const existing = await manager
         .getRepository(Bill)
         .findOneBy({ id: recordId });
       if (existing) {
-        const received = await manager.getRepository(Payment).existsBy({
+        const received = await manager.getRepository(Payment).findOneBy({
           requestId: dto.requestId,
           billId: existing.id,
-          method: dto.method,
-          amount: dto.amount,
         });
         if (
           existing.leaseId !== leaseId ||
           existing.source !== BillSource.EXTRA ||
-          !received ||
+          existing.totalAmount !== dto.amount ||
+          (dto.deferred
+            ? !!received
+            : !received ||
+              received.method !== dto.method ||
+              received.amount !== dto.amount) ||
           existing.name !== dto.name.trim() ||
           (existing.note ?? '') !== (dto.note?.trim() ?? '') ||
           !startOfDay(existing.periodStart).isSame(startOfDay(dto.date))
@@ -162,6 +167,7 @@ export class LeaseChargesService {
         manager,
         { source: BillSource.EXTRA, id: recordId },
       );
+      if (dto.deferred) return bill;
       await this.payments.recordLeasePayment(
         leaseId,
         operatorId,
@@ -169,7 +175,7 @@ export class LeaseChargesService {
           requestId: dto.requestId,
           statementIds: [bill.statementId!],
           amount: dto.amount,
-          method: dto.method,
+          method: dto.method!,
           note: dto.note?.trim(),
         },
         manager,

@@ -52,6 +52,7 @@ describe('LeasesService 合同变更历史', () => {
             findOne: jest.fn().mockResolvedValue({
               id: 'master-1',
               status: MasterLeaseStatus.ACTIVE,
+              endDate: utc('2100-01-01'),
             }),
           };
         }

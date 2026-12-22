@@ -1,0 +1,25 @@
+.body:has(> form),
+.body:has(> [data-drawer-picker]) {
+  display: flex;
+  flex-direction: column;
+}
+
+.body:has(> form) > * {
+  flex-shrink: 0;
+}
+.body > form:not([hidden]) {
+  display: flex;
+}
+.body > form {
+  flex-direction: column;
+  flex-grow: 1;
+}
+.body > form > [data-drawer-footer] {
+  margin-top: auto;
+}
+.body:has(> [data-drawer-picker]) {
+  padding: 0;
+}
+.task [data-drawer-filters] {
+  padding-inline: var(--panel-x);
+}

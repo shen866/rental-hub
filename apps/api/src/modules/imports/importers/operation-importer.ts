@@ -250,7 +250,6 @@ export class OperationImporter {
         id: apartment.currentMasterLeaseId,
         apartmentId: apartment.id,
         status: MasterLeaseStatus.ACTIVE,
-        isTerminating: false,
       }));
     if (!masterLease)
       throw new BadRequestException('历史应付对应拿房合同不存在');

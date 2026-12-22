@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { type ComponentProps } from 'react';
 import { stackClasses } from './layoutStyles';
 
@@ -25,9 +26,6 @@ export function FieldStack({
         ? stackClasses
         : '';
   return (
-    <fieldset
-      {...props}
-      className={[layout, className].filter(Boolean).join(' ') || undefined}
-    />
+    <fieldset {...props} className={clsx(layout, className) || undefined} />
   );
 }

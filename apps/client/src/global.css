@@ -3,6 +3,7 @@
 @import './styles/tokens.css';
 @custom-variant assistant-short (@media (max-height: 680px));
 @custom-variant assistant-flat (@media (max-height: 490px));
+@custom-variant when-hidden (&[hidden]);
 @custom-variant short (@media (max-height: 540px));
 @custom-variant low (@media (max-height: 560px));
 

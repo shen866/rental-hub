@@ -33,15 +33,34 @@ export class RoomNumberDto {
 }
 export class RoomRentDto {
   @IsUUID() id: string;
+  @ValidateIf((_, v) => v !== undefined)
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(32)
+  layout?: string;
+
+  @ValidateIf((_, v) => v !== undefined)
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(16)
+  direction?: string;
+
+  @ValidateIf((_, v) => v !== undefined)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(99999999)
+  area?: number;
+
+  @ValidateIf((_, v) => v !== undefined)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(9999999999.99)
-  targetRent: number;
+  targetRent?: number;
 }
 export class RoomRentsDto {
   @IsArray()
   @ArrayNotEmpty()
-  @ArrayMaxSize(100)
+  @ArrayMaxSize(1000)
   @ArrayUnique((room: RoomRentDto) => room?.id)
   @ValidateNested({ each: true })
   @Type(() => RoomRentDto)

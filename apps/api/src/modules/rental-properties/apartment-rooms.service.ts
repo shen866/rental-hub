@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  BadRequestException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -110,14 +111,14 @@ export class ApartmentRoomsService {
     });
   }
 
-  /** 混入非当前公寓的房间时回滚整批挂牌价修改及其审计。 */
+  /** 混入非当前公寓的房间时回滚整批挂牌资料修改及其审计。 */
   updateRents(apartmentId: string, dto: RoomRentsDto, actorId: string) {
     return this.db.transaction(async (manager) => {
       await this.apartments.assertApartmentEditable(apartmentId, manager);
-      // 先按固定顺序锁定同一公寓的可见房间，整批核对后才修改目标价。
+      // 先按固定顺序锁定同一公寓的可见房间，整批核对后才修改挂牌资料。
       const ids = dto.rooms.map(({ id }) => id);
       const rooms = await manager.find(Room, {
-        select: projection,
+        select: { ...projection, layout: true, direction: true, area: true },
         where: visibleRooms(apartmentId).map((condition) => ({
           ...condition,
           id: In(ids),
@@ -127,19 +128,35 @@ export class ApartmentRoomsService {
       });
       if (rooms.length !== ids.length)
         throw new NotFoundException('房间不存在');
-      const prices = new Map(
-        dto.rooms.map(({ id, targetRent }) => [id.toLowerCase(), targetRent]),
+      const changes = new Map(
+        dto.rooms.map(({ id, ...values }) => [id.toLowerCase(), values]),
       );
       for (const room of rooms) {
-        const id = room.id;
-        const targetRent = prices.get(id)!;
-        await this.lifecycle.saveManualEdit(room, { targetRent }, manager);
+        const { id, layout, direction, area, targetRent } = room;
+        const values = changes.get(id)!;
+        if (!Object.values(values).some((v) => v !== undefined))
+          throw new BadRequestException('请选择要修改的挂牌资料');
+        await this.lifecycle.saveManualEdit(room, values, manager);
+        const priceOnly =
+          values.layout === undefined &&
+          values.direction === undefined &&
+          values.area === undefined;
         await this.audit.record(
           {
             actorId,
-            action: 'room.target-rent',
+            action: priceOnly ? 'room.target-rent' : 'room.listing',
             targetId: id,
-            details: { apartmentId, before: room.targetRent, targetRent },
+            details: priceOnly
+              ? {
+                  apartmentId,
+                  before: targetRent,
+                  targetRent: values.targetRent,
+                }
+              : {
+                  apartmentId,
+                  before: { layout, direction, area, targetRent },
+                  changes: values,
+                },
           },
           manager,
         );

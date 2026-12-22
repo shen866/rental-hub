@@ -84,6 +84,15 @@ export class Room {
   @Column({ type: 'integer', nullable: true })
   livingRoomCount: number | null;
 
+  /** 挂牌户型，未设置时按已有室厅卫数量展示。 */
+  @ApiProperty({ type: String, nullable: true })
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  layout?: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  direction?: string | null;
+
   /** 面积（平方米） */
   @Column('decimal', {
     precision: 10,

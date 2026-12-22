@@ -1,6 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsInt,
+  MaxLength,
+  Matches,
   IsArray,
   IsEnum,
   IsNotEmpty,
@@ -13,6 +15,20 @@ import { RoomCountsDto } from './room-counts.dto';
 
 /** 更新房间请求 */
 export class UpdateRoomDto extends RoomCountsDto {
+  @IsOptional()
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(32)
+  @ApiPropertyOptional({ type: String, nullable: true })
+  layout?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(16)
+  @ApiPropertyOptional({ type: String, nullable: true })
+  direction?: string | null;
+
   @IsOptional()
   @IsString()
   @IsNotEmpty()

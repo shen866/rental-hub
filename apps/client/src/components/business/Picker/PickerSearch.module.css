@@ -1,0 +1,14 @@
+@reference '../../../global.css';
+
+.filters:has([aria-haspopup='dialog']:last-child:not([aria-expanded])) {
+  grid-template-columns:
+    minmax(0, 1fr) minmax(calc(var(--tw-spacing) * 23), 1fr)
+    auto;
+}
+.filters:has([aria-expanded] + [aria-expanded]) input {
+  grid-column: 1 / -1;
+}
+.filters [aria-expanded] {
+  font-size: theme(--text-label);
+  padding-inline: calc(var(--tw-spacing) * 1.5);
+}

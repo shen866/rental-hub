@@ -1,3 +1,4 @@
+import type { FeeTypeNameDto } from '../dto/fee-type.dto';
 import {
   BadRequestException,
   ConflictException,
@@ -15,29 +16,40 @@ export class FeeTypesService {
     @InjectRepository(FeeType) private readonly types: Repository<FeeType>,
   ) {}
 
-  list() {
+  /** 管理列表可查停用项，签约和收费只返回启用项。 */
+  list(includeDisabled = false) {
     return this.types.find({
-      where: { name: Not(In(networkFeeNames)) },
-      select: { id: true, name: true },
+      where: {
+        ...(!includeDisabled && { enabled: true }),
+        name: Not(In(networkFeeNames)),
+      },
+      select: {
+        id: true,
+        name: true,
+        unit: true,
+        defaultPrice: true,
+        cycle: true,
+        enabled: true,
+      },
       order: { createdAt: 'ASC', name: 'ASC' },
     });
   }
 
   /** 使用字典唯一索引保证并发新增和改名时不会产生同名类型。 */
-  async save(name: string, id?: string) {
+  async save(input: FeeTypeNameDto, id?: string) {
+    const { name } = input;
     if (isNetworkFee(name))
       throw new BadRequestException('网费请在租约的合同外费用中开通');
     try {
       if (id) {
         const updated = await this.types.update(
           { id, deletedAt: IsNull() },
-          { name },
+          input,
         );
         if (!updated.affected) throw new NotFoundException('费用类型不存在');
-        return { id, name };
+        return this.types.findOneByOrFail({ id });
       }
-      const type = await this.types.save({ name });
-      return { id: type.id, name };
+      return await this.types.save(input);
     } catch (error) {
       if (
         error instanceof QueryFailedError &&

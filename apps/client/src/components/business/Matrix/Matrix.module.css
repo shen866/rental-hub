@@ -1,0 +1,14 @@
+@reference '../../../global.css';
+
+.cell[aria-pressed='true']::after {
+  content: '✓';
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: calc(var(--tw-spacing) * 3.5);
+  line-height: calc(var(--tw-spacing) * 3.5);
+  border-radius: 50%;
+  background-color: var(--accent);
+  color: var(--inverse);
+  font-size: theme(--text-badge);
+}

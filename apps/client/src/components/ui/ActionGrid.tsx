@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { Badge } from './Badge';
 import { type IconName, Icon } from './Icon';
 
@@ -24,7 +25,14 @@ export function ActionGrid({ items }: { items: Action[] }) {
     <div data-drawer-surface="" className={aptActionsStyle}>
       {items.map(({ id, disabled, icon, label, count, onClick }) => (
         <button
-          className="tw:w-full tw:aspect-[10/9] tw:font-normal tw:min-w-0 tw:focus-visible:outline-accent tw:bg-surface tw:rounded-card tw:shadow-card tw:flex-col tw:p-[var(--action-pad)] tw:gap-xs tw:text-caption tw:text-text tw:max-phone:text-micro tw:wrap-anywhere"
+          className={clsx(
+            'tw:w-full tw:min-w-0 tw:p-[var(--action-pad)]',
+            'tw:aspect-[10/9] tw:flex-col tw:gap-xs',
+            'tw:font-normal tw:text-caption tw:text-text tw:wrap-anywhere',
+            'tw:focus-visible:outline-accent',
+            'tw:bg-surface tw:rounded-card tw:shadow-card',
+            'tw:max-phone:text-micro',
+          )}
           key={id}
           disabled={disabled}
           type="button"
@@ -40,6 +48,5 @@ export function ActionGrid({ items }: { items: Action[] }) {
     </div>
   );
 }
-const aptActionsStyle = [
-  'tw:grid tw:grid-cols-4 tw:text-center tw:gap-action-gap tw:mt-[var(--group-gap)]',
-].join(' ');
+const aptActionsStyle =
+  'tw:grid tw:grid-cols-4 tw:text-center tw:gap-action-gap tw:mt-[var(--group-gap)]';

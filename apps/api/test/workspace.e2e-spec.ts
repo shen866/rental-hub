@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { createApartmentPair } from './apartment-pair.fixture';
-import { createMember, createUser } from './helpers';
+import { createApartment, createMember, createUser } from './helpers';
 import { createPaidLease } from './paid-lease.fixture';
 import { StatementDataService } from '../src/modules/bills';
 import { businessContext } from '../src/shared/database/business-context';
@@ -43,7 +43,22 @@ describe('跨公寓经营查询', () => {
       partial: false,
       rooms: 4,
       vacant: 2,
+      occupiedRooms: 2,
       occupiedLeases: 2,
+      apartments: expect.arrayContaining([
+        expect.objectContaining({
+          apartmentId: a.id,
+          address: '甲路',
+          status: 'OPERATING',
+          occupiedRooms: 1,
+        }),
+        expect.objectContaining({
+          apartmentId: b.id,
+          address: '乙路',
+          status: 'OPERATING',
+          occupiedRooms: 1,
+        }),
+      ]),
     });
     const singles = await Promise.all(
       [a, b].map(
@@ -66,9 +81,11 @@ describe('跨公寓经营查询', () => {
       2,
     );
     for (const row of singles.flat()) {
+      expect(row.dueDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(statements.items).toContainEqual(
         expect.objectContaining({
           id: row.id,
+          dueDate: row.dueDate,
           collectibleAmount: row.collectibleAmount,
           paidAmount: row.paidAmount,
           totalAmount: row.totalAmount,
@@ -103,6 +120,27 @@ describe('跨公寓经营查询', () => {
       { roomNo: '101', days: [{ occupancy: 'OCCUPIED' }] },
       { roomNo: '102', days: [{ occupancy: 'VACANT' }] },
     ]);
+  });
+
+  it('筹备公寓已建房但未接管时不计入在租', async () => {
+    const { app } = pair;
+    const owner = await createUser(app, 'creator');
+    const a = await createApartment(app, owner.headers);
+    await request(app.getHttpServer())
+      .post(base + 'apartments/' + a.id + '/rooms/batch')
+      .set(a.headers)
+      .send({ rooms: [{ roomNo: '101' }] })
+      .expect(201);
+    const result = await request(app.getHttpServer())
+      .post(base + 'auth/workspace/summary')
+      .set(owner.headers)
+      .send({ type: 'APARTMENT', id: a.id })
+      .expect(200);
+    expect(result.body.data).toMatchObject({
+      rooms: 1,
+      occupiedRooms: 0,
+      apartments: [{ status: 'PREPARING', occupiedRooms: 0 }],
+    });
   });
 
   it.each(['rooms', 'leases', 'statements'])(
@@ -141,7 +179,8 @@ describe('跨公寓经营查询', () => {
       leaseScopeCount: 0,
       billScopeCount: 1,
     });
-    expect(summary.apartments[0]).not.toHaveProperty('rooms');
+    for (const field of ['rooms', 'occupiedRooms', 'address', 'status'])
+      expect(summary.apartments[0]).not.toHaveProperty(field);
     expect((await post('rooms', {}, headers).expect(200)).body.data.total).toBe(
       0,
     );

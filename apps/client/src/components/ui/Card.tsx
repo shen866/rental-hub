@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { type ComponentProps } from 'react';
 import { surfaceClasses, stackClasses } from './layoutStyles';
 
@@ -25,15 +26,13 @@ export function Card({
     <Root
       {...props}
       data-drawer-surface=""
-      className={[
+      className={clsx(
         surfaceClasses,
         'tw:px-[var(--card-x,var(--card-pad))]',
         stack && stackClasses,
         !flush && 'tw:py-[var(--card-y,var(--card-pad))]',
         props.className,
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      )}
     >
       {children}
     </Root>

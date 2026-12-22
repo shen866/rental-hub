@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import type { ComponentProps } from 'react';
 
 const gaps = {
@@ -33,7 +34,7 @@ export function Grid({
     <div
       data-columns={columns}
       {...props}
-      className={[
+      className={clsx(
         'tw:grid',
         columns == null &&
           'tw:grid-cols-[repeat(auto-fit,minmax(min(var(--grid-card-min),100%),1fr))]',
@@ -47,9 +48,7 @@ export function Grid({
           ][columns - 1],
         gaps[gap],
         className,
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      )}
     />
   );
 }

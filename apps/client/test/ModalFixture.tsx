@@ -13,7 +13,7 @@ import {
   TextInput,
 } from '../src/components/ui';
 import { ApiError } from '@rental-hub/api-client';
-import { Action } from '../src/components/business/Action';
+import { Action } from '../src/components/business/OperatingAction/Action';
 import { Picker, Notice } from '../src/components/business';
 import { RangeField } from '../src/pages/leases/RangeField';
 import { RoomOptions } from '../src/pages/rooms/RoomOptions';
@@ -163,6 +163,10 @@ function ModalFixture() {
         }))}
       />
       <RangeField label="预算范围" value={range} onChange={setRange} />
+      <TextInput type="checkbox" label="允许选择" />
+      <fieldset disabled>
+        <TextInput type="checkbox" label="禁止选择" />
+      </fieldset>
       <RoomOptions
         rooms={[
           { id: '301', roomNo: '301' },

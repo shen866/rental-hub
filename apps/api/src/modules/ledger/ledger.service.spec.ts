@@ -59,7 +59,10 @@ describe('LedgerService historical snapshots', () => {
           findOne: () => Promise.resolve(room),
           find: () => Promise.resolve(rows.get(entity) ?? []),
         }),
-        query: () => Promise.resolve([]),
+        query: (sql: string) =>
+          Promise.resolve(
+            sql.includes('receipts WHERE') ? [{ received: '550.00' }] : [],
+          ),
       } as unknown as DataSource,
       {
         resolveBillingOrigin: () => utc('2025-02-01'),
@@ -69,6 +72,8 @@ describe('LedgerService historical snapshots', () => {
     const snapshot = () => service.roomPeriod(room.id, '2025-01');
     jest.setSystemTime(new Date('2025-01-15T15:59:59Z'));
     expect(await snapshot()).toMatchObject({
+      received: 550,
+      remaining: 0,
       effectiveLeaseCount: 1,
       rentCoverage: 2,
     });

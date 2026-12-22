@@ -77,7 +77,18 @@ export class CheckoutVoidService {
         where: { checkoutId: id, status: Not(SettlementStatus.VOID) },
       });
       if (checkout.leaseId) {
+        if (
+          settlement?.mergedBills?.length &&
+          settlement.settlementNetAmount !== 0
+        )
+          throw new BadRequestException('合并结算已发生现金收付，不能作废退租');
         await this.revertLeaseTermination(checkout, actorId, manager);
+        for (const prior of settlement?.mergedBills ?? [])
+          await this.settlementBills.restoreMergedBill(
+            manager,
+            checkout.leaseId,
+            prior,
+          );
       } else if (checkout.masterLeaseId) {
         await this.revertMasterLeaseTermination(checkout, manager);
       }

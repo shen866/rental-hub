@@ -170,6 +170,23 @@ describe('平台、账号与公寓授权', () => {
       return { token, invitationId };
     };
     const expired = await issueForMember();
+    const inbox = await client()
+      .get(auth + '/invitations')
+      .set(member)
+      .expect(200);
+    expect(inbox.body.data).toContainEqual(
+      expect.objectContaining({
+        id: expired.invitationId,
+        permissions: ['room:view'],
+      }),
+    );
+    const unrelated = await client()
+      .get(auth + '/invitations')
+      .set(root)
+      .expect(200);
+    expect(unrelated.body.data).not.toContainEqual(
+      expect.objectContaining({ id: expired.invitationId }),
+    );
     await redeem(expired, root).expect(409);
     await app
       .get(DataSource)

@@ -1,0 +1,7 @@
+main .entry {
+  padding-block: var(--md);
+  border-bottom: 1px solid var(--divider);
+}
+main .entry:last-child {
+  border-width: 0;
+}

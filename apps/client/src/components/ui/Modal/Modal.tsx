@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import {
   useContext,
   useEffectEvent,
@@ -7,9 +8,14 @@ import {
   type RefObject,
 } from 'react';
 import { ModalLayers, registerBackdrop } from './modalLayers';
+import styles from './Modal.module.css';
 
-const defaultSurface =
-  'tw:w-[min(var(--confirm-width),90vw)] tw:max-h-[90dvh] tw:overflow-auto tw:p-xl tw:rounded-dialog tw:border-0 tw:bg-surface tw:text-text tw:shadow-modal';
+const defaultSurface = clsx(
+  'tw:w-[min(var(--confirm-width),90vw)] tw:max-h-[90dvh] tw:p-xl',
+  'tw:overflow-auto',
+  'tw:rounded-dialog tw:border-0 tw:bg-surface tw:shadow-modal',
+  'tw:text-text',
+);
 /** 原生模态层。默认使用居中卡片，完整自定义外观传 surfaceClassName。
  * 有可见标题时传 labelledBy，initialFocus 在打开后优先于浏览器默认焦点。
  * onOpen 可返回清理函数，随模态层关闭一起释放。
@@ -79,12 +85,12 @@ export function Modal({
   const canDismiss = dismissible && !busy;
   return (
     <dialog
-      className={
-        'tw:[:where(&:has(form))]:scroll-pt-hit tw:motion-reduce:animate-none ' +
-        surfaceClassName +
-        ' ' +
-        className
-      }
+      className={clsx(
+        styles.dialog,
+        'tw:motion-reduce:animate-none',
+        surfaceClassName,
+        className,
+      )}
       ref={ref}
       aria-label={labelledBy ? undefined : label}
       aria-labelledby={labelledBy}

@@ -1,32 +1,34 @@
-import { FormChoice } from '../../components/ui/FormPanels';
-import { TextInput, AmountInput } from '../../components/ui/Inputs';
-import { Button } from '../../components/ui/Controls';
-import { FieldPair, Card } from '../../components/ui/Layout';
-import { useContext, useState, type FormEvent } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
 import {
   apartmentsControllerGetById,
-  apartmentsControllerUpdate,
-  getAccountAccessControllerChoicesQueryKey,
-  getApartmentGroupsControllerListQueryKey,
-  type UpdateApartmentDto,
+  useAccountAccessControllerChoices,
+  useApartmentGroupsControllerList,
 } from '@rental-hub/api-client';
+import { useQuery } from '@tanstack/react-query';
+import { useContext, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Entry } from '../../auth/entry';
 import { useScope } from '../../auth/useScope';
-import Drawer from '../../components/ui/Drawer';
-import Notice from '../../components/ui/Notice';
-import ActionError from '../../components/business/ActionError';
+import { apartmentHeaderClasses } from '../../components/business/styles';
+import { Notice } from '../../components/business';
+import { Button, Card, Drawer, Flex, Grid, ListRow } from '../../components/ui';
+import { ApartmentEditor } from './ApartmentEditor';
+import { OptionLink } from './OptionLink';
 import Takeover from './Takeover';
 
 /** 档案按公寓单独读取，更新名称后重新解析所选范围。 */
 export default function ApartmentsPage() {
-  const { scope, can, label, refresh, rename } = useScope();
+  const { scope, can, refresh } = useScope();
   const open = useContext(Entry);
-  const client = useQueryClient();
-  const [selected, setSelected] = useState('');
+  const choices = useAccountAccessControllerChoices();
+  const items = choices.data?.data;
+  const [params] = useSearchParams();
+  const [selected, setSelected] = useState(
+    () =>
+      scope.apartments.find((a) => a.apartmentId === params.get('apt'))
+        ?.apartmentId ?? '',
+  );
   const [task, setTask] = useState<'edit' | 'takeover'>();
-  const id = selected || scope.apartments[0]?.apartmentId;
+  const id = selected;
   const detail = useQuery({
     queryKey: [...scope.queryKey, id, 'profile'],
     enabled: !!id,
@@ -37,57 +39,69 @@ export default function ApartmentsPage() {
       ).data;
     },
   });
-  const update = useMutation({
-    mutationFn: async (input: UpdateApartmentDto) =>
-      apartmentsControllerUpdate(id, input, (await scope.enter(id)).request),
-    onSuccess: (_, input) => {
-      for (const queryKey of [
-        getAccountAccessControllerChoicesQueryKey(),
-        getApartmentGroupsControllerListQueryKey(),
-      ])
-        void client.invalidateQueries({ queryKey });
-      rename(id, input.name);
-    },
-  });
   const a = detail.data;
-  /** 清空默认单价时显式传 null，仅影响后续新签。 */
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (update.isPending) return;
-    const fields = new FormData(e.currentTarget);
-    update.mutate({
-      name: (fields.get('name') as string).trim(),
-      address: (fields.get('address') as string).trim(),
-      defaultWaterUnitPrice: Number(fields.get('water')) || null,
-      defaultPowerUnitPrice: Number(fields.get('power')) || null,
-    });
-  }
+  const groups = useApartmentGroupsControllerList();
+  const memberships = groups.data?.data.filter((group) =>
+    group.apartments.some((item) => item.apartmentId === id),
+  );
   return (
-    <div className="stack">
-      <FieldPair>
+    <Flex direction="column" gap="card-gap">
+      <section className={apartmentHeaderClasses}>
+        <h2>我的公寓</h2>
+        {items && (
+          <p>
+            拥有 {items.filter((a) => a.isOwner).length} 栋 · 加入{' '}
+            {items.filter((a) => !a.isOwner).length} 栋
+          </p>
+        )}
+      </section>
+      <Grid columns={2}>
         <Button onClick={() => open('create')}>新建公寓</Button>
-        <Button variant="option" onClick={() => open('join')}>
+        <Button appearance="soft" onClick={() => open('join')}>
           加入公寓
         </Button>
-      </FieldPair>
+      </Grid>
+      <Flex align="center" justify="space-between">
+        <h3>全部公寓</h3>
+        <Button appearance="link" onClick={() => open('groups')}>
+          管理组合
+        </Button>
+      </Flex>
+      {choices.error && (
+        <Notice
+          error={choices.error}
+          busy={choices.isFetching}
+          retry={() => void choices.refetch()}
+        />
+      )}
       {!id ? (
+        <Card>
+          {items?.map((a) => (
+            <ListRow
+              icon="Building"
+              title={a.name}
+              key={a.apartmentId}
+              tail={a.isOwner ? '所有者' : a.role}
+              description={a.address}
+              onClick={() =>
+                scope.apartments.some((m) => m.apartmentId === a.apartmentId)
+                  ? setSelected(a.apartmentId)
+                  : open('scope')
+              }
+            />
+          ))}
+        </Card>
+      ) : (
+        <Button appearance="link" onClick={() => setSelected('')}>
+          返回公寓档案
+        </Button>
+      )}
+      {!id && scope.apartments.length ? (
+        <small>请选择当前范围内的公寓查看档案</small>
+      ) : !id ? (
         <Notice message="当前范围没有可查看的公寓档案" />
       ) : (
         <>
-          <div className="controlField">
-            选择档案
-            <FormChoice
-              fieldTitle="选择档案"
-              value={id}
-              onChange={(e) => setSelected(e.target.value)}
-            >
-              {scope.apartments.map((item) => (
-                <option key={item.apartmentId} value={item.apartmentId}>
-                  {label(item.apartmentId, item.name)}
-                </option>
-              ))}
-            </FormChoice>
-          </div>
           {detail.error ? (
             <Notice error={detail.error} retry={refresh} />
           ) : !a ? (
@@ -95,7 +109,7 @@ export default function ApartmentsPage() {
           ) : (
             <>
               <Card stack>
-                <div className="line">
+                <Flex align="center" justify="space-between" gap="sm" wrap>
                   <h2>{a.name}</h2>
                   <small>
                     {
@@ -106,37 +120,55 @@ export default function ApartmentsPage() {
                       }[a.status]
                     }
                   </small>
-                </div>
+                </Flex>
                 <p>{a.address}</p>
-                <FieldPair>
+                {groups.error ? (
+                  <Notice
+                    error={groups.error}
+                    busy={groups.isFetching}
+                    retry={() => void groups.refetch()}
+                  />
+                ) : (
+                  memberships && (
+                    <small>
+                      所属组合 ·{' '}
+                      {memberships.map((g) => g.name).join('、') ||
+                        '未加入组合'}
+                    </small>
+                  )
+                )}
+                <Button appearance="option" onClick={() => open('groups')}>
+                  管理所属组合
+                </Button>
+                <Grid columns={2}>
                   <div>
                     水费（元/吨）<h3>{a.defaultWaterUnitPrice ?? '未设置'}</h3>
                   </div>
                   <div>
                     电费（元/度）<h3>{a.defaultPowerUnitPrice ?? '未设置'}</h3>
                   </div>
-                </FieldPair>
+                </Grid>
                 {can(id, 'apartment:manage') && a.status !== 'CLOSED' && (
                   <Button
-                    variant="option"
+                    appearance="option"
 
-                    onClick={() => {
-                      update.reset();
-                      setTask('edit');
-                    }}
+                    onClick={() => setTask('edit')}
                   >
                     编辑档案
                   </Button>
                 )}
+                {can(id, 'settings:manage') && (
+                  <OptionLink to={'/preferences?apt=' + id}>
+                    经营设置 ›
+                  </OptionLink>
+                )}
                 {can(id, 'room:view') && (
-                  <Link className="option" to={'/rooms?apt=' + id}>
-                    房间速览 ›
-                  </Link>
+                  <OptionLink to={'/rooms?apt=' + id}>房间速览 ›</OptionLink>
                 )}
                 {can(id, 'room:manage') && a.status !== 'CLOSED' && (
-                  <Link className="option" to={'/rooms?view=new&apt=' + id}>
+                  <OptionLink to={'/rooms?view=new&apt=' + id}>
                     新增房间 ›
-                  </Link>
+                  </OptionLink>
                 )}
                 {a.status === 'PREPARING' && (
                   <>
@@ -157,60 +189,13 @@ export default function ApartmentsPage() {
               )}
               {task === 'edit' && (
                 <Drawer title="编辑档案" onClose={() => setTask(undefined)}>
-                  <form onSubmit={submit}>
-                    <fieldset disabled={update.isPending} className="stack">
-                      <label>
-                        公寓名称
-                        <TextInput
-                          name="name"
-                          defaultValue={a.name}
-                          required
-                          maxLength={100}
-                          pattern=".*\S.*"
-                        />
-                      </label>
-                      <label>
-                        详细地址
-                        <TextInput
-                          name="address"
-                          defaultValue={a.address}
-                          required
-                          maxLength={200}
-                          pattern=".*\S.*"
-                        />
-                      </label>
-                      <label>
-                        水费（元/吨）
-                        <AmountInput
-                          name="water"
-                          type="number"
-                          min="0.01"
-                          max="99999999.99"
-                          step="0.01"
-                          defaultValue={a.defaultWaterUnitPrice ?? ''}
-                        />
-                      </label>
-                      <label>
-                        电费（元/度）
-                        <AmountInput
-                          name="power"
-                          type="number"
-                          min="0.01"
-                          max="99999999.99"
-                          step="0.01"
-                          defaultValue={a.defaultPowerUnitPrice ?? ''}
-                        />
-                      </label>
-                      <ActionError error={update.error} />
-                      <Button type="submit">保存档案</Button>
-                    </fieldset>
-                  </form>
+                  <ApartmentEditor id={id} apartment={a} />
                 </Drawer>
               )}
             </>
           )}
         </>
       )}
-    </div>
+    </Flex>
   );
 }

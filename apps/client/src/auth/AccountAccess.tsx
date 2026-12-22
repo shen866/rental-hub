@@ -1,23 +1,27 @@
-import { FieldPair } from '../components/ui/Layout';
-import { Button } from '../components/ui/Controls';
-import { TextInput } from '../components/ui/Inputs';
-import { useState, type FormEvent } from 'react';
-import { useMutation } from '@tanstack/react-query';
 import {
   ApiError,
-  authControllerRegister,
-  authControllerSendRegistrationCode,
-  authControllerSendAccessCode,
-  authControllerSmsLogin,
-  authControllerRecover,
-  authControllerChangePassword,
-  authControllerSendPasswordCode,
-  authControllerChangePasswordBySms,
-  authControllerOldCode,
-  authControllerNewCode,
   authControllerBind,
+  authControllerChangePassword,
+  authControllerChangePasswordBySms,
+  authControllerNewCode,
+  authControllerOldCode,
+  authControllerRecover,
+  authControllerRegister,
+  authControllerSendAccessCode,
+  authControllerSendPasswordCode,
+  authControllerSendRegistrationCode,
+  authControllerSmsLogin,
 } from '@rental-hub/api-client';
-import Drawer from '../components/ui/Drawer';
+import { useMutation } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import {
+  Button,
+  Drawer,
+  FieldStack,
+  FormStack,
+  Grid,
+  TextInput,
+} from '../components/ui';
 
 const titles = {
   register: '注册账号',
@@ -123,120 +127,110 @@ export default function AccountAccess({
     }
   }
   return (
-    <Drawer title={titles[mode]} onClose={onClose}>
-      <form onSubmit={save}>
-        <fieldset className="stack" disabled={busy}>
+    <Drawer
+      busy={send.isPending || submit.isPending}
+      title={titles[mode]}
+      onClose={onClose}
+    >
+      <FormStack className="" onSubmit={save}>
+        <FieldStack disabled={busy}>
           {mode === 'register' && (
-            <label>
-              姓名
-              <TextInput
-                name="username"
-                maxLength={100}
-                required
-                pattern=".*\S.*"
-              />
-            </label>
+            <TextInput
+              label="姓名"
+              name="username"
+              maxLength={100}
+              required
+              pattern=".*\S.*"
+            />
           )}
           {old && (
             <>
               <Button
-                variant="link"
+                appearance="link"
                 type="button"
                 onClick={() => request(true)}
               >
                 验证原手机号
               </Button>
-              <label>
-                原手机验证码
-                <TextInput
-                  name="oldCode"
-                  inputMode="numeric"
-                  required
-                  pattern="[0-9]{6}"
-                />
-              </label>
+              <TextInput
+                label="原手机验证码"
+                name="oldCode"
+                inputMode="numeric"
+                required
+                pattern="[0-9]{6}"
+              />
             </>
           )}
           {mode !== 'password' && (
             <>
-              <label>
-                {old ? '新手机号' : '手机号'}
+              <TextInput
+                label={old ? '新手机号' : '手机号'}
+                type="tel"
+                autoComplete="tel"
+                required
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                maxLength={11}
+                pattern="1[3-9][0-9]{9}"
+              />
+              <Grid columns={2}>
                 <TextInput
-                  type="tel"
-                  autoComplete="tel"
+                  label="短信验证码"
+                  name="code"
                   required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  maxLength={11}
-                  pattern="1[3-9][0-9]{9}"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
                 />
-              </label>
-              <FieldPair>
-                <label>
-                  短信验证码
-                  <TextInput
-                    name="code"
-                    required
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    pattern="[0-9]{6}"
-                  />
-                </label>
                 <Button
-                  variant="link"
+                  appearance="link"
                   type="button"
                   onClick={() => request(false)}
                   disabled={!/^1[3-9]\d{9}$/.test(phone)}
                 >
                   发送验证码
                 </Button>
-              </FieldPair>
+              </Grid>
             </>
           )}
           {sms && (
             <>
               <Button
-                variant="link"
+                appearance="link"
                 type="button"
                 onClick={() => request(false)}
               >
                 发送验证码
               </Button>
-              <label>
-                短信验证码
-                <TextInput
-                  name="code"
-                  required
-                  pattern="[0-9]{6}"
-                  autoComplete="one-time-code"
-                />
-              </label>
+              <TextInput
+                label="短信验证码"
+                name="code"
+                required
+                pattern="[0-9]{6}"
+                autoComplete="one-time-code"
+              />
             </>
           )}
           {((mode === 'password' && !sms) || mode === 'bind') && (
-            <label>
-              当前密码
-              <TextInput
-                type="password"
-                name="oldPassword"
-                required
-                autoComplete="current-password"
-              />
-            </label>
+            <TextInput
+              label="当前密码"
+              type="password"
+              name="oldPassword"
+              required
+              autoComplete="current-password"
+            />
           )}
           {mode !== 'login' && mode !== 'bind' && (
-            <label>
-              新密码
-              <TextInput
-                type="password"
-                name="password"
-                required
-                minLength={8}
-                maxLength={72}
-                autoComplete="new-password"
-                placeholder="8–72 位，含字母和数字"
-              />
-            </label>
+            <TextInput
+              label="新密码"
+              type="password"
+              name="password"
+              required
+              minLength={8}
+              maxLength={72}
+              autoComplete="new-password"
+              placeholder="8–72 位，含字母和数字"
+            />
           )}
           {notice && <small role="status">{notice}</small>}
           {error && (
@@ -247,8 +241,8 @@ export default function AccountAccess({
             </small>
           )}
           <Button type="submit">确认{titles[mode]}</Button>
-        </fieldset>
-      </form>
+        </FieldStack>
+      </FormStack>
     </Drawer>
   );
 }

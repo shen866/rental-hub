@@ -39,7 +39,7 @@ import {
   startOfDay,
 } from '../../../common/utils/date.util';
 import { LeaseAmendmentDto, UpdateLeaseAmendmentDto } from '../../leases';
-import { LeasesService } from '../../leases';
+import { LeasesService, LeaseCheckoutPlansService } from '../../leases';
 import {
   BadRequestException,
   ConflictException,
@@ -79,6 +79,7 @@ export class LeaseChangesService {
     private readonly deposits: ContractDepositBillsService,
     private readonly meters: MetersService,
     private readonly leases: LeasesService,
+    private readonly plans: LeaseCheckoutPlansService,
   ) {}
 
   /** 将协商条款登记至下一个尚未出账的完整账期。 */
@@ -97,6 +98,41 @@ export class LeaseChangesService {
         )
       )
         throw new ConflictException('已有待生效调整，请先修改或撤销');
+      if (input.leaseRevision) this.checkRevision(lease, input.leaseRevision);
+      if ((input.endDate || input.cancelCheckoutDate) && !input.leaseRevision)
+        throw new BadRequestException('请重新核对租约版本');
+      if (
+        input.leaseRevision &&
+        (lease.checkoutPlan?.terminateDate ?? undefined) !==
+          input.cancelCheckoutDate
+      )
+        throw new ConflictException('退房预约已变化，请重新核对');
+      const previous = lease.endDate ? dateKeyOf(lease.endDate) : null;
+      const newEnd = input.endDate ?? previous;
+      const term =
+        newEnd !== previous
+          ? await this.termChange(
+              manager,
+              Object.assign(
+                new Lease(),
+                lease,
+                input.cancelCheckoutDate ? { checkoutPlan: null } : {},
+              ),
+              newEnd,
+              lease.autoRenew,
+              input.reason,
+              operatorId,
+            )
+          : undefined;
+      const onlyTerm =
+        term &&
+        [
+          input.rentAmount,
+          input.paymentDay,
+          input.waterUnitPrice,
+          input.powerUnitPrice,
+          input.fees,
+        ].every((v) => v == null);
       const requestedDate = input.effectiveDate;
       if (requestedDate < businessToday())
         throw new BadRequestException('约定变更日不能早于今天');
@@ -115,9 +151,13 @@ export class LeaseChangesService {
               .add(1, 'day')
               .format('YYYY-MM-DD')
           : requestedDate;
-      const effectiveDate = nextRentAmendmentDate(lease, earliest);
-      const terms = await this.amendmentTerms(manager, lease, input);
-      const endDate = lease.endDate ? dateKeyOf(lease.endDate) : null;
+      const effectiveDate = onlyTerm
+        ? businessToday()
+        : nextRentAmendmentDate(lease, earliest);
+      const terms = onlyTerm
+        ? { reason: input.reason.trim() }
+        : await this.amendmentTerms(manager, lease, input);
+      const endDate = newEnd;
       if (
         effectiveDate < dateKeyOf(lease.startDate) ||
         (endDate && effectiveDate > endDate)
@@ -140,10 +180,15 @@ export class LeaseChangesService {
         input.expectedEffectiveDate !== effectiveDate
       )
         throw new ConflictException('生效账期已变动，请重新确认');
+      if (input.cancelCheckoutDate)
+        await this.plans.cancelLocked(manager, lease);
+      if (term) lease.rentChanges = this.append(lease, term);
       await this.leases.saveRentChanges(
         manager,
         id,
-        this.append(lease, change),
+        onlyTerm ? lease.rentChanges! : this.append(lease, change),
+        term?.endDate,
+        term?.autoRenew,
       );
       return { effectiveDate };
     });
@@ -209,14 +254,18 @@ export class LeaseChangesService {
         })
       : null;
     const [plan] = lease.plannedTransferDate
-      ? await this.db.manager.query<{ note: string | null }[]>(
-          'SELECT note FROM lease_transfer_plans WHERE "leaseId"=$1',
+      ? await this.db.manager.query<
+          { note: string | null; water: number | null; power: number | null }[]
+        >(
+          'SELECT note, "initialWaterReading"::float8 AS water, "initialPowerReading"::float8 AS power FROM lease_transfer_plans WHERE "leaseId"=$1',
           [lease.id],
         )
       : [];
     return {
       transferSuccessorId: successor?.id,
       planNote: plan?.note ?? undefined,
+      plannedWaterReading: plan?.water ?? undefined,
+      plannedPowerReading: plan?.power ?? undefined,
     };
   }
   /** 仅允许未入住且没有资金、计量更正、后续出账或其他业务关联的普通新签合同。 */
@@ -366,39 +415,14 @@ export class LeaseChangesService {
       const previous = lease.endDate ? dateKeyOf(lease.endDate) : null;
       if (end === previous && lease.autoRenew === input.autoRenew)
         throw new BadRequestException('租期及续住约定未变化');
-      const changes = rentChangesForVersion(lease);
-      if (
-        changes.some(
-          (c) =>
-            c.effectiveDate > businessToday() &&
-            (c.endDate !== undefined || (end && c.effectiveDate > end)),
-        )
-      )
-        throw new ConflictException('请先处理待生效的合同变更');
-      if (end && end <= businessToday())
-        throw new BadRequestException('到期日须晚于今天，当天交房请办理退租');
-      await this.leases.validateContractDates(
+      const change = await this.termChange(
         manager,
         lease,
-        dateKeyOf(lease.startDate),
         end,
+        input.autoRenew,
+        input.reason,
+        operatorId,
       );
-      if (
-        end &&
-        (await manager.existsBy(Bill, {
-          leaseId: id,
-          category: BillCategory.RENT,
-          status: Not(BillStatus.VOID),
-          periodEnd: MoreThan(startOfDay(end).toDate()),
-        }))
-      )
-        throw new ConflictException('新租期不能截断已出账租金');
-      const change = {
-        ...this.immediate(lease, input.reason, operatorId),
-        endDate: end,
-        previousEndDate: previous,
-        autoRenew: end ? input.autoRenew : false,
-      };
       await this.leases.saveRentChanges(
         manager,
         id,
@@ -460,6 +484,51 @@ export class LeaseChangesService {
         remaining: bill ? subMoney(bill.totalAmount ?? 0, bill.paidAmount) : 0,
       };
     });
+  }
+
+  /** 单独改期和同时调租均不得截断已出账租金或越过拿房期限。 */
+  private async termChange(
+    manager: EntityManager,
+    lease: Lease,
+    end: string | null,
+    autoRenew: boolean,
+    reason: string,
+    operatorId: string,
+  ) {
+    const id = lease.id;
+    const changes = rentChangesForVersion(lease);
+    if (
+      changes.some(
+        (c) =>
+          c.effectiveDate > businessToday() &&
+          (c.endDate !== undefined || (end && c.effectiveDate > end)),
+      )
+    )
+      throw new ConflictException('请先处理待生效的合同变更');
+    if (end && end <= businessToday())
+      throw new BadRequestException('到期日须晚于今天，当天交房请办理退租');
+    await this.leases.validateContractDates(
+      manager,
+      lease,
+      dateKeyOf(lease.startDate),
+      end,
+    );
+    if (
+      end &&
+      (await manager.existsBy(Bill, {
+        leaseId: id,
+        category: BillCategory.RENT,
+        status: Not(BillStatus.VOID),
+        periodEnd: MoreThan(startOfDay(end).toDate()),
+      }))
+    )
+      throw new ConflictException('新租期不能截断已出账租金');
+    return {
+      ...this.immediate(lease, reason, operatorId),
+      endDate: end,
+      previousEndDate: lease.endDate ? dateKeyOf(lease.endDate) : null,
+      autoRenew: end ? autoRenew : false,
+    };
   }
 
   /** 立即生效的租期和押金不占用待生效的费用调整名额。 */
@@ -593,9 +662,10 @@ export class LeaseChangesService {
     after: { name: string; amount: number }[],
   ) {
     const allowed = new Set(
-      [...before, ...(await manager.getRepository(FeeType).find())].map(
-        (f) => f.name,
-      ),
+      [
+        ...before,
+        ...(await manager.getRepository(FeeType).findBy({ enabled: true })),
+      ].map((f) => f.name),
     );
     if (
       new Set(after.map((f) => f.name.toLowerCase())).size !== after.length ||

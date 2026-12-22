@@ -1,5 +1,7 @@
+import { clsx } from 'clsx';
 import { clamp, pad } from './dates';
 import { Wheel } from './Wheel';
+import styles from './TimeField.module.css';
 
 /** 按日期边界限制小时和分钟，快捷时间由用例提供。 */
 export function TimeField({
@@ -25,10 +27,10 @@ export function TimeField({
         <span>分钟</span>
       </div>
       <div
-        className={
-          'tw:grid tw:grid-cols-2 tw:relative tw:[--tick:var(--hit)] tw:isolate ' +
-          clockWheelsStyle
-        }
+        className={clsx(
+          'tw:grid tw:grid-cols-2 tw:relative tw:[--tick:var(--hit)] tw:isolate',
+          styles.wheels,
+        )}
       >
         <Wheel
           label="小时"
@@ -51,7 +53,13 @@ export function TimeField({
         <div className="tw:flex tw:gap-1.5 tw:mt-3.5">
           {presets.map((t) => (
             <button
-              className="tw:flex-1 tw:min-h-9.5 tw:py-0 tw:px-xs tw:text-secondary tw:bg-page tw:text-label tw:aria-pressed:bg-selected tw:aria-pressed:text-accent"
+              className={clsx(
+                'tw:flex-1',
+                'tw:min-h-9.5 tw:py-0 tw:px-xs',
+                'tw:text-secondary tw:text-label',
+                'tw:bg-page',
+                'tw:aria-pressed:bg-selected tw:aria-pressed:text-accent',
+              )}
               type="button"
               key={t}
               disabled={t < min || t > max}
@@ -66,7 +74,3 @@ export function TimeField({
     </div>
   );
 }
-const clockWheelsStyle = [
-  "tw:before:absolute tw:before:top-[50%] tw:before:[transform:translateY(-50%)] tw:before:pointer-events-none tw:before:[content:''] tw:before:h-[var(--tick)] tw:before:bg-selected tw:before:rounded-xl tw:before:w-full tw:before:z-[-1]",
-  "tw:after:absolute tw:after:top-[50%] tw:after:[transform:translateY(-50%)] tw:after:pointer-events-none tw:after:[content:'∶'] tw:after:left-[calc(50%_-_var(--xs))] tw:after:text-accent tw:after:text-display tw:after:font-semibold",
-].join(' ');

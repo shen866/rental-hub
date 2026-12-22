@@ -1,7 +1,9 @@
+import { clsx } from 'clsx';
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { Choice } from '../Choice/Choice';
 import { Icon } from '../Icon';
 import { clamp, iso, shiftDay } from './dates';
+import styles from './CalendarGrid.module.css';
 const offsets: Record<string, number> = {
   ArrowLeft: -1,
   ArrowRight: 1,
@@ -61,11 +63,11 @@ export function CalendarGrid({
   return (
     <>
       <div
-        className={
-          ' tw:my-1.5 ' +
-          dateControlsStyle +
-          ' tw:flex tw:items-center tw:gap-1.5'
-        }
+        className={clsx(
+          'tw:my-1.5',
+          dateControlsStyle,
+          'tw:flex tw:items-center tw:gap-1.5',
+        )}
       >
         <Choice
           compact
@@ -92,7 +94,7 @@ export function CalendarGrid({
           }))}
         />
         <button
-          className={monthButtonClasses + ' tw:ml-auto'}
+          className={clsx(monthButtonClasses, 'tw:ml-auto')}
           type="button"
           data-date-action="prev"
           aria-label="上月"
@@ -111,7 +113,13 @@ export function CalendarGrid({
           <Icon name="Right" size={16} />
         </button>
       </div>
-      <div className="tw:grid tw:grid-cols-7 tw:gap-0.5 tw:text-center tw:text-caption tw:text-secondary tw:pt-xs tw:pb-1.5">
+      <div
+        className={clsx(
+          'tw:grid tw:grid-cols-7 tw:gap-0.5',
+          'tw:text-center tw:text-caption tw:text-secondary',
+          'tw:pt-xs tw:pb-1.5',
+        )}
+      >
         {[...'一二三四五六日'].map((v) => (
           <span key={v}>{v}</span>
         ))}
@@ -139,7 +147,23 @@ export function CalendarGrid({
               aria-label={day}
               aria-current={today === day ? 'date' : undefined}
               aria-pressed={selected === day}
-              className="tw:min-h-10 tw:rounded-full tw:w-[min(--spacing(10),100%)] tw:justify-self-center tw:text-body-size tw:font-medium tw:relative tw:data-outside:text-secondary tw:data-outside:font-normal tw:disabled:text-disabled tw:disabled:opacity-36 tw:aria-[current=date]:not-aria-pressed:text-accent tw:aria-[current=date]:font-bold tw:aria-[current=date]:after:[content:''] tw:aria-[current=date]:after:absolute tw:aria-[current=date]:after:bottom-xs tw:aria-[current=date]:after:w-xs tw:aria-[current=date]:after:h-xs tw:aria-[current=date]:after:rounded-full tw:aria-[current=date]:after:bg-current tw:aria-pressed:bg-brand tw:aria-pressed:text-inverse tw:aria-pressed:font-semibold tw:focus-visible:outline-offset-0 tw:[@media(hover:hover)]:enabled:not-aria-pressed:hover:bg-selected tw:[@media(hover:hover)]:enabled:not-aria-pressed:hover:text-accent tw:[@media(hover:hover)]:enabled:not-aria-pressed:hover:opacity-100 tw:max-panel:min-h-9.5 tw:max-narrow:min-h-8.5"
+              className={clsx(
+                styles.day,
+                'tw:min-h-10 tw:w-[min(--spacing(10),100%)]',
+                'tw:rounded-full',
+                'tw:justify-self-center tw:relative',
+                'tw:text-body-size tw:font-medium',
+                'tw:data-outside:text-secondary tw:data-outside:font-normal',
+                'tw:disabled:text-disabled tw:disabled:opacity-36',
+                'tw:aria-[current=date]:not-aria-pressed:text-accent tw:aria-[current=date]:font-bold',
+                'tw:aria-pressed:bg-brand tw:aria-pressed:text-inverse tw:aria-pressed:font-semibold',
+                'tw:focus-visible:outline-offset-0',
+                'tw:enabled:not-aria-pressed:hover:bg-selected',
+                'tw:enabled:not-aria-pressed:hover:text-accent',
+                'tw:enabled:not-aria-pressed:hover:opacity-100',
+                'tw:max-panel:min-h-9.5',
+                'tw:max-narrow:min-h-8.5',
+              )}
               disabled={day < low || day > high}
               onClick={() => choose(day)}
             >
@@ -153,5 +177,8 @@ export function CalendarGrid({
 }
 const dateControlsStyle = 'tw:max-narrow:gap-0.5';
 
-const monthButtonClasses =
-  'tw:text-accent tw:w-9.5 tw:enabled:hover:bg-selected tw:enabled:hover:text-accent tw:enabled:hover:opacity-100';
+const monthButtonClasses = clsx(
+  'tw:text-accent',
+  'tw:w-9.5',
+  'tw:enabled:hover:bg-selected tw:enabled:hover:text-accent tw:enabled:hover:opacity-100',
+);

@@ -1,6 +1,10 @@
 import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import {
   Body,
+  Res,
+  UseInterceptors,
+  UploadedFile,
+  ParseFilePipe,
   ForbiddenException,
   Controller,
   Get,
@@ -16,7 +20,12 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiConsumes,
+  ApiProduces,
 } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
+import { VoucherExpenseDto } from '../dto/manual-expense.dto';
 import { ExpenseAudit } from '../entities/expense-audit.entity';
 import {
   ManualExpenseDto,
@@ -67,12 +76,48 @@ export class ExpensesController {
   @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
   @ApiCreatedResponse({ type: Expense })
   createManual(@Body() input: ManualExpenseDto, @CurrentUser() user: User) {
+    return this.register(input, user);
+  }
+  @Post('manual/with-voucher')
+  @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+    }),
+  )
+  @ApiCreatedResponse({ type: Expense })
+  withVoucher(
+    @Body() input: VoucherExpenseDto,
+    @CurrentUser() user: User,
+    @UploadedFile(new ParseFilePipe()) file: Express.Multer.File,
+  ) {
+    return this.register(input, user, file);
+  }
+  @Get(':id/voucher')
+  @RequirePermissions(PERMISSIONS.EXPENSE_VIEW)
+  @ApiProduces('application/octet-stream')
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  async voucher(@Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
+    const data = await this.manualExpenses.voucher(id);
+    res
+      .set('Cache-Control', 'no-store')
+      .set('X-Content-Type-Options', 'nosniff')
+      .attachment('voucher.' + data.voucherName?.split('.').pop())
+      .send(data.voucherData);
+  }
+  /** 普通登记与带凭证登记共用付款权限校验。 */
+  private register(
+    input: ManualExpenseDto,
+    user: User,
+    file?: Express.Multer.File,
+  ) {
     if (
       input.paid !== false &&
       !hasPermission(user.role?.permissions ?? [], PERMISSIONS.DISBURSEMENT_PAY)
     )
       throw new ForbiddenException('登记已付款支出需要登记付款权限');
-    return this.manualExpenses.create(input, user.id);
+    return this.manualExpenses.create(input, user.id, file);
   }
 
   @Post(':id/adjust')

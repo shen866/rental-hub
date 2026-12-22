@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { useId, useState, type ReactElement } from 'react';
 import { TaskDrawer } from '../../src/components/business';
 import Notice from '../../src/components/business/Notice';
@@ -74,7 +75,11 @@ export function FeedbackDemo({
 
         className="tw:[--drawer-max-height:92dvh]"
         bodyClassName="tw:min-h-0 tw:overflow-auto tw:overscroll-contain tw:grid tw:gap-lg tw:py-lg tw:px-(--panel-x)"
-        footerClassName="tw:flex-none tw:bg-surface tw:grid tw:items-center tw:gap-[10px] tw:grid-cols-[1fr_2fr] tw:[border-top:1px_solid_var(--divider)] tw:[padding:10px_var(--panel-x)_var(--bar-bottom)]"
+        footerClassName={clsx(
+          'tw:flex-none tw:grid tw:items-center tw:grid-cols-[1fr_2fr] tw:gap-[10px]',
+          'tw:bg-surface tw:[border-top:1px_solid_var(--divider)]',
+          'tw:[padding:10px_var(--panel-x)_var(--bar-bottom)]',
+        )}
         title="房源筛选"
         onClose={close}
         footer={

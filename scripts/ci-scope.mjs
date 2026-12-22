@@ -12,13 +12,13 @@ export function plan(event, files = []) {
     (pr &&
       (!files.length ||
         files.some(
-          (file) => !/^(apps\/(api|web)\/|docs\/|.*\.md$)/.test(file),
+          (file) => !/^(apps\/(api|client)\/|docs\/|.*\.md$)/.test(file),
         ) ||
         changed(
-          /Dockerfile|\/package.json$|^apps\/api\/(src\/(database|common|shared|config|modules\/(auth|identity|setup))\/|scripts\/|test\/.*setup|.*jest)|^apps\/web\/src\/auth\//,
+          /Dockerfile|\/package.json$|^apps\/api\/(src\/(database|common|shared|config|modules\/(auth|identity|setup))\/|scripts\/|test\/.*setup|.*jest)|^apps\/client\/src\/auth\//,
         )));
   const core = main || full;
-  const web = core || changed(/^apps\/web\//);
+  const web = core || changed(/^apps\/client\//);
   const api = core || changed(/^apps\/api\//);
   const special =
     full ||

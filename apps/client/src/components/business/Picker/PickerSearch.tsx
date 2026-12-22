@@ -1,6 +1,8 @@
+import { clsx } from 'clsx';
 import { type ReactNode } from 'react';
 import { Choice } from '../../ui/Choice/Choice';
 import { SearchField } from '../../ui/SearchField';
+import styles from './PickerSearch.module.css';
 
 /**
  * 选房筛选栏。提供关键词搜索、公寓范围选择，楼层等额外条件由 children 或调用方提供。
@@ -35,7 +37,12 @@ export function PickerSearch({
   return (
     <div
       data-drawer-filters=""
-      className="tw:grid tw:grid-cols-[minmax(0,1fr)_minmax(--spacing(21.5),1fr)] tw:gap-sm tw:pt-md tw:px-lg tw:bg-surface tw:[&:has([aria-haspopup=dialog]:last-child:not([aria-expanded]))]:grid-cols-[minmax(0,1fr)_minmax(--spacing(23),1fr)_auto] tw:[&_[aria-expanded]]:text-label tw:[&_[aria-expanded]]:px-1.5 tw:[&:has([aria-expanded]+[aria-expanded])_input]:[grid-column:1/-1]"
+      className={clsx(
+        styles.filters,
+        'tw:grid tw:grid-cols-[minmax(0,1fr)_minmax(--spacing(21.5),1fr)] tw:gap-sm',
+        'tw:pt-md tw:px-lg',
+        'tw:bg-surface',
+      )}
     >
       <SearchField
         placeholder={placeholder}

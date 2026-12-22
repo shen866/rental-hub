@@ -116,8 +116,7 @@ export class SignTransferLeaseService {
       });
     if (
       !currentMasterLease ||
-      !EFFECTIVE_MASTER_LEASE_STATUSES.includes(currentMasterLease.status) ||
-      currentMasterLease.isTerminating
+      !EFFECTIVE_MASTER_LEASE_STATUSES.includes(currentMasterLease.status)
     )
       throw new BadRequestException('上游拿房合同状态已变化，请刷新后重试');
     const repo = manager.getRepository(Lease);

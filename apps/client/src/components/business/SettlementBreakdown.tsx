@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { money } from '../../lib/money';
 import { Card } from '../ui/Card';
 import { lineClasses } from '../ui/layoutStyles';
@@ -27,7 +28,7 @@ export function SettlementBreakdown({
       {items.map((item) => (
         <div
           key={item.id}
-          className={lineClasses + ' tw:py-sm tw:divider-b tw:tabular-nums'}
+          className={clsx(lineClasses, 'tw:py-sm tw:divider-b tw:tabular-nums')}
         >
           {item.name}
           <strong>{money(item.amount)}</strong>

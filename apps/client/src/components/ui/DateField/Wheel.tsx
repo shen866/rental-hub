@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { useLayoutEffect, useRef, useId, useEffectEvent } from 'react';
 import { pad } from './dates';
 
@@ -61,10 +62,12 @@ export function Wheel({
       role="listbox"
       aria-activedescendant={id + value}
       aria-label={label}
-      className={
-        'tw:h-[calc(5*var(--tick))] tw:overflow-y-auto tw:overscroll-contain tw:snap-y tw:snap-mandatory tw:[scrollbar-width:none] tw:py-[calc(2*var(--tick))] tw:rounded-button tw:touch-pan-y ' +
-        clockWheelStyle
-      }
+      className={clsx(
+        'tw:h-[calc(5*var(--tick))] tw:py-[calc(2*var(--tick))]',
+        'tw:overflow-y-auto tw:overscroll-contain tw:snap-y tw:snap-mandatory',
+        'tw:[scrollbar-width:none] tw:rounded-button tw:touch-pan-y',
+        clockWheelStyle,
+      )}
       tabIndex={0}
       onKeyDown={(e) => {
         const keys: Record<string, number> = {
@@ -83,7 +86,15 @@ export function Wheel({
     >
       {Array.from({ length: count }, (_, n) => (
         <div
-          className="tw:h-[var(--tick)] tw:grid tw:place-items-center tw:[scroll-snap-align:center] tw:text-amount tw:tabular-nums tw:cursor-pointer tw:text-secondary tw:[user-select:none] tw:aria-selected:text-display tw:aria-selected:font-[650] tw:aria-selected:text-accent tw:aria-[disabled=false]:hover:text-accent tw:aria-disabled:opacity-32 tw:aria-disabled:cursor-default"
+          className={clsx(
+            'tw:h-[var(--tick)]',
+            'tw:grid tw:place-items-center',
+            'tw:snap-center tw:cursor-pointer tw:select-none',
+            'tw:text-amount tw:tabular-nums tw:text-secondary',
+            'tw:aria-selected:text-display tw:aria-selected:font-[650] tw:aria-selected:text-accent',
+            'tw:aria-[disabled=false]:hover:text-accent',
+            'tw:aria-disabled:opacity-32 tw:aria-disabled:cursor-default',
+          )}
           key={n}
           role="option"
           id={id + n}
@@ -99,8 +110,8 @@ export function Wheel({
     </div>
   );
 }
-const clockWheelStyle = [
+const clockWheelStyle = clsx(
   'tw:[&::-webkit-scrollbar]:hidden',
   'tw:focus-visible:outline-2 tw:focus-visible:outline-focus tw:focus-visible:-outline-offset-2',
   'tw:low:h-[calc(3_*_var(--tick))] tw:low:py-[var(--tick)]',
-].join(' ');
+);

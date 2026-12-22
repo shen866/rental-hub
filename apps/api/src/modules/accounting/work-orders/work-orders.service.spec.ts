@@ -33,6 +33,7 @@ describe('WorkOrdersService', () => {
       description: '维修水管',
       assigneeId: 'u1',
       assignee: '管家',
+      assignments: [],
       status: initialStatus,
       affectsRental: false,
       expectedCompletionAt: new Date('2026-11-18T10:00:00Z'),
@@ -138,7 +139,11 @@ describe('WorkOrdersService', () => {
     await service.transfer('wo1', 'u2');
     expect(workOrderRepo.update).toHaveBeenCalledWith(
       { id: 'wo1', status: expect.anything() },
-      { assigneeId: 'u2', assignee: '维修员' },
+      {
+        assigneeId: 'u2',
+        assignee: '维修员',
+        assignments: [{ at: expect.any(String), name: '维修员' }],
+      },
     );
   });
 

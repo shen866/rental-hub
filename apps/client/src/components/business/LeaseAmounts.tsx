@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 /** 接收已格式化的指标，未授权和缺失值显示占位符。 */
 export function LeaseAmounts({
   monthlyRent,
@@ -18,7 +19,13 @@ export function LeaseAmounts({
       {Object.entries(amounts).map(([label, amount]) => (
         <div key={label}>
           <small className="tw:text-inverse/85">{label}</small>
-          <strong className="tw:block tw:mt-0.75 tw:text-[clamp(--spacing(3.5),4vw,--spacing(4.5))] tw:leading-[1.25] tw:tracking-section">
+          <strong
+            className={clsx(
+              'tw:block',
+              'tw:mt-0.75',
+              'tw:text-[clamp(--spacing(3.5),4vw,--spacing(4.5))] tw:leading-[1.25] tw:tracking-section',
+            )}
+          >
             {amount ?? '—'}
           </strong>
         </div>

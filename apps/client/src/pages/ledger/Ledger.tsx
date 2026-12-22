@@ -1,27 +1,34 @@
-import { FormChoice } from '../../components/ui/FormPanels';
-import { Button } from '../../components/ui/Controls';
-import { FieldPair, CardGrid, Card } from '../../components/ui/Layout';
+import { clsx } from 'clsx';
+import {
+  ledgerControllerExportJournal,
+  ledgerControllerJournal,
+  ledgerControllerOverview,
+  type ApartmentPeriodResultDto,
+  type MonthlyJournalDto,
+} from '@rental-hub/api-client';
+import { useMutation, useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useQueries, useMutation } from '@tanstack/react-query';
-import {
-  ledgerControllerJournal,
-  ledgerControllerExportJournal,
-  leasesControllerGetById,
-  bookingsControllerList,
-  type MonthlyJournalDto,
-  type JournalEntryDto,
-  type ApartmentPeriodResultDto,
-} from '@rental-hub/api-client';
 import { useScope } from '../../auth/useScope';
-import { useRead, Pager, today } from '../operations/forms';
-import CashRecovery from '../bills/CashRecovery';
-import { BillDetail, PaymentDetail } from '../bills/Details';
-import { ExpenseDetail } from '../expenses/Expenses';
-import { ContractDetail } from '../master-leases/Contracts';
+import { Notice } from '../../components/business';
+import { lineClasses, stackClasses } from '../../components/ui/styles';
+import {
+  Button,
+  Card,
+  Choice,
+  Drawer,
+  Flex,
+  FormItem,
+  Grid,
+  Pager,
+  shiftDay,
+  TextInput,
+} from '../../components/ui';
 import { money } from '../../lib/money';
-import Drawer from '../../components/ui/Drawer';
-import Notice from '../../components/ui/Notice';
+import { today } from '../../lib/operations';
+import CashRecovery from '../bills/CashRecovery';
+import { Source, type Entry } from './Source';
+import styles from './Ledger.module.css';
 
 const columns = {
   到期应收: (r: ApartmentPeriodResultDto) => r.billProgress.receivable,
@@ -31,7 +38,10 @@ const columns = {
   租客押金: (r: ApartmentPeriodResultDto) => r.tenantDepositNet,
   房东押金: (r: ApartmentPeriodResultDto) => r.landlordDepositNet,
 };
+
 const metrics = {
+  实际净流入: (r: ApartmentPeriodResultDto) =>
+    (cents(r.received) - cents(r.paid)) / 100,
   ...columns,
   账期应收: (r: ApartmentPeriodResultDto) => r.receivable,
   账期应付: (r: ApartmentPeriodResultDto) => r.payable,
@@ -40,7 +50,9 @@ const metrics = {
   水电差价: (r: ApartmentPeriodResultDto) => r.utilityDiff,
   核销损失: (r: ApartmentPeriodResultDto) => r.writeOffLoss,
 };
+
 const cents = (n: number) => Math.round(n * 100);
+
 /** 逐项以分复算，缺少汇总、金额或出现未知口径时停止对账。 */
 function agrees({ totals, entries }: MonthlyJournalDto) {
   if (
@@ -60,6 +72,7 @@ function agrees({ totals, entries }: MonthlyJournalDto) {
       ) === cents(read(totals)),
   );
 }
+
 function sum(
   rows: ApartmentPeriodResultDto[],
   read: (r: ApartmentPeriodResultDto) => number,
@@ -67,6 +80,14 @@ function sum(
   return rows.some((r) => read(r) == null)
     ? null
     : rows.reduce((n, r) => n + cents(read(r)), 0) / 100;
+}
+
+function matches(filter: string, category: string) {
+  return (
+    !filter ||
+    filter === category ||
+    (filter === '现金流水' && ['经营实收', '经营实付'].includes(category))
+  );
 }
 function csvCell(value: string) {
   return (
@@ -78,6 +99,7 @@ function csvCell(value: string) {
     '"'
   );
 }
+
 /** 保留组合、单栋与筛选维度，原单标识只来自本次授权返回值。 */
 function download(
   period: string,
@@ -108,7 +130,7 @@ function download(
         '',
       ]);
     for (const e of j.entries)
-      if (!category || category === e.category)
+      if (matches(category, e.category))
         table.push([
           ...prefix,
           e.category,
@@ -143,69 +165,7 @@ function download(
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-type Entry = JournalEntryDto & { id: string; name: string };
-/** 原单抽屉与报表共享权限绑定；下钻不会重置账期、筛选或页码。 */
-function Source({ entry }: { entry: Entry }) {
-  const { id, sourceType, sourceId } = entry;
-  const [fee, select] = useState('');
-  const [expense, change] = useState(sourceId);
-  const lease = useRead(
-    id,
-    ['leaseSource', sourceId],
-    (r) => leasesControllerGetById(sourceId, r),
-    sourceType === 'lease',
-  );
-  const booking = useRead(
-    id,
-    ['bookingSource', sourceId],
-    (r) => bookingsControllerList({ bookingId: sourceId }, r),
-    sourceType === 'booking',
-  );
-  if (fee || sourceType === 'bill')
-    return (
-      <BillDetail
-        id={id}
-        key={fee || sourceId}
-        item={fee || sourceId}
-        inspect={select}
-      />
-    );
-  if (sourceType === 'payment')
-    return <PaymentDetail id={id} item={sourceId} inspect={select} />;
-  if (sourceType === 'expense')
-    return (
-      <ExpenseDetail id={id} key={expense} item={expense} inspect={change} />
-    );
-  if (sourceType === 'master')
-    return <ContractDetail id={id} item={sourceId} />;
-  if (lease.error || booking.error)
-    return <Notice error={lease.error ?? booking.error} />;
-  const b = booking.data?.items[0];
-  return (
-    <>
-      {lease.data && (
-        <>
-          <h3>
-            {lease.data.ref} · {lease.data.room.roomNo} ·{' '}
-            {lease.data.tenant.name}
-          </h3>
-          {lease.data.deposits.map((d) => (
-            <p key={d.id}>
-              已收 {money(d.paidAmount)} · 已退 {money(d.refundedAmount)} · 抵扣{' '}
-              {money(d.deductedAmount)}
-            </p>
-          ))}
-        </>
-      )}
-      {b && (
-        <p>
-          {b.roomLabel} · {b.contactName} · 定金 {money(b.depositAmount)}
-        </p>
-      )}
-      <small>原单 {sourceId}</small>
-    </>
-  );
-}
+
 /** 每栋独立加载，缺失或复算不符不生成合计。导出时再次校验权限和快照。 */
 export default function Ledger() {
   const { scope, label, can, refresh } = useScope();
@@ -213,7 +173,10 @@ export default function Ledger() {
   const period = params.get('period') ?? today().slice(0, 7);
   const apt = params.get('apt') ?? '';
   const category =
-    Object.keys(columns).find((k) => k === params.get('category')) ?? '';
+    [...Object.keys(columns), '现金流水'].find(
+      (k) => k === params.get('category'),
+    ) ?? '';
+  const [past, showPast] = useState(false);
   const [page, go] = useState(1);
   const [entry, open] = useState<Entry>();
   const apartments = scope.apartments.filter(
@@ -225,6 +188,28 @@ export default function Ledger() {
     else params.delete(key);
     set(params, { replace: true });
   }
+  const months: string[] = [];
+  if (past && /^\d{4}-(0[1-9]|1[0-2])$/.test(period)) {
+    for (let i = 0; i < 3; i++)
+      months.push(shiftDay((months.at(-1) ?? period) + '-01', -1).slice(0, 7));
+  }
+  const history = useQueries({
+    queries: months.map((month) => ({
+      queryKey: [...scope.queryKey, 'ledgerPast', apt, month],
+      queryFn: async () =>
+        Promise.all(
+          apartments.map(
+            async (a) =>
+              (
+                await ledgerControllerOverview(
+                  { period: month },
+                  (await scope.enter(a.apartmentId)).request,
+                )
+              ).data,
+          ),
+        ),
+    })),
+  });
   const queries = useQueries({
     queries: apartments.map((a) => ({
       queryKey: [...scope.queryKey, a.apartmentId, 'journal', period],
@@ -259,7 +244,7 @@ export default function Ledger() {
         name: label(j.totals.apartmentId, j.totals.apartmentName),
       })),
     )
-    .filter((e) => !category || category === e.category)
+    .filter((e) => matches(category, e.category))
     .sort((a, b) => b.day.localeCompare(a.day));
   const allowed = apartments.every((a) => can(a.apartmentId, 'data:export'));
   const exporting = useMutation({
@@ -285,34 +270,31 @@ export default function Ledger() {
   });
   if (!scope.apartments.length) return <Notice message="暂无经营报表权限" />;
   return (
-    <div className="stack">
-      <FieldPair>
-        <label>
-          经营账期
-          <input
-            type="month"
-            value={period}
-            disabled={exporting.isPending}
-            onChange={(e) => filter('period', e.target.value)}
-          />
-        </label>
-        <div className="controlField">
-          报表范围
-          <FormChoice
-            fieldTitle="报表范围"
+    <Flex direction="column" gap="card-gap">
+      <Grid columns={2}>
+        <TextInput
+          label="经营账期"
+          type="month"
+          value={period}
+          disabled={exporting.isPending}
+          onChange={(e) => filter('period', e.target.value)}
+        />
+        <FormItem label="报表范围">
+          <Choice
+            label="报表范围"
             value={apt}
             disabled={exporting.isPending}
-            onChange={(e) => filter('apt', e.target.value)}
-          >
-            <option value="">全部授权公寓</option>
-            {scope.apartments.map((a) => (
-              <option key={a.apartmentId} value={a.apartmentId}>
-                {label(a.apartmentId, a.name)}
-              </option>
-            ))}
-          </FormChoice>
-        </div>
-      </FieldPair>
+            onChange={(next) => filter('apt', next)}
+            options={[
+              { value: '', label: '全部授权公寓' },
+              ...scope.apartments.map((a) => ({
+                value: a.apartmentId,
+                label: label(a.apartmentId, a.name),
+              })),
+            ]}
+          />
+        </FormItem>
+      </Grid>
       {apartments.map((member) => (
         <CashRecovery key={member.membershipId} member={member} />
       ))}
@@ -323,20 +305,51 @@ export default function Ledger() {
         />
       )}
       {!apartments.length && <Notice message="原公寓不可用，请重新选择" />}
-      <section className="hero stack">
-        <div className="line">
+      <section
+        className={clsx(
+          stackClasses,
+          'tw:bg-fin tw:rounded-card',
+          'tw:p-card-pad',
+          'tw:text-inverse tw:wrap-anywhere',
+          'tw:[&_small]:text-inverse',
+          'tw:[&_button]:text-inverse',
+        )}
+      >
+        {ready && (
+          <>
+            <div>
+              经营毛利 · {period}
+              <strong className="tw:block tw:text-headline">
+                {money(sum(totals, metrics.经营毛利))}
+              </strong>
+            </div>
+            <Grid columns={2}>
+              {(
+                ['账期应收', '账期应付', '实际净流入', '核销损失'] as const
+              ).map((k) => (
+                <div key={k}>
+                  {k}
+                  <strong className="tw:block tw:text-section-title">
+                    {money(sum(totals, metrics[k]))}
+                  </strong>
+                </div>
+              ))}
+            </Grid>
+          </>
+        )}
+        <Flex align="center" justify="space-between" gap="sm" wrap>
           <h2>
             {ready ? '月结核对一致' : '待核对'} · {totals.length}/
             {apartments.length} 栋
           </h2>
           <Button
-            variant="link"
+            appearance="link"
             disabled={!ready || !allowed || exporting.isPending}
             onClick={() => exporting.mutate()}
           >
             导出月报
           </Button>
-        </div>
+        </Flex>
         {!allowed && <small>所选公寓未全部授权导出</small>}
         {exporting.error && (
           <Notice
@@ -345,26 +358,119 @@ export default function Ledger() {
           />
         )}
         {ready && (
-          <div className="facts">
-            {Object.entries(metrics).map(([name, read]) => {
-              const value = sum(totals, read);
-              return (
-                <div key={name}>
-                  {name}
-                  <strong>{value == null ? '缺失' : money(value)}</strong>
-                </div>
-              );
-            })}
+          <div
+            className={clsx(
+              'tw:grid tw:grid-cols-[repeat(auto-fit,minmax(min(var(--ledger-column-min),100%),1fr))]',
+              'tw:gap-card-gap',
+            )}
+          >
+            {Object.entries(metrics)
+              .filter(
+                ([key]) =>
+                  ![
+                    '经营毛利',
+                    '账期应收',
+                    '账期应付',
+                    '实际净流入',
+                    '核销损失',
+                  ].includes(key),
+              )
+              .map(([name, read]) => {
+                const value = sum(totals, read);
+                return (
+                  <div key={name}>
+                    {name}
+                    <strong className="tw:block tw:text-amount tw:tabular-nums tw:mt-xs">
+                      {value == null ? '缺失' : money(value)}
+                    </strong>
+                  </div>
+                );
+              })}
           </div>
         )}
         <small>
           到期按交租日，经营收付按上海实际发生月，退款与冲正记负数。押金单列期末余额，毛利按费用归属期计算。
         </small>
       </section>
-      <CardGrid>
+      <Flex wrap gap="sm">
+        {['成本与支出', '现金流水', '历史月报'].map((k, i) => (
+          <Button
+            key={k}
+            appearance="soft"
+            disabled={!ready || exporting.isPending}
+            onClick={() => {
+              if (i === 2) showPast(true);
+              else {
+                filter('category', i ? '现金流水' : '到期应付');
+                document
+                  .getElementById('journal-details')
+                  ?.scrollIntoView({ block: 'center' });
+              }
+            }}
+          >
+            {k}
+          </Button>
+        ))}
+      </Flex>
+      {past && (
+        <Drawer title="历史月报" onClose={() => showPast(false)}>
+          {history.map((q, i) => (
+            <Card
+              key={months[i]}
+              className="tw:[--card-background:var(--fin)] tw:text-inverse tw:[&_button]:text-inverse"
+              stack
+            >
+              <h3>{months[i]}</h3>
+              {q.error ? (
+                <Notice
+                  error={q.error}
+                  busy={q.isFetching}
+                  retry={() => void q.refetch()}
+                />
+              ) : q.data && !q.isFetching ? (
+                <>
+                  <strong>
+                    经营毛利{' '}
+                    {money(
+                      q.data.reduce((v, r) => v + cents(r.grossProfit), 0) /
+                        100,
+                    )}
+                  </strong>
+                  <span>
+                    收入{' '}
+                    {money(
+                      q.data.reduce((v, r) => v + cents(r.receivable), 0) / 100,
+                    )}{' '}
+                    · 成本{' '}
+                    {money(
+                      q.data.reduce((v, r) => v + cents(r.payable), 0) / 100,
+                    )}
+                  </span>
+                  <Button
+                    appearance="link"
+                    onClick={() => {
+                      showPast(false);
+                      filter('period', months[i]);
+                    }}
+                  >
+                    查看月报
+                  </Button>
+                </>
+              ) : (
+                <small>核对中…</small>
+              )}
+            </Card>
+          ))}
+        </Drawer>
+      )}
+      <Grid>
         {totals.map((t) => (
           <Card stack key={t.apartmentId}>
             <h3>{label(t.apartmentId, t.apartmentName)}</h3>
+            <strong>
+              经营毛利 {money(t.grossProfit)} · 净流入{' '}
+              {money(metrics.实际净流入(t))}
+            </strong>
             <span>
               到期应收 {money(t.billProgress.receivable)} · 应付{' '}
               {money(t.billProgress.payable)}
@@ -377,33 +483,33 @@ export default function Ledger() {
               {t.vacancyCost == null ? '缺失' : money(t.vacancyCost)}
             </span>
             <Button
-              variant="link"
+              appearance="link"
               onClick={() => filter('apt', apt ? '' : t.apartmentId)}
             >
               {apt ? '返回组合' : '按栋查看'}
             </Button>
           </Card>
         ))}
-      </CardGrid>
-      <div className="controlField">
-        经营明细
-        <FormChoice
-          fieldTitle="经营明细"
+      </Grid>
+      <div id="journal-details" />
+      <FormItem label="经营明细">
+        <Choice
+          label="经营明细"
           value={category}
           disabled={exporting.isPending}
-          onChange={(e) => filter('category', e.target.value)}
-        >
-          <option value="">全部明细</option>
-          {Object.keys(columns).map((k) => (
-            <option key={k}>{k}</option>
-          ))}
-        </FormChoice>
-      </div>
+          onChange={(next) => filter('category', next)}
+          options={[
+            { value: '', label: '全部明细' },
+            { value: '现金流水', label: '现金流水' },
+            ...Object.keys(columns).map((k) => ({ value: k, label: k })),
+          ]}
+        />
+      </FormItem>
       <Card>
         {entries.slice((page - 1) * 20, page * 20).map((e, i) => (
-          <div className="entry line" key={i}>
+          <div className={clsx(lineClasses, styles.entry)} key={i}>
             <div>
-              <strong>
+              <strong className="tw:tabular-nums">
                 {e.category} · {money(e.amount)}
               </strong>
               <p>
@@ -412,14 +518,14 @@ export default function Ledger() {
               </p>
             </div>
             {e.sourceId && (
-              <Button variant="link" onClick={() => open(e)}>
+              <Button appearance="link" onClick={() => open(e)}>
                 查看原单
               </Button>
             )}
           </div>
         ))}
       </Card>
-      <Pager page={page} set={go} total={entries.length} />
+      <Pager page={page} onPageChange={go} total={entries.length} />
       {entry && (
         <Drawer
           title={entry.name + ' · ' + entry.category}
@@ -432,6 +538,6 @@ export default function Ledger() {
           <Source entry={entry} />
         </Drawer>
       )}
-    </div>
+    </Flex>
   );
 }

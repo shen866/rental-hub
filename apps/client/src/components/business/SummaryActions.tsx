@@ -1,9 +1,15 @@
+import { clsx } from 'clsx';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, Drawer } from '../ui';
 
-const iconStyle =
-  'tw:size-hit tw:rounded-full tw:bg-inverse/15 tw:text-inverse tw:hover:bg-inverse/30 tw:focus-visible:outline-2 tw:focus-visible:outline-inverse';
+const iconStyle = clsx(
+  'tw:size-hit',
+  'tw:rounded-full tw:bg-inverse/15',
+  'tw:text-inverse',
+  'tw:hover:bg-inverse/30',
+  'tw:focus-visible:outline-2 tw:focus-visible:outline-inverse',
+);
 
 /**
  * 摘要操作。查看和编辑入口放在 DetailSummary 的 actions 中。

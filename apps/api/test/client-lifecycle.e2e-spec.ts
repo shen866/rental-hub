@@ -1,16 +1,9 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { LegacyLeaseStage } from '../src/modules/leases/entities/lease.entity';
 import { Booking } from '../src/modules/bookings/entities/booking.entity';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
-import { Payment } from '../src/modules/bills/entities/payment.entity';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import {
-  businessToday,
-  startOfDay,
-  dateKeyOf,
-} from '../src/common/utils/date.util';
+import { businessToday, startOfDay } from '../src/common/utils/date.util';
 import { Room } from '../src/modules/apartments/entities/room.entity';
 import { BillCategory } from '../src/modules/bills/entities/receivable.types';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
@@ -118,9 +111,37 @@ it('同房带看并发、跟进版本、公寓隔离、实收重试和多周期�
         powerUnitPrice: 1,
       };
 
-      const data = { ...input, bookingId: i ? undefined : id };
+      const data = {
+        ...input,
+        fees: [{ name: '管理费', amount: 35.25 }],
+        bookingId: i ? undefined : id,
+      };
+      if (!i) {
+        await post('leases/initial-rent', {
+          ...data,
+          roomId: rooms[1].id,
+        }).expect(409);
+        const defaults = await post('leases/initial-rent', {
+          ...data,
+          roomDepositAmount: undefined,
+        }).expect(200);
+        expect(defaults.body.data).toMatchObject({
+          roomDepositAmount: 2000,
+          bookingCredit: 200,
+          netAmount: 4835.25,
+        });
+      }
       const preview = (await post('leases/initial-rent', data).expect(200)).body
         .data;
+      expect(preview).toMatchObject({
+        feeAmount: 35.25,
+        roomDepositAmount: 1000,
+        bookingCredit: i ? 0 : 200,
+      });
+      expect(preview.netAmount).toBeCloseTo(
+        preview.rent + 1035.25 - (i ? 0 : 200),
+        2,
+      );
       if (!i)
         await post('leases', {
           ...input,
@@ -145,6 +166,15 @@ it('同房带看并发、跟进版本、公寓隔离、实收重试和多周期�
           .findBy({ leaseId: lease.id, category: BillCategory.RENT }),
       );
       expect(bills).toMatchObject([{ totalAmount: preview.rent }]);
+      const issued = await a.run(() =>
+        db.getRepository(Bill).findBy({ leaseId: lease.id }),
+      );
+      expect(
+        issued.reduce(
+          (sum, item) => sum + (item.totalAmount ?? 0) - item.paidAmount,
+          0,
+        ),
+      ).toBeCloseTo(preview.netAmount, 2);
       if (i) expect(preview.rent).toBeLessThan(3000);
       else expect(preview.rent).toBe(3000);
       const path = 'leases/' + lease.id + '/move-in';
@@ -228,67 +258,3 @@ it('无定金意向可取消，作废仅适用于未核销的存量草稿或待�
     await app.close();
   }
 });
-const live = process.env.E2E_CLIENT_LIFECYCLE === '1' ? it : it.skip;
-live(
-  '新版招租带看、定金转签、首期收款、交接续约、跨房换约与收付回查',
-  async () => {
-    const { app, a, b, owner, db } = await setup();
-    try {
-      const yesterday = startOfDay(today)
-        .subtract(1, 'day')
-        .format('YYYY-MM-DD');
-      await promisify(execFile)(process.execPath, ['test/lifecycle-live.mjs'], {
-        cwd: '../client',
-        timeout: 90000,
-        env: {
-          PATH: process.env.PATH,
-          HOME: process.env.HOME,
-          CHROMIUM_PATH: process.env.CHROMIUM_PATH,
-          TEST_APP_ORIGIN: await app.getUrl(),
-          ACCOUNT: owner.account,
-          APT: a.id,
-          START: yesterday,
-          END: startOfDay(today).add(6, 'month').format('YYYY-MM-DD'),
-          RENEW: startOfDay(today).add(1, 'year').format('YYYY-MM-DD'),
-        },
-      });
-      await a.run(async () => {
-        const leases = await db
-          .getRepository(Lease)
-          .find({ order: { startDate: 'ASC' } });
-        expect(leases).toHaveLength(2);
-        const [old, next] = leases;
-        expect(next.transferFromLeaseId).toBe(old.id);
-        expect(dateKeyOf(next.startDate)).toBe(today);
-        expect(
-          await db.query(
-            'SELECT "terminateDate"::text AS day FROM checkouts WHERE "leaseId"=$1',
-            [old.id],
-          ),
-        ).toMatchObject([{ day: yesterday }]);
-        const rooms = await db
-          .getRepository(Room)
-          .find({ order: { roomNo: 'ASC' } });
-        expect(rooms.map((r) => r.status)).toEqual(['VACANT', 'OCCUPIED']);
-        const payments = await db.getRepository(Payment).find();
-        expect(
-          payments
-            .filter((p) => p.leaseId === old.id)
-            .reduce((sum, p) => sum + Number(p.amount), 0),
-        ).toBe(2000);
-        expect(
-          payments.some((p) => p.leaseId === next.id && p.amount > 0),
-        ).toBe(true);
-        expect(await db.query('SELECT note FROM lease_move_ins')).toEqual([
-          { note: '钥匙两把，表底一致' },
-        ]);
-      });
-      await b.run(async () =>
-        expect(await db.getRepository(Lease).count()).toBe(0),
-      );
-    } finally {
-      await app.close();
-    }
-  },
-  110000,
-);

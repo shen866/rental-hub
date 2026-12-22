@@ -30,19 +30,13 @@ export class ApartmentManagementService {
         deliveredAt: Date | null;
         exitMethod: string | null;
         status: string;
-        isTerminating: boolean;
       }[]
     >(
-      `SELECT m."deliveredAt",m."exitMethod",m.status,m."isTerminating" FROM apartment_management r
+      `SELECT m."deliveredAt",m."exitMethod",m.status FROM apartment_management r
        JOIN master_leases m ON m.id=r."currentMasterLeaseId" WHERE r."apartmentId"=$1 FOR UPDATE OF m`,
       [contract.apartmentId],
     );
-    if (
-      previous &&
-      (previous.status !== 'EXPIRED' ||
-        previous.exitMethod ||
-        previous.isTerminating)
-    )
+    if (previous && (previous.status !== 'EXPIRED' || previous.exitMethod))
       throw new ConflictException('公寓当前合同尚未到期或正在办理退出');
     await manager.query(
       `INSERT INTO apartment_management ("apartmentId","currentMasterLeaseId") VALUES ($1,$2)
@@ -63,7 +57,7 @@ export class ApartmentManagementService {
     return this.db.transaction(async (manager) => {
       const contract = await this.lockCurrent(manager, id);
       if (contract.takenOverAt) return;
-      if (contract.exitMethod || contract.isTerminating)
+      if (contract.exitMethod)
         throw new ConflictException('退出办理中，无法确认接管');
       await manager
         .getRepository(MasterLease)
@@ -83,8 +77,8 @@ export class ApartmentManagementService {
         Number(contract.exitExpense) === expense
       )
         return;
-      if (contract.performanceStatus === 'ENDED' || contract.isTerminating)
-        throw new ConflictException('合同已结束或仍有清退任务在执行');
+      if (contract.performanceStatus === 'ENDED')
+        throw new ConflictException('合同已结束');
       if (exitedAt.getTime() > Date.now())
         throw new BadRequestException('退出时间不能晚于当前时间');
       await this.leases.terminateForApartmentExit(

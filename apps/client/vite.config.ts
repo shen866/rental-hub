@@ -13,7 +13,8 @@ export default defineConfig(({ mode }) => {
     base,
     plugins: [react(), tailwindcss()],
     server: {
-      port: Number(env.CLIENT_HTTP_PORT || 5179),
+      host: env.DOCKERIZED === 'true',
+      port: Number(env.WEB_HTTP_PORT || 5178),
       strictPort: true,
       preTransformRequests: false,
       proxy: {

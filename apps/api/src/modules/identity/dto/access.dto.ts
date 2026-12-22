@@ -1,3 +1,4 @@
+import { StrongPassword } from '../../../common/decorators/strong-password.decorator';
 import {
   IsUUID,
   IsOptional,
@@ -106,6 +107,11 @@ export class CredentialDto {
 }
 export class ReasonDto {
   @IsString() @Matches(/\S/) @MaxLength(300) reason: string;
+}
+export class CreatePlatformUserDto extends ReasonDto {
+  @IsString() @Matches(/^[a-zA-Z][a-zA-Z0-9_.-]{2,49}$/) account: string;
+  @IsString() @Matches(/\S/) @MaxLength(50) username: string;
+  @StrongPassword() password: string;
 }
 export class ToggleDto extends ReasonDto {
   @IsBoolean() enabled: boolean;
@@ -244,6 +250,8 @@ export class AcceptInvitationDto {
   @IsString() @Matches(/^[a-f0-9]{64}$/) token: string;
 }
 export class InvitationDto {
+  /** 受邀岗位当前可授予的权限并集，不包含单独委派的成员管理权。 */
+  permissions: string[];
   id: string;
   name: string;
   address: string;

@@ -1,6 +1,15 @@
 import { datedTermOn } from '../../../common/utils/dated-rates';
-import { businessToday } from '../../../common/utils/date.util';
-import { rentChangesForVersion } from '../entities/lease.entity';
+import {
+  businessToday,
+  startOfDay,
+  dateKeyOf,
+} from '../../../common/utils/date.util';
+import {
+  rentChangesForVersion,
+  canSettleLease,
+  monthlyLeaseAmount,
+  leaseRentOn,
+} from '../entities/lease.entity';
 import {
   BadRequestException,
   Injectable,
@@ -31,6 +40,40 @@ export class RenewLeaseService {
     private readonly dataSource: DataSource,
     private readonly leasesService: LeasesService,
   ) {}
+  /** 按实际合同和拿房期限给出续租日期范围，月租与提交时使用相同的折算规则。 */
+  async preview(leaseId: string) {
+    const lease = await this.leasesService.getById(leaseId);
+    if (
+      !lease.endDate ||
+      lease.hasExpired ||
+      lease.status !== LeaseStatus.ACTIVE ||
+      !canSettleLease(lease)
+    )
+      throw new BadRequestException('仅未过期的固定租约可以续租');
+    if (lease.plannedTransferDate)
+      throw new BadRequestException('请先取消换房预约再续租');
+    const today = businessToday();
+    const end = startOfDay(lease.endDate);
+    const minimumEndDate = end.add(1, 'day').format('YYYY-MM-DD');
+    const master = await this.leasesService.assertWithinMasterLease(
+      lease.room,
+      dateKeyOf(lease.startDate) > today ? lease.startDate : today,
+      null,
+    );
+    const maximumEndDate = dateKeyOf(master.endDate);
+    if (maximumEndDate < minimumEndDate)
+      throw new BadRequestException('拿房合同期限不足，请先续签拿房合同');
+    const suggested = end.add(1, 'year').format('YYYY-MM-DD');
+    return {
+      currentEndDate: dateKeyOf(lease.endDate),
+      minimumEndDate,
+      maximumEndDate,
+      suggestedEndDate: suggested > maximumEndDate ? maximumEndDate : suggested,
+      monthlyRent: monthlyLeaseAmount(lease, today, leaseRentOn(lease, today)),
+      checkoutDate: lease.checkoutPlan?.terminateDate,
+    };
+  }
+
   /** 延长同一份合同并保留条款变更记录。 */
   async execute(leaseId: string, dto: RenewLeaseDto, operatorId: string) {
     const lease = await findManagedLease(leaseId, this.dataSource.manager);
@@ -52,20 +95,7 @@ export class RenewLeaseService {
       throw new BadRequestException(
         '原合同续约保留原押金，请通过押金业务办理差额',
       );
-    await this.leasesService.applyRenewal(
-      lease.id,
-      {
-        endDate: dto.endDate,
-        rentCycle: dto.rentCycle,
-        paymentDay: dto.paymentDay,
-        rentAmount: dto.rentAmount,
-        fees: dto.fees,
-        waterUnitPrice: dto.waterUnitPrice,
-        powerUnitPrice: dto.powerUnitPrice,
-        autoRenew: dto.autoRenew,
-      },
-      operatorId,
-    );
+    await this.leasesService.applyRenewal(lease.id, dto, operatorId);
     return { leaseId: lease.id, carried: [] };
   }
 }

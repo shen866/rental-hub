@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import {
   Column,
   VirtualColumn,
@@ -13,6 +14,17 @@ import { decimalTransformer } from '../../../shared/database/decimal.transformer
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 import { Checkout } from '../../inspections/entities/checkout.entity';
 import { TerminationReason } from '../../../shared/termination-reason.enum';
+
+/** 原账单只核销剩余部分，撤销无现金结算时须恢复原抵扣和金额锁。 */
+export class MergedCheckoutBill {
+  billId: string;
+  ref: string;
+  name: string;
+  amount: number;
+  previousOffset: number;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  previousLock: string | null;
+}
 
 /** 清算单状态 */
 export enum SettlementStatus {
@@ -37,6 +49,13 @@ export class Settlement {
 
   @Column()
   checkoutId: string;
+
+  @ApiProperty({
+    type: [MergedCheckoutBill],
+    description: '本次合并结清的原账单余额',
+  })
+  @Column({ type: 'jsonb', default: () => "'[]'::jsonb" })
+  mergedBills: MergedCheckoutBill[];
 
   @VirtualColumn({
     type: 'uuid',

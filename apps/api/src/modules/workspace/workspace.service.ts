@@ -1,5 +1,7 @@
+import { Apartment } from '../apartments/entities/apartment.entity';
 import {
   ConflictException,
+  BadRequestException,
   HttpException,
   Injectable,
   Logger,
@@ -37,6 +39,8 @@ type Scope = Awaited<
   ReturnType<OperatingScopeService['resolve']>
 >['scopes'][number];
 type ReadContext = {
+  apartmentName: string;
+  apartmentId: string;
   manager: EntityManager;
   permissions: string[];
   window: QueryWindow;
@@ -67,15 +71,15 @@ export class WorkspaceService {
       query,
       'summary',
       [ROOM_VIEW, LEASE_VIEW, BILL_VIEW],
-      async ({ manager, window, permissions, today }) => {
+      async ({ apartmentId, manager, window, permissions, today }) => {
+        const profile = hasPermission(permissions, PERMISSIONS.APARTMENT_VIEW)
+          ? await manager.getRepository(Apartment).findOneOrFail({
+              where: { id: apartmentId },
+              select: { address: true, status: true },
+            })
+          : undefined;
         const rooms = hasPermission(permissions, ROOM_VIEW)
-          ? await this.roomStates.window(
-              manager,
-              window,
-              permissions,
-              today,
-              false,
-            )
+          ? await this.roomStates.summary(manager, window.keyword, today)
           : undefined;
         const leases = hasPermission(permissions, LEASE_VIEW)
           ? await this.leaseData.window(manager, window, today, 'OCCUPIED')
@@ -89,6 +93,8 @@ export class WorkspaceService {
             )
           : undefined;
         return {
+          profile,
+          occupiedRooms: rooms?.occupied,
           rooms: rooms?.total,
           vacant: rooms?.vacant,
           occupiedLeases: leases?.total,
@@ -99,16 +105,22 @@ export class WorkspaceService {
         };
       },
     );
-    const apartments = success.map(({ label, result }) => ({
-      ...label,
-      ...result,
-    }));
-    const sum = (key: keyof (typeof success)[number]['result']) =>
-      apartments.reduce((n, a) => n + (a[key] ?? 0), 0);
+    const apartments = success.map(
+      ({ label, result: { profile, ...result } }) => ({
+        ...label,
+        address: profile?.address,
+        status: profile?.status,
+        ...result,
+      }),
+    );
+    const sum = (
+      key: Exclude<keyof (typeof success)[number]['result'], 'profile'>,
+    ) => apartments.reduce((n, a) => n + (a[key] ?? 0), 0);
     return {
       ...coverage,
       apartments,
       rooms: sum('rooms'),
+      occupiedRooms: sum('occupiedRooms'),
       vacant: sum('vacant'),
       occupiedLeases: sum('occupiedLeases'),
       expiring: sum('expiring'),
@@ -155,16 +167,39 @@ export class WorkspaceService {
     user: User,
     query: WorkspaceLeasesQueryDto,
   ): Promise<WorkspaceLeasesDto> {
+    const ledger = ['DEPOSITS', 'HELD', 'RETURNED', 'UNCHARGED'].includes(
+      query.view ?? '',
+    );
     const data = await this.read(
       user,
       query,
       'leases',
       LEASE_VIEW,
-      ({ manager, window, today }) =>
-        this.leaseData.window(manager, window, today, query.view ?? 'OCCUPIED'),
+      ({ manager, window, today, permissions, apartmentName }) =>
+        this.leaseData.window(
+          manager,
+          window.keyword &&
+            apartmentName.toLowerCase().includes(window.keyword.toLowerCase())
+            ? { ...window, keyword: undefined }
+            : window,
+          today,
+          query.view ?? 'OCCUPIED',
+          ledger && hasPermission(permissions, PERMISSIONS.DEPOSIT_VIEW),
+        ),
     );
     return {
       ...mergePage(data),
+      expiringSoon: data.success.reduce((n, s) => n + s.result.expiringSoon, 0),
+      ...(ledger
+        ? {
+            roomTotal: addMoney(
+              ...data.success.map((s) => s.result.roomTotal ?? 0),
+            ),
+            keyTotal: addMoney(
+              ...data.success.map((s) => s.result.keyTotal ?? 0),
+            ),
+          }
+        : {}),
       expiring: data.success.reduce((n, s) => n + s.result.expiring, 0),
       plannedCheckouts: data.success.reduce((n, s) => n + s.result.planned, 0),
     };
@@ -175,6 +210,8 @@ export class WorkspaceService {
     user: User,
     query: WorkspaceStatementsQueryDto,
   ): Promise<WorkspaceStatementsDto> {
+    if (query.from && query.to && query.from > query.to)
+      throw new BadRequestException('起始日期不能晚于截止日期');
     const view =
       query.view === 'ALL'
         ? undefined
@@ -184,8 +221,23 @@ export class WorkspaceService {
       query,
       'statements',
       BILL_VIEW,
-      ({ manager, window }) =>
-        this.statementData.window(manager, window, query.billingMonth, view),
+      ({ manager, window, apartmentName, today }) =>
+        this.statementData.window(
+          manager,
+          window.keyword &&
+            apartmentName.toLowerCase().includes(window.keyword.toLowerCase())
+            ? { ...window, keyword: undefined }
+            : window,
+          query.billingMonth,
+          view,
+          {
+            from: query.from,
+            to: query.to,
+            kind: query.kind,
+            leaseId: query.leaseId,
+            today,
+          },
+        ),
     );
     return {
       ...mergePage(data),
@@ -280,7 +332,14 @@ export class WorkspaceService {
     try {
       const result = await businessContext.run(scope.context, () =>
         this.db.transaction('REPEATABLE READ', (manager) =>
-          load({ manager, permissions: scope.permissions, window, today }),
+          load({
+            apartmentName: scope.name,
+            apartmentId: scope.apartmentId,
+            manager,
+            permissions: scope.permissions,
+            window,
+            today,
+          }),
         ),
       );
       return { label, result, ok: true as const };

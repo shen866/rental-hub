@@ -1,3 +1,4 @@
+import { sniffFileContentType } from '../../../common/utils/file-signature';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
@@ -10,7 +11,6 @@ import {
   LeaseContractsService,
   MAX_CONTRACT_FILE_SIZE,
   MAX_CONTRACTS_PER_SIDE,
-  sniffImageContentType,
 } from './lease-contracts.service';
 
 /** 1x1 透明 PNG 的最小字节（魔数 + IHDR 结构） */
@@ -82,9 +82,22 @@ describe('LeaseContractsService', () => {
     service = module.get(LeaseContractsService);
   });
 
-  it('sniffImageContentType：识别 png/jpeg/webp，拒绝非图片内容', () => {
-    expect(sniffImageContentType(PNG_MAGIC)).toBe('image/png');
-    expect(sniffImageContentType(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe(
+  it('校验 PDF 首尾标记与声明类型', async () => {
+    const buffer = Buffer.from('%PDF-1.7\n%%EOF');
+    expect(sniffFileContentType(buffer)).toBe('application/pdf');
+    expect(sniffFileContentType(buffer.subarray(0, 8))).toBeNull();
+    await expect(
+      service.upload('lease1', LeaseContractSide.TENANT, {
+        ...pngFile(),
+        buffer,
+        size: buffer.length,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('sniffFileContentType：识别 png/jpeg/webp，拒绝纯文本', () => {
+    expect(sniffFileContentType(PNG_MAGIC)).toBe('image/png');
+    expect(sniffFileContentType(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe(
       'image/jpeg',
     );
     const webp = Buffer.concat([
@@ -93,8 +106,8 @@ describe('LeaseContractsService', () => {
       Buffer.from('WEBP'),
       Buffer.alloc(4),
     ]);
-    expect(sniffImageContentType(webp)).toBe('image/webp');
-    expect(sniffImageContentType(Buffer.from('plain text'))).toBeNull();
+    expect(sniffFileContentType(webp)).toBe('image/webp');
+    expect(sniffFileContentType(Buffer.from('plain text'))).toBeNull();
   });
 
   it('上传：保存文件并返回不含 data 的响应', async () => {

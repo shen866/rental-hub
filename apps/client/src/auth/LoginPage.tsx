@@ -1,17 +1,38 @@
-import { Button } from '../components/ui/Controls';
-import { TextInput } from '../components/ui/Inputs';
-import { useState, type FormEvent } from 'react';
-import AccountAccess, { type AccessMode } from './AccountAccess';
+import { clsx } from 'clsx';
 import { ApiError, useAuthControllerLogin } from '@rental-hub/api-client';
 import { AppOutline } from 'antd-mobile-icons';
+import { useState, type FormEvent } from 'react';
+import {
+  lineClasses,
+  stackLayoutClasses,
+  surfaceClasses,
+} from '../components/ui/styles';
+import { Button, FormStack, TextInput } from '../components/ui';
+import AccountAccess, { type AccessMode } from './AccountAccess';
+
+const accessOptions = [
+  { mode: 'register', label: '注册账号' },
+  { mode: 'login', label: '短信登录' },
+  { mode: 'recover', label: '找回密码' },
+] as const;
+
+const loginFormClasses = clsx(
+  surfaceClasses,
+  stackLayoutClasses,
+  'tw:w-[min(100%,var(--login-width))] tw:gap-xl tw:p-[clamp(--spacing(4.5),5vw,--spacing(8))]',
+);
 
 /** 登录失败保留输入，密码不进入持久缓存。 */
 export default function LoginPage({
+  register,
   onLogin,
 }: {
+  register?: boolean;
   onLogin: (token: string) => void;
 }) {
-  const [mode, setMode] = useState<AccessMode>();
+  const [mode, setMode] = useState<AccessMode>(
+    register ? 'register' : undefined,
+  );
   const [notice, setNotice] = useState('');
   const login = useAuthControllerLogin<Error>({
     mutation: {
@@ -34,32 +55,32 @@ export default function LoginPage({
     });
   }
   return (
-    <main className="login">
-      <form onSubmit={submit} className="card stack">
-        <div className="brand">
-          <AppOutline /> RentalHub
+    <main
+      data-page-scroll
+      className="tw:h-dvh tw:overscroll-contain tw:grid tw:min-h-dvh tw:place-items-center tw:p-card-pad"
+    >
+      <FormStack onSubmit={submit} className={loginFormClasses}>
+        <div className="tw:flex tw:gap-2.25 tw:items-center tw:text-heading tw:tracking-metric tw:font-bold">
+          <AppOutline className="tw:bg-brand tw:text-inverse tw:rounded-control tw:p-1.75 tw:text-hero" />{' '}
+          RentalHub
         </div>
         <h1>登录公寓工作台</h1>
-        <label>
-          手机号或账号
-          <TextInput
-            name="account"
-            required
-            pattern="\S+"
-            autoComplete="username"
-            maxLength={100}
-          />
-        </label>
-        <label>
-          密码
-          <TextInput
-            type="password"
-            name="password"
-            required
-            minLength={6}
-            autoComplete="current-password"
-          />
-        </label>
+        <TextInput
+          label="手机号或账号"
+          name="account"
+          required
+          pattern="\S+"
+          autoComplete="username"
+          maxLength={100}
+        />
+        <TextInput
+          label="密码"
+          type="password"
+          name="password"
+          required
+          minLength={6}
+          autoComplete="current-password"
+        />
         {login.isError && (
           <span role="alert">
             {login.error instanceof ApiError
@@ -70,27 +91,21 @@ export default function LoginPage({
         <Button type="submit" disabled={login.isPending}>
           {login.isPending ? '登录中…' : '登录'}
         </Button>
-        <div className="line">
-          <Button
-            variant="link"
-            type="button"
-            onClick={() => setMode('register')}
-          >
-            注册账号
-          </Button>
-          <Button variant="link" type="button" onClick={() => setMode('login')}>
-            短信登录
-          </Button>
-          <Button
-            variant="link"
-            type="button"
-            onClick={() => setMode('recover')}
-          >
-            找回密码
-          </Button>
+        <div className={lineClasses}>
+          {accessOptions.map(({ mode, label }) => (
+            <Button
+              key={mode}
+              appearance="link"
+              className="tw:p-0"
+              type="button"
+              onClick={() => setMode(mode)}
+            >
+              {label}
+            </Button>
+          ))}
         </div>
         {notice && <small role="status">{notice}</small>}
-      </form>
+      </FormStack>
       {mode && (
         <AccountAccess
           mode={mode}

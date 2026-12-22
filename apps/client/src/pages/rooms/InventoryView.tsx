@@ -1,0 +1,239 @@
+import { clsx } from 'clsx';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  RoomStatusTag,
+  roomStatusLabels as labels,
+  Matrix,
+  type Tone,
+} from '../../components/business';
+import { rowClasses, stickyGroupClasses } from '../../components/ui/styles';
+import {
+  Button,
+  Choice,
+  Grid,
+  GroupBar,
+  Segments,
+  TextInput,
+} from '../../components/ui';
+import { BuildingLink } from './BuildingLink';
+import { InventoryCard, type InventoryRow } from './InventoryCard';
+
+const views = ['速览', '日历', '列表'] as const;
+/** 速览、日历与列表共用公寓选择。房号搜索和房态条件只作用于列表。 */
+export function InventoryView({
+  rooms,
+  apartments,
+  focus,
+  mode,
+  select,
+  apt,
+  choose,
+  onlyVacant,
+  pick,
+  openApartment,
+  manage,
+  calendar,
+}: {
+  rooms: InventoryRow[];
+  apartments: Map<string, string>;
+  focus?: string | null;
+  mode: number;
+  select: (mode: number) => void;
+  apt: string;
+  choose: (id: string) => void;
+  onlyVacant: boolean;
+  pick: (id: string) => void;
+  openApartment: (id: string) => void;
+  manage?: () => void;
+  calendar: ReactNode;
+}) {
+  const highlighted = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const target = highlighted.current;
+    if (!target) return;
+    const reduce = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches;
+    target.scrollIntoView({
+      block: 'start',
+      behavior: reduce ? 'instant' : 'smooth',
+    });
+    if (!reduce)
+      target.animate(
+        [
+          { outline: '2px solid var(--accent)' },
+          { outline: '2px solid transparent' },
+        ],
+        { duration: 1600 },
+      );
+  }, [focus, mode]);
+  const [query, search] = useState('');
+  const [status, filter] = useState(onlyVacant ? '空置' : '全部房态');
+
+  const rows = rooms.filter(
+    (r) =>
+      (apt === 'all' || String(r.apt) === apt) &&
+      (mode !== 2 ||
+        (r.title.includes(query.trim()) &&
+          (status === '全部房态' ||
+            (status === '空置'
+              ? r.vacant
+              : status === '在租'
+                ? r.occupied
+                : labels[r.tone] === status)))),
+  );
+  if (mode === 2) rows.sort((a, b) => Number(b.vacant) - Number(a.vacant));
+  const visible = Array.from(
+    Map.groupBy(rows, (r) => r.apt),
+    ([id, units]) => ({
+      id: String(id),
+      name: apartments.get(id),
+      units,
+      free: units.filter((r) => r.vacant).length,
+    }),
+  );
+  const legend: Tone[] = ['occupied', 'vacant', 'repair'];
+  const extraTones = (['inactive', 'unknown'] as const).filter((tone) =>
+    rows.some((r) => r.tone === tone),
+  );
+  const free = rows.filter((r) => r.vacant).length;
+  return (
+    <>
+      <div
+        className={clsx(
+          rowClasses,
+          'tw:-mt-1.5 tw:mb-1.5 tw:gap-1.5 tw:min-h-10',
+        )}
+      >
+        <div className="tw:text-caption tw:text-secondary tw:font-medium">
+          {rows.length} 间 · 在租 {rows.filter((r) => r.occupied).length} · 空置{' '}
+          {free}
+        </div>
+        <Choice
+          compact
+          label="选择公寓"
+          options={[
+            { label: '全部公寓', value: 'all' },
+            ...Array.from(apartments.keys(), (id) => ({
+              label: apartments.get(id),
+              value: String(id),
+            })),
+          ]}
+          value={apt}
+          onChange={choose}
+        />
+      </div>
+      <div
+        className={clsx(
+          'viewbar',
+          'tw:sticky tw:top-0 tw:z-6',
+          'tw:flex tw:items-center tw:justify-between tw:gap-1.5',
+          'tw:h-viewbar tw:-mt-1.5 tw:bg-page',
+        )}
+      >
+        <div
+          className={clsx(
+            'tw:flex tw:flex-wrap tw:items-center tw:gap-0.75',
+            'tw:min-w-0',
+            'tw:leading-[1.4] tw:text-micro',
+            'tw:[--legend-pad:--spacing(1)]',
+            'tw:max-viewbar:text-fine tw:max-viewbar:[--legend-pad:--spacing(0.75)]',
+            'tw:max-mini:text-badge tw:max-mini:[--legend-pad:--spacing(0.5)] tw:max-mini:gap-0.5',
+          )}
+        >
+          <b className="tw:text-body-size tw:viewbar:basis-full">
+            {['房间速览', '房源日历', '房间列表'][mode]}
+          </b>
+          <span
+            className={clsx(
+              'tw:flex tw:items-center tw:gap-0.75',
+              'tw:max-viewbar:order-last tw:max-viewbar:basis-full',
+              'tw:max-mini:gap-0.5',
+            )}
+          >
+            {legend.map((tone) => (
+              <RoomStatusTag key={tone} tone={tone}>
+                {labels[tone]}
+              </RoomStatusTag>
+            ))}
+          </span>
+          {extraTones.map((tone) => (
+            <RoomStatusTag key={tone} tone={tone}>
+              {labels[tone]}
+            </RoomStatusTag>
+          ))}
+        </div>
+        <Segments
+          label="房源视图"
+          items={[
+            { value: '速览', label: '速览', icon: 'Grid' },
+            { value: '日历', label: '日历', icon: 'Calendar' },
+            { value: '列表', label: '列表', icon: 'UnorderedList' },
+          ]}
+          value={views[mode]}
+          onChange={(view) => select(views.indexOf(view))}
+        />
+      </div>
+      {mode === 0 ? (
+        <Grid gap="lg">
+          {visible.map(({ name, id, units, free }) => (
+            <div
+              key={id}
+              id={'apt-' + id}
+              ref={id === focus ? highlighted : null}
+              className={clsx('tw:scroll-mt-14.5', stickyGroupClasses)}
+            >
+              <GroupBar
+                className="tw:[--group-top:var(--viewbar-height)]"
+                title={
+                  <BuildingLink name={name} open={() => openApartment(id)} />
+                }
+                count={
+                  <>
+                    {units.filter((r) => r.occupied).length} 租 · {free} 空
+                  </>
+                }
+              />
+              <Matrix units={units} onPick={(u) => pick(u.id)} />
+            </div>
+          ))}
+        </Grid>
+      ) : mode === 1 ? (
+        calendar
+      ) : (
+        <>
+          <div className="tw:sticky tw:top-14.5 tw:z-4 tw:bg-page tw:flex tw:gap-sm tw:py-1.5">
+            <TextInput
+              aria-label="搜索公寓或房号"
+              placeholder="公寓或房号"
+              className="tw:flex-1 tw:max-w-90 tw:text-label tw:px-2.25"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+            <Choice
+              autoWidth
+              label="房态"
+              value={status}
+              onChange={filter}
+              options={['全部房态', ...Object.values(labels)].map((value) => ({
+                value,
+                label: value,
+              }))}
+            />
+            {manage && (
+              <Button appearance="link" onClick={manage}>
+                房间管理
+              </Button>
+            )}
+          </div>
+          <Grid gap="lg">
+            {rows.map((r) => (
+              <InventoryCard key={r.id} r={r} open={() => pick(r.id)} />
+            ))}
+            {!rows.length && <p>没有符合条件的房间</p>}
+          </Grid>
+        </>
+      )}
+    </>
+  );
+}

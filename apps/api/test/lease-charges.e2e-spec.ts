@@ -400,6 +400,18 @@ describe('合同外收费 (e2e)', () => {
     const returned = await refund(key, 8).expect(201);
     const retried = await refund(key, 8).expect(201);
     expect(retried.body.data.id).toBe(returned.body.data.id);
+    const listed = await f.req
+      .get('/api/v1/staff/payments')
+      .query({ paymentId })
+      .set(headers)
+      .expect(200);
+    expect(listed.body.data.items).toMatchObject([
+      {
+        id: paymentId,
+        amount: 20,
+        refunds: [{ id: returned.body.data.id, amount: 8 }],
+      },
+    ]);
     await refund(key, 9).expect(409);
     await refund(randomUUID(), 12.01).expect(400);
     expect(await db.getRepository(PaymentRefund).findBy({ paymentId })).toEqual(
@@ -2223,7 +2235,7 @@ describe('合同外收费 (e2e)', () => {
     expect(reminders.body.data).toContainEqual(
       expect.objectContaining({
         type: 'CHECKOUT_PENDING',
-        path: `/leases/${f.id}`,
+        metadata: expect.objectContaining({ leaseId: f.id }),
       }),
     );
     const result = await f.req
@@ -2245,7 +2257,7 @@ describe('合同外收费 (e2e)', () => {
     expect(cleared.body.data).not.toContainEqual(
       expect.objectContaining({
         type: 'CHECKOUT_PENDING',
-        path: `/leases/${f.id}`,
+        metadata: expect.objectContaining({ leaseId: f.id }),
       }),
     );
     await f.req.delete(path).set(headers).expect(400);

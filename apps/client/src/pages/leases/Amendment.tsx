@@ -1,0 +1,185 @@
+import {
+  leasesControllerAmendRent,
+  leasesControllerPreviewAmendment,
+  type LeaseAmendmentDto,
+  type LeaseDetailResponseDto,
+} from '@rental-hub/api-client';
+import { useMutation } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useScope } from '../../auth/useScope';
+import { Brief, OperationError } from '../../components/business';
+import { formFooterClasses } from '../../components/ui/styles';
+import {
+  Button,
+  DateField,
+  FieldStack,
+  FormItem,
+  FormStack,
+  Info,
+  Note,
+  TextInput,
+  useDrawerBusy,
+} from '../../components/ui';
+import { money } from '../../lib/money';
+import { read } from '../../lib/operations';
+import { useDrawerStep } from '../../components/business';
+
+/** 先校验实际生效日期，再携带该日期确认变更。 */
+export function Amendment({
+  lease,
+  monthlyRent,
+  title,
+  apartmentId,
+  today,
+  done,
+}: {
+  lease: LeaseDetailResponseDto;
+  monthlyRent: number;
+  title: string;
+  apartmentId: string;
+  today: string;
+  done: () => void;
+}) {
+  const { scope } = useScope();
+  const { id } = lease;
+  const end = lease.endDate?.slice(0, 10);
+  const months = { MONTHLY: 1, QUARTERLY: 3, YEARLY: 12 }[lease.rentCycle];
+  const [error, warn] = useState('');
+  const preview = useMutation({
+    mutationFn: async (input: LeaseAmendmentDto) => {
+      const { data } = await leasesControllerPreviewAmendment(
+        id,
+        input,
+        (await scope.enter(apartmentId)).request,
+      );
+      return { ...input, expectedEffectiveDate: data.effectiveDate };
+    },
+  });
+  const save = useMutation({
+    mutationFn: async (input: LeaseAmendmentDto) =>
+      leasesControllerAmendRent(
+        id,
+        input,
+        (await scope.enter(apartmentId)).request,
+      ),
+    onSuccess: done,
+  });
+  useDrawerBusy(preview.isPending || save.isPending);
+  const draft = preview.data;
+  useDrawerStep(draft ? 1 : undefined);
+  /** 月租转成合同周期金额，试算和提交使用同一版本。 */
+  function calculate(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const rent = Number(form.get('rent'));
+    const nextEnd = read(form, 'end') || undefined;
+    if (rent === monthlyRent && nextEnd === end)
+      return warn('请修改月租或到期日');
+    warn('');
+    preview.mutate({
+      effectiveDate: read(form, 'date'),
+      rentAmount:
+        rent === monthlyRent
+          ? undefined
+          : (Math.round(rent * 100) * months) / 100,
+      endDate: nextEnd === end ? undefined : nextEnd,
+      reason: read(form, 'reason'),
+      leaseRevision: lease.updatedAt,
+      cancelCheckoutDate: lease.checkoutPlan?.terminateDate,
+    });
+  }
+  return (
+    <>
+      <OperationError error={preview.error ?? save.error} />
+      <Brief
+        title={title}
+        detail={'原月租 ' + money(monthlyRent) + ' · 到期 ' + (end ?? '不定期')}
+      />
+      {lease.checkoutPlan && (
+        <Note>
+          确认变更将取消 {lease.checkoutPlan.terminateDate} 的退房预约。
+        </Note>
+      )}
+      {draft && (
+        <>
+          <div>
+            <Info label={draft.rentAmount ? '月租生效日期' : '租期生效日期'}>
+              {draft.expectedEffectiveDate}
+            </Info>
+            <Info label="变更后月租">
+              {money(
+                draft.rentAmount ? draft.rentAmount / months : monthlyRent,
+              )}
+            </Info>
+            <Info label="变更后到期日">{draft.endDate ?? end ?? '不定期'}</Info>
+            <Info label="变更原因">{draft.reason}</Info>
+          </div>
+          <div data-drawer-footer className={formFooterClasses}>
+            <strong>
+              月租差额{' '}
+              {money(
+                draft.rentAmount ? draft.rentAmount / months - monthlyRent : 0,
+              )}
+            </strong>
+            <Button
+              disabled={save.isPending}
+              onClick={() => save.mutate(draft)}
+            >
+              确认变更
+            </Button>
+            <Button
+              appearance="link"
+              disabled={save.isPending}
+              onClick={() => {
+                preview.reset();
+                save.reset();
+              }}
+            >
+              返回修改
+            </Button>
+          </div>
+        </>
+      )}
+      <FormStack className="" hidden={!!draft} onSubmit={calculate}>
+        <FieldStack disabled={preview.isPending}>
+          <FormItem label="生效日期">
+            <DateField
+              name="date"
+
+              label="生效日期"
+              defaultValue={today}
+              min={today}
+              required
+            />
+          </FormItem>
+          <TextInput
+            decimal
+            label="变更后月租"
+            name="rent"
+            min={0.01}
+            defaultValue={monthlyRent}
+            required
+          />
+          <FormItem label="变更后到期日">
+            <DateField
+              name="end"
+
+              label="变更后到期日"
+              defaultValue={end}
+              min={today}
+              required={!!end}
+            />
+          </FormItem>
+          <TextInput label="变更原因" name="reason" required maxLength={500} />
+          <Note>
+            租期确认后立即更新。月租按下一未出账的完整账期生效，试算时显示具体日期。
+          </Note>
+          {error && <p role="alert">{error}</p>}
+          <div data-drawer-footer className={formFooterClasses}>
+            <Button type="submit">试算变更</Button>
+          </div>
+        </FieldStack>
+      </FormStack>
+    </>
+  );
+}

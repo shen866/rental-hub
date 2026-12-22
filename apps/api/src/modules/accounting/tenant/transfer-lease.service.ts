@@ -138,14 +138,20 @@ export class TransferLeaseService {
     return result;
   }
 
+  /** 预约仅用于预留房源，逾期和跨日重试均按实际办理日重新试算。 */
   private assertDuePlan(lease: Lease, handoverDate: string) {
-    if (
-      !lease.plannedTransferDate ||
-      lease.plannedTransferDate !== handoverDate
-    )
+    const today = businessToday();
+    if (!lease.plannedTransferDate)
       throw new BadRequestException('请先核对已登记的换房计划');
-    if (handoverDate > businessToday())
+    if (lease.plannedTransferDate > today)
       throw new BadRequestException('尚未到约定换房日，不能办理换房结算');
+    if (handoverDate !== today)
+      throw new BadRequestException('请按实际交接日重新核对换房结算');
+    if (
+      lease.endDate &&
+      startOfDay(lease.endDate).isBefore(startOfDay(handoverDate), 'day')
+    )
+      throw new BadRequestException('换房日不能晚于原租约到期日');
   }
 }
 

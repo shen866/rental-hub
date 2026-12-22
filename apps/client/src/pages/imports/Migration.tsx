@@ -1,0 +1,102 @@
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useScope } from '../../auth/useScope';
+import { Notice, TaskDrawer } from '../../components/business';
+import { Card, ListRow } from '../../components/ui';
+import { MigrationReview } from './MigrationReview';
+import { MigrationUpload } from './MigrationUpload';
+
+/** 选择单栋再读取批次，深链接必须在当前授权列表内。 */
+export default function Migration() {
+  const { scope, can, label } = useScope();
+  const [params, set] = useSearchParams(),
+    nav = useNavigate();
+  const overview = useQuery({
+    queryKey: [...scope.queryKey, 'summary'],
+    enabled: !params.has('batch'),
+    queryFn: async ({ signal }) =>
+      (await scope.workspace.summary({}, signal)).data,
+  });
+
+  const available = scope.apartments.filter((a) =>
+    can(a.apartmentId, 'import:manage'),
+  );
+  const apt = available.find((a) => a.apartmentId === params.get('apt'));
+  const batch = params.get('batch');
+  const id = apt?.apartmentId;
+  const [mapping, show] = useState(false);
+  const back = () => {
+    if (mapping) show(false);
+    else if (id) set(batch ? { apt: id } : {});
+    else void nav('/');
+  };
+  return (
+    <TaskDrawer
+      grouped
+      title="数据迁移"
+      onClose={() => void nav('/')}
+      onBack={id ? back : undefined}
+      progress={{
+        steps: [
+          { id: 'apartment', label: '选择公寓' },
+          { id: 'upload', label: '导入台账' },
+          { id: 'mapping', label: '匹配字段' },
+          { id: 'review', label: '核对数据' },
+        ],
+        current: !id ? 0 : !batch ? 1 : mapping ? 2 : 3,
+      }}
+    >
+      {!id ? (
+        <Card>
+          <h3>选择公寓</h3>
+          {!available.length && (
+            <Notice message="当前范围没有可管理迁移的公寓" />
+          )}
+          {available.map((a) => (
+            <ListRow
+              key={a.apartmentId}
+              title={label(a.apartmentId, a.name)}
+              icon="Building"
+              description={
+                overview.data?.apartments.find(
+                  (c) => c.apartmentId === a.apartmentId,
+                )?.address
+              }
+              tail={overview.data?.apartments
+                .filter(
+                  (c) => c.apartmentId === a.apartmentId && c.rooms != null,
+                )
+                .map((c) => c.rooms + ' 间')
+                .join('')}
+              onClick={() => set({ apt: a.apartmentId })}
+            />
+          ))}
+        </Card>
+      ) : (
+        <>
+          <strong>{apt.name}</strong>
+          {batch ? (
+            <MigrationReview
+              key={id + batch}
+              id={id}
+              batch={batch}
+              mapping={mapping}
+              show={show}
+              back={back}
+            />
+          ) : (
+            <MigrationUpload
+              key={id}
+              id={id}
+              open={(b) => {
+                show(false);
+                set({ apt: id, batch: b });
+              }}
+            />
+          )}
+        </>
+      )}
+    </TaskDrawer>
+  );
+}

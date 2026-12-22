@@ -14,6 +14,7 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiProperty,
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
@@ -32,6 +33,10 @@ import { Payment } from '../entities/payment.entity';
 import { PaymentRefund } from '../entities/payment-refund.entity';
 import { PaymentsService } from '../services/payments.service';
 
+class PaymentListItemDto extends Payment {
+  @ApiProperty({ type: [PaymentRefund] }) refunds: PaymentRefund[];
+}
+
 /** 收款记录接口（查看需 bill:view，冲正需 bill:manage） */
 @ApiTags('Payments')
 @SessionScope('business')
@@ -42,7 +47,7 @@ export class PaymentsController {
   @Get()
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
   @ApiOperation({ summary: '收款记录列表（可按收款方式与收款时间范围筛选）' })
-  @ApiOkResponse({ type: PaginatedResponse(Payment) })
+  @ApiOkResponse({ type: PaginatedResponse(PaymentListItemDto) })
   list(@Query() query: ListPaymentsQueryDto) {
     return this.paymentsService.list(query);
   }

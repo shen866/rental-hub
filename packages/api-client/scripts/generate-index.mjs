@@ -76,18 +76,10 @@ lines.push(`export * from './generated/models';`);
 lines.push(`export * from './generated/permission-selection';`);
 lines.push(
   `export { ApiError, withBase } from './custom-instance';
-export { bindBusiness } from './custom-instance';
 export { bindAccount, readAuthenticatedFile } from './custom-instance';`,
 );
 lines.push(`export * from './generated/migration-sheets';`);
 lines.push(`export * from './operating-session';`);
-lines.push(`export * from './status-tone';`);
-lines.push(`export * from './room-layout';`);
-lines.push(`export * from './expense-labels';`);
-lines.push(`export * from './bill-labels';`);
-lines.push(`export * from './bill-void';`);
-lines.push(`export * from './bill-adjustments';`);
-lines.push(`export * from './bill-query-invalidation';`);
 lines.push(`export * from './work-order-workflow';`);
 
 writeFileSync(

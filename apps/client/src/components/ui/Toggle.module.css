@@ -1,0 +1,14 @@
+.track::after {
+  content: '';
+  width: calc(var(--tw-spacing) * 4.25);
+  height: calc(var(--tw-spacing) * 4.25);
+  border-radius: 50%;
+  background-color: var(--inverse);
+  box-shadow: var(--toggle-shadow);
+}
+.switch[aria-checked='true'] > .track {
+  background-color: var(--accent);
+}
+.switch[aria-checked='true'] > .track::after {
+  transform: translateX(calc(var(--tw-spacing) * 3.25));
+}

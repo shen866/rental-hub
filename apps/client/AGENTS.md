@@ -41,6 +41,9 @@ UI/UX 只写入 [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md)。
 ## 样式实现
 
 - 使用带 `tw:` 前缀的 Tailwind v4 工具类。设计变量见 `src/styles/tokens.css`，全局样式入口是 `src/global.css`。优先用 `@theme inline` 暴露的语义工具类（`text-success-fg`、`gap-md`、`text-caption`）；深色变量用 `light-dark()` 写一次。
+- 布局、间距、尺寸、颜色、字体和常规状态直接使用工具类。长组合用 `clsx` 按布局、尺寸与间距、视觉、交互、断点分组，同类变体使用静态映射，保留完整类名供 Tailwind 扫描。优先内置变体，例如 `hover:` 已包含悬停媒体查询。
+- 元素自身的样式放在元素上。复杂关联选择器、伪元素和特殊动画使用就近的 CSS Modules，复用设计变量和断点，避免连续嵌套任意变体，不用 `@apply` 批量包装普通工具类。
+- 重复 UI 结构优先封装 React 组件。仅布局等无结构的公共组合沿用设计系统的公开样式入口。以职责清晰为准，不按类名数量拆文件。
 - 状态用 ARIA、变体或条件类，动态值用 CSS 变量。只用公开 API，禁用私有选择器、样式顺序依赖及 `!important`。页面专属抽屉布局通过 Drawer 的 `className`/`bodyClassName`/`footerClassName` 传入，不给通用组件加业务 variant。
 - 优先本地字体，数字、日期、编号用 `tabular-nums`。图标按钮设 `aria-label`，装饰图标设 `aria-hidden="true"`，字段关联标签与错误，加载和结果用 `aria-live`。
 

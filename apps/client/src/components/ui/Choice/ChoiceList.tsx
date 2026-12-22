@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { useRef, useState, type RefObject, type KeyboardEvent } from 'react';
 import { SearchField } from '../SearchField';
 import { Empty } from '../Empty';
@@ -92,10 +93,13 @@ export function ChoiceList({
               if (focusRef && active === o) focusRef.current = node;
             }}
             key={o.value}
-            className={
-              'tw:group tw:max-panel:min-h-12.25 tw:max-panel:text-control-size tw:flex tw:w-full tw:py-2.5 tw:px-md tw:justify-between tw:min-h-hit tw:text-left tw:wrap-anywhere tw:font-normal tw:leading-[1.45] ' +
-              choiceItemStyle
-            }
+            className={clsx(
+              'tw:group tw:flex tw:justify-between',
+              'tw:max-panel:min-h-12.25 tw:max-panel:text-control-size',
+              'tw:w-full tw:py-2.5 tw:px-md tw:min-h-hit',
+              'tw:text-left tw:wrap-anywhere tw:font-normal tw:leading-[1.45]',
+              choiceItemStyle,
+            )}
             aria-selected={value === o.value}
             disabled={o.disabled}
             onClick={() => {
@@ -119,8 +123,8 @@ export function ChoiceList({
     </div>
   );
 }
-const choiceItemStyle = [
+const choiceItemStyle = clsx(
   'tw:aria-selected:text-accent tw:aria-selected:bg-selected tw:aria-selected:font-semibold',
   'tw:disabled:opacity-100 tw:disabled:text-disabled tw:disabled:[background:none]',
   'tw:focus-visible:-outline-offset-3',
-].join(' ');
+);

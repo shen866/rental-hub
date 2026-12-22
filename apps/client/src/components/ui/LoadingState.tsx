@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { type ReactNode } from 'react';
 import { cardClasses } from './layoutStyles';
 
@@ -14,15 +15,23 @@ export function LoadingState({ children }: { children: ReactNode }) {
   return (
     <section
       data-drawer-surface=""
-      className={
-        cardClasses +
-        ' tw:flex tw:items-center tw:justify-center tw:text-secondary tw:min-h-hit tw:text-center tw:[&_button]:ml-1.5'
-      }
+      className={clsx(
+        cardClasses,
+        'tw:flex tw:items-center tw:justify-center',
+        'tw:text-secondary tw:text-center',
+        'tw:min-h-hit',
+        'tw:[&_button]:ml-1.5',
+      )}
       role="status"
       aria-live="polite"
     >
       <span
-        className="tw:inline-block tw:border-2 tw:border-solid tw:border-divider tw:border-t-accent tw:rounded-full tw:size-lg tw:mr-sm tw:align-middle tw:motion-safe:animate-spin"
+        className={clsx(
+          'tw:inline-block tw:align-middle',
+          'tw:border-2 tw:border-solid tw:border-divider tw:border-t-accent tw:rounded-full',
+          'tw:size-lg tw:mr-sm',
+          'tw:motion-safe:animate-spin',
+        )}
         aria-hidden
       />
       {children}

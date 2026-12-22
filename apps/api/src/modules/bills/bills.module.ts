@@ -1,3 +1,4 @@
+import { RoomDepositsService } from './services/room-deposits.service';
 import { AuditModule } from '../audit/audit.module';
 import { LeaseChargeAgreementsService } from './services/lease-charge-agreements.service';
 import { ContractDepositBillsService } from './services/contract-deposit-bills.service';
@@ -70,6 +71,7 @@ import { PaymentsController } from './controllers/payments.controller';
   providers: [
     LeaseChargeAgreementsService,
     ContractDepositBillsService,
+    RoomDepositsService,
     LeaseChargesService,
     ExtraBillsService,
     BillDifferencesService,

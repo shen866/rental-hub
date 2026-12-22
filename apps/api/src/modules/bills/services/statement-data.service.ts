@@ -9,6 +9,7 @@ import { StatementView } from '../dto/bill-statement.dto';
 import { statementAmounts, statementViews } from './statement-amounts';
 
 type StatementRow = {
+  status: StatementView;
   id: string;
   ref: string;
   leaseId: string;
@@ -29,6 +30,13 @@ export class StatementDataService {
     window: QueryWindow,
     month?: string,
     view?: StatementView,
+    filter?: {
+      from?: string;
+      to?: string;
+      kind?: string;
+      leaseId?: string;
+      today: string;
+    },
   ) {
     const amounts = statementAmounts(manager.getRepository(Bill), month)
       .addSelect('statement.ref', 'ref')
@@ -42,6 +50,33 @@ export class StatementDataService {
         `(strpos(lower(room."roomNo"), lower(:term))>0 OR strpos(lower(tenant.name),lower(:term))>0 OR strpos(lower(statement.ref),lower(:term))>0)`,
         { term: window.keyword },
       );
+    if (filter?.leaseId)
+      amounts.andWhere('statement."leaseId"=:leaseId', {
+        leaseId: filter.leaseId,
+      });
+    if (filter?.from)
+      amounts.andWhere('statement."dueDate">=:start', { start: filter.from });
+    if (filter?.to)
+      amounts.andWhere('statement."dueDate"<=:endDate', { endDate: filter.to });
+    // 按费用筛选整单，不在汇总前排除同单其他费用。
+    if (filter?.kind === '逾期')
+      amounts.andWhere('statement."dueDate"<:today', { today: filter.today });
+    else if (filter?.kind === '水电')
+      amounts.andHaving(
+        "bool_or(bill.category='UTILITY' AND bill.status!='VOID')",
+      );
+    else if (filter?.kind && filter.kind !== '全部' && filter.kind !== '已核销')
+      amounts.andHaving("bool_or(bill.name=:fee AND bill.status!='VOID')", {
+        fee: filter.kind,
+      });
+    const predicate =
+      filter?.kind === '已核销'
+        ? statementViews.WRITTEN_OFF
+        : filter?.kind === '逾期'
+          ? statementViews.COLLECTIBLE
+          : view
+            ? statementViews[view]
+            : 'TRUE';
     const [sql, params] = amounts.getQueryAndParameters();
     return queryWindow<
       StatementRow,
@@ -51,8 +86,11 @@ export class StatementDataService {
       window,
       `
       SELECT id,ref,"leaseId","roomNo","tenantName","dueDate","totalAmount",paid AS "paidAmount",
-        collectible AS "collectibleAmount",refund AS "refundAmount","dueDate"||':'||id AS "sortKey"
-      FROM (${sql}) s WHERE ${view ? statementViews[view] : 'TRUE'}`,
+        CASE WHEN collectible>0 THEN CASE WHEN partial THEN 'PARTIAL' ELSE 'UNPAID' END
+             WHEN refund>0 THEN 'REFUND' WHEN voided THEN 'VOID' WHEN written THEN 'WRITTEN_OFF'
+             WHEN pending THEN 'PENDING' ELSE 'PAID' END AS status,
+        collectible AS "collectibleAmount",refund AS "refundAmount",CASE WHEN collectible>0 THEN '0:' ELSE '1:' END||"dueDate"||':'||id AS "sortKey"
+      FROM (${sql}) s WHERE ${predicate}`,
       params,
       `coalesce(sum("collectibleAmount"),0)::float8 AS "collectibleAmount",
        coalesce(sum("refundAmount"),0)::float8 AS "refundAmount"`,

@@ -1,7 +1,7 @@
 import { businessContext } from '../../shared/database/business-context';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, Repository, In } from 'typeorm';
 import {
   OperationAudit,
   OperationAuditOutcome,
@@ -38,6 +38,20 @@ export class AuditService {
         action: 'statement.copy',
       },
       select: { id: true, createdAt: true },
+      order: { createdAt: 'DESC', id: 'DESC' },
+    });
+  }
+  /** 只返回当前公寓预订的业务事件和时间，不暴露审计详情。 */
+  bookingEvents(id: string) {
+    const current = businessContext.getStore();
+    if (!current) throw new Error('缺少公寓上下文');
+    return this.auditsRepository.find({
+      where: {
+        apartmentId: current.apartmentId,
+        targetId: id,
+        action: In(['booking.change', 'booking.refund']),
+      },
+      select: { id: true, createdAt: true, action: true },
       order: { createdAt: 'DESC', id: 'DESC' },
     });
   }

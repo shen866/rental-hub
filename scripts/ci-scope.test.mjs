@@ -18,8 +18,8 @@ test('main and nightly cover the complete matrix without repeating PostgreSQL su
 
 test('select only relevant PR jobs', () => {
   assert.deepEqual(pr('README.md').postgres, []);
-  assert.deepEqual(pr('apps/web/src/App.tsx').postgres, ['browser']);
-  assert.ok(pr('apps/web/src/App.tsx').web);
+  assert.deepEqual(pr('apps/client/src/App.tsx').postgres, ['browser']);
+  assert.ok(pr('apps/client/src/App.tsx').web);
   assert.ok(pr('apps/api/recognition/eval/example.ts').recognition);
   assert.deepEqual(pr('apps/api/src/modules/tenants/a.ts').postgres, [
     'integration',
@@ -40,7 +40,7 @@ test('high risk changes retain all checks even in mixed PRs', () => {
     'pnpm-lock.yaml',
     'apps/api/src/database/migrations/a.ts',
     'apps/api/src/modules/identity/a.ts',
-    'apps/web/src/auth/AuthContext.tsx',
+    'apps/client/src/auth/OperatingView.tsx',
   ]) {
     assert.deepEqual(pr('README.md', path), full);
   }

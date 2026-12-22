@@ -1,3 +1,4 @@
+import { sniffFileContentType } from '../../../common/utils/file-signature';
 import {
   openingBillChoices,
   payableItemLabels,
@@ -158,10 +159,29 @@ export class ManualExpensesService {
     return expense;
   }
 
+  async voucher(id: string) {
+    const data = await this.dataSource.getRepository(Expense).findOne({
+      where: { id },
+      select: { voucherName: true, voucherData: true },
+    });
+    if (!data?.voucherData) throw new NotFoundException('凭证不存在');
+    return data;
+  }
   /**
    * 登记手工支出，可选择稍后付款或按发生日期同步登记付款。
    */
-  async create(input: ManualExpenseDto, operatorId: string) {
+  async create(
+    input: ManualExpenseDto,
+    operatorId: string,
+    file?: Express.Multer.File,
+  ) {
+    if (
+      file &&
+      (!file.mimetype.startsWith('image/') ||
+        sniffFileContentType(file.buffer) !== file.mimetype)
+    )
+      throw new BadRequestException('请选择有效的 PNG、JPEG 或 WebP 图片');
+    const voucherName = file ? '支出凭证.' + file.mimetype.split('/')[1] : null;
     if (input.paid !== false && !input.method)
       throw new BadRequestException('请选择实际付款方式');
     return this.dataSource.transaction(async (manager) => {
@@ -176,12 +196,28 @@ export class ManualExpensesService {
             action: 'CREATE',
           });
           this.assertReplay(audit, input, operatorId);
+          if (
+            existing.voucherName !== voucherName ||
+            (file &&
+              !(
+                await manager.findOne(Expense, {
+                  where: { id: recordId },
+                  select: { voucherData: true },
+                })
+              )?.voucherData?.equals(file.buffer))
+          )
+            throw new ConflictException('同一请求编号不能更换凭证');
           return existing;
         }
       }
       const expense = await this.createUnpaid(input, operatorId, manager, {
         recordId,
       });
+      if (file)
+        await manager.update(Expense, expense.id, {
+          voucherName,
+          voucherData: file.buffer,
+        });
       if (input.paid !== false)
         await this.expensePayments.recordExpensePayment(
           expense.id,

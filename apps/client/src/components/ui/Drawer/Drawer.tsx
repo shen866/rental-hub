@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { Button } from '../Button';
@@ -55,21 +56,31 @@ export default function Drawer({
     <DrawerActivity.Provider value={report}>
       <Modal
         labelledBy={heading}
-        surfaceClassName={
-          sheetClasses +
-          (grouped ? ' tw:bg-page' : ' tw:bg-surface') +
-          ' ' +
-          className
-        }
+        surfaceClassName={clsx(
+          sheetClasses,
+          grouped ? 'tw:bg-page' : 'tw:bg-surface',
+          className,
+        )}
         label={title}
         onClose={onClose}
         busy={busy}
       >
         <header className="tw:flex-none tw:z-5">
-          <div className="tw:grid tw:grid-cols-[--spacing(10)_minmax(0,1fr)_--spacing(10)] tw:items-center tw:gap-sm tw:pt-[var(--drawer-head-top,var(--bar-y))] tw:pb-(--bar-y) tw:px-(--panel-x) tw:divider-b tw:bg-surface">
+          <div
+            className={clsx(
+              'tw:grid tw:grid-cols-[--spacing(10)_minmax(0,1fr)_--spacing(10)] tw:items-center tw:gap-sm',
+              'tw:pt-[var(--drawer-head-top,var(--bar-y))] tw:pb-(--bar-y) tw:px-(--panel-x)',
+              'tw:divider-b tw:bg-surface',
+            )}
+          >
             {cancelLabel ? (
               <Button
-                className="tw:flex-none tw:min-w-0 tw:w-10 tw:font-normal tw:text-accent tw:text-body-size tw:leading-[1.3] tw:rounded-button tw:whitespace-nowrap tw:gap-1.75 tw:h-10 tw:min-h-10 tw:p-0"
+                className={clsx(
+                  'tw:flex-none tw:gap-1.75',
+                  'tw:min-w-0 tw:w-10 tw:h-10 tw:min-h-10 tw:p-0',
+                  'tw:font-normal tw:text-accent tw:text-body-size tw:leading-[1.3] tw:whitespace-nowrap',
+                  'tw:rounded-button',
+                )}
                 appearance="plain"
                 disabled={busy}
                 onClick={onClose}
@@ -112,10 +123,12 @@ export default function Drawer({
         </header>
         <div
           data-drawer-body=""
-          className={
-            'tw:min-h-0 tw:min-w-0 tw:overflow-auto tw:overscroll-contain tw:[&_[data-note]]:mt-1.5 tw:[&_[data-note]]:mb-md ' +
-            (bodyClassName ?? drawerBodyPadding)
-          }
+          className={clsx(
+            'tw:min-h-0 tw:min-w-0',
+            'tw:overflow-auto tw:overscroll-contain',
+            'tw:[&_[data-note]]:mt-1.5 tw:[&_[data-note]]:mb-md',
+            bodyClassName ?? drawerBodyPadding,
+          )}
         >
           {children}
         </div>
@@ -128,14 +141,24 @@ export default function Drawer({
     </DrawerActivity.Provider>
   );
 }
-const sheetClasses = [
+const sheetClasses = clsx(
   'tw:open:flex tw:flex-col tw:overflow-hidden',
-  'tw:border-0 tw:rounded-[var(--drawer-radius,var(--sheet-radius))] tw:p-0 tw:w-[var(--drawer-width,min(var(--sheet-width),96%))] tw:max-h-[var(--drawer-max-height,89dvh)] tw:text-text tw:[overscroll-behavior:contain]',
+  'tw:border-0 tw:rounded-[var(--drawer-radius,var(--sheet-radius))]',
+  'tw:overscroll-contain',
+  'tw:p-0 tw:w-[var(--drawer-width,min(var(--sheet-width),96%))]',
+  'tw:max-h-[var(--drawer-max-height,89dvh)]',
+  'tw:text-text',
   'tw:backdrop:[backdrop-filter:blur(var(--drawer-blur))]',
-  'tw:max-desktop:m-[auto_0_0] tw:max-desktop:w-[var(--drawer-width,100%)] tw:max-desktop:max-w-full tw:max-desktop:rounded-[var(--drawer-radius,var(--sheet-radius)_var(--sheet-radius)_0_0)]',
+  'tw:max-desktop:m-[auto_0_0] tw:max-desktop:w-[var(--drawer-width,100%)]',
+  'tw:max-desktop:max-w-full',
+  'tw:max-desktop:rounded-[var(--drawer-radius,var(--sheet-radius)_var(--sheet-radius)_0_0)]',
   'tw:motion-reduce:open:[animation:none]',
   'tw:motion-safe:open:animate-[up_.24s_ease-out]',
-].join(' ');
+);
 
-const headerButtonClasses =
-  'tw:flex-none tw:min-w-0 tw:[--round-size:--spacing(10)] tw:font-normal tw:text-text tw:gap-1.75 tw:h-10 tw:min-h-10 tw:p-0';
+const headerButtonClasses = clsx(
+  'tw:flex-none tw:gap-1.75',
+  'tw:min-w-0 tw:h-10 tw:min-h-10 tw:p-0',
+  'tw:[--round-size:--spacing(10)]',
+  'tw:font-normal tw:text-text',
+);

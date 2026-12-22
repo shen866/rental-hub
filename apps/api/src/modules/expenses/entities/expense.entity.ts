@@ -56,6 +56,11 @@ export enum ExpenseBillKind {
 )
 @Index(['masterLeaseId', 'billingDate'])
 export class Expense {
+  @Column({ type: 'varchar', length: 255, nullable: true }) voucherName:
+    string | null;
+  @ApiHideProperty()
+  @Column({ type: 'bytea', nullable: true, select: false })
+  voucherData?: Buffer;
   @ApiHideProperty()
   @Column({ type: 'uuid', nullable: true, select: false })
   sourceWorkOrderId?: string;

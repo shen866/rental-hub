@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { type ReactNode } from 'react';
 import { Icon, type IconName } from './Icon';
 import { symbolClasses } from './controlStyles';
@@ -27,7 +28,14 @@ export function ListRow({
   return (
     <button
       data-list-row=""
-      className="tw:w-full tw:text-left tw:justify-start tw:gap-md tw:py-md tw:px-0 tw:rounded-none tw:min-h-15 tw:[&+[data-list-row]]:divider-t tw:min-w-0 tw:text-inherit tw:font-normal tw:hover:opacity-100 tw:hover:bg-selected"
+      className={clsx(
+        'tw:w-full tw:py-md tw:px-0 tw:min-h-15 tw:min-w-0',
+        'tw:text-left tw:text-inherit tw:font-normal',
+        'tw:justify-start tw:gap-md',
+        'tw:rounded-none',
+        'tw:[&+[data-list-row]]:divider-t',
+        'tw:hover:opacity-100 tw:hover:bg-selected',
+      )}
       type="button"
       onClick={onClick}
     >

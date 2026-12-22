@@ -42,7 +42,6 @@ import { roundMoney, subMoney } from '../../../common/utils/money.util';
 import {
   BadRequestException,
   Injectable,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Between, DataSource, EntityManager, In, Not } from 'typeorm';
@@ -168,8 +167,6 @@ function buildPrepaidItems(
 /** 账期计算与账单生成引擎（供 leases 模块复用，多表写操作可传外部事务） */
 @Injectable()
 export class BillingEngineService {
-  private readonly logger = new Logger(BillingEngineService.name);
-
   /** 签约预览与实际出账共用预付周期和尾期折算，押金另列。 */
   previewInitialRent(lease: Lease) {
     const periods = this.calculateBillingPeriods(lease, lease.startDate);
@@ -509,14 +506,6 @@ export class BillingEngineService {
         return result.billIds.map((billId) => ({ id: billId }));
       },
     );
-  }
-
-  /** 统计某租约的抄表读数条数 */
-  async countLeaseReadings(
-    leaseId: string,
-    manager?: EntityManager,
-  ): Promise<number> {
-    return this.meterReadings(manager).count({ where: { leaseId } });
   }
 
   /** 为账单录入水电读数：计算水电金额、PENDING→UNPAID、upsert 抄表读数 */

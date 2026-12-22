@@ -1,4 +1,5 @@
 import {
+  Post,
   Get,
   Put,
   Patch,
@@ -9,6 +10,7 @@ import {
   ParseIntPipe,
 } from '@nestjs/common';
 import {
+  ApiCreatedResponse,
   ApiOkResponse,
   ApiTags,
   ApiBearerAuth,
@@ -18,6 +20,7 @@ import { SessionScope } from '../../common/decorators/session-scope.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import {
+  CreatePlatformUserDto,
   PlatformUserDto,
   PhoneAppealDto,
   SaveSystemRoleDto,
@@ -46,6 +49,12 @@ import { User } from './entities/user.entity';
 export class PlatformController {
   constructor(private readonly platform: PlatformService) {}
 
+  @Post('users')
+  @ApiOperation({ summary: '创建无授权的系统账号' })
+  @ApiCreatedResponse({ type: SuccessResponseDto })
+  createUser(@CurrentUser() actor: User, @Body() input: CreatePlatformUserDto) {
+    return this.platform.createUser(actor, input);
+  }
   @Get('users')
   @ApiOperation({ summary: '查看用户、系统角色与额度' })
   @ApiOkResponse({ type: PlatformUserDto, isArray: true })

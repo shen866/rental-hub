@@ -1,21 +1,27 @@
-import { useConfirmation } from '../../components/ui/Confirmation';
-import { FormChoice, FormDate } from '../../components/ui/FormPanels';
-import { TextInput, SearchBar, AmountInput } from '../../components/ui/Inputs';
-import { Button } from '../../components/ui/Controls';
-import { useState, type FormEvent } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
 import {
-  landlordsControllerList,
   landlordsControllerCreate,
+  landlordsControllerList,
   masterLeasesControllerSign,
   masterLeasesControllerTakeOver,
   type Apartment,
   type SignMasterLeaseDto,
 } from '@rental-hub/api-client';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
 import { useScope } from '../../auth/useScope';
-import Drawer from '../../components/ui/Drawer';
-import Notice from '../../components/ui/Notice';
-import ActionError from '../../components/business/ActionError';
+import { Notice, OperationError } from '../../components/business';
+import {
+  Button,
+  Choice,
+  DateField,
+  Drawer,
+  FieldStack,
+  FormItem,
+  FormStack,
+  SearchField,
+  TextInput,
+  useConfirmation,
+} from '../../components/ui';
 
 /** 房东建档和拿房签约分开确认，已有合同只办理接管。 */
 export default function Takeover({
@@ -116,8 +122,12 @@ export default function Takeover({
       });
   }
   return (
-    <Drawer title={a.name + ' · 拿房接管'} onClose={onClose}>
-      <ActionError error={contract.error || create.error} />
+    <Drawer
+      busy={create.isPending || contract.isPending}
+      title={a.name + ' · 拿房接管'}
+      onClose={onClose}
+    >
+      <OperationError error={contract.error || create.error} />
       {existing ? (
         <Button
           disabled={busy}
@@ -130,21 +140,29 @@ export default function Takeover({
           确认已接管
         </Button>
       ) : (
-        <form key={String(adding)} onSubmit={(e) => void submit(e)}>
-          <fieldset disabled={busy} className="stack">
+        <FormStack
+          className=""
+          key={String(adding)}
+          onSubmit={(e) => void submit(e)}
+        >
+          <FieldStack disabled={busy}>
             {adding ? (
               <>
-                <label>
-                  房东姓名
-                  <TextInput name="name" required pattern=".*\S.*" />
-                </label>
-                <label>
-                  房东手机号
-                  <TextInput name="phone" required pattern="1[0-9]{10}" />
-                </label>
+                <TextInput
+                  label="房东姓名"
+                  name="name"
+                  required
+                  pattern=".*\S.*"
+                />
+                <TextInput
+                  label="房东手机号"
+                  name="phone"
+                  required
+                  pattern="1[0-9]{10}"
+                />
                 <Button type="submit">保存房东</Button>
                 <Button
-                  variant="link"
+                  appearance="link"
                   type="button"
                   onClick={() => {
                     create.reset();
@@ -156,19 +174,19 @@ export default function Takeover({
               </>
             ) : (
               <>
-                <SearchBar
-                  type="search"
+                <SearchField
                   aria-label="搜索房东"
                   placeholder="搜索房东"
                   value={keyword}
-                  onChange={(e) => {
-                    search(e.target.value);
+                  onChange={(value) => {
+                    search(value);
                     setLandlord('');
                   }}
                 />
                 {list.error && (
                   <Notice
                     error={list.error}
+                    busy={list.isFetching}
                     retry={() => void list.refetch()}
                   />
                 )}
@@ -178,103 +196,84 @@ export default function Takeover({
                     位，请搜索姓名或手机号缩小范围。
                   </small>
                 )}
-                <div className="controlField">
-                  房东
-                  <FormChoice
-                    fieldTitle="房东"
+                <FormItem label="房东">
+                  <Choice
+                    label="房东"
                     required
                     value={landlord}
-                    onChange={(e) => setLandlord(e.target.value)}
-                  >
-                    <option value="">选择房东</option>
-                    {list.data?.items.map((l) => (
-                      <option key={l.id} value={l.id}>
-                        {l.name} · {l.phone.slice(-4)}
-                      </option>
-                    ))}
-                    {create.data &&
-                      !list.data?.items.some(
-                        (l) => l.id === create.data?.id,
-                      ) && (
-                        <option value={create.data.id}>
-                          {create.data.name}
-                        </option>
-                      )}
-                  </FormChoice>
-                </div>
+                    onChange={(next) => setLandlord(next)}
+                    options={[
+                      { value: '', label: '选择房东' },
+                      ...(list.data?.items.map((l) => ({
+                        value: l.id,
+                        label: l.name + ' · ' + l.phone.slice(-4),
+                      })) ?? []),
+                      ...(create.data &&
+                      !list.data?.items.some((l) => l.id === create.data?.id)
+                        ? [{ value: create.data.id, label: create.data.name }]
+                        : []),
+                    ]}
+                  />
+                </FormItem>
                 {can(a.id, 'landlord:manage') && (
                   <Button
-                    variant="link"
+                    appearance="link"
                     type="button"
                     onClick={() => add(true)}
                   >
                     新增房东
                   </Button>
                 )}
-                <div className="controlField">
-                  合同开始日
-                  <FormDate
-                    fieldTitle="合同开始日"
-                    type="date"
+                <FormItem label="合同开始日">
+                  <DateField
+                    label="合同开始日"
+
                     name="start"
                     value={dates.start}
-                    onChange={(e) =>
-                      setDates({ ...dates, start: e.target.value })
-                    }
+                    onChange={(next) => setDates({ ...dates, start: next })}
                     required
                   />
-                </div>
-                <div className="controlField">
-                  合同结束日
-                  <FormDate
-                    fieldTitle="合同结束日"
-                    type="date"
+                </FormItem>
+                <FormItem label="合同结束日">
+                  <DateField
+                    label="合同结束日"
+
                     name="end"
                     min={dates.start}
                     value={dates.end}
-                    onChange={(e) =>
-                      setDates({ ...dates, end: e.target.value })
-                    }
+                    onChange={(next) => setDates({ ...dates, end: next })}
                     required
                   />
-                </div>
-                <label>
-                  整栋月租（元）
-                  <AmountInput
-                    type="number"
-                    name="rent"
-                    value={dates.rent}
-                    onChange={(e) =>
-                      setDates({ ...dates, rent: e.target.value })
-                    }
-                    min="1"
-                    step="0.01"
-                    required
-                  />
-                </label>
-                <label>
-                  房东押金（元）
-                  <AmountInput
-                    type="number"
-                    name="deposit"
-                    value={dates.deposit}
-                    onChange={(e) =>
-                      setDates({ ...dates, deposit: e.target.value })
-                    }
-                    min="0"
-                    step="0.01"
+                </FormItem>
+                <TextInput
+                  decimal
+                  label="整栋月租（元）"
+                  name="rent"
+                  value={dates.rent}
+                  onChange={(e) => setDates({ ...dates, rent: e.target.value })}
+                  min="1"
+                  required
+                />
+                <TextInput
+                  decimal
+                  label="房东押金（元）"
+                  name="deposit"
+                  value={dates.deposit}
+                  onChange={(e) =>
+                    setDates({ ...dates, deposit: e.target.value })
+                  }
+                  min="0"
 
-                    required
-                  />
-                </label>
+                  required
+                />
                 <small>
                   按月支付，从合同开始日计租。仅在已实际接管后确认。
                 </small>
                 <Button type="submit">签约并确认接管</Button>
               </>
             )}
-          </fieldset>
-        </form>
+          </FieldStack>
+        </FormStack>
       )}
     </Drawer>
   );

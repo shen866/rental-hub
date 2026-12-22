@@ -54,7 +54,7 @@ export async function loadMigrationRows(
 ): Promise<MigrationBatchRows> {
   const contracts = (
     await manager.find(MasterLease, {
-      where: { status: MasterLeaseStatus.ACTIVE, isTerminating: false },
+      where: { status: MasterLeaseStatus.ACTIVE },
       relations: { apartment: true, landlord: true },
       order: { id: 'ASC' },
     })

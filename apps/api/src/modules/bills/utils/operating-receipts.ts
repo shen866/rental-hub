@@ -27,4 +27,7 @@ export const operatingReceiptEntriesSql = `
   UNION ALL
   SELECT b."roomId", b."depositPaidAt", b."depositAmount",b.id,NULL::uuid FROM bookings b
   WHERE b."depositAmount" IS NOT NULL AND b."paymentId" IS NULL
+  UNION ALL
+  SELECT b."roomId", b."refundedAt", -b."depositAmount",b.id,NULL::uuid FROM bookings b
+  WHERE b."refundedAt" IS NOT NULL
 `;

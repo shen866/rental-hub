@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
 import { groupBarClasses } from './structureStyles';
 
@@ -12,7 +13,7 @@ export function GroupBar({
   className?: string;
 }) {
   return (
-    <div className={groupBarClasses + (className ? ' ' + className : '')}>
+    <div className={clsx(groupBarClasses, className)}>
       <h3 className="tw:text-row-title tw:leading-[1.4] tw:font-semibold">
         {title}
       </h3>

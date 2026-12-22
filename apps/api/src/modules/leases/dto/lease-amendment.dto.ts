@@ -1,6 +1,8 @@
 import { IntersectionType, OmitType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsDateString,
+  Matches,
   IsNumber,
   Min,
   Max,
@@ -18,8 +20,15 @@ import { LeaseFeeInputDto } from './create-lease.dto';
 export class LeaseAmendmentDto extends OmitType(RentChangeConfirmationDto, [
   'rentCycle',
   'depositAmount',
-  'endDate',
 ] as const) {
+  /** 核对时的租约版本。 */
+  @IsOptional() @IsDateString() leaseRevision?: string;
+  /** 同意随本次变更撤销的退房预约日期。 */
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  cancelCheckoutDate?: string;
+
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
@@ -42,6 +51,12 @@ export class LeaseAmendmentDto extends OmitType(RentChangeConfirmationDto, [
 }
 
 export class UpdateLeaseAmendmentDto extends IntersectionType(
-  OmitType(LeaseAmendmentDto, ['effectiveDate', 'expectedEffectiveDate']),
+  OmitType(LeaseAmendmentDto, [
+    'effectiveDate',
+    'expectedEffectiveDate',
+    'leaseRevision',
+    'endDate',
+    'cancelCheckoutDate',
+  ]),
   RentChangeRevisionDto,
 ) {}

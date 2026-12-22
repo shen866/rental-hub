@@ -174,7 +174,6 @@ export class MigrationImporter {
         id: apartment.currentMasterLeaseId,
         apartmentId: apartment.id,
         status: MasterLeaseStatus.ACTIVE,
-        isTerminating: false,
       }));
     if (!contract)
       return bills.map((row) => ({
@@ -321,7 +320,6 @@ export class MigrationImporter {
         (await manager.findOneBy(MasterLease, {
           id: apartment.currentMasterLeaseId,
           status: MasterLeaseStatus.ACTIVE,
-          isTerminating: false,
         }));
       if (contract)
         master = {

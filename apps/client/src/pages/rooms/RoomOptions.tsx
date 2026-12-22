@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import {
   floorButtonClasses,
   floorUnitsClasses,
@@ -37,11 +38,12 @@ export function RoomOptions({
         <Button
           key={id}
           appearance={layout === 'list' ? 'link' : 'plain'}
-
           className={
             layout === 'floor'
-              ? floorButtonClasses +
-                ' tw:disabled:bg-page tw:disabled:text-secondary'
+              ? clsx(
+                  floorButtonClasses,
+                  'tw:disabled:bg-page tw:disabled:text-secondary',
+                )
               : listButtonClasses
           }
           disabled={existing}

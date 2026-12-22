@@ -116,7 +116,8 @@ describe('账期、减免与核销追缴 (e2e)', () => {
       (
         await f.req.get('/api/v1/staff/reminders').set(headers).expect(200)
       ).body.data.filter(
-        (item: { path: string }) => item.path === '/bills/' + overdue,
+        (item: { metadata: { statementId?: string } }) =>
+          item.metadata.statementId === overdue,
       );
     expect(await reminders()).toEqual([
       expect.objectContaining({ description: '账单逾期 1 天，待收 ¥2100.00' }),

@@ -1,0 +1,22 @@
+@reference '../global.css';
+
+.pickerLayout [data-drawer-picker] {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+.pickerLayout [data-drawer-filters] {
+  background-color: var(--page);
+}
+
+.admin > [data-drawer-body] > [data-drawer-steps] {
+  margin-inline: calc(-1 * var(--panel-x));
+  margin-top: calc(-1 * var(--panel-gap));
+}
+.admin:has([data-drawer-steps], [data-drawer-preview]) {
+  @variant max-sheet {
+    height: 100dvh;
+    --drawer-max-height: 100dvh;
+    --drawer-radius: 0;
+  }
+}

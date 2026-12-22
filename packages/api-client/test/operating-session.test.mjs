@@ -17,7 +17,7 @@ const hooks = registerHooks({
 const { createOperatingSession } = await import('../src/operating-session.ts');
 const { getBillsControllerListQueryOptions, getBillsControllerListQueryKey } =
   await import('../src/generated/bills/bills.ts');
-const { bindAccount, bindBusiness, customInstance, readAuthenticatedFile } =
+const { bindAccount, customInstance, readAuthenticatedFile } =
   await import('../src/custom-instance.ts');
 hooks.deregister();
 
@@ -44,7 +44,6 @@ beforeEach(() => {
     removeItem: (key) => storage.delete(key),
   };
   globalThis.window = {
-    dispatchEvent: () => true,
     location: { pathname: '/bills' },
   };
   bindAccount('account');
@@ -79,7 +78,7 @@ function mockApi(t, handle, overrides = {}) {
   });
 }
 
-test('独立视图并发访问同房号，orval 请求与缓存分区一致，旧版切寓不影响新视图', async (t) => {
+test('独立视图并发访问同房号，orval 请求与缓存分区一致', async (t) => {
   const fetch = mockApi(t, (id) => ok(id));
   const [one, two] = await Promise.all([
     createOperatingSession().select(all),
@@ -93,8 +92,6 @@ test('独立视图并发访问同房号，orval 请求与缓存分区一致，�
   assert.equal(a, again);
   assert.equal(fetch.mock.callCount(), 4);
   await assert.rejects(one.enter('outside'), { status: 403 });
-  bindBusiness({ token: 'other', epoch: 'other', membershipId: 'other' });
-  storage.set('apartmentEpoch', 'other');
   const query = (target) =>
     getBillsControllerListQueryOptions(
       { roomNo: '301' },

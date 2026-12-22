@@ -54,6 +54,16 @@ export class DepositService {
       this.deposits(),
       {
         where: {
+          ...(query.heldKeys === 'true'
+            ? {
+                type: DepositType.KEY,
+                paidAmount: Raw(
+                  (alias) =>
+                    alias +
+                    ' > "Deposit"."refundedAmount" + "Deposit"."deductedAmount"',
+                ),
+              }
+            : {}),
           ...(query.status ? { status: query.status } : {}),
           lease: {
             importHandover: Raw(
@@ -157,6 +167,20 @@ export class DepositService {
       where: { billId },
       order: { createdAt: 'ASC', id: 'ASC' },
     });
+  }
+
+  /** 补记原押金账单收款的方式与说明。 */
+  async describeCharge(
+    depositId: string,
+    paymentId: string,
+    method: PaymentMethod,
+    note: string | undefined,
+    manager: EntityManager,
+  ) {
+    await this.transactions(manager).update(
+      { depositId, paymentId, type: DepositTransactionType.CHARGE },
+      { method, note: note || '补收房租押金' },
+    );
   }
 
   /** 非账单渠道的已收合计（续租结转、历史迁入期初等流水，无收款流水关联） */

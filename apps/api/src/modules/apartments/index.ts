@@ -10,7 +10,7 @@ export {
   saveMeterReading,
   updateImportedBaselineReading,
 } from './utils/save-meter-reading';
-export { billingValue, meterUsage } from './utils/meter-usage';
+export { billingValue, meterUsage, nextUsageOffset } from './utils/meter-usage';
 export { correctMeterReading } from './utils/correct-meter-reading';
 export { BatchCreateRoomsDto } from './dto/batch-create-rooms.dto';
 export { UpdateApartmentDto } from './dto/update-apartment.dto';

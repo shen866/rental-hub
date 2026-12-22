@@ -1,9 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { EntityManager, Not } from 'typeorm';
 import { Lease } from '../../leases/entities/lease.entity';
 import { DepositType } from '../../deposit-accounts/entities/deposit.entity';
 import { DepositService } from '../../deposit-accounts';
-import { addMoney, subMoney } from '../../../common/utils/money.util';
+import {
+  addMoney,
+  subMoney,
+  depositAvailable,
+} from '../../../common/utils/money.util';
 import { Bill, BillAdjustmentType, BillStatus } from '../entities/bill.entity';
 import { BillCategory } from '../entities/receivable.types';
 import { BillDifferencesService } from './bill-differences.service';
@@ -40,7 +44,9 @@ export class ContractDepositBillsService {
           0,
           addMoney(
             original.totalAmount ?? 0,
-            ...related.map((row) => row.totalAmount ?? 0),
+            ...related
+              .filter((row) => row.correctionId)
+              .map((row) => row.totalAmount ?? 0),
             subMoney(amount, old),
           ),
         )
@@ -48,13 +54,25 @@ export class ContractDepositBillsService {
     const delta = original
       ? this.differences.chargeDifference(original, related, target)
       : null;
+    const refund = delta?.refund ?? Math.max(0, -target);
+    const reserved = addMoney(
+      ...related
+        .filter((row) => row.status === BillStatus.REFUND_PENDING)
+        .map((row) => subMoney(row.paidAmount, row.totalAmount ?? 0)),
+    );
+    if (
+      deposit &&
+      refund > 0 &&
+      addMoney(refund, reserved) > depositAvailable(deposit)
+    )
+      throw new ConflictException('押金已部分退还或抵扣，可退余额不足');
     return {
       amount,
       target,
       original,
       deposit,
       delta: delta?.amount ?? target,
-      refund: delta?.refund ?? Math.max(0, -target),
+      refund,
     };
   }
 

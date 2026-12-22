@@ -1,13 +1,18 @@
-import { FormChoice } from '../../components/ui/FormPanels';
-import { Button } from '../../components/ui/Controls';
-import { Card } from '../../components/ui/Layout';
-import { TextInput, CheckGroup } from '../../components/ui/Inputs';
-import { useState, type FormEvent } from 'react';
 import {
   type ApartmentRoleDto,
-  type TeamMemberDto,
   type AssignedRolesDto,
+  type TeamMemberDto,
 } from '@rental-hub/api-client';
+import { useState, type FormEvent } from 'react';
+import {
+  Button,
+  Card,
+  FormItem,
+  FieldStack,
+  Choice,
+  FormStack,
+  TextInput,
+} from '../../components/ui';
 import { permissionName } from './permissions';
 
 /** 只展示可分配岗位。合伙人必须单独任职，兼任权限按并集预览。 */
@@ -44,31 +49,28 @@ export default function Assignment({
     );
   }
   return (
-    <form className="stack" onSubmit={submit}>
+    <FormStack onSubmit={submit}>
       {member?.canManageMembers && (
         <small>调整岗位会同时收回成员管理委派。</small>
       )}
       {!member && (
-        <label>
-          成员手机号
-          <TextInput
-            type="tel"
-            name="phone"
-            required
-            maxLength={11}
-            pattern="1[3-9][0-9]{9}"
-            autoComplete="off"
-          />
-        </label>
+        <TextInput
+          label="成员手机号"
+          type="tel"
+          name="phone"
+          required
+          maxLength={11}
+          pattern="1[3-9][0-9]{9}"
+          autoComplete="off"
+        />
       )}
-      <div className="controlField">
-        主岗位
-        <FormChoice
-          fieldTitle="主岗位"
+      <FormItem label="主岗位">
+        <Choice
+          label="主岗位"
           required
           value={primary}
-          onChange={(e) => {
-            const id = e.target.value;
+          onChange={(next) => {
+            const id = next;
             setPrimary(id);
             setExtra(
               choices.find((r) => r.id === id)?.code === 'partner'
@@ -76,35 +78,31 @@ export default function Assignment({
                 : extra.filter((item) => item !== id),
             );
           }}
-        >
-          <option value="">请选择岗位</option>
-          {choices.map((r) => (
-            <option value={r.id} key={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </FormChoice>
-      </div>
+          options={[
+            { value: '', label: '请选择岗位' },
+            ...choices.map((r) => ({ value: r.id, label: r.name })),
+          ]}
+        />
+      </FormItem>
       {others.length > 0 && (
-        <CheckGroup>
+        <FieldStack variant="compact">
           <legend>兼任岗位</legend>
           {others.map((r) => (
-            <label className="check" key={r.id}>
-              <input
-                type="checkbox"
-                checked={extra.includes(r.id)}
-                onChange={(e) =>
-                  setExtra(
-                    e.target.checked
-                      ? [...extra, r.id]
-                      : extra.filter((id) => id !== r.id),
-                  )
-                }
-              />
-              {r.name}
-            </label>
+            <TextInput
+              key={r.id}
+              label={r.name}
+              type="checkbox"
+              checked={extra.includes(r.id)}
+              onChange={(e) =>
+                setExtra(
+                  e.target.checked
+                    ? [...extra, r.id]
+                    : extra.filter((id) => id !== r.id),
+                )
+              }
+            />
           ))}
-        </CheckGroup>
+        </FieldStack>
       )}
       {main && (
         <Card as="section">
@@ -116,6 +114,6 @@ export default function Assignment({
       <Button type="submit" disabled={!main}>
         {member ? '保存岗位' : '生成邀请凭证'}
       </Button>
-    </form>
+    </FormStack>
   );
 }

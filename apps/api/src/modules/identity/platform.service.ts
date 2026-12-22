@@ -9,11 +9,13 @@ import {
 } from '@nestjs/common';
 import { reserveOwnership } from './quota';
 import { DataSource, EntityManager } from 'typeorm';
-import { verifyPassword } from '../../common/utils/password.util';
+import { ConfigService } from '@nestjs/config';
+import { hashPassword, verifyPassword } from '../../common/utils/password.util';
 import { AuditService } from '../audit';
 import { UsersService } from './users.service';
 import { User } from './entities/user.entity';
 import {
+  CreatePlatformUserDto,
   AccessStatusDto,
   catalog,
   requires,
@@ -49,6 +51,7 @@ const userProjection = `SELECT u.id,u.username,u.account,u."smsRegistered",u."di
 @Injectable()
 export class PlatformService {
   constructor(
+    private readonly config: ConfigService,
     private readonly db: DataSource,
     private readonly accounts: UsersService,
     private readonly audit: AuditService,
@@ -396,6 +399,26 @@ export class PlatformService {
     return { success: true };
   }
 
+  /** 仅管理员可创建非手机号账号，授权独立办理，审计不保存密码。 */
+  async createUser(actor: User, input: CreatePlatformUserDto) {
+    await this.authorize(this.db.manager, actor, 'admin');
+    const hash = await hashPassword(input.password, this.config);
+    return this.db.transaction(async (manager) => {
+      await this.authorize(manager, actor, 'admin');
+      const [created] = await manager.query<{ id: string }[]>(
+        `INSERT INTO users(account,username,"passwordHash") VALUES ($1,$2,$3) ON CONFLICT(account) DO NOTHING RETURNING id`,
+        [input.account, input.username.trim(), hash],
+      );
+      if (!created) throw new ConflictException('账号已存在');
+      return this.record(
+        manager,
+        actor,
+        'user.create',
+        created.id,
+        input.reason,
+      );
+    });
+  }
   /** 仅查询公寓目录和容量统计，不暴露经营记录。 */
   async apartments(actor: User) {
     await this.authorize(this.db.manager, actor, 'access');

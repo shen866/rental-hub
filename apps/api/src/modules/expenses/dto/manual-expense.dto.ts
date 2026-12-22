@@ -1,3 +1,5 @@
+import { Transform, Type } from 'class-transformer';
+import { ApiProperty } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsDateString,
@@ -35,6 +37,14 @@ class ManualExpenseFields {
 export class ManualExpenseDto extends ManualExpenseFields {
   /** 同一笔登记重试时保持不变，旧客户端可省略。 */
   @IsOptional() @IsUUID() requestId?: string;
+}
+export class VoucherExpenseDto extends ManualExpenseDto {
+  @Type(() => Number) declare amount: number;
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  declare paid?: boolean;
+  @ApiProperty({ type: 'string', format: 'binary' }) file: string;
 }
 export class AdjustManualExpenseDto extends ManualExpenseFields {
   @IsInt() @Min(0) revision: number;

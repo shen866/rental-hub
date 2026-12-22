@@ -1,4 +1,12 @@
+import { clsx } from 'clsx';
 import { type ReactNode } from 'react';
+
+const backgrounds = {
+  lease: 'tw:bg-lease',
+  apt: 'tw:bg-apt',
+  fin: 'tw:bg-fin',
+  team: 'tw:bg-team',
+};
 
 /**
  * 业务摘要。按业务区分租约、公寓、财务和团队摘要。
@@ -16,14 +24,17 @@ export function Brief({
   children,
 }: {
   title: string;
-  tone?: 'lease' | 'apt' | 'fin' | 'team';
+  tone?: keyof typeof backgrounds;
   detail?: string;
   children?: ReactNode;
 }) {
   return (
     <section
-      style={{ background: 'var(--' + tone + ')' }}
-      className="tw:rounded-card tw:p-card-pad tw:text-inverse tw:grid tw:gap-sm tw:[&_small]:text-inverse/85"
+      className={clsx(
+        backgrounds[tone],
+        'tw:grid tw:gap-sm tw:p-card-pad',
+        'tw:rounded-card tw:text-inverse tw:[&_small]:text-inverse/85',
+      )}
     >
       <h2 className="tw:text-total tw:my-0.75">{title}</h2>
       {detail && <small>{detail}</small>}

@@ -30,6 +30,14 @@ export class CheckoutService {
     return this.checkoutQueries.getById(id, checkoutAccessOf(user));
   }
 
+  prepareTransfer(leaseId: string) {
+    return this.leaseCheckout.prepareTransfer(leaseId);
+  }
+
+  checkoutBalance(leaseId: string) {
+    return this.leaseCheckout.checkoutBalance(leaseId);
+  }
+
   prepareCheckoutBills(leaseId: string) {
     return this.leaseCheckout.prepareCheckoutBills(leaseId);
   }

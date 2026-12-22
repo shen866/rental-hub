@@ -143,7 +143,7 @@ export type CheckoutTestHarness = {
   paymentsService: {
     refreshBillTotals: jest.Mock;
     recordLeasePayment: jest.Mock;
-    recordRefund: jest.Mock;
+    refundSettlement: jest.Mock;
   };
   apartmentsService: {
     restore: jest.Mock;
@@ -225,13 +225,15 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
         return Promise.resolve([{ id: 'payment-1' }]);
       },
     ),
-    recordRefund: jest.fn((id: string) => {
-      const bill = savedBills.get(id);
-      if (bill)
-        Object.assign(bill, {
-          paidAmount: bill.totalAmount,
-          status: BillStatus.PAID,
-        });
+    refundSettlement: jest.fn((_manager, _leaseId, ids: string[]) => {
+      for (const id of ids) {
+        const bill = savedBills.get(id);
+        if (bill)
+          Object.assign(bill, {
+            paidAmount: bill.totalAmount,
+            status: BillStatus.PAID,
+          });
+      }
       return Promise.resolve({ id: 'refund-1' });
     }),
   };

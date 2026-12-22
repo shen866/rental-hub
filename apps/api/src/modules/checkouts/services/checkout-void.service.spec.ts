@@ -102,7 +102,6 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
       { id: 'ml1', status: MasterLeaseStatus.TERMINATED },
       {
         status: MasterLeaseStatus.ACTIVE,
-        isTerminating: false,
         terminatedAt: null,
       },
     );

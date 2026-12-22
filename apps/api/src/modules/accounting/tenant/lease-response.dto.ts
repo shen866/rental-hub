@@ -130,7 +130,13 @@ export class MonthlyFixedFeeItemDto {
   amount: number;
 }
 
+export class LeaseHistoryItemDto {
+  title: string;
+  date: string;
+}
 export class LeaseListItemResponseDto extends LeaseWithRelationsDto {
+  /** 仅在查询办理记录时返回。 */
+  history?: LeaseHistoryItemDto[];
   /** 每月固定费用：每期租金与合同附加费折月，加上当前生效的合同外服务月费。 */
   monthlyFixedAmount: number;
 
@@ -160,6 +166,8 @@ export class LeaseDetailResponseDto extends LeaseWithRelationsDto {
   transferDefaults?: LeaseWithRelationsDto;
   transferSuccessorId?: string;
   planNote?: string;
+  plannedWaterReading?: number;
+  plannedPowerReading?: number;
   /** 仅存量草稿和待首款合同，作废时仍需核验实收。 */
   canVoid?: boolean;
   canEdit: boolean;
@@ -178,5 +186,13 @@ export class DepositChangeResultDto {
 export class InitialRentDto {
   /** 首期按实际覆盖天数折算的房租，不含押金及按期附加费。 */
   rent: number;
+  /** 首期合同内附加费合计。 */
+  feeAmount: number;
+  /** 单列的房租押金，不计入房租。 */
+  roomDepositAmount: number;
+  /** 本次转入的实收预订定金。 */
+  bookingCredit: number;
+  /** 首期房租、附加费及押金扣除定金后的净额，负数表示剩余预收。 */
+  netAmount: number;
   periodEnd: string;
 }

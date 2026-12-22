@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import {
   createContext,
   useState,
@@ -5,8 +6,11 @@ import {
   type RefObject,
 } from 'react';
 
-export const backingClasses =
-  'tw:absolute tw:top-0 tw:left-0 tw:opacity-0 tw:size-px tw:p-0 tw:min-h-0 tw:pointer-events-none tw:border-0';
+export const backingClasses = clsx(
+  'tw:absolute tw:top-0 tw:left-0 tw:pointer-events-none',
+  'tw:opacity-0 tw:border-0',
+  'tw:size-px tw:p-0 tw:min-h-0',
+);
 export const panelClasses = 'tw:relative tw:min-w-0';
 type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 export const FieldChange = createContext<(() => void) | undefined>(undefined);

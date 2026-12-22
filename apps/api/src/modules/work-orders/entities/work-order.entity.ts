@@ -32,6 +32,10 @@ export enum WorkOrderStatus {
   "(cost IS NULL OR cost>=0) AND (status='IN_PROGRESS' OR cost IS NOT NULL)",
 )
 export class WorkOrder {
+  @Column({ type: 'jsonb', default: [] }) assignments: {
+    at: string;
+    name: string;
+  }[];
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

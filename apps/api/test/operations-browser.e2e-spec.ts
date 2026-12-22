@@ -36,7 +36,7 @@ browserTest(
         );
       await promisify(execFile)(
         process.execPath,
-        ['../web/test/operations-live.mjs'],
+        ['../client/test/operations-live.mjs'],
         {
           timeout: browserTimeoutMs,
           env: {

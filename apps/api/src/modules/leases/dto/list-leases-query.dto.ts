@@ -17,6 +17,11 @@ const sortFields = ['roomNo', 'createdAt'] as const;
 
 /** 租约列表查询条件 */
 export class ListLeasesQueryDto extends PaginationQueryDto {
+  /** 仅办理记录入口批量读取本页合同的入住及变更时间。 */
+  @IsOptional()
+  @IsIn(['true'])
+  @ApiPropertyOptional({ enum: ['true'] })
+  includeHistory?: 'true';
   @IsOptional()
   @ApiPropertyOptional({ enum: LeaseStatus })
   @IsEnum(LeaseStatus)

@@ -1,109 +1,101 @@
+import { leasesControllerList } from '@rental-hub/api-client';
+import { useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Steps, Button } from '../../components/ui/Controls';
-import { LoadingState } from '../../components/ui/Layout';
-import {
-  leasesControllerGetById,
-  type LeaseRowDto,
-} from '@rental-hub/api-client';
 import { useScope } from '../../auth/useScope';
-import Drawer from '../../components/ui/Drawer';
-import Notice from '../../components/ui/Notice';
-import { Picker } from '../../components/business/Picker';
-import { useLeaseRows } from '../leases/useLeaseRows';
-import { useRead } from '../operations/forms';
-import { Incidental } from './Details';
+import { Notice, Picker, TaskDrawer } from '../../components/business';
+import { LoadingState } from '../../components/ui';
+import { allPages } from '../../lib/allPages';
+import { today } from '../../lib/today';
+import { ChargeDetails } from './ChargeDetails';
 
 export function canCharge(can: ReturnType<typeof useScope>['can'], id: string) {
-  return (
-    can(id, 'lease:view') &&
-    can(id, 'payment:collect') &&
-    can(id, 'bill:manage')
-  );
+  return can(id, 'lease:view') && can(id, 'bill:manage');
 }
-/** 进入收款前按租约详情重新核对可办理状态。 */
-function ChargeDetails({ row }: { row: LeaseRowDto }) {
-  const { label } = useScope();
-  const lease = useRead(row.apartmentId, ['chargeLease', row.id], (request) =>
-    leasesControllerGetById(row.id, request),
-  );
-  if (lease.error)
-    return <Notice error={lease.error} retry={() => void lease.refetch()} />;
-  if (!lease.data) return <LoadingState>正在核对租约…</LoadingState>;
-  if (!lease.data.canSettle)
-    return <Notice message="此租约已不可办理，请返回重选" />;
-  return (
-    <>
-      <strong>
-        {label(row.apartmentId, row.apartmentName)} · {row.roomNo} ·{' '}
-        {row.tenantName}
-      </strong>
-      <small>{row.ref}</small>
-      <Incidental id={row.apartmentId} item={row.id} />
-    </>
-  );
-}
+
 /** 列表仅提供在履候选，公寓和租约共同标识办理对象。 */
 export default function ChargeFlow({ onClose }: { onClose: () => void }) {
-  const { can, label } = useScope();
+  const { scope, can, label } = useScope();
   const [key, select] = useState('');
-  const query = useLeaseRows('OCCUPIED', '');
-  const pages = query.data?.pages;
-  const rows =
-    pages
-      ?.flatMap((p) => p.items)
-      .filter((r) => r.occupiesRoom && canCharge(can, r.apartmentId)) ?? [];
-  const identifier = (r: LeaseRowDto) => r.apartmentId + ':' + r.id;
+  const queries = useQueries({
+    queries: scope.apartments
+      .filter((a) => canCharge(can, a.apartmentId))
+      .map(({ apartmentId, name }) => ({
+        queryKey: [...scope.queryKey, apartmentId, 'chargeCandidates'],
+        queryFn: async () => {
+          const { request } = await scope.enter(apartmentId);
+          const leases = await allPages((page, pageSize) =>
+            leasesControllerList(
+              { page, pageSize, activity: 'OCCUPIED' },
+              request,
+            ),
+          );
+          return leases
+            .filter((l) => l.canSettle)
+            .map((l) => ({ ...l, apartmentId, apartmentName: name }));
+        },
+      })),
+  });
+  const rows = queries.flatMap((q) => q.data ?? []);
+  const identifier = (r: (typeof rows)[number]) => r.apartmentId + ':' + r.id;
+  const day = today();
   const chosen = rows.find((r) => identifier(r) === key);
   return (
-    <Drawer
+    <TaskDrawer
       title="临时收费"
+      progress={{
+        steps: [
+          { id: 'lease', label: '选择租约' },
+          { id: 'charge', label: '填写费用' },
+        ],
+        current: key ? 1 : 0,
+      }}
       onClose={onClose}
       onBack={key ? () => select('') : undefined}
     >
-      <Steps labels={['选择租约', '填写费用']} current={key ? 1 : 0} />
-      {query.error ? (
-        <Notice error={query.error} retry={() => void query.refetch()} />
-      ) : !pages ? (
+      {queries.some((q) => q.isPending) ? (
         <LoadingState>正在加载租约…</LoadingState>
       ) : key ? (
         chosen ? (
-          <ChargeDetails row={chosen} />
+          <ChargeDetails
+            row={chosen}
+            change={() => select('')}
+            day={day}
+            done={onClose}
+          />
         ) : (
           <Notice message="租约状态已变化，请返回重选" />
         )
       ) : (
         <>
-          {pages.some((p) => p.partial) && (
+          {queries.some((q) => q.error) && (
             <Notice
               message="部分公寓未加载"
-              retry={() => void query.refetch()}
+              retry={() => queries.forEach((q) => void q.refetch())}
             />
           )}
           <Picker
-            mode="临时收费"
+            placeholder="租客、公寓或房号"
+            unit="份"
+            empty="没有符合条件的租约"
+            searchText={(r) => r.person ?? ''}
+            detail={(r) => <small className="tw:text-micro">{r.person}</small>}
+            summary={(n) => (
+              <small className="tw:block tw:mt-sm">可选租约 · {n} 份</small>
+            )}
             items={rows.map((r) => ({
               id: identifier(r),
-              no: r.roomNo ?? r.ref,
-              person: r.tenantName ?? '未登记',
+              no: r.room?.roomNo ?? r.ref,
+              person: r.tenant?.name ?? '未登记',
               apartmentId: r.apartmentId,
               apartment: label(r.apartmentId, r.apartmentName),
-              floor: '',
+              floor: String(r.room?.floor ?? '未分层'),
             }))}
-            today={pages[0].businessDay}
+
             selected={[]}
-            onSelect={([id]) => select(id)}
+            onSelect={select}
           />
-          {query.hasNextPage && (
-            <Button
-              variant="link"
-              disabled={query.isFetching}
-              onClick={() => void query.fetchNextPage()}
-            >
-              仅搜索已加载的 {rows.length} 份 · 加载更多
-            </Button>
-          )}
         </>
       )}
-    </Drawer>
+    </TaskDrawer>
   );
 }

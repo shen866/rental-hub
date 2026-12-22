@@ -1,9 +1,4 @@
-import {
-  ApiProperty,
-  ApiHideProperty,
-  IntersectionType,
-  OmitType,
-} from '@nestjs/swagger';
+import { ApiProperty, ApiHideProperty } from '@nestjs/swagger';
 import { RentCycle } from './rent-cycle';
 import {
   IsDateString,
@@ -76,11 +71,6 @@ export class RentChangeRevisionDto {
   @Min(0)
   revision: number;
 }
-
-export class UpdateRentChangeDto extends IntersectionType(
-  OmitType(RentChangeDto, ['effectiveDate']),
-  RentChangeRevisionDto,
-) {}
 
 class RentChangeSnapshot extends RentChangeDto {
   @ApiProperty({ enum: RentCycle, required: false })

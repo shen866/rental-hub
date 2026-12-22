@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import {
   useAuthControllerGetProfile,
   type AuthUserDto,
@@ -106,7 +107,15 @@ export default function ManagementShell({
   return (
     <div id="app">
       <TabBar>
-        <b className="tw:flex tw:items-center tw:gap-2.5 tw:text-heading tw:tracking-brand tw:pt-0 tw:px-2.5 tw:pb-9 tw:max-wide:text-section-title tw:max-desktop:hidden">
+        <b
+          className={clsx(
+            'tw:flex tw:items-center tw:gap-2.5',
+            'tw:text-heading tw:tracking-brand',
+            'tw:pt-0 tw:px-2.5 tw:pb-9',
+            'tw:max-wide:text-section-title',
+            'tw:max-desktop:hidden',
+          )}
+        >
           {logo}RentalHub
         </b>
         {(
@@ -119,7 +128,18 @@ export default function ManagementShell({
           ] as const
         ).map(([path, label, icon]) => (
           <NavLink
-            className="tw:justify-start tw:text-control-size tw:gap-3.75 tw:py-0 tw:px-lg tw:text-secondary tw:min-h-12.5 tw:aria-[current=page]:text-accent tw:aria-[current=page]:bg-selected tw:aria-[current=page]:font-semibold tw:max-desktop:flex-1 tw:max-desktop:flex-col tw:max-desktop:justify-center tw:max-desktop:text-micro tw:max-desktop:gap-0.75 tw:max-desktop:min-h-12.75 tw:max-desktop:p-0 tw:max-desktop:aria-[current=page]:[background:none] tw:hover:opacity-100 tw:hover:[filter:brightness(0.89)] tw:min-w-0 tw:font-normal tw:rounded-button tw:hover:bg-selected"
+            className={clsx(
+              'tw:justify-start tw:gap-3.75',
+              'tw:text-control-size tw:text-secondary tw:font-normal',
+              'tw:py-0 tw:px-lg tw:min-h-12.5 tw:min-w-0',
+              'tw:aria-[current=page]:text-accent tw:aria-[current=page]:bg-selected',
+              'tw:aria-[current=page]:font-semibold',
+              'tw:max-desktop:flex-1 tw:max-desktop:flex-col tw:max-desktop:justify-center',
+              'tw:max-desktop:text-micro tw:max-desktop:gap-0.75 tw:max-desktop:min-h-12.75',
+              'tw:max-desktop:p-0 tw:max-desktop:aria-[current=page]:[background:none]',
+              'tw:hover:opacity-100 tw:hover:[filter:brightness(0.89)] tw:hover:bg-selected',
+              'tw:rounded-button',
+            )}
             to={path}
             key={path}
           >

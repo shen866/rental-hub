@@ -1,3 +1,4 @@
+import { businessToday, startOfDay } from '../../common/utils/date.util';
 import {
   BadRequestException,
   ConflictException,
@@ -64,12 +65,19 @@ export class VisitsService {
         user.role?.permissions ?? [],
       );
       const day = items[0]?.days[0];
+      const today = businessToday();
+      const expiring =
+        day?.occupancy === 'OCCUPIED' &&
+        day.endDate &&
+        day.endDate >= today &&
+        day.endDate <= startOfDay(today).add(7, 'day').format('YYYY-MM-DD');
       if (
         !day ||
         day.operation !== 'OPERATING' ||
         day.maintenance !== 'NONE' ||
         day.booking !== 'NONE' ||
         (day.signing !== 'DIRECT' &&
+          !expiring &&
           !['CHECKOUT', 'TRANSFER_OUT', 'HANDOVER'].includes(day.plan))
       )
         throw new ConflictException('房态已变化，请重新选择可带看房间');

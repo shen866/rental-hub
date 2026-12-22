@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import {
   createContext,
   useContext,
@@ -7,6 +8,8 @@ import {
 } from 'react';
 import { drawerBodyPadding } from '../ui/layoutStyles';
 import { Drawer, Steps, type StepDefinition } from '../ui';
+import { pickerLayout } from '../../styles/drawerLayouts';
+import styles from './TaskDrawer.module.css';
 
 const DrawerStep = createContext<
   ((index: number | 'last' | undefined) => void) | null
@@ -53,10 +56,17 @@ export function TaskDrawer({
   return (
     <Drawer
       {...props}
-      className={className + ' ' + taskClasses}
-      bodyClassName={
-        (bodyClassName ?? drawerBodyPadding) + ' ' + taskBodyClasses
-      }
+      className={clsx(
+        className,
+        pickerLayout,
+        styles.task,
+        'tw:h-[min(var(--progress-height-limit),92dvh)] tw:[--drawer-max-height:92dvh]',
+      )}
+      bodyClassName={clsx(
+        bodyClassName ?? drawerBodyPadding,
+        styles.body,
+        'tw:flex-1',
+      )}
       headerExtra={
         <Steps
           items={progress.steps}
@@ -72,7 +82,3 @@ export function TaskDrawer({
     </Drawer>
   );
 }
-const taskClasses =
-  'tw:h-[min(var(--progress-height-limit),92dvh)] tw:[--drawer-max-height:92dvh] tw:[&_[data-drawer-picker]]:flex-1 tw:[&_[data-drawer-picker]]:min-h-0 tw:[&_[data-drawer-picker]]:max-h-none tw:[&_[data-drawer-filters]]:bg-page tw:[&_[data-drawer-filters]]:px-(--panel-x)';
-const taskBodyClasses =
-  'tw:flex-1 tw:has-[>form]:flex tw:has-[>form]:flex-col tw:has-[>form]:*:shrink-0 tw:[&>form:not([hidden])]:flex tw:[&>form]:flex-col tw:[&>form]:grow tw:[&>form>[data-drawer-footer]]:mt-auto tw:has-[>[data-drawer-picker]]:flex tw:has-[>[data-drawer-picker]]:flex-col tw:has-[>[data-drawer-picker]]:p-0';

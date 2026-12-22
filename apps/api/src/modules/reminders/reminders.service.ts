@@ -122,7 +122,6 @@ export class RemindersService {
         windowDays: null,
         title: `${lease.room.roomNo} · ${lease.tenant.name}`,
         description: '首期款待核销',
-        path: `/leases/${lease.id}`,
         dueDate: lease.reservedUntil ?? null,
         metadata: { leaseId: lease.id },
       });
@@ -136,7 +135,6 @@ export class RemindersService {
         windowDays: level === 3 ? 15 : level === 2 ? 7 : level === 1 ? 3 : null,
         title: `${bill.roomNo} · ${bill.tenantName ?? '待补录租客'}`,
         description: `账单逾期 ${days} 天，待收 ¥${Number(bill.amount).toFixed(2)}`,
-        path: `/bills/${bill.id}`,
         dueDate: startOfDay(bill.dueDate).toDate(),
         metadata: { statementId: bill.id, overdueDays: days },
       });
@@ -155,13 +153,13 @@ export class RemindersService {
           days < 0
             ? `租约已到期 ${-days} 天，房间仍在占用，请办理清退`
             : `${days} 天后租约到期`,
-        path: `/leases/${lease.id}`,
         dueDate: lease.endDate,
         metadata: { leaseId: lease.id },
       });
     }
     const upcoming = masters.filter(
-      (master) => !startOfDay(master.endDate).isBefore(today, 'day'),
+      (master: MasterLease) =>
+        !startOfDay(master.endDate).isBefore(today, 'day'),
     );
     const byApartment = new Map<string, Lease[]>();
     if (upcoming.length && allowed(PERMISSIONS.LEASE_VIEW)) {
@@ -206,7 +204,6 @@ export class RemindersService {
         description: conflictingLeases.length
           ? `${conflictingLeases.length} 份下游合同需要先核对续租边界`
           : '请及时办理上游续租或退出',
-        path: `/master-leases/${master.id}`,
         dueDate: master.endDate,
         metadata: {
           masterLeaseId: master.id,
@@ -228,7 +225,6 @@ export class RemindersService {
         windowDays: 15,
         title: `${room.apartment.name} · ${room.roomNo}`,
         description: `已空置 ${days} 天`,
-        path: `/apartments/${room.apartmentId}`,
         dueDate: room.vacantSince ?? null,
         metadata: { roomId: room.id, vacantDays: days },
       });
@@ -242,7 +238,6 @@ export class RemindersService {
         windowDays: null,
         title: `${lease.room.roomNo} · ${lease.tenant.name}`,
         description: '已到约定退租日，待办理退租结算',
-        path: `/leases/${lease.id}`,
         dueDate: startOfDay(lease.checkoutPlan.terminateDate).toDate(),
         metadata: { leaseId: lease.id },
       });
@@ -255,7 +250,6 @@ export class RemindersService {
         windowDays: meterReadingReminderDays,
         title: `${task.apartmentName} · ${task.roomNo}`,
         description: `${task.month} 水电读数待录入`,
-        path: '/meter-readings',
         dueDate: task.billingDate,
         metadata: { leaseId: task.leaseId, month: task.month },
       });

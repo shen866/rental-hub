@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { type CSSProperties } from 'react';
 import { flatButtonClasses } from './controlStyles';
 import { type IconName, Icon } from './Icon';
@@ -24,14 +25,16 @@ export function Segments<T extends string>({
   const active = items.findIndex((item) => item.value === value);
   return (
     <div
-      className={
-        (className ?? (icons ? '' : 'tw:mb-lg')) +
-        ' ' +
-        (icons
-          ? ' tw:flex tw:bg-track tw:rounded-group tw:p-0.75 tw:relative tw:flex-none ' +
-            flatButtonClasses
-          : ' ' + segStyle)
-      }
+      className={clsx(
+        className ?? (icons ? '' : 'tw:mb-lg'),
+        icons
+          ? clsx(
+              flatButtonClasses,
+              'tw:flex tw:relative tw:flex-none',
+              'tw:bg-track tw:rounded-group tw:p-0.75',
+            )
+          : segStyle,
+      )}
       role="group"
       aria-label={label}
       style={
@@ -39,7 +42,15 @@ export function Segments<T extends string>({
       }
     >
       {icons && active >= 0 && (
-        <i className="tw:absolute tw:w-10 tw:h-10 tw:bg-surface tw:rounded-button tw:shadow-selection tw:[transform:translateX(calc(var(--idx)_*_100%))] tw:[transition:transform_0.18s] tw:motion-reduce:[transition:none]" />
+        <i
+          className={clsx(
+            'tw:absolute',
+            'tw:w-10 tw:h-10',
+            'tw:bg-surface tw:rounded-button tw:shadow-selection',
+            'tw:[transform:translateX(calc(var(--idx)_*_100%))] tw:[transition:transform_0.18s]',
+            'tw:motion-reduce:[transition:none]',
+          )}
+        />
       )}
       {items.map((item) => (
         <button
@@ -50,9 +61,18 @@ export function Segments<T extends string>({
           aria-label={item.icon ? item.label : undefined}
           className={
             icons
-              ? 'tw:relative tw:w-10 tw:h-10 tw:min-h-10 tw:text-secondary tw:rounded-button tw:aria-pressed:text-accent tw:focus-visible:-outline-offset-3'
-              : segmentButtonClasses +
-                ' tw:max-desktop:text-label tw:max-narrow:text-caption'
+              ? clsx(
+                  'tw:relative',
+                  'tw:w-10 tw:h-10 tw:min-h-10',
+                  'tw:text-secondary',
+                  'tw:rounded-button',
+                  'tw:aria-pressed:text-accent',
+                  'tw:focus-visible:-outline-offset-3',
+                )
+              : clsx(
+                  segmentButtonClasses,
+                  'tw:max-desktop:text-label tw:max-narrow:text-caption',
+                )
           }
           aria-pressed={value === item.value}
           onClick={() => onChange(item.value)}
@@ -64,10 +84,17 @@ export function Segments<T extends string>({
   );
 }
 
-export const segStyle = [
+export const segStyle = clsx(
   flatButtonClasses,
   'tw:flex tw:bg-track tw:p-0.75 tw:rounded-group',
-].join(' ');
+);
 
-export const segmentButtonClasses =
-  'tw:flex-1 tw:text-secondary tw:font-medium tw:min-h-10 tw:rounded-button tw:aria-pressed:bg-surface tw:aria-pressed:text-accent tw:aria-pressed:shadow-selection tw:aria-pressed:font-semibold tw:focus-visible:-outline-offset-3 tw:px-xs';
+export const segmentButtonClasses = clsx(
+  'tw:flex-1',
+  'tw:text-secondary tw:font-medium',
+  'tw:min-h-10 tw:px-xs',
+  'tw:rounded-button',
+  'tw:aria-pressed:bg-surface tw:aria-pressed:text-accent tw:aria-pressed:shadow-selection',
+  'tw:aria-pressed:font-semibold',
+  'tw:focus-visible:-outline-offset-3',
+);

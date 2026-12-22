@@ -2,9 +2,9 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsNotEmpty } from 'class-validator';
 import { LeaseContractSide } from '../entities/lease-contract.entity';
 
-/** 租约合同照片响应（不含文件内容，预览走专用端点） */
+/** 租约合同影像响应（不含文件内容，预览走专用端点） */
 export class LeaseContractResponseDto {
-  @ApiProperty({ description: '合同照片 ID' })
+  @ApiProperty({ description: '合同影像 ID' })
   id: string;
 
   @ApiProperty({ description: '所属租约 ID' })
@@ -16,7 +16,7 @@ export class LeaseContractResponseDto {
   @ApiProperty({ description: '原始文件名' })
   originalName: string;
 
-  @ApiProperty({ description: '图片 MIME 类型' })
+  @ApiProperty({ description: '文件 MIME 类型' })
   contentType: string;
 
   @ApiProperty({ description: '文件字节数' })
@@ -26,7 +26,7 @@ export class LeaseContractResponseDto {
   createdAt?: Date;
 }
 
-/** 上传合同照片的归属侧（query 参数） */
+/** 上传合同影像的归属侧（query 参数） */
 export class UploadLeaseContractQueryDto {
   @ApiProperty({ enum: LeaseContractSide, description: '合同归属侧' })
   @IsEnum(LeaseContractSide, {

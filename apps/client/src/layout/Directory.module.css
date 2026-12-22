@@ -1,0 +1,6 @@
+:where([data-drawer-body]) .heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--page);
+}

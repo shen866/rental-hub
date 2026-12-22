@@ -86,7 +86,7 @@ export class ApartmentsController {
 
   @Patch(':id/rooms/rents')
   @RequirePermissions(PERMISSIONS.ROOM_MANAGE)
-  @ApiOperation({ summary: '批量设置同一公寓的房间目标月租' })
+  @ApiOperation({ summary: '批量设置同一公寓房间的挂牌月租、户型、面积与朝向' })
   @ApiOkResponse({ type: SuccessResponseDto })
   updateRoomRents(
     @Param('id', ParseUUIDPipe) id: string,

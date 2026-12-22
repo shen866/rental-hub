@@ -31,6 +31,15 @@ export class DepositSettlementService {
     private readonly settlementBills: SettlementBillService,
   ) {}
 
+  async roomBalance(leaseId: string, manager: EntityManager) {
+    const deposits = await this.depositService.findByLeaseId(leaseId, manager);
+    return addMoney(
+      ...deposits
+        .filter((d) => d.type === DepositType.ROOM)
+        .map(depositAvailable),
+    );
+  }
+
   /**
    * 押金退出：每笔可退余额记 REFUND 并产出结算账单负项。
    * 抵扣不发生在这里——定损/违约金/水电等全部在结算账单轧差中扣减；

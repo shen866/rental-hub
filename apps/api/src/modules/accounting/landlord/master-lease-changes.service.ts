@@ -662,8 +662,6 @@ export class MasterLeaseChangesService {
       lock: { mode: 'pessimistic_write' },
     });
     if (!lease) throw new NotFoundException('拿房合同不存在');
-    if (lease.isTerminating)
-      throw new ConflictException('合同正在清算，请在清算完成后办理');
     return lease;
   }
 }

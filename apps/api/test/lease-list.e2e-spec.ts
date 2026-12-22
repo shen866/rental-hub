@@ -46,6 +46,15 @@ describe('租约列表', () => {
     const scoped = await list({ tenantId, pageSize: 1 });
     expect(scoped.body.data.total).toBe(1);
     expect(scoped.body.data.items[0].id).toBe(older.id);
+    expect(scoped.body.data.items[0]).not.toHaveProperty('history');
+    const history = await list({
+      tenantId,
+      includeHistory: 'true',
+      pageSize: 1,
+    });
+    expect(history.body.data.items).toMatchObject([
+      { id: older.id, history: [{ title: '签约', date: expect.any(String) }] },
+    ]);
 
     for (const startPeriod of ['WEEK', 'MONTH']) {
       const { body } = await list({ startPeriod, pageSize: 1 });

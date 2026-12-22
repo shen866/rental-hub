@@ -1,25 +1,31 @@
-import { FormChoice } from '../../components/ui/FormPanels';
-import { LoadingState, Toolbar, CardGrid } from '../../components/ui/Layout';
-import { Button } from '../../components/ui/Controls';
-import { useState } from 'react';
-import { BillCard } from '../../components/business/Cards';
-import ChargeFlow, { canCharge } from './ChargeFlow';
-import { Statement } from './Details';
-import { WorkspaceStatementsQueryDtoView } from '@rental-hub/api-client';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { useInfiniteQuery } from '@tanstack/react-query';
 import {
-  billsControllerStatements,
+  WorkspaceStatementsQueryDtoView,
+  feeTypesControllerList,
   pendingCash,
   type StatementRowDto,
 } from '@rental-hub/api-client';
+import { useInfiniteQuery, useQueries } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useScope } from '../../auth/useScope';
-import Drawer from '../../components/ui/Drawer';
-import Notice from '../../components/ui/Notice';
+import { Notice, TaskDrawer } from '../../components/business';
+import {
+  Button,
+  Drawer,
+  Grid,
+  ListRow,
+  LoadingState,
+} from '../../components/ui';
 import { money } from '../../lib/money';
+import { today as businessToday } from '../../lib/today';
+import CashRecovery from '../bills/CashRecovery';
+import { BillCard } from './BillCard';
+import { BillFilter, type BillRange } from './BillFilter';
+import { BillToolbar } from './BillToolbar';
+import ChargeFlow, { canCharge } from './ChargeFlow';
 import Collection from './Collection';
 import Receipts from './Receipts';
-import CashRecovery from './CashRecovery';
+import { Statement } from './Statement';
 
 type Filter = Pick<
   StatementRowDto,
@@ -27,68 +33,89 @@ type Filter = Pick<
 >;
 
 /** 从签约或退房进入时仅查原租约。常规列表按组合游标读取，默认只看未收。 */
-export default function BillsPage() {
+export default function BillsPage({ quick }: { quick?: () => void }) {
   const navigate = useNavigate();
   const from = useLocation().state as Filter | null;
   const { scope, refresh, can, label } = useScope();
-  const filter = from && can(from.apartmentId, 'bill:view') ? from : null;
-  const [params, setParams] = useSearchParams();
+  const filter =
+    !quick && from?.apartmentId && can(from.apartmentId, 'bill:view')
+      ? from
+      : null;
+  const [searchParams, setParams] = useSearchParams();
+  const item = quick ? null : searchParams.get('item');
+  const params = quick ? new URLSearchParams() : searchParams;
   const view =
     Object.values(WorkspaceStatementsQueryDtoView).find(
       (k) => k === params.get('view'),
     ) ?? 'COLLECTIBLE';
-  const month = params.get('month') ?? '';
-  function change(key: string, value: string) {
-    if (value) params.set(key, value);
-    else params.delete(key);
-    setParams(params, { replace: true, state: filter });
+  const [keyword, search] = useState('');
+  const [range, setRange] = useState<BillRange>();
+  const [editing, edit] = useState(false);
+
+  function finish() {
+    setSelected(undefined);
+    show(undefined);
+    quick?.();
   }
+  const month = params.get('month') || undefined;
+  const onlyDue = view === 'COLLECTIBLE';
+  function toggle(only: boolean) {
+    const next = new URLSearchParams(params);
+    next.set('view', only ? 'COLLECTIBLE' : 'ALL');
+    setParams(next, { replace: true, state: filter });
+  }
+  const types = useQueries({
+    queries: scope.apartments
+      .filter(
+        (a) =>
+          can(a.apartmentId, 'bill:manage') ||
+          can(a.apartmentId, 'lease:manage') ||
+          can(a.apartmentId, 'settings:manage'),
+      )
+      .map(({ apartmentId: id }) => ({
+        queryKey: [...scope.queryKey, id, 'available-fees'],
+        enabled: editing,
+        queryFn: async () =>
+          (await feeTypesControllerList((await scope.enter(id)).request)).data,
+      })),
+  });
   const [detail, show] = useState<StatementRowDto>();
   const [selected, setSelected] = useState<StatementRowDto>();
-  const [charge, openCharge] = useState(false);
-  const [flows, setFlows] = useState(false);
+  const charge = params.get('view') === 'charge';
+  const permitted = scope.apartments.some((a) => canCharge(can, a.apartmentId));
+  function openCharge(open: boolean) {
+    const next = new URLSearchParams(params);
+    if (open) next.set('view', 'charge');
+    else next.delete('view');
+    setParams(next, { replace: true });
+  }
+  const flows = !quick && params.get('view') === 'flows';
   const query = useInfiniteQuery({
-    queryKey: [...scope.queryKey, 'statements', view, month, filter],
+    enabled: !flows,
     initialPageParam: '',
-    queryFn: async ({ pageParam, signal }) => {
-      if (!filter)
-        return (
-          await scope.workspace.statements(
-            {
-              view,
-              billingMonth: month || undefined,
-              cursor: pageParam || undefined,
-            },
-            signal,
-          )
-        ).data;
-      const member = scope.apartments.find(
-        (a) => a.apartmentId === filter.apartmentId,
-      );
-      const target = await scope.enter(filter.apartmentId);
-      const page = Number(pageParam) || 1;
-      const { data } = await billsControllerStatements(
-        {
-          leaseId: filter.leaseId,
-          view: view === 'ALL' ? undefined : view,
-          billingMonth: month || undefined,
-          page,
-          pageSize: 20,
-        },
-        { ...target.request, signal },
-      );
-      return {
-        items: data.items.map((item) => ({
-          ...item,
-          apartmentName: member.name,
-          apartmentId: member.apartmentId,
-          roomNo: filter.roomNo,
-          tenantName: filter.tenantName,
-        })),
-        partial: false,
-        nextCursor: data.total > page * 20 ? String(page + 1) : undefined,
-      };
-    },
+    queryKey: [
+      ...scope.queryKey,
+      'statements',
+      view,
+      month,
+      filter,
+      keyword,
+      range,
+    ],
+    queryFn: async ({ pageParam, signal }) =>
+      (
+        await scope.workspace.statements(
+          {
+            view,
+            billingMonth: month,
+            keyword: keyword.trim() || undefined,
+            ...range,
+            leaseId: filter?.leaseId,
+            cursor: pageParam || undefined,
+          },
+          signal,
+        )
+      ).data,
     getNextPageParam: (page) => page.nextCursor,
   });
   const blocked = new Set(
@@ -97,145 +124,260 @@ export default function BillsPage() {
       .map((a) => a.apartmentId),
   );
   const rows = query.data?.pages.flatMap((p) => p.items) ?? [];
+  const today = query.data?.pages[0].businessDay ?? businessToday();
+  if (flows) return <Receipts today={today} />;
   return (
-    <div className="stack">
-      <Toolbar>
-        <div className="controlField">
-          账单状态
-          <FormChoice
-            fieldTitle="账单状态"
-            value={view}
-            onChange={(e) => change('view', e.target.value)}
+    <>
+      {quick ? (
+        !selected && (
+          <TaskDrawer
+            title="登记收款"
+            progress={{
+              steps: [
+                { id: 'bill', label: '选择账单' },
+                { id: 'payment', label: '登记收款' },
+              ],
+              current: 0,
+            }}
+            onClose={finish}
           >
-            {Object.entries({
-              COLLECTIBLE: '只看未收',
-              ALL: '全部账单',
-              UNPAID: '未收款',
-              PARTIAL: '部分收款',
-              PAID: '已收',
-              REFUND: '待退',
-              PENDING: '待确认',
-              WRITTEN_OFF: '已核销',
-              VOID: '作废',
-            }).map(([v, t]) => (
-              <option key={v} value={v}>
-                {t}
-              </option>
+            {query.error ? (
+              <Notice error={query.error} retry={refresh} />
+            ) : query.isPending ? (
+              <LoadingState>正在加载账单…</LoadingState>
+            ) : (
+              <>
+                {query.data.pages.some((p) => p.partial) && (
+                  <Notice message="部分账单未加载" retry={refresh} />
+                )}
+                {rows
+                  .filter(
+                    (r) =>
+                      r.collectibleAmount > 0 &&
+                      can(r.apartmentId, 'payment:collect'),
+                  )
+                  .map((r) => (
+                    <ListRow
+                      key={r.apartmentId + r.id}
+                      title={
+                        label(r.apartmentId, r.apartmentName) + ' · ' + r.roomNo
+                      }
+                      description={
+                        r.tenantName + ' · ' + r.dueDate.slice(0, 10)
+                      }
+                      tail={
+                        blocked.has(r.apartmentId)
+                          ? '待核对'
+                          : money(r.collectibleAmount)
+                      }
+                      onClick={() => {
+                        if (!blocked.has(r.apartmentId)) setSelected(r);
+                      }}
+                    />
+                  ))}
+                {!rows.some((r) => can(r.apartmentId, 'payment:collect')) && (
+                  <p>暂无可登记账单</p>
+                )}
+                {query.hasNextPage && (
+                  <Button
+                    disabled={query.isFetching}
+                    onClick={() => void query.fetchNextPage()}
+                  >
+                    加载更多
+                  </Button>
+                )}
+              </>
+            )}
+            {scope.apartments.map((member) => (
+              <CashRecovery member={member} key={member.membershipId} />
             ))}
-          </FormChoice>
-        </div>
-        <label>
-          交租月份
-          <input
-            type="month"
-            value={month}
-            onChange={(e) => change('month', e.target.value)}
-          />
-        </label>
-        <Button variant="link" onClick={() => setFlows(true)}>
-          收款流水
-        </Button>
-        {scope.apartments.some((a) => canCharge(can, a.apartmentId)) && (
-          <Button variant="link" onClick={() => openCharge(true)}>
-            临时收费
-          </Button>
-        )}
-      </Toolbar>
-      {charge && <ChargeFlow onClose={() => openCharge(false)} />}
-      {scope.apartments.map((member) => (
-        <CashRecovery key={member.membershipId} member={member} />
-      ))}
-      {filter && (
-        <Button
-          variant="link"
-          onClick={() => void navigate('/bills', { replace: true })}
-        >
-          {filter.roomNo} · {filter.tenantName} × 取消租约筛选
-        </Button>
-      )}
-      {query.error ? (
-        <Notice error={query.error} retry={refresh} />
-      ) : query.isPending ? (
-        <LoadingState>正在加载账单…</LoadingState>
+          </TaskDrawer>
+        )
       ) : (
         <>
-          {query.data.pages.some((p) => p.partial) && (
-            <Notice message="部分账单未加载，请先刷新核对" retry={refresh} />
-          )}
-          {!rows.length && (
-            <Notice
-              message={
-                !scope.apartments.length
-                  ? '暂无账单查看权限'
-                  : view !== 'COLLECTIBLE'
-                    ? '暂无账单'
-                    : '暂无待收账单'
-              }
+          <BillToolbar
+            query={keyword}
+            search={search}
+            onlyDue={onlyDue}
+            toggle={(v) => {
+              if (v && range?.kind === '已核销') setRange(undefined);
+              toggle(v);
+            }}
+            filter={range}
+            edit={() => edit(true)}
+            charge={permitted ? () => openCharge(true) : undefined}
+            flows={() => {
+              const next = new URLSearchParams(params);
+              next.set('view', 'flows');
+              setParams(next, { state: { fromBills: true } });
+            }}
+          />
+          {editing && (
+            <BillFilter
+              today={today}
+              fees={Array.from(
+                new Set(types.flatMap((t) => t.data?.map((f) => f.name) ?? [])),
+              )}
+              range={range}
+              close={() => edit(false)}
+              apply={(next) => {
+                setRange(next);
+                if (next?.kind === '已核销') toggle(false);
+                edit(false);
+              }}
             />
           )}
-          <CardGrid>
-            {rows.map((row) => (
-              <BillCard
-                key={row.apartmentId + row.id}
-                title={
-                  label(row.apartmentId, row.apartmentName) +
-                  ' · ' +
-                  (row.roomNo ?? '—')
-                }
-                detail={[
-                  row.tenantName,
-                  row.ref,
-                  '应收日 ' + row.dueDate.slice(0, 10),
-                  '应收 ' + money(row.totalAmount),
-                  '已收 ' + money(row.paidAmount),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                amount={
-                  row.refundAmount > 0
-                    ? '待退 ' + money(row.refundAmount)
-                    : row.collectibleAmount > 0
-                      ? '待收 ' + money(row.collectibleAmount)
-                      : '已收 ' + money(row.paidAmount)
-                }
-                paid={view === 'PAID'}
-                onDetail={() => show(row)}
-                blocked={blocked.has(row.apartmentId)}
-                onCollect={
-                  row.collectibleAmount > 0 &&
-                  can(row.apartmentId, 'payment:collect')
-                    ? () => setSelected(row)
-                    : undefined
-                }
-              />
+          {charge &&
+            (permitted ? (
+              <ChargeFlow onClose={() => openCharge(false)} />
+            ) : (
+              <Notice message="当前范围没有临时收费权限，请切换公寓" />
             ))}
-          </CardGrid>
-          {query.hasNextPage && (
+          {scope.apartments.map((member) => (
+            <CashRecovery key={member.membershipId} member={member} />
+          ))}
+          {filter && (
             <Button
-              variant="link"
-              disabled={query.isFetching}
-              onClick={() => void query.fetchNextPage()}
+              appearance="link"
+              onClick={() => void navigate('/bills', { replace: true })}
             >
-              加载更多
+              {filter.roomNo} · {filter.tenantName} × 取消租约筛选
             </Button>
           )}
+          {query.error ? (
+            <Notice error={query.error} retry={refresh} />
+          ) : query.isPending ? (
+            <LoadingState>正在加载账单…</LoadingState>
+          ) : (
+            <>
+              {query.data.pages.some((p) => p.partial) && (
+                <Notice
+                  message="部分账单未加载，请先刷新核对"
+                  retry={refresh}
+                />
+              )}
+              <Grid gap="md">
+                {rows.map((row) => {
+                  const due = row.collectibleAmount > 0;
+                  return (
+                    <BillCard
+                      key={row.apartmentId + row.id}
+                      title={
+                        label(row.apartmentId, row.apartmentName) +
+                        ' · ' +
+                        (row.roomNo ?? '—')
+                      }
+                      detail={
+                        (row.tenantName ?? '—') +
+                        ' · ' +
+                        Number(row.dueDate.slice(5, 7)) +
+                        ' 月账单'
+                      }
+                      amount={
+                        row.refundAmount > 0
+                          ? '待退 ' + money(row.refundAmount)
+                          : money(
+                              row.collectibleAmount ||
+                                row.paidAmount ||
+                                row.totalAmount,
+                            )
+                      }
+
+                      paid={!due}
+                      statusLabel={
+                        row.status === 'REFUND'
+                          ? '待退'
+                          : row.status === 'VOID'
+                            ? '已作废'
+                            : row.status === 'PENDING'
+                              ? '待确认'
+                              : row.status === 'WRITTEN_OFF'
+                                ? '已核销'
+                                : undefined
+                      }
+                      onDetail={due ? () => show(row) : undefined}
+                      onSend={due ? () => show(row) : undefined}
+                      onView={!due ? () => show(row) : undefined}
+                      blocked={blocked.has(row.apartmentId)}
+                      onCollect={
+                        due && can(row.apartmentId, 'payment:collect')
+                          ? () => setSelected(row)
+                          : undefined
+                      }
+                    />
+                  );
+                })}
+                {!rows.length && <p>没有匹配的账单</p>}
+              </Grid>
+              {query.hasNextPage && (
+                <Button
+                  appearance="link"
+                  disabled={query.isFetching}
+                  onClick={() => void query.fetchNextPage()}
+                >
+                  加载更多
+                </Button>
+              )}
+            </>
+          )}
         </>
-      )}
-      {detail && (
-        <Drawer title="账单明细" onClose={() => show(undefined)}>
-          <Statement id={detail.apartmentId} item={detail.id} />
-        </Drawer>
+      )}{' '}
+      {!detail &&
+        !selected &&
+        item &&
+        scope.apartments
+          .filter(
+            (a) =>
+              a.apartmentId === params.get('apt') &&
+              can(a.apartmentId, 'bill:view'),
+          )
+          .map((a) => (
+            <Statement
+              key={a.apartmentId}
+              row={
+                rows.find(
+                  (r) => r.id === item && r.apartmentId === a.apartmentId,
+                ) ?? {
+                  id: item,
+                  apartmentId: a.apartmentId,
+                  apartmentName: a.name,
+                  roomNo: null,
+                  tenantName: null,
+                }
+              }
+              close={() => {
+                params.delete('item');
+                setParams(params, { replace: true });
+              }}
+            />
+          ))}
+      {detail && !selected && (
+        <Statement
+          row={detail}
+
+          collect={
+            blocked.has(detail.apartmentId)
+              ? undefined
+              : () => setSelected(detail)
+          }
+          close={() => show(undefined)}
+        />
       )}
       {selected && (
-        <Drawer title="登记收款" onClose={refresh}>
-          <Collection row={selected} />
+        <Drawer
+          title="登记收款"
+          onClose={finish}
+          onBack={detail || quick ? () => setSelected(undefined) : undefined}
+        >
+          <Collection
+            row={selected}
+            done={() => {
+              finish();
+              void query.refetch();
+            }}
+          />
         </Drawer>
       )}
-      {flows && (
-        <Drawer title="收款流水" onClose={() => setFlows(false)}>
-          <Receipts initialId={filter?.apartmentId} />
-        </Drawer>
-      )}
-    </div>
+    </>
   );
 }

@@ -1,5 +1,7 @@
+import { clsx } from 'clsx';
 import type { Tone } from './Matrix/roomMatrix';
 import { Icon, type IconName } from '../ui/Icon';
+import styles from './DetailSummary.module.css';
 
 /**
  * 详情摘要。详情抽屉同时显示对象、状态和指标。
@@ -40,20 +42,20 @@ export function DetailSummary({
     <div
       data-drawer-surface=""
       data-tone={roomTone}
-      className={
-        ' ' +
-        colors[kind] +
-        ' tw:text-inverse tw:rounded-card tw:shadow-card tw:p-card-pad tw:wrap-anywhere tw:[&>[data-summary-row]]:flex-wrap tw:[&>[data-summary-row]]:gap-xs tw:[&>[data-summary-row]]:mt-md tw:[&>[data-summary-row]]:text-caption tw:[&>[data-summary-row]]:text-inverse/85 tw:[&_small]:text-inverse/85 tw:[&_b]:font-medium tw:[&_b]:text-right tw:[&_b]:text-inverse'
-      }
+      className={clsx(
+        styles.summary,
+        colors[kind],
+        'tw:text-inverse tw:rounded-card tw:shadow-card tw:p-card-pad tw:wrap-anywhere',
+      )}
     >
       <div className="tw:flex tw:items-center tw:gap-sm">
         <span
-          className={
-            'tw:max-[361px]:hidden tw:grid tw:place-items-center tw:size-10.5 tw:shrink-0 tw:rounded-group ' +
-            (roomTone
+          className={clsx(
+            'tw:max-[361px]:hidden tw:grid tw:place-items-center tw:size-10.5 tw:shrink-0 tw:rounded-group',
+            roomTone
               ? 'tw:bg-inverse/10 tw:text-inverse'
-              : 'tw:bg-selected tw:text-accent')
-          }
+              : 'tw:bg-selected tw:text-accent',
+          )}
         >
           <Icon name={icon} />
         </span>

@@ -1,3 +1,4 @@
+import { businessToday } from '../../../common/utils/date.util';
 import { SessionScope } from '../../../common/decorators/session-scope.decorator';
 import {
   RentChangePreviewDto,
@@ -19,6 +20,7 @@ import {
   CreateLeaseDto,
   ListLeasesQueryDto,
   RenewLeaseDto,
+  RenewalPreviewDto,
   RenewLeaseService,
 } from '../../leases';
 import { LeaseContractSide } from '../../leases/entities/lease-contract.entity';
@@ -83,7 +85,7 @@ export class LeasesController {
   @Post('initial-rent')
   @HttpCode(200)
   @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
-  @ApiOperation({ summary: '预览新签首期房租' })
+  @ApiOperation({ summary: '预览新签首期房租、附加费、押金和定金抵扣' })
   @ApiOkResponse({ type: InitialRentDto })
   initialRent(@Body() dto: CreateLeaseDto) {
     return this.signLeaseService.preview(dto);
@@ -124,7 +126,12 @@ export class LeasesController {
       ...lease,
       ...(await this.changes.transferDetails(lease)),
       transferDefaults: lease.plannedTransferDate
-        ? presentLease(lease, lease.plannedTransferDate)
+        ? presentLease(
+            lease,
+            lease.plannedTransferDate < businessToday()
+              ? businessToday()
+              : lease.plannedTransferDate,
+          )
         : undefined,
       canEdit: await this.changes.canEdit(lease),
       billingDates: this.changes.billingDates(lease),
@@ -226,6 +233,14 @@ export class LeasesController {
   async void(@Param('id', ParseUUIDPipe) id: string) {
     await this.voids.void(id);
     return { success: true };
+  }
+
+  @Get(':id/renew/preview')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @ApiOperation({ summary: '核对续租月租、可续日期与待取消的退房预约' })
+  @ApiOkResponse({ type: RenewalPreviewDto })
+  previewRenewal(@Param('id', ParseUUIDPipe) id: string) {
+    return this.renewLeaseService.preview(id);
   }
 
   @Post(':id/renew')

@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { surfaceClasses, symbolClasses } from '../components/ui/styles';
 import { Button, Icon } from '../components/ui';
 
@@ -19,22 +20,26 @@ export function PortfolioOption({
   return (
     <Button
       appearance="plain"
-      className={
-        surfaceClasses +
-        ' tw:text-inherit tw:font-normal tw:w-full tw:flex tw:items-center tw:gap-md tw:py-3.5 tw:px-lg tw:text-left ' +
-        portfolioOptionStyle +
-        ' tw:group'
-      }
+      className={clsx(
+        surfaceClasses,
+        'tw:text-inherit tw:font-normal tw:text-left',
+        'tw:w-full tw:py-3.5 tw:px-lg',
+        'tw:flex tw:items-center tw:gap-md',
+        portfolioOptionStyle,
+        'tw:group',
+      )}
       aria-label={summary ? title + ' ' + summary : title}
       aria-pressed={active}
       onClick={onClick}
     >
       <span
-        className={
-          symbolClasses +
-          ' ' +
-          ' tw:rounded-xl tw:text-accent tw:bg-selected tw:flex-none tw:group-aria-pressed:bg-accent tw:group-aria-pressed:text-inverse'
-        }
+        className={clsx(
+          symbolClasses,
+          'tw:rounded-xl tw:bg-selected',
+          'tw:text-accent',
+          'tw:flex-none',
+          'tw:group-aria-pressed:bg-accent tw:group-aria-pressed:text-inverse',
+        )}
       >
         <Icon
           className="tw:flex-none"
@@ -48,7 +53,13 @@ export function PortfolioOption({
           {summary}
         </small>
         {names?.length ? (
-          <small className="tw:text-caption tw:text-secondary tw:leading-[1.45] tw:-webkit-box tw:[-webkit-line-clamp:2] tw:[-webkit-box-orient:vertical] tw:overflow-hidden">
+          <small
+            className={clsx(
+              'tw:text-caption tw:text-secondary tw:leading-[1.45]',
+              'tw:-webkit-box tw:[-webkit-line-clamp:2] tw:[-webkit-box-orient:vertical]',
+              'tw:overflow-hidden',
+            )}
+          >
             {names.join('、')}
           </small>
         ) : null}
@@ -62,9 +73,9 @@ export function PortfolioOption({
     </Button>
   );
 }
-const portfolioOptionStyle = [
+const portfolioOptionStyle = clsx(
   'tw:hover:bg-selected',
   'tw:active:opacity-72',
   'tw:aria-pressed:shadow-option tw:aria-pressed:bg-selected',
   'tw:max-phone-wide:p-md tw:max-phone-wide:gap-sm',
-].join(' ');
+);

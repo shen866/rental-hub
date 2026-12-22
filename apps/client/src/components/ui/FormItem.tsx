@@ -1,5 +1,12 @@
+import { clsx } from 'clsx';
 import { useId, type ReactNode } from 'react';
-import { labelClasses } from './fieldStyles';
+const labelClasses = clsx(
+  'tw:grid tw:gap-1.5',
+  'tw:text-label tw:text-secondary tw:font-normal',
+  'tw:[&_input]:text-text',
+  'tw:[&_button]:text-text',
+);
+
 /** 组合控件可通过渲染函数把帮助和错误说明关联到实际可聚焦元素。 */
 export function FormItem({
   id,
@@ -9,7 +16,7 @@ export function FormItem({
   children,
   help,
   error,
-  className = labelClasses + ' tw:min-w-0',
+  className = clsx(labelClasses, 'tw:min-w-0'),
 }: {
   id?: string;
   as?: 'div' | 'label';

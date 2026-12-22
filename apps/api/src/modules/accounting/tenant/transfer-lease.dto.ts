@@ -22,7 +22,13 @@ export class TransferLeaseDto extends IntersectionType(
     'finalWaterReading',
     'finalPowerReading',
   ] as const),
-  OmitType(RenewLeaseDto, ['endDate'] as const),
+  OmitType(RenewLeaseDto, [
+    'endDate',
+    'renewalNote',
+    'expectedEndDate',
+    'expectedMonthlyRent',
+    'cancelCheckoutDate',
+  ] as const),
   PickType(LeaseTransferPlanDto, ['handoverDate', 'targetRoomId'] as const),
 ) {
   @ApiProperty({
@@ -57,6 +63,12 @@ export class TransferLeaseDto extends IntersectionType(
 
   @IsOptional() @IsBoolean() collectFirst?: boolean;
 
+  /** 明确选择以原房押金抵清的原账单余额。 */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  depositOffsetAmount?: number;
+
   /** 经办人已核对的换房净额，选择合并收款时包含新房首期，正数补收，负数退付。 */
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
@@ -85,6 +97,7 @@ export class TransferSettlementPreviewDto extends PickType(TransferLeaseDto, [
   'roomDepositAmount',
   'transferFeeAmount',
   'collectFirst',
+  'depositOffsetAmount',
   'rentAmount',
   'fees',
 ] as const) {
@@ -93,6 +106,10 @@ export class TransferSettlementPreviewDto extends PickType(TransferLeaseDto, [
 
 export class TransferSettlementQuoteDto {
   firstAmount?: number;
+  waterAmount: number;
+  powerAmount: number;
+  carriedDepositAmount: number;
+  depositOffsetAmount: number;
   /** 新约押金减去原房可用押金，正数补收、负数退回。 */
   roomDepositDifference: number;
 

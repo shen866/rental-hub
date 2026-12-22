@@ -27,6 +27,7 @@ export type CreateSettlementBillInput = {
   lease: Lease;
   terminateDate: Date;
   items: Array<Partial<ReceivableDraft>>;
+  unpaid?: Bill[];
 };
 export type SettlementBillResult = { billIds: string[]; totalAmount: number };
 
@@ -91,7 +92,10 @@ export class SettlementBillService {
         manager,
       );
     }
-    await this.offsetSettlementBills(bills, manager);
+    await this.offsetSettlementBills(
+      [...(input.unpaid ?? []), ...bills],
+      manager,
+    );
     return {
       billIds: bills.map((bill) => bill.id),
       totalAmount: addMoney(...bills.map((bill) => requireBillAmount(bill))),
@@ -304,7 +308,6 @@ export class SettlementBillService {
     }
   }
 
-  /** 正负费用按固定顺序相互抵扣，组内抵扣总额恒为零。 */
   /** 原房应退可以抵扣新房首期，双方抵扣额之和为零，不生成虚构收退款。 */
   async offsetTransfer(
     manager: EntityManager,
@@ -322,29 +325,57 @@ export class SettlementBillService {
     await this.offsetSettlementBills([...original, ...initial], manager);
     return initial.map((b) => b.id);
   }
+  /** 撤销仅退回本次抵扣。已产生现金或原账单被改动时整笔拒绝。 */
+  async restoreMergedBill(
+    manager: EntityManager,
+    leaseId: string,
+    prior: {
+      billId: string;
+      amount: number;
+      previousOffset: number;
+      previousLock: string | null;
+    },
+  ) {
+    const repo = manager.getRepository(Bill);
+    const bill = await repo.findOneOrFail({
+      where: { id: prior.billId, leaseId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (
+      bill.status !== BillStatus.PAID ||
+      bill.settlementOffsetAmount !==
+        addMoney(prior.previousOffset, prior.amount)
+    )
+      throw new BadRequestException('合并账单已发生收付或变更，不能作废退租');
+    await repo.update(bill.id, {
+      settlementOffsetAmount: prior.previousOffset,
+      amountLockedAt: prior.previousLock ? new Date(prior.previousLock) : null,
+      status: BillStatus.UNPAID,
+    });
+    await this.paymentsService.refreshBillTotals(bill.id, manager);
+  }
+
+  /** 只抵扣剩余余额，保留原有核销与抵扣，新增正负抵扣额之和为零。 */
   private async offsetSettlementBills(bills: Bill[], manager: EntityManager) {
-    let credit = -addMoney(
-      ...bills
-        .filter((bill) => requireBillAmount(bill) < 0)
-        .map((bill) => requireBillAmount(bill)),
+    const balances = bills.map((bill) =>
+      subMoney(requireBillAmount(bill), bill.paidAmount ?? 0),
     );
-    const debit = addMoney(
-      ...bills
-        .filter((bill) => requireBillAmount(bill) > 0)
-        .map((bill) => requireBillAmount(bill)),
-    );
-    let remainingDebit = debit;
-    for (const bill of bills) {
-      const amount = requireBillAmount(bill);
+    let credit = -addMoney(...balances.filter((amount) => amount < 0));
+    let remainingDebit = addMoney(...balances.filter((amount) => amount > 0));
+    for (const [index, bill] of bills.entries()) {
+      const amount = balances[index];
       const offset =
         amount > 0
           ? Math.min(amount, credit)
           : -Math.min(-amount, remainingDebit);
       if (amount > 0) credit = subMoney(credit, offset);
       else remainingDebit = addMoney(remainingDebit, offset);
-      await manager
-        .getRepository(Bill)
-        .update(bill.id, { settlementOffsetAmount: offset });
+      await manager.getRepository(Bill).update(bill.id, {
+        settlementOffsetAmount: addMoney(
+          bill.settlementOffsetAmount ?? 0,
+          offset,
+        ),
+      });
       await this.paymentsService.refreshBillTotals(bill.id, manager);
     }
   }
