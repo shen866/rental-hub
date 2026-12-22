@@ -170,7 +170,7 @@ export function Timeline({
             })}
           </div>
           {groups.map((g) => (
-            <section key={g.id}>
+            <section key={g.id} className="tw:contents">
               <div className="tw:sticky tw:top-14 tw:z-3 tw:p-0 tw:bg-selected tw:h-8.5">
                 <span className="tw:sticky tw:left-2.5 tw:inline-block tw:text-caption tw:leading-8.5">
                   {g.name} {g.rooms.length} 间

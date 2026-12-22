@@ -21,4 +21,4 @@ export const mainFrameClasses = clsx(
   'tw:max-desktop:m-0 tw:max-desktop:px-lg tw:max-desktop:pb-23.5',
   'tw:max-compact-wide:px-2.5',
 );
-export const stickyGroupClasses = 'tw:min-w-0 tw:self-start';
+export const stickyGroupClasses = 'tw:contents';

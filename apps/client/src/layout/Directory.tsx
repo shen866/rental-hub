@@ -11,16 +11,18 @@ import styles from './Directory.module.css';
 export default function Directory({ onNavigate }: { onNavigate?: () => void }) {
   const open = useContext(Entry);
   return (
-    <div className="tw:grid tw:gap-md">
-      {groups.map(([title, tone, items]) => (
+    <div className="tw:flex tw:flex-col">
+      {groups.map(([title, tone, items], index) => (
         <section
           key={tone}
+          className="tw:contents"
           style={{ '--module-color': 'var(--' + tone + ')' } as CSSProperties}
         >
           <h3
             className={clsx(
               styles.heading,
-              'tw:py-1.5 tw:mt-0 tw:mr-0 tw:mb-1.25 tw:pl-xs',
+              index === 0 ? 'tw:mt-0' : 'tw:mt-md',
+              'tw:py-1.5 tw:mr-0 tw:mb-1.25 tw:pl-xs',
               'tw:text-body-size',
             )}
           >

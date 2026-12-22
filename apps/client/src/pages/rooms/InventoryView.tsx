@@ -6,7 +6,7 @@ import {
   Matrix,
   type Tone,
 } from '../../components/business';
-import { rowClasses, stickyGroupClasses } from '../../components/ui/styles';
+import { rowClasses } from '../../components/ui/styles';
 import {
   Button,
   Choice,
@@ -17,6 +17,7 @@ import {
 } from '../../components/ui';
 import { BuildingLink } from './BuildingLink';
 import { InventoryCard, type InventoryRow } from './InventoryCard';
+import styles from './InventoryView.module.css';
 
 const views = ['速览', '日历', '列表'] as const;
 /** 速览、日历与列表共用公寓选择。房号搜索和房态条件只作用于列表。 */
@@ -175,13 +176,13 @@ export function InventoryView({
         />
       </div>
       {mode === 0 ? (
-        <Grid gap="lg">
+        <Grid gap="lg" className="tw:overflow-y-clip">
           {visible.map(({ name, id, units, free }) => (
             <div
               key={id}
               id={'apt-' + id}
               ref={id === focus ? highlighted : null}
-              className={clsx('tw:scroll-mt-14.5', stickyGroupClasses)}
+              className={clsx(styles.group, 'tw:min-w-0 tw:scroll-mt-viewbar')}
             >
               <GroupBar
                 className="tw:[--group-top:var(--viewbar-height)]"

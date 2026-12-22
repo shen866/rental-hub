@@ -1,4 +1,3 @@
-import { clsx } from 'clsx';
 import { type ReactNode } from 'react';
 import { stickyGroupClasses } from '../../components/ui/styles';
 import { GroupBar } from '../../components/ui';
@@ -14,13 +13,13 @@ export function RecruitGroup({
   children: ReactNode;
 }) {
   return (
-    <section className={clsx('tw:mb-card-gap', stickyGroupClasses)}>
+    <section className={stickyGroupClasses}>
       <GroupBar
         title={title}
         count={count}
         className="tw:[--group-top:var(--viewbar-height)]"
       />
-      {children}
+      <div className="tw:mb-card-gap tw:min-w-0">{children}</div>
     </section>
   );
 }
