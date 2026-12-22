@@ -2,7 +2,7 @@ import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
 import type { Tone } from './roomMatrix';
 
-/** 房态图例沿用房间卡片的底色和文字颜色。 */
+/** 房间详情和图例共用房态标签。 */
 export function RoomStatusTag({
   tone,
   children,

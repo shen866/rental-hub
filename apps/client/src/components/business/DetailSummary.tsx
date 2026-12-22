@@ -1,5 +1,4 @@
 import { clsx } from 'clsx';
-import type { Tone } from './Matrix/roomMatrix';
 import { Icon, type IconName } from '../ui/Icon';
 import styles from './DetailSummary.module.css';
 
@@ -16,7 +15,6 @@ import styles from './DetailSummary.module.css';
 export function DetailSummary({
   actions,
   kind,
-  roomTone,
   title,
   description,
   icon,
@@ -24,7 +22,6 @@ export function DetailSummary({
   children,
 }: {
   actions?: React.ReactNode;
-  roomTone?: Tone;
   kind: 'unit' | 'lease' | 'prospect' | 'fin';
   title: React.ReactNode;
   description?: React.ReactNode;
@@ -33,7 +30,7 @@ export function DetailSummary({
   children?: React.ReactNode;
 }) {
   const colors = {
-    unit: 'tw:bg-(--tone) tw:[--inverse:var(--solid)]',
+    unit: 'tw:bg-unit',
     fin: 'tw:bg-fin',
     lease: 'tw:bg-lease',
     prospect: 'tw:bg-prospect',
@@ -41,7 +38,6 @@ export function DetailSummary({
   return (
     <div
       data-drawer-surface=""
-      data-tone={roomTone}
       className={clsx(
         styles.summary,
         colors[kind],
@@ -52,7 +48,7 @@ export function DetailSummary({
         <span
           className={clsx(
             'tw:max-[361px]:hidden tw:grid tw:place-items-center tw:size-10.5 tw:shrink-0 tw:rounded-group',
-            roomTone
+            kind === 'unit'
               ? 'tw:bg-inverse/10 tw:text-inverse'
               : 'tw:bg-selected tw:text-accent',
           )}

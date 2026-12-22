@@ -1,4 +1,3 @@
-import { clsx } from 'clsx';
 import {
   bookingsControllerList,
   leaseChargesControllerDeposit,
@@ -15,6 +14,7 @@ import { useScope } from '../../auth/useScope';
 import {
   DetailSummary,
   RoomMarkers,
+  RoomStatusTag,
   SummaryActions,
   LeaseAmounts,
   Notice,
@@ -323,21 +323,12 @@ export default function RoomDetails({
               />
             }
             kind="unit"
-            roomTone={tone}
             title={title}
             description={roomSpec(profile.data)}
             icon="Door"
             tag={
               <>
-                <span
-                  className={clsx(
-                    'tw:text-micro tw:font-semibold tw:whitespace-nowrap tw:text-inverse',
-                    'tw:rounded-tag tw:bg-inverse/10',
-                    'tw:py-0.75 tw:px-sm',
-                  )}
-                >
-                  {badge}
-                </span>
+                <RoomStatusTag tone={tone}>{badge}</RoomStatusTag>
                 <RoomMarkers markers={markers} />
               </>
             }
