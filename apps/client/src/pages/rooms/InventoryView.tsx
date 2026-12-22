@@ -135,7 +135,7 @@ export function InventoryView({
       >
         <div
           className={clsx(
-            'tw:flex tw:flex-wrap tw:items-center tw:gap-0.75',
+            'tw:flex tw:flex-col tw:items-start tw:gap-0.75',
             'tw:min-w-0',
             'tw:leading-[1.4] tw:text-micro',
             'tw:[--legend-pad:--spacing(1)]',
@@ -143,27 +143,22 @@ export function InventoryView({
             'tw:max-mini:text-badge tw:max-mini:[--legend-pad:--spacing(0.5)] tw:max-mini:gap-0.5',
           )}
         >
-          <b className="tw:text-body-size tw:viewbar:basis-full">
+          <b className="tw:text-body-size">
             {['房间速览', '房源日历', '房间列表'][mode]}
           </b>
           <span
             className={clsx(
               'tw:flex tw:items-center tw:gap-0.75',
-              'tw:max-viewbar:order-last tw:max-viewbar:basis-full',
+              'tw:max-w-full tw:overflow-x-auto',
               'tw:max-mini:gap-0.5',
             )}
           >
-            {legend.map((tone) => (
+            {[...legend, ...extraTones].map((tone) => (
               <RoomStatusTag key={tone} tone={tone}>
                 {labels[tone]}
               </RoomStatusTag>
             ))}
           </span>
-          {extraTones.map((tone) => (
-            <RoomStatusTag key={tone} tone={tone}>
-              {labels[tone]}
-            </RoomStatusTag>
-          ))}
         </div>
         <Segments
           label="房源视图"

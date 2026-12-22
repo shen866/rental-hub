@@ -34,21 +34,16 @@ export function BillFilter({
       title={flow ? '流水筛选' : '账单筛选'}
       onClose={close}
       footer={
-        <>
-          {invalid && <p role="alert">请选择正确的日期范围</p>}
+        <Grid columns={2}>
+          <Button appearance="soft" onClick={() => apply()}>
+            重置
+          </Button>
           <Button disabled={invalid} onClick={() => apply(draft)}>
             应用筛选
           </Button>
-        </>
+        </Grid>
       }
     >
-      <Button
-        appearance="soft"
-        className="tw:min-h-10 tw:mt-md tw:-mb-xs"
-        onClick={() => apply()}
-      >
-        重置
-      </Button>
       <Grid columns={2}>
         <DateField
           showLabel
@@ -69,6 +64,7 @@ export function BillFilter({
           onChange={(to) => set({ ...draft, to })}
         />
       </Grid>
+      {invalid && <p role="alert">请选择正确的日期范围</p>}
       <FormItem label={flow ? '收付方式' : '账单范围'}>
         <Choice
           label={flow ? '收付方式' : '账单范围'}
