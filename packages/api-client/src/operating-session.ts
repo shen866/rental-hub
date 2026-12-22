@@ -134,9 +134,14 @@ function scopedQuery<
   { type, id, apartmentIds }: ResolveOperatingScopeDto,
   request: RequestInit,
 ) {
-  return (
-    filters: Omit<Q, 'type' | 'id' | 'apartmentIds'>,
-    signal?: AbortSignal,
-  ) =>
-    read({ ...filters, type, id, apartmentIds } as Q, { ...request, signal });
+  return (filters: Omit<Q, 'type' | 'id'>, signal?: AbortSignal) => {
+    // 页面筛选只能缩小会话已限定的公寓范围。
+    const selected = filters.apartmentIds?.filter(
+      (apt) => !apartmentIds || apartmentIds.includes(apt),
+    );
+    return read(
+      { ...filters, type, id, apartmentIds: selected ?? apartmentIds } as Q,
+      { ...request, signal },
+    );
+  };
 }

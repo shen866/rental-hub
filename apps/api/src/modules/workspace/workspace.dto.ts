@@ -60,6 +60,12 @@ export class WorkspaceRoomsQueryDto extends WorkspacePageQueryDto {
 }
 const leaseViews = [
   'ALL',
+  'PENDING_MOVE_IN',
+  'IN_EFFECT',
+  'ENDING_SOON',
+  'PENDING_CHECKOUT',
+  'EXPIRED',
+  'ENDED',
   'OCCUPIED',
   'EXPIRING',
   'CHECKOUT',

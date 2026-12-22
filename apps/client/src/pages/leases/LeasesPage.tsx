@@ -7,9 +7,8 @@ import { searchInputClasses } from '../../components/ui/styles';
 import CashRecovery from '../bills/CashRecovery';
 
 import { TaskDrawer } from '../../components/business';
-import { SearchField, StickyToolbar } from '../../components/ui';
+import { Choice, SearchField, StickyToolbar } from '../../components/ui';
 import { DepositLedger, filters, type LedgerPanel } from './DepositLedger';
-import { DepositLink } from './DepositLink';
 import { FilteredList } from './FilteredList';
 import LeaseDetails, { type LeaseSelection } from './LeaseDetails';
 import {
@@ -23,9 +22,20 @@ import { views } from './leaseViews';
 import { useLeasePanels } from './useLeasePanels';
 import { useLeaseRows } from './useLeaseRows';
 
+const statusOptions = [
+  { value: 'OCCUPIED', label: '在租合约' },
+  { value: 'ALL', label: '全部状态' },
+  { value: 'PENDING_MOVE_IN', label: '待入住' },
+  { value: 'IN_EFFECT', label: '履约中' },
+  { value: 'ENDING_SOON', label: '即将到期' },
+  { value: 'PENDING_CHECKOUT', label: '待退房' },
+  { value: 'EXPIRED', label: '已到期' },
+  { value: 'ENDED', label: '已结束' },
+] as const;
+
 /** 列表只承担定位。房源和台账也通过同一详情抽屉办理业务。 */
 export default function LeasesPage() {
-  const { scope, can } = useScope();
+  const { scope, can, label } = useScope();
 
   const [params, setParams] = useSearchParams();
   const locationState: unknown = useLocation().state;
@@ -43,6 +53,8 @@ export default function LeasesPage() {
   const { panel, trail, labels, back, setPanel, setTrail } = useLeasePanels(
     detail && from?.history ? ['办理记录'] : [],
   );
+  const [status, setStatus] = useState('OCCUPIED');
+  const [selectedApartment, setApartment] = useState('');
   const [keyword, search] = useState('');
   const view =
     (
@@ -59,7 +71,15 @@ export default function LeasesPage() {
     : (Object.keys(directories) as DirectoryKey[]).find(
         (k) => params.get('view') === k,
       );
-  const query = useLeaseRows('OCCUPIED', keyword);
+  const apartments = scope.apartments.filter((a) =>
+    can(a.apartmentId, 'lease:view'),
+  );
+  const apartmentId =
+    apartments.find((a) => a.apartmentId === selectedApartment)?.apartmentId ??
+    '';
+  const selectedStatus =
+    statusOptions.find((option) => option.value === status) ?? statusOptions[0];
+  const query = useLeaseRows(selectedStatus.value, keyword, apartmentId);
   const page = query.data?.pages[0];
   function change(key: WorkspaceLeasesQueryDtoView) {
     openRecords(undefined);
@@ -87,17 +107,38 @@ export default function LeasesPage() {
   }
   return (
     <>
-      <StickyToolbar className="tw:flex tw:min-w-0 tw:when-hidden:hidden tw:gap-2.5">
-        <SearchField
-          aria-label="查找租约"
-          value={keyword}
-          placeholder="搜索租客、公寓或房号"
-          onChange={search}
-          className={searchInputClasses}
-        />
-        {scope.apartments.some((a) => can(a.apartmentId, 'deposit:view')) && (
-          <DepositLink open={() => change('DEPOSITS')} />
+      <StickyToolbar className="tw:flex tw:flex-wrap tw:items-center tw:min-w-0 tw:when-hidden:hidden tw:gap-x-2.5 tw:gap-y-1">
+        <div className="tw:flex tw:min-w-0 tw:grow tw:basis-full tw:md:basis-auto">
+          <SearchField
+            aria-label="查找租约"
+            value={keyword}
+            placeholder="搜索租客或房号"
+            onChange={search}
+            className={searchInputClasses}
+          />
+        </div>
+        {apartments.length > 1 && (
+          <Choice
+            compact
+            label="筛选公寓"
+            value={apartmentId}
+            onChange={setApartment}
+            options={[
+              { value: '', label: '全部公寓' },
+              ...apartments.map((a) => ({
+                value: a.apartmentId,
+                label: label(a.apartmentId),
+              })),
+            ]}
+          />
         )}
+        <Choice
+          compact
+          label="筛选状态"
+          value={status}
+          onChange={setStatus}
+          options={statusOptions}
+        />
       </StickyToolbar>
       <LeaseReminder
         expiring={page?.expiringSoon}
@@ -107,7 +148,11 @@ export default function LeasesPage() {
       {scope.apartments.map((member) => (
         <CashRecovery key={member.membershipId} member={member} />
       ))}
-      <LeaseList query={query} title="在租合约" select={select} />
+      <LeaseList
+        query={query}
+        title={status === 'ALL' ? views.ALL : selectedStatus.label}
+        select={select}
+      />
       {detail && page ? (
         <TaskDrawer
           grouped={['租约详情', '押金详情', '押金记录', '临时收费'].includes(
@@ -198,6 +243,7 @@ export default function LeasesPage() {
               />
             ) : (
               <FilteredList
+                apartmentId={apartmentId}
                 view={view as keyof typeof views}
                 change={change}
                 select={select}

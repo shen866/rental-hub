@@ -34,6 +34,12 @@ export class LeaseQueryService {
     today: string,
     view:
       | 'ALL'
+      | 'PENDING_MOVE_IN'
+      | 'IN_EFFECT'
+      | 'ENDING_SOON'
+      | 'PENDING_CHECKOUT'
+      | 'EXPIRED'
+      | 'ENDED'
       | 'OCCUPIED'
       | 'EXPIRING'
       | 'CHECKOUT'
@@ -98,6 +104,14 @@ export class LeaseQueryService {
           WHERE h."leaseId"=l.id AND h."managementStatus" IS DISTINCT FROM 'MANAGED')
         AND ($2::text IS NULL OR strpos(lower(r."roomNo"),lower($2))>0 OR strpos(lower(t.name),lower($2))>0 OR strpos(lower(l.ref),lower($2))>0)
       ) matches WHERE $3='ALL' OR ($3='OCCUPIED' AND "occupiesRoom")
+      OR $3 = CASE
+        WHEN NOT "occupiesRoom" THEN 'ENDED'
+        WHEN "startDate"::date > $1::date THEN 'PENDING_MOVE_IN'
+        WHEN "checkoutDate" IS NOT NULL THEN 'PENDING_CHECKOUT'
+        WHEN "endDate"::date < $1::date THEN 'EXPIRED'
+        WHEN "expiringSoon" THEN 'ENDING_SOON'
+        ELSE 'IN_EFFECT'
+      END
       OR ($3='URGENT' AND ("expiringSoon" OR "checkoutDate" IS NOT NULL))
       ${ledger ? `OR (("occupiesRoom" OR received>0 OR "keyBalance">0) AND ($3='DEPOSITS' OR ($3='HELD' AND "roomBalance">0) OR ($3='RETURNED' AND received>0 AND "roomBalance"=0) OR ($3='UNCHARGED' AND received=0)))` : ''}
       OR ($3='EXPIRING' AND expiring) OR ($3='CHECKOUT' AND "checkoutDate" IS NOT NULL)`,

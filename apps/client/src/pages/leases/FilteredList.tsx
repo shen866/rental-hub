@@ -8,16 +8,18 @@ import { useLeaseRows } from './useLeaseRows';
 
 /** 筛选和分页均由当前公寓组合内的后端聚合完成。 */
 export function FilteredList({
+  apartmentId,
   view,
   change,
   select,
 }: {
+  apartmentId: string;
   view: keyof typeof views;
   change: (key: WorkspaceLeasesQueryDtoView) => void;
   select: (row: LeaseSelection) => void;
 }) {
   const [keyword, search] = useState('');
-  const query = useLeaseRows(view, keyword);
+  const query = useLeaseRows(view, keyword, apartmentId);
 
   return (
     <>
