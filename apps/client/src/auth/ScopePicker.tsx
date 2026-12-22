@@ -55,15 +55,15 @@ export default function ScopePicker({
     return <Provision onClose={onClose} enter={enter} />;
   if (initial === 'join')
     return <Invitations onClose={onClose} enter={enter} />;
-  /** 标记当前公寓组合并展示组合规模或公寓地址。 */
-  function option(value: Selection, description?: string, names?: string[]) {
+  /** 标记当前公寓组合并展示组合规模和成员公寓。 */
+  function option(value: Selection, summary: string, names?: string[]) {
     const selected = current.type === value.type && current.id === value.id;
     return (
       <PortfolioOption
         title={value.name}
         key={value.id ?? 'all'}
         all={value.type === 'ALL'}
-        summary={description ?? ''}
+        summary={summary}
         names={names}
         active={selected}
         onClick={() => onSelect(value)}
@@ -107,29 +107,6 @@ export default function ScopePicker({
         )
       ) : (
         '暂无组合'
-      )}
-      <h3>单个公寓</h3>
-      {choices.error ? (
-        <Notice
-          error={choices.error}
-          busy={choices.isFetching}
-          retry={() => void choices.refetch()}
-        />
-      ) : !choices.data ? (
-        '加载中…'
-      ) : choices.data.data.length ? (
-        choices.data.data.map((a) =>
-          option(
-            { type: 'APARTMENT', id: a.apartmentId, name: a.name },
-            choices.data.data.some(
-              (b) => a.apartmentId !== b.apartmentId && a.name === b.name,
-            )
-              ? a.address + ' · ' + a.apartmentId.slice(-6)
-              : a.address,
-          ),
-        )
-      ) : (
-        '暂无公寓'
       )}
     </Drawer>
   );
