@@ -1,6 +1,7 @@
 import type { MeterReadingTaskDto } from '@rental-hub/api-client';
 import type { ReactNode } from 'react';
 import { Notice, Picker, TaskDrawer } from '../../components/business';
+import { pickerLayout } from '../../styles/drawerLayouts';
 import { Batch } from './Batch';
 import type { useMeterCandidates } from './useMeterCandidates';
 
@@ -11,6 +12,7 @@ const steps = [
 
 /** 回到选房时保留表单，按任务主键复用仍在选择中的读数。 */
 export function MeterTask({
+  single = false,
   title,
   close,
   back,
@@ -26,6 +28,7 @@ export function MeterTask({
   close: () => void;
   back?: () => void;
   headerAction?: ReactNode;
+  single?: boolean;
   title: string;
   candidates: ReturnType<typeof useMeterCandidates>;
   selected: string[];
@@ -43,7 +46,21 @@ export function MeterTask({
       onClose={close}
       headerAction={headerAction}
       onBack={editing ? undefined : back}
-      progress={{ steps, current: editing ? 1 : 0 }}
+      progress={single ? undefined : { steps, current: editing ? 1 : 0 }}
+      className={
+        single
+          ? editing
+            ? 'tw:open:max-h-dvh'
+            : pickerLayout + ' tw:h-[var(--progress-height-limit)]'
+          : undefined
+      }
+      bodyClassName={
+        single
+          ? editing
+            ? 'tw:px-(--panel-x) tw:py-md'
+            : 'tw:flex tw:flex-col tw:flex-1 tw:p-0'
+          : undefined
+      }
       footer={editing ? undefined : footer}
     >
       {!editing && (
@@ -65,7 +82,13 @@ export function MeterTask({
         </>
       )}
       {rows.length > 0 && (
-        <Batch rows={rows} hidden={!editing} back={previous} complete={close} />
+        <Batch
+          single={single}
+          rows={rows}
+          hidden={!editing}
+          back={previous}
+          complete={close}
+        />
       )}
     </TaskDrawer>
   );

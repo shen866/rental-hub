@@ -40,7 +40,8 @@ export function SingleReadingPage({
             {editing ? '抄表记录' : '批量抄表'}
           </Button>
         }
-        title="单间抄表"
+        single
+        title={editing ? '录入读数' : '单间抄表'}
         candidates={candidates}
         selected={selected ? [selected.id] : []}
         onSelect={choose}

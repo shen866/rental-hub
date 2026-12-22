@@ -32,12 +32,14 @@ function usage(
 
 /** 普通读数受前后两期限制，换表和回零分别校验新表、旧表的区间。 */
 export function MeterInput({
+  compact,
   prefix,
   title,
   previous,
   next,
   allow,
 }: {
+  compact?: boolean;
   prefix: string;
   title: '水表' | '电表';
   previous: number | null;
@@ -57,14 +59,29 @@ export function MeterInput({
     kind ? { old, initial } : undefined,
   );
   return (
-    <Flex direction="column" gap="sm" className="tw:divider-t tw:pt-md">
+    <Flex
+      direction="column"
+      gap="sm"
+      className={compact ? 'tw:divider-t tw:pt-sm' : 'tw:divider-t tw:pt-md'}
+    >
       <Flex align="center" justify="space-between" gap="sm">
-        <div className="tw:grid tw:gap-xs">
-          <strong className="tw:text-subtitle tw:font-semibold">{title}</strong>
-          <span className="tw:text-caption tw:text-secondary">
-            本期读数（{unit}）
-          </span>
-        </div>
+        {compact ? (
+          <strong className="tw:text-subtitle tw:font-semibold">
+            {title}{' '}
+            <span className="tw:text-caption tw:font-normal tw:text-secondary">
+              ({unit})
+            </span>
+          </strong>
+        ) : (
+          <div className="tw:grid tw:gap-xs">
+            <strong className="tw:text-subtitle tw:font-semibold">
+              {title}
+            </strong>
+            <span className="tw:text-caption tw:text-secondary">
+              本期读数（{unit}）
+            </span>
+          </div>
+        )}
         {allow && next == null && (
           <Choice
             autoWidth
@@ -86,7 +103,7 @@ export function MeterInput({
       </Flex>
       <TextInput
         aria-label={title + '读数'}
-        placeholder="请输入表盘示数"
+        placeholder={compact ? '输入本期读数' : '请输入表盘示数'}
         className="tw:tabular-nums tw:text-amount tw:font-semibold tw:placeholder:text-label tw:placeholder:font-normal"
         decimal
         required

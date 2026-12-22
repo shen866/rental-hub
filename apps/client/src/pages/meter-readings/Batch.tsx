@@ -70,11 +70,13 @@ function linkReadings(rows: Task[]) {
 
 /** 按公寓分组，分批最多 100 条。未知结果需查记录，只有明确失败的行可重新提交。 */
 export function Batch({
+  single = false,
   rows,
   back,
   complete,
   hidden,
 }: {
+  single?: boolean;
   rows: Task[];
   back?: () => void;
   complete?: () => void;
@@ -188,18 +190,31 @@ export function Batch({
         batch.mutate(new FormData(e.currentTarget));
       }}
     >
-      <div className="tw:flex tw:items-center tw:justify-between tw:gap-md">
-        <h3 className="tw:m-0 tw:text-heading tw:font-semibold">录入读数</h3>
-        <span className="tw:text-caption tw:text-secondary tw:tabular-nums">
-          共 {tasks.length} 项
-        </span>
-      </div>
-      <FieldStack disabled={batch.isPending}>
+      {!single && (
+        <div className="tw:flex tw:items-center tw:justify-between tw:gap-md">
+          <h3 className="tw:m-0 tw:text-heading tw:font-semibold">录入读数</h3>
+          <span className="tw:text-caption tw:text-secondary tw:tabular-nums">
+            共 {tasks.length} 项
+          </span>
+        </div>
+      )}
+      <FieldStack
+        variant={single ? 'compact' : 'stack'}
+        disabled={batch.isPending}
+      >
         <Grid>
           {tasks.map((t) => {
             const key = t.taskId;
             return (
-              <Card stack key={key} className="tw:self-start tw:tabular-nums">
+              <Card
+                stack={!single}
+                key={key}
+                className={
+                  single
+                    ? 'tw:grid tw:grid-cols-1 tw:gap-sm tw:tabular-nums tw:[--card-y:var(--sm)]'
+                    : 'tw:self-start tw:tabular-nums'
+                }
+              >
                 <div className="tw:flex tw:items-end tw:justify-between tw:gap-md">
                   <div className="tw:min-w-0 tw:grid tw:gap-xs tw:wrap-anywhere">
                     <span className="tw:text-caption tw:text-secondary">
@@ -232,6 +247,7 @@ export function Batch({
                 )}
                 <FieldStack variant="plain" disabled={outcome[key]?.done}>
                   <Reading
+                    compact={single}
                     task={t}
                     allow={can(t.apartmentId, 'meter:transition_confirm')}
                   />
@@ -242,7 +258,9 @@ export function Batch({
         </Grid>
         {pending.length > 0 && (
           <small className="tw:text-caption tw:text-secondary tw:leading-relaxed">
-            提交后将按应抄月份登记读数，实际出账金额以账单为准。
+            {single
+              ? '按应抄月份登记，费用以账单为准。'
+              : '提交后将按应抄月份登记读数，实际出账金额以账单为准。'}
           </small>
         )}
       </FieldStack>
@@ -257,13 +275,15 @@ export function Batch({
                 appearance="soft"
                 onClick={(event) => returnToRooms(event.currentTarget.form)}
               >
-                上一步
+                {single ? '重选房间' : '上一步'}
               </Button>
             )}
             <Button type="submit" disabled={batch.isPending}>
               {batch.isPending
                 ? '提交中…'
-                : '确认提交 ' + pending.length + ' 项'}
+                : single
+                  ? '确认抄表'
+                  : '确认提交 ' + pending.length + ' 项'}
             </Button>
           </Grid>
         </DrawerFooter>

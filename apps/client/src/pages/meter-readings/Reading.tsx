@@ -4,15 +4,18 @@ import { MeterInput } from './MeterInput';
 
 /** 水、电分别使用本表的前后期边界。 */
 export function Reading({
+  compact,
   task,
   allow,
 }: {
+  compact: boolean;
   task: MeterReadingTaskDto;
   allow: boolean;
 }) {
   return (
-    <Grid columns={1} gap="lg">
+    <Grid columns={1} gap={compact ? 'sm' : 'lg'}>
       <MeterInput
+        compact={compact}
         title="水表"
         prefix={task.taskId + 'w'}
         previous={task.previousWaterValue}
@@ -20,6 +23,7 @@ export function Reading({
         allow={allow}
       />
       <MeterInput
+        compact={compact}
         title="电表"
         prefix={task.taskId + 'p'}
         previous={task.previousPowerValue}
