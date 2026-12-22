@@ -1,6 +1,6 @@
 const sources = import.meta.glob<string>(
   [
-    '../../src/components/{ui,business}/*.tsx',
+    '../../src/components/{ui,business}/**/*.tsx',
     '../../src/pages/rooms/{ApartmentSummary,RoomOptions}.tsx',
     '../../src/pages/leases/RangeField.tsx',
     '../../src/pages/bills/CashRecovery.tsx',
@@ -8,27 +8,17 @@ const sources = import.meta.glob<string>(
   { query: '?raw', import: 'default', eager: true },
 );
 
-const pageSources: Record<string, string> = {
-  ApartmentSummary: 'pages/rooms',
-  RoomOptions: 'pages/rooms',
-  RangeField: 'pages/leases',
-  CashRecovery: 'pages/bills',
-};
-
-/** 使用构建时收集的真实组件源码，预览时无需请求文件。 */
+/** 按组件文件名定位源码，兼容单文件组件和组件子目录。 */
 export function sourceFor(name: string) {
-  const page = pageSources[name];
-  if (page) {
-    const path = 'src/' + page + '/' + name + '.tsx';
-    return { path, tier: '页面共享', code: sources['../../' + path] };
-  }
-  const uiPath = 'src/components/ui/' + name + '.tsx';
-  if (sources['../../' + uiPath])
-    return { path: uiPath, tier: '通用 UI', code: sources['../../' + uiPath] };
-  const businessPath = 'src/components/business/' + name + '.tsx';
-  return {
-    path: businessPath,
-    tier: '业务组件',
-    code: sources['../../' + businessPath],
-  };
+  const key = Object.keys(sources).find((file) =>
+    file.endsWith('/' + name + '.tsx'),
+  );
+  if (!key) throw new Error(`未找到组件源码 ${name}`);
+  const path = key.slice('../../'.length);
+  const tier = path.startsWith('src/pages/')
+    ? '页面共享'
+    : path.startsWith('src/components/ui/')
+      ? '通用 UI'
+      : '业务组件';
+  return { path, tier, code: sources[key] };
 }

@@ -1,5 +1,5 @@
 import type { ComponentProps, RefObject } from 'react';
-import { Modal } from './Modal';
+import { Modal } from '../Modal/Modal';
 import type { PanelPosition } from './panelPosition';
 
 /** 跟踪触发控件、滚动容器和软键盘，不因面板内容更新重新打开对话框。 */

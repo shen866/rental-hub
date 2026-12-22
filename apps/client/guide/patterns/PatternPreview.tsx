@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { FeedbackProvider } from '../../src/components/ui/FeedbackProvider';
+import { FeedbackProvider } from '../../src/components/ui/FeedbackProvider/FeedbackProvider';
 import { DemoScope } from '../components/DemoScope';
 
 /** 给业务场景的能力演示提供隔离的路由、查询和反馈环境。 */

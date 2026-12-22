@@ -1,5 +1,5 @@
 import { Outlet } from 'react-router-dom';
-import { useSuccess } from '../../src/components/ui/FeedbackProvider';
+import { useSuccess } from '../../src/components/ui/FeedbackProvider/FeedbackProvider';
 import { scope } from './sample-api';
 export function DemoScope() {
   const success = useSuccess();

@@ -1,5 +1,5 @@
 import { RoomMarkers } from './RoomMarkers';
-import { surfaceClasses } from '../ui/layoutStyles';
+import { surfaceClasses } from '../../ui/layoutStyles';
 
 import {
   floorLabel,

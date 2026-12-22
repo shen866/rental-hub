@@ -1,4 +1,4 @@
-import { FieldChange } from '../ui/formControl';
+import { FieldChange } from '../../ui/formControl';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   Button,
@@ -6,7 +6,7 @@ import {
   FormStack,
   useConfirmation,
   useDrawerBusy,
-} from '../ui';
+} from '../../ui';
 
 export type ActionProps = {
   title: string;

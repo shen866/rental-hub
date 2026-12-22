@@ -5,8 +5,8 @@ import * as U from '../../src/components/ui';
 import {
   feedback,
   FeedbackContent,
-} from '../../src/components/ui/FeedbackContent';
-import { Toast } from '../../src/components/ui/Toast';
+} from '../../src/components/ui/FeedbackProvider/FeedbackContent';
+import { Toast } from '../../src/components/ui/FeedbackProvider/Toast';
 
 /** 缩略图只展示布局，完整预览由用户触发。 */
 export function FeedbackDemo({

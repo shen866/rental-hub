@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { Choice } from './Choice';
-import { Icon } from './Icon';
+import { Choice } from '../Choice/Choice';
+import { Icon } from '../Icon';
 import { clamp, iso, shiftDay } from './dates';
 const offsets: Record<string, number> = {
   ArrowLeft: -1,

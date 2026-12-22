@@ -7,7 +7,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { feedback, FeedbackContent, symbols } from './FeedbackContent';
-import { ModalLayers } from './modalLayers';
+import { ModalLayers } from '../Modal/modalLayers';
 const body = () => document.body;
 const noop = () => () => {};
 

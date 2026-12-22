@@ -1,4 +1,4 @@
-import type { Tone } from './roomMatrix';
+import type { Tone } from './Matrix/roomMatrix';
 import { Icon, type IconName } from '../ui/Icon';
 
 /**

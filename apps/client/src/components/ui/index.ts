@@ -2,20 +2,20 @@ export { ActionGrid, type Action } from './ActionGrid';
 export { Badge } from './Badge';
 export { Button } from './Button';
 export { Card } from './Card';
-export { Choice } from './Choice';
+export { Choice } from './Choice/Choice';
 export { ConfirmationDialog } from './ConfirmationDialog';
-export { DateField } from './DateField';
+export { DateField } from './DateField/DateField';
 export { Disclosure } from './Disclosure';
-export { default as Drawer } from './Drawer';
-export { useDrawerBusy } from './drawerBusy';
+export { default as Drawer } from './Drawer/Drawer';
+export { useDrawerBusy } from './Drawer/drawerBusy';
 export { Empty } from './Empty';
 export {
   FeedbackProvider,
   useConfirmation,
   useFeedback,
   useSuccess,
-} from './FeedbackProvider';
-export type { ConfirmationOptions } from './FeedbackProvider';
+} from './FeedbackProvider/FeedbackProvider';
+export type { ConfirmationOptions } from './FeedbackProvider/FeedbackProvider';
 export { FieldStack } from './FieldStack';
 export { Flex } from './Flex';
 export { FormItem } from './FormItem';
@@ -26,7 +26,7 @@ export { Icon, type IconName } from './Icon';
 export { Info } from './Info';
 export { ListRow } from './ListRow';
 export { LoadingState } from './LoadingState';
-export { Modal } from './Modal';
+export { Modal } from './Modal/Modal';
 export { Note } from './Note';
 export { Pager } from './Pager';
 export { SearchField } from './SearchField';
@@ -35,7 +35,7 @@ export { Steps, type StepDefinition } from './Steps';
 export { StickyToolbar } from './StickyToolbar';
 export { Tag } from './Tag';
 export { TextInput } from './TextInput';
-export { Toast } from './Toast';
+export { Toast } from './FeedbackProvider/Toast';
 export { Toggle } from './Toggle';
 
-export { shiftDay } from './dates';
+export { shiftDay } from './DateField/dates';

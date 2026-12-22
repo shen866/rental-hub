@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useId, useRef } from 'react';
 import { flatButtonClasses } from './controlStyles';
-import { Modal } from './Modal';
+import { Modal } from './Modal/Modal';
 /**
  * 确认弹窗。提交前核对对象、名称与影响范围，焦点默认落在取消，避免误触。
  * children 可放变更明细；busy 期间禁止关闭和重复确认。

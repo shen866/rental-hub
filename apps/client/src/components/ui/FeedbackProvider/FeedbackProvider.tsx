@@ -8,8 +8,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { ConfirmationDialog } from './ConfirmationDialog';
-import { ModalLayers, createModalLayers } from './modalLayers';
+import { ConfirmationDialog } from '../ConfirmationDialog';
+import { ModalLayers, createModalLayers } from '../Modal/modalLayers';
 import { Toast } from './Toast';
 
 type Kind = 'success' | 'info' | 'error';

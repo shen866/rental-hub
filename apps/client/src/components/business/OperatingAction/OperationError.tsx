@@ -1,9 +1,9 @@
 import { ApiError } from '@rental-hub/api-client';
 import { useEffect } from 'react';
-import { useScope } from '../../auth/useScope';
-import { useFeedback } from '../ui/FeedbackProvider';
+import { useScope } from '../../../auth/useScope';
+import { useFeedback } from '../../ui/FeedbackProvider/FeedbackProvider';
 import ActionError from './ActionError';
-import { errorPresentation } from './errorPresentation';
+import { errorPresentation } from '../errorPresentation';
 /**
  * 经营请求的默认提示与刷新策略。已知的 4xx 错误走短提示，其余错误提供刷新核对。
  * 文案与 Notice 共用 errorPresentation；requireRefresh 时已知错误也保留刷新入口。

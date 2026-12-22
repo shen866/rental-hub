@@ -1,4 +1,4 @@
-import { linkClasses } from '../ui/controlStyles';
+import { linkClasses } from '../../ui/controlStyles';
 /** 展示调用方提供的错误和可选重试操作。 */
 export default function ActionError({
   message,

@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { Choice } from '../ui/Choice';
-import { flatButtonClasses } from '../ui/controlStyles';
-import { Empty } from '../ui/Empty';
-import { GroupBar } from '../ui/GroupBar';
-import { stickyGroupClasses } from '../ui/structureStyles';
+import { Choice } from '../../ui/Choice/Choice';
+import { flatButtonClasses } from '../../ui/controlStyles';
+import { Empty } from '../../ui/Empty';
+import { GroupBar } from '../../ui/GroupBar';
+import { stickyGroupClasses } from '../../ui/structureStyles';
 import { PickerSearch } from './PickerSearch';
 import {
   byFloorAndNumber,

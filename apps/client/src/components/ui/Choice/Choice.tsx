@@ -5,7 +5,7 @@ import {
   panelClasses,
   useValidation,
   FieldChange,
-} from './formControl';
+} from '../formControl';
 import { SearchableListbox } from './SearchableListbox';
 /** 选项只来自 options，受控值由父级更新，原生控件负责校验与 FormData。 */
 export function Choice({

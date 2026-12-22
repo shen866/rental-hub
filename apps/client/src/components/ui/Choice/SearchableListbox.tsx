@@ -1,10 +1,10 @@
 import { useState, useRef, useId, type RefObject } from 'react';
-import { AnchoredPanel } from './AnchoredPanel';
-import { Button } from './Button';
+import { AnchoredPanel } from '../AnchoredPanel/AnchoredPanel';
+import { Button } from '../Button';
 import { ChoiceList, type Option } from './ChoiceList';
-import { flatButtonClasses } from './controlStyles';
-import { Icon } from './Icon';
-import { placeChoice } from './panelPosition';
+import { flatButtonClasses } from '../controlStyles';
+import { Icon } from '../Icon';
+import { placeChoice } from '../AnchoredPanel/panelPosition';
 /** 独立管理弹层开关，关闭即丢弃搜索和活动项。 */
 export function SearchableListbox({
   label,

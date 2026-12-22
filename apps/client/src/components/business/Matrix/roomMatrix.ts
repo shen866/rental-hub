@@ -1,4 +1,4 @@
-import { flatButtonClasses } from '../ui/controlStyles';
+import { flatButtonClasses } from '../../ui/controlStyles';
 
 export type Tone = keyof typeof roomStatusLabels;
 export type Unit = {

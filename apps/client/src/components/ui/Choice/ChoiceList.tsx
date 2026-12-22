@@ -1,7 +1,7 @@
 import { useRef, useState, type RefObject, type KeyboardEvent } from 'react';
-import { SearchField } from './SearchField';
-import { Empty } from './Empty';
-import { Icon } from './Icon';
+import { SearchField } from '../SearchField';
+import { Empty } from '../Empty';
+import { Icon } from '../Icon';
 
 export type Option = { value: string; label: string; disabled?: boolean };
 /**

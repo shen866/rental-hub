@@ -1,7 +1,6 @@
 type PatternPart = {
   name: string;
   role: string;
-  path: string;
 };
 
 export type Pattern = {
@@ -15,17 +14,10 @@ export type Pattern = {
   aliases?: string[];
 };
 
-const pagePaths: Record<string, string> = {
-  ApartmentSummary: 'src/pages/rooms/ApartmentSummary.tsx',
-  RoomOptions: 'src/pages/rooms/RoomOptions.tsx',
-  CashRecovery: 'src/pages/bills/CashRecovery.tsx',
-};
-
 function part(name: string, role: string): PatternPart {
   return {
     name,
     role,
-    path: pagePaths[name] ?? 'src/components/business/' + name + '.tsx',
   };
 }
 

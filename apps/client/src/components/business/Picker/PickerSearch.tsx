@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
-import { Choice } from '../ui/Choice';
-import { SearchField } from '../ui/SearchField';
+import { Choice } from '../../ui/Choice/Choice';
+import { SearchField } from '../../ui/SearchField';
 
 /**
  * 选房筛选栏。提供关键词搜索、公寓范围选择，楼层等额外条件由 children 或调用方提供。

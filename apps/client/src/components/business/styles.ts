@@ -9,5 +9,5 @@ export {
   floorUnitsClasses,
   roomChoicesClasses,
   walkFloorStyle,
-} from './roomMatrix';
-export { pickerStyle, resultsStyle } from './usePickerSearch';
+} from './Matrix/roomMatrix';
+export { pickerStyle, resultsStyle } from './Picker/usePickerSearch';

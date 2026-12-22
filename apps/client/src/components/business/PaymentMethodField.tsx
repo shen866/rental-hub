@@ -1,6 +1,6 @@
 import { type PaymentMethod } from '@rental-hub/api-client';
 import { FormItem } from '../ui/FormItem';
-import { Choice } from '../ui/Choice';
+import { Choice } from '../ui/Choice/Choice';
 
 export const methods: Record<PaymentMethod, string> = {
   CASH: '现金',
